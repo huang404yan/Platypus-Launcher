@@ -135,8 +135,10 @@ internal fun SettingsPage(
         val problem = usernameProblem(username)
         try {
             val saved = withContext(Dispatchers.IO) {
-                store.save(
-                    base.copy(
+                // 用 edit 而不是 save(base.copy(...))：只说自己要改的几格，
+                // 其余字段由仓库在锁里现读现改，不会被这一页打开时的那份快照盖回去。
+                store.edit { current ->
+                    current.copy(
                         offlineUsername = normalizeOfflineUsername(username),
                         defaultGameRoot = gameRoot.trim(),
                         defaultMemoryMb = memory,
@@ -145,8 +147,8 @@ internal fun SettingsPage(
                         gameLanguage = gameLanguage,
                         downloadConnections = connections,
                         theme = theme.id,
-                    ),
-                )
+                    )
+                }
             }
             username = saved.offlineUsername
             defaultIsolation = saved.defaultIsolation
@@ -177,7 +179,7 @@ internal fun SettingsPage(
         val store = repo ?: return
         scope.launch {
             runCatching {
-                withContext(Dispatchers.IO) { store.save(base.copy(theme = picked.id)) }
+                withContext(Dispatchers.IO) { store.edit { it.copy(theme = picked.id) } }
             }.onSuccess { stored ->
                 base = stored
                 status = "配色已改成「" + picked.label + "」。"
@@ -198,7 +200,7 @@ internal fun SettingsPage(
         val store = repo ?: return
         scope.launch {
             runCatching {
-                withContext(Dispatchers.IO) { store.save(base.copy(reduceMotion = want)) }
+                withContext(Dispatchers.IO) { store.edit { it.copy(reduceMotion = want) } }
             }.onSuccess {
                 base = it
                 status = if (want) "界面上那些过渡都收起来了。" else "过渡动画回来了。"

@@ -588,9 +588,7 @@ private fun InstalledPacksColumn(
                     // 列表项带增删动画：停用会把这一条从「已启用」挪到「已停用」分组，
                     // 启用反过来，删除则整条消失 —— 没有这一步，它是在原地瞬间换位置的，
                     // 用户分不清「是我点错了」还是「它自己动了」。
-                    // 关掉动效时（LocalReduceMotion）不挂这个 modifier，而不是给它 0ms：
-                    // animateItem 没有接收 spec 的入口，0ms 会让它在中间帧上闪一下。
-                    val animateRows = !LocalReduceMotion.current
+                    // 简洁档不留动效时 MotionItem 返回空 Modifier，不挂 animateItem。
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (current.disabled.isNotEmpty()) {
                             item(key = "disabled-group") {
@@ -603,7 +601,7 @@ private fun InstalledPacksColumn(
                             }
                         }
                         items(current.enabled, key = { it.id }) { component ->
-                            Box(if (animateRows) Modifier.animateItem() else Modifier) {
+                            Box(MotionItem()) {
                                 ComponentRow(
                                     component = component,
                                     busy = false,

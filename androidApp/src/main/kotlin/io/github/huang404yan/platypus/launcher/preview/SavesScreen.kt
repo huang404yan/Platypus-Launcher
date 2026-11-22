@@ -206,15 +206,13 @@ internal fun SavesScreen(
             try {
                 val parsed = AutoBackupPolicy.parse(enabled, hoursText, keepText)
                 val stored = withContext(Dispatchers.IO) {
-                    val repository = JsonSettingsRepository(settingsFile)
-                    val current = repository.load()
-                    repository.save(
+                    JsonSettingsRepository(settingsFile).edit { current ->
                         current.copy(
                             autoBackupEnabled = parsed.enabled,
                             autoBackupHours = parsed.intervalHours,
                             autoBackupKeep = parsed.keep,
-                        ),
-                    )
+                        )
+                    }
                 }
                 val applied = LauncherSettings.policyOf(stored)
                 policy = applied

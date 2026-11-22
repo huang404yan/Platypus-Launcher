@@ -412,10 +412,7 @@ fun LaunchPage(
         if (repository == null) return
         scope.launch {
             runCatching {
-                val stored = withContext(Dispatchers.IO) { repository.load() }
-                withContext(Dispatchers.IO) {
-                    repository.save(stored.copy(activeAccountUuid = value))
-                }
+                withContext(Dispatchers.IO) { repository.edit { it.copy(activeAccountUuid = value) } }
             }
         }
     }
@@ -538,14 +535,15 @@ fun LaunchPage(
                 if (rememberKeyNeeded) lastInstanceKey = launchedKey
                 scope.launch {
                     runCatching {
-                        val stored = withContext(Dispatchers.IO) { repository.load() }
+                        // 一个 edit 里同时改两格：读盘与写盘在同一把锁内，
+                        // 中间不会有人插进来把刚写的用户名冲掉。
                         withContext(Dispatchers.IO) {
-                            repository.save(
-                                stored.copy(
-                                    offlineUsername = if (renameNeeded) cleanedName else stored.offlineUsername,
-                                    lastInstanceKey = if (rememberKeyNeeded) launchedKey else stored.lastInstanceKey,
-                                ),
-                            )
+                            repository.edit { current ->
+                                current.copy(
+                                    offlineUsername = if (renameNeeded) cleanedName else current.offlineUsername,
+                                    lastInstanceKey = if (rememberKeyNeeded) launchedKey else current.lastInstanceKey,
+                                )
+                            }
                         }
                     }.onFailure {
                         if (renameNeeded) savedUsername = ""

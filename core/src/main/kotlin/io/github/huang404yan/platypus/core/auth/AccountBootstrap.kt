@@ -74,12 +74,11 @@ object AccountBootstrap {
     /**
      * 切换当前账号；空串表示改回离线。
      *
-     * 用的是 copy 而不是重新拼一份 LauncherSettings：设置页与账号页都可能写同一个文件，
-     * 凭空 new 一份会把对方刚写进去的离线用户名、内存、配色全冲掉。
+     * 走 [SettingsRepository.edit] 而不是读出来拼一份再写：[edit] 在仓库的锁里读-改-写，
+     * 设置页、账号页、首次运行窗都可能同时写同一个文件，中间被人插一次就被盖回去了。
      */
     suspend fun markActive(gameRoot: File, uuid: String) {
         val repository = JsonSettingsRepository(settingsFile(gameRoot))
-        val current = runCatching { repository.load() }.getOrNull() ?: LauncherSettings()
         val trimmed = uuid.trim()
         // 能对上账号就存它的 key：调用方传进来的是带横线的 UUID，而 key 是小写无横线的，
         // 存哪个都能读回来，但只存一种就不会出现「两种写法并存、比较时对不上」。
@@ -89,16 +88,16 @@ object AccountBootstrap {
             list(gameRoot).firstOrNull { matches(it, trimmed) }?.key ?: trimmed
         }
         // 用默认的 keepUserFilled = true：这里改的是「用哪个账号」，与凭据三格无关。
-        // 万一盘上那份此刻是坏的（load 退回了默认值），保底逻辑还能把 ID 与服务地址捞回来。
-        repository.save(current.copy(activeAccountUuid = value))
+        // 万一盘上那份此刻是坏的，保底逻辑还能把 ID 与服务地址捞回来。
+        repository.edit { current -> current.copy(activeAccountUuid = value) }
     }
 
     /** 改应用 ID（微软登录用）；同样走 copy，理由见 [markActive]。 */
     suspend fun saveClientId(gameRoot: File, raw: String) {
         val repository = JsonSettingsRepository(settingsFile(gameRoot))
-        val current = runCatching { repository.load() }.getOrNull() ?: LauncherSettings()
+        val cleaned = raw.trim().trim('"').trim()
         // keepUserFilled = false：这一下的目的就是把 ID 改成传入值，包括用户主动清空。
-        repository.save(current.copy(microsoftClientId = raw.trim().trim('"').trim()), keepUserFilled = false)
+        repository.edit(keepUserFilled = false) { current -> current.copy(microsoftClientId = cleaned) }
     }
 
     /**

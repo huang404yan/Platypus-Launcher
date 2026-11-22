@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.desktop
 
 import java.awt.Font
+import java.awt.KeyboardFocusManager
 import java.awt.Robot
 import java.awt.event.KeyEvent
 import java.io.ByteArrayInputStream
@@ -250,8 +251,29 @@ private fun menuSize(controller: TrayController): java.awt.Dimension? {
     return size
 }
 
-/** 按一下 Esc。Robot 动作会真的发给当前前台窗口，所以不能放在无头环境里跑。 */
+/**
+ * 按一下 Esc。
+ *
+ * 先用 [KeyboardFocusManager.dispatchEvent] 直接把按键投给当前焦点窗口 —— Robot 那条路
+ * 在本机不可靠：Robot 把键发给**前台**窗口，而锚点 JDialog 刚 setVisible 时前台还没跟过来，
+ * 实测三次里两次 Esc 丢（探针里 `escHits=0`，焦点窗口确实是锚点，键却根本没进来）。
+ * 直接投递走的仍是 AWT 真实的按键分发链（KeyboardFocusManager → MenuSelectionManager →
+ * 关菜单），只是跳过了「系统把键送到哪个窗口」这一步。
+ *
+ * 焦点窗口不是我们自己那个 1×1 锚点时，才退回 Robot —— 那时候只能让系统去选。
+ */
 private fun pressEsc(): Boolean = runCatching {
+    val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+    val focus = focusManager.focusedWindow
+    if (focus != null) {
+        focusManager.dispatchEvent(
+            KeyEvent(focus, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0, KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED),
+        )
+        focusManager.dispatchEvent(
+            KeyEvent(focus, KeyEvent.KEY_RELEASED, System.currentTimeMillis(), 0, KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED),
+        )
+        return@runCatching true
+    }
     val robot = Robot()
     robot.keyPress(KeyEvent.VK_ESCAPE)
     robot.keyRelease(KeyEvent.VK_ESCAPE)

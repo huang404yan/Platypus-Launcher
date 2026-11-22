@@ -295,4 +295,33 @@ interface SettingsRepository {
      */
     suspend fun save(settings: LauncherSettings, keepUserFilled: Boolean): LauncherSettings =
         save(settings)
+
+    /**
+     * 读-改-写一次完成：调用方只说「改哪一格」，其余字段原样留着。
+     *
+     * 存在的理由是「补全字段」这件事不该由每个调用点各抄一遍。[LauncherSettings] 现在有
+     * 二十多个字段，而写设置的地方（配置页保存、切账号、存 Client ID、换配色、换界面模式、
+     * 换托盘开关、换下载源、调连接数、存 CurseForge Key、存服务地址）每一处都曾手写一份
+     * `copy(十几个字段)`。列表漏一个，那个字段就被冲回默认值 —— 托盘开关那批就是这样：
+     * 十处 copy 里漏一处，点别的即时开关就会把托盘设置冲回「关」。
+     *
+     * 换成这个之后，调用点只表达它真正关心的一件事：
+     *
+     * ```
+     * repository.edit { it.copy(trayEnabled = picked) }
+     * ```
+     *
+     * 默认实现退回 [load] + [save]（测试用的假仓库不用改）；[JsonSettingsRepository] 覆写成
+     * 在同一把锁里完成 —— 默认实现要加两次锁，中间能被另一处写盘插队，那次插队就被吞了。
+     *
+     * @param keepUserFilled 同 [save] 的同名参数。[JsonSettingsRepository] 默认护住用户手填的
+     *   凭据三格；用户亲手清空时要传 false，否则盘上的旧值会把空串顶回来。
+     */
+    suspend fun edit(
+        keepUserFilled: Boolean = true,
+        block: (LauncherSettings) -> LauncherSettings,
+    ): LauncherSettings {
+        val current = load()
+        return save(block(current), keepUserFilled)
+    }
 }

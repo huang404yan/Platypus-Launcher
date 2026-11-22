@@ -1,11 +1,5 @@
 package io.github.huang404yan.platypus.ui
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -1080,11 +1074,9 @@ private fun InstallStatusBanner(
         null
     }
     val doneBar = finished != null && !settled
-    // 勾了「少动一点」就不挂 animateContentSize：它按尺寸逐帧跑，卡片高度每变一次
-    // 都要重组一整段。前面 IndeterminateBar 用的也是同一个判断。
-    val cardResize = if (LocalReduceMotion.current) Modifier else {
-        Modifier.animateContentSize(tween(motionMillis(Motion.SLOW)))
-    }
+    // 简洁档不留动效时 MotionResize 返回空 Modifier，不挂 animateContentSize：
+    // 它按尺寸逐帧跑，卡片高度每变一次都要重组一整段。
+    val cardResize = MotionResize()
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -1247,26 +1239,9 @@ private fun formatProgressDetail(step: StepProgress): String = when (step.step) 
  */
 @Composable
 private fun IndeterminateBar() {
-    // 「少动一点」时这条不许再跑：它是个无限循环动画，是下载页上最扎眼的动效。
-    // 之前只把 AnimatedVisibility 与 animateContentSize 接进了开关，漏了这一条，
-    // 于是档位关掉后它还在来回跑（2026-11-22 走查 e4）。
-    // 关掉时不画「在跑」，只画一条停在中间的高光：仍然表示「这个阶段总进度未知」。
-    val reduce = LocalReduceMotion.current
-    val position = if (reduce) {
-        0.5f
-    } else {
-        val transition = rememberInfiniteTransition(label = "indeterminate")
-        val animated by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1200, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "indeterminatePosition",
-        )
-        animated
-    }
+    // 简洁档不留动效时这条不许再跑：它是个无限循环动画，是下载页上最扎眼的动效。
+    // 判断收在 Motion.kt 的 motionIndeterminate 里，这里只调它。
+    val position = motionIndeterminate(label = "indeterminate")
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()

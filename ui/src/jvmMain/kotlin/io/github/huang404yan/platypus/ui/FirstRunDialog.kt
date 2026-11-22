@@ -91,10 +91,12 @@ internal fun FirstRunGate(
             // 落盘失败也把弹窗收掉：一个写不进去的设置文件不该让程序停在欢迎页。
             // 代价是下次启动还会弹一次，比「打不开」好。
             runCatching {
-                val repository = repository ?: return@runCatching
-                val latest = repository.load()
-                if (latest.firstRunAt <= FirstRun.NOT_DONE) {
-                    repository.save(latest.copy(firstRunAt = FirstRun.doneAt(System.currentTimeMillis())))
+                val store = repository ?: return@runCatching
+                // 只有「还没记过」才写：已经记过的别把时间戳往后推，
+                // 那会让「首次运行是什么时候」变成「最后一次有人点过这里」。
+                store.edit { current ->
+                    if (current.firstRunAt > FirstRun.NOT_DONE) return@edit current
+                    current.copy(firstRunAt = FirstRun.doneAt(System.currentTimeMillis()))
                 }
             }
             state = current.copy(needed = false)

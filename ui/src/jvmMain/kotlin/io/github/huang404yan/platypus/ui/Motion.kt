@@ -5,18 +5,26 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -169,3 +177,49 @@ fun <T> MotionCrossfade(
         }
     }
 }
+
+/**
+ * 尺寸变化过渡（卡片高度随内容长出来那类）。不留动效时不挂 `animateContentSize`，高度一步到位。
+ *
+ * 为什么要包一层：`animateContentSize` 按尺寸逐帧跑，卡片每变一次都要重组一整段；
+ * 给它 0ms 也照样注册动画、照样在中间帧算一次布局。
+ */
+@Composable
+fun MotionResize(millis: Int = Motion.SLOW): Modifier =
+    if (LocalReduceMotion.current) Modifier else Modifier.animateContentSize(tween(millis))
+
+/**
+ * 不确定进度条那束高光的位置（0..1）。不留动效时固定 0.5，不建无限动画。
+ *
+ * 无限循环动画是整页里最费的一处：它只要在场就一直按帧推进，用户切到别的页也不停。
+ * 关掉时仍停在中间画一束静止的高光 —— 意思还是「这个阶段总进度未知」，只是不动。
+ */
+@Composable
+fun motionIndeterminate(millis: Int = INDETERMINATE_MILLIS, label: String): Float =
+    if (LocalReduceMotion.current) {
+        0.5f
+    } else {
+        val transition = rememberInfiniteTransition(label = label)
+        val animated by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = millis, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = label + "Position",
+        )
+        animated
+    }
+
+/** 不确定进度条来回一趟的时长。全仓只在这里定。 */
+const val INDETERMINATE_MILLIS = 1200
+
+/**
+ * 列表项增删挪位的动画。不留动效时不挂 `animateItem`。
+ *
+ * `animateItem` 没有接收 spec 的入口，给它 0ms 会让它在中间帧上闪一下，所以只能整条不挂。
+ */
+@Composable
+fun LazyItemScope.MotionItem(): Modifier =
+    if (LocalReduceMotion.current) Modifier else Modifier.animateItem()

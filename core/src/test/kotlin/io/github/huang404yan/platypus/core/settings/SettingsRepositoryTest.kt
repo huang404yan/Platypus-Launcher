@@ -3,6 +3,9 @@ package io.github.huang404yan.platypus.core.settings
 import io.github.huang404yan.platypus.core.download.DownloadPreference
 import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -286,6 +289,84 @@ class SettingsRepositoryTest {
             bak.setLastModified(1_000L)
             repo.save(LauncherSettings(offlineUsername = "Alex"))
             assertEquals(1_000L, bak.lastModified())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * [SettingsRepository.edit] 的第一条：只说自己要改的那一格，其余字段原样留着。
+     *
+     * 这条钉住的是一个真实踩过的坑：设置页原来十处写盘各自手写一份 `base.copy(十几个字段)`，
+     * 托盘开关那批漏了一处，点别的即时开关就把托盘设置冲回「关」。改成 edit 之后，
+     * 调用点不该再有能力「漏字段」。
+     */
+    @Test
+    fun editOnlyTouchesTheFieldItNames() = runBlocking {
+        val dir = tempDir()
+        try {
+            val repo = JsonSettingsRepository(JsonSettingsRepository.defaultFile(dir))
+            repo.save(
+                LauncherSettings(
+                    offlineUsername = "Steve",
+                    defaultMemoryMb = 8192,
+                    gameLanguage = "zh_cn",
+                    trayEnabled = true,
+                ),
+            )
+            // 只改配色：别的字段一个都不许动。
+            val after = repo.edit { it.copy(theme = "dark") }
+            assertEquals("dark", after.theme)
+            assertEquals("Steve", after.offlineUsername)
+            assertEquals(8192, after.defaultMemoryMb)
+            assertEquals("zh_cn", after.gameLanguage)
+            assertEquals(true, after.trayEnabled)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** [SettingsRepository.edit] 的第二条：改动落在盘上，重新开一个仓库也读得到。 */
+    @Test
+    fun editLandsOnDisk() = runBlocking {
+        val dir = tempDir()
+        try {
+            val file = JsonSettingsRepository.defaultFile(dir)
+            JsonSettingsRepository(file).edit { it.copy(downloadConnections = 32) }
+            assertEquals(32, JsonSettingsRepository(file).load().downloadConnections)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * [SettingsRepository.edit] 的第三条：读与写在同一把锁里。
+     *
+     * 默认实现是 load 再 save，两次进锁，中间另一次写盘插进来就会被旧值盖回去。
+     * 这里并发地「改配色」与「改下载连接数」，跑完之后两者都必须留在盘上 ——
+     * 谁能赢不重要，谁被吞了就是 bug。
+     */
+    @Test
+    fun concurrentEditsDoNotSwallowEachOther() = runBlocking {
+        val dir = tempDir()
+        try {
+            val file = JsonSettingsRepository.defaultFile(dir)
+            val repo = JsonSettingsRepository(file)
+            repo.save(LauncherSettings(offlineUsername = "Steve"))
+            val jobs = (1..20).map { i ->
+                async(Dispatchers.IO) {
+                    if (i % 2 == 0) {
+                        repo.edit { it.copy(theme = "dark") }
+                    } else {
+                        repo.edit { it.copy(downloadConnections = 32) }
+                    }
+                }
+            }
+            jobs.awaitAll()
+            val finalSettings = JsonSettingsRepository(file).load()
+            assertEquals("dark", finalSettings.theme)
+            assertEquals(32, finalSettings.downloadConnections)
+            assertEquals("Steve", finalSettings.offlineUsername)
         } finally {
             dir.deleteRecursively()
         }

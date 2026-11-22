@@ -51,25 +51,46 @@ class JsonSettingsRepository(private val file: File) : SettingsRepository {
         save(settings, keepUserFilled = true)
 
     override suspend fun save(settings: LauncherSettings, keepUserFilled: Boolean): LauncherSettings =
-        mutex.withLock {
-            val incoming = LauncherSettings.normalize(settings)
-            val stored = readStored()
-            val merged = when {
-                !keepUserFilled -> incoming
-                stored.settings != null -> incoming.keepingUserFilled(stored.settings)
-                stored.damagedText != null -> incoming.keepingUserFilled(salvageCredentials(stored.damagedText))
-                else -> incoming
-            }
-            val finalSettings = merged.copy(updatedAt = System.currentTimeMillis())
-            // 损坏的那份先留档：用户手改坏一个逗号，不该连原来的内容一起没了。
-            stored.damagedText?.let { keepDamaged(it) }
-            // 内容真的变了才留 .bak。updatedAt 每次都是新值，比较前先把它抹掉，
-            // 否则「点一下换配色」这种重复落盘也会一直刷同一份备份。
-            val unchanged = stored.settings
-                ?.let { it.copy(updatedAt = 0L) == finalSettings.copy(updatedAt = 0L) } == true
-            write(finalSettings, keepPrevious = !unchanged)
-            finalSettings
+        mutex.withLock { writeLocked(settings, keepUserFilled) }
+
+    /**
+     * 读-改-写一次完成，读与写在同一把锁里。
+     *
+     * 覆写的原因见 [SettingsRepository.edit]：默认实现是 [load] 加 [save]，两次进锁，
+     * 中间另一次写盘插进来就会被这次改写的旧值盖回去。这里读盘与写盘都在 [mutex] 内。
+     */
+    override suspend fun edit(
+        keepUserFilled: Boolean,
+        block: (LauncherSettings) -> LauncherSettings,
+    ): LauncherSettings = mutex.withLock {
+        writeLocked(block(read()), keepUserFilled)
+    }
+
+    /**
+     * 真正落盘的那段（护凭据、留损坏档、按需留 .bak）。
+     *
+     * 调用方负责持锁：[save] 与 [edit] 都先拿 [mutex] 再进来，所以这里不再加锁 ——
+     * 重入会直接死等。
+     */
+    private fun writeLocked(settings: LauncherSettings, keepUserFilled: Boolean): LauncherSettings {
+        val incoming = LauncherSettings.normalize(settings)
+        val stored = readStored()
+        val merged = when {
+            !keepUserFilled -> incoming
+            stored.settings != null -> incoming.keepingUserFilled(stored.settings)
+            stored.damagedText != null -> incoming.keepingUserFilled(salvageCredentials(stored.damagedText))
+            else -> incoming
         }
+        val finalSettings = merged.copy(updatedAt = System.currentTimeMillis())
+        // 损坏的那份先留档：用户手改坏一个逗号，不该连原来的内容一起没了。
+        stored.damagedText?.let { keepDamaged(it) }
+        // 内容真的变了才留 .bak。updatedAt 每次都是新值，比较前先把它抹掉，
+        // 否则「点一下换配色」这种重复落盘也会一直刷同一份备份。
+        val unchanged = stored.settings
+            ?.let { it.copy(updatedAt = 0L) == finalSettings.copy(updatedAt = 0L) } == true
+        write(finalSettings, keepPrevious = !unchanged)
+        return finalSettings
+    }
 
     private fun read(): LauncherSettings = readStored().settings ?: LauncherSettings()
 

@@ -300,8 +300,10 @@ fun SettingsPage(
         val cleanedName = normalizeOfflineUsername(username)
         scope.launch {
             val result = runCatching {
-                repository.save(
-                    base.copy(
+                repository.edit(
+                    keepUserFilled = !canClearCredentials(microsoftClientId, serverBase, curseForgeKey),
+                ) { current ->
+                    current.copy(
                         offlineUsername = cleanedName,
                         defaultGameRoot = gameRoot.trim(),
                         // 自动时把算出来的值也写进字段：instances.json 是给人看的，
@@ -314,8 +316,8 @@ fun SettingsPage(
                         activeAccountUuid = activeAccountUuid,
                         microsoftClientId = microsoftClientId,
                         theme = theme.id,
-                        // base 里已经是最新值（换模式成功会回写 base），这里显式带上
-                        // 是为了「刚写完模式、没等回调就点保存」这一瞬间也不会把它冲回去。
+                        // uiModeText 是本页刚写进去的那份（换模式成功会回写），
+                        // 显式带上是为了「刚点完模式、没等回调就点保存」这一瞬间也不被冲回去。
                         uiMode = uiModeText,
                         downloadSource = downloadSource,
                         autoBackupEnabled = autoBackupEnabled,
@@ -323,9 +325,8 @@ fun SettingsPage(
                         autoBackupKeep = clampedKeep,
                         curseForgeApiKey = curseForgeKey,
                         serverBase = serverBase,
-                    ),
-                    keepUserFilled = !canClearCredentials(microsoftClientId, serverBase, curseForgeKey),
-                )
+                    )
+                }
             }
             result.onSuccess { stored ->
                 username = stored.offlineUsername
@@ -393,8 +394,8 @@ fun SettingsPage(
         val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
         scope.launch {
             val result = runCatching {
-                repository.save(
-                    base.copy(
+                repository.edit { current ->
+                    current.copy(
                         offlineUsername = normalizeOfflineUsername(username),
                         defaultGameRoot = gameRoot.trim(),
                         defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
@@ -410,8 +411,8 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
-                    ),
-                )
+                    )
+                }
             }
             result.onSuccess { stored ->
                 savedAt = stored.updatedAt
@@ -441,8 +442,10 @@ fun SettingsPage(
         val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
         scope.launch {
             val result = runCatching {
-                repository.save(
-                    base.copy(
+                repository.edit(
+                    keepUserFilled = !canClearCredentials(cleaned, serverBase, curseForgeKey),
+                ) { current ->
+                    current.copy(
                         offlineUsername = normalizeOfflineUsername(username),
                         defaultGameRoot = gameRoot.trim(),
                         defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
@@ -458,9 +461,8 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
-                    ),
-                    keepUserFilled = !canClearCredentials(cleaned, serverBase, curseForgeKey),
-                )
+                    )
+                }
             }
             result.onSuccess { stored ->
                 microsoftClientId = stored.microsoftClientId
@@ -483,8 +485,8 @@ fun SettingsPage(
         val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
         scope.launch {
             runCatching {
-                repository.save(
-                    base.copy(
+                repository.edit { current ->
+                    current.copy(
                         offlineUsername = normalizeOfflineUsername(username),
                         defaultGameRoot = gameRoot.trim(),
                         defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
@@ -501,8 +503,8 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
-                    ),
-                )
+                    )
+                }
             }.onSuccess { stored ->
                 savedAt = stored.updatedAt
                 noticeIsError = false
@@ -526,8 +528,8 @@ fun SettingsPage(
         val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
         scope.launch {
             runCatching {
-                repository.save(
-                    base.copy(
+                repository.edit { current ->
+                    current.copy(
                         offlineUsername = normalizeOfflineUsername(username),
                         defaultGameRoot = gameRoot.trim(),
                         defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
@@ -544,8 +546,8 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
-                    ),
-                )
+                    )
+                }
             }.onSuccess { stored ->
                 base = stored
                 savedAt = stored.updatedAt
@@ -576,8 +578,8 @@ fun SettingsPage(
         val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
         scope.launch {
             runCatching {
-                repository.save(
-                    base.copy(
+                repository.edit { current ->
+                    current.copy(
                         offlineUsername = normalizeOfflineUsername(username),
                         defaultGameRoot = gameRoot.trim(),
                         defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
@@ -595,8 +597,8 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
-                    ),
-                )
+                    )
+                }
             }.onSuccess { stored ->
                 base = stored
                 savedAt = stored.updatedAt
@@ -625,8 +627,8 @@ fun SettingsPage(
         val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
         scope.launch {
             runCatching {
-                repository.save(
-                    base.copy(
+                repository.edit { current ->
+                    current.copy(
                         offlineUsername = normalizeOfflineUsername(username),
                         defaultGameRoot = gameRoot.trim(),
                         defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
@@ -643,8 +645,8 @@ fun SettingsPage(
                         serverBase = serverBase,
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
-                    ),
-                )
+                    )
+                }
             }.onSuccess { stored ->
                 base = stored
                 savedAt = stored.updatedAt
@@ -697,8 +699,10 @@ fun SettingsPage(
         val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
         scope.launch {
             runCatching {
-                repository.save(
-                    base.copy(
+                repository.edit(
+                    keepUserFilled = !canClearCredentials(microsoftClientId, serverBase, cleaned),
+                ) { current ->
+                    current.copy(
                         offlineUsername = normalizeOfflineUsername(username),
                         defaultGameRoot = gameRoot.trim(),
                         defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
@@ -714,9 +718,8 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
-                    ),
-                    keepUserFilled = !canClearCredentials(microsoftClientId, serverBase, cleaned),
-                )
+                    )
+                }
             }.onSuccess {
                 savedAt = it.updatedAt
                 noticeIsError = false
@@ -750,8 +753,10 @@ fun SettingsPage(
         val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
         scope.launch {
             runCatching {
-                repository.save(
-                    base.copy(
+                repository.edit(
+                    keepUserFilled = !canClearCredentials(microsoftClientId, cleaned, curseForgeKey),
+                ) { current ->
+                    current.copy(
                         offlineUsername = normalizeOfflineUsername(username),
                         defaultGameRoot = gameRoot.trim(),
                         defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
@@ -767,9 +772,8 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
-                    ),
-                    keepUserFilled = !canClearCredentials(microsoftClientId, cleaned, curseForgeKey),
-                )
+                    )
+                }
             }.onSuccess {
                 savedAt = it.updatedAt
                 noticeIsError = false
@@ -791,8 +795,8 @@ fun SettingsPage(
         val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
         scope.launch {
             runCatching {
-                repository.save(
-                    base.copy(
+                repository.edit { current ->
+                    current.copy(
                         offlineUsername = normalizeOfflineUsername(username),
                         defaultGameRoot = gameRoot.trim(),
                         defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
@@ -808,8 +812,8 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
-                    ),
-                )
+                    )
+                }
             }.onSuccess {
                 savedAt = it.updatedAt
                 noticeIsError = false

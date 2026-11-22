@@ -19,7 +19,7 @@ GitHub Release 的说明也从这里取对应小节。
 
 | 版本 | 日期 | 一句话 |
 |---|---|---|
-| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份 |
+| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段 |
 | 0.8.0-preview.25 | 2026-11-22 | 托盘开关挪进设置且默认关着；右键菜单改用 Swing 弹、中文不再是方块；托盘图标换成透明底小图、单击就能打开启动器；收起时那条提示改成自绘卡片，不再走会划出白条的系统通知；引导窗只能点按钮关，点空白不再算跳过；绿色版冷启动录了一份 AOT 缓存 |
 | 0.8.0-preview.24 | 2026-11-22 | 按用户试用后提的 17 条问题回修（两批十二条）：成年鸭嘴兽图标、下载源默认镜像、默认内存按物理内存自动算、正式版不再让人填微软 ID、下载进度挪到显眼处、选择框放大；Forge 全量版本可选、加载器安装有进度、装加载器不再多出一个原版实例、版本设置里能删实例、隔离有了全局默认、语言能写进 `options.txt`；安卓能叠 Fabric/Quilt、文件权限与账号授权回来都立即生效、单个大文件拆四段并发下、版本设置里能按清单查完整性并只补坏掉的几个文件、安卓实例详情也能查完整性并删实例；安卓端补上存档管理（世界列表、备份、还原、导入 zip、自动备份策略）、图形后端自下载与首次打开引导页；界面分完整与简洁两档、统一动效、四类内容统一行骨架、便携模式、诊断包导出；导入同版本同加载器的整合包不再覆盖而是新建一条；版本口径统一为正式版 / 孵化版，两端关于页能跳发布页；版本号从 `1.0.0` 退回孵化线；多开时顶栏报「几个在跑」、点叉收进托盘、任务完成主动提示、Ctrl+1..5 切页、实例能钉在最前、百宝箱清日志与看谁占着盘；Java 该装哪版直接给结论、下载源能测一下哪条快；安卓端补齐同一套动效、浮卡提示、收藏星与实例搜索，资源管理器里手动删掉的实例目录不再留一条点不动的死条目；实例能自己分组并整段收起，装了一堆版本之后终于能按「1.20 联机」「Mod 战斗」这样摆 |
 | ~~[`1.0.0`](#1002026-11-16已作废)~~ | 已作废 | 原本要当第一个正式版（preview.20 的全部内容进正式线、安卓包名去掉 `.preview`、空壳回归可选开关），用户试用后判定问题不少、不算正式版；代码已退回 `0.8.0-preview.21`，正式线从修好之后重新开始 |
@@ -100,6 +100,30 @@ GitHub Release 的说明也从这里取对应小节。
   现在列表上方多一个「全部登记（N 个）」按钮，只收眼前这批（搜索词生效时按钮文案变成「把搜到的全登记」）、已经登记过的不动、正在被筛掉的也不动。
   挑 Java 只探测一次再按主版本匹配，不是每条都跑一遍 `detect()` —— 那个要读盘列目录，几十条叠起来会让点一下卡好几秒。
 
+### 内部重构
+
+- **设置写盘改成一个 `edit {}`，不再在界面里手抄 26 个字段**（新架构第一步，规划在 `docs/65-xin-jiegou-guihua.md`）。
+  起因是这条链太脆：`ui/SettingsPage.kt` 里有 10 处 `repository.save(base.copy(...))`，而 `LauncherSettings` 有 26 个字段 ——
+  每加一格设置就要在 10 个地方补一行，漏一处就把那一格悄悄冲回默认（托盘开关那批就是这么发现的：
+  点「配色」会把「收进通知区」的勾抹掉）。这类知识不该存在调用点里。
+  现在 `SettingsRepository` 多一个默认方法 `suspend fun edit(keepUserFilled: Boolean = true, block: (LauncherSettings) -> LauncherSettings)`，
+  调用方只说「我要改哪一格」：`repository.edit { it.copy(theme = picked.id) }`。`JsonSettingsRepository` 覆写它，
+  把「读盘 → 改 → 归一化 → 护住用户手填的三格 → 留 .bak → 落盘」全放进同一把 `Mutex` 里 ——
+  默认实现是 load 加 save 两次加锁，中间能被另一处写盘插队，所以有真仓库在时走覆写那条。
+  桌面端 10 处、安卓 3 处 `base.copy(` 全部清零（`SettingsPage.kt` 里 `base.copy(` 与 `repository.save(` 现在都是 0 处），
+  另外 `AccountBootstrap.markActive/saveClientId`、`LaunchPage.pickIdentity`、`UiModeChooser`、`FirstRunDialog`、安卓 `SavesScreen` 也一并改走它。
+  补了三例单测：只改点名的那一格时其余字段原样留着、改完重开仓库读得到、20 个并发 `edit` 交替改两格谁都不吞谁。
+- **动效助手补齐，裸调动画清零**（新架构第二步）。`Motion.kt` 原本已有五个助手，还剩三处直接调 Compose 动画：
+  `DownloadsPage` 的 `animateContentSize`、那条无限循环的 `rememberInfiniteTransition`、`PacksPage` 的 `Modifier.animateItem()`。
+  它们各自都写了 `if (LocalReduceMotion.current)` 分支，看着是接了开关，实际是「每处都要记得接一次」。
+  现在补三个助手 `MotionResize()` / `motionIndeterminate(label)` / `LazyItemScope.MotionItem()`，判断只在 `Motion.kt` 里写一次，
+  调用点不再出现 `LocalReduceMotion`。三个时长与五个旧助手一个没动 —— 这一步只搬判断，不改造动效本身。
+- **托盘冒烟里那条按 Esc 的断言改成确定性派发**（`app-desktop/src/test/.../TraySmoke.kt`）。
+  它原来用 `Robot` 真按键，而 `Robot` 把键发给**前台**窗口：锚点 dialog 刚 `setVisible` 时前台还没跟过来，
+  探针里量到 `focused=true` 但 `escHits=0`，也就是键根本没进来 —— 连跑三次挂两次，只能靠重试遮住。
+  改成 `KeyboardFocusManager.dispatchEvent` 直接投给焦点窗口，走的仍是 AWT 真实的按键分发链（只跳过「系统把键送到哪个窗口」这一步）；
+  焦点窗口拿不到时才退回 `Robot`。改完连跑三次全绿，断言本身的覆盖面没变。
+
 ### 校验
 
 - 2026-11-22 这一批（Esc、5 秒计时、跨目录实例、托盘菜单翻转、无限动画、版本选择器、全部登记、动效只跟界面模式走、重复安装不再覆盖）实跑：
@@ -111,12 +135,18 @@ GitHub Release 的说明也从这里取对应小节。
   全量单测仍是 **121 个类 1407 个用例，0 失败 0 错误**（core 105 类 1287 例 + ui 16 类 120 例）—— 删掉的是一个设置项，用例数不变，`UiModeTest` 里那两条改成直接钉 `UiPolicy.reducesMotion`（简洁档 true、完整档 false），`TRAY SMOKE OK`。
 - **绿色版本地包**（`dist/Platypus-Launcher-0.8.0-preview.25-win-x64-full-local-1122c.zip`，84,531,257 B，sha256 `06e1b0db76dbcfd1af036b481c95f8f8067e58788e7707cf4b354bd46167a585`）：231 条目、`testzip` 无事；包内 `BuildInfo` 的 `SHELL` = `false`（完整版，地址全在包里），`app/resources/app.aot` 58,392,576 B，解压真跑 1.19 / 0.98 / 0.96 秒出窗口、标题 `鸭嘴兽·孵化版 0.8.0-preview.25`。
 - **同一份包换个解压方式就退回两秒多**：资源管理器解压会把 56 个 jar 的修改时间换成当下，AOT 缓存只认「名字 + 大小 + mtime」，于是报 `shared class paths mismatch` 退回常规启动 —— 实测同一份包用资源管理器解 2535 / 2241 / 2278 ms，用 `tar -x -f`（保留时间戳）解 1194 / 980 / 957 ms。这条已写进 `docs/64` 的「怎么用」里。
+- 2026-11-22 新架构前两步（设置 `edit {}` 收口 + 动效助手补齐）实跑：
+  `:core:compileKotlin` → 0 条 `e: `；`:ui:jvmTest :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin` → `BUILD SUCCESSFUL in 34s`，0 条 `e: `；
+  `:core:test :ui:jvmTest :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :app-desktop:traySmoke` → `BUILD SUCCESSFUL in 14s`、0 条 `e: `、`TRAY SMOKE OK`。
+  全量单测 **121 个类 1410 个用例，0 失败 0 错误**（core 105 类 1290 例 —— 上一版 1287，这一批 +3 条 `edit` 的用例；ui 16 类 120 例，动效那批断言逻辑没动，只搬了判断位置）。
+  验收判据三条对照：`SettingsPage.kt` 里 `base.copy(` **0** 处、`repository.save(` **0** 处；`ui/src/jvmMain` 里裸调 `animateContentSize` / `rememberInfiniteTransition` / `Modifier.animateItem()` **0** 处（只剩 `Motion.kt` 里三处助手内部）；`LocalReduceMotion` 的读取点从 4 个文件收成 2 个（`Motion.kt` 与 `App.kt` 的喂值处）。
+  `:app-desktop:traySmoke` 连跑 3 次全部 `TRAY SMOKE OK` / 0 FAIL（改成确定性派发之前是三次挂两次）。
 
 ## 0.8.0-preview.25（2026-11-22）
 
 > 这是 `preview.24` 发出去之后又攒的一批：托盘的开关挪进设置并改成默认关、绿色版冷启动录了一份 AOT 缓存、
 > 托盘图标与右键菜单又修了两轮（白点、缩进、单击打开）、托盘里那条提示改成自绘的卡片、引导窗只能点按钮关。
-> **版本号只往前一个**：`preview.15` 到 `preview.24` 之间跳过的 `.16`–`.23` 那八个号从没发出去过（没有 tag、
+> **版本号只往前一个**：`preview.15` 到 `preview.24` 之间跳过过的 `.16`–`.23` 那八个号从没发出去过（没有 tag、
 > 没有 Release），内容早就并进 `preview.24` 那一节了，所以数从这一版起重新连上，不再跳号。
 
 ### 多了什么

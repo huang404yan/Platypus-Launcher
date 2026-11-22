@@ -80,8 +80,7 @@ internal fun UiModeChooserGate(
             // 写不进去也把弹窗收掉：一个写不进去的设置文件不该把人卡在欢迎页。
             // 代价是下次开还会问一遍，比「进不去」好 —— 与首次运行那扇门同一个取舍。
             runCatching {
-                val latest = repository?.load() ?: return@runCatching
-                repository.save(latest.copy(uiMode = mode.id))
+                repository?.edit { it.copy(uiMode = mode.id) }
             }
             showing = false
         }
