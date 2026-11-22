@@ -68,6 +68,15 @@ class ShortcutsTest {
     }
 
     @Test
+    fun digitsAreIgnoredWhileAnOverlayIsOpen() {
+        // 副页面盖着时不许换页，但 Esc 必须还能用 —— 这两件事曾经被同一件开关一起关掉，
+        // 结果版本设置页按 Esc 关不掉（2026-11-22 走查 a6 / e5）。
+        assertNull(press(KeyEvent.VK_1, ctrl = true, overlayOpen = true))
+        assertNull(press(KeyEvent.VK_4, ctrl = true, overlayOpen = true))
+        assertEquals(LauncherIntent.CloseTop, press(KeyEvent.VK_ESCAPE, overlayOpen = true))
+    }
+
+    @Test
     fun escapeWithModifiersIsNotOurs() {
         assertNull(press(KeyEvent.VK_ESCAPE, ctrl = true, overlayOpen = true))
         assertNull(press(KeyEvent.VK_ESCAPE, shift = true, overlayOpen = true))

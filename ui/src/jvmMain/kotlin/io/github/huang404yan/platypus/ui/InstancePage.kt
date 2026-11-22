@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -62,6 +64,8 @@ import io.github.huang404yan.platypus.core.instance.missingNotice
 import io.github.huang404yan.platypus.core.instance.pruneMissing
 import io.github.huang404yan.platypus.core.instance.sectionize
 import io.github.huang404yan.platypus.core.instance.withGroup
+import io.github.huang404yan.platypus.core.version.ManifestVersion
+import io.github.huang404yan.platypus.core.version.VersionManifest
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.runtime.findExactMajor
@@ -161,7 +165,7 @@ fun InstancePage(
      * 纯内存过滤，不需要再切一次 IO 线程。
      */
     fun liveRegistered(scan: ScanResult?, saved: List<Instance>): PruneResult =
-        pruneMissing(saved, scan?.versionNames)
+        pruneMissing(saved, scan?.versionNames, scan?.root)
 
     suspend fun rescan() {
         val text = rootText.trim()
@@ -209,6 +213,57 @@ fun InstancePage(
                     "，去「启动」页点「自动补 Java」现下一个。"
             } else {
                 "已登记 " + instance.name + "。"
+            }
+            rescan()
+        }
+    }
+
+    /**
+     * 把「仅扫描到」的那些一次性登记下来。
+     *
+     * 为什么要有这个按钮：扫一份装了几十个版本的 .minecraft，卡片上每条都挂着「登记成实例」，
+     * 想全部收进来就得点几十次（2026-11-22 用户口径：「建议登记实例应有的操作导入到鸭嘴兽」）。
+     * 已经登记过的与列表里正被搜索词筛掉的都不动 —— 这个按钮只做「把眼前这批收进来」。
+     *
+     * 挑 Java 只探测一次再按主版本匹配，不是每条都跑一遍 detect()：那个要读盘列目录，
+     * 几十条叠起来会让点一下卡好几秒。
+     */
+    fun registerAll(candidates: List<Instance>) {
+        if (backend == null) {
+            message = "后端未装配：没法写实例登记。"
+            return
+        }
+        val pending = candidates.filter { !it.registered }
+        if (pending.isEmpty()) return
+        scope.launch {
+            val runtimes = withContext(Dispatchers.IO) {
+                runCatching { backend.javaRuntimes.detect() }.getOrDefault(emptyList())
+            }
+            var ok = 0
+            var failed = 0
+            var firstError = ""
+            pending.forEach { instance ->
+                val javaPath = runtimes.findExactMajor(GameJavaRules.requiredMajor(instance.gameVersion))?.path
+                val toSave = instance.copy(
+                    name = instance.name.ifBlank { instance.id },
+                    javaPath = javaPath,
+                    memoryMb = Instance.clampMemoryMb(instance.memoryMb),
+                    registered = true,
+                )
+                val error = withContext(Dispatchers.IO) {
+                    runCatching { backend.instances.save(toSave) }.exceptionOrNull()
+                }
+                if (error == null) {
+                    ok++
+                } else {
+                    failed++
+                    if (firstError.isEmpty()) firstError = describe(error)
+                }
+            }
+            message = if (failed == 0) {
+                "已登记 " + ok + " 个实例。"
+            } else {
+                "登记了 " + ok + " 个，" + failed + " 个没成：" + firstError
             }
             rescan()
         }
@@ -680,6 +735,24 @@ fun InstancePage(
                         fontWeight = FontWeight.SemiBold,
                     )
                     current?.warnings.orEmpty().forEach { WarningLine(it) }
+                    if (scannedOnly > 0) {
+                        // 一次扫出一整份 .minecraft 时，把「仅扫描到」的挨个点一遍很折磨人
+                        // （2026-11-22 用户口径：「建议登记实例应有的操作导入到鸭嘴兽」）。
+                        // 只收眼前这批（搜索词生效），已经登记的不动。
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedButton(onClick = { registerAll(merged) }, enabled = !busy && backend != null) {
+                                Text((if (query.isBlank()) "全部登记" else "把搜到的全登记") + "（" + scannedOnly + " 个）")
+                            }
+                            Text(
+                                "登记之后才能改内存与 Java，也会记住这一条。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     if (prunedNotice.isNotBlank()) Hint(prunedNotice)
                     if (editNotice.isNotBlank()) Hint(editNotice)
                     // 实例是个位数到十几的量级：整段铺开、交给外层滚动，
@@ -879,6 +952,33 @@ private fun NewInstanceCard(
     var nameText by remember { mutableStateOf("") }
     var memoryMb by remember(defaultMemoryMb) { mutableStateOf(Instance.clampMemoryMb(defaultMemoryMb)) }
 
+    val scope = rememberCoroutineScope()
+    var manifest by remember { mutableStateOf<VersionManifest?>(null) }
+    var loadingManifest by remember { mutableStateOf(false) }
+    var manifestError by remember { mutableStateOf("") }
+
+    // 清单只在打开这张卡片时拉一次：官方源拉不到会自己退 BMCLAPI，仍然失败才报错。
+    // 拉不到不影响手填 —— 这条路径必须留在，镜像整段挂掉时用户还能自己写版本号。
+    fun loadManifest() {
+        if (loadingManifest) return
+        loadingManifest = true
+        manifestError = ""
+        scope.launch {
+            try {
+                val loaded = withContext(Dispatchers.IO) { VanillaInstaller.loadManifest() }
+                manifest = loaded
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                manifestError = describe(e)
+            } finally {
+                loadingManifest = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { if (manifest == null) loadManifest() }
+
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -890,28 +990,26 @@ private fun NewInstanceCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                OutlinedTextField(
-                    value = versionText,
-                    onValueChange = { versionText = it },
-                    modifier = Modifier.weight(1f),
-                    label = { Text("版本号（如 1.20.1）") },
-                    singleLine = true,
-                    enabled = !busy,
-                )
-                OutlinedTextField(
-                    value = nameText,
-                    onValueChange = { nameText = it },
-                    modifier = Modifier.weight(1f),
-                    label = { Text("实例名（留空用版本号）") },
-                    singleLine = true,
-                    enabled = !busy,
-                )
-            }
+            // 版本先挑再填：多数人要的是「装个最新正式版」，让他手敲版本号纯属添堵
+            // （2026-11-22 用户口径：「新建实例应是直接下载，当前是填版本名还有版本号不是很好用」）。
+            // 手填那一格留着 —— 加载器版本、快照、更老的版本还是得自己写。
+            VersionPicker(
+                manifest = manifest,
+                loading = loadingManifest,
+                loadError = manifestError,
+                selected = versionText,
+                enabled = !busy,
+                onReload = { loadManifest() },
+                onPick = { versionText = it },
+            )
+            OutlinedTextField(
+                value = nameText,
+                onValueChange = { nameText = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("实例名（留空就用版本号）") },
+                singleLine = true,
+                enabled = !busy,
+            )
             // 内存也走滑条：三个输入框并排时那一格只有 100dp 宽，写「32768」会被截断。
             MemorySlider(
                 valueMb = memoryMb,
@@ -970,6 +1068,105 @@ private fun NewInstanceCard(
         }
     }
 }
+
+/**
+ * 版本选择器：把 Mojang 的正式版清单铺成一行可点的按钮，外加一格手填。
+ *
+ * 为什么不做成下拉框：正式版有 90 多个，下拉里翻页比横着划更难受；
+ * 而绝大多数人要的就是最前面那几个，「点一下」比「打开列表再找」少一步。
+ *
+ * 手填那一格必须留着：加载器版本、快照、更老的版本清单里不一定有，
+ * 镜像整段挂掉时更是唯一的路（2026-11-22 用户口径：「新建实例应是直接下载，
+ * 当前是填版本名还有版本号不是很好用」）。
+ */
+@Composable
+private fun VersionPicker(
+    manifest: VersionManifest?,
+    loading: Boolean,
+    loadError: String,
+    selected: String,
+    enabled: Boolean,
+    onReload: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    val releases: List<ManifestVersion> = manifest?.releases().orEmpty()
+    val picked = selected.trim()
+    // 选中的号不在清单里（手填的、或者清单里没有的快照）时也要说一句，
+    // 不然用户敲完发现屏幕上没有任何一处认得他敲的字。
+    val known = releases.isEmpty() || releases.any { it.id == picked }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedTextField(
+                value = selected,
+                onValueChange = onPick,
+                modifier = Modifier.weight(1f),
+                label = { Text("版本号（点下面的按钮选，或自己填）") },
+                singleLine = true,
+                enabled = enabled,
+            )
+            OutlinedButton(onClick = onReload, enabled = enabled && !loading) {
+                Text(if (loading) "读取中…" else "刷新清单")
+            }
+        }
+
+        when {
+            loading && releases.isEmpty() -> Text(
+                "正在读版本清单…",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            releases.isEmpty() && loadError.isNotBlank() -> Text(
+                "版本清单没读下来：" + loadError + "。上面照样能手填版本号。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+
+            releases.isEmpty() -> Text(
+                "版本清单是空的。上面照样能手填版本号。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            else -> {
+                Text(
+                    "正式版 " + releases.size + " 个，新的在前（横着划）：",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    releases.take(MAX_VERSION_CHIPS).forEach { ver ->
+                        FilterChip(
+                            selected = ver.id == picked,
+                            onClick = { onPick(ver.id) },
+                            enabled = enabled,
+                            label = { Text(ver.id) },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!known && picked.isNotBlank()) {
+            Text(
+                "「" + picked + "」不在正式版清单里：会照着这个号去装或登记，号写错了要到下载那一边才会报错。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** 版本按钮最多铺这么多个：再往后就是几年前的版本，横着划三段也划不到。 */
+private const val MAX_VERSION_CHIPS = 24
 
 /**
  * 单个实例卡片：上面是信息，下面是动作，最底下一条内存滑条。

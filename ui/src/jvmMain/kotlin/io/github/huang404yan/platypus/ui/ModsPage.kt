@@ -137,7 +137,7 @@ fun ModsPage(
             else -> ""
         }
         // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
-        val live = pruneMissing(registered, scanned?.versionNames)
+        val live = pruneMissing(registered, scanned?.versionNames, scanned?.root)
         val merged = mergeInstances(live.kept, scanned?.instances.orEmpty(), scanned?.libraryVersions.orEmpty())
         instances = merged
         // 从详情页点过来时把那个实例选上。只在当前选择落空时才用 focus ——

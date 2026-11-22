@@ -8,7 +8,10 @@ import java.awt.Font
 import java.awt.Frame
 import java.awt.Graphics
 import java.awt.Image
+import java.awt.GraphicsEnvironment
 import java.awt.KeyboardFocusManager
+import java.awt.Point
+import java.awt.Toolkit
 import java.awt.MouseInfo
 import java.awt.SystemTray
 import java.awt.TrayIcon
@@ -265,7 +268,7 @@ internal class TrayController(
             menu = popup
             focusBefore = KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
             val holder = ensureInvoker()
-            holder.setLocation(where)
+            holder.setLocation(placeFor(popup, where))
             holder.isVisible = true
             popup.show(holder, 0, 0)
             // 显式把焦点按到锚点上。setVisible 之后焦点不一定马上落到这个 1×1 的
@@ -276,6 +279,32 @@ internal class TrayController(
                 holder.requestFocus()
             }
         }
+    }
+    /**
+     * 菜单该从哪儿长出来。
+     *
+     * 托盘图标贴着任务栏右下角，菜单往右下展开时下半截会钻到任务栏底下（或者直接出屏）。
+     * 2026-11-22 走查 a5 报的就是这个。这里按屏幕**可用区**（扣掉任务栏的 insets）算：
+     * 下面放不下就翻到光标上方，右边放不下就往左挪。
+     *
+     * 尺寸在 show 之前取 `preferredSize` —— JPopupMenu 不显示也能算出来（它只是把
+     * 各项的 preferredSize 累加）。万一取到 0（没装 UI 之类的意外），就按原位置弹，
+     * 宁可回到老行为也不要弹到屏幕外。
+     */
+    internal fun placeFor(popup: JPopupMenu, where: Point): Point {
+        val size = popup.preferredSize
+        if (size.width <= 0 || size.height <= 0) return where
+        val gc = GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration
+        val bounds = gc.bounds
+        val insets = Toolkit.getDefaultToolkit().getScreenInsets(gc)
+        val left = bounds.x + insets.left
+        val top = bounds.y + insets.top
+        val right = bounds.x + bounds.width - insets.right
+        val bottom = bounds.y + bounds.height - insets.bottom
+        // 先按「往下往右」算；越界就翻到光标另一侧，两边都放不下时贴住可用区边缘。
+        val x = if (where.x + size.width <= right) where.x else maxOf(left, right - size.width)
+        val y = if (where.y + size.height <= bottom) where.y else maxOf(top, where.y - size.height)
+        return Point(x, y)
     }
 
     /**

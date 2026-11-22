@@ -138,7 +138,7 @@ internal fun ModsPage() {
                 .getOrNull().orEmpty()
         }
         // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
-        val live = pruneMissing(registered, scanned?.versionNames)
+        val live = pruneMissing(registered, scanned?.versionNames, scanned?.root)
         val found = mergeInstances(live.kept, scanned?.instances.orEmpty(), scanned?.libraryVersions.orEmpty())
         instances = found
         if (found.none { instanceKey(it) == selectedKey }) {

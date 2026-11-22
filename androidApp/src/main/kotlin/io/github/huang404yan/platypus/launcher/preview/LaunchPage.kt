@@ -218,7 +218,7 @@ internal fun LaunchPage() {
                 }.getOrNull().orEmpty()
                 val scan = InstanceScanner.scan(dir)
                 // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
-                val live = pruneMissing(registered, scan.versionNames)
+                val live = pruneMissing(registered, scan.versionNames, scan.root)
                 mergeInstances(live.kept, scan.instances, scan.libraryVersions)
             }
             instances = list

@@ -540,7 +540,7 @@ private fun InstancePage() {
                 // 点进去是一页空白、点启动要等几秒才报「目录不存在」。
                 // 只摘展示、不写盘 —— 盘可能只是暂时不在（移动硬盘没插、U 盘没挂上），
                 // 真把登记删了，插回来的人要重新配一遍内存与 Java。
-                val pruned = pruneMissing(merged, scanned.versionNames)
+                val pruned = pruneMissing(merged, scanned.versionNames, scanned.root)
                 scanned.copy(
                     instances = pruned.kept,
                     warnings = scanned.warnings + listOfNotNull(missingNotice(pruned.missing)),

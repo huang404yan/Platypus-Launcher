@@ -258,12 +258,9 @@ fun App(
         }
 
         // 键盘入口：Ctrl+1..5 去五个一级页，Esc 退出副页面。
-        // 副页面盖着时不收数字键 —— 用户正对着「版本设置」做改动，底下的页面被换掉
-        // 只会让人以为点错了。
-        KeyboardShortcutHook(
-            overlayOpen = overlay != null,
-            enabled = overlay == null,
-        ) { intent ->
+        // 副页面盖着时只是不收数字键（判断在 intentFor 里），整条分发器不能停——
+        // 一停连 Esc 都进不来，副页面就彻底关不掉了（2026-11-22 走查 a6 / e5）。
+        KeyboardShortcutHook(overlayOpen = overlay != null) { intent ->
             when (intent) {
                 is LauncherIntent.GoPage -> goToPage(intent.page)
                 LauncherIntent.CloseTop -> closeOverlay()

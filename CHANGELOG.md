@@ -19,6 +19,7 @@ GitHub Release 的说明也从这里取对应小节。
 
 | 版本 | 日期 | 一句话 |
 |---|---|---|
+| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记 |
 | 0.8.0-preview.25 | 2026-11-22 | 托盘开关挪进设置且默认关着；右键菜单改用 Swing 弹、中文不再是方块；托盘图标换成透明底小图、单击就能打开启动器；收起时那条提示改成自绘卡片，不再走会划出白条的系统通知；引导窗只能点按钮关，点空白不再算跳过；绿色版冷启动录了一份 AOT 缓存 |
 | 0.8.0-preview.24 | 2026-11-22 | 按用户试用后提的 17 条问题回修（两批十二条）：成年鸭嘴兽图标、下载源默认镜像、默认内存按物理内存自动算、正式版不再让人填微软 ID、下载进度挪到显眼处、选择框放大；Forge 全量版本可选、加载器安装有进度、装加载器不再多出一个原版实例、版本设置里能删实例、隔离有了全局默认、语言能写进 `options.txt`；安卓能叠 Fabric/Quilt、文件权限与账号授权回来都立即生效、单个大文件拆四段并发下、版本设置里能按清单查完整性并只补坏掉的几个文件、安卓实例详情也能查完整性并删实例；安卓端补上存档管理（世界列表、备份、还原、导入 zip、自动备份策略）、图形后端自下载与首次打开引导页；界面分完整与简洁两档、统一动效、四类内容统一行骨架、便携模式、诊断包导出；导入同版本同加载器的整合包不再覆盖而是新建一条；版本口径统一为正式版 / 孵化版，两端关于页能跳发布页；版本号从 `1.0.0` 退回孵化线；多开时顶栏报「几个在跑」、点叉收进托盘、任务完成主动提示、Ctrl+1..5 切页、实例能钉在最前、百宝箱清日志与看谁占着盘；Java 该装哪版直接给结论、下载源能测一下哪条快；安卓端补齐同一套动效、浮卡提示、收藏星与实例搜索，资源管理器里手动删掉的实例目录不再留一条点不动的死条目；实例能自己分组并整段收起，装了一堆版本之后终于能按「1.20 联机」「Mod 战斗」这样摆 |
 | ~~[`1.0.0`](#1002026-11-16已作废)~~ | 已作废 | 原本要当第一个正式版（preview.20 的全部内容进正式线、安卓包名去掉 `.preview`、空壳回归可选开关），用户试用后判定问题不少、不算正式版；代码已退回 `0.8.0-preview.21`，正式线从修好之后重新开始 |
@@ -39,6 +40,58 @@ GitHub Release 的说明也从这里取对应小节。
 | [`0.8.0-preview.6`](#080-preview62026-11-14) | 2026-11-14 | 切页不再打断长任务、联机页能「点一下就进」 |
 
 > 更早的 `0.8.0-preview.1`–`5` 是仓库公开前的内部迭代，说明留在对应 tag 的 Release 里，没有并进这份记录。
+
+## 0.8.0-preview.26（未发布）
+
+> 这一批是 `preview.25` 发出去之后按手动走查的结果逐条回修的第一轮（清单在 `docs/64-shouce-zouchai-qingdan.md`，
+> 用户把 34 条逐条标了 n / e 并写了自己的感受）。改的全是「明明能点、用起来别扭」的地方，
+> 没有新增功能面。**还没发**，攒够再一起出包。
+
+### 修了什么
+
+- **副页面按 Esc 关不掉**（`ui/Shortcuts.kt`、`ui/App.kt`，用户走查原话「版本选择按 esc 无效」）。Esc 的判定一直写在 `intentFor` 里，
+  但调用方 `KeyboardShortcutHook` 同时收到了两个互斥的参数：`overlayOpen = overlay != null` 与 `enabled = overlay == null`。
+  副页面一开，`enabled` 就是 false，分发器在 `if (!enabled) return false` 那一行就把整个按键放走了 —— 连 Esc 都进不到 `intentFor`。
+  当初把 `enabled` 设成 `overlay == null` 是为了「副页面开着时别让 Ctrl+1..5 把下面的页换掉」，可那件事本来就该由 `intentFor` 自己判。
+  现在删掉 `enabled` 这个参数，改成在 `intentFor` 里 `if (overlayOpen) return null`（位置在 Esc 那一支之后），翻页键还是不认、Esc 照吞。
+  `ShortcutsTest` 补了一例 `digitsAreIgnoredWhileAnOverlayIsOpen`：副页面开着时 `Ctrl+1` / `Ctrl+4` 都是 null，而 Esc 仍是 `CloseTop`。
+- **下载完成的「留 5 秒」是页面自己计时，切走再切回来从头数**（`ui/DownloadsPage.kt`、`ui/InstallRunners.kt`，用户走查原话「下载页还有一个下载完成后不是留5秒消失吗，似乎切页面就不计时了还是显示」）。
+  那 5 秒原来是一个 `remember(phase) { mutableStateOf(false) }` 加一条 `LaunchedEffect(phase) { delay(COMPLETION_HOLD_MS); settled = true }`：
+  `remember` 活在下载页里，切到别的页再切回来页面重新进组合树，计时器连值带协程一起丢了，于是又从头数满 5 秒 —— 用户看到的就是「切了页它还在」。
+  现在把「装完那一刻」记进进程级的 `OneClickState.finishedAtMillis`（`OneClickRunner.start` 的成功分支写一次 `System.currentTimeMillis()`），
+  页面只负责算「还剩多久」：新增 `internal fun holdRemainMs(finishedAtMillis: Long): Long`，已经等够就返回 0、页面直接按「收起来了」渲染，
+  `LaunchedEffect` 里 `delay(holdLeft)`。这样切页回来接着数剩下的，不会重来。`finishedAtMillis` 为 0（老状态、测试里手搭的）时按「刚装完」返回完整 5000 ms，行为与改动前一致。
+  另补 `ui/src/jvmTest/.../CountdownHoldTest.kt` 五例：没记时刻给满额、刚完成几乎满额、等过头是 0、过半剩一半、时刻在未来不超上限。
+- **登记在别的游戏目录里的实例会凭空消失**（`core/instance/VersionNames.kt` 的 `pruneMissing`，用户走查原话「其他目录的登记会不显示在主页」）。
+  这个函数负责「登记过、但磁盘上已经没了」的清理：拿这次扫描得到的 `versions/` 名单，把不在名单里的登记条目摘掉。
+  问题在于它默认「这次扫的那个目录就是全部」—— 用户把 A 目录的实例登记进来、之后扫的是 B 目录，A 那几条一条都不在 B 的名单里，于是被当成已删除一起摘掉。
+  现在多一个 `currentRoot: File?` 参数：**只有登记目录就在这次扫的根底下时**才用名单判活；不在根底下的一律改成直接看那个目录还在不在（`File(directory).isDirectory`）。
+  归一化收在 `comparable()` 里（`absoluteFile.toPath().normalize()` 之后统一小写、反斜杠转斜杠、去掉尾斜杠），只拼字符串不碰盘 —— 网络盘、拔掉的移动硬盘上也不会因为 `exists()` 慢而卡住界面。
+  十处调用点全部补上第三个参数（桌面 `ui/LaunchPage.kt`、`ModsPage.kt`、`PacksPage.kt`、`ToolboxPage.kt`、`InstancePage.kt`，安卓 `MainActivity.kt` 与 `JavaPage.kt`、`LaunchPage.kt`、`ModsPage.kt`、`PacksPage.kt`、`ToolboxPage.kt`），`VersionNamesTest` 补了对应两例。
+- **托盘菜单贴着屏幕底边弹出时会被任务栏盖住**（`app-desktop/.../desktop/Tray.kt` 的 `placeFor`，用户走查原话「在最下面时右键可能导致win任务栏遮挡应根据位置调整出现上方还是下方」）。
+  原来 `showMenu()` 直接 `holder.setLocation(MouseInfo.getPointerInfo().location)`，弹出位置就是光标位置、不做任何边界判断，托盘图标本来就在任务栏里，菜单自然往下长、下半截落在任务栏后面。
+  新增 `internal fun placeFor(popup: JPopupMenu, where: Point): Point`：用主屏的 `bounds` 减去 `getScreenInsets` 得到可用区，放得下就不动，放不下就往上翻（`maxOf(top, where.y - size.height)`）、右边界同理（`maxOf(left, right - size.width)`）。
+  菜单尺寸取 `popup.preferredSize`，为 0（还没布局过）时原样返回，不至于把菜单挪到奇怪的地方。`TraySmoke` 补两条断言：贴右下角时翻转后不越界（实测 `Point[x=1361,y=905]`、菜单 79×51、屏幕 1440×960），屏幕中间的点原样不动。
+- **下载页那条来回跑的进度条不受「少动一点」管**（`ui/DownloadsPage.kt` 的 `IndeterminateBar`，用户走查原话「部分关闭下载页视乎不受控制还是有些动画效果」）。
+  下载页上大部分动效都走了 `motionMillis`，唯独这条「总进度未知」的循环条是 `rememberInfiniteTransition` + `tween(1200ms)` 写死的，
+  设置里关掉动效、或者用简洁档（那一档本身就是「把动效关掉换性能」）之后它照跑。现在读 `LocalReduceMotion`：关掉时不跑动画，只画一条停在中间的高光——仍然表示「这个阶段总进度未知」，但不再动。
+
+### 多了什么
+
+- **新建实例先挑版本，不用手敲版本号**（`ui/InstancePage.kt` 新增 `VersionPicker`，用户走查原话「版本管理里面新建实例应是直接下载当前是填版本名还有版本号不是很好用」）。
+  原来那张卡只有两个输入框：版本号、实例名。想装「最新正式版」得自己记住 `1.21.4` 这种号再敲进去。现在打开卡片时拉一次官方版本清单（拉不到会自动退镜像），
+  把正式版铺成一排可点的 `FilterChip`（新的在前、最多 24 个、横着划），点一下就填进版本号那一格。手填那一格留着 —— 加载器版本、快照、更老的版本清单里不一定有。
+  挑了一个清单里没有的号时会明说「「X」不在正式版清单里：会照着这个号去装，号写错了要到下载那一边才会报错」，不至于让人以为填进去就一定装得上。清单没读下来时也只是提示一句，手填照用。
+- **扫出一整份 `.minecraft` 之后可以一次全部登记**（`ui/InstancePage.kt` 新增 `registerAll`）。之前每条卡片上挂一个「登记成实例」，装了几十个版本就得点几十次。
+  现在列表上方多一个「全部登记（N 个）」按钮，只收眼前这批（搜索词生效时按钮文案变成「把搜到的全登记」）、已经登记过的不动、正在被筛掉的也不动。
+  挑 Java 只探测一次再按主版本匹配，不是每条都跑一遍 `detect()` —— 那个要读盘列目录，几十条叠起来会让点一下卡好几秒。
+
+### 校验
+
+- 2026-11-22 这一批（Esc、5 秒计时、跨目录实例、托盘菜单翻转、无限动画、版本选择器、全部登记）实跑：
+  `:core:test :ui:jvmTest :app-desktop:compileTestKotlin :app-desktop:traySmoke` → `BUILD SUCCESSFUL in 16s`、0 条 `e: `；
+  全量单测 **120 个类 1402 个用例，0 失败 0 错误**（core 105 类 1287 例 + ui 15 类 115 例；上一版是 119 类 1392 例，这一批多 8 例：`CountdownHoldTest` 5 例、`ShortcutsTest` 1 例、`VersionNamesTest` 2 例）。
+- `:app-desktop:traySmoke` → **36 条断言全 PASS / 0 FAIL**（上一版 34 条，新增的两条是托盘菜单翻转）。
 
 ## 0.8.0-preview.25（2026-11-22）
 

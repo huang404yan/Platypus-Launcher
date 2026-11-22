@@ -26,6 +26,8 @@ internal sealed interface LauncherIntent {
  *    下拉框、对话框都要用 Esc 关自己，抢了会让那些地方关不掉。
  * 2. 组合键一律要求不带 Shift / Alt。Ctrl+Shift+1 在别的软件里往往是别的事，
  *    而我们也确实没有那个功能；放宽匹配只会把按键从别人手里抢过来。
+ * 3. 副页面盖着时不认翻页键，但 Esc 照吞 —— 这一条靠本函数自己判断，
+ *    不靠调用方把整条分发器停掉（那样 Esc 会跟着一起失效）。
  *
  * 为什么用 AWT 的 KeyEvent 常量而不是 Compose 的 Key：这里的入口是 AWT 的
  * 键盘分发器（见 KeyboardShortcutHook），拿到的就是 AWT 事件；换算一遍反而多一层
@@ -43,6 +45,9 @@ internal fun intentFor(
         val clean = !ctrlDown && !shiftDown && !altDown
         return if (clean && overlayOpen) LauncherIntent.CloseTop else null
     }
+    // 副页面盖着时不认翻页键：用户正对着「版本设置」做改动，底下的页面被换掉只会让人以为点错了。
+    // 注意这里不能靠把整条分发器停掉来实现——那样 Esc 也跟着一起没了（2026-11-22 走查 a6 / e5 报的就是这个）。
+    if (overlayOpen) return null
     if (!ctrlDown || shiftDown || altDown) return null
     // 数字键 1..5 正对着顶栏那五项的顺序。
     val page = when (keyCode) {

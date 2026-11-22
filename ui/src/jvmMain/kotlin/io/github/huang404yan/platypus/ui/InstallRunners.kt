@@ -79,6 +79,15 @@ internal data class OneClickState(
     val elapsedMs: Long = 0L,
     /** 给用户看的一句话：成功摘要、失败原因、取消说明，或输入校验提示。 */
     val message: String = "",
+    /**
+     * 这次装完的时刻（毫秒），0 表示还没装完。
+     *
+     * 为什么要放在进程级状态里：下载页“装完先停 5 秒再收成一行”的那 5 秒
+     * 原本记在页面的 remember 里，切到别的页再切回来，页面重新进组合树、
+     * 计时就从头来一遍，满进度条反复出现（用户实测反馈）。记下时刻，
+     * 剩下的秒数就只跟真实时间走，不跟页面来回。
+     */
+    val finishedAtMillis: Long = 0L,
 )
 
 internal object OneClickRunner {
@@ -140,6 +149,7 @@ internal object OneClickRunner {
                         stepStates = it.stepStates.mapValues { StepState.Succeeded },
                         progress = null,
                         elapsedMs = elapsed,
+                        finishedAtMillis = System.currentTimeMillis(),
                         message = describeOutcome(outcome),
                     )
                 }

@@ -51,16 +51,55 @@ data class PruneResult(
  * 而一旦把登记删掉，插回来的人就得重新配一遍内存与 Java。
  *
  * @param names 扫描时顺手列出的 `versions/` 名单；null 时原样返回（判据见 [VersionNames]）
+ * @param currentRoot 这次 `names` 是扫哪个游戏目录得来的。**只有落在这个目录下的实例才用名单判**；
+ *   登记在别的游戏目录（用户在「版本选择」里换过目录、或者以前登记过另一份 .minecraft）的实例
+ *   改用它自己那条目录 `isDirectory` 判 —— 否则换个目录扫一遍，别处的实例会被当成「没了的」
+ *   整批藏起来（2026-11-22 用户报的就是这个：登记到其他目录的实例不显示在主页）。
+ *   给 null 表示调用方不知道根目录，退回老行为（全部按名单判）。
  */
-fun pruneMissing(instances: List<Instance>, names: VersionNames?): PruneResult {
+fun pruneMissing(
+    instances: List<Instance>,
+    names: VersionNames?,
+    currentRoot: File? = null,
+): PruneResult {
     if (names == null) return PruneResult(instances, emptyList())
     val kept = ArrayList<Instance>(instances.size)
     val missing = mutableListOf<Instance>()
     instances.forEach { instance ->
-        if (names.contains(versionDirName(instance.directory))) kept += instance else missing += instance
+        val alive = if (currentRoot != null && !isUnder(instance.directory, currentRoot)) {
+            // 别处的实例：那条目录可能在任何位置，只能自己看一眼。这类实例通常只有几条
+            // （同一份登记表里绝大多数来自当前目录），多几次系统调用换「不误藏」是划算的。
+            File(instance.directory.trim().trim('"')).isDirectory
+        } else {
+            names.contains(versionDirName(instance.directory))
+        }
+        if (alive) kept += instance else missing += instance
     }
     return PruneResult(kept, missing)
 }
+
+/**
+ * [directory] 这条路径是不是落在 [root] 之下。
+ *
+ * 只做字面前缀比较、且两边都先 `normalize()`：这里要回答的是「这条登记是不是从这次扫的那个
+ * 目录里来的」，不是「这个文件真在哪儿」。所以不调 `canonicalPath`（会真去碰盘，网络盘上还慢），
+ * 也不解析符号链接。大小写一律按小写比 —— Windows 与 macOS 的路径本来就不分。
+ */
+internal fun isUnder(directory: String, root: File): Boolean {
+    val dir = comparable(directory)
+    val base = comparable(root.absolutePath)
+    if (dir.isEmpty() || base.isEmpty()) return false
+    return dir == base || dir.startsWith("$base/")
+}
+
+/**
+ * 比较用的路径形态：补成绝对路径、抹掉 `..` 与多余的斜杠、反斜杠统一成正斜杠、转小写。
+ *
+ * 只拼字符串、不碰盘（`File.absoluteFile` 不会做存在性检查），所以对拔掉的移动硬盘也成立。
+ */
+private fun comparable(path: String): String =
+    File(path.trim().trim('"')).absoluteFile.toPath().normalize()
+        .toString().replace('\\', '/').trimEnd('/').lowercase()
 
 /**
  * 从 [Instance.directory] 取出 `versions/` 之下那一层的名字。

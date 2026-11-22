@@ -105,7 +105,20 @@ fun main() {
         check("菜单项左侧缩进已压掉", leftover in 0..30, "leftover=" + leftover + " itemW=" + first.preferredSize.width + " textW=" + textWidth)
     }
 
-    // ⑤ 提示卡的折行：中文没有空格可断，必须按像素宽度逐字断，
+    // ⑤ 菜单弹在屏幕右下角时得自己翻到光标左上方，
+    //    不能钻到任务栏底下。托盘图标就贴着右下角，这是常态。
+    val edgeMenu = controller.buildMenu()
+    val screen = java.awt.Toolkit.getDefaultToolkit().screenSize
+    val flipped = controller.placeFor(edgeMenu, java.awt.Point(screen.width - 4, screen.height - 4))
+    check(
+        "菜单在屏幕底边也不越界",
+        flipped.y + edgeMenu.preferredSize.height <= screen.height && flipped.x + edgeMenu.preferredSize.width <= screen.width,
+        "pos=" + flipped + " size=" + edgeMenu.preferredSize + " screen=" + screen,
+    )
+    val roomy = controller.placeFor(edgeMenu, java.awt.Point(200, 120))
+    check("宽绰的地方就按光标原位置弹", roomy == java.awt.Point(200, 120), roomy.toString())
+
+    // ⑥ 提示卡的折行：中文没有空格可断，必须按像素宽度逐字断，
     //    而且最多两行、放不下的补省略号 —— 否则长正文会顶出卡片右边。
     val probe = javax.swing.JPanel()
     val bodyMetrics = probe.getFontMetrics(ToastCard.BODY_FONT)
@@ -136,10 +149,10 @@ fun main() {
         exitProcess(2)
     }
 
-    // ⑤ 没装之前：installed 必须是 false。调用方靠它决定「× 是退出还是收起」。
+    // ⑦ 没装之前：installed 必须是 false。调用方靠它决定「× 是退出还是收起」。
     check("没装之前 installed=false", !controller.installed)
 
-    // ⑥ 用发行时那张透明底 png 装上（这才是线上走的那条路）。
+    // ⑧ 用发行时那张透明底 png 装上（这才是线上走的那条路）。
     val png: ByteArray? = TrayController::class.java.getResourceAsStream("/icon/tray-baby.png")
         ?.use { it.readBytes() }
     if (png == null) {
@@ -150,20 +163,20 @@ fun main() {
     check("装上托盘图标", controller.install(png, "鸭嘴兽启动器"), "png=" + png.size + "B")
     check("装上之后 installed=true", controller.installed)
 
-    // ⑦ 再装一次不该重复添加（install 幂等，否则会剩两个图标格子）。
+    // ⑨ 再装一次不该重复添加（install 幂等，否则会剩两个图标格子）。
     check("重复 install 仍然成功", controller.install(png, "鸭嘴兽启动器"))
     check("重复 install 之后 installed 仍为 true", controller.installed)
 
-    // ⑧ 开关关掉那条路：dispose 之后 installed 必须回到 false。
+    // ⑩ 开关关掉那条路：dispose 之后 installed 必须回到 false。
     //    这是「关了就是彻底关闭」的判据 —— 图标摘不掉，× 就还会被收起来。
     controller.dispose()
     check("dispose 之后 installed=false", !controller.installed)
 
-    // ⑨ 再打开能装回来（开关来回拨两次不能坏）。
+    // ⑪ 再打开能装回来（开关来回拨两次不能坏）。
     check("关掉之后能重新装上", controller.install(png, "鸭嘴兽启动器"))
     check("重新装上之后 installed=true", controller.installed)
 
-    // ⑩ 真弹一次菜单：能弹出来、Esc 能收。
+    // ⑫ 真弹一次菜单：能弹出来、Esc 能收。
     //    这两条在旧版（1×1 JWindow 当锚点）是不成立的 —— Esc 与点别处都关不掉，
     //    只有点中菜单项才收（2026-11-22 Robot 实测 escClosed=false）。换成有主的
     //    JDialog 当锚点后才成立，所以必须钉住，别让谁把它改回去。
@@ -190,7 +203,7 @@ fun main() {
         }
     }
 
-    // ⑪ 提示卡必须真弹得出来、尺寸正常、能自己收掉。
+    // ⑬ 提示卡必须真弹得出来、尺寸正常、能自己收掉。
     //    这条替代的是原来的 TrayIcon.displayMessage：系统通知在 150% 缩放下会把图标
     //    切出白缝（JDK 的 1bpp 掩码不按行对齐），停留时长也不归我们管。
     if (java.awt.GraphicsEnvironment.isHeadless()) {
@@ -213,7 +226,7 @@ fun main() {
         }
     }
 
-    // ⑫ 提示卡与镜像不该在没图标时炸：dispose 之后这两条要静默返回。
+    // ⑭ 提示卡与镜像不该在没图标时炸：dispose 之后这两条要静默返回。
     controller.dispose()
     controller.hintHidden(1)
     controller.mirror("标题", "正文")

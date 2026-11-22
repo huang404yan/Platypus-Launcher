@@ -298,7 +298,7 @@ fun LaunchPage(
         val savedList = saved.await()
         scanned = scannedResult
         // 登记的实例可能早就在资源管理器里被删了：只摘展示、不写盘（理由见 pruneMissing）。
-        val live = pruneMissing(savedList, scannedResult?.versionNames)
+        val live = pruneMissing(savedList, scannedResult?.versionNames, scannedResult?.root)
         registered = live.kept
         val merged = mergeInstances(
             live.kept,

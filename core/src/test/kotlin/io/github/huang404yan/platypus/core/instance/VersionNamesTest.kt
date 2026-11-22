@@ -139,6 +139,64 @@ class VersionNamesTest {
     }
 
     @Test
+    fun instancesFromAnotherRootAreJudgedByTheirOwnDirectory() {
+        // 2026-11-22 用户报的：登记到其他目录的实例不显示在主页。
+        // 起因是判活只认「这次扫的那个 versions/ 名单」，别处登记的实例当然不在名单里，
+        // 于是整条被当成「目录没了」藏起来。别处的实例要用它自己那条目录判断。
+        val here = kotlin.io.path.createTempDirectory("root-here").toFile()
+        val elsewhere = kotlin.io.path.createTempDirectory("root-elsewhere").toFile()
+        try {
+            File(File(here, "versions"), "1.20.1").mkdirs()
+            val otherVersion = File(File(elsewhere, "versions"), "1.20.1-fabric")
+            otherVersion.mkdirs()
+            val list = listOf(
+                instance("1.20.1", File(File(here, "versions"), "1.20.1").absolutePath),
+                instance("1.20.1-fabric", otherVersion.absolutePath),
+            )
+            val result = pruneMissing(list, VersionNames.of(listOf(File(File(here, "versions"), "1.20.1"))), here)
+            assertEquals(listOf("1.20.1", "1.20.1-fabric"), result.kept.map { it.id })
+            assertTrue(result.missing.isEmpty())
+        } finally {
+            here.deleteRecursively()
+            elsewhere.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun instancesFromAnotherRootAreStillPrunedWhenTheirDirectoryIsGone() {
+        // 别处的实例也不是永远留着：它自己那条目录真没了，照样摘掉。
+        val here = kotlin.io.path.createTempDirectory("root-here").toFile()
+        try {
+            File(File(here, "versions"), "1.20.1").mkdirs()
+            val gone = instance("1.20.1-forge", File(here, "no-such-place/1.20.1-forge").absolutePath)
+            val result = pruneMissing(listOf(gone), VersionNames.of(listOf(File(File(here, "versions"), "1.20.1"))), here)
+            assertTrue(result.kept.isEmpty())
+            assertEquals(1, result.missing.size)
+        } finally {
+            here.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun nullRootFallsBackToTheNameListForEveryEntry() {
+        // 调用方不知道扫的是哪个目录时（老路径、构造出来的 ScanResult），行为必须与加这个参数之前一样，
+        // 不能因为多了一个参数就把判据放宽成 File.exists()。
+        val list = listOf(instance("1.20.1", "/nowhere/versions/1.20.1"))
+        val result = pruneMissing(list, names("1.20.1"), null)
+        assertEquals(1, result.kept.size)
+    }
+
+    @Test
+    fun isUnderComparesWholeSegmentsNotPrefixes() {
+        // "/games/minecraft2" 不在 "/games/minecraft" 下面 —— 光比字符串前缀会误判。
+        val root = File("/games/minecraft")
+        assertTrue(isUnder("/games/minecraft/versions/1.20.1", root))
+        assertTrue(isUnder("\"D:\\games\\minecraft\\versions\\1.20.1\"", File("D:/games/minecraft")))
+        assertTrue(!isUnder("/games/minecraft2/versions/1.20.1", root))
+        assertTrue(!isUnder("", root))
+    }
+
+    @Test
     fun scanCarriesTheVersionNamesItAlreadyListed() {
         val dir = kotlin.io.path.createTempDirectory("vn").toFile()
         try {

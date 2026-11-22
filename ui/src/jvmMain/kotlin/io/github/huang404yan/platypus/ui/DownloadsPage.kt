@@ -87,6 +87,18 @@ import java.io.File
 private const val COMPLETION_HOLD_MS = 5000L
 
 /**
+ * 满了之后还剩多少毫秒要等，已经等够就是 0。
+ *
+ * [finishedAtMillis] 为 0 表示状态里没记时刻（老路径或测试里手搭的它），
+ * 就当作“刚刚才装完”从头等一个完整时长，行为与改动前一致。
+ */
+internal fun holdRemainMs(finishedAtMillis: Long): Long {
+    if (finishedAtMillis <= 0L) return COMPLETION_HOLD_MS
+    val already = (System.currentTimeMillis() - finishedAtMillis).coerceAtLeast(0L)
+    return (COMPLETION_HOLD_MS - already).coerceAtLeast(0L)
+}
+
+/**
  * 下载中「多久没收到数据」才值得在界面上点出来。
  *
  * 定成 10 秒：镜像时不时会卡三五秒再吐一批（尤其国内镜像对小文件），
@@ -710,6 +722,7 @@ fun DownloadsPage(
             speedBytesPerSecond = speedBytesPerSecond,
             elapsedMs = elapsedMs,
             message = message,
+            finishedAtMillis = install.finishedAtMillis,
             onStart = onInstalled,
         )
 
@@ -983,6 +996,7 @@ private fun InstallStatusBanner(
     speedBytesPerSecond: Long,
     elapsedMs: Long,
     message: String = "",
+    finishedAtMillis: Long = 0L,
     onStart: (Instance) -> Unit = {},
 ) {
     if (phase is InstallPhase.Idle) return
@@ -990,10 +1004,15 @@ private fun InstallStatusBanner(
     // 装完的那一屏分两段：先是进度条走满 100%（连同目录、Java、去启动一起给出来），
     // 停够 5 秒再把进度条收掉，卡片留成一行摘要。
     // 一直停在画面上会让人以为还在装；直接消失又等于「完成」这件事没有证据。
-    var settled by remember(phase) { mutableStateOf(false) }
+    //
+    // 这 5 秒的起点记在进程级的 OneClickState 里，不是这个页面的 remember：
+    // 切到别的页再切回来，页面重新进组合树，按页面自己计时会从头再数 5 秒。
+    // 客户端反馈就是这个：“下载完成后不是留 5 秒消失吗，似乎切页面就不计时了还是显示”。
+    val holdLeft = if (finished == null) 0L else holdRemainMs(finishedAtMillis)
+    var settled by remember(phase) { mutableStateOf(finished != null && holdLeft <= 0L) }
     LaunchedEffect(phase) {
-        if (finished == null) return@LaunchedEffect
-        delay(COMPLETION_HOLD_MS)
+        if (finished == null || holdLeft <= 0L) return@LaunchedEffect
+        delay(holdLeft)
         settled = true
     }
 
@@ -1224,16 +1243,26 @@ private fun formatProgressDetail(step: StepProgress): String = when (step.step) 
  */
 @Composable
 private fun IndeterminateBar() {
-    val transition = rememberInfiniteTransition(label = "indeterminate")
-    val position by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "indeterminatePosition",
-    )
+    // 「少动一点」时这条不许再跑：它是个无限循环动画，是下载页上最扎眼的动效。
+    // 之前只把 AnimatedVisibility 与 animateContentSize 接进了开关，漏了这一条，
+    // 于是档位关掉后它还在来回跑（2026-11-22 走查 e4）。
+    // 关掉时不画「在跑」，只画一条停在中间的高光：仍然表示「这个阶段总进度未知」。
+    val reduce = LocalReduceMotion.current
+    val position = if (reduce) {
+        0.5f
+    } else {
+        val transition = rememberInfiniteTransition(label = "indeterminate")
+        val animated by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1200, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "indeterminatePosition",
+        )
+        animated
+    }
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
