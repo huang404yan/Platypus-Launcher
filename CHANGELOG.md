@@ -75,7 +75,6 @@ GitHub Release 的说明也从这里取对应小节。
 - **下载页那条来回跑的进度条不受「少动一点」管**（`ui/DownloadsPage.kt` 的 `IndeterminateBar`，用户走查原话「部分关闭下载页视乎不受控制还是有些动画效果」）。
   下载页上大部分动效都走了 `motionMillis`，唯独这条「总进度未知」的循环条是 `rememberInfiniteTransition` + `tween(1200ms)` 写死的，
   设置里关掉动效、或者用简洁档（那一档本身就是「把动效关掉换性能」）之后它照跑。现在读 `LocalReduceMotion`：关掉时不跑动画，只画一条停在中间的高光——仍然表示「这个阶段总进度未知」，但不再动。
-
 - **勾了「少动一点」之后动画其实还在跑**（`ui/Motion.kt` 与安卓 `launcher/preview/Motion.kt`，用户原话「动画效果还是没减少，干脆取消更进一步减少性能消耗」，随后补一句口径「不是全面取消动画是勾选了减少动画才完全去除动画来达到释放性能」）。
   原来这一档的语义是「把时长压到 1ms」：`motionMillis` 返回 1，各处的 `animateColorAsState` / `Crossfade` / `AnimatedVisibility` 照建不误。
   看着是瞬间到位，可每一帧仍在插值、仍在重组，该省的 CPU 一点没省 —— 用户勾了之后觉得「跟没勾一样」，就是这么来的。
@@ -102,6 +101,8 @@ GitHub Release 的说明也从这里取对应小节。
   全量单测 **121 个类 1407 个用例，0 失败 0 错误**（core 105 类 1287 例 + ui 16 类 120 例；上一版是 119 类 1392 例，这一批多 13 例：`CountdownHoldTest` 5 例、`ShortcutsTest` 1 例、`VersionNamesTest` 2 例、`MotionTest` 5 例）。
 - 「少动一点」这五条新断言（`MotionTest`）量的不是「快不快」，是**有没有建动画**：在 `ImageComposeScene` 里把开关关掉、把目标值从 0 推到 1，只推进一帧，读到的必须已经是 1；不关的时候三帧后仍在 0 与 1 之间、十二帧后才到位。另一对断言钉的是「藏起来的层根本不该被组合」（关掉时组合次数为 0），对照那条则把 `visible` 翻成 true，两种模式都必须组出内容 —— 免得前一条是因为写坏了才恒为 0。
 - `:app-desktop:traySmoke` → **36 条断言全 PASS / 0 FAIL**（上一版 34 条，新增的两条是托盘菜单翻转）。
+- **绿色版本地包**（`dist/Platypus-Launcher-0.8.0-preview.25-win-x64-full-local-1122c.zip`，84,531,257 B，sha256 `06e1b0db76dbcfd1af036b481c95f8f8067e58788e7707cf4b354bd46167a585`）：231 条目、`testzip` 无事；包内 `BuildInfo` 的 `SHELL` = `false`（完整版，地址全在包里），`app/resources/app.aot` 58,392,576 B，解压真跑 1.19 / 0.98 / 0.96 秒出窗口、标题 `鸭嘴兽·孵化版 0.8.0-preview.25`。
+- **同一份包换个解压方式就退回两秒多**：资源管理器解压会把 56 个 jar 的修改时间换成当下，AOT 缓存只认「名字 + 大小 + mtime」，于是报 `shared class paths mismatch` 退回常规启动 —— 实测同一份包用资源管理器解 2535 / 2241 / 2278 ms，用 `tar -x -f`（保留时间戳）解 1194 / 980 / 957 ms。这条已写进 `docs/64` 的「怎么用」里。
 
 ## 0.8.0-preview.25（2026-11-22）
 
