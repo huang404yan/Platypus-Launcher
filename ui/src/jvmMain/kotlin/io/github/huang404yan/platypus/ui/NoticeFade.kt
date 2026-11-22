@@ -1,6 +1,5 @@
 package io.github.huang404yan.platypus.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,7 +27,8 @@ import androidx.compose.runtime.setValue
 internal fun NoticeFade(notice: String, content: @Composable (String) -> Unit) {
     var last by remember { mutableStateOf(notice) }
     LaunchedEffect(notice) { if (notice.isNotBlank()) last = notice }
-    AnimatedVisibility(
+    // MotionFade 在勾了「少动一点」时整层不建：提示直接出现、直接消失。
+    MotionFade(
         visible = notice.isNotBlank(),
         enter = fadeIn(tween(motionMillis(Motion.BASE))),
         exit = fadeOut(tween(motionMillis(Motion.FAST))),

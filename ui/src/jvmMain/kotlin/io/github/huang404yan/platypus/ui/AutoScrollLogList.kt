@@ -1,6 +1,5 @@
 package io.github.huang404yan.platypus.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
@@ -103,7 +102,7 @@ internal fun AutoScrollLogList(
             verticalArrangement = verticalArrangement,
             content = content,
         )
-        AnimatedVisibility(
+        MotionFade(
             visible = !following,
             enter = fadeIn(motionTween(Motion.FAST)),
             exit = fadeOut(motionTween(Motion.FAST)),

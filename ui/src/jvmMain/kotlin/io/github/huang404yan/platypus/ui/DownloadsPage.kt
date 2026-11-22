@@ -1,6 +1,5 @@
 package io.github.huang404yan.platypus.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -941,7 +940,7 @@ fun DownloadsPage(
         // 退出动画那几帧 failureText 已经是 null，字还得留着，所以自己记一份上一次的原文。
         var lastFailure by remember { mutableStateOf("") }
         LaunchedEffect(failureText) { if (failureText != null) lastFailure = failureText }
-        AnimatedVisibility(
+        MotionFade(
             visible = failureText != null,
             enter = fadeIn(tween(motionMillis(Motion.BASE))),
             exit = fadeOut(tween(motionMillis(Motion.FAST))),
@@ -1081,6 +1080,11 @@ private fun InstallStatusBanner(
         null
     }
     val doneBar = finished != null && !settled
+    // 勾了「少动一点」就不挂 animateContentSize：它按尺寸逐帧跑，卡片高度每变一次
+    // 都要重组一整段。前面 IndeterminateBar 用的也是同一个判断。
+    val cardResize = if (LocalReduceMotion.current) Modifier else {
+        Modifier.animateContentSize(tween(motionMillis(Motion.SLOW)))
+    }
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -1094,7 +1098,7 @@ private fun InstallStatusBanner(
         Column(
             Modifier
                 .fillMaxWidth()
-                .animateContentSize(tween(motionMillis(Motion.SLOW)))
+                .then(cardResize)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {

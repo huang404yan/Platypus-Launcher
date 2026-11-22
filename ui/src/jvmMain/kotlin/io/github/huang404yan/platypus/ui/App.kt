@@ -1,9 +1,8 @@
 package io.github.huang404yan.platypus.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -168,8 +167,9 @@ fun App(
     LaunchedEffect(theme) { onThemeChanged(theme) }
 
     PlatypusTheme(theme) {
-        // 动效开关喂给整棵树：各处动画统一从 motionMillis / motionTween 取时长，
-        // 这里一关，它们全部变成瞬间到位，不用逐个页面加判断。
+        // 动效开关喂给整棵树：各处动画统一走 Motion.kt 里的助手（motionColorAsState /
+        // motionFloatAsState / motionDpAsState / MotionFade / MotionCrossfade），这里一关，
+        // 它们直接给目标值、整层不建，不是把时长拨快，不用逐个页面加判断。
         //
         // 简洁档兼作性能档（2026-11-21 用户口径）：不管「少动一点」勾没勾，简洁档下动效
         // 一律关掉。判断收在 UiPolicy 里，这里只取结果 —— 页面侧仍不需要知道有这一档。
@@ -329,22 +329,30 @@ fun App(
                     //  2. 位移只有宽度的 1/24（1280 宽时约 53px ≈ 40dp 里再靠内），
                     //     方向按一级项顺序。取太大就成了「滑屏」，用户会等它滑完。
                     val pageMillis = motionMillis(Motion.BASE)
+                    // 勾了「少动一点」就不驱动任何过渡：AnimatedContent 这层结构留着
+                    // （换页的两侧内容仍然按 targetState 渲染），但一帧动画都不跑。
+                    // 见 Motion.kt 里 LocalReduceMotion 的说明 —— 把时长压到 1ms 并不省开销。
+                    val reducePageMotion = LocalReduceMotion.current
                     AnimatedContent(
                         targetState = page,
                         transitionSpec = {
-                            val forward = targetState.ordinal >= initialState.ordinal
-                            val shift = if (forward) 1 else -1
-                            (
-                                fadeIn(animationSpec = tween(pageMillis)) +
-                                    slideInHorizontally(animationSpec = tween(pageMillis)) { full ->
-                                        shift * full / 24
-                                    }
-                                ).togetherWith(
-                                fadeOut(animationSpec = tween(pageMillis)) +
-                                    slideOutHorizontally(animationSpec = tween(pageMillis)) { full ->
-                                        -shift * full / 24
-                                    },
-                            )
+                            if (reducePageMotion) {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else {
+                                val forward = targetState.ordinal >= initialState.ordinal
+                                val shift = if (forward) 1 else -1
+                                (
+                                    fadeIn(animationSpec = tween(pageMillis)) +
+                                        slideInHorizontally(animationSpec = tween(pageMillis)) { full ->
+                                            shift * full / 24
+                                        }
+                                    ).togetherWith(
+                                    fadeOut(animationSpec = tween(pageMillis)) +
+                                        slideOutHorizontally(animationSpec = tween(pageMillis)) { full ->
+                                            -shift * full / 24
+                                        },
+                                )
+                            }
                         },
                         label = "page",
                     ) { shown ->
@@ -481,7 +489,9 @@ fun App(
         // 副页面是整屏换的，位移取宽度的 1/8（1280 宽约 160px），比一级页那 1/24 明显一档，
         // 但又不到「滑屏」的地步。时长用 SLOW：它比换页「重」一点，慢一点才像被推进来的。
         val overlayMillis = motionMillis(Motion.SLOW)
-        AnimatedVisibility(
+        // 用 MotionFade 而不是直接写 AnimatedVisibility：勾了「少动一点」时这层组件整个不建，
+        // 副页面跟着 overlay 立刻进出，不跑淡入淡出也不每帧重组内容。
+        MotionFade(
             visible = currentOverlay != null,
             enter = fadeIn(tween(overlayMillis)) +
                 slideInHorizontally(tween(overlayMillis)) { full -> full / 8 },
@@ -817,14 +827,14 @@ private fun TopTab(
     val accent = MaterialTheme.colorScheme.primary
     // 选中态的颜色跟着走一小段，而不是「啪」地换色：顶栏是鼠标最常经过的地方，
     // 硬切会让人误以为点错了地方又点回来。
-    val tint by animateColorAsState(
+    // 用 motionColorAsState 而不是 animateColorAsState：勾了「少动一点」时它直接给目标色，
+    // 不建动画。顶栏是鼠标最常经过的地方，这条过渡开着的时候每帧都在重组。
+    val tint by motionColorAsState(
         targetValue = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = motionTween(Motion.FAST),
         label = "tabTint",
     )
-    val tabBackground by animateColorAsState(
+    val tabBackground by motionColorAsState(
         targetValue = if (selected) accent.copy(alpha = 0.12f) else Color.Transparent,
-        animationSpec = motionTween(Motion.FAST),
         label = "tabBg",
     )
     Box(
@@ -872,9 +882,8 @@ private fun TopTab(
 @Composable
 private fun RunningPill(count: Int, compact: Boolean, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
-    val background by animateColorAsState(
+    val background by motionColorAsState(
         targetValue = accent.copy(alpha = 0.14f),
-        animationSpec = motionTween(Motion.FAST),
         label = "runningPillBg",
     )
     Row(
@@ -1094,8 +1103,8 @@ private fun VersionDot(size: Dp) {
  */
 @Composable
 private fun SubContent(current: String, content: @Composable (String) -> Unit) {
-    val millis = motionMillis(Motion.BASE)
-    Crossfade(targetState = current, animationSpec = tween(millis), label = "subTab") { shown ->
+    // MotionCrossfade 在勾了「少动一点」时直接画新一栏，不建 Crossfade。
+    MotionCrossfade(target = current, label = "subTab") { shown ->
         content(shown)
     }
 }
@@ -1142,13 +1151,12 @@ private fun SubColumn(
                     val active = sub.id == currentSub
                     // 选中底色淡进去而不是跳过去：二级项切换本身是 Crossfade，
                     // 左边这一列如果硬切，两边节奏就对不上了。
-                    val rowBackground by animateColorAsState(
+                    val rowBackground by motionColorAsState(
                         targetValue = if (active) {
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                         } else {
                             Color.Transparent
                         },
-                        animationSpec = motionTween(Motion.FAST),
                         label = "subBg",
                     )
                     Row(

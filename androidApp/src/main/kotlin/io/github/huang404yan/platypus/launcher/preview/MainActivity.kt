@@ -13,12 +13,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -262,15 +263,21 @@ private fun AppShell(
             ) {
                 // 换页给一点位移：没有它的时候整个内容框是一瞬间整体换掉，
                 // 眼睛要靠标题才知道点中了；有了方向感，左栏点第几项都一眼看得出来。
-                // 时长走 motionMillis，「少动一点」勾上时瞬间到位。
+                // 勾了「少动一点」时下面这个分支一帧都不跑（不建入场/退场），直接换内容。
+                val reducePageMotion = LocalReduceMotion.current
                 val pageMillis = motionMillis(Motion.BASE)
                 AnimatedContent(
                     targetState = tab,
                     transitionSpec = {
-                        val forward = targetState.ordinal >= initialState.ordinal
-                        val shift = if (forward) 1 else -1
-                        (fadeIn(tween(pageMillis)) + slideInHorizontally(tween(pageMillis)) { shift * it / 20 }) togetherWith
-                            (fadeOut(tween(pageMillis)) + slideOutHorizontally(tween(pageMillis)) { -shift * it / 20 })
+                        // 勾了「少动一点」就一帧都不跑：不建入场/退场，直接换内容。
+                        if (reducePageMotion) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            val forward = targetState.ordinal >= initialState.ordinal
+                            val shift = if (forward) 1 else -1
+                            (fadeIn(tween(pageMillis)) + slideInHorizontally(tween(pageMillis)) { shift * it / 20 }) togetherWith
+                                (fadeOut(tween(pageMillis)) + slideOutHorizontally(tween(pageMillis)) { -shift * it / 20 })
+                        }
                     },
                     label = "tab",
                 ) { shown ->
@@ -340,10 +347,14 @@ private fun AppShell(
  */
 @Composable
 private fun SubContent(current: String, content: @Composable (String) -> Unit) {
+    val reduce = LocalReduceMotion.current
     val millis = motionMillis(Motion.BASE)
     AnimatedContent(
         targetState = current,
-        transitionSpec = { fadeIn(tween(millis)) togetherWith fadeOut(tween(millis)) },
+        transitionSpec = {
+            if (reduce) EnterTransition.None togetherWith ExitTransition.None
+            else fadeIn(tween(millis)) togetherWith fadeOut(tween(millis))
+        },
         label = "subTab",
     ) { shown -> content(shown) }
 }
@@ -425,14 +436,12 @@ private fun SideBar(
                 val selected = item == current
                 // 选中底色走 120ms 淡入而不是瞬间跳变：侧栏七行挨着，瞬变看起来像点了没点上
                 // 又补了一下，而短一点的颜色过渡能让人确认「点的就是这行」。
-                val bg by animateColorAsState(
+                val bg by motionColorAsState(
                     if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
-                    motionTween(Motion.FAST),
                     label = "tabBg",
                 )
-                val tint by animateColorAsState(
+                val tint by motionColorAsState(
                     if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    motionTween(Motion.FAST),
                     label = "tabTint",
                 )
                 Row(
@@ -458,9 +467,8 @@ private fun SideBar(
                 if (selected) {
                     item.subItems.forEach { (key, label) ->
                         val childSelected = key == currentSub
-                        val subBg by animateColorAsState(
+                        val subBg by motionColorAsState(
                             if (childSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else Color.Transparent,
-                            motionTween(Motion.FAST),
                             label = "subBg",
                         )
                         Row(

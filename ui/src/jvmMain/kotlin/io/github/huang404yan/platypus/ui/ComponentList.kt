@@ -1,7 +1,5 @@
 package io.github.huang404yan.platypus.ui
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -80,9 +78,11 @@ internal fun ComponentRow(
     var confirmDelete by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val hoverAlpha by animateFloatAsState(
+    // motionFloatAsState 在勾了「少动一点」时直接给目标值，不建动画：
+    // 悬停描边是鼠标每划过一个条目都会触发的一次过渡，开着的时候全在重组。
+    val hoverAlpha by motionFloatAsState(
         targetValue = if (hovered) 1f else 0f,
-        animationSpec = motionTween(if (hovered) Motion.FAST else Motion.BASE),
+        millis = if (hovered) Motion.FAST else Motion.BASE,
         label = "componentRowHover",
     )
     Card(
@@ -119,12 +119,10 @@ internal fun ComponentRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 左侧 5dp 竖条是「启用」标记：勾上时从 0 长到 32dp，取消时缩回去。
-            val barHeight by animateDpAsState(
+            val barHeight by motionDpAsState(
                 targetValue = if (component.enabled) 32.dp else 0.dp,
-                animationSpec = motionTween(
-                    if (component.enabled) Motion.SLOW else Motion.FAST,
-                    Motion.decelerate,
-                ),
+                millis = if (component.enabled) Motion.SLOW else Motion.FAST,
+                easing = Motion.decelerate,
                 label = "componentEnabledBar",
             )
             Box(

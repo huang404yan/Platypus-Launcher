@@ -1,12 +1,26 @@
 package io.github.huang404yan.platypus.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 
 /**
  * 动效的三个时长，全仓只在这里定。
@@ -35,8 +49,10 @@ object Motion {
 /**
  * 「少动一点」的开关。
  *
- * true 时所有时长压到 1ms：动画接口照用，只是瞬间到位。这样各处代码不必分支 ——
- * 分支一多，总有一处忘了判断，而那处偏偏是最惹眼的那个。
+ * true 时所有过渡都不建：不是把时长压到 1ms，而是根本不进入动画 —— 颜色、尺寸直接取目标值，
+ * 出现消失跟着状态立刻切换。压到 1ms 那套（preview.25 及以前）动画机器照样每帧插值、
+ * 照样触发重组，只是快得看不出来，性能一点没省下来（2026-11-22 用户口径：
+ * 「勾选了减少动画才完全去除动画来达到释放性能」）。
  *
  * 为什么给用户一个手动开关而不是自动探测「系统是否设了减少动画」：Windows 上那个设置
  * 与「远程桌面 / 录屏 / 低端核显」都不是同一件事，自动判断会猜错；一个直白的勾选框
@@ -53,9 +69,101 @@ fun motionMillis(millis: Int): Int = if (LocalReduceMotion.current) 1 else milli
  *
  * 泛型是为了同时服务 animateFloatAsState / animateDpAsState / animateColorAsState /
  * animateIntOffsetAsState 这几种不同的值类型 —— 它们的 spec 只差不带类型的 TweenSpec<T>。
+ *
+ * 关掉动效时这里只给 1ms，是给「实在拆不掉的那几处」兜底；新写的调用点请优先用
+ * [motionColorAsState] / [motionFloatAsState] / [motionDpAsState] / [MotionFade] /
+ * [MotionCrossfade]，那些在关掉动效时连动画都不建。
  */
 @Composable
 fun <T> motionTween(
     millis: Int = Motion.BASE,
     easing: Easing = Motion.standard,
 ): TweenSpec<T> = tween(durationMillis = motionMillis(millis), easing = easing)
+
+/**
+ * 颜色过渡。关掉动效时返回一个「重组即目标值」的 State，连动画都不建。
+ *
+ * 用法与 animateColorAsState 一样可以 by 解构，所以调用点改个名字就行。
+ */
+@Composable
+fun motionColorAsState(
+    targetValue: Color,
+    millis: Int = Motion.FAST,
+    label: String,
+): State<Color> =
+    if (LocalReduceMotion.current) {
+        rememberUpdatedState(targetValue)
+    } else {
+        animateColorAsState(targetValue = targetValue, animationSpec = motionTween(millis), label = label)
+    }
+
+/** 浮点过渡（透明度、悬停描边那类）。关掉动效时直接给目标值。 */
+@Composable
+fun motionFloatAsState(
+    targetValue: Float,
+    millis: Int = Motion.FAST,
+    label: String,
+): State<Float> =
+    if (LocalReduceMotion.current) {
+        rememberUpdatedState(targetValue)
+    } else {
+        animateFloatAsState(targetValue = targetValue, animationSpec = motionTween(millis), label = label)
+    }
+
+/** 尺寸过渡（左侧启用竖条那类）。关掉动效时直接给目标值。 */
+@Composable
+fun motionDpAsState(
+    targetValue: Dp,
+    millis: Int = Motion.BASE,
+    easing: Easing = Motion.standard,
+    label: String,
+): State<Dp> =
+    if (LocalReduceMotion.current) {
+        rememberUpdatedState(targetValue)
+    } else {
+        animateDpAsState(
+            targetValue = targetValue,
+            animationSpec = motionTween(millis, easing),
+            label = label,
+        )
+    }
+
+/**
+ * 出现 / 消失。关掉动效时内容跟着 visible 直接进出，不建 AnimatedVisibility。
+ *
+ * 为什么要自己包一层而不是继续用 AnimatedVisibility：只要那个组件在场，
+ * 它就会为进出各跑一条动画、每帧重组内容；勾了「少动一点」的人要的是这层开销完全没有。
+ */
+@Composable
+fun MotionFade(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    enter: EnterTransition = fadeIn(tween(Motion.BASE)),
+    exit: ExitTransition = fadeOut(tween(Motion.FAST)),
+    content: @Composable () -> Unit,
+) {
+    if (LocalReduceMotion.current) {
+        if (visible) content()
+    } else {
+        AnimatedVisibility(visible = visible, modifier = modifier, enter = enter, exit = exit) {
+            content()
+        }
+    }
+}
+
+/** 同一块地方换内容（二级项、提示文字）。关掉动效时直接画新内容。 */
+@Composable
+fun <T> MotionCrossfade(
+    target: T,
+    millis: Int = Motion.BASE,
+    label: String,
+    content: @Composable (T) -> Unit,
+) {
+    if (LocalReduceMotion.current) {
+        content(target)
+    } else {
+        Crossfade(targetState = target, animationSpec = tween(motionMillis(millis)), label = label) {
+            content(it)
+        }
+    }
+}
