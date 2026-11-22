@@ -19,7 +19,7 @@ GitHub Release 的说明也从这里取对应小节。
 
 | 版本 | 日期 | 一句话 |
 |---|---|---|
-| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；勾了「少动一点」不再只是把动画拨快，而是整条不建 |
+| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份 |
 | 0.8.0-preview.25 | 2026-11-22 | 托盘开关挪进设置且默认关着；右键菜单改用 Swing 弹、中文不再是方块；托盘图标换成透明底小图、单击就能打开启动器；收起时那条提示改成自绘卡片，不再走会划出白条的系统通知；引导窗只能点按钮关，点空白不再算跳过；绿色版冷启动录了一份 AOT 缓存 |
 | 0.8.0-preview.24 | 2026-11-22 | 按用户试用后提的 17 条问题回修（两批十二条）：成年鸭嘴兽图标、下载源默认镜像、默认内存按物理内存自动算、正式版不再让人填微软 ID、下载进度挪到显眼处、选择框放大；Forge 全量版本可选、加载器安装有进度、装加载器不再多出一个原版实例、版本设置里能删实例、隔离有了全局默认、语言能写进 `options.txt`；安卓能叠 Fabric/Quilt、文件权限与账号授权回来都立即生效、单个大文件拆四段并发下、版本设置里能按清单查完整性并只补坏掉的几个文件、安卓实例详情也能查完整性并删实例；安卓端补上存档管理（世界列表、备份、还原、导入 zip、自动备份策略）、图形后端自下载与首次打开引导页；界面分完整与简洁两档、统一动效、四类内容统一行骨架、便携模式、诊断包导出；导入同版本同加载器的整合包不再覆盖而是新建一条；版本口径统一为正式版 / 孵化版，两端关于页能跳发布页；版本号从 `1.0.0` 退回孵化线；多开时顶栏报「几个在跑」、点叉收进托盘、任务完成主动提示、Ctrl+1..5 切页、实例能钉在最前、百宝箱清日志与看谁占着盘；Java 该装哪版直接给结论、下载源能测一下哪条快；安卓端补齐同一套动效、浮卡提示、收藏星与实例搜索，资源管理器里手动删掉的实例目录不再留一条点不动的死条目；实例能自己分组并整段收起，装了一堆版本之后终于能按「1.20 联机」「Mod 战斗」这样摆 |
 | ~~[`1.0.0`](#1002026-11-16已作废)~~ | 已作废 | 原本要当第一个正式版（preview.20 的全部内容进正式线、安卓包名去掉 `.preview`、空壳回归可选开关），用户试用后判定问题不少、不算正式版；代码已退回 `0.8.0-preview.21`，正式线从修好之后重新开始 |
@@ -75,14 +75,20 @@ GitHub Release 的说明也从这里取对应小节。
 - **下载页那条来回跑的进度条不受「少动一点」管**（`ui/DownloadsPage.kt` 的 `IndeterminateBar`，用户走查原话「部分关闭下载页视乎不受控制还是有些动画效果」）。
   下载页上大部分动效都走了 `motionMillis`，唯独这条「总进度未知」的循环条是 `rememberInfiniteTransition` + `tween(1200ms)` 写死的，
   设置里关掉动效、或者用简洁档（那一档本身就是「把动效关掉换性能」）之后它照跑。现在读 `LocalReduceMotion`：关掉时不跑动画，只画一条停在中间的高光——仍然表示「这个阶段总进度未知」，但不再动。
-- **勾了「少动一点」之后动画其实还在跑**（`ui/Motion.kt` 与安卓 `launcher/preview/Motion.kt`，用户原话「动画效果还是没减少，干脆取消更进一步减少性能消耗」，随后补一句口径「不是全面取消动画是勾选了减少动画才完全去除动画来达到释放性能」）。
-  原来这一档的语义是「把时长压到 1ms」：`motionMillis` 返回 1，各处的 `animateColorAsState` / `Crossfade` / `AnimatedVisibility` 照建不误。
-  看着是瞬间到位，可每一帧仍在插值、仍在重组，该省的 CPU 一点没省 —— 用户勾了之后觉得「跟没勾一样」，就是这么来的。
-  现在改成**开关关掉时根本不进入动画**：`Motion.kt` 新增五个走同一判断的助手 `motionColorAsState` / `motionFloatAsState` / `motionDpAsState` / `MotionFade` / `MotionCrossfade`，
-  关掉时前三个直接返回 `rememberUpdatedState(目标值)`，后两个干脆不建容器（`if (visible) content()`、直接 `content(target)`）。
-  一级页与安卓那两处 `AnimatedContent` 的 `transitionSpec` 改成 `EnterTransition.None togetherWith ExitTransition.None`，结构不变但一帧不跑。
-  下载页的 `.animateContentSize` 与卡片里那条无限循环进度条也改成「关掉就不挂 modifier / 不建 transition」。
-  `motionMillis` 与 `motionTween` 留着 —— 少数拆不掉的调用点还要它们兜底，但能换的都换了。
+- **动效只剩一档开关：跟界面模式走，「少动一点」那格勾选框删掉了**（`ui/Motion.kt`、`ui/UiMode.kt`、`ui/App.kt`、`ui/SettingsPage.kt`，安卓 `launcher/preview/Motion.kt`；用户原话「动画效果还是没减少」→「不是全面取消动画是勾选了减少动画才完全去除动画来达到释放性能」→「动画：减少一些动画选项去除，保留简洁/完整模式后续重新规划」）。
+  这一条修了两轮，第一轮修的是「说关其实没关」：原来这一档的语义是「把时长压到 1ms」，`motionMillis` 返回 1，各处的 `animateColorAsState` / `Crossfade` / `AnimatedVisibility` 照建不误。
+  看着是瞬间到位，可每一帧仍在插值、仍在重组，该省的 CPU 一点没省。改成**真的不进入动画**：`Motion.kt` 新增五个走同一判断的助手 `motionColorAsState` / `motionFloatAsState` / `motionDpAsState` / `MotionFade` / `MotionCrossfade`，
+  关掉时前三个直接返回 `rememberUpdatedState(目标值)`，后两个干脆不建容器（`if (visible) content()`、直接 `content(target)`）；一级页与安卓那两处 `AnimatedContent` 的 `transitionSpec` 改成 `EnterTransition.None togetherWith ExitTransition.None`，结构不变但一帧不跑。
+  第二轮修的是「两个开关叠在一起看不出差别」：模式（完整/简洁）本来就已经在管动效 —— 简洁档兼作性能档、一律不留过渡，
+  再挂一格独立的「少动一点」，勾了和没勾在完整档下几乎看不出区别，用户点了两圈只会觉得这开关坏了。
+  所以把那格勾选框整个删掉，判定收成一个函数 `UiPolicy.reducesMotion(mode)`（简洁档 true、完整档 false），全仓只有 `App.kt` 一处喂给整棵树。
+  设置页「动效」那张卡还在，改成一段只读说明「现在是什么档、动效跟着它走」，好让回来找这个开关的人知道它去哪了。
+  `LauncherSettings.reduceMotion` 字段留着不动：安卓端那个开关还直连它，删了会让安卓失配；桌面端不再读这个值。
+  `motionMillis` 与 `motionTween` 也留着 —— 少数拆不掉的调用点还要它们兜底，但能换的都换了。
+- **同一个版本再装一次会把前一份实例盖掉**（`ui/InstallRunners.kt` 的 `OneClickRunner.start`，用户原话「下载又犯老毛病了下载同一个世界会覆盖不是新建一个」）。
+  `OneClickInstaller.install` 早就有一条「已存在就另建」的路（`duplicateIfExists = true`：把 `versions/<id>` 复制成 `<id>_2` 再改 id 与 json），整合包导入一直走的是这条，
+  唯独下载页的一键安装没传这个参数 —— 而加载器算出来的版本 id 是定死的（`fabric-loader-0.16.x-1.21.4` 这种），第二次安装必然落回同一个目录，
+  后果是前一份实例的 `mods/`、`options.txt`、存档目录被悄悄换成新装的。现在一键安装也传 `duplicateIfExists = true`，行为与整合包导入对齐：装第二次得到「版本名 (2)」那一条。
 
 ### 多了什么
 
@@ -96,11 +102,13 @@ GitHub Release 的说明也从这里取对应小节。
 
 ### 校验
 
-- 2026-11-22 这一批（Esc、5 秒计时、跨目录实例、托盘菜单翻转、无限动画、版本选择器、全部登记、少动一点改成真不建动画）实跑：
+- 2026-11-22 这一批（Esc、5 秒计时、跨目录实例、托盘菜单翻转、无限动画、版本选择器、全部登记、动效只跟界面模式走、重复安装不再覆盖）实跑：
   `:core:test :ui:jvmTest :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :app-desktop:traySmoke` → `BUILD SUCCESSFUL in 17s`、0 条 `e: `；
   全量单测 **121 个类 1407 个用例，0 失败 0 错误**（core 105 类 1287 例 + ui 16 类 120 例；上一版是 119 类 1392 例，这一批多 13 例：`CountdownHoldTest` 5 例、`ShortcutsTest` 1 例、`VersionNamesTest` 2 例、`MotionTest` 5 例）。
-- 「少动一点」这五条新断言（`MotionTest`）量的不是「快不快」，是**有没有建动画**：在 `ImageComposeScene` 里把开关关掉、把目标值从 0 推到 1，只推进一帧，读到的必须已经是 1；不关的时候三帧后仍在 0 与 1 之间、十二帧后才到位。另一对断言钉的是「藏起来的层根本不该被组合」（关掉时组合次数为 0），对照那条则把 `visible` 翻成 true，两种模式都必须组出内容 —— 免得前一条是因为写坏了才恒为 0。
+- 动效那五条新断言（`MotionTest`，断言名从「勾了少动一点」改成「不留动效」）量的不是「快不快」，是**有没有建动画**：在 `ImageComposeScene` 里把开关关掉、把目标值从 0 推到 1，只推进一帧，读到的必须已经是 1；不关的时候三帧后仍在 0 与 1 之间、十二帧后才到位。另一对断言钉的是「藏起来的层根本不该被组合」（关掉时组合次数为 0），对照那条则把 `visible` 翻成 true，两种模式都必须组出内容 —— 免得前一条是因为写坏了才恒为 0。
 - `:app-desktop:traySmoke` → **36 条断言全 PASS / 0 FAIL**（上一版 34 条，新增的两条是托盘菜单翻转）。
+- 2026-11-22 删掉「少动一点」那格勾选框之后复跑：`:core:test :ui:jvmTest :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :app-desktop:traySmoke` → `BUILD SUCCESSFUL in 37s`、0 条 `e: `，
+  全量单测仍是 **121 个类 1407 个用例，0 失败 0 错误**（core 105 类 1287 例 + ui 16 类 120 例）—— 删掉的是一个设置项，用例数不变，`UiModeTest` 里那两条改成直接钉 `UiPolicy.reducesMotion`（简洁档 true、完整档 false），`TRAY SMOKE OK`。
 - **绿色版本地包**（`dist/Platypus-Launcher-0.8.0-preview.25-win-x64-full-local-1122c.zip`，84,531,257 B，sha256 `06e1b0db76dbcfd1af036b481c95f8f8067e58788e7707cf4b354bd46167a585`）：231 条目、`testzip` 无事；包内 `BuildInfo` 的 `SHELL` = `false`（完整版，地址全在包里），`app/resources/app.aot` 58,392,576 B，解压真跑 1.19 / 0.98 / 0.96 秒出窗口、标题 `鸭嘴兽·孵化版 0.8.0-preview.25`。
 - **同一份包换个解压方式就退回两秒多**：资源管理器解压会把 56 个 jar 的修改时间换成当下，AOT 缓存只认「名字 + 大小 + mtime」，于是报 `shared class paths mismatch` 退回常规启动 —— 实测同一份包用资源管理器解 2535 / 2241 / 2278 ms，用 `tar -x -f`（保留时间戳）解 1194 / 980 / 957 ms。这条已写进 `docs/64` 的「怎么用」里。
 

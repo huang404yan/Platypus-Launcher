@@ -140,15 +140,7 @@ fun SettingsPage(
     uiMode: UiMode = UiMode.DEFAULT,
     /** 用户点了另一档模式：上层立刻换，同时这一页把它写进设置。 */
     onUiModeChange: (UiMode) -> Unit = {},
-    /**
-     * 「少动一点」：true 时界面上的动画全部瞬间到位（见 [LocalReduceMotion]）。
-     *
-     * 与 [theme]、[uiMode] 同一套约定，由 [App] 持有并立刻重画；
-     * 这一页只负责存下来和通知上层。
-     */
-    reduceMotion: Boolean = false,
-    /** 用户改了这个开关：上层立刻换，同时写进设置。 */
-    onReduceMotionChange: (Boolean) -> Unit = {},
+
     /**
      * 「收进通知区」（托盘）开关。
      *
@@ -223,9 +215,7 @@ fun SettingsPage(
      * 这一份是「设置文件里记着的」。正常情况下两者一致，点一下就是先改上层再写盘。
      */
     var uiModeText by remember { mutableStateOf(UiMode.DEFAULT.id) }
-    /** 这一页手上那份动效开关。与 [uiModeText] 同理：上层那份正在生效，这份是要写进文件的。 */
-    var motionText by remember { mutableStateOf(false) }
-    /** 这一页手上那份托盘开关。与 [motionText] 同理。 */
+    /** 这一页手上那份托盘开关。与 [uiModeText] 同理：上层那份正在生效，这份是要写进文件的。 */
     var trayText by remember { mutableStateOf(false) }
     /** 同时下几个文件；0 = 自适应（交给 [DownloadPreference.effectiveConnections] 换算）。 */
     var downloadConnections by remember { mutableStateOf(0) }
@@ -263,7 +253,6 @@ fun SettingsPage(
         curseForgeKey = settings.curseForgeApiKey
         serverBase = settings.serverBase
         uiModeText = UiMode.of(settings.uiMode).id
-        motionText = settings.reduceMotion
         trayText = settings.trayEnabled
         downloadConnections = DownloadPreference.normalizeConnections(settings.downloadConnections)
         base = settings
@@ -328,7 +317,6 @@ fun SettingsPage(
                         // base 里已经是最新值（换模式成功会回写 base），这里显式带上
                         // 是为了「刚写完模式、没等回调就点保存」这一瞬间也不会把它冲回去。
                         uiMode = uiModeText,
-                        reduceMotion = motionText,
                         downloadSource = downloadSource,
                         autoBackupEnabled = autoBackupEnabled,
                         autoBackupHours = clampedHours,
@@ -504,7 +492,6 @@ fun SettingsPage(
                         microsoftClientId = microsoftClientId,
                         theme = picked.id,
                         uiMode = uiModeText,
-                        reduceMotion = motionText,
                         downloadSource = downloadSource,
                         autoBackupEnabled = autoBackupEnabled,
                         autoBackupHours = backupPolicyNow().intervalHours,
@@ -548,7 +535,6 @@ fun SettingsPage(
                         microsoftClientId = microsoftClientId,
                         theme = theme.id,
                         uiMode = picked.id,
-                        reduceMotion = motionText,
                         downloadSource = downloadSource,
                         autoBackupEnabled = autoBackupEnabled,
                         autoBackupHours = backupPolicyNow().intervalHours,
@@ -599,7 +585,6 @@ fun SettingsPage(
                         microsoftClientId = microsoftClientId,
                         theme = theme.id,
                         uiMode = uiModeText,
-                        reduceMotion = motionText,
                         downloadSource = downloadSource,
                         downloadConnections = cleaned,
                         autoBackupEnabled = autoBackupEnabled,
@@ -627,52 +612,6 @@ fun SettingsPage(
     }
 
     /**
-     * 立刻把「少动一点」写进设置并让上层重画。
-     *
-     * 与换配色、换模式同一套：这是即时反馈的事，不该等一个「保存」按钮。
-     * 写盘失败同样退回原来的值 —— 开关停在「已关」但重启又变成动画，比不给这个开关更糊涂。
-     */
-    fun persistMotion(picked: Boolean, previous: Boolean) {
-        motionText = picked
-        onReduceMotionChange(picked)
-        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
-        scope.launch {
-            runCatching {
-                repository.save(
-                    base.copy(
-                        offlineUsername = normalizeOfflineUsername(username),
-                        defaultGameRoot = gameRoot.trim(),
-                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
-                        activeAccountUuid = activeAccountUuid,
-                        microsoftClientId = microsoftClientId,
-                        theme = theme.id,
-                        uiMode = uiModeText,
-                        reduceMotion = picked,
-                        downloadSource = downloadSource,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = backupPolicyNow().intervalHours,
-                        autoBackupKeep = backupPolicyNow().keep,
-                        curseForgeApiKey = curseForgeKey,
-                        serverBase = serverBase,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                        trayEnabled = trayText,
-                    ),
-                )
-            }.onSuccess { stored ->
-                base = stored
-                savedAt = stored.updatedAt
-                noticeIsError = false
-            }.onFailure {
-                motionText = previous
-                onReduceMotionChange(previous)
-                noticeIsError = true
-                notice = "动效开关没能存下来：" + (it.message ?: it.javaClass.simpleName)
-            }
-        }
-    }
-
-    /**
      * 立刻把「收进通知区」写进设置，并让宿主装上或卸掉托盘图标。
      *
      * 与动效、界面模式同一套。这里比别处多一层含义：它不只是记一个偏好，还决定了
@@ -695,7 +634,6 @@ fun SettingsPage(
                         microsoftClientId = microsoftClientId,
                         theme = theme.id,
                         uiMode = uiModeText,
-                        reduceMotion = motionText,
                         trayEnabled = picked,
                         downloadSource = downloadSource,
                         autoBackupEnabled = autoBackupEnabled,
@@ -883,7 +821,6 @@ fun SettingsPage(
         }
     }
 
-
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -936,8 +873,7 @@ fun SettingsPage(
                 uiMode = UiMode.of(uiModeText),
                 // 换模式不跟「保存」按钮走：与换配色一样是即时反馈的事。
                 onPickUiMode = { picked -> persistUiMode(picked, UiMode.of(base.uiMode)) },
-                reduceMotion = motionText,
-                onPickReduceMotion = { picked -> persistMotion(picked, base.reduceMotion) },
+
                 trayEnabled = trayText,
                 onPickTrayEnabled = { picked -> persistTray(picked, base.trayEnabled) },
             )
@@ -1175,7 +1111,6 @@ private fun LaunchTab(
         }
     }
 }
-
 
 /**
  * 「下载」：同一个文件先走哪条路。
@@ -1663,8 +1598,6 @@ private fun InterfaceTab(
     onPick: (LauncherTheme) -> Unit,
     uiMode: UiMode,
     onPickUiMode: (UiMode) -> Unit,
-    reduceMotion: Boolean,
-    onPickReduceMotion: (Boolean) -> Unit,
     trayEnabled: Boolean,
     onPickTrayEnabled: (Boolean) -> Unit,
 ) {
@@ -1713,42 +1646,24 @@ private fun InterfaceTab(
                 }
             }
         }
-        // 简洁档本身已经是「不改动效就算不关也关」的性能档（UiPolicy.effectiveReduceMotion），
-        // 所以这一格在简洁档下的说法要换：不然用户点了一圈发现界面毫无变化，会当它坏了。
-        // 勾选框仍然可点、仍然落盘 —— 那是给「切回完整模式之后」用的。
-        val simpleMode = uiMode == UiMode.SIMPLE
+        // 动效那格勾选框 2026-11-22 删掉了（用户口径 m07326：开着和关着几乎没差别，
+        // 「减少一些动画选项」）。现在动效只由上面那格界面模式决定：简洁档不留过渡、
+        // 完整档留。留一段只读的说明，是为了让找这个开关的人知道它去哪了。
         SettingCard(
             "动效",
-            // 两段文字各自拼成一句再交给 SettingCard：块里以 + 开头的续行会被 Kotlin
-            // 当成一元运算符（块内语句可以结束），编译期报 unresolved 
-            // reference unaryPlus。放在这里一次拼完，别在候选分支里分多行。
-            if (simpleMode) {
-                "现在是简洁模式，动效已经全部关掉（简洁模式同时当性能档用）。" +
-                    "这里的勾选只影响切回完整模式之后 —— 想现在就开动效，先切到完整模式。"
-            } else {
-                "换页、换二级项、副页面入栈都带一点过渡，用的是同一套时长。" +
-                    "远程桌面、录屏或机器比较慢时勾上这个，全部改成瞬间到位 —— " +
-                    "动画只是提示「换了」，关掉不影响任何功能。改完立刻生效并记下来。"
-            },
+            "动效跟着上面那档模式走：简洁模式不留过渡（它同时当性能档用），" +
+                "完整模式保留换页、副页面入栈那点过渡。原来那格「少动一点」已经去掉 —— " +
+                "两个开关叠在一起，勾哪个都看不出差别，还容易以为没生效。改完立刻生效并记下来。",
         ) {
-            Row(
-                Modifier.fillMaxWidth().clickable { onPickReduceMotion(!reduceMotion) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(checked = reduceMotion, onCheckedChange = { onPickReduceMotion(it) })
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("少动一点", style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        if (simpleMode) {
-                            "简洁模式下已经关闭，切回完整模式后才按这里生效。"
-                        } else {
-                            "换页、展开、提示这些改成直接出现，颜色与布局不变。"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            Text(
+                if (uiMode == UiMode.SIMPLE) {
+                    "当前：简洁模式，界面切换与提示直接到位，不跑过渡动画。"
+                } else {
+                    "当前：完整模式，换页与副页面入栈带一点过渡。"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         SettingCard(
             "关窗口时",

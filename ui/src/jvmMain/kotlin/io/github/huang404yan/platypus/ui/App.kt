@@ -130,10 +130,6 @@ fun App(
     // 设置还没读回来之前就按简版画，读回来若是完整再一次性展开，不闪。
     var uiMode by remember { mutableStateOf(UiMode.DEFAULT) }
 
-    // 「少动一点」。true 时所有动画压到 1ms（见 Motion.kt）。它不像 theme 那样要
-    // 通知宿主窗口，只在这一棵树里生效。
-    var reduceMotion by remember { mutableStateOf(false) }
-
     // 「收进通知区」。默认关：托盘是「以为关了其实没关」的来源，征得同意才装。
     // 这一格同样在最外层持有，因为宿主要靠它决定装不装托盘图标。
     var trayEnabled by remember { mutableStateOf(false) }
@@ -146,7 +142,6 @@ fun App(
         theme = runCatching { launcherThemeOf(settings.theme) }.getOrDefault(LauncherTheme.AUTO)
         // 没存过（空串）就是默认档（简洁），见 UiMode.of 与 UiMode.DEFAULT。
         uiMode = UiMode.of(settings.uiMode)
-        reduceMotion = settings.reduceMotion
         // 托盘开关要顺手告诉宿主：它得在窗口出来之后才知道该不该装图标。
         trayEnabled = settings.trayEnabled
         onTrayEnabledChanged(settings.trayEnabled)
@@ -167,13 +162,14 @@ fun App(
     LaunchedEffect(theme) { onThemeChanged(theme) }
 
     PlatypusTheme(theme) {
-        // 动效开关喂给整棵树：各处动画统一走 Motion.kt 里的助手（motionColorAsState /
+        // 动效喂给整棵树：各处动画统一走 Motion.kt 里的助手（motionColorAsState /
         // motionFloatAsState / motionDpAsState / MotionFade / MotionCrossfade），这里一关，
         // 它们直接给目标值、整层不建，不是把时长拨快，不用逐个页面加判断。
         //
-        // 简洁档兼作性能档（2026-11-21 用户口径）：不管「少动一点」勾没勾，简洁档下动效
-        // 一律关掉。判断收在 UiPolicy 里，这里只取结果 —— 页面侧仍不需要知道有这一档。
-        CompositionLocalProvider(LocalReduceMotion provides UiPolicy.effectiveReduceMotion(uiMode, reduceMotion)) {
+        // 只由界面模式决定（2026-11-22 用户口径）：简洁档兼作性能档，完整档留动效。
+        // 原先那格独立的「少动一点」已经删了 —— 两个开关叠在一起，勾哪个都看不出差别。
+        // 判断收在 UiPolicy 里，这里只取结果 —— 页面侧仍不需要知道有这一档。
+        CompositionLocalProvider(LocalReduceMotion provides UiPolicy.reducesMotion(uiMode)) {
         // 默认落在「启动」：开启动器的第一件事是「今天玩哪个版本、用谁的身份」。
         var page by remember { mutableStateOf(Page.LAUNCH) }
 
@@ -431,8 +427,7 @@ fun App(
                             uiMode = uiMode,
                             // 换模式与换配色同一套：点一下立刻重画，同时由设置页自己写盘。
                             onUiModeChange = { uiMode = it },
-                            reduceMotion = reduceMotion,
-                            onReduceMotionChange = { reduceMotion = it },
+
                             trayEnabled = trayEnabled,
                             // 点了就立刻通知宿主：装上或卸掉托盘图标，比等下次开程序直接。
                             onTrayEnabledChange = {

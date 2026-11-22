@@ -11,12 +11,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * 「少动一点」到底省不省，靠这几条钉住。
+ * 「不留动效」这一档到底省不省，靠这几条钉住。
  *
- * 2026-11-22 用户口径：「不是全面取消动画，是勾选了减少动画才完全去除动画来达到释放性能」。
+ * 喂值的地方只有 `App.kt` 一处（`UiPolicy.reducesMotion(uiMode)`，简洁档为 true）；
+ * 这里不经过 App，直接给 [LocalReduceMotion] 喂值，测的是这层机制本身。
  * 早先这一层是把时长压到 1ms —— 看着瞬间到位，实际上每一帧仍在插值、仍在重组，
  * 该省的 CPU 一点没省。所以这里不测「快不快」，测的是**有没有建动画**：
- * 开关关掉之后，第一帧就必须已经落在目标值上，中间不该出现任何过渡帧。
+ * 切到不留动效之后，第一帧就必须已经落在目标值上，中间不该出现任何过渡帧。
  */
 class MotionTest {
 
@@ -54,28 +55,28 @@ class MotionTest {
     }
 
     @Test
-    fun `勾了少动一点，第一帧就是目标值`() {
+    fun `不留动效时第一帧就是目标值`() {
         // 只推进一帧：这一帧里若还在插值，读到的会是 0 附近的小数。
-        assertEquals(1f, walk(reduce = true, frames = 1), 0.0001f, "勾了开关就不该有过渡帧")
+        assertEquals(1f, walk(reduce = true, frames = 1), 0.0001f, "不留动效就不该有过渡帧")
     }
 
     @Test
-    fun `不勾的时候确实在动，走了三帧还没到位`() {
+    fun `留动效时确实在动，走了三帧还没到位`() {
         // 这条是第一条的对照：不然「第一帧就是 1」也可能是因为根本没接动画。
         // 取三帧而不是一帧：动画起跑那帧只是登记了起点，值还停在 0，量不出「在路上」。
         val afterThree = walk(reduce = false, frames = 3)
-        assertTrue(afterThree < 0.99f, "没勾开关时三帧后应当还在路上，实际 " + afterThree)
+        assertTrue(afterThree < 0.99f, "留动效时三帧后应当还在路上，实际 " + afterThree)
         assertTrue(afterThree > 0f, "动画应当已经开始往前走，实际 " + afterThree)
     }
 
     @Test
-    fun `不勾的时候几帧之后会走到目标值`() {
+    fun `留动效时几帧之后会走到目标值`() {
         // BASE = 180ms，按 16.6ms 一帧算，跑够 12 帧（约 200ms）必须已经到位。
         assertEquals(1f, walk(reduce = false, frames = 12), 0.01f)
     }
 
     @Test
-    fun `勾了少动一点时，藏起来的那一层根本不组合`() {
+    fun `不留动效时，藏起来的那一层根本不组合`() {
         var composed = 0
         var clock = 0L
         val scene = ImageComposeScene(20, 20, Density(1f)) {

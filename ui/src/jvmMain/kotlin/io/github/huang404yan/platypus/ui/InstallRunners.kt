@@ -132,6 +132,11 @@ internal object OneClickRunner {
                     manifest = manifest,
                     memoryMb = memoryMb,
                     loader = loader,
+                    // 同一个 (游戏版本, 加载器) 再装一次就是另建一个实例，不再落回老目录。
+                    // 2026-11-22 用户口径：「下载同一个世界会覆盖不是新建一个」——
+                    // 老行为把第二次安装的文件盖进 versions/<id>，前一份实例的 mods/
+                    // 与存档被悄悄换掉；加载器算出的版本 id 是定死的，不复制就必然撞车。
+                    duplicateIfExists = true,
                 ) { step -> onStep(step, startedAt) }
                 val elapsed = System.currentTimeMillis() - startedAt
                 // 装完的东西用户这会儿可能根本没在看这一页（切页不会打断任务），
