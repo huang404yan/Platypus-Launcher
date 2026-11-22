@@ -201,6 +201,17 @@ data class LauncherSettings(
      * 实测国内镜像对多段并发 Range 不友好，开得越多越慢，所以不给用户调）。
      */
     val downloadConnections: Int = 0,
+    /**
+     * 允许同时跑几个长任务：一键安装、整合包导入、服务端安装各算一件。
+     *
+     * 1 = 排队（搬迁前的老行为），默认 3 = 三件事可以各跑各的。
+     * 到上限时新任务被拒并提示一句，不会默默什么都不做 —— 老代码是静默 return，
+     * 用户看到的只是按钮没反应。
+     *
+     * 上限只到 [MAX_PARALLEL_TASKS]：槽位按任务种类分，再多也没处放；
+     * 而且同时往同一个游戏目录里写文件本来就不安全。
+     */
+    val parallelTasks: Int = DEFAULT_PARALLEL_TASKS,
     /** 最近一次写盘时间（毫秒）；0 表示还没写过。 */
     val updatedAt: Long = 0L,
 ) {
@@ -211,6 +222,20 @@ data class LauncherSettings(
         /** Minecraft 用户名的长度限制（含）。 */
         const val MIN_USERNAME_LENGTH = 3
         const val MAX_USERNAME_LENGTH = 16
+
+        /** 同时跑几个长任务的默认值：一键安装 / 整合包导入 / 服务端安装各占一件。 */
+        const val DEFAULT_PARALLEL_TASKS = 3
+        const val MIN_PARALLEL_TASKS = 1
+        const val MAX_PARALLEL_TASKS = 4
+
+        /**
+         * 把并发任务数收敛到合法范围。
+         *
+         * 0 与负数当作默认值：手改文件写坏、或旧配置文件里根本没有这一格时，
+         * 都要落到「能同时做三件事」上，而不是变成 0 件（那样什么按钮都点不动）。
+         */
+        fun normalizeParallelTasks(raw: Int): Int =
+            if (raw <= 0) DEFAULT_PARALLEL_TASKS else raw.coerceIn(MIN_PARALLEL_TASKS, MAX_PARALLEL_TASKS)
 
         /** 把设置收敛到合法范围：内存夹到区间、用户名去空白、空名回退默认值。 */
         fun normalize(raw: LauncherSettings): LauncherSettings = raw.copy(
@@ -224,6 +249,7 @@ data class LauncherSettings(
             uiMode = raw.uiMode.trim().lowercase(),
             downloadSource = raw.downloadSource.trim().lowercase(),
             downloadConnections = DownloadPreference.normalizeConnections(raw.downloadConnections),
+            parallelTasks = normalizeParallelTasks(raw.parallelTasks),
             serverBase = Endpoints.normalizeBase(raw.serverBase),
             curseForgeApiKey = raw.curseForgeApiKey.trim().trim('"').trim(),
             lastInstanceKey = raw.lastInstanceKey.trim(),

@@ -18,28 +18,33 @@ import kotlinx.coroutines.launch
  * 三份代码结构一模一样，于是「同时只跑一个」这条规矩也被抄了三遍，
  * 想放开并发就得改三处，漏一处就变成「下载能并发、导入不能」，用户看到的是「有时候行有时候不行」。
  *
- * 现在三处的差别只剩「槽位 id」与「拿不到槽位时说什么」，规矩只有这一份。
+ * 现在三处的差别只剩「槽位 id」与「拿不到槽位时说什么」，规矩只有这一份；
+ * 连 [launch] 这类不占槽位的准备动作也共用同一个作用域 —— 挂在页面上会被「切页」打断，
+ * 挂在这里不会。
  *
- * 这一版**并发上限固定为 1**（[parallelLimit] 默认值），与搬迁前的行为逐条等价：
- * 正在跑时再点按钮，[open] 返回 false，调用方照旧提示一句「上一次还在跑」。
- * 接到设置里的 `parallelTasks` 是下一步（docs/66 的主线 3b），那时这里换成排队而不是拒绝。
+ * 并发上限来自设置里的 parallelTasks（[parallelLimit]，开程序时由 App 灌一次）。
+ * 到上限时 [open] 返回 false，调用方负责说一句人话 —— 老代码是静默 return，
+ * 用户看到的只是按钮没反应。
  */
 internal object TaskCenter {
 
     /** 一键安装占的槽位。 */
     const val ONE_CLICK = "one-click"
 
-    /** 整合包导入占的槽位。3b 搬进来之后才用得上。 */
+    /** 整合包导入占的槽位。 */
     const val MODPACK = "modpack"
 
-    /** 服务端安装占的槽位。同上。 */
+    /** 服务端安装占的槽位。 */
     const val SERVER = "server"
 
     /**
      * 同一时刻最多允许几个长任务。
      *
-     * 用 `@Volatile` 而不是普通字段：读它的地方在界面线程，改它的是设置线程。
+     * 用 Volatile 而不是普通字段：读它的地方在界面线程，改它的是设置线程。
      * 只调大不调小的写法够用 —— 调小时正在跑的那几个不会被掐断，只是不再放新的进来。
+     *
+     * 这里的 1 是「还没人灌过」时的保底值，与搬迁前的老行为一致；
+     * 真正生效的数在 core 的 LauncherSettings.parallelTasks。
      */
     @Volatile
     var parallelLimit: Int = 1
@@ -56,7 +61,7 @@ internal object TaskCenter {
     /**
      * 占一个槽位并把 [block] 丢到后台跑。
      *
-     * @return 拿到槽位返回 true；槽位已满、或同一个 id 已经在跑，返回 **false** 且什么都不做。
+     * @return 拿到槽位返回 true；槽位已满、或同一个 id 还在跑，返回 **false** 且什么都不做。
      *   调用方必须处理 false（老代码是静默 return，用户只看到按钮没反应，所以那边改成提示一句）。
      */
     fun open(id: String, block: suspend () -> Unit): Boolean {
@@ -66,12 +71,24 @@ internal object TaskCenter {
             // 那时 cancel 找不着它，用户点取消毫无反应。懒启动 + 登记完再 start 没有这个窗口。
             val job = scope.launch(start = CoroutineStart.LAZY) { block() }
             slots[id] = job
-            job.invokeOnCompletion { release(id) }
+            job.invokeOnCompletion { release(id, job) }
             _running.value = slots.keys.toList()
             job.start()
             return true
         }
     }
+
+    /** 这个槽位上有没有活的东西（含「已经点了取消、但协程还在收尾」的那一小段）。 */
+    fun isBusy(id: String): Boolean = synchronized(lock) { slots.containsKey(id) }
+
+    /**
+     * 在同一个作用域里跑一段**不占槽位**的后台活，返回可取消的 [Job]。
+     *
+     * 给「准备」类动作用：解析一个压缩包、从 Modrinth 下一个 .mrpack。它们不算长任务
+     * （不占并发名额、不该出现在任务列表里），但同样不能挂在页面的 rememberCoroutineScope 上，
+     * 否则切页就断。
+     */
+    fun launch(block: suspend () -> Unit): Job = scope.launch { block() }
 
     /** 取消一个槽位上的任务；不在跑就什么都不做。 */
     fun cancel(id: String) {
@@ -87,8 +104,16 @@ internal object TaskCenter {
         jobs.forEach { it.cancel() }
     }
 
-    private fun release(id: String) {
+    /**
+     * 摘登记。
+     *
+     * 带 job 参数是为了防一个很窄但真实的情况：同一个 id 取消后立刻又开一个新的，
+     * 旧协程的完成回调慢一步才到，若不比对就会把新登记删掉 —— 新任务随即「消失」，
+     * cancel 再也找不到它。
+     */
+    private fun release(id: String, job: Job) {
         synchronized(lock) {
+            if (slots[id] !== job) return
             slots.remove(id)
             _running.value = slots.keys.toList()
         }

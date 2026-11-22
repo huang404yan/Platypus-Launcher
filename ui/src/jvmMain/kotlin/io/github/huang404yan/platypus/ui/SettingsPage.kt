@@ -219,6 +219,8 @@ fun SettingsPage(
     var trayText by remember { mutableStateOf(false) }
     /** 同时下几个文件；0 = 自适应（交给 [DownloadPreference.effectiveConnections] 换算）。 */
     var downloadConnections by remember { mutableStateOf(0) }
+    /** 同时跑几个长任务（一键安装 / 整合包导入 / 服务端安装共用这一个上限）。 */
+    var parallelTasks by remember { mutableStateOf(LauncherSettings.DEFAULT_PARALLEL_TASKS) }
     /**
      * 这一页读过的那份设置，**原样留着**，保存时在它上面 copy。
      *
@@ -255,6 +257,7 @@ fun SettingsPage(
         uiModeText = UiMode.of(settings.uiMode).id
         trayText = settings.trayEnabled
         downloadConnections = DownloadPreference.normalizeConnections(settings.downloadConnections)
+        parallelTasks = LauncherSettings.normalizeParallelTasks(settings.parallelTasks)
         base = settings
         loaded = true
         loadedFrom = (repository as? JsonSettingsRepository)?.path.orEmpty()
@@ -614,6 +617,36 @@ fun SettingsPage(
     }
 
     /**
+     * 立刻把「同时跑几个任务」写进设置，并就地更新 TaskCenter 的上限。
+     *
+     * 这里**只改这一格**（`it.copy(parallelTasks = …)`），不像上面那几个函数把整份设置的手抄一遍 ——
+     * 抄写是「加一个字段要回来补一处」的根源，这一步不扩散那个毛病。
+     *
+     * 为什么立刻生效：用户调大这个数就是想马上再开一个任务，
+     * 要是等「保存」按钮，他按下去之后还是被拒，会以为这一格没用。
+     */
+    fun persistParallelTasks(picked: Int, previous: Int) {
+        val cleaned = LauncherSettings.normalizeParallelTasks(picked)
+        parallelTasks = cleaned
+        TaskCenter.parallelLimit = cleaned
+        scope.launch {
+            runCatching {
+                repository.edit { current -> current.copy(parallelTasks = cleaned) }
+            }.onSuccess { stored ->
+                base = stored
+                savedAt = stored.updatedAt
+                noticeIsError = false
+                notice = ""
+            }.onFailure {
+                parallelTasks = previous
+                TaskCenter.parallelLimit = LauncherSettings.normalizeParallelTasks(previous)
+                noticeIsError = true
+                notice = "长任务并发数没能存下来：" + (it.message ?: it.javaClass.simpleName)
+            }
+        }
+    }
+
+    /**
      * 立刻把「收进通知区」写进设置，并让宿主装上或卸掉托盘图标。
      *
      * 与动效、界面模式同一套。这里比别处多一层含义：它不只是记一个偏好，还决定了
@@ -859,6 +892,8 @@ fun SettingsPage(
                 onSaveServerBase = { saveServerBase(it) },
                 connections = downloadConnections,
                 onPickConnections = { picked -> persistConnections(picked, base.downloadConnections) },
+                parallelTasks = parallelTasks,
+                onPickParallelTasks = { picked -> persistParallelTasks(picked, base.parallelTasks) },
             )
             SETTINGS_TAB_SAVES -> SavesTab(
                 enabled = autoBackupEnabled,
@@ -1136,6 +1171,8 @@ private fun DownloadTab(
     onSaveServerBase: (String) -> Unit,
     connections: Int,
     onPickConnections: (Int) -> Unit,
+    parallelTasks: Int,
+    onPickParallelTasks: (Int) -> Unit,
 ) {
     // 测速结果只活在这一页里：它是「这会儿哪条快」的现场快照，
     // 存进设置文件下次打开还挂着昨天的数字，比不显示更误导。
@@ -1338,6 +1375,41 @@ private fun DownloadTab(
             Text(
                 "这一项只管「同时下几个文件」。单个文件内部的分段不开放调整：" +
                     "实测国内镜像对多段并发很敏感，段数开大反而慢，那个数写在下载器里不让人改。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        SettingCard(
+            "同时进行几个长任务",
+            "一键安装、整合包导入、服务端安装共用这一个上限。默认 " +
+                LauncherSettings.DEFAULT_PARALLEL_TASKS + " 个：两三个包一起装时能同时跑，" +
+                "再往上开的意义不大 —— 它们读的是同一块盘、走的是同一条网，真正卡住的是那两样。",
+        ) {
+            Text(
+                if (parallelTasks <= LauncherSettings.MIN_PARALLEL_TASKS) {
+                    "现在是 1 个：第二个会被挡住，提示「等它结束再试」。"
+                } else {
+                    "现在是 " + parallelTasks + " 个：多出来的那件会立刻被挡住并说明原因，不会排队等着。"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                for (n in LauncherSettings.MIN_PARALLEL_TASKS..LauncherSettings.MAX_PARALLEL_TASKS) {
+                    if (n == parallelTasks) {
+                        Button(onClick = { onPickParallelTasks(n) }, enabled = false) { Text(n.toString()) }
+                    } else {
+                        OutlinedButton(onClick = { onPickParallelTasks(n) }) { Text(n.toString()) }
+                    }
+                }
+            }
+            Text(
+                "更高不开放：这三件事都要解压大量小文件，同时开太多反而互相抢盘。" +
+                    "真需要同时装很多个，先装完一个再点下一个，中间不用等它跑完。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

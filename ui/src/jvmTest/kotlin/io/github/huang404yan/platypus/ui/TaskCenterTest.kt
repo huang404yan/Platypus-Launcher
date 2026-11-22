@@ -88,4 +88,65 @@ class TaskCenterTest {
         awaitIdle()
         assertEquals(emptyList(), TaskCenter.running.value, "异常退出后槽位不能泄漏")
     }
+
+    @Test
+    fun `拿不到槽位时那段活一次都不跑`() = runBlocking {
+        TaskCenter.parallelLimit = 1
+        val gate = CompletableDeferred<Unit>()
+        var rejectedRan = 0
+        assertTrue(TaskCenter.open("busy") { gate.await() })
+        assertFalse(
+            TaskCenter.open("rejected") { rejectedRan++ },
+            "上限满了必须拒",
+        )
+        gate.complete(Unit)
+        awaitIdle()
+        assertEquals(0, rejectedRan, "被拒的块不许被执行（否则等于没拦住）")
+    }
+
+    @Test
+    fun `isBusy 只说这个槽位有没有人`() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        assertFalse(TaskCenter.isBusy(TaskCenter.SERVER))
+        assertTrue(TaskCenter.open(TaskCenter.SERVER) { gate.await() })
+        assertTrue(TaskCenter.isBusy(TaskCenter.SERVER))
+        assertFalse(TaskCenter.isBusy(TaskCenter.MODPACK), "别的槽位不受影响")
+        gate.complete(Unit)
+        awaitIdle()
+        assertFalse(TaskCenter.isBusy(TaskCenter.SERVER))
+    }
+
+    @Test
+    fun `不占槽位的准备动作不算并发名额`() = runBlocking {
+        TaskCenter.parallelLimit = 1
+        val gate = CompletableDeferred<Unit>()
+        var prepared = false
+        assertTrue(TaskCenter.open(TaskCenter.MODPACK) { gate.await() })
+        val prepare = TaskCenter.launch { prepared = true }
+        prepare.join()
+        assertTrue(prepared, "槽位满了，准备动作仍然要能跑（否则选完文件连预览都出不来）")
+        assertEquals(listOf(TaskCenter.MODPACK), TaskCenter.running.value, "准备动作不许出现在任务列表里")
+        gate.complete(Unit)
+        awaitIdle()
+    }
+
+    @Test
+    fun `取消之后重开同一个槽位，只留新的那一条登记`() = runBlocking {
+        // cancel 本身不摘登记（摘了的话等待期间它还在写界面状态，就成了「已取消但还在动」），
+        // 摘的是协程真正结束时的完成回调 —— 所以取消之后要先等它收尾，同一个 id 才空得出来。
+        // 这条钉的是「收尾完之后登记表是干净的、重开也不会留下两条」。
+        TaskCenter.parallelLimit = 2
+        val first = CompletableDeferred<Unit>()
+        assertTrue(TaskCenter.open("x") { first.await() })
+        TaskCenter.cancel("x")
+        awaitIdle()
+        assertEquals(emptyList(), TaskCenter.running.value, "取消之后旧登记要收掉")
+
+        val second = CompletableDeferred<Unit>()
+        assertTrue(TaskCenter.open("x") { second.await() }, "同一个 id 收尾后应当能再开")
+        assertEquals(listOf("x"), TaskCenter.running.value, "登记表里只该有新的那一条")
+        second.complete(Unit)
+        awaitIdle()
+        assertEquals(emptyList(), TaskCenter.running.value)
+    }
 }

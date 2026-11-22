@@ -21,15 +21,11 @@ import io.github.huang404yan.platypus.core.modpack.ModpackDownloadProgress
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.version.VersionManifest
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
@@ -314,14 +310,18 @@ internal data class ImportState(
     val remoteNotice: String = "",
 )
 
+/** 导入槽位被占（或已被别的事占满）时的统一说法。 */
+private const val IMPORT_BUSY_MESSAGE: String = "现在还有别的长任务在跑，等它结束再试。"
+
 internal object ModpackRunner {
 
     private val _state = MutableStateFlow(ImportState())
     val state: StateFlow<ImportState> = _state.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // 作用域不在自己手里：准备类动作（解析、下 .mrpack）走 TaskCenter.launch，
+    // 真正导入走 TaskCenter.open(MODPACK) 占一个槽位。原来这里自己建过一个后台作用域，
+    // 与一键安装、服务端安装那两份一字不差。
     private var inspectJob: Job? = null
-    private var importJob: Job? = null
     private var prepareJob: Job? = null
 
     /** 只读解析一个本地压缩包，不做任何写盘。 */
@@ -338,7 +338,7 @@ internal object ModpackRunner {
                 message = "",
             )
         }
-        inspectJob = scope.launch {
+        inspectJob = TaskCenter.launch {
             try {
                 val parsed = ModpackImporter.inspect(file)
                 _state.update { it.copy(preview = parsed) }
@@ -362,13 +362,18 @@ internal object ModpackRunner {
         javaRuntimes: JavaRuntimeService,
         instances: InstanceRepository,
     ) {
-        if (_state.value.phase is ImportPhase.Running) return
+        if (_state.value.phase is ImportPhase.Running) {
+            hint(IMPORT_BUSY_MESSAGE)
+            return
+        }
         inspectJob?.cancel()
-        importJob?.cancel()
         _state.update {
             it.copy(phase = ImportPhase.Running, progress = null, message = "", previewError = null)
         }
-        importJob = scope.launch {
+        // 导入占 MODPACK 这一个槽位：与一键安装、服务端安装共用同一份并发上限。
+        // 拿不到槽位时说一句人话再撤回 Running —— 老代码在这里是静默 return，
+        // 用户点了「开始导入」只看到界面不动。
+        val opened = TaskCenter.open(TaskCenter.MODPACK) {
             try {
                 val outcome = ModpackImporter.import(
                     archive = archive,
@@ -405,6 +410,15 @@ internal object ModpackRunner {
                 }
             }
         }
+        if (!opened) {
+            _state.update {
+                it.copy(
+                    phase = ImportPhase.Idle,
+                    progress = null,
+                    message = busyMessage(),
+                )
+            }
+        }
     }
 
     /** 从 Modrinth 下一个 .mrpack 到缓存目录，顺手解析成预览（还不动游戏目录）。 */
@@ -418,7 +432,7 @@ internal object ModpackRunner {
                 remoteNotice = "",
             )
         }
-        prepareJob = scope.launch {
+        prepareJob = TaskCenter.launch {
             try {
                 val versions = ModpackBrowser.versionsOf(
                     slug = project.slug,
@@ -472,8 +486,18 @@ internal object ModpackRunner {
     /** 取消导入。Canceled 由协程里的 catch 写，这样能带上停在哪一步。 */
     fun cancelImport() {
         if (_state.value.phase !is ImportPhase.Running) return
-        importJob?.cancel()
-        importJob = null
+        TaskCenter.cancel(TaskCenter.MODPACK)
+    }
+
+    /**
+     * 拿不到导入槽位时的那句话。
+     *
+     * 分开写而不复用 [hint]：这句要能点名「谁在占着位」，否则用户只知道「不能开」，
+     * 不知道该等哪件事 —— 并发开成 3 之后，占位的完全可能是服务端安装。
+     */
+    private fun busyMessage(): String {
+        val others = TaskCenter.running.value.filter { it != TaskCenter.MODPACK }
+        return if (others.isEmpty()) IMPORT_BUSY_MESSAGE else IMPORT_BUSY_MESSAGE + "（现在在跑：" + others.joinToString("、") + "）"
     }
 
     /** 取消正在准备的远程整合包（下载到一半的那个）。 */

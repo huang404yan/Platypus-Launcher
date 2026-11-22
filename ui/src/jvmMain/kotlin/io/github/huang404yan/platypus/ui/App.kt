@@ -68,6 +68,7 @@ import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.instanceKey
 import io.github.huang404yan.platypus.core.launch.RunningGames
 import io.github.huang404yan.platypus.core.packs.PackKind
+import io.github.huang404yan.platypus.core.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.theme.launcherThemeOf
 import java.io.File
@@ -157,6 +158,9 @@ fun App(
         // 三十多个地方要用它，判断收在 core 的那一个函数里，这里只负责在开程序时灌一次。
         // 设置页改完会就地覆写，不用等下次开程序。
         InstanceLayouts.defaultIsolated = settings.defaultIsolation
+        // 长任务并发同理：进程级全局量，开程序灌一次，设置页改完就地覆写。
+        // 灌的是 TaskCenter 的上限 —— 一键安装、整合包导入、服务端安装三处共用这一个数。
+        TaskCenter.parallelLimit = LauncherSettings.normalizeParallelTasks(settings.parallelTasks)
     }
 
     LaunchedEffect(theme) { onThemeChanged(theme) }

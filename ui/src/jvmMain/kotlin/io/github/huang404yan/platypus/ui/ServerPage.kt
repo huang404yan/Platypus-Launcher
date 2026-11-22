@@ -47,10 +47,7 @@ import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.version.ManifestVersion
 import io.github.huang404yan.platypus.core.version.VersionManifest
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -88,13 +85,15 @@ internal data class ServerState(
  */
 internal object ServerRunner {
 
+    /** 装服务端时槽位被占的那句话。与一键安装那边保持同一种说法。 */
+    private const val SERVER_BUSY_MESSAGE = "现在还有别的长任务在跑，等它结束再试。"
+
     private val _state = MutableStateFlow(ServerState())
     val state: StateFlow<ServerState> = _state.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var job: Job? = null
-
-    /** 同一时间只跑一个；正在跑时再点按钮直接忽略。 */
+    // 作用域与槽位都交给 TaskCenter：原来这里自己建过一个后台作用域，
+    // 与一键安装、整合包导入那两份一字不差，并发上限也就各自写死了一遍。
+    /** 同一时间只跑一个；正在跑时再点按钮说一句人话。 */
     fun start(
         targetDir: File,
         versionId: String,
@@ -103,13 +102,16 @@ internal object ServerRunner {
         manifest: VersionManifest?,
         javaPath: String? = null,
     ) {
-        if (_state.value.phase is ServerPhase.Running) return
-        job?.cancel()
+        if (_state.value.phase is ServerPhase.Running) {
+            hint(SERVER_BUSY_MESSAGE)
+            return
+        }
         _state.value = ServerState(
             phase = ServerPhase.Running,
             message = "正在准备 " + loader.kind.label + " 服务端（" + versionId + "）…",
         )
-        job = scope.launch {
+        // 服务端安装占 SERVER 这一个槽位，与一键安装、整合包导入共用同一份并发上限。
+        val opened = TaskCenter.open(TaskCenter.SERVER) {
             try {
                 val result = ServerInstaller.install(
                     targetDir = targetDir,
@@ -148,12 +150,17 @@ internal object ServerRunner {
                 }
             }
         }
+        // 拿不到槽位：撤回刚摆出的 Running，否则界面会一直转进度条、取消按钮也停不下来。
+        if (!opened) {
+            _state.update {
+                it.copy(phase = ServerPhase.Idle, progress = null, message = SERVER_BUSY_MESSAGE)
+            }
+        }
     }
 
     fun cancel() {
         if (_state.value.phase !is ServerPhase.Running) return
-        job?.cancel()
-        job = null
+        TaskCenter.cancel(TaskCenter.SERVER)
     }
 
     /** 输入校验没过时只改一句话，不动阶段。 */

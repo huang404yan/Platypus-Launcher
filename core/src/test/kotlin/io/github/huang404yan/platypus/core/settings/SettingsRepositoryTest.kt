@@ -184,6 +184,28 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun `parallelTasks 存进设置也不会越界`() = runBlocking {
+        val dir = tempDir()
+        try {
+            val repo = JsonSettingsRepository(JsonSettingsRepository.defaultFile(dir))
+            // 手改设置文件能写进任意数；读回来必须已经被夹到合法区间。
+            assertEquals(
+                LauncherSettings.MAX_PARALLEL_TASKS,
+                repo.save(LauncherSettings(parallelTasks = 99)).parallelTasks,
+            )
+            assertEquals(LauncherSettings.MAX_PARALLEL_TASKS, repo.load().parallelTasks)
+            // 0 与负数一律回落到默认值：老设置文件里没有这一格时反序列化出来就是 0，
+            // 若不回落，「没设过」会变成「一个都不许跑」。
+            assertEquals(
+                LauncherSettings.DEFAULT_PARALLEL_TASKS,
+                repo.save(LauncherSettings(parallelTasks = 0)).parallelTasks,
+            )
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun defaultFileLivesNextToInstancesIndex() {
         val dir = tempDir()
         try {
