@@ -91,3 +91,50 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(kotlin("test-junit"))
 }
+// ---- 契约层边界检查（docs/67 §一.6 的前两条，挂在 check 上） ----
+//
+// 目的很单纯：contract/ 是「只描述是什么、不做任何事」的那一层。它一旦 import 了
+// java.* / javax.* / android.*，就再也没法被安卓端原样复用，分层也就白分了。
+// 这类规矩只靠人记必然失守 —— 一次「先把 File 传进来省事」就能破窗，所以写成任务。
+//
+// 为什么不用 detekt/ktlint：全仓本来没有静态检查工具链，为一个规则引一套框架，
+// 升级 Kotlin 时要跟着升、报错信息还是它自己的方言。这里只有两条 grep 能表达的事。
+val contractDir = layout.projectDirectory.dir("src/main/kotlin/io/github/huang404yan/platypus/core/contract")
+
+val checkContractBoundaries = tasks.register("checkContractBoundaries") {
+    group = "verification"
+    description = "契约层不许出现平台类型，也不许有 object 与可变全局状态"
+    // 目录还不存在时（刚 clone 下来的旧提交）视为通过：这条任务只管「建了以后不许破」。
+    val dir = contractDir.asFile
+    inputs.files(fileTree(dir) { include("**/*.kt") })
+    doLast {
+        if (!dir.isDirectory) {
+            logger.lifecycle("[contract] 还没有 contract/ 目录，跳过")
+            return@doLast
+        }
+        val files = dir.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }.toList()
+        val problems = mutableListOf<String>()
+        val platformImport = Regex("""^\s*import\s+(java|javax|android)\.""")
+        val objectDecl = Regex("""^\s*(internal\s+|private\s+)?object\s+\w+""")
+        val topLevelVar = Regex("""^(internal\s+|private\s+)?var\s+\w+""")
+        for (file in files) {
+            val rel = file.relativeTo(dir).invariantSeparatorsPath
+            file.readLines().forEachIndexed { index, line ->
+                val at = rel + ":" + (index + 1) + "  " + line.trim()
+                if (platformImport.containsMatchIn(line)) problems += "[平台类型进契约] " + at
+                if (objectDecl.containsMatchIn(line)) problems += "[契约里不许有 object] " + at
+                if (topLevelVar.containsMatchIn(line)) problems += "[契约里不许有可变全局状态] " + at
+            }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "契约层边界被破坏（" + problems.size + " 处）：\n" + problems.joinToString("\n") +
+                    "\n\n契约层只放 interface、跨层 data class、失败与事件类型、描述性枚举。" +
+                    "要碰文件/网络/进程，把能力写成接口，实现放 engine/ 或 platform/。详见 docs/67 §一。",
+            )
+        }
+        logger.lifecycle("[contract] 检查通过：" + files.size + " 个文件")
+    }
+}
+
+tasks.named("check") { dependsOn(checkContractBoundaries) }

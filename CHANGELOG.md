@@ -145,6 +145,18 @@ GitHub Release 的说明也从这里取对应小节。
   拿不到槽位时的表现也改了：老代码在三个 Runner 里都是静默 `return`，用户点了按钮只看到界面不动；
   现在 `open` 返回 false 之后调用方要说一句人话（整合包那边还会点名「现在在跑：xxx」），
   并且要把已经摆出去的 `Running` 撤回，否则进度条会一直转、取消按钮也停不下来。
+- **契约层立起来，先只加文件不动现有代码**（新架构阶段 1 第一步，规划在 `docs/67-xin-jiegou-zonggang.md` §一）。
+  这一步不接任何调用点，判据是「新东西能编译、老东西一行没改」。
+  新增 `core/.../contract/` 六个文件：`Outcome.kt`（`Ok` / `Failed` / `Cancelled` 三态加 `FailureReason`）、
+  `LoaderKind.kt`、`GameDir.kt`（`value class` 只装绝对路径字符串，因为契约层不许出现 `java.*`）、
+  `mod/ModCatalog.kt`（`ModProject` / `ModVersionFile` 原样搬来）、`mod/ModSource.kt`、`mod/ModInstaller.kt`。
+  `Cancelled` 单独立一态是这一步最要紧的一条：此前点取消没反应，根因是 `CancellationException` 被 `catch (e: Exception)` 当失败吞掉，
+  界面画红叉而不是回到空闲。现在这条语义写进类型，`onFailed` 明写「取消不触发」。
+  `LoaderKind`、`ModProject`、`ModVersionFile` 三处是**搬家不搬引用**：原位置留一行 `typealias`，
+  54 个引用 `LoaderKind` 的文件、17 个引用 `ModProject` 的、10 个引用 `ModVersionFile` 的一行未改 —— 这一步不该顺带改 81 个文件。
+  `core/build.gradle.kts` 末尾加 `checkContractBoundaries` 并挂到 `check`：扫 `contract/` 下所有 `.kt`，
+  命中 `import java.|javax.|android.`、`object`、顶层 `var` 任一条就红，目录还不存在时放行（只管「建了以后不许破」）。
+  没有为这几条引 detekt / ktlint：全仓本来没有静态检查工具链，为一条规则引一套框架，升级 Kotlin 时要跟着升、报错还是它自己的方言。
 
 ### 校验
 
@@ -176,6 +188,13 @@ GitHub Release 的说明也从这里取对应小节。
   一处过程记录：新写的 `取消之后立刻重开，旧任务的收尾不许删掉新登记` 这条用例一开始挂了（`AssertionError at TaskCenterTest.kt:134`），
   原因是它假设「`cancel` 之后同一个 id 能立刻再开」—— 实际 `cancel` 只发取消信号、登记要等协程真的收完才摘（这是刻意的：
   先摘的话，等待期间它还在写界面状态，就成了「已取消但还在动」）。用例改成先 `awaitIdle()` 等它收尾再重开，断言的是「收尾后登记表干净、重开只留一条新的」。
+- 2026-11-22 契约层第一步（只加文件、不动调用点）实跑：`:core:test :ui:jvmTest` → `BUILD SUCCESSFUL in 56s`；
+  `:core:checkContractBoundaries :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin` → `BUILD SUCCESSFUL in 39s`、`grep -c '^e: '` = **0**、`[contract] 检查通过：6 个文件`。
+  全量单测 **123 个类 1426 个用例，0 失败 0 错误**（core **106 类 1297 例** —— 新增 `OutcomeTest` 6 例；ui 17 类 129 例，这一步没碰 ui）。
+  边界任务双向验过：正常状态放行并打印文件数；临时塞一个含 `import java.io.File` + `object` + `var` 的探针文件后退出码 1，
+  报 `契约层边界被破坏（2 处）：[平台类型进契约] … / [契约里不许有 object] …`，探针已删。
+  一处过程记录：`:core:test --tests "*OutcomeTest*"` 连报两次 `No tests found for given includes`，
+  但全量 `:core:test` 里该用例正常跑（`OutcomeTest.xml` 6 例 0 失败）—— 单条过滤与这套 `test-junit` 组合不工作，判据一律走全量跑。
 ## 0.8.0-preview.25（2026-11-22）
 
 > 这是 `preview.24` 发出去之后又攒的一批：托盘的开关挪进设置并改成默认关、绿色版冷启动录了一份 AOT 缓存、

@@ -2,7 +2,9 @@ package io.github.huang404yan.platypus.core.instance
 
 import kotlinx.serialization.Serializable
 
-enum class LoaderKind { VANILLA, FORGE, NEOFORGE, FABRIC, QUILT, OPTIFINE, OTHER }
+// 已搬进 core/contract/LoaderKind.kt：它要在契约之间传，不属于实例模块。
+// 这里留别名，引用它的五十多个文件不用改。
+typealias LoaderKind = io.github.huang404yan.platypus.core.contract.LoaderKind
 
 /**
  * 一个实例 = 一个自包含目录。
