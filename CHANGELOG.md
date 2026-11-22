@@ -123,6 +123,16 @@ GitHub Release 的说明也从这里取对应小节。
   探针里量到 `focused=true` 但 `escHits=0`，也就是键根本没进来 —— 连跑三次挂两次，只能靠重试遮住。
   改成 `KeyboardFocusManager.dispatchEvent` 直接投给焦点窗口，走的仍是 AWT 真实的按键分发链（只跳过「系统把键送到哪个窗口」这一步）；
   焦点窗口拿不到时才退回 `Robot`。改完连跑三次全绿，断言本身的覆盖面没变。
+- **三个长任务开始共用一个「槽位中心」**（新架构第三步 3a，规划在 `docs/65` 第二节 2.2）。
+  一键安装、整合包导入、服务端安装这三处原来是三个同形的单例，各自写了「一个 SupervisorJob 的 CoroutineScope 加一个 job 字段」，
+  于是「同时只跑一个」这条规矩也被抄了三遍，想放开并发就得改三处 —— 漏一处就成了「下载能并发、导入不能」，用户看到的是「有时候行有时候不行」。
+  新增 `ui/.../TaskCenter.kt`：三个槽位 id（`ONE_CLICK` / `MODPACK` / `SERVER`）、一个 `parallelLimit`（**这一版固定 1**）、一份 `running` 列表。
+  `OneClickRunner` 先搬进来：删掉自己的 `scope` 与 `job`，`start` 改成先 `TaskCenter.open(ONE_CLICK) { … }` 再在里面置状态，
+  `cancel` 改成 `TaskCenter.cancel(ONE_CLICK)`。**行为逐条不变**：槽位满时 `open` 返回 false，外面那层「上一次安装还在跑，先等它结束」的提示照旧。
+  协程用 `CoroutineStart.LAZY` 建、登记完再 `start()`，否则 `launch` 到登记之间有个极窄窗口：已经在跑但表里没有，那时点「取消」找不着它。
+  补 `TaskCenterTest` 五例：上限 1 时第二件被拒、同一 id 不许叠、上限调到 3 就能跑三件、取消后槽位立刻还回来、任务自己抛异常也不泄漏槽位。
+  判据 `ui/src/jvmMain` 里 `CoroutineScope(SupervisorJob` 从 5 处收到 1 处；剩下 3 处是 `ModpackRunner` 与 `ServerRunner`（3b 再搬）
+  以及 `ServerRuntime`（它只转发服务端输出、不管任务生命周期，不该进任务中心）。
 
 ### 校验
 
@@ -141,7 +151,11 @@ GitHub Release 的说明也从这里取对应小节。
   全量单测 **121 个类 1410 个用例，0 失败 0 错误**（core 105 类 1290 例 —— 上一版 1287，这一批 +3 条 `edit` 的用例；ui 16 类 120 例，动效那批断言逻辑没动，只搬了判断位置）。
   验收判据三条对照：`SettingsPage.kt` 里 `base.copy(` **0** 处、`repository.save(` **0** 处；`ui/src/jvmMain` 里裸调 `animateContentSize` / `rememberInfiniteTransition` / `Modifier.animateItem()` **0** 处（只剩 `Motion.kt` 里三处助手内部）；`LocalReduceMotion` 的读取点从 4 个文件收成 2 个（`Motion.kt` 与 `App.kt` 的喂值处）。
   `:app-desktop:traySmoke` 连跑 3 次全部 `TRAY SMOKE OK` / 0 FAIL（改成确定性派发之前是三次挂两次）。
-
+- 2026-11-22 新架构第 3a 步（`TaskCenter` 落地，一键安装先搬进来）实跑：
+  `:core:test :ui:jvmTest :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :app-desktop:traySmoke` → `BUILD SUCCESSFUL in 17s`、0 条 `e: `、`TRAY SMOKE OK`。
+  全量单测 **122 个类 1415 个用例，0 失败 0 错误**（core 105 类 1290 例 + ui **17 类 125 例** —— ui 这一批新增 `TaskCenterTest` 5 例）。
+  判据对照：`ui/src/jvmMain` 里 `CoroutineScope(SupervisorJob` 从 **5 → 1**（第 1 处是 `TaskCenter.kt` 自己的；原先 KDoc 里那处引用已改写成「一个 SupervisorJob 的 CoroutineScope 加一个 job 字段」）；`OneClickRunner` 的 `scope` 与 `job` 两个字段已删，`start` 走 `TaskCenter.open`、`cancel` 走 `TaskCenter.cancel`。
+  剩下的 3 处：`InstallRunners.kt:322` 是 `ModpackRunner`、`ServerPage.kt:94` 是 `ServerRunner`（两者 3b 搬）、`ServerConsole.kt:110` 是 `ServerRuntime`（只管转发服务端输出，**不改口径、留在外面**）。所以这条判据的终点是 1 处 + 一处明确豁免，不是 0。
 ## 0.8.0-preview.25（2026-11-22）
 
 > 这是 `preview.24` 发出去之后又攒的一批：托盘的开关挪进设置并改成默认关、绿色版冷启动录了一份 AOT 缓存、

@@ -95,8 +95,7 @@ internal object OneClickRunner {
     private val _state = MutableStateFlow(OneClickState())
     val state: StateFlow<OneClickState> = _state.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var job: Job? = null
+    // scope 与 job 都交给 TaskCenter 管：三处 Runner 原来各写一份，规矩就抄了三遍。
     private val meter = SpeedMeter()
 
     /** 同一时间只跑一个安装任务；正在跑时再点按钮不重复启动，但要留一句话说明。 */
@@ -114,15 +113,15 @@ internal object OneClickRunner {
             hint("上一次安装还在跑，先等它结束，或者点「取消」。")
             return
         }
-        job?.cancel()
         meter.reset()
         val startedAt = System.currentTimeMillis()
-        _state.value = OneClickState(
-            phase = InstallPhase.Running,
-            currentStep = InstallStep.PLANNING,
-            message = "正在解析 " + versionId + " 的版本元数据…",
-        )
-        job = scope.launch {
+        val opened = TaskCenter.open(TaskCenter.ONE_CLICK) {
+            // 置状态的顺序与搬迁前一致：先亮成 Running，再往里走。
+            _state.value = OneClickState(
+                phase = InstallPhase.Running,
+                currentStep = InstallStep.PLANNING,
+                message = "正在解析 " + versionId + " 的版本元数据…",
+            )
             try {
                 val outcome = OneClickInstaller.install(
                     gameDir = gameDir,
@@ -184,6 +183,11 @@ internal object OneClickRunner {
                 }
             }
         }
+        if (!opened) {
+            // 理论上到不了：同一 id 在跑时 phase 已经是 Running，上面那关就拦住了。
+            // 真到了说明状态与槽位对不上，说出来比静默失败强。
+            hint("上一次安装还在跑，先等它结束，或者点「取消」。")
+        }
     }
 
     /**
@@ -191,8 +195,7 @@ internal object OneClickRunner {
      */
     fun cancel() {
         if (_state.value.phase !is InstallPhase.Running) return
-        job?.cancel()
-        job = null
+        TaskCenter.cancel(TaskCenter.ONE_CLICK)
         _state.update {
             it.copy(
                 phase = InstallPhase.Idle,
