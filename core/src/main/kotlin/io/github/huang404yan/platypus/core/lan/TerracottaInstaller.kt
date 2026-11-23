@@ -1,8 +1,11 @@
 package io.github.huang404yan.platypus.core.lan
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.runtime.TarXz
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -27,6 +30,9 @@ object TerracottaInstaller {
     /** 记录已装版本的小文件，挨着 exe 放。没有它就只能当「装过但不知道是哪个版本」。 */
     private const val VERSION_FILE: String = ".installed-version"
 
+    /** 装、更新、校验都卡在同一步：把一份能跑的陶瓦放到盘上。给 `FailureReason.stage` 用。 */
+    const val STAGE_INSTALL: String = "安装陶瓦"
+
     /** 下载进度。step 是给人看的一句话。 */
     data class Progress(val step: String, val done: Long = 0L, val total: Long = 0L) {
         val fraction: Float get() = if (total <= 0L) 0f else (done.toFloat() / total).coerceIn(0f, 1f)
@@ -48,13 +54,53 @@ object TerracottaInstaller {
         force: Boolean = false,
         checkUpdate: Boolean = false,
         latest: suspend () -> TerracottaRelease = { TerracottaReleases.fetchLatest() },
-    ): File = withContext(Dispatchers.IO) {
+    ): Outcome<File> = withContext(Dispatchers.IO) {
+        try {
+            Outcome.Ok(ensureOrThrow(targetDir, onProgress, force, checkUpdate, latest))
+        } catch (e: CancellationException) {
+            // 取消不是失败：上层要能分清「用户点了取消」与「装坏了」。
+            throw e
+        } catch (e: StageFailure) {
+            Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_INSTALL,
+                    message = e.message ?: "装陶瓦失败",
+                    cause = e,
+                    hint = e.hint,
+                ),
+            )
+        } catch (e: IOException) {
+            Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_INSTALL,
+                    message = e.message ?: "装陶瓦失败",
+                    cause = e,
+                ),
+            )
+        }
+        // 别的异常故意不在这里收：那是代码本身的 bug（比如解包时假设不成立），
+        // 该让它冒到界面带着堆栈出现，而不是伪装成一句「装陶瓦失败」被当成网络问题。
+    }
+
+    /** 带一句「下一步怎么办」的失败。只在 [ensure] 内部抛，外面看到的是 Outcome.Failed。 */
+    private class StageFailure(message: String, val hint: String? = null) : IOException(message)
+
+    private suspend fun ensureOrThrow(
+        targetDir: File,
+        onProgress: (Progress) -> Unit,
+        force: Boolean,
+        checkUpdate: Boolean,
+        latest: suspend () -> TerracottaRelease,
+    ): File {
         val existing = if (force) null else Terracotta.exeOf(targetDir)
-        if (existing != null && !checkUpdate) return@withContext existing
+        if (existing != null && !checkUpdate) return existing
 
         targetDir.mkdirs()
         if (!targetDir.isDirectory) {
-            throw IOException("装陶瓦的目录建不出来：" + targetDir.absolutePath)
+            throw StageFailure(
+                "装陶瓦的目录建不出来：" + targetDir.absolutePath,
+                "看看这个路径能不能写，或者换一个游戏根目录。",
+            )
         }
 
         onProgress(Progress("正在查官方最新版本…"))
@@ -63,7 +109,7 @@ object TerracottaInstaller {
         if (existing != null) {
             if (installedVersion == release.version) {
                 onProgress(Progress("已经是最新版本（" + release.version + "）", 1L, 1L))
-                return@withContext existing
+                return existing
             }
             onProgress(
                 Progress(
@@ -89,9 +135,12 @@ object TerracottaInstaller {
         }
 
         val installed = Terracotta.exeOf(targetDir)
-            ?: throw IOException("解压完了但目录里没有 terracotta 开头的 exe：" + targetDir.absolutePath)
+            ?: throw StageFailure(
+                "解压完了但目录里没有 terracotta 开头的 exe：" + targetDir.absolutePath,
+                "压缩包可能只下到一半。把这个目录整个删掉，再点一次安装。",
+            )
         onProgress(Progress("装好了（" + release.version + "）", 1L, 1L))
-        installed
+        return installed
     }
 
     /**
@@ -107,6 +156,8 @@ object TerracottaInstaller {
         val builtin = builtinRelease()
         val fetched = try {
             latest()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             onProgress(
                 Progress(
@@ -140,9 +191,7 @@ object TerracottaInstaller {
         if (release.isBuiltinVersion) {
             val actual = sha512Of(archive)
             if (!actual.equals(Terracotta.PACKAGE_SHA512, ignoreCase = true)) {
-                throw IOException(
-                    "下载到的陶瓦校验不对（可能是网络中间层改了内容），已删掉。请再点一次安装。",
-                )
+                throw checksumFailure()
             }
             return
         }
@@ -153,11 +202,15 @@ object TerracottaInstaller {
         }
         val actual = sha256Of(archive)
         if (!actual.equals(expected, ignoreCase = true)) {
-            throw IOException(
-                "下载到的陶瓦校验不对（可能是网络中间层改了内容），已删掉。请再点一次安装。",
-            )
+            throw checksumFailure()
         }
     }
+
+    /** 摘要对不上时那一句。两处校验用同一句，改文案只改这里。 */
+    private fun checksumFailure(): StageFailure = StageFailure(
+        "下载到的陶瓦校验不对（可能是网络中间层改了内容），已删掉。请再点一次安装。",
+        "如果反复这样，多半是网络中间层在动内容：换个网络，或者自己下载收据页上的包解压到陶瓦目录。",
+    )
 
     /** 依次试几个源。全都失败时抛最后一个错误，并说清试过哪些。 */
     private suspend fun download(target: File, release: TerracottaRelease, onProgress: (Progress) -> Unit) {
@@ -180,14 +233,17 @@ object TerracottaInstaller {
                 if (report.ok && target.isFile && target.length() > 0L) return
                 val reason = report.failures.firstOrNull()?.reason ?: "下载完是空文件"
                 failures += hostOf(url) + "：" + reason
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 failures += hostOf(url) + "：" + (e.message ?: e.javaClass.simpleName)
                 runCatching { target.delete() }
             }
         }
-        throw IOException(
-            "陶瓦下载失败，几个源都试过了：" + failures.joinToString("；") +
-                "。也可以自己下载 " + release.assetName + " 解压到 " + target.parentFile?.absolutePath,
+        throw StageFailure(
+            "陶瓦下载失败，几个源都试过了：" + failures.joinToString("；"),
+            "也可以自己下载 " + release.assetName + " 解压到 " +
+                (target.parentFile?.absolutePath ?: "陶瓦目录") + "；装好之后点「检查更新」会认出来。",
         )
     }
 

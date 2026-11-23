@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.core.lan
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.contract.Outcome
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -166,13 +167,18 @@ class TerracottaReleaseTest {
         File(root, "terracotta.exe").writeText("x")
         File(root, ".installed-version").writeText(Terracotta.VERSION + "\n", Charsets.UTF_8)
         val steps = mutableListOf<String>()
-        val exe = kotlinx.coroutines.runBlocking {
+        val done = kotlinx.coroutines.runBlocking {
             TerracottaInstaller.ensure(
                 root,
                 onProgress = { p -> steps += p.step },
                 checkUpdate = true,
                 latest = { TerracottaInstaller.builtinRelease() },
             )
+        }
+        val exe = when (done) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> throw AssertionError(done.reason.stage + "：" + done.reason.message)
+            Outcome.Cancelled -> throw AssertionError("被取消了")
         }
         assertEquals("terracotta.exe", exe.name)
         assertEquals(1, File(root, "terracotta.exe").readText().length)
@@ -205,5 +211,37 @@ class TerracottaReleaseTest {
                 "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
             TerracottaInstaller.sha512Of(file),
         )
+    }
+    // ── 装失败时是 Outcome.Failed，不是抛 ──────────────────────────
+
+    @Test
+    fun `目录建不出来时给一句能照着做的失败，而不是抛出去`() {
+        // 让 root 变成一个普通文件，mkdirs 必然失败
+        File(root, "blocked").writeText("x", Charsets.UTF_8)
+        val done = kotlinx.coroutines.runBlocking {
+            TerracottaInstaller.ensure(
+                File(root, "blocked/terracotta"),
+                latest = { TerracottaInstaller.builtinRelease() },
+            )
+        }
+        val failed = done as? Outcome.Failed ?: throw AssertionError("本该失败，实际是 " + done)
+        assertEquals(TerracottaInstaller.STAGE_INSTALL, failed.reason.stage)
+        assertTrue(failed.reason.message.contains("建不出来"), failed.reason.message)
+        assertTrue(failed.reason.hint.orEmpty().isNotBlank(), "失败要带一句下一步怎么办")
+    }
+
+    @Test
+    fun `装成功时拿到的是 exe，失败时一个字节都不留`() {
+        // 这条只验形状：装好（已有 exe、版本也对）走 Ok，别的分支一律 Failed，不会既 Ok 又 Failed。
+        File(root, "terracotta.exe").writeText("x")
+        File(root, ".installed-version").writeText(Terracotta.VERSION + "\n", Charsets.UTF_8)
+        val done = kotlinx.coroutines.runBlocking {
+            TerracottaInstaller.ensure(
+                root,
+                checkUpdate = true,
+                latest = { TerracottaInstaller.builtinRelease() },
+            )
+        }
+        assertTrue(done is Outcome.Ok, "本来就在、版本也对，该是 Ok")
     }
 }

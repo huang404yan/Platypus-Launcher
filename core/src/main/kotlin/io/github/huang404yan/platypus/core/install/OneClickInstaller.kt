@@ -3,7 +3,7 @@ package io.github.huang404yan.platypus.core.install
 import io.github.huang404yan.platypus.core.download.DownloadReport
 import io.github.huang404yan.platypus.core.instance.InstallMark
 import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.instance.InstanceDuplicator
+import io.github.huang404yan.platypus.core.instance.InstanceAllocator
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.instance.LoaderKind
@@ -146,7 +146,7 @@ object OneClickInstaller {
          * 整合包导入必须传 true：同一个 (游戏版本, 加载器) 再来一次时，旧行为会把新包
          * 装进同一个目录，两个包的 mods/、saves/ 挤在一起，表现为「后导入的覆盖前面的」
          * 或「导入完只剩一条实例」。复制只带版本壳（json + client jar），不带任何游戏数据，
-         * 所以新实例一开始是干净的。见 [InstanceDuplicator]。
+         * 所以新实例一开始是干净的。见 [InstanceAllocator]。
          *
          * 默认 false 保持老调用方（新建实例、一条龙下载）的行为不变。
          */
@@ -446,33 +446,43 @@ object OneClickInstaller {
             // ⑤ 已经装过同游戏版本、同加载器 → 复制一份新目录，别把新导入的包塞进老实例里。
             // 触发条件是「装完之后落地目录本来就在」：四个加载器算出来的版本 id 是定死的
             // （1.20.1-fabric-0.16.14 之类），所以重复安装必然撞同一个目录。
+            // 该不该复制、复制成什么名字，全交给 InstanceAllocator；这里只负责把
+            // 「动手之前它在不在」告诉它 —— 装的过程中 json 是自己写进去的，
+            // 这时候再去问磁盘，答案永远是「在」，等于每次安装都白复制一份。
             var copyIndex: Int? = null
-            if (duplicateIfExists &&
-                effectiveVersionId in preexistingVersionIds &&
-                InstanceDuplicator.canDuplicate(gameDir, effectiveVersionId)
-            ) {
-                val newId = InstanceDuplicator.nextFreeId(gameDir, effectiveVersionId)
-                onProgress(StepProgress(InstallStep.REGISTERING, "这个版本已经装过，另存为新实例：" + newId))
-                val copyDir = try {
-                    InstanceDuplicator.duplicate(gameDir, effectiveVersionId, newId)
+            if (duplicateIfExists) {
+                if (effectiveVersionId in preexistingVersionIds) {
+                    onProgress(StepProgress(InstallStep.REGISTERING, "这个版本已经装过，另存为新实例…"))
+                }
+                val allocation = try {
+                    InstanceAllocator.allocate(
+                        gameRoot = gameDir,
+                        desiredId = effectiveVersionId,
+                        keepExisting = true,
+                        existedBefore = effectiveVersionId in preexistingVersionIds,
+                    )
                 } catch (e: Exception) {
                     throw InstallStepException(InstallStep.REGISTERING, "复制版本目录失败：" + describe(e), e)
                 }
-                copiedDir = copyDir
-                // 复制出来的目录已经带着 <id>.json，扫描器会立刻把它当成一个现成实例。
-                // 登记完成前先挂「正在装」标记挡住它，写完登记再撤。
-                InstallMark.mark(copyDir)
-                val oldId = effectiveVersionId
-                effectiveVersionId = newId
-                copyIndex = InstanceDuplicator.copyIndex(newId)
-                // 四个加载器结果里都存着旧目录的绝对路径，界面和 E2E 会打印它们，
-                // 复制之后这些路径已经过期了，一起指到新目录，免得日志与现场对不上。
-                val newJson = File(copyDir, newId + ".json")
-                fabric = fabric?.copy(versionId = newId, jsonFile = newJson)
-                forge = forge?.copy(versionId = newId, jsonFile = newJson)
-                neoforge = neoforge?.copy(versionId = newId, jsonFile = newJson)
-                quilt = quilt?.copy(versionId = newId, jsonFile = newJson)
-                onProgress(StepProgress(InstallStep.REGISTERING, "已从 " + oldId + " 复制出 " + newId))
+                if (allocation.copied) {
+                    val newId = allocation.versionId
+                    val copyDir = allocation.dir
+                    copiedDir = copyDir
+                    // 复制出来的目录已经带着 <id>.json，扫描器会立刻把它当成一个现成实例。
+                    // 登记完成前先挂「正在装」标记挡住它，写完登记再撤。
+                    InstallMark.mark(copyDir)
+                    val oldId = effectiveVersionId
+                    effectiveVersionId = newId
+                    copyIndex = allocation.copyIndex
+                    // 四个加载器结果里都存着旧目录的绝对路径，界面和 E2E 会打印它们，
+                    // 复制之后这些路径已经过期了，一起指到新目录，免得日志与现场对不上。
+                    val newJson = File(copyDir, newId + ".json")
+                    fabric = fabric?.copy(versionId = newId, jsonFile = newJson)
+                    forge = forge?.copy(versionId = newId, jsonFile = newJson)
+                    neoforge = neoforge?.copy(versionId = newId, jsonFile = newJson)
+                    quilt = quilt?.copy(versionId = newId, jsonFile = newJson)
+                    onProgress(StepProgress(InstallStep.REGISTERING, "已从 " + oldId + " 复制出 " + newId))
+                }
             }
 
             // ⑥ 登记实例

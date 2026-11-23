@@ -19,7 +19,7 @@ GitHub Release 的说明也从这里取对应小节。
 
 | 版本 | 日期 | 一句话 |
 |---|---|---|
-| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段；长任务能同时跑 3 个（设置里有一格可调）；底层接口开始立契约，模组搜索与安装改走新的失败约定，界面也换到新入口、旧的安装器删掉了；长任务的槽位规则搬进底层、安卓那边六份一样的长任务骨架也收成一处，顶栏胶囊点开能看见是哪几个在跑，主页运行卡片的「结束游戏」换成实心红按钮；存档的备份、还原、删除改走新的失败约定，失败与取消分成两件事；清理游戏垃圾也一样，「一个都没删成」不再是「清掉了 0 个」；桌面与移动两条线的边界、以及「长任务作用域只许一处」这两条规矩，从「靠人记」变成跑构建就会红 |
+| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段；长任务能同时跑 3 个（设置里有一格可调）；底层接口开始立契约，模组搜索与安装改走新的失败约定，界面也换到新入口、旧的安装器删掉了；长任务的槽位规则搬进底层、安卓那边六份一样的长任务骨架也收成一处，顶栏胶囊点开能看见是哪几个在跑，主页运行卡片的「结束游戏」换成实心红按钮；存档的备份、还原、删除改走新的失败约定，失败与取消分成两件事；清理游戏垃圾也一样，「一个都没删成」不再是「清掉了 0 个」；桌面与移动两条线的边界、以及「长任务作用域只许一处」这两条规矩，从「靠人记」变成跑构建就会红；装陶瓦失败会说清楚卡在哪一步、取消不再被当成失败；「装了同版本就另存一份」这条规则从安装流程里抽成 `InstanceAllocator`；安卓那边开始有单测了 |
 | 0.8.0-preview.25 | 2026-11-22 | 托盘开关挪进设置且默认关着；右键菜单改用 Swing 弹、中文不再是方块；托盘图标换成透明底小图、单击就能打开启动器；收起时那条提示改成自绘卡片，不再走会划出白条的系统通知；引导窗只能点按钮关，点空白不再算跳过；绿色版冷启动录了一份 AOT 缓存 |
 | 0.8.0-preview.24 | 2026-11-22 | 按用户试用后提的 17 条问题回修（两批十二条）：成年鸭嘴兽图标、下载源默认镜像、默认内存按物理内存自动算、正式版不再让人填微软 ID、下载进度挪到显眼处、选择框放大；Forge 全量版本可选、加载器安装有进度、装加载器不再多出一个原版实例、版本设置里能删实例、隔离有了全局默认、语言能写进 `options.txt`；安卓能叠 Fabric/Quilt、文件权限与账号授权回来都立即生效、单个大文件拆四段并发下、版本设置里能按清单查完整性并只补坏掉的几个文件、安卓实例详情也能查完整性并删实例；安卓端补上存档管理（世界列表、备份、还原、导入 zip、自动备份策略）、图形后端自下载与首次打开引导页；界面分完整与简洁两档、统一动效、四类内容统一行骨架、便携模式、诊断包导出；导入同版本同加载器的整合包不再覆盖而是新建一条；版本口径统一为正式版 / 孵化版，两端关于页能跳发布页；版本号从 `1.0.0` 退回孵化线；多开时顶栏报「几个在跑」、点叉收进托盘、任务完成主动提示、Ctrl+1..5 切页、实例能钉在最前、百宝箱清日志与看谁占着盘；Java 该装哪版直接给结论、下载源能测一下哪条快；安卓端补齐同一套动效、浮卡提示、收藏星与实例搜索，资源管理器里手动删掉的实例目录不再留一条点不动的死条目；实例能自己分组并整段收起，装了一堆版本之后终于能按「1.20 联机」「Mod 战斗」这样摆 |
 | ~~[`1.0.0`](#1002026-11-16已作废)~~ | 已作废 | 原本要当第一个正式版（preview.20 的全部内容进正式线、安卓包名去掉 `.preview`、空壳回归可选开关），用户试用后判定问题不少、不算正式版；代码已退回 `0.8.0-preview.21`，正式线从修好之后重新开始 |
@@ -238,9 +238,42 @@ GitHub Release 的说明也从这里取对应小节。
   这一条**只出红绿、不改任何生产代码**：四条基线实测本来就是 0 处（桌面 import 移动线 0、安卓 import 桌面 0、core import 界面 0、安卓 `CoroutineScope(SupervisorJob` 0），
   价值全在「以后不许破」。顺带说清两件**不做**的事：`ModIcons` 的 6 处 `runCatching` 不该改成 `Outcome`（「读不出图标」的正确语义就是没有图标，不是失败）；
   `YggdrasilClient` 也不该改（上层 `AccountBootstrap` 的设计决定就是「换不到就抛，不静默退回离线」，改完只是换形状再换回来）。
+- **实例目录的分配从安装流程里抽出来**（`InstanceAllocator`）。
+  「装一个已经装过的版本，要不要另存一份」原先写在 `OneClickInstaller` 的第⑤步里，四件套
+  （`canDuplicate` / `nextFreeId` / `duplicate` / `copyIndex`）挤在同一个 if 块里，判据与动作混在一起。
+  现在是一个 `allocate(gameRoot, desiredId, keepExisting, existedBefore): Allocation`，返回值带 `versionId` / `dir` / `copyIndex`，
+  `copied` 就是「这次是不是复制出来的」。复制实例、手工导入这两条以后也能直接用它，不必各自再写一遍。
+  多出来的那个 `existedBefore` 参数有具体原因：**安装过程自己会写出 `<id>.json`**，到第⑤步再去问磁盘「这个版本原本在不在」，
+  答案永远是「在」，于是一次普通安装也会白复制一份出来。所以调用方要把「开始装之前它就在」这个快照传进来；
+  传 `null` 就是按此刻磁盘判断，适合没有中间过程的调用。
+- **装陶瓦改走新的失败约定**（阶段 3 第三条链路，只动安装这一段）。
+  `TerracottaInstaller.ensure` 原先把什么都抛成 `IOException`，界面那边只有一个 `catch (e: Exception) { notice = e.message }`，
+  于是「装好了」与「装失败」在调用点长得一模一样，失败还分不出是网络、是校验、还是目录建不出来。
+  现在返 `Outcome<File>`，`stage` 是常量 `安装陶瓦`，`reason.hint` 给一句能照着做的话：
+  目录建不出来 → 「看看这个路径能不能写」；解压完没有 exe → 「压缩包可能只下到一半，把这个目录删掉重装」；
+  下载全失败 → 给出包名与落点，让人自己下；两处「校验不对」收敛成一个 `checksumFailure()`，hint 说明反复出现多半是网络中间层在动内容。
+  **取消不再被当成失败吞掉**：`resolveRelease` 与下载循环里的 `catch (e: Exception)` 前面各加了一条 `catch (e: CancellationException) { throw e }`。
+  `resolveRelease` 原本「查不到最新版就退回内置版」这条决定保留 —— 那不是取消，是失败降级。
+  桌面侧 `TerracottaSection` 两处调用各加 `.orSpeak()`，把 `Failed` 翻回异常、把 `hint` 拼进话里；动作外壳 `run` 一行没改。
+- **安卓那边补上第一批单测**（`androidApp/src/test`）。
+  此前 `androidApp/src` 只有 `main`，`build.gradle.kts` 里连 `testImplementation` 都没有，改安卓等于改完只能装到手机上点。
+  现在加了两份依赖（`kotlin("test")` + `kotlin("test-junit")`，与 `:core` 同一套断言写法），第一批 9 例只钉不碰 `Context` 的纯函数：
+  `fmtBytes` 5 例（1023 仍是 B、1024 进位、每级除 1024、超大不越界跌出 TB、小数点是点不是逗号）、
+  `describeClean` 4 例（全清、一个都没删成不说「已清理 0 个」、部分清要报两个数、不能漏英文单位）。
+  两个函数都在 `launcher/preview` 包里、`internal fun`，所以测试源集也放在 `androidApp/src/test/kotlin/.../launcher/preview/`。
+  不碰 `copyToClipboard` 这类要 `Context` 的：`android.*` 在单测里是「未实现就抛」的桩，为了测它去开 `returnDefaultValues` 是拿假通过换心安。
 
 ### 校验
 
+- 2026-11-23 阶段 3 第三条链路（陶瓦安装）+ 实例分配器 + 安卓首批单测实跑：
+  `gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :checkLayerBoundaries :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest`
+  → `exit:0`、0 条 `e: `、`[contract] 检查通过：7 个文件`、`[layer] 检查通过`、`BUILD SUCCESSFUL in 15s`。
+  用例：**core 111 套 1350 例 + ui 17 套 131 例 + 安卓 2 套 9 例 = 130 类 1490 例，0 失败 0 错误**（上一批 128 类 1481 例）。
+  增量来自三处：`InstanceAllocatorTest` 8 例、`TerracottaReleaseTest` +2 例（现 17 例）、安卓 `FormatBytesTest` 5 例 + `DescribeCleanTest` 4 例。
+  **安卓测试第一次跑起来**：`:androidApp:testDebugUnitTest` 此前从未被调用过，`androidApp/build.gradle.kts` 里连 `testImplementation` 都没有；
+  现在 `androidApp/build/test-results/testDebugUnitTest` 下两个 XML、`grep -l '<failure\|<error'` 无命中。
+  判据 grep：`InstanceDuplicator` 的四个分配函数除 `InstanceAllocator.kt` 自身外零命中（`stripCopySuffix` 仍被 `InstanceScanner` 用于读取侧正则反解，不在判据内）。
+  `:androidApp:testDebugUnitTest` 不会自动挂在 `:androidApp:check` 之外的任务上，日常判据里要显式带上；`checkLayerBoundaries` 是根项目任务，写成 `:core:checkLayerBoundaries` 会报 `Task not found`。
 - 2026-11-23 模块边界任务实跑：`gradle.bat --no-daemon :core:check` → `BUILD SUCCESSFUL in 18s`、打印 `[layer] 检查通过：桌面线与移动线互不引用，长任务作用域只有豁免的那一处`（同一次还把 `[contract] 检查通过：7 个文件` 一起跑了）。
   三条方向的基线实测全 0：桌面（`ui/src`、`app-desktop/src`）import `...platypus.launcher.` = 0、`^import android\.` = 0；安卓 import `...platypus.ui.` / `...platypus.desktop.` = 0；core import 三个界面包 = 0、`androidx.*` = 0。
   `CoroutineScope(SupervisorJob` 全仓 3 处：`ui/.../ui/ServerConsole.kt:110`（豁免）、`app-desktop/.../desktop/runtime/DesktopGameRuntime.kt:44`、`core/.../core/task/DefaultTaskRunner.kt:39`（唯一的 runner）。

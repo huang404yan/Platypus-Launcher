@@ -79,4 +79,11 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // 单测跑在本机 JVM 上（:androidApp:testDebugUnitTest），不进 apk。
+    // 与 :core 用同一套 kotlin.test，断言写法不用在两条线之间来回切换。
+    // 注意：默认 android.* 的 API 在单测里是「未实现就抛」的桩，
+    // 所以这里只测不碰 Context / 系统服务的纯函数，不为写测试去开 returnDefaultValues。
+    testImplementation(kotlin("test"))
+    testImplementation(kotlin("test-junit"))
 }
