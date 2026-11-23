@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.InstanceScanner
@@ -155,18 +156,23 @@ internal fun ToolboxPage() {
         if (cleaning) return
         cleaning = true
         scope.launch {
-            val outcome = withContext(Dispatchers.IO) { runCatching { JunkCleaner.clean(report) }.getOrNull() }
+            val done = withContext(Dispatchers.IO) { JunkCleaner.clean(report) }
             cleaning = false
-            if (outcome == null) {
-                notice = "清理失败：一个文件都没删成，可能是目录被别的程序占着。"
-                return@launch
+            when (done) {
+                is Outcome.Ok -> {
+                    notice = describeClean(done.value)
+                    val instance = selected
+                    if (instance != null) {
+                        junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance) }.getOrNull() }
+                    }
+                    reanalyze()
+                }
+                is Outcome.Failed -> {
+                    val hint = done.reason.hint
+                    notice = if (hint.isNullOrBlank()) done.reason.message else done.reason.message + hint
+                }
+                Outcome.Cancelled -> notice = "清理被取消了，一个文件都没动。"
             }
-            notice = describeClean(outcome)
-            val instance = selected
-            if (instance != null) {
-                junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance) }.getOrNull() }
-            }
-            reanalyze()
         }
     }
 
@@ -346,10 +352,9 @@ internal fun ToolboxPage() {
 
 /** 清理结果的一句话。与桌面端的 describeClean 同一套分支，安卓这边单独一份因为模块不共享。 */
 internal fun describeClean(outcome: JunkCleanOutcome): String = when {
-    outcome.deletedFiles == 0 && outcome.failedFiles > 0 ->
-        "一个都没删成：有 " + outcome.failedFiles + " 个文件被占着。先把游戏关掉再试。"
     outcome.deletedFiles == 0 -> "没有可清理的垃圾。"
-    outcome.ok -> "已清理 " + outcome.deletedFiles + " 个文件，释放 " + formatBytes(outcome.freedBytes) + "。"
+    outcome.failedFiles == 0 ->
+        "已清理 " + outcome.deletedFiles + " 个文件，释放 " + formatBytes(outcome.freedBytes) + "。"
     else -> "已清理 " + outcome.deletedFiles + " 个文件，释放 " + formatBytes(outcome.freedBytes) +
         "；还有 " + outcome.failedFiles + " 个被占着没删成，关掉游戏再试一次。"
 }

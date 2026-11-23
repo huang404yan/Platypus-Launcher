@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -22,6 +23,18 @@ class JunkCleanerTest {
             isolated = isolated,
             isolatedFollowsDefault = false,
         )
+    }
+
+    private fun <T> Outcome<T>.okOrFail(): T = when (this) {
+        is Outcome.Ok -> value
+        is Outcome.Failed -> throw AssertionError(reason.stage + "：" + reason.message)
+        Outcome.Cancelled -> throw AssertionError("被取消了")
+    }
+
+    private fun <T> Outcome<T>.failMessage(): String = when (this) {
+        is Outcome.Ok -> throw AssertionError("本来该失败，却成功了：" + value)
+        is Outcome.Failed -> reason.message
+        Outcome.Cancelled -> throw AssertionError("被取消了，不是失败")
     }
 
     private fun write(dir: File, name: String, bytes: Int): File {
@@ -95,11 +108,11 @@ class JunkCleanerTest {
             write(File(versionDir, "mods"), "a.jar", 70)
 
             val report = JunkCleaner.scan(instance)
-            val outcome = JunkCleaner.clean(report)
+            val outcome = JunkCleaner.clean(report).okOrFail()
 
             assertEquals(2, outcome.deletedFiles)
             assertEquals(130L, outcome.freedBytes)
-            assertTrue(outcome.ok)
+            assertEquals(0, outcome.failedFiles)
             assertTrue(logs.isDirectory, "logs 目录本身要留着")
             assertFalse(File(logs, "latest.log").exists())
             assertTrue(File(File(versionDir, "saves"), "level.dat").exists())
@@ -119,7 +132,7 @@ class JunkCleanerTest {
 
             val report = JunkCleaner.scan(instance)
             assertEquals(1, report.totalFiles)
-            val outcome = JunkCleaner.clean(report)
+            val outcome = JunkCleaner.clean(report).okOrFail()
             assertEquals(1, outcome.deletedFiles)
             assertEquals(12L, outcome.freedBytes)
             assertFalse(File(versionDir, ".mixin.out").exists())
@@ -139,10 +152,10 @@ class JunkCleanerTest {
             assertTrue(report.isEmpty)
             assertEquals(0L, report.totalBytes)
 
-            val outcome = JunkCleaner.clean(report)
+            val outcome = JunkCleaner.clean(report).okOrFail()
             assertEquals(0, outcome.deletedFiles)
             assertEquals(0L, outcome.freedBytes)
-            assertTrue(outcome.ok)
+            assertEquals(0, outcome.failedFiles)
         } finally {
             root.deleteRecursively()
         }
@@ -159,8 +172,34 @@ class JunkCleanerTest {
             val second = JunkCleaner.scan(instance)
             assertEquals(first.totalFiles, second.totalFiles)
 
-            JunkCleaner.clean(first)
+            first.let { JunkCleaner.clean(it).okOrFail() }
             assertTrue(JunkCleaner.scan(instance).isEmpty)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `一个都没删成算失败，不是做成了零个`() {
+        val root = tempRoot()
+        try {
+            val instance = instanceIn(root, "1.21.1")
+            val versionDir = File(instance.directory)
+            val locked = write(File(versionDir, "logs"), "latest.log", 40)
+            // Windows 上只读文件删不掉，和「游戏还开着占着日志」是同一种结果。
+            // 别的平台只读文件照样能删，那时走 Ok 分支 —— 这条用例在两边都不红。
+            assertTrue(locked.setReadOnly())
+            val report = JunkCleaner.scan(instance)
+            assertEquals(1, report.totalFiles)
+
+            val done = JunkCleaner.clean(report)
+            if (done is Outcome.Ok) {
+                assertEquals(1, done.value.deletedFiles)
+            } else {
+                val message = done.failMessage()
+                assertTrue(message.contains("一个文件都没删成"), message)
+                assertTrue(locked.exists(), "删不掉的文件要留着")
+            }
         } finally {
             root.deleteRecursively()
         }

@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import java.io.File
 
 /**
@@ -43,6 +45,12 @@ data class JunkReport(
 /**
  * 清理结果。
  *
+ * 只装「真的动过手」的结果：删成了几个、放掉多少字节、几个被占着。
+ * 一个都没删成时不返这里 —— 那是 [Outcome.Failed]，理由在 [FailureReason] 里。
+ *
+ * 原先这里有个 `ok = failedFiles == 0`，把「全删成 / 删了一部分 / 一个都没删成」
+ * 三件事压成一个布尔，界面只能反着从数字猜，是这一层最难改的地方。
+ *
  * @param failures 删不掉的文件（被游戏进程占着最常见）。只留前几条，
  *   几百条都列出来反而盖住了「被谁占着」这个真正有用的信息
  */
@@ -51,9 +59,7 @@ data class JunkCleanOutcome(
     val freedBytes: Long,
     val failedFiles: Int,
     val failures: List<String>,
-) {
-    val ok: Boolean get() = failedFiles == 0
-}
+)
 
 /**
  * 找出并删掉「删了也不会怎样」的游戏垃圾。
@@ -66,6 +72,9 @@ data class JunkCleanOutcome(
  * 所有函数都是同步阻塞的，调用方自己上 Dispatchers.IO。
  */
 object JunkCleaner {
+
+    /** 清理失败时 [FailureReason.stage] 用的短句，与界面上那个按钮同名。 */
+    const val STAGE_CLEAN = "清理垃圾"
 
     /** 相对 gameDir 的垃圾位置。.mixin.out 可能是文件也可能是目录，两种都收。 */
     private val JUNK_NAMES: List<Pair<String, String>> = listOf(
@@ -123,8 +132,12 @@ object JunkCleaner {
      *
      * 不在这里重扫一遍：扫描与清理之间只隔用户点一下确认，而多扫一次等于把整个
      * 目录再走一遍，几十万文件时那一下会明显卡住。数字口径统一取「实际删掉的」。
+     *
+     * 三种结局分得很清：一个文件都没删成（全被占着）是 [Outcome.Failed] ——
+     * 那是「这件事没做成」，不是「做成了 0 个」；本来就没垃圾、或者删掉了一部分，
+     * 都是 [Outcome.Ok]，后者靠 [JunkCleanOutcome.failedFiles] 说还剩几个没删成。
      */
-    fun clean(report: JunkReport): JunkCleanOutcome {
+    fun clean(report: JunkReport): Outcome<JunkCleanOutcome> {
         var deleted = 0
         var freed = 0L
         var failed = 0
@@ -163,11 +176,22 @@ object JunkCleaner {
                 }
             }
         }
-        return JunkCleanOutcome(
-            deletedFiles = deleted,
-            freedBytes = freed,
-            failedFiles = failed,
-            failures = failures,
+        if (deleted == 0 && failed > 0) {
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_CLEAN,
+                    message = "一个文件都没删成，有 " + failed + " 个被占着。",
+                    hint = "先把游戏关掉，再清一次。",
+                ),
+            )
+        }
+        return Outcome.Ok(
+            JunkCleanOutcome(
+                deletedFiles = deleted,
+                freedBytes = freed,
+                failedFiles = failed,
+                failures = failures,
+            ),
         )
     }
 }

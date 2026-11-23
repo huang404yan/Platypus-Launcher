@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.InstanceScanner
@@ -159,20 +160,25 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         if (cleaning) return
         cleaning = true
         scope.launch {
-            val outcome = withContext(Dispatchers.IO) { runCatching { JunkCleaner.clean(report) }.getOrNull() }
+            val done = withContext(Dispatchers.IO) { JunkCleaner.clean(report) }
             cleaning = false
-            if (outcome == null) {
-                notice = "清理失败：一个文件都没删成，可能是目录被别的程序占着。"
-                return@launch
+            when (done) {
+                is Outcome.Ok -> {
+                    notice = describeClean(done.value)
+                    // 清完立刻重扫，让卡片上的数字变成真的：不重扫的话那行「N 个文件」还挂着，
+                    // 用户会怀疑刚才那一下到底删没删。
+                    val instance = selected
+                    if (instance != null) {
+                        junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance) }.getOrNull() }
+                    }
+                    reanalyze()
+                }
+                is Outcome.Failed -> {
+                    val hint = done.reason.hint
+                    notice = if (hint.isNullOrBlank()) done.reason.message else done.reason.message + hint
+                }
+                Outcome.Cancelled -> notice = "清理被取消了，一个文件都没动。"
             }
-            notice = describeClean(outcome)
-            // 清完立刻重扫，让卡片上的数字变成真的：不重扫的话那行「N 个文件」还挂着，
-            // 用户会怀疑刚才那一下到底删没删。
-            val instance = selected
-            if (instance != null) {
-                junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance) }.getOrNull() }
-            }
-            reanalyze()
         }
     }
 
@@ -352,10 +358,9 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
 
 /** 清理结果的一句话，区分「全清了」「删了一些」「一个没删成」三种。 */
 internal fun describeClean(outcome: JunkCleanOutcome): String = when {
-    outcome.deletedFiles == 0 && outcome.failedFiles > 0 ->
-        "一个都没删成：有 " + outcome.failedFiles + " 个文件被占着。先把游戏关掉再试。"
     outcome.deletedFiles == 0 -> "没有可清理的垃圾。"
-    outcome.ok -> "已清理 " + outcome.deletedFiles + " 个文件，释放 " + formatBytes(outcome.freedBytes) + "。"
+    outcome.failedFiles == 0 ->
+        "已清理 " + outcome.deletedFiles + " 个文件，释放 " + formatBytes(outcome.freedBytes) + "。"
     else -> "已清理 " + outcome.deletedFiles + " 个文件，释放 " + formatBytes(outcome.freedBytes) +
         "；还有 " + outcome.failedFiles + " 个被占着没删成，关掉游戏再试一次。"
 }

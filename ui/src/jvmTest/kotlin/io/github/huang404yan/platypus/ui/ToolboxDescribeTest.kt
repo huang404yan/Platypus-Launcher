@@ -24,11 +24,12 @@ class ToolboxDescribeTest {
     }
 
     @Test
-    fun `一个没删成要提示先关游戏`() {
+    fun `全都没删成不会走到这里，兜底也不说删了零个`() {
+        // 「一个都没删成」现在是 Outcome.Failed，文案在 JunkCleaner.STAGE_CLEAN 那条失败原因里，
+        // 界面直接显示 reason.message + hint，不再从这个函数出。
+        // 这里只保证万一传入这种组合，也不会说出「已清理 0 个」这种谎。
         val text = describeClean(outcome(deleted = 0, freed = 0, failed = 3))
-        assertTrue(text.contains("一个都没删成"), text)
-        assertTrue(text.contains("3"), text)
-        assertTrue(text.contains("先把游戏关掉"), text)
+        assertEquals("没有可清理的垃圾。", text)
     }
 
     @Test
