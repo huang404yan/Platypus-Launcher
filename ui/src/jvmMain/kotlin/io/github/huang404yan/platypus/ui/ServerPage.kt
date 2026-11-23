@@ -111,7 +111,7 @@ internal object ServerRunner {
             message = "正在准备 " + loader.kind.label + " 服务端（" + versionId + "）…",
         )
         // 服务端安装占 SERVER 这一个槽位，与一键安装、整合包导入共用同一份并发上限。
-        val opened = TaskCenter.open(TaskCenter.SERVER) {
+        val opened = TaskCenter.open(TaskCenter.SERVER, title = "开 " + loader.kind.label + " 服务端 " + versionId) {
             try {
                 val result = ServerInstaller.install(
                     targetDir = targetDir,

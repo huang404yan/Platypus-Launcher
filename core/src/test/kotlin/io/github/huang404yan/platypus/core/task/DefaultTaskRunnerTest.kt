@@ -1,0 +1,212 @@
+package io.github.huang404yan.platypus.core.task
+
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.task.TaskId
+import io.github.huang404yan.platypus.core.contract.task.TaskKind
+import io.github.huang404yan.platypus.core.contract.task.TaskPhase
+import io.github.huang404yan.platypus.core.contract.task.TaskProgress
+import io.github.huang404yan.platypus.core.contract.task.TaskSpec
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * [DefaultTaskRunner] 的槽位与终态规则。
+ *
+ * 前四条钉的是「搬迁前后行为等价」：上限为 1 时第二件必须被拒（老代码就是静默 return），
+ * 否则一键装与整合包导入会同时往一个游戏目录里写文件。后几条钉的是这一版新增的东西 ——
+ * 种类与标题进得来、进度与终态落得下去。
+ */
+class DefaultTaskRunnerTest {
+
+    private lateinit var runner: DefaultTaskRunner
+
+    @BeforeTest
+    fun setUp() {
+        runner = DefaultTaskRunner(initialParallelLimit = 1)
+    }
+
+    @AfterTest
+    fun tearDown() = runBlocking<Unit> {
+        runner.cancelAll()
+        awaitIdle()
+    }
+
+    private suspend fun awaitIdle() {
+        withTimeout(5_000) { runner.tasks.first { list -> list.none { it.running } } }
+    }
+
+    private fun spec(
+        key: String,
+        kind: TaskKind = TaskKind.OTHER,
+        title: String = key,
+        action: suspend (report: (TaskProgress) -> Unit) -> Outcome<Unit>,
+    ) = TaskSpec(key = key, kind = kind, title = title, action = action)
+
+    @Test
+    fun `并发上限为 1 时第二件事被拒`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        assertNotNull(runner.start(spec("one") { gate.await(); Outcome.Ok(Unit) }), "第一件应当拿到槽位")
+        assertNull(runner.start(spec("two") { Outcome.Ok(Unit) }), "上限是 1，第二件必须被拒")
+        assertEquals(listOf("one"), runner.tasks.value.map { it.key })
+
+        gate.complete(Unit)
+        awaitIdle()
+        assertNotNull(runner.start(spec("two") { Outcome.Ok(Unit) }), "前一件结束之后应当放行")
+    }
+
+    @Test
+    fun `同一个 key 跑着时再开也被拒`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        assertNotNull(runner.start(spec("same") { gate.await(); Outcome.Ok(Unit) }))
+        assertNull(runner.start(spec("same") { Outcome.Ok(Unit) }), "同一个 key 不许叠两件事")
+        gate.complete(Unit)
+        awaitIdle()
+    }
+
+    @Test
+    fun `上限调到 3 就能同时跑三件`() = runBlocking<Unit> {
+        runner.setParallelLimit(3)
+        val gate = CompletableDeferred<Unit>()
+        assertNotNull(runner.start(spec("a") { gate.await(); Outcome.Ok(Unit) }))
+        assertNotNull(runner.start(spec("b") { gate.await(); Outcome.Ok(Unit) }))
+        assertNotNull(runner.start(spec("c") { gate.await(); Outcome.Ok(Unit) }))
+        assertNull(runner.start(spec("d") { Outcome.Ok(Unit) }), "第四件超上限必须被拒")
+        assertEquals(listOf("a", "b", "c"), runner.tasks.value.map { it.key })
+        gate.complete(Unit)
+        awaitIdle()
+    }
+
+    @Test
+    fun `拿不到槽位时那段活一次都不跑`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        var rejectedRan = 0
+        assertNotNull(runner.start(spec("busy") { gate.await(); Outcome.Ok(Unit) }))
+        assertNull(runner.start(spec("rejected") { rejectedRan++; Outcome.Ok(Unit) }), "上限满了必须拒")
+        gate.complete(Unit)
+        awaitIdle()
+        assertEquals(0, rejectedRan, "被拒的块不许被执行（否则等于没拦住）")
+    }
+
+    @Test
+    fun `正常跑完记成 Done 并把进度清掉`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        val id = assertNotNull(
+            runner.start(
+                spec("ok", kind = TaskKind.ONE_CLICK, title = "装 1.21") { report ->
+                    report(TaskProgress(detail = "下载中", done = 1, total = 4))
+                    gate.await()
+                    Outcome.Ok(Unit)
+                },
+            ),
+        )
+        withTimeout(5_000) {
+            runner.tasks.first { list -> list.any { it.id == id && it.progress != null } }
+        }
+        val running = runner.tasks.value.first { it.id == id }
+        assertEquals(TaskKind.ONE_CLICK, running.kind, "种类要带进列表，胶囊才能说清是哪一件")
+        assertEquals("装 1.21", running.title)
+        assertEquals(0.25f, running.progress?.fraction, "进度比例按 done/total 算")
+        assertTrue(running.running)
+
+        gate.complete(Unit)
+        awaitIdle()
+        val done = runner.tasks.value.first { it.id == id }
+        assertEquals(TaskPhase.Done, done.phase)
+        assertNull(done.progress, "进终态之后进度要清掉，界面不该再画进度条")
+        assertTrue(done.finishedAtMillis > 0L, "终态要记完成时刻")
+    }
+
+    @Test
+    fun `取消之后名额还回来，记录留成已取消`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        val id = assertNotNull(runner.start(spec("job") { gate.await(); Outcome.Ok(Unit) }))
+        runner.cancel(id)
+        awaitIdle()
+        val record = runner.tasks.value.first { it.id == id }
+        assertEquals(TaskPhase.Cancelled, record.phase, "取消要留成终态，不能当失败")
+        assertNotNull(runner.start(spec("other") { Outcome.Ok(Unit) }), "收尾之后名额要还回来")
+        // 收尾完之后同一个 key 也要能再开（登记摘干净了），否则用户取消一次就再也装不了。
+        assertNotNull(runner.start(spec("job") { Outcome.Ok(Unit) }), "同一个 key 收尾后应当能再开")
+    }
+
+    @Test
+    fun `任务抛异常也收成 Failed，槽位不泄漏`() = runBlocking<Unit> {
+        val id = assertNotNull(
+            runner.start(spec("boom") { throw IllegalStateException("模拟失败") }),
+        )
+        awaitIdle()
+        val record = runner.tasks.value.first { it.id == id }
+        assertTrue(record.phase is TaskPhase.Failed, "抛异常要收成失败，别打穿到作用域")
+        assertEquals("模拟失败", (record.phase as TaskPhase.Failed).reason.message)
+        assertNotNull(runner.start(spec("boom") { Outcome.Ok(Unit) }), "异常退出后槽位不能泄漏")
+    }
+
+    @Test
+    fun `返 Failed 与抛异常等价，原因都带得出来`() = runBlocking<Unit> {
+        val id = assertNotNull(
+            runner.start(
+                spec("failed") {
+                    Outcome.Failed(FailureReason(stage = "下载", message = "连不上", hint = "换个镜像试试"))
+                },
+            ),
+        )
+        awaitIdle()
+        val reason = (runner.tasks.value.first { it.id == id }.phase as TaskPhase.Failed).reason
+        assertEquals("下载", reason.stage)
+        assertEquals("连不上", reason.message)
+        assertEquals("换个镜像试试", reason.hint)
+    }
+
+    @Test
+    fun `进终态之后可以抹掉，还在跑的不许抹`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        val id = assertNotNull(runner.start(spec("dismiss") { gate.await(); Outcome.Ok(Unit) }))
+        runner.dismiss(id)
+        assertEquals(1, runner.tasks.value.size, "还在跑的不许从列表里抹掉")
+
+        gate.complete(Unit)
+        awaitIdle()
+        runner.dismiss(id)
+        assertEquals(emptyList(), runner.tasks.value, "结束之后可以抹掉")
+    }
+
+    @Test
+    fun `不占槽位的准备动作不算并发名额`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        var prepared = false
+        assertNotNull(runner.start(spec("modpack") { gate.await(); Outcome.Ok(Unit) }))
+        val prepare = runner.backstage { prepared = true }
+        prepare.join()
+        assertTrue(prepared, "槽位满了，准备动作仍然要能跑（否则选完文件连预览都出不来）")
+        assertEquals(listOf("modpack"), runner.tasks.value.map { it.key }, "准备动作不许出现在任务列表里")
+        gate.complete(Unit)
+        awaitIdle()
+    }
+
+    @Test
+    fun `取消之后重开同一个槽位，只留新的那一条记录`() = runBlocking<Unit> {
+        runner.setParallelLimit(2)
+        val first = CompletableDeferred<Unit>()
+        val firstId = assertNotNull(runner.start(spec("x") { first.await(); Outcome.Ok(Unit) }))
+        runner.cancel(firstId)
+        awaitIdle()
+        assertEquals(TaskPhase.Cancelled, runner.tasks.value.first { it.id == firstId }.phase)
+
+        val second = CompletableDeferred<Unit>()
+        val secondId = assertNotNull(runner.start(spec("x") { second.await(); Outcome.Ok(Unit) }), "同一个 key 收尾后应当能再开")
+        assertTrue(secondId.value > firstId.value, "每次开都是新的一条记录")
+        assertEquals(1, runner.tasks.value.count { it.key == "x" && it.running }, "在跑的只该有新的那一条")
+        second.complete(Unit)
+        awaitIdle()
+    }
+}

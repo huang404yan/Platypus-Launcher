@@ -20,8 +20,8 @@ import io.github.huang404yan.platypus.core.modpack.ModpackBrowser
 import io.github.huang404yan.platypus.core.modpack.ModpackDownloadProgress
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.version.VersionManifest
+import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -111,7 +111,7 @@ internal object OneClickRunner {
         }
         meter.reset()
         val startedAt = System.currentTimeMillis()
-        val opened = TaskCenter.open(TaskCenter.ONE_CLICK) {
+        val opened = TaskCenter.open(TaskCenter.ONE_CLICK, title = "安装 " + versionId) {
             // 置状态的顺序与搬迁前一致：先亮成 Running，再往里走。
             _state.value = OneClickState(
                 phase = InstallPhase.Running,
@@ -321,8 +321,8 @@ internal object ModpackRunner {
     // 作用域不在自己手里：准备类动作（解析、下 .mrpack）走 TaskCenter.launch，
     // 真正导入走 TaskCenter.open(MODPACK) 占一个槽位。原来这里自己建过一个后台作用域，
     // 与一键安装、服务端安装那两份一字不差。
-    private var inspectJob: Job? = null
-    private var prepareJob: Job? = null
+    private var inspectJob: TaskJob? = null
+    private var prepareJob: TaskJob? = null
 
     /** 只读解析一个本地压缩包，不做任何写盘。 */
     fun inspect(file: File) {
@@ -373,7 +373,7 @@ internal object ModpackRunner {
         // 导入占 MODPACK 这一个槽位：与一键安装、服务端安装共用同一份并发上限。
         // 拿不到槽位时说一句人话再撤回 Running —— 老代码在这里是静默 return，
         // 用户点了「开始导入」只看到界面不动。
-        val opened = TaskCenter.open(TaskCenter.MODPACK) {
+        val opened = TaskCenter.open(TaskCenter.MODPACK, title = "导入 " + archive.name) {
             try {
                 val outcome = ModpackImporter.import(
                     archive = archive,
@@ -496,8 +496,8 @@ internal object ModpackRunner {
      * 不知道该等哪件事 —— 并发开成 3 之后，占位的完全可能是服务端安装。
      */
     private fun busyMessage(): String {
-        val others = TaskCenter.running.value.filter { it != TaskCenter.MODPACK }
-        return if (others.isEmpty()) IMPORT_BUSY_MESSAGE else IMPORT_BUSY_MESSAGE + "（现在在跑：" + others.joinToString("、") + "）"
+        val others = TaskCenter.running().filter { it.key != TaskCenter.MODPACK }
+        return if (others.isEmpty()) IMPORT_BUSY_MESSAGE else IMPORT_BUSY_MESSAGE + "（现在在跑：" + others.joinToString("、") { it.title } + "）"
     }
 
     /** 取消正在准备的远程整合包（下载到一半的那个）。 */
