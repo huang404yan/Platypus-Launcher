@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.saves
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -105,7 +106,7 @@ class SavesAutoBackupTest {
         // 先给世界乙备一份（时间就是现在），这样它这一轮没到时间；
         // 再补几份更早的，全部都不该被碰。
         val worldB = Saves.scan(gameDir).worlds.first { it.name == "b" }
-        val fresh = Saves.backup(worldB, gameRoot)
+        val fresh = (Saves.backup(worldB, gameRoot) as Outcome.Ok).value
         val dir = Saves.backupDir(gameRoot)
         val oldForB = (0 until 8).map { index ->
             val zip = File(dir, "b-2020010" + (index + 1) + "-000000.zip")

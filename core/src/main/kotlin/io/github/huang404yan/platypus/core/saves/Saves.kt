@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.saves
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -57,11 +59,16 @@ data class WorldBackup(
     val sizeBytes: Long,
 )
 
-/** 还原结果。[ok] 为假时 [message] 一定不是空串。 */
-data class RestoreResult(
-    val ok: Boolean = false,
-    val target: File? = null,
-    val message: String = "",
+/**
+ * 还原成功之后落到盘上的那个世界。
+ *
+ * 失败与「目标已存在」不再放在这里：它们是 [Outcome.Failed]，理由在
+ * [FailureReason] 里。原先用一个带 `ok` 字段的报告同时表达成功与失败，
+ * 调用方得先判 `ok` 才能取 [target]，忘了判就会拿一个 null 去用。
+ */
+data class RestoredWorld(
+    val dir: File,
+    val name: String,
     val files: Int = 0,
 )
 
@@ -87,6 +94,11 @@ object Saves {
 
     /** 单次备份最多打这么多文件，超了就在结果里说清楚（而不是悄悄截断）。 */
     private const val MAX_BACKUP_FILES = 50_000
+
+    /** [FailureReason.stage] 的三个取值：与界面上那三个按钮的文案对齐。 */
+    const val STAGE_BACKUP = "备份存档"
+    const val STAGE_RESTORE = "还原存档"
+    const val STAGE_DELETE = "删除存档"
 
     // 允许结尾多一个 -2：同一秒点两次备份时不覆盖，第二份会带序号。
     private val BACKUP_NAME = Regex("^(.+)-(\\d{8}-\\d{6})(?:-(\\d+))?\\.zip$")
@@ -211,14 +223,36 @@ object Saves {
      *
      * 同名备份不覆盖：文件名带秒级时间戳，同一秒点两次会加 `-2`。
      */
-    fun backup(world: WorldEntry, gameRoot: File, onProgress: (Int, Int) -> Unit = { _, _ -> }): WorldBackup {
+    fun backup(world: WorldEntry, gameRoot: File, onProgress: (Int, Int) -> Unit = { _, _ -> }): Outcome<WorldBackup> {
         val files = collectFiles(world.dir)
-        if (files.isEmpty()) throw java.io.IOException("这个存档目录里没有文件：" + world.dir.absolutePath)
+        if (files.isEmpty()) {
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_BACKUP,
+                    message = "这个存档目录里没有文件：" + world.dir.absolutePath,
+                    hint = "空目录打不成备份。要留就先把文件放进去，不要了就直接删掉这个目录。",
+                ),
+            )
+        }
         if (files.size > MAX_BACKUP_FILES) {
-            throw java.io.IOException("这个存档有 " + files.size + " 个文件，超过单次备份上限 " + MAX_BACKUP_FILES + "。先手动清一清再备份。")
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_BACKUP,
+                    message = "这个存档有 " + files.size + " 个文件，超过单次备份上限 " + MAX_BACKUP_FILES + "。",
+                    hint = "先把存档里用不上的文件清一清，再备份。",
+                ),
+            )
         }
         val dir = backupDir(gameRoot)
-        if (!dir.isDirectory && !dir.mkdirs()) throw java.io.IOException("建不出备份目录：" + dir.absolutePath)
+        if (!dir.isDirectory && !dir.mkdirs()) {
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_BACKUP,
+                    message = "建不出备份目录：" + dir.absolutePath,
+                    hint = "看看这个路径能不能写，或者换一个游戏根目录。",
+                ),
+            )
+        }
         val stamp = stampText()
         var target = File(dir, safeFileName(world.name) + "-" + stamp + ".zip")
         var index = 2
@@ -243,14 +277,25 @@ object Saves {
                 temp.copyTo(target, overwrite = true)
                 temp.delete()
             }
+        } catch (e: java.io.IOException) {
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_BACKUP,
+                    message = "写备份文件失败：" + (e.message ?: e.javaClass.simpleName),
+                    cause = e,
+                    hint = "磁盘可能满了，或者备份目录被别的程序占着。",
+                ),
+            )
         } finally {
             if (temp.exists()) runCatching { temp.delete() }
         }
-        return WorldBackup(
-            zip = target,
-            name = world.name,
-            createdAt = System.currentTimeMillis(),
-            sizeBytes = runCatching { target.length() }.getOrDefault(0L),
+        return Outcome.Ok(
+            WorldBackup(
+                zip = target,
+                name = world.name,
+                createdAt = System.currentTimeMillis(),
+                sizeBytes = runCatching { target.length() }.getOrDefault(0L),
+            ),
         )
     }
 
@@ -267,22 +312,54 @@ object Saves {
         name: String = "",
         overwrite: Boolean = false,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
-    ): RestoreResult {
-        if (!zip.isFile) return RestoreResult(message = "找不到这个备份文件：" + zip.absolutePath)
+    ): Outcome<RestoredWorld> {
+        if (!zip.isFile) {
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_RESTORE,
+                    message = "找不到这个备份文件：" + zip.absolutePath,
+                    hint = "它可能已经被删了，或者落在别的备份目录里。",
+                ),
+            )
+        }
         val saves = savesDir(gameDir)
         if (!saves.isDirectory && !saves.mkdirs()) {
-            return RestoreResult(message = "建不出存档目录：" + saves.absolutePath)
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_RESTORE,
+                    message = "建不出存档目录：" + saves.absolutePath,
+                    hint = "看看这个路径能不能写，或者换一个游戏根目录。",
+                ),
+            )
         }
         val wanted = name.ifBlank { backupOf(zip)?.name.orEmpty() }.trim()
-        if (wanted.isBlank()) return RestoreResult(message = "不知道该还原成哪个世界名。")
+        if (wanted.isBlank()) {
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_RESTORE,
+                    message = "不知道该还原成哪个世界名。",
+                    hint = "备份文件名里没带名字，填一个再还原。",
+                ),
+            )
+        }
         val safe = safeFileName(wanted)
-        if (safe != wanted) return RestoreResult(message = "世界名里有不能用在目录名里的字符：" + wanted)
+        if (safe != wanted) {
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_RESTORE,
+                    message = "世界名里有不能用在目录名里的字符：" + wanted,
+                    hint = "换成字母、数字、汉字或空格再试。",
+                ),
+            )
+        }
         val target = File(saves, safe)
         if (target.exists() && !overwrite) {
-            return RestoreResult(
-                ok = false,
-                target = target,
-                message = "存档目录里已经有一个叫「" + safe + "」的世界了。换个名字，或者先把它备份掉再覆盖。",
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_RESTORE,
+                    message = "存档目录里已经有一个叫「" + safe + "」的世界了。换个名字，或者先把它备份掉再覆盖。",
+                    hint = "这是可预期的情况，不是出错：给个新名字，或者先把旧的备份掉。",
+                ),
             )
         }
 
@@ -298,9 +375,24 @@ object Saves {
                 }
             }
         } catch (e: Exception) {
-            return RestoreResult(message = "这个 zip 打不开：" + (e.message ?: e.javaClass.simpleName))
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_RESTORE,
+                    message = "这个 zip 打不开：" + (e.message ?: e.javaClass.simpleName),
+                    cause = e,
+                    hint = "备份文件可能没写完或者已经损坏，换一个备份试试。",
+                ),
+            )
         }
-        if (entries.isEmpty()) return RestoreResult(message = "这个 zip 是空的。")
+        if (entries.isEmpty()) {
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_RESTORE,
+                    message = "这个 zip 是空的。",
+                    hint = "里面一个文件都没有，还原出来也是空目录。",
+                ),
+            )
+        }
 
         val staging = File(saves, ".restoring-" + System.currentTimeMillis())
         var done = 0
@@ -329,9 +421,16 @@ object Saves {
             }
         } catch (e: Exception) {
             runCatching { staging.deleteRecursively() }
-            return RestoreResult(ok = false, target = target, message = "还原失败：" + (e.message ?: e.javaClass.simpleName))
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_RESTORE,
+                    message = "还原失败：" + (e.message ?: e.javaClass.simpleName),
+                    cause = e,
+                    hint = "先把这个世界在游戏里关掉，再试一次。",
+                ),
+            )
         }
-        return RestoreResult(ok = true, target = target, message = "已还原到 " + target.absolutePath, files = done)
+        return Outcome.Ok(RestoredWorld(dir = target, name = safe, files = done))
     }
 
     /**
@@ -340,17 +439,27 @@ object Saves {
      * **先备份再删**，且备份失败就整个中止 —— 删存档是不可撤销的操作，
      * 而备份只要一两秒。返回的备份给界面显示「删了，可以在这里找回来」。
      */
-    fun delete(world: WorldEntry, gameRoot: File): WorldBackup {
-        val backup = backup(world, gameRoot)
+    fun delete(world: WorldEntry, gameRoot: File): Outcome<WorldBackup> {
+        val backup = when (val made = backup(world, gameRoot)) {
+            is Outcome.Ok -> made.value
+            is Outcome.Failed -> return made
+            Outcome.Cancelled -> return Outcome.Cancelled
+        }
         world.dir.deleteRecursively()
         if (world.dir.exists()) {
-            throw java.io.IOException("删不干净：" + world.dir.absolutePath + "（可能被游戏或资源管理器占着）")
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_DELETE,
+                    message = "删不干净：" + world.dir.absolutePath + "（可能被游戏或资源管理器占着）",
+                    hint = "备份已经打好了，先把游戏和文件管理器关掉，再删一次。",
+                ),
+            )
         }
-        return backup
+        return Outcome.Ok(backup)
     }
 
     /** 导入一个外部 zip 当存档（用户从群里下了一份世界）。 */
-    fun importZip(zip: File, gameDir: File, name: String = "", overwrite: Boolean = false): RestoreResult =
+    fun importZip(zip: File, gameDir: File, name: String = "", overwrite: Boolean = false): Outcome<RestoredWorld> =
         restore(zip, gameDir, name = name, overwrite = overwrite)
 
     private fun collectFiles(dir: File): List<File> {

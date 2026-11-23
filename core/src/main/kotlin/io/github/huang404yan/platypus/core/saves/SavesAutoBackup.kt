@@ -1,7 +1,7 @@
 package io.github.huang404yan.platypus.core.saves
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import java.io.File
-import java.io.IOException
 
 /**
  * 自动备份的策略。
@@ -160,16 +160,17 @@ object SavesAutoBackup {
         val failed = LinkedHashMap<String, String>()
         due.forEachIndexed { index, world ->
             onProgress(world.displayName, index + 1, due.size)
-            val made = try {
-                Saves.backup(world, gameRoot)
-            } catch (e: IOException) {
-                failed[world.name] = e.message ?: e.javaClass.simpleName
-                null
-            } catch (e: RuntimeException) {
-                failed[world.name] = e.message ?: e.javaClass.simpleName
-                null
+            val made = when (val outcome = Saves.backup(world, gameRoot)) {
+                is Outcome.Ok -> outcome.value
+                is Outcome.Failed -> {
+                    failed[world.name] = outcome.reason.message
+                    return@forEachIndexed
+                }
+                Outcome.Cancelled -> {
+                    failed[world.name] = "自动备份被取消"
+                    return@forEachIndexed
+                }
             }
-            if (made == null) return@forEachIndexed
             backedUp += made
             backups = backups + made
             // 新备份成立之后才清理：失败时那份旧的可能是唯一的退路。

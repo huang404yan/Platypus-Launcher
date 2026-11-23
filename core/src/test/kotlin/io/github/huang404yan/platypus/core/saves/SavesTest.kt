@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.saves
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipFile
@@ -65,7 +66,7 @@ class SavesTest {
         val saves = savesDir()
         writeWorld(File(saves, "world"), "备份我", extra = "region/r.0.0.mca" to "abc")
         val world = Saves.scan(File(gameRoot, "minecraft")).worlds.single()
-        val backup = Saves.backup(world, gameRoot)
+        val backup = Saves.backup(world, gameRoot).okOrFail()
         assertTrue(backup.zip.isFile)
         val names = ZipFile(backup.zip).use { zip -> zip.entries().asSequence().map { it.name }.toList() }.sorted()
         // 解出来就是能直接塞回 saves/ 的世界：不套 <世界名>/ 这一层
@@ -79,7 +80,7 @@ class SavesTest {
         val saves = savesDir()
         writeWorld(File(saves, "my world"), "名字里有空格")
         val world = Saves.scan(File(gameRoot, "minecraft")).worlds.single()
-        val backup = Saves.backup(world, gameRoot)
+        val backup = Saves.backup(world, gameRoot).okOrFail()
         assertTrue(backup.zip.name.startsWith("my world-"), backup.zip.name)
         assertTrue(backup.zip.name.endsWith(".zip"), backup.zip.name)
         assertTrue(backup.zip.name.length > "my world-19700101-000000.zip".length - 1, backup.zip.name)
@@ -90,8 +91,8 @@ class SavesTest {
         val saves = savesDir()
         writeWorld(File(saves, "world"), "连点两次")
         val world = Saves.scan(File(gameRoot, "minecraft")).worlds.single()
-        val first = Saves.backup(world, gameRoot)
-        val second = Saves.backup(world, gameRoot)
+        val first = Saves.backup(world, gameRoot).okOrFail()
+        val second = Saves.backup(world, gameRoot).okOrFail()
         assertTrue(first.zip.isFile)
         assertTrue(second.zip.isFile)
         assertFalse(first.zip.absolutePath == second.zip.absolutePath)
@@ -102,9 +103,9 @@ class SavesTest {
         val saves = savesDir()
         writeWorld(File(saves, "world"), "列备份")
         val world = Saves.scan(File(gameRoot, "minecraft")).worlds.single()
-        val first = Saves.backup(world, gameRoot)
+        val first = Saves.backup(world, gameRoot).okOrFail()
         Thread.sleep(1100) // 文件名精确到秒
-        val second = Saves.backup(world, gameRoot)
+        val second = Saves.backup(world, gameRoot).okOrFail()
         val backups = Saves.backups(gameRoot)
         assertEquals(2, backups.size)
         assertEquals(second.zip.name, backups[0].zip.name)
@@ -117,10 +118,9 @@ class SavesTest {
         val saves = savesDir()
         writeWorld(File(saves, "world"), "原世界")
         val world = Saves.scan(File(gameRoot, "minecraft")).worlds.single()
-        val backup = Saves.backup(world, gameRoot)
-        val result = Saves.restore(backup.zip, File(gameRoot, "minecraft"))
-        assertFalse(result.ok)
-        assertTrue(result.message.contains("已经有一个"), result.message)
+        val backup = Saves.backup(world, gameRoot).okOrFail()
+        val message = Saves.restore(backup.zip, File(gameRoot, "minecraft")).failMessage()
+        assertTrue(message.contains("已经有一个"), message)
     }
 
     @Test
@@ -128,9 +128,9 @@ class SavesTest {
         val saves = savesDir()
         writeWorld(File(saves, "world"), "原世界")
         val world = Saves.scan(File(gameRoot, "minecraft")).worlds.single()
-        val backup = Saves.backup(world, gameRoot)
-        val result = Saves.restore(backup.zip, File(gameRoot, "minecraft"), name = "world-copy")
-        assertTrue(result.ok, result.message)
+        val backup = Saves.backup(world, gameRoot).okOrFail()
+        val restored = Saves.restore(backup.zip, File(gameRoot, "minecraft"), name = "world-copy").okOrFail()
+        assertEquals("world-copy", restored.name)
         val names = Saves.scan(File(gameRoot, "minecraft")).worlds.map { it.name }
         assertEquals(listOf("world", "world-copy").sorted(), names.sorted())
         assertEquals(LevelDat.FILE_NAME, File(saves, "world-copy/" + LevelDat.FILE_NAME).name)
@@ -141,11 +141,10 @@ class SavesTest {
         val saves = savesDir()
         writeWorld(File(saves, "world"), "旧内容")
         val world = Saves.scan(File(gameRoot, "minecraft")).worlds.single()
-        val backup = Saves.backup(world, gameRoot)
+        val backup = Saves.backup(world, gameRoot).okOrFail()
         // 改掉原世界，再还原覆盖
         File(saves, "world/extra.txt").writeText("新加的文件")
-        val result = Saves.restore(backup.zip, File(gameRoot, "minecraft"), overwrite = true)
-        assertTrue(result.ok, result.message)
+        Saves.restore(backup.zip, File(gameRoot, "minecraft"), overwrite = true).okOrFail()
         // 还原是整份替换，不是合并：备份之后新加的文件不该留下
         assertFalse(File(saves, "world/extra.txt").exists())
         assertEquals("旧内容", LevelDat.read(File(saves, "world"))?.levelName)
@@ -163,8 +162,7 @@ class SavesTest {
             out.closeEntry()
         }
         val gameDir = File(gameRoot, "minecraft")
-        val result = Saves.restore(zip, gameDir, name = "from-evil")
-        assertTrue(result.ok, result.message)
+        Saves.restore(zip, gameDir, name = "from-evil").okOrFail()
         assertFalse(File(root, "escaped.txt").exists())
     }
 
@@ -173,13 +171,12 @@ class SavesTest {
         val saves = savesDir()
         writeWorld(File(saves, "doomed"), "要被删的")
         val world = Saves.scan(File(gameRoot, "minecraft")).worlds.single()
-        val backup = Saves.delete(world, gameRoot)
+        val backup = Saves.delete(world, gameRoot).okOrFail()
         assertFalse(world.dir.exists())
         assertTrue(backup.zip.isFile)
         assertEquals(1, Saves.backups(gameRoot).size)
         // 备份还能还原回来
-        val result = Saves.restore(backup.zip, File(gameRoot, "minecraft"), name = "doomed")
-        assertTrue(result.ok, result.message)
+        Saves.restore(backup.zip, File(gameRoot, "minecraft"), name = "doomed").okOrFail()
         assertNotNull(LevelDat.read(File(saves, "doomed")))
     }
 
@@ -188,8 +185,8 @@ class SavesTest {
         val saves = savesDir()
         File(saves, "empty-world").mkdirs()
         val world = Saves.scan(File(gameRoot, "minecraft")).worlds.single()
-        val error = kotlin.runCatching { Saves.backup(world, gameRoot) }.exceptionOrNull()
-        assertNotNull(error)
+        val message = Saves.backup(world, gameRoot).failMessage()
+        assertTrue(message.contains("没有文件"), message)
         assertTrue(Saves.backups(gameRoot).isEmpty())
     }
 
@@ -201,6 +198,20 @@ class SavesTest {
     }
 
     // ---- 造数据 ----
+
+    /** 成功就取里面的值；失败或取消就把理由抛出来，测试里直接挂掉。 */
+    private fun <T> Outcome<T>.okOrFail(): T = when (this) {
+        is Outcome.Ok -> value
+        is Outcome.Failed -> throw AssertionError(reason.stage + "：" + reason.message)
+        Outcome.Cancelled -> throw AssertionError("被取消了")
+    }
+
+    /** 没成功时返回给人看的理由；成功反而算测试失败。 */
+    private fun <T> Outcome<T>.failMessage(): String = when (this) {
+        is Outcome.Ok -> throw AssertionError("本来该失败，却成功了：" + value)
+        is Outcome.Failed -> reason.message
+        Outcome.Cancelled -> throw AssertionError("被取消了，不是失败")
+    }
 
     private fun savesDir(): File {
         val dir = File(File(gameRoot, "minecraft"), Saves.SAVES_DIR_NAME)
