@@ -65,6 +65,114 @@ if (project.hasProperty("skipWix")) {
     }
 }
 
+// ---- 模块边界与长任务作用域（docs/67 §八 第 4、5 条，挂在各模块的 check 上） ----
+//
+// 桌面线（ui + app-desktop）与移动线（androidApp）是两条独立的线：各有各的看板、各有各的
+// 界面代码，谁也不许 import 谁。一旦互相引用，任何一端改接口另一端都得跟着改，
+// 「先做桌面、移动暂停」这个约定就名存实亡了。
+// core 是两边共用的底盘，它更不能反过来依赖任何界面层 —— 那是分层的地基。
+//
+// 这些规矩靠人记必然失守（一次「先把那个函数拿来用」就破窗），所以写成任务。
+// 与 :core 的 checkContractBoundaries 分工：那个管契约层自身的形状，这个管模块之间
+// 的引用方向，以及「长任务的 CoroutineScope 只许一处」这条收口。
+val checkLayerBoundaries = tasks.register("checkLayerBoundaries") {
+    group = "verification"
+    description = "桌面线与移动线不许互相 import，界面层不许被 core 反引，长任务作用域只许一处"
+
+    val scanned = listOf("core", "ui", "app-desktop", "androidApp")
+    inputs.files(scanned.map { fileTree(it) { include("src/**/*.kt") } })
+
+    doLast {
+        // 三条方向规矩：Triple(哪条线, 扫哪些模块, 禁止的 import 前缀 到 人话说明)
+        val rules = listOf(
+            Triple(
+                "桌面线（ui / app-desktop）",
+                listOf("ui", "app-desktop"),
+                listOf(
+                    "io.github.huang404yan.platypus.launcher." to "移动线（androidApp）的包",
+                    "android." to "安卓平台",
+                ),
+            ),
+            Triple(
+                "移动线（androidApp）",
+                listOf("androidApp"),
+                listOf(
+                    "io.github.huang404yan.platypus.ui." to "桌面线（:ui）的包",
+                    "io.github.huang404yan.platypus.desktop." to "桌面端组装根",
+                ),
+            ),
+            Triple(
+                "core",
+                listOf("core"),
+                listOf(
+                    "io.github.huang404yan.platypus.ui." to "桌面界面",
+                    "io.github.huang404yan.platypus.desktop." to "桌面端组装根",
+                    "io.github.huang404yan.platypus.launcher." to "移动线",
+                ),
+            ),
+        )
+        val problems = mutableListOf<String>()
+
+        for ((who, modules, forbidden) in rules) {
+            for (module in modules) {
+                val root = file(module)
+                if (!root.isDirectory) continue
+                root.walkTopDown()
+                    .filter { it.isFile && it.name.endsWith(".kt") && it.path.contains("${File.separator}src${File.separator}") }
+                    .forEach { source ->
+                        val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                        source.readLines().forEachIndexed { index, line ->
+                            val trimmed = line.trim()
+                            if (!trimmed.startsWith("import ")) return@forEachIndexed
+                            for ((prefix, what) in forbidden) {
+                                if (!trimmed.startsWith("import $prefix")) continue
+                                problems += "[$who 引用了$what] $rel:${index + 1}  $trimmed"
+                            }
+                        }
+                    }
+            }
+        }
+
+        // 第四条：长任务的 CoroutineScope 只许一处，且是明确豁免的 ServerConsole。
+        // 判据的终点不是 0，是「1 处 + 一处写清楚为什么豁免」。
+        val scopeAllowed = setOf(
+            "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerConsole.kt",
+        )
+        val uiMain = file("ui/src/jvmMain/kotlin")
+        if (uiMain.isDirectory) {
+            uiMain.walkTopDown()
+                .filter { it.isFile && it.name.endsWith(".kt") }
+                .forEach { source ->
+                    val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                    if (rel in scopeAllowed) return@forEach
+                    source.readLines().forEachIndexed { index, line ->
+                        if (!line.contains("CoroutineScope(SupervisorJob")) return@forEachIndexed
+                        problems += "[长任务作用域多了一处] $rel:${index + 1}  " + line.trim()
+                    }
+                }
+        }
+
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "模块边界被破坏（" + problems.size + " 处）：\n" + problems.joinToString("\n") +
+                    "\n\n桌面线与移动线是两条独立的线，共享能力请放进 core 并写成接口；" +
+                    "长任务请走 core 的 TaskRunner（桌面经 TaskCenter、安卓经 AndroidTasks），" +
+                    "不要在页面里另开 CoroutineScope。详见 docs/67 §五与 §八。",
+            )
+        }
+        logger.lifecycle("[layer] 检查通过：桌面线与移动线互不引用，长任务作用域只有豁免的那一处")
+    }
+}
+
+// 挂到每个模块的 check：跑 :core:check 或 :androidApp:check 都会顺带红。
+// configureEach 是惰性的，对之后才注册的任务同样生效 —— androidApp 的 check 由 AGP
+// 延迟注册，所以这里不能用 getByName，也不用 projectsEvaluated（那与配置缓存不兼容）。
+subprojects {
+    tasks.matching { it.name == "check" }.configureEach {
+        dependsOn(checkLayerBoundaries)
+    }
+}
+
 // 统一字节码目标为 17：Android 端（D8）对 17 支持最稳，桌面 JVM 25 可直接运行 17 字节码。
 subprojects {
     tasks.withType<JavaCompile>().configureEach {

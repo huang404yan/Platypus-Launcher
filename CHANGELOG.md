@@ -19,7 +19,7 @@ GitHub Release 的说明也从这里取对应小节。
 
 | 版本 | 日期 | 一句话 |
 |---|---|---|
-| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段；长任务能同时跑 3 个（设置里有一格可调）；底层接口开始立契约，模组搜索与安装改走新的失败约定，界面也换到新入口、旧的安装器删掉了；长任务的槽位规则搬进底层、安卓那边六份一样的长任务骨架也收成一处，顶栏胶囊点开能看见是哪几个在跑，主页运行卡片的「结束游戏」换成实心红按钮；存档的备份、还原、删除改走新的失败约定，失败与取消分成两件事；清理游戏垃圾也一样，「一个都没删成」不再是「清掉了 0 个」 |
+| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段；长任务能同时跑 3 个（设置里有一格可调）；底层接口开始立契约，模组搜索与安装改走新的失败约定，界面也换到新入口、旧的安装器删掉了；长任务的槽位规则搬进底层、安卓那边六份一样的长任务骨架也收成一处，顶栏胶囊点开能看见是哪几个在跑，主页运行卡片的「结束游戏」换成实心红按钮；存档的备份、还原、删除改走新的失败约定，失败与取消分成两件事；清理游戏垃圾也一样，「一个都没删成」不再是「清掉了 0 个」；桌面与移动两条线的边界、以及「长任务作用域只许一处」这两条规矩，从「靠人记」变成跑构建就会红 |
 | 0.8.0-preview.25 | 2026-11-22 | 托盘开关挪进设置且默认关着；右键菜单改用 Swing 弹、中文不再是方块；托盘图标换成透明底小图、单击就能打开启动器；收起时那条提示改成自绘卡片，不再走会划出白条的系统通知；引导窗只能点按钮关，点空白不再算跳过；绿色版冷启动录了一份 AOT 缓存 |
 | 0.8.0-preview.24 | 2026-11-22 | 按用户试用后提的 17 条问题回修（两批十二条）：成年鸭嘴兽图标、下载源默认镜像、默认内存按物理内存自动算、正式版不再让人填微软 ID、下载进度挪到显眼处、选择框放大；Forge 全量版本可选、加载器安装有进度、装加载器不再多出一个原版实例、版本设置里能删实例、隔离有了全局默认、语言能写进 `options.txt`；安卓能叠 Fabric/Quilt、文件权限与账号授权回来都立即生效、单个大文件拆四段并发下、版本设置里能按清单查完整性并只补坏掉的几个文件、安卓实例详情也能查完整性并删实例；安卓端补上存档管理（世界列表、备份、还原、导入 zip、自动备份策略）、图形后端自下载与首次打开引导页；界面分完整与简洁两档、统一动效、四类内容统一行骨架、便携模式、诊断包导出；导入同版本同加载器的整合包不再覆盖而是新建一条；版本口径统一为正式版 / 孵化版，两端关于页能跳发布页；版本号从 `1.0.0` 退回孵化线；多开时顶栏报「几个在跑」、点叉收进托盘、任务完成主动提示、Ctrl+1..5 切页、实例能钉在最前、百宝箱清日志与看谁占着盘；Java 该装哪版直接给结论、下载源能测一下哪条快；安卓端补齐同一套动效、浮卡提示、收藏星与实例搜索，资源管理器里手动删掉的实例目录不再留一条点不动的死条目；实例能自己分组并整段收起，装了一堆版本之后终于能按「1.20 联机」「Mod 战斗」这样摆 |
 | ~~[`1.0.0`](#1002026-11-16已作废)~~ | 已作废 | 原本要当第一个正式版（preview.20 的全部内容进正式线、安卓包名去掉 `.preview`、空壳回归可选开关），用户试用后判定问题不少、不算正式版；代码已退回 `0.8.0-preview.21`，正式线从修好之后重新开始 |
@@ -223,9 +223,30 @@ GitHub Release 的说明也从这里取对应小节。
   两个页面的 `doClean` 从 `runCatching{}.getOrNull()` 改成 `when(done)` 三分支，取消单独说一句「清理被取消了，一个文件都没动。」
   新增第 9 例 `一个都没删成算失败，不是做成了零个`：把日志设成只读模拟「游戏还开着占着文件」，
   在任何平台上要么走 `Ok`（删得掉）、要么走 `Failed` 且文件还在，两边都不红。
+- **两条线的边界不再靠人记，跑构建就会红**（阶段 3 之后的一件「不换链路、先立规矩」）。
+  `docs/67` 的 §八列了五条铁律，此前只有契约层的三条写成了 Gradle 任务，剩下两条一直是「改动时自己记得跑一下 grep」：
+  一条是「桌面线与移动线不许互相 import」，另一条是「长任务的 `CoroutineScope` 只许一处」。
+  这两条恰恰是长期项目最容易悄悄破的 —— 一次「先把那个函数拿来用」就能让两条线粘在一起，
+  而粘上以后「先做桌面、移动暂停」这个约定就名存实亡：改动一端，另一端跟着要改。
+  现在根 `build.gradle.kts` 多了 `checkLayerBoundaries`，三条方向规矩加一条作用域规矩：
+  桌面（`ui` / `app-desktop`）不许 import 移动线的包与 `android.*`；移动（`androidApp`）不许 import `...platypus.ui` 与 `...platypus.desktop`；
+  `core` 不许反过来 import 任何界面层。作用域那条扫 `ui/src/jvmMain`，豁免名单只有 `ServerConsole.kt`（`ServerRuntime` 是常驻的服务端控制台，不是长任务）。
+  **双向验过**：塞一个 `import android.os.Bundle` 加 `import ...launcher.preview.MainActivity` 的探针，任务 exit 1 并两处都点名；
+  塞一个 `CoroutineScope(SupervisorJob() + Dispatchers.IO)` 的探针，exit 1 并报 `[长任务作用域多了一处]`；删掉探针后恢复 `[layer] 检查通过`。
+  挂载用 `subprojects { tasks.matching { it.name == "check" }.configureEach { dependsOn(...) } }`：
+  `configureEach` 是惰性的，对之后才注册的任务也生效 —— 安卓的 `check` 由 AGP 延迟注册，用 `getByName` 会直接配不出脚本。
+  这一条**只出红绿、不改任何生产代码**：四条基线实测本来就是 0 处（桌面 import 移动线 0、安卓 import 桌面 0、core import 界面 0、安卓 `CoroutineScope(SupervisorJob` 0），
+  价值全在「以后不许破」。顺带说清两件**不做**的事：`ModIcons` 的 6 处 `runCatching` 不该改成 `Outcome`（「读不出图标」的正确语义就是没有图标，不是失败）；
+  `YggdrasilClient` 也不该改（上层 `AccountBootstrap` 的设计决定就是「换不到就抛，不静默退回离线」，改完只是换形状再换回来）。
 
 ### 校验
 
+- 2026-11-23 模块边界任务实跑：`gradle.bat --no-daemon :core:check` → `BUILD SUCCESSFUL in 18s`、打印 `[layer] 检查通过：桌面线与移动线互不引用，长任务作用域只有豁免的那一处`（同一次还把 `[contract] 检查通过：7 个文件` 一起跑了）。
+  三条方向的基线实测全 0：桌面（`ui/src`、`app-desktop/src`）import `...platypus.launcher.` = 0、`^import android\.` = 0；安卓 import `...platypus.ui.` / `...platypus.desktop.` = 0；core import 三个界面包 = 0、`androidx.*` = 0。
+  `CoroutineScope(SupervisorJob` 全仓 3 处：`ui/.../ui/ServerConsole.kt:110`（豁免）、`app-desktop/.../desktop/runtime/DesktopGameRuntime.kt:44`、`core/.../core/task/DefaultTaskRunner.kt:39`（唯一的 runner）。
+  探针双向验过：`BoundaryProbe.kt`（`import android.os.Bundle` + `import ...launcher.preview.MainActivity`）→ exit 1、报「模块边界被破坏（2 处）」并两处点名；`ScopeProbe.kt`（`private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)`）→ exit 1、报「（1 处）」；两个探针删掉后 `ls` 复核不存在、任务恢复通过。
+  挂载验过 `--dry-run`：`:core:check`、`:ui:check`、`:app-desktop:check`、`:androidApp:check` 的依赖图里都有 `:checkLayerBoundaries`（各 `grep -c` = 1）。
+  全量判据复跑：`:core:test :ui:jvmTest :core:checkContractBoundaries :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin` → `BUILD SUCCESSFUL in 13s`、0 条 `e: `、全量 **127 个类 1471 个用例 0 失败**（core 110 类 1340 例 + ui 17 类 131 例，与本条无关、数字未变）。
 - 2026-11-23 阶段 3 第二条链路（清理垃圾）实跑：`gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin` → `BUILD SUCCESSFUL in 38s`、0 条 `e: `、`[contract] 检查通过：7 个文件`。
   全量单测 **127 个类 1471 个用例，0 失败 0 错误**（core 110 类 1340 例 + ui 17 类 131 例；比上一条多 1 例，就是新增的「一个都没删成算失败」）。
   两个 XML 逐个数过：`JunkCleanerTest` 由 8 例变 9 例，`ToolboxDescribeTest` 仍 5 例（第二例改断言，不是加例）。
