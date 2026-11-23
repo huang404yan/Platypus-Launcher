@@ -19,7 +19,7 @@ GitHub Release 的说明也从这里取对应小节。
 
 | 版本 | 日期 | 一句话 |
 |---|---|---|
-| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段；长任务能同时跑 3 个（设置里有一格可调）；底层接口开始立契约，模组搜索已改走新的失败约定 |
+| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段；长任务能同时跑 3 个（设置里有一格可调）；底层接口开始立契约，模组搜索与安装已改走新的失败约定 |
 | 0.8.0-preview.25 | 2026-11-22 | 托盘开关挪进设置且默认关着；右键菜单改用 Swing 弹、中文不再是方块；托盘图标换成透明底小图、单击就能打开启动器；收起时那条提示改成自绘卡片，不再走会划出白条的系统通知；引导窗只能点按钮关，点空白不再算跳过；绿色版冷启动录了一份 AOT 缓存 |
 | 0.8.0-preview.24 | 2026-11-22 | 按用户试用后提的 17 条问题回修（两批十二条）：成年鸭嘴兽图标、下载源默认镜像、默认内存按物理内存自动算、正式版不再让人填微软 ID、下载进度挪到显眼处、选择框放大；Forge 全量版本可选、加载器安装有进度、装加载器不再多出一个原版实例、版本设置里能删实例、隔离有了全局默认、语言能写进 `options.txt`；安卓能叠 Fabric/Quilt、文件权限与账号授权回来都立即生效、单个大文件拆四段并发下、版本设置里能按清单查完整性并只补坏掉的几个文件、安卓实例详情也能查完整性并删实例；安卓端补上存档管理（世界列表、备份、还原、导入 zip、自动备份策略）、图形后端自下载与首次打开引导页；界面分完整与简洁两档、统一动效、四类内容统一行骨架、便携模式、诊断包导出；导入同版本同加载器的整合包不再覆盖而是新建一条；版本口径统一为正式版 / 孵化版，两端关于页能跳发布页；版本号从 `1.0.0` 退回孵化线；多开时顶栏报「几个在跑」、点叉收进托盘、任务完成主动提示、Ctrl+1..5 切页、实例能钉在最前、百宝箱清日志与看谁占着盘；Java 该装哪版直接给结论、下载源能测一下哪条快；安卓端补齐同一套动效、浮卡提示、收藏星与实例搜索，资源管理器里手动删掉的实例目录不再留一条点不动的死条目；实例能自己分组并整段收起，装了一堆版本之后终于能按「1.20 联机」「Mod 战斗」这样摆 |
 | ~~[`1.0.0`](#1002026-11-16已作废)~~ | 已作废 | 原本要当第一个正式版（preview.20 的全部内容进正式线、安卓包名去掉 `.preview`、空壳回归可选开关），用户试用后判定问题不少、不算正式版；代码已退回 `0.8.0-preview.21`，正式线从修好之后重新开始 |
@@ -164,6 +164,12 @@ GitHub Release 的说明也从这里取对应小节。
   此前点取消没反应，根因就是 `CancellationException` 被当成失败吞掉；包成 `Outcome.Cancelled` 同样不行 —— 那等于替上层宣布「这件事结束了」。
   请求函数做成构造参数（默认值即真发请求），单测注入假的就能不联网验证失败路径；新增 10 例单测覆盖成功、空关键词、网络异常、坏 JSON、意外异常、取消原样抛、查不到的项不算失败、空参数不发请求。
   这一步**没删**旧的 `ModInstallStep` / `ModInstallProgress` / `ModInstallResult`：它们是写路径的类型，和读路径不是一件事，删了要连带动 6 个文件改字段名。
+- **模组安装接上契约层，一个失败不再牵连整批**（阶段 1 第三步）。
+  新增 `ModInstallEngine : ModInstaller`。与老的 `ModInstaller.installFile` 有两处不同，都是为了让这段逻辑可测：
+  下载器与哈希函数从构造参数进来（默认就是真的 `HttpDownloader` 与 `ModUpdateChecker.sha1Of`），单测塞个把字节写进目标路径的假下载器，
+  一次网络都不发就能验证「已存在且 sha1 对得上就跳过」「对不上就重下」「overwrite 强制重下」「不是 jar 就拒」「文件名带目录只取最后一段」「一个失败不影响同批其它」「下载器谎报成功但文件不在」「取消必须原样抛」。
+  失败不抛而是收进结果：装一棵依赖树时一个前置被作者撤了，不该让其余九个白装；只有「连 `mods/` 都建不出来」才返 `Outcome.Failed`。
+  新旧两套暂时并存 —— 界面还在用老的 `ModInstaller` 对象，换过去是下一步的事（那步要连带动 6 个文件改字段名）。
 
 ### 校验
 
@@ -182,6 +188,9 @@ GitHub Release 的说明也从这里取对应小节。
   全量单测 **121 个类 1410 个用例，0 失败 0 错误**（core 105 类 1290 例 —— 上一版 1287，这一批 +3 条 `edit` 的用例；ui 16 类 120 例，动效那批断言逻辑没动，只搬了判断位置）。
   验收判据三条对照：`SettingsPage.kt` 里 `base.copy(` **0** 处、`repository.save(` **0** 处；`ui/src/jvmMain` 里裸调 `animateContentSize` / `rememberInfiniteTransition` / `Modifier.animateItem()` **0** 处（只剩 `Motion.kt` 里三处助手内部）；`LocalReduceMotion` 的读取点从 4 个文件收成 2 个（`Motion.kt` 与 `App.kt` 的喂值处）。
   `:app-desktop:traySmoke` 连跑 3 次全部 `TRAY SMOKE OK` / 0 FAIL（改成确定性派发之前是三次挂两次）。
+- 2026-11-23 新架构阶段 1 第三步（`ModInstallEngine`）实跑：`:core:test :ui:jvmTest :core:checkContractBoundaries :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin` → `BUILD SUCCESSFUL in 24s`、0 条 `e: `、0 条 `w: `、`[contract] 检查通过：6 个文件`。
+  全量单测 **core 108 类 1318 例 + ui 17 类 129 例 = 1447 例，0 失败 0 错误**（第二步 `2e2118c` 时 core 是 1307 例，本次 +11 即 `ModInstallEngineTest`）。
+  写这批时踩到一个 Kotlin 坑：`list += 可空值` 会被解析成 `plus` 生成新列表再赋给 `val`，报 `'val' cannot be reassigned`（`ModInstallEngine.kt:99`），要写成 `one.installed?.let { installed += it }`。
 - 2026-11-23 新架构阶段 1 第二步（`ModrinthSource`）实跑：`:core:test :ui:jvmTest :core:checkContractBoundaries :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin` → `BUILD SUCCESSFUL in 24s`、0 条 `e: `、0 条 `w: `、`[contract] 检查通过：6 个文件`。
   全量单测 **core 1307 例 + ui 129 例 = 1436 例，0 失败 0 错误**（第一步 `774b3b2` 时是 1297 + 129 = 1426，本次 +10 即 `ModrinthSourceTest`）。
   本轮踩到两个 Kotlin/JUnit 的坑，都记在这里免得下次重踩：① `(result as? Outcome.Ok)?.value` 对 `Outcome<*>` 报 `Type inference failed`，要先 `assertNotNull(result as? Outcome.Ok<*>)` 再取 `.value`；② `fun x() = runBlocking { if (…) A else B }` 分支返回类型不一致会让 JUnit4 报 `Method ... should be void`（整类 `initializationError`），要写成 `= runBlocking<Unit> { }`。
