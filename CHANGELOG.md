@@ -19,7 +19,7 @@ GitHub Release 的说明也从这里取对应小节。
 
 | 版本 | 日期 | 一句话 |
 |---|---|---|
-| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段；长任务能同时跑 3 个（设置里有一格可调） |
+| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段；长任务能同时跑 3 个（设置里有一格可调）；底层接口开始立契约，模组搜索已改走新的失败约定 |
 | 0.8.0-preview.25 | 2026-11-22 | 托盘开关挪进设置且默认关着；右键菜单改用 Swing 弹、中文不再是方块；托盘图标换成透明底小图、单击就能打开启动器；收起时那条提示改成自绘卡片，不再走会划出白条的系统通知；引导窗只能点按钮关，点空白不再算跳过；绿色版冷启动录了一份 AOT 缓存 |
 | 0.8.0-preview.24 | 2026-11-22 | 按用户试用后提的 17 条问题回修（两批十二条）：成年鸭嘴兽图标、下载源默认镜像、默认内存按物理内存自动算、正式版不再让人填微软 ID、下载进度挪到显眼处、选择框放大；Forge 全量版本可选、加载器安装有进度、装加载器不再多出一个原版实例、版本设置里能删实例、隔离有了全局默认、语言能写进 `options.txt`；安卓能叠 Fabric/Quilt、文件权限与账号授权回来都立即生效、单个大文件拆四段并发下、版本设置里能按清单查完整性并只补坏掉的几个文件、安卓实例详情也能查完整性并删实例；安卓端补上存档管理（世界列表、备份、还原、导入 zip、自动备份策略）、图形后端自下载与首次打开引导页；界面分完整与简洁两档、统一动效、四类内容统一行骨架、便携模式、诊断包导出；导入同版本同加载器的整合包不再覆盖而是新建一条；版本口径统一为正式版 / 孵化版，两端关于页能跳发布页；版本号从 `1.0.0` 退回孵化线；多开时顶栏报「几个在跑」、点叉收进托盘、任务完成主动提示、Ctrl+1..5 切页、实例能钉在最前、百宝箱清日志与看谁占着盘；Java 该装哪版直接给结论、下载源能测一下哪条快；安卓端补齐同一套动效、浮卡提示、收藏星与实例搜索，资源管理器里手动删掉的实例目录不再留一条点不动的死条目；实例能自己分组并整段收起，装了一堆版本之后终于能按「1.20 联机」「Mod 战斗」这样摆 |
 | ~~[`1.0.0`](#1002026-11-16已作废)~~ | 已作废 | 原本要当第一个正式版（preview.20 的全部内容进正式线、安卓包名去掉 `.preview`、空壳回归可选开关），用户试用后判定问题不少、不算正式版；代码已退回 `0.8.0-preview.21`，正式线从修好之后重新开始 |
@@ -157,6 +157,13 @@ GitHub Release 的说明也从这里取对应小节。
   `core/build.gradle.kts` 末尾加 `checkContractBoundaries` 并挂到 `check`：扫 `contract/` 下所有 `.kt`，
   命中 `import java.|javax.|android.`、`object`、顶层 `var` 任一条就红，目录还不存在时放行（只管「建了以后不许破」）。
   没有为这几条引 detekt / ktlint：全仓本来没有静态检查工具链，为一条规则引一套框架，升级 Kotlin 时要跟着升、报错还是它自己的方言。
+- **模组搜索接上契约层，搜不到时给一句能读的原因**（阶段 1 第二步）。
+  新增 `ModrinthSource : ModSource`，把 Modrinth 的读路径（搜索 / 查版本 / 批量查项目）从抛 `IOException` 改成返 `Outcome`。
+  三步失败各有各的说法：没填服务地址给 `SHELL_HINT`、网络异常提示查网络与下载源、响应解析不了说「解析失败」并带上原文。
+  最要紧的一条是**取消必须原样抛**：`catch (e: CancellationException) { throw e }` 排在所有 `catch` 之前。
+  此前点取消没反应，根因就是 `CancellationException` 被当成失败吞掉；包成 `Outcome.Cancelled` 同样不行 —— 那等于替上层宣布「这件事结束了」。
+  请求函数做成构造参数（默认值即真发请求），单测注入假的就能不联网验证失败路径；新增 10 例单测覆盖成功、空关键词、网络异常、坏 JSON、意外异常、取消原样抛、查不到的项不算失败、空参数不发请求。
+  这一步**没删**旧的 `ModInstallStep` / `ModInstallProgress` / `ModInstallResult`：它们是写路径的类型，和读路径不是一件事，删了要连带动 6 个文件改字段名。
 
 ### 校验
 
@@ -175,6 +182,10 @@ GitHub Release 的说明也从这里取对应小节。
   全量单测 **121 个类 1410 个用例，0 失败 0 错误**（core 105 类 1290 例 —— 上一版 1287，这一批 +3 条 `edit` 的用例；ui 16 类 120 例，动效那批断言逻辑没动，只搬了判断位置）。
   验收判据三条对照：`SettingsPage.kt` 里 `base.copy(` **0** 处、`repository.save(` **0** 处；`ui/src/jvmMain` 里裸调 `animateContentSize` / `rememberInfiniteTransition` / `Modifier.animateItem()` **0** 处（只剩 `Motion.kt` 里三处助手内部）；`LocalReduceMotion` 的读取点从 4 个文件收成 2 个（`Motion.kt` 与 `App.kt` 的喂值处）。
   `:app-desktop:traySmoke` 连跑 3 次全部 `TRAY SMOKE OK` / 0 FAIL（改成确定性派发之前是三次挂两次）。
+- 2026-11-23 新架构阶段 1 第二步（`ModrinthSource`）实跑：`:core:test :ui:jvmTest :core:checkContractBoundaries :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin` → `BUILD SUCCESSFUL in 24s`、0 条 `e: `、0 条 `w: `、`[contract] 检查通过：6 个文件`。
+  全量单测 **core 1307 例 + ui 129 例 = 1436 例，0 失败 0 错误**（第一步 `774b3b2` 时是 1297 + 129 = 1426，本次 +10 即 `ModrinthSourceTest`）。
+  本轮踩到两个 Kotlin/JUnit 的坑，都记在这里免得下次重踩：① `(result as? Outcome.Ok)?.value` 对 `Outcome<*>` 报 `Type inference failed`，要先 `assertNotNull(result as? Outcome.Ok<*>)` 再取 `.value`；② `fun x() = runBlocking { if (…) A else B }` 分支返回类型不一致会让 JUnit4 报 `Method ... should be void`（整类 `initializationError`），要写成 `= runBlocking<Unit> { }`。
+  另有一条判据没做成：原想测「空地址 → `SHELL_HINT`」，但完整版构建里 `ModrinthMeta.BASE_URL` 恒有值，该分支不可达，只能靠空壳包验证 —— 已换成测「意料之外的异常也收成 `Failed`」。
 - 2026-11-22 新架构第 3a 步（`TaskCenter` 落地，一键安装先搬进来）实跑：
   `:core:test :ui:jvmTest :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :app-desktop:traySmoke` → `BUILD SUCCESSFUL in 17s`、0 条 `e: `、`TRAY SMOKE OK`。
   全量单测 **122 个类 1415 个用例，0 失败 0 错误**（core 105 类 1290 例 + ui **17 类 125 例** —— ui 这一批新增 `TaskCenterTest` 5 例）。
