@@ -1850,18 +1850,38 @@ private fun InstanceTile(
             // 所以启动页这边不再单开「版本选择」副页面入口（主区的「管理版本…」已经管这件事）。
             // 版本在跑时，「版本设置」旁边再多一个「结束」：用户在图上看得出哪一版在跑，
             // 就必然想就地把它关掉，否则得先去左栏选中它、再点左栏那颗按钮 —— 绕了一圈。
+            // 在跑的时候先说一句「点什么能停」。走查 g2 的原话是「结束按钮有些不显眼，
+            // 建议加入新手引导或做得更显眼」—— 一颗灰描边按钮和「版本设置」长得一模一样，
+            // 用户在图上看见「运行中」之后找不到出口。这里给三件事：
+            // 一行提示、换实心红按钮、把文字从「结束」写成「结束游戏」。
+            if (running) {
+                Text(
+                    "正在运行。点「结束游戏」会让它正常退出并存盘。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (running) {
-                    OutlinedButton(
+                    Button(
                         onClick = onStop,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1.4f),
                         enabled = enabled,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
+                        ),
                     ) {
-                        Text("结束", style = MaterialTheme.typography.labelSmall)
+                        Text("结束游戏", style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                OutlinedButton(onClick = onOpenSetup, modifier = Modifier.weight(1f), enabled = enabled) {
+                OutlinedButton(
+                    onClick = onOpenSetup,
+                    modifier = Modifier.weight(1f),
+                    enabled = enabled,
+                ) {
                     Text("版本设置", style = MaterialTheme.typography.labelSmall)
                 }
             }

@@ -229,6 +229,10 @@ fun App(
 
         // 顶栏那颗胶囊读的是数量，跟着 tick 重算：RunningGames 不是快照状态。
         val runningCount = remember(runningTick) { runningGames.size }
+        // 长任务（一键装、整合包导入、服务端安装）不是「游戏在跑」，数字上不能并进胶囊 ——
+        // 但用户想知道「还有哪些事在后台动着」，所以点开胶囊时一起列出来。
+        val taskSnapshots by TaskCenter.tasks.collectAsState()
+        val runningTasks = taskSnapshots.filter { it.running }
 
         // 装完 / 导入完的提示。任务活在页面之外（切页不打断），
         // 完成那一刻用户多半不在那一页，所以提示必须画在这一层。
@@ -271,6 +275,9 @@ fun App(
         // 不直接杀进程 —— 用户点右上角那个 × 的意图可能只是「先把启动器收起来」，
         // 拿它当「结束游戏」会使存档停在半截。
         var closeAsk by remember { mutableStateOf(false) }
+
+        // 点顶栏胶囊展开的那张卡：胶囊上只有一个数字，用户看不出是哪几个（docs/64 走查 g2）。
+        var runningAsk by remember { mutableStateOf(false) }
         LaunchedEffect(closeSignal) {
             if (closeSignal == 0) return@LaunchedEffect
             when {
@@ -290,9 +297,12 @@ fun App(
             TopBar(
                 current = page,
                 runningCount = runningCount,
+                runningTaskCount = runningTasks.size,
                 // 回到启动页并关掉可能正盖着的副页面：只在顶栏点一下却还停在
                 // 「版本设置」的覆盖层上，看起来就是「点了没反应」。
-                onOpenRunning = { goToPage(Page.LAUNCH) },
+                // 先说是哪几个，再给一条「去启动页」的出路 —— 直接跳过去的话，
+                // 长任务（装模组、导整合包）那几条根本不在启动页上，跳过去反而找不到。
+                onOpenRunning = { runningAsk = true },
                 onSelect = { target ->
                     // 点的是另一个一级项才重置它自己的二级项：从「下载 / 光影包」切到「设置」，
                     // 再点「下载」回来，应该回到「原版游戏」；而点当前这个一级项本身
@@ -639,6 +649,90 @@ fun App(
             )
         }
 
+        // 点胶囊展开的那张卡：把「哪几个在跑」写出来。
+        //
+        // 之前这里直接跳到启动页 —— 但启动页只列游戏，长任务（装模组、导整合包、
+        // 服务端安装）根本不在那一页，跳过去反而找不到。所以先在这里列清楚，
+        // 想去启动页结束游戏再点下面那颗按钮。
+        if (runningAsk) {
+            val gameEntries = remember(runningTick, runningAsk) { runningGames.all() }
+            AlertDialog(
+                onDismissRequest = { runningAsk = false },
+                title = {
+                    Text(
+                        when {
+                            gameEntries.isEmpty() && runningTasks.isEmpty() -> "现在没有在跑的东西"
+                            gameEntries.isEmpty() -> "后台还有 " + runningTasks.size + " 件事"
+                            else -> if (gameEntries.size == 1) "有一个游戏在跑" else "有 " + gameEntries.size + " 个游戏在跑"
+                        }
+                    )
+                },
+                text = {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        gameEntries.forEach { entry ->
+                            Column {
+                                Text(
+                                    entry.name.ifBlank { entry.gameVersion },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    entry.directory,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        // 长任务单独一段：它们没有进程号，也不是「游戏」，混在游戏列表里会让人
+                        // 以为那也是能「结束」的游戏；这里的出路是去对应的页面点取消。
+                        if (runningTasks.isNotEmpty()) {
+                            if (gameEntries.isNotEmpty()) {
+                                Spacer(Modifier.height(2.dp))
+                            }
+                            Text(
+                                "后台任务",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            runningTasks.forEach { task ->
+                                val progress = task.progress
+                                Text(
+                                    if (progress != null && progress.known) {
+                                        task.title + "（" + (progress.fraction * 100).toInt() + "%）"
+                                    } else {
+                                        task.title
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                            Text(
+                                "取消要去对应的页面：装模组在「下载 → 模组」，整合包在「下载 → 整合包」，服务端在「联机」。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    if (gameEntries.isNotEmpty()) {
+                        TextButton(onClick = {
+                            runningAsk = false
+                            goToPage(Page.LAUNCH)
+                        }) { Text("去启动页") }
+                    } else {
+                        TextButton(onClick = { runningAsk = false }) { Text("知道了") }
+                    }
+                },
+                dismissButton = {
+                    if (gameEntries.isNotEmpty()) {
+                        TextButton(onClick = { runningAsk = false }) { Text("先不看") }
+                    }
+                },
+            )
+        }
+
         // 完成提示画在最上层：页面的覆盖层与弹窗都可能盖住内容区，但谁都盖不住这里。
         // 没提示时整块不组合，不占位置也不吃点击。
         if (notices.isNotEmpty()) {
@@ -670,9 +764,11 @@ fun App(
 private fun TopBar(
     current: Page,
     onSelect: (Page) -> Unit,
-    /** 这一轮里还有几个版本在跑。0 就不画提示。 */
+    /** 这一轮里还有几个版本在跑。 */
     runningCount: Int = 0,
-    /** 点那个提示时去哪儿。默认切到启动页。 */
+    /** 还有几件长任务在后台跑（装模组、导整合包、服务端安装）。两类都 0 才不画提示。 */
+    runningTaskCount: Int = 0,
+    /** 点那个提示时干什么。现在展开一张清单，不再直接跳页。 */
     onOpenRunning: () -> Unit = {},
 ) {
     val compact = LocalWindowInfo.current.containerSize.width < 1100
@@ -757,10 +853,13 @@ private fun TopBar(
             // 为什么摆在顶栏而不是只留在启动页：游戏跑起来之后，用户会切去下载页装模组、
             // 去设置里改内存，这时启动页上那些「运行中」标记全看不见了。顶栏是每一页都在的，
             // 一个数字就够说明「还开着」，点一下回到启动页去结束。
-            if (runningCount > 0) {
+            // 两类分开数：胶囊上的数字是「几个游戏在跑」，只有游戏一个都没有、但后台还有长任务时，
+            // 才改显示任务数 —— 否则「1」到底是游戏还是装模组，用户看不出来。
+            // 点开的那张卡里两类分开列，各自说得清。
+            if (runningCount > 0 || runningTaskCount > 0) {
                 Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
                 RunningPill(
-                    count = runningCount,
+                    count = if (runningCount > 0) runningCount else runningTaskCount,
                     compact = compact,
                     onClick = onOpenRunning,
                 )
