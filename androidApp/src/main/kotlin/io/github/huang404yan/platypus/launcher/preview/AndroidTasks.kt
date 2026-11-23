@@ -1,0 +1,25 @@
+package io.github.huang404yan.platypus.launcher.preview
+
+import io.github.huang404yan.platypus.core.contract.task.TaskJob
+import io.github.huang404yan.platypus.core.task.DefaultTaskRunner
+
+/**
+ * 安卓端的任务作用域。
+ *
+ * 此前每个长任务各自写一份监督作用域加一个可空 `Job` 字段，六个文件六份，样子一模一样。
+ * 收在这里的理由和桌面侧一样：
+ * 作用域是进程级的，不该由每个功能各持一份；[TaskJob.cancel] 也让「取消」的含义统一。
+ *
+ * 用 [DefaultTaskRunner.backstage] 而不是 [DefaultTaskRunner.start]：这些任务的状态机
+ * （busy / progress / message / failed / doneAt，还有 donePath 这类具体结果）比
+ * `TaskSnapshot` 表达的多，页面也已经在读各自那份 `StateFlow`。等把状态机整体并进
+ * `TaskSnapshot` 时才改成 `start`，那是另一件事，见 docs/68 的 M2。
+ *
+ * `parallelLimit` 取 3 与桌面 `parallelTasks` 的默认值一致：现在还没人用它跑 `start`，
+ * 等安卓的胶囊要列任务时就用得上了。
+ */
+internal object AndroidTasks {
+    val runner: DefaultTaskRunner = DefaultTaskRunner(initialParallelLimit = 3)
+
+    fun launch(block: suspend () -> Unit): TaskJob = runner.backstage(block)
+}

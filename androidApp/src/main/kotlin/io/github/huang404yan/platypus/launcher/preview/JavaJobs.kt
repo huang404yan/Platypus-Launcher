@@ -1,18 +1,15 @@
 package io.github.huang404yan.platypus.launcher.preview
 
+import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.runtime.AndroidJavaInstaller
 import io.github.huang404yan.platypus.core.runtime.AndroidJavaPackage
 import io.github.huang404yan.platypus.core.runtime.AndroidJavaProgress
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -41,8 +38,7 @@ internal object JavaInstallRunner {
     private val _state = MutableStateFlow(JavaInstallState())
     val state: StateFlow<JavaInstallState> = _state.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var job: Job? = null
+    private var job: TaskJob? = null
 
     fun start(javaRoot: File, offer: AndroidJavaPackage) {
         if (_state.value.busy) return
@@ -50,7 +46,7 @@ internal object JavaInstallRunner {
             busy = true,
             message = "正在下载 " + offer.label + "（约 " + mbOf(offer.totalBytes) + "）…",
         )
-        job = scope.launch {
+        job = AndroidTasks.launch {
             try {
                 val home = withContext(Dispatchers.IO) {
                     AndroidJavaInstaller.install(javaRoot, offer) { p: AndroidJavaProgress ->

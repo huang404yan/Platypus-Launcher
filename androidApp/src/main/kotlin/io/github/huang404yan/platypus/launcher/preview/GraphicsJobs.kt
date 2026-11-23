@@ -1,19 +1,16 @@
 package io.github.huang404yan.platypus.launcher.preview
 
+import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.launch.AndroidGraphicsBundle
 import io.github.huang404yan.platypus.core.launch.AndroidGraphicsInstaller
 import io.github.huang404yan.platypus.core.launch.AndroidGraphicsProgress
 import io.github.huang404yan.platypus.core.launch.megabytes
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -42,8 +39,7 @@ internal object GraphicsInstallRunner {
     private val _state = MutableStateFlow(GraphicsInstallState())
     val state: StateFlow<GraphicsInstallState> = _state.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var job: Job? = null
+    private var job: TaskJob? = null
 
     private fun labelOf(bundle: AndroidGraphicsBundle): String =
         bundle.renderer.label + "（" + bundle.abi + "）"
@@ -56,7 +52,7 @@ internal object GraphicsInstallRunner {
             message = "正在下载 " + label + " 的图形后端（约 " + megabytes(bundle.totalBytes) + "）…",
             doneBundle = label,
         )
-        job = scope.launch {
+        job = AndroidTasks.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
                     AndroidGraphicsInstaller.install(nativeDir, bundle) { progress ->

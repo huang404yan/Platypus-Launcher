@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.launcher.preview
 import io.github.huang404yan.platypus.core.contract.GameDir
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
+import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.install.ServerInstallProgress
 import io.github.huang404yan.platypus.core.install.ServerInstaller
 import io.github.huang404yan.platypus.core.install.ServerLoader
@@ -12,15 +13,11 @@ import io.github.huang404yan.platypus.core.packs.PackInstallProgress
 import io.github.huang404yan.platypus.core.packs.PackInstaller
 import io.github.huang404yan.platypus.core.packs.PackKind
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -56,8 +53,7 @@ internal object ModInstallRunner {
     private val _state = MutableStateFlow(ModInstallState())
     val state: StateFlow<ModInstallState> = _state.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var job: Job? = null
+    private var job: TaskJob? = null
     private val flow = ModInstallFlow()
 
     fun start(
@@ -70,7 +66,7 @@ internal object ModInstallRunner {
     ) {
         if (_state.value.busy) return
         _state.value = ModInstallState(busySlug = slug, title = title)
-        job = scope.launch {
+        job = AndroidTasks.launch {
             try {
                 val done = withContext(Dispatchers.IO) {
                     flow.installBest(
@@ -174,8 +170,7 @@ internal object PackInstallRunner {
     private val _state = MutableStateFlow(PackInstallState())
     val state: StateFlow<PackInstallState> = _state.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var job: Job? = null
+    private var job: TaskJob? = null
 
     fun start(
         instanceDir: File,
@@ -187,7 +182,7 @@ internal object PackInstallRunner {
     ) {
         if (_state.value.busy) return
         _state.value = PackInstallState(busySlug = slug, title = title)
-        job = scope.launch {
+        job = AndroidTasks.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
                     PackInstaller.install(instanceDir, slug, gameVersion, kind) { p: PackInstallProgress ->
@@ -271,8 +266,7 @@ internal object ServerInstallRunner {
     private val _state = MutableStateFlow(ServerInstallState())
     val state: StateFlow<ServerInstallState> = _state.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var job: Job? = null
+    private var job: TaskJob? = null
 
     fun start(
         targetDir: File,
@@ -285,7 +279,7 @@ internal object ServerInstallRunner {
             busy = true,
             message = "正在准备 " + loader.kind.label + " 服务端（" + versionId + "）…",
         )
-        job = scope.launch {
+        job = AndroidTasks.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
                     ServerInstaller.install(

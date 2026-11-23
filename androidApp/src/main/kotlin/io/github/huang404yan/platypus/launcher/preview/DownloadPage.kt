@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.DownloadProgress
 import io.github.huang404yan.platypus.core.download.HttpDownloader
@@ -51,10 +52,7 @@ import io.github.huang404yan.platypus.core.version.parseAssetIndex
 import io.github.huang404yan.platypus.core.version.parseVersionJson
 import io.github.huang404yan.platypus.core.version.parseVersionManifest
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -597,14 +595,13 @@ internal object DownloadJobRunner {
     private val _phase = MutableStateFlow<Phase>(Phase.Idle)
     val phase: StateFlow<Phase> = _phase.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var job: Job? = null
+    private var job: TaskJob? = null
 
     /** 同一时间只跑一个下载任务；正在跑时再点按钮直接忽略。 */
     fun start(target: ManifestVersion, gameDir: File, pick: LoaderPick = LoaderPick()) {
         val current = _phase.value
         if (busy(current)) return
-        job = scope.launch { run(target, gameDir, pick) }
+        job = AndroidTasks.launch { run(target, gameDir, pick) }
     }
 
     private fun busy(current: Phase): Boolean =
