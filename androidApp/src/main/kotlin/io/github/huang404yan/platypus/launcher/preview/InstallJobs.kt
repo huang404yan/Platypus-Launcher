@@ -1,11 +1,13 @@
 package io.github.huang404yan.platypus.launcher.preview
 
+import io.github.huang404yan.platypus.core.contract.GameDir
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
 import io.github.huang404yan.platypus.core.install.ServerInstallProgress
 import io.github.huang404yan.platypus.core.install.ServerInstaller
 import io.github.huang404yan.platypus.core.install.ServerLoader
 import io.github.huang404yan.platypus.core.instance.LoaderKind
-import io.github.huang404yan.platypus.core.mods.ModInstallProgress
-import io.github.huang404yan.platypus.core.mods.ModInstaller
+import io.github.huang404yan.platypus.core.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.packs.PackInstallProgress
 import io.github.huang404yan.platypus.core.packs.PackInstaller
 import io.github.huang404yan.platypus.core.packs.PackKind
@@ -56,6 +58,7 @@ internal object ModInstallRunner {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
+    private val flow = ModInstallFlow()
 
     fun start(
         instanceDir: File,
@@ -69,32 +72,47 @@ internal object ModInstallRunner {
         _state.value = ModInstallState(busySlug = slug, title = title)
         job = scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    ModInstaller.install(
-                        gameDir = instanceDir,
+                val done = withContext(Dispatchers.IO) {
+                    flow.installBest(
+                        instanceDir = GameDir(instanceDir.path),
                         slug = slug,
                         gameVersion = gameVersion.trim(),
                         loader = loader,
                     ) { p: ModInstallProgress -> _state.update { it.copy(progress = p) } }
                 }
-                val extra = if (result.requiredDependencies.isEmpty()) {
+                if (done !is Outcome.Ok) {
+                    val why = if (done is Outcome.Failed) done.reason.message else "已取消"
+                    _state.update {
+                        it.copy(
+                            busySlug = "",
+                            progress = null,
+                            message = "装 " + title + " 失败：" + why,
+                            failed = done is Outcome.Failed,
+                            doneAt = System.currentTimeMillis(),
+                        )
+                    }
+                    return@launch
+                }
+                val outcome = done.value
+                val bytes = outcome.installed?.bytes ?: 0L
+                val extra = if (outcome.requiredDependencies.isEmpty()) {
                     "。"
                 } else {
-                    "。还差 " + result.requiredDependencies.size + " 个前置模组，需要自己再装。"
+                    "。还差 " + outcome.requiredDependencies.size + " 个前置模组，需要自己再装。"
                 }
                 // 切到别的页去了的人不会回来看这条 message，所以再浮一张卡。
                 // 点卡去「下载 → 模组」，正好是他刚才点安装的那一栏。
                 Notices.push(
-                    title = "装好了：" + result.entry.title,
-                    body = "已放进 " + instanceName + "，" + fmtBytes(result.downloadedBytes) + extra,
+                    title = "装好了：" + title,
+                    body = "已放进 " + instanceName + "，" + fmtBytes(bytes) + extra,
                     goto = "DOWNLOAD|mods",
                 )
                 _state.update {
                     it.copy(
                         busySlug = "",
                         progress = null,
-                        message = "已装进 " + instanceName + "：" + result.entry.title + " " +
-                            result.version + "（" + fmtBytes(result.downloadedBytes) + "）" + extra,
+                        message = "已装进 " + instanceName + "：" + title + " " +
+                            outcome.chosen.versionNumber + "（" + fmtBytes(bytes) + "）" + extra,
                         failed = false,
                         doneAt = System.currentTimeMillis(),
                     )

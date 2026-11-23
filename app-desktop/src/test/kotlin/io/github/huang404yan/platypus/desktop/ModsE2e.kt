@@ -1,13 +1,17 @@
 package io.github.huang404yan.platypus.desktop
 
+import io.github.huang404yan.platypus.core.contract.GameDir
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
+import io.github.huang404yan.platypus.core.contract.mod.ModQuery
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.mods.ModDependencyResolver
+import io.github.huang404yan.platypus.core.mods.ModInstallFlow
+import io.github.huang404yan.platypus.core.mods.ModrinthSource
 import io.github.huang404yan.platypus.core.mods.ModEntry
 import io.github.huang404yan.platypus.core.mods.ModScanner
 import io.github.huang404yan.platypus.core.mods.ModrinthDependencySource
 import io.github.huang404yan.platypus.core.mods.ModrinthMeta
-import io.github.huang404yan.platypus.core.mods.ModInstallProgress
-import io.github.huang404yan.platypus.core.mods.ModInstaller
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -50,14 +54,20 @@ fun main(args: Array<String>): Unit = runBlocking {
         val started = System.currentTimeMillis()
 
         say("SEARCH " + query)
-        val projects = withTimeoutOrNull(timeoutMs) {
-            ModInstaller.search(query, gameVersion, loader, limit = 5)
+        val found = withTimeoutOrNull(timeoutMs) {
+            ModrinthSource().search(ModQuery(text = query, gameVersion = gameVersion, loader = loader, limit = 5))
         }
-        if (projects == null) {
+        if (found == null) {
             say("RESULT timeout while searching")
             logHandle.close()
             kotlin.system.exitProcess(3)
         }
+        if (found !is Outcome.Ok) {
+            say("RESULT search failed: " + ((found as? Outcome.Failed)?.reason?.message ?: "已取消"))
+            logHandle.close()
+            kotlin.system.exitProcess(3)
+        }
+        val projects = found.value
         if (projects.isEmpty()) {
             say("RESULT no search results for " + query)
             logHandle.close()
@@ -72,28 +82,34 @@ fun main(args: Array<String>): Unit = runBlocking {
         say("INSTALL " + target.slug)
 
         val progressLog = mutableListOf<String>()
-        val result = withTimeoutOrNull(timeoutMs) {
-            ModInstaller.install(
-                gameDir = gameDir,
+        val done = withTimeoutOrNull(timeoutMs) {
+            ModInstallFlow().installBest(
+                instanceDir = GameDir(gameDir.path),
                 slug = target.slug,
                 gameVersion = gameVersion,
                 loader = loader,
             ) { p: ModInstallProgress ->
-                val line = p.step.label + " " + p.detail
+                val line = p.stage.label + " " + p.detail
                 if (progressLog.lastOrNull() != line) {
                     progressLog.add(line)
                     say("  " + line)
                 }
             }
         }
-        if (result == null) {
+        if (done == null) {
             say("RESULT timeout while installing")
             logHandle.close()
             kotlin.system.exitProcess(3)
         }
-
-        say("INSTALL ED " + result.file.name + " bytes=" + result.downloadedBytes +
-            " version=" + result.version + " sha1Checked=" + (result.entry.problem == null))
+        if (done !is Outcome.Ok) {
+            say("RESULT install failed: " + ((done as? Outcome.Failed)?.reason?.message ?: "已取消"))
+            logHandle.close()
+            kotlin.system.exitProcess(3)
+        }
+        val result = done.value
+        val landed = result.installed
+        say("INSTALL ED " + (landed?.fileName ?: "?") + " bytes=" + (landed?.bytes ?: 0L) +
+            " version=" + result.chosen.versionNumber + " sha1Checked=" + (result.complete && landed != null))
         if (result.requiredDependencies.isNotEmpty()) {
             say("  required dependencies not installed: " + result.requiredDependencies.joinToString(", "))
         }
@@ -106,7 +122,7 @@ fun main(args: Array<String>): Unit = runBlocking {
             val installed = ModDependencyResolver.installedProjectIds(modsDir)
             val suggested = withTimeoutOrNull(timeoutMs) {
                 ModDependencyResolver.suggestOptional(
-                    rootTitle = result.entry.title,
+                    rootTitle = target.title,
                     projectIds = result.optionalDependencies,
                     source = source,
                     installedProjectIds = installed,
@@ -131,7 +147,7 @@ fun main(args: Array<String>): Unit = runBlocking {
                 " / enabled=" + entry.enabled + " / problem=" + (entry.problem ?: "-"))
         }
 
-        val matched = (scan.mods + scan.disabled).any { it.fileName == result.file.name }
+        val matched = (scan.mods + scan.disabled).any { it.fileName == (landed?.fileName ?: "") }
         val elapsed = System.currentTimeMillis() - started
         say("RESULT installed=" + matched + " elapsedMs=" + elapsed + " log=" + log.name)
         logHandle.close()

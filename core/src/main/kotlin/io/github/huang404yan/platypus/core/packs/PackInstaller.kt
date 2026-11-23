@@ -4,7 +4,7 @@ import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.DownloadReport
 import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.instance.LoaderKind
-import io.github.huang404yan.platypus.core.mods.ModInstaller
+import io.github.huang404yan.platypus.core.mods.ModrinthHttp
 import io.github.huang404yan.platypus.core.mods.ModProject
 import io.github.huang404yan.platypus.core.mods.ModVersionFile
 import io.github.huang404yan.platypus.core.mods.ModrinthMeta
@@ -18,7 +18,7 @@ import java.io.IOException
 /**
  * 从 Modrinth 找光影包 / 资源包 / 数据包并装进实例对应的目录。
  *
- * 和 [ModInstaller] 的差别只有三处，读代码时别被相似的流程骗了：
+ * 和 [ModInstallEngine] 的差别只有三处，读代码时别被相似的流程骗了：
  * 1. `project_type` facet 不同（`shader` / `resourcepack` / `datapack`），否则搜出来全是模组；
  * 2. 版本查询的 `loaders` 不同 —— 光影标的是 `iris` / `optifine`，资源包标的是 `minecraft`，
  *    数据包标的是 `datapack`，照模组的 `fabric` 去查会一条都查不到（这是实测算出来的，不是猜的）；
@@ -58,7 +58,7 @@ object PackInstaller {
             offset = 0,
             projectType = kind.projectType,
         )
-        val body = ModInstaller.fetchText(url)
+        val body = ModrinthHttp.fetchText(url)
         val parsed = ModrinthMeta.parseSearch(body)
         parsed.getOrNull() ?: throw IOException("解析 Modrinth 搜索结果失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))
     }
@@ -70,7 +70,7 @@ object PackInstaller {
         kind: PackKind,
     ): List<ModVersionFile> = withContext(Dispatchers.IO) {
         val url = ModrinthMeta.versionsUrl(slug, gameVersion, LoaderKind.VANILLA, loadersOf(kind))
-        val body = ModInstaller.fetchText(url)
+        val body = ModrinthHttp.fetchText(url)
         val parsed = ModrinthMeta.parseVersions(body, slug)
         parsed.getOrNull() ?: throw IOException("解析 Modrinth 版本列表失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))
     }

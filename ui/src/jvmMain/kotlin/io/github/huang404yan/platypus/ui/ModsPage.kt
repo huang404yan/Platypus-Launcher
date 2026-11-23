@@ -30,6 +30,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.GameDir
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
+import io.github.huang404yan.platypus.core.contract.mod.ModQuery
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.InstanceScanner
@@ -40,11 +44,11 @@ import io.github.huang404yan.platypus.core.instance.pruneMissing
 import io.github.huang404yan.platypus.core.mods.DependencyInstallOutcome
 import io.github.huang404yan.platypus.core.mods.DependencyPlan
 import io.github.huang404yan.platypus.core.mods.ModDependencyResolver
-import io.github.huang404yan.platypus.core.mods.ModInstallProgress
-import io.github.huang404yan.platypus.core.mods.ModInstaller
+import io.github.huang404yan.platypus.core.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.mods.ModProject
 import io.github.huang404yan.platypus.core.mods.ModScanner
 import io.github.huang404yan.platypus.core.mods.ModrinthDependencySource
+import io.github.huang404yan.platypus.core.mods.ModrinthSource
 import io.github.huang404yan.platypus.core.search.SearchTerm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +83,11 @@ fun ModsPage(
     focusInstanceKey: String = "",
 ) {
     val scope = rememberCoroutineScope()
+
+    // 搜索与安装各一个实例：它们只拼地址、发请求，不持有页面状态，
+    // 每次重组新建也不花什么；建一次留着反而会在换来源时拿到旧对象。
+    val source = remember { ModrinthSource() }
+    val flow = remember { ModInstallFlow() }
 
     var rootText by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
     var instances by remember { mutableStateOf<List<Instance>>(emptyList()) }
@@ -198,8 +207,20 @@ fun ModsPage(
         searching = true
         searchError = ""
         try {
-            results = withContext(Dispatchers.IO) {
-                ModInstaller.search(text, gameVersion.trim().ifBlank { null }, loader ?: LoaderKind.VANILLA)
+            when (val found = source.search(
+                ModQuery(
+                    text = text,
+                    gameVersion = gameVersion.trim().ifBlank { null },
+                    loader = loader ?: LoaderKind.VANILLA,
+                ),
+            )) {
+                is Outcome.Ok -> results = found.value
+                is Outcome.Failed -> {
+                    results = emptyList()
+                    searchError = found.reason.message
+                }
+                // 取消是用户离开页面，不该在界面上留一条红字
+                Outcome.Cancelled -> results = emptyList()
             }
             searched = true
         } catch (e: CancellationException) {
@@ -296,34 +317,43 @@ fun ModsPage(
         progress = null
         notice = ""
         try {
-            val result = withContext(Dispatchers.IO) {
-                ModInstaller.install(
-                    gameDir = instanceDir,
+            val done = withContext(Dispatchers.IO) {
+                flow.installBest(
+                    instanceDir = GameDir(instanceDir.path),
                     slug = project.slug,
                     gameVersion = gameVersion.trim().ifBlank { null },
                     loader = kind,
                 ) { p: ModInstallProgress -> progress = p }
             }
-            notice = "已装进 " + target.name + "：" + result.entry.title + " " + result.version +
-                "（" + formatSizeShort(result.downloadedBytes) + "）" +
-                when {
-                    result.requiredDependencies.isNotEmpty() ->
-                        "。它还要 " + result.requiredDependencies.size +
-                            " 个前置，正在展开整棵依赖树，展开后在下面点「一次装齐」。"
-                    result.optionalDependencies.isNotEmpty() ->
-                        "。它自己就能跑，作者另外标了 " + result.optionalDependencies.size +
-                            " 个建议一起装的，已列在下面的卡片里。"
-                    else -> "。"
+            when (done) {
+                is Outcome.Failed -> notice = "装 " + project.title + " 失败：" + done.reason.message
+                Outcome.Cancelled -> notice = "已取消装 " + project.title + "。"
+                is Outcome.Ok -> {
+                    val outcome = done.value
+                    val bytes = outcome.installed?.bytes ?: 0L
+                    notice = "已装进 " + target.name + "：" + project.title + " " +
+                        outcome.chosen.versionNumber +
+                        "（" + formatSizeShort(bytes) + "）" +
+                        when {
+                            outcome.requiredDependencies.isNotEmpty() ->
+                                "。它还要 " + outcome.requiredDependencies.size +
+                                    " 个前置，正在展开整棵依赖树，展开后在下面点「一次装齐」。"
+                            outcome.optionalDependencies.isNotEmpty() ->
+                                "。它自己就能跑，作者另外标了 " + outcome.optionalDependencies.size +
+                                    " 个建议一起装的，已列在下面的卡片里。"
+                            else -> "。"
+                        }
+                    // 把整棵前置依赖树展开，卡片就摆在这个页面，用户当场就能装齐。
+                    // 只展开直接前置是不够的：前置自己还可能有前置，漏一层进游戏照样崩。
+                    solveDependencies(
+                        rootTitle = project.title,
+                        missing = outcome.requiredDependencies,
+                        instanceDir = instanceDir,
+                        kind = kind,
+                        suggestedOptional = outcome.optionalDependencies,
+                    )
                 }
-            // 把整棵前置依赖树展开，卡片就摆在这个页面，用户当场就能装齐。
-            // 只展开直接前置是不够的：前置自己还可能有前置，漏一层进游戏照样崩。
-            solveDependencies(
-                rootTitle = result.entry.title,
-                missing = result.requiredDependencies,
-                instanceDir = instanceDir,
-                kind = kind,
-                suggestedOptional = result.optionalDependencies,
-            )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -706,10 +736,10 @@ internal fun ModHint(text: String, error: Boolean = false) {
 
 private fun progressDetail(progress: ModInstallProgress?): String {
     if (progress == null) return ""
-    return if (progress.total > 0L) {
-        "（" + progress.step.label + " " + (progress.fraction * 100).toInt() + "%）"
+    return if (progress.known) {
+        "（" + progress.stage.label + " " + (progress.fraction * 100).toInt() + "%）"
     } else {
-        "（" + progress.step.label + "）"
+        "（" + progress.stage.label + "）"
     }
 }
 

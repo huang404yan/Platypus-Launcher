@@ -16,8 +16,8 @@ import java.io.IOException
 /**
  * [ModSource] 的 Modrinth 实现：拼地址 → 发请求 → 解析 → 翻成 [Outcome]。
  *
- * 这一层只做「翻译」：把 [ModInstaller] 那套「抛 IOException」的习惯翻成契约里的三种终态，
- * 其余一概不改 —— 解析仍是 [ModrinthMeta] 的纯函数，请求仍是 [ModInstaller.fetchText]。
+ * 这一层只做「翻译」：把底层「抛 IOException」的习惯翻成契约里的三种终态，
+ * 其余一概不改 —— 解析仍是 [ModrinthMeta] 的纯函数，请求仍是 [ModrinthHttp.fetchText]。
  * 这样做的用意是让调用方（界面、依赖求解、安装器）只认 [ModSource] 一个类型，
  * 换来源（CurseForge、镜像站、测试用的假数据）时不用碰它们。
  *
@@ -25,7 +25,7 @@ import java.io.IOException
  * 「搜不到 → 给一句能读的原因」这条路径。默认值就是真的发请求，所以线上行为不变。
  */
 class ModrinthSource(
-    private val fetchText: (String) -> String = { url -> ModInstaller.fetchText(url) },
+    private val fetchText: (String) -> String = { url -> ModrinthHttp.fetchText(url) },
 ) : ModSource {
 
     override suspend fun search(query: ModQuery): Outcome<List<ModProject>> {

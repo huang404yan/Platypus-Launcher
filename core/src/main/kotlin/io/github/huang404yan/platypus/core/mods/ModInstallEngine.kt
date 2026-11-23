@@ -23,7 +23,7 @@ import java.io.IOException
 /**
  * [ModInstallerContract] 的实现：把一批 [ModVersionFile] 下载、校验、落进 `mods/`。
  *
- * 与老的 `ModInstaller.installFile` 的区别只有两条，都是为了可测：
+ * 与原先那份「装文件」实现的区别只有两条，都是为了可测：
  * 1. **下载器从构造参数进来**（默认 [HttpDownloader]）。单测塞一个把字节写进目标路径的假货，
  *    就能不联网验证「已存在就跳过」「非 jar 拒绝」「一个失败不影响其它」这些分支 ——
  *    这些恰恰是最容易写错、又最不需要真连网络的部分。

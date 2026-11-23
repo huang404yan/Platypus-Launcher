@@ -1,9 +1,12 @@
 package io.github.huang404yan.platypus.desktop
 
+import io.github.huang404yan.platypus.core.contract.GameDir
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.mod.InstalledModFile
+import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.mods.ModFileOps
-import io.github.huang404yan.platypus.core.mods.ModInstallProgress
-import io.github.huang404yan.platypus.core.mods.ModInstaller
+import io.github.huang404yan.platypus.core.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.mods.ModScanner
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.mods.ModUpdateStatus
@@ -61,30 +64,42 @@ fun main(args: Array<String>): Unit = runBlocking {
         modsDir.listFiles()?.forEach { it.delete() }
 
         say("INSTALL " + slug)
-        val installed = try {
-            ModInstaller.install(instanceDir, slug, gameVersion, loader) { p: ModInstallProgress ->
-                if (p.fraction > 0f && (p.fraction * 100).toInt() % 25 == 0) say("  " + p.step.label + " " + (p.fraction * 100).toInt() + "%")
+        val done = try {
+            ModInstallFlow().installBest(GameDir(instanceDir.path), slug, gameVersion, loader) { p: ModInstallProgress ->
+                if (p.fraction > 0f && (p.fraction * 100).toInt() % 25 == 0) say("  " + p.stage.label + " " + (p.fraction * 100).toInt() + "%")
             }
         } catch (e: Exception) {
             say("RESULT 装模组失败：" + (e.message ?: e.toString()))
             return@runBlocking exitWith(out, 2)
         }
-        say("INSTALLED " + installed.file.name + " version=" + installed.version +
-            " bytes=" + installed.downloadedBytes + " requiredDeps=" + installed.requiredDependencies)
+        if (done !is Outcome.Ok) {
+            say("RESULT 装模组失败：" + ((done as? Outcome.Failed)?.reason?.message ?: "已取消"))
+            return@runBlocking exitWith(out, 2)
+        }
+        val outcome = done.value
+        val installed: InstalledModFile = outcome.installed
+            ?: run {
+                say("RESULT 装模组失败：下载说成功了但文件没落地")
+                return@runBlocking exitWith(out, 2)
+            }
+        val installedFile = File(installed.path)
+        say("INSTALLED " + installed.fileName + " version=" + installed.version +
+            " bytes=" + installed.bytes + " requiredDeps=" + outcome.requiredDependencies)
         check(
-            installed.file.isFile,
+            installedFile.isFile,
             "模组文件落盘",
-            installed.file.absolutePath + " (" + installed.file.length() + " B)",
+            installedFile.absolutePath + " (" + installedFile.length() + " B)",
         )
+        val requiredDeps = outcome.requiredDependencies
         check(
-            installed.requiredDependencies.isNotEmpty(),
+            requiredDeps.isNotEmpty(),
             "缺前置被如实报出来",
-            if (installed.requiredDependencies.isEmpty()) "这次没有前置，验不到这条" else installed.requiredDependencies.toString(),
+            if (requiredDeps.isEmpty()) "这次没有前置，验不到这条" else requiredDeps.toString(),
         )
 
         // 扫描器要能认出它（元数据读得出来）
         var scan = ModScanner.scan(instanceDir)
-        val entry = scan.mods.firstOrNull { it.fileName == installed.file.name }
+        val entry = scan.mods.firstOrNull { it.fileName == installed.fileName }
         check(entry != null, "扫描认得出这个模组", entry?.let { it.title + " / " + it.loader } ?: "没扫到")
         if (entry == null) return@runBlocking exitWith(out, 3)
 
@@ -99,7 +114,7 @@ fun main(args: Array<String>): Unit = runBlocking {
             say("  " + it.fileName + " -> " + it.status + " current=" + it.currentVersion +
                 " latest=" + it.latestVersion + " title=" + it.title)
         }
-        val mine = updates.firstOrNull { it.fileName == installed.file.name }
+        val mine = updates.firstOrNull { it.fileName == installed.fileName }
         check(mine != null, "检查更新认得出这个文件", mine?.status?.name ?: "没进结果集")
         check(
             mine != null && mine.status != ModUpdateStatus.NOT_ON_MODRINTH,
@@ -115,27 +130,27 @@ fun main(args: Array<String>): Unit = runBlocking {
         )
 
         say("DISABLE")
-        val disabled = ModFileOps.setEnabled(modsDir, installed.file.name, false)
+        val disabled = ModFileOps.setEnabled(modsDir, installed.fileName, false)
         check(!disabled.path.endsWith(".jar"), "停用后名字不带 .jar 结尾", disabled.name)
         scan = ModScanner.scan(instanceDir)
         check(
-            scan.mods.none { it.fileName == installed.file.name } && scan.disabled.any { it.fileName == disabled.name },
+            scan.mods.none { it.fileName == installed.fileName } && scan.disabled.any { it.fileName == disabled.name },
             "停用后落到 disabled 分组",
             "启用 " + scan.mods.size + " / 停用 " + scan.disabled.size,
         )
 
         say("ENABLE")
         val enabled = ModFileOps.setEnabled(modsDir, disabled.name, true)
-        check(enabled.name == installed.file.name, "启用后名字回到原样", enabled.name)
+        check(enabled.name == installed.fileName, "启用后名字回到原样", enabled.name)
         scan = ModScanner.scan(instanceDir)
         check(
-            scan.mods.any { it.fileName == installed.file.name },
+            scan.mods.any { it.fileName == installed.fileName },
             "启用后回到启用分组",
             "启用 " + scan.mods.size + " / 停用 " + scan.disabled.size,
         )
 
         say("DELETE")
-        val removed = ModFileOps.delete(modsDir, installed.file.name)
+        val removed = ModFileOps.delete(modsDir, installed.fileName)
         check(removed && !enabled.exists(), "删除真的删掉了", enabled.absolutePath)
 
         // 收尾：把这一轮碰过的文件清干净，目录保持原样

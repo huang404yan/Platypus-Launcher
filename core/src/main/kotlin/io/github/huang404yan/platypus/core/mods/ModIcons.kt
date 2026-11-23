@@ -14,7 +14,7 @@ import java.util.zip.ZipFile
  * 模组图标的抓取与缓存（联网拉 Modrinth 的 icon_url、或从本地 jar 里抽 icon.png）。
  *
  * 为什么单独一个类：图标是「有一张更好看，没有也不能出错」的东西 —— 断网、作者没传图、
- * jar 里没图标都是常态。把它和 ModScanner / ModInstaller 分开，调用方用 runCatching 包一层就完事，
+ * jar 里没图标都是常态。把它和 ModScanner 分开，调用方用 runCatching 包一层就完事，
  * 不会因为一张图失败把整页模组清单带下去。
  *
  * 缓存落盘在系统临时目录（[defaultCacheDir]）：图标是纯粹的派生数据，重建零成本，

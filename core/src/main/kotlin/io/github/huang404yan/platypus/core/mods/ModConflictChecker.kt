@@ -159,7 +159,7 @@ object ModConflictChecker {
         onProgress("向 Modrinth 反查 " + locals.size + " 个文件")
         val lookups = mutableMapOf<String, ModVersionLookup>()
         for (batch in ModUpdateChecker.batches(locals)) {
-            val body = ModInstaller.postJson(
+            val body = ModrinthHttp.postJson(
                 ModrinthMeta.versionFilesUrl(),
                 ModUpdateChecker.versionFilesBody(batch.map { it.sha1 }),
             )

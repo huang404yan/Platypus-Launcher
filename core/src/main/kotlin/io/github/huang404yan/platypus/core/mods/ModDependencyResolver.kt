@@ -1,10 +1,15 @@
 package io.github.huang404yan.platypus.core.mods
 
+import io.github.huang404yan.platypus.core.contract.GameDir
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
+import io.github.huang404yan.platypus.core.contract.mod.ModSource
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 /**
  * 依赖树里要装的一个模组。
@@ -90,13 +95,30 @@ interface ModDependencySource {
 class ModrinthDependencySource(
     private val gameVersion: String?,
     private val loader: LoaderKind,
+    private val source: ModSource = ModrinthSource(),
 ) : ModDependencySource {
 
     override suspend fun projects(ids: List<String>): Map<String, ModProject> =
-        ModUpdateChecker.resolveProjects(ids)
+        source.projects(ids).orThrow(STAGE_PROJECTS)
 
     override suspend fun versionsOf(slug: String): List<ModVersionFile> =
-        ModInstaller.versionsOf(slug, gameVersion, loader)
+        source.versionsOf(slug, gameVersion, loader).orThrow(STAGE_VERSIONS)
+
+    /**
+     * [ModSource] 用 [Outcome] 说话，这层接口用异常说话（它是求解器内部的窄接口）。
+     * 转换只做一件事：把失败原因原样端出去，别让「查不到前置」只剩一句「空列表」。
+     * 取消照旧原样抛，不包成异常。
+     */
+    private fun <T> Outcome<T>.orThrow(stage: String): T = when (this) {
+        is Outcome.Ok -> value
+        is Outcome.Failed -> throw IOException(reason.message)
+        Outcome.Cancelled -> throw CancellationException(stage + "已取消")
+    }
+
+    private companion object {
+        const val STAGE_PROJECTS = "查询前置模组"
+        const val STAGE_VERSIONS = "查询前置版本"
+    }
 }
 
 data class FailedMod(val mod: PlannedMod, val reason: String)
@@ -113,7 +135,7 @@ data class DependencyInstallOutcome(
 /**
  * 模组依赖求解：从「用户想装的那一个」出发，把前置一层层展开，再一起装。
  *
- * 为什么之前不做（见 ModInstaller 的文件头）：Modrinth 的依赖只给 project_id，
+ * 为什么之前不做（见 docs/67 的「装模组链路」）：Modrinth 的依赖只给 project_id，
  * 要再查一次才知道它是什么、该选哪个版本，而猜错版本装一堆不兼容的库比不装更糟。
  * 这里把那两次查询做成确定的流程，并且**每一步失败都如实记下来**：
  * 查不到、没适配版本、已装过，分别有不同说法，不会汇总成一句「装完了」。
@@ -407,7 +429,7 @@ object ModDependencyResolver {
         onStep: (String) -> Unit = {},
         onProgress: (ModInstallProgress) -> Unit = {},
         installOne: suspend (PlannedMod) -> Unit = { mod ->
-            ModInstaller.installFile(gameDir, mod.slug, mod.file) { onProgress(it) }
+            installOneFile(gameDir, mod.file, onProgress)
         },
     ): DependencyInstallOutcome {
         val installed = mutableListOf<PlannedMod>()
@@ -425,6 +447,22 @@ object ModDependencyResolver {
         }
         return DependencyInstallOutcome(plan = plan, installed = installed, failed = failed)
     }
+
+    /** 默认的「装一个」：走契约安装器，失败原因翻回异常，好让外层逐个记账。 */
+    private suspend fun installOneFile(
+        gameDir: File,
+        file: ModVersionFile,
+        onProgress: (ModInstallProgress) -> Unit,
+    ) {
+        when (val done = flow.installFile(GameDir(gameDir.path), file, onProgress)) {
+            is Outcome.Ok -> Unit
+            is Outcome.Failed -> throw IOException(done.reason.message)
+            Outcome.Cancelled -> throw CancellationException("安装已取消")
+        }
+    }
+
+    /** 默认安装器。构造它不发请求、不碰盘，放在 object 里不会多花什么。 */
+    private val flow = ModInstallFlow()
 
     /**
      * 实例里已经装了哪些模组（按 Modrinth 的 project_id 算）。
@@ -445,7 +483,7 @@ object ModDependencyResolver {
         val ids = mutableSetOf<String>()
         for (batch in ModUpdateChecker.batches(locals)) {
             val body = runCatching {
-                ModInstaller.postJson(
+                ModrinthHttp.postJson(
                     ModrinthMeta.versionFilesUrl(),
                     ModUpdateChecker.versionFilesBody(batch.map { it.sha1 }),
                 )

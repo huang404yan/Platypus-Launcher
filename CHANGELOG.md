@@ -19,7 +19,7 @@ GitHub Release 的说明也从这里取对应小节。
 
 | 版本 | 日期 | 一句话 |
 |---|---|---|
-| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段；长任务能同时跑 3 个（设置里有一格可调）；底层接口开始立契约，模组搜索与安装已改走新的失败约定 |
+| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段；长任务能同时跑 3 个（设置里有一格可调）；底层接口开始立契约，模组搜索与安装改走新的失败约定，界面也换到新入口、旧的安装器删掉了 |
 | 0.8.0-preview.25 | 2026-11-22 | 托盘开关挪进设置且默认关着；右键菜单改用 Swing 弹、中文不再是方块；托盘图标换成透明底小图、单击就能打开启动器；收起时那条提示改成自绘卡片，不再走会划出白条的系统通知；引导窗只能点按钮关，点空白不再算跳过；绿色版冷启动录了一份 AOT 缓存 |
 | 0.8.0-preview.24 | 2026-11-22 | 按用户试用后提的 17 条问题回修（两批十二条）：成年鸭嘴兽图标、下载源默认镜像、默认内存按物理内存自动算、正式版不再让人填微软 ID、下载进度挪到显眼处、选择框放大；Forge 全量版本可选、加载器安装有进度、装加载器不再多出一个原版实例、版本设置里能删实例、隔离有了全局默认、语言能写进 `options.txt`；安卓能叠 Fabric/Quilt、文件权限与账号授权回来都立即生效、单个大文件拆四段并发下、版本设置里能按清单查完整性并只补坏掉的几个文件、安卓实例详情也能查完整性并删实例；安卓端补上存档管理（世界列表、备份、还原、导入 zip、自动备份策略）、图形后端自下载与首次打开引导页；界面分完整与简洁两档、统一动效、四类内容统一行骨架、便携模式、诊断包导出；导入同版本同加载器的整合包不再覆盖而是新建一条；版本口径统一为正式版 / 孵化版，两端关于页能跳发布页；版本号从 `1.0.0` 退回孵化线；多开时顶栏报「几个在跑」、点叉收进托盘、任务完成主动提示、Ctrl+1..5 切页、实例能钉在最前、百宝箱清日志与看谁占着盘；Java 该装哪版直接给结论、下载源能测一下哪条快；安卓端补齐同一套动效、浮卡提示、收藏星与实例搜索，资源管理器里手动删掉的实例目录不再留一条点不动的死条目；实例能自己分组并整段收起，装了一堆版本之后终于能按「1.20 联机」「Mod 战斗」这样摆 |
 | ~~[`1.0.0`](#1002026-11-16已作废)~~ | 已作废 | 原本要当第一个正式版（preview.20 的全部内容进正式线、安卓包名去掉 `.preview`、空壳回归可选开关），用户试用后判定问题不少、不算正式版；代码已退回 `0.8.0-preview.21`，正式线从修好之后重新开始 |
@@ -170,7 +170,18 @@ GitHub Release 的说明也从这里取对应小节。
   一次网络都不发就能验证「已存在且 sha1 对得上就跳过」「对不上就重下」「overwrite 强制重下」「不是 jar 就拒」「文件名带目录只取最后一段」「一个失败不影响同批其它」「下载器谎报成功但文件不在」「取消必须原样抛」。
   失败不抛而是收进结果：装一棵依赖树时一个前置被作者撤了，不该让其余九个白装；只有「连 `mods/` 都建不出来」才返 `Outcome.Failed`。
   新旧两套暂时并存 —— 界面还在用老的 `ModInstaller` 对象，换过去是下一步的事（那步要连带动 6 个文件改字段名）。
-
+- **界面改走新的安装入口，旧的 `ModInstaller` 删掉了**（阶段 1 第四步）。
+  第三步只做到「新实现存在」，界面还在调老的 `object ModInstaller` —— 两套并存的时候改一处要看两份代码，
+  这正是这轮重构要消灭的东西，所以这一步把调用点全换过去、把老对象连同三个旧类型一起删了。
+  新增 `ModInstallFlow`：把「查版本 → 挑一个 → 交给安装器」串起来，界面只说「装这个 slug」。
+  它带出 `ModInstallOutcome(chosen, result)`，因为装完界面要立刻展开前置树，而依赖表在 `ModVersionFile` 上、
+  不在 `ModInstallResult` 上；不带出来界面就得自己再查一遍版本，等于把挑选规则复制进界面。
+  另分出一个 `installFile` 走「只装不查」：更新这条路上版本在检查更新时就定了，查了反而会和刚看到的版本不一致。
+  搜索改成直接 `ModrinthSource().search(ModQuery(...))`，失败从 `FailureReason.message` 取那一句人话。
+  网络那一段另抽成 `internal object ModrinthHttp`（`fetchText` / `postJson`）：它原先是老 `ModInstaller` 的内部函数，
+  却被 6 个文件当「HTTP 工具」借着用，于是「想查一次 Modrinth」就得先认一个安装器。
+  搬出来之后删安装器不牵连它们，行为逐字不变（超时、UA、非 2xx 的报错文案都一样）。
+  三个 e2e 冒烟（`ModsE2e` / `ModUpdateE2e` / `FabricE2e`）与新入口对齐，失败分支改成先判 `Outcome` 再取结果。
 ### 校验
 
 - 2026-11-22 这一批（Esc、5 秒计时、跨目录实例、托盘菜单翻转、无限动画、版本选择器、全部登记、动效只跟界面模式走、重复安装不再覆盖）实跑：
@@ -188,6 +199,12 @@ GitHub Release 的说明也从这里取对应小节。
   全量单测 **121 个类 1410 个用例，0 失败 0 错误**（core 105 类 1290 例 —— 上一版 1287，这一批 +3 条 `edit` 的用例；ui 16 类 120 例，动效那批断言逻辑没动，只搬了判断位置）。
   验收判据三条对照：`SettingsPage.kt` 里 `base.copy(` **0** 处、`repository.save(` **0** 处；`ui/src/jvmMain` 里裸调 `animateContentSize` / `rememberInfiniteTransition` / `Modifier.animateItem()` **0** 处（只剩 `Motion.kt` 里三处助手内部）；`LocalReduceMotion` 的读取点从 4 个文件收成 2 个（`Motion.kt` 与 `App.kt` 的喂值处）。
   `:app-desktop:traySmoke` 连跑 3 次全部 `TRAY SMOKE OK` / 0 FAIL（改成确定性派发之前是三次挂两次）。
+- 2026-11-23 新架构阶段 1 第四步（界面接上新入口、删旧 `ModInstaller`）实跑：
+  `:core:test :ui:jvmTest :core:checkContractBoundaries :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin` → `BUILD SUCCESSFUL in 26s`、0 条 `e: `、`[contract] 检查通过：6 个文件`。
+  全量单测 **core 109 类 1328 例 + ui 17 类 129 例 = 1457 例，0 失败 0 错误**（第三步 `1bb2f12` 时是 1318 + 129 = 1447；本步没动 core 的用例，+10 是 `ModInstallFlowTest`，与上一步的 `ModInstallEngineTest` 11 例同批记在这里）。
+  判据对照：`grep -rn 'ModInstaller\b\|ModInstallStep\|core.mods.ModInstallProgress'` 在 `.kt` 里只剩契约接口 `ModInstaller` 与 `contract.mod` 那一份，旧的 `object` 与三个旧类型 **0 处**；`ui/.../ModsPage.kt` 与 `InstalledModsSection.kt` 里 `ModInstaller.` 的调用点已全部改成 `ModrinthSource` / `ModInstallFlow`。
+  一处过程记录：`tools.edit` 改 import 区时旧串末尾没带换行，导致 `ModScanner`、`InstanceLayouts` 两条 import 被粘成一行（`ModInstallFlowimport`），编译报 39 条语法错；`grep -c '^e: '` 一次报 74 条，全是同一处粘连引起的连锁。改成 `sed -n` 逐行看原文再替换后归零。
+  另一处：一条 `w: ` 是老代码里 `URL(String)` 的 Java 弃用提示（`ModIcons.kt:121`），不是这次改出来的，未在本步处理。
 - 2026-11-23 新架构阶段 1 第三步（`ModInstallEngine`）实跑：`:core:test :ui:jvmTest :core:checkContractBoundaries :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin` → `BUILD SUCCESSFUL in 24s`、0 条 `e: `、0 条 `w: `、`[contract] 检查通过：6 个文件`。
   全量单测 **core 108 类 1318 例 + ui 17 类 129 例 = 1447 例，0 失败 0 错误**（第二步 `2e2118c` 时 core 是 1307 例，本次 +11 即 `ModInstallEngineTest`）。
   写这批时踩到一个 Kotlin 坑：`list += 可空值` 会被解析成 `plus` 生成新列表再赋给 `val`，报 `'val' cannot be reassigned`（`ModInstallEngine.kt:99`），要写成 `one.installed?.let { installed += it }`。

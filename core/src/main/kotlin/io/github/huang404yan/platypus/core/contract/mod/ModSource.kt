@@ -6,8 +6,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 /**
  * 一次搜索的条件。
  *
- * 做成一个对象而不是六个参数：现在 `ModInstaller.search` 收四个、`ModrinthMeta.searchUrl`
- * 收六个，界面里每加一个筛选条件就要顺着三层改签名。有了这个类，加条件是改这里 +
+ * 做成一个对象而不是六个参数：原先搜索的真源 `ModrinthMeta.searchUrl` 收六个，
+ * 界面里每加一个筛选条件就要顺着三层改签名。有了这个类，加条件是改这里 +
  * 改一个构造点。
  *
  * @param text 关键词。空白串表示不带关键词（浏览某个加载器的全部模组）。

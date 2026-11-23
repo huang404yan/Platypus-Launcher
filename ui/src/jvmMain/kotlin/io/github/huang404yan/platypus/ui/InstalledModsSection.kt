@@ -26,6 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.component.ComponentInventories
+import io.github.huang404yan.platypus.core.contract.GameDir
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.mod.InstalledModFile
+import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.LoaderKind
@@ -37,7 +41,7 @@ import io.github.huang404yan.platypus.core.mods.ModConflictChecker
 import io.github.huang404yan.platypus.core.mods.ModConflictReport
 import io.github.huang404yan.platypus.core.mods.ModEntry
 import io.github.huang404yan.platypus.core.mods.ModFileOps
-import io.github.huang404yan.platypus.core.mods.ModInstaller
+import io.github.huang404yan.platypus.core.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.mods.ModScanner
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.mods.ModUpdateResult
@@ -47,6 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 /**
  * 「这个版本装了什么模组」——启停、删除、检查更新、查冲突、搬隔离前的旧模组。
@@ -65,6 +70,8 @@ internal fun InstalledModsSection(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    /** 装单份文件走的流程（只装、不查版本：更新这条路上版本早定好了）。 */
+    val flow = remember { ModInstallFlow() }
     /** 这个实例实际读写的游戏目录：关掉版本隔离时是游戏根目录那份 mods/。 */
     val baseDir = remember(instance.directory, instance.isolated) { InstanceLayouts.of(instance).gameDir }
     val gameVersion = instance.gameVersion
@@ -250,13 +257,13 @@ internal fun InstalledModsSection(
         opError = ""
         try {
             val installed = withContext(Dispatchers.IO) {
-                ModInstaller.installFile(baseDir, slug, latest)
+                installOne(flow, baseDir, latest)
             }
             val modsDir = ModScanner.modsDir(baseDir)
             val disableNote = withContext(Dispatchers.IO) {
                 runCatching {
                     // 新文件名与旧文件同名时它会拒绝（那是同一个包），此时不需要停用
-                    if (installed.file.name == result.fileName) {
+                    if (installed.fileName == result.fileName) {
                         null
                     } else {
                         ModFileOps.setEnabled(modsDir, result.fileName, false)
@@ -268,7 +275,7 @@ internal fun InstalledModsSection(
                     onFailure = { "旧版没停用：" + (it.message ?: "") },
                 )
             }
-            opNotice = "已更新到 " + installed.version + "：" + installed.file.name + "。" + disableNote
+            opNotice = "已更新到 " + installed.version + "：" + installed.fileName + "。" + disableNote
             updates = updates.map {
                 if (it.fileName == result.fileName) {
                     it.copy(lookup = it.lookup, latest = latest)
@@ -309,9 +316,9 @@ internal fun InstalledModsSection(
                 val slug = result.project?.slug ?: result.lookup?.projectId ?: continue
                 val outcome = withContext(Dispatchers.IO) {
                     runCatching {
-                        val installed = ModInstaller.installFile(baseDir, slug, latest)
+                        val installed = installOne(flow, baseDir, latest)
                         // 新文件名与旧文件同名时它本来就是同一个包，不需要停用旧版
-                        if (installed.file.name != result.fileName) {
+                        if (installed.fileName != result.fileName) {
                             runCatching { ModFileOps.setEnabled(modsDir, result.fileName, false) }
                         }
                         installed
@@ -767,5 +774,23 @@ private fun ConflictCard(
                 TextButton(onClick = onDismiss) { Text("知道了") }
             }
         }
+    }
+}
+
+/**
+ * 装一份已经挑好版本的文件，拿回落地结果。
+ *
+ * 更新这条路版本早在检查更新时就定好了，不需要再查一次 Modrinth（查了反而会和刚才看到的
+ * 版本不一致）；所以这里是「只装不查」。走的是和装新模组同一个实现，失败文案也同源。
+ *
+ * 失败转成异常：两个调用点都在 `runCatching` 里按「成功/失败」两条路分账，旧写法就是抛，
+ * 换掉会把批量更新里「第几个失败」的统计改掉。
+ */
+private suspend fun installOne(flow: ModInstallFlow, baseDir: File, file: ModVersionFile): InstalledModFile {
+    return when (val done = flow.installFile(GameDir(baseDir.path), file)) {
+        is Outcome.Ok -> done.value.present.firstOrNull()
+            ?: throw IOException("没装成：" + file.fileName)
+        is Outcome.Failed -> throw IOException(done.reason.message)
+        Outcome.Cancelled -> throw CancellationException("安装已取消")
     }
 }

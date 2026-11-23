@@ -1,7 +1,9 @@
 package io.github.huang404yan.platypus.desktop
 
 import io.github.huang404yan.platypus.core.auth.OfflineProfile
-import io.github.huang404yan.platypus.core.mods.ModInstaller
+import io.github.huang404yan.platypus.core.contract.GameDir
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.mods.ModScanner
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
@@ -201,19 +203,25 @@ fun main(args: Array<String>) {
         val instanceDir = File(target.directory.trim().trim('"'))
         say("MODS install " + installMod + " into " + instanceDir.absolutePath + "/mods")
         try {
-            val modResult = runBlocking {
-                ModInstaller.install(
-                    gameDir = instanceDir,
+            val done = runBlocking {
+                ModInstallFlow().installBest(
+                    instanceDir = GameDir(instanceDir.path),
                     slug = installMod,
                     gameVersion = target.gameVersion,
                     loader = LoaderKind.FABRIC,
                 ) { p ->
-                    say("  MOD " + p.step.name + " " + p.detail)
+                    say("  MOD " + p.stage.name + " " + p.detail)
                 }
             }
-            modJar = modResult.file
-            say("MODS OK " + modResult.file.name + " bytes=" + modResult.downloadedBytes +
-                " version=" + modResult.version + " sha1Checked=" + (modResult.entry.problem == null))
+            if (done !is Outcome.Ok) {
+                say("MODS FAILED: " + ((done as? Outcome.Failed)?.reason?.message ?: "已取消"))
+                exitProcess(7)
+            }
+            val modResult = done.value
+            val modFile = modResult.installed?.let { File(it.path) }
+            modJar = modFile
+            say("MODS OK " + (modResult.installed?.fileName ?: "?") + " bytes=" + (modResult.installed?.bytes ?: 0L) +
+                " version=" + modResult.chosen.versionNumber + " sha1Checked=" + modResult.complete)
             if (modResult.requiredDependencies.isNotEmpty()) {
                 say("  MODS required dependencies not installed: " +
                     modResult.requiredDependencies.joinToString(", "))
@@ -225,8 +233,9 @@ fun main(args: Array<String>) {
                 say("  " + it.fileName + " / id=" + (it.modId ?: "-") + " / loader=" +
                     (it.loader?.name ?: "-") + " / problem=" + (it.problem ?: "-"))
             }
-            if ((modScan.mods + modScan.disabled).none { it.fileName == modResult.file.name }) {
-                say("MODS FAILED 装完扫不到 " + modResult.file.name)
+            val expected = modResult.installed?.fileName ?: ""
+            if ((modScan.mods + modScan.disabled).none { it.fileName == expected }) {
+                say("MODS FAILED 装完扫不到 " + expected)
                 exitProcess(7)
             }
         } catch (e: Throwable) {

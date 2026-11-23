@@ -4,7 +4,7 @@ import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.DownloadReport
 import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.instance.LoaderKind
-import io.github.huang404yan.platypus.core.mods.ModInstaller
+import io.github.huang404yan.platypus.core.mods.ModrinthHttp
 import io.github.huang404yan.platypus.core.mods.ModProject
 import io.github.huang404yan.platypus.core.mods.ModVersionFile
 import io.github.huang404yan.platypus.core.mods.ModrinthMeta
@@ -46,7 +46,7 @@ object ModpackBrowser {
             offset = 0,
             projectType = ModrinthMeta.PROJECT_TYPE_MODPACK,
         )
-        val body = ModInstaller.fetchText(url)
+        val body = ModrinthHttp.fetchText(url)
         val parsed = ModrinthMeta.parseSearch(body)
         parsed.getOrNull() ?: throw IOException("解析 Modrinth 搜索结果失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))
     }
@@ -63,7 +63,7 @@ object ModpackBrowser {
         loader: LoaderKind,
     ): List<ModVersionFile> = withContext(Dispatchers.IO) {
         val url = ModrinthMeta.versionsUrl(slug, gameVersion, loader)
-        val body = ModInstaller.fetchText(url)
+        val body = ModrinthHttp.fetchText(url)
         val parsed = ModrinthMeta.parseVersions(body, slug)
         val all = parsed.getOrNull()
             ?: throw IOException("解析 Modrinth 版本列表失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))

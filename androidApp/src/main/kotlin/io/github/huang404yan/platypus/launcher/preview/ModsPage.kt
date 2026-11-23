@@ -34,6 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.GameDir
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.mod.InstalledModFile
+import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
+import io.github.huang404yan.platypus.core.contract.mod.ModQuery
+import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.InstanceScanner
@@ -49,10 +55,10 @@ import io.github.huang404yan.platypus.core.mods.ModConflictChecker
 import io.github.huang404yan.platypus.core.mods.ModConflictReport
 import io.github.huang404yan.platypus.core.mods.ModEntry
 import io.github.huang404yan.platypus.core.mods.ModFileOps
-import io.github.huang404yan.platypus.core.mods.ModInstallProgress
-import io.github.huang404yan.platypus.core.mods.ModInstaller
 import io.github.huang404yan.platypus.core.mods.ModProject
+import io.github.huang404yan.platypus.core.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.mods.ModScanner
+import io.github.huang404yan.platypus.core.mods.ModrinthSource
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.mods.ModUpdateResult
 import io.github.huang404yan.platypus.core.mods.ModUpdateStatus
@@ -66,7 +72,8 @@ import java.io.File
  * 模组页（手机）。
  *
  * 手机上放不下桌面的左右双栏，改成一条竖着滚的流：游戏目录 → 选实例 → 本地已装 → 搜索 → 结果。
- * 逻辑与桌面端共用 [ModInstaller] / [InstanceMods]，一行都没重写。
+ * 逻辑与桌面端共用 [io.github.huang404yan.platypus.core.contract.mod.ModSource] /
+ * [io.github.huang404yan.platypus.core.mods.ModInstallFlow] / [InstanceMods]，一行都没重写。
  *
  * P1 之后每个实例有自己的 mods 目录（`<游戏目录>/versions/<id>/mods`），所以这页要先选实例：
  * 以前这里直接把游戏根目录当 mods 的父目录，隔离后那么写会显示旧目录、装进新目录，
@@ -80,6 +87,8 @@ import java.io.File
 internal fun ModsPage() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val source = remember { ModrinthSource() }
+    val flow = remember { ModInstallFlow() }
 
     var granted by rememberFileAccessState(context)
     var root by remember { mutableStateOf(defaultGameRoot()) }
@@ -223,8 +232,22 @@ internal fun ModsPage() {
         }
         searching = true
         try {
-            results = withContext(Dispatchers.IO) {
-                ModInstaller.search(text, gameVersion.trim(), loader ?: LoaderKind.VANILLA)
+            val found = withContext(Dispatchers.IO) {
+                source.search(
+                    ModQuery(
+                        text = text,
+                        gameVersion = gameVersion.trim(),
+                        loader = loader ?: LoaderKind.VANILLA,
+                    ),
+                )
+            }
+            when (found) {
+                is Outcome.Ok -> results = found.value
+                is Outcome.Failed -> {
+                    results = emptyList()
+                    error = found.reason.message
+                }
+                Outcome.Cancelled -> results = emptyList()
             }
         } catch (e: CancellationException) {
             throw e
@@ -387,13 +410,13 @@ internal fun ModsPage() {
         opError = ""
         try {
             val installed = withContext(Dispatchers.IO) {
-                ModInstaller.installFile(InstanceLayouts.of(target).gameDir, slug, latest)
+                installOne(flow, InstanceLayouts.of(target).gameDir, latest)
             }
             val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
             val disableNote = withContext(Dispatchers.IO) {
                 runCatching {
                     // 新文件名与旧文件同名说明是同一个包，不需要停用
-                    if (installed.file.name == result.fileName) {
+                    if (installed.fileName == result.fileName) {
                         null
                     } else {
                         ModFileOps.setEnabled(modsDir, result.fileName, false)
@@ -405,7 +428,7 @@ internal fun ModsPage() {
                     onFailure = { "旧版没停用：" + (it.message ?: "") },
                 )
             }
-            opNotice = "已更新到 " + installed.version + "：" + installed.file.name + "。" + disableNote
+            opNotice = "已更新到 " + installed.version + "：" + installed.fileName + "。" + disableNote
             updates = updates.map {
                 if (it.fileName == result.fileName) it.copy(lookup = it.lookup, latest = latest) else it
             }
@@ -950,9 +973,24 @@ private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () ->
 
 private fun progressDetail(progress: ModInstallProgress?): String {
     if (progress == null) return ""
-    return if (progress.total > 0L) {
-        "（" + progress.step.label + " " + (progress.fraction * 100).toInt() + "%）"
+    return if (progress.known) {
+        "（" + progress.stage.label + " " + (progress.fraction * 100).toInt() + "%）"
     } else {
-        "（" + progress.step.label + "）"
+        "（" + progress.stage.label + "）"
+    }
+}
+
+/**
+ * 装一份已经挑好版本的文件（更新这条路：版本在检查更新时就定了，不再查一次）。
+ *
+ * 与桌面端 `InstalledModsSection.installOne` 同一套理由：调用点按「成功/失败」两条路分账，
+ * 失败统一转成异常，把 [Outcome] 的三态收窄成这里真正要区分的两态。
+ */
+private suspend fun installOne(flow: ModInstallFlow, baseDir: File, file: ModVersionFile): InstalledModFile {
+    return when (val done = flow.installFile(GameDir(baseDir.path), file)) {
+        is Outcome.Ok -> done.value.present.firstOrNull()
+            ?: throw java.io.IOException("没装成：" + file.fileName)
+        is Outcome.Failed -> throw java.io.IOException(done.reason.message)
+        Outcome.Cancelled -> throw CancellationException("安装已取消")
     }
 }

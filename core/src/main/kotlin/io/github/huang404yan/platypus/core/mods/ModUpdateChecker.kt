@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.mods
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -154,7 +155,7 @@ object ModUpdateChecker {
         onProgress("向 Modrinth 反查 " + locals.size + " 个文件")
         val lookups = mutableMapOf<String, ModVersionLookup>()
         for (batch in batches(locals)) {
-            val body = ModInstaller.postJson(
+            val body = ModrinthHttp.postJson(
                 ModrinthMeta.versionFilesUrl(),
                 versionFilesBody(batch.map { it.sha1 }),
             )
@@ -176,17 +177,30 @@ object ModUpdateChecker {
             val project = projects[lookup.projectId]
             val slug = project?.slug ?: lookup.projectId
             val latest = runCatching {
-                ModrinthMeta.pickBest(ModInstaller.versionsOf(slug, gameVersion, loader))
+                ModrinthMeta.pickBest(source.versionsOf(slug, gameVersion, loader).orEmptyFor())
             }.getOrNull()
             ModUpdateResult(local.fileName, local.sha1, lookup, latest, project, note)
         }
     }
 
+    /**
+    * [Outcome] 转列表：检查更新这条路上「查不到最新版本」只该让这一个模组显示成没更新，
+    * 不该把整次检查红掉 —— 所以失败和平取消都退化成空列表，原因已经写进 [ModUpdateResult.note] 之外的字段。
+    */
+    private fun <T> Outcome<List<T>>.orEmptyFor(): List<T> = when (this) {
+        is Outcome.Ok -> value
+        is Outcome.Failed -> emptyList()
+        Outcome.Cancelled -> emptyList()
+    }
+
+    /** 查版本用的来源。构造不发请求，放在 object 里不占什么。 */
+    private val source = ModrinthSource()
+
     /** 批量把 project_id 换成人能看懂的项目（slug + 标题）。查不到就返回空表，不影响主流程。 */
     suspend fun resolveProjects(ids: List<String>): Map<String, ModProject> = withContext(Dispatchers.IO) {
         val clean = ids.filter { it.isNotBlank() }.distinct()
         if (clean.isEmpty()) return@withContext emptyMap()
-        val body = ModInstaller.fetchText(ModrinthMeta.projectsUrl(clean))
+        val body = ModrinthHttp.fetchText(ModrinthMeta.projectsUrl(clean))
         ModrinthMeta.parseProjects(body).getOrNull().orEmpty()
     }
 }
