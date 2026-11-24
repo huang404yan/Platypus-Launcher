@@ -1,11 +1,15 @@
 package io.github.huang404yan.platypus.core.lan
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpMethod
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
-import java.net.HttpURLConnection
-import java.net.Proxy
-import java.net.URL
 import java.net.URLEncoder
 import java.nio.file.Files
 import kotlin.io.path.createTempFile
@@ -22,12 +26,22 @@ import kotlin.io.path.deleteIfExists
  *  3. 陶瓦是状态机：上一次失败会停在 exception，此时再发 /state/guesting 会被拒。
  *     所以每次切状态前先发 /state/ide 拉回空闲。
  *
- * 这个类不做线程调度，调用方自己去 IO 线程跑 —— 每次请求最长几秒，压界面线程会卡。
+ * HTTP 本身不在这层：它只认 [Http]，默认拿 [JvmHttp]，本地回环走 `useProxy = false`。
+ * 分开之后「端口是怎么找到的」「请求是怎么发的」各自能单独测，不必起真进程。
+ *
+ * 每个对外函数都是 `suspend`：等端口那 20 秒是挂起而不是占着线程。
+ * 但底下还有文件读与进程启动，调用方仍然应该在 IO 上下文里调，别放在界面线程上。
  */
 class TerracottaClient(
     private val dir: File,
     private val timeoutMillis: Int = DEFAULT_TIMEOUT_MS,
     private val startTimeoutMillis: Long = DEFAULT_START_TIMEOUT_MS,
+    private val http: Http = JvmHttp(),
+    /**
+     * 守护进程把端口写进哪个锁文件。真实环境永远是 [lockFileOf] 算出来的那个；
+     * 可以换是为了单测：找端口、读状态、复位、关闭这一串全都不必起真进程。
+     */
+    private val lockFile: File = lockFileOf(),
 ) {
 
     /** exe 的路径；没装返回 null。 */
@@ -46,7 +60,7 @@ class TerracottaClient(
      * 锁文件里可能是别的启动器（HMCL）起的，本机回环能通就直接复用 ——
      * 用户同时开着两个启动器时，各起一个守护进程会互相抢端口。
      */
-    fun runningPort(): Int {
+    suspend fun runningPort(): Int {
         if (port > 0 && alive(port)) return port
         val locked = lockFilePort()
         if (locked > 0 && alive(locked)) {
@@ -61,7 +75,7 @@ class TerracottaClient(
      *
      * 启动方式与陶瓦的 HMCL 集成契约一致：给一个临时文件路径，它把端口写进去。
      */
-    fun ensure(): Int {
+    suspend fun ensure(): Int {
         val running = runningPort()
         if (running > 0) return running
         val executable = exe ?: return -1
@@ -90,7 +104,7 @@ class TerracottaClient(
 
             val deadline = System.currentTimeMillis() + startTimeoutMillis
             while (System.currentTimeMillis() < deadline) {
-                Thread.sleep(POLL_MILLIS)
+                delay(POLL_MILLIS)
                 val text = runCatching { Files.readString(portFile) }.getOrNull()
                 if (text.isNullOrBlank()) continue
                 val parsed = Terracotta.parsePort(text) ?: continue
@@ -111,7 +125,7 @@ class TerracottaClient(
      * 读一次状态。端口没有且 [autoStart] 为假时直接返回空状态 ——
      * 界面每秒轮询一次，不能因为轮询就把进程拉起来。
      */
-    fun state(autoStart: Boolean = false): TerracottaState {
+    suspend fun state(autoStart: Boolean = false): TerracottaState {
         val target = if (autoStart) ensure() else runningPort()
         if (target <= 0) return TerracottaState()
         val text = try {
@@ -130,7 +144,7 @@ class TerracottaClient(
      * 下面的 /state/scanning 会重建房间并换码 —— 这件事必须明说，
      * 否则用户以为复用了原码，把旧码发给朋友后对方连不上，而两边都不报错。
      */
-    fun host(roomCode: String = ""): String {
+    suspend fun host(roomCode: String = ""): String {
         val target = ensure()
         if (target <= 0) return startFailureText()
 
@@ -160,7 +174,7 @@ class TerracottaClient(
     }
 
     /** 加入房间。房间码不正时直接返回提示，不发请求。 */
-    fun join(rawCode: String): String {
+    suspend fun join(rawCode: String): String {
         val code = Terracotta.normalizeCode(rawCode)
         if (code.isBlank()) return Terracotta.codeFormatProblem()
         if (!Terracotta.checkCode(code)) return Terracotta.codeChecksumProblem()
@@ -178,29 +192,29 @@ class TerracottaClient(
     }
 
     /** 复位到空闲（取消建房 / 取消加入）。不启动新进程。 */
-    fun reset() {
+    suspend fun reset() {
         val target = runningPort()
         if (target <= 0) return
-        runCatching { httpGet(target, "/state/ide", RESET_TIMEOUT_MS) }
+        quietGet(target, "/state/ide", RESET_TIMEOUT_MS)
     }
 
     /**
      * 切状态前先把守护进程拉回空闲。复位失败不阻断主流程：
      * 目标状态请求本身会返回错误，交给上层提示。
      */
-    fun ensureIdle(target: Int) {
+    suspend fun ensureIdle(target: Int) {
         if (target <= 0) return
-        runCatching { httpGet(target, "/state/ide", RESET_TIMEOUT_MS) }
+        quietGet(target, "/state/ide", RESET_TIMEOUT_MS)
     }
 
     /**
      * 关闭守护进程。它会直接 exit、不回响应，连接被重置属正常，所以异常吞掉。
      * 关掉之后房间码必然作废，调用方要同步清空界面上的码。
      */
-    fun shutdown() {
+    suspend fun shutdown() {
         val target = runningPort()
         if (target <= 0) return
-        runCatching { httpGet(target, "/panic?peaceful=true", RESET_TIMEOUT_MS) }
+        quietGet(target, "/panic?peaceful=true", RESET_TIMEOUT_MS)
         port = -1
     }
 
@@ -223,7 +237,7 @@ class TerracottaClient(
     // ── 内部 ───────────────────────────────────────────────────────────────────
 
     /** 探活：该端口上是否有陶瓦在应答。/meta 会回一段含 version 的 JSON。 */
-    private fun alive(target: Int): Boolean {
+    private suspend fun alive(target: Int): Boolean {
         if (target <= 0) return false
         return try {
             httpGet(target, "/meta", PROBE_TIMEOUT_MS).contains("version")
@@ -237,7 +251,7 @@ class TerracottaClient(
      * 必须用共享读打开：守护进程正持有这个文件。
      */
     private fun lockFilePort(): Int {
-        val file = File(File(System.getProperty("java.io.tmpdir") ?: ".", "terracotta"), "terracotta.lock")
+        val file = lockFile
         if (!file.isFile) return -1
         return try {
             RandomAccessFile(file, "r").use { handle ->
@@ -251,31 +265,44 @@ class TerracottaClient(
     }
 
     /**
-     * 发一个 GET。**显式禁用代理**：本地回环走系统代理会被劫持成 502，
+     * 发一个请求但不在乎结果（复位、关闭这类）。取消要放行，别的都吞掉。
+     */
+    private suspend fun quietGet(target: Int, path: String, timeout: Int) {
+        try {
+            httpGet(target, path, timeout)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // 复位失败不阻断主流程；关闭时对方本来就不回响应。
+        }
+    }
+
+    /**
+     * 发一个 GET，返回正文；非 2xx 抛错。**显式禁用代理**：本地回环走系统代理会被劫持成 502，
      * 而用户开代理是常事（这台机器上的下载器都带代理）。
      */
-    private fun httpGet(target: Int, path: String, timeout: Int): String {
-        val url = URL("http://127.0.0.1:" + target + path)
-        val connection = url.openConnection(Proxy.NO_PROXY) as HttpURLConnection
-        try {
-            connection.requestMethod = "GET"
-            connection.connectTimeout = timeout
-            connection.readTimeout = timeout
-            connection.instanceFollowRedirects = false
-            connection.setRequestProperty("Accept", "application/json")
-            val code = connection.responseCode
-            if (code !in 200..299) {
-                val body = runCatching {
-                    connection.errorStream?.bufferedReader()?.use { it.readText() }
-                }.getOrNull()
-                throw IOException(
-                    "陶瓦返回 " + code + (if (body.isNullOrBlank()) "" else "：" + body.take(200)),
-                )
-            }
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        } finally {
-            connection.disconnect()
+    private suspend fun httpGet(target: Int, path: String, timeout: Int): String {
+        val request = HttpRequest(
+            url = "http://127.0.0.1:" + target + path,
+            method = HttpMethod.GET,
+            headers = mapOf("Accept" to "application/json"),
+            connectTimeoutMillis = timeout,
+            readTimeoutMillis = timeout,
+            followRedirects = false,
+            useProxy = false,
+        )
+        val response = when (val outcome = http.execute(request)) {
+            is Outcome.Ok -> outcome.value
+            is Outcome.Failed -> throw IOException(outcome.reason.message)
+            Outcome.Cancelled -> throw CancellationException("陶瓦请求已取消")
         }
+        if (response.status !in 200..299) {
+            val body = response.text
+            throw IOException(
+                "陶瓦返回 " + response.status + (if (body.isBlank()) "" else "：" + body.take(200)),
+            )
+        }
+        return response.text
     }
 
     /**
@@ -325,5 +352,14 @@ class TerracottaClient(
 
         /** 等端口文件的轮询间隔。 */
         private const val POLL_MILLIS: Long = 200L
+
+        /**
+         * 守护进程的全局锁文件：<临时目录>/terracotta/terracotta.lock，前两字节是端口（大端）。
+         *
+         * 这是陶瓦自己的约定，不是我们定的：文件在那里，别的启动器（HMCL）也能看见，
+         * 所以同时开着两个启动器时会复用同一个守护进程，而不是各起一个抢端口。
+         */
+        fun lockFileOf(): File =
+            File(File(System.getProperty("java.io.tmpdir") ?: ".", "terracotta"), "terracotta.lock")
     }
 }

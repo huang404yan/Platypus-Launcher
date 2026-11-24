@@ -102,7 +102,7 @@ internal fun TerracottaSection(gameRoot: String?, onNotice: (String) -> Unit = {
     LaunchedEffect(dir, installed) {
         if (!installed || client == null) return@LaunchedEffect
         while (true) {
-            val fresh = withContext(Dispatchers.IO) { runCatching { client.state(false) }.getOrDefault(TerracottaState()) }
+            val fresh = readState(client)
             state = fresh
             val stage = if (fresh.ok) fresh.stage else ""
             if (stage != lastStage) {
@@ -260,9 +260,7 @@ internal fun TerracottaSection(gameRoot: String?, onNotice: (String) -> Unit = {
                     onClick = {
                         run("正在建房…") {
                             withContext(Dispatchers.IO) { client?.host().orEmpty() }.also {
-                                state = withContext(Dispatchers.IO) {
-                                    runCatching { client?.state(false) }.getOrNull() ?: TerracottaState()
-                                }
+                                state = client?.let { readState(it) } ?: TerracottaState()
                             }
                         }
                     },
@@ -301,7 +299,7 @@ internal fun TerracottaSection(gameRoot: String?, onNotice: (String) -> Unit = {
                         run("正在更新陶瓦…") {
                             // 更新前先把正在跑的进程停掉：Windows 上正在执行的 exe 是锁着的，
                             // 直接覆盖会解压失败，报一个「拒绝访问」让人摸不着头脑。
-                            withContext(Dispatchers.IO) { runCatching { client?.shutdown() } }
+                            withContext(Dispatchers.IO) { client?.shutdown() }
                             lastStage = ""
                             overrideText = ""
                             state = TerracottaState()
@@ -404,9 +402,7 @@ internal fun TerracottaSection(gameRoot: String?, onNotice: (String) -> Unit = {
                     onClick = {
                         run("正在加入房间…") {
                             withContext(Dispatchers.IO) { client?.join(roomInput).orEmpty() }.also {
-                                state = withContext(Dispatchers.IO) {
-                                    runCatching { client?.state(false) }.getOrNull() ?: TerracottaState()
-                                }
+                                state = client?.let { readState(it) } ?: TerracottaState()
                             }
                         }
                     },
@@ -430,6 +426,29 @@ internal fun TerracottaSection(gameRoot: String?, onNotice: (String) -> Unit = {
         if (notice.isNotBlank()) onNotice(notice)
     }
 }
+
+/**
+ * 读一次状态。
+ *
+ * [TerracottaClient.state] 自己已经把「连不上」变成空状态（那是最常见的情况：
+ * 没启动、刚退出、正在重启），所以这里只剩两件事：
+ *  1. 放到 IO 上下文里 —— 它底下要读锁文件；
+ *  2. 取消放行、其余吞掉。
+ *
+ * 为什么其余也吞掉：这一句在每秒一次的轮询里，抛出去会把整个 `while (true)` 打死，
+ * 于是界面从此永远停在最后一帧，看上去像「陶瓦卡住了」。解析失败更可能是守护进程
+ * 返回了半截 JSON，下一秒重读就好。
+ */
+private suspend fun readState(client: TerracottaClient): TerracottaState =
+    withContext(Dispatchers.IO) {
+        try {
+            client.state(false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TerracottaState()
+        }
+    }
 
 @Composable
 private fun TerracottaHint(text: String, error: Boolean = false) {
