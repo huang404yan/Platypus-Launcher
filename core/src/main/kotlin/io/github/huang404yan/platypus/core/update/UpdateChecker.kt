@@ -11,9 +11,12 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
+import kotlinx.coroutines.CancellationException
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 /** 一个发布包里能下载的东西。 */
 data class ReleaseAsset(
@@ -87,6 +90,9 @@ object UpdateChecker {
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 20_000
     private val USER_AGENT: String = "PlatypusLauncher/0.1 (+" + Brand.HOMEPAGE + ")"
+
+    /** 发请求走统一的那一层。 */
+    private val http: Http = JvmHttp(userAgent = USER_AGENT)
 
     /**
      * 拉一个仓库的全部 Release 并挑出比 [currentVersion] 新的那个。
@@ -211,29 +217,33 @@ object UpdateChecker {
         return VersionParts(numbers, tail)
     }
 
-    private fun fetch(url: String): String {
+    /**
+     * 拉 GitHub 的 Release 列表。
+     *
+     * 404 / 403 / 429 的文案是分开的，因为对用户是三件不同的事：仓库没了、被限流了、
+     * 别的失败。混成一句「检查更新失败」的话，用户除了再点一次没有别的办法。
+     */
+    private suspend fun fetch(url: String): String {
         if (url.isBlank()) throw IOException(Endpoints.SHELL_HINT)
-        var connection: HttpURLConnection? = null
-        try {
-            connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", USER_AGENT)
-                setRequestProperty("Accept", "application/vnd.github+json")
-            }
-            val code = connection.responseCode
-            if (code == HttpURLConnection.HTTP_NOT_FOUND) {
-                throw IOException("GitHub 上没有这个仓库的发布页（404）。")
-            }
-            if (code == 403 || code == 429) {
-                throw IOException("GitHub 把这个 IP 的请求限流了（" + code + "），过一会儿再试。")
-            }
-            if (code !in 200..299) throw IOException("GitHub 返回 " + code + "。")
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        } finally {
-            connection?.disconnect()
+        val outcome = http.execute(
+            HttpRequest(
+                url = url,
+                headers = mapOf("Accept" to "application/vnd.github+json"),
+                connectTimeoutMillis = CONNECT_TIMEOUT_MS,
+                readTimeoutMillis = READ_TIMEOUT_MS,
+            ),
+        )
+        val response = when (outcome) {
+            is Outcome.Ok -> outcome.value
+            is Outcome.Failed -> throw IOException(outcome.reason.message, outcome.reason.cause)
+            Outcome.Cancelled -> throw CancellationException("检查更新已取消")
         }
+        when {
+            response.status == 404 -> throw IOException("GitHub 上没有这个仓库的发布页（404）。")
+            response.status == 403 || response.status == 429 ->
+                throw IOException("GitHub 把这个 IP 的请求限流了（" + response.status + "），过一会儿再试。")
+            !response.ok -> throw IOException("GitHub 返回 " + response.status + "。")
+        }
+        return response.text
     }
 }

@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.mods
 
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -49,7 +50,7 @@ class ModIconsTest {
     }
 
     @Test
-    fun `按 modId 找到 assets 下的 icon`() {
+    fun `按 modId 找到 assets 下的 icon`() = runBlocking<Unit> {
         val jar = jarWith("a.jar", "assets/demo/icon.png")
         val icon = ModIcons.fromJar(jar, "demo", cache)
         assertNotNull(icon)
@@ -58,26 +59,26 @@ class ModIconsTest {
     }
 
     @Test
-    fun `根目录下的 icon 也能认出来`() {
+    fun `根目录下的 icon 也能认出来`() = runBlocking<Unit> {
         val jar = jarWith("b.jar", "icon.png", modId = null)
         assertNotNull(ModIcons.fromJar(jar, null, cache))
     }
 
     @Test
-    fun `一张图都没有时返回 null 而不是抛异常`() {
+    fun `一张图都没有时返回 null 而不是抛异常`() = runBlocking<Unit> {
         val jar = jarWith("c.jar", iconPath = null, modId = "demo")
         assertNull(ModIcons.fromJar(jar, "demo", cache))
     }
 
     @Test
-    fun `不存在路径名里的 icon 会兜底扫到`() {
+    fun `不存在路径名里的 icon 会兜底扫到`() = runBlocking<Unit> {
         // 有些模组把图放在 assets/<命名空间>/textures/gui/ 这种更深的位置
         val jar = jarWith("d.jar", "assets/other/textures/gui/icon.png")
         assertNotNull(ModIcons.fromJar(jar, "demo", cache))
     }
 
     @Test
-    fun `第二次取同一个 jar 命中磁盘缓存不再解压`() {
+    fun `第二次取同一个 jar 命中磁盘缓存不再解压`() = runBlocking<Unit> {
         val jar = jarWith("e.jar", "assets/demo/icon.png")
         val first = assertNotNull(ModIcons.fromJar(jar, "demo", cache))
         val stamp = first.lastModified()
@@ -87,7 +88,7 @@ class ModIconsTest {
     }
 
     @Test
-    fun `网络图标命中缓存时不会真的去联网`() {
+    fun `网络图标命中缓存时不会真的去联网`() = runBlocking<Unit> {
         // 地址是假的：只要走了下载分支就一定失败，返回 null。
         // 先按 URL 把缓存文件摆好，fetch 应该直接返回它 —— 这就是「命中不联网」的证明。
         val url = "https://example.invalid/icon.png"
@@ -100,12 +101,12 @@ class ModIconsTest {
     }
 
     @Test
-    fun `空地址直接返回 null`() {
+    fun `空地址直接返回 null`() = runBlocking<Unit> {
         assertNull(ModIcons.fetch("", cache))
     }
 
     @Test
-    fun `缓存目录不存在时会自己建出来`() {
+    fun `缓存目录不存在时会自己建出来`() = runBlocking<Unit> {
         val target = File(work, "nested/deep/icons")
         assertTrue(!target.isDirectory)
         val jar = jarWith("f.jar", "assets/demo/icon.png")

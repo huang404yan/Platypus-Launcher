@@ -1,12 +1,12 @@
 package io.github.huang404yan.platypus.core.server
 
 import io.github.huang404yan.platypus.core.auth.OfflineProfile
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class ServerPlayersTest {
@@ -87,10 +87,12 @@ class ServerPlayersTest {
     }
 
     @Test
-    fun `名字不合法时直接说清楚`() {
-        assertFailsWith<IllegalArgumentException> { ServerPlayers.lookup("") }
-        assertFailsWith<IllegalArgumentException> { ServerPlayers.lookup("has space") }
-        assertFailsWith<IllegalArgumentException> { ServerPlayers.lookup("a".repeat(17)) }
+    fun `名字不合法时直接说清楚`() = runBlocking<Unit> {
+        // lookup 现在是 suspend，assertFailsWith 的块不是 suspend，所以用 runCatching 取异常。
+        for (name in listOf("", "has space", "a".repeat(17))) {
+            val error = runCatching { ServerPlayers.lookup(name) }.exceptionOrNull()
+            assertTrue(error is IllegalArgumentException, "名字「" + name + "」该被拒，实际是 " + error)
+        }
     }
 
     @Test

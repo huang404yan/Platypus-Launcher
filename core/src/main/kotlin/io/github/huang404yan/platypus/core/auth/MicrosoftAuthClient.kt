@@ -1,17 +1,17 @@
 package io.github.huang404yan.platypus.core.auth
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URI
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpMethod
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import java.net.URLEncoder
 
 /**
@@ -28,6 +28,13 @@ class MicrosoftAuthClient(
     private val connectTimeoutMillis: Int = 15_000,
     private val readTimeoutMillis: Int = 30_000,
 ) {
+
+    /** 发请求走统一的那一层，UA 与超时按构造参数传下去。 */
+    private val http: Http = JvmHttp(
+        userAgent = userAgent,
+        defaultConnectTimeoutMillis = connectTimeoutMillis,
+        defaultReadTimeoutMillis = readTimeoutMillis,
+    )
 
     /**
      * 拿设备码。这一步不需要任何凭据，调用完就该把 [DeviceCodeGrant.userCode] 显示给用户。
@@ -152,63 +159,57 @@ class MicrosoftAuthClient(
         data object Pending : PollOutcome
     }
 
-    private suspend fun postForm(url: String, fields: Map<String, String>): String = withContext(Dispatchers.IO) {
+    private suspend fun postForm(url: String, fields: Map<String, String>): String {
         val encoded = fields.entries.joinToString("&") { (k, v) -> encode(k) + "=" + encode(v) }
-        request("POST", url, encoded.toByteArray(Charsets.UTF_8), "application/x-www-form-urlencoded")
+        return request(HttpMethod.POST, url, encoded, "application/x-www-form-urlencoded")
     }
 
-    private suspend fun postJson(url: String, json: String): String = withContext(Dispatchers.IO) {
-        request("POST", url, json.toByteArray(Charsets.UTF_8), "application/json")
+    private suspend fun postJson(url: String, json: String): String {
+        return request(HttpMethod.POST, url, json, "application/json")
     }
 
-    private suspend fun get(url: String, bearer: String): String = withContext(Dispatchers.IO) {
-        request("GET", url, null, null, bearer)
+    private suspend fun get(url: String, bearer: String): String {
+        return request(HttpMethod.GET, url, null, null, bearer)
     }
 
     /**
      * 统一的一次请求。非 2xx 一律抛 [HttpFailure]，由调用方决定怎么翻 —— 因为同样
      * 一个 400，OAuth 那边是「码不对」、XSTS 那边是「没注册 Xbox 账号」。
      */
-    private fun request(
-        method: String,
+    private suspend fun request(
+        method: HttpMethod,
         url: String,
-        body: ByteArray?,
+        body: String?,
         contentType: String?,
         bearer: String? = null,
     ): String {
-        val connection = URI(url).toURL().openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = method
-            connection.connectTimeout = connectTimeoutMillis
-            connection.readTimeout = readTimeoutMillis
-            connection.instanceFollowRedirects = true
-            connection.setRequestProperty("User-Agent", userAgent)
-            connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("Accept-Language", "en-US,en;q=0.5")
-            if (contentType != null) connection.setRequestProperty("Content-Type", contentType)
-            if (bearer != null) connection.setRequestProperty("Authorization", "Bearer " + bearer)
-            if (body != null) {
-                connection.doOutput = true
-                connection.setFixedLengthStreamingMode(body.size)
-                connection.outputStream.use { it.write(body) }
+        val headers = buildMap {
+            put("Accept", "application/json")
+            put("Accept-Language", "en-US,en;q=0.5")
+            if (contentType != null) put("Content-Type", contentType)
+            if (bearer != null) put("Authorization", "Bearer " + bearer)
+        }
+        val outcome = http.execute(
+            HttpRequest(
+                url = url,
+                method = method,
+                body = body,
+                headers = headers,
+                connectTimeoutMillis = connectTimeoutMillis,
+                readTimeoutMillis = readTimeoutMillis,
+            ),
+        )
+        return when (outcome) {
+            is Outcome.Ok -> {
+                val response = outcome.value
+                if (!response.ok) throw HttpFailure(response.status, response.text)
+                response.text
             }
-
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) throw HttpFailure(status, text)
-            return text
-        } catch (e: CancellationException) {
-            connection.disconnect()
-            throw e
-        } catch (e: HttpFailure) {
-            connection.disconnect()
-            throw e
-        } catch (e: IOException) {
-            connection.disconnect()
-            throw MicrosoftAuthException("连不上微软的服务器（" + e.message + "），检查网络或代理。", e)
-        } finally {
-            connection.disconnect()
+            is Outcome.Failed -> throw MicrosoftAuthException(
+                "连不上微软的服务器（" + outcome.reason.message + "），检查网络或代理。",
+                outcome.reason.cause,
+            )
+            Outcome.Cancelled -> throw CancellationException("微软登录已取消")
         }
     }
 

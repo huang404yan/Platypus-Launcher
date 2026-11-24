@@ -1,11 +1,15 @@
 package io.github.huang404yan.platypus.core.download
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpMethod
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import java.net.HttpURLConnection
-import java.net.URI
 
 /**
  * 在一条地址上实测一次：拿到多少字节、花了多少毫秒。
@@ -35,19 +39,13 @@ data class ProbeResult(
  *
  * 只读一小段：取 [DEFAULT_BYTES] 就断开。整份清单也就几百 KB，读全了既慢又没必要 ——
  * 要比较的是「这两条路的响应速度」，不是「这个文件能不能下完」。
+ *
+ * 2026-11-24 起不再自己碰 `HttpURLConnection`，改走 [Http.probe]（读够就断开的那一条）。
+ * 换传输层只动 platform 里那个实现，这里不用改。
  */
-object SourceProbe {
-
-    /** 每条地址读这么多字节就够判断快慢了。 */
-    const val DEFAULT_BYTES: Int = 256 * 1024
-
-    /** 单条地址的超时。测速是给人看的，卡住十几秒不如早说「这条不通」。 */
-    const val DEFAULT_TIMEOUT_MS: Int = 6_000
-
-    private const val USER_AGENT =
-        "PlatypusLauncher/0.1 (+https://github.com/huang404yan/Platypus-Launcher)"
-
-    private const val READ_BUFFER = 16 * 1024
+class SourceProbe(
+    private val http: Http = JvmHttp(userAgent = USER_AGENT),
+) {
 
     /**
      * 并发测这几条地址。
@@ -65,74 +63,77 @@ object SourceProbe {
             .awaitAll()
     }
 
-    /** 这几条里最快的一条；一条都没测成都返回 null。 */
-    fun fastest(results: List<ProbeResult>): ProbeResult? =
-        results.filter { it.ok && it.bytesPerSecond > 0L }.maxByOrNull { it.bytesPerSecond }
-
-    /**
-     * 按实测结果推荐一个源偏好。
-     *
-     * 最快的那条是镜像就选「优先国内镜像」，是官方就选「官方源优先」——
-     * 正好对应设置里那两个选项，用户点一下就能把结论落成设置，不用自己对着数字想该点哪个。
-     */
-    fun suggestedSource(results: List<ProbeResult>): DownloadSource? {
-        val best = fastest(results) ?: return null
-        return if (DownloadSources.isMirror(best.url)) DownloadSource.MIRROR else DownloadSource.AUTO
-    }
-
-    /** 一行话：这条地址测出了什么。 */
-    fun describe(result: ProbeResult): String {
-        if (!result.ok) return "没测成：" + (result.error ?: "未知原因")
-        if (result.bytes <= 0L) return "连上了但没读到数据"
-        return formatBytes(result.bytes) + " / " + formatMillis(result.millis) +
-            "（约 " + formatBytes(result.bytesPerSecond) + "/秒）"
-    }
-
-    private fun probeOne(url: String, bytes: Int, timeoutMs: Int): ProbeResult {
+    private suspend fun probeOne(url: String, bytes: Int, timeoutMs: Int): ProbeResult {
         val startedAt = System.nanoTime()
         fun elapsed(): Long = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(1L)
-        var connection: HttpURLConnection? = null
-        return try {
-            val conn = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = timeoutMs
-                readTimeout = timeoutMs
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", USER_AGENT)
+        val request = HttpRequest(
+            url = url,
+            method = HttpMethod.GET,
+            headers = mapOf(
                 // gzip 会让 Range 的偏移对不上，也把「读了多少字节」算歪
-                setRequestProperty("Accept-Encoding", "identity")
-                setRequestProperty("Range", "bytes=0-" + (bytes - 1))
-            }
-            connection = conn
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                ProbeResult(url, elapsed(), 0L, "HTTP " + code)
-            } else {
-                var got = 0L
-                conn.inputStream.use { input ->
-                    val buffer = ByteArray(READ_BUFFER)
-                    while (got < bytes) {
-                        val want = minOf(buffer.size.toLong(), bytes - got).toInt()
-                        val read = input.read(buffer, 0, want)
-                        if (read < 0) break
-                        got += read
-                    }
+                "Accept-Encoding" to "identity",
+                "Range" to "bytes=0-" + (bytes - 1),
+            ),
+            // 测速是给人看的，卡住十几秒不如早说「这条不通」，所以连读超时都用同一个数。
+            connectTimeoutMillis = timeoutMs,
+            readTimeoutMillis = timeoutMs,
+        )
+        return when (val outcome = http.probe(request, bytes.toLong())) {
+            is Outcome.Ok -> {
+                val reading = outcome.value
+                if (reading.ok) {
+                    ProbeResult(url, reading.millis, reading.bytes)
+                } else {
+                    // 非 2xx 是一次「正常读数」，但对测速来说就是「这条路上没东西」。
+                    ProbeResult(url, reading.millis, 0L, "HTTP " + reading.status)
                 }
-                ProbeResult(url, elapsed(), got)
             }
-        } catch (e: Exception) {
-            ProbeResult(url, elapsed(), 0L, e.message ?: e.javaClass.simpleName)
-        } finally {
-            connection?.disconnect()
+            is Outcome.Failed -> ProbeResult(url, elapsed(), 0L, outcome.reason.message)
+            Outcome.Cancelled -> throw CancellationException("测速已取消")
         }
     }
 
-    private fun formatBytes(bytes: Long): String = when {
-        bytes < 1024L -> bytes.toString() + " B"
-        bytes < 1024L * 1024L -> String.format(java.util.Locale.ROOT, "%.1f KB", bytes / 1024.0)
-        else -> String.format(java.util.Locale.ROOT, "%.2f MB", bytes / (1024.0 * 1024.0))
-    }
+    companion object {
 
-    private fun formatMillis(millis: Long): String =
-        if (millis < 1000L) millis.toString() + " 毫秒" else String.format(java.util.Locale.ROOT, "%.1f 秒", millis / 1000.0)
+        /** 每条地址读这么多字节就够判断快慢了。 */
+        const val DEFAULT_BYTES: Int = 256 * 1024
+
+        /** 单条地址的超时。测速是给人看的，卡住十几秒不如早说「这条不通」。 */
+        const val DEFAULT_TIMEOUT_MS: Int = 6_000
+
+        private const val USER_AGENT =
+            "PlatypusLauncher/0.1 (+https://github.com/huang404yan/Platypus-Launcher)"
+
+        /** 这几条里最快的一条；一条都没测成都返回 null。 */
+        fun fastest(results: List<ProbeResult>): ProbeResult? =
+            results.filter { it.ok && it.bytesPerSecond > 0L }.maxByOrNull { it.bytesPerSecond }
+
+        /**
+         * 按实测结果推荐一个源偏好。
+         *
+         * 最快的那条是镜像就选「优先国内镜像」，是官方就选「官方源优先」——
+         * 正好对应设置里那两个选项，用户点一下就能把结论落成设置，不用自己对着数字想该点哪个。
+         */
+        fun suggestedSource(results: List<ProbeResult>): DownloadSource? {
+            val best = fastest(results) ?: return null
+            return if (DownloadSources.isMirror(best.url)) DownloadSource.MIRROR else DownloadSource.AUTO
+        }
+
+        /** 一行话：这条地址测出了什么。 */
+        fun describe(result: ProbeResult): String {
+            if (!result.ok) return "没测成：" + (result.error ?: "未知原因")
+            if (result.bytes <= 0L) return "连上了但没读到数据"
+            return formatBytes(result.bytes) + " / " + formatMillis(result.millis) +
+                "（约 " + formatBytes(result.bytesPerSecond) + "/秒）"
+        }
+
+        private fun formatBytes(bytes: Long): String = when {
+            bytes < 1024L -> bytes.toString() + " B"
+            bytes < 1024L * 1024L -> String.format(java.util.Locale.ROOT, "%.1f KB", bytes / 1024.0)
+            else -> String.format(java.util.Locale.ROOT, "%.2f MB", bytes / (1024.0 * 1024.0))
+        }
+
+        private fun formatMillis(millis: Long): String =
+            if (millis < 1000L) millis.toString() + " 毫秒" else String.format(java.util.Locale.ROOT, "%.1f 秒", millis / 1000.0)
+    }
 }

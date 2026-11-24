@@ -151,7 +151,7 @@ internal fun ServerConfigPanel(
         saving = true
         scope.launch {
             try {
-                val lookup: PlayerLookup = withContext(Dispatchers.IO) { ServerPlayers.lookup(name) }
+                val lookup: PlayerLookup = ServerPlayers.lookup(name)
                 withContext(Dispatchers.IO) {
                     if (toWhitelist) {
                         ServerPlayers.addWhitelist(dir, ServerPlayer(lookup.uuid, lookup.name))

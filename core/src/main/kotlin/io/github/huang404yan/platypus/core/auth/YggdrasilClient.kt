@@ -11,9 +11,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpMethod
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
+import kotlinx.coroutines.CancellationException
 import java.util.Base64
 
 /** 外置登录（Yggdrasil 协议）出错时抛这个，message 一律是能直接给人看的中文。 */
@@ -102,6 +105,13 @@ class YggdrasilClient(
     private val connectTimeoutMillis: Int = CONNECT_TIMEOUT_MS,
     private val readTimeoutMillis: Int = READ_TIMEOUT_MS,
 ) {
+
+    /** 发请求走统一的那一层；UA 与超时按构造参数传下去。 */
+    private val http: Http = JvmHttp(
+        userAgent = userAgent,
+        defaultConnectTimeoutMillis = connectTimeoutMillis,
+        defaultReadTimeoutMillis = readTimeoutMillis,
+    )
 
     /** 归一化之后的认证服务器根地址，不带结尾斜杠、不带 /authserver 之类后缀。 */
     val apiRoot: String = requireApiRoot(rawApiRoot)
@@ -221,50 +231,41 @@ class YggdrasilClient(
      * 是一句空白的「外置登录失败：」，既不知道是密码错，也不知道该改什么。
      * 现在只有 validate 会走那条分支，别的请求一律走 [onFailure] 翻成人话。
      */
-    private fun request(
+    private suspend fun request(
         method: String,
         url: String,
         body: String?,
         rejectOnAuthFailure: Boolean = false,
         onFailure: (Int, String) -> String,
     ): String {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = connectTimeoutMillis
-            readTimeout = readTimeoutMillis
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", userAgent)
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.5")
-            if (body != null) {
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                val bytes = body.toByteArray(Charsets.UTF_8)
-                setFixedLengthStreamingMode(bytes.size)
-                outputStream.use { it.write(bytes) }
-            }
+        val headers = buildMap {
+            put("Accept", "application/json")
+            put("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.5")
+            if (body != null) put("Content-Type", "application/json; charset=utf-8")
         }
-        try {
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) {
-                if (rejectOnAuthFailure && (status == 401 || status == 403)) throw TokenRejected()
-                throw YggdrasilException(onFailure(status, text))
-            }
-            return text
-        } catch (e: TokenRejected) {
-            throw e
-        } catch (e: YggdrasilException) {
-            throw e
-        } catch (e: IOException) {
-            throw YggdrasilException(
-                "连不上认证服务器（" + (e.message ?: e.javaClass.simpleName) + "），检查网络或代理。",
-                e,
+        val outcome = http.execute(
+            HttpRequest(
+                url = url,
+                method = if (method == "POST") HttpMethod.POST else HttpMethod.GET,
+                body = body,
+                headers = headers,
+                connectTimeoutMillis = connectTimeoutMillis,
+                readTimeoutMillis = readTimeoutMillis,
+            ),
+        )
+        val response = when (outcome) {
+            is Outcome.Ok -> outcome.value
+            is Outcome.Failed -> throw YggdrasilException(
+                "连不上认证服务器（" + outcome.reason.message + "），检查网络或代理。",
+                outcome.reason.cause,
             )
-        } finally {
-            connection.disconnect()
+            Outcome.Cancelled -> throw CancellationException("外置登录请求已取消")
         }
+        if (!response.ok) {
+            if (rejectOnAuthFailure && (response.status == 401 || response.status == 403)) throw TokenRejected()
+            throw YggdrasilException(onFailure(response.status, response.text))
+        }
+        return response.text
     }
 
     companion object {

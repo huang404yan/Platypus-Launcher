@@ -107,47 +107,47 @@ class RemoteChecksumsTest {
     }
 
     @Test
-    fun `sha1 附属文件能拉下来并解析`() {
+    fun `sha1 附属文件能拉下来并解析`() = runBlocking<Unit> {
         assertEquals(sha1s["/lib/a.jar"], checksums.sha1Of(url("/lib/a.jar")))
     }
 
     @Test
-    fun `附属文件带文件名时也能解析出 sha1`() {
+    fun `附属文件带文件名时也能解析出 sha1`() = runBlocking<Unit> {
         sha1WithFileName = true
         assertEquals(sha1s["/lib/a.jar"], checksums.sha1Of(url("/lib/a.jar")))
     }
 
     @Test
-    fun `没有附属文件时返回 null 不抛异常`() {
+    fun `没有附属文件时返回 null 不抛异常`() = runBlocking<Unit> {
         missingSha1 += "/lib/a.jar"
         assertNull(checksums.sha1Of(url("/lib/a.jar")))
     }
 
     @Test
-    fun `HEAD 能给体积`() {
+    fun `HEAD 能给体积`() = runBlocking<Unit> {
         assertEquals(1024L, checksums.sizeOf(url("/lib/a.jar")))
     }
 
     @Test
-    fun `HEAD 被拒时退化成 Range 探测体积`() {
+    fun `HEAD 被拒时退化成 Range 探测体积`() = runBlocking<Unit> {
         headSupported = false
         assertEquals(2048L, checksums.sizeOf(url("/lib/b.jar")))
     }
 
     @Test
-    fun `HEAD 与 Range 都不认时按整份 Content-Length 算体积`() {
+    fun `HEAD 与 Range 都不认时按整份 Content-Length 算体积`() = runBlocking<Unit> {
         headSupported = false
         rangeSupported = false
         assertEquals(1024L, checksums.sizeOf(url("/lib/a.jar")))
     }
 
     @Test
-    fun `不存在的构件返回 -1`() {
+    fun `不存在的构件返回 -1`() = runBlocking<Unit> {
         assertEquals(-1L, checksums.sizeOf(url("/lib/none.jar")))
     }
 
     @Test
-    fun `只给缺的条目发请求 已带 sha1 与 size 的不动`() = runBlocking {
+    fun `只给缺的条目发请求 已带 sha1 与 size 的不动`() = runBlocking<Unit> {
         val items = listOf(
             DownloadItem(url = url("/lib/a.jar"), target = "/tmp/a.jar", sha1 = null, size = -1),
             DownloadItem(url = url("/lib/b.jar"), target = "/tmp/b.jar", sha1 = "已有", size = 2048),
@@ -166,7 +166,7 @@ class RemoteChecksumsTest {
     }
 
     @Test
-    fun `补不到时保留原值并计入 stillMissing`() = runBlocking {
+    fun `补不到时保留原值并计入 stillMissing`() = runBlocking<Unit> {
         missingSha1 += "/lib/a.jar"
         val items = listOf(DownloadItem(url = url("/lib/a.jar"), target = "/tmp/a.jar"))
         val result = checksums.enrichWithStats(items)
@@ -195,7 +195,7 @@ class RemoteChecksumsTest {
     }
 
     @Test
-    fun `空列表不炸`() = runBlocking {
+    fun `空列表不炸`() = runBlocking<Unit> {
         val result = checksums.enrichWithStats(emptyList())
         assertTrue(result.items.isEmpty())
         assertEquals(0, result.filled)

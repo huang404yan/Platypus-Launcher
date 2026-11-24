@@ -35,7 +35,7 @@ object ComponentIcons {
      *
      * @param fileName 磁盘上的文件名，用来算缓存键 —— 停用改过名也算同一个，基名一样。
      */
-    fun iconOf(kind: ComponentKind, file: File, fileName: String, cacheDir: File): File? {
+    suspend fun iconOf(kind: ComponentKind, file: File, fileName: String, cacheDir: File): File? {
         if (kind == ComponentKind.MOD) {
             // 模组名里带着 .disabled 时 ModIcons 照样读得到内容，它只看 zip 里有什么
             return ModIcons.fromJar(file, modId = null, cacheDir = cacheDir)

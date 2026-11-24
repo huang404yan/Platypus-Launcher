@@ -4,8 +4,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import java.net.HttpURLConnection
-import java.net.URL
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpMethod
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 
 /**
  * 从 maven 仓库补全校验信息（sha1 + 体积）。
@@ -29,14 +32,21 @@ class RemoteChecksums(
     private val userAgent: String = DEFAULT_USER_AGENT,
 ) {
 
+    /** 发请求走统一的那一层。 */
+    private val http: Http = JvmHttp(
+        userAgent = userAgent,
+        defaultConnectTimeoutMillis = connectTimeoutMs,
+        defaultReadTimeoutMillis = readTimeoutMs,
+    )
+
     /** 拉 "<url>.sha1"；拿不到或不是合法 sha1 返回 null。 */
-    fun sha1Of(url: String): String? = runCatching {
+    suspend fun sha1Of(url: String): String? = runCatching {
         val text = getText(url.trimEnd('/') + SHA1_SUFFIX) ?: return@runCatching null
         parseSha1(text)
     }.getOrNull()
 
     /** 探测远端文件体积；探测不出来返回 -1。 */
-    fun sizeOf(url: String): Long = runCatching {
+    suspend fun sizeOf(url: String): Long = runCatching {
         headContentLength(url) ?: probeSizeByRange(url) ?: -1L
     }.getOrDefault(-1L)
 
@@ -73,24 +83,32 @@ class RemoteChecksums(
         return EnrichResult(items = enriched, filled = filled, stillMissing = stillMissing)
     }
 
-    private fun getText(url: String): String? {
-        val conn = open(url, "GET")
-        return try {
-            if (conn.responseCode !in 200..299) return null
-            conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-        } finally {
-            conn.disconnect()
-        }
+    /** 拉一段文本；非 2xx 或网络问题都返回 null（[sha1Of] 的「拿不到就 null」靠它）。 */
+    private suspend fun getText(url: String): String? {
+        val outcome = http.execute(
+            HttpRequest(
+                url = url,
+                connectTimeoutMillis = connectTimeoutMs,
+                readTimeoutMillis = readTimeoutMs,
+            ),
+        )
+        val response = (outcome as? Outcome.Ok)?.value ?: return null
+        if (!response.ok) return null
+        return response.text
     }
 
-    private fun headContentLength(url: String): Long? {
-        val conn = open(url, "HEAD")
-        return try {
-            if (conn.responseCode !in 200..299) return null
-            conn.getHeaderField("Content-Length")?.trim()?.toLongOrNull()?.takeIf { it > 0 }
-        } finally {
-            conn.disconnect()
-        }
+    private suspend fun headContentLength(url: String): Long? {
+        val outcome = http.execute(
+            HttpRequest(
+                url = url,
+                method = HttpMethod.HEAD,
+                connectTimeoutMillis = connectTimeoutMs,
+                readTimeoutMillis = readTimeoutMs,
+            ),
+        )
+        val response = (outcome as? Outcome.Ok)?.value ?: return null
+        if (!response.ok) return null
+        return response.header("Content-Length")?.trim()?.toLongOrNull()?.takeIf { it > 0 }
     }
 
     /**
@@ -100,32 +118,28 @@ class RemoteChecksums(
      * 不认 Range 时回 200 + 整份 Content-Length，两个都对，取哪个都能算出总长。
      * 这里只读响应头，读完立刻 disconnect，不会把整份文件拉下来。
      */
-    private fun probeSizeByRange(url: String): Long? {
-        val conn = open(url, "GET").apply {
-            setRequestProperty("Range", "bytes=0-0")
-            setRequestProperty("Accept-Encoding", "identity")
+    private suspend fun probeSizeByRange(url: String): Long? {
+        val outcome = http.execute(
+            HttpRequest(
+                url = url,
+                headers = mapOf(
+                    "Range" to "bytes=0-0",
+                    "Accept-Encoding" to "identity",
+                ),
+                connectTimeoutMillis = connectTimeoutMs,
+                readTimeoutMillis = readTimeoutMs,
+            ),
+        )
+        val response = (outcome as? Outcome.Ok)?.value ?: return null
+        if (!response.ok) return null
+        val contentRange = response.header("Content-Range")
+        if (contentRange != null) {
+            val total = contentRange.substringAfterLast('/', "").trim().toLongOrNull()
+            if (total != null && total > 0) return total
         }
-        return try {
-            if (conn.responseCode !in 200..299) return null
-            val contentRange = conn.getHeaderField("Content-Range")
-            if (contentRange != null) {
-                val total = contentRange.substringAfterLast('/', "").trim().toLongOrNull()
-                if (total != null && total > 0) return total
-            }
-            conn.getHeaderField("Content-Length")?.trim()?.toLongOrNull()?.takeIf { it > 0 }
-        } finally {
-            conn.disconnect()
-        }
+        return response.header("Content-Length")?.trim()?.toLongOrNull()?.takeIf { it > 0 }
     }
 
-    private fun open(url: String, method: String): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = connectTimeoutMs
-            readTimeout = readTimeoutMs
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", userAgent)
-        }
 
     companion object {
         const val SHA1_SUFFIX: String = ".sha1"

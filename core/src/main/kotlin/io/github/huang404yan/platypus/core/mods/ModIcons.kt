@@ -4,9 +4,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
+import kotlinx.coroutines.CancellationException
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 
@@ -28,6 +31,9 @@ object ModIcons {
     private const val CONNECT_TIMEOUT_MS = 8000
     private const val READ_TIMEOUT_MS = 15000
 
+    /** 发请求走统一的那一层。 */
+    private val http: Http = JvmHttp(userAgent = ModrinthMeta.DEFAULT_USER_AGENT)
+
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     private val imageSuffixes = listOf(".png", ".jpg", ".jpeg", ".webp", ".gif")
@@ -48,12 +54,18 @@ object ModIcons {
      * 取一张网络图标：命中缓存直接返回，否则下载后落盘。
      * 失败（断网、404、不是图）返回 null，由调用方画占位图。
      */
-    fun fetch(url: String, cacheDir: File): File? {
+    suspend fun fetch(url: String, cacheDir: File): File? {
         if (url.isBlank()) return null
         if (!ensureDir(cacheDir)) return null
         val target = cachedFileForUrl(cacheDir, url)
         if (target.isFile && target.length() > 0L) return target
-        val bytes = runCatching { download(url) }.getOrNull() ?: return null
+        val bytes = try {
+            download(url)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } ?: return null
         if (bytes.isEmpty()) return null
         return writeAtomically(target, bytes)
     }
@@ -65,7 +77,7 @@ object ModIcons {
      * 根目录 icon.png → assets/<modId>/icon.png → assets/<modId>/textures/icon.png。
      * 都没有就返回 null —— Forge 的 mods.toml 没有图标约定，很多老模组确实一张图都没有。
      */
-    fun fromJar(jar: File, modId: String?, cacheDir: File): File? {
+    suspend fun fromJar(jar: File, modId: String?, cacheDir: File): File? {
         if (!jar.isFile) return null
         if (!ensureDir(cacheDir)) return null
         val target = File(
@@ -117,34 +129,29 @@ object ModIcons {
         }?.takeIf { path -> imageSuffixes.any { path.endsWith(it, ignoreCase = true) } }
     }
 
-    private fun download(url: String): ByteArray {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", ModrinthMeta.DEFAULT_USER_AGENT)
-            setRequestProperty("Accept", "image/png,image/jpeg,image/webp,image/gif,*/*")
+    /**
+     * 拉一张图。**上限交给 [Http.download] 的 maxBytes**，这里不再自己数字节 ——
+     * 原来那段循环是「读一点算一点，超了就抛」，现在由平台层统一做，行为一致。
+     */
+    private suspend fun download(url: String): ByteArray {
+        val outcome = http.download(
+            HttpRequest(
+                url = url,
+                headers = mapOf(
+                    "Accept" to "image/png,image/jpeg,image/webp,image/gif,*/*",
+                ),
+                connectTimeoutMillis = CONNECT_TIMEOUT_MS,
+                readTimeoutMillis = READ_TIMEOUT_MS,
+            ),
+            maxBytes = MAX_BYTES,
+        )
+        val binary = when (outcome) {
+            is Outcome.Ok -> outcome.value
+            is Outcome.Failed -> throw IllegalStateException(outcome.reason.message, outcome.reason.cause)
+            Outcome.Cancelled -> throw CancellationException("拉图标已取消")
         }
-        try {
-            if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP " + connection.responseCode)
-            val stream = connection.inputStream
-            val bytes = stream.use { input ->
-                val buffer = java.io.ByteArrayOutputStream()
-                val chunk = ByteArray(16 * 1024)
-                var total = 0L
-                while (true) {
-                    val read = input.read(chunk)
-                    if (read < 0) break
-                    total += read
-                    if (total > MAX_BYTES) throw IllegalStateException("图标太大")
-                    buffer.write(chunk, 0, read)
-                }
-                buffer.toByteArray()
-            }
-            return bytes
-        } finally {
-            connection.disconnect()
-        }
+        if (!binary.ok) throw IllegalStateException("HTTP " + binary.status)
+        return binary.bytes
     }
 
     /** 先写 .part 再改名：中途被杀掉不会留下半张图片让下次当成缓存命中。 */

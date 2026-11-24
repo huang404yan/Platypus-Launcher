@@ -17,6 +17,7 @@ import io.github.huang404yan.platypus.core.component.Component
 import io.github.huang404yan.platypus.core.component.ComponentIcons
 import io.github.huang404yan.platypus.core.component.ComponentInventories
 import io.github.huang404yan.platypus.core.mods.ModScanner
+import kotlinx.coroutines.runBlocking
 import java.awt.Color
 import java.awt.Font
 import java.awt.image.BufferedImage
@@ -192,7 +193,7 @@ private fun runPass(label: String, entries: List<Component>, scrolls: Int, warmu
  * 解码直接摊在组合那一帧里。这一段就照那个写法在调用线程上同步做一遍，用它的耗时
  * 说明那项改动值多少 —— 不看它在探针里省了几毫秒（改了之后就已经不在关键路径上了）。
  */
-private fun measureLegacyDecode(entries: List<Component>, cacheDir: File): Double {
+private fun measureLegacyDecode(entries: List<Component>, cacheDir: File): Double = runBlocking<Double> {
     val began = System.nanoTime()
     var decoded = 0
     entries.forEach { component ->
@@ -204,7 +205,7 @@ private fun measureLegacyDecode(entries: List<Component>, cacheDir: File): Doubl
     val ms = (System.nanoTime() - began) / 1_000_000.0
     // 全 ASCII：Windows 控制台是 GBK，中文 println 出来是乱码，grep 不到。
     println("[legacy] sync-decode " + decoded + " icons = " + String.format("%.1f", ms) + " ms (this used to run on the composition thread)")
-    return ms
+    ms
 }
 
 /**

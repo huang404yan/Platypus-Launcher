@@ -10,9 +10,13 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpMethod
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
+import kotlinx.coroutines.CancellationException
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.charset.StandardCharsets
 
 /**
@@ -48,6 +52,13 @@ object CurseForgeLookup {
 
     private const val CONNECT_TIMEOUT_MS: Int = 15_000
     private const val READ_TIMEOUT_MS: Int = 30_000
+
+    /** 发请求走统一的那一层。 */
+    private val http: Http = JvmHttp(
+        userAgent = USER_AGENT,
+        defaultConnectTimeoutMillis = CONNECT_TIMEOUT_MS,
+        defaultReadTimeoutMillis = READ_TIMEOUT_MS,
+    )
     private const val USER_AGENT: String =
         "PlatypusLauncher/0.1 (+https://github.com/huang404yan/Platypus-Launcher)"
 
@@ -120,43 +131,39 @@ object CurseForgeLookup {
         return null
     }
 
-    private fun post(apiKey: String, body: String): String {
+    private suspend fun post(apiKey: String, body: String): String {
         val url = FINGERPRINTS_URL
         if (url.isEmpty()) throw IOException(Endpoints.SHELL_HINT)
-        val text = body.toByteArray(StandardCharsets.UTF_8)
-        val connection = URL(url).openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            connection.instanceFollowRedirects = true
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json");
-            connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty(API_KEY_HEADER, apiKey)
-            connection.setRequestProperty("User-Agent", USER_AGENT)
-            connection.outputStream.use { it.write(text) }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.use { it.readBytes().toString(StandardCharsets.UTF_8) }.orEmpty()
-            when {
-                status in 200..299 -> return response
-                status == 403 -> throw IOException(
-                    "CurseForge 拒绝了这个 API Key（403）。去「设置 → 下载」里核对一下，" +
-                        "或者去 CurseForge 开发者后台重新生成一个。",
-                )
-                status == 429 -> throw IOException("CurseForge 限流了（429），等一会儿再导出。")
-                status >= 500 -> throw IOException("CurseForge 自己出错了（" + status + "），过一会儿再试。")
-                else -> throw IOException(
-                    "CurseForge 说这次查询有问题（" + status + "）：" + response.take(200),
-                )
-            }
-        } catch (e: IOException) {
-            throw e
-        } catch (e: Exception) {
-            throw IOException("连不上 CurseForge：" + (e.message ?: e::class.simpleName), e)
-        } finally {
-            connection.disconnect()
+        val outcome = http.execute(
+            HttpRequest(
+                url = url,
+                method = HttpMethod.POST,
+                body = body,
+                headers = mapOf(
+                    "Content-Type" to "application/json",
+                    "Accept" to "application/json",
+                    API_KEY_HEADER to apiKey,
+                ),
+                connectTimeoutMillis = CONNECT_TIMEOUT_MS,
+                readTimeoutMillis = READ_TIMEOUT_MS,
+            ),
+        )
+        val response = when (outcome) {
+            is Outcome.Ok -> outcome.value
+            is Outcome.Failed -> throw IOException("连不上 CurseForge：" + outcome.reason.message, outcome.reason.cause)
+            Outcome.Cancelled -> throw CancellationException("查询 CurseForge 已取消")
+        }
+        return when {
+            response.ok -> response.text
+            response.status == 403 -> throw IOException(
+                "CurseForge 拒绝了这个 API Key（403）。去「设置 → 下载」里核对一下，" +
+                    "或者去 CurseForge 开发者后台重新生成一个。",
+            )
+            response.status == 429 -> throw IOException("CurseForge 限流了（429），等一会儿再导出。")
+            response.status >= 500 -> throw IOException("CurseForge 自己出错了（" + response.status + "），过一会儿再试。")
+            else -> throw IOException(
+                "CurseForge 说这次查询有问题（" + response.status + "）：" + response.text.take(200),
+            )
         }
     }
 }

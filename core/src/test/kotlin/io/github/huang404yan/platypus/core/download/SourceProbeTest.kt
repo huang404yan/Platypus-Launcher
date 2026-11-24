@@ -1,5 +1,14 @@
 package io.github.huang404yan.platypus.core.download
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpBinary
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.contract.http.HttpResponse
+import io.github.huang404yan.platypus.core.contract.http.HttpStreamResult
+import io.github.huang404yan.platypus.core.contract.http.ProbeReading
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -92,5 +101,78 @@ class SourceProbeTest {
     fun longProbesAreReadInSeconds() {
         val text = SourceProbe.describe(ProbeResult(official, millis = 2_400L, bytes = 1024L))
         assertTrue(text.contains("2.4 秒"), text)
+    }
+
+    // ---- 下面几条走的是「测速器 ↔ 传输层」这条缝：用假的 Http 顶替本机网络。
+    // 真连网的那部分在 JvmHttpTest 里测（`probe 读够就断开`）。
+
+    private class FakeHttp(
+        private val answer: (HttpRequest) -> Outcome<ProbeReading>,
+    ) : Http {
+        // 测速是并发发请求的，普通 ArrayList 在这种写入下会丢元素（第一版就是这么红的）。
+        val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequest>()
+
+        override suspend fun execute(request: HttpRequest): Outcome<HttpResponse> =
+            Outcome.Failed(FailureReason(stage = "不该走这条", message = "测速只该用 probe"))
+
+        override suspend fun download(request: HttpRequest, maxBytes: Long): Outcome<HttpBinary> =
+            Outcome.Failed(FailureReason(stage = "不该走这条", message = "测速只该用 probe"))
+
+        override suspend fun probe(request: HttpRequest, maxBytes: Long): Outcome<ProbeReading> {
+            requests += request
+            return answer(request)
+        }
+
+        override suspend fun stream(
+            request: HttpRequest,
+            onStart: suspend (Int, Map<String, String>) -> Boolean,
+            onChunk: suspend (ByteArray, Int) -> Boolean,
+        ): Outcome<HttpStreamResult> =
+            Outcome.Failed(FailureReason(stage = "不该走这条", message = "测速只该用 probe"))
+    }
+
+    @Test
+    fun probeAsksForARangeAndRefusesCompression() = runBlocking<Unit> {
+        val http = FakeHttp { Outcome.Ok(ProbeReading(status = 206, bytes = 1024L, millis = 20L)) }
+        SourceProbe(http).probe(listOf(official), bytes = 1024)
+
+        val sent = http.requests.single()
+        assertEquals("identity", sent.headers["Accept-Encoding"], "gzip 会让 Range 的偏移对不上")
+        assertEquals("bytes=0-1023", sent.headers["Range"])
+        assertEquals(SourceProbe.DEFAULT_TIMEOUT_MS, sent.readTimeoutMillis, "测速不能卡十几秒")
+    }
+
+    @Test
+    fun probeTurnsRejectionIntoAnErrorLine() = runBlocking<Unit> {
+        val http = FakeHttp { Outcome.Ok(ProbeReading(status = 404, bytes = 0L, millis = 30L)) }
+        val results = SourceProbe(http).probe(listOf(official))
+
+        assertEquals("没测成：HTTP 404", SourceProbe.describe(results.single()))
+    }
+
+    @Test
+    fun probeTurnsTransportFailureIntoAnErrorLine() = runBlocking<Unit> {
+        val http = FakeHttp {
+            Outcome.Failed(FailureReason(stage = "访问网络", message = "连接超时"))
+        }
+        val results = SourceProbe(http).probe(listOf(official))
+
+        val only = results.single()
+        assertEquals("连接超时", only.error)
+        assertEquals(0L, only.bytes)
+        assertTrue(only.millis >= 1L, "失败也要有个毫秒数，不能是 0")
+    }
+
+    @Test
+    fun probeKeepsOrderAndDropsBlankAndRepeatUrls() = runBlocking<Unit> {
+        val http = FakeHttp { request ->
+            // 第一条慢一点，验证「先返回」不会挤到前面去
+            val millis = if (request.url == official) 200L else 20L
+            Outcome.Ok(ProbeReading(status = 200, bytes = 4096L, millis = millis))
+        }
+        val results = SourceProbe(http).probe(listOf(official, "", official, mirror))
+
+        assertEquals(listOf(official, mirror), results.map { it.url })
+        assertEquals(2, http.requests.size, "空地址与重复地址不该发出去")
     }
 }

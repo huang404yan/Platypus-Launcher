@@ -19,7 +19,7 @@ GitHub Release 的说明也从这里取对应小节。
 
 | 版本 | 日期 | 一句话 |
 |---|---|---|
-| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段；长任务能同时跑 3 个（设置里有一格可调）；底层接口开始立契约，模组搜索与安装改走新的失败约定，界面也换到新入口、旧的安装器删掉了；长任务的槽位规则搬进底层、安卓那边六份一样的长任务骨架也收成一处，顶栏胶囊点开能看见是哪几个在跑，主页运行卡片的「结束游戏」换成实心红按钮；存档的备份、还原、删除改走新的失败约定，失败与取消分成两件事；清理游戏垃圾也一样，「一个都没删成」不再是「清掉了 0 个」；桌面与移动两条线的边界、以及「长任务作用域只许一处」这两条规矩，从「靠人记」变成跑构建就会红；装陶瓦失败会说清楚卡在哪一步、取消不再被当成失败；「装了同版本就另存一份」这条规则从安装流程里抽成 `InstanceAllocator`；安卓那边开始有单测了；点取消不再被当成失败红一片，底层补上三个把结果翻回去的扩展，「suspend 里吞掉取消」也成了跑构建就会红的一条 |
+| 0.8.0-preview.26 | 未发布 | 副页面按 Esc 能关了；下载完成那 5 秒不再随切页重来；登记在别的游戏目录的实例不再凭空消失；托盘菜单贴底边会往上翻；下载页那条无限动画也受「少动一点」管了；新建实例先挑版本，扫出来的能一次全登记；动效只跟界面模式走，「少动一点」那格勾选框删掉了；同一个版本再装一次是新建一条实例，不再盖掉原来那份；设置写盘改成一个 `edit {}`，界面里不再手抄 26 个字段；长任务能同时跑 3 个（设置里有一格可调）；底层接口开始立契约，模组搜索与安装改走新的失败约定，界面也换到新入口、旧的安装器删掉了；长任务的槽位规则搬进底层、安卓那边六份一样的长任务骨架也收成一处，顶栏胶囊点开能看见是哪几个在跑，主页运行卡片的「结束游戏」换成实心红按钮；存档的备份、还原、删除改走新的失败约定，失败与取消分成两件事；清理游戏垃圾也一样，「一个都没删成」不再是「清掉了 0 个」；桌面与移动两条线的边界、以及「长任务作用域只许一处」这两条规矩，从「靠人记」变成跑构建就会红；装陶瓦失败会说清楚卡在哪一步、取消不再被当成失败；「装了同版本就另存一份」这条规则从安装流程里抽成 `InstanceAllocator`；安卓那边开始有单测了；点取消不再被当成失败红一片，底层补上三个把结果翻回去的扩展，「suspend 里吞掉取消」也成了跑构建就会红的一条；全仓的 HTTP 请求收成一个接口，下载器不再自己开连接 |
 | 0.8.0-preview.25 | 2026-11-22 | 托盘开关挪进设置且默认关着；右键菜单改用 Swing 弹、中文不再是方块；托盘图标换成透明底小图、单击就能打开启动器；收起时那条提示改成自绘卡片，不再走会划出白条的系统通知；引导窗只能点按钮关，点空白不再算跳过；绿色版冷启动录了一份 AOT 缓存 |
 | 0.8.0-preview.24 | 2026-11-22 | 按用户试用后提的 17 条问题回修（两批十二条）：成年鸭嘴兽图标、下载源默认镜像、默认内存按物理内存自动算、正式版不再让人填微软 ID、下载进度挪到显眼处、选择框放大；Forge 全量版本可选、加载器安装有进度、装加载器不再多出一个原版实例、版本设置里能删实例、隔离有了全局默认、语言能写进 `options.txt`；安卓能叠 Fabric/Quilt、文件权限与账号授权回来都立即生效、单个大文件拆四段并发下、版本设置里能按清单查完整性并只补坏掉的几个文件、安卓实例详情也能查完整性并删实例；安卓端补上存档管理（世界列表、备份、还原、导入 zip、自动备份策略）、图形后端自下载与首次打开引导页；界面分完整与简洁两档、统一动效、四类内容统一行骨架、便携模式、诊断包导出；导入同版本同加载器的整合包不再覆盖而是新建一条；版本口径统一为正式版 / 孵化版，两端关于页能跳发布页；版本号从 `1.0.0` 退回孵化线；多开时顶栏报「几个在跑」、点叉收进托盘、任务完成主动提示、Ctrl+1..5 切页、实例能钉在最前、百宝箱清日志与看谁占着盘；Java 该装哪版直接给结论、下载源能测一下哪条快；安卓端补齐同一套动效、浮卡提示、收藏星与实例搜索，资源管理器里手动删掉的实例目录不再留一条点不动的死条目；实例能自己分组并整段收起，装了一堆版本之后终于能按「1.20 联机」「Mod 战斗」这样摆 |
 | ~~[`1.0.0`](#1002026-11-16已作废)~~ | 已作废 | 原本要当第一个正式版（preview.20 的全部内容进正式线、安卓包名去掉 `.preview`、空壳回归可选开关），用户试用后判定问题不少、不算正式版；代码已退回 `0.8.0-preview.21`，正式线从修好之后重新开始 |
@@ -281,9 +281,43 @@ GitHub Release 的说明也从这里取对应小节。
   `orEmpty` 只该用在本来就可能什么都没有的读操作上，写操作用它会把一次真的失败说成「零个」。
   抛 `IOException` 的两处（`ModDependencyResolver` 与两个模组页）留在原地：契约层禁 `java.*`，
   把 java 异常搬进契约等于把平台细节一起固化下来。
+- **全仓的 HTTP 请求收成一个接口，`platform/` 这个坑位开始有人了**（新架构 `docs/67` §一的三区：`contract` / `engine` / `platform`）。
+  此前 `HttpURLConnection` 散在 14 个文件里，每个都自带一份超时、UA、读流与错误文案：
+  `ModrinthHttp` 一处、`UpdateChecker` 一处、`VanillaInstaller.fetchText` 一处、`RemoteChecksums.getText` 一处……
+  同一个「非 2xx 怎么办」在不同文件里有四种写法，改一次连接超时得翻十四个地方。
+  `contract/http/Http.kt` 现在只有四条方法：`execute`（要文本）、`download`（要整份字节）、
+  `probe`（要「这条地址有多快」，读够就断开）、`stream`（边读边交给调用方）。
+  三条约定写进接口 KDoc：**不抛异常**（失败是 `Outcome.Failed`）、**不重试**（要不要换镜像由下载器决定）、
+  **取消必须原样冒出去**（`CancellationException` 不许被包成失败）。
+  `platform/http/JvmHttp.kt` 是唯一实现，超时、UA、重定向、代理、单次响应上限五件事都在那里收口。
+  四条里最费劲的是 `stream`：它要两段回调（`onStart` 拿到状态码与响应头、`onChunk` 逐块收），
+  因为下载器必须**边读边写盘** —— 几十 MB 的 jar 攒成 `ByteArray` 再写会撑爆堆，而 `download` 只能给整份。
+  回调里抛出的异常**原样穿过这一层**，不包成 `Outcome.Failed`：写盘满了不能被当成「网络不行」，
+  否则上层会换个镜像去重试一个永远不会成功的操作。实现里用 `CallbackFailure` 打个标记，最外层再还原。
+  `HttpDownloader` 因此改成从构造参数注入 `Http`（默认 `JvmHttp`），续传、换源、校验、拆段的逻辑一行没动，
+  只把「建连接 + 读流」换成 `stream`；`SourceProbe` 从 `object` 变成 `class`（构造参数收 `Http`），
+  它的 `fastest` / `describe` 挪进 companion，调用点写法不变。
+  迁过去的共 14 个文件：AuthlibInjector / MicrosoftAuthClient / YggdrasilClient / UpdateChecker / ServerPlayers /
+  TerracottaRelease / CurseForgeLookup / ModIcons / ModrinthHttp（连带 ModrinthSource）/ RemoteChecksums /
+  VanillaInstaller（连带 ComponentIcons、ServerConfigPanel）/ SourceProbe / HttpDownloader。
+  还剩 `lan/TerracottaClient.kt`：它 7 个公开函数都是普通函数，改成 suspend 会波及 17 个调用点与 2 处测试，单独做。
+  这一批 `JvmHttpTest` 14 → 18，新增四条都是 `stream` 的：逐块交出、说停就停、非 2xx 不读错误页、回调异常原样穿出。
+  `HttpDownloaderTest` 那 20 例一条都没改，全绿 —— 它们覆盖的正是这一批最怕碰坏的地方：续传只请求剩余部分、
+  服务器不认 Range 时从头重下、416 清半成品、断网保留半成品、大文件拆段拼回来逐字节一致。
 
 ### 校验
 
+- 2026-11-24 全仓 HTTP 收口实跑：
+  `gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :checkLayerBoundaries :checkCancellationSafety :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest`
+  → `exit:0`、0 条 `e: `、`[contract] 检查通过：8 个文件`、`[layer] 检查通过`、`[cancel] 检查通过`、`BUILD SUCCESSFUL in 43s`。
+  用例：**core 112 套 1375 例 + ui 17 套 131 例 + 安卓 2 套 9 例 = 131 类 1515 例，0 失败 0 错误**（上一批 131 类 1511 例）。
+  增量 4 条是 `JvmHttpTest` 的 `stream` 四条（该文件 14 → 18 例）；`HttpDownloaderTest` 20 例、`SourceProbeTest` 15 例原样全绿。
+  `HttpURLConnection` 的分布现在是：`platform/http/JvmHttp.kt` 十处（唯一实现）、三处说明来历的 KDoc
+  （`contract/http/Http.kt` / `mods/ModrinthHttp.kt` / `download/SourceProbe.kt`）、
+  以及两处还没迁的：core 的 `lan/TerracottaClient.kt`、桌面与安卓端的 5 个文件
+  （`app-desktop/.../desktop/ResumeSmoke.kt` 与 `runtime/MojangJavaRuntimeInstaller.kt`、
+  `androidApp/.../preview/` 的 `DiagnosticPage.kt` / `DownloadPage.kt` / `ServerPage.kt`）。
+  端上那 5 个属于两条线各自的范围，按 `docs/67` §五的顺序排在后面。
 - 2026-11-24 地基评测第一批（取消保护 + 三个组合子）实跑：
   `gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :checkLayerBoundaries :checkCancellationSafety :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest`
   → `exit:0`、0 条 `e: `、`[contract] 检查通过：7 个文件`、`[layer] 检查通过`、`[cancel] 检查通过：suspend 里的 catch 都先把取消放行了`、`BUILD SUCCESSFUL in 1m 50s`。

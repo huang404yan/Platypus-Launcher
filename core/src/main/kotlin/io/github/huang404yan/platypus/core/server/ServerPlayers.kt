@@ -1,9 +1,12 @@
 package io.github.huang404yan.platypus.core.server
 
 import io.github.huang404yan.platypus.core.auth.OfflineProfile
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
+import kotlinx.coroutines.CancellationException
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -56,6 +59,13 @@ object ServerPlayers {
     private const val USER_AGENT = "PlatypusLauncher/0.1 (+https://github.com/huang404yan/Platypus-Launcher)"
     private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 8_000
+
+    /** 发请求走统一的那一层；8 秒是这里特有的短超时（查不到就按离线算，不该让人等）。 */
+    private val http: Http = JvmHttp(
+        userAgent = USER_AGENT,
+        defaultConnectTimeoutMillis = CONNECT_TIMEOUT_MS,
+        defaultReadTimeoutMillis = READ_TIMEOUT_MS,
+    )
 
     private val json = Json {
         prettyPrint = true
@@ -111,7 +121,7 @@ object ServerPlayers {
      * 网络不通时**也**按离线规则算，但把 [PlayerLookupKind.ASSUMED_OFFLINE] 带回去，
      * 让界面能说「网络不通，这个 UUID 可能不对」。
      */
-    fun lookup(name: String): PlayerLookup {
+    suspend fun lookup(name: String): PlayerLookup {
         val cleaned = name.trim()
         if (cleaned.isEmpty()) throw IllegalArgumentException("名字不能为空")
         if (cleaned.length > 16) throw IllegalArgumentException("Minecraft 名字最长 16 个字符")
@@ -128,31 +138,32 @@ object ServerPlayers {
     }
 
     /** 查到了返回带横线的标准 UUID；接口明确说没有这个人返回 null；网络错抛异常。 */
-    private fun lookupMojang(name: String): String? {
-        val connection = (URL(MOJANG_LOOKUP + name).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", USER_AGENT)
+    private suspend fun lookupMojang(name: String): String? {
+        val outcome = http.execute(
+            HttpRequest(
+                url = MOJANG_LOOKUP + name,
+                connectTimeoutMillis = CONNECT_TIMEOUT_MS,
+                readTimeoutMillis = READ_TIMEOUT_MS,
+            ),
+        )
+        val response = when (outcome) {
+            is Outcome.Ok -> outcome.value
+            // 这一层的历史约定是「网络错抛异常」，调用方靠它区分「明确没有」与「没问到」。
+            is Outcome.Failed -> throw IllegalStateException(outcome.reason.message, outcome.reason.cause)
+            Outcome.Cancelled -> throw CancellationException("查 Mojang 档案已取消")
         }
-        return try {
-            when (val code = connection.responseCode) {
-                in 200..299 -> {
-                    val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    val id = runCatching {
-                        json.parseToJsonElement(body).let { element ->
-                            element.jsonObject["id"]?.toString()?.trim('\"')
-                        }
-                    }.getOrNull()
-                    if (id.isNullOrBlank()) null else dashUuid(id)
-                }
-                // 204 是「没有这个人」，404 是老接口的写法，两个都算明确否定。
-                204, 404 -> null
-                else -> throw IllegalStateException("Mojang 档案接口返回 " + code)
+        return when (response.status) {
+            in 200..299 -> {
+                val id = runCatching {
+                    json.parseToJsonElement(response.text).let { element ->
+                        element.jsonObject["id"]?.toString()?.trim('\"')
+                    }
+                }.getOrNull()
+                if (id.isNullOrBlank()) null else dashUuid(id)
             }
-        } finally {
-            connection.disconnect()
+            // 204 是「没有这个人」，404 是老接口的写法，两个都算明确否定。
+            204, 404 -> null
+            else -> throw IllegalStateException("Mojang 档案接口返回 " + response.status)
         }
     }
 

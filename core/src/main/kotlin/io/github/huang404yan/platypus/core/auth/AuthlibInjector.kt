@@ -14,10 +14,12 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 
 /**
@@ -60,8 +62,8 @@ object AuthlibInjector {
     /** jar 文件名。故意不带版本号：启动参数里写死了路径，换版本时不该改参数。 */
     const val JAR_NAME = "authlib-injector.jar"
 
-    private const val CONNECT_TIMEOUT_MS = 15_000
-    private const val READ_TIMEOUT_MS = 30_000
+    /** 发请求走统一的那一层；UA 与超时用它的默认值。 */
+    private val http: Http = JvmHttp(userAgent = YggdrasilClient.USER_AGENT)
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -220,20 +222,20 @@ object AuthlibInjector {
         return mirrorRoot + url.removePrefix(official)
     }
 
-    private fun fetchText(url: String): String {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", YggdrasilClient.USER_AGENT)
-        }
-        try {
-            val status = connection.responseCode
-            if (status !in 200..299) throw IOException("HTTP " + status)
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        } finally {
-            connection.disconnect()
+    /**
+     * 拉一份文本。非 2xx 抛 [IOException]（文案仍是 "HTTP 状态码"，[latest] 会把两个源的
+     * 最后一条原因拼进给人看的消息里，所以这里保持短、不带地址）。
+     */
+    private suspend fun fetchText(url: String): String {
+        val outcome = http.execute(HttpRequest(url = url, headers = mapOf("Accept" to "application/json")))
+        return when (outcome) {
+            is Outcome.Ok -> {
+                val response = outcome.value
+                if (!response.ok) throw IOException("HTTP " + response.status)
+                response.text
+            }
+            is Outcome.Failed -> throw IOException(outcome.reason.message, outcome.reason.cause)
+            Outcome.Cancelled -> throw CancellationException("拉版本信息已取消")
         }
     }
 

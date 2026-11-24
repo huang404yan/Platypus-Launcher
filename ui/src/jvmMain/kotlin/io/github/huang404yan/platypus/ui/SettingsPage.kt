@@ -60,6 +60,7 @@ import io.github.huang404yan.platypus.core.theme.paletteOf
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.settings.normalizeOfflineUsername
 import io.github.huang404yan.platypus.core.settings.usernameProblem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1180,6 +1181,9 @@ private fun DownloadTab(
     var probeResults by remember { mutableStateOf<List<ProbeResult>>(emptyList()) }
     var probeError by remember { mutableStateOf("") }
     val probeScope = rememberCoroutineScope()
+    // 测速器本身无状态（每次测都是现连），但拿一个实例比每次 new 干净；
+    // 换传输层时只动它内部的 Http 实现，这里不用改。
+    val prober = remember { SourceProbe() }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 空壳包才显示这一格：完整版的地址在包里写死，用户没有可填的东西。
         if (Endpoints.shell) {
@@ -1263,10 +1267,17 @@ private fun DownloadTab(
                         probeError = ""
                         probeResults = emptyList()
                         probeScope.launch {
-                            runCatching { SourceProbe.probe(candidates) }
-                                .onSuccess { probeResults = it }
-                                .onFailure { probeError = it.message ?: it.javaClass.simpleName }
-                            probing = false
+                            try {
+                                // probe 自己会把「连不上」写成一条带 error 的结果，
+                                // 所以这里只剩取消一种异常要接住。
+                                probeResults = prober.probe(candidates)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                probeError = e.message ?: e.javaClass.simpleName
+                            } finally {
+                                probing = false
+                            }
                         }
                     },
                     enabled = !probing && candidates.isNotEmpty(),

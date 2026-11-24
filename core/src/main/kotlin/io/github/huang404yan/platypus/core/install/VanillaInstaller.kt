@@ -14,10 +14,12 @@ import io.github.huang404yan.platypus.core.version.VersionManifest
 import io.github.huang404yan.platypus.core.version.parseAssetIndex
 import io.github.huang404yan.platypus.core.version.parseVersionJson
 import io.github.huang404yan.platypus.core.version.parseVersionManifest
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * 把「版本号 + 目标目录」翻译成一次真实的原版（vanilla）安装。
@@ -42,6 +44,13 @@ object VanillaInstaller {
     private const val USER_AGENT =
         "PlatypusLauncher/0.1 (+https://github.com/huang404yan/Platypus-Launcher)"
 
+    /** 发请求走统一的那一层。 */
+    private val http: Http = JvmHttp(
+        userAgent = USER_AGENT,
+        defaultConnectTimeoutMillis = CONNECT_TIMEOUT_MS,
+        defaultReadTimeoutMillis = READ_TIMEOUT_MS,
+    )
+
     /** 一次安装要下载的全部文件，已经去重。 */
     data class InstallPlan(
         val versionId: String,
@@ -59,7 +68,7 @@ object VanillaInstaller {
     }
 
     /** 版本清单（version_manifest_v2.json）。官方源失败时用 BMCLAPI 镜像。 */
-    fun loadManifest(): VersionManifest {
+    suspend fun loadManifest(): VersionManifest {
         // 空壳包里两个地址会归并成同一个（都从用户填的镜像根拼），先去重再试。
         val urls = listOf(MANIFEST_URL, MANIFEST_MIRROR_URL).filter { it.isNotBlank() }.distinct()
         return parseVersionManifest(fetchText(urls))
@@ -76,7 +85,7 @@ object VanillaInstaller {
      * 见 [io.github.huang404yan.platypus.core.instance.InstallMark]。一键装会打开它，
      * 单独调 plan 的调用方保持原样（不打标记）。
      */
-    fun plan(
+    suspend fun plan(
         gameDir: File,
         versionId: String,
         manifest: VersionManifest? = null,
@@ -150,7 +159,7 @@ object VanillaInstaller {
      * `downloads.server`，不需要客户端那一整套文件清单，用 [plan] 会白写
      * `versions/<id>/<id>.json` 到游戏目录里 —— 那不是用户装服务端的地方。
      */
-    fun loadVersionJson(versionId: String, manifest: VersionManifest? = null): String {
+    suspend fun loadVersionJson(versionId: String, manifest: VersionManifest? = null): String {
         val requested = versionId.trim()
         require(requested.isNotEmpty()) { "版本号不能为空" }
         return fetchText(versionJsonUrls(requested, manifest))
@@ -180,7 +189,7 @@ object VanillaInstaller {
         return DownloadPlanner.mirrorOf(url)
     }
 
-    private fun fetchText(url: String): String = fetchText(listOf(url))
+    private suspend fun fetchText(url: String): String = fetchText(listOf(url))
 
     /**
      * 依次尝试每个地址，全部失败时抛 [IOException] 并列出试过的地址。
@@ -189,7 +198,7 @@ object VanillaInstaller {
      * 用户选了「优先国内镜像」时这里把镜像提到前面。文本接口（版本清单、安装器清单、
      * 构建列表）同样会被墙住，只给文件下载做偏好、清单还走官方源是说不通的。
      */
-    fun fetchText(urls: List<String>): String {
+    suspend fun fetchText(urls: List<String>): String {
         // 空壳包还没填镜像根：这里一个请求都不该发，直接给用户一句能看懂的话。
         if (!Endpoints.serviceReady()) throw IOException(Endpoints.SHELL_HINT)
         val tried = mutableListOf<String>()
@@ -204,23 +213,16 @@ object VanillaInstaller {
         )
     }
 
-    private fun tryFetch(url: String): String? {
-        var connection: HttpURLConnection? = null
-        return try {
-            @Suppress("DEPRECATION")
-            connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", USER_AGENT)
-            }
-            if (connection.responseCode !in 200..299) return null
-            connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        } catch (e: Exception) {
-            null
-        } finally {
-            connection?.disconnect()
-        }
+    /** 单个地址试一次；拿不到返回 null（[fetchText] 靠它换下一个镜像）。 */
+    private suspend fun tryFetch(url: String): String? {
+        val outcome = http.execute(
+            HttpRequest(
+                url = url,
+                connectTimeoutMillis = CONNECT_TIMEOUT_MS,
+                readTimeoutMillis = READ_TIMEOUT_MS,
+            ),
+        )
+        val response = (outcome as? Outcome.Ok)?.value ?: return null
+        return response.text.takeIf { response.ok }
     }
 }

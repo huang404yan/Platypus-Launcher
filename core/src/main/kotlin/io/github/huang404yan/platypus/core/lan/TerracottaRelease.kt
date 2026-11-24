@@ -9,9 +9,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
+import kotlinx.coroutines.CancellationException
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * 官方发行版里那个能用的包：哪一个版本、文件名、下载地址、大小、校验值。
@@ -139,33 +142,37 @@ object TerracottaReleases {
     /**
      * 联网查最新版。空壳包没填镜像根时直接抛 —— 由 [TerracottaInstaller] 退回内置版本。
      */
-    suspend fun fetchLatest(): TerracottaRelease = withContext(Dispatchers.IO) {
+    suspend fun fetchLatest(): TerracottaRelease {
         val url = latestApiUrl()
         if (url.isBlank()) {
             throw IOException("这个包没配 GitHub 地址，跳过在线检查。")
         }
-        val text = ((URL(url).openConnection()) as HttpURLConnection).run {
-            try {
-                requestMethod = "GET"
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", USER_AGENT)
-                setRequestProperty("Accept", "application/vnd.github+json")
-                when (responseCode) {
-                    200 -> inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    403, 429 -> throw IOException(
-                        "GitHub 把这个 IP 的请求限流了（" + responseCode + "），过一会儿再试。",
-                    )
-                    404 -> throw IOException("GitHub 上找不到 Terracotta 的发布页（404）。")
-                    else -> throw IOException("GitHub 返回 " + responseCode + "。")
-                }
-            } finally {
-                disconnect()
-            }
+        val outcome = http.execute(
+            HttpRequest(
+                url = url,
+                headers = mapOf("Accept" to "application/vnd.github+json"),
+                connectTimeoutMillis = CONNECT_TIMEOUT_MS,
+                readTimeoutMillis = READ_TIMEOUT_MS,
+            ),
+        )
+        val response = when (outcome) {
+            is Outcome.Ok -> outcome.value
+            is Outcome.Failed -> throw IOException(outcome.reason.message, outcome.reason.cause)
+            Outcome.Cancelled -> throw CancellationException("检查陶瓦版本已取消")
         }
-        parse(text)
+        val text = when {
+            response.status == 200 -> response.text
+            response.status == 403 || response.status == 429 -> throw IOException(
+                "GitHub 把这个 IP 的请求限流了（" + response.status + "），过一会儿再试。",
+            )
+            response.status == 404 -> throw IOException("GitHub 上找不到 Terracotta 的发布页（404）。")
+            else -> throw IOException("GitHub 返回 " + response.status + "。")
+        }
+        return parse(text)
     }
 
     private const val USER_AGENT: String = "Platypus-Launcher"
+
+    /** 发请求走统一的那一层。 */
+    private val http: Http = JvmHttp(userAgent = USER_AGENT)
 }

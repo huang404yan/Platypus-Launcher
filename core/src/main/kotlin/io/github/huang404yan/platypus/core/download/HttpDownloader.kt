@@ -1,6 +1,11 @@
 package io.github.huang404yan.platypus.core.download
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpMethod
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -11,8 +16,6 @@ import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Collections
@@ -22,10 +25,11 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * 基于 HttpURLConnection 的下载器。
+ * 下载器：续传、换源、校验、拆段都在这一层。
  *
- * 选择 HttpURLConnection 而不是 OkHttp：Android 与桌面 JVM 都有，不引第三方依赖，
- * 而下载器的瓶颈在网络不在 HTTP 客户端。
+ * HTTP 本身不在这层：它只认 [`Http`]，默认拿 `JvmHttp`（底层是 HttpURLConnection）。
+ * 这么分是因为下载器真正复杂的地方是「断了怎么接、坏了怎么办」，与用哪个 HTTP 客户端无关；
+ * 分开之后这一层的每条规矩都能用假 `Http` 单测，不必起服务器（见 `HttpDownloaderTest`）。
  *
  * 行为约定：
  * - 先写 `<target>.part`，校验通过后才改名成 `<target>`，中途失败不会留下半个**目标**文件。
@@ -46,6 +50,13 @@ class HttpDownloader(
     private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
     private val readTimeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
     private val userAgent: String = DEFAULT_USER_AGENT,
+    // 传输层从这里注入：这一层只管「续传、换源、校验、拆段」，不碰 HTTP 细节。
+    // 默认实现取本机那份，超时与 UA 从上面的参数传下去，三十多处创建点一个字都不用改。
+    private val http: Http = JvmHttp(
+        userAgent = userAgent,
+        defaultConnectTimeoutMillis = connectTimeoutMs,
+        defaultReadTimeoutMillis = readTimeoutMs,
+    ),
 ) : Downloader {
 
     override suspend fun download(
@@ -279,7 +290,7 @@ class HttpDownloader(
         return FetchOutcome(lastReason)
     }
 
-    private fun attemptOnce(
+    private suspend fun attemptOnce(
         url: String,
         item: DownloadItem,
         target: File,
@@ -305,80 +316,127 @@ class HttpDownloader(
             }
         }
 
-        var connection: HttpURLConnection? = null
         // 本次尝试报给上层的字节数，失败时按这个数原样退回
         var charged = 0L
         var received = 0L
-        return try {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = connectTimeoutMs
-                readTimeout = readTimeoutMs
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", userAgent)
+        var append = false
+        // 摘要从一开始就建好：续传时 onStart 里先把磁盘上已有的字节补喂进去，
+        // 之后 onChunk 顺着往下喂，校验到的始终是整个文件。
+        val digest = MessageDigest.getInstance("SHA-1")
+        // 落盘的文件句柄。在 onStart 里打开（那时才知道是续写还是重写），
+        // 在 onStart/onChunk 的闭包里用，所以得是这一层的变量。
+        var sink: FileOutputStream? = null
+        // onStart 里判出来的「不用读了」的理由（非 2xx、续传起点对不上、半成品读不全）。
+        // 靠它把「关连接」和「返回什么」分成两步：回调只能返回 boolean，说不清原因。
+        var rejection: String? = null
+
+        val request = HttpRequest(
+            url = url,
+            method = HttpMethod.GET,
+            headers = buildMap {
                 // gzip 会让 Range 的字节偏移对不上，明示只要原始字节
-                setRequestProperty("Accept-Encoding", "identity")
-                if (base > 0) setRequestProperty("Range", "bytes=$base-")
-            }
-            connection = conn
+                put("Accept-Encoding", "identity")
+                if (base > 0) put("Range", "bytes=" + base + "-")
+            },
+            connectTimeoutMillis = connectTimeoutMs,
+            readTimeoutMillis = readTimeoutMs,
+        )
 
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                return FetchOutcome(
-                    when (code) {
-                        HTTP_RANGE_NOT_SATISFIABLE -> {
-                            part.delete()
-                            "服务器拒绝了断点（HTTP 416），已清掉半成品，将从零重下"
-                        }
-                        else -> "HTTP $code"
-                    },
-                )
+        /** 把已写下的字节刷到磁盘并关掉句柄。sync 失败会抛，交给外层当成这一次尝试的失败。 */
+        fun closeSink() {
+            val open = sink ?: return
+            sink = null
+            try {
+                open.fd.sync()
+            } finally {
+                open.close()
+            }
+        }
+
+        /** 收尾用：走到这里说明这次尝试已经失败了，不再报 sync 的错，只是别把句柄漏掉。 */
+        fun dropSink() {
+            val open = sink ?: return
+            sink = null
+            runCatching { open.close() }
+        }
+
+        val onStart: suspend (Int, Map<String, String>) -> Boolean = start@{ status, headers ->
+            if (status !in 200..299) {
+                rejection = if (status == HTTP_RANGE_NOT_SATISFIABLE) {
+                    part.delete()
+                    "服务器拒绝了断点（HTTP 416），已清掉半成品，将从零重下"
+                } else {
+                    "HTTP " + status
+                }
+                return@start false
             }
 
-            val append = code == HttpURLConnection.HTTP_PARTIAL && base > 0
+            append = status == HTTP_PARTIAL && base > 0
             if (append) {
-                val start = conn.getHeaderField("Content-Range")
+                val from = headers["content-range"]
                     ?.substringAfter("bytes ", "")
                     ?.substringBefore("-")
                     ?.trim()
                     ?.toLongOrNull()
-                if (start != null && start != base) {
+                if (from != null && from != base) {
                     part.delete()
-                    return FetchOutcome("续传起点对不上（要 $base，服务器给 $start），已清掉半成品")
+                    rejection = "续传起点对不上（要 $base，服务器给 $from），已清掉半成品"
+                    return@start false
                 }
+                // 续传要拿到整个文件的 sha1，得先把磁盘上已有的字节补喂进摘要
+                val fed = digestFile(part, digest)
+                if (fed != base) {
+                    part.delete()
+                    rejection = "半成品读不全（期望 $base 字节，读到 $fed），已清掉"
+                    return@start false
+                }
+                charged += base
+                // 续传时已落盘的字节也要报进度，否则进度条会突然从 0 跳到一半
+                onBytes(base)
             } else if (base > 0) {
                 // 没给 206：服务器要发整份，之前的半成品作废，从头写
                 base = 0
             }
 
-            val digest = MessageDigest.getInstance("SHA-1")
-            if (append) {
-                // 续传要拿到整个文件的 sha1，得先把磁盘上已有的字节补喂进摘要
-                val fed = digestFile(part, digest)
-                if (fed != base) {
-                    part.delete()
-                    return FetchOutcome("半成品读不全（期望 $base 字节，读到 $fed），已清掉")
+            sink = FileOutputStream(part, append)
+            true
+        }
+
+        val onChunk: suspend (ByteArray, Int) -> Boolean = { buffer, length ->
+            val open = sink ?: throw IOException("还没准备好写盘" + part.path)
+            open.write(buffer, 0, length)
+            digest.update(buffer, 0, length)
+            received += length
+            charged += length
+            onBytes(length.toLong())
+            true
+        }
+
+        return try {
+            val streamed = http.stream(
+                request = request,
+                onStart = onStart,
+                onChunk = onChunk,
+            )
+            when (streamed) {
+                is Outcome.Ok -> Unit
+                is Outcome.Failed -> {
+                    dropSink()
+                    // 连都没连上：保留 .part，下次同一个文件会自动续上
+                    return FetchOutcome(rollback(onBytes, charged, streamed.reason.message))
                 }
-                charged += base
-                // 续传时已落盘的字节也要报进度，否则进度条会突然从 0 跳到一半
-                onBytes(base)
+                Outcome.Cancelled -> {
+                    dropSink()
+                    throw CancellationException("下载已取消")
+                }
             }
 
-            conn.inputStream.use { input ->
-                FileOutputStream(part, append).use { output ->
-                    val buffer = ByteArray(BUFFER_SIZE)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        digest.update(buffer, 0, read)
-                        received += read
-                        charged += read
-                        onBytes(read.toLong())
-                    }
-                    output.fd.sync()
-                }
-            }
+            closeSink()
+
+            // onStart 里已经判死的（非 2xx、续传起点对不上、半成品读不全）：
+            // 那时只来得及挂个理由并让 stream 停手，原因在这里说清楚。
+            val refused = rejection
+            if (refused != null) return FetchOutcome(rollback(onBytes, charged, refused))
 
             val total = base + received
             if (item.size >= 0 && total != item.size) {
@@ -403,11 +461,13 @@ class HttpDownloader(
             val promoteError = promote(part, target)
             if (promoteError != null) return FetchOutcome(rollback(onBytes, charged, promoteError))
             FetchOutcome(reason = null, resumedBytes = base)
+        } catch (e: CancellationException) {
+            dropSink()
+            throw e
         } catch (e: Exception) {
+            dropSink()
             // 网络类异常一律保留 .part：下次同一个文件会自动续上
             FetchOutcome(rollback(onBytes, charged, "下载失败：${e.message ?: e::class.simpleName}"))
-        } finally {
-            connection?.disconnect()
         }
     }
 
@@ -501,68 +561,95 @@ class HttpDownloader(
     }
 
     /** 探一下这条地址能不能分段：能返回整份长度，不能返回 null。只发一个 Range 0-0 的小请求。 */
-    private fun probeSegmented(url: String): Long? {
-        var connection: HttpURLConnection? = null
-        return try {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = connectTimeoutMs
-                readTimeout = readTimeoutMs
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", userAgent)
-                setRequestProperty("Accept-Encoding", "identity")
-                setRequestProperty("Range", "bytes=0-0")
-            }
-            connection = conn
-            val code = conn.responseCode
-            if (code != HttpURLConnection.HTTP_PARTIAL) return null
-            val range = conn.getHeaderField("Content-Range") ?: return null
-            val total = range.substringAfter('/', "").trim().toLongOrNull() ?: return null
-            if (total <= 0L) null else total
+    private suspend fun probeSegmented(url: String): Long? {
+        var total: Long? = null
+        val streamed = try {
+            http.stream(
+                request = HttpRequest(
+                    url = url,
+                    method = HttpMethod.GET,
+                    headers = mapOf("Accept-Encoding" to "identity", "Range" to "bytes=0-0"),
+                    connectTimeoutMillis = connectTimeoutMs,
+                    readTimeoutMillis = readTimeoutMs,
+                ),
+                onStart = { status, headers ->
+                    if (status == HTTP_PARTIAL) {
+                        val length = headers["content-range"]
+                            ?.substringAfter('/', "")
+                            ?.trim()
+                            ?.toLongOrNull()
+                        if (length != null && length > 0L) total = length
+                    }
+                    // 只要响应头，体一个字节都不用读
+                    false
+                },
+                onChunk = { _, _ -> false },
+            )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            null
-        } finally {
-            connection?.disconnect()
+            return null
         }
+        when (streamed) {
+            is Outcome.Ok -> Unit
+            is Outcome.Failed -> return null
+            Outcome.Cancelled -> throw CancellationException("探测分段已取消")
+        }
+        return total
     }
 
     /** 下一段。任何异常都往外抛，由 [trySegments] 统一收尾。 */
-    private fun downloadSegment(url: String, segment: Segment, onBytes: (Long) -> Unit) {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = connectTimeoutMs
-            readTimeout = readTimeoutMs
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", userAgent)
-            setRequestProperty("Accept-Encoding", "identity")
-            setRequestProperty("Range", "bytes=" + segment.start + "-" + segment.end)
-        }
+    private suspend fun downloadSegment(url: String, segment: Segment, onBytes: (Long) -> Unit) {
+        val expected = segment.end - segment.start + 1
+        var got = 0L
+        var output: FileOutputStream? = null
         try {
-            val code = conn.responseCode
-            if (code != HttpURLConnection.HTTP_PARTIAL) {
-                // 服务端这次不认 Range 了：整条路作废，让上层退回单连接
-                throw IOException("分段请求没有拿到 206（HTTP " + code + "）")
-            }
-            val expected = segment.end - segment.start + 1
-            var got = 0L
-            conn.inputStream.use { input ->
-                FileOutputStream(segment.file, false).use { output ->
-                    val buffer = ByteArray(BUFFER_SIZE)
-                    while (got < expected) {
-                        val want = minOf(buffer.size.toLong(), expected - got).toInt()
-                        val read = input.read(buffer, 0, want)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        got += read
-                        onBytes(read.toLong())
+            val streamed = http.stream(
+                request = HttpRequest(
+                    url = url,
+                    method = HttpMethod.GET,
+                    headers = mapOf(
+                        "Accept-Encoding" to "identity",
+                        "Range" to "bytes=" + segment.start + "-" + segment.end,
+                    ),
+                    connectTimeoutMillis = connectTimeoutMs,
+                    readTimeoutMillis = readTimeoutMs,
+                ),
+                onStart = { status, _ ->
+                    // 服务端这次不认 Range 了：整条路作废，让上层退回单连接
+                    if (status != HTTP_PARTIAL) {
+                        throw IOException("分段请求没有拿到 206（HTTP " + status + "）")
                     }
-                    output.fd.sync()
-                }
+                    output = FileOutputStream(segment.file, false)
+                    true
+                },
+                onChunk = { buffer, length ->
+                    val open = output ?: throw IOException("分段还没准备好写盘：" + segment.file.path)
+                    open.write(buffer, 0, length)
+                    got += length
+                    onBytes(length.toLong())
+                    // 只读自己那一段：够了就停，这正是 stoppedEarly 的用途
+                    got < expected
+                },
+            )
+            when (streamed) {
+                is Outcome.Ok -> Unit
+                is Outcome.Failed -> throw IOException(streamed.reason.message)
+                Outcome.Cancelled -> throw CancellationException("分段下载已取消")
             }
-            if (got != expected) throw IOException("这一段只收到 " + got + " / " + expected + " 字节")
-        } finally {
-            conn.disconnect()
+        } catch (e: Throwable) {
+            output?.let { open -> runCatching { open.close() } }
+            output = null
+            throw e
         }
+        output?.let { open ->
+            try {
+                open.fd.sync()
+            } finally {
+                open.close()
+            }
+        }
+        if (got != expected) throw IOException("这一段只收到 " + got + " / " + expected + " 字节")
     }
 
     /** 把 `.part` 转正成目标文件。成功返回 null，失败返回中文原因。 */
@@ -641,7 +728,10 @@ class HttpDownloader(
          */
         private const val DEAD_ADDRESS_FAILURES = 3
 
-        /** HttpURLConnection 没有这个常量，416 自己写。 */
+        /** 服务器按 Range 只回了这一段。 */
+        private const val HTTP_PARTIAL = 206
+
+        /** 断点续传要的起点比文件还靠后，服务器用这个码拒绝。 */
         private const val HTTP_RANGE_NOT_SATISFIABLE = 416
 
         private const val DEFAULT_USER_AGENT =
