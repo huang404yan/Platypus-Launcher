@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.core.download
 
 import io.github.huang404yan.platypus.core.Endpoints
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -219,6 +220,8 @@ class HttpDownloader(
                 // 这里也照样返回成功。不能用 "!isDirectory && !mkdirs()" —— mkdirs 在目录
                 // 已存在时返回 false，会被误判成失败（t5 实测 assets/objects/6f 偶发失败）。
                 Files.createDirectories(parent.toPath())
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 return FetchOutcome("无法创建目录：${parent.path}（${e.message ?: e.javaClass.simpleName}）")
             }

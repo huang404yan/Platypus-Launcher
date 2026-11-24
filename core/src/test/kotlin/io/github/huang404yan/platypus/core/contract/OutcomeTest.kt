@@ -7,6 +7,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.assertFailsWith
+import kotlin.coroutines.cancellation.CancellationException
 
 class OutcomeTest {
 
@@ -63,5 +65,39 @@ class OutcomeTest {
         val reason = FailureReason(stage = "下载模组", message = "连接被重置", hint = "检查网络后重试")
         assertEquals("下载模组", reason.stage, "stage 会直接显示给用户，不能写成 STEP_03")
         assertNull(reason.cause, "没有原始异常时保持 null，不要塞一个假的")
+    }
+
+    @Test
+    fun `orThrow 在成功时给出值，失败与取消都抛出去`() {
+        assertEquals(7, Outcome.Ok(7).orThrow())
+        val failed: Outcome<Int> = Outcome.Failed(FailureReason(stage = "下载", message = "超时"))
+        val boom = assertFailsWith<IllegalStateException> { failed.orThrow() }
+        assertEquals("超时", boom.message, "界面上的那句话就是 reason.message")
+        val cancelled: Outcome<Int> = Outcome.Cancelled
+        // 取消必须抛 CancellationException，不能抛 IllegalStateException ——
+        // 界面靠这个类型把「用户自己点的取消」和「真出错了」分开。
+        assertFailsWith<CancellationException> { cancelled.orThrow() }
+    }
+
+    @Test
+    fun `orThrowWithHint 会把 hint 接在正话后面`() {
+        val withHint: Outcome<Int> = Outcome.Failed(
+            FailureReason(stage = "装陶瓦", message = "目录建不出来", hint = "换个游戏根目录"),
+        )
+        assertEquals("目录建不出来（换个游戏根目录）", assertFailsWith<IllegalStateException> { withHint.orThrowWithHint() }.message)
+        val noHint: Outcome<Int> = Outcome.Failed(FailureReason(stage = "装陶瓦", message = "目录建不出来"))
+        assertEquals("目录建不出来", assertFailsWith<IllegalStateException> { noHint.orThrowWithHint() }.message)
+        assertEquals(1, Outcome.Ok(1).orThrowWithHint())
+        val cancelled: Outcome<Int> = Outcome.Cancelled
+        assertFailsWith<CancellationException> { cancelled.orThrowWithHint() }
+    }
+
+    @Test
+    fun `orEmpty 只吐列表，失败与取消都是空表`() {
+        assertEquals(listOf(1, 2), Outcome.Ok(listOf(1, 2)).orEmpty())
+        val failed: Outcome<List<Int>> = Outcome.Failed(FailureReason(stage = "查版本", message = "超时"))
+        assertTrue(failed.orEmpty().isEmpty(), "查不到最新版本只该让这一个模组显示成没更新")
+        val cancelled: Outcome<List<Int>> = Outcome.Cancelled
+        assertTrue(cancelled.orEmpty().isEmpty())
     }
 }

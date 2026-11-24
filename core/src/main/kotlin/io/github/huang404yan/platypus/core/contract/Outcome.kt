@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.contract
 
+import kotlin.coroutines.cancellation.CancellationException
+
 /**
  * 一次操作的结果。
  *
@@ -77,9 +79,53 @@ inline fun <T> Outcome<T>.onFailed(action: (FailureReason) -> Unit): Outcome<T> 
     return this
 }
 
+
 /** 成功取 [value]，失败取兜底值，取消也取兜底值。 */
 inline fun <T> Outcome<T>.getOrElse(fallback: (FailureReason) -> T): T = when (this) {
     is Outcome.Ok -> value
     is Outcome.Failed -> fallback(reason)
     Outcome.Cancelled -> fallback(FailureReason(stage = "已取消", message = "操作被取消"))
+}
+
+/**
+ * 把三种终态翻回「要么给我值、要么抛」的写法。
+ *
+ * 给的是**还没接口收口的那些老代码**：它们的调用点都是 try/catch 一套，
+ * 在契约边上翻一下比把整条链路改成 when 更省事。新写的代码别用它 ——
+ * 那等于又回到了「调用方看运气接异常」。
+ *
+ * 抛的两个都是 Kotlin 自带的：失败是 [IllegalStateException]（带着人话 message），
+ * 取消是 [CancellationException] —— 取消必须能继续往上冒，不能被当成一次失败。
+ */
+fun <T> Outcome<T>.orThrow(): T = when (this) {
+    is Outcome.Ok -> value
+    is Outcome.Failed -> throw IllegalStateException(reason.message)
+    Outcome.Cancelled -> throw CancellationException("操作已取消")
+}
+
+/**
+ * 与 [orThrow] 相同，但把 [FailureReason.hint] 也拼进消息里。
+ *
+ * 界面上只有一行提示的地方（装陶瓦、更新）需要它：hint 是「下一步该怎么办」，
+ * 丢掉它，用户只知道失败了，不知道要不要换网络、要不要删目录重来。
+ */
+fun <T> Outcome<T>.orThrowWithHint(): T = when (this) {
+    is Outcome.Ok -> value
+    is Outcome.Failed -> throw IllegalStateException(
+        reason.message + (reason.hint?.let { "（" + it + "）" } ?: ""),
+    )
+    Outcome.Cancelled -> throw CancellationException("操作已取消")
+}
+
+/**
+ * 失败与取消都退成空表。
+ *
+ * 只该用在「本来就可能什么都没有」的读操作上：更新检查拿不到版本号，
+ * 结果就是「没有可更新的」，与「查不了」对用户是同一件事。写操作别用 ——
+ * 那会把一次真的失败说成「零个」。[getOrElse] 不行，它拿不到列表类型。
+ */
+fun <T> Outcome<List<T>>.orEmpty(): List<T> = when (this) {
+    is Outcome.Ok -> value
+    is Outcome.Failed -> emptyList()
+    Outcome.Cancelled -> emptyList()
 }

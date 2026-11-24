@@ -16,6 +16,7 @@ import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.runtime.findExactMajor
 import io.github.huang404yan.platypus.core.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.version.VersionManifest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -178,6 +179,8 @@ object OneClickInstaller {
             onProgress(StepProgress(InstallStep.PLANNING, "解析 " + versionId + " 的版本元数据"))
             val plan = try {
                 VanillaInstaller.plan(gameDir, versionId, manifest, markInstalling = true)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 throw InstallStepException(
                     InstallStep.PLANNING,
@@ -219,6 +222,8 @@ object OneClickInstaller {
                         ),
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 throw InstallStepException(InstallStep.DOWNLOADING, "下载中断：" + describe(e), e)
             }
@@ -236,6 +241,8 @@ object OneClickInstaller {
             onProgress(StepProgress(InstallStep.JAVA_CHECK, "游戏需要 Java " + requiredMajor))
             val local = try {
                 javaRuntimes.detect()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 throw InstallStepException(InstallStep.JAVA_CHECK, "探测本机 Java 失败：" + describe(e), e)
             }
@@ -263,6 +270,8 @@ object OneClickInstaller {
                             ),
                         )
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     throw InstallStepException(
                         InstallStep.JAVA_INSTALL,
@@ -304,6 +313,8 @@ object OneClickInstaller {
                         "Fabric " + e.step.label + "失败：" + describe(e),
                         e,
                     )
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     throw InstallStepException(
                         InstallStep.LOADER_INSTALL,
@@ -348,6 +359,8 @@ object OneClickInstaller {
                         "Forge " + e.step.label + "失败：" + describe(e),
                         e,
                     )
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     throw InstallStepException(
                         InstallStep.LOADER_INSTALL,
@@ -391,6 +404,8 @@ object OneClickInstaller {
                         "NeoForge " + e.step.label + "失败：" + describe(e),
                         e,
                     )
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     throw InstallStepException(
                         InstallStep.LOADER_INSTALL,
@@ -433,6 +448,8 @@ object OneClickInstaller {
                         "Quilt " + e.step.label + "失败：" + describe(e),
                         e,
                     )
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     throw InstallStepException(
                         InstallStep.LOADER_INSTALL,
@@ -461,6 +478,8 @@ object OneClickInstaller {
                         keepExisting = true,
                         existedBefore = effectiveVersionId in preexistingVersionIds,
                     )
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     throw InstallStepException(InstallStep.REGISTERING, "复制版本目录失败：" + describe(e), e)
                 }
@@ -523,6 +542,8 @@ object OneClickInstaller {
             )
             try {
                 instances.save(instance)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 throw InstallStepException(InstallStep.REGISTERING, "写实例登记失败：" + describe(e), e)
             }

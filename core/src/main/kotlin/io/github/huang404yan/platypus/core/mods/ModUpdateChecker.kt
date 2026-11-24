@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.core.mods
 
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.orEmpty
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -177,21 +178,12 @@ object ModUpdateChecker {
             val project = projects[lookup.projectId]
             val slug = project?.slug ?: lookup.projectId
             val latest = runCatching {
-                ModrinthMeta.pickBest(source.versionsOf(slug, gameVersion, loader).orEmptyFor())
+                ModrinthMeta.pickBest(source.versionsOf(slug, gameVersion, loader).orEmpty())
             }.getOrNull()
             ModUpdateResult(local.fileName, local.sha1, lookup, latest, project, note)
         }
     }
 
-    /**
-    * [Outcome] 转列表：检查更新这条路上「查不到最新版本」只该让这一个模组显示成没更新，
-    * 不该把整次检查红掉 —— 所以失败和平取消都退化成空列表，原因已经写进 [ModUpdateResult.note] 之外的字段。
-    */
-    private fun <T> Outcome<List<T>>.orEmptyFor(): List<T> = when (this) {
-        is Outcome.Ok -> value
-        is Outcome.Failed -> emptyList()
-        Outcome.Cancelled -> emptyList()
-    }
 
     /** 查版本用的来源。构造不发请求，放在 object 里不占什么。 */
     private val source = ModrinthSource()

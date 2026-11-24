@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.download.DownloadPreference
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -100,6 +101,8 @@ object AuthlibInjector {
         for (url in urls) {
             try {
                 return@withContext parseBuild(fetchText(url))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 last = e
             }

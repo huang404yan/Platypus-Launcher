@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.orThrow
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.saves.AutoBackupPolicy
@@ -159,27 +160,21 @@ internal fun SavesScreen(
         }
     }
 
-    /** 成功就取里面的值；失败与取消都转成异常，交给 [runAction] 统一说给用户听。 */
-    fun <T> Outcome<T>.valueOrThrow(): T = when (this) {
-        is Outcome.Ok -> value
-        is Outcome.Failed -> throw IllegalStateException(reason.message)
-        Outcome.Cancelled -> throw CancellationException("操作已取消")
-    }
 
     fun backupWorld(world: WorldEntry) = runAction("正在备份 " + world.displayName) {
-        val made = Saves.backup(world, rootDir).valueOrThrow()
+        val made = Saves.backup(world, rootDir).orThrow()
         "备份好了：" + made.zip.name + "（" + sizeTextOf(made.sizeBytes) + "）。"
     }
 
     fun deleteWorld(world: WorldEntry) = runAction("正在备份并删除 " + world.displayName) {
-        val made = Saves.delete(world, rootDir).valueOrThrow()
+        val made = Saves.delete(world, rootDir).orThrow()
         "已删除「" + world.displayName + "」。删之前留了一份备份：" + made.zip.name +
             "，要反悔就在下面的备份列表里还原。"
     }
 
     fun restoreBackup(backup: WorldBackup, name: String, overwrite: Boolean) =
         runAction("正在还原 " + backup.name) {
-            val result = Saves.restore(backup.zip, gameDir, name = name, overwrite = overwrite).valueOrThrow()
+            val result = Saves.restore(backup.zip, gameDir, name = name, overwrite = overwrite).orThrow()
             "还原好了：" + result.name + "（" + result.files + " 个文件）。"
         }
 
@@ -194,7 +189,7 @@ internal fun SavesScreen(
                     input.use { source ->
                         temp.outputStream().use { sink -> source.copyTo(sink) }
                     }
-                    val result = Saves.importZip(temp, gameDir).valueOrThrow()
+                    val result = Saves.importZip(temp, gameDir).orThrow()
                     "导入好了：" + result.name + "（" + result.files + " 个文件）。"
                 } finally {
                     // 临时文件只用于这一趟导入：core 已经把内容解进存档目录了。

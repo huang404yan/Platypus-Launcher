@@ -164,12 +164,136 @@ val checkLayerBoundaries = tasks.register("checkLayerBoundaries") {
     }
 }
 
+// ---- suspend 上下文里的取消必须放行（docs/67 §三 的机器化，2026-11-24） ----
+//
+// Outcome 把「取消」单独立成一态，前提是取消信号能一路冒到最上面。可 Kotlin 里
+// catch (e: Exception) 会连 CancellationException 一起吞掉，于是用户点了取消，
+// 界面收到的却是一句「下载中断」「装 Forge 失败」—— 这正是「点取消没反应」的老病根。
+//
+// 规矩只有一条：suspend 函数里的 catch (e: Exception|Throwable)，要么前面已经有
+// catch (e: CancellationException) { throw e }，要么块里自己把取消重抛出去。
+//
+// 扫的是 core/src/main（底盘）。界面层的同类写法另有几十处，随各自阶段迁入时
+// 把这里的 scanned 加上 ui / androidApp —— 先把地底压稳，比一次全改安全。
+val checkCancellationSafety = tasks.register("checkCancellationSafety") {
+    group = "verification"
+    description = "suspend 上下文里的 catch (Exception) 必须先把取消放行"
+
+    val scanned = listOf("core")
+    inputs.files(scanned.map { fileTree(it) { include("src/main/**/*.kt") } })
+
+    doLast {
+        val catchHead = Regex("""^\s*}?\s*catch\s*\(\s*(\w+)\s*:\s*([\w.]+)\s*\)""")
+        // 修饰符可以任意组合、任意顺序（override suspend fun / private inline suspend fun 都合法），
+        // 所以这里必须把 suspend 也算进可重复的那一组 —— 漏了它，本任务会对九成代码判「不是 suspend」而空转。
+        val funHead = Regex("""^\s*(?:(?:private|internal|public|protected|override|open|operator|inline|tailrec|external|suspend|abstract|actual|expect)\s+)*fun\s""")
+        val typeHead = Regex("""^\s*(?:(?:private|internal|public|abstract|open|data|sealed|enum|annotation)\s+)*(class|object|interface)\s""")
+        val separator = File.separator
+        val mainPath = "${separator}src${separator}main${separator}"
+        val problems = mutableListOf<String>()
+
+        // 从 catch 行数到它那一对花括号闭合的行号。行内字符串里的花括号极少见，够用了。
+        fun blockClose(lines: List<String>, start: Int): Int {
+            var depth = 0
+            var opened = false
+            var i = start
+            while (i < lines.size) {
+                var text = lines[i]
+                if (i == start) {
+                    val at = text.indexOf('{', text.indexOf(')'))
+                    if (at >= 0) text = text.substring(at)
+                }
+                depth += text.count { it == '{' } - text.count { it == '}' }
+                if (text.contains('{')) opened = true
+                if (opened && depth <= 0) return i
+                i++
+            }
+            return lines.size - 1
+        }
+
+        fun indentOf(lines: List<String>, line: Int): Int =
+            lines[line].indexOfFirst { c -> c != ' ' }
+
+        for (module in scanned) {
+            val root = file(module)
+            if (!root.isDirectory) continue
+            root.walkTopDown()
+                .filter { it.isFile && it.name.endsWith(".kt") && it.path.contains(mainPath) }
+                .forEach { source ->
+                    val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                    val lines = source.readLines()
+                    val catches = lines.mapIndexedNotNull { index, line ->
+                        val hit = catchHead.find(line) ?: return@mapIndexedNotNull null
+                        Triple(index, hit.groupValues[1], hit.groupValues[2].substringAfterLast('.'))
+                    }
+                    val closes = catches.associate { (index, _, _) -> index to blockClose(lines, index) }
+
+                    catches.forEachIndexed { position, caught ->
+                        val index = caught.first
+                        val variable = caught.second
+                        val type = caught.third
+                        if (type != "Exception" && type != "Throwable") return@forEachIndexed
+
+                        // 顺着同一条 catch 链往回找。
+                        // 链式写法长这样：前一个 catch 的块体结束后，紧接着一行 "} catch (...)"。
+                        // 所以判据是「这一行以 } 开头 + 缩进相同 + 两行之间全是更深的缩进」，
+                        // 而不是拿块结束行去比 —— 块结束行本身会因为紧跟的 } 提前归零，比不准。
+                        var guarded = false
+                        var cursor = position - 1
+                        var chainLine = index
+                        while (cursor >= 0) {
+                            val prevIndex = catches[cursor].first
+                            if (!lines[chainLine].trim().startsWith("}")) break
+                            if (prevIndex >= chainLine) break
+                            val indent = indentOf(lines, chainLine)
+                            if (indent < 0 || indentOf(lines, prevIndex) != indent) break
+                            val inBetween = (prevIndex + 1 until chainLine).filter { lines[it].isNotBlank() }
+                            // 中间不该出现同缩进或更浅的语句：那样说明这是另一个 try 的 catch，不是同一条链
+                            if (inBetween.any { indentOf(lines, it) >= 0 && indentOf(lines, it) <= indent }) break
+                            if (catches[cursor].third == "CancellationException") guarded = true
+                            chainLine = prevIndex
+                            cursor--
+                        }
+                        val body = lines.subList(index, closes.getValue(index) + 1).joinToString("\n")
+                        if (!guarded && body.contains("throw " + variable)) guarded = true
+                        if (guarded) return@forEachIndexed
+
+                        // 只认 suspend 函数里的：普通函数里 catch Exception 碰不到取消
+                        var suspend = false
+                        var probe = index - 1
+                        while (probe >= 0) {
+                            val text = lines[probe]
+                            if (funHead.containsMatchIn(text) && !text.trim().startsWith("//")) {
+                                suspend = text.contains("suspend")
+                                break
+                            }
+                            if (typeHead.containsMatchIn(text)) break
+                            probe--
+                        }
+                        if (!suspend) return@forEachIndexed
+
+                        problems += rel + ":" + (index + 1) + "  这个 catch (" + variable + ": " + type + ") 会吞掉取消"
+                    }
+                }
+        }
+
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "有 " + problems.size + " 处 catch 会吞掉取消：\n" + problems.joinToString("\n") +
+                    "\n\n取消不是失败：在 catch (x: Exception) 前面补一行 " +
+                    "catch (x: CancellationException) { throw x }，或者把取消原样重抛出去。理由见 docs/67 第三节。",
+            )
+        }
+        logger.lifecycle("[cancel] 检查通过：suspend 里的 catch 都先把取消放行了")
+    }
+}
+
 // 挂到每个模块的 check：跑 :core:check 或 :androidApp:check 都会顺带红。
 // configureEach 是惰性的，对之后才注册的任务同样生效 —— androidApp 的 check 由 AGP
 // 延迟注册，所以这里不能用 getByName，也不用 projectsEvaluated（那与配置缓存不兼容）。
 subprojects {
     tasks.matching { it.name == "check" }.configureEach {
-        dependsOn(checkLayerBoundaries)
+        dependsOn(checkLayerBoundaries, checkCancellationSafety)
     }
 }
 

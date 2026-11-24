@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.lan
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.DatagramPacket
@@ -148,6 +149,8 @@ object LanDiscovery {
                 worlds = found.values.sortedByDescending { it.receivedAt },
                 durationMs = System.currentTimeMillis() - started,
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LanScanResult(
                 worlds = found.values.toList(),

@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.runtime
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -110,6 +111,8 @@ class AndroidJavaRuntimeService(
         onProgress(0f)
         val home = try {
             installer.install(javaRoot, offer) { progress -> onProgress(progress.fraction) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw JavaRuntimeUnavailableException("下载 Java " + major + " 失败：" + (e.message ?: e.javaClass.simpleName))
         }

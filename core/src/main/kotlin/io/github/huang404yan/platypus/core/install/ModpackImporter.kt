@@ -330,6 +330,8 @@ object ModpackImporter {
             instance = instance.copy(extraJvmArgs = (instance.extraJvmArgs + extraJvm).distinct())
             try {
                 instances.save(instance)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 warnings += "把整合包的 JVM 参数写进实例失败：" + describe(e)
             }

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.orThrowWithHint
 import io.github.huang404yan.platypus.core.lan.Terracotta
 import io.github.huang404yan.platypus.core.lan.TerracottaClient
 import io.github.huang404yan.platypus.core.lan.TerracottaInstaller
@@ -134,14 +135,6 @@ internal fun TerracottaSection(gameRoot: String?, onNotice: (String) -> Unit = {
         latestProblem = result.exceptionOrNull()?.message.orEmpty()
     }
 
-    /** 把 Outcome 翻回异常的写法，外壳（run）本来就会把 e.message 显示出来，所以只在这里拼 hint。 */
-    fun <T> Outcome<T>.orSpeak(): T = when (this) {
-        is Outcome.Ok -> value
-        is Outcome.Failed -> throw IllegalStateException(
-            reason.message + (reason.hint?.let { "（" + it + "）" } ?: ""),
-        )
-        Outcome.Cancelled -> throw CancellationException("安装已取消")
-    }
     fun run(label: String, block: suspend () -> String) {
         if (busy.isNotBlank()) return
         busy = label
@@ -218,7 +211,7 @@ internal fun TerracottaSection(gameRoot: String?, onNotice: (String) -> Unit = {
                                         }
                                     },
                                     checkUpdate = true,
-                                ).orSpeak()
+                                ).orThrowWithHint()
                                 installed = true
                                 installedVersion = TerracottaInstaller.readInstalledVersion(dir).orEmpty()
                                 "陶瓦装好了（" + installedVersion.ifBlank { "版本未知" } + "）：" +
@@ -322,7 +315,7 @@ internal fun TerracottaSection(gameRoot: String?, onNotice: (String) -> Unit = {
                                     }
                                 },
                                 checkUpdate = true,
-                            ).orSpeak()
+                            ).orThrowWithHint()
                             installedVersion = TerracottaInstaller.readInstalledVersion(dir).orEmpty()
                             installed = true
                             // 装完再问一次在线最新。不能直接把 latestVersion 写成 installedVersion ——
