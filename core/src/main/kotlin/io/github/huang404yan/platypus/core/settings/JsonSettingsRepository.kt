@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.settings
 
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.fs.sibling
@@ -172,7 +172,7 @@ class JsonSettingsRepository(private val file: FsPath) : SettingsRepository {
 
     companion object {
         /** 默认位置：<gameRoot>/platypus/settings.json，与 instances.json 同级。 */
-        fun defaultFile(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child("settings.json")
+        fun defaultFile(gameRoot: FsPath): FsPath = ConfigFiles.under(gameRoot).settings
     }
 }
 

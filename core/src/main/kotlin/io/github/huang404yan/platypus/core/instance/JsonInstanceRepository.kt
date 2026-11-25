@@ -2,8 +2,8 @@ package io.github.huang404yan.platypus.core.instance
 
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
-import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import kotlinx.coroutines.sync.Mutex
@@ -85,6 +85,6 @@ class JsonInstanceRepository(private val indexFile: FsPath) : InstanceRepository
 
     companion object {
         /** 默认索引位置：<gameRoot>/platypus/instances.json，与 versions/ 平级但不干扰扫描。 */
-        fun defaultIndexFile(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child("instances.json")
+        fun defaultIndexFile(gameRoot: FsPath): FsPath = ConfigFiles.under(gameRoot).instances
     }
 }

@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.auth.AccountAuth
 import io.github.huang404yan.platypus.core.auth.AccountRepository
 import io.github.huang404yan.platypus.core.auth.YggdrasilAccountAuth
@@ -80,4 +81,14 @@ interface LauncherBackend {
      * 不显示那行状态。
      */
     val portableDataDir: FsPath? get() = null
+
+    /**
+     * 设置、实例、服务端、账号四个配置文件的位置。
+     *
+     * 界面要显示「数据在哪儿」、或者要判断「这份启动器有没有自己的数据目录」时用它，
+     * 省得自己拿根目录拼一遍 —— 拼法在 core 里只该有一份（见 `ConfigFiles`）。
+     *
+     * 给默认 null：只关心实例与运行时的假后端不用为了实现它跟着改。
+     */
+    val configFiles: ConfigFiles? get() = null
 }

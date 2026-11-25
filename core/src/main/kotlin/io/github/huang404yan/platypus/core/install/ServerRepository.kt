@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.install
 
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.sync.Mutex
@@ -118,7 +118,7 @@ class JsonServerRepository(private val indexFile: FsPath) : ServerRepository {
 
     companion object {
         /** 默认索引位置：<gameRoot>/platypus/servers.json，与实例索引平级。 */
-        fun defaultIndexFile(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child("servers.json")
+        fun defaultIndexFile(gameRoot: FsPath): FsPath = ConfigFiles.under(gameRoot).servers
     }
 }
 

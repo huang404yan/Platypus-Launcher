@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.auth
 
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -173,6 +173,6 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
 
     companion object {
         /** 默认位置：<gameRoot>/platypus/accounts.json，与实例、服务端索引平级。 */
-        fun defaultIndexFile(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child("accounts.json")
+        fun defaultIndexFile(gameRoot: FsPath): FsPath = ConfigFiles.under(gameRoot).accounts
     }
 }

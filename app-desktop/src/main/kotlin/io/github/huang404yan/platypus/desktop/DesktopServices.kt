@@ -14,6 +14,7 @@ import io.github.huang404yan.platypus.core.launch.GameRuntime
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.File
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -54,6 +55,11 @@ class DesktopServices private constructor(
      * 全在这下面，与游戏目录彼此独立。界面拿它显示状态。
      */
     override val portableDataDir: FsPath?,
+    /**
+     * 四个配置文件的位置。由 [create] 按同一个根算出来，四个仓库都从这里取 ——
+     * 界面要显示「数据在哪儿」时也拿它，而不是自己拼。
+     */
+    override val configFiles: ConfigFiles,
 ) : LauncherBackend {
 
     /**
@@ -100,15 +106,18 @@ class DesktopServices private constructor(
             launcherDir: FsPath?,
             homeDir: FsPath?,
         ): DesktopServices {
+            // 四个文件的位置先一次算齐：下面四个仓库都从这里取，界面也拿同一份。
+            val configFiles = ConfigFiles.under(dataRoot(gameRoot, homeDir))
             // 账号仓库要被登录流程和界面共用一份：两边各 new 一个会让「刚登录的账号
             // 没出现在列表里」这类问题变成偶发。
-            val accountRepository = JsonAccountRepository(defaultAccountIndex(gameRoot, homeDir))
+            val accountRepository = JsonAccountRepository(configFiles.accounts)
             return assemble(
                 gameRoot = gameRoot,
                 instanceIndex = instanceIndex,
                 accountRepository = accountRepository,
                 launcherDir = launcherDir?.takeIf { LocalFiles.isDirectory(it) },
                 homeDir = homeDir,
+                configFiles = configFiles,
             )
         }
 
@@ -118,16 +127,17 @@ class DesktopServices private constructor(
             accountRepository: AccountRepository,
             launcherDir: FsPath?,
             homeDir: FsPath?,
+            configFiles: ConfigFiles,
         ): DesktopServices {
             // 设置仓库与登录共用同一份：Client ID 存在设置里，登录时现读，
             // 两个实例指向同一个文件也问题不大，但共用一份能少一次「为什么刚填的没生效」。
-            val settingsRepository = JsonSettingsRepository(settingsFile(gameRoot, homeDir))
+            val settingsRepository = JsonSettingsRepository(configFiles.settings)
             return DesktopServices(
                 javaRuntimes = DesktopJavaRuntimeService(gameRoot = gameRoot, launcherDir = launcherDir),
                 gameRuntime = DesktopGameRuntime(),
-                instances = JsonInstanceRepository(instanceIndex ?: defaultInstanceIndex(gameRoot, homeDir)),
+                instances = JsonInstanceRepository(instanceIndex ?: configFiles.instances),
                 settings = settingsRepository,
-                servers = JsonServerRepository(defaultServerIndex(gameRoot, homeDir)),
+                servers = JsonServerRepository(configFiles.servers),
                 accounts = accountRepository,
                 // 应用 ID 的取舍在 ClientIds 里：这个包自带的优先（正式版由构建方注入，
                 // 下载的人不用做任何事），没有才用用户自己填的（孵化版）。两者都是现读，
@@ -145,29 +155,10 @@ class DesktopServices private constructor(
                     repository = accountRepository,
                 ),
                 portableDataDir = homeDir,
+                // 与四个仓库用的是同一份，界面拿它显示「数据在哪儿」就不会和实际落盘位置分叉。
+                configFiles = configFiles,
             )
         }
-
-        /** 账号索引与实例索引同层：有游戏目录时 <gameRoot>/platypus/accounts.json。 */
-        private fun defaultAccountIndex(gameRoot: FsPath?, homeDir: FsPath?): FsPath =
-            JsonAccountRepository.defaultIndexFile(dataRoot(gameRoot, homeDir))
-
-        /** 服务端索引与实例索引同层：有游戏目录时 <gameRoot>/platypus/servers.json。 */
-        private fun defaultServerIndex(gameRoot: FsPath?, homeDir: FsPath?): FsPath =
-            JsonServerRepository.defaultIndexFile(dataRoot(gameRoot, homeDir))
-
-        private fun defaultInstanceIndex(gameRoot: FsPath?, homeDir: FsPath?): FsPath =
-            JsonInstanceRepository.defaultIndexFile(dataRoot(gameRoot, homeDir))
-
-        /**
-         * 设置文件与实例索引同层：有游戏目录时放 <gameRoot>/platypus/settings.json，
-         * 没有时放用户目录下的 .platypus/settings.json。
-         *
-         * 刻意不跟着「用户当前选中的目录」漂移：设置本身记的就是那个目录，
-         * 若设置文件也跟着目录走，换目录就看不到上次的选择了。
-         */
-        private fun settingsFile(gameRoot: FsPath?, homeDir: FsPath?): FsPath =
-            JsonSettingsRepository.defaultFile(dataRoot(gameRoot, homeDir))
 
         /**
          * 启动器自己的数据该落在哪个根上，优先级：便携目录 > 游戏目录 > 用户目录。
