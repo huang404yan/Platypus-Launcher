@@ -158,4 +158,65 @@ class CrashReportsTest {
         val diagnosis = LaunchDiagnosis.diagnose(lines, exitCode = 1).orEmpty()
         assertTrue(diagnosis.contains("模组冲突或缺依赖"), diagnosis)
     }
+
+    // ── 结论层：报告本身要能说出一句「所以该怎么办」 ──────────────────
+
+    @Test
+    fun `读报告时顺手给出下一步建议`() {
+        val dir = tempDir("platypus-crashadvice")
+        write(
+            dir.child("crash-reports/crash-2026-11-11_09.00.00-client.txt"),
+            """
+            ---- Minecraft Crash Report ----
+            Time: 2026-11-11 09:00:00
+            Description: Rendering overlay
+
+            java.lang.NullPointerException: Cannot invoke "String.length()" because "name" is null
+            	at net.minecraft.client.gui.components.DebugScreenOverlay.render(DebugScreenOverlay.java:100)
+            """.trimIndent(),
+        )
+        val report = assertNotNull(CrashReports.read(dir))
+        // 界面要显示的就是这一句：玩家不必自己把「Rendering overlay」翻译成动作。
+        assertTrue(report.advice.isNotEmpty())
+        assertTrue(report.advice.contains("光影"), report.advice)
+    }
+
+    @Test
+    fun `报告里没有线索也要给兜底而不是空白`() {
+        val dir = tempDir("platypus-crashadvice-fallback")
+        write(
+            dir.child("crash-reports/crash-2026-11-11_10.00.00-client.txt"),
+            """
+            ---- Minecraft Crash Report ----
+            Time: 2026-11-11 10:00:00
+            Description: Unexpected error
+
+            java.lang.Throwable: something odd
+            """.trimIndent(),
+        )
+        val report = assertNotNull(CrashReports.read(dir))
+        assertEquals(CrashAdvice.FALLBACK, report.advice)
+    }
+
+    @Test
+    fun `异常类名比 Description 具体时优先按异常归因`() {
+        // 真实现场：Description 只写了一句笼统的 Unexpected error，
+        // 真正的原因在异常类名里 —— 这时不该被笼统的 Description 抢先。
+        val text = """
+            Description: Unexpected error
+            java.lang.OutOfMemoryError: Java heap space
+        """.trimIndent()
+        val advice = CrashAdvice.advise(text, "Unexpected error")
+        assertTrue(advice.contains("内存"), advice)
+    }
+
+    @Test
+    fun `越长的 Description 前缀越先比`() {
+        // `Ticking block entity` 与 `Ticking memory connection` 都以 Ticking 开头，
+        // 顺序错了两条会互相抢，测一下各自拿到的是自己那条。
+        val blockEntity = CrashAdvice.advise("", "Ticking block entity")
+        val memory = CrashAdvice.advise("", "Ticking memory connection")
+        assertTrue(blockEntity.contains("方块实体"), blockEntity)
+        assertTrue(memory.contains("网络包"), memory)
+    }
 }

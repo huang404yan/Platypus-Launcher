@@ -239,6 +239,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
                 DiagLine("大小", formatBytes(found.bytes))
                 if (found.description.isNotBlank()) DiagLine("Description", found.description)
                 if (found.exception.isNotBlank()) DiagLine("第一个异常", found.exception)
+                if (found.advice.isNotBlank()) DiagLine("结论", found.advice)
             }
         }
 
@@ -303,6 +304,8 @@ fun diagnosticLines(
         out += "最近崩溃：" + crash.fileName +
             (crash.description.takeIf { it.isNotBlank() }?.let { " · " + it } ?: "") +
             (crash.exception.takeIf { it.isNotBlank() }?.let { " · " + it } ?: "")
+        // 结论也要贴进去：别人看这段文字，最先想知道的不是异常类名，是「这人试过什么」。
+        if (crash.advice.isNotBlank()) out += "崩溃结论：" + crash.advice
     }
     return out
 }

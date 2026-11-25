@@ -1407,6 +1407,21 @@ private fun CrashCard(crash: CrashReport, instanceDir: FsPath?, onNotice: (Strin
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
             }
+            // 结论单独垫一层底色：报告名、时间、Description、异常名都是「证据」，
+            // 只有这一句是「你该做什么」，混在灰字里玩家会直接跳过。
+            if (crash.advice.isNotBlank()) {
+                Surface(
+                    Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Text(
+                        "所以：" + crash.advice,
+                        Modifier.padding(8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
             if (crash.exception.isNotBlank()) {
                 Text(
                     crash.exception,

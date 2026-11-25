@@ -100,6 +100,25 @@ object LaunchDiagnosis {
         val reached = tail.any { it.contains("Setting user:", ignoreCase = true) } || reachedMenu(lines)
         // 拼接一次复用：规则有十来条，每条都 join 一遍纯属浪费。
         val text = tail.joinToString("\n")
+        matchRules(text, reached)?.let { return it }
+        // 进过主菜单后才退出的非零码，绝大多数是「玩家自己关掉的」或点停止按钮：这不是崩溃。
+        if (reached && exitCode != 0) {
+            return "游戏在进入主菜单后退出（退出码 " + exitCode + "）：通常是手动停止或正常关闭，日志里没有崩溃迹象。"
+        }
+        // 没命中已知原因：正常退出就不给解释，异常退出给一句兜底，别让界面显示空白。
+        return if (exitCode != 0) "游戏以退出码 " + exitCode + " 结束，日志里没有匹配到已知原因。" else null
+    }
+
+    /**
+     * 在已经拼好的一段文本里按 [RULES] 的优先级找第一条命中的解释；一条都没命中返回 null。
+     *
+     * 抽出来是因为崩溃报告也要用这套规则：报告头部是「Description + 异常类名 + 堆栈」，
+     * 与日志行同样只是字符串，没必要在 [CrashAdvice] 里把十条规则抄第二遍。
+     *
+     * [reached] 由调用方决定：日志那边要算「这次启动到没到主菜单」，
+     * 崩溃报告那边固定 true（报告写出来就说明游戏跑起来过）。
+     */
+    fun matchRules(text: String, reached: Boolean): String? {
         for (rule in RULES) {
             if (rule.skipWhenReachedMenu && reached) continue
             val hitKeyword = rule.keywords.any { text.contains(it, ignoreCase = true) }
@@ -108,12 +127,7 @@ object LaunchDiagnosis {
             if (rule.allOf.isNotEmpty() && !rule.allOf.all { text.contains(it, ignoreCase = true) }) continue
             return rule.message
         }
-        // 进过主菜单后才退出的非零码，绝大多数是「玩家自己关掉的」或点停止按钮：这不是崩溃。
-        if (reached && exitCode != 0) {
-            return "游戏在进入主菜单后退出（退出码 " + exitCode + "）：通常是手动停止或正常关闭，日志里没有崩溃迹象。"
-        }
-        // 没命中已知原因：正常退出就不给解释，异常退出给一句兜底，别让界面显示空白。
-        return if (exitCode != 0) "游戏以退出码 " + exitCode + " 结束，日志里没有匹配到已知原因。" else null
+        return null
     }
 
     /** 日志里是否出现「已经进了主菜单/正在设置用户」这类正常信号。 */

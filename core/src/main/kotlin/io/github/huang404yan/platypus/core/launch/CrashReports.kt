@@ -21,6 +21,13 @@ data class CrashReport(
     val description: String = "",
     /** 第一个异常行，形如 `java.lang.NullPointerException: Cannot invoke ...`；读不到就是空串。 */
     val exception: String = "",
+    /**
+     * 「所以该怎么办」那一句，由 [CrashAdvice] 从报告头部推出来。
+     *
+     * 界面原来只把 Description 与异常名摆出来，等于把判断留给玩家：
+     * 「Rendering overlay + NullPointerException」对写模组的人是线索，对玩家是一串英文。
+     */
+    val advice: String = "",
 ) {
     val fileName: String get() = file.name
 }
@@ -65,12 +72,15 @@ object CrashReports {
     fun read(instanceDir: FsPath, maxBytes: Long = MAX_READ_BYTES): CrashReport? {
         val file = latest(instanceDir) ?: return null
         val text = runCatching { readHead(file, maxBytes) }.getOrNull() ?: return null
+        val description = pickDescription(text)
         return CrashReport(
             file = file,
             modifiedAt = LocalFiles.lastModifiedOrZero(file),
             bytes = LocalFiles.sizeOrZero(file),
-            description = pickDescription(text),
+            description = description,
             exception = pickException(text),
+            // 头部原文一并喂进去：异常类名比 Description 具体，「模组冲突」这类规则要靠它命中。
+            advice = CrashAdvice.advise(text, description),
         )
     }
 
