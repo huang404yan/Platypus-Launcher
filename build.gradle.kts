@@ -337,12 +337,67 @@ val checkProcessBoundaries = tasks.register("checkProcessBoundaries") {
     }
 }
 
+// 文件读写的地方只许有一处：core/platform。
+//
+// 前三节（路径、原子写、越界判断）都在这一节里兑现：谁想「写个配置」「判断目标在不在目录里」「删个半成品」，
+// 都该调 LocalFiles，而不是自己 new File。自己 new 的后果在 P1、P2 那两批里都验过 ——
+// 12 处原子写各写各的，有两处是「删成功而改名失败，原文件跟着没了」；
+// 7 份「在不在我之内」语义各异，一处拦下一处放过。
+//
+// 只扫业务代码，不扫测试：测试本来就要造各种刁钻的盘上状态，让它走统一出口是把被测对象和测试一起钉死。
+val checkEngineBoundaries = tasks.register("checkEngineBoundaries") {
+    group = "verification"
+    description = "core 里除 platform 之外不许自己 new File"
+
+    val scanned = listOf("core")
+    inputs.files(scanned.map { fileTree(it) { include("src/main/**/*.kt") } })
+
+    doLast {
+        val separator = File.separator
+        // 豁免整条 platform/：那里就是「唯一认识 java.io 的地方」，fs 只是其中最忙的一个子目录。
+        val allowed = "${separator}platform${separator}"
+        val mainPath = "${separator}src${separator}main${separator}"
+        val problems = mutableListOf<String>()
+        for (module in scanned) {
+            val root = file(module)
+            if (!root.isDirectory) continue
+            root.walkTopDown()
+                .filter { it.isFile && it.name.endsWith(".kt") && it.path.contains(mainPath) }
+                .filter { !it.path.contains(allowed) }
+                .forEach { source ->
+                    val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                    source.readLines().forEachIndexed { index, line ->
+                        val trimmed = line.trim()
+                        if (trimmed.startsWith("//") || trimmed.startsWith("*")) return@forEachIndexed
+                        // 只认「自己造路径对象」这一件：`new File(...)`、`File(...)`。
+                        // 不能用 contains("File(")：`isFile(`、`ModVersionFile(`、`ZipFile(` 全都含这三个字母加括号，
+                        // 第一版就是这么写的，一开就误报 197 处。前面那个否定式是「左边不是标识符或小数点」，
+                        // 所以 LocalFiles.isFile( 这种带点的成员调用与合法类名不会命中。
+                        val fileCall = Regex("(?<![A-Za-z0-9_.])File\\(")
+                        if (fileCall.containsMatchIn(trimmed)) {
+                            problems += rel + ":" + (index + 1) + "  " + trimmed
+                        }
+                    }
+                }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "core 里有 " + problems.size + " 处自己 new File：" + "\n" + problems.joinToString("\n") +
+                "\n" + "\n" + "路径统一用 core/contract/fs/FsPath.kt，读写统一走 core/platform/fs/LocalFiles.kt。" +
+                "「写文件是不是原子的」「这个目标在不在那个目录里」「删整个树按什么顺序」" +
+                "这三件事只该有一份实现。理由见 docs/69。",
+            )
+        }
+        logger.lifecycle("[engine] 检查通过：core 里自己 new File 的地方只有 platform 一处")
+    }
+}
+
 // 挂到每个模块的 check：跑 :core:check 或 :androidApp:check 都会顺带红。
 // configureEach 是惰性的，对之后才注册的任务同样生效 —— androidApp 的 check 由 AGP
 // 延迟注册，所以这里不能用 getByName，也不用 projectsEvaluated（那与配置缓存不兼容）。
 subprojects {
     tasks.matching { it.name == "check" }.configureEach {
-        dependsOn(checkLayerBoundaries, checkCancellationSafety, checkProcessBoundaries)
+        dependsOn(checkLayerBoundaries, checkCancellationSafety, checkProcessBoundaries, checkEngineBoundaries)
     }
 }
 
