@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.launch
 
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import java.io.File
 import java.util.zip.ZipInputStream
 
@@ -82,7 +83,7 @@ object NativesExtractor {
                         }
                         val target = File(targetDir, name)
                         // 防御 zip-slip：解压路径必须仍在目标目录内。
-                        if (!target.canonicalPath.startsWith(targetDir.canonicalPath)) {
+                        if (!PathCompare.isInside(target, targetDir)) {
                             warnings += "跳过越界条目：" + entry.name
                             zip.closeEntry()
                             continue

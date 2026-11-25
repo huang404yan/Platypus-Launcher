@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.mods
 
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import java.io.File
 import java.io.IOException
 
@@ -133,6 +134,5 @@ object InstanceMods {
         return LegacyAdoptResult(targetDir = target, copied = copied, skipped = skipped, failed = failed)
     }
 
-    private fun sameDir(a: File, b: File): Boolean =
-        runCatching { a.canonicalFile == b.canonicalFile }.getOrDefault(a.absolutePath == b.absolutePath)
+    private fun sameDir(a: File, b: File): Boolean = PathCompare.sameAs(a, b)
 }

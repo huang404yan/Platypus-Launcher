@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import java.io.File
 import java.io.IOException
 
@@ -147,6 +148,5 @@ object InstanceMigration {
         }
     }
 
-    private fun sameDir(a: File, b: File): Boolean =
-        runCatching { a.canonicalFile == b.canonicalFile }.getOrDefault(a.absolutePath == b.absolutePath)
+    private fun sameDir(a: File, b: File): Boolean = PathCompare.sameAs(a, b)
 }

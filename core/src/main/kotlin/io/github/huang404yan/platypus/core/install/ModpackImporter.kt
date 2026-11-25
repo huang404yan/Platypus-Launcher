@@ -15,6 +15,7 @@ import io.github.huang404yan.platypus.core.modpack.ModpackManifest
 import io.github.huang404yan.platypus.core.modpack.ModpackMeta
 import io.github.huang404yan.platypus.core.modpack.ModpackOverrides
 import io.github.huang404yan.platypus.core.modpack.ModpackParse
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -384,7 +385,7 @@ object ModpackImporter {
      *
      * 两层防护缺一不可：
      * 1. [ModpackOverrides.relativePath] 已经过了一遍 `safeRelativePath`（拦 `..`、盘符、绝对路径）；
-     * 2. 写盘前再比一次 canonicalPath，防的是 `..` 藏在基础前缀和层名之间那类绕过。
+     * 2. 写盘前再用 [PathCompare.isInside] 比一次（解析后），防的是 `..` 藏在基础前缀和层名之间那类绕过。
      */
     private fun extractOverrides(
         archive: File,
@@ -397,7 +398,6 @@ object ModpackImporter {
         var written = 0
         var skippedUserData = 0
         var skippedEscape = 0
-        val rootPath = instanceDir.canonicalPath
         ZipFile(archive).use { zip ->
             // 外层循环是「层」，内层是 entry：层与层之间的覆盖顺序就是这么保证的
             // （后面层的同名文件后写，自然盖掉前面层）。
@@ -410,8 +410,7 @@ object ModpackImporter {
                         prefixes = listOf(layer),
                     ) ?: continue
                     val target = File(instanceDir, relative)
-                    val targetPath = target.canonicalPath
-                    if (targetPath != rootPath && !targetPath.startsWith(rootPath + File.separator)) {
+                    if (!PathCompare.isInside(target, instanceDir)) {
                         skippedEscape++
                         continue
                     }

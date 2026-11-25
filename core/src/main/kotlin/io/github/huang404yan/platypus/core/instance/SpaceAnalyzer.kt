@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import java.io.File
 
 /**
@@ -62,7 +63,7 @@ object SpaceAnalyzer {
         dataDir: File? = null,
         top: Int = TOP_ITEMS,
     ): SpaceReport {
-        val root = runCatching { gameRoot.canonicalFile }.getOrDefault(gameRoot.absoluteFile)
+        val root = PathCompare.resolve(gameRoot)
         val raw = mutableListOf<SpaceItem>()
         var truncated = false
 
@@ -89,7 +90,7 @@ object SpaceAnalyzer {
 
         // 启动器数据目录另有落点时（便携模式、或用户把 gameRoot 指到别处）单独列一行：
         // 存档备份躺在那里，占用可能是几个 GB，不列出来用户永远想不到去清。
-        val data = dataDir?.let { runCatching { it.canonicalFile }.getOrNull() }
+        val data = dataDir?.let { PathCompare.resolve(it) }
         if (data != null && data.isDirectory && !isSameOrInside(data, root)) {
             val stats = measureTree(data)
             if (stats.truncated) truncated = true
@@ -110,6 +111,5 @@ object SpaceAnalyzer {
     const val LOOSE_LABEL: String = "（散装文件）"
     const val LAUNCHER_DATA_LABEL: String = "启动器数据"
 
-    private fun isSameOrInside(child: File, parent: File): Boolean =
-        InstanceDeleter.isInside(child, parent)
+    private fun isSameOrInside(child: File, parent: File): Boolean = PathCompare.isInside(child, parent)
 }

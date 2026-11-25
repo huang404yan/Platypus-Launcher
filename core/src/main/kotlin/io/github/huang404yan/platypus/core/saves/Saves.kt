@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.saves
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -403,7 +404,7 @@ object Saves {
             ZipFile(zip).use { archive ->
                 for ((entry, relative) in entries) {
                     val out = File(staging, relative.path)
-                    if (!out.canonicalPath.startsWith(staging.canonicalPath)) continue
+                    if (!PathCompare.isInside(out, staging)) continue
                     out.parentFile?.mkdirs()
                     archive.getInputStream(entry).use { input -> out.outputStream().buffered().use { input.copyTo(it) } }
                     done++
@@ -476,12 +477,7 @@ object Saves {
     }
 
     /** 相对路径，一律用 `/` —— zip 里写反斜杠的话，别的工具解出来是一个名字奇怪的文件。 */
-    private fun relativeOf(root: File, file: File): String? {
-        val rootPath = runCatching { root.canonicalPath }.getOrNull() ?: root.absolutePath
-        val path = runCatching { file.canonicalPath }.getOrNull() ?: file.absolutePath
-        if (!path.startsWith(rootPath + File.separator)) return null
-        return path.substring(rootPath.length + 1).replace(File.separatorChar, '/')
-    }
+    private fun relativeOf(root: File, file: File): String? = PathCompare.relativeText(root, file)
 
     /** zip 条目路径的兜底：拦掉 `..`、绝对路径与盘符。 */
     private fun safeZipPath(raw: String): File? {

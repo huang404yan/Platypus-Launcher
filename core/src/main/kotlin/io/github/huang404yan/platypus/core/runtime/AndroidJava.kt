@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.runtime
 
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.HttpDownloader
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.tukaani.xz.XZInputStream
@@ -170,7 +171,7 @@ object TarXz {
 
     /** 解一个已经解压好的 tar 流。测试直接喂合成的 tar，不必真的压一份 xz。 */
     fun extractTar(input: InputStream, destDir: File) {
-        val root = destDir.canonicalFile
+        val root = PathCompare.resolve(destDir)
         root.mkdirs()
         val header = ByteArray(BLOCK)
         // GNU tar 的长文件名/长链接：先出现一条 typeflag 为 L/K 的条目，内容才是真名字。
@@ -201,10 +202,10 @@ object TarXz {
                 skipPadding(input, size)
                 continue
             }
-            val target = File(root, name).canonicalFile
+            val target = PathCompare.resolve(File(root, name))
             // 路径穿越：条目想写到目标目录之外就直接拒绝，不静默跳过 ——
             // 静默跳过会解出一个缺文件的 JRE，报错时报在别的地方。
-            if (target != root && !target.path.startsWith(root.path + File.separator)) {
+            if (!PathCompare.isInside(target, root)) {
                 throw IOException("压缩包里的条目想写到目标目录之外：" + name)
             }
             when (type) {

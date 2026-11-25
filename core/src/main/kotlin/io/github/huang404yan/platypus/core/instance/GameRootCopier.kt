@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import java.io.File
 import java.io.IOException
 
@@ -51,7 +52,7 @@ object GameRootCopier {
         val target = to.absoluteFile.normalize()
         if (source == target) return Result(failures = listOf("源和目标是同一个目录"))
         // 目标在源里面会让遍历边复制边长大，最后把复制出来的东西再复制一遍。
-        if (target.path.startsWith(source.path + File.separator)) {
+        if (PathCompare.isInside(target, source)) {
             return Result(failures = listOf("目标目录不能放在源目录里面"))
         }
 
@@ -117,6 +118,5 @@ object GameRootCopier {
 
     private fun isLink(file: File): Boolean = runCatching { java.nio.file.Files.isSymbolicLink(file.toPath()) }.getOrDefault(false)
 
-    private fun canonicalOf(dir: File): String =
-        runCatching { dir.canonicalPath }.getOrDefault(dir.absolutePath)
+    private fun canonicalOf(dir: File): String = PathCompare.resolvedText(dir)
 }

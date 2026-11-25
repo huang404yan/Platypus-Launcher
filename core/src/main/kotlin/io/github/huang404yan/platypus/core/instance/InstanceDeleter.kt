@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -355,16 +356,10 @@ object InstanceDeleter {
     private fun samePath(a: File, b: File): Boolean =
         canonical(a).path.equals(canonical(b).path, ignoreCase = true)
 
-    /** child 是否在 parent 之内（含相等）。父级比较一律先 canonical，防 ../ 与符号链接绕过。 */
-    internal fun isInside(child: File, parent: File): Boolean {
-        val p = canonical(parent).path.trimEnd(File.separatorChar, '/')
-        val c = canonical(child).path
-        return c.equals(p, ignoreCase = true) ||
-            c.startsWith(p + File.separator, ignoreCase = true) ||
-            c.startsWith(p + "/", ignoreCase = true)
-    }
+    /** child 是否在 parent 之内（含相等）。父级比较走 [PathCompare]，解析后再比，防 `../` 与符号链接绕过。 */
+    internal fun isInside(child: File, parent: File): Boolean = PathCompare.isInside(child, parent)
 
-    private fun canonical(f: File): File = runCatching { f.canonicalFile }.getOrDefault(f.absoluteFile)
+    private fun canonical(f: File): File = PathCompare.resolve(f)
 
     /** 改名；目标已存在时先加序号，避免 Windows 上 renameTo 直接失败。 */
     private fun safeRename(from: File, to: File): Boolean {
