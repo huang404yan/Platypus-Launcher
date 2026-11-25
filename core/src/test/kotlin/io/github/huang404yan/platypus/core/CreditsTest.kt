@@ -70,6 +70,48 @@ class CreditsTest {
     }
 
     @Test
+    fun `打赏入口只增不减这条规矩有测试兜着`() {
+        // 用户 2026-11-25 定：参考开发者的打赏入口可以新增，不能删。
+        // 「不能删」在代码里没法自证 —— 删掉一条 Credit 或清掉它的 donateUrl，测试不可能知道。
+        // 所以这里钉一个下限：已经在册的那几条必须一直带着入口，谁清掉了这里就红。
+        val must = mapOf(
+            "PCL2（Plain Craft Launcher 2）" to "https://meloong.com/afd/a/LTCat",
+            "美西螈启动器（Axolotl Launcher）" to "https://ifdian.net/a/Mystic-Stars",
+            "FCL（FoldCraftLauncher）" to "https://afdian.com/@tungs",
+            "Prism Launcher" to "https://opencollective.com/prismlauncher",
+            "XMCL（X Minecraft Launcher）" to "https://afdian.com/@ci010",
+        )
+        for ((name, url) in must) {
+            val item = Credits.items.firstOrNull { it.name == name }
+            assertTrue(item != null, "这条致谢被删了：" + name + "（打赏入口只增不减）")
+            assertEquals(url, item!!.donateUrl, name + " 的打赏入口被改了或清了")
+        }
+    }
+
+    @Test
+    fun `打赏入口都是完整链接，且不指向自家仓库`() {
+        for (item in Credits.items.filter { it.donateUrl.isNotBlank() }) {
+            assertTrue(item.donateUrl.startsWith("https://"), item.name + " 的打赏入口应是 https 链接")
+        }
+        // 自家的入口单独放在 Brand.SELF_DONATE_URL，不许混进致谢表 —— 混进去用户会以为
+        // 「这个项目给了钱才被感谢」，而致谢与钱无关。
+        assertTrue(
+            Credits.items.none { it.donateUrl.contains("huang404yan") },
+            "自家打赏入口不该出现在致谢表里",
+        )
+    }
+
+    @Test
+    fun `自家打赏没开户时是空串而不是一个假地址`() {
+        // 空串 = 没开户，界面写「暂未开设」；绝不能填一个占位地址骗点击。
+        assertTrue(
+            Brand.SELF_DONATE_URL.isEmpty() || Brand.SELF_DONATE_URL.startsWith("https://"),
+            "自家打赏要么没开户（空串），要么是真链接，实际：" + Brand.SELF_DONATE_URL,
+        )
+        assertTrue(Brand.SELF_DONATE_NONE.isNotBlank(), "没开户时要有话说，不能留白")
+    }
+
+    @Test
     fun `随包分发的 Java 运行时与只在运行时下载的资产分开记`() {
         // 这两类容易混：Oracle JDK 25 裁剪版是 jpackage 打进 runtime/ 的，陶瓦则一个字节都不进包，
         // 只在用户点「安装」时下到他自己盘上。它们的许可义务完全不同，所以都要各自有一条。

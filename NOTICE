@@ -66,6 +66,14 @@ Copyright 2026 Platypus contributors
                                   单独列成一张带已装标记的表的排版参照了它。它是 Rust + Vue
                                   的桌面应用，技术栈与本项目完全不同，代码未取。
                                   https://github.com/Axolotl-Launcher/Axolotl
+  XMCL                          MIT。模块怎么切分看了一眼：实例 / 安装 / Java / 用户 /
+                                  启动 / 市场 / 备份 / 联机 / 服务端状态各成一块，边界靠事件
+                                  而不是互相调用。本项目按自己的 docs/67 分层重写，它那份 MIT
+                                  代码一行也没进来。
+                                  https://github.com/Voxelum/x-minecraft-launcher
+
+  以上各条的共同点：判断「像不像」的标准是行为与信息层次，不是代码。我们读的是它们的
+  README、公开文档和界面，实现一律按本项目的 docs/67 分层重写，没有拷贝过任何一行。
 
 == 运行时资产：随安装包一起分发的 ==
 
@@ -99,4 +107,16 @@ Copyright 2026 Platypus contributors
                             由用户自己触发、自己持有，与我们的许可互不影响。
                             联机页会检查官方 latest，有新版让用户更新。
 
-关于页「开源致谢」由 core/Credits.kt 驱动，内容与本节保持一致。
+关于页「开源致谢」由 core/Credits.kt 驱动，内容与上面「设计参考」一段保持一致 ——
+这条一致性不是靠自觉：跑构建时 checkNoticeCredits 会从 Credits.kt 解析每条
+CreditKind.REFERENCE，逐条要求本文件里有对应条目。改名单要改两处，只改一处会在
+check 阶段红。
+
+== 别人使用本项目时要遵守什么 ==
+
+本文件（NOTICE）与 LICENSE 说的是我们对上游的义务。反方向那一半写在仓库根的
+DISTRIBUTION.md 里：署名、不得混淆官方身份、以及在关于页完整保留参考开发者的
+打赏入口（只增不减，可新增、不得删除或改成不可点的文字）。
+
+那份文件是说明与请求，不是许可证；授权条款只有 LICENSE 里的 Apache-2.0 一份。
+参考开发者打赏链接的唯一真源是 core/Credits.kt 的 donateUrl 字段。

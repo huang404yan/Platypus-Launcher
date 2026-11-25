@@ -449,6 +449,145 @@ val checkPlatformAccess = tasks.register("checkPlatformAccess") {
     }
 }
 
+
+// ---- 参考开发者打赏入口「只增不减」与仓库分发指南（docs/75，用户 2026-11-25 定） ----
+//
+// 规矩是：关于页里那些「被参考的开源项目作者自己开的打赏入口」可以新增，不得删除、
+// 不得清成空串、不得改成不可点的纯文字。这条规矩原本只写在 docs/75 与 DISTRIBUTION.md 里，
+// 而 docs/ 是被 .gitignore 忽略的 —— 也就是说把仓库 clone 下来的人根本看不到这条约束。
+// 所以真正的检查落在这里：核 core/Credits.kt 里那几条仍在册、链接仍是 https，
+// 且仓库根的 DISTRIBUTION.md 存在并声明了 Apache-2.0 不被改变。
+val checkDonateLinks = tasks.register("checkDonateLinks") {
+    group = "verification"
+    description = "参考开发者打赏入口只增不减，且仓库根有 DISTRIBUTION.md 分发指南"
+
+    val credits = file("core/src/main/kotlin/io/github/huang404yan/platypus/core/Credits.kt")
+    val distribution = file("DISTRIBUTION.md")
+    val aboutDesktop = file("ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/About.kt")
+    val aboutAndroid = file("androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/MainActivity.kt")
+    inputs.files(credits, distribution, aboutDesktop, aboutAndroid)
+
+    doLast {
+        val problems = mutableListOf<String>()
+
+        // 在册清单。新增条目：往这里加一行；**不许删行**。
+        // 为什么把清单抄在这里而不是从源码里解析出来：解析只能读到「现在有什么」，
+        // 读不出「曾经有什么」——有人删掉一条源码，解析结果照样是「都合规」。
+        val required = linkedMapOf(
+            "PCL2（Plain Craft Launcher 2）" to "https://meloong.com/afd/a/LTCat",
+            "美西螈启动器（Axolotl Launcher）" to "https://ifdian.net/a/Mystic-Stars",
+            "XMCL（X Minecraft Launcher）" to "https://afdian.com/@ci010",
+            "FCL（FoldCraftLauncher）" to "https://afdian.com/@tungs",
+            "Prism Launcher" to "https://opencollective.com/prismlauncher",
+        )
+
+        val text = credits.readText()
+        for ((name, url) in required) {
+            if (!text.contains("\"" + name + "\"")) {
+                problems += "致谢条目被删了：" + name + "（打赏入口只增不减，见 DISTRIBUTION.md 第三节）"
+            }
+            if (!text.contains("\"" + url + "\"")) {
+                problems += "打赏链接被删了或被改成了别的地址：" + name + " 应为 " + url
+            }
+        }
+
+        if (!distribution.isFile) {
+            problems += "仓库根缺 DISTRIBUTION.md：分发有署名与保留打赏入口的要求，这份文件是它的载体"
+        } else {
+            val guide = distribution.readText()
+            if (!guide.contains("Apache")) {
+                problems += "DISTRIBUTION.md 里没有提到 Apache：它必须声明自己不改变 LICENSE 里的授权"
+            }
+            if (!guide.contains("不是许可证") && !guide.contains("不是许可")) {
+                problems += "DISTRIBUTION.md 必须说清「这是指南，不是许可证」，否则会被当成附加限制条款"
+            }
+        }
+
+        // 两个端都要真把「项目地址」和「打赏入口」画出来。只核 Credits.kt 不够：
+        // 数据在册但界面忘了渲染，用户一样看不到 —— 那是最容易漏的一环。
+        for ((端, f) in listOf("桌面关于页" to aboutDesktop, "安卓关于页" to aboutAndroid)) {
+            if (!f.isFile) {
+                problems += "找不到" + 端 + "的源码：" + f.path + "（打赏入口必须两端都有）"
+                continue
+            }
+            val src = f.readText()
+            // 核的是**调用点**，不是函数名：函数还写着但没人调用，界面照样是空的。
+            if (!src.contains("InfoRowLink(\"仓库\"")) {
+                problems += 端 + "没有把「仓库」那行改成 InfoRowLink：项目地址必须能点开"
+            }
+            val donateUses = Regex("DonateSection").findAll(src).count()
+            if (donateUses < 2) {
+                problems += 端 + "里 DonateSection 只定义没调用：参考开发者的打赏入口没渲染到界面上"
+            }
+            if (!src.contains("Credits.items.filter")) {
+                problems += 端 + "没有从 Credits 里取打赏条目：入口清单必须来自 core 的 Credits"
+            }
+        }
+
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "打赏入口与分发指南有 " + problems.size + " 处不合规：\n" + problems.joinToString("\n") +
+                    "\n\n参考 docs/75 与 DISTRIBUTION.md：被参考的项目作者自己开的打赏入口只增不减。"
+            )
+        }
+        logger.lifecycle("[donate] 检查通过：" + required.size + " 条打赏入口在册，仓库根有分发指南")
+    }
+}
+
+// 关于页的致谢由 core/Credits.kt 驱动，NOTICE 的「设计参考」段是同一批人的书面版本。
+// 两边容易走散：源码加了人、NOTICE 忘了补，读 NOTICE 的人就以为没参考过。
+val checkNoticeCredits = tasks.register("checkNoticeCredits") {
+    group = "verification"
+    description = "NOTICE 的「设计参考」段必须列全 Credits.kt 里每一条 REFERENCE 致谢"
+
+    val notice = file("NOTICE")
+    val credits = file("core/src/main/kotlin/io/github/huang404yan/platypus/core/Credits.kt")
+    inputs.files(notice, credits)
+
+    doLast {
+        val problems = mutableListOf<String>()
+        var passed = 0
+        if (!notice.isFile) {
+            problems += "仓库根缺 NOTICE：致谢名单的书面版本就在这份文件里"
+        } else if (!credits.isFile) {
+            problems += "找不到 Credits.kt：" + credits.path
+        } else {
+            val text = notice.readText()
+            val start = text.indexOf("== 设计参考")
+            if (start < 0) {
+                problems += "NOTICE 里找不到「== 设计参考」段：这一段是「参考了谁」的唯一书面处"
+            } else {
+                val next = text.indexOf("\n== ", start + 4)
+                val section = if (next < 0) text.substring(start) else text.substring(start, next)
+                val refs = Regex("name = \"([^\"]+)\",\\s*kind = CreditKind\\.REFERENCE")
+                    .findAll(credits.readText())
+                    .map { it.groupValues[1] }
+                    .toList()
+                if (refs.isEmpty()) {
+                    problems += "从 Credits.kt 里一条 REFERENCE 都没解析出来：解析规则与源码格式对不上了"
+                }
+                for (name in refs) {
+                    // 只比项目名主体：「PCL2（Plain Craft Launcher 2）」在 NOTICE 里简写作「PCL2」。
+                    val key = name.substringBefore("（").trim()
+                    if (!section.contains(key)) {
+                        problems += "NOTICE 的「设计参考」段缺这条：" + name +
+                            "（Credits.kt 的关于页里有它，NOTICE 里没有 —— 两份名单说的不是一回事）"
+                    }
+                    passed = refs.size
+                }
+            }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "NOTICE 与关于页致谢有 " + problems.size + " 处不合规：\n" + problems.joinToString("\n") +
+                    "\n\n修法：在 NOTICE 的「== 设计参考」段补上对应条目，写明参照了什么、代码未取。"
+            )
+        }
+        // 通过信息放在最后：先印「通过」再抛错，读日志的人会以为只是警告。
+        logger.lifecycle("[notice] 检查通过：" + passed + " 条设计参考在 NOTICE 里都有对应")
+    }
+}
+
 // 只有在手动跑它时才失败：端上还有 21 处没搬完（docs/71 §六的 E1–E5）。
 // 这条临时差别写在这里而不是注释里 —— 注释会被下一个人当成「已经生效了」。
 checkPlatformAccess.configure {
@@ -460,7 +599,35 @@ checkPlatformAccess.configure {
 // 延迟注册，所以这里不能用 getByName，也不用 projectsEvaluated（那与配置缓存不兼容）。
 subprojects {
     tasks.matching { it.name == "check" }.configureEach {
-        dependsOn(checkLayerBoundaries, checkCancellationSafety, checkProcessBoundaries, checkEngineBoundaries)
+        dependsOn(
+            checkLayerBoundaries,
+            checkCancellationSafety,
+            checkProcessBoundaries,
+            checkEngineBoundaries,
+            checkDonateLinks,
+            checkNoticeCredits,
+        )
+    }
+}
+
+// ---- 出包链路也要守（2026-11-25 补）----
+//
+// 上面那六道检查只挂在各模块的 check 上，而 check 是个显式任务：只想出个包的人
+// 直接跑 :androidApp:assembleDebug 或 :app-desktop:createDistributable 就绕过去了，
+// 检查形同不存在（--dry-run 实测任务图里一道都没有）。
+//
+// 这里只把两道「合规入口」检查挂进出包链路，不挂那四道代码结构检查：
+// 结构检查失败说明代码本身不该合入，那该由 check / CI 拦；出包链路只保证
+// 「发出去的包一定带着致谢与分发指南」，这样即便有人跳过 check 也漏不掉这一环。
+val packagingTaskNames = setOf(
+    // 安卓
+    "assembleDebug", "assembleRelease", "packageDebug", "packageRelease",
+    // 桌面（Compose Desktop 的 jpackage 链路）
+    "createDistributable", "packageMsi", "packageDmg", "packageDeb", "packageRpm",
+)
+subprojects {
+    tasks.matching { it.name in packagingTaskNames }.configureEach {
+        dependsOn(checkDonateLinks, checkNoticeCredits)
     }
 }
 

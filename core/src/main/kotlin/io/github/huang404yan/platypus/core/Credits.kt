@@ -12,6 +12,14 @@ data class Credit(
     val license: String,
     val url: String = "",
     val note: String = "",
+    /**
+     * 原作者自己公开的打赏入口。空串表示对方没开，或者我们没找到 —— 界面上一律不渲染按钮。
+     *
+     * **这一栏只增不减**（2026-11-25 用户定）：后来的人可以给更多条目补上，但已填的不能删、
+     * 不能改成不可点的纯文字、不能折叠进二级页面。理由很简单 —— 我们拿的是别人的设计，
+     * 把人家的收款入口藏起来，等于一边用人家的东西一边断人家的路。
+     */
+    val donateUrl: String = "",
 )
 
 /** 致谢的四种性质。声明顺序就是界面上的显示顺序。 */
@@ -60,6 +68,8 @@ object Credits {
             name = "PCL2（Plain Craft Launcher 2）",
             kind = CreditKind.REFERENCE,
             license = "专有许可（源码公开但未声明开源许可）",
+            url = "https://github.com/Hex-Dragon/PCL2",
+            donateUrl = "https://meloong.com/afd/a/LTCat",
             note = "下载页左侧栏的分组方式（原版游戏 / 社区资源：Mod、整合包、数据包、资源包、" +
                 "服务器、插件、光影包）、把刷新按钮挂在菜单项而不是内容区、中文名搜索的整体思路、" +
                 "启动页把版本选择与启动按钮放在左栏、Java 下载列表按版本 json 里声明的 component 精确匹配" +
@@ -78,6 +88,8 @@ object Credits {
             name = "Prism Launcher",
             kind = CreditKind.REFERENCE,
             license = "GPL-3.0",
+            url = "https://github.com/PrismLauncher/PrismLauncher",
+            donateUrl = "https://opencollective.com/prismlauncher",
             note = "实例隔离的形态（每个实例一份独立目录，共享 libraries 与 assets）参考了它的设计。",
         ),
         Credit(
@@ -85,6 +97,7 @@ object Credits {
             kind = CreditKind.REFERENCE,
             license = "GPL-3.0",
             url = "https://github.com/Axolotl-Launcher/Axolotl",
+            donateUrl = "https://ifdian.net/a/Mystic-Stars",
             note = "设置页按「改了会影响什么」分组、把 Java 运行时单独列成一张带已装标记的表，" +
                 "这两处排版参考了它。它是 Rust + Vue 的桌面应用，技术栈与本项目完全不同，" +
                 "一行代码都搬不过来。",
@@ -95,9 +108,21 @@ object Credits {
             kind = CreditKind.REFERENCE,
             license = "GPL-3.0",
             url = "https://github.com/FCL-Team/FoldCraftLauncher",
+            donateUrl = "https://afdian.com/@tungs",
             note = "安卓端 Java 页的形态参考了它：不问「你本机装了哪些 Java」，而是由启动器自己下几份" +
                 "常用运行时让用户挑。它的实现是 Java + XML 布局，与本项目的 Compose 不是一回事，" +
                 "代码一行未取。",
+        ),
+
+        Credit(
+            name = "XMCL（X Minecraft Launcher）",
+            kind = CreditKind.REFERENCE,
+            license = "MIT",
+            url = "https://github.com/Voxelum/x-minecraft-launcher",
+            donateUrl = "https://afdian.com/@ci010",
+            note = "模块怎么切分了看一眼：实例 / 安装 / Java / 用户 / 启动 / 市场 / 备份 / 联机 / 服务端状态" +
+                "各成一块，边界靠事件而不是互相调用。本项目按自己的 docs/67 分层重写，" +
+                "它那份 MIT 代码一行也没进来（进了反而要跟着它的 Electron 结构走）。",
         ),
 
         // —— 格式与协议 ——

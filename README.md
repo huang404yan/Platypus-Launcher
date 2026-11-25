@@ -122,6 +122,10 @@ GitHub 访问不畅时可用 [Gitee 镜像](https://gitee.com/missing-page-404/P
 
 ## 许可与贡献
 
-项目以 Apache-2.0 授权，见 `LICENSE` 与 `NOTICE`。提交改动前请先阅读 `CONTRIBUTING.md`，其中最重要的一条是不复制 GPL 项目的代码。
+项目以 Apache-2.0 授权，见 `LICENSE` 与 `NOTICE`。
+
+拿本项目的一部分或全部去做你自己的东西时，请先读一遍 [`DISTRIBUTION.md`](DISTRIBUTION.md)：它说明了轻度/重度使用各自要做什么，以及**关于页里那些参考开发者的打赏入口只增不减**。它是一份说明与请求，不是许可证 —— 授权条款只有 Apache-2.0 一份。
+
+提交改动前请先阅读 `CONTRIBUTING.md`，其中最重要的一条是不复制 GPL 项目的代码。
 
 非官方项目，与 Mojang Studios 及 Microsoft 无关联。

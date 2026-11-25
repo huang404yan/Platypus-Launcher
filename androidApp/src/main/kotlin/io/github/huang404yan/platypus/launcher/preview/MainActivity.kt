@@ -965,7 +965,7 @@ private fun AboutPage() {
                 InfoRow("版本", Brand.version)
                 InfoRow("通道", if (Brand.isPreview) "孵化版（Platypus Preview）" else "正式版（Platypus Launcher）")
                 InfoRow("协议", "Apache-2.0")
-                InfoRow("仓库", Brand.HOMEPAGE)
+                InfoRowLink("仓库", Brand.HOMEPAGE)
             }
         }
 
@@ -980,6 +980,10 @@ private fun AboutPage() {
         HorizontalDivider()
 
         CreditsSection()
+
+        HorizontalDivider()
+
+        DonateSection()
 
         HorizontalDivider()
 
@@ -1083,6 +1087,7 @@ private fun CreditsSection() {
 
 @Composable
 private fun CreditCard(item: Credit) {
+    val context = LocalContext.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(
             Modifier.fillMaxWidth().padding(10.dp),
@@ -1102,7 +1107,63 @@ private fun CreditCard(item: Credit) {
                 )
             }
             if (item.url.isNotBlank()) {
-                Text(item.url, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                // 地址本身也印出来：链接会失效，看得见才抄得下来。
+                TextButton(
+                    onClick = { openGuideUrl(context, item.url) },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                ) {
+                    Text(item.url, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 打赏入口。跟桌面端 `ui/About.kt` 的 `DonateSection` 是同一套规矩：
+ * 参考开发者的入口排在一起、标清名字，本项目自己的没开户就明说。**只增不减。**
+ */
+@Composable
+private fun DonateSection() {
+    val context = LocalContext.current
+    Text("打赏", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    Text(
+        "以下入口都是各位原作者自己公开的。这个启动器的设计参考了他们的作品，觉得好用请直接支持他们。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val withDonate = Credits.items.filter { it.donateUrl.isNotBlank() }
+    for (item in withDonate) {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    item.name,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { openGuideUrl(context, item.donateUrl) }) {
+                    Text("去支持")
+                }
+            }
+        }
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("本项目", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            if (Brand.SELF_DONATE_URL.isBlank()) {
+                Text(
+                    Brand.SELF_DONATE_NONE,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                TextButton(onClick = { openGuideUrl(context, Brand.SELF_DONATE_URL) }) {
+                    Text("支持鸭嘴兽")
+                }
             }
         }
     }
@@ -1125,6 +1186,25 @@ private fun InfoRow(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(value, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** 值是一个网址时用它：地址原样印在按钮上，点一下用系统浏览器打开。 */
+@Composable
+private fun InfoRowLink(label: String, url: String) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(
+            onClick = { openGuideUrl(context, url) },
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+        ) {
+            Text(url, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

@@ -21,6 +21,18 @@ object Brand {
     /** 发布页。编译好的包只在这里，仓库里只有源码 —— 界面上的「下载」一律指向这里。 */
     val RELEASES: String get() = HOMEPAGE + "/releases"
 
+    /**
+     * 本项目自己的打赏入口。**空串是合法状态**：没开户就不渲染按钮，只在页面上写一句
+     * 「暂未开设」，而不是画一个点不动的空按钮骗点击。
+     *
+     * 为什么位置固定在这里而不是写死在界面里：这是唯一真源，填进去的那一刻全端同时生效，
+     * 不用去两端界面各改一次。**参考开发者的入口不在这里**，它们在 Credits 的 donateUrl 上。
+     */
+    const val SELF_DONATE_URL: String = ""
+
+    /** 没开户时显示的那句话。有账户了这条就不会被渲染到。 */
+    const val SELF_DONATE_NONE: String = "本项目暂未开设打赏入口"
+
     /** 当前构建版本，由 Gradle 在编译期写入 BuildInfo。 */
     val version: String get() = BuildInfo.VERSION
 

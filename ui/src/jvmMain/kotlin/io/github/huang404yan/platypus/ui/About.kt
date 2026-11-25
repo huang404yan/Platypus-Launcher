@@ -17,7 +17,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -80,7 +82,9 @@ fun AboutPage() {
             )
         }
         InfoRow("协议", "Apache-2.0")
-        InfoRow("仓库", Brand.HOMEPAGE)
+        // 仓库地址以前只是一段能选中的文字。用户 2026-11-25 要求「关于页贴出项目地址」，
+        // 贴在页面上还不够 —— 得能点开，否则还要人手抄一遍。
+        InfoRowLink("仓库", Brand.HOMEPAGE)
 
         Spacer(Modifier.height(4.dp))
         DownloadGuide()
@@ -92,6 +96,11 @@ fun AboutPage() {
         HorizontalDivider()
 
         CreditsSection()
+
+        Spacer(Modifier.height(4.dp))
+        HorizontalDivider()
+
+        DonateSection()
 
         Spacer(Modifier.height(4.dp))
         HorizontalDivider()
@@ -232,12 +241,96 @@ private fun CreditCard(item: Credit) {
                 )
             }
             if (item.url.isNotBlank()) {
-                Text(
-                    item.url,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                // 地址本身也印出来：链接会失效，看得见才抄得下来。
+                TextButton(
+                    onClick = { openBrowser(item.url) },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                ) {
+                    Text(
+                        item.url,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
             }
+        }
+    }
+}
+
+/**
+ * 打赏入口。
+ *
+ * 两件事必须分开摆，别混成一句「感谢支持」：
+ * 1. 参考过的项目，原作者自己开的入口 —— 这是别人的，我们只是把路指出来。**只增不减**：
+ *    后来的人可以给更多条目补上，但已经写在这儿的不能删、不能改成不可点的纯文字。
+ * 2. 本项目自己的入口 —— 没开户就明说「暂未开设」，不画空按钮。
+ *
+ * 为什么不用一个通用的「捐赠」按钮：用户点进去得知道钱进了谁的口袋。
+ * 把所有人的链接并排放在一起、标清名字，比藏在一个二级弹窗里诚实。
+ */
+@Composable
+private fun DonateSection() {
+    Text("打赏", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    Text(
+        "以下入口都是各位原作者自己公开的。这个启动器的设计参考了他们的作品，觉得好用请直接支持他们。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    val withDonate = Credits.items.filter { it.donateUrl.isNotBlank() }
+    if (withDonate.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+            for (item in withDonate) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        item.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { openBrowser(item.donateUrl) }) {
+                        Text("去支持")
+                    }
+                }
+            }
+        }
+    }
+
+    Card(
+        Modifier.fillMaxWidth().padding(top = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("本项目", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            if (Brand.SELF_DONATE_URL.isBlank()) {
+                // 没开户就直说。留一个灰按钮或者「即将上线」都算骗点击。
+                Text(
+                    Brand.SELF_DONATE_NONE,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                TextButton(onClick = { openBrowser(Brand.SELF_DONATE_URL) }) {
+                    Text("支持鸭嘴兽")
+                }
+            }
+        }
+    }
+}
+
+/** 一行「标签 + 可点链接」。地址本身也显示出来，因为链接会失效，看得见才抄得下来。 */
+@Composable
+private fun InfoRowLink(label: String, url: String) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = { openBrowser(url) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+            Text(url, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
