@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -652,20 +653,18 @@ class HttpDownloader(
         if (got != expected) throw IOException("这一段只收到 " + got + " / " + expected + " 字节")
     }
 
-    /** 把 `.part` 转正成目标文件。成功返回 null，失败返回中文原因。 */
-    private fun promote(part: File, target: File): String? {
-        if (target.exists() && !target.delete()) {
-            return "无法覆盖已有文件：${target.path}"
+    /**
+     * 把 `.part` 转正成目标文件。成功返回 null，失败返回中文原因。
+     *
+     * 失败时 `.part` **原样留着**（[AtomicFiles.replace] 不动它），下一次续传还从它接着写。
+     * 早先这里是「先删目标再改名」：删成功而改名失败时，用户原来那个文件就没了。
+     */
+    private fun promote(part: File, target: File): String? =
+        when (val done = AtomicFiles.replace(part, target)) {
+            is Outcome.Ok -> null
+            is Outcome.Failed -> AtomicFiles.oneLine(done.reason)
+            Outcome.Cancelled -> "写入目标文件时被取消"
         }
-        if (part.renameTo(target)) return null
-        return try {
-            part.copyTo(target, overwrite = true)
-            part.delete()
-            null
-        } catch (e: Exception) {
-            "写入目标文件失败：${e.message ?: e::class.simpleName}"
-        }
-    }
 
     private fun partMatches(part: File, item: DownloadItem): Boolean {
         if (item.size >= 0 && part.length() != item.size) return false

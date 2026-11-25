@@ -1,6 +1,10 @@
 package io.github.huang404yan.platypus.core.server
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
 
 /**
  * `server.properties` 的一份可编辑视图。
@@ -155,16 +159,15 @@ object ServerProperties {
         return PropertyLine(raw = line, key = key, value = value)
     }
 
-    /** 写回磁盘：先写 .tmp 再改名，写坏了不会留下半个 properties。 */
+    /** 写回磁盘：整个文件一次换上，写坏了不会留下半个 properties。 */
     fun write(dir: File, view: ServerPropertiesView): File {
         if (!dir.isDirectory && !dir.mkdirs()) throw IllegalStateException("建不了目录：" + dir.absolutePath)
         val target = fileOf(dir)
-        val temp = File(dir, FILE_NAME + ".tmp")
-        temp.writeText(view.toText(), Charsets.UTF_8)
-        if (!temp.renameTo(target)) {
-            // Windows 上目标存在时 renameTo 会失败，退一步「覆盖写」
-            target.writeText(view.toText(), Charsets.UTF_8)
-            temp.delete()
+        // toText() 只算一次：早先这里算了两遍，一份给临时文件、一份给退路。
+        when (val done = AtomicFiles.writeText(target, view.toText())) {
+            is Outcome.Ok -> Unit
+            is Outcome.Failed -> throw IOException(done.reason.message, done.reason.cause)
+            Outcome.Cancelled -> throw CancellationException("写 " + FILE_NAME + " 时被取消")
         }
         return target
     }

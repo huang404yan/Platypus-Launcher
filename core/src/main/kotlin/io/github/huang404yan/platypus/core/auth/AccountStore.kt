@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.auth
 
+import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -164,16 +165,8 @@ class JsonAccountRepository(private val indexFile: File) : AccountRepository {
     }
 
     private fun write(accounts: List<StoredAccount>) {
-        val parent = indexFile.parentFile
-        if (parent != null && !parent.isDirectory) parent.mkdirs()
         val text = json.encodeToString(ListSerializer(StoredAccount.serializer()), accounts)
-        val temp = File(parent ?: indexFile.absoluteFile.parentFile, indexFile.name + ".tmp")
-        temp.writeText(text, Charsets.UTF_8)
-        if (!temp.renameTo(indexFile)) {
-            // Windows 上目标存在时 renameTo 会失败，退一步「覆盖写」，不比原子更差。
-            indexFile.writeText(text, Charsets.UTF_8)
-            temp.delete()
-        }
+        AtomicFiles.writeText(indexFile, text)
     }
 
     companion object {

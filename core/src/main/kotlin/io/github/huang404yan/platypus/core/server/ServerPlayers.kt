@@ -4,9 +4,11 @@ import io.github.huang404yan.platypus.core.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import kotlinx.coroutines.CancellationException
 import java.io.File
+import java.io.IOException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -92,7 +94,7 @@ object ServerPlayers {
         }.getOrElse { emptyList() }
     }
 
-    /** 写白名单（服务端没在跑时才该调用，理由见类注释）。先写 .tmp 再改名。 */
+    /** 写白名单（服务端没在跑时才该调用，理由见类注释）。整个文件一次换上。 */
     fun writeWhitelist(dir: File, players: List<ServerPlayer>): File = write(whitelistFile(dir), players)
 
     fun writeOps(dir: File, players: List<ServerPlayer>): File = write(opsFile(dir), players)
@@ -104,11 +106,10 @@ object ServerPlayers {
         }
         // 服务端自己的两个文件都是数组；空的也要写 []，不是空文件。
         val text = json.encodeToString(ListSerializer(ServerPlayer.serializer()), players.distinctBy { it.key })
-        val temp = File(target.parentFile ?: target.absoluteFile.parentFile, target.name + ".tmp")
-        temp.writeText(text, Charsets.UTF_8)
-        if (!temp.renameTo(target)) {
-            target.writeText(text, Charsets.UTF_8)
-            temp.delete()
+        when (val done = AtomicFiles.writeText(target, text)) {
+            is Outcome.Ok -> Unit
+            is Outcome.Failed -> throw IOException(done.reason.message, done.reason.cause)
+            Outcome.Cancelled -> throw CancellationException("写 " + target.name + " 时被取消")
         }
         return target
     }

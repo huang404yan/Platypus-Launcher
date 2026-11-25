@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.saves
 
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -273,9 +274,11 @@ object Saves {
                     onProgress(written, files.size)
                 }
             }
-            if (!temp.renameTo(target)) {
-                temp.copyTo(target, overwrite = true)
-                temp.delete()
+            // 整个文件一次换上：目标存在也照成功，失败时原来那份备份不动。
+            when (val promoted = AtomicFiles.replace(temp, target)) {
+                is Outcome.Ok -> Unit
+                is Outcome.Failed -> throw java.io.IOException(promoted.reason.message, promoted.reason.cause)
+                Outcome.Cancelled -> return Outcome.Cancelled
             }
         } catch (e: java.io.IOException) {
             return Outcome.Failed(

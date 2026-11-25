@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.component
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.mods.ModIcons
+import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import java.io.File
 import java.util.zip.ZipFile
 
@@ -84,17 +86,15 @@ object ComponentIcons {
         return "comp-" + safeName + "-" + file.length() + "-" + file.lastModified()
     }
 
-    /** 先写 .part 再改名：中途被杀掉不会留下半张图片让下次当成缓存命中。 */
-    private fun writeAtomically(target: File, bytes: ByteArray): File? = runCatching {
-        val dir = target.parentFile
-        if (dir != null && !dir.isDirectory) dir.mkdirs()
-        val temp = File(target.absolutePath + ".part")
-        temp.writeBytes(bytes)
-        if (target.exists()) target.delete()
-        if (!temp.renameTo(target)) {
-            temp.copyTo(target, overwrite = true)
-            temp.delete()
+    /**
+     * 整个文件一次换上：中途被杀掉不会留下半张图片让下次当成缓存命中。
+     *
+     * 失败返 null 是**对的语义**（图标是「有更好、没有也行」），所以这里不把失败往上报。
+     */
+    private fun writeAtomically(target: File, bytes: ByteArray): File? =
+        when (AtomicFiles.write(target, bytes)) {
+            is Outcome.Ok -> target
+            is Outcome.Failed -> null
+            Outcome.Cancelled -> null
         }
-        target
-    }.getOrNull()
 }

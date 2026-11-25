@@ -1,10 +1,13 @@
 package io.github.huang404yan.platypus.core.modpack
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.mods.CurseForgeFingerprint
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
+import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -328,7 +331,7 @@ object ModpackExport {
         onProgress(ModpackExportProgress("写入压缩包", 0, packaged.size))
         val parent = target.absoluteFile.parentFile
         if (parent != null && !parent.isDirectory) parent.mkdirs()
-        val temp = File(parent ?: File("."), target.name + ".part")
+        val temp = File(parent ?: File("."), target.name + AtomicFiles.TEMP_SUFFIX)
         if (temp.exists()) temp.delete()
         val bytes = writeZip(temp, resolved, instance, hosted, packaged, curseFiles) { done ->
             onProgress(ModpackExportProgress("写入压缩包", done, packaged.size))
@@ -374,13 +377,23 @@ object ModpackExport {
         urls.filter { !it.contains("modrinth.com", ignoreCase = true) } +
             urls.filter { it.contains("modrinth.com", ignoreCase = true) }
 
+    /**
+     * 把写好的临时包换上目标位置。
+     *
+     * 早先这里是「先删目标，再改名」，删成功而改名失败时，**用户原来那个包也没了**。
+     * 现在交给 [AtomicFiles.replace]：目标存在也照成功，失败时原包不动。
+     */
     private fun replaceFile(temp: File, target: File) {
-        if (target.exists() && !target.delete()) {
-            throw ModpackExportException("目标文件正被占用，写不进去：" + target.absolutePath)
-        }
-        if (!temp.renameTo(target)) {
-            temp.copyTo(target, overwrite = true)
-            temp.delete()
+        when (val done = AtomicFiles.replace(temp, target)) {
+            is Outcome.Ok -> Unit
+            is Outcome.Failed -> {
+                runCatching { temp.delete() }
+                throw ModpackExportException(done.reason.message, done.reason.cause)
+            }
+            Outcome.Cancelled -> {
+                runCatching { temp.delete() }
+                throw CancellationException("导出时被取消")
+            }
         }
     }
 

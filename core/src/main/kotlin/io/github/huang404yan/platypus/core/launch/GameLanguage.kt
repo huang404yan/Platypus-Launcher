@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.launch
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import java.io.File
 import java.util.Locale
 
@@ -120,21 +122,10 @@ object GameOptions {
             .getOrDefault(emptyList())
         if (langIn(existing) == wanted) return false
         val updated = replaceLang(existing, wanted)
-        val dir = file.parentFile ?: return false
-        if (!dir.isDirectory && !dir.mkdirs()) return false
-        val temp = File(dir, "options.txt.platypus-tmp")
+        // 整个文件一次换上。早先这里是「先删目标再改名」：删成功而改名失败时，
+        // 用户的 options.txt 就没了 —— 键位、音量、视距全跟着没。
         val text = updated.joinToString("\n", postfix = "\n")
-        runCatching { temp.writeText(text) }.getOrElse { return false }
-        // 改名覆盖：File.renameTo 在 Windows 上目标已存在会失败，先删再改。
-        if (file.exists() && !file.delete()) {
-            temp.delete()
-            return false
-        }
-        if (!temp.renameTo(file)) {
-            temp.delete()
-            return false
-        }
-        return true
+        return AtomicFiles.writeText(file, text) is Outcome.Ok
     }
 
     /**

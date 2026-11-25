@@ -10,7 +10,6 @@ import io.github.huang404yan.platypus.core.contract.fs.PathStat
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
@@ -137,46 +136,15 @@ class JvmFileSystem : FileSystem {
         }
     }
 
+    /**
+     * 整个文件一次换上。七个细节全在 [AtomicFiles] 里，这里只是把它挪到 IO 线程上。
+     */
     override suspend fun writeAtomically(
         path: FsPath,
         bytes: ByteArray,
         keepPrevious: Boolean,
     ): Outcome<Unit> = withContext(Dispatchers.IO) {
-        val target = File(path.text)
-        val parent = target.absoluteFile.parentFile
-        var temp: File? = null
-        try {
-            if (parent != null && !parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
-                return@withContext failure(
-                    STAGE_WRITE,
-                    "建不出目录：" + parent.absolutePath,
-                    "看看这个路径能不能写，或者换一个位置。",
-                )
-            }
-            if (keepPrevious && target.isFile) {
-                Files.copy(
-                    target.toPath(),
-                    File(target.absolutePath + BACKUP_SUFFIX).toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
-            }
-            val scratch = File(parent ?: target.absoluteFile.parentFile, target.name + TEMP_SUFFIX)
-            temp = scratch
-            FileOutputStream(scratch).use { out ->
-                out.write(bytes)
-                out.flush()
-                out.fd.sync()
-            }
-            replaceWith(scratch, target)
-            Outcome.Ok(Unit)
-        } catch (e: IOException) {
-            failure(STAGE_WRITE, "写不进这个文件：" + target.absolutePath, HINT_WRITE, e)
-        } catch (e: SecurityException) {
-            failure(STAGE_WRITE, "没权限写这个文件：" + target.absolutePath, HINT_PERMISSION, e)
-        } finally {
-            val scratch = temp
-            if (scratch != null && scratch.exists()) runCatching { scratch.delete() }
-        }
+        AtomicFiles.write(File(path.text), bytes, keepPrevious)
     }
 
     override suspend fun makeDirs(dir: FsPath): Outcome<Unit> = withContext(Dispatchers.IO) {
@@ -346,23 +314,13 @@ class JvmFileSystem : FileSystem {
     private fun failure(stage: String, message: String, hint: String?, cause: Throwable? = null): Outcome<Nothing> =
         Outcome.Failed(FailureReason(stage = stage, message = message, cause = cause, hint = hint))
 
-    /** 同目录整体换上。Windows 上目标已存在也成功；网络盘不支持原子改名时退成普通移动。 */
-    private fun replaceWith(temp: File, target: File) {
-        val source = temp.toPath()
-        val dest = target.toPath()
-        try {
-            Files.move(source, dest, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } catch (e: AtomicMoveNotSupportedException) {
-            Files.move(source, dest, StandardCopyOption.REPLACE_EXISTING)
-        }
-    }
 
     companion object {
-        /** 临时文件后缀。`.tmp` 那套已废弃（docs/69 §四）。 */
-        const val TEMP_SUFFIX: String = ".part"
+        /** 临时文件后缀，与 [AtomicFiles.TEMP_SUFFIX] 是同一个。 */
+        const val TEMP_SUFFIX: String = AtomicFiles.TEMP_SUFFIX
 
-        /** 留旧版本时用的后缀。 */
-        const val BACKUP_SUFFIX: String = ".bak"
+        /** 留旧版本时用的后缀，与 [AtomicFiles.BACKUP_SUFFIX] 是同一个。 */
+        const val BACKUP_SUFFIX: String = AtomicFiles.BACKUP_SUFFIX
 
         const val BUFFER_BYTES: Int = 64 * 1024
 

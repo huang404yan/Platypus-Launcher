@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.settings
 
+import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -156,27 +157,11 @@ class JsonSettingsRepository(private val file: File) : SettingsRepository {
      *   （换配色、切模式）会连着写好几次同样的内容，每次都留一份等于给目录添乱。
      */
     private fun write(settings: LauncherSettings, keepPrevious: Boolean) {
-        val parent = file.parentFile
-        if (parent != null && !parent.isDirectory) parent.mkdirs()
         val text = json.encodeToString(LauncherSettings.serializer(), settings)
-        val temp = File(parent ?: file.absoluteFile.parentFile, file.name + ".tmp")
-        temp.writeText(text, Charsets.UTF_8)
-        if (keepPrevious) {
-            val previous = runCatching { file.readText(Charsets.UTF_8) }.getOrNull()
-            if (previous != null && previous != text) {
-                runCatching { File(file.absolutePath + BACKUP_SUFFIX).writeText(previous, Charsets.UTF_8) }
-            }
-        }
-        if (!temp.renameTo(file)) {
-            // Windows 上目标存在时 renameTo 会失败，退一步「覆盖写」，不比原子更差。
-            file.writeText(text, Charsets.UTF_8)
-            temp.delete()
-        }
+        AtomicFiles.writeText(file, text, keepPrevious = keepPrevious)
     }
 
     companion object {
-        private const val BACKUP_SUFFIX = ".bak"
-
         /** 默认位置：<gameRoot>/platypus/settings.json，与 instances.json 同级。 */
         fun defaultFile(gameRoot: File): File = File(File(gameRoot, "platypus"), "settings.json")
     }

@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import java.io.File
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -74,16 +75,8 @@ class JsonInstanceRepository(private val indexFile: File) : InstanceRepository {
     }
 
     private fun write(instances: List<Instance>) {
-        val parent = indexFile.parentFile
-        if (parent != null && !parent.isDirectory) parent.mkdirs()
         val text = json.encodeToString(ListSerializer(Instance.serializer()), instances)
-        val temp = File(parent ?: indexFile.absoluteFile.parentFile, indexFile.name + ".tmp")
-        temp.writeText(text, Charsets.UTF_8)
-        if (!temp.renameTo(indexFile)) {
-            // Windows 上目标存在时 renameTo 会失败，退一步「覆盖写」，不比原子更差。
-            indexFile.writeText(text, Charsets.UTF_8)
-            temp.delete()
-        }
+        AtomicFiles.writeText(indexFile, text)
     }
 
     companion object {
