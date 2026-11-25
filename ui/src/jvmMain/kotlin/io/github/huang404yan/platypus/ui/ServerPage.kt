@@ -36,6 +36,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.install.ServerInstallProgress
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.install.ServerInstaller
 import io.github.huang404yan.platypus.core.install.ServerInstaller.ServerInstallResult
 import io.github.huang404yan.platypus.core.install.ServerEntry
@@ -56,6 +59,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.Desktop
 import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.name
 
 /**
  * 服务端下载的三个阶段。
@@ -95,7 +99,7 @@ internal object ServerRunner {
     // 与一键安装、整合包导入那两份一字不差，并发上限也就各自写死了一遍。
     /** 同一时间只跑一个；正在跑时再点按钮说一句人话。 */
     fun start(
-        targetDir: File,
+        targetDir: FsPath,
         versionId: String,
         loader: ServerLoader,
         memoryMb: Int,
@@ -274,7 +278,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     LaunchedEffect(state.phase) {
         val finished = state.phase as? ServerPhase.Finished ?: return@LaunchedEffect
         val repo = backend?.servers ?: return@LaunchedEffect
-        val dir = finished.result.dir.absolutePath
+        val dir = finished.result.dir.text
         if (dir == registeredDir) return@LaunchedEffect
         val entry = serverEntryOf(finished.result, memoryMb = lastMemoryMb, javaPath = javaPath)
         val error = runCatching { withContext(Dispatchers.IO) { repo.save(entry) } }.exceptionOrNull()
@@ -324,7 +328,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         }
         lastMemoryMb = memory
         ServerRunner.start(
-            targetDir = File(dir),
+            targetDir = LocalFiles.parsePath(dir),
             versionId = id,
             loader = ServerLoader(kind = kind, loaderVersion = loaderVersion.trim().ifBlank { null }),
             memoryMb = memory,
@@ -347,7 +351,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         // 只有当正在跑的就是这个目录时才标「运行中」：跑着的可能是另一个服务端。
         val sameDir = console.dir.replace('\\', '/').equals(openConfig.replace('\\', '/'), ignoreCase = true)
         ServerConfigPanel(
-            dir = File(openConfig),
+            dir = LocalFiles.parsePath(openConfig),
             running = console.running && sameDir,
             onBack = { configDir = null },
             // 正在跑的不是这个目录时必须拒发：命令只能进一个控制台，发错了就是把
@@ -779,7 +783,7 @@ private fun ServerReadyCard(result: ServerInstallResult) {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "目录：" + result.dir.absolutePath,
+                "目录：" + result.dir.text,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -804,13 +808,13 @@ private fun ServerReadyCard(result: ServerInstallResult) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { notice = openDirectory(result.dir) }) { Text("打开目录") }
+                OutlinedButton(onClick = { notice = openDirectory(File(result.dir.text)) }) { Text("打开目录") }
                 OutlinedButton(
                     onClick = {
                         notice = runCatching {
-                            Desktop.getDesktop().open(result.startScript)
+                            Desktop.getDesktop().open(File(result.startScript.text))
                             "已打开 " + result.startScript.name
-                        }.getOrElse { "打不开，路径是：" + result.startScript.absolutePath }
+                        }.getOrElse { "打不开，路径是：" + result.startScript.text }
                     },
                 ) { Text("看开服脚本") }
             }

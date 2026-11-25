@@ -2,10 +2,15 @@ package io.github.huang404yan.platypus.core.download
 
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -14,10 +19,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -158,25 +162,55 @@ class HttpDownloader(
 
     /** 目标已存在且能通过校验：省掉这次下载。顺手把没用的半成品清掉。 */
     private fun isUpToDate(item: DownloadItem): Boolean {
-        val target = File(item.target)
-        if (!target.isFile) return false
+        val target = FsPath(item.target)
+        if (!LocalFiles.isFile(target)) return false
         val sha1 = item.sha1
         val ok = if (!sha1.isNullOrBlank()) {
             sha1Of(target).equals(sha1, ignoreCase = true)
         } else {
-            item.size >= 0 && target.length() == item.size
+            item.size >= 0 && LocalFiles.sizeOrZero(target) == item.size
         }
-        if (ok) File(target.path + PART_SUFFIX).takeIf { it.isFile }?.delete()
+        if (ok) removePart(partOf(target))
         return ok
     }
 
     private fun existingBytes(item: DownloadItem): Long {
-        val length = File(item.target).length()
+        val length = LocalFiles.sizeOrZero(FsPath(item.target))
         return if (length > 0) length else item.size.coerceAtLeast(0L)
     }
 
+    /**
+     * 打开写盘句柄，开不了就重试一次。
+     *
+     * 为什么要有重试：上层已经 ensureDirs 过一次，所以这里的失败不可能是「建不出目录」，
+     * 只可能是并发下的瞬时状态（十几条协程同时往同一个新目录里写盘时，Windows 偶发
+     * 「系统找不到指定的路径」—— 实测过一次）。这种失败重一次就好，没必要让用户看到
+     * 一条文件失败，更没必要让它带着「这条地址坏了」继续传播。
+     */
+    private fun openSink(part: FsPath, append: Boolean): FileOutputStream {
+        return try {
+            FileOutputStream(part.text, append)
+        } catch (e: IOException) {
+            part.parent?.let { LocalFiles.ensureDirs(it) }
+            try {
+                FileOutputStream(part.text, append)
+            } catch (second: IOException) {
+                throw IOException(part.text + " (" + second.message + ")", second)
+            }
+        }
+    }
+
+    /** 半成品就是目标名后面加 [PART_SUFFIX]；分段临时文件再往后接 `.<序号>`。 */
+    private fun partOf(target: FsPath, index: Int? = null): FsPath =
+        FsPath(target.text + PART_SUFFIX + (index?.let { "." + it } ?: ""))
+
+    /** 删掉半成品；删不掉不算错，下一次写会直接覆盖它。 */
+    private fun removePart(part: FsPath) {
+        if (LocalFiles.isFile(part)) LocalFiles.delete(part)
+    }
+
     /** 分段下载用到的一段：自己的临时文件 + 闭区间 [start, end]。 */
-    private data class Segment(val file: File, val start: Long, val end: Long)
+    private data class Segment(val file: FsPath, val start: Long, val end: Long)
 
     /** 单个条目的下载结果：reason 为 null 表示成功，resumedBytes 表示这次有多少字节是接着上次下的。 */
     private data class FetchOutcome(val reason: String?, val resumedBytes: Long = 0L) {
@@ -225,17 +259,15 @@ class HttpDownloader(
         onAlive: () -> Unit = {},
         onBytes: (Long) -> Unit,
     ): FetchOutcome {
-        val target = File(item.target)
-        target.parentFile?.let { parent ->
-            try {
-                // Files.createDirectories 是幂等的：并发下载时另一个线程刚把同名目录建好，
-                // 这里也照样返回成功。不能用 "!isDirectory && !mkdirs()" —— mkdirs 在目录
-                // 已存在时返回 false，会被误判成失败（t5 实测 assets/objects/6f 偶发失败）。
-                Files.createDirectories(parent.toPath())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                return FetchOutcome("无法创建目录：${parent.path}（${e.message ?: e.javaClass.simpleName}）")
+        val target = FsPath(item.target)
+        target.parent?.let { parent ->
+            // 并发下载时另一个协程刚把同名目录建好，这里也必须算成功：走 LocalFiles.ensureDirs
+            // （内部就是 Files.createDirectories，幂等）。不能用 makeDirs —— 它走的是
+            // File.mkdirs()，目录已存在时返回 false，会被误判成失败。
+            when (val made = LocalFiles.ensureDirs(parent)) {
+                is Outcome.Ok -> Unit
+                is Outcome.Failed -> return FetchOutcome(made.reason.message)
+                is Outcome.Cancelled -> throw CancellationException("建目录时被取消")
             }
         }
 
@@ -258,8 +290,8 @@ class HttpDownloader(
         // 只在「单文件下载」时启用（allowSegment），否则会和文件级并行叠加把服务端打限流。
         // 已经有半成品 .part 时也不分段 —— 接着老进度续传比重新拆段更省。
         if (allowSegment && item.size >= SEGMENT_THRESHOLD_BYTES) {
-            val part = File(target.path + PART_SUFFIX)
-            if (!part.isFile || part.length() <= 0L) {
+            val part = partOf(target)
+            if (!LocalFiles.isFile(part) || LocalFiles.sizeOrZero(part) <= 0L) {
                 for (candidate in candidates) {
                     onAddress(candidate)
                     val segmented = trySegments(candidate, item, target, ::received)
@@ -294,17 +326,17 @@ class HttpDownloader(
     private suspend fun attemptOnce(
         url: String,
         item: DownloadItem,
-        target: File,
+        target: FsPath,
         onBytes: (Long) -> Unit,
     ): FetchOutcome {
-        val part = File(target.path + PART_SUFFIX)
+        val part = partOf(target)
 
         // 上一轮留下的 .part：能续就续，坏了就清。
-        var base = if (part.isFile) part.length() else 0L
+        var base = if (LocalFiles.isFile(part)) LocalFiles.sizeOrZero(part) else 0L
         if (base > 0 && item.size >= 0) {
             if (base > item.size) {
                 // 比目标还大，只能是坏的重下
-                part.delete()
+                removePart(part)
                 base = 0
             } else if (base == item.size) {
                 // 其实已经下完了，只是没来得及转正
@@ -312,7 +344,7 @@ class HttpDownloader(
                     onBytes(item.size)
                     return FetchOutcome(promote(part, target), resumedBytes = item.size)
                 }
-                part.delete()
+                removePart(part)
                 base = 0
             }
         }
@@ -364,7 +396,7 @@ class HttpDownloader(
         val onStart: suspend (Int, Map<String, String>) -> Boolean = start@{ status, headers ->
             if (status !in 200..299) {
                 rejection = if (status == HTTP_RANGE_NOT_SATISFIABLE) {
-                    part.delete()
+                    removePart(part)
                     "服务器拒绝了断点（HTTP 416），已清掉半成品，将从零重下"
                 } else {
                     "HTTP " + status
@@ -380,14 +412,14 @@ class HttpDownloader(
                     ?.trim()
                     ?.toLongOrNull()
                 if (from != null && from != base) {
-                    part.delete()
+                    removePart(part)
                     rejection = "续传起点对不上（要 $base，服务器给 $from），已清掉半成品"
                     return@start false
                 }
                 // 续传要拿到整个文件的 sha1，得先把磁盘上已有的字节补喂进摘要
                 val fed = digestFile(part, digest)
                 if (fed != base) {
-                    part.delete()
+                    removePart(part)
                     rejection = "半成品读不全（期望 $base 字节，读到 $fed），已清掉"
                     return@start false
                 }
@@ -399,12 +431,16 @@ class HttpDownloader(
                 base = 0
             }
 
-            sink = FileOutputStream(part, append)
+            // 目录可能在这一刻还没被别的协程建好（十几个协程同时起步），开句柄前再幂等地建一次。
+            // 真的开不了就地重试一次：这里在 onStart 里，没法回传 Failed/Cancelled，
+            // 抛出去只会让这条地址被判失败、整个文件跟着红。
+            part.parent?.let { LocalFiles.ensureDirs(it) }
+            sink = openSink(part, append)
             true
         }
 
         val onChunk: suspend (ByteArray, Int) -> Boolean = { buffer, length ->
-            val open = sink ?: throw IOException("还没准备好写盘" + part.path)
+            val open = sink ?: throw IOException("还没准备好写盘" + part.text)
             open.write(buffer, 0, length)
             digest.update(buffer, 0, length)
             received += length
@@ -447,13 +483,13 @@ class HttpDownloader(
                         rollback(onBytes, charged, "下载中断：已收到 $total / ${item.size} 字节"),
                     )
                 }
-                part.delete()
+                removePart(part)
                 return FetchOutcome(rollback(onBytes, charged, "大小不符：期望 ${item.size}，实际 $total"))
             }
 
             val actualSha1 = digest.digest().joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
             if (!item.sha1.isNullOrBlank() && !actualSha1.equals(item.sha1, ignoreCase = true)) {
-                part.delete()
+                removePart(part)
                 return FetchOutcome(
                     rollback(onBytes, charged, "sha1 校验失败：期望 ${item.sha1}，实际 $actualSha1"),
                 )
@@ -483,7 +519,7 @@ class HttpDownloader(
     private suspend fun trySegments(
         url: String,
         item: DownloadItem,
-        target: File,
+        target: FsPath,
         onBytes: (Long) -> Unit,
     ): FetchOutcome? = coroutineScope {
         val probe = probeSegmented(url) ?: return@coroutineScope null
@@ -497,7 +533,7 @@ class HttpDownloader(
             val start = index.toLong() * chunk
             // 最后一段兜到底：total 除不尽时余数全给最后一段，否则会漏字节
             val end = if (index == count - 1) total - 1 else start + chunk - 1
-            Segment(File(target.path + PART_SUFFIX + "." + index), start, end)
+            Segment(partOf(target, index), start, end)
         }
 
         var charged = 0L
@@ -515,20 +551,20 @@ class HttpDownloader(
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             // 用户点了取消：清掉分段文件后原样往上抛，不能当成「这条地址不行」
-            segments.forEach { it.file.takeIf { f -> f.isFile }?.delete() }
+            segments.forEach { removePart(it.file) }
             throw e
         } catch (e: Exception) {
-            segments.forEach { it.file.takeIf { f -> f.isFile }?.delete() }
+            segments.forEach { removePart(it.file) }
             if (charged > 0) onBytes(-charged)
             // 分段炸了不等于这个文件下不了：退回单连接（.part 都没有，等于从头下）
             return@coroutineScope null
         }
 
-        val part = File(target.path + PART_SUFFIX)
+        val part = partOf(target)
         val merged = try {
-            FileOutputStream(part, false).use { output ->
+            FileOutputStream(part.text, false).use { output ->
                 for (segment in segments) {
-                    segment.file.inputStream().use { input -> input.copyTo(output, BUFFER_SIZE) }
+                    FileInputStream(segment.file.text).use { input -> input.copyTo(output, BUFFER_SIZE) }
                 }
                 output.fd.sync()
             }
@@ -536,20 +572,20 @@ class HttpDownloader(
         } catch (e: Exception) {
             false
         }
-        segments.forEach { it.file.takeIf { f -> f.isFile }?.delete() }
+        segments.forEach { removePart(it.file) }
         if (!merged) {
-            part.takeIf { it.isFile }?.delete()
+            removePart(part)
             if (charged > 0) onBytes(-charged)
             return@coroutineScope null
         }
 
-        if (item.size >= 0 && part.length() != item.size) {
-            part.delete()
+        if (item.size >= 0 && LocalFiles.sizeOrZero(part) != item.size) {
+            removePart(part)
             if (charged > 0) onBytes(-charged)
             return@coroutineScope null
         }
         if (!item.sha1.isNullOrBlank() && !sha1Of(part).equals(item.sha1, ignoreCase = true)) {
-            part.delete()
+            removePart(part)
             if (charged > 0) onBytes(-charged)
             return@coroutineScope null
         }
@@ -621,11 +657,11 @@ class HttpDownloader(
                     if (status != HTTP_PARTIAL) {
                         throw IOException("分段请求没有拿到 206（HTTP " + status + "）")
                     }
-                    output = FileOutputStream(segment.file, false)
+                    output = FileOutputStream(segment.file.text, false)
                     true
                 },
                 onChunk = { buffer, length ->
-                    val open = output ?: throw IOException("分段还没准备好写盘：" + segment.file.path)
+                    val open = output ?: throw IOException("分段还没准备好写盘：" + segment.file.text)
                     open.write(buffer, 0, length)
                     got += length
                     onBytes(length.toLong())
@@ -659,15 +695,15 @@ class HttpDownloader(
      * 失败时 `.part` **原样留着**（[AtomicFiles.replace] 不动它），下一次续传还从它接着写。
      * 早先这里是「先删目标再改名」：删成功而改名失败时，用户原来那个文件就没了。
      */
-    private fun promote(part: File, target: File): String? =
-        when (val done = AtomicFiles.replace(part, target)) {
+    private fun promote(part: FsPath, target: FsPath): String? =
+        when (val done = AtomicFiles.replace(part.toFile(), target.toFile())) {
             is Outcome.Ok -> null
             is Outcome.Failed -> AtomicFiles.oneLine(done.reason)
             Outcome.Cancelled -> "写入目标文件时被取消"
         }
 
-    private fun partMatches(part: File, item: DownloadItem): Boolean {
-        if (item.size >= 0 && part.length() != item.size) return false
+    private fun partMatches(part: FsPath, item: DownloadItem): Boolean {
+        if (item.size >= 0 && LocalFiles.sizeOrZero(part) != item.size) return false
         return item.sha1.isNullOrBlank() || sha1Of(part).equals(item.sha1, ignoreCase = true)
     }
 
@@ -678,9 +714,9 @@ class HttpDownloader(
     }
 
     /** 把文件内容喂进 [digest]，返回读到的字节数。 */
-    private fun digestFile(file: File, digest: MessageDigest): Long {
+    private fun digestFile(file: FsPath, digest: MessageDigest): Long {
         var total = 0L
-        file.inputStream().use { input ->
+        FileInputStream(file.text).use { input ->
             val buffer = ByteArray(BUFFER_SIZE)
             while (true) {
                 val read = input.read(buffer)
@@ -692,7 +728,7 @@ class HttpDownloader(
         return total
     }
 
-    private fun sha1Of(file: File): String {
+    private fun sha1Of(file: FsPath): String {
         val digest = MessageDigest.getInstance("SHA-1")
         digestFile(file, digest)
         return digest.digest().joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }

@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
 import java.util.Locale
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 进程级的一键安装 / 整合包导入任务。
@@ -327,11 +328,11 @@ internal object ModpackRunner {
     private var prepareJob: TaskJob? = null
 
     /** 只读解析一个本地压缩包，不做任何写盘。 */
-    fun inspect(file: File) {
+    fun inspect(file: FsPath) {
         inspectJob?.cancel()
         _state.update {
             it.copy(
-                archivePath = file.absolutePath,
+                archivePath = file.text,
                 preview = null,
                 previewError = null,
                 loadingPreview = true,
@@ -357,7 +358,7 @@ internal object ModpackRunner {
 
     /** 开始导入；同一时间只跑一个。 */
     fun startImport(
-        archive: File,
+        archive: FsPath,
         gameDir: FsPath,
         memoryMb: Int,
         allowOverwrite: Boolean,
@@ -461,13 +462,13 @@ internal object ModpackRunner {
                 val parsed = ModpackImporter.inspect(local)
                 _state.update {
                     it.copy(
-                        archivePath = local.absolutePath,
+                        archivePath = local.text,
                         preview = parsed,
                         previewError = null,
                         phase = ImportPhase.Idle,
                         message = "",
                         remoteNotice = "已下载《" + parsed.manifest.name + "》" + picked.versionNumber +
-                            "（" + formatBytes(local.length()) + "），下面确认后开始导入。",
+                            "（" + formatBytes(LocalFiles.sizeOrZero(local)) + "），下面确认后开始导入。",
                     )
                 }
             } catch (e: CancellationException) {

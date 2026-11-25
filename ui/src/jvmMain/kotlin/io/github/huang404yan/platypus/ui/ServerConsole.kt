@@ -29,11 +29,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.process.RunningProcess
 import io.github.huang404yan.platypus.core.install.ServerInstaller
 import io.github.huang404yan.platypus.core.install.ServerPorts
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import io.github.huang404yan.platypus.core.server.RconClient
 import io.github.huang404yan.platypus.core.server.ServerProperties
@@ -46,8 +49,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import kotlinx.coroutines.delay
+import io.github.huang404yan.platypus.core.contract.fs.name
 
 /**
  * 一个正在跑（或刚跑过）的服务端。
@@ -150,20 +153,23 @@ internal object ServerRuntime {
     private var pinned: String = ""
 
     /** 目录里能开服的那个脚本。Windows 优先 .bat，其它平台 .sh。 */
-    fun scriptOf(dir: File): File? {
+    /** 读一个小文本文件，读不出来当空串。只在同意 EULA 那一处用。 */
+    private fun textOf(file: FsPath): String = (LocalFiles.readText(file) as? Outcome.Ok)?.value.orEmpty()
+
+    fun scriptOf(dir: FsPath): FsPath? {
         val names = if (isWindows()) {
             listOf("start.bat", "run.bat", "start.sh", "run.sh")
         } else {
             listOf("start.sh", "run.sh", "start.bat", "run.bat")
         }
-        return names.map { File(dir, it) }.firstOrNull { it.isFile }
+        return names.map { dir.child(it) }.firstOrNull { LocalFiles.isFile(it) }
     }
 
     fun start(dirText: String) {
         val current = _state.value
         if (current.running || current.starting) return
-        val dir = File(dirText.trim())
-        if (!dir.isDirectory) {
+        val dir = LocalFiles.parsePath(dirText.trim())
+        if (!LocalFiles.isDirectory(dir)) {
             notice("目录不存在：" + dirText)
             return
         }
@@ -173,8 +179,8 @@ internal object ServerRuntime {
         }
         // EULA 没同意时服务端会直接退出并打一行英文，用户看到的就是「闪一下没了」。
         // 在这里先挡住，说清怎么处理，比让他读那行英文强。
-        val eula = File(dir, "eula.txt")
-        val agreed = runCatching { eula.isFile && ServerInstaller.eulaAgreed(eula.readText(Charsets.UTF_8)) }
+        val eula = dir.child("eula.txt")
+        val agreed = runCatching { LocalFiles.isFile(eula) && ServerInstaller.eulaAgreed(textOf(eula)) }
             .getOrDefault(false)
         if (!agreed) {
             notice("还没同意 EULA：目录里没有 eula=true。点上面的「安装」会自动写；手动开服要先看过 https://aka.ms/MinecraftEULA 再改 eula.txt。")
@@ -184,7 +190,7 @@ internal object ServerRuntime {
         pinned = ""
         _state.value = ServerConsoleState(
             starting = true,
-            dir = dir.absolutePath,
+            dir = dir.text,
             lines = listOf("[启动] " + script.name),
         )
         // 端口预检放后台：查占用者要跑一遍 netstat，最长等 1.5 秒，压在界面线程上会卡一下。
@@ -198,7 +204,7 @@ internal object ServerRuntime {
      * 端口被占时不放行，让服务端自己去撞：那样界面上只会看到日志刷两行、状态变回
      * 「已停止」，真正的原因（那句 FAILED TO BIND TO PORT）夹在一屏英文中间，很容易漏掉。
      */
-    private suspend fun startProcess(dir: File, script: File) {
+    private suspend fun startProcess(dir: FsPath, script: FsPath) {
         val port = ServerPorts.portOf(dir)
         if (!ServerPorts.isFree(port)) {
             _state.update { it.copy(starting = false, notice = ServerPorts.occupiedHint(dir, port)) }
@@ -211,7 +217,7 @@ internal object ServerRuntime {
         }
         // 走统一的进程接口起：合并 stderr、按行读输出、取消时连子孙一起杀，都是那一层的事。
         // 这里只关心「起没起来」和「起来了之后怎么记账」。
-        val handle = when (val started = host.start(ProcessRequest(command = command, workingDir = dir.absolutePath))) {
+        val handle = when (val started = host.start(ProcessRequest(command = command, workingDir = dir.text))) {
             is Outcome.Ok -> started.value
             is Outcome.Failed -> {
                 val reason = started.reason
@@ -245,7 +251,7 @@ internal object ServerRuntime {
      * 拿不到不算失败：绝大多数服没开 RCON（原版默认是关的），那就老老实实走标准输入，
      * 界面上把通道写清楚，用户至少知道「为什么我这台机器能发命令、那台不行」。
      */
-    private suspend fun attachRcon(dir: File) {
+    private suspend fun attachRcon(dir: FsPath) {
         val settings = runCatching { RconClient.settingsOf(dir) }.getOrNull() ?: return
         if (!settings.usable) {
             _state.update { it.copy(channel = STDIN_CHANNEL) }
@@ -393,8 +399,10 @@ internal object ServerRuntime {
         if (pinned.isEmpty() && ServerPorts.looksLikeBindFailure(clean)) {
             // 预检能挡住绝大部分端口冲突，但挡不住「预检读到的那份 server.properties 和
             // 服务端实际读的不是同一份」：用户刚手改过、或者从别的工作目录起。这时只能事后认领。
-            val dir = _state.value.dir.takeIf { it.isNotBlank() }?.let(::File)
-            if (dir != null && dir.isDirectory) {
+            val dir = _state.value.dir
+                .takeIf { it.isNotBlank() }
+                ?.let { LocalFiles.parsePath(it) }
+            if (dir != null && LocalFiles.isDirectory(dir)) {
                 pinned = ServerPorts.bindFailureHint(dir, ServerPorts.portOf(dir))
             }
         }

@@ -4,7 +4,6 @@ import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.download.DownloadPreference
-import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,12 +14,14 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
-import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 
 /**
  * authlib-injector 的一次发布（官方 latest.json 的内容）。
@@ -71,10 +72,10 @@ object AuthlibInjector {
     }
 
     /** jar 落在哪：<gameRoot>/platypus/authlib-injector/authlib-injector.jar。 */
-    fun jarOf(gameRoot: File): File = File(File(File(gameRoot, "platypus"), "authlib-injector"), JAR_NAME)
+    fun jarOf(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child("authlib-injector").child(JAR_NAME)
 
     /** 已经下好了吗（只判文件在不在，校验交给 [verify]）。 */
-    fun isInstalled(jar: File): Boolean = jar.isFile && jar.length() > 0
+    fun isInstalled(jar: FsPath): Boolean = LocalFiles.isFile(jar) && LocalFiles.sizeOrZero(jar) > 0
 
     /** 解析 latest.json。 */
     fun parseBuild(text: String): AuthlibInjectorBuild {
@@ -122,7 +123,7 @@ object AuthlibInjector {
      * 校验失败会删掉重下一次 —— 半截文件留在盘上，每次启动都会失败，而用户看到的
      * 只是「游戏起不来」，查不出是这个 jar 坏了。
      */
-    suspend fun ensure(jar: File, onProgress: (String) -> Unit = {}): File = withContext(Dispatchers.IO) {
+    suspend fun ensure(jar: FsPath, onProgress: (String) -> Unit = {}): FsPath = withContext(Dispatchers.IO) {
         if (isInstalled(jar) && verify(jar, "")) {
             onProgress("authlib-injector 已经在了")
             return@withContext jar
@@ -137,18 +138,18 @@ object AuthlibInjector {
         onProgress(
             "正在下载 authlib-injector" + (if (build.version.isBlank()) "" else " " + build.version),
         )
-        if (jar.exists() && !jar.delete()) {
-            throw IOException("旧的 authlib-injector 删不掉（可能还被别的进程占着）：" + jar.absolutePath)
+        if (LocalFiles.isFile(jar) && LocalFiles.delete(jar) !is Outcome.Ok) {
+            throw IOException("旧的 authlib-injector 删不掉（可能还被别的进程占着）：" + jar.text)
         }
-        val parent = jar.parentFile
-        if (parent != null && !parent.isDirectory && !parent.mkdirs()) {
-            throw IOException("建不了目录：" + parent.absolutePath)
+        val parent = jar.parent
+        if (parent != null && LocalFiles.makeDirs(parent) !is Outcome.Ok) {
+            throw IOException("建不了目录：" + parent.text)
         }
         val report = HttpDownloader(parallelism = 1).download(
             listOf(
                 DownloadItem(
                     url = build.downloadUrl,
-                    target = jar.absolutePath,
+                    target = jar.text,
                     mirrors = listOf(mirrorOf(build.downloadUrl)),
                 ),
             ),
@@ -164,7 +165,7 @@ object AuthlibInjector {
             )
         }
         if (!verify(jar, expected)) {
-            jar.delete()
+            LocalFiles.delete(jar)
             throw YggdrasilException(
                 "authlib-injector 下载完了但校验不对（可能是网络中间层改了内容），已删掉重试一次。",
             )
@@ -174,8 +175,8 @@ object AuthlibInjector {
     }
 
     /** 校验 jar。期望值为空时只判「不是空文件」。 */
-    fun verify(jar: File, expectedSha256: String): Boolean {
-        if (!jar.isFile || jar.length() <= 0) return false
+    fun verify(jar: FsPath, expectedSha256: String): Boolean {
+        if (!LocalFiles.isFile(jar) || LocalFiles.sizeOrZero(jar) <= 0) return false
         if (expectedSha256.isBlank()) return true
         val actual = runCatching { sha256Of(jar) }.getOrNull() ?: return false
         return actual.equals(expectedSha256, ignoreCase = true)
@@ -195,11 +196,11 @@ object AuthlibInjector {
      * 路径里带空格要加引号：Windows 上「我的 游戏」这种目录很常见，不加引号 java 会把
      * 空格后面的部分当成另一个参数。
      */
-    fun jvmArgs(jar: File, apiRoot: String, metadata: YggdrasilMetadata? = null): List<String> {
+    fun jvmArgs(jar: FsPath, apiRoot: String, metadata: YggdrasilMetadata? = null): List<String> {
         val root = apiRoot.trim().trimEnd('/')
         if (root.isEmpty()) return emptyList()
         val args = mutableListOf<String>()
-        val jarPath = jar.absolutePath
+        val jarPath = jar.text
         args += if (jarPath.contains(' ')) {
             "-javaagent:\"" + jarPath + "\"=" + root
         } else {
@@ -239,18 +240,8 @@ object AuthlibInjector {
         }
     }
 
-    private fun sha256Of(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        return ModUpdateChecker.hex(digest.digest())
-    }
+    private fun sha256Of(file: FsPath): String =
+        (LocalFiles.digest(file, "SHA-256") as? Outcome.Ok)?.value ?: ""
 
     private fun JsonObject.str(key: String): String? =
         runCatching { this[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } }.getOrNull()

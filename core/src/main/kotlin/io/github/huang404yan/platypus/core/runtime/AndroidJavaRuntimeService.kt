@@ -1,9 +1,13 @@
 package io.github.huang404yan.platypus.core.runtime
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * 安卓端的 [JavaRuntimeService] 实现。
@@ -31,7 +35,7 @@ import java.io.File
  */
 class AndroidJavaRuntimeService(
     /** 应用私有目录下的 java 根，通常是 `filesDir/java`。 */
-    private val javaRoot: File,
+    private val javaRoot: FsPath,
     /** 设备主 ABI，来自 `Build.SUPPORTED_ABIS`；null 表示这台机器没有对应的 JRE 包。 */
     private val abi: String?,
     private val installer: AndroidJreInstaller = DefaultAndroidJreInstaller,
@@ -71,7 +75,7 @@ class AndroidJavaRuntimeService(
         val device = abi ?: return@withContext emptyList()
         AndroidJavaCatalog.packages(device) { major ->
             val home = homeOf(device, major)
-            if (canLaunch(home)) home.absolutePath else null
+            if (canLaunch(home)) home.text else null
         }.map { offer ->
             JavaRuntimeOffer(
                 component = componentOf(offer.majorVersion, offer.abi),
@@ -118,13 +122,13 @@ class AndroidJavaRuntimeService(
         }
         onProgress(1f)
         return runtimeOf(home) ?: throw JavaRuntimeUnavailableException(
-            "下完了但 " + home.absolutePath + " 里认不出版本号（release 文件缺失或读不动）。",
+            "下完了但 " + home.text + " 里认不出版本号（release 文件缺失或读不动）。",
         )
     }
 
     /** 盘上所有通过 [canLaunch] 的 JRE。 */
     fun installedRuntimes(): List<JavaRuntime> {
-        val dirs = javaRoot.listFiles()?.filter { it.isDirectory } ?: return emptyList()
+        val dirs = LocalFiles.childrenOrEmpty(javaRoot).filter { LocalFiles.isDirectory(it) }
         return dirs.mapNotNull { runtimeOf(it) }
             .distinctBy { it.path }
             .sortedBy { it.majorVersion }
@@ -136,13 +140,13 @@ class AndroidJavaRuntimeService(
      * 主版本优先读 `release`；读不出来时退回目录名 `jre<N>-<abi>`，
      * 因为 [AndroidJavaInstaller.homeOf] 就是那么起的名字。
      */
-    fun runtimeOf(home: File): JavaRuntime? {
+    fun runtimeOf(home: FsPath): JavaRuntime? {
         if (!canLaunch(home)) return null
         val release = JavaReleaseFile.read(home)
         val major = JavaReleaseFile.majorOf(release) ?: majorFromDirName(home.name)
         if (major == null || major <= 0) return null
         return JavaRuntime(
-            path = home.absolutePath,
+            path = home.text,
             majorVersion = major,
             vendor = JavaReleaseFile.vendorOf(release),
             arch = JavaReleaseFile.archOf(release),
@@ -151,8 +155,8 @@ class AndroidJavaRuntimeService(
         )
     }
 
-    private fun homeOf(device: String, major: Int): File =
-        File(javaRoot, "jre" + major + "-" + device)
+    private fun homeOf(device: String, major: Int): FsPath =
+        javaRoot.child("jre" + major + "-" + device)
 
     companion object {
 
@@ -182,18 +186,20 @@ class AndroidJavaRuntimeService(
          * （真正的虚拟机）。前两样是 [AndroidJavaInstaller.isInstalled] 的口径，
          * 第三样是这里多查的，理由见类注释。
          */
-        fun canLaunch(javaHome: File): Boolean {
+        fun canLaunch(javaHome: FsPath): Boolean {
             if (!AndroidJavaInstaller.isInstalled(javaHome)) return false
             return hasLibJvm(javaHome)
         }
 
         /** `libjvm.so` 在 lib/ 下某一层，Linux 构建通常在 `lib/server/`。 */
-        fun hasLibJvm(javaHome: File): Boolean {
-            val lib = File(javaHome, "lib")
-            if (!lib.isDirectory) return false
-            if (File(lib, "libjvm.so").isFile) return true
+        fun hasLibJvm(javaHome: FsPath): Boolean {
+            val lib = javaHome.child("lib")
+            if (!LocalFiles.isDirectory(lib)) return false
+            if (LocalFiles.isFile(lib.child("libjvm.so"))) return true
+            // 再往下找三层：Linux 构建通常在 lib/server/，个别发行版还会再套一层架构名。
+            // 这一步仍是 java.io 的目录遍历：读不动的子目录直接跳过，不抛。
             return runCatching {
-                lib.walkTopDown().maxDepth(3).any { it.isFile && it.name == "libjvm.so" }
+                lib.toFile().walkTopDown().maxDepth(3).any { it.isFile && it.name == "libjvm.so" }
             }.getOrDefault(false)
         }
 
@@ -216,17 +222,17 @@ class AndroidJavaRuntimeService(
  */
 fun interface AndroidJreInstaller {
     suspend fun install(
-        targetRoot: File,
+        targetRoot: FsPath,
         offer: AndroidJavaPackage,
         onProgress: (AndroidJavaProgress) -> Unit,
-    ): File
+    ): FsPath
 }
 
 /** 生产实现：交给 [AndroidJavaInstaller]。 */
 object DefaultAndroidJreInstaller : AndroidJreInstaller {
     override suspend fun install(
-        targetRoot: File,
+        targetRoot: FsPath,
         offer: AndroidJavaPackage,
         onProgress: (AndroidJavaProgress) -> Unit,
-    ): File = AndroidJavaInstaller.install(targetRoot, offer, onProgress)
+    ): FsPath = AndroidJavaInstaller.install(targetRoot, offer, onProgress)
 }

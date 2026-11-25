@@ -1,16 +1,20 @@
 package io.github.huang404yan.platypus.core.lan
 
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.URLEncoder
@@ -36,7 +40,7 @@ import kotlin.io.path.deleteIfExists
  * 但底下还有文件读与进程启动，调用方仍然应该在 IO 上下文里调，别放在界面线程上。
  */
 class TerracottaClient(
-    private val dir: File,
+    private val dir: FsPath,
     private val timeoutMillis: Int = DEFAULT_TIMEOUT_MS,
     private val startTimeoutMillis: Long = DEFAULT_START_TIMEOUT_MS,
     private val http: Http = JvmHttp(),
@@ -46,11 +50,11 @@ class TerracottaClient(
      * 守护进程把端口写进哪个锁文件。真实环境永远是 [lockFileOf] 算出来的那个；
      * 可以换是为了单测：找端口、读状态、复位、关闭这一串全都不必起真进程。
      */
-    private val lockFile: File = lockFileOf(),
+    private val lockFile: FsPath = lockFileOf(),
 ) {
 
     /** exe 的路径；没装返回 null。 */
-    val exe: File? get() = Terracotta.exeOf(dir)
+    val exe: FsPath? get() = Terracotta.exeOf(dir)
 
     /** 装没装。 */
     val installed: Boolean get() = exe != null
@@ -100,11 +104,11 @@ class TerracottaClient(
             val started = processHost.start(
                 ProcessRequest(
                     command = listOf(
-                        executable.absolutePath,
+                        executable.text,
                         "--hmcl",
                         portFile.toAbsolutePath().toString(),
                     ),
-                    workingDir = (executable.parentFile ?: dir).absolutePath,
+                    workingDir = (executable.parent ?: dir).text,
                     discardOutput = true,
                 ),
             )
@@ -239,7 +243,7 @@ class TerracottaClient(
      */
     fun startFailureText(): String {
         if (exe == null) return notInstalledText()
-        return "陶瓦装了，但守护进程没起来（文件在：" + dir.absolutePath + "）。" +
+        return "陶瓦装了，但守护进程没起来（文件在：" + dir.text + "）。" +
             "先等几秒再点一次；反复失败就把它删掉，再点「安装 / 更新陶瓦」重下一份。"
     }
 
@@ -261,9 +265,9 @@ class TerracottaClient(
      */
     private fun lockFilePort(): Int {
         val file = lockFile
-        if (!file.isFile) return -1
+        if (!LocalFiles.isFile(file)) return -1
         return try {
-            RandomAccessFile(file, "r").use { handle ->
+            RandomAccessFile(file.toFile(), "r").use { handle ->
                 val first = handle.read()
                 val second = handle.read()
                 if (first < 0 || second < 0) -1 else (first shl 8) or second
@@ -368,7 +372,7 @@ class TerracottaClient(
          * 这是陶瓦自己的约定，不是我们定的：文件在那里，别的启动器（HMCL）也能看见，
          * 所以同时开着两个启动器时会复用同一个守护进程，而不是各起一个抢端口。
          */
-        fun lockFileOf(): File =
-            File(File(System.getProperty("java.io.tmpdir") ?: ".", "terracotta"), "terracotta.lock")
+        fun lockFileOf(): FsPath =
+            FsPath((System.getProperty("java.io.tmpdir") ?: ".").replace('\\', '/').trimEnd('/') + "/terracotta/terracotta.lock")
     }
 }

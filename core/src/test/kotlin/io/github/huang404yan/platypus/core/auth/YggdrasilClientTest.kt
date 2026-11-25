@@ -1,6 +1,5 @@
 package io.github.huang404yan.platypus.core.auth
 
-import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -9,7 +8,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 
 /**
@@ -20,11 +21,11 @@ import io.github.huang404yan.platypus.core.platform.fs.toFsPath
  */
 class YggdrasilClientTest {
 
-    private val root: File = Files.createTempDirectory("platypus-ygg-test").toFile()
+    private val root: FsPath = Files.createTempDirectory("platypus-ygg-test").toFile().toFsPath()
 
     @AfterTest
     fun tearDown() {
-        runCatching { root.deleteRecursively() }
+        runCatching { LocalFiles.deleteTree(root) }
     }
 
     @Test
@@ -166,7 +167,7 @@ class YggdrasilClientTest {
 
     @Test
     fun `authlib-injector 的启动参数三件套齐全`() {
-        val jar = File(root, "authlib-injector.jar")
+        val jar = root.child("authlib-injector.jar")
         val meta = YggdrasilClient.parseMetadata("https://a.com/api/yggdrasil", "{\"meta\":{\"serverName\":\"X\"}}")
         val args = AuthlibInjector.jvmArgs(jar, "https://a.com/api/yggdrasil/", meta)
         assertEquals(3, args.size, args.toString())
@@ -179,7 +180,7 @@ class YggdrasilClientTest {
 
     @Test
     fun `路径里有空格时 javaagent 那一项加引号`() {
-        val jar = File(File(root, "my games"), "authlib-injector.jar")
+        val jar = root.child("my games").child("authlib-injector.jar")
         val args = AuthlibInjector.jvmArgs(jar, "https://a.com", null)
         assertTrue(args[0].contains("\""), args[0])
         // 没有元数据就不该出现 prefetched 那一项
@@ -198,16 +199,16 @@ class YggdrasilClientTest {
         assertEquals("9c7f4343e6c82034958ffb48c14a2cb0c85928be7283103ce17da00c6d5a7b10", build.sha256)
         // jar 落在一个固定的位置，换版本不改路径
         assertEquals(
-            File(File(File(root, "platypus"), "authlib-injector"), "authlib-injector.jar").absolutePath,
-            AuthlibInjector.jarOf(root).absolutePath,
+            root.child("platypus").child("authlib-injector").child("authlib-injector.jar").text,
+            AuthlibInjector.jarOf(root).text,
         )
     }
 
     @Test
     fun `校验失败或文件不存在时不算装好`() {
-        val jar = File(root, "authlib-injector.jar")
+        val jar = root.child("authlib-injector.jar")
         assertFalse(AuthlibInjector.isInstalled(jar))
-        jar.writeText("not a jar", Charsets.UTF_8)
+        LocalFiles.writeText(jar, "not a jar")
         assertTrue(AuthlibInjector.isInstalled(jar))
         // 空期望值只判非空文件
         assertTrue(AuthlibInjector.verify(jar, ""))
@@ -241,7 +242,7 @@ class YggdrasilClientTest {
 
     @Test
     fun `按 key 删除只删那一条`() {
-        val file = File(root, "accounts.json").toFsPath()
+        val file = root.child("accounts.json")
         val repository = JsonAccountRepository(file)
         kotlinx.coroutines.runBlocking {
             repository.save(
@@ -273,7 +274,7 @@ class YggdrasilClientTest {
 
     @Test
     fun `往账号表里存两种登录方式后读回来还是两种`() {
-        val file = File(root, "roundtrip.json").toFsPath()
+        val file = root.child("roundtrip.json")
         val repository = JsonAccountRepository(file)
         kotlinx.coroutines.runBlocking {
             repository.save(

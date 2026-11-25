@@ -3,7 +3,6 @@ package io.github.huang404yan.platypus.core.auth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import java.io.File
 
 /**
  * 外置登录的 [AccountAuth] 实现。
@@ -23,13 +22,13 @@ class YggdrasilAccountAuth(
      *
      * 默认实现走 [AuthlibInjector.ensure]（先官方源、失败退 BMCLAPI）。
      */
-    private val ensureJar: suspend (File, (String) -> Unit) -> File = { jar, onProgress ->
+    private val ensureJar: suspend (FsPath, (String) -> Unit) -> FsPath = { jar, onProgress ->
         AuthlibInjector.ensure(jar, onProgress)
     },
 ) : AccountAuth {
 
     /** jar 将来会被放在哪（界面上显示路径用，不保证已经存在）。 */
-    fun jarFile(): File = AuthlibInjector.jarOf(File(gameRoot.text))
+    fun jarFile(): FsPath = AuthlibInjector.jarOf(gameRoot)
 
     /**
      * 用账号密码登录一个外置服。
@@ -118,7 +117,7 @@ class YggdrasilAccountAuth(
         if (root.isEmpty()) {
             throw YggdrasilException("这条外置登录记录没有服务器地址，重新登录一次。")
         }
-        val jar = ensureJar(AuthlibInjector.jarOf(File(gameRoot.text)), onProgress)
+        val jar = ensureJar(AuthlibInjector.jarOf(gameRoot), onProgress)
         val metadata = runCatching { YggdrasilClient(root).metadata() }.getOrNull()
         val args = AuthlibInjector.jvmArgs(jar, root, metadata)
         if (args.isEmpty()) {

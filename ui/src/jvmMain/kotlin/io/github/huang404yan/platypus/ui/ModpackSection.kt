@@ -56,6 +56,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.parent
 
 /** 整合包从哪来：本地已有的压缩包，还是当场从 Modrinth 下一个。 */
 private enum class ModpackSource { LOCAL, REMOTE }
@@ -195,11 +197,11 @@ internal fun ModpackSection(
     val running = phase is ImportPhase.Running
     val busy = running || searching || preparingSlug.isNotBlank()
 
-    fun inspectArchive(file: File) {
+    fun inspectArchive(file: FsPath) {
         ModpackRunner.inspect(file)
     }
 
-    fun startImport(archive: File) {
+    fun startImport(archive: FsPath) {
         val dirText = gameDir.trim()
         if (dirText.isEmpty()) {
             ModpackRunner.hint("先在上面填一个目标目录，比如 D:/mc-test。")
@@ -309,7 +311,7 @@ internal fun ModpackSection(
                 ) {
                     OutlinedButton(
                         onClick = {
-                            val picked = pickArchive()
+                            val picked = pickArchive()?.toFsPath()
                             if (picked != null) inspectArchive(picked)
                         },
                         enabled = enabled && !busy && !loadingPreview,

@@ -13,8 +13,8 @@ import io.github.huang404yan.platypus.core.mods.CurseForgeFingerprint
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
@@ -378,7 +378,7 @@ object ModpackExport {
      * 现在交给 [AtomicFiles.replace]：目标存在也照成功，失败时原包不动。
      */
     private fun replaceFile(temp: FsPath, target: FsPath) {
-        when (val done = AtomicFiles.replace(File(temp.text), File(target.text))) {
+        when (val done = AtomicFiles.replace(temp.toFile(), target.toFile())) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> {
                 LocalFiles.delete(temp)

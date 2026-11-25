@@ -135,7 +135,7 @@ fun main(args: Array<String>) {
         JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(gameDir.toFsPath()))
 
     var lastStep: ModpackStep? = null
-    fun importOnce(archive: File, label: String): io.github.huang404yan.platypus.core.install.ModpackImportOutcome {
+    fun importOnce(archive: FsPath, label: String): io.github.huang404yan.platypus.core.install.ModpackImportOutcome {
         say("── IMPORT " + label + " " + archive.name)
         lastStep = null
         return try {
@@ -164,8 +164,8 @@ fun main(args: Array<String>) {
         }
     }
 
-    val first = importOnce(packA, "A")
-    val second = importOnce(packB, "B")
+    val first = importOnce(packA.toFsPath(), "A")
+    val second = importOnce(packB.toFsPath(), "B")
 
     var ok = true
     fun check(name: String, pass: Boolean, detail: String = "") {

@@ -1,10 +1,12 @@
 package io.github.huang404yan.platypus.core.runtime
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.download.DownloadItem
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.version.OsFamily
 import io.github.huang404yan.platypus.core.version.VersionJsonFormat
-import java.io.File
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -171,8 +173,8 @@ data class JavaRuntimePlan(
 }
 
 /** 运行时目录下 java 可执行文件的相对位置（Windows 是 bin/java.exe）。 */
-fun javaExecutableInRuntime(runtimeDir: File, platform: String = runtimePlatform()): File =
-    if (platform.startsWith("windows")) File(File(runtimeDir, "bin"), "java.exe") else File(File(runtimeDir, "bin"), "java")
+fun javaExecutableInRuntime(runtimeDir: FsPath, platform: String = runtimePlatform()): FsPath =
+    runtimeDir.child("bin").child(if (platform.startsWith("windows")) "java.exe" else "java")
 
 /**
  * 把某个组件的 manifest.json 转成下载规划。
@@ -184,7 +186,7 @@ fun javaExecutableInRuntime(runtimeDir: File, platform: String = runtimePlatform
 fun planRuntimeManifest(
     manifestText: String,
     component: String,
-    runtimeDir: File,
+    runtimeDir: FsPath,
     platform: String = runtimePlatform(),
 ): JavaRuntimePlan {
     val root = VersionJsonFormat.parseToJsonElement(manifestText) as? JsonObject
@@ -196,30 +198,31 @@ fun planRuntimeManifest(
     var executablePath: String? = null
     for ((relative, node) in filesNode) {
         val entry = node as? JsonObject ?: continue
-        val target = File(runtimeDir, relative.replace('/', File.separatorChar))
+        // 清单里的键本来就是 `/` 分隔（[FsPath] 统一用这个写法），不用再揉一遍分隔符。
+        val target = runtimeDir.child(relative)
         when (entry.stringAt("type")) {
-            "directory" -> directories += target.path
+            "directory" -> directories += target.text
             "file" -> {
                 val raw = (entry["downloads"] as? JsonObject)?.get("raw") as? JsonObject ?: continue
                 val url = raw.stringAt("url") ?: continue
                 items += DownloadItem(
                     url = url,
-                    target = target.path,
+                    target = target.text,
                     sha1 = raw.stringAt("sha1"),
                     size = raw.longAt("size") ?: -1L,
                 )
-                if (entry.booleanAt("executable") == true) executablePath = target.path
+                if (entry.booleanAt("executable") == true) executablePath = target.text
             }
         }
     }
-    val expected = javaExecutableInRuntime(runtimeDir, platform).path
+    val expected = javaExecutableInRuntime(runtimeDir, platform).text
     val javaPath = items.firstOrNull { it.target == expected }?.target
         ?: executablePath
         ?: expected
     return JavaRuntimePlan(
         component = component,
         platform = platform,
-        runtimeDir = runtimeDir.path,
+        runtimeDir = runtimeDir.text,
         javaExecutable = javaPath,
         directories = directories,
         files = items,
@@ -240,8 +243,8 @@ fun runtimePlanProblem(component: String, plan: JavaRuntimePlan): String? =
  * 所以「下完了」不等于「能启动」：文件不在就是清单结构变了或下载被截断。
  * 返回给人看的原因，null 表示没问题。
  */
-fun runtimeJavaProblem(executable: File): String? =
-    if (executable.isFile) null else "下完了，但没找到 java 可执行文件：${executable.path}"
+fun runtimeJavaProblem(executable: FsPath): String? =
+    if (LocalFiles.isFile(executable)) null else "下完了，但没找到 java 可执行文件：${executable.text}"
 
 private fun JsonObject.stringAt(key: String): String? =
     (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }

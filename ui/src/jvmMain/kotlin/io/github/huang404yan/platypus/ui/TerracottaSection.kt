@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.orThrowWithHint
 import io.github.huang404yan.platypus.core.lan.Terracotta
 import io.github.huang404yan.platypus.core.lan.TerracottaClient
@@ -37,12 +38,12 @@ import io.github.huang404yan.platypus.core.lan.TerracottaInstaller
 import io.github.huang404yan.platypus.core.lan.TerracottaReleases
 import io.github.huang404yan.platypus.core.lan.TerracottaState
 import io.github.huang404yan.platypus.core.lan.TerracottaStages
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * 联机页里的「陶瓦联机」卡：一键建房 / 加入，拿到房间码发给朋友。
@@ -71,7 +72,7 @@ internal fun TerracottaSection(gameRoot: String?, onNotice: (String) -> Unit = {
     // 目录跟着游戏根目录走：陶瓦是「这份游戏目录的附属物」，换个目录就该重新装一份。
     val root = remember(gameRoot) {
         val text = gameRoot?.trim()?.trim('"')?.takeIf { it.isNotBlank() }
-        if (text == null) null else File(text)
+        if (text == null) null else LocalFiles.parsePath(text)
     }
     val dir = remember(root) { root?.let { Terracotta.dirOf(it) } }
     val client = remember(dir) { dir?.let { TerracottaClient(it) } }
@@ -222,7 +223,7 @@ internal fun TerracottaSection(gameRoot: String?, onNotice: (String) -> Unit = {
                     ) { Text(if (busy.isNotBlank()) busy else "安装 / 更新陶瓦") }
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        "约 8 MB，下到 " + dir.absolutePath,
+                        "约 8 MB，下到 " + dir.text,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

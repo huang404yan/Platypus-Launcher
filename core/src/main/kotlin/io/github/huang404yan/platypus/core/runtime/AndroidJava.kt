@@ -1,12 +1,18 @@
 package io.github.huang404yan.platypus.core.runtime
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.HttpDownloader
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.tukaani.xz.XZInputStream
-import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -163,16 +169,18 @@ object AndroidJavaCatalog {
 object TarXz {
 
     /** 解一个 .tar.xz 到 destDir，条目名里的相对路径原样保留。 */
-    fun extract(archive: File, destDir: File) {
-        FileInputStream(archive).use { file ->
+    fun extract(archive: FsPath, destDir: FsPath) {
+        FileInputStream(archive.text).use { file ->
             XZInputStream(file).use { xz -> extractTar(xz, destDir) }
         }
     }
 
     /** 解一个已经解压好的 tar 流。测试直接喂合成的 tar，不必真的压一份 xz。 */
-    fun extractTar(input: InputStream, destDir: File) {
+    fun extractTar(input: InputStream, destDir: FsPath) {
+        // 这一段是 tar 字节流解析，落到盘上的动作仍是 java.io —— 它不在任何长任务的作用域里，
+        // 也不该让上面几层为了解一个包而多绕一圈。路径的比较与拼接走契约层那套。
         val root = PathCompare.resolve(destDir)
-        root.mkdirs()
+        LocalFiles.makeDirs(root)
         val header = ByteArray(BLOCK)
         // GNU tar 的长文件名/长链接：先出现一条 typeflag 为 L/K 的条目，内容才是真名字。
         var pendingName: String? = null
@@ -202,38 +210,39 @@ object TarXz {
                 skipPadding(input, size)
                 continue
             }
-            val target = PathCompare.resolve(File(root, name))
+            val target = PathCompare.resolve(root.child(name))
             // 路径穿越：条目想写到目标目录之外就直接拒绝，不静默跳过 ——
             // 静默跳过会解出一个缺文件的 JRE，报错时报在别的地方。
-            if (!PathCompare.isInside(target, root)) {
+            if (!PathCompare.isInside(target, root, PathCompare.caseInsensitive)) {
                 throw IOException("压缩包里的条目想写到目标目录之外：" + name)
             }
             when (type) {
                 '5' -> {
-                    target.mkdirs()
+                    LocalFiles.makeDirs(target)
                     skipPadding(input, size)
                 }
                 '2', '1' -> {
                     // 符号链接/硬链接：安卓的 JRE 包里没有，遇到就尽力而为，失败不致命。
-                    target.parentFile?.mkdirs()
+                    target.parent?.let { LocalFiles.makeDirs(it) }
                     runCatching {
-                        if (target.exists()) target.delete()
+                        // 目标已存在时先删：createSymbolicLink 不会覆盖。
+                        LocalFiles.delete(target)
                         if (type == '2') {
-                            java.nio.file.Files.createSymbolicLink(target.toPath(), File(linkName).toPath())
+                            java.nio.file.Files.createSymbolicLink(target.toFile().toPath(), fsPathOf(linkName).toFile().toPath())
                         } else {
-                            java.nio.file.Files.createLink(target.toPath(), File(root, linkName).toPath())
+                            java.nio.file.Files.createLink(target.toFile().toPath(), root.child(linkName).toFile().toPath())
                         }
                     }
                     skipPadding(input, size)
                 }
                 else -> {
-                    target.parentFile?.mkdirs()
+                    target.parent?.let { LocalFiles.makeDirs(it) }
                     val body = readBody(input, size)
-                    target.writeBytes(body)
+                    LocalFiles.writeBytes(target, body)
                     // 可执行位必须留住：bin/java 没有 x 权限，安卓上就起不来。
                     val mode = octal(header, MODE_OFFSET, 8)
                     if (mode and 0b001_000_000L != 0L || mode and 0b000_100_000L != 0L || mode and 0b000_000_100L != 0L) {
-                        target.setExecutable(true, false)
+                        target.toFile().setExecutable(true, false)
                     }
                     skipPadding(input, size)
                 }
@@ -326,27 +335,27 @@ object TarXz {
 object AndroidJavaInstaller {
 
     /** 已装判据：bin/java、release 都在。两个都是 bin-<abi> 包里的，缺一个就是没装完。 */
-    fun isInstalled(javaHome: File): Boolean =
-        File(javaHome, "bin/java").isFile && File(javaHome, "release").isFile
+    fun isInstalled(javaHome: FsPath): Boolean =
+        LocalFiles.isFile(javaHome.child("bin/java")) && LocalFiles.isFile(javaHome.child("release"))
 
-    fun homeOf(root: File, offer: AndroidJavaPackage): File =
-        File(root, "jre" + offer.majorVersion + "-" + offer.abi)
+    fun homeOf(root: FsPath, offer: AndroidJavaPackage): FsPath =
+        root.child("jre" + offer.majorVersion + "-" + offer.abi)
 
     suspend fun install(
-        targetRoot: File,
+        targetRoot: FsPath,
         offer: AndroidJavaPackage,
         onProgress: (AndroidJavaProgress) -> Unit = {},
-    ): File = withContext(Dispatchers.IO) {
+    ): FsPath = withContext(Dispatchers.IO) {
         val home = homeOf(targetRoot, offer)
         if (isInstalled(home)) {
-            onProgress(AndroidJavaProgress("已装", home.absolutePath, 1L, 1L))
+            onProgress(AndroidJavaProgress("已装", home.text, 1L, 1L))
             return@withContext home
         }
-        targetRoot.mkdirs()
-        val cache = File(targetRoot, ".cache")
-        cache.mkdirs()
-        val universal = File(cache, "jre" + offer.majorVersion + "-" + offer.abi + "-universal.tar.xz")
-        val bin = File(cache, "jre" + offer.majorVersion + "-" + offer.abi + "-bin.tar.xz")
+        LocalFiles.makeDirs(targetRoot)
+        val cache = targetRoot.child(".cache")
+        LocalFiles.makeDirs(cache)
+        val universal = cache.child("jre" + offer.majorVersion + "-" + offer.abi + "-universal.tar.xz")
+        val bin = cache.child("jre" + offer.majorVersion + "-" + offer.abi + "-bin.tar.xz")
 
         val total = offer.totalBytes
         onProgress(AndroidJavaProgress("下载", offer.label + "（" + offer.abi + "）", total, 0L))
@@ -355,13 +364,13 @@ object AndroidJavaInstaller {
             listOf(
                 DownloadItem(
                     url = offer.universalUrl,
-                    target = universal.absolutePath,
+                    target = universal.text,
                     size = offer.universalSize,
                     mirrors = AndroidJavaCatalog.mirrorsOf(offer.universalUrl),
                 ),
                 DownloadItem(
                     url = offer.binUrl,
-                    target = bin.absolutePath,
+                    target = bin.text,
                     size = offer.binSize,
                     mirrors = AndroidJavaCatalog.mirrorsOf(offer.binUrl),
                 ),
@@ -380,13 +389,13 @@ object AndroidJavaInstaller {
             val first = report.failures.first()
             throw IOException(
                 "下载 " + offer.label + " 失败：" + first.reason +
-                    "（已经下完的部分留在 " + cache.absolutePath + "，再点一次会接着下）",
+                    "（已经下完的部分留在 " + cache.text + "，再点一次会接着下）",
             )
         }
 
-        val work = File(targetRoot, ".tmp-jre" + offer.majorVersion + "-" + offer.abi)
-        work.deleteRecursively()
-        work.mkdirs()
+        val work = targetRoot.child(".tmp-jre" + offer.majorVersion + "-" + offer.abi)
+        LocalFiles.deleteTree(work)
+        LocalFiles.makeDirs(work)
         try {
             onProgress(AndroidJavaProgress("解包", "通用部分（lib/modules、conf）", total, total))
             TarXz.extract(universal, work)
@@ -395,30 +404,31 @@ object AndroidJavaInstaller {
             onProgress(AndroidJavaProgress("校验", "bin/java 与 release", total, total))
             if (!isInstalled(work)) {
                 throw IOException(
-                    "解包完了但 " + work.absolutePath + " 里没有 bin/java 或 release，" +
-                        "压缩包可能不完整；把 " + cache.absolutePath + " 删掉重下一次。",
+                    "解包完了但 " + work.text + " 里没有 bin/java 或 release，" +
+                        "压缩包可能不完整；把 " + cache.text + " 删掉重下一次。",
                 )
             }
-            home.deleteRecursively()
-            if (!work.renameTo(home)) {
-                // 同一个卷上 rename 正常不会失败；失败就退化成复制，慢但能成。
-                work.copyRecursively(home, overwrite = true)
-                work.deleteRecursively()
+            LocalFiles.deleteTree(home)
+            // 同一个卷上改名正常不会失败；失败就退化成复制，慢但能成。
+            // 这里刻意不用 [LocalFiles.rename]：那个撞名会往后加 -1，而这里要的是「一步到位或复制」。
+            if (!work.toFile().renameTo(home.toFile())) {
+                LocalFiles.copyTree(work, home)
+                LocalFiles.deleteTree(work)
             }
         } finally {
-            work.deleteRecursively()
+            LocalFiles.deleteTree(work)
         }
         // 压缩包留着没意义：解出来的比它大好几倍，留着只是白占空间。
-        universal.delete()
-        bin.delete()
-        onProgress(AndroidJavaProgress("完成", home.absolutePath, total, total))
+        LocalFiles.delete(universal)
+        LocalFiles.delete(bin)
+        onProgress(AndroidJavaProgress("完成", home.text, total, total))
         home
     }
 
     /** 删掉一套已装的 JRE。只删我们自己造的目录，不碰别人放的东西。 */
-    fun remove(targetRoot: File, offer: AndroidJavaPackage): Boolean {
+    fun remove(targetRoot: FsPath, offer: AndroidJavaPackage): Boolean {
         val home = homeOf(targetRoot, offer)
-        if (!home.exists()) return false
-        return home.deleteRecursively()
+        if (!LocalFiles.isDirectory(home)) return false
+        return LocalFiles.deleteTree(home) is Outcome.Ok
     }
 }

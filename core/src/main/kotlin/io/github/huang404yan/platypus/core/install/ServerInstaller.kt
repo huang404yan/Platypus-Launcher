@@ -1,5 +1,9 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.DownloadProgress
 import io.github.huang404yan.platypus.core.download.DownloadReport
@@ -7,13 +11,15 @@ import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.loader.ForgeMeta
 import io.github.huang404yan.platypus.core.loader.NeoForgeMeta
 import io.github.huang404yan.platypus.core.loader.pickNeoForgeForMinecraft
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.version.VersionManifest
 import io.github.huang404yan.platypus.core.version.parseVersionJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -56,11 +62,11 @@ object ServerInstaller {
      */
     data class ServerInstallResult(
         val versionId: String,
-        val dir: File,
+        val dir: FsPath,
         /** 单一 jar；Forge / NeoForge 没有这个（靠 run 脚本 + libraries），为 null。 */
-        val jar: File?,
-        val eulaFile: File,
-        val startScript: File,
+        val jar: FsPath?,
+        val eulaFile: FsPath,
+        val startScript: FsPath,
         val downloadedBytes: Long,
         val javaMajorVersion: Int,
         val alreadyPresent: Boolean = false,
@@ -88,7 +94,7 @@ object ServerInstaller {
      * @param javaPath 跑 Forge / NeoForge 安装器用的 java；其它加载器不需要。
      */
     suspend fun install(
-        targetDir: File,
+        targetDir: FsPath,
         versionId: String,
         loader: ServerLoader = ServerLoader.Vanilla,
         manifest: VersionManifest? = null,
@@ -98,8 +104,8 @@ object ServerInstaller {
     ): ServerInstallResult = withContext(Dispatchers.IO) {
         val requested = versionId.trim()
         if (requested.isEmpty()) throw IOException("版本号不能为空")
-        if (!targetDir.isDirectory && !targetDir.mkdirs()) {
-            throw IOException("建不了目录：" + targetDir.absolutePath)
+        if (LocalFiles.makeDirs(targetDir) !is Outcome.Ok) {
+            throw IOException("建不了目录：" + targetDir.text)
         }
         when (loader.kind) {
             ServerKind.VANILLA -> installVanilla(targetDir, requested, manifest, memoryMb, onProgress)
@@ -114,7 +120,7 @@ object ServerInstaller {
 
     /** 原版：Mojang 版本 json 的 downloads.server。 */
     private suspend fun installVanilla(
-        targetDir: File,
+        targetDir: FsPath,
         requested: String,
         manifest: VersionManifest?,
         memoryMb: Int,
@@ -131,8 +137,8 @@ object ServerInstaller {
             )
         if (server.url.isBlank()) throw IOException(resolvedId + " 的服务端地址是空的，Mojang 那边数据有问题。")
 
-        val jar = File(targetDir, JAR_NAME)
-        val usable = jar.isFile && jar.length() > 0L && matches(jar, server.sha1, server.size)
+        val jar = targetDir.child(JAR_NAME)
+        val usable = LocalFiles.isFile(jar) && LocalFiles.sizeOrZero(jar) > 0L && matches(jar, server.sha1, server.size)
         var downloaded = 0L
         if (usable) {
             onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
@@ -168,7 +174,7 @@ object ServerInstaller {
 
     /** Paper：fill.papermc.io 的构建列表，挑最新（或用户指定的构建号）。 */
     private suspend fun installPaper(
-        targetDir: File,
+        targetDir: FsPath,
         gameVersion: String,
         buildText: String?,
         memoryMb: Int,
@@ -192,8 +198,8 @@ object ServerInstaller {
             PaperMeta.latest(builds) ?: builds.first()
         }
 
-        val jar = File(targetDir, JAR_NAME)
-        val usable = jar.isFile && matchesSha256(jar, build.sha256)
+        val jar = targetDir.child(JAR_NAME)
+        val usable = LocalFiles.isFile(jar) && matchesSha256(jar, build.sha256)
         var downloaded = 0L
         if (usable) {
             onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
@@ -210,7 +216,7 @@ object ServerInstaller {
                 onProgress = onProgress,
             )
             if (build.sha256.isNotBlank() && !matchesSha256(jar, build.sha256)) {
-                jar.delete()
+                LocalFiles.delete(jar)
                 throw IOException("Paper 服务端 sha256 对不上，已删掉重下：" + build.url)
             }
         }
@@ -234,7 +240,7 @@ object ServerInstaller {
 
     /** Fabric：meta 现成的 server jar，不用跑安装器。 */
     private suspend fun installFabric(
-        targetDir: File,
+        targetDir: FsPath,
         gameVersion: String,
         loaderText: String?,
         memoryMb: Int,
@@ -254,9 +260,9 @@ object ServerInstaller {
             ?: throw IOException("Fabric 的 installer 版本列表形状变了，解析不出来。")
 
         val url = FabricServer.serverJarUrl(gameVersion, loaderVersion, installerVersion)
-        val jar = File(targetDir, JAR_NAME)
+        val jar = targetDir.child(JAR_NAME)
         // Fabric 的 server jar 没有公布校验值：只按「存在且非空」判可用，并在界面上说明。
-        val usable = jar.isFile && jar.length() > 0L
+        val usable = LocalFiles.isFile(jar) && LocalFiles.sizeOrZero(jar) > 0L
         var downloaded = 0L
         if (usable) {
             onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
@@ -292,7 +298,7 @@ object ServerInstaller {
 
     /** Forge / NeoForge：下载 installer，跑 --installServer，交回它自己生成的 run 脚本。 */
     private suspend fun installWithInstaller(
-        targetDir: File,
+        targetDir: FsPath,
         gameVersion: String,
         loader: ServerLoader,
         memoryMb: Int,
@@ -330,10 +336,10 @@ object ServerInstaller {
         }
 
         // installer 放在目标目录旁边的一个子目录里：装完留着，重装同一版本不用再下 8 MB。
-        val cacheDir = File(targetDir, ".platypus-installer")
-        cacheDir.mkdirs()
-        val installer = File(cacheDir, installerName)
-        val installerBytes = if (installer.isFile && installer.length() > 0L) {
+        val cacheDir = targetDir.child(".platypus-installer")
+        LocalFiles.makeDirs(cacheDir)
+        val installer = cacheDir.child(installerName)
+        val installerBytes = if (LocalFiles.isFile(installer) && LocalFiles.sizeOrZero(installer) > 0L) {
             0L
         } else {
             download(
@@ -348,7 +354,7 @@ object ServerInstaller {
             )
         }
 
-        val logFile = File(cacheDir, loader.kind.label.lowercase() + "-install.log")
+        val logFile = cacheDir.child(loader.kind.label.lowercase() + "-install.log")
         onProgress(
             ServerInstallProgress(
                 "运行安装器",
@@ -364,12 +370,12 @@ object ServerInstaller {
                 "-Dfile.encoding=UTF-8",
                 "-Dstdout.encoding=UTF-8",
                 "-jar",
-                installer.absolutePath,
+                installer.text,
                 "--installServer",
-                targetDir.absolutePath,
+                targetDir.text,
             ),
-            workingDir = targetDir.toFsPath(),
-            logFile = logFile.toFsPath(),
+            workingDir = targetDir,
+            logFile = logFile,
             timeoutMillis = TimeUnit.MINUTES.toMillis(INSTALLER_TIMEOUT_MINUTES),
             onLine = { line ->
                 ticker.onLine(line)?.let { snap ->
@@ -379,26 +385,26 @@ object ServerInstaller {
         )
         if (exitCode != 0) {
             throw IOException(
-                loader.kind.label + " 服务端安装器退出码 " + exitCode + "，日志在 " + logFile.absolutePath,
+                loader.kind.label + " 服务端安装器退出码 " + exitCode + "，日志在 " + logFile.text,
             )
         }
 
         // 1.17 起 installer 会生成 run.bat / run.sh；更老的版本只有 forge-<mc>-<ver>.jar。
         val isWindows = isWindows()
-        val officialScript = File(targetDir, if (isWindows) "run.bat" else "run.sh")
+        val officialScript = targetDir.child(if (isWindows) "run.bat" else "run.sh")
         val serverJar = findInstalledServerJar(targetDir, gameVersion, chosen, isForge)
-        if (!officialScript.isFile && serverJar == null) {
+        if (!LocalFiles.isFile(officialScript) && serverJar == null) {
             throw IOException(
-                "安装器跑完了，但既没有 run 脚本也没有服务端 jar，日志在 " + logFile.absolutePath,
+                "安装器跑完了，但既没有 run 脚本也没有服务端 jar，日志在 " + logFile.text,
             )
         }
 
-        val scriptName = if (officialScript.isFile) {
+        val scriptName = if (LocalFiles.isFile(officialScript)) {
             officialScript.name
         } else {
             if (isWindows) "start.bat" else "start.sh"
         }
-        val note = if (officialScript.isFile) {
+        val note = if (LocalFiles.isFile(officialScript)) {
             loader.kind.label + " " + chosen + " 服务端已就绪（" + gameVersion + "）；开服脚本是安装器生成的 " +
                 officialScript.name + "."
         } else {
@@ -413,7 +419,7 @@ object ServerInstaller {
             downloadedBytes = installerBytes,
             javaMajorVersion = GameJavaRules.requiredMajor(gameVersion),
             alreadyPresent = false,
-            startScriptName = if (officialScript.isFile) scriptName else null,
+            startScriptName = if (LocalFiles.isFile(officialScript)) scriptName else null,
             jarNameForScript = serverJar?.name,
             memoryMb = memoryMb,
             note = note,
@@ -430,27 +436,27 @@ object ServerInstaller {
      * 那句注释等于一句没兑现的承诺。
      */
     internal fun findInstalledServerJar(
-        targetDir: File,
+        targetDir: FsPath,
         gameVersion: String,
         loaderVersion: String,
         isForge: Boolean,
-    ): File? {
+    ): FsPath? {
         val marker = if (isForge) {
             "forge-" + gameVersion + "-" + loaderVersion
         } else {
             "neoforge-" + loaderVersion
         }
-        fun matches(file: File): Boolean =
-            file.isFile && file.name.startsWith(marker) && file.name.endsWith(".jar") &&
+        fun matches(file: FsPath): Boolean =
+            LocalFiles.isFile(file) && file.name.startsWith(marker) && file.name.endsWith(".jar") &&
                 !file.name.contains("installer")
 
-        targetDir.listFiles().orEmpty().firstOrNull(::matches)?.let { return it }
+        LocalFiles.childrenOrEmpty(targetDir).firstOrNull(::matches)?.let { return it }
 
         // 有 run 脚本时它才是正路，这里找不到 jar 不算失败 —— 调用方会看脚本。
-        val libraries = File(targetDir, "libraries")
-        if (!libraries.isDirectory) return null
+        val libraries = targetDir.child("libraries")
+        if (!LocalFiles.isDirectory(libraries)) return null
         return runCatching {
-            libraries.walkTopDown().firstOrNull { matches(it) }
+            libraries.toFile().walkTopDown().firstOrNull { matches(it.toFsPath()) }?.toFsPath()
         }.getOrNull()
     }
 
@@ -463,9 +469,9 @@ object ServerInstaller {
      * [jarNameForScript] 是我们自己生成脚本时要写的 jar 文件名。
      */
     private fun finish(
-        targetDir: File,
+        targetDir: FsPath,
         versionId: String,
-        jar: File?,
+        jar: FsPath?,
         kind: ServerKind,
         loaderVersion: String?,
         downloadedBytes: Long,
@@ -478,23 +484,25 @@ object ServerInstaller {
         jarNameForScript: String? = null,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress("写 eula.txt", "同意 Minecraft 最终用户许可协议", 1, 1))
-        val eula = File(targetDir, "eula.txt")
+        val eula = targetDir.child("eula.txt")
         // 已经写过 eula=true 就不动它：用户可能在里面加了自己的备注
-        val agreed = eula.isFile && runCatching { eulaAgreed(eula.readText(Charsets.UTF_8)) }.getOrDefault(false)
+        val agreed = LocalFiles.isFile(eula) && runCatching {
+            eulaAgreed((LocalFiles.readText(eula) as? Outcome.Ok)?.value.orEmpty())
+        }.getOrDefault(false)
         if (!agreed) {
-            eula.writeText(eulaText(), Charsets.UTF_8)
+            LocalFiles.writeText(eula, eulaText())
         }
 
         onProgress(ServerInstallProgress("写开服脚本", "生成双击就能开的脚本"))
         val windows = isWindows()
         val scriptName = startScriptName ?: if (windows) "start.bat" else "start.sh"
-        val script = File(targetDir, scriptName)
+        val script = targetDir.child(scriptName)
         // 已经存在就不覆盖：用户多半在里面加过自己的 -Xmx。Forge 的 run.bat 更不能碰。
-        if (startScriptName == null && !script.isFile) {
+        if (startScriptName == null && !LocalFiles.isFile(script)) {
             val jarName = jarNameForScript ?: jar?.name ?: JAR_NAME
-            script.writeText(startScriptText(windows, memoryMb, jarName), Charsets.UTF_8)
+            LocalFiles.writeText(script, startScriptText(windows, memoryMb, jarName))
             if (!windows) {
-                runCatching { script.setExecutable(true) }
+                runCatching { script.toFile().setExecutable(true) }
             }
         }
 
@@ -519,7 +527,7 @@ object ServerInstaller {
     /** 下单个文件并报进度；返回真正落盘的字节数。失败抛 [IOException]。 */
     private suspend fun download(
         url: String,
-        target: File,
+        target: FsPath,
         sha1: String?,
         size: Long,
         mirrors: List<String>,
@@ -530,7 +538,7 @@ object ServerInstaller {
         onProgress(ServerInstallProgress(step, detail, size))
         val item = DownloadItem(
             url = url,
-            target = target.absolutePath,
+            target = target.text,
             sha1 = sha1,
             size = size,
             mirrors = mirrors,
@@ -548,7 +556,7 @@ object ServerInstaller {
         if (!report.ok) {
             throw IOException(step + "失败：" + (report.failures.firstOrNull()?.reason ?: "未知原因"))
         }
-        return if (target.isFile) target.length() else 0L
+        return LocalFiles.sizeOrZero(target)
     }
 
     /** eula.txt 的内容。末尾一个换行，跟 Mojang 自己写出来的那份一致。 */
@@ -609,25 +617,25 @@ object ServerInstaller {
         System.getProperty("os.name").orEmpty().lowercase().contains("windows")
 
     /** 老 jar 的 sha1/size 跟 JSON 里记的对不上就当它不能用，重新下。 */
-    private fun matches(file: File, sha1: String?, size: Long): Boolean {
-        if (size > 0 && file.length() != size) return false
+    private fun matches(file: FsPath, sha1: String?, size: Long): Boolean {
+        if (size > 0 && LocalFiles.sizeOrZero(file) != size) return false
         if (sha1.isNullOrBlank()) return false
         return runCatching { sha1Of(file).equals(sha1, ignoreCase = true) }.getOrDefault(false)
     }
 
     /** Paper 只给 sha256；空校验值一律当作不通过（宁可重下也不带着坏包开服）。 */
-    private fun matchesSha256(file: File, expected: String): Boolean {
-        if (expected.isBlank() || !file.isFile) return false
+    private fun matchesSha256(file: FsPath, expected: String): Boolean {
+        if (expected.isBlank() || !LocalFiles.isFile(file)) return false
         return runCatching { sha256Of(file).equals(expected, ignoreCase = true) }.getOrDefault(false)
     }
 
-    private fun sha1Of(file: File): String = digestOf(file, "SHA-1")
+    private fun sha1Of(file: FsPath): String = digestOf(file, "SHA-1")
 
-    private fun sha256Of(file: File): String = digestOf(file, "SHA-256")
+    private fun sha256Of(file: FsPath): String = digestOf(file, "SHA-256")
 
-    private fun digestOf(file: File, algorithm: String): String {
+    private fun digestOf(file: FsPath, algorithm: String): String {
         val digest = MessageDigest.getInstance(algorithm)
-        file.inputStream().use { input ->
+        FileInputStream(file.text).use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
                 val read = input.read(buffer)

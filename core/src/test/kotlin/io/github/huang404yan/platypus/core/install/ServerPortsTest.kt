@@ -1,9 +1,12 @@
 package io.github.huang404yan.platypus.core.install
 
-import java.io.File
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessOutput
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
@@ -19,15 +22,15 @@ import kotlin.test.assertTrue
 
 class ServerPortsTest {
 
-    private val dir: File = Files.createTempDirectory("platypus-ports-test").toFile()
+    private val dir: FsPath = Files.createTempDirectory("platypus-ports-test").toFile().toFsPath()
 
     @AfterTest
     fun tearDown() {
-        runCatching { dir.deleteRecursively() }
+        runCatching { LocalFiles.deleteTree(dir) }
     }
 
     private fun writeProperties(text: String) {
-        File(dir, ServerPorts.PROPERTIES_NAME).writeText(text, Charsets.UTF_8)
+        LocalFiles.writeText(dir.child(ServerPorts.PROPERTIES_NAME), text)
     }
 
     @Test

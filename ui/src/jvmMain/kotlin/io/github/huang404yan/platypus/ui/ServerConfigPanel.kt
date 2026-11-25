@@ -37,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.server.PlayerLookup
 import io.github.huang404yan.platypus.core.server.PlayerLookupKind
 import io.github.huang404yan.platypus.core.server.PropertyField
@@ -46,7 +48,6 @@ import io.github.huang404yan.platypus.core.server.RconClient
 import io.github.huang404yan.platypus.core.server.ServerPlayers
 import io.github.huang404yan.platypus.core.server.ServerProperties
 import io.github.huang404yan.platypus.core.server.ServerPropertiesView
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -68,22 +69,22 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun ServerConfigPanel(
-    dir: File,
+    dir: FsPath,
     running: Boolean,
     onBack: () -> Unit,
     /** 把一条命令发进控制台。服务端没在跑时不会被调用。 */
     onSendCommand: suspend (String) -> CommandSend,
 ) {
     val scope = rememberCoroutineScope()
-    var view by remember(dir.absolutePath) { mutableStateOf<ServerPropertiesView?>(null) }
-    var fields by remember(dir.absolutePath) { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var problems by remember(dir.absolutePath) { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var whitelist by remember(dir.absolutePath) { mutableStateOf<List<ServerPlayer>>(emptyList()) }
-    var ops by remember(dir.absolutePath) { mutableStateOf<List<ServerPlayer>>(emptyList()) }
-    var notice by remember(dir.absolutePath) { mutableStateOf("") }
-    var noticeIsError by remember(dir.absolutePath) { mutableStateOf(false) }
-    var saving by remember(dir.absolutePath) { mutableStateOf(false) }
-    var dirty by remember(dir.absolutePath) { mutableStateOf(false) }
+    var view by remember(dir.text) { mutableStateOf<ServerPropertiesView?>(null) }
+    var fields by remember(dir.text) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var problems by remember(dir.text) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var whitelist by remember(dir.text) { mutableStateOf<List<ServerPlayer>>(emptyList()) }
+    var ops by remember(dir.text) { mutableStateOf<List<ServerPlayer>>(emptyList()) }
+    var notice by remember(dir.text) { mutableStateOf("") }
+    var noticeIsError by remember(dir.text) { mutableStateOf(false) }
+    var saving by remember(dir.text) { mutableStateOf(false) }
+    var dirty by remember(dir.text) { mutableStateOf(false) }
 
     suspend fun reload() {
         val loaded = withContext(Dispatchers.IO) { ServerProperties.read(dir) }
@@ -98,7 +99,7 @@ internal fun ServerConfigPanel(
         ops = admins
     }
 
-    LaunchedEffect(dir.absolutePath) { reload() }
+    LaunchedEffect(dir.text) { reload() }
 
     fun speak(text: String, error: Boolean = false) {
         notice = text
@@ -128,9 +129,9 @@ internal fun ServerConfigPanel(
                 dirty = false
                 speak(
                     if (running) {
-                        "已写入 " + written.first.absolutePath + "。服务端还在跑，**重启之后才生效**。"
+                        "已写入 " + written.first.text + "。服务端还在跑，**重启之后才生效**。"
                     } else {
-                        "已写入 " + written.first.absolutePath + "。"
+                        "已写入 " + written.first.text + "。"
                     },
                 )
             } catch (e: Exception) {
@@ -239,7 +240,7 @@ internal fun ServerConfigPanel(
         }
 
         Text(
-            dir.absolutePath,
+            dir.text,
             style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -382,8 +383,8 @@ internal fun ServerConfigPanel(
         }
 
         Text(
-            "以上名单存成 " + File(dir, ServerPlayers.WHITELIST_NAME).absolutePath + " 与 " +
-                File(dir, ServerPlayers.OPS_NAME).absolutePath + "。服务端自己也会写这两个文件。",
+            "以上名单存成 " + dir.child(ServerPlayers.WHITELIST_NAME).text + " 与 " +
+                dir.child(ServerPlayers.OPS_NAME).text + "。服务端自己也会写这两个文件。",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -1,6 +1,10 @@
 package io.github.huang404yan.platypus.core.lan
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -17,11 +21,11 @@ import kotlin.test.assertTrue
  */
 class TerracottaTest {
 
-    private val root: File = Files.createTempDirectory("platypus-terracotta-test").toFile()
+    private val root: FsPath = Files.createTempDirectory("platypus-terracotta-test").toFile().toFsPath()
 
     @AfterTest
     fun tearDown() {
-        runCatching { root.deleteRecursively() }
+        runCatching { LocalFiles.deleteTree(root) }
     }
 
     // ── 房间码 ─────────────────────────────────────────────────────────────────
@@ -194,26 +198,26 @@ class TerracottaTest {
     fun `目录里没有 exe 就是没装`() {
         assertFalse(Terracotta.isInstalled(root))
         assertNull(Terracotta.exeOf(root))
-        File(root, "readme.txt").writeText("x")
+        LocalFiles.writeText(root.child("readme.txt"), "x")
         assertFalse(Terracotta.isInstalled(root))
     }
 
     @Test
     fun `认得出目录里的 terracotta 可执行文件`() {
-        File(root, "terracotta.exe").writeText("x")
+        LocalFiles.writeText(root.child("terracotta.exe"), "x")
         assertTrue(Terracotta.isInstalled(root))
         assertEquals("terracotta.exe", Terracotta.exeOf(root)?.name)
     }
 
     @Test
     fun `带版本号的文件名也认`() {
-        File(root, "terracotta-0.4.2-windows-x86_64.exe").writeText("x")
+        LocalFiles.writeText(root.child("terracotta-0.4.2-windows-x86_64.exe"), "x")
         assertTrue(Terracotta.isInstalled(root))
     }
 
     @Test
     fun `程序目录挂在游戏根目录的 platypus 下`() {
-        assertEquals(File(File(root, "platypus"), "terracotta"), Terracotta.dirOf(root))
+        assertEquals(root.child("platypus").child("terracotta"), Terracotta.dirOf(root))
     }
 
     @Test
@@ -248,7 +252,7 @@ class TerracottaTest {
 
     @Test
     fun `加入房间时房间码里的斜杠必须转义`() {
-        val client = TerracottaClient(File(root, "terracotta"))
+        val client = TerracottaClient(root.child("terracotta"))
         val path = client.guestPathOf("U/ABCD-EFGH-JKLM-NPQR")
         assertEquals("/state/guesting?room=U%2FABCD-EFGH-JKLM-NPQR", path)
         assertFalse(path.contains("U/"), "斜杠没转义，陶瓦会回 400：")
@@ -256,7 +260,7 @@ class TerracottaTest {
 
     @Test
     fun `建房请求在没给房间码时不带查询串`() {
-        val client = TerracottaClient(File(root, "terracotta"))
+        val client = TerracottaClient(root.child("terracotta"))
         assertEquals("/state/scanning", client.hostPathOf(""))
         assertEquals("/state/scanning", client.hostPathOf("   "))
         assertEquals("/state/scanning?room=U%2FABCD-EFGH-JKLM-NPQR", client.hostPathOf("U/ABCD-EFGH-JKLM-NPQR"))

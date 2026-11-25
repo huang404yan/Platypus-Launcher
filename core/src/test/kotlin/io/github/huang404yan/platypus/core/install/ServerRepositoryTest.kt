@@ -187,13 +187,13 @@ class ServerRepositoryTest {
 
     @Test
     fun 安装结果能直接变成登记条目() {
-        val dir = File("D:/servers/paper-1.20.1")
+        val dir = FsPath("D:/servers/paper-1.20.1")
         val result = ServerInstaller.ServerInstallResult(
             versionId = "1.20.1",
             dir = dir,
-            jar = File(dir, "server.jar"),
-            eulaFile = File(dir, "eula.txt"),
-            startScript = File(dir, "start.bat"),
+            jar = dir.child("server.jar"),
+            eulaFile = dir.child("eula.txt"),
+            startScript = dir.child("start.bat"),
             downloadedBytes = 43_230_582L,
             javaMajorVersion = 17,
             kind = ServerKind.PAPER,
@@ -204,7 +204,7 @@ class ServerRepositoryTest {
         assertEquals("1.20.1", entry.gameVersion)
         assertEquals(ServerKind.PAPER, entry.kind)
         assertEquals("196", entry.loaderVersion)
-        assertEquals(dir.absolutePath, entry.directory)
+        assertEquals(dir.text, entry.directory)
         assertEquals("paper-1.20.1", entry.name)
         assertEquals(4096, entry.memoryMb)
         assertEquals("C:/jdk17/bin/java.exe", entry.javaPath)

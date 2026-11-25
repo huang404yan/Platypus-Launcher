@@ -30,7 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.instance.Instance
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.runtime.JavaRecommendation
 import io.github.huang404yan.platypus.core.runtime.JavaRecommender
@@ -41,7 +45,6 @@ import io.github.huang404yan.platypus.core.runtime.ManagedJava
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * 「设置 → Java」：让用户自己挑一份 Java 下回来。
@@ -63,7 +66,7 @@ internal fun JavaTab(
     backend: LauncherBackend?,
     gameRoot: String,
     refreshTick: Int = 0,
-    launcherDir: File? = backend?.launcherDir,
+    launcherDir: FsPath? = backend?.launcherDir?.toFsPath(),
 ) {
     val scope = rememberCoroutineScope()
 
@@ -87,10 +90,11 @@ internal fun JavaTab(
     // 认作「托管的」所有根：启动器目录的 java/（新版）与游戏目录的 runtime/（老版本）都算。
     // 拿不到启动器目录时只剩后一个 —— 老用户的那份仍删得掉，只是界面上不会出现新版那份。
     val runtimeRoots = remember(launcherDir, gameRoot) {
-        val roots = ArrayList<File>(2)
+        val roots = ArrayList<FsPath>(2)
         launcherDir?.let { roots += ManagedJava.rootOf(it) }
-        if (gameRoot.isNotBlank()) roots += ManagedJava.legacyRootOf(File(gameRoot))
-        roots.distinctBy { it.absoluteFile.normalize().path.lowercase() }
+        if (gameRoot.isNotBlank()) roots += ManagedJava.legacyRootOf(LocalFiles.parsePath(gameRoot))
+        // 同一份运行时可能同时命中两个根（老位置的通过链接指向新位置），去重按解析后的路径。
+        roots.distinctBy { PathCompare.resolve(it).text.lowercase() }
     }
 
     fun rootProblem(): String? {

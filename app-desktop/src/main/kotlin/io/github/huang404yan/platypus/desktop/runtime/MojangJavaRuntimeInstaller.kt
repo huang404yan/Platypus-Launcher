@@ -15,7 +15,10 @@ import io.github.huang404yan.platypus.core.runtime.planRuntimeManifest
 import io.github.huang404yan.platypus.core.runtime.runtimeJavaProblem
 import io.github.huang404yan.platypus.core.runtime.runtimePlanProblem
 import io.github.huang404yan.platypus.core.runtime.runtimePlatform
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
@@ -36,7 +39,7 @@ import kotlinx.coroutines.withContext
  * 安装是幂等的：[javaExecutable] 已存在就当作装好（HttpDownloader 也会按 sha1 跳过已下载文件）。
  */
 class MojangJavaRuntimeInstaller(
-    private val gameRoot: File,
+    private val gameRoot: FsPath,
     private val indexUrl: String = MOJANG_RUNTIME_INDEX_URL,
     private val parallelism: Int = 16,
     private val platform: String = runtimePlatform(),
@@ -47,7 +50,7 @@ class MojangJavaRuntimeInstaller(
      * Java 是启动器的东西，不该散落在被启动的游戏目录里；也不能用 `runtime/`，那是
      * jpackage app-image 里启动器自己 JRE 的位置。
      */
-    private val runtimeRootOverride: File? = null,
+    private val runtimeRootOverride: FsPath? = null,
 ) {
 
     /** 上次失败的原因，供 UI 直接展示（成功时为 null）。 */
@@ -55,7 +58,7 @@ class MojangJavaRuntimeInstaller(
     var lastFailure: String? = null
         private set
 
-    val runtimeRoot: File get() = runtimeRootOverride ?: File(gameRoot, "runtime")
+    val runtimeRoot: FsPath get() = runtimeRootOverride ?: gameRoot.child("runtime")
 
     /**
      * 确保 [major] 版本的运行时可用，返回 java 可执行文件。
@@ -66,15 +69,15 @@ class MojangJavaRuntimeInstaller(
         major: Int,
         component: String? = null,
         onProgress: (Float) -> Unit = {},
-    ): File = withContext(Dispatchers.IO) {
+    ): FsPath = withContext(Dispatchers.IO) {
         lastFailure = null
         val resolved = resolveComponent(major, component)
             ?: throw JavaRuntimeInstallException(
                 "Mojang 没有提供 Java $major 的官方运行时（只有 8/16/17/21/25）。请手动指定 Java 路径。",
             )
-        val runtimeDir = File(runtimeRoot, resolved)
+        val runtimeDir = runtimeRoot.child(resolved)
         val existing = javaExecutableInRuntime(runtimeDir, platform)
-        if (existing.isFile) {
+        if (LocalFiles.isFile(existing)) {
             onProgress(1f)
             return@withContext existing
         }
@@ -101,18 +104,18 @@ class MojangJavaRuntimeInstaller(
             throw JavaRuntimeInstallException(it)
         }
 
-        plan.directories.forEach { File(it).mkdirs() }
+        plan.directories.forEach { LocalFiles.makeDirs(FsPath(it)) }
         onProgress(0.05f)
         val report = HttpDownloader(parallelism = parallelism).download(plan.files) { progress ->
             onProgress(scale(progress, plan))
         }
         if (!report.ok) {
-            val detail = report.failures.take(3).joinToString("；") { it.item.target.substringAfterLast(File.separator) + " → " + it.reason }
+            val detail = report.failures.take(3).joinToString("；") { FsPath(it.item.target).name + " → " + it.reason }
             lastFailure = "$resolved 有 ${report.failures.size} 个文件下载失败：$detail"
             throw JavaRuntimeInstallException(lastFailure!!)
         }
 
-        val java = File(plan.javaExecutable)
+        val java = FsPath(plan.javaExecutable)
         runtimeJavaProblem(java)?.let {
             lastFailure = "$resolved $it"
             throw JavaRuntimeInstallException(lastFailure!!)

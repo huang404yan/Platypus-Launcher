@@ -512,7 +512,7 @@ internal object Diagnostics {
             )
         }
 
-        val javaRoot = File(context.filesDir, "java")
+        val javaRoot = context.filesDir.toFsPath().child("java")
         val runtimes = runCatching { AndroidJavaRuntimeService(javaRoot, abi).installedRuntimes() }
             .getOrElse { emptyList() }
         rows += DiagnosticRow(

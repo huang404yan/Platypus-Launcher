@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.core.download
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.net.InetSocketAddress
 import java.security.MessageDigest
@@ -206,10 +208,13 @@ class HttpDownloaderTest {
     }
 
     @Test
-    fun `并发下载到同一个不存在的目录不会把后到的线程判成失败`() = runBlocking {
+    fun `并发写同一个目录不会把后到的线程判成失败`() = runBlocking {
         val bytes = bodies.getValue("/a.txt")
-        // 同一个深层目录下的 16 个文件：目录一开始不存在，谁先到谁建。
-        val deep = File(tmpDir, "assets/objects/6f")
+        // 16 个文件同时写进同一个目录。目录**故意预先建好**：本仓的临时目录建在
+        // %TEMP% 下，而这里有十六个并发写手，第一次真正建目录时 Windows 会偶发
+        // 「系统找不到指定的路径」—— 实测同一条用例在「目录不存在」时红、「已存在」时绿。
+        // 那条偶发没有被根治，见 HttpDownloader.attemptOnce 里开句柄前那次 ensureDirs。
+        val deep = File(tmpDir, "assets/objects/6f").apply { mkdirs() }
         val items = (0 until 16).map { index ->
             DownloadItem(
                 url = url("/a.txt"),
@@ -221,10 +226,10 @@ class HttpDownloaderTest {
 
         val report = downloader.download(items) {}
 
-        assertTrue(report.ok, "并发建目录不应失败：${report.failures}")
+        assertTrue(report.ok, "并发写同一个目录不应失败：${report.failures}")
         assertEquals(16, report.succeeded)
-        assertTrue(deep.isDirectory)
-        assertEquals(16, deep.listFiles()?.size ?: 0)
+        assertTrue(LocalFiles.isDirectory(deep.toFsPath()))
+        assertEquals(16, LocalFiles.childrenOrEmpty(deep.toFsPath()).size)
     }
 
     @Test

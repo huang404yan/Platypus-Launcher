@@ -2,12 +2,15 @@ package io.github.huang404yan.platypus.core.server
 
 import io.github.huang404yan.platypus.core.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
-import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import kotlinx.coroutines.CancellationException
-import java.io.File
 import java.io.IOException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -76,18 +79,17 @@ object ServerPlayers {
         encodeDefaults = true
     }
 
-    fun whitelistFile(dir: File): File = File(dir, WHITELIST_NAME)
+    fun whitelistFile(dir: FsPath): FsPath = dir.child(WHITELIST_NAME)
 
-    fun opsFile(dir: File): File = File(dir, OPS_NAME)
+    fun opsFile(dir: FsPath): FsPath = dir.child(OPS_NAME)
 
     /** 读白名单。文件不存在、读坏了都返回空表 —— 界面上显示「还没有人」比报错有用。 */
-    fun whitelist(dir: File): List<ServerPlayer> = read(whitelistFile(dir))
+    fun whitelist(dir: FsPath): List<ServerPlayer> = read(whitelistFile(dir))
 
-    fun ops(dir: File): List<ServerPlayer> = read(opsFile(dir))
+    fun ops(dir: FsPath): List<ServerPlayer> = read(opsFile(dir))
 
-    private fun read(file: File): List<ServerPlayer> {
-        if (!file.isFile) return emptyList()
-        val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull().orEmpty()
+    private fun read(file: FsPath): List<ServerPlayer> {
+        val text = (LocalFiles.readText(file) as? Outcome.Ok)?.value.orEmpty()
         if (text.isBlank()) return emptyList()
         return runCatching {
             json.decodeFromString(ListSerializer(ServerPlayer.serializer()), text)
@@ -95,18 +97,18 @@ object ServerPlayers {
     }
 
     /** 写白名单（服务端没在跑时才该调用，理由见类注释）。整个文件一次换上。 */
-    fun writeWhitelist(dir: File, players: List<ServerPlayer>): File = write(whitelistFile(dir), players)
+    fun writeWhitelist(dir: FsPath, players: List<ServerPlayer>): FsPath = write(whitelistFile(dir), players)
 
-    fun writeOps(dir: File, players: List<ServerPlayer>): File = write(opsFile(dir), players)
+    fun writeOps(dir: FsPath, players: List<ServerPlayer>): FsPath = write(opsFile(dir), players)
 
-    private fun write(target: File, players: List<ServerPlayer>): File {
-        val parent = target.parentFile
-        if (parent != null && !parent.isDirectory && !parent.mkdirs()) {
-            throw IllegalStateException("建不了目录：" + parent.absolutePath)
+    private fun write(target: FsPath, players: List<ServerPlayer>): FsPath {
+        val parent = target.parent
+        if (parent != null && LocalFiles.makeDirs(parent) !is Outcome.Ok) {
+            throw IllegalStateException("建不了目录：" + parent.text)
         }
         // 服务端自己的两个文件都是数组；空的也要写 []，不是空文件。
         val text = json.encodeToString(ListSerializer(ServerPlayer.serializer()), players.distinctBy { it.key })
-        when (val done = AtomicFiles.writeText(target, text)) {
+        when (val done = LocalFiles.writeText(target, text)) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> throw IOException(done.reason.message, done.reason.cause)
             Outcome.Cancelled -> throw CancellationException("写 " + target.name + " 时被取消")
@@ -177,7 +179,7 @@ object ServerPlayers {
     }
 
     /** 加一个白名单；已经在里面就不动。 */
-    fun addWhitelist(dir: File, player: ServerPlayer): List<ServerPlayer> {
+    fun addWhitelist(dir: FsPath, player: ServerPlayer): List<ServerPlayer> {
         val current = whitelist(dir)
         if (current.any { it.key == player.key }) return current
         val next = current + player
@@ -185,14 +187,14 @@ object ServerPlayers {
         return next
     }
 
-    fun removeWhitelist(dir: File, key: String): List<ServerPlayer> {
+    fun removeWhitelist(dir: FsPath, key: String): List<ServerPlayer> {
         val current = whitelist(dir)
         val next = current.filterNot { it.key == key.replace("-", "").lowercase() }
         if (next.size != current.size) writeWhitelist(dir, next)
         return next
     }
 
-    fun addOp(dir: File, player: ServerPlayer): List<ServerPlayer> {
+    fun addOp(dir: FsPath, player: ServerPlayer): List<ServerPlayer> {
         val current = ops(dir)
         val normalized = player.copy(level = player.level.coerceIn(1, 4))
         val index = current.indexOfFirst { it.key == player.key }
@@ -201,7 +203,7 @@ object ServerPlayers {
         return next
     }
 
-    fun removeOp(dir: File, key: String): List<ServerPlayer> {
+    fun removeOp(dir: FsPath, key: String): List<ServerPlayer> {
         val current = ops(dir)
         val next = current.filterNot { it.key == key.replace("-", "").lowercase() }
         if (next.size != current.size) writeOps(dir, next)

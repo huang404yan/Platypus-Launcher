@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.core.runtime
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,25 +21,25 @@ import kotlin.test.assertTrue
  */
 class AndroidJavaRuntimeServiceTest {
 
-    private val root: File = Files.createTempDirectory("platypus-android-jre").toFile()
+    private val root: FsPath = Files.createTempDirectory("platypus-android-jre").toFile().toFsPath()
 
     /** 造一套「看着能用」的 JRE：bin/java、release、lib/server/libjvm.so 三样齐。 */
     private fun makeJre(
-        dir: File,
+        dir: FsPath,
         version: String = "17.0.9",
         arch: String = "aarch64",
         withLibJvm: Boolean = true,
-    ): File {
-        File(dir, "bin").mkdirs()
-        File(dir, "bin/java").writeText("#!/bin/sh\n", Charsets.UTF_8)
-        File(dir, "lib/server").mkdirs()
-        if (withLibJvm) File(dir, "lib/server/libjvm.so").writeBytes(ByteArray(8))
-        File(dir, "release").writeText(
+    ): FsPath {
+        LocalFiles.makeDirs(dir.child("bin"))
+        LocalFiles.writeText(dir.child("bin/java"), "#!/bin/sh\n")
+        LocalFiles.makeDirs(dir.child("lib/server"))
+        if (withLibJvm) LocalFiles.writeBytes(dir.child("lib/server/libjvm.so"), ByteArray(8))
+        LocalFiles.writeText(
+            dir.child("release"),
             "IMPLEMENTOR=\"Eclipse Adoptium\"\n" +
                 "JAVA_VERSION=\"" + version + "\"\n" +
                 "OS_ARCH=\"" + arch + "\"\n" +
                 "OS_NAME=\"Linux\"\n",
-            Charsets.UTF_8,
         )
         return dir
     }
@@ -62,7 +65,7 @@ class AndroidJavaRuntimeServiceTest {
 
     @Test
     fun `release 文件缺失或读不到时返回空表而不是抛异常`() {
-        val missing = File(root, "no-such-jre")
+        val missing = root.child("no-such-jre")
         assertTrue(JavaReleaseFile.read(missing).isEmpty())
         assertEquals(null, JavaReleaseFile.majorOf(JavaReleaseFile.read(missing)))
     }
@@ -80,10 +83,10 @@ class AndroidJavaRuntimeServiceTest {
 
     @Test
     fun `认出盘上那套 JRE 的版本与架构`() {
-        val home = makeJre(File(root, "jre17-arm64-v8a"))
+        val home = makeJre(root.child("jre17-arm64-v8a"))
         val runtime = assertNotNull(service.runtimeOf(home))
         assertEquals(17, runtime.majorVersion)
-        assertEquals(home.absolutePath, runtime.path)
+        assertEquals(home.text, runtime.path)
         assertEquals("aarch64", runtime.arch)
         assertEquals(64, runtime.bits)
         assertEquals("Eclipse Adoptium", runtime.vendor)
@@ -92,7 +95,7 @@ class AndroidJavaRuntimeServiceTest {
 
     @Test
     fun `少了 libjvm 的目录不算能用`() {
-        val broken = makeJre(File(root, "jre21-arm64-v8a"), version = "21.0.1", withLibJvm = false)
+        val broken = makeJre(root.child("jre21-arm64-v8a"), version = "21.0.1", withLibJvm = false)
         // bin/java 与 release 都在，但虚拟机本体没解出来。
         assertTrue(AndroidJavaInstaller.isInstalled(broken))
         assertFalse(AndroidJavaRuntimeService.canLaunch(broken))
@@ -101,8 +104,8 @@ class AndroidJavaRuntimeServiceTest {
 
     @Test
     fun `release 没写版本号时退回目录名`() {
-        val home = makeJre(File(root, "jre25-arm64-v8a"))
-        File(home, "release").writeText("OS_ARCH=\"aarch64\"\n", Charsets.UTF_8)
+        val home = makeJre(root.child("jre25-arm64-v8a"))
+        LocalFiles.writeText(home.child("release"), "OS_ARCH=\"aarch64\"\n")
         val runtime = assertNotNull(service.runtimeOf(home))
         assertEquals(25, runtime.majorVersion)
     }
@@ -118,9 +121,9 @@ class AndroidJavaRuntimeServiceTest {
 
     @Test
     fun `detect 只报能用的那几套并按版本升序`() {
-        makeJre(File(root, "jre21-arm64-v8a"), version = "21.0.1")
-        makeJre(File(root, "jre8-arm64-v8a"), version = "1.8.0_402")
-        makeJre(File(root, "jre17-arm64-v8a"), version = "17.0.9", withLibJvm = false)
+        makeJre(root.child("jre21-arm64-v8a"), version = "21.0.1")
+        makeJre(root.child("jre8-arm64-v8a"), version = "1.8.0_402")
+        makeJre(root.child("jre17-arm64-v8a"), version = "17.0.9", withLibJvm = false)
         val majors = kotlinx.coroutines.runBlocking { service.detect() }.map { it.majorVersion }
         assertEquals(listOf(8, 21), majors)
     }
@@ -141,7 +144,7 @@ class AndroidJavaRuntimeServiceTest {
 
     @Test
     fun `catalog 列出这个 ABI 能下的四档并标出已装`() {
-        makeJre(File(root, "jre17-arm64-v8a"))
+        makeJre(root.child("jre17-arm64-v8a"))
         val offers = kotlinx.coroutines.runBlocking { service.catalog() }
         assertEquals(listOf(8, 17, 21, 25), offers.map { it.majorVersion })
         val installed = offers.filter { it.installed }
@@ -161,12 +164,12 @@ class AndroidJavaRuntimeServiceTest {
 
     @Test
     fun `ensure 命中盘上已有时不去下载`() {
-        makeJre(File(root, "jre17-arm64-v8a"))
+        makeJre(root.child("jre17-arm64-v8a"))
         var installs = 0
         val counting = AndroidJavaRuntimeService(
             root,
             abi = "arm64-v8a",
-            installer = { _, _, _ -> installs++; File(root, "unused") },
+            installer = { _, _, _ -> installs++; root.child("unused") },
         )
         val runtime = kotlinx.coroutines.runBlocking { counting.ensure(17) }
         assertEquals(17, runtime.majorVersion)
@@ -182,7 +185,7 @@ class AndroidJavaRuntimeServiceTest {
             installer = { target, offer, onProgress ->
                 installed += offer.majorVersion
                 onProgress(AndroidJavaProgress("完成", "fake", 1L, 1L))
-                makeJre(File(target, "jre" + offer.majorVersion + "-" + offer.abi), version = "21.0.1")
+                makeJre(target.child("jre" + offer.majorVersion + "-" + offer.abi), version = "21.0.1")
             },
         )
         val runtime = kotlinx.coroutines.runBlocking { fake.ensure(21) }
@@ -201,7 +204,7 @@ class AndroidJavaRuntimeServiceTest {
 
     @Test
     fun `要一个上游没发过的版本时说清能下哪些`() {
-        val fake = AndroidJavaRuntimeService(root, abi = "x86", installer = { _, _, _ -> File(root, "unused") })
+        val fake = AndroidJavaRuntimeService(root, abi = "x86", installer = { _, _, _ -> root.child("unused") })
         // jre25 没有 32 位 x86 的包。
         val error = assertFailsWith<JavaRuntimeUnavailableException> {
             kotlinx.coroutines.runBlocking { fake.download(25, null) }

@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.install
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -132,7 +133,7 @@ fun serverEntryOf(
     kind = result.kind,
     gameVersion = result.versionId,
     loaderVersion = result.loaderVersion,
-    directory = result.dir.absolutePath,
+    directory = result.dir.text,
     memoryMb = memoryMb,
     javaPath = javaPath,
 )

@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.core.runtime
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * OpenJDK 运行时目录里那份 `release` 文件的解析。
@@ -29,13 +32,11 @@ object JavaReleaseFile {
     const val FILE_NAME = "release"
 
     /** 一个 JRE 目录里 release 文件的路径。 */
-    fun fileOf(javaHome: File): File = File(javaHome, FILE_NAME)
+    fun fileOf(javaHome: FsPath): FsPath = javaHome.child(FILE_NAME)
 
     /** 读并解析；文件不存在或读不动都当空表，不抛。 */
-    fun read(javaHome: File): Map<String, String> {
-        val file = fileOf(javaHome)
-        if (!file.isFile) return emptyMap()
-        val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return emptyMap()
+    fun read(javaHome: FsPath): Map<String, String> {
+        val text = (LocalFiles.readText(fileOf(javaHome)) as? Outcome.Ok)?.value ?: return emptyMap()
         return parse(text)
     }
 

@@ -137,7 +137,7 @@ fun main(args: Array<String>) {
 
     // ── 2. 只读预览 ─────────────────────────────────────────────────────────
     val preview = try {
-        runBlocking { ModpackImporter.inspect(archive) }
+        runBlocking { ModpackImporter.inspect(archive.toFsPath()) }
     } catch (e: ModpackImportException) {
         say("INSPECT FAILED at " + e.step.name + ": " + e.message)
         exitProcess(2)
@@ -177,7 +177,7 @@ fun main(args: Array<String>) {
     val outcome = try {
         runBlocking {
             ModpackImporter.import(
-                archive = archive,
+                archive = archive.toFsPath(),
                 gameDir = gameDir.toFsPath(),
                 javaRuntimes = javaService,
                 instances = repository,

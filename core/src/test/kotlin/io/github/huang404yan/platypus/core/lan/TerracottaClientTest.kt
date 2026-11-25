@@ -8,9 +8,13 @@ import io.github.huang404yan.platypus.core.contract.http.HttpRequest
 import io.github.huang404yan.platypus.core.contract.http.HttpResponse
 import io.github.huang404yan.platypus.core.contract.http.HttpStreamResult
 import io.github.huang404yan.platypus.core.contract.http.ProbeReading
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
-import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
@@ -30,12 +34,12 @@ import kotlin.test.assertTrue
  */
 class TerracottaClientTest {
 
-    private val root: File = Files.createTempDirectory("platypus-terracotta-client").toFile()
-    private val lock: File = File(File(root, "terracotta"), "terracotta.lock")
+    private val root: FsPath = Files.createTempDirectory("platypus-terracotta-client").toFile().toFsPath()
+    private val lock: FsPath = root.child("terracotta").child("terracotta.lock")
 
     @AfterTest
     fun tearDown() {
-        runCatching { root.deleteRecursively() }
+        runCatching { LocalFiles.deleteTree(root) }
     }
 
     // ── 找端口 ─────────────────────────────────────────────────────────────────
@@ -74,8 +78,8 @@ class TerracottaClientTest {
     @Test
     fun `锁文件只有半个端口时不当成端口`() = runBlocking<Unit> {
         // 守护进程刚建文件还没来得及写：只读到第一个字节。
-        lock.parentFile?.mkdirs();
-        lock.writeBytes(byteArrayOf(0x60));
+        LocalFiles.makeDirs(lock.parent ?: root)
+        LocalFiles.writeBytes(lock, byteArrayOf(0x60))
         val http = FakeHttp { ok(metaJson()) }
 
         assertEquals(-1, client(http).runningPort());
@@ -212,8 +216,8 @@ class TerracottaClientTest {
         val missing = client(http).startFailureText();
         assertTrue(missing.contains("还没装"), "没装时应当说没装：" + missing);
 
-        val exe = File(root, "terracotta").also { it.mkdirs() }.resolve("terracotta.exe")
-        exe.writeBytes(ByteArray(0));
+        val exe = root.child("terracotta").also { LocalFiles.makeDirs(it) }.child("terracotta.exe")
+        LocalFiles.writeBytes(exe, ByteArray(0))
         val present = client(http).startFailureText();
         assertTrue(present.contains("装了"), "装了时应当明说装了：" + present);
         assertFalse(present.contains("还没装"), "装了就不能再说没装：" + present);
@@ -252,7 +256,7 @@ class TerracottaClientTest {
     // ── 夹具 ───────────────────────────────────────────────────────────────────
 
     private fun client(http: Http): TerracottaClient =
-        TerracottaClient(dir = File(root, "terracotta"), http = http, lockFile = lock)
+        TerracottaClient(dir = root.child("terracotta"), http = http, lockFile = lock)
 
     /**
      * 造一个校验位合法的房间码。
@@ -272,9 +276,9 @@ class TerracottaClientTest {
     }
 
     /** 守护进程往锁文件里写的形状：两个字节，大端。 */
-    private fun writeLock(file: File, port: Int) {
-        file.parentFile?.mkdirs();
-        file.writeBytes(byteArrayOf((port shr 8).toByte(), (port and 0xFF).toByte()));
+    private fun writeLock(file: FsPath, port: Int) {
+        LocalFiles.makeDirs(file.parent ?: root)
+        LocalFiles.writeBytes(file, byteArrayOf((port shr 8).toByte(), (port and 0xFF).toByte()))
     }
 
     /** /meta 的真实响应里有 version，探活就是看这一串。 */

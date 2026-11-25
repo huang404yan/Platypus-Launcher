@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.launcher.preview
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.runtime.AndroidJavaInstaller
 import io.github.huang404yan.platypus.core.runtime.AndroidJavaPackage
@@ -40,7 +41,7 @@ internal object JavaInstallRunner {
 
     private var job: TaskJob? = null
 
-    fun start(javaRoot: File, offer: AndroidJavaPackage) {
+    fun start(javaRoot: FsPath, offer: AndroidJavaPackage) {
         if (_state.value.busy) return
         _state.value = JavaInstallState(
             busy = true,
@@ -57,10 +58,10 @@ internal object JavaInstallRunner {
                     it.copy(
                         busy = false,
                         progress = null,
-                        message = offer.label + " 装好了：" + home.absolutePath,
+                        message = offer.label + " 装好了：" + home.text,
                         failed = false,
                         doneAt = System.currentTimeMillis(),
-                        donePath = home.absolutePath,
+                        donePath = home.text,
                     )
                 }
             } catch (e: CancellationException) {

@@ -2,7 +2,11 @@ package io.github.huang404yan.platypus.core.lan
 
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.contract.Outcome
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -22,11 +26,13 @@ import kotlin.test.assertTrue
  */
 class TerracottaReleaseTest {
 
-    private val root: File = Files.createTempDirectory("platypus-terracotta-release-test").toFile()
+    private val root: FsPath = Files.createTempDirectory("platypus-terracotta-release-test").toFile().toFsPath()
+
+    private fun textOf(file: FsPath): String = (LocalFiles.readText(file) as? Outcome.Ok)?.value.orEmpty()
 
     @AfterTest
     fun tearDown() {
-        root.deleteRecursively()
+        LocalFiles.deleteTree(root)
     }
 
     private val latestJson = """
@@ -164,8 +170,8 @@ class TerracottaReleaseTest {
     fun `已经是最新版本时不再重下`() {
         // 手工摆一套「装好了、版本也和官方最新一致」的现场，再让 ensure 去查更新：
         // 它应该在下载之前就返回，不会碰网络。
-        File(root, "terracotta.exe").writeText("x")
-        File(root, ".installed-version").writeText(Terracotta.VERSION + "\n", Charsets.UTF_8)
+        LocalFiles.writeText(root.child("terracotta.exe"), "x")
+        LocalFiles.writeText(root.child(".installed-version"), Terracotta.VERSION + "\n")
         val steps = mutableListOf<String>()
         val done = kotlinx.coroutines.runBlocking {
             TerracottaInstaller.ensure(
@@ -181,9 +187,9 @@ class TerracottaReleaseTest {
             Outcome.Cancelled -> throw AssertionError("被取消了")
         }
         assertEquals("terracotta.exe", exe.name)
-        assertEquals(1, File(root, "terracotta.exe").readText().length)
+        assertEquals(1, textOf(root.child("terracotta.exe")).length)
         assertTrue(steps.any { it.contains("已经是最新版本") }, steps.toString())
-        assertFalse(root.listFiles().orEmpty().any { it.name.endsWith(".part") }, "不该留下半截文件")
+        assertFalse(LocalFiles.childrenOrEmpty(root).any { it.name.endsWith(".part") }, "不该留下半截文件")
     }
 
     @Test
@@ -199,9 +205,9 @@ class TerracottaReleaseTest {
 
     @Test
     fun `两个摘要函数算的是真实摘要`() {
-        val file = File(root, "abc.txt")
+        val file = root.child("abc.txt")
         // "abc" 的 SHA-256 / SHA-512 是公开的标准向量，写死在这里能证明实现没写歪。
-        file.writeText("abc", Charsets.UTF_8)
+        LocalFiles.writeText(file, "abc")
         assertEquals(
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             TerracottaInstaller.sha256Of(file),
@@ -217,10 +223,10 @@ class TerracottaReleaseTest {
     @Test
     fun `目录建不出来时给一句能照着做的失败，而不是抛出去`() {
         // 让 root 变成一个普通文件，mkdirs 必然失败
-        File(root, "blocked").writeText("x", Charsets.UTF_8)
+        LocalFiles.writeText(root.child("blocked"), "x")
         val done = kotlinx.coroutines.runBlocking {
             TerracottaInstaller.ensure(
-                File(root, "blocked/terracotta"),
+                root.child("blocked").child("terracotta"),
                 latest = { TerracottaInstaller.builtinRelease() },
             )
         }
@@ -233,8 +239,8 @@ class TerracottaReleaseTest {
     @Test
     fun `装成功时拿到的是 exe，失败时一个字节都不留`() {
         // 这条只验形状：装好（已有 exe、版本也对）走 Ok，别的分支一律 Failed，不会既 Ok 又 Failed。
-        File(root, "terracotta.exe").writeText("x")
-        File(root, ".installed-version").writeText(Terracotta.VERSION + "\n", Charsets.UTF_8)
+        LocalFiles.writeText(root.child("terracotta.exe"), "x")
+        LocalFiles.writeText(root.child(".installed-version"), Terracotta.VERSION + "\n")
         val done = kotlinx.coroutines.runBlocking {
             TerracottaInstaller.ensure(
                 root,

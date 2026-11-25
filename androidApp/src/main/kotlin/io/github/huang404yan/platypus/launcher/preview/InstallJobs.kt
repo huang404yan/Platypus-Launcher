@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 
 /**
  * 模组安装的进度状态。
@@ -253,7 +254,7 @@ internal data class ServerInstallState(
     val result: ServerInstaller.ServerInstallResult? = null,
 ) {
     /** 装好的那个服务端目录（绝对路径）；没装成为空串。 */
-    val doneDir: String get() = result?.dir?.absolutePath.orEmpty()
+    val doneDir: String get() = result?.dir?.text.orEmpty()
 }
 
 /**
@@ -270,7 +271,7 @@ internal object ServerInstallRunner {
     private var job: TaskJob? = null
 
     fun start(
-        targetDir: File,
+        targetDir: FsPath,
         versionId: String,
         loader: ServerLoader,
         memoryMb: Int,

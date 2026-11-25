@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.core.server
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -23,11 +26,11 @@ import kotlin.test.assertTrue
  */
 class RconTest {
 
-    private val root: File = Files.createTempDirectory("platypus-rcon-test").toFile()
+    private val root: FsPath = Files.createTempDirectory("platypus-rcon-test").toFile().toFsPath()
 
     @AfterTest
     fun tearDown() {
-        runCatching { root.deleteRecursively() }
+        runCatching { LocalFiles.deleteTree(root) }
     }
 
     @Test
@@ -189,9 +192,9 @@ class RconTest {
 
     @Test
     fun `配置从目录里读得出来`() {
-        File(root, ServerProperties.FILE_NAME).writeText(
+        LocalFiles.writeText(
+            root.child(ServerProperties.FILE_NAME),
             "enable-rcon=true\r\nrcon.port=25590\r\nrcon.password=dirpw\r\n",
-            Charsets.UTF_8,
         )
         val settings = RconClient.settingsOf(root)
         assertEquals(25590, settings.port)

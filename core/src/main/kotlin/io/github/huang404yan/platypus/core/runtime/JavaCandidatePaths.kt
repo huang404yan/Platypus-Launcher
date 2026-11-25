@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.core.runtime
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 一次 Java 探测要看的环境事实。
@@ -102,7 +105,7 @@ object JavaCandidatePaths {
             // PATH 里的条目可能是 java 所在的目录（有的安装器不放 bin 子目录），
             // 也可能是 .../bin 或 JDK 根目录：先看目录里有没有直接的 java，没有再按 JDK 形态展开。
             val direct = join(entry, javaExecutableName(windows))
-            if (File(direct).isFile) add(direct) else add(javaExecutableIn(entry, windows))
+            if (LocalFiles.isFile(FsPath(direct))) add(direct) else add(javaExecutableIn(entry, windows))
         }
 
         return ordered.values.toList()
@@ -110,23 +113,23 @@ object JavaCandidatePaths {
 
     /** 在 root 下递归找「含 bin/java(.exe) 的目录」，返回这些目录（即 java.home 形态）。 */
     fun findJavaHomes(root: String, maxScanDepth: Int = 4): List<String> {
-        val start = File(root)
-        if (!start.isDirectory) return emptyList()
+        val start = FsPath(root)
+        if (!LocalFiles.isDirectory(start)) return emptyList()
         val exeName = javaExecutableName(true)
         val altName = UNIX_JAVA
         val homes = mutableListOf<String>()
         var level = listOf(start)
         var depth = 0
         while (level.isNotEmpty() && depth <= maxScanDepth) {
-            val next = mutableListOf<File>()
+            val next = mutableListOf<FsPath>()
             for (dir in level) {
-                val bin = File(dir, "bin")
-                if (File(bin, exeName).isFile || File(bin, altName).isFile) {
-                    if (homes.none { normalizeKey(it) == normalizeKey(dir.path) }) homes += dir.path
+                val bin = dir.child("bin")
+                if (LocalFiles.isFile(bin.child(exeName)) || LocalFiles.isFile(bin.child(altName))) {
+                    if (homes.none { normalizeKey(it) == normalizeKey(dir.text) }) homes += dir.text
                     // 命中的目录不再往下钻：JDK 里的 bin 目录不值得再扫
                     continue
                 }
-                next += childDirFiles(dir)
+                next += childDirs(dir)
             }
             level = next
             depth++
@@ -134,14 +137,14 @@ object JavaCandidatePaths {
         return homes.sorted()
     }
 
-    private fun childDirs(dir: String): List<String> {
-        val f = File(dir)
-        if (!f.isDirectory) return emptyList()
-        return childDirFiles(f).map { it.path }
-    }
+    private fun childDirs(dir: String): List<String> =
+        childDirs(FsPath(dir)).map { it.text }
 
-    private fun childDirFiles(dir: File): List<File> =
-        dir.listFiles { f -> f.isDirectory }?.sortedBy { it.name.lowercase() }.orEmpty()
+    /** 下一层的子目录，按名字排（只用来定顺序，不碰磁盘以外的东西）。 */
+    private fun childDirs(dir: FsPath): List<FsPath> =
+        LocalFiles.childrenOrEmpty(dir)
+            .filter { LocalFiles.isDirectory(it) }
+            .sortedBy { it.name.lowercase() }
 
     private fun childName(path: String): String = path.replace('\\', '/').trimEnd('/').substringAfterLast('/')
 

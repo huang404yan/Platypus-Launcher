@@ -1,7 +1,9 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.runBlocking
-import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.Test
@@ -17,12 +19,13 @@ import kotlin.test.assertTrue
  */
 class ModpackPreviewTest {
 
-    private fun tempDir(): File =
-        File(System.getProperty("java.io.tmpdir"), "platypus-modpack-preview-" + System.nanoTime()).apply { mkdirs() }
+    private fun tempDir(): FsPath =
+        FsPath((System.getProperty("java.io.tmpdir") ?: ".").replace('\\', '/').trimEnd('/') +
+            "/platypus-modpack-preview-" + System.nanoTime()).also { LocalFiles.makeDirs(it) }
 
-    private fun pack(dir: File, name: String, entries: Map<String, String>): File {
-        val archive = File(dir, name)
-        ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+    private fun pack(dir: FsPath, name: String, entries: Map<String, String>): FsPath {
+        val archive = dir.child(name)
+        ZipOutputStream((LocalFiles.openOutput(archive) ?: error("建不了压缩包：" + archive.text)).buffered()).use { zip ->
             for ((entryName, text) in entries) {
                 zip.putNextEntry(ZipEntry(entryName))
                 zip.write(text.toByteArray(Charsets.UTF_8))
@@ -61,7 +64,7 @@ class ModpackPreviewTest {
                 "预览应当明说包里没有模组：" + preview.manifest.warnings,
             )
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -85,7 +88,7 @@ class ModpackPreviewTest {
                 "有模组的包不该说 mods 是空的：" + preview.manifest.warnings,
             )
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -105,7 +108,7 @@ class ModpackPreviewTest {
                 "配置层空着时应当说清楚：" + preview.manifest.warnings,
             )
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 }

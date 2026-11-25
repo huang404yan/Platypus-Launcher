@@ -116,7 +116,7 @@ internal fun LaunchPage() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val abi = remember { AndroidJavaCatalog.supportedAbi(Build.SUPPORTED_ABIS?.toList().orEmpty()) }
-    val javaRoot = remember { File(context.filesDir, "java") }
+    val javaRoot = remember { context.filesDir.toFsPath().child("java") }
     val nativeRoot = remember { File(context.filesDir, "natives").toFsPath() }
     val tmpDir = remember { context.cacheDir.toFsPath() }
     val service = remember(javaRoot, abi) { AndroidJavaRuntimeService(javaRoot, abi) }

@@ -3,7 +3,6 @@ package io.github.huang404yan.platypus.core.modpack
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.mods.ModVersionFile
 import io.github.huang404yan.platypus.core.mods.ModrinthMeta
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -69,8 +68,10 @@ class ModpackBrowserTest {
     @Test
     fun `缓存目录落在临时目录下的 platypus-modpacks`() {
         val dir = ModpackBrowser.defaultCacheDir()
-        val expectedRoot = File(System.getProperty("java.io.tmpdir") ?: ".", "platypus-modpacks")
-        assertEquals(File(expectedRoot, "packs").absolutePath, dir.absolutePath)
+        assertEquals(
+            (System.getProperty("java.io.tmpdir") ?: ".").replace('\\', '/').trimEnd('/') + "/platypus-modpacks/packs",
+            dir.text.trimEnd('/'),
+        )
     }
 
     @Test

@@ -10,7 +10,6 @@ import io.github.huang404yan.platypus.core.version.OsRule
 import io.github.huang404yan.platypus.core.version.Rule
 import io.github.huang404yan.platypus.core.version.RuleEvaluator
 import io.github.huang404yan.platypus.core.version.VersionJson
-import java.io.File
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject

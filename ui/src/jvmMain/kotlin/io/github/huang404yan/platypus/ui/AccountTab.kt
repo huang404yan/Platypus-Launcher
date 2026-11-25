@@ -57,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.huang404yan.platypus.core.contract.fs.parent
 
 /**
  * 账号页：微软正版登录。
@@ -583,7 +584,7 @@ internal fun AccountTab(
                 // 不写的话用户看到进度条卡在「正在准备」会以为卡死了。
                 Text(
                     "启动时还要往 JVM 参数里挂一个 authlib-injector（第一次会下几十 KB，" +
-                        "存在 " + external.jarFile().let { file -> file.parentFile?.absolutePath ?: "" } +
+                        "存在 " + external.jarFile().parent?.text.orEmpty() +
                         " 下面），不挂它游戏拿不到你的身份。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1,8 +1,12 @@
 package io.github.huang404yan.platypus.core.server
 
 import io.github.huang404yan.platypus.core.auth.OfflineProfile
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.runBlocking
-import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -11,11 +15,11 @@ import kotlin.test.assertTrue
 
 class ServerPlayersTest {
 
-    private val dir: File = Files.createTempDirectory("platypus-players-test").toFile()
+    private val dir: FsPath = Files.createTempDirectory("platypus-players-test").toFile().toFsPath()
 
     @AfterTest
     fun tearDown() {
-        runCatching { dir.deleteRecursively() }
+        runCatching { LocalFiles.deleteTree(dir) }
     }
 
     @Test
@@ -82,7 +86,7 @@ class ServerPlayersTest {
     @Test
     fun `空名单写出来是空数组不是空文件`() {
         ServerPlayers.writeWhitelist(dir, emptyList())
-        val text = File(dir, ServerPlayers.WHITELIST_NAME).readText(Charsets.UTF_8).trim()
+        val text = (LocalFiles.readText(dir.child(ServerPlayers.WHITELIST_NAME)) as? Outcome.Ok)?.value.orEmpty().trim()
         assertEquals("[]", text)
     }
 

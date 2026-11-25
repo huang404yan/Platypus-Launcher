@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.core.install
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.instance.Instance
@@ -20,9 +22,9 @@ import io.github.huang404yan.platypus.core.modpack.ModpackOverrides
 import io.github.huang404yan.platypus.core.modpack.ModpackParse
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.IOException
 import java.util.zip.ZipFile
 import kotlinx.coroutines.CancellationException
@@ -74,7 +76,7 @@ class ModpackImportException(
  * 带哪些加载器、有几个文件要下 —— 用户确认了再点导入。
  */
 data class ModpackPreview(
-    val archive: File,
+    val archive: FsPath,
     val layout: ModpackLayout,
     val manifest: ModpackManifest,
     /** 建议的实例名（取包名，太长的截断）。 */
@@ -150,7 +152,7 @@ object ModpackImporter {
      *
      * 认不出格式或关键字段缺失时抛 [ModpackImportException]，reason 是给人看的一句话。
      */
-    suspend fun inspect(archive: File): ModpackPreview = withContext(Dispatchers.IO) {
+    suspend fun inspect(archive: FsPath): ModpackPreview = withContext(Dispatchers.IO) {
         readPreview(archive)
     }
 
@@ -168,7 +170,7 @@ object ModpackImporter {
      * 后缀的新版本目录（见 [OneClickInstaller] 的 duplicateIfExists），登记成另一条实例。
      */
     suspend fun import(
-        archive: File,
+        archive: FsPath,
         gameDir: FsPath,
         javaRuntimes: JavaRuntimeService,
         instances: InstanceRepository,
@@ -261,7 +263,7 @@ object ModpackImporter {
                 )
             }
             // 串行预建目录，规避多线程同时 mkdirs 的竞态（与 VanillaInstaller.download 同因）。
-            items.mapNotNull { File(it.target).parentFile }.distinct().forEach { it.mkdirs() }
+            items.mapNotNull { fsPathOf(it.target).parent }.distinct().forEach { LocalFiles.makeDirs(it) }
             val knownTotal = manifest.files.filter { it.size > 0 }.sumOf { it.size }
             val allSized = manifest.files.all { it.size > 0 }
             onProgress(
@@ -301,7 +303,7 @@ object ModpackImporter {
                 throw ModpackImportException(
                     ModpackStep.DOWNLOADING_FILES,
                     report.failures.size.toString() + " 个文件下载失败，第一个是 " +
-                        File(first.item.target).name + "：" + first.reason,
+                        fsPathOf(first.item.target).name + "：" + first.reason,
                 )
             }
             downloadedFiles = report.succeeded
@@ -393,7 +395,7 @@ object ModpackImporter {
      * 2. 写盘前再用 [PathCompare.isInside] 比一次（解析后），防的是 `..` 藏在基础前缀和层名之间那类绕过。
      */
     private fun extractOverrides(
-        archive: File,
+        archive: FsPath,
         basePrefix: String,
         manifest: ModpackManifest,
         instanceDir: FsPath,
@@ -403,7 +405,7 @@ object ModpackImporter {
         var written = 0
         var skippedUserData = 0
         var skippedEscape = 0
-        ZipFile(archive).use { zip ->
+        ZipFile(archive.text).use { zip ->
             // 外层循环是「层」，内层是 entry：层与层之间的覆盖顺序就是这么保证的
             // （后面层的同名文件后写，自然盖掉前面层）。
             for (layer in manifest.overrideDirs) {
@@ -475,18 +477,18 @@ object ModpackImporter {
         return manifest.copy(warnings = manifest.warnings + extra)
     }
     /** 开 zip、认格式、读标记文件、解析成清单。不写盘。 */
-    private fun readPreview(archive: File): ModpackPreview {
-        if (!archive.isFile) {
-            throw ModpackImportException(ModpackStep.PARSING, "文件不存在：" + archive.absolutePath)
+    private fun readPreview(archive: FsPath): ModpackPreview {
+        if (!LocalFiles.isFile(archive)) {
+            throw ModpackImportException(ModpackStep.PARSING, "文件不存在：" + archive.text)
         }
-        if (archive.length() <= 0L) {
+        if (LocalFiles.sizeOrZero(archive) <= 0L) {
             throw ModpackImportException(ModpackStep.PARSING, "文件是空的：" + archive.name)
         }
         val entryNames: List<String>
         val layout: ModpackLayout
         val manifest: ModpackManifest
         try {
-            ZipFile(archive).use { zip ->
+            ZipFile(archive.text).use { zip ->
                 entryNames = zip.entries().asSequence().map { it.name }.toList()
                 if (entryNames.isEmpty()) {
                     throw ModpackImportException(ModpackStep.PARSING, "压缩包里没有任何文件：" + archive.name)
@@ -499,7 +501,7 @@ object ModpackImporter {
                                 ModpackStep.PARSING,
                                 "包里找不到 " + ModpackMeta.MRPACK_INDEX,
                             )
-                        when (val parsed = ModpackMeta.parseMrpack(text, archive.nameWithoutExtension)) {
+                        when (val parsed = ModpackMeta.parseMrpack(text, archive.name.substringBeforeLast('.', archive.name))) {
                             is ModpackParse.Ok -> parsed.value
                             is ModpackParse.Failure -> throw ModpackImportException(
                                 ModpackStep.PARSING,
@@ -510,7 +512,7 @@ object ModpackImporter {
                     ModpackKind.MCBBS_V2 -> {
                         val packmeta = readEntry(zip, layout.entry(ModpackMeta.MCBBS_META))
                         val cfManifest = readEntry(zip, layout.entry(ModpackMeta.MCBBS_MANIFEST))
-                        when (val parsed = ModpackMeta.parseMcbbs(packmeta, cfManifest, archive.nameWithoutExtension)) {
+                        when (val parsed = ModpackMeta.parseMcbbs(packmeta, cfManifest, archive.name.substringBeforeLast('.', archive.name))) {
                             is ModpackParse.Ok -> parsed.value
                             is ModpackParse.Failure -> throw ModpackImportException(
                                 ModpackStep.PARSING,
@@ -548,7 +550,7 @@ object ModpackImporter {
             archive = archive,
             layout = layout,
             manifest = reported,
-            suggestedName = suggestName(manifest.name, archive.nameWithoutExtension),
+            suggestedName = suggestName(manifest.name, archive.name.substringBeforeLast('.', archive.name)),
             totalDownloadBytes = if (manifest.files.isEmpty() || allSized) sized else -1L,
             content = content,
         )

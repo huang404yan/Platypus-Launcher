@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.modpack
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.DownloadReport
 import io.github.huang404yan.platypus.core.download.HttpDownloader
@@ -10,9 +13,9 @@ import io.github.huang404yan.platypus.core.mods.ModVersionFile
 import io.github.huang404yan.platypus.core.mods.ModrinthMeta
 import io.github.huang404yan.platypus.core.mods.getOrNull
 import io.github.huang404yan.platypus.core.mods.reasonOrNull
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 
 /**
@@ -88,17 +91,17 @@ object ModpackBrowser {
      */
     suspend fun download(
         file: ModVersionFile,
-        cacheDir: File,
+        cacheDir: FsPath,
         onProgress: (ModpackDownloadProgress) -> Unit = {},
-    ): File {
+    ): FsPath {
         val fileName = localFileNameOf(file.fileName)
             ?: throw IOException("Modrinth 给的文件名不是 .mrpack：" + file.fileName)
-        if (!cacheDir.isDirectory && !cacheDir.mkdirs()) {
-            throw IOException("建不了整合包缓存目录：" + cacheDir.absolutePath)
+        if (LocalFiles.makeDirs(cacheDir) !is Outcome.Ok) {
+            throw IOException("建不了整合包缓存目录：" + cacheDir.text)
         }
-        val target = File(cacheDir, fileName)
+        val target = cacheDir.child(fileName)
         onProgress(ModpackDownloadProgress("下载整合包", fileName, total = file.size))
-        val item = DownloadItem(url = file.url, target = target.absolutePath, sha1 = file.sha1, size = file.size)
+        val item = DownloadItem(url = file.url, target = target.text, sha1 = file.sha1, size = file.size)
         val report: DownloadReport = HttpDownloader().download(listOf(item)) { p ->
             onProgress(
                 ModpackDownloadProgress(
@@ -122,8 +125,8 @@ object ModpackBrowser {
      * 留在 `versions/` 里会变成用户看不懂的垃圾；放临时目录还能借操作系统的清理策略兜底。
      * 目录名用固定的 `platypus-modpacks`，重装同一个包时能命中旧文件直接跳过下载。
      */
-    fun defaultCacheDir(): File =
-        File(File(System.getProperty("java.io.tmpdir") ?: ".", "platypus-modpacks"), "packs")
+    fun defaultCacheDir(): FsPath =
+        FsPath((System.getProperty("java.io.tmpdir") ?: ".").replace('\\', '/').trimEnd('/') + "/platypus-modpacks/packs")
 }
 
 /** 远程整合包下载进度。与 [io.github.huang404yan.platypus.core.packs.PackInstallProgress] 同形状，分开只是为了文案。 */

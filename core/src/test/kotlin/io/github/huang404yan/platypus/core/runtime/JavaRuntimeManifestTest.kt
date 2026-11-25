@@ -1,7 +1,10 @@
 package io.github.huang404yan.platypus.core.runtime
 
 import io.github.huang404yan.platypus.core.version.OsFamily
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -97,7 +100,7 @@ class JavaRuntimeManifestTest {
 
     @Test
     fun plansRuntimeFromRawDownloadsOnly() {
-        val runtimeDir = File("C:/temp/platypus-runtime/gamma")
+        val runtimeDir = FsPath("C:/temp/platypus-runtime/gamma")
         val plan = planRuntimeManifest(manifestJson, "java-runtime-gamma", runtimeDir, platform = "windows-x64")
 
         assertEquals("java-runtime-gamma", plan.component)
@@ -106,8 +109,8 @@ class JavaRuntimeManifestTest {
         assertEquals(3, plan.files.size)
         assertTrue(plan.files.none { it.target.endsWith("lzma-only") })
         assertEquals(1012L, plan.totalBytes)
-        assertEquals(File(File(runtimeDir, "bin"), "java.exe").path, plan.javaExecutable)
-        assertTrue(plan.directories.contains(File(runtimeDir, "bin").path))
+        assertEquals(runtimeDir.child("bin").child("java.exe").text, plan.javaExecutable)
+        assertTrue(plan.directories.contains(runtimeDir.child("bin").text))
         // 每个下载项都要带 sha1，否则重下时没法校验
         assertTrue(plan.files.all { !it.sha1.isNullOrBlank() })
     }
@@ -119,9 +122,9 @@ class JavaRuntimeManifestTest {
               "jre/bin/java.exe": {"type": "file", "downloads": {"raw": {"sha1": "1", "size": 1, "url": "https://example.invalid/j"}}, "executable": true}
             }}
         """.trimIndent()
-        val runtimeDir = File("C:/temp/platypus-runtime/legacy")
+        val runtimeDir = FsPath("C:/temp/platypus-runtime/legacy")
         val plan = planRuntimeManifest(manifest, "jre-legacy", runtimeDir, platform = "windows-x64")
-        assertEquals(File(File(File(runtimeDir, "jre"), "bin"), "java.exe").path, plan.javaExecutable)
+        assertEquals(runtimeDir.child("jre").child("bin").child("java.exe").text, plan.javaExecutable)
     }
 
     // ── 清单结构变了：解析必须明确报错，不能返回一个空规划让上层以为「下完了」 ──
@@ -129,7 +132,7 @@ class JavaRuntimeManifestTest {
     @Test
     fun rejectsManifestThatIsNotAnObject() {
         val error = assertFailsWith<IllegalArgumentException> {
-            planRuntimeManifest("[]", "java-runtime-gamma", File("C:/temp/gamma"), platform = "windows-x64")
+            planRuntimeManifest("[]", "java-runtime-gamma", FsPath("C:/temp/gamma"), platform = "windows-x64")
         }
         assertEquals("运行时 manifest 不是 JSON 对象", error.message)
     }
@@ -138,7 +141,7 @@ class JavaRuntimeManifestTest {
     fun rejectsManifestWithoutFilesField() {
         // 真实的 manifest 顶层一定有 files；少了它说明结构变了（或者拿到的是别的 json）。
         val error = assertFailsWith<IllegalArgumentException> {
-            planRuntimeManifest("""{"downloads": {}}""", "java-runtime-gamma", File("C:/temp/gamma"), platform = "windows-x64")
+            planRuntimeManifest("""{"downloads": {}}""", "java-runtime-gamma", FsPath("C:/temp/gamma"), platform = "windows-x64")
         }
         assertEquals("运行时 manifest 缺少 files 字段", error.message)
     }
@@ -156,43 +159,42 @@ class JavaRuntimeManifestTest {
         val onlyLzma = """
             {"files": {"bin/java.exe": {"type": "file", "downloads": {"lzma": {"sha1": "1", "size": 1}}}}}
         """.trimIndent()
-        val plan = planRuntimeManifest(onlyLzma, "java-runtime-gamma", File("C:/temp/gamma"), platform = "windows-x64")
+        val plan = planRuntimeManifest(onlyLzma, "java-runtime-gamma", FsPath("C:/temp/gamma"), platform = "windows-x64")
         assertTrue(plan.files.isEmpty())
         assertEquals(
             "java-runtime-gamma 的文件清单是空的，清单结构可能变了。",
             runtimePlanProblem("java-runtime-gamma", plan),
         )
         // 规划非空时没有问题可报
-        val normal = planRuntimeManifest(manifestJson, "java-runtime-gamma", File("C:/temp/gamma"), platform = "windows-x64")
+        val normal = planRuntimeManifest(manifestJson, "java-runtime-gamma", FsPath("C:/temp/gamma"), platform = "windows-x64")
         assertNull(runtimePlanProblem("java-runtime-gamma", normal))
     }
 
     @Test
     fun reportsMissingJavaExecutableAfterDownload() {
-        val root = Files.createTempDirectory("platypus-runtime-check").toFile()
+        val root = Files.createTempDirectory("platypus-runtime-check").toFile().toFsPath()
         try {
-            val bin = File(root, "bin")
-            bin.mkdirs()
-            val javaExe = File(bin, "java.exe")
+            LocalFiles.makeDirs(root.child("bin"))
+            val javaExe = root.child("bin/java.exe")
 
             // 目录建好了但 java 不在：下完了不等于能启动，必须报出来
             assertEquals(
-                "下完了，但没找到 java 可执行文件：" + javaExe.path,
+                "下完了，但没找到 java 可执行文件：" + javaExe.text,
                 runtimeJavaProblem(javaExe),
             )
 
             // 位置不对的 java 不算数：只认规划出来的那一个
-            File(root, "java.exe").writeText("not a real java")
+            LocalFiles.writeText(root.child("java.exe"), "not a real java")
             assertEquals(
-                "下完了，但没找到 java 可执行文件：" + javaExe.path,
+                "下完了，但没找到 java 可执行文件：" + javaExe.text,
                 runtimeJavaProblem(javaExe),
             )
 
             // java 真的落地了才算装好
-            javaExe.writeText("stub")
+            LocalFiles.writeText(javaExe, "stub")
             assertNull(runtimeJavaProblem(javaExe))
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 }

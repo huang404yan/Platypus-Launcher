@@ -1,11 +1,13 @@
 package io.github.huang404yan.platypus.core.install
 
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import io.github.huang404yan.platypus.core.server.ServerProperties
-import java.io.File
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 
@@ -29,7 +31,7 @@ object ServerPorts {
     /** 与 [ServerProperties] 那边用的是同一个键名。 */
     private const val PORT_KEY = "server-port"
 
-    fun propertiesFile(dir: File): File = File(dir, PROPERTIES_NAME)
+    fun propertiesFile(dir: FsPath): FsPath = dir.child(PROPERTIES_NAME)
 
     /**
      * 服务端实际会用的端口。
@@ -37,13 +39,11 @@ object ServerPorts {
      * 文件不存在（还没开过服）、没有 server-port 行、值不是合法端口时都退回 [DEFAULT_PORT]；
      * 原版服务端自己也是这么退的，我们跟着退才不会出现「界面说 25566、它开在 25565」。
      */
-    fun portOf(dir: File): Int = parsePort(readProperties(dir)) ?: DEFAULT_PORT
+    fun portOf(dir: FsPath): Int = parsePort(readProperties(dir)) ?: DEFAULT_PORT
 
     /** 读 properties 文本；读不出来当空串，交给 [portOf] 退回默认值。 */
-    fun readProperties(dir: File): String =
-        runCatching { propertiesFile(dir).takeIf { it.isFile }?.readText(Charsets.UTF_8) }
-            .getOrNull()
-            .orEmpty()
+    fun readProperties(dir: FsPath): String =
+        (LocalFiles.readText(propertiesFile(dir)) as? Outcome.Ok)?.value.orEmpty()
 
     /**
      * 从 properties 文本里取 server-port。
@@ -134,14 +134,14 @@ object ServerPorts {
      * 直接挡住不让启动，而不是放过去让服务端自己崩：那样用户在界面上看到的是
      * 「日志刷了两行然后变回已停止」，而真实原因（那句英文）藏在中间，很容易漏。
      */
-    suspend fun occupiedHint(dir: File, port: Int, host: ProcessHost = JvmProcess()): String {
+    suspend fun occupiedHint(dir: FsPath, port: Int, host: ProcessHost = JvmProcess()): String {
         val people = owners(port, host).joinToString("、") { owner ->
             val name = owner.name.ifBlank { "某个程序" }
             name + "（pid " + owner.pid + "）"
         }
         val who = if (people.isBlank()) "" else "现在占着它的是 " + people + "。"
         return port.toString() + " 端口已经被别的程序占着，服务端绑不上，启动会立刻退出。" + who +
-            "要改的是 " + propertiesFile(dir).absolutePath + " 里的 server-port 那一行，" +
+            "要改的是 " + propertiesFile(dir).text + " 里的 server-port 那一行，" +
             "换一个没人用的端口再点启动。另一种可能是你原来那个服务端还开着 —— 那就先把它关掉，不用改端口。"
     }
 
@@ -167,10 +167,10 @@ object ServerPorts {
      * 常见于「读到的 properties 跟服务端读的不是同一份」（用户刚手改过，或者服务端从别的
      * 工作目录起）。这时候不该再断言端口被谁占，只给下一步。
      */
-    fun bindFailureHint(dir: File, port: Int): String =
+    fun bindFailureHint(dir: FsPath, port: Int): String =
         "服务端在绑定 " + port + " 端口时失败了（日志里那句 FAILED TO BIND TO PORT / " +
             "Address already in use 就是这个意思）。最常见的原因是这个端口已经有别的程序在听，" +
-            "包括你自己已经开着的另一个服务端。改 " + propertiesFile(dir).absolutePath +
+            "包括你自己已经开着的另一个服务端。改 " + propertiesFile(dir).text +
             " 里的 server-port 换一个端口是最快的办法；如果你确定没别人占，重启一次电脑也能清掉。"
 
     private val WHITESPACE = Regex("\\s+")

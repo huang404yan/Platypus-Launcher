@@ -1,6 +1,10 @@
 package io.github.huang404yan.platypus.core.server
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -12,16 +16,18 @@ import kotlin.test.assertTrue
 
 class ServerPropertiesTest {
 
-    private val dir: File = Files.createTempDirectory("platypus-props-test").toFile()
+    private val dir: FsPath = Files.createTempDirectory("platypus-props-test").toFile().toFsPath()
 
     @AfterTest
     fun tearDown() {
-        runCatching { dir.deleteRecursively() }
+        runCatching { LocalFiles.deleteTree(dir) }
     }
 
     private fun write(text: String) {
-        File(dir, ServerProperties.FILE_NAME).writeText(text, Charsets.UTF_8)
+        LocalFiles.writeText(dir.child(ServerProperties.FILE_NAME), text)
     }
+
+    private fun textOf(file: FsPath): String = (LocalFiles.readText(file) as? Outcome.Ok)?.value.orEmpty()
 
     @Test
     fun `没有文件时读到的是空的，取默认值`() {
@@ -125,7 +131,7 @@ class ServerPropertiesTest {
         write("motd=a\r\npvp=true\r\n")
         val view = ServerProperties.read(dir)
         ServerProperties.write(dir, view)
-        val text = File(dir, ServerProperties.FILE_NAME).readText(Charsets.UTF_8)
+        val text = textOf(dir.child(ServerProperties.FILE_NAME))
         assertEquals("motd=a\r\npvp=true\r\n", text)
     }
 
@@ -208,7 +214,7 @@ class ServerPropertiesTest {
     @Test
     fun `读不动或坏文件不抛异常`() {
         // 目录放在该放文件的位置上：读取一定失败。
-        File(dir, ServerProperties.FILE_NAME).mkdirs()
+        LocalFiles.makeDirs(dir.child(ServerProperties.FILE_NAME))
         val view = ServerProperties.read(dir)
         assertTrue(view.lines.isEmpty())
     }

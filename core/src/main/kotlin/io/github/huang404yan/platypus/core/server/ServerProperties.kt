@@ -1,8 +1,9 @@
 package io.github.huang404yan.platypus.core.server
 
 import io.github.huang404yan.platypus.core.contract.Outcome
-import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 
@@ -128,13 +129,11 @@ object ServerProperties {
     /** 原版默认端口。与 [io.github.huang404yan.platypus.core.install.ServerPorts.DEFAULT_PORT] 同一个值。 */
     const val DEFAULT_PORT = 25565
 
-    fun fileOf(dir: File): File = File(dir, FILE_NAME)
+    fun fileOf(dir: FsPath): FsPath = dir.child(FILE_NAME)
 
     /** 读文件；不存在或读不动都返回空视图（全空视图 + 默认值 = 原版内置默认，是对的行为）。 */
-    fun read(dir: File): ServerPropertiesView {
-        val text = runCatching { fileOf(dir).takeIf { it.isFile }?.readText(Charsets.UTF_8) }
-            .getOrNull()
-            .orEmpty()
+    fun read(dir: FsPath): ServerPropertiesView {
+        val text = (LocalFiles.readText(fileOf(dir)) as? Outcome.Ok)?.value.orEmpty()
         return parse(text)
     }
 
@@ -160,11 +159,11 @@ object ServerProperties {
     }
 
     /** 写回磁盘：整个文件一次换上，写坏了不会留下半个 properties。 */
-    fun write(dir: File, view: ServerPropertiesView): File {
-        if (!dir.isDirectory && !dir.mkdirs()) throw IllegalStateException("建不了目录：" + dir.absolutePath)
+    fun write(dir: FsPath, view: ServerPropertiesView): FsPath {
+        if (LocalFiles.makeDirs(dir) !is Outcome.Ok) throw IllegalStateException("建不了目录：" + dir.text)
         val target = fileOf(dir)
         // toText() 只算一次：早先这里算了两遍，一份给临时文件、一份给退路。
-        when (val done = AtomicFiles.writeText(target, view.toText())) {
+        when (val done = LocalFiles.writeText(target, view.toText())) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> throw IOException(done.reason.message, done.reason.cause)
             Outcome.Cancelled -> throw CancellationException("写 " + FILE_NAME + " 时被取消")
@@ -540,5 +539,5 @@ object ServerProperties {
     }
 
     /** 空文件时给界面一个「这些值是原版默认」的提示用。 */
-    fun exists(dir: File): Boolean = fileOf(dir).isFile
+    fun exists(dir: FsPath): Boolean = LocalFiles.isFile(fileOf(dir))
 }

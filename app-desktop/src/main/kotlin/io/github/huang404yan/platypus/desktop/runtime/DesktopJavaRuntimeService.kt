@@ -4,6 +4,9 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import io.github.huang404yan.platypus.core.runtime.JavaCandidatePaths
 import io.github.huang404yan.platypus.core.runtime.JavaDetectCache
@@ -90,9 +93,9 @@ class DesktopJavaRuntimeService(
      * 新版下在 `<启动器目录>/java`（[ManagedJava.rootOf]）。升级上来的用户两种都在盘上，
      * 漏一个就会退化成「删不掉」。
      */
-    private val runtimeRoots: List<File>
-        get() = listOfNotNull(launcherDir?.let { ManagedJava.rootOf(File(it.text)) }, gameRoot?.let { ManagedJava.legacyRootOf(File(it.text)) })
-            .distinctBy { it.absoluteFile.normalize().path.lowercase() }
+    private val runtimeRoots: List<FsPath>
+        get() = listOfNotNull(launcherDir?.let { ManagedJava.rootOf(it) }, gameRoot?.let { ManagedJava.legacyRootOf(it) })
+            .distinctBy { PathCompare.resolve(it).text.lowercase() }
 
     /** 探测结果缓存。见 [JavaDetectCache] 与 [detect] 的 useCache 参数。 */
     private val detectCache = JavaDetectCache()
@@ -182,7 +185,7 @@ class DesktopJavaRuntimeService(
             "本机没有 Java " + major + "，且不知道启动器装在哪儿，无法下载托管运行时；" +
                 "请手动指定 java.exe 或通过 -Dplatypus.gameDir 指定目录。",
         )
-        val installer = MojangJavaRuntimeInstaller(File(root.text), runtimeRootOverride = ManagedJava.rootOf(File(root.text)))
+        val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root))
         val java = try {
             installer.ensure(major, component) { fraction -> onProgress(0.15f + 0.85f * fraction) }
         } catch (e: JavaRuntimeInstallException) {
@@ -194,9 +197,9 @@ class DesktopJavaRuntimeService(
         // 盘上多了一份运行时，缓存里那份旧列表立刻过期。
         detectCache.invalidate()
         // 装完立刻探一次，拿到 vendor/arch；探不动也用文件路径兜底（文件确实存在）。
-        val probed = probe(java.path)?.runtime
+        val probed = probe(java.text)?.runtime
         return probed?.copy(managed = true) ?: JavaRuntime(
-            path = java.path,
+            path = java.text,
             majorVersion = major,
             vendor = "Mojang",
             managed = true,
@@ -221,7 +224,7 @@ class DesktopJavaRuntimeService(
             return emptyList()
         }
         val index = try {
-            MojangJavaRuntimeInstaller(File(root.text), runtimeRootOverride = ManagedJava.rootOf(File(root.text))).loadIndex()
+            MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root)).loadIndex()
         } catch (e: JavaRuntimeInstallException) {
             lastCatalogError = e.message
             return emptyList()
@@ -230,9 +233,9 @@ class DesktopJavaRuntimeService(
         val offers = buildRuntimeOffers(index, platform) { component ->
             // 两代托管根都算「已装」：不能因为换过位置就把下过的 150 MB 再下一遍。
             val managed = runtimeRoots.asSequence()
-                .map { javaExecutableInRuntime(File(it, component), platform) }
-                .firstOrNull { it.isFile }
-            managed?.path
+                .map { javaExecutableInRuntime(it.child(component), platform) }
+                .firstOrNull { LocalFiles.isFile(it) }
+            managed?.text
         }
         // 本机别处已装同主版本时补上「已装」，但路径显示托管那份的优先。
         return offers.map { offer ->
@@ -257,16 +260,16 @@ class DesktopJavaRuntimeService(
         val root = installRoot ?: throw JavaRuntimeUnavailableException(
             "不知道启动器装在哪儿，无法下载托管运行时；请手动指定 java.exe。",
         )
-        val installer = MojangJavaRuntimeInstaller(File(root.text), runtimeRootOverride = ManagedJava.rootOf(File(root.text)))
+        val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root))
         val java = try {
             installer.ensure(major, component, onProgress)
         } catch (e: JavaRuntimeInstallException) {
             throw JavaRuntimeUnavailableException("下载 Java " + major + " 失败：" + e.message)
         }
         detectCache.invalidate()
-        val probed = probe(java.path)?.runtime
+        val probed = probe(java.text)?.runtime
         return probed?.copy(managed = true) ?: JavaRuntime(
-            path = java.path,
+            path = java.text,
             majorVersion = major,
             vendor = "Mojang",
             managed = true,
@@ -288,24 +291,27 @@ class DesktopJavaRuntimeService(
             return@withContext false
         }
         val home = ManagedJava.homeIn(runtime.path, runtimeRoots)
-        if (home == null || !home.isDirectory) {
+        if (home == null || !LocalFiles.isDirectory(home)) {
             lastRemoveError = "这一份不在启动器的 java/ 目录里，不动它。"
             return@withContext false
         }
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())
-        val trashed = File(home.parentFile, home.name + ".deleting-" + stamp)
-        if (!home.renameTo(trashed)) {
+        val trashedText = home.text + ".deleting-" + stamp
+        // 这里刻意不用 LocalFiles.rename：那个遇到撞名会加 -1，而这一步要的是「改不成就不删」。
+        if (!File(home.text).renameTo(File(trashedText))) {
             lastRemoveError = "文件正被占用（游戏可能还开着），关掉之后再删。"
             return@withContext false
         }
-        var failure: File? = null
-        trashed.walkBottomUp().forEach { entry ->
-            if (!entry.delete() && failure == null) failure = entry
+        val trashed = FsPath(trashedText)
+        val failure = when (val outcome = LocalFiles.deleteTree(trashed)) {
+            is Outcome.Ok -> null
+            is Outcome.Failed -> outcome.reason.message
+            is Outcome.Cancelled -> "删到一半被取消"
         }
         if (failure != null) {
             // 删了一半：把名字改回去，至少目录还在、还能用。
-            trashed.renameTo(home)
-            lastRemoveError = "删到一半失败：" + failure!!.absolutePath + "（文件被占用）"
+            File(trashedText).renameTo(File(home.text))
+            lastRemoveError = "删到一半失败：" + failure
             return@withContext false
         }
         // 少了一份运行时，缓存里那份列表不能再当真。
@@ -359,8 +365,8 @@ class DesktopJavaRuntimeService(
         // 启动器自己的运行时根：<启动器目录>/java。位置是我们自己定的，不拼 name 变体，
         // 也不加启动器目录本身 —— 那会把 app/、runtime/（jpackage 自带的那个 JRE）一起扫，纯浪费。
         launcherDir?.let { launcherDirPath ->
-            val ownRuntime = ManagedJava.rootOf(File(launcherDirPath.text))
-            if (ownRuntime.isDirectory) dirs += ownRuntime.path
+            val ownRuntime = ManagedJava.rootOf(launcherDirPath)
+            if (LocalFiles.isDirectory(ownRuntime)) dirs += ownRuntime.text
         }
         for (root in roots) {
             if (!File(root).isDirectory) continue

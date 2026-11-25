@@ -73,7 +73,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val abi = remember { AndroidJavaCatalog.supportedAbi(Build.SUPPORTED_ABIS?.toList().orEmpty()) }
-    val javaRoot = remember { File(context.filesDir, "java") }
+    val javaRoot = remember { context.filesDir.toFsPath().child("java") }
     val nativeRoot = remember { File(context.filesDir, "natives") }
     // 与 LaunchPage.nativeDirOf(null) 同一个路径：没有实例时两份代码认的是同一个目录。
     val sharedNativeDir = remember(nativeRoot) { nativeRoot.toFsPath().child("default") }
@@ -94,8 +94,8 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
         emptyList()
     } else {
         AndroidJavaCatalog.packages(abi) { major ->
-            val home = File(javaRoot, "jre" + major + "-" + abi)
-            if (AndroidJavaRuntimeService.canLaunch(home)) home.absolutePath else null
+            val home = javaRoot.child("jre" + major + "-" + abi)
+            if (AndroidJavaRuntimeService.canLaunch(home)) home.text else null
         }
     }
 

@@ -5,7 +5,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 陶瓦联机（Terracotta）的协议层：阶段名、房间码、状态解析与所有给用户看的话。
@@ -52,20 +55,17 @@ object Terracotta {
         "游戏已关闭，正在等待陶瓦确认（通常 30 秒内）…之后这个房间码会失效。"
 
     /** 陶瓦程序目录。 */
-    fun dirOf(gameRoot: File): File = File(File(gameRoot, "platypus"), DIR_NAME)
+    fun dirOf(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child(DIR_NAME)
 
     /** 目录里那个可执行文件；没装返回 null。 */
-    fun exeOf(dir: File): File? {
-        val files = dir.listFiles() ?: return null
-        return files
-            .filter { it.isFile }
-            .filter { it.name.lowercase().startsWith("terracotta") && it.name.lowercase().endsWith(".exe") }
-            .sortedBy { it.name.lowercase() }
-            .firstOrNull()
-    }
+    fun exeOf(dir: FsPath): FsPath? = LocalFiles.childrenOrEmpty(dir)
+        .filter { LocalFiles.isFile(it) }
+        .filter { it.name.lowercase().startsWith("terracotta") && it.name.lowercase().endsWith(".exe") }
+        .sortedBy { it.name.lowercase() }
+        .firstOrNull()
 
     /** 装没装：目录里有 terracotta 开头的 exe 就算装了。 */
-    fun isInstalled(dir: File): Boolean = exeOf(dir) != null
+    fun isInstalled(dir: FsPath): Boolean = exeOf(dir) != null
 
     /** 发行包的文件名。 */
     fun packageName(): String = "terracotta-" + VERSION + "-windows-x86_64-pkg.tar.gz"

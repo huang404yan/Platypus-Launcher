@@ -147,17 +147,34 @@ object LocalFiles {
     fun writeAtomically(path: FsPath, bytes: ByteArray, keepPrevious: Boolean = false): Outcome<Unit> =
         AtomicFiles.write(File(path.text), bytes, keepPrevious)
 
-    fun makeDirs(dir: FsPath): Outcome<Unit> {
+    /**
+     * 建出整条目录链。目录已经存在算成功。
+     *
+     * 内部走 [ensureDirs]：幂等，并发建同一棵树不会被判成失败。
+     */
+    fun makeDirs(dir: FsPath): Outcome<Unit> = ensureDirs(dir)
+
+    /**
+     * 幂等地建出整条目录链（含中间层）。
+     *
+     * 为什么不用 `File.mkdirs()`：两个线程同时建同一棵树时，后到的那个拿到 false，
+     * 会被误判成「建不出目录」。下载器是十几个协程同时往同一个 `assets/objects/xx`
+     * 里写的，就是这么踩的（实测 `file-3.bin.part` 报「系统找不到指定的路径」）。
+     * 目录已经存在算成功。
+     */
+    fun ensureDirs(dir: FsPath): Outcome<Unit> {
         val file = File(dir.text)
-        if (file.isDirectory) return Outcome.Ok(Unit)
         return try {
-            if (file.mkdirs() || file.isDirectory) {
-                Outcome.Ok(Unit)
-            } else {
-                failure(STAGE_MAKE_DIR, "建不出目录：" + file.absolutePath, HINT_WRITE_DIR)
-            }
+            // Files.createDirectories 本身就是幂等的：同名目录已经建好时照样返回成功。
+            Files.createDirectories(file.toPath())
+            Outcome.Ok(Unit)
+        } catch (e: FileAlreadyExistsException) {
+            // 中途有同名文件挡路，不是并发问题，照实说。
+            failure(STAGE_MAKE_DIR, "这个位置上已经有个文件，建不出目录：" + dir.text, HINT_WRITE_DIR, e)
+        } catch (e: IOException) {
+            failure(STAGE_MAKE_DIR, "建不出目录：" + dir.text, HINT_WRITE_DIR, e)
         } catch (e: SecurityException) {
-            failure(STAGE_MAKE_DIR, "没权限建这个目录：" + file.absolutePath, HINT_PERMISSION, e)
+            failure(STAGE_MAKE_DIR, "没权限建这个目录：" + dir.text, HINT_PERMISSION, e)
         }
     }
 
@@ -555,8 +572,8 @@ object LocalFiles {
     }
 
     private fun copyInto(source: File, target: File): Long {
-        val parent = target.absoluteFile.parentFile
-        if (parent != null && !parent.isDirectory) parent.mkdirs()
+        // 同样的理由：并发下 mkdirs() 会返回 false，别让它拖垮这一件的复制。
+        if (ensureDirsOf(target) !is Outcome.Ok) throw IOException("建不出目录：" + target.parent)
         Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         return runCatching { source.length() }.getOrDefault(0L)
     }
@@ -573,8 +590,10 @@ object LocalFiles {
         val source = File(from.text)
         val target = File(to.text)
         if (!source.exists()) return missing(STAGE_MOVE, source)
+        if (ensureDirsOf(target) !is Outcome.Ok) {
+            return failure(STAGE_MOVE, "建不出目录：" + target.parent, HINT_WRITE)
+        }
         val parent = target.absoluteFile.parentFile
-        if (parent != null && !parent.isDirectory) parent.mkdirs()
         try {
             if (!target.exists()) {
                 Files.move(source.toPath(), target.toPath())
@@ -582,7 +601,7 @@ object LocalFiles {
             }
             var n = 1
             while (n <= 9) {
-                val candidate = File(parent, target.name + "-" + n)
+                val candidate = File(parent, target.name + "-" + n)  // parent 一定在：上面 ensureDirsOf 已经建过
                 if (!candidate.exists()) {
                     Files.move(source.toPath(), candidate.toPath())
                     return Outcome.Ok(FsPath(absoluteText(candidate)))
@@ -596,6 +615,12 @@ object LocalFiles {
             return failure(STAGE_MOVE, "没权限改这个路径的名字：" + from.text, HINT_PERMISSION, e)
         }
     }
+
+    /** 给一个目标文件建好它所在的目录。并发安全，见 [ensureDirs]。 */
+    private fun ensureDirsOf(target: File): Outcome<Unit> =
+        target.absoluteFile.parentFile
+            ?.let { ensureDirs(FsPath(it.absolutePath.replace('\\', '/'))) }
+            ?: Outcome.Ok(Unit)
 
     /** 这个路径是不是一个符号链接（或者是它的祖先）。读不动就当不是。 */
     fun isLink(path: FsPath): Boolean =
@@ -624,8 +649,9 @@ object LocalFiles {
     fun openOutput(path: FsPath): OutputStream? {
         val file = File(path.text)
         return try {
-            val parent = file.absoluteFile.parentFile
-            if (parent != null && !parent.isDirectory) parent.mkdirs()
+            // 建目录走 ensureDirs 而不是 mkdirs()：并发建同一棵树时 mkdirs() 会返回 false，
+            // 这里会误当成建不出目录。
+            file.absoluteFile.parentFile?.let { ensureDirs(FsPath(it.absolutePath.replace('\\', '/'))) }
             file.outputStream()
         } catch (e: IOException) {
             null

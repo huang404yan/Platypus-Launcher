@@ -50,7 +50,9 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 
 /**
  * Java 页（手机）。
@@ -77,7 +79,7 @@ internal fun JavaPage() {
     val context = LocalContext.current
 
     // 装到应用私有目录：Android 10 起共享存储不可执行。
-    val javaRoot = remember { File(context.filesDir, "java") }
+    val javaRoot = remember { context.filesDir.toFsPath().child("java") }
 
     // 设备认哪几种 ABI：优先 arm64，其次 32 位 arm，再是模拟器那两种。
     val abi = remember {
@@ -101,8 +103,8 @@ internal fun JavaPage() {
             emptyList()
         } else {
             AndroidJavaCatalog.packages(abi) { major ->
-                val home = File(javaRoot, "jre" + major + "-" + abi)
-                if (AndroidJavaRuntimeService.canLaunch(home)) home.absolutePath else null
+                val home = javaRoot.child("jre" + major + "-" + abi)
+                if (AndroidJavaRuntimeService.canLaunch(home)) home.text else null
             }
         }
     }
@@ -240,7 +242,7 @@ internal fun JavaPage() {
         }
 
         Text(
-            "装在这里：" + javaRoot.absolutePath,
+            "装在这里：" + javaRoot.text,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -267,7 +269,7 @@ internal fun JavaPage() {
             title = { Text("删掉 " + target.label + "？") },
             text = {
                 Text(
-                    "会直接删掉 " + AndroidJavaInstaller.homeOf(javaRoot, target).absolutePath +
+                    "会直接删掉 " + AndroidJavaInstaller.homeOf(javaRoot, target).text +
                         "。想再用的话重新下一遍。",
                 )
             },

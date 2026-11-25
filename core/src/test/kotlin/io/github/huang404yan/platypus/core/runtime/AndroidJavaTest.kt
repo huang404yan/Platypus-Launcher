@@ -1,8 +1,13 @@
 package io.github.huang404yan.platypus.core.runtime
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -70,7 +75,7 @@ class AndroidJavaTest {
         return out.toByteArray()
     }
 
-    private fun tempDir(): File = Files.createTempDirectory("platypus-tar").toFile()
+    private fun tempDir(): FsPath = Files.createTempDirectory("platypus-tar").toFile().toFsPath()
 
     // ---------- 解包 ----------
 
@@ -83,9 +88,9 @@ class AndroidJavaTest {
             fileEntry("release", "JAVA_VERSION=\"17.0.15\"\n"),
         )
         TarXz.extractTar(ByteArrayInputStream(tar), dir)
-        assertEquals("#!/bin/sh\nexec java\n", File(dir, "bin/java").readText())
-        assertEquals("JAVA_VERSION=\"17.0.15\"\n", File(dir, "release").readText())
-        dir.deleteRecursively()
+        assertEquals("#!/bin/sh\nexec java\n", textOf(dir.child("bin/java")))
+        assertEquals("JAVA_VERSION=\"17.0.15\"\n", textOf(dir.child("release")))
+        LocalFiles.deleteTree(dir)
     }
 
     @Test
@@ -95,8 +100,8 @@ class AndroidJavaTest {
         TarXz.extractTar(ByteArrayInputStream(tar), dir)
         // 目录在 Windows 上不支持可执行位的真正语义，但 setExecutable 得被调用过：
         // 只要解完不抛异常、文件在，就算通过（这条在 Windows 上没断言力，注释留着提醒）。
-        assertTrue(File(dir, "bin/java").isFile)
-        dir.deleteRecursively()
+        assertTrue(LocalFiles.isFile(dir.child("bin/java")))
+        LocalFiles.deleteTree(dir)
     }
 
     @Test
@@ -110,10 +115,10 @@ class AndroidJavaTest {
             ByteArrayInputStream(tarOf(dirEntry("bin"), fileEntry("bin/java", "java"), fileEntry("release", "r"))),
             dir,
         )
-        assertEquals("modules", File(dir, "lib/modules").readText())
-        assertEquals("java", File(dir, "bin/java").readText())
-        assertEquals("r", File(dir, "release").readText())
-        dir.deleteRecursively()
+        assertEquals("modules", textOf(dir.child("lib/modules")))
+        assertEquals("java", textOf(dir.child("bin/java")))
+        assertEquals("r", textOf(dir.child("release")))
+        LocalFiles.deleteTree(dir)
     }
 
     @Test
@@ -124,8 +129,8 @@ class AndroidJavaTest {
             TarXz.extractTar(ByteArrayInputStream(tar), dir)
         }
         assertTrue(error.message.orEmpty().contains("目标目录之外"), error.message)
-        assertFalse(File(dir.parentFile, "escaped.txt").exists())
-        dir.deleteRecursively()
+        assertFalse(LocalFiles.isFile((dir.parent ?: dir).child("escaped.txt")))
+        LocalFiles.deleteTree(dir)
     }
 
     @Test
@@ -133,9 +138,9 @@ class AndroidJavaTest {
         val dir = tempDir()
         val tar = tarOf(fileEntry("empty.txt", ""), fileEntry("after.txt", "ok"))
         TarXz.extractTar(ByteArrayInputStream(tar), dir)
-        assertEquals(0L, File(dir, "empty.txt").length())
-        assertEquals("ok", File(dir, "after.txt").readText())
-        dir.deleteRecursively()
+        assertEquals(0L, LocalFiles.sizeOrZero(dir.child("empty.txt")))
+        assertEquals("ok", textOf(dir.child("after.txt")))
+        LocalFiles.deleteTree(dir)
     }
 
     // ---------- 清单 ----------
@@ -211,19 +216,19 @@ class AndroidJavaTest {
     fun 装有判据要求bin与控制文件都在() {
         val dir = tempDir()
         assertFalse(AndroidJavaInstaller.isInstalled(dir))
-        File(dir, "bin").mkdirs()
-        File(dir, "bin/java").writeText("x")
+        LocalFiles.makeDirs(dir.child("bin"))
+        LocalFiles.writeText(dir.child("bin/java"), "x")
         assertFalse(AndroidJavaInstaller.isInstalled(dir), "只有 bin/java 不算装完")
-        File(dir, "release").writeText("r")
+        LocalFiles.writeText(dir.child("release"), "r")
         assertTrue(AndroidJavaInstaller.isInstalled(dir))
-        dir.deleteRecursively()
+        LocalFiles.deleteTree(dir)
     }
 
     @Test
     fun 安装目录带上大版本与架构() {
         val offer = AndroidJavaCatalog.packages("arm64-v8a").first()
-        val home = AndroidJavaInstaller.homeOf(File("/data/java"), offer)
-        assertEquals(File("/data/java", "jre8-arm64-v8a").path, home.path)
+        val home = AndroidJavaInstaller.homeOf(FsPath("/data/java"), offer)
+        assertEquals("/data/java/jre8-arm64-v8a", home.text)
     }
 
     @Test
@@ -233,6 +238,9 @@ class AndroidJavaTest {
         assertFalse(AndroidJavaInstaller.remove(dir, offer))
         val home = AndroidJavaInstaller.homeOf(dir, offer)
         assertNotNull(home)
-        dir.deleteRecursively()
+        LocalFiles.deleteTree(dir)
     }
+
+    /** 读一段文本；读不出来就当空串（这几个断言只关心内容刚好对上）。 */
+    private fun textOf(path: FsPath): String = (LocalFiles.readText(path) as? Outcome.Ok)?.value.orEmpty()
 }

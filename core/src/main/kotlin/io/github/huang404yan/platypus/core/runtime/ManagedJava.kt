@@ -1,6 +1,11 @@
 package io.github.huang404yan.platypus.core.runtime
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 
 /**
  * 托管运行时的落盘位置，以及「删这一份会不会伤到别人」的判定。
@@ -31,8 +36,8 @@ import java.io.File
  */
 object ManagedJava {
 
-    /** 托管运行时的根：`<启动器目录>/java`。与 [MojangJavaRuntimeInstaller] 用的是同一个位置。 */
-    fun rootOf(launcherDir: File): File = File(launcherDir, "java")
+    /** 托管运行时的根：`<启动器目录>/java`。与 Mojang 运行时安装器用的是同一个位置。 */
+    fun rootOf(launcherDir: FsPath): FsPath = launcherDir.child("java")
 
     /**
      * 老位置的托管根：`<游戏目录>/runtime`。
@@ -40,7 +45,7 @@ object ManagedJava {
      * preview.20 及以前把自动补的 Java 下在游戏目录里。升级上来的用户那份还在盘上，
      * 不认它就等于「刚下的 150 MB 突然删不掉了」。新版不再往这里写，只读。
      */
-    fun legacyRootOf(gameRoot: File): File = File(gameRoot, "runtime")
+    fun legacyRootOf(gameRoot: FsPath): FsPath = gameRoot.child("runtime")
 
     /**
      * 从 java 可执行文件的路径推出它所属的那份运行时目录；推不出来返回 null。
@@ -49,20 +54,22 @@ object ManagedJava {
      * 别的形状（系统 JDK、PCL 的 runtime、用户手动指定的 java.exe）一律返回 null ——
      * 拿不准的就不该删。
      */
-    fun homeOf(javaPath: String, runtimeRoot: File): File? {
-        val java = File(javaPath).absoluteFile.normalize()
-        val binDir = java.parentFile ?: return null
+    fun homeOf(javaPath: String, runtimeRoot: FsPath): FsPath? {
+        val java = LocalFiles.parsePath(javaPath)
+        val binDir = java.parent ?: return null
         if (!binDir.name.equals("bin", ignoreCase = true)) return null
-        val home = binDir.parentFile ?: return null
+        val home = binDir.parent ?: return null
         // 组件名不能为空、不能是「.」或「..」那种还能再往上跳一层的写法。
         if (home.name.isBlank() || home.name == "." || home.name == "..") return null
-        val root = runtimeRoot.absoluteFile.normalize()
-        if (home.parentFile?.path != root.path) return null
+        // 比的是「解析过」的路径：链接、大小写、尾斜杠都不该让它判错，
+        // 而拿不准的路径 resolve 会退回原样，于是两边都很宽松，不会把该删的误判成不该删。
+        val parent = home.parent ?: return null
+        if (!PathCompare.sameAs(parent, runtimeRoot, PathCompare.caseInsensitive)) return null
         return home
     }
 
     /** 在几个托管根里找这份 java 属于哪一份运行时；都不属于返回 null。 */
-    fun homeIn(javaPath: String, runtimeRoots: List<File>): File? {
+    fun homeIn(javaPath: String, runtimeRoots: List<FsPath>): FsPath? {
         for (root in runtimeRoots) {
             homeOf(javaPath, root)?.let { return it }
         }
@@ -74,10 +81,10 @@ object ManagedJava {
      *
      * 界面据此决定「删除」按钮画不画，别让用户点了才收到「没法删」。
      */
-    fun removable(runtime: JavaRuntime, runtimeRoots: List<File>): Boolean {
+    fun removable(runtime: JavaRuntime, runtimeRoots: List<FsPath>): Boolean {
         if (!runtime.managed) return false
         if (runtimeRoots.isEmpty()) return false
         val home = homeIn(runtime.path, runtimeRoots) ?: return false
-        return home.isDirectory
+        return LocalFiles.isDirectory(home)
     }
 }

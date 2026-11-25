@@ -51,6 +51,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.contract.fs.name
 
 /**
  * 服务端页（手机）。
@@ -141,7 +142,7 @@ internal fun ServerPage() {
     // 重复登记只会把同一条覆盖成一样的内容。
     LaunchedEffect(state.doneAt) {
         val result = state.result ?: return@LaunchedEffect
-        val dir = result.dir.absolutePath
+        val dir = result.dir.text
         if (dir == registeredDir) return@LaunchedEffect
         val saved = runCatching {
             withContext(Dispatchers.IO) { repoOf().save(serverEntryOf(result, memoryMb = lastMemoryMb)) }
@@ -177,7 +178,7 @@ internal fun ServerPage() {
         }
         lastMemoryMb = memory
         ServerInstallRunner.start(
-            targetDir = File(dir),
+            targetDir = LocalFiles.parsePath(dir),
             versionId = id,
             loader = ServerLoader(kind = kind, loaderVersion = loaderVersion.trim().ifBlank { null }),
             memoryMb = memory,
@@ -391,7 +392,7 @@ internal fun ServerPage() {
             item {
                 ServerReadyCard(
                     summary = done.summary,
-                    dir = done.dir.absolutePath,
+                    dir = done.dir.text,
                     script = done.startScript.name,
                     onCopy = { registryNotice = copyToClipboard(context, it) },
                 )

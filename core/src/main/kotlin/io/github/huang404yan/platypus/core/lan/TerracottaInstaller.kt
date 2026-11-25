@@ -2,15 +2,18 @@ package io.github.huang404yan.platypus.core.lan
 
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.HttpDownloader
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.runtime.TarXz
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
 
 /**
@@ -49,12 +52,12 @@ object TerracottaInstaller {
      * 「看着装了、其实只下了半截」的 exe。
      */
     suspend fun ensure(
-        targetDir: File,
+        targetDir: FsPath,
         onProgress: (Progress) -> Unit = {},
         force: Boolean = false,
         checkUpdate: Boolean = false,
         latest: suspend () -> TerracottaRelease = { TerracottaReleases.fetchLatest() },
-    ): Outcome<File> = withContext(Dispatchers.IO) {
+    ): Outcome<FsPath> = withContext(Dispatchers.IO) {
         try {
             Outcome.Ok(ensureOrThrow(targetDir, onProgress, force, checkUpdate, latest))
         } catch (e: CancellationException) {
@@ -86,19 +89,19 @@ object TerracottaInstaller {
     private class StageFailure(message: String, val hint: String? = null) : IOException(message)
 
     private suspend fun ensureOrThrow(
-        targetDir: File,
+        targetDir: FsPath,
         onProgress: (Progress) -> Unit,
         force: Boolean,
         checkUpdate: Boolean,
         latest: suspend () -> TerracottaRelease,
-    ): File {
+    ): FsPath {
         val existing = if (force) null else Terracotta.exeOf(targetDir)
         if (existing != null && !checkUpdate) return existing
 
-        targetDir.mkdirs()
-        if (!targetDir.isDirectory) {
+        LocalFiles.makeDirs(targetDir)
+        if (!LocalFiles.isDirectory(targetDir)) {
             throw StageFailure(
-                "装陶瓦的目录建不出来：" + targetDir.absolutePath,
+                "装陶瓦的目录建不出来：" + targetDir.text,
                 "看看这个路径能不能写，或者换一个游戏根目录。",
             )
         }
@@ -118,7 +121,7 @@ object TerracottaInstaller {
             )
         }
 
-        val archive = File(targetDir, release.assetName + ".part")
+        val archive = targetDir.child(release.assetName + ".part")
         try {
             download(archive, release, onProgress)
             onProgress(Progress("正在校验下载到的文件…"))
@@ -127,16 +130,16 @@ object TerracottaInstaller {
             unpack(archive, targetDir)
             writeInstalledVersion(targetDir, release.version)
         } finally {
-            runCatching { archive.delete() }
+            LocalFiles.delete(archive)
             // 顺手清掉解压时可能残留的 .part / 临时文件
-            targetDir.listFiles()
-                ?.filter { it.isFile && it.name.endsWith(".part") }
-                ?.forEach { runCatching { it.delete() } }
+            LocalFiles.childrenOrEmpty(targetDir)
+                .filter { LocalFiles.isFile(it) && it.name.endsWith(".part") }
+                .forEach { LocalFiles.delete(it) }
         }
 
         val installed = Terracotta.exeOf(targetDir)
             ?: throw StageFailure(
-                "解压完了但目录里没有 terracotta 开头的 exe：" + targetDir.absolutePath,
+                "解压完了但目录里没有 terracotta 开头的 exe：" + targetDir.text,
                 "压缩包可能只下到一半。把这个目录整个删掉，再点一次安装。",
             )
         onProgress(Progress("装好了（" + release.version + "）", 1L, 1L))
@@ -187,7 +190,7 @@ object TerracottaInstaller {
      * 该校验哪种摘要：版本号等于内置的就用 SHA-512（那份值是我们实测过的，最可信），
      * 否则用 API 给的 SHA-256。两个都没有时只检查「不是空文件」，并在进度里说清楚。
      */
-    private fun verify(archive: File, release: TerracottaRelease, onProgress: (Progress) -> Unit) {
+    private fun verify(archive: FsPath, release: TerracottaRelease, onProgress: (Progress) -> Unit) {
         if (release.isBuiltinVersion) {
             val actual = sha512Of(archive)
             if (!actual.equals(Terracotta.PACKAGE_SHA512, ignoreCase = true)) {
@@ -213,14 +216,14 @@ object TerracottaInstaller {
     )
 
     /** 依次试几个源。全都失败时抛最后一个错误，并说清试过哪些。 */
-    private suspend fun download(target: File, release: TerracottaRelease, onProgress: (Progress) -> Unit) {
+    private suspend fun download(target: FsPath, release: TerracottaRelease, onProgress: (Progress) -> Unit) {
         val urls = listOf(release.downloadUrl) + Terracotta.downloadUrls(release.version)
         val failures = mutableListOf<String>()
         for (url in urls.distinct()) {
             try {
                 onProgress(Progress("正在下载陶瓦（" + hostOf(url) + "）…"))
                 val report = HttpDownloader(parallelism = 1, retries = 1).download(
-                    listOf(DownloadItem(url = url, target = target.absolutePath)),
+                    listOf(DownloadItem(url = url, target = target.text)),
                 ) { progress ->
                     onProgress(
                         Progress(
@@ -230,61 +233,49 @@ object TerracottaInstaller {
                         ),
                     )
                 }
-                if (report.ok && target.isFile && target.length() > 0L) return
+                if (report.ok && LocalFiles.isFile(target) && LocalFiles.sizeOrZero(target) > 0L) return
                 val reason = report.failures.firstOrNull()?.reason ?: "下载完是空文件"
                 failures += hostOf(url) + "：" + reason
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 failures += hostOf(url) + "：" + (e.message ?: e.javaClass.simpleName)
-                runCatching { target.delete() }
+                LocalFiles.delete(target)
             }
         }
         throw StageFailure(
             "陶瓦下载失败，几个源都试过了：" + failures.joinToString("；"),
             "也可以自己下载 " + release.assetName + " 解压到 " +
-                (target.parentFile?.absolutePath ?: "陶瓦目录") + "；装好之后点「检查更新」会认出来。",
+                (target.parent?.text ?: "陶瓦目录") + "；装好之后点「检查更新」会认出来。",
         )
     }
 
     /** 解 tar.gz 到 [targetDir]。tar 解析复用安卓 JRE 那套（路径穿越、可执行位都处理过了）。 */
-    private fun unpack(archive: File, targetDir: File) {
-        archive.inputStream().buffered().use { raw ->
-            GZIPInputStream(raw).use { gz -> TarXz.extractTar(gz, targetDir) }
+    private fun unpack(archive: FsPath, targetDir: FsPath) {
+        val raw = LocalFiles.openInput(archive) ?: throw IOException("解不开下载到的压缩包：" + archive.text)
+        raw.buffered().use { input ->
+            GZIPInputStream(input).use { gz -> TarXz.extractTar(gz, targetDir) }
         }
     }
 
     /** 目录里记着的已装版本；没装过或文件坏了返回 null。 */
-    fun readInstalledVersion(dir: File): String? = runCatching {
-        val file = File(dir, VERSION_FILE)
-        if (!file.isFile) return@runCatching null
-        file.readText(Charsets.UTF_8).trim().ifBlank { null }
-    }.getOrNull()
+    fun readInstalledVersion(dir: FsPath): String? {
+        val text = (LocalFiles.readText(dir.child(VERSION_FILE)) as? Outcome.Ok)?.value ?: return null
+        return text.trim().ifBlank { null }
+    }
 
-    private fun writeInstalledVersion(dir: File, version: String) {
-        runCatching { File(dir, VERSION_FILE).writeText(version + "\n", Charsets.UTF_8) }
+    private fun writeInstalledVersion(dir: FsPath, version: String) {
+        LocalFiles.writeText(dir.child(VERSION_FILE), version + "\n")
     }
 
     /** 算文件的 SHA-512（小写十六进制）。 */
-    fun sha512Of(file: File): String = digestOf(file, "SHA-512")
+    fun sha512Of(file: FsPath): String = digestOf(file, "SHA-512")
 
     /** 算文件的 SHA-256（小写十六进制）。 */
-    fun sha256Of(file: File): String = digestOf(file, "SHA-256")
+    fun sha256Of(file: FsPath): String = digestOf(file, "SHA-256")
 
-    private fun digestOf(file: File, algorithm: String): String {
-        val digest = MessageDigest.getInstance(algorithm)
-        file.inputStream().buffered().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { byte ->
-            (byte.toInt() and 0xFF).toString(16).padStart(2, '0')
-        }
-    }
+    private fun digestOf(file: FsPath, algorithm: String): String =
+        (LocalFiles.digest(file, algorithm) as? Outcome.Ok)?.value.orEmpty()
 
     /** 只取主机名，报错时不必把整条 URL 甩给用户。 */
     private fun hostOf(url: String): String {

@@ -47,6 +47,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /** 联机页的两栏。 */
 internal const val LINK_TAB_LOCAL = "local"
@@ -329,7 +330,7 @@ private fun ServerColumn(
     val openConfig = configDir
     if (openConfig != null) {
         ServerConfigPanel(
-            dir = File(openConfig),
+            dir = LocalFiles.parsePath(openConfig),
             running = console.running && sameDir(console.dir, openConfig),
             onBack = { configDir = null },
             // 第二道闸：命令只进当前这个目录对应的那个控制台。

@@ -1,6 +1,6 @@
 package io.github.huang404yan.platypus.core.server
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import java.io.IOException
 import java.io.InputStream
 import java.net.InetSocketAddress
@@ -227,7 +227,7 @@ class RconClient(
             password = view.string(PASSWORD_KEY, ""),
         )
 
-        fun settingsOf(dir: File): RconSettings = settingsOf(ServerProperties.read(dir))
+        fun settingsOf(dir: FsPath): RconSettings = settingsOf(ServerProperties.read(dir))
 
         /**
          * 建议一个密码。
