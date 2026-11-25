@@ -405,10 +405,13 @@ val checkPlatformAccess = tasks.register("checkPlatformAccess") {
     group = "verification"
     description = "端上不许直接 import core/platform，只许用 core/contract"
 
-    // 只扫 src/main：测试本来就要造各种刁钻的盘上状态（删只读文件、造符号链接、断言盘上结果），
-    // 让它走接口是把被测对象和测试一起钉死。与 checkEngineBoundaries 的口径一致。
+    // 扫生产代码、不扫测试：测试本来就要造各种刁钻的盘上状态（删只读文件、造符号链接、
+    // 断言盘上结果），让它走接口是把被测对象和测试一起钉死。与 checkEngineBoundaries 的口径一致。
     val scanned = listOf("ui", "androidApp", "app-desktop")
-    inputs.files(scanned.map { fileTree(it) { include("src/main/**/*.kt") } })
+    // ui 是 KMP 模块，界面代码在 src/jvmMain 下，只写 src/main 会把它整个漏掉
+    // （2026-11-25 实测：漏掉 21 个文件里的 34 行，清单只剩安卓与 app-desktop 的 12 行）。
+    // 按「除测试以外全扫」写，以后再加源码集不用回来改这一行。
+    inputs.files(scanned.map { fileTree(it) { include("src/**/*.kt"); exclude("src/test/**", "src/*Test/**") } })
 
     doLast {
         val prefix = "import io.github.huang404yan.platypus.core.platform."
@@ -424,7 +427,12 @@ val checkPlatformAccess = tasks.register("checkPlatformAccess") {
             val root = file(module)
             if (!root.isDirectory) continue
             root.walkTopDown()
-                .filter { it.isFile && it.name.endsWith(".kt") && it.path.contains("${File.separator}src${File.separator}main${File.separator}") }
+                // 与 inputs 同一口径：src 下除测试以外的 .kt 都算端上代码。
+                .filter {
+                    it.isFile && it.name.endsWith(".kt") &&
+                        !it.invariantSeparatorsPath.contains("/src/test/") &&
+                        !it.invariantSeparatorsPath.contains("/src/jvmTest/")
+                }
                 .forEach { source ->
                     val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
                     source.readLines().forEachIndexed { index, line ->
