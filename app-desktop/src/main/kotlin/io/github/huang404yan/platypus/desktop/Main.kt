@@ -16,11 +16,11 @@ import androidx.compose.ui.window.rememberWindowState
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.instance.PortableMode
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.theme.LauncherTheme
 import io.github.huang404yan.platypus.ui.App
 import io.github.huang404yan.platypus.ui.defaultGameRoot
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import org.jetbrains.skia.Image
 import java.awt.Dimension
 import java.io.File
@@ -53,7 +53,7 @@ fun main(args: Array<String>) {
         ?: defaultGameRoot()
 
     if (root.isNotBlank()) {
-        val result = InstanceScanner.scan(LocalFiles.parsePath(root))
+        val result = InstanceScanner.scan(parsePath(root))
         println("[scan] root=${result.root.text} gameDirectory=${result.isGameDirectory} instances=${result.instances.size}")
         result.instances.forEach { println("[scan]   ${it.name}  mc=${it.gameVersion}  loader=${it.loader} ${it.loaderVersion ?: ""}") }
         result.warnings.forEach { println("[scan] warning: $it") }
@@ -64,7 +64,7 @@ fun main(args: Array<String>) {
     // 组合根：整个程序只有这一处装配后端，Composable 里不 new 任何实现。
     // launcherDir 是启动器自己的目录：托管 Java 下在那里，不在游戏目录。
     val services = DesktopServices.create(
-        gameRoot = root.takeIf { it.isNotBlank() }?.let { LocalFiles.parsePath(it) },
+        gameRoot = root.takeIf { it.isNotBlank() }?.let { parsePath(it) },
         instanceIndex = null,
         launcherDir = launcherDir,
         homeDir = portableHome,

@@ -52,7 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 
 /**
  * 实例详情（手机）。
@@ -208,7 +208,7 @@ internal fun InstanceDetailScreen(
     /** 点「删除这个实例」：只算计划、弹确认框，不动磁盘。 */
     fun prepareDelete() {
         if (deletePlan != null || deleting) return
-        val root = details?.layout?.gameRoot ?: LocalFiles.parsePath(gameRoot)
+        val root = details?.layout?.gameRoot ?: parsePath(gameRoot)
         scope.launch {
             val plan = withContext(Dispatchers.IO) {
                 InstanceDeleter.inspect(gameRoot = root, instanceId = instance.id)
@@ -227,7 +227,7 @@ internal fun InstanceDetailScreen(
             return
         }
         deleting = true
-        val root = details?.layout?.gameRoot ?: LocalFiles.parsePath(gameRoot)
+        val root = details?.layout?.gameRoot ?: parsePath(gameRoot)
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
                 InstanceDeleter.delete(plan, includeSaves = deleteSavesToo)
@@ -269,7 +269,7 @@ internal fun InstanceDetailScreen(
             result.instance.memoryMb == Instance.effectiveMemoryMb(instance, defaultMemoryMb)
         val updated = result.instance.copy(memoryFollowsDefault = following)
         val memoryMb = updated.memoryMb
-        val root = details?.layout?.gameRoot ?: LocalFiles.parsePath(gameRoot)
+        val root = details?.layout?.gameRoot ?: parsePath(gameRoot)
         saving = true
         scope.launch {
             val error = withContext(Dispatchers.IO) {

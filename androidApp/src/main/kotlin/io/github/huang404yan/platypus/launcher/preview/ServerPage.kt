@@ -50,7 +50,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.name
 
 /**
@@ -105,7 +105,7 @@ internal fun ServerPage() {
     val running = state.busy
 
     fun repoOf(): JsonServerRepository = JsonServerRepository(
-        JsonServerRepository.defaultIndexFile(LocalFiles.parsePath(root.trim().ifBlank { defaultGameRoot() })),
+        JsonServerRepository.defaultIndexFile(parsePath(root.trim().ifBlank { defaultGameRoot() })),
     )
 
     suspend fun reloadEntries() {
@@ -178,7 +178,7 @@ internal fun ServerPage() {
         }
         lastMemoryMb = memory
         ServerInstallRunner.start(
-            targetDir = LocalFiles.parsePath(dir),
+            targetDir = parsePath(dir),
             versionId = id,
             loader = ServerLoader(kind = kind, loaderVersion = loaderVersion.trim().ifBlank { null }),
             memoryMb = memory,

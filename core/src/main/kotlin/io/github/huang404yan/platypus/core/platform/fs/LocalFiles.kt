@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.PathEntry
 import io.github.huang404yan.platypus.core.contract.fs.PathKind
 import io.github.huang404yan.platypus.core.contract.fs.PathStat
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -682,19 +683,13 @@ object LocalFiles {
         PathCompare.relativeText(File(root.text), File(file.text))
 
     /**
-     * 把一段字符串变成路径：抹掉两侧空白与引号、补绝对、折掉 `..` 与多余的斜杠、统一 `/`。
+     * 把一段字符串变成路径：抹掉两侧空白与引号，补绝对，统一 `/`。
      *
-     * **不碰盘**（`absolutePath` 不做存在性检查，也不解析符号链接），所以对拔掉的移动硬盘、
-     * 还没下完的目标路径都成立 —— 这一点与 [resolve] 正相反，那个会去问系统。
-     *
-     * 空白串原样返回 `FsPath("")`，由调用方自己决定那是「没填」还是错误：这里每多一种
-     * 特殊返回值，调用方就多一条要记住的分支。
+     * 真正的活儿在契约层的 [parsePath]：它不碰盘，所以对拔掉的移动硬盘、还没下完的目标路径都成立。
+     * 这一层只是把「当前工作目录」与「盘根」这两个平台参数补上 —— `user.dir` 是会变的，
+     * 契约层的调用方要自己决定什么时候取一次。盘根见 [rootDriveText]。
      */
-    fun parsePath(text: String): FsPath {
-        val cleaned = text.trim().trim('"')
-        if (cleaned.isEmpty()) return FsPath("")
-        return FsPath(absoluteText(File(cleaned)))
-    }
+    fun parsePath(text: String): FsPath = parsePath(text, FsPath(workingDirText()), rootDriveText())
 
     /**
      * 把一个相对名字接到 [parent] 下面，返回**绝对**路径。
@@ -703,7 +698,8 @@ object LocalFiles {
      * 别的什么都不做 —— 越界判断是调用方在不同时机各自决定的事（见 docs/69 §五），
      * 这里替它挡反而会让「这个路径到底指哪儿」说不清。
      */
-    fun join(parent: FsPath, name: String): FsPath = parsePath(parent.text + "/" + name)
+    fun join(parent: FsPath, name: String): FsPath =
+        parsePath(parent.text + "/" + name, FsPath(workingDirText()), rootDriveText())
 
     /**
      * 打开一个 zip 写入器。打不开返 null。
@@ -746,6 +742,21 @@ object LocalFiles {
 
     /** 一律 `/` 分隔的绝对路径，交给 [FsPath]。 */
     private fun absoluteText(file: File): String = file.absolutePath.replace('\\', '/')
+
+    /** 当前工作目录，`/` 分隔。`user.dir` 取不到时退回空串（契约层会把它当「没有工作目录」处理）。 */
+    private fun workingDirText(): String = System.getProperty("user.dir")?.replace('\\', '/') ?: ""
+
+    /**
+     * 当前工作目录所在的盘根，形如 `C:`。
+     *
+     * 为什么需要它：`/mc` 这种只有盘根、没有盘符的写法，在 Windows 上 `File` 会补成当前盘
+     * （`C:/mc`），在 Linux 上就是字面意思。契约层不碰盘，补盘符这件事只能从这一层递进去。
+     * 工作目录取不到时返回空串，那时 `/mc` 原样保留。
+     */
+    private fun rootDriveText(): String {
+        val dir = workingDirText()
+        return if (dir.length >= 2 && dir[1] == ':' && dir[0].isLetter()) dir.substring(0, 2) + "/" else ""
+    }
 
     const val BUFFER_BYTES: Int = 64 * 1024
 

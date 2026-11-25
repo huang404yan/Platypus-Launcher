@@ -58,6 +58,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.settings.defaultSettingsFileOf
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.name
 
 /**
@@ -290,10 +291,10 @@ internal fun SettingsPage(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
-            val exists = LocalFiles.isDirectory(LocalFiles.parsePath(gameRoot))
+            val exists = LocalFiles.isDirectory(parsePath(gameRoot))
             // 这个目录是谁的、在不在，各说一句：用户改到别的启动器的目录时，
             // 得能一眼看出「现在指向的是别人那套」，而不是等进游戏发现模组不对。
-            val source = GameRoots.androidSourceOf(storageRoot().toFsPath(), LocalFiles.parsePath(gameRoot))
+            val source = GameRoots.androidSourceOf(storageRoot().toFsPath(), parsePath(gameRoot))
             Text(
                 (if (exists) "目录存在" else "目录不存在（第一次下载时会建）") + " · " + source.label,
                 style = MaterialTheme.typography.labelSmall,
@@ -310,7 +311,7 @@ internal fun SettingsPage(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
-                            val from = LocalFiles.parsePath(gameRoot)
+                            val from = parsePath(gameRoot)
                             moving = true
                             note = ""
                             scope.launch {

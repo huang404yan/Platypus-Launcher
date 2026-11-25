@@ -57,7 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 
 /**
@@ -123,7 +123,7 @@ internal fun ToolboxPage() {
     fun reanalyze() {
         if (analyzing) return
         analyzing = true
-        val root = LocalFiles.parsePath(gameRoot)
+        val root = parsePath(gameRoot)
         scope.launch {
             space = withContext(Dispatchers.IO) {
                 runCatching { SpaceAnalyzer.analyze(root, dataDir = dataDir) }.getOrNull()
@@ -134,7 +134,7 @@ internal fun ToolboxPage() {
 
     LaunchedEffect(gameRoot, granted) {
         if (!granted) return@LaunchedEffect
-        val root = LocalFiles.parsePath(gameRoot)
+        val root = parsePath(gameRoot)
         loadInstances(root)
         // 首屏就把空间分析跑起来：这一页是「看一眼」的性质，不该还要按一次按钮。
         analyzing = true

@@ -13,6 +13,7 @@ import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.launch.GameRuntime
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.File
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -179,7 +180,7 @@ class DesktopServices private constructor(
 
         private fun fallbackHome(): FsPath {
             val home = System.getProperty("user.home").orEmpty().ifBlank { "." }
-            return LocalFiles.parsePath(home).child(".platypus")
+            return parsePath(home).child(".platypus")
         }
     }
 }

@@ -63,6 +63,7 @@ import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.mods.ModUpdateResult
 import io.github.huang404yan.platypus.core.mods.ModUpdateStatus
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
@@ -70,7 +71,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 
 /**
@@ -143,12 +143,12 @@ internal fun ModsPage() {
         val path = root.trim()
         if (path.isEmpty() || !granted) return
         val scanned = withContext(Dispatchers.IO) {
-            runCatching { InstanceScanner.scan(LocalFiles.parsePath(path)) }.getOrNull()
+            runCatching { InstanceScanner.scan(parsePath(path)) }.getOrNull()
         }
         // 模组页先前只列扫描结果、完全没读登记表，于是「已登记但目录里没有 json」的实例
         // 在这里看不到。合并的口径要跟实例页一致，否则同一个目录在两边是不同的两套列表。
         val registered = withContext(Dispatchers.IO) {
-            runCatching { JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(LocalFiles.parsePath(path))).list() }
+            runCatching { JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(parsePath(path))).list() }
                 .getOrNull().orEmpty()
         }
         // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。

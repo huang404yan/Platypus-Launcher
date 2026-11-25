@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -97,8 +98,8 @@ internal fun SavesScreen(
     val scope = rememberCoroutineScope()
 
     val layout = remember(instance.directory) { runCatching { InstanceLayouts.of(instance) }.getOrNull() }
-    val gameDirPath: FsPath = layout?.gameDir ?: LocalFiles.parsePath(instance.directory.trim().trim('"'))
-    val rootDirPath: FsPath = layout?.gameRoot ?: LocalFiles.parsePath(gameRoot.trim().ifBlank { gameDirPath.text })
+    val gameDirPath: FsPath = layout?.gameDir ?: parsePath(instance.directory.trim().trim('"'))
+    val rootDirPath: FsPath = layout?.gameRoot ?: parsePath(gameRoot.trim().ifBlank { gameDirPath.text })
     val gameDir: File = gameDirPath.toFile()
     val rootDir: File = rootDirPath.toFile()
     // 存档那一套接口在 core 里收 [FsPath]，这里两套都留着：路径要拼给用户看时用 File 方便。

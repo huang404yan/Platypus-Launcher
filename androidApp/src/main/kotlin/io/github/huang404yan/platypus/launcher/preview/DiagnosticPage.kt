@@ -63,6 +63,7 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
@@ -521,7 +522,7 @@ internal object Diagnostics {
             runtimes.isNotEmpty(),
         )
 
-        val root = runCatching { LocalFiles.parsePath(defaultGameRoot()) }.getOrNull()
+        val root = runCatching { parsePath(defaultGameRoot()) }.getOrNull()
         val instances = runCatching { InstanceScanner.scan(root!!).instances }.getOrElse { emptyList() }
         rows += DiagnosticRow(
             "启动页能用的实例",

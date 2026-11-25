@@ -98,4 +98,65 @@ class FsPathsTest {
         assertNull(relativeOrNull("   "))
         assertNull(relativeOrNull(""), "空的不算路径")
     }
+
+    @Test
+    fun `抹掉两侧空白与引号`() {
+        assertEquals("C:/game/mods", parsePath("  \"C:/game/mods\"  ").text)
+    }
+
+    @Test
+    fun `空串进来空串出去`() {
+        assertEquals("", parsePath("   ").text)
+    }
+
+    @Test
+    fun `带盘符的一律原样换分隔符`() {
+        assertEquals("D:/mc/mods", parsePath("D:\\mc\\mods", FsPath("C:/elsewhere"), "C:/", onWindows = true).text)
+    }
+
+    @Test
+    fun `相对路径接到工作目录下面`() {
+        assertEquals("C:/elsewhere/mods", parsePath("mods", FsPath("C:/elsewhere"), "C:/", onWindows = true).text)
+        // 工作目录末尾带斜杠时不会拼出双斜杠
+        assertEquals("C:/elsewhere/mods", parsePath("mods", FsPath("C:/elsewhere/"), "C:/", onWindows = true).text)
+    }
+
+    @Test
+    fun `没有工作目录时相对路径补上盘根`() {
+        // 与 java.io.File("mods").absolutePath 的语义对齐：相对名字也是绝对的
+        assertEquals("C:/mods", parsePath("mods", FsPath(""), "C:/", onWindows = true).text)
+        // POSIX 上没有盘根这回事，原样留着
+        assertEquals("mods", parsePath("mods", FsPath(""), "", onWindows = false).text)
+    }
+
+    @Test
+    fun `只有盘根的写法在 Windows 上补盘符`() {
+        // File("/mc").absolutePath 在 Windows 上是 C:\mc；这里必须与之一致，
+        // 否则 /mc/x 与 C:/mc/x 在纯字符串比较里就是两个地方
+        assertEquals("C:/mc", parsePath("/mc", FsPath(""), "C:/", onWindows = true).text)
+        assertEquals("C:/mc/versions/1.20.1", parsePath("/mc/versions/1.20.1", FsPath(""), "C:/", onWindows = true).text)
+    }
+
+    @Test
+    fun `没有盘根时只有盘根的写法原样留下`() {
+        assertEquals("/mc", parsePath("/mc", FsPath(""), "", onWindows = true).text)
+    }
+
+    @Test
+    fun `POSIX 上盘根写法就是绝对路径`() {
+        assertEquals("/mc/mods", parsePath("/mc/mods", FsPath("/home/x"), "C:/", onWindows = false).text)
+    }
+
+    @Test
+    fun `盘根参数形状不对时不拼出怪路径`() {
+        // 传 "C" 或 "CD:" 这种当没传
+        assertEquals("/mc", parsePath("/mc", FsPath(""), "C", onWindows = true).text)
+        assertEquals("/mc", parsePath("/mc", FsPath(""), "CD:", onWindows = true).text)
+    }
+
+    @Test
+    fun `不折点点`() {
+        assertEquals("C:/mc/../x", parsePath("C:/mc/../x", onWindows = true).text)
+    }
+
 }

@@ -75,6 +75,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.settings.defaultSettingsFileOf
@@ -215,7 +216,7 @@ internal fun LaunchPage() {
     }
 
     fun scan() {
-        val dir = LocalFiles.parsePath(root)
+        val dir = parsePath(root)
         busy = true
         scope.launch {
             val list = withContext(Dispatchers.IO) {
@@ -360,7 +361,7 @@ internal fun LaunchPage() {
      */
     suspend fun autoBackup(preparation: AndroidLaunchPreparation): String {
         return runCatching {
-            val gameRoot = LocalFiles.parsePath(root.trim().ifBlank { defaultGameRoot() })
+            val gameRoot = parsePath(root.trim().ifBlank { defaultGameRoot() })
             val stored = JsonSettingsRepository(JsonSettingsRepository.defaultFile(gameRoot)).load()
             val policy: AutoBackupPolicy = LauncherSettings.policyOf(stored)
             if (!policy.enabled) {

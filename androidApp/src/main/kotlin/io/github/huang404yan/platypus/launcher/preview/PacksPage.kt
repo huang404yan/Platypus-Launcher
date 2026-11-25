@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 
 /**
@@ -115,7 +115,7 @@ internal fun PacksPage() {
     suspend fun rescanInstances() {
         val path = root.trim()
         if (path.isEmpty() || !granted) return
-        val dir = LocalFiles.parsePath(path)
+        val dir = parsePath(path)
         val scanned = withContext(Dispatchers.IO) {
             val registered = runCatching {
                 JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(dir)).list()

@@ -104,8 +104,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 
 class MainActivity : ComponentActivity() {
     /**
@@ -537,7 +537,7 @@ private fun InstancePage() {
         scanning = true
         scope.launch {
             val r = withContext(Dispatchers.IO) {
-                val dir = LocalFiles.parsePath(path)
+                val dir = parsePath(path)
                 // 扫描结果 + 本启动器登记过的实例合并：同一条目录以登记的那份为准，
                 // 这样改过的内存与 Java 路径不会在下次扫描时被打回默认值。
                 val registered = runCatching {
@@ -585,7 +585,7 @@ private fun InstancePage() {
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(LocalFiles.parsePath(root)))
+                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(parsePath(root)))
                         .save(updated)
                 }.isSuccess
             }
@@ -623,7 +623,7 @@ private fun InstancePage() {
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(LocalFiles.parsePath(root)))
+                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(parsePath(root)))
                         .save(updated)
                 }.isSuccess
             }
