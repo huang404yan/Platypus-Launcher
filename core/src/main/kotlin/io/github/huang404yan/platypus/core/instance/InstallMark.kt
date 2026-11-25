@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.core.instance
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 「正在装」标记：安放一个空文件进版本目录，扫描时见到就把这一条藏起来。
@@ -14,6 +17,9 @@ import java.io.File
  * 标记只表达「这个目录正在被写」，装成功、失败、取消之后都由安装方撤掉；
  * 万一进程被强杀留下残留，重装同一版本会重新标记，装完照常撤掉。
  * 标记文件本身不进版本 json，也不影响游戏启动。
+ *
+ * 参数是 [FsPath] 而不是 `File`：调用方一律拿着契约层的路径类型来，
+ * 不必为了打个标记再转回去。
  */
 object InstallMark {
 
@@ -26,30 +32,28 @@ object InstallMark {
      */
     const val STALE_MILLIS: Long = 6L * 60L * 60L * 1000L
 
-    fun fileIn(versionDir: File): File = File(versionDir, FILE_NAME)
+    fun fileIn(versionDir: FsPath): FsPath = versionDir.child(FILE_NAME)
 
-    fun isMarked(versionDir: File): Boolean {
+    fun isMarked(versionDir: FsPath): Boolean {
         val file = fileIn(versionDir)
-        if (!file.isFile) return false
-        val age = System.currentTimeMillis() - file.lastModified()
+        if (!LocalFiles.isFile(file)) return false
+        val age = System.currentTimeMillis() - LocalFiles.lastModifiedOrZero(file)
         if (age > STALE_MILLIS) {
             // 残留标记：顺手删掉，下次扫描就不会再来问一遍。
-            runCatching { file.delete() }
+            LocalFiles.delete(file)
             return false
         }
         return true
     }
 
     /** 打标记；失败（比如目录不可写）不抛异常 —— 少一层保护不该让安装整个失败。 */
-    fun mark(versionDir: File) {
-        runCatching {
-            versionDir.mkdirs()
-            fileIn(versionDir).writeText("", Charsets.UTF_8)
-        }
+    fun mark(versionDir: FsPath) {
+        LocalFiles.makeDirs(versionDir)
+        LocalFiles.writeText(fileIn(versionDir), "")
     }
 
     /** 撤标记；同样不抛异常。 */
-    fun clear(versionDir: File) {
-        runCatching { fileIn(versionDir).delete() }
+    fun clear(versionDir: FsPath) {
+        LocalFiles.delete(fileIn(versionDir))
     }
 }

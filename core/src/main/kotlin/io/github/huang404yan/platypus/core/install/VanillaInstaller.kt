@@ -15,10 +15,15 @@ import io.github.huang404yan.platypus.core.version.parseAssetIndex
 import io.github.huang404yan.platypus.core.version.parseVersionJson
 import io.github.huang404yan.platypus.core.version.parseVersionManifest
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
-import java.io.File
 import java.io.IOException
 
 /**
@@ -86,7 +91,7 @@ object VanillaInstaller {
      * 单独调 plan 的调用方保持原样（不打标记）。
      */
     suspend fun plan(
-        gameDir: File,
+        gameDir: FsPath,
         versionId: String,
         manifest: VersionManifest? = null,
         markInstalling: Boolean = false,
@@ -99,14 +104,17 @@ object VanillaInstaller {
         val resolvedId = version.id.ifBlank { requested }
 
         val versionDir = DownloadPlanner.versionDir(gameDir, resolvedId)
-        val jsonFile = File(versionDir, resolvedId + ".json")
-        jsonFile.parentFile?.mkdirs()
+        val jsonFile = versionDir.child(resolvedId + ".json")
         // 先打标记再写 json：顺序反过来的话，扫描器有机会在两步之间读到刚写好的 json。
         // 从这里到 plan 返回，目录还没交给调用方，出了岔子只能自己撤标记；
         // 正常返回时标记留给调用方（一键装）在装完/失败/取消时撤。
         if (markInstalling) InstallMark.mark(versionDir)
         try {
-            jsonFile.writeText(jsonText)
+            when (val written = LocalFiles.writeText(jsonFile, jsonText)) {
+                is Outcome.Ok -> Unit
+                is Outcome.Failed -> throw IOException(written.reason.message, written.reason.cause)
+                is Outcome.Cancelled -> throw IOException("写版本 json 时被取消")
+            }
 
             val items = mutableListOf<DownloadItem>()
             DownloadPlanner.clientJar(version, gameDir)?.let(items::add)
@@ -125,7 +133,7 @@ object VanillaInstaller {
             val declaredJava = version.javaVersion
             return InstallPlan(
                 versionId = resolvedId,
-                versionJsonPath = jsonFile.path,
+                versionJsonPath = jsonFile.text,
                 totalBytes = totalBytes,
                 items = unique,
                 gameVersion = resolvedId,
@@ -148,7 +156,7 @@ object VanillaInstaller {
         // 先把所有目标目录建好：HttpDownloader 内部是「检查不存在 → mkdirs」，多线程同时命中同一个
         // 新目录时后到的那个 mkdirs 会返回 false，被误报成「无法创建目录」（1.20.1 实测 1/3641 命中）。
         // 这里串行预建目录，规避该竞态。
-        items.mapNotNull { File(it.target).parentFile }.distinct().forEach { it.mkdirs() }
+        items.mapNotNull { fsPathOf(it.target).parent }.distinct().forEach { LocalFiles.makeDirs(it) }
         return HttpDownloader(parallelism = parallelism).download(items, onProgress)
     }
 

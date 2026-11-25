@@ -2,7 +2,9 @@ package io.github.huang404yan.platypus.core.install
 
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -12,7 +14,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -56,8 +57,8 @@ internal object InstallerProcess {
      */
     suspend fun run(
         command: List<String>,
-        workingDir: File,
-        logFile: File,
+        workingDir: FsPath,
+        logFile: FsPath,
         timeoutMillis: Long,
         onLine: (String) -> Unit = {},
         host: ProcessHost = JvmProcess(),
@@ -66,7 +67,7 @@ internal object InstallerProcess {
         val handle = when (val started = host.start(
             ProcessRequest(
                 command = command,
-                workingDir = workingDir.absolutePath,
+                workingDir = workingDir.text,
             ),
         )) {
             is Outcome.Ok -> started.value
@@ -77,11 +78,11 @@ internal object InstallerProcess {
         val guard = currentCoroutineContext().job.invokeOnCompletion { cause ->
             if (cause != null) handle.kill()
         }
-        logFile.parentFile?.mkdirs()
-
         // 日志由独立协程读：主循环得空出手来盯超时与取消。
+        val sink = LocalFiles.openOutput(logFile)
+            ?: throw IOException("建不了安装器日志：" + logFile.text)
         val pump = launch(Dispatchers.IO) {
-            logFile.bufferedWriter(Charsets.UTF_8).use { writer ->
+            sink.bufferedWriter(Charsets.UTF_8).use { writer ->
                 writeLine(writer, "# " + command.joinToString(" "))
                 // 进程号也写进日志：装坏了要排查时，用户能直接说「这个 pid 卡住了」，
                 // 也方便单测确认「取消之后这个进程真的没了」。
@@ -109,7 +110,7 @@ internal object InstallerProcess {
                     handle.kill()
                     throw IOException(
                         "安装器超过 " + describeTimeout(timeoutMillis) + "没跑完，已强制结束；日志在 " +
-                            logFile.absolutePath,
+                            logFile.text,
                     )
                 }
                 delay(POLL_MILLIS)

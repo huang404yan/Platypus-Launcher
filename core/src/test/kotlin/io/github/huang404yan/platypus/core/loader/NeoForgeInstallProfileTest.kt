@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.loader
 
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -191,10 +192,10 @@ class NeoForgeInstallProfileTest {
             sha1 = null,
             size = -1L,
         )
-        val target = NeoForgeInstallProfile.targetFile(File("C:/mc"), lib)
+        val target = NeoForgeInstallProfile.targetFile(File("C:/mc").toFsPath(), lib)
         assertEquals(
-            File("C:/mc/libraries/a/b/1.0/b-1.0.jar").path,
-            target.path,
+            File("C:/mc/libraries/a/b/1.0/b-1.0.jar").absolutePath.replace('\\', '/'),
+            target.text,
         )
     }
 

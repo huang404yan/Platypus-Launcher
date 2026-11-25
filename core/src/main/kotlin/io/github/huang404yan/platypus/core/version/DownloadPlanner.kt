@@ -1,9 +1,10 @@
 package io.github.huang404yan.platypus.core.version
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import kotlinx.serialization.Serializable
-import java.io.File
 
 /**
  * 把版本元数据翻译成「要下载哪些文件、放到哪儿」。
@@ -34,19 +35,19 @@ object DownloadPlanner {
         ).filter { (from, to) -> from.isNotEmpty() && to.isNotEmpty() }
     }
 
-    fun versionDir(gameDir: File, versionId: String): File = File(gameDir, "versions/$versionId")
+    fun versionDir(gameDir: FsPath, versionId: String): FsPath = gameDir.child("versions").child(versionId)
 
-    fun librariesDir(gameDir: File): File = File(gameDir, "libraries")
+    fun librariesDir(gameDir: FsPath): FsPath = gameDir.child("libraries")
 
-    fun assetsDir(gameDir: File): File = File(gameDir, "assets")
+    fun assetsDir(gameDir: FsPath): FsPath = gameDir.child("assets")
 
     /** 原版客户端 jar：`versions/<id>/<id>.jar`。 */
-    fun clientJar(version: VersionJson, gameDir: File): DownloadItem? {
+    fun clientJar(version: VersionJson, gameDir: FsPath): DownloadItem? {
         val file = version.clientJar ?: return null
         if (file.url.isBlank() || version.id.isBlank()) return null
         return DownloadItem(
             url = file.url,
-            target = File(versionDir(gameDir, version.id), "${version.id}.jar").path,
+            target = versionDir(gameDir, version.id).child("${version.id}.jar").text,
             sha1 = file.sha1,
             size = file.size,
             mirrors = mirrorOf(file.url),
@@ -54,12 +55,12 @@ object DownloadPlanner {
     }
 
     /** 资源索引文件：`assets/indexes/<id>.json`。 */
-    fun assetIndex(version: VersionJson, gameDir: File): DownloadItem? {
+    fun assetIndex(version: VersionJson, gameDir: FsPath): DownloadItem? {
         val index = version.assetIndex ?: return null
         if (index.url.isBlank() || index.id.isBlank()) return null
         return DownloadItem(
             url = index.url,
-            target = File(File(assetsDir(gameDir), "indexes"), "${index.id}.json").path,
+            target = assetsDir(gameDir).child("indexes").child("${index.id}.json").text,
             sha1 = index.sha1,
             size = index.size,
             mirrors = mirrorOf(index.url),
@@ -75,7 +76,7 @@ object DownloadPlanner {
      */
     fun libraries(
         version: VersionJson,
-        gameDir: File,
+        gameDir: FsPath,
         os: OsFamily = OsFamily.current(),
         arch: String = OsFamily.currentArch(),
     ): List<DownloadItem> {
@@ -92,7 +93,7 @@ object DownloadPlanner {
                 val relative = chosen.path ?: name?.basePath ?: return@mapNotNull null
                 DownloadItem(
                     url = chosen.url,
-                    target = File(root, relative).path,
+                    target = root.child(relative).text,
                     sha1 = chosen.sha1,
                     size = chosen.size,
                     mirrors = mirrorOf(chosen.url),
@@ -102,7 +103,7 @@ object DownloadPlanner {
     }
 
     /** 资源对象：`assets/objects/<前两位>/<sha1>`，文件名就是 sha1，天然去重。 */
-    fun assets(index: AssetIndexFile, gameDir: File): List<DownloadItem> {
+    fun assets(index: AssetIndexFile, gameDir: FsPath): List<DownloadItem> {
         val root = assetsDir(gameDir)
         return index.objects.values
             .filter { it.hash.length >= 2 }
@@ -114,7 +115,7 @@ object DownloadPlanner {
                 // 「没有可用的下载地址」，不会拿半截地址去发请求。
                 DownloadItem(
                     url = Endpoints.join(Endpoints.resources(), relative),
-                    target = File(root, "objects/$prefix/${obj.hash}").path,
+                    target = root.child("objects").child(prefix).child(obj.hash).text,
                     sha1 = obj.hash,
                     size = obj.size,
                     mirrors = listOf(Endpoints.join(Endpoints.join(Endpoints.bmclapi(), "/assets"), relative))

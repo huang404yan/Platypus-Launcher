@@ -1,12 +1,13 @@
 package io.github.huang404yan.platypus.core.loader
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.version.VersionJsonFormat
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import java.io.File
 
 /**
  * Forge 官方元数据的解析、版本号命名与安装器坐标。
@@ -78,7 +79,7 @@ object ForgeMeta {
         "Forge $forgeVersion / $gameVersion"
 
     /** 安装器落盘的目录：<gameRoot>/forge-installers/（installer jar 与运行日志都放这儿）。 */
-    fun installersDir(gameRoot: File): File = File(gameRoot, "forge-installers")
+    fun installersDir(gameRoot: FsPath): FsPath = gameRoot.child("forge-installers")
 
     /**
      * 从版本 id 里反解 forge 版本，认两种写法：

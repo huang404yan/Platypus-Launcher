@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.DownloadProgress
@@ -45,6 +47,10 @@ import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.install.FabricInstaller
 import io.github.huang404yan.platypus.core.install.QuiltInstaller
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.version.ManifestVersion
 import io.github.huang404yan.platypus.core.version.VersionManifest
@@ -601,7 +607,7 @@ internal object DownloadJobRunner {
     fun start(target: ManifestVersion, gameDir: File, pick: LoaderPick = LoaderPick()) {
         val current = _phase.value
         if (busy(current)) return
-        job = AndroidTasks.launch { run(target, gameDir, pick) }
+        job = AndroidTasks.launch { run(target, gameDir.toFsPath(), pick) }
     }
 
     private fun busy(current: Phase): Boolean =
@@ -632,7 +638,7 @@ internal object DownloadJobRunner {
      * 成功时不额外登记实例 —— 安卓端实例列表一贯通 [InstanceScanner] 扫盘得出，
      * 加载器的 version json 落在 versions/<id>/ 下，扫出来自然带 loader 标识。
      */
-    private suspend fun installLoader(gameDir: File, vanillaVersion: String, pick: LoaderPick): String? {
+    private suspend fun installLoader(gameDir: FsPath, vanillaVersion: String, pick: LoaderPick): String? {
         val label = loaderLabelOf(pick.kind)
         val wanted = pick.version.ifBlank { "最新稳定版" }
         _phase.value = Phase.Loader(label, "准备安装 " + wanted, null)
@@ -679,20 +685,20 @@ internal object DownloadJobRunner {
         }
     }
 
-    private suspend fun run(target: ManifestVersion, gameDir: File, pick: LoaderPick) {
+    private suspend fun run(target: ManifestVersion, gameDir: FsPath, pick: LoaderPick) {
         _phase.value = Phase.Preparing("获取版本信息…")
         try {
             val versionText = withContext(Dispatchers.IO) { fetchText(target.url) }
             val version = withContext(Dispatchers.IO) { parseVersionJson(versionText) }
-            withContext(Dispatchers.IO) { gameDir.mkdirs() }
+            withContext(Dispatchers.IO) { LocalFiles.makeDirs(gameDir) }
 
             // 版本 json 本身也要落到 versions/<id>/<id>.json，
             // 否则 InstanceScanner 扫不到刚下完的这个版本。
             if (version.id.isNotBlank()) {
                 withContext(Dispatchers.IO) {
                     val dir = DownloadPlanner.versionDir(gameDir, version.id)
-                    dir.mkdirs()
-                    File(dir, "${version.id}.json").writeText(versionText)
+                    LocalFiles.makeDirs(dir)
+                    LocalFiles.writeText(dir.child("${version.id}.json"), versionText)
                 }
             }
             val downloader = HttpDownloader()
@@ -707,7 +713,7 @@ internal object DownloadJobRunner {
                 val report = downloader.download(listOf(index))
                 val failure = report.failures.firstOrNull()
                 if (failure != null) {
-                    _phase.value = Phase.Failed("资源索引下载失败（" + File(index.target).name + "）", listOf(failure.reason))
+                    _phase.value = Phase.Failed("资源索引下载失败（" + fsPathOf(index.target).name + "）", listOf(failure.reason))
                     return
                 }
                 withContext(Dispatchers.IO) {

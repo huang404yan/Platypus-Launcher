@@ -12,6 +12,7 @@ import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
 import io.github.huang404yan.platypus.core.install.InstallStep
 import io.github.huang404yan.platypus.core.install.InstallStepException
 import io.github.huang404yan.platypus.core.install.OneClickInstaller
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -60,7 +61,7 @@ fun main(args: Array<String>) {
     val outcome = try {
         runBlocking {
             OneClickInstaller.install(
-                gameDir = gameDir,
+                gameDir = gameDir.toFsPath(),
                 versionId = versionId,
                 javaRuntimes = javaService,
                 instances = repository,

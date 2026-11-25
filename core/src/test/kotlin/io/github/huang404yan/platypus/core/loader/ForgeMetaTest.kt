@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlin.test.assertTrue
 import java.io.File
 
@@ -151,7 +152,10 @@ class ForgeMetaTest {
     fun `版本号与展示名`() {
         assertEquals("1.20.1-forge-47.4.0", ForgeMeta.versionId("1.20.1", "47.4.0"))
         assertEquals("Forge 47.4.0 / 1.20.1", ForgeMeta.displayName("1.20.1", "47.4.0"))
-        assertEquals(File("C:/mc/forge-installers"), ForgeMeta.installersDir(File("C:/mc")))
+        assertEquals(
+            File("C:/mc/forge-installers").absolutePath.replace('\\', '/'),
+            ForgeMeta.installersDir(File("C:/mc").toFsPath()).text,
+        )
     }
 
     /** 反解版本号：认得本启动器/官方 installer 的写法，也认得少数第三方启动器的反过来写法。 */

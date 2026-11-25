@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.version
 
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,7 +10,7 @@ import kotlin.test.assertTrue
 
 class DownloadPlannerTest {
 
-    private val gameDir = File("C:/games/.minecraft")
+    private val gameDir = File("C:/games/.minecraft").toFsPath()
 
     private val version = parseVersionJson(
         """

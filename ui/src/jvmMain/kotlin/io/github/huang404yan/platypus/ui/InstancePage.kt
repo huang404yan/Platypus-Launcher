@@ -52,6 +52,8 @@ import io.github.huang404yan.platypus.core.instance.InstanceDeleter
 import io.github.huang404yan.platypus.core.instance.InstanceSection
 import io.github.huang404yan.platypus.core.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.instance.LocalInstance
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.instance.PruneResult
@@ -484,7 +486,7 @@ fun InstancePage(
             return
         }
         val memoryMb = Instance.clampMemoryMb(memoryMbInput)
-        val dir = File(dirText)
+        val dir = File(dirText).toFsPath()
         val displayName = name.trim().ifBlank { id }
 
         phase = NewPhase.Running(InstallStep.PLANNING, "准备中…", 0L, 0L)
@@ -498,7 +500,7 @@ fun InstancePage(
                 val javaPath = detectJavaPathFor(backend, id)
                 val adopted = withContext(Dispatchers.IO) {
                     LocalInstance.adopt(
-                        gameRoot = dir,
+                        gameRoot = dir.toFile(),
                         versionId = id,
                         name = displayName,
                         memoryMb = memoryMb,

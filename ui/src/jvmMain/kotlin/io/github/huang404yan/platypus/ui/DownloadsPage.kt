@@ -55,6 +55,7 @@ import io.github.huang404yan.platypus.core.loader.ForgeVersion
 import io.github.huang404yan.platypus.core.loader.NeoForgeVersion
 import io.github.huang404yan.platypus.core.loader.QuiltLoaderVersion
 import io.github.huang404yan.platypus.core.loader.QuiltMeta
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.version.VersionManifest
 import io.github.huang404yan.platypus.core.install.FabricInstaller
 import io.github.huang404yan.platypus.core.install.ForgeInstaller
@@ -510,7 +511,7 @@ fun DownloadsPage(
         }
         // 跑在 OneClickRunner 的进程级作用域里：切页不会打断，回来还能看到进度。
         OneClickRunner.start(
-            gameDir = dir,
+            gameDir = dir.toFsPath(),
             versionId = id,
             memoryMb = defaultMemoryMb,
             loader = choice,

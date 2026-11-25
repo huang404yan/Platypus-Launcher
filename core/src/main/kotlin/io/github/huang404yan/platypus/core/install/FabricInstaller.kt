@@ -1,5 +1,10 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.DownloadReport
 import io.github.huang404yan.platypus.core.download.HttpDownloader
@@ -15,13 +20,15 @@ import io.github.huang404yan.platypus.core.loader.FabricMeta
 import io.github.huang404yan.platypus.core.loader.FabricParse
 import io.github.huang404yan.platypus.core.loader.parseFabricLoaderVersions
 import io.github.huang404yan.platypus.core.loader.parseFabricProfile
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.version.VersionJson
 import io.github.huang404yan.platypus.core.version.parseVersionJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
@@ -51,7 +58,7 @@ object FabricInstaller {
      * @param loaderVersion 具体 loader 版本（0.16.14）；传空则自动挑最新 stable。
      */
     suspend fun install(
-        gameRoot: File,
+        gameRoot: FsPath,
         vanillaVersion: String,
         loaderVersion: String? = null,
         parallelism: Int = HttpDownloader.DEFAULT_PARALLELISM,
@@ -61,7 +68,7 @@ object FabricInstaller {
         var step = FabricStep.LOADER_LIST
         // 加载器目录一旦写出 json，扫描器就会把它当实例列出来；下载库还没跑完时那样看起来像装好了。
         // 所以从写 json 到整个函数收尾都挂「正在装」标记，成功、失败、取消都在 finally 撤掉。
-        var markDir: File? = null
+        var markDir: FsPath? = null
 
         try {
             val chosen = if (!loaderVersion.isNullOrBlank()) {
@@ -115,7 +122,7 @@ object FabricInstaller {
             val totalBytes = items.sumOf { if (it.size > 0) it.size else 0L }
 
             // 目录先串行建好，避免 16 个并发线程同时 mkdirs 打架（HttpDownloader 里也防了一手）。
-            items.mapNotNull { File(it.target).parentFile }.distinct().forEach { it.mkdirs() }
+            items.mapNotNull { fsPathOf(it.target).parent }.distinct().forEach { LocalFiles.makeDirs(it) }
 
             val report = HttpDownloader(parallelism).download(items) { p ->
                 onProgress(
@@ -131,7 +138,7 @@ object FabricInstaller {
                 val first = report.failures.first()
                 throw IOException(
                     "${report.failures.size} 个 Fabric 库下载失败，第一个是 " +
-                        "${File(first.item.target).name}：${first.reason}",
+                        "${fsPathOf(first.item.target).name}：${first.reason}",
                 )
             }
 
@@ -158,17 +165,17 @@ object FabricInstaller {
     }
 
     /** 扫描磁盘上已装的 Fabric 版本，给 UI 做「已安装」提示与重复安装判断。 */
-    fun installedLoaders(gameRoot: File, vanillaVersion: String): List<InstalledFabric> {
-        val versionsRoot = File(gameRoot, "versions")
-        if (!versionsRoot.isDirectory) return emptyList()
-        return (versionsRoot.listFiles() ?: emptyArray())
-            .filter { it.isDirectory }
+    fun installedLoaders(gameRoot: FsPath, vanillaVersion: String): List<InstalledFabric> {
+        val versionsRoot = gameRoot.child("versions")
+        if (!LocalFiles.isDirectory(versionsRoot)) return emptyList()
+        return LocalFiles.childrenOrEmpty(versionsRoot)
+            .filter { LocalFiles.isDirectory(it) }
             .mapNotNull { dir ->
                 // 装到一半的目录不算「已安装」，否则界面上会提前出现一条可选项。
                 if (InstallMark.isMarked(dir)) return@mapNotNull null
-                val json = File(dir, "${dir.name}.json")
-                if (!json.isFile) return@mapNotNull null
-                val text = runCatching { json.readText(Charsets.UTF_8) }.getOrNull() ?: return@mapNotNull null
+                val json = dir.child("${dir.name}.json")
+                if (!LocalFiles.isFile(json)) return@mapNotNull null
+                val text = (LocalFiles.readText(json) as? Outcome.Ok)?.value ?: return@mapNotNull null
                 val parsed = runCatching { parseVersionJson(text) }.getOrNull() ?: return@mapNotNull null
                 if (parsed.inheritsFrom != vanillaVersion) return@mapNotNull null
                 val main = parsed.mainClass
@@ -182,7 +189,7 @@ object FabricInstaller {
     /** 建实例：gameVersion 仍是原版号，loader 标 FABRIC。 */
     suspend fun register(
         instances: InstanceRepository,
-        gameRoot: File,
+        gameRoot: FsPath,
         versionId: String,
         loaderVersion: String,
         gameVersion: String,
@@ -197,7 +204,7 @@ object FabricInstaller {
             gameVersion = gameVersion,
             loader = LoaderKind.FABRIC,
             loaderVersion = loaderVersion,
-            directory = FabricFiles.versionDir(gameRoot, versionId).absolutePath,
+            directory = FabricFiles.versionDir(gameRoot, versionId).text,
             javaPath = javaPath,
             memoryMb = Instance.clampMemoryMb(memoryMb),
             registered = true,
@@ -233,7 +240,7 @@ class FabricInstallException(
 
 data class FabricInstallResult(
     val versionId: String,
-    val jsonFile: File,
+    val jsonFile: FsPath,
     val loaderVersion: String,
     val versionJson: VersionJson,
     val downloadReport: DownloadReport,

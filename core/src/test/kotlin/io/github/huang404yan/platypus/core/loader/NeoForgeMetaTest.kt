@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.loader
 
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -90,7 +91,10 @@ class NeoForgeMetaTest {
             NeoForgeMeta.metadataUrl(),
         )
         val root = File("C:/tmp/mc")
-        assertEquals(File(root, "neoforge-installers").absolutePath, NeoForgeMeta.installersDir(root).absolutePath)
+        assertEquals(
+            File(root, "neoforge-installers").absolutePath.replace('\\', '/'),
+            NeoForgeMeta.installersDir(root.toFsPath()).text,
+        )
         // 与 Forge 共用同一段 launcher_profiles.json 字面量，不能写成两份
         assertEquals(ForgeMeta.LAUNCHER_PROFILES_JSON, NeoForgeMeta.LAUNCHER_PROFILES_JSON)
         assertEquals(ForgeMeta.MAIN_CLASS, NeoForgeMeta.MAIN_CLASS)
@@ -197,7 +201,7 @@ class NeoForgeMetaTest {
                 zip.write("""{"id":"neoforge-21.1.265","inheritsFrom":"1.21.1"}""".toByteArray())
                 zip.closeEntry()
             }
-            assertEquals("1.21.1", NeoForgeMeta.readInheritsFrom(jar))
+            assertEquals("1.21.1", NeoForgeMeta.readInheritsFrom(jar.toFsPath()))
         } finally {
             jar.delete()
         }
@@ -208,11 +212,11 @@ class NeoForgeMetaTest {
         val notJar = File.createTempFile("neoforge-broken", ".jar")
         try {
             notJar.writeText("this is not a zip")
-            assertNull(NeoForgeMeta.readInheritsFrom(notJar))
+            assertNull(NeoForgeMeta.readInheritsFrom(notJar.toFsPath()))
         } finally {
             notJar.delete()
         }
-        assertNull(NeoForgeMeta.readInheritsFrom(File("C:/tmp/does-not-exist-1234567.jar")))
+        assertNull(NeoForgeMeta.readInheritsFrom(File("C:/tmp/does-not-exist-1234567.jar").toFsPath()))
 
         val noField = File.createTempFile("neoforge-nofield", ".jar")
         try {
@@ -221,7 +225,7 @@ class NeoForgeMetaTest {
                 zip.write("""{"id":"neoforge-x"}""".toByteArray())
                 zip.closeEntry()
             }
-            assertNull(NeoForgeMeta.readInheritsFrom(noField))
+            assertNull(NeoForgeMeta.readInheritsFrom(noField.toFsPath()))
         } finally {
             noField.delete()
         }

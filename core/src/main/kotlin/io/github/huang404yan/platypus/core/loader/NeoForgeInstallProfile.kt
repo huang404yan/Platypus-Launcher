@@ -1,12 +1,15 @@
 package io.github.huang404yan.platypus.core.loader
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.version.VersionJsonFormat
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import java.io.File
 import java.util.zip.ZipFile
 
 /**
@@ -113,10 +116,10 @@ object NeoForgeInstallProfile {
      * 实测 21.1.265 里第一批 70 条、第二批 47 条且 47 条全是 70 条的子集；别的版本不保证，
      * 所以两批都读、按 path 去重（保留先出现的那条）。
      */
-    fun libraries(installerJar: File): List<InstallerLibrary> {
-        if (!installerJar.isFile || installerJar.length() <= 0L) return emptyList()
+    fun libraries(installerJar: FsPath): List<InstallerLibrary> {
+        if (!LocalFiles.isFile(installerJar) || LocalFiles.lengthOrZero(installerJar) <= 0L) return emptyList()
         return runCatching {
-            ZipFile(installerJar).use { zip ->
+            ZipFile(installerJar.toFile()).use { zip ->
                 val profileEntry = zip.getEntry(NeoForgeMeta.INSTALLER_PROFILE_JSON)
                     ?: return@use emptyList()
                 val profileText = zip.getInputStream(profileEntry)
@@ -189,8 +192,8 @@ object NeoForgeInstallProfile {
     }
 
     /** 库应该落到的位置：<gameRoot>/libraries/<path>。 */
-    fun targetFile(gameRoot: File, library: InstallerLibrary): File =
-        File(File(gameRoot, "libraries"), library.path.replace('/', File.separatorChar))
+    fun targetFile(gameRoot: FsPath, library: InstallerLibrary): FsPath =
+        gameRoot.child("libraries").child(library.path)
 
     /**
      * 按 maven 坐标推相对路径：group:artifact:version[:classifier][@ext]。

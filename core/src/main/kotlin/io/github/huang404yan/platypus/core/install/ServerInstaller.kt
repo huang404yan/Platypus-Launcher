@@ -7,6 +7,7 @@ import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.loader.ForgeMeta
 import io.github.huang404yan.platypus.core.loader.NeoForgeMeta
 import io.github.huang404yan.platypus.core.loader.pickNeoForgeForMinecraft
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.version.VersionManifest
 import io.github.huang404yan.platypus.core.version.parseVersionJson
@@ -367,8 +368,8 @@ object ServerInstaller {
                 "--installServer",
                 targetDir.absolutePath,
             ),
-            workingDir = targetDir,
-            logFile = logFile,
+            workingDir = targetDir.toFsPath(),
+            logFile = logFile.toFsPath(),
             timeoutMillis = TimeUnit.MINUTES.toMillis(INSTALLER_TIMEOUT_MINUTES),
             onLine = { line ->
                 ticker.onLine(line)?.let { snap ->

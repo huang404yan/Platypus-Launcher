@@ -1,11 +1,14 @@
 package io.github.huang404yan.platypus.core.loader
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.version.VersionJsonFormat
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import java.io.File
 import java.util.zip.ZipFile
 
 /**
@@ -87,7 +90,7 @@ object NeoForgeMeta {
     fun displayName(neoforgeVersion: String): String = "NeoForge " + neoforgeVersion
 
     /** 安装器落盘的目录：<gameRoot>/neoforge-installers/（installer jar 与运行日志都放这儿）。 */
-    fun installersDir(gameRoot: File): File = File(gameRoot, "neoforge-installers")
+    fun installersDir(gameRoot: FsPath): FsPath = gameRoot.child("neoforge-installers")
 
     /**
      * 从版本 id 反解 NeoForge 版本，只认本启动器 / installer 自己产出的写法：neoforge-21.1.265。
@@ -104,10 +107,10 @@ object NeoForgeMeta {
      * version.json 就在 jar 根目录，字段 inheritsFrom 是目标原版版本。读不到（文件缺失、
      * 不是 jar、没有该字段）返回 null，调用方要当成「无法确认」处理，不能当成匹配。
      */
-    fun readInheritsFrom(installerJar: File): String? {
-        if (!installerJar.isFile || installerJar.length() <= 0L) return null
+    fun readInheritsFrom(installerJar: FsPath): String? {
+        if (!LocalFiles.isFile(installerJar) || LocalFiles.lengthOrZero(installerJar) <= 0L) return null
         return runCatching {
-            ZipFile(installerJar).use { zip ->
+            ZipFile(installerJar.toFile()).use { zip ->
                 val entry = zip.getEntry(INSTALLER_VERSION_JSON) ?: return@use null
                 val text = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
                 (VersionJsonFormat.parseToJsonElement(text).jsonObject["inheritsFrom"] as? JsonPrimitive)

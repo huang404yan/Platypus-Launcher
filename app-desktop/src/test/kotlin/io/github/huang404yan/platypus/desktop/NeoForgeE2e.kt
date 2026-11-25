@@ -17,8 +17,10 @@ import io.github.huang404yan.platypus.core.install.InstallStep
 import io.github.huang404yan.platypus.core.install.InstallStepException
 import io.github.huang404yan.platypus.core.install.LoaderChoice
 import io.github.huang404yan.platypus.core.install.NeoForgeInstallException
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.install.NeoForgeInstaller
 import io.github.huang404yan.platypus.core.install.OneClickInstaller
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -78,7 +80,7 @@ fun main(args: Array<String>) {
         val outcome = try {
             runBlocking {
                 OneClickInstaller.install(
-                    gameDir = gameDir,
+                    gameDir = gameDir.toFsPath(),
                     versionId = gameVersion,
                     javaRuntimes = javaService,
                     instances = repository,
@@ -129,13 +131,13 @@ fun main(args: Array<String>) {
             say("警告：本次没有产出 NeoForge 安装结果")
         } else {
             say("  neoforge versionId=" + nf.versionId + " version=" + nf.neoforgeVersion +
-                " json=" + nf.jsonFile.absolutePath)
+                " json=" + nf.jsonFile.text)
             say("  neoforge installer=" + nf.installerFile.name + " bytes=" + nf.downloadedBytes +
                 " exit=" + nf.installerExitCode + " ms=" + nf.elapsedMs)
             say("  neoforge inheritsFrom=" + nf.versionJson.inheritsFrom +
                 " mainClass=" + nf.versionJson.mainClass)
-            say("  neoforge clientJar=" + (nf.clientJarFile?.absolutePath ?: "(缺失)"))
-            say("  neoforge log=" + nf.logFile.absolutePath)
+            say("  neoforge clientJar=" + (nf.clientJarFile?.text ?: "(缺失)"))
+            say("  neoforge log=" + nf.logFile.text)
             if (nf.versionJson.inheritsFrom != gameVersion) {
                 say("警告：产出的 inheritsFrom=" + nf.versionJson.inheritsFrom + " 与请求的 " + gameVersion + " 不一致")
             }
@@ -163,7 +165,7 @@ fun main(args: Array<String>) {
         val nf = try {
             runBlocking {
                 NeoForgeInstaller.install(
-                    gameRoot = gameDir,
+                    gameRoot = gameDir.toFsPath(),
                     vanillaVersion = gameVersion,
                     javaPath = javaForInstall.path,
                     neoforgeVersion = requestedNeoForge.ifBlank { null },
@@ -177,13 +179,13 @@ fun main(args: Array<String>) {
         }
         say("NEOFORGE OK in " + nf.elapsedMs + " ms; versionId=" + nf.versionId +
             " version=" + nf.neoforgeVersion + " exit=" + nf.installerExitCode +
-            " log=" + nf.logFile.absolutePath)
+            " log=" + nf.logFile.text)
 
         java = javaForInstall
         instance = runBlocking {
             NeoForgeInstaller.register(
                 instances = repository,
-                gameRoot = gameDir,
+                gameRoot = gameDir.toFsPath(),
                 result = nf,
                 gameVersion = gameVersion,
                 javaPath = javaForInstall.path,

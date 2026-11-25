@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.instance.Instance
@@ -164,7 +165,7 @@ object ModpackImporter {
      */
     suspend fun import(
         archive: File,
-        gameDir: File,
+        gameDir: FsPath,
         javaRuntimes: JavaRuntimeService,
         instances: InstanceRepository,
         memoryMb: Int = Instance.DEFAULT_MEMORY_MB,

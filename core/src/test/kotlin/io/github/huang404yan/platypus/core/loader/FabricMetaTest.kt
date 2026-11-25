@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.loader
 
 import io.github.huang404yan.platypus.core.version.Library
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.version.OsFamily
 import io.github.huang404yan.platypus.core.version.VersionJsonFormat
 import kotlin.test.Test
@@ -267,10 +269,10 @@ class FabricMetaTest {
         )
         val root = Files.createTempDirectory("fabric-plan").toFile()
         try {
-            val items = FabricLibraries.plan(version, File(root, "libraries"), OsFamily.WINDOWS, "amd64")
+            val items = FabricLibraries.plan(version, File(root, "libraries").toFsPath(), OsFamily.WINDOWS, "amd64")
             assertEquals(1, items.size)
             assertEquals(
-                File(root, "libraries/org/ow2/asm/asm/9.8/asm-9.8.jar").absolutePath,
+                File(root, "libraries/org/ow2/asm/asm/9.8/asm-9.8.jar").absolutePath.replace('\\', '/'),
                 items[0].target,
             )
             assertEquals("https://maven.fabricmc.net/org/ow2/asm/asm/9.8/asm-9.8.jar", items[0].url)
@@ -286,10 +288,10 @@ class FabricMetaTest {
         val root = Files.createTempDirectory("fabric-write").toFile()
         try {
             val versionId = FabricMeta.versionId("1.20.1", "0.16.14")
-            val file = FabricFiles.writeProfile(root, versionId, profileJson)
-            assertEquals(File(root, "versions/1.20.1-fabric-0.16.14/1.20.1-fabric-0.16.14.json"), file)
+            val file = FabricFiles.writeProfile(root.toFsPath(), versionId, profileJson)
+            assertEquals(File(root, "versions/1.20.1-fabric-0.16.14/1.20.1-fabric-0.16.14.json").absolutePath.replace('\\', '/'), file.text)
             val written = VersionJsonFormat.decodeFromString<io.github.huang404yan.platypus.core.version.VersionJson>(
-                file.readText(Charsets.UTF_8),
+                file.toFile().readText(Charsets.UTF_8),
             )
             assertEquals("1.20.1-fabric-0.16.14", written.id)
             assertEquals("1.20.1", written.inheritsFrom)

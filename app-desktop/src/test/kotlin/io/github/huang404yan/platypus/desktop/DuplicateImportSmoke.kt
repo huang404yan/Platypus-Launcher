@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.desktop
 
 import io.github.huang404yan.platypus.core.install.ModpackImportException
 import io.github.huang404yan.platypus.core.install.ModpackImporter
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.install.ModpackStep
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceRepository
@@ -134,7 +135,7 @@ fun main(args: Array<String>) {
             kotlinx.coroutines.runBlocking {
                 ModpackImporter.import(
                     archive = archive,
-                    gameDir = gameDir,
+                    gameDir = gameDir.toFsPath(),
                     javaRuntimes = javaService,
                     instances = repository,
                     memoryMb = Instance.DEFAULT_MEMORY_MB,

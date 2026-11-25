@@ -16,8 +16,10 @@ import io.github.huang404yan.platypus.core.install.ForgeInstallException
 import io.github.huang404yan.platypus.core.install.ForgeInstaller
 import io.github.huang404yan.platypus.core.install.InstallStep
 import io.github.huang404yan.platypus.core.install.InstallStepException
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.install.LoaderChoice
 import io.github.huang404yan.platypus.core.install.OneClickInstaller
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -77,7 +79,7 @@ fun main(args: Array<String>) {
         val outcome = try {
             runBlocking {
                 OneClickInstaller.install(
-                    gameDir = gameDir,
+                    gameDir = gameDir.toFsPath(),
                     versionId = gameVersion,
                     javaRuntimes = javaService,
                     instances = repository,
@@ -132,10 +134,10 @@ fun main(args: Array<String>) {
             say("警告：本次没有产出 Forge 安装结果")
         } else {
             say("  forge versionId=" + f.versionId + " version=" + f.forgeVersion +
-                " json=" + f.jsonFile.absolutePath)
+                " json=" + f.jsonFile.text)
             say("  forge installer=" + f.installerFile.name + " bytes=" + f.downloadedBytes +
                 " exit=" + f.installerExitCode + " ms=" + f.elapsedMs)
-            say("  forge log=" + f.logFile.absolutePath)
+            say("  forge log=" + f.logFile.text)
         }
     } else {
         // 只补加载器：验「原版已经在了」这条分支，也顺带单独跑一遍 ForgeInstaller。
@@ -161,7 +163,7 @@ fun main(args: Array<String>) {
         val forge = try {
             runBlocking {
                 ForgeInstaller.install(
-                    gameRoot = gameDir,
+                    gameRoot = gameDir.toFsPath(),
                     vanillaVersion = gameVersion,
                     javaPath = javaForInstall.path,
                     forgeVersion = requestedForge.ifBlank { null },
@@ -175,13 +177,13 @@ fun main(args: Array<String>) {
         }
         say("FORGE OK in " + forge.elapsedMs + " ms; versionId=" + forge.versionId +
             " version=" + forge.forgeVersion + " exit=" + forge.installerExitCode +
-            " log=" + forge.logFile.absolutePath)
+            " log=" + forge.logFile.text)
 
         java = javaForInstall
         instance = runBlocking {
             ForgeInstaller.register(
                 instances = repository,
-                gameRoot = gameDir,
+                gameRoot = gameDir.toFsPath(),
                 result = forge,
                 gameVersion = gameVersion,
                 javaPath = javaForInstall.path,

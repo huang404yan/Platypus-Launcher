@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -14,12 +16,12 @@ class InstallMarkTest {
     fun markCreatesDirectoryAndFile() {
         val root = tempDir()
         try {
-            val dir = File(root, "versions/1.21.4")
+            val dir = File(root, "versions/1.21.4").toFsPath()
             assertFalse(InstallMark.isMarked(dir))
             InstallMark.mark(dir)
-            assertTrue(dir.isDirectory)
+            assertTrue(dir.toFile().isDirectory)
             assertTrue(InstallMark.isMarked(dir))
-            assertTrue(InstallMark.fileIn(dir).isFile)
+            assertTrue(InstallMark.fileIn(dir).toFile().isFile)
         } finally {
             root.deleteRecursively()
         }
@@ -29,7 +31,7 @@ class InstallMarkTest {
     fun clearRemovesMarkAndIsIdempotent() {
         val root = tempDir()
         try {
-            val dir = File(root, "versions/1.21.4")
+            val dir = File(root, "versions/1.21.4").toFsPath()
             InstallMark.mark(dir)
             InstallMark.clear(dir)
             assertFalse(InstallMark.isMarked(dir))
@@ -45,9 +47,9 @@ class InstallMarkTest {
     fun staleMarkIsTreatedAsAbsent() {
         val root = tempDir()
         try {
-            val dir = File(root, "versions/1.21.4")
+            val dir = File(root, "versions/1.21.4").toFsPath()
             InstallMark.mark(dir)
-            val file = InstallMark.fileIn(dir)
+            val file = InstallMark.fileIn(dir).toFile()
             assertTrue(file.setLastModified(System.currentTimeMillis() - InstallMark.STALE_MILLIS - 60_000L))
             // 强杀留下的残留：不能因为这个目录就永远不显示。
             assertFalse(InstallMark.isMarked(dir))

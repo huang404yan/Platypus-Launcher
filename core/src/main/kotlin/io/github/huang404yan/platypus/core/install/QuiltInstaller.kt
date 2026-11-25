@@ -1,5 +1,10 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.download.DownloadReport
 import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.download.RemoteChecksums
@@ -14,13 +19,15 @@ import io.github.huang404yan.platypus.core.loader.QuiltMeta
 import io.github.huang404yan.platypus.core.loader.QuiltParse
 import io.github.huang404yan.platypus.core.loader.parseQuiltLoaderVersions
 import io.github.huang404yan.platypus.core.loader.parseQuiltProfile
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.version.VersionJson
 import io.github.huang404yan.platypus.core.version.parseVersionJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
@@ -55,7 +62,7 @@ object QuiltInstaller {
      * @param loaderVersion 具体 loader 版本（0.24.0）；传空则按 [QuiltMeta.latestGrown] 挑一个正式版。
      */
     suspend fun install(
-        gameRoot: File,
+        gameRoot: FsPath,
         vanillaVersion: String,
         loaderVersion: String? = null,
         parallelism: Int = HttpDownloader.DEFAULT_PARALLELISM,
@@ -65,7 +72,7 @@ object QuiltInstaller {
         var step = QuiltStep.LOADER_LIST
         // 加载器目录写出 json 之后扫描器就会列它，但库这时还没下完，看起来像装好了。
         // 从写 json 到函数收尾挂「正在装」标记，成功、失败、取消都在 finally 撤掉。
-        var markDir: File? = null
+        var markDir: FsPath? = null
 
         try {
             val chosen = if (!loaderVersion.isNullOrBlank()) {
@@ -120,7 +127,7 @@ object QuiltInstaller {
             )
 
             // 目录先串行建好，避免多个并发线程同时 mkdirs 打架（HttpDownloader 里也防了一手）。
-            items.mapNotNull { File(it.target).parentFile }.distinct().forEach { it.mkdirs() }
+            items.mapNotNull { fsPathOf(it.target).parent }.distinct().forEach { LocalFiles.makeDirs(it) }
 
             val report = HttpDownloader(parallelism).download(items) { p ->
                 onProgress(
@@ -136,7 +143,7 @@ object QuiltInstaller {
                 val first = report.failures.first()
                 throw IOException(
                     report.failures.size.toString() + " 个 Quilt 库下载失败，第一个是 " +
-                        File(first.item.target).name + "：" + first.reason,
+                        fsPathOf(first.item.target).name + "：" + first.reason,
                 )
             }
 
@@ -163,17 +170,17 @@ object QuiltInstaller {
     }
 
     /** 扫描磁盘上已装的 Quilt 版本，给 UI 做「已安装」提示与重复安装判断。 */
-    fun installedLoaders(gameRoot: File, vanillaVersion: String): List<InstalledQuilt> {
-        val versionsRoot = File(gameRoot, "versions")
-        if (!versionsRoot.isDirectory) return emptyList()
-        return (versionsRoot.listFiles() ?: emptyArray())
-            .filter { it.isDirectory }
+    fun installedLoaders(gameRoot: FsPath, vanillaVersion: String): List<InstalledQuilt> {
+        val versionsRoot = gameRoot.child("versions")
+        if (!LocalFiles.isDirectory(versionsRoot)) return emptyList()
+        return LocalFiles.childrenOrEmpty(versionsRoot)
+            .filter { LocalFiles.isDirectory(it) }
             .mapNotNull { dir ->
                 // 装到一半的目录不算「已安装」，否则界面上会提前出现一条可选项。
                 if (InstallMark.isMarked(dir)) return@mapNotNull null
-                val json = File(dir, dir.name + ".json")
-                if (!json.isFile) return@mapNotNull null
-                val text = runCatching { json.readText(Charsets.UTF_8) }.getOrNull() ?: return@mapNotNull null
+                val json = dir.child(dir.name + ".json")
+                if (!LocalFiles.isFile(json)) return@mapNotNull null
+                val text = (LocalFiles.readText(json) as? Outcome.Ok)?.value ?: return@mapNotNull null
                 val parsed = runCatching { parseVersionJson(text) }.getOrNull() ?: return@mapNotNull null
                 if (parsed.inheritsFrom != vanillaVersion) return@mapNotNull null
                 if (!parsed.mainClass.contains("quilt", ignoreCase = true)) return@mapNotNull null
@@ -186,7 +193,7 @@ object QuiltInstaller {
     /** 建实例：gameVersion 仍是原版号，loader 标 QUILT。 */
     suspend fun register(
         instances: InstanceRepository,
-        gameRoot: File,
+        gameRoot: FsPath,
         versionId: String,
         loaderVersion: String,
         gameVersion: String,
@@ -201,7 +208,7 @@ object QuiltInstaller {
             gameVersion = gameVersion,
             loader = LoaderKind.QUILT,
             loaderVersion = loaderVersion,
-            directory = FabricFiles.versionDir(gameRoot, versionId).absolutePath,
+            directory = FabricFiles.versionDir(gameRoot, versionId).text,
             javaPath = javaPath,
             memoryMb = Instance.clampMemoryMb(memoryMb),
             registered = true,
@@ -237,7 +244,7 @@ class QuiltInstallException(
 
 data class QuiltInstallResult(
     val versionId: String,
-    val jsonFile: File,
+    val jsonFile: FsPath,
     val loaderVersion: String,
     val versionJson: VersionJson,
     val downloadReport: DownloadReport,

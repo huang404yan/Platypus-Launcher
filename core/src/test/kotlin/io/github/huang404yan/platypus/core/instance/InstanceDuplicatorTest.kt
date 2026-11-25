@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -97,7 +98,7 @@ class InstanceDuplicatorTest {
             File(source, sourceId + ".jar").writeBytes(ByteArray(2048) { 7 })
             File(source, "options.txt").writeText("lang:zh_cn\n", Charsets.UTF_8)
             File(source, sourceId + "-install.log").writeText("noise", Charsets.UTF_8)
-            InstallMark.mark(source)
+            InstallMark.mark(source.toFsPath())
             File(source, "mods").mkdirs()
             File(source, "mods/example.jar").writeBytes(ByteArray(16))
             File(source, "saves/world/level.dat").mkdirs()

@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -72,7 +73,7 @@ object InstanceScanner {
                 val id = dir.name
                 // 正在装的目录不列出来：装到一半的 json 已经在盘上了，
                 // 但文件还没下完、加载器还没叠好，提前出现只会让人以为装重了。
-                if (InstallMark.isMarked(dir)) continue
+                if (InstallMark.isMarked(dir.toFsPath())) continue
                 val jsonFile = File(dir, "$id.json")
                 if (!jsonFile.isFile) {
                     warnings += "跳过 $id：缺少 $id.json"

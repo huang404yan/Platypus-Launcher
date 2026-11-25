@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.download.DownloadProgress
 import io.github.huang404yan.platypus.core.download.DownloadReport
 import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.launch.VersionResolver
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.version.parseAssetIndex
 import java.io.File
@@ -125,13 +126,13 @@ object InstanceIntegrity {
 
         // ① client jar。resolved.clientJar 会沿继承链往上找（Forge 的版本目录里常常没有自己的 jar，
         //    用的是父版本那个），找到了就校验那个真实文件；找不到才按「这个版本该有」生成一条缺失。
-        DownloadPlanner.clientJar(resolved.version, gameRoot)?.let { base ->
+        DownloadPlanner.clientJar(resolved.version, gameRoot.toFsPath())?.let { base ->
             val existing = resolved.clientJar
             items += if (existing != null) base.copy(target = existing.path) else base
         }
 
         // ② 资源索引与资源对象。索引本身也是清单里的一项；它不在就没法列出 objects 里的文件。
-        val indexItem = DownloadPlanner.assetIndex(resolved.version, gameRoot)
+        val indexItem = DownloadPlanner.assetIndex(resolved.version, gameRoot.toFsPath())
         val indexFile = indexItem?.let { File(it.target) }
         if (indexItem != null) items += indexItem
         if (indexFile != null && indexFile.isFile) {
@@ -139,14 +140,14 @@ object InstanceIntegrity {
             if (index == null) {
                 warnings += "资源索引读不了：" + indexFile.absolutePath + "（内容不是合法的 asset index）"
             } else {
-                items += DownloadPlanner.assets(index, gameRoot)
+                items += DownloadPlanner.assets(index, gameRoot.toFsPath())
             }
         } else if (indexItem != null) {
             warnings += "资源索引缺失，这一次没法检查 assets/objects 里的资源文件；补上索引后再查一次就能一并校验。"
         }
 
         // ③ 库文件。rules 按当前平台筛过了，别的系统的库不会算进来（否则永远显示缺一堆）。
-        items += DownloadPlanner.libraries(resolved.version, gameRoot)
+        items += DownloadPlanner.libraries(resolved.version, gameRoot.toFsPath())
 
         val total = items.size
         if (total == 0) {

@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.download.DownloadReport
 import io.github.huang404yan.platypus.core.instance.InstallMark
 import io.github.huang404yan.platypus.core.instance.Instance
@@ -11,6 +14,10 @@ import io.github.huang404yan.platypus.core.loader.FabricMeta
 import io.github.huang404yan.platypus.core.loader.ForgeMeta
 import io.github.huang404yan.platypus.core.loader.NeoForgeMeta
 import io.github.huang404yan.platypus.core.loader.QuiltMeta
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.runtime.findExactMajor
@@ -19,7 +26,6 @@ import io.github.huang404yan.platypus.core.version.VersionManifest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** 一键装的分步状态；界面按这个顺序显示每一格的结果。 */
 enum class InstallStep(val label: String) {
@@ -131,7 +137,7 @@ sealed interface LoaderChoice {
 object OneClickInstaller {
 
     suspend fun install(
-        gameDir: File,
+        gameDir: FsPath,
         versionId: String,
         javaRuntimes: JavaRuntimeService,
         instances: InstanceRepository,
@@ -158,19 +164,19 @@ object OneClickInstaller {
         // 扫描器只看 json 在不在，于是装到一半的目录会先一步出现在实例列表里。
         // 整个安装期间给原版目录挂「正在装」标记（加载器目录由各自 installer 自己挂），
         // 装完、失败、取消都在 finally 里撤掉。
-        var vanillaDir: File? = null
+        var vanillaDir: FsPath? = null
         // 复制出来的新目录也要在 finally 里撤标记，否则登记失败会把新实例挡在列表外 6 小时。
-        var copiedDir: File? = null
+        var copiedDir: FsPath? = null
         try {
             val startedAt = System.currentTimeMillis()
             // 导入整合包时得先记住「哪些版本目录本来就在」：装完之后目标还落在这个老目录上，
             // 就说明同游戏版本、同加载器已经装过一次（四个加载器算出来的 id 是定死的），
             // 那就复制一份新的再登记，见下面 ⑤ 与参数 duplicateIfExists。
             val preexistingVersionIds: Set<String> = if (duplicateIfExists) {
-                File(gameDir, InstanceLayouts.VERSIONS_DIR_NAME).listFiles { f -> f.isDirectory }
-                    ?.map { it.name }
-                    ?.toSet()
-                    .orEmpty()
+                LocalFiles.childrenOrEmpty(gameDir.child(InstanceLayouts.VERSIONS_DIR_NAME))
+                    .filter { LocalFiles.isDirectory(it) }
+                    .map { it.name }
+                    .toSet()
             } else {
                 emptySet()
             }
@@ -232,7 +238,7 @@ object OneClickInstaller {
                 throw InstallStepException(
                     InstallStep.DOWNLOADING,
                     report.failures.size.toString() + " 个文件下载失败，第一个是 " +
-                        File(first.item.target).name + "：" + first.reason,
+                        fsPathOf(first.item.target).name + "：" + first.reason,
                 )
             }
 
@@ -473,7 +479,7 @@ object OneClickInstaller {
                 }
                 val allocation = try {
                     InstanceAllocator.allocate(
-                        gameRoot = gameDir,
+                        gameRoot = gameDir.toFile(),
                         desiredId = effectiveVersionId,
                         keepExisting = true,
                         existedBefore = effectiveVersionId in preexistingVersionIds,
@@ -485,7 +491,7 @@ object OneClickInstaller {
                 }
                 if (allocation.copied) {
                     val newId = allocation.versionId
-                    val copyDir = allocation.dir
+                    val copyDir = allocation.dir.toFsPath()
                     copiedDir = copyDir
                     // 复制出来的目录已经带着 <id>.json，扫描器会立刻把它当成一个现成实例。
                     // 登记完成前先挂「正在装」标记挡住它，写完登记再撤。
@@ -495,7 +501,7 @@ object OneClickInstaller {
                     copyIndex = allocation.copyIndex
                     // 四个加载器结果里都存着旧目录的绝对路径，界面和 E2E 会打印它们，
                     // 复制之后这些路径已经过期了，一起指到新目录，免得日志与现场对不上。
-                    val newJson = File(copyDir, newId + ".json")
+                    val newJson = copyDir.child(newId + ".json")
                     fabric = fabric?.copy(versionId = newId, jsonFile = newJson)
                     forge = forge?.copy(versionId = newId, jsonFile = newJson)
                     neoforge = neoforge?.copy(versionId = newId, jsonFile = newJson)
@@ -533,7 +539,7 @@ object OneClickInstaller {
                 gameVersion = plan.gameVersion,
                 loader = loaderKind,
                 loaderVersion = loaderVersion,
-                directory = DownloadPlanner.versionDir(gameDir, effectiveVersionId).absolutePath,
+                directory = DownloadPlanner.versionDir(gameDir, effectiveVersionId).text,
                 javaPath = java.path,
                 memoryMb = Instance.clampMemoryMb(memoryMb),
                 registered = true,

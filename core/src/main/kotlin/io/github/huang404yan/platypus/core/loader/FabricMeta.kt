@@ -1,7 +1,11 @@
 package io.github.huang404yan.platypus.core.loader
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.download.DownloadItem
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.version.Library
 import io.github.huang404yan.platypus.core.version.LibraryName
@@ -12,7 +16,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import java.io.File
+import java.io.IOException
 
 /**
  * Fabric 官方元数据（meta.fabricmc.net）的解析、版本号命名、profile json 落盘与 maven 补 url。
@@ -181,21 +185,26 @@ fun parseFabricProfile(
 /** profile json 落盘：<gameRoot>/versions/<新版本号>/<新版本号>.json，返回该文件。 */
 object FabricFiles {
 
-    fun versionDir(gameRoot: File, versionId: String): File = File(gameRoot, "versions/$versionId")
+    fun versionDir(gameRoot: FsPath, versionId: String): FsPath =
+        gameRoot.child("versions").child(versionId)
 
-    fun versionJsonFile(gameRoot: File, versionId: String): File =
-        File(versionDir(gameRoot, versionId), "$versionId.json")
+    fun versionJsonFile(gameRoot: FsPath, versionId: String): FsPath =
+        versionDir(gameRoot, versionId).child("$versionId.json")
 
     /**
      * 把 profile 原文写到磁盘，只改 id 字段（改成我们的版本号），
      * 其余字段原样保留，inheritsFrom 仍指原版，VersionResolver 靠它找父版本与客户端 jar。
      */
-    fun writeProfile(gameRoot: File, versionId: String, profileText: String): File {
+    fun writeProfile(gameRoot: FsPath, versionId: String, profileText: String): FsPath {
         val root = VersionJsonFormat.parseToJsonElement(profileText).jsonObject
         val patched = JsonObject(root.toMutableMap().apply { put("id", JsonPrimitive(versionId)) })
         val target = versionJsonFile(gameRoot, versionId)
-        target.parentFile?.mkdirs()
-        target.writeText(VersionJsonFormat.encodeToString(JsonObject.serializer(), patched), Charsets.UTF_8)
+        val text = VersionJsonFormat.encodeToString(JsonObject.serializer(), patched)
+        when (val written = LocalFiles.writeText(target, text)) {
+            is Outcome.Ok -> Unit
+            is Outcome.Failed -> throw IOException(written.reason.message, written.reason.cause)
+            is Outcome.Cancelled -> throw IOException("写版本 json 时被取消")
+        }
         return target
     }
 }
@@ -269,7 +278,7 @@ object FabricLibraries {
      */
     fun plan(
         version: VersionJson,
-        librariesDir: File,
+        librariesDir: FsPath,
         os: OsFamily = OsFamily.current(),
         arch: String = OsFamily.currentArch(),
         features: Map<String, Boolean> = emptyMap(),
@@ -278,7 +287,7 @@ object FabricLibraries {
             if (!library.isAllowed(os, arch, features)) return@mapNotNull null
             val path = jarPath(library, os) ?: return@mapNotNull null
             val url = jarUrl(library, os) ?: return@mapNotNull null
-            val target = File(librariesDir, path).absolutePath
+            val target = librariesDir.child(path).text
             DownloadItem(
                 url = url,
                 target = target,

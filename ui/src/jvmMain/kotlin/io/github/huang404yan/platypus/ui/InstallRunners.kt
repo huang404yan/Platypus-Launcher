@@ -2,6 +2,8 @@ package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.install.InstallOutcome
 import io.github.huang404yan.platypus.core.install.InstallStep
 import io.github.huang404yan.platypus.core.install.InstallStepException
@@ -96,7 +98,7 @@ internal object OneClickRunner {
 
     /** 同一时间只跑一个安装任务；正在跑时再点按钮不重复启动，但要留一句话说明。 */
     fun start(
-        gameDir: File,
+        gameDir: FsPath,
         versionId: String,
         memoryMb: Int,
         loader: LoaderChoice,
@@ -356,7 +358,7 @@ internal object ModpackRunner {
     /** 开始导入；同一时间只跑一个。 */
     fun startImport(
         archive: File,
-        gameDir: File,
+        gameDir: FsPath,
         memoryMb: Int,
         allowOverwrite: Boolean,
         javaRuntimes: JavaRuntimeService,

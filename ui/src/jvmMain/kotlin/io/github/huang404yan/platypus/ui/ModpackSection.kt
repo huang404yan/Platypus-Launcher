@@ -38,6 +38,7 @@ import io.github.huang404yan.platypus.core.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.install.ModpackImportException
 import io.github.huang404yan.platypus.core.install.ModpackImportOutcome
 import io.github.huang404yan.platypus.core.install.ModpackImporter
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.install.ModpackPreview
 import io.github.huang404yan.platypus.core.install.ModpackProgress
 import io.github.huang404yan.platypus.core.install.ModpackStep
@@ -211,7 +212,7 @@ internal fun ModpackSection(
         // 跑在进程级作用域里：切页不会打断，回来进度还在。
         ModpackRunner.startImport(
             archive = archive,
-            gameDir = File(dirText),
+            gameDir = File(dirText).toFsPath(),
             memoryMb = defaultMemoryMb,
             allowOverwrite = allowOverwrite,
             javaRuntimes = backend.javaRuntimes,

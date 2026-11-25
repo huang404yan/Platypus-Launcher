@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.install
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
@@ -56,8 +57,8 @@ class InstallerProcessTest {
             val lines = mutableListOf<String>()
             val exit = InstallerProcess.run(
                 command = quickCommand(),
-                workingDir = dir,
-                logFile = log,
+                workingDir = dir.toFsPath(),
+                logFile = log.toFsPath(),
                 timeoutMillis = 60_000L,
                 onLine = { lines += it },
             )
@@ -79,8 +80,8 @@ class InstallerProcessTest {
             val command = if (windows) listOf("cmd", "/c", "exit", "3") else listOf("/bin/sh", "-c", "exit 3")
             val exit = InstallerProcess.run(
                 command = command,
-                workingDir = dir,
-                logFile = File(dir, "install.log"),
+                workingDir = dir.toFsPath(),
+                logFile = File(dir, "install.log").toFsPath(),
                 timeoutMillis = 60_000L,
             )
             assertEquals(3, exit)
@@ -98,8 +99,8 @@ class InstallerProcessTest {
             val error = runCatching {
                 InstallerProcess.run(
                     command = silentSlowCommand(),
-                    workingDir = dir,
-                    logFile = log,
+                    workingDir = dir.toFsPath(),
+                    logFile = log.toFsPath(),
                     timeoutMillis = 1_200L,
                 )
             }.exceptionOrNull()
@@ -131,8 +132,8 @@ class InstallerProcessTest {
             val job = launch(Dispatchers.Default) {
                 InstallerProcess.run(
                     command = silentSlowCommand(),
-                    workingDir = dir,
-                    logFile = log,
+                    workingDir = dir.toFsPath(),
+                    logFile = log.toFsPath(),
                     timeoutMillis = 600_000L,
                 )
             }

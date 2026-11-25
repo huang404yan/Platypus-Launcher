@@ -86,7 +86,7 @@ fun main(args: Array<String>) {
         val outcome = try {
             runBlocking {
                 OneClickInstaller.install(
-                    gameDir = gameDir,
+                    gameDir = gameDir.toFsPath(),
                     versionId = gameVersion,
                     javaRuntimes = javaService,
                     instances = repository,
@@ -127,7 +127,7 @@ fun main(args: Array<String>) {
             say("警告：本次没有产出 Fabric 安装结果")
         } else {
             say("  fabric versionId=" + f.versionId + " loader=" + f.loaderVersion +
-                " json=" + f.jsonFile.absolutePath)
+                " json=" + f.jsonFile.text)
             say("  fabric libs=" + f.libraryFiles + " bytes=" + f.downloadedBytes +
                 " ms=" + f.elapsedMs + " failures=" + f.downloadReport.failures.size)
         }
@@ -141,7 +141,7 @@ fun main(args: Array<String>) {
         val fabric = try {
             runBlocking {
                 FabricInstaller.install(
-                    gameRoot = gameDir,
+                    gameRoot = gameDir.toFsPath(),
                     vanillaVersion = gameVersion,
                     loaderVersion = requestedLoader.ifBlank { null },
                 ) { p ->
@@ -165,7 +165,7 @@ fun main(args: Array<String>) {
         instance = runBlocking {
             FabricInstaller.register(
                 instances = repository,
-                gameRoot = gameDir,
+                gameRoot = gameDir.toFsPath(),
                 versionId = fabric.versionId,
                 loaderVersion = fabric.loaderVersion,
                 gameVersion = gameVersion,

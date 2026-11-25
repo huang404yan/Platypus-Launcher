@@ -1,5 +1,9 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.instance.InstallMark
@@ -11,13 +15,14 @@ import io.github.huang404yan.platypus.core.loader.ForgeParse
 import io.github.huang404yan.platypus.core.loader.ForgeVersion
 import io.github.huang404yan.platypus.core.loader.parseForgePromotions
 import io.github.huang404yan.platypus.core.loader.parseForgeVersions
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.version.VersionJson
 import io.github.huang404yan.platypus.core.version.parseVersionJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
@@ -84,7 +89,7 @@ object ForgeInstaller {
      * @param javaPath 跑 installer 用的 java；用游戏本身要求的那个主版本最稳（老版本 Forge 要 Java 8）。
      */
     suspend fun install(
-        gameRoot: File,
+        gameRoot: FsPath,
         vanillaVersion: String,
         javaPath: String,
         forgeVersion: String? = null,
@@ -93,7 +98,7 @@ object ForgeInstaller {
         val started = Instant.now()
         var step = ForgeStep.VERSIONS
         // 哪个目录被打了「正在装」标记（没打就是 null），收尾时按它撤。
-        var markDir: File? = null
+        var markDir: FsPath? = null
 
         try {
             val chosen = if (!forgeVersion.isNullOrBlank()) {
@@ -108,11 +113,12 @@ object ForgeInstaller {
 
             val versionId = ForgeMeta.versionId(vanillaVersion, chosen)
             val versionDir = DownloadPlanner.versionDir(gameRoot, versionId)
-            val versionJsonFile = File(versionDir, versionId + ".json")
+            val versionJsonFile = versionDir.child(versionId + ".json")
 
             // 已经装过就直接复用：installer 跑一次三分钟，重复装同一版本没有任何意义。
             val existing = runCatching {
-                if (versionJsonFile.isFile) parseVersionJson(versionJsonFile.readText(Charsets.UTF_8)) else null
+                val text = (LocalFiles.readText(versionJsonFile) as? Outcome.Ok)?.value ?: return@runCatching null
+                parseVersionJson(text)
             }.getOrNull()
             if (existing != null && isForgeProfile(existing, vanillaVersion)) {
                 onProgress(ForgeProgress(step, "本机已装好 " + versionId + "，跳过安装"))
@@ -127,8 +133,8 @@ object ForgeInstaller {
                     jsonFile = versionJsonFile,
                     forgeVersion = chosen,
                     versionJson = existing,
-                    installerFile = File(ForgeMeta.installersDir(gameRoot), ForgeMeta.installerFileName(vanillaVersion, chosen)),
-                    logFile = File(ForgeMeta.installersDir(gameRoot), versionId + "-install.log"),
+                    installerFile = ForgeMeta.installersDir(gameRoot).child(ForgeMeta.installerFileName(vanillaVersion, chosen)),
+                    logFile = ForgeMeta.installersDir(gameRoot).child(versionId + "-install.log"),
                     installerExitCode = 0,
                     downloadedBytes = 0L,
                     elapsedMs = Duration.between(started, Instant.now()).toMillis(),
@@ -143,8 +149,8 @@ object ForgeInstaller {
 
             step = ForgeStep.INSTALLER
             val installersDir = ForgeMeta.installersDir(gameRoot)
-            installersDir.mkdirs()
-            val installer = File(installersDir, ForgeMeta.installerFileName(vanillaVersion, chosen))
+            LocalFiles.makeDirs(installersDir)
+            val installer = installersDir.child(ForgeMeta.installerFileName(vanillaVersion, chosen))
             val installerBytes = if (isUsableJar(installer)) {
                 // 上次下过、jar 结构完好就不再重下
                 onProgress(ForgeProgress(step, "复用已下载的安装器 " + installer.name))
@@ -153,11 +159,10 @@ object ForgeInstaller {
                 onProgress(ForgeProgress(step, "下载 " + ForgeMeta.installerFileName(vanillaVersion, chosen)))
                 val item = DownloadItem(
                     url = ForgeMeta.installerUrl(vanillaVersion, chosen),
-                    target = installer.absolutePath,
+                    target = installer.text,
                     size = -1L,
                     mirrors = emptyList(),
                 )
-                installer.parentFile?.mkdirs()
                 val report = HttpDownloader().download(listOf(item)) { p ->
                     onProgress(
                         ForgeProgress(
@@ -172,23 +177,26 @@ object ForgeInstaller {
                     val first = report.failures.first()
                     throw IOException("Forge 安装器下载失败：" + first.reason)
                 }
-                installer.length()
+                LocalFiles.lengthOrZero(installer)
             }
             if (!isUsableJar(installer)) {
-                throw IOException("下载到的 Forge 安装器不是有效的 jar：" + installer.absolutePath)
+                throw IOException("下载到的 Forge 安装器不是有效的 jar：" + installer.text)
             }
 
             step = ForgeStep.PREPARE
             // installer 硬性要求目标目录里有 launcher_profiles.json，缺了不会报错退出码却是 0，
             // 结果就是「装完了但什么都没装」。已经有的不要覆盖——那是用户真实的启动器档案。
-            val profiles = File(gameRoot, "launcher_profiles.json")
-            if (!profiles.isFile) {
+            val profiles = gameRoot.child("launcher_profiles.json")
+            if (!LocalFiles.isFile(profiles)) {
                 onProgress(ForgeProgress(step, "写入 launcher_profiles.json（installer 的前置要求）"))
-                profiles.writeText(ForgeMeta.LAUNCHER_PROFILES_JSON, Charsets.UTF_8)
+                val written = LocalFiles.writeText(profiles, ForgeMeta.LAUNCHER_PROFILES_JSON)
+                if (written is Outcome.Failed) {
+                    throw IOException(written.reason.message, written.reason.cause)
+                }
             }
 
             step = ForgeStep.RUN
-            val logFile = File(installersDir, versionId + "-install.log")
+            val logFile = installersDir.child(versionId + "-install.log")
             onProgress(ForgeProgress(step, "运行 Forge 安装器（约 3 分钟，日志：" + logFile.name + "）"))
             // installer 不报总进度，只能数它打了多少行日志：总行数事先不知道，
             // 所以 total = 0（界面画不确定进度条），done = 已跑行数（用来显示「动了多少」）。
@@ -218,19 +226,18 @@ object ForgeInstaller {
             onProgress(ForgeProgress(step, "校验安装结果"))
             if (exitCode != 0) {
                 throw IOException(
-                    "Forge 安装器退出码 " + exitCode + "，日志在 " + logFile.absolutePath,
+                    "Forge 安装器退出码 " + exitCode + "，日志在 " + logFile.text,
                 )
             }
-            if (!versionJsonFile.isFile) {
-                throw IOException(
-                    "安装器跑完了但没有产出 " + versionId + ".json，日志在 " + logFile.absolutePath,
+            val versionText = (LocalFiles.readText(versionJsonFile) as? Outcome.Ok)?.value
+                ?: throw IOException(
+                    "安装器跑完了但没有产出 " + versionId + ".json，日志在 " + logFile.text,
                 )
-            }
-            val json = parseVersionJson(versionJsonFile.readText(Charsets.UTF_8))
+            val json = parseVersionJson(versionText)
             if (!isForgeProfile(json, vanillaVersion)) {
                 throw IOException(
                     "产出的版本 json 不像 Forge（inheritsFrom=" + json.inheritsFrom +
-                        "，mainClass=" + json.mainClass + "），日志在 " + logFile.absolutePath,
+                        "，mainClass=" + json.mainClass + "），日志在 " + logFile.text,
                 )
             }
 
@@ -268,17 +275,17 @@ object ForgeInstaller {
     }
 
     /** 扫描磁盘上已装的 Forge 版本，给 UI 做「已安装」提示。 */
-    fun installedLoaders(gameRoot: File, vanillaVersion: String): List<InstalledForge> {
-        val versionsRoot = File(gameRoot, "versions")
-        if (!versionsRoot.isDirectory) return emptyList()
-        return (versionsRoot.listFiles() ?: emptyArray())
-            .filter { it.isDirectory }
+    fun installedLoaders(gameRoot: FsPath, vanillaVersion: String): List<InstalledForge> {
+        val versionsRoot = gameRoot.child("versions")
+        if (!LocalFiles.isDirectory(versionsRoot)) return emptyList()
+        return LocalFiles.childrenOrEmpty(versionsRoot)
+            .filter { LocalFiles.isDirectory(it) }
             .mapNotNull { dir ->
                 // 装到一半的目录不算「已安装」，否则界面上会提前出现一条可选项。
                 if (InstallMark.isMarked(dir)) return@mapNotNull null
-                val json = File(dir, dir.name + ".json")
-                if (!json.isFile) return@mapNotNull null
-                val text = runCatching { json.readText(Charsets.UTF_8) }.getOrNull() ?: return@mapNotNull null
+                val json = dir.child(dir.name + ".json")
+                if (!LocalFiles.isFile(json)) return@mapNotNull null
+                val text = (LocalFiles.readText(json) as? Outcome.Ok)?.value ?: return@mapNotNull null
                 val parsed = runCatching { parseVersionJson(text) }.getOrNull() ?: return@mapNotNull null
                 if (!isForgeProfile(parsed, vanillaVersion)) return@mapNotNull null
                 val version = ForgeMeta.loaderVersionFromId(dir.name) ?: return@mapNotNull null
@@ -290,7 +297,7 @@ object ForgeInstaller {
     /** 建实例：gameVersion 仍是原版号，loader 标 FORGE。 */
     suspend fun register(
         instances: InstanceRepository,
-        gameRoot: File,
+        gameRoot: FsPath,
         result: ForgeInstallResult,
         gameVersion: String,
         javaPath: String?,
@@ -304,7 +311,7 @@ object ForgeInstaller {
             gameVersion = gameVersion,
             loader = LoaderKind.FORGE,
             loaderVersion = result.forgeVersion,
-            directory = DownloadPlanner.versionDir(gameRoot, result.versionId).absolutePath,
+            directory = DownloadPlanner.versionDir(gameRoot, result.versionId).text,
             javaPath = javaPath,
             memoryMb = Instance.clampMemoryMb(memoryMb),
             registered = true,
@@ -325,27 +332,32 @@ object ForgeInstaller {
      * 不复用符号链接/硬链接：用户的游戏目录可能被打包、同步盘搬运，链过去会断。
      */
     private fun ensureClientJar(
-        gameRoot: File,
+        gameRoot: FsPath,
         versionId: String,
         vanillaVersion: String,
         onDetail: (String) -> Unit,
-    ): File {
+    ): FsPath {
         val versionDir = DownloadPlanner.versionDir(gameRoot, versionId)
-        versionDir.mkdirs()
-        val target = File(versionDir, versionId + ".jar")
-        if (target.isFile && target.length() > 0L) {
-            onDetail("版本 jar 已存在（" + (target.length() / 1024 / 1024) + " MB）")
+        LocalFiles.makeDirs(versionDir)
+        val target = versionDir.child(versionId + ".jar")
+        val targetBytes = LocalFiles.lengthOrZero(target)
+        if (LocalFiles.isFile(target) && targetBytes > 0L) {
+            onDetail("版本 jar 已存在（" + (targetBytes / 1024 / 1024) + " MB）")
             return target
         }
-        val source = File(DownloadPlanner.versionDir(gameRoot, vanillaVersion), vanillaVersion + ".jar")
-        if (!source.isFile || source.length() <= 0L) {
+        val source = DownloadPlanner.versionDir(gameRoot, vanillaVersion).child(vanillaVersion + ".jar")
+        if (!LocalFiles.isFile(source) || LocalFiles.lengthOrZero(source) <= 0L) {
             throw IOException(
                 "缺原版 " + vanillaVersion + ".jar，无法补齐 Forge 的版本 jar；" +
-                    "请先安装原版 " + vanillaVersion + "（路径：" + source.absolutePath + "）",
+                    "请先安装原版 " + vanillaVersion + "（路径：" + source.text + "）",
             )
         }
         onDetail("复制原版 " + source.name + " → " + target.name)
-        source.copyTo(target, overwrite = true)
+        when (val copied = LocalFiles.copy(source, target)) {
+            is Outcome.Ok -> Unit
+            is Outcome.Failed -> throw IOException(copied.reason.message, copied.reason.cause)
+            is Outcome.Cancelled -> throw IOException("复制版本 jar 时被取消")
+        }
         return target
     }
 
@@ -357,9 +369,11 @@ object ForgeInstaller {
     }
 
     /** 只认压缩包里能找到 META-INF 的 jar；半截下载的文件会被这里挡掉。 */
-    private fun isUsableJar(file: File): Boolean {
-        if (!file.isFile || file.length() <= 0L) return false
-        return runCatching { ZipFile(file).use { it.getEntry("META-INF/MANIFEST.MF") != null } }.getOrDefault(false)
+    private fun isUsableJar(file: FsPath): Boolean {
+        if (!LocalFiles.isFile(file) || LocalFiles.lengthOrZero(file) <= 0L) return false
+        return runCatching {
+            ZipFile(file.toFile()).use { it.getEntry("META-INF/MANIFEST.MF") != null }
+        }.getOrDefault(false)
     }
 
     /**
@@ -370,9 +384,9 @@ object ForgeInstaller {
      */
     private suspend fun runInstaller(
         java: String,
-        installer: File,
-        gameRoot: File,
-        logFile: File,
+        installer: FsPath,
+        gameRoot: FsPath,
+        logFile: FsPath,
         onLine: (String) -> Unit,
     ): Int {
         val command = listOf(
@@ -380,9 +394,9 @@ object ForgeInstaller {
             "-Dfile.encoding=UTF-8",
             "-Dstdout.encoding=UTF-8",
             "-jar",
-            installer.absolutePath,
+            installer.text,
             "--installClient",
-            gameRoot.absolutePath,
+            gameRoot.text,
         )
         return InstallerProcess.run(
             command = command,
@@ -422,16 +436,16 @@ class ForgeInstallException(
 
 data class ForgeInstallResult(
     val versionId: String,
-    val jsonFile: File,
+    val jsonFile: FsPath,
     val forgeVersion: String,
     val versionJson: VersionJson,
-    val installerFile: File,
-    val logFile: File,
+    val installerFile: FsPath,
+    val logFile: FsPath,
     val installerExitCode: Int,
     val downloadedBytes: Long,
     val elapsedMs: Long,
     /** 版本目录里的 <versionId>.jar（原版 client jar 的副本），缺了它启动会崩。 */
-    val clientJarFile: File? = null,
+    val clientJarFile: FsPath? = null,
 )
 
 data class InstalledForge(val versionId: String, val forgeVersion: String)

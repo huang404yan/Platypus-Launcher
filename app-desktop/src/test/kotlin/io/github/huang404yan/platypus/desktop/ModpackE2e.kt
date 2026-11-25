@@ -15,6 +15,7 @@ import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
 import io.github.huang404yan.platypus.core.install.ModpackImportException
 import io.github.huang404yan.platypus.core.install.ModpackImporter
 import io.github.huang404yan.platypus.core.install.ModpackStep
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.security.MessageDigest
 import java.time.LocalDateTime
@@ -170,7 +171,7 @@ fun main(args: Array<String>) {
         runBlocking {
             ModpackImporter.import(
                 archive = archive,
-                gameDir = gameDir,
+                gameDir = gameDir.toFsPath(),
                 javaRuntimes = javaService,
                 instances = repository,
                 memoryMb = Instance.DEFAULT_MEMORY_MB,

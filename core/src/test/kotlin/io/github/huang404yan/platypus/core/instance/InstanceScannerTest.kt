@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -262,14 +263,14 @@ class InstanceScannerTest {
                 """{"id":"1.21.4-fabric-0.16.10","inheritsFrom":"1.21.4"}""",
                 Charsets.UTF_8,
             )
-            InstallMark.mark(half)
+            InstallMark.mark(half.toFsPath())
 
             val result = InstanceScanner.scan(root)
             // 装到一半的目录不出现在实例列表里，也不占原版的折叠名额。
             assertEquals(listOf("1.21.4-fabric-0.16.9"), result.instances.map { it.id })
             assertEquals(listOf("1.21.4"), result.libraryVersions)
 
-            InstallMark.clear(half)
+            InstallMark.clear(half.toFsPath())
             assertEquals(
                 listOf("1.21.4-fabric-0.16.10", "1.21.4-fabric-0.16.9"),
                 InstanceScanner.scan(root).instances.map { it.id },

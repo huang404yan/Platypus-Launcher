@@ -3,6 +3,10 @@ package io.github.huang404yan.platypus.desktop
 import io.github.huang404yan.platypus.core.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.install.InstallStep
 import io.github.huang404yan.platypus.core.install.InstallStepException
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.PathKind
 import io.github.huang404yan.platypus.core.install.LoaderChoice
 import io.github.huang404yan.platypus.core.install.OneClickInstaller
 import io.github.huang404yan.platypus.core.install.QuiltInstallException
@@ -78,7 +82,7 @@ fun main(args: Array<String>) {
         val outcome = try {
             runBlocking {
                 OneClickInstaller.install(
-                    gameDir = gameDir,
+                    gameDir = gameDir.toFsPath(),
                     versionId = gameVersion,
                     javaRuntimes = javaService,
                     instances = repository,
@@ -120,13 +124,13 @@ fun main(args: Array<String>) {
             exitProcess(2)
         } else {
             say("  quilt versionId=" + q.versionId + " loader=" + q.loaderVersion +
-                " json=" + q.jsonFile.absolutePath)
+                " json=" + q.jsonFile.text)
             say("  quilt libs=" + q.libraryFiles + " bytes=" + q.downloadedBytes +
                 " ms=" + q.elapsedMs + " failures=" + q.downloadReport.failures.size)
             // 库缺 sha1 是 Quilt profile 的常态（实测 14 个库一个都没带），补上了多少要如实记下来
             say("  quilt checksum filled=" + q.checksumFilled + " missing=" + q.checksumMissing)
-            if (!q.jsonFile.isFile) {
-                say("QUILT FAILED 版本 json 没落盘：" + q.jsonFile.absolutePath)
+            if ((LocalFiles.stat(q.jsonFile) as? Outcome.Ok)?.value?.kind != PathKind.FILE) {
+                say("QUILT FAILED 版本 json 没落盘：" + q.jsonFile.text)
                 exitProcess(3)
             }
         }
@@ -140,7 +144,7 @@ fun main(args: Array<String>) {
         val quilt = try {
             runBlocking {
                 QuiltInstaller.install(
-                    gameRoot = gameDir,
+                    gameRoot = gameDir.toFsPath(),
                     vanillaVersion = gameVersion,
                     loaderVersion = requestedLoader.ifBlank { null },
                 ) { p ->
@@ -156,7 +160,7 @@ fun main(args: Array<String>) {
             " checksumFilled=" + quilt.checksumFilled + " missing=" + quilt.checksumMissing)
 
         // installedLoaders 也要顺带验一次：它能认出刚装的那个目录，说明反解 id 与扫描都成立
-        val detectedQuilt = QuiltInstaller.installedLoaders(gameDir, gameVersion)
+        val detectedQuilt = QuiltInstaller.installedLoaders(gameDir.toFsPath(), gameVersion)
         say("QUILT SCAN count=" + detectedQuilt.size)
         detectedQuilt.forEach { say("  " + it.versionId + " loader=" + it.loaderVersion) }
 
@@ -170,7 +174,7 @@ fun main(args: Array<String>) {
         instance = runBlocking {
             QuiltInstaller.register(
                 instances = repository,
-                gameRoot = gameDir,
+                gameRoot = gameDir.toFsPath(),
                 versionId = quilt.versionId,
                 loaderVersion = quilt.loaderVersion,
                 gameVersion = gameVersion,
