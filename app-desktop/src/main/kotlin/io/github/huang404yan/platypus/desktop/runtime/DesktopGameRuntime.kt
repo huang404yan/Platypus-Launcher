@@ -1,6 +1,10 @@
 package io.github.huang404yan.platypus.desktop.runtime
 
 import io.github.huang404yan.platypus.core.Brand
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.process.ProcessHost
+import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
+import io.github.huang404yan.platypus.core.contract.process.RunningProcess
 import io.github.huang404yan.platypus.core.launch.GameHandle
 import io.github.huang404yan.platypus.core.launch.GameLanguage
 import io.github.huang404yan.platypus.core.launch.GameOptions
@@ -9,14 +13,14 @@ import io.github.huang404yan.platypus.core.launch.LaunchDiagnosis
 import io.github.huang404yan.platypus.core.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.launch.LaunchPlanner
 import io.github.huang404yan.platypus.core.launch.LaunchRequest
-import io.github.huang404yan.platypus.core.launch.LogLineReader
 import io.github.huang404yan.platypus.core.launch.NativesExtractor
+import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import java.io.File
 import java.util.Collections
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -33,6 +37,8 @@ import kotlinx.coroutines.withContext
 class DesktopGameRuntime(
     private val launcherName: String = Brand.NAME_EN,
     private val launcherVersion: String = Brand.version,
+    /** 起 JVM 用。默认本机实现；换掉只是为了让测试不必真起一个 java。 */
+    private val host: ProcessHost = JvmProcess(),
 ) : GameRuntime {
 
     /**
@@ -97,27 +103,28 @@ class DesktopGameRuntime(
         LaunchPlanner.dumpCommandLine(plan.layout.gameDir, plan.layout.versionDir.name, arguments, request.session)
             ?.let { file -> onEvent(LaunchEvent.LogLine("命令行已写入 " + file.path)) }
 
-        val builder = ProcessBuilder(arguments)
-            .directory(context.gameDir)
-            // Minecraft 的日志一半在 stdout 一半在 stderr，合流后逐行回调即可。
-            .redirectErrorStream(true)
-        val process = try {
-            builder.start()
-        } catch (t: Throwable) {
-            throw IllegalStateException(
-                "启动 Java 进程失败：" + (t.message ?: t.javaClass.simpleName),
-                t,
-            )
+        // Minecraft 的日志一半在 stdout 一半在 stderr，合流后逐行回调即可；
+        // 关掉 stdin 是因为它不读标准输入，留着只会让子进程在某些环境下卡住。
+        val started = host.start(
+            ProcessRequest(
+                command = arguments,
+                workingDir = context.gameDir.absolutePath,
+                mergeErrorStream = true,
+                closeStdin = true,
+            ),
+        )
+        val process = when (started) {
+            is Outcome.Ok -> started.value
+            is Outcome.Failed -> throw IllegalStateException("启动 Java 进程失败：" + started.reason.message)
+            Outcome.Cancelled -> throw IllegalStateException("启动 Java 进程被取消了")
         }
-        // 关掉 stdin：Minecraft 不读标准输入，留着只会让子进程在某些环境下卡住。
-        runCatching { process.outputStream.close() }
 
         val handle = DesktopGameHandle(process)
         onEvent(LaunchEvent.Started(handle.pid ?: -1L))
 
         scope.launch {
             pump(process, handle) { line -> onEvent(LaunchEvent.LogLine(line)) }
-            val code = runCatching { process.waitFor() }.getOrDefault(-1)
+            val code = runCatching { process.awaitExit() }.getOrDefault(-1)
             handle.finished()
             onEvent(LaunchEvent.Exited(code, LaunchDiagnosis.diagnose(handle.logTail(), code)))
         }
@@ -131,19 +138,16 @@ class DesktopGameRuntime(
      * 是按 GBK 写 stdout 的，按 UTF-8 解会把每行中文变成 U+FFFD，字节一丢就再也拿不回来。
      * 这里先看字节、再挑编码解（UTF-8 优先，不像 UTF-8 才退回 GBK）。
      */
-    private fun pump(
-        process: Process,
+    private suspend fun pump(
+        process: RunningProcess,
         handle: DesktopGameHandle,
         onLine: (String) -> Unit,
     ) {
-        runCatching {
-            LogLineReader(process.inputStream).use { reader ->
-                while (true) {
-                    val line = reader.readLine() ?: break
-                    handle.append(line)
-                    onLine(line)
-                }
-            }
+        // 编码兜底（中文 Windows 上游戏按 GBK 写 stdout）在进程接口那一层做。
+        while (true) {
+            val line = process.nextLine() ?: break
+            handle.append(line)
+            onLine(line)
         }
     }
 
@@ -155,7 +159,7 @@ class DesktopGameRuntime(
  * [stop] 先礼后兵：给 [graceMillis] 让游戏自己保存退出，超时再强杀；
  * 返回值表示「调用后进程确实不在了」，不是「杀成功了吗」——已经自己退出的进程也算 true。
  */
-internal class DesktopGameHandle(private val process: Process) : GameHandle {
+internal class DesktopGameHandle(private val process: RunningProcess) : GameHandle {
 
     /** 只留最近若干行日志用于退出归因，长时间游戏不会把内存吃掉。 */
     private val lines = Collections.synchronizedList(ArrayDeque<String>(LOG_CAPACITY))
@@ -163,24 +167,24 @@ internal class DesktopGameHandle(private val process: Process) : GameHandle {
     @Volatile
     private var exited = false
 
-    override val pid: Long? = runCatching { process.pid() }.getOrNull()
+    override val pid: Long? = process.pid.takeIf { it > 0L }
 
-    override fun isAlive(): Boolean = !exited && process.isAlive
+    override fun isAlive(): Boolean = !exited && process.isAlive()
 
     override suspend fun stop(graceMillis: Long): Boolean = withContext(Dispatchers.IO) {
-        if (!process.isAlive) {
+        if (!process.isAlive()) {
             exited = true
             return@withContext true
         }
-        process.destroy()
-        val graceful = runCatching {
-            process.waitFor(graceMillis.coerceAtLeast(0), TimeUnit.MILLISECONDS)
-        }.getOrDefault(false)
-        if (!graceful && process.isAlive) {
-            process.destroyForcibly()
-            runCatching { process.waitFor(3, TimeUnit.SECONDS) }
+        // 先礼后兵：requestStop 只是请它自己退（游戏收到正常终止信号才会存盘收尾），
+        // 等满 graceMillis 还不走才连子孙一起强杀。
+        process.requestStop()
+        val deadline = System.currentTimeMillis() + graceMillis.coerceAtLeast(0L)
+        while (process.isAlive() && System.currentTimeMillis() < deadline) {
+            delay(50L)
         }
-        val gone = runCatching { !process.isAlive }.getOrDefault(true)
+        if (process.isAlive()) process.kill(KILL_GRACE_MILLIS)
+        val gone = !process.isAlive()
         exited = true
         gone
     }
@@ -200,5 +204,8 @@ internal class DesktopGameHandle(private val process: Process) : GameHandle {
 
     private companion object {
         const val LOG_CAPACITY = 500
+
+        /** 强杀之后等它消失的宽限，与进程接口默认值一致。 */
+        const val KILL_GRACE_MILLIS = 5_000L
     }
 }

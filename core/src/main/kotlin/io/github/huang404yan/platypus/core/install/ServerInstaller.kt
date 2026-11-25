@@ -370,11 +370,12 @@ object ServerInstaller {
             workingDir = targetDir,
             logFile = logFile,
             timeoutMillis = TimeUnit.MINUTES.toMillis(INSTALLER_TIMEOUT_MINUTES),
-        ) { line ->
-            ticker.onLine(line)?.let { snap ->
-                onProgress(ServerInstallProgress("运行安装器", "安装器：" + snap.summary))
-            }
-        }
+            onLine = { line ->
+                ticker.onLine(line)?.let { snap ->
+                    onProgress(ServerInstallProgress("运行安装器", "安装器：" + snap.summary))
+                }
+            },
+        )
         if (exitCode != 0) {
             throw IOException(
                 loader.kind.label + " 服务端安装器退出码 " + exitCode + "，日志在 " + logFile.absolutePath,

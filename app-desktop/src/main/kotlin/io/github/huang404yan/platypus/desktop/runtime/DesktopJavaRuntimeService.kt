@@ -1,5 +1,9 @@
 package io.github.huang404yan.platypus.desktop.runtime
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.process.ProcessHost
+import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
+import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import io.github.huang404yan.platypus.core.runtime.JavaCandidatePaths
 import io.github.huang404yan.platypus.core.runtime.JavaDetectCache
 import io.github.huang404yan.platypus.core.runtime.JavaProbeParser
@@ -13,9 +17,8 @@ import io.github.huang404yan.platypus.core.runtime.JavaRuntimeUnavailableExcepti
 import io.github.huang404yan.platypus.core.runtime.JavaSearchEnv
 import io.github.huang404yan.platypus.core.runtime.ManagedJava
 import io.github.huang404yan.platypus.core.runtime.findExactMajor
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -59,6 +62,11 @@ class DesktopJavaRuntimeService(
      * 保持无头冒烟与单测的旧行为。
      */
     val launcherDir: File? = null,
+    /**
+     * 起外部程序统一走它。探测 java 时跑 `-XshowSettings` 与 `reg query` 都从这儿过 ——
+     * 「挂 Job 杀进程、按行读、编码兜底」那些细节只该在 platform 里有一份。
+     */
+    private val host: ProcessHost = JvmProcess(),
 ) : JavaRuntimeService {
 
     private val windows: Boolean = System.getProperty("os.name").orEmpty().lowercase().contains("win")
@@ -315,7 +323,7 @@ class DesktopJavaRuntimeService(
         private set
 
     /** 读环境变量、注册表、PATH、启动器目录，拼出候选枚举需要的输入。 */
-    private fun buildSearchEnv(): JavaSearchEnv {
+    private suspend fun buildSearchEnv(): JavaSearchEnv {
         val programFiles = buildList {
             env("ProgramFiles")?.let { add(it) }
             env("ProgramW6432")?.let { add(it) }
@@ -371,7 +379,7 @@ class DesktopJavaRuntimeService(
      *
      * 用 reg.exe 而不是 JNI，避免给桌面模块加本地依赖；查询失败（没有 reg、键不存在、权限不足）就当没有。
      */
-    private fun registryJavaHomes(): List<String> {
+    private suspend fun registryJavaHomes(): List<String> {
         val keys = listOf(
             "HKLM\\SOFTWARE\\JavaSoft\\JDK",
             "HKLM\\SOFTWARE\\JavaSoft\\Java Development Kit",
@@ -384,7 +392,7 @@ class DesktopJavaRuntimeService(
         )
         val homes = LinkedHashSet<String>()
         for (key in keys) {
-            val output = runCommand(listOf("reg", "query", key, "/s"), REG_TIMEOUT_MS) ?: continue
+            val output = captureText(listOf("reg", "query", key, "/s"), REG_TIMEOUT_MS) ?: continue
             for (line in output.lineSequence()) {
                 val m = RegistryValueLine.matchEntire(line) ?: continue
                 val name = m.groupValues[1]
@@ -397,8 +405,8 @@ class DesktopJavaRuntimeService(
     }
 
     /** 跑一个候选：能解析出版本才算数。 */
-    private fun probe(executable: String): ProbeResult? {
-        val output = runCommand(
+    private suspend fun probe(executable: String): ProbeResult? {
+        val output = captureText(
             listOf(executable, "-XshowSettings:properties", "-version"),
             PROBE_TIMEOUT_MS,
         )
@@ -410,34 +418,34 @@ class DesktopJavaRuntimeService(
     /**
      * 跑命令并拿到合并后的输出（java 把版本信息写到 stderr，必须合流）。
      *
-     * 超时直接强杀；进程起不来返回 null。绝不把异常抛给调用方。
+     * 超时由 [ProcessRequest.timeoutMillis] 交给进程接口去强杀；起不来、超时、输出读不出，
+     * 一律返回 null。**绝不把异常抛给调用方** —— 这里跑的每一条命令都只是「试探这台机器上
+     * 有没有某个 Java」，探不到就当没有，不该让一次探测把整个列表探测挂掉。
+     *
+     * 取消是例外：协程被取消时要把取消原样放出去，否则界面关了以后探测还在后台跑。
      */
-    private fun runCommand(command: List<String>, timeoutMs: Long): String? {
-        var process: Process? = null
-        return try {
-            val pb = ProcessBuilder(command)
-            pb.redirectErrorStream(true)
-            val started = pb.start()
-            process = started
-            // 关掉 stdin：万一某个歪 java 卡在「等待输入」，也不会把探测挂死。
-            runCatching { started.outputStream.close() }
-            val buffer = ByteArrayOutputStream()
-            val pump = Thread { runCatching { started.inputStream.copyTo(buffer) } }
-            pump.isDaemon = true
-            pump.start()
-            val finished = started.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
-            if (!finished) {
-                started.destroyForcibly()
-                started.waitFor(1, TimeUnit.SECONDS)
-                return null
-            }
-            pump.join(500)
-            String(buffer.toByteArray(), Charsets.UTF_8)
-        } catch (_: Throwable) {
-            null
-        } finally {
-            runCatching { process?.takeIf { it.isAlive }?.destroyForcibly() }
+    private suspend fun captureText(command: List<String>, timeoutMs: Long): String? {
+        val captured = try {
+            host.capture(
+                ProcessRequest(
+                    command = command,
+                    timeoutMillis = timeoutMs,
+                    // 关掉 stdin：万一某个歪 java 卡在「等待输入」，也不会把探测挂死。
+                    closeStdin = true,
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return null
         }
+        val output = when (captured) {
+            is Outcome.Ok -> captured.value
+            // 探测失败与「没有输出」对调用方是同一件事：这一份候选不成立。
+            is Outcome.Failed -> return null
+            Outcome.Cancelled -> return null
+        }
+        return output.text
     }
 
     private fun isExecutableFile(path: String): Boolean = try {

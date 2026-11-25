@@ -36,10 +36,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.install.ServerEntry
 import io.github.huang404yan.platypus.core.lan.LanDiscovery
 import io.github.huang404yan.platypus.core.lan.LocalAddresses
 import io.github.huang404yan.platypus.core.lan.LocalBinding
+import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -82,6 +85,8 @@ fun LinkPage(
     // 本地程序联机：记住那个 exe，点一下就拉起来。
     var programPath by remember { mutableStateOf(" ") }
     var programNotice by remember { mutableStateOf(" ") }
+    val programHost = remember { JvmProcess() }
+    val scope = rememberCoroutineScope()
 
     fun copy(text: String, label: String) {
         val ok = runCatching {
@@ -231,13 +236,26 @@ fun LinkPage(
                 Button(
                     onClick = {
                         val file = File(programPath.trim())
-                        programNotice = if (!file.isFile) {
-                            "这个路径下没有文件，先用「选择…」挑一个。"
+                        if (!file.isFile) {
+                            programNotice = "这个路径下没有文件，先用「选择…」挑一个。"
                         } else {
-                            runCatching {
-                                ProcessBuilder(file.absolutePath).directory(file.parentFile).start()
-                                "已启动：" + file.name
-                            }.getOrElse { "起不来：" + (it.message ?: it.javaClass.simpleName) }
+                            programNotice = "正在启动…"
+                            scope.launch {
+                                // 拉起就不管了：不读它的输出，也不需要它退出。
+                                // discardOutput 是必须的 —— 接了管道又没人读，输出一多子进程就会卡在写上。
+                                val started = programHost.start(
+                                    ProcessRequest(
+                                        command = listOf(file.absolutePath),
+                                        workingDir = file.parentFile?.absolutePath.orEmpty(),
+                                        discardOutput = true,
+                                    ),
+                                )
+                                programNotice = when (started) {
+                                    is Outcome.Ok -> "已启动：" + file.name
+                                    is Outcome.Failed -> "起不来：" + started.reason.message
+                                    Outcome.Cancelled -> "启动被取消了。"
+                                }
+                            }
                         }
                     },
                     enabled = programPath.isNotBlank(),

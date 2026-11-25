@@ -1,10 +1,13 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.process.ProcessHost
+import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
+import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import io.github.huang404yan.platypus.core.server.ServerProperties
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.ServerSocket
-import java.util.concurrent.TimeUnit
 
 /**
  * 服务端占的那个 TCP 端口。
@@ -79,16 +82,30 @@ object ServerPorts {
      * 只在 Windows 上查（`netstat -ano`）；查不到、超时、别的平台一律返回空 ——
      * 提示里就只说「被别的程序占用」，不猜。调用方不要把它当必需信息。
      */
-    fun owners(port: Int): List<PortOwner> {
+    suspend fun owners(port: Int, host: ProcessHost = JvmProcess()): List<PortOwner> {
         if (!isWindows()) return emptyList()
-        val text = runCatching {
-            val process = ProcessBuilder("netstat", "-ano").redirectErrorStream(true).start()
-            if (!process.waitFor(1500, TimeUnit.MILLISECONDS)) {
-                process.destroyForcibly()
-                return emptyList()
-            }
-            process.inputStream.bufferedReader(Charsets.UTF_8).readText()
-        }.getOrNull().orEmpty()
+        val captured = host.capture(
+            ProcessRequest(
+                command = listOf("netstat", "-ano"),
+                timeoutMillis = NETSTAT_TIMEOUT_MILLIS,
+            ),
+        )
+        // 查不到就当没有：这只是提示里的一句话，不该让「点启动」失败。
+        val text = when (captured) {
+            is Outcome.Ok -> captured.value.text
+            is Outcome.Failed -> ""
+            Outcome.Cancelled -> return emptyList()
+        }
+        return parseOwners(text, port)
+    }
+
+    /**
+     * 从 `netstat -ano` 的文本里挑出听这个端口的进程。
+     *
+     * 抽成纯函数是为了能测：`owners` 只在 Windows 上真去跑 netstat，别的地方拿不到样本，
+     * 而这段解析恰恰是最容易写歪的地方（列数、大小写、IPv6 的 `[::]:25565`）。
+     */
+    internal fun parseOwners(text: String, port: Int): List<PortOwner> {
         if (text.isBlank()) return emptyList()
         return text.lineSequence().mapNotNull { line ->
             val parts = line.trim().split(WHITESPACE)
@@ -117,8 +134,8 @@ object ServerPorts {
      * 直接挡住不让启动，而不是放过去让服务端自己崩：那样用户在界面上看到的是
      * 「日志刷了两行然后变回已停止」，而真实原因（那句英文）藏在中间，很容易漏。
      */
-    fun occupiedHint(dir: File, port: Int): String {
-        val people = owners(port).joinToString("、") { owner ->
+    suspend fun occupiedHint(dir: File, port: Int, host: ProcessHost = JvmProcess()): String {
+        val people = owners(port, host).joinToString("、") { owner ->
             val name = owner.name.ifBlank { "某个程序" }
             name + "（pid " + owner.pid + "）"
         }
@@ -157,6 +174,9 @@ object ServerPorts {
             " 里的 server-port 换一个端口是最快的办法；如果你确定没别人占，重启一次电脑也能清掉。"
 
     private val WHITESPACE = Regex("\\s+")
+
+    /** 查占用者最多等这么久：它只是提示里的一句话，不值得让「点启动」卡住。 */
+    private const val NETSTAT_TIMEOUT_MILLIS = 1_500L
 
     private fun isWindows(): Boolean =
         System.getProperty("os.name").orEmpty().lowercase().contains("win")

@@ -59,7 +59,8 @@ class InstallerProcessTest {
                 workingDir = dir,
                 logFile = log,
                 timeoutMillis = 60_000L,
-            ) { lines += it }
+                onLine = { lines += it },
+            )
             assertEquals(0, exit)
             assertTrue(lines.any { it.contains("hello") }, "安装器的输出要往界面上推，实际：" + lines)
             val text = log.readText(Charsets.UTF_8)
@@ -81,7 +82,7 @@ class InstallerProcessTest {
                 workingDir = dir,
                 logFile = File(dir, "install.log"),
                 timeoutMillis = 60_000L,
-            ) {}
+            )
             assertEquals(3, exit)
         } finally {
             dir.deleteRecursively()
@@ -100,7 +101,7 @@ class InstallerProcessTest {
                     workingDir = dir,
                     logFile = log,
                     timeoutMillis = 1_200L,
-                ) {}
+                )
             }.exceptionOrNull()
             val elapsed = System.currentTimeMillis() - started
             assertTrue(error is IOException, "超时应当抛 IOException，实际：" + error)
@@ -133,7 +134,7 @@ class InstallerProcessTest {
                     workingDir = dir,
                     logFile = log,
                     timeoutMillis = 600_000L,
-                ) {}
+                )
             }
             // 等它起来并把 pid 写进日志，再取消
             var waited = 0

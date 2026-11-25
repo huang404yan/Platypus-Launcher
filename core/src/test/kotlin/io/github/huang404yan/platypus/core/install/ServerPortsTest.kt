@@ -3,6 +3,12 @@ package io.github.huang404yan.platypus.core.install
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.process.ProcessHost
+import io.github.huang404yan.platypus.core.contract.process.ProcessOutput
+import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
+import io.github.huang404yan.platypus.core.contract.process.RunningProcess
+import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -81,8 +87,8 @@ class ServerPortsTest {
     }
 
     @Test
-    fun `占用提示里带上端口号和要改的文件路径`() {
-        val text = ServerPorts.occupiedHint(dir, 25565)
+    fun `占用提示里带上端口号和要改的文件路径`() = runBlocking<Unit> {
+        val text = ServerPorts.occupiedHint(dir, 25565, SilentHost())
         assertTrue(text.contains("25565"), text)
         assertTrue(text.contains("server.properties"), text)
         assertTrue(text.contains("server-port"), text)
@@ -109,6 +115,41 @@ class ServerPortsTest {
         assertTrue(text.contains("25565"), text)
         assertTrue(text.contains("server-port"), text)
         assertFalse(text.contains("pid"), "事后认领时不该猜是谁占的：" + text)
+    }
+
+    @Test
+    fun `netstat 的文本只挑出听这个端口的进程`() {
+        val text = listOf(
+            "活动连接",
+            "  协议  本地地址          外部地址        状态           PID",
+            "  TCP    0.0.0.0:25565         0.0.0.0:0              LISTENING       1234",
+            "  TCP    0.0.0.0:25565         0.0.0.0:0              LISTENING       1234",
+            "  TCP    [::]:25565            [::]:0                 LISTENING       1234",
+            "  TCP    0.0.0.0:25566         0.0.0.0:0              LISTENING       5678",
+            "  TCP    0.0.0.0:50000         1.2.3.4:443            ESTABLISHED     9999",
+            "  UDP    0.0.0.0:25565         *:*                                    1111",
+        ).joinToString("\r\n")
+        val found = ServerPorts.parseOwners(text, 25565)
+        assertEquals(1, found.size, "同一个 pid 只算一次，端口对不上的不算")
+        assertEquals(1234L, found.first().pid)
+        assertEquals(25565, found.first().port)
+    }
+
+    @Test
+    fun `netstat 文本为空时不给任何人`() {
+        assertTrue(ServerPorts.parseOwners("", 25565).isEmpty())
+    }
+
+    /** 什么都不起的进程实现：提示文案的测试不该真去跑一遍 netstat。 */
+    private class SilentHost : ProcessHost {
+        override suspend fun run(request: ProcessRequest, onLine: (String) -> Unit): Outcome<Int> =
+            Outcome.Ok(0)
+
+        override suspend fun capture(request: ProcessRequest, maxBytes: Long): Outcome<ProcessOutput> =
+            Outcome.Ok(ProcessOutput(exitCode = 0, text = ""))
+
+        override suspend fun start(request: ProcessRequest): Outcome<RunningProcess> =
+            error("提示文案的测试不该起来任何进程")
     }
 
     /** 让系统挑一个当时空闲的端口再放开，比硬编码 25599 之类稳。 */

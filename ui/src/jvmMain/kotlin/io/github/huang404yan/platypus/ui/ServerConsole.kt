@@ -28,8 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.process.ProcessHost
+import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
+import io.github.huang404yan.platypus.core.contract.process.RunningProcess
 import io.github.huang404yan.platypus.core.install.ServerInstaller
 import io.github.huang404yan.platypus.core.install.ServerPorts
+import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import io.github.huang404yan.platypus.core.server.RconClient
 import io.github.huang404yan.platypus.core.server.ServerProperties
 import kotlinx.coroutines.CoroutineScope
@@ -42,7 +47,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.delay
 
 /**
  * 一个正在跑（或刚跑过）的服务端。
@@ -108,7 +113,12 @@ internal object ServerRuntime {
     val state: StateFlow<ServerConsoleState> = _state.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var process: Process? = null
+
+    /** 起来之后的那个进程；为 null 表示没有我们在管的服务端。 */
+    private var running: RunningProcess? = null
+
+    /** 交给谁起进程。默认就是本机这份实现，测试和别处可以换。 */
+    private val host: ProcessHost = JvmProcess()
 
     /** 两条命令通道的名字，state.channel 用它。 */
     private const val RCON_CHANNEL = "RCON"
@@ -117,6 +127,14 @@ internal object ServerRuntime {
     /** 等服务端把 RCON 端口监听起来，最长等这么久。世界加载慢的服要十几秒。 */
     private const val RCON_ATTACH_TIMEOUT_MS = 25_000L
     private const val RCON_RETRY_MILLIS = 700L
+
+    /** 盯退出最多盯这么久，以及多久看一眼。服务端一天能刷几十万行日志，但退出只有一次。 */
+    private const val WATCH_TIMEOUT_MILLIS = 24L * 60L * 60L * 1000L
+    private const val WATCH_POLL_MILLIS = 500L
+
+    /** 点「停止」之后给它自己退的时间，以及多久看一眼。 */
+    private const val STOP_GRACE_MILLIS = 15_000L
+    private const val STOP_POLL_MILLIS = 500L
 
     /** 连上之后的 RCON 连接；为 null 表示走标准输入。 */
     @Volatile
@@ -180,7 +198,7 @@ internal object ServerRuntime {
      * 端口被占时不放行，让服务端自己去撞：那样界面上只会看到日志刷两行、状态变回
      * 「已停止」，真正的原因（那句 FAILED TO BIND TO PORT）夹在一屏英文中间，很容易漏掉。
      */
-    private fun startProcess(dir: File, script: File) {
+    private suspend fun startProcess(dir: File, script: File) {
         val port = ServerPorts.portOf(dir)
         if (!ServerPorts.isFree(port)) {
             _state.update { it.copy(starting = false, notice = ServerPorts.occupiedHint(dir, port)) }
@@ -191,25 +209,29 @@ internal object ServerRuntime {
         } else {
             listOf("/bin/sh", script.name)
         }
-        val started = runCatching {
-            ProcessBuilder(command)
-                .directory(dir)
-                .redirectErrorStream(true)
-                .start()
-        }
-        val p = started.getOrElse { error ->
-            _state.update {
-                it.copy(
-                    starting = false,
-                    notice = "起不来：" + (error.message ?: error::class.simpleName.orEmpty()),
-                )
+        // 走统一的进程接口起：合并 stderr、按行读输出、取消时连子孙一起杀，都是那一层的事。
+        // 这里只关心「起没起来」和「起来了之后怎么记账」。
+        val handle = when (val started = host.start(ProcessRequest(command = command, workingDir = dir.absolutePath))) {
+            is Outcome.Ok -> started.value
+            is Outcome.Failed -> {
+                val reason = started.reason
+                _state.update {
+                    it.copy(
+                        starting = false,
+                        notice = "起不来：" + reason.message,
+                    )
+                }
+                return
             }
-            return
+            Outcome.Cancelled -> {
+                _state.update { it.copy(starting = false, notice = "启动被取消了。") }
+                return
+            }
         }
-        process = p
+        running = handle
         _state.update { it.copy(starting = false, running = true) }
-        scope.launch { pump(p) }
-        scope.launch { watch(p) }
+        scope.launch { pump(handle) }
+        scope.launch { watch(handle) }
         scope.launch { attachRcon(dir) }
     }
 
@@ -232,7 +254,7 @@ internal object ServerRuntime {
         // 服务端要先把世界加载完才监听 RCON 端口，刚起那几秒连不上是正常的，重试到超时。
         val deadline = System.currentTimeMillis() + RCON_ATTACH_TIMEOUT_MS
         while (System.currentTimeMillis() < deadline) {
-            val alive = process?.isAlive == true
+            val alive = running?.isAlive() == true
             if (!alive) return
             val client = runCatching {
                 withContext(Dispatchers.IO) {
@@ -253,36 +275,33 @@ internal object ServerRuntime {
     }
 
     /** 读输出。脚本结尾那句「按任意键关闭窗口」是判断 java 已退出的信号。 */
-    private suspend fun pump(p: Process) {
-        runCatching {
-            // start.bat 里有 chcp 65001，Forge 的 run.bat 通常也有；按 UTF-8 读。
-            // 万一某台机器上仍是 GBK，中文会显示成替换字符 —— 英文字段照常可读。
-            p.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                while (true) {
-                    val line = reader.readLine() ?: break
-                    append(line)
-                    // 我们生成的脚本在 java 退出后会 echo 一句再 pause。不补这个回车，
-                    // cmd 会一直停在 pause，进程永远不结束，「运行中」就下不来。
-                    if (line.contains("按任意键关闭窗口")) {
-                        runCatching {
-                            p.outputStream.write("\n".toByteArray())
-                            p.outputStream.flush()
-                        }
-                    }
-                }
-            }
+    private suspend fun pump(handle: RunningProcess) {
+        // 按行读、编码兜底（中文 Windows 上游戏按 GBK 写）都在进程接口那一层做，
+        // 这里只管「一行一行贴进控制台」。
+        while (true) {
+            val line = handle.nextLine() ?: break
+            append(line)
+            // 我们生成的脚本在 java 退出后会 echo 一句再 pause。不补这个回车，
+            // cmd 会一直停在 pause，进程永远不结束，「运行中」就下不来。
+            if (line.contains("按任意键关闭窗口")) handle.write("\n")
         }
     }
 
-    private suspend fun watch(p: Process) {
-        val ok = runCatching { p.waitFor(24, TimeUnit.HOURS) }.getOrDefault(false)
-        if (!ok) return
-        val code = runCatching { p.exitValue() }.getOrDefault(-1)
+    private suspend fun watch(handle: RunningProcess) {
+        // 24 小时还没结束就当它不会结束了：这个上限只是防止一个永远不退的进程
+        // 把这条协程挂到天荒地老，正常服务端一天内总会停一次。
+        // 用轮询而不是给 awaitExit 套超时：等进程退出是阻塞调用，套了超时也打断不了它。
+        val deadline = System.currentTimeMillis() + WATCH_TIMEOUT_MILLIS
+        while (handle.isAlive() && System.currentTimeMillis() < deadline) {
+            delay(WATCH_POLL_MILLIS)
+        }
+        if (handle.isAlive()) return
+        val code = handle.awaitExit()
         append("[退出] 退出码 " + code)
         // 连接必须主动关：服务端没了之后那条 socket 只会一直挂着，下次开服还指着这个死连接发命令。
         closeRcon()
         _state.update { it.copy(running = false, exitCode = code, channel = "") }
-        process = null
+        running = null
     }
 
     /**
@@ -323,14 +342,10 @@ internal object ServerRuntime {
             closeRcon()
             _state.update { it.copy(channel = STDIN_CHANNEL) }
         }
-        val p = process ?: return CommandSend.NotRunning
-        try {
-            p.outputStream.write((command + "\n").toByteArray(Charsets.UTF_8))
-            p.outputStream.flush()
-        } catch (e: Exception) {
-            val message = e.message ?: "输出流已关闭"
-            append("[本地] 发不出去：" + message)
-            return CommandSend.Failed(message)
+        val handle = running ?: return CommandSend.NotRunning
+        if (!handle.write(command + "\n")) {
+            append("[本地] 发不出去：标准输入已经关了")
+            return CommandSend.Failed("标准输入已经关了")
         }
         return CommandSend.Stdin
     }
@@ -348,24 +363,24 @@ internal object ServerRuntime {
      * 只杀 cmd 会留下一个还在写存档的孤儿 java。
      */
     fun stop() {
-        val p = process ?: return
+        val handle = running ?: return
         append("[本地] stop")
-        runCatching {
-            p.outputStream.write("stop\n".toByteArray(Charsets.UTF_8))
-            p.outputStream.flush()
-        }
+        handle.write("stop\n")
         scope.launch {
-            val exited = runCatching { p.waitFor(15, TimeUnit.SECONDS) }.getOrDefault(false)
-            if (!exited) {
+            // 15 秒还不走就强杀整棵进程树 —— kill 里连 descendants 一起处理。
+            val deadline = System.currentTimeMillis() + STOP_GRACE_MILLIS
+            while (handle.isAlive() && System.currentTimeMillis() < deadline) {
+                delay(STOP_POLL_MILLIS)
+            }
+            if (handle.isAlive()) {
                 append("[本地] 15 秒没有退出，强制结束")
-                runCatching { p.descendants().forEach { it.destroyForcibly() } }
-                runCatching { p.destroyForcibly() }
+                handle.kill()
             }
         }
     }
 
     /** 是否还有活的进程（切页回来时用来校正状态）。 */
-    fun isProcessAlive(): Boolean = process?.isAlive == true
+    fun isProcessAlive(): Boolean = running?.isAlive() == true
 
     private fun notice(text: String) {
         // 一次性消息优先：清掉粘住的那条，否则下一次 append 会把它又贴回屏幕上。

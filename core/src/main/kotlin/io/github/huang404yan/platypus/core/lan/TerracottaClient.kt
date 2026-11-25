@@ -4,7 +4,10 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.contract.process.ProcessHost
+import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
+import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.io.File
@@ -37,6 +40,8 @@ class TerracottaClient(
     private val timeoutMillis: Int = DEFAULT_TIMEOUT_MS,
     private val startTimeoutMillis: Long = DEFAULT_START_TIMEOUT_MS,
     private val http: Http = JvmHttp(),
+    /** 起守护进程用。与 [http] 一样可以换，单测不必真起程序。 */
+    private val processHost: ProcessHost = JvmProcess(),
     /**
      * 守护进程把端口写进哪个锁文件。真实环境永远是 [lockFileOf] 算出来的那个；
      * 可以换是为了单测：找端口、读状态、复位、关闭这一串全都不必起真进程。
@@ -86,20 +91,24 @@ class TerracottaClient(
             return -1
         }
         try {
-            val process = ProcessBuilder(
-                executable.absolutePath,
-                "--hmcl",
-                portFile.toAbsolutePath().toString(),
+            // 输出直接丢给系统，**不要建管道再去关它**：
+            // 2026-11-15 实测，先把 outputStream 接过来再 close inputStream，
+            // 父进程会立刻以 0 退出（同一条命令不接管道跑得好好的）。
+            // 原因是管道读端一关，子进程写日志就收到 EPIPE，Rust 那边直接 panic 退出。
+            // 表现是「装了陶瓦却怎么都起不来」，而端口文件永远是空的。
+            // ProcessRequest.discardOutput 做的正是这件事，别改成接管道。
+            val started = processHost.start(
+                ProcessRequest(
+                    command = listOf(
+                        executable.absolutePath,
+                        "--hmcl",
+                        portFile.toAbsolutePath().toString(),
+                    ),
+                    workingDir = (executable.parentFile ?: dir).absolutePath,
+                    discardOutput = true,
+                ),
             )
-                .directory(executable.parentFile ?: dir)
-                .redirectErrorStream(true)
-                // 输出直接丢给系统，**不要建管道再去关它**：
-                // 2026-11-15 实测，先把 outputStream 接过来再 close inputStream，
-                // 父进程会立刻以 0 退出（同一条命令不接管道跑得好好的）。
-                // 原因是管道读端一关，子进程写日志就收到 EPIPE，Rust 那边直接 panic 退出。
-                // 表现是「装了陶瓦却怎么都起不来」，而端口文件永远是空的。
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .start()
+            if (started is Outcome.Failed) return -1
             // 父进程跑完把活交给子进程后立刻退出是正常的，这里不等它的退出码。
 
             val deadline = System.currentTimeMillis() + startTimeoutMillis

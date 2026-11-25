@@ -288,12 +288,61 @@ val checkCancellationSafety = tasks.register("checkCancellationSafety") {
     }
 }
 
+// 起外部程序的地方只许有一处：core/platform/process。
+//
+// 与 HTTP 那条同一个道理：各写一份的结果是「取消要不要杀进程」「输出按什么编码读」
+// 「超时按什么算」每处都答得不一样，而这几件恰好是要么都对、要么出错就很难查的那种。
+// 端上（ui / app-desktop）这一轮不扫：调用点已经迁完，但它们本来也不属于「core 的业务代码」，
+// 且注释里还留着说明来历的 ProcessBuilder 字样，等真要收口再单独立一条。
+val checkProcessBoundaries = tasks.register("checkProcessBoundaries") {
+    group = "verification"
+    description = "core 里除 platform/process 之外不许自己起进程"
+
+    val scanned = listOf("core")
+    inputs.files(scanned.map { fileTree(it) { include("src/main/**/*.kt") } })
+
+    doLast {
+        val separator = File.separator
+        val allowed = "${separator}platform${separator}"
+        val mainPath = "${separator}src${separator}main${separator}"
+        val problems = mutableListOf<String>()
+        for (module in scanned) {
+            val root = file(module)
+            if (!root.isDirectory) continue
+            root.walkTopDown()
+                .filter { it.isFile && it.name.endsWith(".kt") && it.path.contains(mainPath) }
+                .filter { !it.path.contains(allowed) }
+                .forEach { source ->
+                    val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                    source.readLines().forEachIndexed { index, line ->
+                        val trimmed = line.trim()
+                        if (trimmed.startsWith("//") || trimmed.startsWith("*")) return@forEachIndexed
+                        // 只认「起进程」这一件。ProcessHandle 是查进程（端口占用者、自己的 pid），
+                        // 不起进程，也不涉及下面那三条必须统一的细节。
+                        if (trimmed.contains("ProcessBuilder(")) {
+                            problems += rel + ":" + (index + 1) + "  " + trimmed
+                        }
+                    }
+                }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "core 里有 " + problems.size + " 处自己起进程：\n" + problems.joinToString("\n") +
+                    "\n\n起进程统一走 core/contract/process/ProcessHost.kt，实现在 core/platform/process/。" +
+                    "「取消要连派生进程一起杀」「stdout 是字节流不是字符串」「超时按墙钟算」" +
+                    "这三件事只该有一份实现。理由见 docs/67 第一节 1.3。",
+            )
+        }
+        logger.lifecycle("[process] 检查通过：core 里起进程的地方只有 platform/process 一处")
+    }
+}
+
 // 挂到每个模块的 check：跑 :core:check 或 :androidApp:check 都会顺带红。
 // configureEach 是惰性的，对之后才注册的任务同样生效 —— androidApp 的 check 由 AGP
 // 延迟注册，所以这里不能用 getByName，也不用 projectsEvaluated（那与配置缓存不兼容）。
 subprojects {
     tasks.matching { it.name == "check" }.configureEach {
-        dependsOn(checkLayerBoundaries, checkCancellationSafety)
+        dependsOn(checkLayerBoundaries, checkCancellationSafety, checkProcessBoundaries)
     }
 }
 
