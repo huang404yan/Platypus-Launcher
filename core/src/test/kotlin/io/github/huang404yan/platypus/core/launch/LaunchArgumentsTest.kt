@@ -3,7 +3,7 @@ package io.github.huang404yan.platypus.core.launch
 import io.github.huang404yan.platypus.core.auth.Session
 import io.github.huang404yan.platypus.core.version.OsFamily
 import io.github.huang404yan.platypus.core.version.parseVersionJson
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,15 +20,15 @@ class LaunchArgumentsTest {
 
     private fun placeholder(key: String) = placeholderOpen + key + "}"
 
-    private fun slashPath(file: File) = file.path.replace('\\', '/')
+    private fun slashPath(file: FsPath) = file.text
 
     private fun context(
-        classpath: List<File> = listOf(File("/mc/libraries/a.jar"), File("/mc/versions/1.20.1/1.20.1.jar")),
+        classpath: List<FsPath> = listOf(FsPath("/mc/libraries/a.jar"), FsPath("/mc/versions/1.20.1/1.20.1.jar")),
     ) = LaunchContext(
-        gameDir = File("/mc"),
-        assetsDir = File("/mc/assets"),
-        librariesDir = File("/mc/libraries"),
-        nativesDir = File("/mc/natives/1.20.1"),
+        gameDir = FsPath("/mc"),
+        assetsDir = FsPath("/mc/assets"),
+        librariesDir = FsPath("/mc/libraries"),
+        nativesDir = FsPath("/mc/natives/1.20.1"),
         classpath = classpath,
         session = Session(username = "Steve", uuid = "0123456789abcdef0123456789abcdef", accessToken = "0"),
         versionName = "1.20.1",
@@ -64,7 +64,7 @@ class LaunchArgumentsTest {
         val command = LaunchArguments.build(vanilla, context())
         assertEquals("net.minecraft.client.main.Main", command.mainClass)
         assertEquals("-Xmx4096M", command.jvmArgs.first())
-        assertTrue(command.jvmArgs.contains("-Djava.library.path=" + File("/mc/natives/1.20.1").path))
+        assertTrue(command.jvmArgs.contains("-Djava.library.path=" + FsPath("/mc/natives/1.20.1").text))
     }
 
     @Test
@@ -74,8 +74,8 @@ class LaunchArgumentsTest {
         assertEquals("--username", args[0])
         assertEquals("Steve", args[1])
         assertEquals("1.20.1", args[3])
-        assertEquals(File("/mc").path, args[5])
-        assertEquals(File("/mc/assets").path, args[7])
+        assertEquals(FsPath("/mc").text, args[5])
+        assertEquals(FsPath("/mc/assets").text, args[7])
         assertEquals("5", args[9])
         // 任何一个漏替换的占位符都会让游戏静默起不来，这里守住整张参数表。
         assertFalse(args.any { it.contains(placeholderOpen) })
@@ -93,7 +93,7 @@ class LaunchArgumentsTest {
 
     @Test
     fun `classpath 里各级 jar 用平台分隔符连起来`() {
-        val expected = File("/mc/libraries/a.jar").path + ";" + File("/mc/versions/1.20.1/1.20.1.jar").path
+        val expected = FsPath("/mc/libraries/a.jar").text + ";" + FsPath("/mc/versions/1.20.1/1.20.1.jar").text
         assertTrue(LaunchArguments.build(vanilla, context()).jvmArgs.contains(expected))
     }
 
@@ -198,9 +198,9 @@ class LaunchArgumentsTest {
             """.trimIndent(),
         )
         val command = LaunchArguments.build(meta, context())
-        assertTrue(command.jvmArgs.contains("-Djava.library.path=" + File("/mc/natives/1.20.1").path))
+        assertTrue(command.jvmArgs.contains("-Djava.library.path=" + FsPath("/mc/natives/1.20.1").text))
         assertTrue(command.jvmArgs.contains("-cp"))
-        assertEquals(listOf("--username", "Steve", "--gameDir", File("/mc").path), command.gameArgs)
+        assertEquals(listOf("--username", "Steve", "--gameDir", FsPath("/mc").text), command.gameArgs)
     }
 
     @Test
@@ -226,8 +226,8 @@ class LaunchArgumentsTest {
     @Test
     fun `natives 目录按版本隔离`() {
         assertEquals(
-            File(File("/mc", "natives"), "1.20.1").path,
-            LaunchArguments.nativesDirFor(File("/mc"), "1.20.1").path,
+            FsPath("/mc/natives/1.20.1").text.trimEnd('/'),
+            LaunchArguments.nativesDirFor(FsPath("/mc"), "1.20.1").text.trimEnd('/'),
         )
     }
 

@@ -9,17 +9,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 
 class AccountStoreTest {
 
-    private val dir: File = Files.createTempDirectory("platypus-accounts").toFile()
+    private val dir: FsPath = Files.createTempDirectory("platypus-accounts").toFile().toFsPath()
 
     @AfterTest
     fun cleanUp() {
-        dir.deleteRecursively()
+        LocalFiles.deleteTree(dir)
     }
 
-    private fun repo() = JsonAccountRepository(File(dir, "accounts.json"))
+    private fun repo() = JsonAccountRepository(dir.child("accounts.json"))
 
     private fun account(uuid: String, name: String, token: String = "rt-" + name) = StoredAccount(
         uuid = uuid,
@@ -80,7 +84,7 @@ class AccountStoreTest {
         assertFailsWith<IllegalArgumentException> {
             repo.save(StoredAccount(uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5", name = "x", refreshToken = " "))
         }
-        assertFalse(File(dir, "accounts.json").isFile)
+        assertFalse(LocalFiles.isFile(dir.child("accounts.json")))
     }
 
     @Test
@@ -94,20 +98,20 @@ class AccountStoreTest {
 
     @Test
     fun 索引文件坏了当没有而不是崩掉() = runBlocking {
-        File(dir, "accounts.json").writeText("{这不是 JSON", Charsets.UTF_8)
+        LocalFiles.writeText(dir.child("accounts.json"), "{这不是 JSON")
         assertEquals(emptyList(), repo().list())
     }
 
     @Test
     fun 空文件也当没有() = runBlocking {
-        File(dir, "accounts.json").writeText("   ", Charsets.UTF_8)
+        LocalFiles.writeText(dir.child("accounts.json"), "   ")
         assertEquals(emptyList(), repo().list())
     }
 
     @Test
     fun 默认索引跟实例与服务端放在一起() {
-        val file = JsonAccountRepository.defaultIndexFile(File("C:/mc"))
-        assertEquals(File("C:/mc/platypus/accounts.json").path, file.path)
+        val file = JsonAccountRepository.defaultIndexFile(FsPath("C:/mc"))
+        assertEquals("C:/mc/platypus/accounts.json", file.text)
     }
 
     @Test

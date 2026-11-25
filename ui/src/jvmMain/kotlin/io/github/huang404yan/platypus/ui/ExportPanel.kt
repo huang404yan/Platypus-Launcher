@@ -37,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.modpack.ModpackExport
 import io.github.huang404yan.platypus.core.modpack.ModpackExportCategory
@@ -47,6 +49,8 @@ import io.github.huang404yan.platypus.core.modpack.ModpackExportProgress
 import io.github.huang404yan.platypus.core.modpack.ModpackExportResult
 import io.github.huang404yan.platypus.core.mods.CurseForgeLookup
 import io.github.huang404yan.platypus.core.mods.ModrinthHostedLookup
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,7 +74,7 @@ internal fun ExportPanel(
 ) {
     val scope = rememberCoroutineScope()
     val gameDir = remember(instance.directory) {
-        File(instance.directory.trim().trim('"'))
+        LocalFiles.parsePath(instance.directory)
     }
 
     var format by remember(instance.directory) { mutableStateOf(ModpackExportFormat.MCBBS) }
@@ -91,7 +95,7 @@ internal fun ExportPanel(
     var job by remember { mutableStateOf<Job?>(null) }
     var confirmOverwrite by remember { mutableStateOf(false) }
     // 待确认覆盖的目标：写进 remember 而不是文件级变量，否则关掉面板再进来还带着上一次的选择。
-    var pendingTarget by remember { mutableStateOf<File?>(null) }
+    var pendingTarget by remember { mutableStateOf<FsPath?>(null) }
 
     val options = ModpackExportOptions(
         name = name.trim(),
@@ -111,7 +115,7 @@ internal fun ExportPanel(
         scanning = false
     }
 
-    fun startExport(target: File) {
+    fun startExport(target: FsPath) {
         if (exporting) return
         exporting = true
         failure = ""
@@ -170,11 +174,11 @@ internal fun ExportPanel(
         } else {
             File(chosen.parentFile, chosen.name + "." + format.extension)
         }
-        if (target.exists()) {
+        if (LocalFiles.isFile(target.toFsPath())) {
             confirmOverwrite = true
-            pendingTarget = target
+            pendingTarget = target.toFsPath()
         } else {
-            startExport(target)
+            startExport(target.toFsPath())
         }
     }
 
@@ -359,7 +363,7 @@ internal fun ExportPanel(
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("导出完成", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(done.archive.absolutePath, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    Text(done.archive.text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     Text(
                         "打进包里 " + done.packaged + " 个，只留下载地址 " + done.hosted + " 个" +
                             (if (done.curseFiles > 0) "，清单里写了 " + done.curseFiles + " 个文件的 CurseForge ID" else "") +
@@ -374,7 +378,7 @@ internal fun ExportPanel(
                         )
                     }
                     Row {
-                        TextButton(onClick = { openInExplorer(done.archive.parentFile) }) { Text("打开所在文件夹") }
+                        TextButton(onClick = { openInExplorer(File((done.archive.parent ?: done.archive).text)) }) { Text("打开所在文件夹") }
                     }
                 }
             }
@@ -389,7 +393,7 @@ internal fun ExportPanel(
         AlertDialog(
             onDismissRequest = { confirmOverwrite = false },
             title = { Text("文件已经存在") },
-            text = { Text((target?.absolutePath ?: "") + " 已经有了。继续会覆盖它。") },
+            text = { Text((target?.text ?: "") + " 已经有了。继续会覆盖它。") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmOverwrite = false

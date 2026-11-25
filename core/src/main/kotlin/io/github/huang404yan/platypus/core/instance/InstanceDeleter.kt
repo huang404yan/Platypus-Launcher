@@ -1,7 +1,12 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -38,9 +43,9 @@ enum class DeletionRefusal {
  * @param sharedWith 共用同一目录的其他实例（id + 目录），只在不共用时为空
  */
 data class DeletionPlan(
-    val gameRoot: File,
+    val gameRoot: FsPath,
     val instanceId: String,
-    val versionDir: File,
+    val versionDir: FsPath,
     val refusal: DeletionRefusal? = null,
     val refusalReason: String = "",
     val fileCount: Int = 0,
@@ -66,15 +71,15 @@ data class DeleteFailure(
 data class DeleteOutcome(
     val ok: Boolean,
     val instanceId: String,
-    val versionDir: File,
+    val versionDir: FsPath,
     /** 现在磁盘上的目录名：成功且真的删掉了是 null；回滚后是原路径；回收站模式是改名后的路径。 */
-    val renamedTo: File? = null,
+    val renamedTo: FsPath? = null,
     val deletedFiles: Int = 0,
     val freedBytes: Long = 0L,
     /** 存档是否被保留（includeSaves=false 且确实有存档时为 true）。 */
     val savesKept: Boolean = false,
     /** 存档被挪到了哪里；没有存档或连存档一起删时为 null。 */
-    val savesMovedTo: File? = null,
+    val savesMovedTo: FsPath? = null,
     val failure: DeleteFailure? = null,
     /** 失败之后是否成功把目录名改了回来。 */
     val rolledBack: Boolean = false,
@@ -85,7 +90,7 @@ data class DeleteOutcome(
             ok && renamedTo != null -> "已把 " + versionDir.name + " 改名为 " + renamedTo.name + "，没有递归删除。"
             ok -> "已删除 " + versionDir.name + "：" + deletedFiles + " 个文件，释放 " + formatBytes(freedBytes) + "。"
             else -> "删除失败：" + (failure?.let { it.path + " — " + it.message } ?: "未知错误") +
-                if (rolledBack) "（目录已改回原名）" else "（目录保持改名状态：" + (renamedTo?.absolutePath ?: versionDir.absolutePath) + "）"
+                if (rolledBack) "（目录已改回原名）" else "（目录保持改名状态：" + (renamedTo?.text ?: versionDir.text) + "）"
         }
 }
 
@@ -112,7 +117,7 @@ fun formatBytes(bytes: Long): String {
 object InstanceDeleter {
 
     /** 默认的实例索引位置，与 [JsonInstanceRepository.defaultIndexFile] 保持一致。 */
-    fun defaultIndexFile(gameRoot: File): File = JsonInstanceRepository.defaultIndexFile(gameRoot)
+    fun defaultIndexFile(gameRoot: FsPath): FsPath = JsonInstanceRepository.defaultIndexFile(gameRoot)
 
     /**
      * 算出删除计划，不写盘。
@@ -120,14 +125,14 @@ object InstanceDeleter {
      * @param indexFile 实例索引；默认 <gameRoot>/platypus/instances.json，测试可以换成别的文件
      */
     fun inspect(
-        gameRoot: File,
+        gameRoot: FsPath,
         instanceId: String,
-        indexFile: File = defaultIndexFile(gameRoot),
+        indexFile: FsPath = defaultIndexFile(gameRoot),
         knownInstances: List<Instance>? = null,
     ): DeletionPlan {
         val id = instanceId.trim()
-        val versionsRoot = File(gameRoot, "versions")
-        val raw = File(versionsRoot, id)
+        val versionsRoot = gameRoot.child("versions")
+        val raw = versionsRoot.child(id)
 
         // ① 越界：id 里带分隔符、或 canonical 之后不在 versions/ 下面，一律拒绝。
         //    先于「存在性」判断，否则 ../ 指向的目录恰好存在时会被当成正常目标。
@@ -135,22 +140,22 @@ object InstanceDeleter {
             return DeletionPlan(
                 gameRoot = gameRoot,
                 instanceId = id,
-                versionDir = raw.absoluteFile,
+                versionDir = LocalFiles.parsePath(raw.text),
                 refusal = DeletionRefusal.OUTSIDE_GAME_ROOT,
-                refusalReason = "目标不在 " + versionsRoot.absolutePath + " 之内，拒绝删除：" + raw.absolutePath,
+                refusalReason = "目标不在 " + versionsRoot.text + " 之内，拒绝删除：" + raw.text,
             )
         }
 
         val dir = canonical(raw)
 
         // ② 目录不存在
-        if (!dir.isDirectory) {
+        if (!LocalFiles.isDirectory(dir)) {
             return DeletionPlan(
                 gameRoot = gameRoot,
                 instanceId = id,
                 versionDir = dir,
                 refusal = DeletionRefusal.VERSION_DIR_MISSING,
-                refusalReason = "版本目录不存在：" + dir.absolutePath,
+                refusalReason = "版本目录不存在：" + dir.text,
             )
         }
 
@@ -159,8 +164,8 @@ object InstanceDeleter {
         val others = sharedRecords(indexFile, id, dir, knownInstances)
 
         val files = measure(dir)
-        val savesDir = File(dir, "saves")
-        val saves = if (savesDir.isDirectory) measure(savesDir) else 0 to 0L
+        val savesDir = dir.child("saves")
+        val saves = if (LocalFiles.isDirectory(savesDir)) measure(savesDir) else 0 to 0L
 
         val refusal = if (others.isEmpty()) null else DeletionRefusal.SHARED_BY_INSTANCES
         return DeletionPlan(
@@ -173,11 +178,11 @@ object InstanceDeleter {
                     "。先移除那些登记再删。",
             fileCount = files.first,
             totalBytes = files.second,
-            hasMods = File(dir, "mods").isDirectory,
-            hasSaves = savesDir.isDirectory,
+            hasMods = LocalFiles.isDirectory(dir.child("mods")),
+            hasSaves = LocalFiles.isDirectory(savesDir),
             savesFileCount = saves.first,
             savesBytes = saves.second,
-            hasResourcePacks = File(dir, "resourcepacks").isDirectory,
+            hasResourcePacks = LocalFiles.isDirectory(dir.child("resourcepacks")),
             sharedWith = others,
         )
     }
@@ -198,26 +203,23 @@ object InstanceDeleter {
 
         // 不可删的计划直接拒绝，绝不「尽力而为」。
         if (!plan.deletable) {
-            return base.copy(failure = DeleteFailure(plan.versionDir.absolutePath, plan.refusalReason))
+            return base.copy(failure = DeleteFailure(plan.versionDir.text, plan.refusalReason))
         }
 
         val dir = plan.versionDir
         val stamp = timestamp()
-        val renamed = File(dir.parentFile, dir.name + ".deleting-" + stamp)
+        val renamed = LocalFiles.parsePath(dir.parent?.text.orEmpty() + "/" + dir.name + ".deleting-" + stamp)
 
         // ① 先把存档搬出去。搬移走 rename（同卷瞬时、不复制），失败就什么都不动。
-        var savesMovedTo: File? = null
-        val savesDir = File(dir, "saves")
-        if (!includeSaves && savesDir.isDirectory) {
-            val backupRoot = File(File(plan.gameRoot, "platypus"), "saves-backup")
-            val target = File(backupRoot, safeName(plan.instanceId) + "-" + stamp)
-            val moved = runCatching {
-                if (!backupRoot.isDirectory) backupRoot.mkdirs()
-                savesDir.renameTo(target)
-            }.getOrDefault(false)
-            if (!moved) {
+        var savesMovedTo: FsPath? = null
+        val savesDir = dir.child("saves")
+        if (!includeSaves && LocalFiles.isDirectory(savesDir)) {
+            val backupRoot = plan.gameRoot.child("platypus").child("saves-backup")
+            val target = backupRoot.child(safeName(plan.instanceId) + "-" + stamp)
+            LocalFiles.makeDirs(backupRoot)
+            if (LocalFiles.move(savesDir, target) !is Outcome.Ok) {
                 return base.copy(
-                    failure = DeleteFailure(savesDir.absolutePath, "存档目录搬移失败（可能被占用）"),
+                    failure = DeleteFailure(savesDir.text, "存档目录搬移失败（可能被占用）"),
                     savesKept = true,
                 )
             }
@@ -225,10 +227,10 @@ object InstanceDeleter {
         }
 
         // ② 改名成 .deleting-<时间戳>：这一步失败说明目录被占用，先别动别的。
-        if (!safeRename(dir, renamed)) {
-            savesMovedTo?.let { runCatching { it.renameTo(savesDir) } }
+        if (safeRename(dir, renamed) !is Outcome.Ok) {
+            savesMovedTo?.let { LocalFiles.move(it, savesDir) }
             return base.copy(
-                failure = DeleteFailure(dir.absolutePath, "目录改名失败（很可能有进程占用）"),
+                failure = DeleteFailure(dir.text, "目录改名失败（很可能有进程占用）"),
                 savesKept = savesMovedTo != null,
             )
         }
@@ -244,14 +246,14 @@ object InstanceDeleter {
             )
         }
 
-        // ③ 递归删。必须用 walkBottomUp：先删文件再删目录，否则目录非空删不掉。
+        // ③ 递归删。必须先删文件再删目录，否则目录非空删不掉（[LocalFiles.walkFiles] 由深到浅给）。
         val stats = deleteTree(renamed)
         if (stats.failures.isNotEmpty()) {
             // 回滚：名字改回去，存档放回原位，用户还能手工处理剩下的文件。
-            val back = safeRename(renamed, dir)
-            var restoredSaves: File? = null
+            val back = safeRename(renamed, dir) is Outcome.Ok
+            var restoredSaves: FsPath? = null
             if (back && savesMovedTo != null) {
-                if (savesMovedTo.renameTo(File(dir, "saves"))) restoredSaves = savesMovedTo
+                if (LocalFiles.move(savesMovedTo, dir.child("saves")) is Outcome.Ok) restoredSaves = savesMovedTo
             }
             return DeleteOutcome(
                 ok = false,
@@ -268,7 +270,7 @@ object InstanceDeleter {
         }
 
         // ④ 目录本身如果还残留（不该有），也算失败，不能报「删干净了」。
-        if (renamed.exists()) {
+        if (LocalFiles.exists(renamed)) {
             return DeleteOutcome(
                 ok = false,
                 instanceId = plan.instanceId,
@@ -276,7 +278,7 @@ object InstanceDeleter {
                 renamedTo = renamed,
                 deletedFiles = stats.files,
                 freedBytes = stats.bytes,
-                failure = DeleteFailure(renamed.absolutePath, "文件已删完但目录仍然存在"),
+                failure = DeleteFailure(renamed.text, "文件已删完但目录仍然存在"),
                 savesKept = savesMovedTo != null,
                 savesMovedTo = savesMovedTo,
             )
@@ -296,41 +298,40 @@ object InstanceDeleter {
     /** 删除统计：删了多少、释放多少、哪几个删不掉。 */
     private class TreeStats(val files: Int, val bytes: Long, val failures: List<DeleteFailure>)
 
-    private fun deleteTree(root: File): TreeStats {
+    private fun deleteTree(root: FsPath): TreeStats {
         var files = 0
         var bytes = 0L
         val failures = mutableListOf<DeleteFailure>()
-        // walkBottomUp：叶子在前、根在后。这是官方推荐的删除遍历顺序。
-        root.walkBottomUp().forEach { entry ->
-            val length = if (entry.isFile) entry.length() else 0L
-            if (!entry.delete()) {
-                // 只记第一条：后面的多半是「父目录非空」的连带失败，全列出来反而看不清根因。
-                if (failures.isEmpty()) {
-                    failures += DeleteFailure(entry.absolutePath, if (entry.exists()) "删除被拒绝（只读或被占用）" else "文件已不存在")
+        // 先删文件（由深到浅），再删空目录：目录非空删不掉，顺序不能反。
+        for (entry in LocalFiles.walkFiles(root)) {
+            val length = LocalFiles.sizeOrZero(entry)
+            when (val done = LocalFiles.delete(entry)) {
+                is Outcome.Ok -> {
+                    files++
+                    bytes += length
                 }
-            } else if (length > 0L) {
-                files++
-                bytes += length
-            } else if (entry.isFile) {
-                files++
+                else -> {
+                    // 只记第一条：后面的多半是「父目录非空」的连带失败，全列出来反而看不清根因。
+                    if (failures.isEmpty()) {
+                        val hint = if (LocalFiles.exists(entry)) "删除被拒绝（只读或被占用）" else "文件已不存在"
+                        failures += DeleteFailure(entry.text, hint)
+                    }
+                }
+            }
+        }
+        if (failures.isEmpty()) {
+            LocalFiles.deleteTree(root)
+            if (LocalFiles.exists(root)) {
+                failures += DeleteFailure(root.text, "文件已删完但目录仍然存在")
             }
         }
         return TreeStats(files, bytes, failures)
     }
 
     /** 统计一个目录下普通文件的个数与总字节。 */
-    private fun measure(dir: File): Pair<Int, Long> {
-        var files = 0
-        var bytes = 0L
-        runCatching {
-            dir.walkTopDown().forEach {
-                if (it.isFile) {
-                    files++
-                    bytes += it.length()
-                }
-            }
-        }
-        return files to bytes
+    private fun measure(dir: FsPath): Pair<Int, Long> {
+        val total = LocalFiles.measure(dir)
+        return total.files to total.bytes
     }
 
     /**
@@ -340,38 +341,27 @@ object InstanceDeleter {
      * 而 inspect 是同步函数，调不了 suspend 的 list()。冒烟与单测则传 indexFile 走读盘。
      */
     private fun sharedRecords(
-        indexFile: File,
+        indexFile: FsPath,
         instanceId: String,
-        dir: File,
+        dir: FsPath,
         knownInstances: List<Instance>?,
     ): List<String> {
-        val all = knownInstances
-            ?: runCatching { JsonInstanceRepository(indexFile).snapshot() }.getOrDefault(emptyList())
+        val all = knownInstances ?: JsonInstanceRepository(indexFile).snapshot()
         return all.filter { it.id != instanceId }
-            .filter { samePath(File(it.directory), dir) }
+            .filter { samePath(LocalFiles.parsePath(it.directory), dir) }
             .map { it.name.ifBlank { it.id } + "（" + it.id + "）" }
     }
 
     /** 归一化路径后判断是不是同一个目录。Windows 大小写不敏感，统一 lowercase 比。 */
-    private fun samePath(a: File, b: File): Boolean =
-        canonical(a).path.equals(canonical(b).path, ignoreCase = true)
+    private fun samePath(a: FsPath, b: FsPath): Boolean = PathCompare.sameAs(a, b)
 
     /** child 是否在 parent 之内（含相等）。父级比较走 [PathCompare]，解析后再比，防 `../` 与符号链接绕过。 */
-    internal fun isInside(child: File, parent: File): Boolean = PathCompare.isInside(child, parent)
+    internal fun isInside(child: FsPath, parent: FsPath): Boolean = PathCompare.isInside(child, parent)
 
-    private fun canonical(f: File): File = PathCompare.resolve(f)
+    private fun canonical(f: FsPath): FsPath = PathCompare.resolve(f)
 
-    /** 改名；目标已存在时先加序号，避免 Windows 上 renameTo 直接失败。 */
-    private fun safeRename(from: File, to: File): Boolean {
-        if (from.renameTo(to)) return true
-        var n = 1
-        while (n <= 9) {
-            val candidate = File(to.parentFile, to.name + "-" + n)
-            if (!candidate.exists() && from.renameTo(candidate)) return true
-            n++
-        }
-        return false
-    }
+    /** 改名；目标已存在时先加序号，避免 Windows 上改名直接失败。 */
+    private fun safeRename(from: FsPath, to: FsPath): Outcome<FsPath> = LocalFiles.rename(from, to)
 
     private fun timestamp(): String =
         SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())

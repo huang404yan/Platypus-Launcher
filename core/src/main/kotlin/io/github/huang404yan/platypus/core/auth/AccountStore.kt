@@ -1,12 +1,14 @@
 package io.github.huang404yan.platypus.core.auth
 
-import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.File
 
 /**
  * 一条正版账号记录。
@@ -110,7 +112,7 @@ interface AccountRepository {
  * **这个文件里有 refresh_token，等价于账号密码**。界面上要提醒用户别把它发给别人；
  * 真正要防的是同步盘（OneDrive 之类）把游戏目录整个传上去，那不在本类能管的范围内。
  */
-class JsonAccountRepository(private val indexFile: File) : AccountRepository {
+class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
 
     private val mutex = Mutex()
 
@@ -123,7 +125,7 @@ class JsonAccountRepository(private val indexFile: File) : AccountRepository {
     }
 
     /** 索引文件路径（界面上告诉用户「账号存在哪」用）。 */
-    val path: String get() = indexFile.absolutePath
+    val path: String get() = indexFile.text
 
     override suspend fun list(): List<StoredAccount> = mutex.withLock { read() }
 
@@ -156,8 +158,8 @@ class JsonAccountRepository(private val indexFile: File) : AccountRepository {
     }
 
     private fun read(): List<StoredAccount> {
-        if (!indexFile.isFile) return emptyList()
-        val text = runCatching { indexFile.readText(Charsets.UTF_8) }.getOrNull().orEmpty()
+        if (!LocalFiles.isFile(indexFile)) return emptyList()
+        val text = (LocalFiles.readText(indexFile) as? Outcome.Ok)?.value.orEmpty()
         if (text.isBlank()) return emptyList()
         return runCatching {
             json.decodeFromString(ListSerializer(StoredAccount.serializer()), text)
@@ -166,11 +168,11 @@ class JsonAccountRepository(private val indexFile: File) : AccountRepository {
 
     private fun write(accounts: List<StoredAccount>) {
         val text = json.encodeToString(ListSerializer(StoredAccount.serializer()), accounts)
-        AtomicFiles.writeText(indexFile, text)
+        LocalFiles.writeText(indexFile, text)
     }
 
     companion object {
         /** 默认位置：<gameRoot>/platypus/accounts.json，与实例、服务端索引平级。 */
-        fun defaultIndexFile(gameRoot: File): File = File(File(gameRoot, "platypus"), "accounts.json")
+        fun defaultIndexFile(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child("accounts.json")
     }
 }

@@ -1,13 +1,21 @@
 package io.github.huang404yan.platypus.desktop
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.instance.LocalInstance
 import io.github.huang404yan.platypus.core.instance.mergeInstances
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
-import kotlinx.coroutines.runBlocking
 import kotlin.system.exitProcess
+import kotlinx.coroutines.runBlocking
 
 /**
  * 实例页背后的数据链路无头冒烟。
@@ -32,13 +40,15 @@ fun main(args: Array<String>) {
         if (!ok) exit = 1
     }
 
-    val indexFile = JsonInstanceRepository.defaultIndexFile(dir)
+    val dirPath = dir.toFsPath()
+    val indexFile = JsonInstanceRepository.defaultIndexFile(dirPath)
 
     /** 造一个最小可用版本：versions/<id>/<id>.json + <id>.jar。 */
     fun makeVersion(id: String, jarBytes: Int = 16) {
-        val versionDir = File(File(dir, "versions"), id)
-        versionDir.mkdirs()
-        File(versionDir, id + ".json").writeText(
+        val versionDir = dirPath.child("versions").child(id)
+        LocalFiles.makeDirs(versionDir)
+        LocalFiles.writeText(
+            versionDir.child(id + ".json"),
             """
             {
               "id": "$id",
@@ -49,7 +59,7 @@ fun main(args: Array<String>) {
             }
             """.trimIndent(),
         )
-        if (jarBytes > 0) File(versionDir, id + ".jar").writeBytes(ByteArray(jarBytes) { 1 })
+        if (jarBytes > 0) LocalFiles.writeBytes(versionDir.child(id + ".jar"), ByteArray(jarBytes) { 1 })
     }
 
     dir.mkdirs()
@@ -57,10 +67,10 @@ fun main(args: Array<String>) {
     makeVersion("1.19.4", jarBytes = 0)
 
     runBlocking {
-        val backend = DesktopServices.create(dir)
+        val backend = DesktopServices.create(dirPath)
 
         // ① 「本地已有就别再下载」：认养出来的实例必须是已登记、内存按传入值、目录指回版本目录
-        val adopted = LocalInstance.adopt(dir, "1.20.1", name = "我的 1.20.1", memoryMb = 3072)
+        val adopted = LocalInstance.adopt(dirPath, "1.20.1", name = "我的 1.20.1", memoryMb = 3072)
         check("adopt existing version", adopted != null)
         if (adopted == null) {
             println("INSTANCE FLOW SMOKE FAILED")
@@ -70,20 +80,20 @@ fun main(args: Array<String>) {
         check("adopted memory", adopted.memoryMb == 3072, adopted.memoryMb.toString())
         check(
             "adopted directory",
-            adopted.directory == File(File(dir, "versions"), "1.20.1").absolutePath,
+            adopted.directory == dirPath.child("versions").child("1.20.1").text,
             adopted.directory,
         )
 
         // ② 写登记落盘到 <gameRoot>/platypus/instances.json
         backend.instances.save(adopted)
-        check("index file written", indexFile.isFile, indexFile.absolutePath)
+        check("index file written", LocalFiles.isFile(indexFile), indexFile.text)
 
         val listed = backend.instances.list()
         check("listed after save", listed.size == 1, listed.size.toString())
         check("listed name", listed.firstOrNull()?.name == "我的 1.20.1", listed.firstOrNull()?.name.orEmpty())
 
         // ③ 目录扫描能看见同一个版本，合并后只有一条且是「已登记」
-        val scan = InstanceScanner.scan(dir)
+        val scan = InstanceScanner.scan(dirPath)
         check("scan sees version", scan.instances.any { it.id == "1.20.1" }, scan.instances.joinToString { it.id })
         val merged = mergeInstances(listed, scan.instances, scan.libraryVersions)
         // 扫描会看见 1.20.1 与 1.19.4 两个版本；1.20.1 是同一条被合并掉，所以是 2 条不是 3 条。
@@ -95,18 +105,18 @@ fun main(args: Array<String>) {
         // ④ 改内存：与实例页「改内存」按钮同一次 save
         val target = merged.first { it.id == "1.20.1" }
         backend.instances.save(target.copy(memoryMb = Instance.clampMemoryMb(8192)))
-        val afterEdit = DesktopServices.create(dir).instances.list().firstOrNull()
+        val afterEdit = DesktopServices.create(dirPath).instances.list().firstOrNull()
         check("reopen after memory edit", afterEdit?.memoryMb == 8192, afterEdit?.memoryMb?.toString().orEmpty())
         check("reopen keeps name", afterEdit?.name == "我的 1.20.1", afterEdit?.name.orEmpty())
 
         // ⑤ 越界内存被夹住，不会写成 999999
         backend.instances.save(target.copy(memoryMb = 999999))
-        val clamped = DesktopServices.create(dir).instances.list().firstOrNull()
+        val clamped = DesktopServices.create(dirPath).instances.list().firstOrNull()
         check("clamp on save", clamped?.memoryMb == Instance.MAX_MEMORY_MB, clamped?.memoryMb?.toString().orEmpty())
         backend.instances.save(target.copy(memoryMb = 8192))
 
         // ⑥ 空 jar 的版本不许被认养（否则用户点启动才发现缺文件）
-        val broken = LocalInstance.adopt(dir, "1.19.4")
+        val broken = LocalInstance.adopt(dirPath, "1.19.4")
         check("reject empty jar", broken == null, broken?.id.orEmpty())
 
         // ⑦ 移除登记：只删登记，不删文件，扫描仍看得见
@@ -114,10 +124,10 @@ fun main(args: Array<String>) {
         check("remove drops registration", backend.instances.list().isEmpty())
         check(
             "remove keeps files",
-            File(File(File(dir, "versions"), "1.20.1"), "1.20.1.jar").isFile,
+            LocalFiles.isFile(dirPath.child("versions").child("1.20.1").child("1.20.1.jar")),
             "版本文件必须留着，否则「移除登记」就是删除版本了",
         )
-        val rescanned = InstanceScanner.scan(dir)
+        val rescanned = InstanceScanner.scan(dirPath)
         check("still scannable after remove", rescanned.instances.any { it.id == "1.20.1" })
         val mergedAfter = mergeInstances(backend.instances.list(), rescanned.instances)
         check("merged as scanned-only", mergedAfter.all { !it.registered })
@@ -126,20 +136,20 @@ fun main(args: Array<String>) {
     // ⑧ 真实目录只读验证：不写盘，只证明「本地已有就不该下载」在真版本上也成立
     val realRoot = args.getOrNull(1)?.takeIf { it.isNotBlank() }?.let(::File)
     if (realRoot != null) {
-        val probe = File(File(realRoot, "versions"), "1.20.1")
-        if (!probe.isDirectory) {
-            println("SKIP real directory has no versions/1.20.1 :: " + realRoot.absolutePath)
+        val probe = realRoot.toFsPath().child("versions").child("1.20.1")
+        if (!LocalFiles.isDirectory(probe)) {
+            println("SKIP real directory has no versions/1.20.1 :: " + realRoot.path)
         } else {
-            val real = LocalInstance.adopt(realRoot, "1.20.1", name = "真实 1.20.1", memoryMb = 4096)
-            check("adopt real 1.20.1", real != null, realRoot.absolutePath)
+            val real = LocalInstance.adopt(realRoot.toFsPath(), "1.20.1", name = "真实 1.20.1", memoryMb = 4096)
+            check("adopt real 1.20.1", real != null, realRoot.path)
             if (real != null) {
                 check("real gameVersion", real.gameVersion == "1.20.1", real.gameVersion)
-                check("real directory", real.directory == probe.absolutePath, real.directory)
+                check("real directory", real.directory == probe.text, real.directory)
                 check("real memory", real.memoryMb == 4096, real.memoryMb.toString())
                 check(
                     "real client jar exists",
-                    File(real.directory, "1.20.1.jar").isFile,
-                    File(real.directory, "1.20.1.jar").absolutePath,
+                    LocalFiles.isFile(FsPath(real.directory).child("1.20.1.jar")),
+                    FsPath(real.directory).child("1.20.1.jar").text,
                 )
             }
         }

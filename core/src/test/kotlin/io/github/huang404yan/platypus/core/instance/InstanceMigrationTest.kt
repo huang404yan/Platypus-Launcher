@@ -1,6 +1,12 @@
 package io.github.huang404yan.platypus.core.instance
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -11,29 +17,29 @@ import kotlin.test.assertTrue
 
 class InstanceMigrationTest {
 
-    private val root: File = Files.createTempDirectory("platypus-migrate-test").toFile()
-    private val versionDir: File = File(File(root, "versions"), "1.21.1")
+    private val root: FsPath = Files.createTempDirectory("platypus-migrate-test").toFile().toFsPath()
+    private val versionDir: FsPath = root.child("versions").child("1.21.1")
 
     @AfterTest
     fun tearDown() {
-        runCatching { root.deleteRecursively() }
+        runCatching { LocalFiles.deleteTree(root) }
     }
 
     private fun file(relative: String, text: String = "x") {
-        val target = File(if (relative.startsWith("versions/")) root else versionDir, relative)
-        target.parentFile?.mkdirs()
-        target.writeText(text, Charsets.UTF_8)
+        val target = (if (relative.startsWith("versions/")) root else versionDir).child(relative)
+        LocalFiles.makeDirs(target.parent ?: root)
+        LocalFiles.writeText(target, text)
     }
 
     private fun rootFile(relative: String, text: String = "x") {
-        val target = File(root, relative)
-        target.parentFile?.mkdirs()
-        target.writeText(text, Charsets.UTF_8)
+        val target = root.child(relative)
+        LocalFiles.makeDirs(target.parent ?: root)
+        LocalFiles.writeText(target, text)
     }
 
     @Test
     fun `只报告有内容的每实例目录`() {
-        File(versionDir, "saves").mkdirs() // 空目录不算
+        LocalFiles.makeDirs(versionDir.child("saves")) // 空目录不算
         file("mods/a.jar")
         file("saves/world/level.dat")
         val pending = InstanceMigration.pending(versionDir)
@@ -48,11 +54,11 @@ class InstanceMigrationTest {
         file("saves/world/level.dat", "L")
         val result = InstanceMigration.merge(versionDir)
         assertEquals(2, result.entries.size, result.entries.toString())
-        assertEquals("A", File(root, "mods/a.jar").readText(Charsets.UTF_8))
-        assertEquals("L", File(root, "saves/world/level.dat").readText(Charsets.UTF_8))
+        assertEquals("A", textOf(root.child("mods/a.jar")))
+        assertEquals("L", textOf(root.child("saves/world/level.dat")))
         // 复制不移动：原件必须还在，否则用户想开回隔离就没东西了
-        assertTrue(File(versionDir, "mods/a.jar").isFile, "原件被搬走了")
-        assertTrue(File(versionDir, "saves/world/level.dat").isFile, "原件被搬走了")
+        assertTrue(versionDir.child("mods/a.jar").let { LocalFiles.isFile(it) }, "原件被搬走了")
+        assertTrue(versionDir.child("saves/world/level.dat").let { LocalFiles.isFile(it) }, "原件被搬走了")
     }
 
     @Test
@@ -62,7 +68,7 @@ class InstanceMigrationTest {
         val result = InstanceMigration.merge(versionDir)
         assertEquals(0, result.copied, result.entries.toString())
         assertEquals(1, result.skipped, result.entries.toString())
-        assertEquals("旧的", File(root, "mods/a.jar").readText(Charsets.UTF_8), "根目录里的同名文件被覆盖了")
+        assertEquals("旧的", textOf(root.child("mods/a.jar")), "根目录里的同名文件被覆盖了")
     }
 
     @Test
@@ -71,7 +77,7 @@ class InstanceMigrationTest {
         rootFile("mods/a.jar", "旧的")
         val result = InstanceMigration.merge(versionDir, overwrite = true)
         assertEquals(1, result.copied, result.entries.toString())
-        assertEquals("新的", File(root, "mods/a.jar").readText(Charsets.UTF_8))
+        assertEquals("新的", textOf(root.child("mods/a.jar")))
     }
 
     @Test
@@ -82,12 +88,12 @@ class InstanceMigrationTest {
         val result = InstanceMigration.merge(versionDir)
         assertEquals(1, result.copied, result.entries.toString())
         assertEquals(1, result.skipped, result.entries.toString())
-        assertTrue(File(root, "mods/b.jar").isFile, "不同名的那个没复制过去")
+        assertTrue(root.child("mods/b.jar").let { LocalFiles.isFile(it) }, "不同名的那个没复制过去")
     }
 
     @Test
     fun `没有任何东西可合并时结果为空`() {
-        File(versionDir, "mods").mkdirs()
+        LocalFiles.makeDirs(versionDir.child("mods"))
         val result = InstanceMigration.merge(versionDir)
         assertFalse(result.hasWork, "空目录不该产生合并条目：" + result.entries)
         assertEquals(0, result.total)
@@ -95,10 +101,9 @@ class InstanceMigrationTest {
 
     @Test
     fun `不是 versions 下的目录时拒绝合并并说清原因`() {
-        val odd = File(root, "instances/xx")
-        odd.mkdirs()
-        File(odd, "mods").mkdirs()
-        File(odd, "mods/a.jar").writeText("A", Charsets.UTF_8)
+        val odd = root.child("instances/xx")
+        LocalFiles.makeDirs(odd.child("mods"))
+        LocalFiles.writeText(odd.child("mods/a.jar"), "A")
         val error = assertFailsWith<java.io.IOException> { InstanceMigration.merge(odd) }
         assertTrue(error.message.orEmpty().contains("versions"), error.message.orEmpty())
     }
@@ -107,7 +112,9 @@ class InstanceMigrationTest {
     fun `合并结果里的目标目录是游戏根目录`() {
         file("mods/a.jar")
         val result = InstanceMigration.merge(versionDir)
-        assertEquals(root.canonicalFile, result.toDir.canonicalFile)
-        assertEquals(versionDir.canonicalFile, result.fromDir.canonicalFile)
+        assertEquals(PathCompare.resolve(root), PathCompare.resolve(result.toDir))
+        assertEquals(PathCompare.resolve(versionDir), PathCompare.resolve(result.fromDir))
     }
 }
+
+    private fun textOf(path: FsPath): String = (LocalFiles.readText(path) as? Outcome.Ok)?.value.orEmpty()

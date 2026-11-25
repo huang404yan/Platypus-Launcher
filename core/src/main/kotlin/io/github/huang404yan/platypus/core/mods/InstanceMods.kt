@@ -10,8 +10,6 @@ import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
-import io.github.huang404yan.platypus.core.platform.fs.toFile
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -63,7 +61,7 @@ data class LegacyAdoptResult(
  * 为什么不把这些塞进 [ModScanner]：ModScanner 的职责只是「给我一个目录，我告诉你里面有什么」，
  * 它不该知道实例这个概念。谁来当那个目录，是这一层的事。
  *
- * 这一层为什么还有 `toFile()` / `toFsPath()` 的转换：[InstanceLayouts] 属 instance 包，
+ * 这一层以前还要在 `File` 与 `FsPath` 之间来回转，是因为 [InstanceLayouts] 用的还是 `File`；
  * 它的路径还是 `File`，等那一批换完这里的转换就跟着消失（docs/69 §七 P4 结束时归零）。
  */
 object InstanceMods {
@@ -76,10 +74,10 @@ object InstanceMods {
      * 版本目录里的空 mods/，用户会看到「一个模组都没有」却装不进去也删不掉。
      */
     fun modsDirOf(instance: Instance): FsPath =
-        ModScanner.modsDir(InstanceLayouts.of(instance).gameDir.toFsPath())
+        ModScanner.modsDir(InstanceLayouts.of(instance).gameDir)
 
     fun modsDirOf(instanceDir: FsPath, isolated: Boolean = true): FsPath =
-        ModScanner.modsDir(InstanceLayouts.of(instanceDir.toFile(), isolated).gameDir.toFsPath())
+        ModScanner.modsDir(InstanceLayouts.of(instanceDir, isolated).gameDir)
 
     /**
      * 隔离前所有实例共用的那个 mods/：游戏根目录下的 `mods`。
@@ -88,17 +86,17 @@ object InstanceMods {
      * 这时「共享目录」就是实例自己的目录，调用方要按 [InstanceModsSnapshot.legacyScan] 为 null 处理。
      */
     fun legacyModsDir(instance: Instance): FsPath {
-        val instanceDir = instance.directory.trim().trim('"')
-        return ModScanner.modsDir(InstanceLayouts.gameRootOf(fsPathOf(instanceDir).toFile()).toFsPath())
+        val instanceDir = LocalFiles.parsePath(instance.directory)
+        return ModScanner.modsDir(InstanceLayouts.gameRootOf(instanceDir))
     }
 
     /** 扫一个实例的 mods/，顺带看看共享 mods/ 里还剩什么。只读，不建目录。 */
     fun scan(instance: Instance): InstanceModsSnapshot {
-        val instanceDir = fsPathOf(instance.directory.trim().trim('"'))
+        val instanceDir = LocalFiles.parsePath(instance.directory)
         // 非隔离实例的 mods/ 就在游戏根目录，扫的就是那一份
         val gameDir = InstanceLayouts.of(instance).gameDir
         val modsDir = modsDirOf(instance)
-        val scan = ModScanner.scan(gameDir.toFsPath())
+        val scan = ModScanner.scan(gameDir)
         val legacyDir = legacyModsDir(instance)
         // 非标准布局下 gameRoot 退回实例目录，此时 legacyDir 与 modsDir 是同一个目录，
         // 再扫一遍只会得到同一份清单，还容易让界面提示「有 N 个旧模组要搬」而搬到自己身上。
@@ -154,5 +152,5 @@ object InstanceMods {
         return LegacyAdoptResult(targetDir = target, copied = copied, skipped = skipped, failed = failed)
     }
 
-    private fun sameDir(a: FsPath, b: FsPath): Boolean = PathCompare.sameAs(a.toFile(), b.toFile())
+    private fun sameDir(a: FsPath, b: FsPath): Boolean = PathCompare.sameAs(a, b)
 }

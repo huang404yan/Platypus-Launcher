@@ -37,6 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.instance.DeletionPlan
 import io.github.huang404yan.platypus.core.instance.DirUsage
 import io.github.huang404yan.platypus.core.instance.Instance
@@ -53,7 +56,7 @@ import io.github.huang404yan.platypus.core.instance.InstanceMigration
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.instance.formatBytes
 import io.github.huang404yan.platypus.core.packs.PackEntry
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.packs.PackFileOps
 import io.github.huang404yan.platypus.core.packs.PackKind
 import io.github.huang404yan.platypus.core.packs.PackScanResult
@@ -149,7 +152,7 @@ internal fun InstanceDetailPanel(
     // 版本隔离：关掉之后 --gameDir 指回游戏根目录，存档/模组/配置与同目录下别的版本共用。
     // 只有标准布局（versions/<id>）才给这个开关，别的目录关不关都是同一个地方。
     val canToggleIsolation = remember(instance.directory) {
-        InstanceLayouts.supportsIsolation(File(instance.directory.trim().trim('"')))
+        InstanceLayouts.supportsIsolation(LocalFiles.parsePath(instance.directory))
     }
     var isolated by remember(instance.directory, instance.isolated) { mutableStateOf(instance.isolated) }
     // 「跟随设置里的默认」开着时，上面那个数不生效，真正用的是这里读到的全局默认值。
@@ -225,12 +228,12 @@ internal fun InstanceDetailPanel(
      * 三种东西都走 core 的扫描器（和「下载」页同一套规则）：停用是改文件名不是删文件，
      * 所以扫出来的「启用 / 停用」就是文件名的真实状态，界面不用另存一份开关。
      */
-    suspend fun rescanContent(baseDir: File) {
+    suspend fun rescanContent(baseDir: FsPath) {
         packScan = withContext(Dispatchers.IO) {
-            runCatching { PackScanner.scan(PackKind.RESOURCE_PACK, baseDir.toFsPath()) }.getOrNull()
+            runCatching { PackScanner.scan(PackKind.RESOURCE_PACK, baseDir) }.getOrNull()
         }
         shaderScan = withContext(Dispatchers.IO) {
-            runCatching { PackScanner.scan(PackKind.SHADER, baseDir.toFsPath()) }.getOrNull()
+            runCatching { PackScanner.scan(PackKind.SHADER, baseDir) }.getOrNull()
         }
     }
 
@@ -259,7 +262,7 @@ internal fun InstanceDetailPanel(
         } else {
             withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceMigration.pending(File(instance.directory.trim().trim('"')))
+                    InstanceMigration.pending(LocalFiles.parsePath(instance.directory))
                 }.getOrDefault(emptyList())
             }
         }
@@ -276,7 +279,7 @@ internal fun InstanceDetailPanel(
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceMigration.merge(File(instance.directory.trim().trim('"')))
+                    InstanceMigration.merge(LocalFiles.parsePath(instance.directory))
                 }
             }
             merging = false
@@ -288,7 +291,7 @@ internal fun InstanceDetailPanel(
             // 合并完再算一次：这时列表应当空了，按钮也就该消失了。
             pendingDirs = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceMigration.pending(File(instance.directory.trim().trim('"')))
+                    InstanceMigration.pending(LocalFiles.parsePath(instance.directory))
                 }.getOrDefault(emptyList())
             }
             notice = when {
@@ -298,7 +301,7 @@ internal fun InstanceDetailPanel(
                     "可以手动把实例目录里那些文件拷过去。"
                 merged.skipped > 0 -> "合并完成：复制 " + merged.copied + " 个，跳过 " + merged.skipped +
                     " 个同名文件（游戏根目录里已经有的没覆盖）。"
-                else -> "合并完成：复制了 " + merged.copied + " 个文件到 " + merged.toDir.absolutePath + "。"
+                else -> "合并完成：复制了 " + merged.copied + " 个文件到 " + merged.toDir.text + "。"
             }
         }
     }
@@ -309,7 +312,7 @@ internal fun InstanceDetailPanel(
         notice = ""
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching { PackFileOps.setEnabled(PackScanner.dirOf(kind, baseDir.toFsPath()), entry.fileName, enabled) }
+                runCatching { PackFileOps.setEnabled(PackScanner.dirOf(kind, baseDir), entry.fileName, enabled) }
                     .exceptionOrNull()
             }
             notice = if (error == null) {
@@ -334,8 +337,8 @@ internal fun InstanceDetailPanel(
             val error = withContext(Dispatchers.IO) {
                 runCatching {
                     when (kind) {
-                        KIND_SHADER -> PackFileOps.delete(PackScanner.dirOf(PackKind.SHADER, baseDir.toFsPath()), fileName)
-                        else -> PackFileOps.delete(PackScanner.dirOf(PackKind.RESOURCE_PACK, baseDir.toFsPath()), fileName)
+                        KIND_SHADER -> PackFileOps.delete(PackScanner.dirOf(PackKind.SHADER, baseDir), fileName)
+                        else -> PackFileOps.delete(PackScanner.dirOf(PackKind.RESOURCE_PACK, baseDir), fileName)
                     }
                 }.exceptionOrNull()
             }
@@ -529,7 +532,7 @@ internal fun InstanceDetailPanel(
                     "已按允许范围（" + Instance.MIN_MEMORY_MB + "–" + Instance.MAX_MEMORY_MB + " MB）改成 " + memoryMb + " MB。"
                 // 关了隔离要明说存档挪到哪去了，否则用户回游戏发现「存档没了」
                 canToggleIsolation && updated.isolated != instance.isolated && !updated.isolated ->
-                    "已关掉版本隔离：存档、模组、配置现在读写 " + details?.gameRoot?.absolutePath + " 下那一份（和同目录其他版本共用）。"
+                    "已关掉版本隔离：存档、模组、配置现在读写 " + details?.gameRoot?.text + " 下那一份（和同目录其他版本共用）。"
                 canToggleIsolation && updated.isolated != instance.isolated ->
                     "已打开版本隔离：存档、模组、配置读写 " + updated.directory + " 下那一份。"
                 following ->
@@ -594,7 +597,7 @@ internal fun InstanceDetailPanel(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(instance.name.ifBlank { instance.id }, fontWeight = FontWeight.SemiBold)
                     Text(
-                        plan.versionDir.absolutePath,
+                        plan.versionDir.text,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -688,12 +691,12 @@ internal fun InstanceDetailPanel(
                     }
                     SETUP_PACKS -> {
                         DetailCard("资源包与光影") {
-                            DetailLine("资源包目录", File(d.gameDir, "resourcepacks").absolutePath)
+                            DetailLine("资源包目录", d.gameDir.child("resourcepacks").text)
                             DetailLine(
                                 "已装资源包",
                                 ((packScan?.packs?.size ?: 0) + (packScan?.disabled?.size ?: 0)).toString() + " 个",
                             )
-                            DetailLine("光影目录", File(d.gameDir, "shaderpacks").absolutePath)
+                            DetailLine("光影目录", d.gameDir.child("shaderpacks").text)
                             DetailLine(
                                 "已装光影",
                                 ((shaderScan?.packs?.size ?: 0) + (shaderScan?.disabled?.size ?: 0)).toString() + " 个",
@@ -704,8 +707,8 @@ internal fun InstanceDetailPanel(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = { openFolder(File(d.gameDir, "resourcepacks")) }) { Text("打开资源包目录") }
-                                OutlinedButton(onClick = { openFolder(File(d.gameDir, "shaderpacks")) }) { Text("打开光影目录") }
+                                OutlinedButton(onClick = { openFolder(d.gameDir.child("resourcepacks")) }) { Text("打开资源包目录") }
+                                OutlinedButton(onClick = { openFolder(d.gameDir.child("shaderpacks")) }) { Text("打开光影目录") }
                                 OutlinedButton(onClick = { onOpenDownload(DOWNLOAD_TAB_SHADERS) }) { Text("去下载光影") }
                             }
                             PackContentSection(
@@ -770,18 +773,18 @@ internal fun InstanceDetailPanel(
                                 saving = saving,
                                 changed = isolated != instance.isolated ||
                                     isolatedFollowsDefault != instance.isolatedFollowsDefault,
-                                gameRootPath = d.gameRoot.absolutePath,
+                                gameRootPath = d.gameRoot.text,
                                 pendingDirs = pendingDirs,
                                 merging = merging,
                                 onMerge = { mergeToRoot() },
                             )
                         }
                         DetailCard("这个实例在哪") {
-                            DetailLine("版本目录", d.versionDir.absolutePath)
-                            DetailLine("游戏根目录", d.gameRoot.absolutePath)
+                            DetailLine("版本目录", d.versionDir.text)
+                            DetailLine("游戏根目录", d.gameRoot.text)
                             DetailLine(
                                 "存档与模组在",
-                                d.gameDir.absolutePath + if (d.isolated) "" else "（与同目录其他版本共用）",
+                                d.gameDir.text + if (d.isolated) "" else "（与同目录其他版本共用）",
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedButton(onClick = { openFolder(d.versionDir) }) { Text("打开实例目录") }
@@ -792,7 +795,7 @@ internal fun InstanceDetailPanel(
                         // 但不可逆，所以摆到最后一块，和上面那些开关拉开距离。
                         DetailCard("删除这个实例") {
                             Text(
-                                "把 " + d.versionDir.absolutePath + " 整个删掉，并移除这条登记。" +
+                                "把 " + d.versionDir.text + " 整个删掉，并移除这条登记。" +
                                     "存档默认保留（搬到 platypus/saves-backup/），也可以勾成一起删。" +
                                     "删了不进回收站，下载不回来的只有存档与你自己放的模组。",
                                 style = MaterialTheme.typography.bodySmall,
@@ -817,11 +820,11 @@ internal fun InstanceDetailPanel(
                     }
                     else -> {
                         DetailCard("这个实例在哪") {
-                            DetailLine("版本目录", d.versionDir.absolutePath)
-                            DetailLine("游戏根目录", d.gameRoot.absolutePath)
+                            DetailLine("版本目录", d.versionDir.text)
+                            DetailLine("游戏根目录", d.gameRoot.text)
                             DetailLine(
                                 "存档与模组在",
-                                d.gameDir.absolutePath + if (d.isolated) "" else "（与同目录其他版本共用）",
+                                d.gameDir.text + if (d.isolated) "" else "（与同目录其他版本共用）",
                             )
                             DetailLine("共享目录", "libraries/ 与 assets/ 由所有实例共用（放不下第二份）。")
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -893,7 +896,7 @@ internal fun InstanceDetailPanel(
                                     report.problems.take(5).forEach { file ->
                                         DetailLine(
                                             if (file.state == IntegrityState.MISSING) "缺" else "坏",
-                                            file.target.absolutePath,
+                                            file.target.text,
                                         )
                                     }
                                     if (report.problems.size > 5) {
@@ -1281,10 +1284,10 @@ private fun DirLine(usage: DirUsage) {
 }
 
 /** 打开目录：失败不抛，返回 false 让调用方自己决定要不要提示。 */
-private fun openFolder(dir: File): Boolean = runCatching {
-    if (!dir.exists()) return false
+private fun openFolder(dir: FsPath): Boolean = runCatching {
+    if (!LocalFiles.isDirectory(dir)) return false
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-        Desktop.getDesktop().open(dir)
+        Desktop.getDesktop().open(File(dir.text))
         true
     } else {
         false

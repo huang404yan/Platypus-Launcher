@@ -1,8 +1,12 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -13,16 +17,18 @@ import kotlin.test.assertTrue
  */
 class GameRootsTest {
 
-    private val storage = File("/storage/emulated/0")
-    private val home = File(storage, "Platypus")
-    private val ours = File(home, "game")
-    private val legacy = File(storage, ".minecraft")
+    private val storage = File("/storage/emulated/0").toFsPath()
+    private val home = storage.child("Platypus")
+    private val ours = home.child("game")
+    private val legacy = storage.child(".minecraft")
 
     @Test
     fun `什么都没装过时用启动器自己的顶层目录`() {
         val picked = GameRoots.androidGameDir(storage) { false }
         assertEquals(ours, picked)
-        assertEquals("/storage/emulated/0/Platypus/game", picked.path.replace('\\', '/'))
+        // 路径是绝对化的：在 Windows 上跑这套测试会多出一个盘符（`D:/storage/...`），
+        // 判的是尾巴，不是「这个路径在真机上长什么样」。
+        assertTrue(picked.text.replace('\\', '/').endsWith("/storage/emulated/0/Platypus/game"))
     }
 
     @Test
@@ -33,7 +39,7 @@ class GameRootsTest {
 
     @Test
     fun `多个老目录都在时按离得近的顺序取第一个`() {
-        val pojav = File(storage, "games/PojavLauncher/.minecraft")
+        val pojav = storage.child("games/PojavLauncher/.minecraft")
         val picked = GameRoots.androidGameDir(storage) { it == legacy || it == pojav }
         assertEquals(legacy, picked)
     }
@@ -44,19 +50,20 @@ class GameRootsTest {
         assertEquals(GameRoots.AndroidSource.LEGACY_DOT_MINECRAFT, GameRoots.androidSourceOf(storage, legacy))
         assertEquals(
             GameRoots.AndroidSource.POJAV,
-            GameRoots.androidSourceOf(storage, File(storage, "games/PojavLauncher/.minecraft")),
+            GameRoots.androidSourceOf(storage, storage.child("games/PojavLauncher/.minecraft")),
         )
     }
 
     @Test
     fun `别的路径一律报自定义，不猜是谁建的`() {
-        val custom = File(storage, "下载/我的世界")
+        val custom = storage.child("下载/我的世界")
         assertEquals(GameRoots.AndroidSource.CUSTOM, GameRoots.androidSourceOf(storage, custom))
     }
 
     @Test
     fun `尾部有无斜杠都认成同一个目录`() {
-        assertTrue(GameRoots.isOurAndroidDir(storage, File(ours.path + "/")))
-        assertTrue(GameRoots.isOurAndroidDir(storage, File(ours.path + "/./")))
+        assertTrue(GameRoots.isOurAndroidDir(storage, FsPath(ours.text + "/")))
+        assertTrue(GameRoots.isOurAndroidDir(storage, FsPath(ours.text + "//")))
+        assertFalse(GameRoots.isOurAndroidDir(storage, FsPath(ours.text + "/other")))
     }
 }

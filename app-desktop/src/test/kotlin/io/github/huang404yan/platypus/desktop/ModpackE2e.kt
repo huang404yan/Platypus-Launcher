@@ -1,6 +1,14 @@
 package io.github.huang404yan.platypus.desktop
 
 import io.github.huang404yan.platypus.core.auth.OfflineProfile
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.install.ModpackImportException
+import io.github.huang404yan.platypus.core.install.ModpackImporter
+import io.github.huang404yan.platypus.core.install.ModpackStep
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
@@ -9,23 +17,22 @@ import io.github.huang404yan.platypus.core.launch.LaunchDiagnosis
 import io.github.huang404yan.platypus.core.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.launch.LaunchRequest
 import io.github.huang404yan.platypus.core.modpack.ModpackKind
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.desktop.runtime.DesktopGameRuntime
 import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
-import io.github.huang404yan.platypus.core.install.ModpackImportException
-import io.github.huang404yan.platypus.core.install.ModpackImporter
-import io.github.huang404yan.platypus.core.install.ModpackStep
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.system.exitProcess
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.system.exitProcess
 
 /**
  * 整合包导入的无头验收：现场造一个真 .mrpack → 导入 → 启动进主菜单。
@@ -60,7 +67,7 @@ fun main(args: Array<String>) {
         report.appendText(text + System.lineSeparator())
     }
 
-    say("gameDir=" + gameDir.absolutePath)
+    say("gameDir=" + gameDir.path)
     say("packDir=" + packDir.absolutePath)
     gameDir.mkdirs()
     packDir.mkdirs()
@@ -161,9 +168,9 @@ fun main(args: Array<String>) {
 
     // ── 3. 导入 ─────────────────────────────────────────────────────────────
     // 与 FabricE2e 同理：关掉全局扫描，才能验到「自动补 Java」这条分支真的会跑。
-    val javaService = DesktopJavaRuntimeService(gameRoot = gameDir, scanGlobalLaunchers = false)
+    val javaService = DesktopJavaRuntimeService(gameRoot = gameDir.toFsPath(), scanGlobalLaunchers = false)
     val repository: InstanceRepository =
-        JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(gameDir))
+        JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(gameDir.toFsPath()))
     val startedAt = System.currentTimeMillis()
     var lastStep: ModpackStep? = null
 
@@ -199,7 +206,7 @@ fun main(args: Array<String>) {
         " gameVersion=" + outcome.instance.gameVersion +
         " loader=" + outcome.instance.loader + " loaderVersion=" + outcome.instance.loaderVersion +
         " memoryMb=" + outcome.instance.memoryMb)
-    say("  instanceDir=" + outcome.instanceDir.absolutePath)
+    say("  instanceDir=" + outcome.instanceDir.text)
     say("  downloadedFiles=" + outcome.downloadedFiles + " bytes=" + outcome.downloadedBytes +
         " overrideFiles=" + outcome.overrideFiles)
     say("  java=" + outcome.install.java.path + " major=" + outcome.install.java.majorVersion +
@@ -213,29 +220,29 @@ fun main(args: Array<String>) {
         if (!ok) productOk = false
     }
 
-    val modFile = File(outcome.instanceDir, "mods/appleskin-fabric-mc1.20.1-2.5.2.jar")
-    check("模组文件已落地", modFile.isFile, modFile.absolutePath)
-    if (modFile.isFile) {
-        check("模组体积对得上", modFile.length() == modSize, modFile.length().toString())
+    val modFile = outcome.instanceDir.child("mods/appleskin-fabric-mc1.20.1-2.5.2.jar")
+    check("模组文件已落地", LocalFiles.isFile(modFile), modFile.text)
+    if (LocalFiles.isFile(modFile)) {
+        check("模组体积对得上", LocalFiles.sizeOrZero(modFile) == modSize, LocalFiles.sizeOrZero(modFile).toString())
         check("模组 sha1 对得上", sha1Of(modFile) == modSha1, sha1Of(modFile))
     }
     // 第二个文件：验多文件包能一次下齐，且每个文件各自按自己的 sha1 校验。
-    val apiFile = File(outcome.instanceDir, "mods/" + apiName)
-    check("依赖模组已落地", apiFile.isFile, apiFile.absolutePath)
-    if (apiFile.isFile) {
-        check("依赖模组体积对得上", apiFile.length() == apiSize, apiFile.length().toString())
+    val apiFile = outcome.instanceDir.child("mods/" + apiName)
+    check("依赖模组已落地", LocalFiles.isFile(apiFile), apiFile.text)
+    if (LocalFiles.isFile(apiFile)) {
+        check("依赖模组体积对得上", LocalFiles.sizeOrZero(apiFile) == apiSize, LocalFiles.sizeOrZero(apiFile).toString())
         check("依赖模组 sha1 对得上", sha1Of(apiFile) == apiSha1, sha1Of(apiFile))
     }
     check("包内文件数对得上", outcome.downloadedFiles == 2, outcome.downloadedFiles.toString())
-    val clientLayer = File(outcome.instanceDir, "config/platypus-test.cfg")
-    check("overrides 已解出", clientLayer.isFile, clientLayer.absolutePath)
-    if (clientLayer.isFile) {
-        val body = clientLayer.readText()
+    val clientLayer = outcome.instanceDir.child("config/platypus-test.cfg")
+    check("overrides 已解出", LocalFiles.isFile(clientLayer), clientLayer.text)
+    if (LocalFiles.isFile(clientLayer)) {
+        val body = (LocalFiles.readText(clientLayer) as? Outcome.Ok)?.value.orEmpty()
         check("client-overrides 覆盖了 overrides", body.contains("client-layer-wins"), body.trim())
     }
     check(
         "server-overrides 不该装进客户端",
-        !File(outcome.instanceDir, "config/should-not-exist.cfg").exists(),
+        !LocalFiles.isFile(outcome.instanceDir.child("config/should-not-exist.cfg")),
     )
 
     val registered: List<Instance> = runBlocking { repository.list() }
@@ -303,19 +310,22 @@ fun main(args: Array<String>) {
     say("RESULT menuReached=" + (menuAt != 0L) + " launchMs=" + launchMs + " exitCode=" + exitCode)
     say("TOTAL ms=" + (System.currentTimeMillis() - startedAt))
     say("report=" + report.absolutePath)
-    say("gameLog=" + gameLog.absolutePath)
+    say("gameLog=" + gameLog.path)
 
     if (menuAt == 0L) {
         say("--- game log tail (60) ---")
-        gameLog.takeIf { it.isFile }?.readLines()?.takeLast(60)?.forEach { say("  | " + it) }
+        gameLog.takeIf { LocalFiles.isFile(it.toFsPath()) }
+            ?.let { (LocalFiles.readText(it.toFsPath()) as? Outcome.Ok)?.value }
+            ?.lines()
+            ?.takeLast(60)?.forEach { say("  | " + it) }
         exitProcess(5)
     }
     exitProcess(0)
 }
 
-private fun sha1Of(file: File): String {
+private fun sha1Of(file: FsPath): String {
     val digest = MessageDigest.getInstance("SHA-1")
-    file.inputStream().buffered().use { input ->
+    file.toFile().inputStream().buffered().use { input ->
         val buffer = ByteArray(64 * 1024)
         while (true) {
             val read = input.read(buffer)

@@ -1,16 +1,21 @@
 package io.github.huang404yan.platypus.core.instance
 
-import java.io.File
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
-import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 class InstanceRepositoryTest {
 
-    private fun tempDir(): File = Files.createTempDirectory("platypus-repo-test").toFile()
+    private fun tempDir(): FsPath = Files.createTempDirectory("platypus-repo-test").toFile().toFsPath()
 
     private fun instance(
         id: String = "1.20.1",
@@ -36,7 +41,7 @@ class InstanceRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
-            repo.save(instance(directory = File(root, "versions/1.20.1").path, memoryMb = 4096))
+            repo.save(instance(directory = root.child("versions/1.20.1").text, memoryMb = 4096))
 
             val all = repo.list()
             assertEquals(1, all.size)
@@ -49,7 +54,7 @@ class InstanceRepositoryTest {
             assertEquals("1.20.1", found?.id)
             assertNull(repo.find("1.21.4"))
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -58,7 +63,7 @@ class InstanceRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
-            val dir = File(root, "versions/1.20.1").path
+            val dir = root.child("versions/1.20.1").text
             repo.save(instance(directory = dir, memoryMb = 2048))
             repo.save(instance(name = "我的世界", directory = dir, memoryMb = 8192))
 
@@ -67,7 +72,7 @@ class InstanceRepositoryTest {
             assertEquals(8192, all.first().memoryMb)
             assertEquals("我的世界", all.first().name)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -76,13 +81,13 @@ class InstanceRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
-            repo.save(instance(id = "low", directory = File(root, "versions/low").path, memoryMb = 64))
-            repo.save(instance(id = "high", directory = File(root, "versions/high").path, memoryMb = 1_000_000))
+            repo.save(instance(id = "low", directory = root.child("versions/low").text, memoryMb = 64))
+            repo.save(instance(id = "high", directory = root.child("versions/high").text, memoryMb = 1_000_000))
 
             assertEquals(Instance.MIN_MEMORY_MB, repo.find("low")?.memoryMb)
             assertEquals(Instance.MAX_MEMORY_MB, repo.find("high")?.memoryMb)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -91,15 +96,15 @@ class InstanceRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
-            repo.save(instance(id = "a", directory = File(root, "versions/a").path))
-            repo.save(instance(id = "b", directory = File(root, "versions/b").path))
+            repo.save(instance(id = "a", directory = root.child("versions/a").text))
+            repo.save(instance(id = "b", directory = root.child("versions/b").text))
             repo.remove("a")
             assertEquals(listOf("b"), repo.list().map { it.id })
             // 删不存在的 id 不抛也不改文件
             repo.remove("nope")
             assertEquals(listOf("b"), repo.list().map { it.id })
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -108,25 +113,25 @@ class InstanceRepositoryTest {
         val root = tempDir()
         try {
             val file = JsonInstanceRepository.defaultIndexFile(root)
-            file.parentFile.mkdirs()
-            file.writeText("{ this is not json", Charsets.UTF_8)
+            LocalFiles.makeDirs(file.parent ?: root)
+            LocalFiles.writeText(file, "{ this is not json")
             val repo = JsonInstanceRepository(file)
             assertTrue(repo.list().isEmpty())
             // 坏文件不影响后续写入：save 之后能正常读回
-            repo.save(instance(directory = File(root, "versions/1.20.1").path))
+            repo.save(instance(directory = root.child("versions/1.20.1").text))
             assertEquals(1, repo.list().size)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
     @Test
     fun mergesRegisteredAndScannedWithoutDuplicates() {
-        val dir = File("C:/mc/versions/1.20.1").path
+        val dir = "C:/mc/versions/1.20.1"
         val registered = listOf(instance(id = "1.20.1", name = "托管", directory = dir, memoryMb = 8192))
         val scanned = listOf(
             instance(id = "1.20.1", name = "1.20.1", directory = dir),
-            instance(id = "1.16.5", name = "1.16.5", directory = File("C:/mc/versions/1.16.5").path),
+            instance(id = "1.16.5", name = "1.16.5", directory = "C:/mc/versions/1.16.5"),
         )
 
         val merged = mergeInstances(registered, scanned)
@@ -146,8 +151,8 @@ class InstanceRepositoryTest {
     fun foldsRegisteredVanillaThatLoadersInherit() {
         // 先单独下过 1.20.1 并登记，后来又补装 fabric，于是两条都被登记过。
         // 磁盘上 1.20.1 必须留着（fabric 那份 inheritsFrom 指着它），但列表里只该有 fabric。
-        val vanillaDir = File("C:/mc/versions/1.20.1").path
-        val fabricDir = File("C:/mc/versions/1.20.1-fabric-0.16.9").path
+        val vanillaDir = "C:/mc/versions/1.20.1"
+        val fabricDir = "C:/mc/versions/1.20.1-fabric-0.16.9"
         val registered = listOf(
             instance(id = "1.20.1", name = "1.20.1", directory = vanillaDir),
             instance(id = "1.20.1-fabric-0.16.9", name = "fabric", directory = fabricDir, loader = LoaderKind.FABRIC),
@@ -162,7 +167,7 @@ class InstanceRepositoryTest {
     @Test
     fun keepsRegisteredVanillaWhenNothingInheritsIt() {
         // 没传 libraryVersions 时行为与从前一致：登记的原版照常列出。
-        val dir = File("C:/mc/versions/1.20.1").path
+        val dir = "C:/mc/versions/1.20.1"
         val registered = listOf(instance(id = "1.20.1", name = "1.20.1", directory = dir))
         val merged = mergeInstances(registered, emptyList(), emptyList())
         assertEquals(1, merged.size)
@@ -174,9 +179,9 @@ class InstanceRepositoryTest {
         // 登记的几条里，最近玩过的排在前面；从没启动过（0）的一律排在有记录之后，
         // 不能因为 0 比时间戳小就当成「很久以前」翻到最后 —— 那就成了按名字排。
         val registered = listOf(
-            instance(id = "old", name = "Old", directory = File("C:/mc/versions/old").path, lastPlayedAt = 1_000L),
-            instance(id = "never", name = "Never", directory = File("C:/mc/versions/never").path),
-            instance(id = "recent", name = "Recent", directory = File("C:/mc/versions/recent").path, lastPlayedAt = 9_000L),
+            instance(id = "old", name = "Old", directory = "C:/mc/versions/old", lastPlayedAt = 1_000L),
+            instance(id = "never", name = "Never", directory = "C:/mc/versions/never"),
+            instance(id = "recent", name = "Recent", directory = "C:/mc/versions/recent", lastPlayedAt = 9_000L),
         )
         val merged = mergeInstances(registered, emptyList())
         assertEquals(listOf("recent", "old", "never"), merged.map { it.id })
@@ -187,13 +192,13 @@ class InstanceRepositoryTest {
         // 「登记的在前」是旧行为，不能被 lastPlayedAt 顶掉：别的启动器装的版本
         // 就算刚玩过，也不该插到用户自己建的实例中间。
         val registered = listOf(
-            instance(id = "mine", name = "Mine", directory = File("C:/mc/versions/mine").path),
+            instance(id = "mine", name = "Mine", directory = "C:/mc/versions/mine"),
         )
         val scanned = listOf(
             instance(
                 id = "theirs",
                 name = "Theirs",
-                directory = File("C:/mc/versions/theirs").path,
+                directory = "C:/mc/versions/theirs",
                 lastPlayedAt = 9_000_000L,
             ),
         )
@@ -207,17 +212,17 @@ class InstanceRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
-            repo.save(instance(directory = File(root, "versions/1.20.1").path, lastPlayedAt = 12_345L))
+            repo.save(instance(directory = root.child("versions/1.20.1").text, lastPlayedAt = 12_345L))
             assertEquals(12_345L, repo.find("1.20.1")?.lastPlayedAt)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
     @Test
     fun doesNotFoldRegisteredLoaderVersion() {
         // 被折叠的只能是纯原版那条：加载器版本即便 id 撞进 libraryVersions 也不能挡。
-        val dir = File("C:/mc/versions/1.20.1-forge-47.4.0").path
+        val dir = "C:/mc/versions/1.20.1-forge-47.4.0"
         val registered = listOf(
             instance(id = "1.20.1-forge-47.4.0", name = "forge", directory = dir, loader = LoaderKind.FORGE),
         )
@@ -230,12 +235,12 @@ class InstanceRepositoryTest {
         // 置顶压过「登记的在前」和「最近玩过的在前」两条：用户手动钉上去就是
         // 「不管别的规则，这条我要一直看得到」。
         val registered = listOf(
-            instance(id = "recent", name = "Recent", directory = File("C:/mc/versions/recent").path, lastPlayedAt = 9_000L),
-            instance(id = "pinned", name = "Zz", directory = File("C:/mc/versions/pinned").path, pinned = true),
-            instance(id = "old", name = "Old", directory = File("C:/mc/versions/old").path, lastPlayedAt = 1_000L),
+            instance(id = "recent", name = "Recent", directory = "C:/mc/versions/recent", lastPlayedAt = 9_000L),
+            instance(id = "pinned", name = "Zz", directory = "C:/mc/versions/pinned", pinned = true),
+            instance(id = "old", name = "Old", directory = "C:/mc/versions/old", lastPlayedAt = 1_000L),
         )
         val scanned = listOf(
-            instance(id = "ext", name = "Ext", directory = File("C:/mc/versions/ext").path, pinned = true),
+            instance(id = "ext", name = "Ext", directory = "C:/mc/versions/ext", pinned = true),
         )
         val merged = mergeInstances(registered, scanned)
         // 两条置顶都在最前，组内仍按「登记的在前」分开；其余照旧按上次玩倒序。
@@ -248,10 +253,10 @@ class InstanceRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
-            repo.save(instance(directory = File(root, "versions/1.20.1").path, pinned = true))
+            repo.save(instance(directory = root.child("versions/1.20.1").text, pinned = true))
             assertTrue(repo.find("1.20.1")!!.pinned)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 }

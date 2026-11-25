@@ -1,7 +1,8 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.launch.VersionResolver
-import java.io.File
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 把「目录里已经有的一个版本」直接认养成实例，不联网、不下载。
@@ -25,7 +26,7 @@ object LocalInstance {
      * @return 本地版本可用时返回可直接 save 的实例，否则 null
      */
     fun adopt(
-        gameRoot: File,
+        gameRoot: FsPath,
         versionId: String,
         name: String? = null,
         memoryMb: Int = Instance.DEFAULT_MEMORY_MB,
@@ -37,7 +38,7 @@ object LocalInstance {
         val resolved = runCatching { VersionResolver.load(gameRoot, id) }.getOrNull() ?: return null
         // 跨模块的 public val 不能智能转换，先取到本地变量再判空。
         val clientJar = resolved.clientJar
-        if (clientJar == null || !clientJar.isFile || clientJar.length() <= 0L) return null
+        if (clientJar == null || !LocalFiles.isFile(clientJar) || LocalFiles.sizeOrZero(clientJar) <= 0L) return null
 
         val realId = resolved.id.ifBlank { id }
         val (loader, loaderVersion) = InstanceScanner.detectLoader(realId)
@@ -51,7 +52,7 @@ object LocalInstance {
             gameVersion = gameVersion,
             loader = loader,
             loaderVersion = loaderVersion,
-            directory = VersionResolver.versionDir(gameRoot, realId).absolutePath,
+            directory = VersionResolver.versionDir(gameRoot, realId).text,
             javaPath = javaPath?.takeIf { it.isNotBlank() },
             memoryMb = Instance.clampMemoryMb(memoryMb),
             registered = true,

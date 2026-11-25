@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.core.instance
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 便携模式：启动器自己的数据放启动器目录里，不往系统用户目录写。
@@ -26,7 +29,7 @@ object PortableMode {
     const val DATA_DIR_NAME: String = "data"
 
     /** 标记文件将来会在哪（界面上显示路径用，不保证已经存在）。 */
-    fun markerIn(launcherDir: File): File = File(launcherDir, MARKER_FILE)
+    fun markerIn(launcherDir: FsPath): FsPath = launcherDir.child(MARKER_FILE)
 
     /**
      * 环境变量的值算不算「打开」。
@@ -46,14 +49,14 @@ object PortableMode {
      *   宁可退回常规位置，也不能把「便携模式」四个字写在界面上却没地方存。
      * @param env 默认读真实环境变量，单测显式传。
      */
-    fun isEnabled(launcherDir: File?, env: String? = System.getenv(ENV_NAME)): Boolean {
+    fun isEnabled(launcherDir: FsPath?, env: String? = System.getenv(ENV_NAME)): Boolean {
         val base = launcherDir ?: return false
         if (isTruthy(env)) return true
-        return runCatching { markerIn(base).isFile }.getOrDefault(false)
+        return LocalFiles.isFile(markerIn(base))
     }
 
     /** 便携模式的数据目录（不判断是否启用）：<启动器目录>/data。 */
-    fun dataDirIn(launcherDir: File): File = File(launcherDir, DATA_DIR_NAME)
+    fun dataDirIn(launcherDir: FsPath): FsPath = launcherDir.child(DATA_DIR_NAME)
 
     /**
      * 要用的数据目录；不是便携模式、或者目录建不出来时返回 null。
@@ -62,11 +65,13 @@ object PortableMode {
      * 设置存不下去，用户会看到「明明保存了，下次打开又回默认值」。返回 null 让调用方
      * 退回常规位置，至少能用。
      */
-    fun dataDir(launcherDir: File?, env: String? = System.getenv(ENV_NAME)): File? {
+    fun dataDir(launcherDir: FsPath?, env: String? = System.getenv(ENV_NAME)): FsPath? {
         if (!isEnabled(launcherDir, env)) return null
         val base = launcherDir ?: return null
         val dir = dataDirIn(base)
-        val usable = runCatching { dir.isDirectory || dir.mkdirs() }.getOrDefault(false)
-        return if (usable) dir else null
+        return when (LocalFiles.makeDirs(dir)) {
+            is Outcome.Ok -> dir
+            else -> null
+        }
     }
 }

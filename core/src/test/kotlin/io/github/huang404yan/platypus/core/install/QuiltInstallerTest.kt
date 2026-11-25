@@ -5,8 +5,10 @@ import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -23,15 +25,15 @@ import kotlin.test.assertTrue
  */
 class QuiltInstallerTest {
 
-    private fun tempDir(): File = Files.createTempDirectory("platypus-quilt-test").toFile()
+    private fun tempDir(): FsPath = Files.createTempDirectory("platypus-quilt-test").toFile().toFsPath()
 
     /** 造一个已装的版本目录；三个参数决定它像不像 Quilt。 */
-    private fun versionDir(root: File, id: String, inheritsFrom: String, mainClass: String): File {
-        val dir = File(File(root, "versions"), id)
-        dir.mkdirs()
+    private fun versionDir(root: FsPath, id: String, inheritsFrom: String, mainClass: String): FsPath {
+        val dir = root.child("versions").child(id)
+        LocalFiles.makeDirs(dir)
         val json = "{\"id\":\"" + id + "\",\"inheritsFrom\":\"" + inheritsFrom +
             "\",\"mainClass\":\"" + mainClass + "\",\"libraries\":[]}"
-        File(dir, id + ".json").writeText(json, Charsets.UTF_8)
+        LocalFiles.writeText(dir.child(id + ".json"), json)
         return dir
     }
 
@@ -40,12 +42,12 @@ class QuiltInstallerTest {
         val root = tempDir()
         try {
             versionDir(root, "1.20.1-quilt-0.24.0", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
-            val found = QuiltInstaller.installedLoaders(root.toFsPath(), "1.20.1")
+            val found = QuiltInstaller.installedLoaders(root, "1.20.1")
             assertEquals(1, found.size)
             assertEquals("1.20.1-quilt-0.24.0", found.single().versionId)
             // 关键：id 里没有 quilt-loader 前缀，也照样要反解出 loader 版本
             assertEquals("0.24.0", found.single().loaderVersion)
-        } finally { root.deleteRecursively() }
+        } finally { LocalFiles.deleteTree(root) }
     }
 
     @Test
@@ -53,9 +55,9 @@ class QuiltInstallerTest {
         val root = tempDir()
         try {
             versionDir(root, "quilt-loader-0.24.0-1.20.1", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
-            val found = QuiltInstaller.installedLoaders(root.toFsPath(), "1.20.1")
+            val found = QuiltInstaller.installedLoaders(root, "1.20.1")
             assertEquals("0.24.0", found.single().loaderVersion)
-        } finally { root.deleteRecursively() }
+        } finally { LocalFiles.deleteTree(root) }
     }
 
     @Test
@@ -67,9 +69,9 @@ class QuiltInstallerTest {
             versionDir(root, "1.21.4-quilt-0.27.0", "1.21.4", "org.quiltmc.loader.impl.launch.knot.KnotClient")
             // 父版本对上但主类不是 Quilt
             versionDir(root, "1.20.1-fabric-0.16.0", "1.20.1", "net.fabricmc.loader.impl.launch.knot.KnotClient")
-            val found = QuiltInstaller.installedLoaders(root.toFsPath(), "1.20.1")
+            val found = QuiltInstaller.installedLoaders(root, "1.20.1")
             assertEquals(listOf("1.20.1-quilt-0.24.0"), found.map { it.versionId })
-        } finally { root.deleteRecursively() }
+        } finally { LocalFiles.deleteTree(root) }
     }
 
     @Test
@@ -79,9 +81,9 @@ class QuiltInstallerTest {
             versionDir(root, "1.20.1-quilt-0.30.2", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
             versionDir(root, "1.20.1-quilt-0.24.0", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
             versionDir(root, "1.20.1-quilt-0.27.0", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
-            val found = QuiltInstaller.installedLoaders(root.toFsPath(), "1.20.1")
+            val found = QuiltInstaller.installedLoaders(root, "1.20.1")
             assertEquals(listOf("0.24.0", "0.27.0", "0.30.2"), found.map { it.loaderVersion })
-        } finally { root.deleteRecursively() }
+        } finally { LocalFiles.deleteTree(root) }
     }
 
     @Test
@@ -89,20 +91,20 @@ class QuiltInstallerTest {
         val root = tempDir()
         try {
             val dir = versionDir(root, "1.20.1-quilt-0.31.0", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
-            assertEquals(1, QuiltInstaller.installedLoaders(root.toFsPath(), "1.20.1").size)
-            InstallMark.mark(dir.toFsPath())
-            assertTrue(QuiltInstaller.installedLoaders(root.toFsPath(), "1.20.1").isEmpty())
-            InstallMark.clear(dir.toFsPath())
-            assertEquals(1, QuiltInstaller.installedLoaders(root.toFsPath(), "1.20.1").size)
-        } finally { root.deleteRecursively() }
+            assertEquals(1, QuiltInstaller.installedLoaders(root, "1.20.1").size)
+            InstallMark.mark(dir)
+            assertTrue(QuiltInstaller.installedLoaders(root, "1.20.1").isEmpty())
+            InstallMark.clear(dir)
+            assertEquals(1, QuiltInstaller.installedLoaders(root, "1.20.1").size)
+        } finally { LocalFiles.deleteTree(root) }
     }
     @Test
     fun `没有 versions 目录时返回空表而不是抛异常`() {
         val root = tempDir()
         try {
-            assertTrue(QuiltInstaller.installedLoaders(root.toFsPath(), "1.20.1").isEmpty())
-            assertTrue(QuiltInstaller.installedLoaders(File(root, "nope").toFsPath(), "1.20.1").isEmpty())
-        } finally { root.deleteRecursively() }
+            assertTrue(QuiltInstaller.installedLoaders(root, "1.20.1").isEmpty())
+            assertTrue(QuiltInstaller.installedLoaders(root.child("nope"), "1.20.1").isEmpty())
+        } finally { LocalFiles.deleteTree(root) }
     }
 
     @Test
@@ -112,7 +114,7 @@ class QuiltInstallerTest {
             val repo: InstanceRepository = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
             val instance = QuiltInstaller.register(
                 instances = repo,
-                gameRoot = root.toFsPath(),
+                gameRoot = root,
                 versionId = "1.20.1-quilt-0.24.0",
                 loaderVersion = "0.24.0",
                 gameVersion = "1.20.1",
@@ -123,10 +125,10 @@ class QuiltInstallerTest {
             assertEquals("0.24.0", instance.loaderVersion)
             assertEquals("1.20.1", instance.gameVersion)
             assertEquals("Quilt 0.24.0 / 1.20.1", instance.name)
-            assertEquals(File(root, "versions/1.20.1-quilt-0.24.0").absolutePath.replace('\\', '/'), instance.directory)
+            assertEquals(root.child("versions/1.20.1-quilt-0.24.0").text, instance.directory)
             assertTrue(instance.registered)
             assertEquals(1, repo.list().size)
-        } finally { root.deleteRecursively() }
+        } finally { LocalFiles.deleteTree(root) }
     }
 
     @Test
@@ -136,7 +138,7 @@ class QuiltInstallerTest {
             val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
             val instance = QuiltInstaller.register(
                 instances = repo,
-                gameRoot = root.toFsPath(),
+                gameRoot = root,
                 versionId = "1.20.1-quilt-0.24.0",
                 loaderVersion = "0.24.0",
                 gameVersion = "1.20.1",
@@ -147,7 +149,7 @@ class QuiltInstallerTest {
             assertEquals("我的 Quilt 存档", instance.name)
             assertEquals("C:/java/bin/java.exe", instance.javaPath)
             assertEquals(4096, instance.memoryMb)
-        } finally { root.deleteRecursively() }
+        } finally { LocalFiles.deleteTree(root) }
     }
 
     @Test
@@ -157,7 +159,7 @@ class QuiltInstallerTest {
             val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
             val instance = QuiltInstaller.register(
                 instances = repo,
-                gameRoot = root.toFsPath(),
+                gameRoot = root,
                 versionId = "1.20.1-quilt-0.24.0",
                 loaderVersion = "0.24.0",
                 gameVersion = "1.20.1",
@@ -165,7 +167,7 @@ class QuiltInstallerTest {
                 memoryMb = 1,
             )
             assertEquals(Instance.clampMemoryMb(1), instance.memoryMb)
-        } finally { root.deleteRecursively() }
+        } finally { LocalFiles.deleteTree(root) }
     }
 
     @Test

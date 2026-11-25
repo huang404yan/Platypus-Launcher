@@ -1,5 +1,10 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -9,11 +14,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class InstanceDetailsTest {
-    private fun tempRoot(): File = Files.createTempDirectory("platypus-details-test").toFile()
+    private fun tempRoot(): FsPath = Files.createTempDirectory("platypus-details-test").toFile().toFsPath()
 
-    private fun makeInstance(root: File, id: String): Instance {
-        val versionDir = File(File(root, "versions"), id)
-        versionDir.mkdirs()
+    private fun makeInstance(root: FsPath, id: String): Instance {
+        val versionDir = root.child("versions").child(id)
+        LocalFiles.makeDirs(versionDir)
         val json = """
             {
               "id": "$id",
@@ -27,13 +32,13 @@ class InstanceDetailsTest {
               ]
             }
         """.trimIndent()
-        File(versionDir, "$id.json").writeText(json)
-        File(versionDir, "$id.jar").writeBytes(ByteArray(1024) { 1 })
+        LocalFiles.writeText(versionDir.child("$id.json"), json)
+        LocalFiles.writeBytes(versionDir.child("$id.jar"), ByteArray(1024) { 1 })
         return Instance(
             id = id,
             name = id,
             gameVersion = id,
-            directory = versionDir.absolutePath,
+            directory = versionDir.text,
         )
     }
 
@@ -52,7 +57,7 @@ class InstanceDetailsTest {
             assertEquals(1024L, details.clientJarBytes)
             assertTrue(details.warnings.isEmpty(), details.warnings.toString())
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -62,11 +67,11 @@ class InstanceDetailsTest {
         try {
             val instance = makeInstance(root, "1.20.1")
             val details = InstanceDetailsLoader.load(instance)
-            assertEquals(File(File(root, "versions"), "1.20.1").absoluteFile, details.layout.gameDir)
-            assertEquals(root.absoluteFile, details.gameRoot)
-            assertEquals(File(root, "libraries"), details.layout.librariesDir)
+            assertEquals(root.child("versions").child("1.20.1").text, details.layout.gameDir.text)
+            assertEquals(root.text, details.gameRoot.text)
+            assertEquals(root.child("libraries").text, details.layout.librariesDir.text)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -75,12 +80,12 @@ class InstanceDetailsTest {
         val root = tempRoot()
         try {
             val instance = makeInstance(root, "1.20.1")
-            val versionDir = File(instance.directory)
-            File(versionDir, "mods").apply { mkdirs() }
-            File(versionDir, "mods/sodium.jar").writeBytes(ByteArray(500))
-            File(versionDir, "mods/jei.jar").writeBytes(ByteArray(300))
-            File(versionDir, "saves/World").apply { mkdirs() }
-            File(versionDir, "saves/World/level.dat").writeBytes(ByteArray(120))
+            val versionDir = LocalFiles.parsePath(instance.directory)
+            LocalFiles.makeDirs(versionDir.child("mods"))
+            LocalFiles.writeBytes(versionDir.child("mods/sodium.jar"), ByteArray(500))
+            LocalFiles.writeBytes(versionDir.child("mods/jei.jar"), ByteArray(300))
+            LocalFiles.makeDirs(versionDir.child("saves/World"))
+            LocalFiles.writeBytes(versionDir.child("saves/World/level.dat"), ByteArray(120))
 
             val details = InstanceDetailsLoader.load(instance)
             val mods = details.dirs.first { it.label == "模组" }
@@ -95,7 +100,7 @@ class InstanceDetailsTest {
             assertFalse(logs.exists)
             assertEquals(920L, details.totalBytes)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -103,16 +108,16 @@ class InstanceDetailsTest {
     fun `没有版本 json 时给一句能看懂的警告而不是抛异常`() {
         val root = tempRoot()
         try {
-            val versionDir = File(File(root, "versions"), "ghost")
-            versionDir.mkdirs()
-            val instance = Instance(id = "ghost", name = "ghost", gameVersion = "ghost", directory = versionDir.absolutePath)
+            val versionDir = root.child("versions").child("ghost")
+            LocalFiles.makeDirs(versionDir)
+            val instance = Instance(id = "ghost", name = "ghost", gameVersion = "ghost", directory = versionDir.text)
             val details = InstanceDetailsLoader.load(instance)
             assertFalse(details.versionJsonExists)
             assertFalse(details.clientJarExists)
             assertEquals("", details.mainClass)
             assertTrue(details.warnings.any { it.contains("找不到版本文件") }, details.warnings.toString())
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -120,16 +125,16 @@ class InstanceDetailsTest {
     fun `版本 json 坏了也只是警告`() {
         val root = tempRoot()
         try {
-            val versionDir = File(File(root, "versions"), "broken")
-            versionDir.mkdirs()
-            File(versionDir, "broken.json").writeText("{ 这不是 json")
-            val instance = Instance(id = "broken", name = "broken", gameVersion = "broken", directory = versionDir.absolutePath)
+            val versionDir = root.child("versions").child("broken")
+            LocalFiles.makeDirs(versionDir)
+            LocalFiles.writeText(versionDir.child("broken.json"), "{ 这不是 json")
+            val instance = Instance(id = "broken", name = "broken", gameVersion = "broken", directory = versionDir.text)
             val details = InstanceDetailsLoader.load(instance)
             assertTrue(details.versionJsonExists)
             assertTrue(details.warnings.isNotEmpty())
             assertFalse(details.clientJarExists)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -144,7 +149,7 @@ class InstanceDetailsTest {
             assertEquals("1.19.2", details.layout.versionDir.name)
             assertTrue(details.versionJsonExists)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 }

@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.core.launch
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 实例目录 `crash-reports/` 里的一份崩溃报告。
@@ -10,7 +13,7 @@ import java.io.File
  * 完整文件仍靠 [file] 让界面按需打开。
  */
 data class CrashReport(
-    val file: File,
+    val file: FsPath,
     /** 文件修改时间（毫秒）。 */
     val modifiedAt: Long,
     val bytes: Long,
@@ -48,25 +51,24 @@ object CrashReports {
 
     private const val DESCRIPTION_PREFIX = "Description:"
 
-    fun dirOf(instanceDir: File): File = File(instanceDir, DIR_NAME)
+    fun dirOf(instanceDir: FsPath): FsPath = instanceDir.child(DIR_NAME)
 
     /** 最新一份崩溃报告；目录不存在或里面没有 .txt 就返回 null。 */
-    fun latest(instanceDir: File): File? {
+    fun latest(instanceDir: FsPath): FsPath? {
         val dir = dirOf(instanceDir)
-        if (!dir.isDirectory) return null
-        val files = dir.listFiles { file -> file.isFile && file.name.endsWith(".txt", ignoreCase = true) }
-            ?: return null
-        return files.maxWithOrNull(compareBy<File> { it.lastModified() }.thenBy { it.name })
+        val files = LocalFiles.childrenOrEmpty(dir)
+            .filter { LocalFiles.isFile(it) && it.name.endsWith(".txt", ignoreCase = true) }
+        return files.maxWithOrNull(compareBy<FsPath> { LocalFiles.lastModifiedOrZero(it) }.thenBy { it.name })
     }
 
     /** 读最新一份；没有报告或读失败都返回 null（读失败不该把启动页搞崩）。 */
-    fun read(instanceDir: File, maxBytes: Long = MAX_READ_BYTES): CrashReport? {
+    fun read(instanceDir: FsPath, maxBytes: Long = MAX_READ_BYTES): CrashReport? {
         val file = latest(instanceDir) ?: return null
         val text = runCatching { readHead(file, maxBytes) }.getOrNull() ?: return null
         return CrashReport(
             file = file,
-            modifiedAt = file.lastModified(),
-            bytes = file.length(),
+            modifiedAt = LocalFiles.lastModifiedOrZero(file),
+            bytes = LocalFiles.sizeOrZero(file),
             description = pickDescription(text),
             exception = pickException(text),
         )
@@ -94,10 +96,11 @@ object CrashReports {
      * 按 UTF-8 读：1.13 之后游戏自己写 UTF-8；万一读到旧版 GBK 报告，头部那两行仍是 ASCII，
      * 挑 Description 与异常名不受影响，所以不做编码探测。
      */
-    private fun readHead(file: File, maxBytes: Long): String {
+    private fun readHead(file: FsPath, maxBytes: Long): String {
         val builder = StringBuilder()
         var used = 0L
-        file.bufferedReader(Charsets.UTF_8).use { reader ->
+        val stream = LocalFiles.openInput(file) ?: throw java.io.FileNotFoundException("读不了这份崩溃报告：" + file.text)
+        stream.bufferedReader(Charsets.UTF_8).use { reader ->
             while (used < maxBytes) {
                 val line = reader.readLine() ?: break
                 builder.append(line).append('\n')

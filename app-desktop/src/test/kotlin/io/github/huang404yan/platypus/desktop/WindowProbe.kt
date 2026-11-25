@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.JFrame
 import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 
 /**
  * 真窗口探针：开一个真窗口跑同一棵树，用来判断「无头探针崩掉」是环境问题还是产品问题。
@@ -54,7 +55,7 @@ fun main(args: Array<String>) {
     println("gameDir = " + dir.absolutePath)
     println("rounds = " + rounds)
 
-    val services = DesktopServices.create(dir)
+    val services = DesktopServices.create(dir.toFsPath())
     // ComposePanel 只许在 EDT 上建，从别的线程建会直接抛
     // IllegalStateException: ComposePanel should be created inside AWT Event Dispatch Thread。
     var panel: ComposePanel? = null

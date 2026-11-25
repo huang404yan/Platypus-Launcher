@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 实例详情（手机）。
@@ -207,7 +208,7 @@ internal fun InstanceDetailScreen(
     /** 点「删除这个实例」：只算计划、弹确认框，不动磁盘。 */
     fun prepareDelete() {
         if (deletePlan != null || deleting) return
-        val root = details?.layout?.gameRoot ?: File(gameRoot.trim())
+        val root = details?.layout?.gameRoot ?: LocalFiles.parsePath(gameRoot)
         scope.launch {
             val plan = withContext(Dispatchers.IO) {
                 InstanceDeleter.inspect(gameRoot = root, instanceId = instance.id)
@@ -226,7 +227,7 @@ internal fun InstanceDetailScreen(
             return
         }
         deleting = true
-        val root = details?.layout?.gameRoot ?: File(gameRoot.trim())
+        val root = details?.layout?.gameRoot ?: LocalFiles.parsePath(gameRoot)
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
                 InstanceDeleter.delete(plan, includeSaves = deleteSavesToo)
@@ -268,7 +269,7 @@ internal fun InstanceDetailScreen(
             result.instance.memoryMb == Instance.effectiveMemoryMb(instance, defaultMemoryMb)
         val updated = result.instance.copy(memoryFollowsDefault = following)
         val memoryMb = updated.memoryMb
-        val root = details?.layout?.gameRoot ?: File(gameRoot.trim())
+        val root = details?.layout?.gameRoot ?: LocalFiles.parsePath(gameRoot)
         saving = true
         scope.launch {
             val error = withContext(Dispatchers.IO) {
@@ -319,18 +320,18 @@ internal fun InstanceDetailScreen(
         }
 
         DetailCard("这个实例在哪") {
-            DetailLine("版本目录", d.versionDir.absolutePath)
-            DetailLine("游戏根目录", d.gameRoot.absolutePath)
+            DetailLine("版本目录", d.versionDir.text)
+            DetailLine("游戏根目录", d.gameRoot.text)
             DetailLine(
                 "共享目录",
                 "libraries/ 与 assets/ 由所有实例共用；存档、模组、配置、日志都在版本目录里。",
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    onClick = { notice = copyToClipboard(context, d.versionDir.absolutePath) },
+                    onClick = { notice = copyToClipboard(context, d.versionDir.text) },
                 ) { Text("复制实例路径") }
                 OutlinedButton(
-                    onClick = { notice = copyToClipboard(context, d.gameRoot.absolutePath) },
+                    onClick = { notice = copyToClipboard(context, d.gameRoot.text) },
                 ) { Text("复制根目录") }
             }
         }
@@ -434,7 +435,7 @@ internal fun InstanceDetailScreen(
                     report.problems.take(5).forEach { file ->
                         DetailLine(
                             if (file.state == IntegrityState.MISSING) "缺" else "坏",
-                            file.target.absolutePath,
+                            file.target.text,
                         )
                     }
                     if (report.problems.size > 5) {
@@ -508,7 +509,7 @@ internal fun InstanceDetailScreen(
         // 手滑点到的代价比「多滑一屏」大得多。
         DetailCard("删掉这个实例") {
             Text(
-                "会删掉版本目录 " + d.versionDir.absolutePath + " 里的文件，并把 instances.json 里那条登记一起移除。" +
+                "会删掉版本目录 " + d.versionDir.text + " 里的文件，并把 instances.json 里那条登记一起移除。" +
                     "共享的 libraries/ 与 assets/ 不动。删掉之后只能重新下载。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -540,7 +541,7 @@ internal fun InstanceDetailScreen(
                     if (!plan.deletable) {
                         Text(plan.refusalReason, color = MaterialTheme.colorScheme.error)
                     } else {
-                        Text(plan.versionDir.absolutePath, style = MaterialTheme.typography.bodySmall)
+                        Text(plan.versionDir.text, style = MaterialTheme.typography.bodySmall)
                         Text(
                             plan.fileCount.toString() + " 个文件，" + fmtBytes(plan.totalBytes) + "。",
                             style = MaterialTheme.typography.bodySmall,

@@ -34,6 +34,8 @@ import io.github.huang404yan.platypus.core.launch.CrashReport
 import io.github.huang404yan.platypus.core.launch.CrashReports
 import io.github.huang404yan.platypus.core.launch.DiagnosticBundle
 import io.github.huang404yan.platypus.core.launch.DiagnosticFacts
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.settings.LauncherSettings
 import java.awt.Toolkit
@@ -66,7 +68,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
     val scope = rememberCoroutineScope()
 
     suspend fun collect() {
-        val root = File(gameRoot.trim())
+        val root = LocalFiles.parsePath(gameRoot)
         crash = withContext(Dispatchers.IO) { runCatching { CrashReports.read(root) }.getOrNull() }
         settingsPath = withContext(Dispatchers.IO) {
             runCatching { backend?.settings?.load()?.defaultGameRoot }.getOrNull().orEmpty()
@@ -105,13 +107,13 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
      */
     fun exportBundle() {
         if (bundling) return
-        val root = File(gameRoot.trim())
+        val root = LocalFiles.parsePath(gameRoot)
         val target = chooseSaveFile(
             title = "把诊断包存到哪",
             suggestedName = DiagnosticBundle.suggestedName(),
             extension = "zip",
-            startDir = root.takeIf { it.isDirectory },
-        ) ?: return
+            startDir = File(root.text).takeIf { it.isDirectory },
+        )?.toFsPath() ?: return
         bundling = true
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
@@ -136,7 +138,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             }
             bundling = false
             outcome.fold(
-                onSuccess = { result -> notice = "已导出 " + result.entries + " 个文件到 " + result.file.absolutePath },
+                onSuccess = { result -> notice = "已导出 " + result.entries + " 个文件到 " + result.file.text },
                 onFailure = { notice = "导出失败：" + (it.message ?: it.javaClass.simpleName) },
             )
         }

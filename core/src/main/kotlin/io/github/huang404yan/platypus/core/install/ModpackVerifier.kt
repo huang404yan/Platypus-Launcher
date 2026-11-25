@@ -1,12 +1,15 @@
 package io.github.huang404yan.platypus.core.install
 
-import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.sibling
 import io.github.huang404yan.platypus.core.modpack.ModpackFile
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Locale
 
 /**
  * 一个没有落好的包内文件。
@@ -50,7 +53,7 @@ object ModpackVerifier {
      * 中途抛出会让用户每次只看到一个毛病。
      */
     suspend fun verify(
-        instanceDir: File,
+        instanceDir: FsPath,
         files: List<ModpackFile>,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): List<ModpackFileIssue> = withContext(Dispatchers.IO) {
@@ -58,21 +61,21 @@ object ModpackVerifier {
         val total = files.size
         for ((index, file) in files.withIndex()) {
             onProgress(index, total)
-            val target = File(instanceDir, file.path)
-            if (!target.isFile) {
+            val target = instanceDir.child(file.path)
+            if (!LocalFiles.isFile(target)) {
                 // 目标是空的但半成品还在：这不是「包没写这个文件」，是「下到一半断了」。
-                val part = File(target.path + PART_SUFFIX)
-                issues += if (part.isFile) {
+                val part = target.sibling(target.name + PART_SUFFIX)!!
+                issues += if (LocalFiles.isFile(part)) {
                     ModpackFileIssue(
                         file.path,
-                        "只下到一半（" + formatBytes(part.length()) + " / " + sizeText(file.size) + "），还没落到最终位置",
+                        "只下到一半（" + formatBytes(LocalFiles.sizeOrZero(part)) + " / " + sizeText(file.size) + "），还没落到最终位置",
                     )
                 } else {
                     ModpackFileIssue(file.path, "文件不存在")
                 }
                 continue
             }
-            val actual = target.length()
+            val actual = LocalFiles.sizeOrZero(target)
             if (file.size > 0L && actual != file.size) {
                 issues += ModpackFileIssue(
                     file.path,
@@ -82,7 +85,7 @@ object ModpackVerifier {
             }
             // 大小未知时没有别的证据可用，只能读一遍算 sha1。
             if (file.size <= 0L && !file.sha1.isNullOrBlank()) {
-                val digest = runCatching { ModUpdateChecker.sha1Of(target.toFsPath()) }.getOrNull()
+                val digest = runCatching { ModUpdateChecker.sha1Of(target) }.getOrNull()
                 if (digest == null) {
                     issues += ModpackFileIssue(file.path, "读不了这个文件")
                 } else if (!digest.equals(file.sha1, ignoreCase = true)) {

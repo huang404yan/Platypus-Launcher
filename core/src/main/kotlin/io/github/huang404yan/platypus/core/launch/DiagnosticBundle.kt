@@ -1,11 +1,16 @@
 package io.github.huang404yan.platypus.core.launch
 
 import io.github.huang404yan.platypus.core.Brand
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.settings.LauncherSettings
-import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.zip.ZipEntry
@@ -56,13 +61,12 @@ object DiagnosticBundle {
      * @return 实际写了多少个条目、多少字节
      * @throws java.io.IOException 写不了（目录不存在、没权限）时抛给调用方去提示
      */
-    fun write(target: File, facts: DiagnosticFacts): DiagnosticBundleResult {
-        val parent = target.absoluteFile.parentFile
-        if (parent != null && !parent.isDirectory && !parent.mkdirs()) {
-            throw java.io.IOException("建不了目录：" + parent.absolutePath)
-        }
+    fun write(target: FsPath, facts: DiagnosticFacts): DiagnosticBundleResult {
+        LocalFiles.makeDirs(LocalFiles.parsePath(target.text).parent ?: target)
         var entries = 0
-        ZipOutputStream(target.outputStream().buffered()).use { zip ->
+        val out = LocalFiles.openOutput(target)
+            ?: throw java.io.IOException("写不进这个文件：" + target.text)
+        ZipOutputStream(out.buffered()).use { zip ->
             fun putText(name: String, text: String) {
                 zip.putNextEntry(ZipEntry(name))
                 zip.write(redact(text, facts.home).toByteArray(Charsets.UTF_8))
@@ -70,7 +74,7 @@ object DiagnosticBundle {
                 entries++
             }
 
-            fun putFile(name: String, file: File) {
+            fun putFile(name: String, file: FsPath) {
                 val text = readTail(file) ?: return
                 zip.putNextEntry(ZipEntry(name))
                 zip.write(redact(text, facts.home).toByteArray(Charsets.UTF_8))
@@ -88,7 +92,7 @@ object DiagnosticBundle {
 
             // 实例索引原样收：里面只有目录与名称，没有令牌，收原件才能看出用户手改过什么。
             val index = JsonInstanceRepository.defaultIndexFile(facts.gameRoot)
-            if (index.isFile) putFile("instances.json", index)
+            if (LocalFiles.isFile(index)) putFile("instances.json", index)
 
             // 内存里那一份当前会话日志（界面持有着），比磁盘上的更新，先放进来。
             if (facts.sessionLogs.isNotEmpty()) {
@@ -97,15 +101,14 @@ object DiagnosticBundle {
 
             val instance = facts.instance
             if (instance != null) {
-                val dir = File(instance.directory)
+                val dir = LocalFiles.parsePath(instance.directory)
                 // 版本 json：实例目录里以目录名命名的那一份，启动参数、库列表全在里面。
-                val versionJson = File(dir, dir.name + ".json")
-                if (versionJson.isFile) putFile("instance/" + versionJson.name, versionJson)
+                val versionJson = dir.child(dir.name + ".json")
+                if (LocalFiles.isFile(versionJson)) putFile("instance/" + versionJson.name, versionJson)
 
-                val logs = File(dir, "logs")
-                    .listFiles { f -> f.isFile && f.name.endsWith(".log", ignoreCase = true) }
-                    .orEmpty()
-                    .sortedByDescending { it.lastModified() }
+                val logs = LocalFiles.childrenOrEmpty(dir.child("logs"))
+                    .filter { LocalFiles.isFile(it) && it.name.endsWith(".log", ignoreCase = true) }
+                    .sortedByDescending { LocalFiles.lastModifiedOrZero(it) }
                     .take(MAX_LOG_FILES)
                 logs.forEachIndexed { i, file -> putFile("logs/" + i + "-" + file.name, file) }
 
@@ -113,7 +116,7 @@ object DiagnosticBundle {
                 if (crash != null) putFile("crash-reports/" + crash.name, crash)
             }
         }
-        return DiagnosticBundleResult(target, entries, target.length())
+        return DiagnosticBundleResult(target, entries, LocalFiles.sizeOrZero(target))
     }
 
     private fun readme(): String = buildString {
@@ -141,7 +144,7 @@ object DiagnosticBundle {
         appendLine("自带的 Java：" + System.getProperty("java.version") + " · " + System.getProperty("java.vendor"))
         appendLine("处理器核数：" + Runtime.getRuntime().availableProcessors())
         appendLine("可用内存（JVM 视角）：" + Runtime.getRuntime().maxMemory() / 1024L / 1024L + " MB")
-        appendLine("游戏目录：" + facts.gameRoot.absolutePath)
+        appendLine("游戏目录：" + facts.gameRoot.text)
         appendLine("实例：" + (facts.instance?.let { it.name + " · " + it.directory } ?: "没有选中实例"))
         appendLine()
         appendLine("探到的 Java：")
@@ -159,13 +162,13 @@ object DiagnosticBundle {
     }
 
     /** 从末尾读一段，够排查用；整份几十 MB 的日志塞进包里没有意义。读不出来返回 null。 */
-    private fun readTail(file: File): String? = runCatching {
-        val length = file.length()
+    private fun readTail(file: FsPath): String? = runCatching {
+        val length = LocalFiles.sizeOrZero(file)
         if (length <= MAX_TEXT_BYTES) {
-            file.readText(Charsets.UTF_8)
+            (LocalFiles.readText(file) as? Outcome.Ok)?.value ?: return@runCatching null
         } else {
             val start = length - MAX_TEXT_BYTES
-            val text = java.io.RandomAccessFile(file, "r").use { raf ->
+            val text = java.io.RandomAccessFile(file.text, "r").use { raf ->
                 raf.seek(start)
                 val buffer = ByteArray(MAX_TEXT_BYTES.toInt())
                 raf.readFully(buffer)
@@ -179,7 +182,7 @@ object DiagnosticBundle {
     private fun redact(text: String, home: String): String {
         if (home.isBlank()) return text
         return text
-            .replace(home.replace(File.separatorChar, '/'), "<home>")
+            .replace(home.replace('\\', '/'), "<home>")
             .replace(home, "<home>")
     }
 }
@@ -191,7 +194,7 @@ object DiagnosticBundle {
  * 界面已经把那些东西读好了，这里再读一遍只会在两边不一致时更难查。
  */
 data class DiagnosticFacts(
-    val gameRoot: File,
+    val gameRoot: FsPath,
     val settings: LauncherSettings,
     val instance: Instance? = null,
     val javaRuntimes: List<JavaRuntime> = emptyList(),
@@ -207,7 +210,7 @@ data class DiagnosticFacts(
 }
 
 /** 打包结果。[entries] 是写进去的条目数，界面用它说一句「收了 N 个文件」。 */
-data class DiagnosticBundleResult(val file: File, val entries: Int, val bytes: Long)
+data class DiagnosticBundleResult(val file: FsPath, val entries: Int, val bytes: Long)
 
 /**
  * 脱敏副本：微软应用 ID 与 CurseForge key 清空。

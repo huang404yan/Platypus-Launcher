@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.download.DownloadPreference
@@ -1932,7 +1933,7 @@ private fun OtherTab(
     loadedFrom: String,
     savedAt: Long,
     loaded: Boolean,
-    portableDataDir: File?,
+    portableDataDir: FsPath?,
     launcherDir: File?,
     onResetDefaults: () -> Unit,
 ) {
@@ -1968,14 +1969,14 @@ private fun OtherTab(
  * 继而以为「设置丢了」。这里把真实路径摆出来，附带切换办法。
  */
 @Composable
-private fun PortableCard(portableDataDir: File?, launcherDir: File?) {
+private fun PortableCard(portableDataDir: FsPath?, launcherDir: File?) {
     if (portableDataDir != null) {
         SettingCard(
             "便携模式",
             "这一份启动器不往系统用户目录写东西：设置、账号、实例清单都在下面这个目录里，" +
                 "跟着启动器文件夹一起搬走或删掉。",
         ) {
-            InfoLine("数据目录", portableDataDir.absolutePath)
+            InfoLine("数据目录", portableDataDir.text)
             Text(
                 "想换回常规位置：关掉程序，删掉启动器目录里的 portable.txt（或取消环境变量 " +
                     "PLATYPUS_PORTABLE）再打开。已经写在这份目录里的东西不会自己搬回去。",

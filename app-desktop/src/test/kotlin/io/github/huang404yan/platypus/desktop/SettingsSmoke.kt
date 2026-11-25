@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.desktop
 
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.instance.Instance
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -25,36 +28,37 @@ fun main(args: Array<String>) {
     }
 
     dir.mkdirs()
-    val expected = File(File(dir, "platypus"), "settings.json")
+    val dirPath = dir.toFsPath()
+    val expected = dirPath.child("platypus").child("settings.json")
 
     // ① 全新目录：读到的必须是默认值，而且不能凭空建文件
     runBlocking {
-        val fresh = DesktopServices.create(dir).settings
+        val fresh = DesktopServices.create(dirPath).settings
         val loaded = fresh.load()
         check("fresh defaults username", loaded.offlineUsername == "Dev", loaded.offlineUsername)
         check("fresh defaults memory", loaded.defaultMemoryMb == Instance.DEFAULT_MEMORY_MB, loaded.defaultMemoryMb.toString())
-        check("fresh load does not create file", !expected.isFile, expected.absolutePath)
+        check("fresh load does not create file", !LocalFiles.isFile(expected), expected.text)
 
         // ② 保存后落盘位置正确
         fresh.save(
             io.github.huang404yan.platypus.core.settings.LauncherSettings(
                 offlineUsername = "Steve",
-                defaultGameRoot = dir.absolutePath,
+                defaultGameRoot = dir.path,
                 defaultMemoryMb = 4096,
             ),
         )
-        check("save writes <gameRoot>/platypus/settings.json", expected.isFile, expected.absolutePath)
-        check("repository path matches", (fresh as JsonSettingsRepository).path == expected.absolutePath, fresh.path)
+        check("save writes <gameRoot>/platypus/settings.json", LocalFiles.isFile(expected), expected.text)
+        check("repository path matches", (fresh as JsonSettingsRepository).path == expected.text, fresh.path)
 
         // ③ 重新装配（模拟关掉程序再打开）后能读回
-        val reopened = DesktopServices.create(dir).settings.load()
+        val reopened = DesktopServices.create(dirPath).settings.load()
         check("reopen username", reopened.offlineUsername == "Steve", reopened.offlineUsername)
-        check("reopen gameRoot", reopened.defaultGameRoot == dir.absolutePath, reopened.defaultGameRoot)
+        check("reopen gameRoot", reopened.defaultGameRoot == dir.path, reopened.defaultGameRoot)
         check("reopen memory", reopened.defaultMemoryMb == 4096, reopened.defaultMemoryMb.toString())
         check("reopen updatedAt set", reopened.updatedAt > 0L, reopened.updatedAt.toString())
 
         // ④ 规范化在装配层也生效：非法名字回默认、内存夹到范围内
-        val normalized = DesktopServices.create(dir).settings.save(
+        val normalized = DesktopServices.create(dirPath).settings.save(
             io.github.huang404yan.platypus.core.settings.LauncherSettings(
                 offlineUsername = "   ",
                 defaultMemoryMb = 999999,
@@ -64,8 +68,8 @@ fun main(args: Array<String>) {
         check("normalize memory clamp", normalized.defaultMemoryMb == Instance.MAX_MEMORY_MB, normalized.defaultMemoryMb.toString())
 
         // ⑤ 文件被写坏时不能让程序打不开
-        expected.writeText("{ 这不是 json")
-        val survived = DesktopServices.create(dir).settings.load()
+        LocalFiles.writeText(expected, "{ 这不是 json")
+        val survived = DesktopServices.create(dirPath).settings.load()
         check("corrupted file falls back", survived.offlineUsername == "Dev", survived.offlineUsername)
     }
 

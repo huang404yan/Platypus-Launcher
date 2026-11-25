@@ -56,6 +56,9 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 
 /**
  * 百宝箱（设置 → 百宝箱）。
@@ -89,9 +92,9 @@ internal fun ToolboxPage() {
 
     // 手机上的启动器数据目录是应用私有目录（java 运行时、下载缓存都在里面），
     // 它跟游戏目录不是一个地方，占几百 MB 也不奇怪，所以单独列一行。
-    val dataDir = remember { context.filesDir }
+    val dataDir = remember { context.filesDir.toFsPath() }
 
-    suspend fun loadInstances(root: File) {
+    suspend fun loadInstances(root: FsPath) {
         val registered = withContext(Dispatchers.IO) {
             runCatching { JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root)).list() }
                 .getOrNull().orEmpty()
@@ -120,7 +123,7 @@ internal fun ToolboxPage() {
     fun reanalyze() {
         if (analyzing) return
         analyzing = true
-        val root = File(gameRoot.trim())
+        val root = LocalFiles.parsePath(gameRoot)
         scope.launch {
             space = withContext(Dispatchers.IO) {
                 runCatching { SpaceAnalyzer.analyze(root, dataDir = dataDir) }.getOrNull()
@@ -131,7 +134,7 @@ internal fun ToolboxPage() {
 
     LaunchedEffect(gameRoot, granted) {
         if (!granted) return@LaunchedEffect
-        val root = File(gameRoot.trim())
+        val root = LocalFiles.parsePath(gameRoot)
         loadInstances(root)
         // 首屏就把空间分析跑起来：这一页是「看一眼」的性质，不该还要按一次按钮。
         analyzing = true

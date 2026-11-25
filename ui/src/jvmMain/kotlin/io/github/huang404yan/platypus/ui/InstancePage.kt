@@ -53,7 +53,8 @@ import io.github.huang404yan.platypus.core.instance.InstanceSection
 import io.github.huang404yan.platypus.core.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.toFile
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.instance.LocalInstance
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.instance.PruneResult
@@ -172,7 +173,7 @@ fun InstancePage(
     suspend fun rescan() {
         val text = rootText.trim()
         val scan = withContext(Dispatchers.IO) {
-            if (text.isEmpty()) null else InstanceScanner.scan(File(text))
+            if (text.isEmpty()) null else InstanceScanner.scan(LocalFiles.parsePath(text))
         }
         val saved = withContext(Dispatchers.IO) {
             if (backend == null) {
@@ -402,7 +403,7 @@ fun InstancePage(
             message = "先在上面填游戏目录，才知道要删的是哪个路径。"
             return
         }
-        val gameRoot = File(dirText)
+        val gameRoot = LocalFiles.parsePath(dirText)
         val known = registered
         // 统计文件数要遍历目录，放 IO 线程；算完才弹窗，弹窗里显示的数字就是真实数字。
         scope.launch {
@@ -461,7 +462,7 @@ fun InstancePage(
             }
             message = outcome.summary +
                 if (outcome.savesKept && outcome.savesMovedTo != null) {
-                    " 存档保留在 " + outcome.savesMovedTo!!.absolutePath
+                    " 存档保留在 " + outcome.savesMovedTo!!.text
                 } else {
                     ""
                 }
@@ -486,7 +487,7 @@ fun InstancePage(
             return
         }
         val memoryMb = Instance.clampMemoryMb(memoryMbInput)
-        val dir = File(dirText).toFsPath()
+        val dir = LocalFiles.parsePath(dirText)
         val displayName = name.trim().ifBlank { id }
 
         phase = NewPhase.Running(InstallStep.PLANNING, "准备中…", 0L, 0L)
@@ -500,7 +501,7 @@ fun InstancePage(
                 val javaPath = detectJavaPathFor(backend, id)
                 val adopted = withContext(Dispatchers.IO) {
                     LocalInstance.adopt(
-                        gameRoot = dir.toFile(),
+                        gameRoot = dir,
                         versionId = id,
                         name = displayName,
                         memoryMb = memoryMb,
@@ -891,7 +892,7 @@ private fun DeleteConfirmDialog(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(instance.name.ifBlank { instance.id }, fontWeight = FontWeight.SemiBold)
                 Text(
-                    plan.versionDir.absolutePath,
+                    plan.versionDir.text,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

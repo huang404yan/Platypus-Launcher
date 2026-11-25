@@ -57,6 +57,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 
 /**
  * 光影 / 资源包 / 数据包页（手机）。
@@ -103,7 +106,7 @@ internal fun PacksPage() {
     val installState = PackInstallRunner.state.collectAsState().value
 
     /** 当前选中实例的游戏目录（关掉隔离时是游戏根目录）；没有就 null。 */
-    fun currentInstanceDir(): File? {
+    fun currentInstanceDir(): FsPath? {
         val target = instances.firstOrNull { instanceKey(it) == selectedKey } ?: return null
         return InstanceLayouts.of(target).gameDir
     }
@@ -112,7 +115,7 @@ internal fun PacksPage() {
     suspend fun rescanInstances() {
         val path = root.trim()
         if (path.isEmpty() || !granted) return
-        val dir = File(path)
+        val dir = LocalFiles.parsePath(path)
         val scanned = withContext(Dispatchers.IO) {
             val registered = runCatching {
                 JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(dir)).list()
@@ -150,7 +153,7 @@ internal fun PacksPage() {
         }
         scanning = true
         try {
-            snapshot = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir.toFsPath()) }.getOrNull() }
+            snapshot = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir) }.getOrNull() }
             val target = instances.firstOrNull { instanceKey(it) == selectedKey }
             if (gameVersion.isBlank() && target != null && target.gameVersion.isNotBlank()) {
                 gameVersion = target.gameVersion
@@ -175,7 +178,7 @@ internal fun PacksPage() {
         opError = ""
         try {
             val renamed = withContext(Dispatchers.IO) {
-                PackFileOps.setEnabled(PackScanner.dirOf(kind, dir.toFsPath()), entry.fileName, enabled)
+                PackFileOps.setEnabled(PackScanner.dirOf(kind, dir), entry.fileName, enabled)
             }
             opNotice = (if (enabled) "已启用 " else "已停用 ") + renamed.name
             // 改名之后旧的条目、旧的选择都对不上，重扫最省事
@@ -197,7 +200,7 @@ internal fun PacksPage() {
         opError = ""
         try {
             val removed = withContext(Dispatchers.IO) {
-                PackFileOps.delete(PackScanner.dirOf(kind, dir.toFsPath()), entry.fileName)
+                PackFileOps.delete(PackScanner.dirOf(kind, dir), entry.fileName)
             }
             opNotice = if (removed) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
             rescanPacks()
@@ -244,7 +247,7 @@ internal fun PacksPage() {
         notice = ""
         // 跑在进程级作用域里：切页不会打断，回来还能看到进度和结果。
         PackInstallRunner.start(
-            instanceDir = dir,
+            instanceDir = dir.toFile(),
             instanceName = instances.firstOrNull { instanceKey(it) == selectedKey }?.name ?: "实例",
             slug = project.slug,
             title = project.title,

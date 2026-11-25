@@ -50,6 +50,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 服务端页（手机）。
@@ -103,7 +104,7 @@ internal fun ServerPage() {
     val running = state.busy
 
     fun repoOf(): JsonServerRepository = JsonServerRepository(
-        JsonServerRepository.defaultIndexFile(File(root.trim().ifBlank { defaultGameRoot() })),
+        JsonServerRepository.defaultIndexFile(LocalFiles.parsePath(root.trim().ifBlank { defaultGameRoot() })),
     )
 
     suspend fun reloadEntries() {

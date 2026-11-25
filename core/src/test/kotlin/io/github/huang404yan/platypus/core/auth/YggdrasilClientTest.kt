@@ -9,6 +9,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 
 /**
  * 外置登录里不联网的那一半：地址归一、响应解析、报错翻译、启动参数拼装。
@@ -239,7 +241,7 @@ class YggdrasilClientTest {
 
     @Test
     fun `按 key 删除只删那一条`() {
-        val file = File(root, "accounts.json")
+        val file = File(root, "accounts.json").toFsPath()
         val repository = JsonAccountRepository(file)
         kotlinx.coroutines.runBlocking {
             repository.save(
@@ -271,7 +273,7 @@ class YggdrasilClientTest {
 
     @Test
     fun `往账号表里存两种登录方式后读回来还是两种`() {
-        val file = File(root, "roundtrip.json")
+        val file = File(root, "roundtrip.json").toFsPath()
         val repository = JsonAccountRepository(file)
         kotlinx.coroutines.runBlocking {
             repository.save(

@@ -1,6 +1,17 @@
 package io.github.huang404yan.platypus.desktop
 
 import io.github.huang404yan.platypus.core.auth.OfflineProfile
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.install.InstallStep
+import io.github.huang404yan.platypus.core.install.InstallStepException
+import io.github.huang404yan.platypus.core.install.LoaderChoice
+import io.github.huang404yan.platypus.core.install.NeoForgeInstallException
+import io.github.huang404yan.platypus.core.install.NeoForgeInstaller
+import io.github.huang404yan.platypus.core.install.OneClickInstaller
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.instance.LoaderKind
@@ -9,25 +20,20 @@ import io.github.huang404yan.platypus.core.launch.LaunchDiagnosis
 import io.github.huang404yan.platypus.core.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.launch.LaunchRequest
 import io.github.huang404yan.platypus.core.loader.NeoForgeMeta
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.runtime.findExactMajor
 import io.github.huang404yan.platypus.desktop.runtime.DesktopGameRuntime
 import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
-import io.github.huang404yan.platypus.core.install.InstallStep
-import io.github.huang404yan.platypus.core.install.InstallStepException
-import io.github.huang404yan.platypus.core.install.LoaderChoice
-import io.github.huang404yan.platypus.core.install.NeoForgeInstallException
-import io.github.huang404yan.platypus.core.contract.fs.name
-import io.github.huang404yan.platypus.core.install.NeoForgeInstaller
-import io.github.huang404yan.platypus.core.install.OneClickInstaller
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.system.exitProcess
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.system.exitProcess
 
 /**
  * NeoForge 一键装的无头验收驱动。
@@ -62,14 +68,14 @@ fun main(args: Array<String>) {
         report.appendText(text + System.lineSeparator())
     }
 
-    say("gameDir=" + gameDir.absolutePath)
+    say("gameDir=" + gameDir.path)
     say("gameVersion=" + gameVersion + " neoforge=" + requestedNeoForge.ifBlank { "(按 MC 版本挑)" } +
         " user=" + username + " skipOrig=" + skipOrig)
-    say("emptyDir=" + (gameDir.listFiles()?.isEmpty() ?: true))
+    say("emptyDir=" + (LocalFiles.childrenOrEmpty(gameDir.toFsPath()).isEmpty()))
 
     // 与其它 e2e 一致：关掉全局扫描，逼「本机没有精确主版本 → 自动补 Java」这条分支真跑。
-    val javaService = DesktopJavaRuntimeService(gameRoot = gameDir, scanGlobalLaunchers = false)
-    val repository = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(gameDir))
+    val javaService = DesktopJavaRuntimeService(gameRoot = gameDir.toFsPath(), scanGlobalLaunchers = false)
+    val repository = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(gameDir.toFsPath()))
     val startedAt = System.currentTimeMillis()
 
     var instance: Instance? = null
@@ -144,17 +150,17 @@ fun main(args: Array<String>) {
         }
     } else {
         // 只补加载器：验「原版已经在了」这条分支，也顺带单独跑一遍 NeoForgeInstaller。
-        val vanillaJar = File(gameDir, "versions/" + gameVersion + "/" + gameVersion + ".jar")
-        if (!vanillaJar.isFile) {
-            say("SKIP-ORIG 需要已有的原版客户端：" + vanillaJar.absolutePath + " 不存在")
+        val vanillaJar = gameDir.toFsPath().child("versions/" + gameVersion + "/" + gameVersion + ".jar")
+        if (!LocalFiles.isFile(vanillaJar)) {
+            say("SKIP-ORIG 需要已有的原版客户端：" + vanillaJar.text + " 不存在")
             exitProcess(5)
         }
         val detected = runBlocking { javaService.detect() }
         val required = runCatching {
-            val json = File(gameDir, "versions/" + gameVersion + "/" + gameVersion + ".json")
+            val json = gameDir.toFsPath().child("versions/" + gameVersion + "/" + gameVersion + ".json")
             io.github.huang404yan.platypus.core.version.VersionJsonFormat.decodeFromString(
                 io.github.huang404yan.platypus.core.version.VersionJson.serializer(),
-                json.readText(Charsets.UTF_8),
+                (LocalFiles.readText(json) as? Outcome.Ok)?.value.orEmpty(),
             ).requiredJavaMajor
         }.getOrDefault(21)
         val javaForInstall = detected.findExactMajor(required) ?: run {
@@ -216,9 +222,9 @@ fun main(args: Array<String>) {
     }
     // 版本目录里的 jar 必须存在：NeoForge 的 launch 参数里 -DignoreList= 假定它在那，
     // 缺了会在启动阶段抛 ResolutionException。这里提前断言，失败原因更清楚。
-    val expectedJar = File(gameDir, "versions/" + target.id + "/" + target.id + ".jar")
-    say("VERSION JAR exists=" + expectedJar.isFile + " bytes=" + expectedJar.length() +
-        " path=" + expectedJar.absolutePath)
+    val expectedJar = gameDir.toFsPath().child("versions/" + target.id + "/" + target.id + ".jar")
+    say("VERSION JAR exists=" + LocalFiles.isFile(expectedJar) + " bytes=" + LocalFiles.sizeOrZero(expectedJar) +
+        " path=" + expectedJar.text)
 
     // ── 启动（与 LaunchPage.launchGame 的组装一致） ──────────────────────────
     say("LAUNCH start")
@@ -274,11 +280,14 @@ fun main(args: Array<String>) {
     say("RESULT menuReached=" + (menuAt != 0L) + " launchMs=" + launchMs + " exitCode=" + exitCode)
     say("TOTAL ms=" + (System.currentTimeMillis() - startedAt))
     say("report=" + report.absolutePath)
-    say("gameLog=" + gameLog.absolutePath)
+    say("gameLog=" + gameLog.path)
 
     if (menuAt == 0L) {
         say("--- game log tail (60) ---")
-        gameLog.takeIf { it.isFile }?.readLines()?.takeLast(60)?.forEach { say("  | " + it) }
+        gameLog.takeIf { LocalFiles.isFile(it.toFsPath()) }
+            ?.let { (LocalFiles.readText(it.toFsPath()) as? Outcome.Ok)?.value }
+            ?.lines()
+            ?.takeLast(60)?.forEach { say("  | " + it) }
         exitProcess(4)
     }
     exitProcess(0)

@@ -1,7 +1,10 @@
 package io.github.huang404yan.platypus.core.launch
 
 import io.github.huang404yan.platypus.core.version.OsFamily
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -15,24 +18,24 @@ import kotlin.test.assertTrue
  */
 class AndroidLaunchArgsTest {
 
-    private val root: File = Files.createTempDirectory("platypus-android-args").toFile()
+    private val root: FsPath = Files.createTempDirectory("platypus-android-args").toFile().toFsPath()
 
     @AfterTest
     fun cleanup() {
-        root.deleteRecursively()
+        LocalFiles.deleteTree(root)
     }
 
-    private fun dir(name: String): File = File(root, name).also { it.mkdirs() }
+    private fun dir(name: String): FsPath = root.child(name).also { LocalFiles.makeDirs(it) }
 
     /** 一个「什么都齐」的环境：目录都在，JRE 有 release 与 libjvm.so，渲染库也解出来了。 */
     private fun readyEnv(renderer: AndroidRenderer = AndroidRenderer.DEFAULT): AndroidLaunchEnv {
         val gameDir = dir("minecraft")
         val javaHome = dir("java")
-        File(javaHome, "release").writeText("JAVA_VERSION=\"17.0.9\"")
-        File(javaHome, "lib").mkdirs()
-        File(javaHome, "lib/libjvm.so").writeText("x")
+        LocalFiles.writeText(javaHome.child("release"), "JAVA_VERSION=\"17.0.9\"")
+        LocalFiles.makeDirs(javaHome.child("lib"))
+        LocalFiles.writeText(javaHome.child("lib/libjvm.so"), "x")
         val nativeDir = dir("natives")
-        File(nativeDir, renderer.libraryName).writeText("x")
+        LocalFiles.writeText(nativeDir.child(renderer.libraryName), "x")
         val tmpDir = dir("tmp")
         return AndroidLaunchEnv(
             gameDir = gameDir,
@@ -73,10 +76,10 @@ class AndroidLaunchArgsTest {
             assertTrue(valueOf(args, key) != null, "缺了 -D" + key)
         }
         // 六个值型参数要指到真实路径上，写错了不会报错、只会在启动时找不到东西。
-        assertEquals(env.javaHome.absolutePath, valueOf(args, "java.home"))
-        assertEquals(env.tmpDir.absolutePath, valueOf(args, "java.io.tmpdir"))
-        assertEquals(env.nativeDir.absolutePath, valueOf(args, "jna.boot.library.path"))
-        assertEquals(env.gameDir.absolutePath, valueOf(args, "user.home"))
+        assertEquals(env.javaHome.text, valueOf(args, "java.home"))
+        assertEquals(env.tmpDir.text, valueOf(args, "java.io.tmpdir"))
+        assertEquals(env.nativeDir.text, valueOf(args, "jna.boot.library.path"))
+        assertEquals(env.gameDir.text, valueOf(args, "user.home"))
         assertEquals(AndroidLaunchArgs.OS_NAME, valueOf(args, "os.name"))
         assertEquals("Android-14", valueOf(args, "os.version"))
     }
@@ -130,10 +133,10 @@ class AndroidLaunchArgsTest {
     fun `没有 resolv 文件时不传那一条`() {
         val env = readyEnv()
         assertTrue(valueOf(argsOf(env), "ext.net.resolvPath") == null)
-        val resolv = File(dir("net"), "resolv.conf")
-        resolv.writeText("nameserver 8.8.8.8")
+        val resolv = dir("net").child("resolv.conf")
+        LocalFiles.writeText(resolv, "nameserver 8.8.8.8")
         assertEquals(
-            resolv.absolutePath,
+            resolv.text,
             valueOf(argsOf(env.copy(resolvConf = resolv)), "ext.net.resolvPath"),
         )
     }
@@ -200,13 +203,13 @@ class AndroidLaunchArgsTest {
     @Test
     fun `没装 Java 与解包断在一半的说法不一样`() {
         val env = readyEnv()
-        val missing = AndroidLaunchArgs.blockers(AndroidLaunchArgs.checks(env.copy(javaHome = File(root, "nope"))))
+        val missing = AndroidLaunchArgs.blockers(AndroidLaunchArgs.checks(env.copy(javaHome = root.child("nope"))))
         assertEquals(1, missing.size)
         assertTrue(missing[0].detail.startsWith("没装："))
 
         // 目录在、release 没了：这是解包断在一半的典型样子，不能报「没装」。
         val half = dir("halfjava")
-        File(half, "bin").mkdirs()
+        LocalFiles.makeDirs(half.child("bin"))
         val broken = AndroidLaunchArgs.blockers(AndroidLaunchArgs.checks(env.copy(javaHome = half)))
         assertEquals(1, broken.size)
         assertTrue(broken[0].detail.contains("release"))
@@ -215,7 +218,7 @@ class AndroidLaunchArgsTest {
     @Test
     fun `缺 libjvm 的运行时也被挡下`() {
         val env = readyEnv()
-        File(env.javaHome, "lib/libjvm.so").delete()
+        LocalFiles.delete(env.javaHome.child("lib/libjvm.so"))
         val blocked = AndroidLaunchArgs.blockers(AndroidLaunchArgs.checks(env))
         assertEquals(1, blocked.size)
         assertEquals("Java 运行时", blocked[0].label)
@@ -225,7 +228,7 @@ class AndroidLaunchArgsTest {
     @Test
     fun `渲染库还没解出来时会说是哪个文件`() {
         val env = readyEnv(AndroidRenderer.ZINK)
-        File(env.nativeDir, AndroidRenderer.ZINK.libraryName).delete()
+        LocalFiles.delete(env.nativeDir.child(AndroidRenderer.ZINK.libraryName))
         val blocked = AndroidLaunchArgs.blockers(AndroidLaunchArgs.checks(env, AndroidRenderer.ZINK))
         assertEquals(1, blocked.size)
         assertEquals("渲染库文件", blocked[0].label)

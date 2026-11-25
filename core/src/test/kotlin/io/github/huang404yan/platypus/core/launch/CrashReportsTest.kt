@@ -1,6 +1,11 @@
 package io.github.huang404yan.platypus.core.launch
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,11 +16,11 @@ import kotlin.test.assertTrue
 /** 崩溃报告读取与模组类归因：都只读盘/读字符串，不起进程、不联网。 */
 class CrashReportsTest {
 
-    private fun tempDir(name: String): File = Files.createTempDirectory(name).toFile()
+    private fun tempDir(name: String): FsPath = Files.createTempDirectory(name).toFile().toFsPath()
 
-    private fun write(file: File, text: String) {
-        file.parentFile?.mkdirs()
-        file.writeText(text)
+    private fun write(file: FsPath, text: String) {
+        LocalFiles.makeDirs(file.parent ?: file)
+        LocalFiles.writeText(file, text)
     }
 
     @Test
@@ -28,16 +33,16 @@ class CrashReportsTest {
     @Test
     fun `取最新的一份并按修改时间而不是文件名`() {
         val dir = tempDir("platypus-crashpick")
-        val reports = File(dir, "crash-reports")
+        val reports = dir.child("crash-reports")
         // 名字故意反着来：按文件名排会选中旧的，按 mtime 排才选新的。
-        val older = File(reports, "crash-2026-11-09_23.59.59-client.txt")
-        val newer = File(reports, "crash-2026-11-08_00.00.01-client.txt")
+        val older = reports.child("crash-2026-11-09_23.59.59-client.txt")
+        val newer = reports.child("crash-2026-11-08_00.00.01-client.txt")
         write(older, "Description: old\n")
         write(newer, "Description: new\n")
-        newer.setLastModified(2_000_000_000_000L)
-        older.setLastModified(1_000_000_000_000L)
+        LocalFiles.setLastModified(newer, 2_000_000_000_000L)
+        LocalFiles.setLastModified(older, 1_000_000_000_000L)
         // 非 .txt 混进去，不该被选中。
-        write(File(reports, "notes.md"), "Description: nope\n")
+        write(reports.child("notes.md"), "Description: nope\n")
 
         assertEquals(newer.name, CrashReports.latest(dir)?.name)
         assertEquals("new", CrashReports.read(dir)?.description)
@@ -48,7 +53,7 @@ class CrashReportsTest {
         val dir = tempDir("platypus-crashparse")
         // 内容是 1.20.1 真实崩溃报告的前半截形状。
         write(
-            File(dir, "crash-reports/crash-2026-11-10_12.00.00-client.txt"),
+            dir.child("crash-reports/crash-2026-11-10_12.00.00-client.txt"),
             """
             ---- Minecraft Crash Report ----
             // I bet Cylons wouldn't have this problem.

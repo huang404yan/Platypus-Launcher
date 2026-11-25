@@ -14,6 +14,7 @@ import io.github.huang404yan.platypus.core.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.launch.LaunchPlanner
 import io.github.huang404yan.platypus.core.launch.LaunchRequest
 import io.github.huang404yan.platypus.core.launch.NativesExtractor
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import java.io.File
 import java.util.Collections
@@ -82,7 +83,7 @@ class DesktopGameRuntime(
                 onEvent(
                     LaunchEvent.LogLine(
                         "没能把游戏语言写成 " + written.lang + "（" +
-                            GameOptions.fileOf(languageDir).path + " 可能没有写权限）",
+                            GameOptions.fileOf(languageDir).text + " 可能没有写权限）",
                     ),
                 )
         }
@@ -101,14 +102,14 @@ class DesktopGameRuntime(
         // 把完整命令行落盘：加载器（Forge 之类）启动失败时，缺的参数就在这一行里，
         // 用户把日志发过来就能复现，不必再让他手工拼。accessToken 必须脱敏。
         LaunchPlanner.dumpCommandLine(plan.layout.gameDir, plan.layout.versionDir.name, arguments, request.session)
-            ?.let { file -> onEvent(LaunchEvent.LogLine("命令行已写入 " + file.path)) }
+            ?.let { file -> onEvent(LaunchEvent.LogLine("命令行已写入 " + file.text)) }
 
         // Minecraft 的日志一半在 stdout 一半在 stderr，合流后逐行回调即可；
         // 关掉 stdin 是因为它不读标准输入，留着只会让子进程在某些环境下卡住。
         val started = host.start(
             ProcessRequest(
                 command = arguments,
-                workingDir = context.gameDir.absolutePath,
+                workingDir = context.gameDir.text,
                 mergeErrorStream = true,
                 closeStdin = true,
             ),

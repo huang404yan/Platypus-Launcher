@@ -16,6 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.contract.fs.child
 
 /**
  * [AccountBootstrap] 的四件事：路径跟着游戏目录走、写设置不冲掉别人的字段、
@@ -43,11 +44,11 @@ class AccountBootstrapTest {
     fun `账号文件与设置文件都在游戏目录下的 platypus 里`() {
         val root = tempRoot()
         assertEquals(
-            File(root.text, "platypus/accounts.json"),
+            root.child("platypus/accounts.json"),
             AccountBootstrap.indexFile(root),
         )
         assertEquals(
-            File(root.text, "platypus/settings.json").toFsPath(),
+            root.child("platypus/settings.json"),
             AccountBootstrap.settingsFile(root),
         )
     }

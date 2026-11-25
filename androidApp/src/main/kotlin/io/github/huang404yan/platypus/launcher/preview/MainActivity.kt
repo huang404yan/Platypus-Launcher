@@ -104,6 +104,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 
 class MainActivity : ComponentActivity() {
     /**
@@ -535,7 +537,7 @@ private fun InstancePage() {
         scanning = true
         scope.launch {
             val r = withContext(Dispatchers.IO) {
-                val dir = File(path)
+                val dir = LocalFiles.parsePath(path)
                 // 扫描结果 + 本启动器登记过的实例合并：同一条目录以登记的那份为准，
                 // 这样改过的内存与 Java 路径不会在下次扫描时被打回默认值。
                 val registered = runCatching {
@@ -583,7 +585,7 @@ private fun InstancePage() {
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(File(root.trim())))
+                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(LocalFiles.parsePath(root)))
                         .save(updated)
                 }.isSuccess
             }
@@ -621,7 +623,7 @@ private fun InstancePage() {
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(File(root.trim())))
+                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(LocalFiles.parsePath(root)))
                         .save(updated)
                 }.isSuccess
             }
@@ -1168,4 +1170,4 @@ internal fun storageRoot(): File = runCatching { Environment.getExternalStorageD
  * 里已经有东西就继续用老的，一个都没有才落到 `/sdcard/Platypus/game`。**不静默搬家** ——
  * 升级一下就把用了半年的目录换掉，用户第一眼只会觉得存档全丢了。
  */
-internal fun defaultGameRoot(): String = GameRoots.androidGameDir(storageRoot()).absolutePath
+internal fun defaultGameRoot(): String = GameRoots.androidGameDir(storageRoot().toFsPath()).text

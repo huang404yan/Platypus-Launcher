@@ -1,12 +1,16 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import java.io.File
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import java.io.File
-import java.nio.file.Files
 
 /**
  * 便携模式的四条判定：标记文件、环境变量、拿不到启动器目录、目录建不出来。
@@ -16,7 +20,7 @@ import java.nio.file.Files
  */
 class PortableModeTest {
 
-    private fun tempDir(): File = Files.createTempDirectory("platypus-portable").toFile()
+    private fun tempDir(): FsPath = Files.createTempDirectory("platypus-portable").toFile().toFsPath()
 
     @Test
     fun `没有标记文件也没环境变量时不算便携`() {
@@ -25,7 +29,7 @@ class PortableModeTest {
             assertFalse(PortableMode.isEnabled(launcher, env = null))
             assertNull(PortableMode.dataDir(launcher, env = null), "没开就不该给出数据目录")
         } finally {
-            launcher.deleteRecursively()
+            LocalFiles.deleteTree(launcher)
         }
     }
 
@@ -33,13 +37,13 @@ class PortableModeTest {
     fun `有 portable txt 就算便携并把 data 建出来`() {
         val launcher = tempDir()
         try {
-            PortableMode.markerIn(launcher).writeText("")
+            LocalFiles.writeText(PortableMode.markerIn(launcher), "")
             assertTrue(PortableMode.isEnabled(launcher, env = null))
             val data = PortableMode.dataDir(launcher, env = null)
-            assertEquals(File(launcher, "data").absolutePath, data?.absolutePath)
-            assertTrue(data!!.isDirectory, "数据目录要真的建出来，否则设置写不下去")
+            assertEquals(launcher.child("data").text, data?.text)
+            assertTrue(LocalFiles.isDirectory(data!!), "数据目录要真的建出来，否则设置写不下去")
         } finally {
-            launcher.deleteRecursively()
+            LocalFiles.deleteTree(launcher)
         }
     }
 
@@ -62,9 +66,9 @@ class PortableModeTest {
         val launcher = tempDir()
         try {
             assertTrue(PortableMode.isEnabled(launcher, env = "1"))
-            assertEquals(File(launcher, "data").absolutePath, PortableMode.dataDir(launcher, env = "1")?.absolutePath)
+            assertEquals(launcher.child("data").text, PortableMode.dataDir(launcher, env = "1")?.text)
         } finally {
-            launcher.deleteRecursively()
+            LocalFiles.deleteTree(launcher)
         }
     }
 
@@ -81,12 +85,12 @@ class PortableModeTest {
         val launcher = tempDir()
         try {
             // 用一个普通文件冒充启动器目录：File(文件, "data").mkdirs() 必然失败。
-            val fake = File(launcher, "not-a-dir")
-            fake.writeText("x")
+            val fake = launcher.child("not-a-dir")
+            LocalFiles.writeText(fake, "x")
             assertTrue(PortableMode.isEnabled(fake, env = "1"), "环境变量照样说明用户想开")
             assertNull(PortableMode.dataDir(fake, env = "1"), "建不出来就得返回 null 让调用方退回")
         } finally {
-            launcher.deleteRecursively()
+            LocalFiles.deleteTree(launcher)
         }
     }
 
@@ -95,8 +99,8 @@ class PortableModeTest {
         assertEquals("portable.txt", PortableMode.MARKER_FILE)
         assertEquals("PLATYPUS_PORTABLE", PortableMode.ENV_NAME)
         assertEquals("data", PortableMode.DATA_DIR_NAME)
-        val launcher = File("C:/mc")
-        assertEquals(File("C:/mc/portable.txt").path, PortableMode.markerIn(launcher).path)
-        assertEquals(File("C:/mc/data").path, PortableMode.dataDirIn(launcher).path)
+        val launcher = FsPath("C:/mc")
+        assertEquals("C:/mc/portable.txt", PortableMode.markerIn(launcher).text)
+        assertEquals("C:/mc/data", PortableMode.dataDirIn(launcher).text)
     }
 }

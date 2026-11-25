@@ -1,8 +1,9 @@
 package io.github.huang404yan.platypus.core.launch
 
 import io.github.huang404yan.platypus.core.contract.Outcome
-import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.util.Locale
 
 /**
@@ -96,13 +97,13 @@ object GameOptions {
     const val LANG_KEY: String = "lang"
 
     /** `options.txt` 的位置：就在 `--gameDir` 那一层。 */
-    fun fileOf(gameDir: File): File = File(gameDir, "options.txt")
+    fun fileOf(gameDir: FsPath): FsPath = gameDir.child("options.txt")
 
     /** 读出文件里的语言；文件不在或没有这一行返回 null。 */
-    fun readLang(gameDir: File): String? {
-        val file = fileOf(gameDir)
-        val lines = runCatching { file.readLines() }.getOrNull() ?: return null
-        return langIn(lines)
+    fun readLang(gameDir: FsPath): String? {
+        val reachable = LocalFiles.readText(fileOf(gameDir))
+        if (reachable !is Outcome.Ok) return null
+        return langIn(reachable.value.lines())
     }
 
     /**
@@ -114,18 +115,23 @@ object GameOptions {
      * @return 这次是否真的动了文件；值本来就对时返回 false（不白写一次盘，
      *   也便于测试区分「没动」与「动完还是这个值」）
      */
-    fun writeLang(gameDir: File, lang: String): Boolean {
+    fun writeLang(gameDir: FsPath, lang: String): Boolean {
         val wanted = lang.trim()
         if (wanted.isEmpty()) return false
         val file = fileOf(gameDir)
-        val existing = runCatching { if (file.isFile) file.readLines() else emptyList() }
-            .getOrDefault(emptyList())
+        val raw = (LocalFiles.readText(file) as? Outcome.Ok)?.value
+        // 逐行处理，但空行一律丢掉 —— 游戏自己从不写空行。原先这里是整份文本读进来再
+        // `.lines()`：文件不在时 `"".lines()` 给的是 `[""]` 一条，追加完就成了「空行 + 这一行」，
+        // 而下面又补一个收尾换行，于是每进一次游戏就多一行空行。
+        val existing = raw?.lines()?.filterNot { it.isEmpty() }.orEmpty()
         if (langIn(existing) == wanted) return false
         val updated = replaceLang(existing, wanted)
-        // 整个文件一次换上。早先这里是「先删目标再改名」：删成功而改名失败时，
-        // 用户的 options.txt 就没了 —— 键位、音量、视距全跟着没。
+        if (updated == existing) return false
+        // 整个文件一次换上，且统一带收尾换行：早先这里是「先删目标再改名」，删成功而改名
+        // 失败时用户的 options.txt 就没了 —— 键位、音量、视距全跟着没。收尾换行是游戏
+        // 自己写出来的样子，缺了它上次那行会被下一个追加的项当成同一行。
         val text = updated.joinToString("\n", postfix = "\n")
-        return AtomicFiles.writeText(file, text) is Outcome.Ok
+        return LocalFiles.writeText(file, text) is Outcome.Ok
     }
 
     /**
@@ -138,7 +144,7 @@ object GameOptions {
      * @param setting 设置里存的原样值（空串 = 跟随系统，见 [GameLanguage.resolve]）
      */
     fun ensureLang(
-        gameDir: File,
+        gameDir: FsPath,
         setting: String,
         locale: Locale = Locale.getDefault(),
     ): LangWrite {

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 
 /**
  * 图形后端下载的进度状态，字段含义同 [JavaInstallState]。
@@ -44,7 +45,7 @@ internal object GraphicsInstallRunner {
     private fun labelOf(bundle: AndroidGraphicsBundle): String =
         bundle.renderer.label + "（" + bundle.abi + "）"
 
-    fun start(nativeDir: File, bundle: AndroidGraphicsBundle) {
+    fun start(nativeDir: FsPath, bundle: AndroidGraphicsBundle) {
         if (_state.value.busy) return
         val label = labelOf(bundle)
         _state.value = GraphicsInstallState(
@@ -64,7 +65,7 @@ internal object GraphicsInstallRunner {
                         busy = false,
                         progress = null,
                         message = if (result.ok) {
-                            label + " 装好了：" + result.nativeDir.absolutePath
+                            label + " 装好了：" + result.nativeDir.text
                         } else {
                             label + " 没装齐，缺的是：" + result.badFiles.joinToString("、") +
                                 "。再点一次下载会补上；一直这样说明上游改过这几个文件。"

@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.launch
 
 import io.github.huang404yan.platypus.core.auth.Session
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.version.Library
 import io.github.huang404yan.platypus.core.version.LibraryName
 import io.github.huang404yan.platypus.core.version.OsFamily
@@ -22,13 +24,13 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 data class LaunchContext(
     /** 游戏根目录（含 versions/ 与 libraries/ 的那一层），对应 --gameDir 的常见来源。 */
-    val gameDir: File,
-    val assetsDir: File,
-    val librariesDir: File,
+    val gameDir: FsPath,
+    val assetsDir: FsPath,
+    val librariesDir: FsPath,
     /** natives 已解压到的目录，对应 -Djava.library.path。 */
-    val nativesDir: File,
+    val nativesDir: FsPath,
     /** 已按 json 顺序排好的 classpath（libraries + client jar）。 */
-    val classpath: List<File>,
+    val classpath: List<FsPath>,
     val session: Session,
     /** --version 的值，一般就是版本目录名。 */
     val versionName: String,
@@ -80,7 +82,7 @@ enum class DirectConnectMode { NONE, QUICK_PLAY, SERVER_ARG }
 data class ServerAddress(val host: String, val port: Int)
 
 /** 一条待解压的 natives jar；[exclude] 是要跳过的条目前缀。 */
-data class NativeArchive(val jar: File, val exclude: List<String>)
+data class NativeArchive(val jar: FsPath, val exclude: List<String>)
 
 /**
  * 把版本元数据翻译成 java 命令行。
@@ -188,7 +190,7 @@ object LaunchArguments {
     }
 
     fun build(version: VersionJson, context: LaunchContext): LaunchCommand {
-        val classpath = context.classpath.joinToString(context.classpathSeparator) { it.path }
+        val classpath = context.classpath.joinToString(context.classpathSeparator) { it.text }
         val variables = placeholders(version, context, classpath)
         val jsonJvm = version.arguments?.jvm.orEmpty()
         val jvm = buildList {
@@ -196,7 +198,7 @@ object LaunchArguments {
             addAll(chineseLogArgs())
             if (jsonJvm.isEmpty()) {
                 // 1.6 及更早的版本 json 里根本没有 jvm 参数，这两条必须自己补。
-                add("-Djava.library.path=" + context.nativesDir.path)
+                add("-Djava.library.path=" + context.nativesDir.text)
                 add("-cp")
                 add(classpath)
             } else {
@@ -327,16 +329,16 @@ object LaunchArguments {
         put("user_properties", "{}")
         put("version_name", context.versionName)
         put("version_type", context.versionType)
-        put("game_directory", context.gameDir.path)
-        put("game_assets", File(context.assetsDir, "virtual/legacy").path)
-        put("assets_root", context.assetsDir.path)
+        put("game_directory", context.gameDir.text)
+        put("game_assets", context.assetsDir.child("virtual").child("legacy").text)
+        put("assets_root", context.assetsDir.text)
         put("assets_index_name", assetIndexName(version))
-        put("natives_directory", context.nativesDir.path)
+        put("natives_directory", context.nativesDir.text)
         put("launcher_name", context.launcherName)
         put("launcher_version", context.launcherVersion)
         put("classpath", classpath)
         put("classpath_separator", context.classpathSeparator)
-        put("library_directory", context.librariesDir.path)
+        put("library_directory", context.librariesDir.text)
         // quickPlay 与分辨率只在对应 feature 打开时出现，默认给固定值，避免一半参数一半占位符。
         put("resolution_width", "854")
         put("resolution_height", "480")
@@ -353,15 +355,15 @@ object LaunchArguments {
      * 1.19 之后 natives 变成普通 classifier 条目，反而必须进 classpath（LWJGL 3.3 自己抽 dll），
      * 所以这里只按「有没有 natives 字段」区分。
      */
-    fun classpathLibraries(version: VersionJson, context: LaunchContext): List<File> =
+    fun classpathLibraries(version: VersionJson, context: LaunchContext): List<FsPath> =
         version.libraries
             .filter { it.isAllowed(context.os, context.arch, context.features) }
             .filter { it.nativeClassifier(context.os) == null }
             .mapNotNull { library ->
                 val relative = library.downloads?.artifact?.path ?: libraryPathOf(library) ?: return@mapNotNull null
-                File(context.librariesDir, relative)
+                context.librariesDir.child(relative)
             }
-            .distinctBy { it.path }
+            .distinctBy { it.text }
 
     /** 没有 downloads 字段时退回 maven 坐标推路径（Forge 的部分库会这样）。 */
     private fun libraryPathOf(library: Library): String? = LibraryName.parse(library.name)?.basePath
@@ -376,11 +378,11 @@ object LaunchArguments {
                 val relative = file.path
                     ?: LibraryName.parse(library.name)?.copy(classifier = classifier)?.basePath
                     ?: return@mapNotNull null
-                NativeArchive(File(context.librariesDir, relative), library.extract?.exclude.orEmpty())
+                NativeArchive(context.librariesDir.child(relative), library.extract?.exclude.orEmpty())
             }
 
     /** natives 目录：放在游戏根目录的 natives/<版本 id>，多实例互不干扰。 */
-    fun nativesDirFor(gameDir: File, versionName: String): File = File(File(gameDir, "natives"), versionName)
+    fun nativesDirFor(gameDir: FsPath, versionName: String): FsPath = gameDir.child("natives").child(versionName)
 
     /** 从 json 里取资源索引名；两个字段都可能缺。 */
     fun assetIndexName(version: VersionJson): String =

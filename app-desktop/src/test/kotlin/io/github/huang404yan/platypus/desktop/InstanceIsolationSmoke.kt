@@ -1,6 +1,12 @@
 package io.github.huang404yan.platypus.desktop
 
 import io.github.huang404yan.platypus.core.auth.OfflineProfile
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.InstanceScanner
@@ -53,7 +59,7 @@ fun main(args: Array<String>) {
         report.appendText(text + System.lineSeparator())
     }
 
-    val scan = InstanceScanner.scan(gameDir)
+    val scan = InstanceScanner.scan(gameDir.toFsPath())
     say("gameDir=" + gameDir.absolutePath + " isGameDir=" + scan.isGameDirectory +
         " instances=" + scan.instances.size)
     scan.instances.forEach {
@@ -71,22 +77,22 @@ fun main(args: Array<String>) {
 
     val layout = InstanceLayouts.of(instance)
     say("INSTANCE " + instance.id + " loader=" + instance.loader)
-    say("  versionDir=" + layout.versionDir.absolutePath)
-    say("  gameDir   =" + layout.gameDir.absolutePath + "   ← 启动时 --gameDir 指这里")
-    say("  gameRoot  =" + layout.gameRoot.absolutePath)
-    say("  libraries=" + layout.librariesDir.absolutePath + " (exists=" + layout.librariesDir.isDirectory + ")")
-    say("  assets   =" + layout.assetsDir.absolutePath + " (exists=" + layout.assetsDir.isDirectory + ")")
-    say("  natives  =" + layout.nativesDir.absolutePath)
+    say("  versionDir=" + layout.versionDir.text)
+    say("  gameDir   =" + layout.gameDir.text + "   ← 启动时 --gameDir 指这里")
+    say("  gameRoot  =" + layout.gameRoot.text)
+    say("  libraries=" + layout.librariesDir.text + " (exists=" + LocalFiles.isDirectory(layout.librariesDir) + ")")
+    say("  assets   =" + layout.assetsDir.text + " (exists=" + LocalFiles.isDirectory(layout.assetsDir) + ")")
+    say("  natives  =" + layout.nativesDir.text)
 
     // 启动前记下共享 logs/latest.log 的修改时间，用来证明这个实例没往那儿写。
-    val sharedLog = File(gameDir, "logs/latest.log")
-    val sharedLogBefore = if (sharedLog.isFile) sharedLog.lastModified() else -1L
-    val sharedSavesBefore = File(gameDir, "saves").listFiles()?.size ?: -1
-    say("BEFORE sharedLog=" + sharedLog.absolutePath + " mtime=" + sharedLogBefore +
+    val sharedLog = gameDir.toFsPath().child("logs").child("latest.log")
+    val sharedLogBefore = if (LocalFiles.isFile(sharedLog)) LocalFiles.lastModifiedOrZero(sharedLog) else -1L
+    val sharedSavesBefore = LocalFiles.childrenOrEmpty(gameDir.toFsPath().child("saves")).size
+    say("BEFORE sharedLog=" + sharedLog.text + " mtime=" + sharedLogBefore +
         " sharedSaves=" + sharedSavesBefore +
-        " versionLogsExists=" + File(layout.gameDir, "logs").isDirectory)
+        " versionLogsExists=" + LocalFiles.isDirectory(layout.gameDir.child("logs")))
 
-    val javaService = DesktopJavaRuntimeService(gameRoot = gameDir, scanGlobalLaunchers = true)
+    val javaService = DesktopJavaRuntimeService(gameRoot = gameDir.toFsPath(), scanGlobalLaunchers = true)
     val detected = runBlocking { javaService.detect() }
     val required = instance.gameVersion
     say("JAVA detected=" + detected.size +
@@ -100,7 +106,7 @@ fun main(args: Array<String>) {
     say("JAVA required major=" + requiredMajor)
 
     val javaRuntime = instance.javaPath?.takeIf { it.isNotBlank() }?.let { path ->
-        detected.firstOrNull { File(it.path).absolutePath == File(path).absolutePath }
+        detected.firstOrNull { FsPath(it.path).text == FsPath(path).text }
     } ?: detected.findExactMajor(requiredMajor) ?: run {
         say("本机没有这个实例能用的 Java（要求 Java " + requiredMajor + "）")
         exitProcess(3)
@@ -155,12 +161,12 @@ fun main(args: Array<String>) {
         if (!ok) failures++
     }
 
-    val versionLogs = File(layout.gameDir, "logs")
-    val versionLatest = File(versionLogs, "latest.log")
-    check("实例目录里有 logs/latest.log", versionLatest.isFile, versionLatest.absolutePath)
-    if (versionLatest.isFile) {
-        check("latest.log 非空", versionLatest.length() > 0, versionLatest.length().toString() + " B")
-        val content = runCatching { versionLatest.readText(Charsets.UTF_8) }.getOrDefault("")
+    val versionLogs = layout.gameDir.child("logs")
+    val versionLatest = versionLogs.child("latest.log")
+    check("实例目录里有 logs/latest.log", LocalFiles.isFile(versionLatest), versionLatest.text)
+    if (LocalFiles.isFile(versionLatest)) {
+        check("latest.log 非空", LocalFiles.sizeOrZero(versionLatest) > 0, LocalFiles.sizeOrZero(versionLatest).toString() + " B")
+        val content = (LocalFiles.readText(versionLatest) as? Outcome.Ok)?.value.orEmpty()
         check("latest.log 有进主菜单的证据",
             content.contains("Setting user:", ignoreCase = true) ||
                 content.contains("Narrator", ignoreCase = true) ||
@@ -168,26 +174,30 @@ fun main(args: Array<String>) {
             "前 200 字符：" + content.take(200).replace("\n", " "))
     }
 
-    val sharedLogAfter = if (sharedLog.isFile) sharedLog.lastModified() else -1L
+    val sharedLogAfter = if (LocalFiles.isFile(sharedLog)) LocalFiles.lastModifiedOrZero(sharedLog) else -1L
     check("共享 <游戏目录>/logs/latest.log 没被这个实例改写",
         sharedLogAfter == sharedLogBefore,
         "before=" + sharedLogBefore + " after=" + sharedLogAfter)
 
-    val sharedSavesAfter = File(gameDir, "saves").listFiles()?.size ?: -1
+    val sharedSavesAfter = LocalFiles.childrenOrEmpty(gameDir.toFsPath().child("saves")).size
     check("共享 <游戏目录>/saves/ 没多出东西",
         sharedSavesAfter == sharedSavesBefore,
         "before=" + sharedSavesBefore + " after=" + sharedSavesAfter)
 
     // 这个实例自己的目录结构：logs 一定有；mods 由加载器建；options.txt 退出时才写，不强求。
     say("AFTER 实例目录内容:")
-    layout.gameDir.listFiles()?.sortedBy { it.name }?.forEach {
-        say("  " + (if (it.isDirectory) "d " else "f ") + it.name +
-            (if (it.isFile) "  " + it.length() + " B" else ""))
+    LocalFiles.childrenOrEmpty(layout.gameDir).sortedBy { it.name }.forEach {
+        say("  " + (if (LocalFiles.isDirectory(it)) "d " else "f ") + it.name +
+            (if (LocalFiles.isFile(it)) "  " + LocalFiles.sizeOrZero(it) + " B" else ""))
     }
 
     if (menuAt == 0L) {
         say("没有进主菜单，先看日志尾巴：")
-        gameLog.takeIf { it.isFile }?.readLines()?.takeLast(40)?.forEach { say("  | " + it) }
+        gameLog.takeIf { LocalFiles.isFile(it.toFsPath()) }
+            ?.let { (LocalFiles.readText(it.toFsPath()) as? Outcome.Ok)?.value }
+            ?.lines()
+            ?.takeLast(40)
+            ?.forEach { say("  | " + it) }
     }
 
     say("report=" + report.absolutePath)

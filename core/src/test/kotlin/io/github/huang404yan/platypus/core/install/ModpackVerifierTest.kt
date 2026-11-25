@@ -39,7 +39,7 @@ class ModpackVerifierTest {
         write("mods/b.jar", "beta-beta")
 
         val issues = ModpackVerifier.verify(
-            root,
+            root.toFsPath(),
             listOf(file("mods/a.jar", size = 5L), file("mods/b.jar", size = 9L)),
         )
 
@@ -48,7 +48,7 @@ class ModpackVerifierTest {
 
     @Test
     fun 文件根本没落盘时报文件不存在() = runBlocking {
-        val issues = ModpackVerifier.verify(root, listOf(file("mods/missing.jar", size = 10L)))
+        val issues = ModpackVerifier.verify(root.toFsPath(), listOf(file("mods/missing.jar", size = 10L)))
 
         assertEquals(1, issues.size, "应恰好一条：$issues")
         assertEquals("mods/missing.jar", issues.first().path)
@@ -63,7 +63,7 @@ class ModpackVerifierTest {
         part.parentFile.mkdirs()
         part.writeBytes(ByteArray(3 * 1024))
 
-        val issues = ModpackVerifier.verify(root, listOf(file("mods/big.jar", size = 140L * 1024 * 1024)))
+        val issues = ModpackVerifier.verify(root.toFsPath(), listOf(file("mods/big.jar", size = 140L * 1024 * 1024)))
 
         assertEquals(1, issues.size, "应恰好一条：$issues")
         val reason = issues.first().reason
@@ -76,7 +76,7 @@ class ModpackVerifierTest {
     fun 大小不符时按大小报错而不是算sha1() = runBlocking {
         write("mods/short.jar", "12345")
 
-        val issues = ModpackVerifier.verify(root, listOf(file("mods/short.jar", size = 123L)))
+        val issues = ModpackVerifier.verify(root.toFsPath(), listOf(file("mods/short.jar", size = 123L)))
 
         assertEquals(1, issues.size, "应恰好一条：$issues")
         assertTrue(issues.first().reason.contains("大小不符"), "应报大小不符：${issues.first().reason}")
@@ -90,7 +90,7 @@ class ModpackVerifierTest {
         write("mods/g.jar", bytes)
 
         val issues = ModpackVerifier.verify(
-            root,
+            root.toFsPath(),
             listOf(file("mods/g.jar", size = -1L, sha1 = sha1(bytes))),
         )
 
@@ -102,7 +102,7 @@ class ModpackVerifierTest {
         write("mods/g.jar", "tampered")
 
         val issues = ModpackVerifier.verify(
-            root,
+            root.toFsPath(),
             listOf(file("mods/g.jar", size = -1L, sha1 = "0".repeat(40))),
         )
 
@@ -115,7 +115,7 @@ class ModpackVerifierTest {
         // 没有可比对的证据时不能凭空报错：宁可放过，也不要让用户看到无法解释的红字。
         write("mods/x.jar", "whatever")
 
-        val issues = ModpackVerifier.verify(root, listOf(file("mods/x.jar", size = -1L, sha1 = null)))
+        val issues = ModpackVerifier.verify(root.toFsPath(), listOf(file("mods/x.jar", size = -1L, sha1 = null)))
 
         assertTrue(issues.isEmpty(), "没有证据时不应报错：$issues")
     }
@@ -125,7 +125,7 @@ class ModpackVerifierTest {
         write("mods/ok.jar", "ok")
 
         val issues = ModpackVerifier.verify(
-            root,
+            root.toFsPath(),
             listOf(
                 file("mods/ok.jar", size = 2L),
                 file("mods/a.jar", size = 10L),
@@ -143,7 +143,7 @@ class ModpackVerifierTest {
         val calls = mutableListOf<Pair<Int, Int>>()
 
         ModpackVerifier.verify(
-            root,
+            root.toFsPath(),
             listOf(file("mods/a.jar", size = 1L), file("mods/b.jar", size = 1L)),
         ) { done, total -> calls += done to total }
 

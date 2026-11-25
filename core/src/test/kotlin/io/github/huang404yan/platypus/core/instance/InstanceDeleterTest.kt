@@ -1,5 +1,12 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -18,45 +25,45 @@ import kotlin.test.assertTrue
  */
 class InstanceDeleterTest {
 
-    private val roots = mutableListOf<File>()
+    private val roots = mutableListOf<FsPath>()
 
     @AfterTest
     fun cleanup() {
         roots.forEach { root ->
             // 测试里会故意造只读文件，先放开再删，否则临时目录会留在磁盘上。
-            runCatching { root.walkTopDown().forEach { if (it.isFile) it.setWritable(true) } }
-            root.deleteRecursively()
+            runCatching { LocalFiles.walkFiles(root).forEach { File(it.text).setWritable(true) } }
+            LocalFiles.deleteTree(root)
         }
         roots.clear()
     }
 
-    private fun tempRoot(): File {
-        val root = Files.createTempDirectory("platypus-delete").toFile()
+    private fun tempRoot(): FsPath {
+        val root = Files.createTempDirectory("platypus-delete").toFile().toFsPath()
         roots += root
-        File(root, "versions").mkdirs()
+        LocalFiles.makeDirs(root.child("versions"))
         return root
     }
 
     /** 造一个版本目录：<root>/versions/<id>/ 下放 client.jar、可选 saves/ 与 mods/。 */
     private fun makeVersion(
-        root: File,
+        root: FsPath,
         id: String,
         jarBytes: Int = 32,
         saves: List<String> = emptyList(),
         mods: Boolean = false,
-    ): File {
-        val dir = File(File(root, "versions"), id)
-        dir.mkdirs()
-        File(dir, id + ".json").writeText("""{ "id": "$id" }""")
-        File(dir, "client.jar").writeBytes(ByteArray(jarBytes) { 7 })
+    ): FsPath {
+        val dir = root.child("versions").child(id)
+        LocalFiles.makeDirs(dir)
+        LocalFiles.writeText(dir.child(id + ".json"), """{ "id": "$id" }""")
+        LocalFiles.writeBytes(dir.child("client.jar"), ByteArray(jarBytes) { 7 })
         if (mods) {
-            File(dir, "mods").mkdirs()
-            File(File(dir, "mods"), "a.jar").writeBytes(ByteArray(10) { 1 })
+            LocalFiles.makeDirs(dir.child("mods"))
+            LocalFiles.writeBytes(dir.child("mods").child("a.jar"), ByteArray(10) { 1 })
         }
         saves.forEach { name ->
-            val world = File(File(dir, "saves"), name)
-            world.mkdirs()
-            File(world, "level.dat").writeBytes(ByteArray(16) { 2 })
+            val world = dir.child("saves").child(name)
+            LocalFiles.makeDirs(world)
+            LocalFiles.writeBytes(world.child("level.dat"), ByteArray(16) { 2 })
         }
         return dir
     }
@@ -69,12 +76,12 @@ class InstanceDeleterTest {
         val plan = InstanceDeleter.inspect(root, "1.20.1")
 
         assertTrue(plan.deletable, plan.refusalReason)
-        assertEquals(dir.canonicalFile, plan.versionDir.canonicalFile)
+        assertEquals(PathCompare.resolve(dir), PathCompare.resolve(plan.versionDir))
         // 1.20.1.json + client.jar（32）+ mods/a.jar（10），json 长度按实际文件算
-        val expectedBytes = File(dir, "1.20.1.json").length() + 32L + 10L
+        val expectedBytes = LocalFiles.sizeOrZero(dir.child("1.20.1.json")) + 32L + 10L
         assertEquals(3, plan.fileCount)
         assertEquals(expectedBytes, plan.totalBytes)
-        assertEquals(32L, File(dir, "client.jar").length())
+        assertEquals(32L, LocalFiles.sizeOrZero(dir.child("client.jar")))
         assertTrue(plan.hasMods)
         assertFalse(plan.hasSaves)
         assertTrue(plan.sharedWith.isEmpty())
@@ -84,8 +91,8 @@ class InstanceDeleterTest {
         assertTrue(outcome.ok, outcome.summary)
         assertEquals(3, outcome.deletedFiles)
         assertEquals(plan.totalBytes, outcome.freedBytes)
-        assertFalse(dir.exists(), "目录必须被彻底删掉")
-        assertFalse(plan.versionDir.exists())
+        assertFalse(LocalFiles.isDirectory(dir), "目录必须被彻底删掉")
+        assertFalse(LocalFiles.isDirectory(plan.versionDir))
     }
 
     @Test
@@ -101,16 +108,16 @@ class InstanceDeleterTest {
         val outcome = InstanceDeleter.delete(plan)
         assertFalse(outcome.ok)
         assertNotNull(outcome.failure)
-        assertTrue(File(root, "versions").isDirectory)
+        assertTrue(LocalFiles.isDirectory(root.child("versions")))
     }
 
     @Test
     fun `路径越界时拒绝，哪怕那个目录真的存在`() {
         val root = tempRoot()
         // versions/../outside 真的建出来：如果只判「存在」就会把游戏目录外面的东西删掉。
-        val outside = File(root, "outside")
-        outside.mkdirs()
-        File(outside, "precious.txt").writeText("别删我")
+        val outside = root.child("outside")
+        LocalFiles.makeDirs(outside)
+        LocalFiles.writeText(outside.child("precious.txt"), "别删我")
 
         val plan = InstanceDeleter.inspect(root, "../outside")
 
@@ -120,22 +127,22 @@ class InstanceDeleterTest {
 
         val outcome = InstanceDeleter.delete(plan)
         assertFalse(outcome.ok)
-        assertTrue(File(outside, "precious.txt").isFile, "越界目标的文件不能被动过")
+        assertTrue(LocalFiles.isFile(outside.child("precious.txt")), "越界目标的文件不能被动过")
     }
 
     @Test
     fun `绝对路径形式的 id 也不许删`() {
         val root = tempRoot()
-        val outside = File(root, "elsewhere")
-        outside.mkdirs()
-        File(outside, "keep.txt").writeText("留着")
+        val outside = root.child("elsewhere")
+        LocalFiles.makeDirs(outside)
+        LocalFiles.writeText(outside.child("keep.txt"), "留着")
 
-        val plan = InstanceDeleter.inspect(root, outside.absolutePath)
+        val plan = InstanceDeleter.inspect(root, outside.text)
 
         // File(versions, 绝对路径) 在各平台上拼出来的东西不一样；不管落在「越界」还是
         // 「不存在」哪一支，结论都必须是不能删，而且目标没被碰过。
         assertFalse(plan.deletable)
-        assertTrue(File(outside, "keep.txt").isFile)
+        assertTrue(LocalFiles.isFile(outside.child("keep.txt")))
     }
 
     @Test
@@ -144,8 +151,8 @@ class InstanceDeleterTest {
         val dir = makeVersion(root, "1.20.1")
         val index = JsonInstanceRepository.defaultIndexFile(root)
 
-        val a = Instance(id = "1.20.1", name = "原版", gameVersion = "1.20.1", directory = dir.absolutePath, registered = true)
-        val b = Instance(id = "1.20.1-copy", name = "副本", gameVersion = "1.20.1", directory = dir.absolutePath, registered = true)
+        val a = Instance(id = "1.20.1", name = "原版", gameVersion = "1.20.1", directory = dir.text, registered = true)
+        val b = Instance(id = "1.20.1-copy", name = "副本", gameVersion = "1.20.1", directory = dir.text, registered = true)
         // 直接写文件，避免在单测里引入协程：snapshot() 读的就是这份 JSON。
         writeIndex(index, listOf(a, b))
 
@@ -154,12 +161,12 @@ class InstanceDeleterTest {
         assertEquals(DeletionRefusal.SHARED_BY_INSTANCES, plan.refusal)
         assertEquals(1, plan.sharedWith.size, plan.sharedWith.joinToString())
         assertTrue(plan.sharedWith.first().contains("副本"), plan.sharedWith.joinToString())
-        assertTrue(plan.versionDir.isDirectory, "inspect 只读，不许动磁盘")
+        assertTrue(LocalFiles.isDirectory(plan.versionDir), "inspect 只读，不许动磁盘")
 
         val outcome = InstanceDeleter.delete(plan)
         assertFalse(outcome.ok)
-        assertTrue(dir.isDirectory, "共用目录必须原样留着")
-        assertTrue(File(dir, "client.jar").isFile)
+        assertTrue(LocalFiles.isDirectory(dir), "共用目录必须原样留着")
+        assertTrue(LocalFiles.isFile(dir.child("client.jar")))
     }
 
     @Test
@@ -169,7 +176,7 @@ class InstanceDeleterTest {
         val index = JsonInstanceRepository.defaultIndexFile(root)
         writeIndex(
             index,
-            listOf(Instance(id = "1.20.1", name = "原版", gameVersion = "1.20.1", directory = dir.absolutePath, registered = true)),
+            listOf(Instance(id = "1.20.1", name = "原版", gameVersion = "1.20.1", directory = dir.text, registered = true)),
         )
 
         val plan = InstanceDeleter.inspect(root, "1.20.1", index)
@@ -191,7 +198,7 @@ class InstanceDeleterTest {
         val outcome = InstanceDeleter.delete(plan, includeSaves = true)
 
         assertTrue(outcome.ok, outcome.summary)
-        assertFalse(dir.exists())
+        assertFalse(LocalFiles.isDirectory(dir))
         assertNull(outcome.savesMovedTo)
         assertFalse(outcome.savesKept)
     }
@@ -205,28 +212,28 @@ class InstanceDeleterTest {
         val outcome = InstanceDeleter.delete(plan, includeSaves = false)
 
         assertTrue(outcome.ok, outcome.summary)
-        assertFalse(dir.exists(), "版本目录要删掉，否则「删了」就成了假话")
+        assertFalse(LocalFiles.isDirectory(dir), "版本目录要删掉，否则「删了」就成了假话")
         assertTrue(outcome.savesKept)
         val moved = outcome.savesMovedTo
         assertNotNull(moved, "保留存档时一定要告诉用户搬去哪了")
-        assertTrue(moved.isDirectory)
+        assertTrue(LocalFiles.isDirectory(moved))
         // 存档内容一字节不少：world-a/level.dat 16 字节。
-        val level = File(File(moved, "world-a"), "level.dat")
-        assertTrue(level.isFile, level.absolutePath)
-        assertEquals(16L, level.length())
-        assertTrue(moved.absolutePath.replace('\\', '/').contains("/platypus/saves-backup/"), moved.absolutePath)
+        val level = moved.child("world-a").child("level.dat")
+        assertTrue(LocalFiles.isFile(level), level.text)
+        assertEquals(16L, LocalFiles.sizeOrZero(level))
+        assertTrue(moved.text.contains("/platypus/saves-backup/"), moved.text)
     }
 
     @Test
     fun `删到一半遇到只读文件失败时把目录名改回来`() {
         val root = tempRoot()
         val dir = makeVersion(root, "1.20.1", jarBytes = 8)
-        val locked = File(dir, "locked.dat")
+        val locked = File(dir.child("locked.dat").text)
         locked.writeBytes(ByteArray(4) { 3 })
         locked.setReadOnly()
 
         // 先确认这台机器上只读文件真的删不掉；删得掉（某些文件系统/权限）就跳过这条。
-        val probe = File(dir, "probe.lock")
+        val probe = File(dir.child("probe.lock").text)
         probe.writeBytes(ByteArray(1) { 9 })
         probe.setReadOnly()
         val readonlyBlocks = !probe.delete()
@@ -244,8 +251,8 @@ class InstanceDeleterTest {
         assertFalse(outcome.ok, "只读文件必须让删除以失败收场，不能假装成功")
         assertTrue(outcome.rolledBack, outcome.summary)
         // 回滚后原路径还在，用户还能进去手工处理。
-        assertTrue(dir.isDirectory, "回滚后目录必须回到原来的名字")
-        assertTrue(File(dir, "locked.dat").isFile)
+        assertTrue(LocalFiles.isDirectory(dir), "回滚后目录必须回到原来的名字")
+        assertTrue(LocalFiles.isFile(dir.child("locked.dat")))
         assertNotNull(outcome.failure)
         assertTrue(outcome.failure.path.endsWith("locked.dat"), outcome.failure.path)
         // 失败时不能让用户以为目录还在原地——要么改回原名，要么明确给出现名。
@@ -264,10 +271,10 @@ class InstanceDeleterTest {
         val outcome = InstanceDeleter.delete(plan, moveToRecycleBin = true)
 
         assertTrue(outcome.ok, outcome.summary)
-        assertFalse(dir.exists(), "原名必须消失")
+        assertFalse(LocalFiles.isDirectory(dir), "原名必须消失")
         val renamed = outcome.renamedTo
         assertNotNull(renamed)
-        assertTrue(renamed.isDirectory)
+        assertTrue(LocalFiles.isDirectory(renamed))
         assertTrue(renamed.name.startsWith("1.20.1.deleting-"), renamed.name)
         assertEquals(0, outcome.deletedFiles)
     }
@@ -282,8 +289,8 @@ class InstanceDeleterTest {
     }
 
     /** 直接落一份 instances.json，字段与 JsonInstanceRepository 写出来的一致。 */
-    private fun writeIndex(index: File, instances: List<Instance>) {
-        index.parentFile.mkdirs()
+    private fun writeIndex(index: FsPath, instances: List<Instance>) {
+        LocalFiles.makeDirs(index.parent ?: index)
         val text = instances.joinToString(",", "[", "]") { instance ->
             """
             {
@@ -295,6 +302,6 @@ class InstanceDeleterTest {
             }
             """.trimIndent()
         }
-        index.writeText(text, Charsets.UTF_8)
+        LocalFiles.writeText(index, text)
     }
 }

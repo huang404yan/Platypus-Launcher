@@ -1,7 +1,11 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.version.VersionJsonFormat
-import java.io.File
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -27,9 +31,9 @@ object InstanceDuplicator {
     private val CopySuffix = Regex("""_\d+$""")
 
     /** 这个版本目录能不能复制（有 <id>.json 才算一个版本）。 */
-    fun canDuplicate(gameRoot: File, versionId: String): Boolean {
+    fun canDuplicate(gameRoot: FsPath, versionId: String): Boolean {
         val dir = versionDir(gameRoot, versionId)
-        return File(dir, versionId + ".json").isFile
+        return LocalFiles.isFile(dir.child(versionId + ".json"))
     }
 
     /**
@@ -38,15 +42,15 @@ object InstanceDuplicator {
      * 「占用」按磁盘上的目录算，不按实例登记算 —— 一个只扫描到、没登记的目录要是被占了名，
      * 覆盖上去同样会毁掉别人的东西。
      */
-    fun nextFreeId(gameRoot: File, baseId: String): String {
+    fun nextFreeId(gameRoot: FsPath, baseId: String): String {
         val trimmed = baseId.trim().ifBlank { "instance" }
-        if (!versionDir(gameRoot, trimmed).exists()) return trimmed
+        if (!LocalFiles.exists(versionDir(gameRoot, trimmed))) return trimmed
         // 已经是 xxx_2 这种形态时就沿着同一个基名继续往上试，避免复制出来的复制品叫 xxx_2_2。
         val base = stripCopySuffix(trimmed)
         var n = 2
         while (true) {
             val candidate = base + SUFFIX_SEPARATOR + n
-            if (!versionDir(gameRoot, candidate).exists()) return candidate
+            if (!LocalFiles.exists(versionDir(gameRoot, candidate))) return candidate
             n += 1
             if (n > 999) return base + SUFFIX_SEPARATOR + System.currentTimeMillis()
         }
@@ -70,30 +74,31 @@ object InstanceDuplicator {
      *
      * @throws IllegalStateException 源目录不是版本目录、目标目录已存在、或两边是同一个目录。
      */
-    fun duplicate(gameRoot: File, sourceVersionId: String, targetVersionId: String): File {
+    fun duplicate(gameRoot: FsPath, sourceVersionId: String, targetVersionId: String): FsPath {
         require(sourceVersionId.isNotBlank()) { "源版本 id 不能为空" }
         require(targetVersionId.isNotBlank()) { "目标版本 id 不能为空" }
         require(sourceVersionId != targetVersionId) { "源版本与目标版本不能同名：" + sourceVersionId }
         val sourceDir = versionDir(gameRoot, sourceVersionId)
         val targetDir = versionDir(gameRoot, targetVersionId)
-        check(File(sourceDir, sourceVersionId + ".json").isFile) {
-            "源目录不是版本目录（缺少 " + sourceVersionId + ".json）：" + sourceDir.absolutePath
+        check(LocalFiles.isFile(sourceDir.child(sourceVersionId + ".json"))) {
+            "源目录不是版本目录（缺少 " + sourceVersionId + ".json）：" + sourceDir.text
         }
-        check(!targetDir.exists()) { "目标目录已经存在，不能覆盖：" + targetDir.absolutePath }
+        check(!LocalFiles.exists(targetDir)) { "目标目录已经存在，不能覆盖：" + targetDir.text }
 
-        check(targetDir.mkdirs() || targetDir.isDirectory) { "建不出目标目录：" + targetDir.absolutePath }
+        check(LocalFiles.makeDirs(targetDir) is Outcome.Ok) { "建不出目标目录：" + targetDir.text }
 
-        val files = sourceDir.listFiles { f -> f.isFile }.orEmpty()
+        val files = LocalFiles.childrenOrEmpty(sourceDir).filter { LocalFiles.isFile(it) }
         for (file in files) {
             // 装到一半的标记、以及各种日志，都不属于版本壳。
             if (file.name == InstallMark.FILE_NAME) continue
             if (file.name.endsWith(".log")) continue
             val targetName = renameFor(file.name, sourceVersionId, targetVersionId)
-            val target = File(targetDir, targetName)
+            val target = targetDir.child(targetName)
             if (isOurVersionJson(file.name, sourceVersionId)) {
-                target.writeText(reidJson(file.readText(), targetVersionId), Charsets.UTF_8)
+                val text = (LocalFiles.readText(file) as? Outcome.Ok)?.value.orEmpty()
+                LocalFiles.writeText(target, reidJson(text, targetVersionId))
             } else {
-                file.copyTo(target, overwrite = false)
+                LocalFiles.copy(file, target)
             }
         }
         return targetDir
@@ -123,6 +128,6 @@ object InstanceDuplicator {
         return VersionJsonFormat.encodeToString(JsonObject.serializer(), patched)
     }
 
-    private fun versionDir(gameRoot: File, versionId: String): File =
-        File(File(gameRoot, "versions"), versionId)
+    private fun versionDir(gameRoot: FsPath, versionId: String): FsPath =
+        gameRoot.child("versions").child(versionId)
 }

@@ -70,6 +70,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 
 /**
  * 模组页（手机）。
@@ -141,12 +143,12 @@ internal fun ModsPage() {
         val path = root.trim()
         if (path.isEmpty() || !granted) return
         val scanned = withContext(Dispatchers.IO) {
-            runCatching { InstanceScanner.scan(File(path)) }.getOrNull()
+            runCatching { InstanceScanner.scan(LocalFiles.parsePath(path)) }.getOrNull()
         }
         // 模组页先前只列扫描结果、完全没读登记表，于是「已登记但目录里没有 json」的实例
         // 在这里看不到。合并的口径要跟实例页一致，否则同一个目录在两边是不同的两套列表。
         val registered = withContext(Dispatchers.IO) {
-            runCatching { JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(File(path))).list() }
+            runCatching { JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(LocalFiles.parsePath(path))).list() }
                 .getOrNull().orEmpty()
         }
         // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
@@ -276,7 +278,7 @@ internal fun ModsPage() {
         notice = ""
         // 跑在进程级作用域里：切页不会打断，回来还能看到进度和结果。
         ModInstallRunner.start(
-            instanceDir = InstanceLayouts.of(target).gameDir,
+            instanceDir = InstanceLayouts.of(target).gameDir.toFile(),
             instanceName = target.name,
             slug = project.slug,
             title = project.title,
@@ -295,7 +297,7 @@ internal fun ModsPage() {
         opError = ""
         try {
             val renamed = withContext(Dispatchers.IO) {
-                ModFileOps.setEnabled(ModScanner.modsDir(InstanceLayouts.of(target).gameDir.toFsPath()), entry.fileName, enabled)
+                ModFileOps.setEnabled(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName, enabled)
             }
             opNotice = (if (enabled) "已启用 " else "已停用 ") + renamed.name
             // 改名之后旧的选择与更新记录都对不上，重扫最省事
@@ -317,7 +319,7 @@ internal fun ModsPage() {
         opError = ""
         try {
             val removed = withContext(Dispatchers.IO) {
-                ModFileOps.delete(ModScanner.modsDir(InstanceLayouts.of(target).gameDir.toFsPath()), entry.fileName)
+                ModFileOps.delete(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName)
             }
             opNotice = if (removed) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
             updates = updates.filterNot { it.fileName == entry.fileName }
@@ -345,7 +347,7 @@ internal fun ModsPage() {
         try {
             val found = withContext(Dispatchers.IO) {
                 ModUpdateChecker.check(
-                    modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir.toFsPath()),
+                    modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir),
                     gameVersion = gameVersion.trim().ifBlank { null },
                     loader = loader ?: LoaderKind.FABRIC,
                 ) { opNotice = it }
@@ -382,7 +384,7 @@ internal fun ModsPage() {
         conflictProgress = ""
         try {
             val report = withContext(Dispatchers.IO) {
-                ModConflictChecker.check(ModScanner.modsDir(InstanceLayouts.of(target).gameDir.toFsPath())) { conflictProgress = it }
+                ModConflictChecker.check(ModScanner.modsDir(InstanceLayouts.of(target).gameDir)) { conflictProgress = it }
             }
             conflictReport = report
             conflictProgress = when {
@@ -415,7 +417,7 @@ internal fun ModsPage() {
             val installed = withContext(Dispatchers.IO) {
                 installOne(flow, InstanceLayouts.of(target).gameDir, latest)
             }
-            val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir.toFsPath())
+            val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
             val disableNote = withContext(Dispatchers.IO) {
                 runCatching {
                     // 新文件名与旧文件同名说明是同一个包，不需要停用
@@ -989,8 +991,8 @@ private fun progressDetail(progress: ModInstallProgress?): String {
  * 与桌面端 `InstalledModsSection.installOne` 同一套理由：调用点按「成功/失败」两条路分账，
  * 失败统一转成异常，把 [Outcome] 的三态收窄成这里真正要区分的两态。
  */
-private suspend fun installOne(flow: ModInstallFlow, baseDir: File, file: ModVersionFile): InstalledModFile {
-    return when (val done = flow.installFile(GameDir(baseDir.path), file)) {
+private suspend fun installOne(flow: ModInstallFlow, baseDir: FsPath, file: ModVersionFile): InstalledModFile {
+    return when (val done = flow.installFile(GameDir(baseDir.text), file)) {
         is Outcome.Ok -> done.value.present.firstOrNull()
             ?: throw java.io.IOException("没装成：" + file.fileName)
         is Outcome.Failed -> throw java.io.IOException(done.reason.message)

@@ -1,7 +1,11 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.version.OsFamily
-import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
 import kotlin.test.Test
@@ -26,7 +30,7 @@ class InstanceIntegrityTest {
         return """{"objects":{"minecraft/sounds/a.ogg":{"hash":"$hash","size":${assetBytes.size}}}}"""
     }
 
-    private fun tempRoot(): File = Files.createTempDirectory("platypus-integrity").toFile()
+    private fun tempRoot(): FsPath = Files.createTempDirectory("platypus-integrity").toFile().toFsPath()
 
     /**
      * 造一个最小可校验的版本目录：json + client jar + 资源索引 + 一个库 + 一个资源对象。
@@ -34,26 +38,26 @@ class InstanceIntegrityTest {
      * [withFiles] 为 false 时只写 json，用来测「什么都没下」的情形。
      */
     private fun buildVersion(
-        root: File,
+        root: FsPath,
         id: String = "1.21.1",
         withFiles: Boolean = true,
         extraLibraries: String = "",
-    ): File {
-        val versionDir = File(root, "versions/$id")
-        versionDir.mkdirs()
+    ): FsPath {
+        val versionDir = root.child("versions/$id")
+        LocalFiles.makeDirs(versionDir)
 
         if (withFiles) {
-            File(versionDir, "$id.jar").writeBytes(jarBytes)
-            val lib = File(root, "libraries/org/example/lib/1.0/lib-1.0.jar")
-            lib.parentFile.mkdirs()
-            lib.writeBytes(libBytes)
-            val index = File(root, "assets/indexes/17.json")
-            index.parentFile.mkdirs()
-            index.writeBytes(indexBytes)
+            LocalFiles.writeBytes(versionDir.child("$id.jar"), jarBytes)
+            val lib = root.child("libraries/org/example/lib/1.0/lib-1.0.jar")
+            LocalFiles.makeDirs(lib.parent ?: root)
+            LocalFiles.writeBytes(lib, libBytes)
+            val index = root.child("assets/indexes/17.json")
+            LocalFiles.makeDirs(index.parent ?: root)
+            LocalFiles.writeBytes(index, indexBytes)
             val hash = sha1(assetBytes)
-            val obj = File(root, "assets/objects/${hash.substring(0, 2)}/$hash")
-            obj.parentFile.mkdirs()
-            obj.writeBytes(assetBytes)
+            val obj = root.child("assets/objects/${hash.substring(0, 2)}/$hash")
+            LocalFiles.makeDirs(obj.parent ?: root)
+            LocalFiles.writeBytes(obj, assetBytes)
         }
 
         val json = """
@@ -90,15 +94,15 @@ class InstanceIntegrityTest {
               ]
             }
         """.trimIndent()
-        File(versionDir, "$id.json").writeText(json, Charsets.UTF_8)
+        LocalFiles.writeText(versionDir.child("$id.json"), json)
         return versionDir
     }
 
-    private fun instanceOf(versionDir: File, id: String = "1.21.1"): Instance = Instance(
+    private fun instanceOf(versionDir: FsPath, id: String = "1.21.1"): Instance = Instance(
         id = id,
         name = id,
         gameVersion = id,
-        directory = versionDir.path,
+        directory = versionDir.text,
     )
 
     @Test
@@ -119,13 +123,13 @@ class InstanceIntegrityTest {
     fun missingClientJarIsReported() {
         val root = tempRoot()
         val versionDir = buildVersion(root)
-        File(versionDir, "1.21.1.jar").delete()
+        LocalFiles.delete(versionDir.child("1.21.1.jar"))
 
         val report = InstanceIntegrity.inspect(instanceOf(versionDir))
         assertFalse(report.healthy)
         assertEquals(1, report.missing.size)
         assertEquals(1, report.problemFiles)
-        assertTrue(report.missing.single().target.path.endsWith("1.21.1.jar"))
+        assertTrue(report.missing.single().target.text.endsWith("1.21.1.jar"))
         // 缺一个文件不会把整个清单判死，其余三个照样是好的
         assertEquals(3, report.okFiles)
     }
@@ -134,13 +138,13 @@ class InstanceIntegrityTest {
     fun libraryWithWrongContentIsBrokenWhenHashesChecked() {
         val root = tempRoot()
         val versionDir = buildVersion(root)
-        val lib = File(root, "libraries/org/example/lib/1.0/lib-1.0.jar")
+        val lib = root.child("libraries/org/example/lib/1.0/lib-1.0.jar")
         // 同样长度、不同内容：只比大小是发现不了的，这正是为什么要算 sha1
-        lib.writeBytes(ByteArray(libBytes.size) { 0x41 })
+        LocalFiles.writeBytes(lib, ByteArray(libBytes.size) { 0x41 })
 
         val strict = InstanceIntegrity.inspect(instanceOf(versionDir), verifyHashes = true)
         assertEquals(1, strict.broken.size)
-        assertTrue(strict.broken.single().target.path.endsWith("lib-1.0.jar"))
+        assertTrue(strict.broken.single().target.text.endsWith("lib-1.0.jar"))
         assertFalse(strict.healthy)
 
         val loose = InstanceIntegrity.inspect(instanceOf(versionDir), verifyHashes = false)
@@ -152,7 +156,7 @@ class InstanceIntegrityTest {
     fun wrongSizeIsBrokenEvenWithoutHashes() {
         val root = tempRoot()
         val versionDir = buildVersion(root)
-        File(root, "libraries/org/example/lib/1.0/lib-1.0.jar").writeBytes(ByteArray(3))
+        LocalFiles.writeBytes(root.child("libraries/org/example/lib/1.0/lib-1.0.jar"), ByteArray(3))
 
         val report = InstanceIntegrity.inspect(instanceOf(versionDir), verifyHashes = false)
         assertEquals(1, report.broken.size)
@@ -163,12 +167,12 @@ class InstanceIntegrityTest {
     fun missingAssetIndexOnlyWarns() {
         val root = tempRoot()
         val versionDir = buildVersion(root)
-        File(root, "assets/indexes/17.json").delete()
+        LocalFiles.delete(root.child("assets/indexes/17.json"))
 
         val report = InstanceIntegrity.inspect(instanceOf(versionDir))
         // 索引本身算一条缺失，但 objects 里的东西一条都不会被误报成缺失
         assertEquals(1, report.missing.size)
-        assertTrue(report.missing.single().target.path.endsWith("17.json"))
+        assertTrue(report.missing.single().target.text.endsWith("17.json"))
         assertTrue(report.warnings.any { it.contains("资源索引缺失") }, report.warnings.toString())
         // client jar + 索引 + 库，没有资源对象
         assertEquals(3, report.totalFiles)
@@ -177,9 +181,9 @@ class InstanceIntegrityTest {
     @Test
     fun brokenVersionJsonGivesOneWarning() {
         val root = tempRoot()
-        val versionDir = File(root, "versions/1.21.1")
-        versionDir.mkdirs()
-        File(versionDir, "1.21.1.json").writeText("{ 这不是 json", Charsets.UTF_8)
+        val versionDir = root.child("versions/1.21.1")
+        LocalFiles.makeDirs(versionDir)
+        LocalFiles.writeText(versionDir.child("1.21.1.json"), "{ 这不是 json")
 
         val report = InstanceIntegrity.inspect(instanceOf(versionDir))
         assertEquals(0, report.totalFiles)
@@ -210,7 +214,7 @@ class InstanceIntegrityTest {
 
         val report = InstanceIntegrity.inspect(instanceOf(versionDir))
         assertTrue(report.healthy, report.summary)
-        assertFalse(report.files.any { it.target.path.endsWith("other-1.0.jar") })
+        assertFalse(report.files.any { it.target.text.endsWith("other-1.0.jar") })
     }
 
     @Test
@@ -219,17 +223,17 @@ class InstanceIntegrityTest {
         // 父版本：完整的原版
         buildVersion(root, id = "1.21.1")
         // 子版本：只有 json，inheritsFrom 指父版本（Forge/Fabric 的常见形状）
-        val childDir = File(root, "versions/1.21.1-fabric-0.16.0")
-        childDir.mkdirs()
-        File(childDir, "1.21.1-fabric-0.16.0.json").writeText(
+        val childDir = root.child("versions/1.21.1-fabric-0.16.0")
+        LocalFiles.makeDirs(childDir)
+        LocalFiles.writeText(
+            childDir.child("1.21.1-fabric-0.16.0.json"),
             """{"id":"1.21.1-fabric-0.16.0","inheritsFrom":"1.21.1"}""",
-            Charsets.UTF_8,
         )
 
         val report = InstanceIntegrity.inspect(instanceOf(childDir, id = "1.21.1-fabric-0.16.0"))
         assertTrue(report.healthy, report.summary)
         // 父版本的 client jar 就是子版本要的那份，不该报缺
-        assertTrue(report.files.any { it.target.path.endsWith("1.21.1.jar") })
+        assertTrue(report.files.any { it.target.text.endsWith("1.21.1.jar") })
         assertTrue(report.warnings.any { it.contains("使用父版本") }, report.warnings.toString())
     }
 
@@ -237,8 +241,8 @@ class InstanceIntegrityTest {
     fun missingBytesCountsOnlyProblemFiles() {
         val root = tempRoot()
         val versionDir = buildVersion(root)
-        File(versionDir, "1.21.1.jar").delete()
-        File(root, "libraries/org/example/lib/1.0/lib-1.0.jar").delete()
+        LocalFiles.delete(versionDir.child("1.21.1.jar"))
+        LocalFiles.delete(root.child("libraries/org/example/lib/1.0/lib-1.0.jar"))
 
         val report = InstanceIntegrity.inspect(instanceOf(versionDir))
         assertEquals(2, report.problemFiles)

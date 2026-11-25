@@ -1,7 +1,9 @@
 package io.github.huang404yan.platypus.core.launch
 
 import io.github.huang404yan.platypus.core.version.OsFamily
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 安卓上的图形后端。
@@ -73,15 +75,15 @@ enum class AndroidRenderer(
  */
 data class AndroidLaunchEnv(
     /** --gameDir，也是 -Duser.home：游戏往这里写存档与 options.txt。 */
-    val gameDir: File,
+    val gameDir: FsPath,
     /** 解包好的 JRE 根目录（里面有 bin/、lib/、release）。 */
-    val javaHome: File,
+    val javaHome: FsPath,
     /** 图形后端那几份 .so 解压到的目录，也是 -Djna.boot.library.path。 */
-    val nativeDir: File,
+    val nativeDir: FsPath,
     /** -Djava.io.tmpdir：默认的 /tmp 在安卓上不可写。 */
-    val tmpDir: File,
+    val tmpDir: FsPath,
     /** -Dext.net.resolvPath 要指的文件；null 表示不传（没这个文件时传了反而更糟）。 */
-    val resolvConf: File? = null,
+    val resolvConf: FsPath? = null,
     /** Build.VERSION.RELEASE，拼进 -Dos.version。空串时只写 Android。 */
     val androidRelease: String = "",
 )
@@ -140,20 +142,20 @@ object AndroidLaunchArgs {
      * [renderer] 决定 -Dorg.lwjgl.opengl.libname 指哪个 .so。
      */
     fun of(env: AndroidLaunchEnv, renderer: AndroidRenderer = AndroidRenderer.DEFAULT): List<String> {
-        val nativeDir = env.nativeDir.absolutePath
+        val nativeDir = env.nativeDir.text
         val androidVersion = if (env.androidRelease.isBlank()) "Android" else "Android-" + env.androidRelease.trim()
         return buildList {
-            add("-Djava.home=" + env.javaHome.absolutePath)
-            add("-Djava.io.tmpdir=" + env.tmpDir.absolutePath)
+            add("-Djava.home=" + env.javaHome.text)
+            add("-Djava.io.tmpdir=" + env.tmpDir.text)
             add("-Djna.boot.library.path=" + nativeDir)
-            add("-Duser.home=" + env.gameDir.absolutePath)
+            add("-Duser.home=" + env.gameDir.text)
             add("-Dos.name=" + OS_NAME)
             add("-Dos.version=" + androidVersion)
             add("-Dorg.lwjgl.vulkan.libname=libvulkan.so")
             add("-Dorg.lwjgl.opengl.libname=" + renderer.libraryName)
-            add("-Dorg.lwjgl.freetype.libname=" + File(nativeDir, "libfreetype.so").absolutePath)
+            add("-Dorg.lwjgl.freetype.libname=" + env.nativeDir.child("libfreetype.so").text)
             add("-Dglfwstub.initEgl=false")
-            env.resolvConf?.let { add("-Dext.net.resolvPath=" + it.absolutePath) }
+            env.resolvConf?.let { add("-Dext.net.resolvPath=" + it.text) }
             add("-Djdk.lang.Process.launchMechanism=FORK")
             add("-Dlog4j2.formatMsgNoLookups=true")
             add("-Dfml.earlyprogresswindow=false")
@@ -227,20 +229,21 @@ object AndroidLaunchArgs {
         val checks = mutableListOf<Check>()
         checks += Check(
             label = "游戏目录",
-            detail = if (env.gameDir.isDirectory) env.gameDir.absolutePath else "不存在：" + env.gameDir.absolutePath,
-            ok = env.gameDir.isDirectory,
+            detail = if (LocalFiles.isDirectory(env.gameDir)) env.gameDir.text else "不存在：" + env.gameDir.text,
+            ok = LocalFiles.isDirectory(env.gameDir),
         )
-        val release = File(env.javaHome, "release")
-        val libJvm = File(env.javaHome, "lib/libjvm.so").isFile || File(env.javaHome, "lib/server/libjvm.so").isFile
+        val release = env.javaHome.child("release")
+        val libJvm = LocalFiles.isFile(env.javaHome.child("lib").child("libjvm.so")) ||
+            LocalFiles.isFile(env.javaHome.child("lib").child("server").child("libjvm.so"))
         checks += Check(
             label = "Java 运行时",
             detail = when {
-                !env.javaHome.isDirectory -> "没装：" + env.javaHome.absolutePath
-                !release.isFile -> "目录在，但没有 release 文件，多半是解包断在一半：" + env.javaHome.absolutePath
-                !libJvm -> "找不到 libjvm.so，这份运行时是残缺的：" + env.javaHome.absolutePath
-                else -> env.javaHome.absolutePath
+                !LocalFiles.isDirectory(env.javaHome) -> "没装：" + env.javaHome.text
+                !LocalFiles.isFile(release) -> "目录在，但没有 release 文件，多半是解包断在一半：" + env.javaHome.text
+                !libJvm -> "找不到 libjvm.so，这份运行时是残缺的：" + env.javaHome.text
+                else -> env.javaHome.text
             },
-            ok = env.javaHome.isDirectory && release.isFile && libJvm,
+            ok = LocalFiles.isDirectory(env.javaHome) && LocalFiles.isFile(release) && libJvm,
         )
         checks += Check(
             label = "图形后端",
@@ -251,21 +254,21 @@ object AndroidLaunchArgs {
             },
             ok = abi.isBlank() || renderer.supportedOn(abi),
         )
-        val rendererLib = File(env.nativeDir, renderer.libraryName)
+        val rendererLib = env.nativeDir.child(renderer.libraryName)
         checks += Check(
             label = "渲染库文件",
-            detail = if (rendererLib.isFile) rendererLib.absolutePath else "还没解出来：" + rendererLib.absolutePath,
-            ok = rendererLib.isFile,
+            detail = if (LocalFiles.isFile(rendererLib)) rendererLib.text else "还没解出来：" + rendererLib.text,
+            ok = LocalFiles.isFile(rendererLib),
         )
         checks += Check(
             label = "临时目录",
-            detail = if (env.tmpDir.isDirectory) env.tmpDir.absolutePath else "不存在，启动前要建出来：" + env.tmpDir.absolutePath,
-            ok = env.tmpDir.isDirectory,
+            detail = if (LocalFiles.isDirectory(env.tmpDir)) env.tmpDir.text else "不存在，启动前要建出来：" + env.tmpDir.text,
+            ok = LocalFiles.isDirectory(env.tmpDir),
         )
         checks += Check(
             label = "原生库目录",
-            detail = if (env.nativeDir.isDirectory) env.nativeDir.absolutePath else "不存在：" + env.nativeDir.absolutePath,
-            ok = env.nativeDir.isDirectory,
+            detail = if (LocalFiles.isDirectory(env.nativeDir)) env.nativeDir.text else "不存在：" + env.nativeDir.text,
+            ok = LocalFiles.isDirectory(env.nativeDir),
         )
         return checks
     }

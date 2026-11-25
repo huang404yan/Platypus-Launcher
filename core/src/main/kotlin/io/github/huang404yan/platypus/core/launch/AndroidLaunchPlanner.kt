@@ -1,8 +1,11 @@
 package io.github.huang404yan.platypus.core.launch
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.version.OsFamily
-import java.io.File
 
 /**
  * 安卓侧启动要的那几个路径与选择。
@@ -19,11 +22,11 @@ data class AndroidLaunchConfig(
     /** 图形后端。 */
     val renderer: AndroidRenderer = AndroidRenderer.DEFAULT,
     /** 临时目录（`-Djava.io.tmpdir`），调用方传 `context.cacheDir` 那一类。 */
-    val tmpDir: File,
+    val tmpDir: FsPath,
     /** natives 与渲染库解压到的目录。 */
-    val nativeDir: File,
+    val nativeDir: FsPath,
     /** `resolv.conf`；没有就传 null。 */
-    val resolvConf: File? = null,
+    val resolvConf: FsPath? = null,
 )
 
 /**
@@ -138,8 +141,8 @@ object AndroidLaunchPlanner {
      * （`<home>/bin/java`），JVM 自己是靠它反推 home 的 —— 而在安卓上它是被 dlopen 进来的，
      * 反推不出来，所以必须由我们显式给 `-Djava.home`。
      */
-    fun javaHomeOf(request: LaunchRequest): File {
-        val exe = File(request.java.path)
-        return exe.parentFile?.parentFile ?: exe.parentFile ?: exe
+    fun javaHomeOf(request: LaunchRequest): FsPath {
+        val exe = LocalFiles.parsePath(request.java.path)
+        return exe.parent?.parent ?: exe.parent ?: exe
     }
 }

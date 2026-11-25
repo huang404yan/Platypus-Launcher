@@ -1,7 +1,11 @@
 package io.github.huang404yan.platypus.core.instance
 
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,12 +15,12 @@ import kotlin.test.assertTrue
 
 class InstanceScannerTest {
 
-    private fun tempDir(): File = Files.createTempDirectory("platypus-instance-test").toFile()
+    private fun tempDir(): FsPath = Files.createTempDirectory("platypus-instance-test").toFile().toFsPath()
 
-    private fun writeVersion(root: File, dirName: String, json: String) {
-        val dir = File(root, "versions/$dirName")
-        dir.mkdirs()
-        File(dir, "$dirName.json").writeText(json, Charsets.UTF_8)
+    private fun writeVersion(root: FsPath, dirName: String, json: String) {
+        val dir = root.child("versions/$dirName")
+        LocalFiles.makeDirs(dir)
+        LocalFiles.writeText(dir.child("$dirName.json"), json)
     }
 
     @Test
@@ -125,7 +129,7 @@ class InstanceScannerTest {
             assertEquals("1.20.1", copied.gameVersion)
             assertEquals(listOf("1.20.1"), result.libraryVersions)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -144,13 +148,13 @@ class InstanceScannerTest {
             assertTrue(result.instances.isEmpty())
             assertTrue(result.warnings.isNotEmpty())
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
     @Test
     fun rejectsMissingDirectory() {
-        val missing = File(tempDir(), "not-exist")
+        val missing = tempDir().child("not-exist")
         val result = InstanceScanner.scan(missing)
         assertFalse(result.isGameDirectory)
         assertTrue(result.warnings.isNotEmpty())
@@ -167,7 +171,7 @@ class InstanceScannerTest {
                 """{"id":"1.20.1-forge-47.2.0","inheritsFrom":"1.20.1","type":"release"}""",
             )
             // 只有目录没有 json 的版本应被跳过并记 warning
-            File(root, "versions/1.19.2").mkdirs()
+            LocalFiles.makeDirs(root.child("versions/1.19.2"))
 
             val result = InstanceScanner.scan(root)
             assertTrue(result.isGameDirectory)
@@ -184,7 +188,7 @@ class InstanceScannerTest {
             assertEquals("1.20.1", forge.gameVersion)
             assertTrue(result.libraryVersions.isEmpty())
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -205,7 +209,7 @@ class InstanceScannerTest {
             assertEquals(listOf("1.20.1-forge-47.2.0"), result.instances.map { it.id })
             assertEquals(listOf("1.20.1"), result.libraryVersions)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -228,7 +232,7 @@ class InstanceScannerTest {
             // 1.20.1 仍被继承、且自己是纯原版 → 折叠
             assertEquals(listOf("1.20.1"), result.libraryVersions)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -243,7 +247,7 @@ class InstanceScannerTest {
             assertEquals(listOf("1.20.1", "1.21.4"), result.instances.map { it.id })
             assertTrue(result.libraryVersions.isEmpty())
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -257,26 +261,26 @@ class InstanceScannerTest {
                 "1.21.4-fabric-0.16.9",
                 """{"id":"1.21.4-fabric-0.16.9","inheritsFrom":"1.21.4"}""",
             )
-            val half = File(root, "versions/1.21.4-fabric-0.16.10")
-            half.mkdirs()
-            File(half, "1.21.4-fabric-0.16.10.json").writeText(
+            val half = root.child("versions/1.21.4-fabric-0.16.10")
+            LocalFiles.makeDirs(half)
+            LocalFiles.writeText(
+                half.child("1.21.4-fabric-0.16.10.json"),
                 """{"id":"1.21.4-fabric-0.16.10","inheritsFrom":"1.21.4"}""",
-                Charsets.UTF_8,
             )
-            InstallMark.mark(half.toFsPath())
+            InstallMark.mark(half)
 
             val result = InstanceScanner.scan(root)
             // 装到一半的目录不出现在实例列表里，也不占原版的折叠名额。
             assertEquals(listOf("1.21.4-fabric-0.16.9"), result.instances.map { it.id })
             assertEquals(listOf("1.21.4"), result.libraryVersions)
 
-            InstallMark.clear(half.toFsPath())
+            InstallMark.clear(half)
             assertEquals(
                 listOf("1.21.4-fabric-0.16.10", "1.21.4-fabric-0.16.9"),
                 InstanceScanner.scan(root).instances.map { it.id },
             )
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 

@@ -1,8 +1,12 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.sameAs
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
-import java.io.File
-import java.io.IOException
 
 /**
  * 把整份游戏目录复制到另一个位置。
@@ -46,11 +50,11 @@ object GameRootCopier {
      * [onProgress] 每复制完一个文件回调一次（文件数, 累计字节），界面用它刷一行进度。
      * 直接在调用线程跑，调用方自己切到 IO 线程。
      */
-    fun copy(from: File, to: File, onProgress: (Int, Long) -> Unit = { _, _ -> }): Result {
-        if (!from.isDirectory) return Result(failures = listOf(from.path + " 不是目录"))
-        val source = from.absoluteFile.normalize()
-        val target = to.absoluteFile.normalize()
-        if (source == target) return Result(failures = listOf("源和目标是同一个目录"))
+    fun copy(from: FsPath, to: FsPath, onProgress: (Int, Long) -> Unit = { _, _ -> }): Result {
+        if (!LocalFiles.isDirectory(from)) return Result(failures = listOf(from.text + " 不是目录"))
+        val source = LocalFiles.parsePath(from.text)
+        val target = LocalFiles.parsePath(to.text)
+        if (source.sameAs(target)) return Result(failures = listOf("源和目标是同一个目录"))
         // 目标在源里面会让遍历边复制边长大，最后把复制出来的东西再复制一遍。
         if (PathCompare.isInside(target, source)) {
             return Result(failures = listOf("目标目录不能放在源目录里面"))
@@ -61,62 +65,54 @@ object GameRootCopier {
         var skipped = 0
         val failures = mutableListOf<String>()
 
-        val stack = ArrayDeque<Triple<File, File, Int>>()
+        val stack = ArrayDeque<Triple<FsPath, FsPath, Int>>()
         stack.addLast(Triple(source, target, 0))
         val visited = HashSet<String>()
         while (stack.isNotEmpty()) {
             val (srcDir, dstDir, depth) = stack.removeLast()
             // 符号链接指回上层时目录树会成环。两道闸：认过的规范路径防同一层被反复展开，
             // 深度上限防极端嵌套 —— 成环时深度涨得比文件数慢得多，只靠它要跑很久。
-            if (!visited.add(canonicalOf(srcDir))) {
+            if (!visited.add(PathCompare.resolve(srcDir).text)) {
                 skipped++
                 continue
             }
             if (depth > MAX_DEPTH) {
-                failures += srcDir.path + "：目录层级超过 " + MAX_DEPTH + " 层，跳过"
+                failures += srcDir.text + "：目录层级超过 " + MAX_DEPTH + " 层，跳过"
                 continue
             }
-            if (!dstDir.exists() && !dstDir.mkdirs()) {
-                failures += dstDir.path + "：建不了目录"
+            if (!LocalFiles.exists(dstDir) && LocalFiles.makeDirs(dstDir) !is Outcome.Ok) {
+                failures += dstDir.text + "：建不了目录"
                 continue
             }
-            val children = srcDir.listFiles()
-            if (children == null) {
-                failures += srcDir.path + "：读不了目录"
-                continue
-            }
-            for (child in children) {
-                val dst = File(dstDir, child.name)
+            for (child in LocalFiles.childrenOrEmpty(srcDir)) {
+                val dst = dstDir.child(child.name)
                 // 符号链接可能指向目录树之外，跟过去等于把别处的东西也搬来一份。
                 // 先判链接再判目录：`isDirectory` 会顺着链接走，判出来的「目录」其实是别人家的。
-                if (isLink(child)) {
+                if (LocalFiles.isLink(child)) {
                     skipped++
                     continue
                 }
-                if (child.isDirectory) {
+                if (LocalFiles.isDirectory(child)) {
                     stack.addLast(Triple(child, dst, depth + 1))
                     continue
                 }
-                if (dst.exists()) {
+                if (LocalFiles.exists(dst)) {
                     skipped++
                     continue
                 }
-                try {
-                    child.copyTo(dst, overwrite = false)
-                    files++
-                    bytes += child.length()
-                    onProgress(files, bytes)
-                } catch (e: IOException) {
-                    failures += child.path + "：" + (e.message ?: e.javaClass.simpleName)
-                } catch (e: SecurityException) {
-                    failures += child.path + "：没有权限"
+                when (val done = LocalFiles.copy(child, dst)) {
+                    is Outcome.Ok -> {
+                        files++
+                        bytes += done.value
+                        onProgress(files, bytes)
+                    }
+                    is Outcome.Failed ->
+                        failures += child.text + "：" + done.reason.message
+                    is Outcome.Cancelled ->
+                        failures += child.text + "：复制被取消"
                 }
             }
         }
         return Result(files, bytes, skipped, failures)
     }
-
-    private fun isLink(file: File): Boolean = runCatching { java.nio.file.Files.isSymbolicLink(file.toPath()) }.getOrDefault(false)
-
-    private fun canonicalOf(dir: File): String = PathCompare.resolvedText(dir)
 }

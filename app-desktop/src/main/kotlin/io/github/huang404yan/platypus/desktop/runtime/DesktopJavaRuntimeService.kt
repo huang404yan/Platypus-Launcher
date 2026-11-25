@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.desktop.runtime
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
@@ -45,7 +46,7 @@ class DesktopJavaRuntimeService(
     /** 额外的候选（界面上用户手动指定的 java.exe 或 JDK 根目录）。 */
     private val extraCandidates: () -> List<String> = { emptyList() },
     /** 游戏目录，用来找启动器自带的 runtime（.minecraft/runtime 等）。 */
-    private val gameRoot: File? = null,
+    private val gameRoot: FsPath? = null,
     /**
      * 是否同时扫描别的启动器留下的运行时（%APPDATA%/.minecraft、PCL、HMCL 等）。
      *
@@ -61,7 +62,7 @@ class DesktopJavaRuntimeService(
      * 卸载启动器也不该把一份 150 MB 的 JRE 留在用户盘上。为 null 时退回 [gameRoot]，
      * 保持无头冒烟与单测的旧行为。
      */
-    val launcherDir: File? = null,
+    val launcherDir: FsPath? = null,
     /**
      * 起外部程序统一走它。探测 java 时跑 `-XshowSettings` 与 `reg query` 都从这儿过 ——
      * 「挂 Job 杀进程、按行读、编码兜底」那些细节只该在 platform 里有一份。
@@ -80,7 +81,7 @@ class DesktopJavaRuntimeService(
      * 优先用启动器目录（[launcherDir]），没有才退回游戏目录。这个根只影响**新下载**与
      * 「这个组件装没装」，探测另走 [runtimeRoots]（那边两个根都扫，老用户的旧版本也认得出）。
      */
-    private val installRoot: File? get() = launcherDir ?: gameRoot
+    private val installRoot: FsPath? get() = launcherDir ?: gameRoot
 
     /**
      * 认作「托管」的所有根，删运行时与判断能不能删都用它。
@@ -90,7 +91,7 @@ class DesktopJavaRuntimeService(
      * 漏一个就会退化成「删不掉」。
      */
     private val runtimeRoots: List<File>
-        get() = listOfNotNull(launcherDir?.let(ManagedJava::rootOf), gameRoot?.let(ManagedJava::legacyRootOf))
+        get() = listOfNotNull(launcherDir?.let { ManagedJava.rootOf(File(it.text)) }, gameRoot?.let { ManagedJava.legacyRootOf(File(it.text)) })
             .distinctBy { it.absoluteFile.normalize().path.lowercase() }
 
     /** 探测结果缓存。见 [JavaDetectCache] 与 [detect] 的 useCache 参数。 */
@@ -181,7 +182,7 @@ class DesktopJavaRuntimeService(
             "本机没有 Java " + major + "，且不知道启动器装在哪儿，无法下载托管运行时；" +
                 "请手动指定 java.exe 或通过 -Dplatypus.gameDir 指定目录。",
         )
-        val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root))
+        val installer = MojangJavaRuntimeInstaller(File(root.text), runtimeRootOverride = ManagedJava.rootOf(File(root.text)))
         val java = try {
             installer.ensure(major, component) { fraction -> onProgress(0.15f + 0.85f * fraction) }
         } catch (e: JavaRuntimeInstallException) {
@@ -220,7 +221,7 @@ class DesktopJavaRuntimeService(
             return emptyList()
         }
         val index = try {
-            MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root)).loadIndex()
+            MojangJavaRuntimeInstaller(File(root.text), runtimeRootOverride = ManagedJava.rootOf(File(root.text))).loadIndex()
         } catch (e: JavaRuntimeInstallException) {
             lastCatalogError = e.message
             return emptyList()
@@ -256,7 +257,7 @@ class DesktopJavaRuntimeService(
         val root = installRoot ?: throw JavaRuntimeUnavailableException(
             "不知道启动器装在哪儿，无法下载托管运行时；请手动指定 java.exe。",
         )
-        val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root))
+        val installer = MojangJavaRuntimeInstaller(File(root.text), runtimeRootOverride = ManagedJava.rootOf(File(root.text)))
         val java = try {
             installer.ensure(major, component, onProgress)
         } catch (e: JavaRuntimeInstallException) {
@@ -345,7 +346,7 @@ class DesktopJavaRuntimeService(
     /** .minecraft 与常见第三方启动器放自带 JRE 的位置。 */
     private fun launcherRuntimeDirs(): List<String> {
         val roots = LinkedHashSet<String>()
-        gameRoot?.let { roots += it.path }
+        gameRoot?.let { roots += it.text }
         if (scanGlobalLaunchers) {
             env("APPDATA")?.let { roots += File(it, ".minecraft").path }
             env("APPDATA")?.let { roots += File(it, "PCL").path }
@@ -357,8 +358,8 @@ class DesktopJavaRuntimeService(
         val dirs = LinkedHashSet<String>()
         // 启动器自己的运行时根：<启动器目录>/java。位置是我们自己定的，不拼 name 变体，
         // 也不加启动器目录本身 —— 那会把 app/、runtime/（jpackage 自带的那个 JRE）一起扫，纯浪费。
-        launcherDir?.let { launcher ->
-            val ownRuntime = ManagedJava.rootOf(launcher)
+        launcherDir?.let { launcherDirPath ->
+            val ownRuntime = ManagedJava.rootOf(File(launcherDirPath.text))
             if (ownRuntime.isDirectory) dirs += ownRuntime.path
         }
         for (root in roots) {

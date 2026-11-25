@@ -53,6 +53,9 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 
 /**
  * 账号页（手机）。
@@ -225,7 +228,7 @@ internal fun AccountPage() {
         externalStep = "正在登录"
         loginJob = scope.launch {
             try {
-                val service = YggdrasilAccountAuth(gameRoot = gameRoot, repository = repository)
+                val service = YggdrasilAccountAuth(gameRoot = gameRoot.toFsPath(), repository = repository)
                 val stored = service.login(
                     serverUrl = serverText,
                     username = externalUser.trim(),

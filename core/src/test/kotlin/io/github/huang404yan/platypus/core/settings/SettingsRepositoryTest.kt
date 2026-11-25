@@ -216,8 +216,8 @@ class SettingsRepositoryTest {
         val dir = tempDir()
         try {
             val settings = JsonSettingsRepository.defaultFile(dir)
-            val instances = io.github.huang404yan.platypus.core.instance.JsonInstanceRepository.defaultIndexFile(dir.toFile())
-            assertEquals(instances.parentFile!!.toFsPath(), settings.parent)
+            val instances = io.github.huang404yan.platypus.core.instance.JsonInstanceRepository.defaultIndexFile(dir)
+            assertEquals(instances.parent, settings.parent)
             assertEquals("settings.json", settings.name)
         } finally {
             LocalFiles.deleteTree(dir)

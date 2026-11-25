@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.core.launch
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -12,11 +15,11 @@ import kotlin.test.assertTrue
 
 class AndroidGraphicsTest {
 
-    private val root: File = Files.createTempDirectory("platypus-android-gfx").toFile()
+    private val root: FsPath = Files.createTempDirectory("platypus-android-gfx").toFile().toFsPath()
 
     @AfterTest
     fun cleanup() {
-        root.deleteRecursively()
+        LocalFiles.deleteTree(root)
     }
 
     @Test
@@ -78,9 +81,9 @@ class AndroidGraphicsTest {
     @Test
     fun `已经在盘上的文件不再下一次`() {
         val bundle = assertNotNull(AndroidGraphicsCatalog.bundleOf(AndroidRenderer.GL4ES, "arm64-v8a"))
-        val dir = File(root, "natives").also { it.mkdirs() }
+        val dir = root.child("natives").also { LocalFiles.makeDirs(it) }
         val one = bundle.files.first { !it.optional }
-        File(dir, one.name).writeBytes(ByteArray(4))
+        LocalFiles.writeBytes(dir.child(one.name), ByteArray(4))
         val items = bundle.downloadItems(dir)
         assertEquals(bundle.files.size - 1, items.size)
         assertFalse(items.any { it.target.endsWith(one.name) })
@@ -89,10 +92,10 @@ class AndroidGraphicsTest {
     @Test
     fun `装齐了才算装好，缺一个必需件就不算`() {
         val bundle = assertNotNull(AndroidGraphicsCatalog.bundleOf(AndroidRenderer.GL4ES, "arm64-v8a"))
-        val dir = File(root, "natives").also { it.mkdirs() }
+        val dir = root.child("natives").also { LocalFiles.makeDirs(it) }
         assertFalse(bundle.isInstalled(dir))
         for (file in bundle.files.filter { !it.optional }) {
-            File(dir, file.name).writeBytes(ByteArray(4))
+            LocalFiles.writeBytes(dir.child(file.name), ByteArray(4))
         }
         assertTrue(bundle.isInstalled(dir))
         assertTrue(bundle.missingIn(dir).isEmpty())
@@ -101,7 +104,7 @@ class AndroidGraphicsTest {
     @Test
     fun `缺件清单只报必需的那几个`() {
         val bundle = assertNotNull(AndroidGraphicsCatalog.bundleOf(AndroidRenderer.ZINK, "arm64-v8a"))
-        val dir = File(root, "natives").also { it.mkdirs() }
+        val dir = root.child("natives").also { LocalFiles.makeDirs(it) }
         val missing = bundle.missingIn(dir)
         assertEquals(bundle.files.count { !it.optional }, missing.size)
         assertFalse(missing.any { it.optional })

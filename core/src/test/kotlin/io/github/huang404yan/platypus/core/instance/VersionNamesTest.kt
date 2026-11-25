@@ -1,5 +1,9 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -94,31 +98,31 @@ class VersionNamesTest {
 
     @Test
     fun underReturnsNullWhenVersionsIsAbsent() {
-        val dir = kotlin.io.path.createTempDirectory("vn").toFile()
+        val dir = java.nio.file.Files.createTempDirectory("vn").toFile().toFsPath()
         try {
             assertNull(VersionNames.under(dir))
             // versions/ 建出来但一个子目录都没有：这是「空」而不是「读不到」，两者要分得开。
-            File(dir, "versions").mkdirs()
+            LocalFiles.makeDirs(dir.child("versions"))
             val empty = VersionNames.under(dir)
             assertTrue(empty != null && empty.names.isEmpty())
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
     @Test
     fun underListsOnlyDirectoriesAndLowercasesThem() {
-        val dir = kotlin.io.path.createTempDirectory("vn").toFile()
+        val dir = java.nio.file.Files.createTempDirectory("vn").toFile().toFsPath()
         try {
-            val versions = File(dir, "versions")
-            File(versions, "1.20.1").mkdirs()
-            File(versions, "1.20.1-Fabric").mkdirs()
+            val versions = dir.child("versions")
+            LocalFiles.makeDirs(versions.child("1.20.1"))
+            LocalFiles.makeDirs(versions.child("1.20.1-Fabric"))
             // 版本目录里那个 json 是文件，不该进名单。
-            File(File(versions, "1.20.1"), "1.20.1.json").writeText("{}")
+            LocalFiles.writeText(versions.child("1.20.1").child("1.20.1.json"), "{}")
             val list = VersionNames.under(dir)
             assertEquals(setOf("1.20.1", "1.20.1-fabric"), list?.names)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -143,37 +147,37 @@ class VersionNamesTest {
         // 2026-11-22 用户报的：登记到其他目录的实例不显示在主页。
         // 起因是判活只认「这次扫的那个 versions/ 名单」，别处登记的实例当然不在名单里，
         // 于是整条被当成「目录没了」藏起来。别处的实例要用它自己那条目录判断。
-        val here = kotlin.io.path.createTempDirectory("root-here").toFile()
-        val elsewhere = kotlin.io.path.createTempDirectory("root-elsewhere").toFile()
+        val here = java.nio.file.Files.createTempDirectory("root-here").toFile().toFsPath()
+        val elsewhere = java.nio.file.Files.createTempDirectory("root-elsewhere").toFile().toFsPath()
         try {
-            File(File(here, "versions"), "1.20.1").mkdirs()
-            val otherVersion = File(File(elsewhere, "versions"), "1.20.1-fabric")
-            otherVersion.mkdirs()
+            LocalFiles.makeDirs(here.child("versions").child("1.20.1"))
+            val otherVersion = elsewhere.child("versions").child("1.20.1-fabric")
+            LocalFiles.makeDirs(otherVersion)
             val list = listOf(
-                instance("1.20.1", File(File(here, "versions"), "1.20.1").absolutePath),
-                instance("1.20.1-fabric", otherVersion.absolutePath),
+                instance("1.20.1", here.child("versions").child("1.20.1").text),
+                instance("1.20.1-fabric", otherVersion.text),
             )
-            val result = pruneMissing(list, VersionNames.of(listOf(File(File(here, "versions"), "1.20.1"))), here)
+            val result = pruneMissing(list, VersionNames.of(listOf(here.child("versions").child("1.20.1"))), here)
             assertEquals(listOf("1.20.1", "1.20.1-fabric"), result.kept.map { it.id })
             assertTrue(result.missing.isEmpty())
         } finally {
-            here.deleteRecursively()
-            elsewhere.deleteRecursively()
+            LocalFiles.deleteTree(here)
+            LocalFiles.deleteTree(here)
         }
     }
 
     @Test
     fun instancesFromAnotherRootAreStillPrunedWhenTheirDirectoryIsGone() {
         // 别处的实例也不是永远留着：它自己那条目录真没了，照样摘掉。
-        val here = kotlin.io.path.createTempDirectory("root-here").toFile()
+        val here = java.nio.file.Files.createTempDirectory("root-here").toFile().toFsPath()
         try {
-            File(File(here, "versions"), "1.20.1").mkdirs()
-            val gone = instance("1.20.1-forge", File(here, "no-such-place/1.20.1-forge").absolutePath)
-            val result = pruneMissing(listOf(gone), VersionNames.of(listOf(File(File(here, "versions"), "1.20.1"))), here)
+            LocalFiles.makeDirs(here.child("versions").child("1.20.1"))
+            val gone = instance("1.20.1-forge", here.child("no-such-place/1.20.1-forge").text)
+            val result = pruneMissing(listOf(gone), VersionNames.of(listOf(here.child("versions").child("1.20.1"))), here)
             assertTrue(result.kept.isEmpty())
             assertEquals(1, result.missing.size)
         } finally {
-            here.deleteRecursively()
+            LocalFiles.deleteTree(here)
         }
     }
 
@@ -189,25 +193,25 @@ class VersionNamesTest {
     @Test
     fun isUnderComparesWholeSegmentsNotPrefixes() {
         // "/games/minecraft2" 不在 "/games/minecraft" 下面 —— 光比字符串前缀会误判。
-        val root = File("/games/minecraft")
+        val root = FsPath("/games/minecraft")
         assertTrue(isUnder("/games/minecraft/versions/1.20.1", root))
-        assertTrue(isUnder("\"D:\\games\\minecraft\\versions\\1.20.1\"", File("D:/games/minecraft")))
+        assertTrue(isUnder("\"D:\\games\\minecraft\\versions\\1.20.1\"", FsPath("D:/games/minecraft")))
         assertTrue(!isUnder("/games/minecraft2/versions/1.20.1", root))
         assertTrue(!isUnder("", root))
     }
 
     @Test
     fun scanCarriesTheVersionNamesItAlreadyListed() {
-        val dir = kotlin.io.path.createTempDirectory("vn").toFile()
+        val dir = java.nio.file.Files.createTempDirectory("vn").toFile().toFsPath()
         try {
-            val versionDir = File(File(dir, "versions"), "1.20.1")
-            versionDir.mkdirs()
-            File(versionDir, "1.20.1.json").writeText("{\"id\":\"1.20.1\"}")
+            val versionDir = dir.child("versions").child("1.20.1")
+            LocalFiles.makeDirs(versionDir)
+            LocalFiles.writeText(versionDir.child("1.20.1.json"), "{\"id\":\"1.20.1\"}")
             val result = InstanceScanner.scan(dir)
             assertEquals(setOf("1.20.1"), result.versionNames?.names)
             assertEquals(1, result.instances.size)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 }

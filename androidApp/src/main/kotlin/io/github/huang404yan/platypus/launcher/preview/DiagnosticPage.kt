@@ -63,6 +63,9 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 
 /**
  * 诊断页：把「我这边到底能不能跑」变成用户自己能看见、能复制的文字。
@@ -518,11 +521,11 @@ internal object Diagnostics {
             runtimes.isNotEmpty(),
         )
 
-        val root = runCatching { File(defaultGameRoot()) }.getOrNull()
+        val root = runCatching { LocalFiles.parsePath(defaultGameRoot()) }.getOrNull()
         val instances = runCatching { InstanceScanner.scan(root!!).instances }.getOrElse { emptyList() }
         rows += DiagnosticRow(
             "启动页能用的实例",
-            if (instances.isEmpty()) "没有（" + (root?.absolutePath ?: "目录读不到") + "）" else instances.joinToString("、") { it.name },
+            if (instances.isEmpty()) "没有（" + (root?.text ?: "目录读不到") + "）" else instances.joinToString("、") { it.name },
             instances.isNotEmpty(),
         )
 
@@ -534,7 +537,9 @@ internal object Diagnostics {
         }
 
         val renderer = AndroidRenderer.supportedOn(abi).firstOrNull() ?: AndroidRenderer.DEFAULT
-        val nativeDir = File(File(context.filesDir, "natives"), instance.directory.trim().trim('"').replace('\\', '/').trimEnd('/').substringAfterLast('/').ifBlank { "default" })
+        val nativeDir = File(context.filesDir, "natives").toFsPath().child(
+            instance.directory.trim().trim('"').replace('\\', '/').trimEnd('/').substringAfterLast('/').ifBlank { "default" },
+        )
         val attempt = runCatching {
             AndroidLaunchPlanner.prepare(
                 request = LaunchRequest(
@@ -549,7 +554,7 @@ internal object Diagnostics {
                     abi = abi,
                     androidRelease = Build.VERSION.RELEASE.orEmpty(),
                     renderer = renderer,
-                    tmpDir = context.cacheDir,
+                    tmpDir = context.cacheDir.toFsPath(),
                     nativeDir = nativeDir,
                 ),
             )
@@ -572,18 +577,18 @@ internal object Diagnostics {
         val rows = mutableListOf<DiagnosticRow>()
         // 候选取自 GameRoots，与「默认游戏目录」用的是同一份清单：
         // 诊断页看到的顺序就是选目录时的顺序，两边对不上会让人以为规则变了。
-        val root = storageRoot()
-        val candidates = listOf(GameRoots.androidDefaultGame(root).absolutePath) +
-            GameRoots.androidLegacyGameDirs(root).map { it.absolutePath } +
-            listOf(File(root, ".platypus").absolutePath)
+        val root = storageRoot().toFsPath()
+        val candidates = listOf(GameRoots.androidDefaultGame(root)) +
+            GameRoots.androidLegacyGameDirs(root) +
+            listOf(root.child(".platypus"))
         candidates.forEach { path ->
-            val file = File(path)
-            val versions = File(file, "versions")
-            val count = if (versions.isDirectory) versions.list()?.size ?: 0 else 0
+            val versions = path.child("versions")
+            val count = LocalFiles.childrenOrEmpty(versions).size
+            val here = LocalFiles.isDirectory(path)
             rows += DiagnosticRow(
-                path.removePrefix(root.absolutePath),
-                if (file.isDirectory) "存在，versions 下 " + count + " 项" else "不存在",
-                file.isDirectory,
+                path.text.removePrefix(root.text),
+                if (here) "存在，versions 下 " + count + " 项" else "不存在",
+                here,
             )
         }
         rows += DiagnosticRow("默认游戏目录", defaultGameRoot())

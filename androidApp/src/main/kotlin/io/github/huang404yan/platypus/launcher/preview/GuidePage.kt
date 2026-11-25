@@ -50,6 +50,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.github.huang404yan.platypus.core.settings.defaultSettingsFileOf
+import io.github.huang404yan.platypus.core.contract.fs.child
 
 /**
  * 第一次打开时的那一页引导。
@@ -74,7 +76,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
     val javaRoot = remember { File(context.filesDir, "java") }
     val nativeRoot = remember { File(context.filesDir, "natives") }
     // 与 LaunchPage.nativeDirOf(null) 同一个路径：没有实例时两份代码认的是同一个目录。
-    val sharedNativeDir = remember(nativeRoot) { File(nativeRoot, "default") }
+    val sharedNativeDir = remember(nativeRoot) { nativeRoot.toFsPath().child("default") }
 
     val javaState = JavaInstallRunner.state.collectAsState().value
     val gfxState = GraphicsInstallRunner.state.collectAsState().value
@@ -149,8 +151,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
         scope.launch {
             withContext(Dispatchers.IO) {
                 runCatching {
-                    val root = File(defaultGameRoot())
-                    val repo = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root.toFsPath()))
+                    val repo = JsonSettingsRepository(defaultSettingsFileOf(defaultGameRoot()))
                     val settings = repo.load()
                     if (AndroidSetup.needed(settings)) {
                         repo.save(settings.copy(androidGuideAt = AndroidSetup.doneAt(System.currentTimeMillis())))
@@ -332,7 +333,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                 )
             }
             Text(
-                "装在这里：" + sharedNativeDir.absolutePath,
+                "装在这里：" + sharedNativeDir.text,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

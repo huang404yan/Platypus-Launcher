@@ -1,13 +1,20 @@
 package io.github.huang404yan.platypus.desktop
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.install.ModpackImportException
 import io.github.huang404yan.platypus.core.install.ModpackImporter
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.install.ModpackStep
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.version.parseVersionJson
 import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
 import java.io.File
@@ -49,7 +56,7 @@ fun main(args: Array<String>) {
     }
 
     say("gameDir=" + gameDir.absolutePath)
-    say("packDir=" + packDir.absolutePath)
+    say("packDir=" + packDir.path)
     gameDir.mkdirs()
     packDir.mkdirs()
 
@@ -123,9 +130,9 @@ fun main(args: Array<String>) {
     say("packB=" + packB.absolutePath + " bytes=" + packB.length())
 
     // 关掉全局扫描，跟 FabricE2e / ModpackE2e 一个理由：验的是「自动补 Java」那条分支。
-    val javaService = DesktopJavaRuntimeService(gameRoot = gameDir, scanGlobalLaunchers = false)
+    val javaService = DesktopJavaRuntimeService(gameRoot = gameDir.toFsPath(), scanGlobalLaunchers = false)
     val repository: InstanceRepository =
-        JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(gameDir))
+        JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(gameDir.toFsPath()))
 
     var lastStep: ModpackStep? = null
     fun importOnce(archive: File, label: String): io.github.huang404yan.platypus.core.install.ModpackImportOutcome {
@@ -169,39 +176,39 @@ fun main(args: Array<String>) {
     // ── 断言 ──
     val firstId = first.instance.id
     val secondId = second.instance.id
-    val firstDir = File(first.instance.directory)
-    val secondDir = File(second.instance.directory)
-    say("first  id=" + firstId + " dir=" + firstDir.absolutePath)
-    say("second id=" + secondId + " dir=" + secondDir.absolutePath)
+    val firstDir = FsPath(first.instance.directory)
+    val secondDir = FsPath(second.instance.directory)
+    say("first  id=" + firstId + " dir=" + firstDir.text)
+    say("second id=" + secondId + " dir=" + secondDir.text)
 
     check("第一次导入没有加后缀", !secondId.isBlank() && firstId == firstId.trim(), firstId)
     check("第二次导入换了 id", secondId != firstId, secondId)
     check("第二个 id 带 _2 后缀", secondId.endsWith("_2"), secondId)
-    check("两次导入目录不同", firstDir.absolutePath != secondDir.absolutePath)
-    check("第二个目录存在", secondDir.isDirectory, secondDir.absolutePath)
-    check("第一个目录仍在", firstDir.isDirectory, firstDir.absolutePath)
+    check("两次导入目录不同", firstDir.text != secondDir.text)
+    check("第二个目录存在", LocalFiles.isDirectory(secondDir), secondDir.text)
+    check("第一个目录仍在", LocalFiles.isDirectory(firstDir), firstDir.text)
     check("两条实例都登记了", runBlockingList(repository).size >= 2, runBlockingList(repository).size.toString())
     check("实例 id 与目录名一致", secondDir.name == secondId, secondDir.name + " vs " + secondId)
 
     // mods 各归各的：A 里只有 appleskin，B 里只有 fabric-api
-    val appleInFirst = File(firstDir, "mods/appleskin-fabric-mc1.20.1-2.5.2.jar")
-    val apiInSecond = File(secondDir, "mods/" + apiName)
-    check("A 的模组在 A 目录", appleInFirst.isFile, appleInFirst.absolutePath)
-    check("B 的模组在 B 目录", apiInSecond.isFile, apiInSecond.absolutePath)
-    check("A 目录里没有 B 的模组", !File(firstDir, "mods/" + apiName).exists())
-    check("B 目录里没有 A 的模组", !File(secondDir, "mods/appleskin-fabric-mc1.20.1-2.5.2.jar").exists())
-    if (appleInFirst.isFile) {
-        check("A 的模组体积没变", appleInFirst.length() == appleSize, appleInFirst.length().toString())
+    val appleInFirst = firstDir.child("mods/appleskin-fabric-mc1.20.1-2.5.2.jar")
+    val apiInSecond = secondDir.child("mods/" + apiName)
+    check("A 的模组在 A 目录", LocalFiles.isFile(appleInFirst), appleInFirst.text)
+    check("B 的模组在 B 目录", LocalFiles.isFile(apiInSecond), apiInSecond.text)
+    check("A 目录里没有 B 的模组", !LocalFiles.isFile(firstDir.child("mods/" + apiName)))
+    check("B 目录里没有 A 的模组", !LocalFiles.isFile(secondDir.child("mods/appleskin-fabric-mc1.20.1-2.5.2.jar")))
+    if (LocalFiles.isFile(appleInFirst)) {
+        check("A 的模组体积没变", LocalFiles.sizeOrZero(appleInFirst) == appleSize, LocalFiles.sizeOrZero(appleInFirst).toString())
     }
-    if (apiInSecond.isFile) {
-        check("B 的模组体积对得上", apiInSecond.length() == apiSize, apiInSecond.length().toString())
+    if (LocalFiles.isFile(apiInSecond)) {
+        check("B 的模组体积对得上", LocalFiles.sizeOrZero(apiInSecond) == apiSize, LocalFiles.sizeOrZero(apiInSecond).toString())
     }
 
     // 副本的版本壳：json 被改写 id、jar 跟着改名，且能独立解析出加载器
-    val copyJson = File(secondDir, secondId + ".json")
-    check("副本目录有 json", copyJson.isFile, copyJson.absolutePath)
-    if (copyJson.isFile) {
-        val parsed = runCatching { parseVersionJson(copyJson.readText(Charsets.UTF_8)) }.getOrNull()
+    val copyJson = secondDir.child(secondId + ".json")
+    check("副本目录有 json", LocalFiles.isFile(copyJson), copyJson.text)
+    if (LocalFiles.isFile(copyJson)) {
+        val parsed = runCatching { parseVersionJson((LocalFiles.readText(copyJson) as? Outcome.Ok)?.value.orEmpty()) }.getOrNull()
         check("副本 json 能解析", parsed != null)
         check("副本 json 的 id 已改写", parsed?.id == secondId, parsed?.id ?: "null")
         check("副本 json 仍继承原版", parsed?.inheritsFrom == "1.20.1", parsed?.inheritsFrom ?: "null")
@@ -209,10 +216,10 @@ fun main(args: Array<String>) {
     // 客户端 jar 不一定在实例目录里：Fabric/Quilt 的版本 json 是 inheritsFrom 型，
     // jar 落在父版本 versions/1.20.1/1.20.1.jar 上。真正要保证的是「副本还能解析出 jar」，
     // 所以拿 VersionResolver 走一遍，而不是直接看文件在不在。
-    val resolved = io.github.huang404yan.platypus.core.launch.VersionResolver.load(gameDir, secondId)
+    val resolved = io.github.huang404yan.platypus.core.launch.VersionResolver.load(gameDir.toFsPath(), secondId)
     check("副本能解析成版本", resolved != null, secondId)
-    check("副本能定位到客户端 jar", resolved?.clientJar?.isFile == true, resolved?.clientJar?.absolutePath ?: "null")
-    check("副本没带 A 的旧 json", !File(secondDir, firstId + ".json").exists())
+    check("副本能定位到客户端 jar", resolved?.clientJar?.let { LocalFiles.isFile(it) } == true, resolved?.clientJar?.text ?: "null")
+    check("副本没带 A 的旧 json", !LocalFiles.isFile(secondDir.child(firstId + ".json")))
 
     val firstInstance = runBlockingList(repository).firstOrNull { it.id == firstId }
     val secondInstance = runBlockingList(repository).firstOrNull { it.id == secondId }
@@ -226,8 +233,10 @@ fun main(args: Array<String>) {
     say("report=" + report.absolutePath)
     if (!ok) {
         say("--- instances.json ---")
-        JsonInstanceRepository.defaultIndexFile(gameDir).takeIf { it.isFile }
-            ?.readLines()?.forEach { say("  | " + it) }
+        val indexPath = JsonInstanceRepository.defaultIndexFile(gameDir.toFsPath())
+        val indexBody = indexPath.takeIf { LocalFiles.isFile(it) }
+            ?.let { (LocalFiles.readText(it) as? Outcome.Ok)?.value }
+        indexBody?.lines()?.forEach { say("  | " + it) }
         exitProcess(4)
     }
     exitProcess(0)

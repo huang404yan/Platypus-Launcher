@@ -1,7 +1,10 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
-import java.io.File
 
 /**
  * 空间分析里的一行。
@@ -11,7 +14,7 @@ import java.io.File
  */
 data class SpaceItem(
     val label: String,
-    val path: File,
+    val path: FsPath,
     val files: Int,
     val bytes: Long,
     val truncated: Boolean = false,
@@ -26,7 +29,7 @@ data class SpaceItem(
  *   与启动器数据目录，不含用户自己散在别处的整合包解压目录
  */
 data class SpaceReport(
-    val gameRoot: File,
+    val gameRoot: FsPath,
     val items: List<SpaceItem>,
     val hiddenCount: Int,
     val totalBytes: Long,
@@ -59,24 +62,24 @@ object SpaceAnalyzer {
      * @param top 列前几项，单测里可以调小
      */
     fun analyze(
-        gameRoot: File,
-        dataDir: File? = null,
+        gameRoot: FsPath,
+        dataDir: FsPath? = null,
         top: Int = TOP_ITEMS,
     ): SpaceReport {
-        val root = PathCompare.resolve(gameRoot)
+        val root = LocalFiles.parsePath(gameRoot.text)
         val raw = mutableListOf<SpaceItem>()
         var truncated = false
 
-        val children = runCatching { root.listFiles() }.getOrNull().orEmpty()
+        val children = LocalFiles.childrenOrEmpty(root)
         var looseFiles = 0
         var looseBytes = 0L
         for (child in children) {
-            if (child.isFile) {
+            if (LocalFiles.isFile(child)) {
                 looseFiles++
-                looseBytes += runCatching { child.length() }.getOrDefault(0L)
+                looseBytes += LocalFiles.sizeOrZero(child)
                 continue
             }
-            if (!child.isDirectory) continue
+            if (!LocalFiles.isDirectory(child)) continue
             val stats = measureTree(child)
             if (stats.truncated) truncated = true
             // 一个文件都没有的空壳目录不列：这一页是「谁占了盘」，0 B 的行只会把
@@ -90,8 +93,8 @@ object SpaceAnalyzer {
 
         // 启动器数据目录另有落点时（便携模式、或用户把 gameRoot 指到别处）单独列一行：
         // 存档备份躺在那里，占用可能是几个 GB，不列出来用户永远想不到去清。
-        val data = dataDir?.let { PathCompare.resolve(it) }
-        if (data != null && data.isDirectory && !isSameOrInside(data, root)) {
+        val data = dataDir?.let { LocalFiles.parsePath(it.text) }
+        if (data != null && LocalFiles.isDirectory(data) && !isSameOrInside(data, root)) {
             val stats = measureTree(data)
             if (stats.truncated) truncated = true
             if (stats.files > 0) raw += SpaceItem(LAUNCHER_DATA_LABEL, data, stats.files, stats.bytes, stats.truncated)
@@ -111,5 +114,5 @@ object SpaceAnalyzer {
     const val LOOSE_LABEL: String = "（散装文件）"
     const val LAUNCHER_DATA_LABEL: String = "启动器数据"
 
-    private fun isSameOrInside(child: File, parent: File): Boolean = PathCompare.isInside(child, parent)
+    private fun isSameOrInside(child: FsPath, parent: FsPath): Boolean = PathCompare.isInside(child, parent)
 }

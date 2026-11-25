@@ -2,11 +2,16 @@ package io.github.huang404yan.platypus.core.launch
 
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.auth.Session
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.instance.InstanceLayout
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.version.OsFamily
 import io.github.huang404yan.platypus.core.version.VersionJson
-import java.io.File
 
 /**
  * 一次启动要准备的全部东西：解析好的版本、拼好的上下文、拼好的命令行、要解压的 natives。
@@ -27,7 +32,7 @@ data class LaunchPlan(
     val notes: List<String> = emptyList(),
 ) {
     /** 客户端 jar：classpath 里那一份，找不到时为 null。 */
-    val clientJar: File? get() = resolved.clientJar
+    val clientJar: FsPath? get() = resolved.clientJar
 }
 
 /**
@@ -57,7 +62,7 @@ object LaunchPlanner {
         // （隔离后等于版本目录），不能拿它当 gameRoot 传进来，否则会去找 <实例目录>/versions/<id>。
         val versionId = layout.versionDir.name
         val resolved = VersionResolver.load(layout.gameRoot, versionId)
-            ?: throw IllegalStateException("版本文件不存在：" + VersionResolver.jsonFile(layout.gameRoot, versionId).path)
+            ?: throw IllegalStateException("版本文件不存在：" + VersionResolver.jsonFile(layout.gameRoot, versionId).text)
         val notes = mutableListOf<String>()
         notes += resolved.warnings
 
@@ -88,24 +93,25 @@ object LaunchPlanner {
      * 这份文件会被用户随手发到群里。
      */
     fun dumpCommandLine(
-        gameDir: File,
+        gameDir: FsPath,
         versionName: String,
         arguments: List<String>,
         session: Session,
-    ): File? = runCatching {
-        val dir = File(gameDir, "logs").apply { mkdirs() }
-        val file = File(dir, "platypus-launch-" + versionName + ".txt")
+    ): FsPath? {
+        val dir = gameDir.child("logs")
+        LocalFiles.makeDirs(dir)
+        val file = dir.child("platypus-launch-" + versionName + ".txt")
         val token = session.accessToken
         val masked = if (token.isNotBlank()) arguments.map { it.replace(token, "***") } else arguments
-        file.writeText(masked.joinToString(System.lineSeparator()) + System.lineSeparator(), Charsets.UTF_8)
-        file
-    }.getOrNull()
+        val text = masked.joinToString(System.lineSeparator()) + System.lineSeparator()
+        return if (LocalFiles.writeText(file, text) is Outcome.Ok) file else null
+    }
 
     private fun buildContext(
         request: LaunchRequest,
         layout: InstanceLayout,
         version: VersionJson,
-        resolvedJar: File?,
+        resolvedJar: FsPath?,
         launcherName: String,
         launcherVersion: String,
         os: OsFamily,
@@ -146,20 +152,19 @@ object LaunchPlanner {
      *
      * Forge 的继承型 json 自己不写 client，需要用父版本的 id 去找 —— 这里按「继承链最底层的 id」兜底。
      */
-    private fun clientJar(version: VersionJson, layout: InstanceLayout): File? {
+    private fun clientJar(version: VersionJson, layout: InstanceLayout): FsPath? {
         val declared = version.downloads?.client?.path
         if (!declared.isNullOrBlank()) {
-            val file = File(layout.librariesDir, declared)
-            if (file.isFile) return file
+            val file = LocalFiles.parsePath(layout.librariesDir.text + "/" + declared)
+            if (LocalFiles.isFile(file)) return file
         }
         // 合并后 id 是子版本，client jar 却常常在父版本目录下，逐个试。
-        val candidates = layout.gameRoot.resolve("versions").listFiles()
-            ?.filter { it.isDirectory }
-            ?.map { File(it, it.name + ".jar") }
-            ?.filter { it.isFile }
-            ?.sortedBy { it.path }
-            .orEmpty()
-        return candidates.firstOrNull { it.parentFile?.name == version.id }
+        val candidates = LocalFiles.childrenOrEmpty(layout.gameRoot.child("versions"))
+            .filter { LocalFiles.isDirectory(it) }
+            .map { it.child(it.name + ".jar") }
+            .filter { LocalFiles.isFile(it) }
+            .sortedBy { it.text }
+        return candidates.firstOrNull { it.parent?.name == version.id }
             ?: candidates.firstOrNull()
     }
 }

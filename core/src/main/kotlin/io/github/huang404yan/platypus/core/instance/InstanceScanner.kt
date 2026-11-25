@@ -1,15 +1,18 @@
 package io.github.huang404yan.platypus.core.instance
 
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
 
 /** 一次目录扫描的结果。 */
 data class ScanResult(
-    val root: File,
+    val root: FsPath,
     val isGameDirectory: Boolean,
     val instances: List<Instance>,
     val warnings: List<String> = emptyList(),
@@ -32,36 +35,36 @@ data class ScanResult(
 /**
  * 扫描一个 Minecraft 游戏目录，把 versions/ 下的每个版本识别成一个实例。
  *
- * 只读、不写盘、不联网。用 java.io.File 而不是 java.nio.Path，Android 上不需要额外适配层。
+ * 只读、不写盘、不联网。路径一律用契约层的 [FsPath]，真正碰盘的动作走 [LocalFiles]。
  */
 object InstanceScanner {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     /** 判断目录看起来是不是一个 .minecraft 目录。 */
-    fun isGameDirectory(dir: File): Boolean {
-        if (!dir.isDirectory) return false
-        return File(dir, "versions").isDirectory ||
-            File(dir, "libraries").isDirectory ||
-            File(dir, "assets").isDirectory
+    fun isGameDirectory(dir: FsPath): Boolean {
+        if (!LocalFiles.isDirectory(dir)) return false
+        return LocalFiles.isDirectory(dir.child("versions")) ||
+            LocalFiles.isDirectory(dir.child("libraries")) ||
+            LocalFiles.isDirectory(dir.child("assets"))
     }
 
-    fun scan(root: File): ScanResult {
-        if (!root.isDirectory) {
-            return ScanResult(root, false, emptyList(), listOf("目录不存在：${root.path}"))
+    fun scan(root: FsPath): ScanResult {
+        if (!LocalFiles.isDirectory(root)) {
+            return ScanResult(root, false, emptyList(), listOf("目录不存在：" + root.text))
         }
         if (!isGameDirectory(root)) {
-            return ScanResult(root, false, emptyList(), listOf("不是游戏目录（缺少 versions/、libraries/ 或 assets/）：${root.path}"))
+            return ScanResult(root, false, emptyList(), listOf("不是游戏目录（缺少 versions/、libraries/ 或 assets/）：" + root.text))
         }
 
         val warnings = mutableListOf<String>()
-        val versionsDir = File(root, "versions")
+        val versionsDir = root.child("versions")
         val parsed = mutableListOf<ParsedVersion>()
 
         // versions/ 下真实存在的目录名：既拿来遍历，也顺手交给调用方判实例在不在盘上。
-        // 一次列举两处用，省掉每个页面各来一遍 File.exists()。
-        val versionDirs = if (versionsDir.isDirectory) {
-            versionsDir.listFiles { f -> f.isDirectory }?.sortedBy { it.name }.orEmpty()
+        // 一次列举两处用，省掉每个页面各来一遍 stat。
+        val versionDirs = if (LocalFiles.isDirectory(versionsDir)) {
+            LocalFiles.childrenOrEmpty(versionsDir).filter { LocalFiles.isDirectory(it) }.sortedBy { it.name }
         } else {
             null
         }
@@ -73,13 +76,15 @@ object InstanceScanner {
                 val id = dir.name
                 // 正在装的目录不列出来：装到一半的 json 已经在盘上了，
                 // 但文件还没下完、加载器还没叠好，提前出现只会让人以为装重了。
-                if (InstallMark.isMarked(dir.toFsPath())) continue
-                val jsonFile = File(dir, "$id.json")
-                if (!jsonFile.isFile) {
+                if (InstallMark.isMarked(dir)) continue
+                val jsonFile = dir.child(id + ".json")
+                if (!LocalFiles.isFile(jsonFile)) {
                     warnings += "跳过 $id：缺少 $id.json"
                     continue
                 }
-                val element = runCatching { json.parseToJsonElement(jsonFile.readText()).jsonObject }.getOrNull()
+                val element = (LocalFiles.readText(jsonFile) as? Outcome.Ok)?.let {
+                    runCatching { json.parseToJsonElement(it.value).jsonObject }.getOrNull()
+                }
                 if (element == null) {
                     warnings += "跳过 $id：$id.json 解析失败"
                     continue
@@ -115,7 +120,7 @@ object InstanceScanner {
     }
 
     /** scan 的中间产物：一个解析过 json 的版本目录。 */
-    private class ParsedVersion(val dir: File, val id: String, val json: JsonObject) {
+    private class ParsedVersion(val dir: FsPath, val id: String, val json: JsonObject) {
         val inheritsFrom: String? =
             (json["inheritsFrom"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
         val loader: LoaderKind
@@ -129,8 +134,8 @@ object InstanceScanner {
     }
 
     private fun buildInstance(
-        root: File,
-        versionDir: File,
+        root: FsPath,
+        versionDir: FsPath,
         id: String,
         json: JsonObject,
         loader: LoaderKind,
@@ -146,7 +151,7 @@ object InstanceScanner {
             gameVersion = gameVersion,
             loader = loader,
             loaderVersion = loaderVersion,
-            directory = versionDir.absolutePath,
+            directory = versionDir.text,
         )
     }
 

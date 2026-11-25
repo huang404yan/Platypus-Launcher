@@ -1,7 +1,11 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
-import java.io.File
 import java.io.IOException
 
 /**
@@ -40,8 +44,8 @@ object InstanceMigration {
      * 免得结果里一长串 0，让人以为出了很多事。
      */
     data class MergeResult(
-        val fromDir: File,
-        val toDir: File,
+        val fromDir: FsPath,
+        val toDir: FsPath,
         val entries: List<EntryResult> = emptyList(),
     ) {
         val copied: Int get() = entries.sumOf { it.copied }
@@ -59,9 +63,9 @@ object InstanceMigration {
      * 只报目录名，不统计文件数：这里的结果是给「要不要合并」用的，
      * 数完文件数再数一遍是重复劳动，真正合并时 [merge] 会给出准确数字。
      */
-    fun pending(versionDir: File): List<String> =
-        InstanceLayouts.perInstanceDirs(versionDir.absoluteFile)
-            .filter { dir -> dir.isDirectory && dir.listFiles()?.isNotEmpty() == true }
+    fun pending(versionDir: FsPath): List<String> =
+        InstanceLayouts.perInstanceDirs(LocalFiles.parsePath(versionDir.text))
+            .filter { dir -> LocalFiles.childrenOrEmpty(dir).isNotEmpty() }
             .map { it.name }
 
     /**
@@ -71,35 +75,35 @@ object InstanceMigration {
      *   实例目录里的那份记进 [EntryResult.skipped]，让用户自己挑。
      * @throws IOException 目录不是 `versions/<id>` 形状（推不出游戏根目录）时。
      */
-    fun merge(versionDir: File, overwrite: Boolean = false): MergeResult {
-        val from = versionDir.absoluteFile
+    fun merge(versionDir: FsPath, overwrite: Boolean = false): MergeResult {
+        val from = LocalFiles.parsePath(versionDir.text)
         val root = InstanceLayouts.gameRootOf(from)
         // 非标准布局下 gameRootOf 会退回目录自身，此时「合并回根目录」等于往自己身上拷。
         // 与其做个循环复制的空动作，不如明确告诉调用方这里没有根目录可合。
         if (sameDir(root, from)) {
-            throw IOException("这个目录不是 versions/<id> 的形状，推不出游戏根目录：" + from.absolutePath)
+            throw IOException("这个目录不是 versions/<id> 的形状，推不出游戏根目录：" + from.text)
         }
         val entries = mutableListOf<EntryResult>()
         for (name in pending(from)) {
-            val source = File(from, name)
-            val target = File(root, name)
+            val source = from.child(name)
+            val target = root.child(name)
             val result = mergeOne(name, source, target, overwrite)
             if (result.copied + result.skipped + result.failed.size > 0) entries += result
         }
         return MergeResult(fromDir = from, toDir = root, entries = entries)
     }
 
-    private fun mergeOne(name: String, source: File, target: File, overwrite: Boolean): EntryResult {
-        if (!target.isDirectory && !target.mkdirs()) {
-            return EntryResult(name = name, failed = mapOf(name to ("建不了目录：" + target.absolutePath)))
+    private fun mergeOne(name: String, source: FsPath, target: FsPath, overwrite: Boolean): EntryResult {
+        if (!LocalFiles.isDirectory(target) && LocalFiles.makeDirs(target) !is Outcome.Ok) {
+            return EntryResult(name = name, failed = mapOf(name to ("建不了目录：" + target.text)))
         }
         var copied = 0
         var skipped = 0
         val failed = linkedMapOf<String, String>()
-        // 逐条走一遍而不是 copyRecursively：要按「目标是否已存在」分别计数，
-        // 还得在失败时记下具体是哪个文件 —— copyRecursively 只会给一个布尔值。
-        for (child in source.listFiles().orEmpty()) {
-            when (val outcome = copyTree(child, File(target, child.name), overwrite)) {
+        // 逐条走一遍而不是整树复制：要按「目标是否已存在」分别计数，
+        // 还得在失败时记下具体是哪个文件 —— 整树复制只会给一个总数。
+        for (child in LocalFiles.childrenOrEmpty(source)) {
+            when (val outcome = copyTree(child, target.child(child.name), overwrite)) {
                 CopyOutcome.COPIED -> copied++
                 CopyOutcome.SKIPPED -> skipped++
                 is CopyOutcome.Failed -> failed[outcome.path] = outcome.reason
@@ -115,16 +119,16 @@ object InstanceMigration {
     }
 
     /** 递归复制一个文件或目录；目录逐层往里走，目录本身已存在就直接用。 */
-    private fun copyTree(source: File, target: File, overwrite: Boolean): CopyOutcome {
-        if (source.isDirectory) {
-            if (!target.isDirectory && !target.mkdirs() && !target.isDirectory) {
-                return CopyOutcome.Failed(target.absolutePath, "建不了目录")
+    private fun copyTree(source: FsPath, target: FsPath, overwrite: Boolean): CopyOutcome {
+        if (LocalFiles.isDirectory(source)) {
+            if (!LocalFiles.isDirectory(target) && LocalFiles.makeDirs(target) !is Outcome.Ok) {
+                return CopyOutcome.Failed(target.text, "建不了目录")
             }
             var copied = 0
             var skipped = 0
             var firstFailure: CopyOutcome.Failed? = null
-            for (child in source.listFiles().orEmpty()) {
-                when (val outcome = copyTree(child, File(target, child.name), overwrite)) {
+            for (child in LocalFiles.childrenOrEmpty(source)) {
+                when (val outcome = copyTree(child, target.child(child.name), overwrite)) {
                     CopyOutcome.COPIED -> copied++
                     CopyOutcome.SKIPPED -> skipped++
                     is CopyOutcome.Failed -> if (firstFailure == null) firstFailure = outcome
@@ -138,15 +142,15 @@ object InstanceMigration {
                 else -> CopyOutcome.SKIPPED
             }
         }
-        if (target.exists() && !overwrite) return CopyOutcome.SKIPPED
-        return try {
-            target.parentFile?.mkdirs()
-            source.copyTo(target, overwrite = true)
-            CopyOutcome.COPIED
-        } catch (e: Exception) {
-            CopyOutcome.Failed(target.absolutePath, e.message ?: e::class.simpleName ?: "复制失败")
+        if (LocalFiles.exists(target) && !overwrite) return CopyOutcome.SKIPPED
+        return when (val written = LocalFiles.copy(source, target)) {
+            is Outcome.Ok -> CopyOutcome.COPIED
+            is Outcome.Failed ->
+                CopyOutcome.Failed(target.text, written.reason.message)
+            is Outcome.Cancelled ->
+                CopyOutcome.Failed(target.text, "复制被取消")
         }
     }
 
-    private fun sameDir(a: File, b: File): Boolean = PathCompare.sameAs(a, b)
+    private fun sameDir(a: FsPath, b: FsPath): Boolean = PathCompare.sameAs(a, b)
 }

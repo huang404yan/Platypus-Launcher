@@ -3,7 +3,10 @@ package io.github.huang404yan.platypus.core.launch
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.settings.LauncherSettings
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.util.zip.ZipFile
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -13,16 +16,16 @@ import kotlin.test.assertTrue
 
 class DiagnosticBundleTest {
 
-    private val temp: File = java.nio.file.Files.createTempDirectory("platypus-diag").toFile()
+    private val temp: FsPath = java.nio.file.Files.createTempDirectory("platypus-diag").toFile().toFsPath()
 
     @AfterTest
     fun cleanup() {
-        temp.deleteRecursively()
+        LocalFiles.deleteTree(temp)
     }
 
-    private fun readEntries(zip: File): Map<String, String> {
+    private fun readEntries(zip: FsPath): Map<String, String> {
         val out = LinkedHashMap<String, String>()
-        ZipFile(zip).use { file ->
+        ZipFile(zip.text).use { file ->
             file.entries().asSequence().forEach { entry ->
                 out[entry.name] = file.getInputStream(entry).readBytes().toString(Charsets.UTF_8)
             }
@@ -52,8 +55,8 @@ class DiagnosticBundleTest {
 
     @Test
     fun `打出来的包里有诊断文本与脱敏设置`() {
-        val gameRoot = File(temp, "game").apply { mkdirs() }
-        val target = File(temp, "out.zip")
+        val gameRoot = temp.child("game").also { LocalFiles.makeDirs(it) }
+        val target = temp.child("out.zip")
         val facts = DiagnosticFacts(
             gameRoot = gameRoot,
             settings = LauncherSettings(offlineUsername = "Steve", microsoftClientId = "abc", curseForgeApiKey = "k"),
@@ -64,7 +67,7 @@ class DiagnosticBundleTest {
         val entries = readEntries(target)
 
         assertTrue(result.entries >= 4, "至少要写进 README、system、diagnosis、settings 四份，实际 " + result.entries)
-        assertEquals(target.length(), result.bytes)
+        assertEquals(LocalFiles.sizeOrZero(target), result.bytes)
         assertTrue("README.txt" in entries)
         assertTrue(entries.getValue("diagnosis.txt").contains("鸭嘴兽"))
         assertTrue(entries.getValue("system.txt").contains("/opt/java"), "探到的 Java 要进包，否则没法判断是不是版本不对")
@@ -76,13 +79,13 @@ class DiagnosticBundleTest {
 
     @Test
     fun `不收账号文件，令牌绝不进包`() {
-        val gameRoot = File(temp, "game").apply { mkdirs() }
-        val indexDir = File(gameRoot, "platypus").apply { mkdirs() }
-        File(indexDir, "accounts.json").writeText(
+        val gameRoot = temp.child("game").also { LocalFiles.makeDirs(it) }
+        val indexDir = gameRoot.child("platypus").also { LocalFiles.makeDirs(it) }
+        LocalFiles.writeText(
+            indexDir.child("accounts.json"),
             "[{\"name\":\"Steve\",\"refreshToken\":\"TOKEN-SHOULD-NOT-LEAK\"}]",
-            Charsets.UTF_8,
         )
-        val target = File(temp, "out.zip")
+        val target = temp.child("out.zip")
         DiagnosticBundle.write(target, DiagnosticFacts(gameRoot = gameRoot, settings = LauncherSettings()))
         val entries = readEntries(target)
         assertFalse("accounts.json" in entries.keys.map { it.substringAfterLast("/") }, "原始账号文件不能进包")
@@ -91,26 +94,26 @@ class DiagnosticBundleTest {
 
     @Test
     fun `实例索引原样收进来`() {
-        val gameRoot = File(temp, "game").apply { mkdirs() }
-        val indexDir = File(gameRoot, "platypus").apply { mkdirs() }
-        File(indexDir, "instances.json").writeText("[{\"name\":\"1.20.1\"}]", Charsets.UTF_8)
-        val target = File(temp, "out.zip")
+        val gameRoot = temp.child("game").also { LocalFiles.makeDirs(it) }
+        val indexDir = gameRoot.child("platypus").also { LocalFiles.makeDirs(it) }
+        LocalFiles.writeText(indexDir.child("instances.json"), "[{\"name\":\"1.20.1\"}]")
+        val target = temp.child("out.zip")
         DiagnosticBundle.write(target, DiagnosticFacts(gameRoot = gameRoot, settings = LauncherSettings()))
         assertTrue(readEntries(target).getValue("instances.json").contains("1.20.1"))
     }
 
     @Test
     fun `收实例日志时只取最新四份`() {
-        val gameRoot = File(temp, "game").apply { mkdirs() }
-        val instanceDir = File(temp, "instance").apply { mkdirs() }
-        val logs = File(instanceDir, "logs").apply { mkdirs() }
+        val gameRoot = temp.child("game").also { LocalFiles.makeDirs(it) }
+        val instanceDir = temp.child("instance").also { LocalFiles.makeDirs(it) }
+        val logs = instanceDir.child("logs").also { LocalFiles.makeDirs(it) }
         repeat(6) { i ->
-            val file = File(logs, "run-" + i + ".log")
-            file.writeText("第 " + i + " 份", Charsets.UTF_8)
-            file.setLastModified(1_000_000L + i * 1000L)
+            val file = logs.child("run-" + i + ".log")
+            LocalFiles.writeText(file, "第 " + i + " 份")
+            LocalFiles.setLastModified(file, 1_000_000L + i * 1000L)
         }
-        val target = File(temp, "out.zip")
-        val instance = Instance(id = "a", name = "1.20.1", gameVersion = "1.20.1", directory = instanceDir.absolutePath)
+        val target = temp.child("out.zip")
+        val instance = Instance(id = "a", name = "1.20.1", gameVersion = "1.20.1", directory = instanceDir.text)
         DiagnosticBundle.write(target, DiagnosticFacts(gameRoot = gameRoot, settings = LauncherSettings(), instance = instance))
         val names = readEntries(target).keys.filter { it.startsWith("logs/") }
         assertEquals(4, names.size, "日志最多四份，多了包会很大：" + names)
@@ -119,13 +122,13 @@ class DiagnosticBundleTest {
 
     @Test
     fun `只收最近一份崩溃报告`() {
-        val gameRoot = File(temp, "game").apply { mkdirs() }
-        val instanceDir = File(temp, "instance").apply { mkdirs() }
-        val crashes = File(instanceDir, "crash-reports").apply { mkdirs() }
-        File(crashes, "crash-old.txt").apply { writeText("旧", Charsets.UTF_8); setLastModified(1_000L) }
-        File(crashes, "crash-new.txt").apply { writeText("新", Charsets.UTF_8); setLastModified(9_000L) }
-        val target = File(temp, "out.zip")
-        val instance = Instance(id = "a", name = "1.20.1", gameVersion = "1.20.1", directory = instanceDir.absolutePath)
+        val gameRoot = temp.child("game").also { LocalFiles.makeDirs(it) }
+        val instanceDir = temp.child("instance").also { LocalFiles.makeDirs(it) }
+        val crashes = instanceDir.child("crash-reports").also { LocalFiles.makeDirs(it) }
+        crashes.child("crash-old.txt").also { LocalFiles.writeText(it, "旧"); LocalFiles.setLastModified(it, 1_000L) }
+        crashes.child("crash-new.txt").also { LocalFiles.writeText(it, "新"); LocalFiles.setLastModified(it, 9_000L) }
+        val target = temp.child("out.zip")
+        val instance = Instance(id = "a", name = "1.20.1", gameVersion = "1.20.1", directory = instanceDir.text)
         DiagnosticBundle.write(target, DiagnosticFacts(gameRoot = gameRoot, settings = LauncherSettings(), instance = instance))
         val keys = readEntries(target).keys.filter { it.startsWith("crash-reports/") }
         assertEquals(listOf("crash-reports/crash-new.txt"), keys)
@@ -133,9 +136,9 @@ class DiagnosticBundleTest {
 
     @Test
     fun `路径里的用户名换成占位符`() {
-        val gameRoot = File(temp, "game").apply { mkdirs() }
+        val gameRoot = temp.child("game").also { LocalFiles.makeDirs(it) }
         val home = System.getProperty("user.home").orEmpty()
-        val target = File(temp, "out.zip")
+        val target = temp.child("out.zip")
         DiagnosticBundle.write(
             target,
             DiagnosticFacts(gameRoot = gameRoot, settings = LauncherSettings(), diagnosis = listOf("配置在 " + home + "/x")),
@@ -147,13 +150,13 @@ class DiagnosticBundleTest {
 
     @Test
     fun `超长日志只留末尾一段`() {
-        val gameRoot = File(temp, "game").apply { mkdirs() }
-        val instanceDir = File(temp, "instance").apply { mkdirs() }
-        val logs = File(instanceDir, "logs").apply { mkdirs() }
-        val big = File(logs, "big.log")
-        big.writeText("开头标记" + "x".repeat(700 * 1024) + "结尾标记", Charsets.UTF_8)
-        val target = File(temp, "out.zip")
-        val instance = Instance(id = "a", name = "1.20.1", gameVersion = "1.20.1", directory = instanceDir.absolutePath)
+        val gameRoot = temp.child("game").also { LocalFiles.makeDirs(it) }
+        val instanceDir = temp.child("instance").also { LocalFiles.makeDirs(it) }
+        val logs = instanceDir.child("logs").also { LocalFiles.makeDirs(it) }
+        val big = logs.child("big.log")
+        LocalFiles.writeText(big, "开头标记" + "x".repeat(700 * 1024) + "结尾标记")
+        val target = temp.child("out.zip")
+        val instance = Instance(id = "a", name = "1.20.1", gameVersion = "1.20.1", directory = instanceDir.text)
         DiagnosticBundle.write(target, DiagnosticFacts(gameRoot = gameRoot, settings = LauncherSettings(), instance = instance))
         val text = readEntries(target).getValue("logs/0-big.log")
         assertTrue(text.contains("已省略"), "截断要写明，否则看的人以为日志就这么短")

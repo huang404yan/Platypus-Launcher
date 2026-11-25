@@ -1,5 +1,9 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -10,14 +14,14 @@ import kotlin.test.assertTrue
 
 class InstanceAllocatorTest {
 
-    private fun tempDir(): File = Files.createTempDirectory("platypus-alloc-test").toFile()
+    private fun tempDir(): FsPath = Files.createTempDirectory("platypus-alloc-test").toFile().toFsPath()
 
-    private fun versionDir(root: File, id: String): File = File(root, "versions/" + id)
+    private fun versionDir(root: FsPath, id: String): FsPath = root.child("versions").child(id)
 
-    private fun writeVersion(root: File, id: String): File {
+    private fun writeVersion(root: FsPath, id: String): FsPath {
         val dir = versionDir(root, id)
-        dir.mkdirs()
-        File(dir, id + ".json").writeText("{\"id\":\"" + id + "\"}", Charsets.UTF_8)
+        LocalFiles.makeDirs(dir)
+        LocalFiles.writeText(dir.child(id + ".json"), "{\"id\":\"" + id + "\"}")
         return dir
     }
 
@@ -27,13 +31,13 @@ class InstanceAllocatorTest {
         try {
             val allocation = InstanceAllocator.allocate(root, "1.21.4", keepExisting = true)
             assertEquals("1.21.4", allocation.versionId)
-            assertEquals(versionDir(root, "1.21.4").absolutePath, allocation.dir.absolutePath)
+            assertEquals(versionDir(root, "1.21.4").text, allocation.dir.text)
             assertNull(allocation.copyIndex)
             assertFalse(allocation.copied)
             // 什么都没复制出来
-            assertFalse(versionDir(root, "1.21.4_2").exists())
+            assertFalse(versionDir(root, "1.21.4_2").let { LocalFiles.isDirectory(it) })
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -46,12 +50,12 @@ class InstanceAllocatorTest {
             assertEquals("1.21.4_2", allocation.versionId)
             assertEquals(2, allocation.copyIndex)
             assertTrue(allocation.copied)
-            assertEquals(versionDir(root, "1.21.4_2").absolutePath, allocation.dir.absolutePath)
-            assertTrue(File(allocation.dir, "1.21.4_2.json").isFile)
+            assertEquals(versionDir(root, "1.21.4_2").text, allocation.dir.text)
+            assertTrue(LocalFiles.isFile(allocation.dir.child("1.21.4_2.json")))
             // 老的那份原封不动
-            assertTrue(File(versionDir(root, "1.21.4"), "1.21.4.json").isFile)
+            assertTrue(LocalFiles.isFile(versionDir(root, "1.21.4").child("1.21.4.json")))
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -63,9 +67,9 @@ class InstanceAllocatorTest {
             val allocation = InstanceAllocator.allocate(root, "1.21.4", keepExisting = false)
             assertEquals("1.21.4", allocation.versionId)
             assertFalse(allocation.copied)
-            assertFalse(versionDir(root, "1.21.4_2").exists())
+            assertFalse(versionDir(root, "1.21.4_2").let { LocalFiles.isDirectory(it) })
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -86,9 +90,9 @@ class InstanceAllocatorTest {
             // 不复制，否则每装一次都白多一份
             assertEquals("1.21.4", allocation.versionId)
             assertFalse(allocation.copied)
-            assertFalse(versionDir(root, "1.21.4_2").exists())
+            assertFalse(versionDir(root, "1.21.4_2").let { LocalFiles.isDirectory(it) })
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -104,9 +108,9 @@ class InstanceAllocatorTest {
             )
             assertEquals("1.21.4", allocation.versionId)
             assertFalse(allocation.copied)
-            assertFalse(versionDir(root, "1.21.4_2").exists())
+            assertFalse(versionDir(root, "1.21.4_2").let { LocalFiles.isDirectory(it) })
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -114,12 +118,12 @@ class InstanceAllocatorTest {
     fun dirWithoutVersionJsonIsNotCopied() {
         val root = tempDir()
         try {
-            versionDir(root, "1.21.4").mkdirs()
+            LocalFiles.makeDirs(versionDir(root, "1.21.4"))
             val allocation = InstanceAllocator.allocate(root, "1.21.4", keepExisting = true)
             assertEquals("1.21.4", allocation.versionId)
             assertFalse(allocation.copied)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -129,7 +133,7 @@ class InstanceAllocatorTest {
         try {
             writeVersion(root, "1.21.4")
             writeVersion(root, "1.20.1-fabric-0.16.14")
-            File(root, "versions/loose-file.txt").writeText("x", Charsets.UTF_8)
+            LocalFiles.writeText(root.child("versions/loose-file.txt"), "x")
             assertEquals(
                 setOf("1.21.4", "1.20.1-fabric-0.16.14"),
                 InstanceAllocator.versionIdsOnDisk(root),
@@ -139,10 +143,10 @@ class InstanceAllocatorTest {
             try {
                 assertTrue(InstanceAllocator.versionIdsOnDisk(empty).isEmpty())
             } finally {
-                empty.deleteRecursively()
+                LocalFiles.deleteTree(empty)
             }
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -151,11 +155,11 @@ class InstanceAllocatorTest {
         val root = tempDir()
         try {
             assertEquals(
-                File(root, InstanceLayouts.VERSIONS_DIR_NAME + "/1.21.4").absolutePath,
-                InstanceAllocator.versionDir(root, "1.21.4").absolutePath,
+                root.child(InstanceLayouts.VERSIONS_DIR_NAME + "/1.21.4").text,
+                InstanceAllocator.versionDir(root, "1.21.4").text,
             )
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 }

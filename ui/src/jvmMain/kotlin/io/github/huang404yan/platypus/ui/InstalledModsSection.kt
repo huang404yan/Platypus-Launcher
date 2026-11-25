@@ -48,7 +48,6 @@ import io.github.huang404yan.platypus.core.mods.ModUpdateResult
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.mods.ModUpdateStatus
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -154,7 +153,7 @@ internal fun InstalledModsSection(
         opError = ""
         try {
             val renamed = withContext(Dispatchers.IO) {
-                ModFileOps.setEnabled(ModScanner.modsDir(baseDir.toFsPath()), entry.fileName, enabled)
+                ModFileOps.setEnabled(ModScanner.modsDir(baseDir), entry.fileName, enabled)
             }
             opNotice = (if (enabled) "已启用 " else "已停用 ") + renamed.name
             // 停用/启用会换文件名，旧的选择与更新记录都对不上了，重新扫一遍最省事
@@ -171,7 +170,7 @@ internal fun InstalledModsSection(
         opError = ""
         try {
             val removed = withContext(Dispatchers.IO) {
-                ModFileOps.delete(ModScanner.modsDir(baseDir.toFsPath()), entry.fileName)
+                ModFileOps.delete(ModScanner.modsDir(baseDir), entry.fileName)
             }
             opNotice = if (removed) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
             updates = updates.filterNot { it.fileName == entry.fileName }
@@ -195,7 +194,7 @@ internal fun InstalledModsSection(
         try {
             val found = withContext(Dispatchers.IO) {
                 ModUpdateChecker.check(
-                    modsDir = ModScanner.modsDir(baseDir.toFsPath()),
+                    modsDir = ModScanner.modsDir(baseDir),
                     gameVersion = gameVersion.trim().ifBlank { null },
                     loader = loader,
                 ) { updateProgress = it }
@@ -230,7 +229,7 @@ internal fun InstalledModsSection(
         conflictProgress = ""
         try {
             val report = withContext(Dispatchers.IO) {
-                ModConflictChecker.check(ModScanner.modsDir(baseDir.toFsPath())) { conflictProgress = it }
+                ModConflictChecker.check(ModScanner.modsDir(baseDir)) { conflictProgress = it }
             }
             conflictReport = report
             conflictProgress = when {
@@ -262,7 +261,7 @@ internal fun InstalledModsSection(
             val installed = withContext(Dispatchers.IO) {
                 installOne(flow, baseDir, latest)
             }
-            val modsDir = ModScanner.modsDir(baseDir.toFsPath())
+            val modsDir = ModScanner.modsDir(baseDir)
             val disableNote = withContext(Dispatchers.IO) {
                 runCatching {
                     // 新文件名与旧文件同名时它会拒绝（那是同一个包），此时不需要停用
@@ -313,7 +312,7 @@ internal fun InstalledModsSection(
         val failed = mutableListOf<String>()
         var done = 0
         try {
-            val modsDir = ModScanner.modsDir(baseDir.toFsPath())
+            val modsDir = ModScanner.modsDir(baseDir)
             for (result in targets) {
                 val latest = result.latest ?: continue
                 val slug = result.project?.slug ?: result.lookup?.projectId ?: continue
@@ -789,8 +788,8 @@ private fun ConflictCard(
  * 失败转成异常：两个调用点都在 `runCatching` 里按「成功/失败」两条路分账，旧写法就是抛，
  * 换掉会把批量更新里「第几个失败」的统计改掉。
  */
-private suspend fun installOne(flow: ModInstallFlow, baseDir: File, file: ModVersionFile): InstalledModFile {
-    return when (val done = flow.installFile(GameDir(baseDir.path), file)) {
+private suspend fun installOne(flow: ModInstallFlow, baseDir: FsPath, file: ModVersionFile): InstalledModFile {
+    return when (val done = flow.installFile(GameDir(baseDir.text), file)) {
         is Outcome.Ok -> done.value.present.firstOrNull()
             ?: throw IOException("没装成：" + file.fileName)
         is Outcome.Failed -> throw IOException(done.reason.message)

@@ -175,3 +175,13 @@ class JsonSettingsRepository(private val file: FsPath) : SettingsRepository {
         fun defaultFile(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child("settings.json")
     }
 }
+
+/**
+ * 从一段用户填的游戏目录文本算出设置文件的位置。
+ *
+ * 端上到处是「输入框里的字符串 → 设置文件」，以前每处都写
+ * `JsonSettingsRepository.defaultFile(File(text).toFsPath())`；解析规矩（抹空白、去引号、转绝对路径）
+ * 散着写容易各写各的，收成这一个入口。
+ */
+fun defaultSettingsFileOf(gameRootText: String): FsPath =
+    JsonSettingsRepository.defaultFile(LocalFiles.parsePath(gameRootText))

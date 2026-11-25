@@ -56,6 +56,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.settings.defaultSettingsFileOf
+import io.github.huang404yan.platypus.core.contract.fs.name
 
 /**
  * 设置页（手机）。
@@ -106,8 +109,7 @@ internal fun SettingsPage(
     val autoMemoryMb = MemoryDefaults.autoMb(deviceTotalMemoryMb(context))
 
     suspend fun load() {
-        val root = File(gameRoot.trim().ifBlank { defaultGameRoot() })
-        val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root.toFsPath()))
+        val store = JsonSettingsRepository(defaultSettingsFileOf(gameRoot.trim().ifBlank { defaultGameRoot() }))
         val settings = withContext(Dispatchers.IO) { store.load() }
         repo = store
         base = settings
@@ -288,19 +290,19 @@ internal fun SettingsPage(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
-            val exists = File(gameRoot.trim()).isDirectory
+            val exists = LocalFiles.isDirectory(LocalFiles.parsePath(gameRoot))
             // 这个目录是谁的、在不在，各说一句：用户改到别的启动器的目录时，
             // 得能一眼看出「现在指向的是别人那套」，而不是等进游戏发现模组不对。
-            val source = GameRoots.androidSourceOf(storageRoot(), File(gameRoot.trim()))
+            val source = GameRoots.androidSourceOf(storageRoot().toFsPath(), LocalFiles.parsePath(gameRoot))
             Text(
                 (if (exists) "目录存在" else "目录不存在（第一次下载时会建）") + " · " + source.label,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (exists) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
             if (source != GameRoots.AndroidSource.OUR_HOME) {
-                val target = GameRoots.androidDefaultGame(storageRoot())
+                val target = GameRoots.androidDefaultGame(storageRoot().toFsPath())
                 Text(
-                    "新版默认放在 " + target.absolutePath + "：一层看得见的目录，卸载启动器也不动它。" +
+                    "新版默认放在 " + target.text + "：一层看得见的目录，卸载启动器也不动它。" +
                         "现在这个位置换成新版会「多一个文件夹」，旧的不动，想合并可以复制过去。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -308,7 +310,7 @@ internal fun SettingsPage(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
-                            val from = File(gameRoot.trim())
+                            val from = LocalFiles.parsePath(gameRoot)
                             moving = true
                             note = ""
                             scope.launch {
@@ -321,7 +323,7 @@ internal fun SettingsPage(
                                 note = if (result.ok) {
                                     // 只填进输入框、不自动保存：写盘是用户点「保存」那一刻的事，
                                     // 复制成功不等于他想换，把决定权留在最后一下。
-                                    gameRoot = target.absolutePath
+                                    gameRoot = target.text
                                     "复制完成：" + result.files + " 个文件 · " + fmtBytes(result.bytes) +
                                         if (result.skipped > 0) "，跳过 " + result.skipped + " 个同名文件" else ""
                                 } else {
@@ -536,7 +538,7 @@ internal fun SettingsPage(
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("这个设置文件在哪", fontWeight = FontWeight.SemiBold)
                 Text(
-                    repo?.path ?: JsonSettingsRepository.defaultFile(File(gameRoot.trim()).toFsPath()).text,
+                    repo?.path ?: defaultSettingsFileOf(gameRoot).text,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

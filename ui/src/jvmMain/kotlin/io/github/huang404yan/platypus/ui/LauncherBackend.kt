@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.auth.AccountAuth
 import io.github.huang404yan.platypus.core.auth.AccountRepository
 import io.github.huang404yan.platypus.core.auth.YggdrasilAccountAuth
@@ -78,5 +79,5 @@ interface LauncherBackend {
      * 给默认 null：常规模式（以及只关心实例与运行时的假后端）都是 null，界面据此
      * 不显示那行状态。
      */
-    val portableDataDir: File? get() = null
+    val portableDataDir: FsPath? get() = null
 }

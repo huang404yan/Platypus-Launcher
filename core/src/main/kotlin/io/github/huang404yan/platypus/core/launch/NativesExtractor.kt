@@ -1,12 +1,17 @@
 package io.github.huang404yan.platypus.core.launch
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
-import java.io.File
 import java.util.zip.ZipInputStream
 
 /** 解压 natives 的结果：成功写出的文件数、处理过的 jar、以及不影响启动的告警。 */
 data class NativesResult(
-    val targetDir: File,
+    val targetDir: FsPath,
     val extracted: Int,
     val archives: Int,
     val warnings: List<String> = emptyList(),
@@ -57,22 +62,23 @@ object NativesExtractor {
      * 任何单个 jar 的失败都只记一条告警并继续——少一个平台的 dll 不该让整个启动失败，
      * 真正影响启动时 JVM 会自己报 UnsatisfiedLinkError，比这里抛异常更好排查。
      */
-    fun extract(archives: List<NativeArchive>, targetDir: File): NativesResult {
+    fun extract(archives: List<NativeArchive>, targetDir: FsPath): NativesResult {
         val warnings = mutableListOf<String>()
-        if (!targetDir.exists() && !targetDir.mkdirs()) {
-            warnings += "无法创建 natives 目录：" + targetDir.path
+        if (LocalFiles.makeDirs(targetDir) !is Outcome.Ok) {
+            warnings += "无法创建 natives 目录：" + targetDir.text
             return NativesResult(targetDir, 0, 0, warnings)
         }
         var extracted = 0
         var handled = 0
         for (archive in archives) {
-            if (!archive.jar.isFile) {
-                warnings += "natives jar 不存在，已跳过：" + archive.jar.path
+            if (!LocalFiles.isFile(archive.jar)) {
+                warnings += "natives jar 不存在，已跳过：" + archive.jar.text
                 continue
             }
             handled++
             try {
-                ZipInputStream(archive.jar.inputStream().buffered()).use { zip ->
+                val jarIn = LocalFiles.openInput(archive.jar) ?: continue
+                ZipInputStream(jarIn.buffered()).use { zip ->
                     while (true) {
                         val entry = zip.nextEntry ?: break
                         val name = normalizeEntryName(entry.name)
@@ -81,20 +87,23 @@ object NativesExtractor {
                             zip.closeEntry()
                             continue
                         }
-                        val target = File(targetDir, name)
+                        val target = targetDir.child(name)
                         // 防御 zip-slip：解压路径必须仍在目标目录内。
                         if (!PathCompare.isInside(target, targetDir)) {
                             warnings += "跳过越界条目：" + entry.name
                             zip.closeEntry()
                             continue
                         }
-                        target.parentFile?.mkdirs()
-                        target.outputStream().buffered().use { out -> zip.copyTo(out) }
+                        LocalFiles.makeDirs(target.parent ?: targetDir)
+                        val out = LocalFiles.openOutput(target) ?: continue
+                        out.buffered().use { sink -> zip.copyTo(sink) }
                         extracted++
                         zip.closeEntry()
                     }
                 }
             } catch (t: Throwable) {
+                // 取消必须原样冒出去：半途静默收工会让上层以为原生库齐了
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 warnings += "解压失败：" + archive.jar.name + "（" + t.message + "）"
             }
         }
@@ -102,8 +111,6 @@ object NativesExtractor {
     }
 
     /** 目录里是否已经有解压好的原生库（复用 PCL/HMCL 预先解压的 -natives 目录）。 */
-    fun looksPopulated(dir: File): Boolean {
-        val files = dir.listFiles() ?: return false
-        return files.any { it.isFile }
-    }
+    fun looksPopulated(dir: FsPath): Boolean =
+        LocalFiles.childrenOrEmpty(dir).any { LocalFiles.isFile(it) }
 }

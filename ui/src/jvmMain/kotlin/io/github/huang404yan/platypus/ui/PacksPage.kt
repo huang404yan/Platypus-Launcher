@@ -48,7 +48,8 @@ import io.github.huang404yan.platypus.core.packs.PackKind
 import io.github.huang404yan.platypus.core.packs.PackScanner
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.packs.PackScanResult
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.search.SearchTerm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -117,13 +118,13 @@ fun PacksPage(
             snapshot = null
             return emptyList()
         }
-        val root = File(rootText.trim())
+        val root = LocalFiles.parsePath(rootText)
         val scanned = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root) }.getOrNull() }
         val registered = withContext(Dispatchers.IO) {
             runCatching { backend?.instances?.list() }.getOrNull().orEmpty()
         }
         scanError = when {
-            scanned == null -> "读不了这个目录：" + root.absolutePath
+            scanned == null -> "读不了这个目录：" + root.text
             !scanned.isGameDirectory -> "这里不是游戏目录（缺少 versions/、libraries/ 或 assets/）"
             else -> ""
         }
@@ -150,7 +151,7 @@ fun PacksPage(
         scanning = true
         try {
             val dir = InstanceLayouts.of(target).gameDir
-            snapshot = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir.toFsPath()) }.getOrNull() }
+            snapshot = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir) }.getOrNull() }
         } finally {
             scanning = false
         }
@@ -165,7 +166,7 @@ fun PacksPage(
      * 关掉版本隔离的实例，游戏读的是游戏根目录下的 shaderpacks/ 与 resourcepacks/，
      * 这里必须跟着走，否则界面显示「没装光影」而游戏里明明有。
      */
-    fun currentInstanceDir(): File? {
+    fun currentInstanceDir(): FsPath? {
         val target = instances.firstOrNull { instanceKey(it) == selectedKey } ?: return null
         return InstanceLayouts.of(target).gameDir
     }
@@ -240,7 +241,7 @@ fun PacksPage(
         installingSlug = project.slug
         progress = null
         try {
-            val result = PackInstaller.install(dir.toFsPath(), project.slug, gameVersion.trim().ifBlank { null }, kind) {
+            val result = PackInstaller.install(dir, project.slug, gameVersion.trim().ifBlank { null }, kind) {
                 progress = it
             }
             notice = "已装 " + result.entry.fileName + "（" + result.version + "，" +

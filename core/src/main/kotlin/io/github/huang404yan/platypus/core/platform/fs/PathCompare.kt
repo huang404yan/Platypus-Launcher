@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.platform.fs
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import java.io.File
 
 /**
@@ -35,6 +36,9 @@ object PathCompare {
      */
     fun resolve(file: File): File = runCatching { file.canonicalFile }.getOrDefault(file.absoluteFile)
 
+    /** [resolve] 的 [FsPath] 版本。业务代码里已经没有 `File` 了，这一层只是转手。 */
+    fun resolve(path: FsPath): FsPath = FsPath(resolvedText(File(path.text)))
+
     /** 同上，但给成 `/` 分隔的字符串，方便直接当 Map/Set 的键（[resolvedText] 的调用方就是这么用的）。 */
     fun resolvedText(file: File): String = resolve(file).path.replace('\\', '/')
 
@@ -44,6 +48,18 @@ object PathCompare {
         val right = resolvedText(b)
         return left.equals(right, ignoreCase = ignoreCase)
     }
+
+    /** [isInside] 的 [FsPath] 版本。 */
+    fun isInside(child: FsPath, parent: FsPath, ignoreCase: Boolean = caseInsensitive): Boolean =
+        isInside(File(child.text), File(parent.text), ignoreCase)
+
+    /** [sameAs] 的 [FsPath] 版本。 */
+    fun sameAs(a: FsPath, b: FsPath, ignoreCase: Boolean = caseInsensitive): Boolean =
+        sameAs(File(a.text), File(b.text), ignoreCase)
+
+    /** [relativeText] 的 [FsPath] 版本。 */
+    fun relativeText(root: FsPath, file: FsPath, ignoreCase: Boolean = caseInsensitive): String? =
+        relativeText(File(root.text), File(file.text), ignoreCase)
 
     /** [child] 在不在 [parent] 之内，**含相等**。 */
     fun isInside(child: File, parent: File, ignoreCase: Boolean = caseInsensitive): Boolean {

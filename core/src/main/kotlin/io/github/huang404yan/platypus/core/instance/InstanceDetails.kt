@@ -1,8 +1,12 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.launch.ResolvedVersion
 import io.github.huang404yan.platypus.core.launch.VersionResolver
-import java.io.File
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 实例目录里某一类文件占了多少地方。
@@ -12,7 +16,7 @@ import java.io.File
  */
 data class DirUsage(
     val label: String,
-    val dir: File,
+    val dir: FsPath,
     val exists: Boolean,
     val fileCount: Int = 0,
     val bytes: Long = 0L,
@@ -42,11 +46,11 @@ data class InstanceDetails(
     /** 解析过程中的问题（缺父版本、找不到 client jar 等），原样给界面显示。 */
     val warnings: List<String> = emptyList(),
 ) {
-    val versionDir: File get() = layout.versionDir
-    val gameRoot: File get() = layout.gameRoot
+    val versionDir: FsPath get() = layout.versionDir
+    val gameRoot: FsPath get() = layout.gameRoot
 
     /** 存档 / 模组 / 配置真正落盘的那一层：隔离时是版本目录，不隔离时是游戏根目录。 */
-    val gameDir: File get() = layout.gameDir
+    val gameDir: FsPath get() = layout.gameDir
 
     /**
      * 这个实例有没有自己的 mods/、saves/。
@@ -82,14 +86,13 @@ object InstanceDetailsLoader {
     )
 
     fun load(instance: Instance): InstanceDetails {
-        val versionDir = File(instance.directory.trim().trim('"'))
         // 走 of(instance) 而不是 of(versionDir)：关掉隔离的实例要把 --gameDir 的
         // 那份 mods/、saves/ 统计进来，指到版本目录会显示成一片空。
         val layout = InstanceLayouts.of(instance)
         val warnings = mutableListOf<String>()
 
         val jsonFile = VersionResolver.jsonFile(layout.gameRoot, layout.versionDir.name)
-        val versionJsonExists = jsonFile.isFile
+        val versionJsonExists = LocalFiles.isFile(jsonFile)
         var resolved: ResolvedVersion? = null
         if (versionJsonExists) {
             resolved = runCatching { VersionResolver.load(layout.gameRoot, layout.versionDir.name) }
@@ -98,20 +101,20 @@ object InstanceDetailsLoader {
             if (resolved == null) warnings += "版本 " + layout.versionDir.name + " 解析不出来（可能是 json 格式不对）"
             else warnings += resolved.warnings
         } else {
-            warnings += "找不到版本文件：" + jsonFile.absolutePath
+            warnings += "找不到版本文件：" + jsonFile.text
         }
 
         val version = resolved?.version
         val jar = resolved?.clientJar ?: VersionResolver.jarFile(layout.gameRoot, layout.versionDir.name)
-        val jarExists = jar.isFile && jar.length() > 0
+        val jarExists = LocalFiles.isFile(jar) && LocalFiles.sizeOrZero(jar) > 0L
 
         return InstanceDetails(
             instance = instance,
             layout = layout,
-            dirs = DIR_LABELS.map { (name, label) -> usage(label, File(layout.gameDir, name)) },
+            dirs = DIR_LABELS.map { (name, label) -> usage(label, layout.gameDir.child(name)) },
             versionJsonExists = versionJsonExists,
             clientJarExists = jarExists,
-            clientJarBytes = if (jarExists) jar.length() else 0L,
+            clientJarBytes = if (jarExists) LocalFiles.sizeOrZero(jar) else 0L,
             mainClass = version?.mainClass.orEmpty(),
             inheritsFrom = version?.inheritsFrom,
             requiredJavaMajor = version?.javaVersion?.majorVersion?.takeIf { it > 0 },
@@ -121,21 +124,11 @@ object InstanceDetailsLoader {
         )
     }
 
-    private fun usage(label: String, dir: File): DirUsage {
-        if (!dir.isDirectory) return DirUsage(label = label, dir = dir, exists = false)
-        var count = 0
-        var bytes = 0L
-        runCatching {
-            dir.walkTopDown()
-                .onEnter { it == dir || !it.name.startsWith(".") }
-                .forEach { file ->
-                    if (count >= MAX_FILES_PER_DIR) return@forEach
-                    if (file.isFile) {
-                        count++
-                        bytes += runCatching { file.length() }.getOrDefault(0L)
-                    }
-                }
-        }
-        return DirUsage(label = label, dir = dir, exists = true, fileCount = count, bytes = bytes)
+    private fun usage(label: String, dir: FsPath): DirUsage {
+        if (!LocalFiles.isDirectory(dir)) return DirUsage(label = label, dir = dir, exists = false)
+        // 隐藏目录不进去（.mixin.out 之类不是「这个实例占了多大」该算的东西），
+        // 这一条以前在这个文件里单独写了一遍遍历，现在由 LocalFiles 统一数。
+        val total = LocalFiles.measure(dir, maxFiles = MAX_FILES_PER_DIR) { child -> !child.name.startsWith(".") }
+        return DirUsage(label = label, dir = dir, exists = true, fileCount = total.files, bytes = total.bytes)
     }
 }

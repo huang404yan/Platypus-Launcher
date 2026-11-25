@@ -5,11 +5,12 @@ import io.github.huang404yan.platypus.core.download.DownloadProgress
 import io.github.huang404yan.platypus.core.download.DownloadReport
 import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.launch.VersionResolver
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.version.parseAssetIndex
-import java.io.File
-import java.security.MessageDigest
 
 /** 清单里一个文件的本地状态。 */
 enum class IntegrityState {
@@ -35,7 +36,7 @@ data class IntegrityFile(
     /** 本地实际字节数，缺失时为 0。 */
     val actualBytes: Long = 0L,
 ) {
-    val target: File get() = File(item.target)
+    val target: FsPath get() = LocalFiles.parsePath(item.target)
 }
 
 /**
@@ -108,7 +109,7 @@ object InstanceIntegrity {
         verifyHashes: Boolean = true,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): IntegrityReport {
-        val versionDir = File(instance.directory.trim().trim('"')).absoluteFile
+        val versionDir = LocalFiles.parsePath(instance.directory)
         val gameRoot = InstanceLayouts.gameRootOf(versionDir)
         val versionId = versionDir.name
 
@@ -126,28 +127,29 @@ object InstanceIntegrity {
 
         // ① client jar。resolved.clientJar 会沿继承链往上找（Forge 的版本目录里常常没有自己的 jar，
         //    用的是父版本那个），找到了就校验那个真实文件；找不到才按「这个版本该有」生成一条缺失。
-        DownloadPlanner.clientJar(resolved.version, gameRoot.toFsPath())?.let { base ->
+        DownloadPlanner.clientJar(resolved.version, gameRoot)?.let { base ->
             val existing = resolved.clientJar
-            items += if (existing != null) base.copy(target = existing.path) else base
+            items += if (existing != null) base.copy(target = existing.text) else base
         }
 
         // ② 资源索引与资源对象。索引本身也是清单里的一项；它不在就没法列出 objects 里的文件。
-        val indexItem = DownloadPlanner.assetIndex(resolved.version, gameRoot.toFsPath())
-        val indexFile = indexItem?.let { File(it.target) }
+        val indexItem = DownloadPlanner.assetIndex(resolved.version, gameRoot)
+        val indexFile = indexItem?.let { LocalFiles.parsePath(it.target) }
         if (indexItem != null) items += indexItem
-        if (indexFile != null && indexFile.isFile) {
-            val index = runCatching { parseAssetIndex(indexFile.readText()) }.getOrNull()
+        if (indexFile != null && LocalFiles.isFile(indexFile)) {
+            val text = (LocalFiles.readText(indexFile) as? Outcome.Ok)?.value
+            val index = text?.let { runCatching { parseAssetIndex(it) }.getOrNull() }
             if (index == null) {
-                warnings += "资源索引读不了：" + indexFile.absolutePath + "（内容不是合法的 asset index）"
+                warnings += "资源索引读不了：" + indexFile.text + "（内容不是合法的 asset index）"
             } else {
-                items += DownloadPlanner.assets(index, gameRoot.toFsPath())
+                items += DownloadPlanner.assets(index, gameRoot)
             }
         } else if (indexItem != null) {
             warnings += "资源索引缺失，这一次没法检查 assets/objects 里的资源文件；补上索引后再查一次就能一并校验。"
         }
 
         // ③ 库文件。rules 按当前平台筛过了，别的系统的库不会算进来（否则永远显示缺一堆）。
-        items += DownloadPlanner.libraries(resolved.version, gameRoot.toFsPath())
+        items += DownloadPlanner.libraries(resolved.version, gameRoot)
 
         val total = items.size
         if (total == 0) {
@@ -190,32 +192,19 @@ object InstanceIntegrity {
 
     /** 判断单个文件。大小先用（省一次读盘），对得上才去算 sha1。 */
     private fun checkOne(item: DownloadItem, verifyHashes: Boolean): IntegrityFile {
-        val file = File(item.target)
-        if (!file.isFile) return IntegrityFile(item, IntegrityState.MISSING)
-        val length = file.length()
+        val file = LocalFiles.parsePath(item.target)
+        if (!LocalFiles.isFile(file)) return IntegrityFile(item, IntegrityState.MISSING)
+        val length = LocalFiles.sizeOrZero(file)
         if (item.size >= 0 && length != item.size) {
             return IntegrityFile(item, IntegrityState.BROKEN, actualBytes = length)
         }
         val expected = item.sha1
         if (verifyHashes && !expected.isNullOrBlank()) {
-            val actual = runCatching { sha1Of(file) }.getOrNull()
+            val actual = (LocalFiles.digest(file, "SHA-1") as? Outcome.Ok)?.value
             if (actual == null || !actual.equals(expected, ignoreCase = true)) {
                 return IntegrityFile(item, IntegrityState.BROKEN, actualBytes = length)
             }
         }
         return IntegrityFile(item, IntegrityState.OK, actualBytes = length)
-    }
-
-    private fun sha1Of(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-1")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
     }
 }

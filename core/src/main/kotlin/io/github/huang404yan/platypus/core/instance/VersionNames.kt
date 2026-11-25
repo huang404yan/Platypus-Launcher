@@ -1,6 +1,10 @@
 package io.github.huang404yan.platypus.core.instance
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.normalized
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * `versions/` 目录里**实际存在的**那些版本目录名。
@@ -24,10 +28,17 @@ data class VersionNames(val names: Set<String>) {
 
     companion object {
         /** 从 `versions/` 下直接列出来的目录名建名单；列不出来时返回 null（含义见类注释）。 */
-        fun under(root: File): VersionNames? = of(File(root, "versions").listFiles { f -> f.isDirectory }?.toList())
+        fun under(root: FsPath): VersionNames? {
+            // 「目录不在」与「目录在但空」是两件事，都走到这里分不开。前者返 null（判据见类注释），
+            // 后者返空名单 —— 早先这里直接把 childrenOrEmpty 的「读不到就给空表」当数据用，
+            // 结果 versions/ 还没建也说成「扫过了、里面一个都没有」。
+            val dir = root.child("versions")
+            if (!LocalFiles.isDirectory(dir)) return null
+            return of(LocalFiles.childrenOrEmpty(dir).filter { LocalFiles.isDirectory(it) })
+        }
 
         /** 已经有目录列表时直接建名单，省一次读盘。 */
-        fun of(dirs: List<File>?): VersionNames? = dirs?.let { list ->
+        fun of(dirs: List<FsPath>?): VersionNames? = dirs?.let { list ->
             VersionNames(list.mapTo(HashSet(list.size)) { it.name.lowercase() })
         }
     }
@@ -60,7 +71,7 @@ data class PruneResult(
 fun pruneMissing(
     instances: List<Instance>,
     names: VersionNames?,
-    currentRoot: File? = null,
+    currentRoot: FsPath? = null,
 ): PruneResult {
     if (names == null) return PruneResult(instances, emptyList())
     val kept = ArrayList<Instance>(instances.size)
@@ -69,7 +80,7 @@ fun pruneMissing(
         val alive = if (currentRoot != null && !isUnder(instance.directory, currentRoot)) {
             // 别处的实例：那条目录可能在任何位置，只能自己看一眼。这类实例通常只有几条
             // （同一份登记表里绝大多数来自当前目录），多几次系统调用换「不误藏」是划算的。
-            File(instance.directory.trim().trim('"')).isDirectory
+            LocalFiles.isDirectory(LocalFiles.parsePath(instance.directory))
         } else {
             names.contains(versionDirName(instance.directory))
         }
@@ -85,9 +96,9 @@ fun pruneMissing(
  * 目录里来的」，不是「这个文件真在哪儿」。所以不调 `canonicalPath`（会真去碰盘，网络盘上还慢），
  * 也不解析符号链接。大小写一律按小写比 —— Windows 与 macOS 的路径本来就不分。
  */
-internal fun isUnder(directory: String, root: File): Boolean {
+internal fun isUnder(directory: String, root: FsPath): Boolean {
     val dir = comparable(directory)
-    val base = comparable(root.absolutePath)
+    val base = comparable(root.text)
     if (dir.isEmpty() || base.isEmpty()) return false
     return dir == base || dir.startsWith("$base/")
 }
@@ -95,11 +106,10 @@ internal fun isUnder(directory: String, root: File): Boolean {
 /**
  * 比较用的路径形态：补成绝对路径、抹掉 `..` 与多余的斜杠、反斜杠统一成正斜杠、转小写。
  *
- * 只拼字符串、不碰盘（`File.absoluteFile` 不会做存在性检查），所以对拔掉的移动硬盘也成立。
+ * 只拼字符串、不碰盘（[LocalFiles.parsePath] 不做存在性检查），所以对拔掉的移动硬盘也成立。
  */
 private fun comparable(path: String): String =
-    File(path.trim().trim('"')).absoluteFile.toPath().normalize()
-        .toString().replace('\\', '/').trimEnd('/').lowercase()
+    LocalFiles.parsePath(path).normalized().text.trimEnd('/').lowercase()
 
 /**
  * 从 [Instance.directory] 取出 `versions/` 之下那一层的名字。

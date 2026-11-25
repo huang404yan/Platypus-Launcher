@@ -3,6 +3,10 @@ package io.github.huang404yan.platypus.core.modpack
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -17,20 +21,20 @@ import kotlin.test.assertTrue
 
 class ModpackExportTest {
 
-    private val root: File = Files.createTempDirectory("platypus-export-test").toFile()
+    private val root: FsPath = Files.createTempDirectory("platypus-export-test").toFile().toFsPath()
 
     @AfterTest
     fun tearDown() {
-        runCatching { root.deleteRecursively() }
+        runCatching { LocalFiles.deleteTree(root) }
     }
 
     /** 实例目录（隔离模式下 gameDir 就是它）：测试里的文件都往这里写。 */
-    private val instanceDir: File get() = File(root, "versions/test-1.20.1")
+    private val instanceDir: FsPath get() = root.child("versions/test-1.20.1")
 
-    private fun write(relative: String, text: String = "x"): File {
-        val file = File(instanceDir, relative)
-        file.parentFile?.mkdirs()
-        file.writeText(text, Charsets.UTF_8)
+    private fun write(relative: String, text: String = "x"): FsPath {
+        val file = instanceDir.child(relative)
+        LocalFiles.makeDirs(file.parent ?: instanceDir)
+        LocalFiles.writeText(file, text)
         return file
     }
 
@@ -44,16 +48,16 @@ class ModpackExportTest {
         gameVersion = "1.20.1",
         loader = loader,
         loaderVersion = loaderVersion,
-        directory = File(root, "versions/test-1.20.1").absolutePath,
+        directory = root.child("versions/test-1.20.1").text,
         isolated = isolated,
     )
 
-    private fun gameDirOf(instance: Instance) = File(instance.directory)
+    private fun gameDirOf(instance: Instance) = FsPath(instance.directory)
 
-    private fun entriesOf(archive: File): List<String> =
-        ZipFile(archive).use { zip -> zip.entries().toList().map { it.name }.sorted() }
+    private fun entriesOf(archive: FsPath): List<String> =
+        ZipFile(archive.text).use { zip -> zip.entries().toList().map { it.name }.sorted() }
 
-    private fun textOf(archive: File, name: String): String? = ZipFile(archive).use { zip ->
+    private fun textOf(archive: FsPath, name: String): String? = ZipFile(archive.text).use { zip ->
         val entry = zip.getEntry(name) ?: return@use null
         zip.getInputStream(entry).reader(Charsets.UTF_8).readText()
     }
@@ -96,7 +100,7 @@ class ModpackExportTest {
 
     @Test
     fun `目录不存在时收集结果为空而不抛异常`() {
-        val entries = ModpackExport.collect(File(root, "根本没有这个目录"), ModpackExportOptions())
+        val entries = ModpackExport.collect(root.child("根本没有这个目录"), ModpackExportOptions())
         assertTrue(entries.isEmpty())
     }
 
@@ -105,7 +109,7 @@ class ModpackExportTest {
     @Test
     fun `MCBBS 包只写两件元数据且文件实体在 overrides 里`() = runBlocking {
         write("mods/sodium.jar", "sodium")
-        val target = File(root, "out/pack.zip")
+        val target = root.child("out/pack.zip")
         val result = ModpackExport.export(instance(), target, ModpackExportOptions(version = "2.0.0"))
         val names = entriesOf(target)
         assertTrue(names.contains(ModpackExport.PACKMETA_NAME), names.toString())
@@ -121,7 +125,7 @@ class ModpackExportTest {
     @Test
     fun `MCBBS 的 addons 用短名而 manifest 用短名加版本`() = runBlocking {
         write("mods/sodium.jar")
-        val target = File(root, "pack.zip")
+        val target = root.child("pack.zip")
         ModpackExport.export(instance(LoaderKind.FORGE, "47.2.0"), target, ModpackExportOptions())
         val packmeta = textOf(target, ModpackExport.PACKMETA_NAME).orEmpty()
         assertTrue(packmeta.contains("\"id\": \"game\""), packmeta)
@@ -136,7 +140,7 @@ class ModpackExportTest {
     @Test
     fun `原版实例的包里只有 game 一项组件`() = runBlocking {
         write("mods/sodium.jar")
-        val target = File(root, "vanilla.zip")
+        val target = root.child("vanilla.zip")
         ModpackExport.export(instance(LoaderKind.VANILLA, null), target, ModpackExportOptions())
         val packmeta = textOf(target, ModpackExport.PACKMETA_NAME).orEmpty()
         assertTrue(packmeta.contains("\"id\": \"game\""), packmeta)
@@ -150,7 +154,7 @@ class ModpackExportTest {
     fun `CurseForge 包只写 manifest 不写 mcbbs 描述`() = runBlocking {
         write("mods/sodium.jar", "sodium")
         write("config/a.json", "{}")
-        val target = File(root, "cf/pack.zip")
+        val target = root.child("cf/pack.zip")
         val result = ModpackExport.export(
             instance(LoaderKind.FORGE, "47.2.0"),
             target,
@@ -175,7 +179,7 @@ class ModpackExportTest {
     @Test
     fun `导出的 CurseForge 包能被自己的解析器读回来`() = runBlocking {
         write("mods/sodium.jar")
-        val target = File(root, "cf/pack.zip")
+        val target = root.child("cf/pack.zip")
         ModpackExport.export(
             instance(LoaderKind.NEOFORGE, "21.1.80"),
             target,
@@ -203,13 +207,13 @@ class ModpackExportTest {
     @Test
     fun `对上号的文件把 ID 写进清单但实体仍打进包里`() = runBlocking {
         val jar = write("mods/sodium.jar", "sodium content")
-        val fingerprint = io.github.huang404yan.platypus.core.mods.CurseForgeFingerprint.of(jar.toFsPath())
+        val fingerprint = io.github.huang404yan.platypus.core.mods.CurseForgeFingerprint.of(jar)
         var asked: List<Long> = emptyList()
         val lookup = ModpackExport.CurseLookup { idList ->
             asked = idList
             mapOf(fingerprint to (394468 to 5123456))
         }
-        val target = File(root, "cf/ids.zip")
+        val target = root.child("cf/ids.zip")
         val result = ModpackExport.export(
             instance(LoaderKind.FORGE, "47.2.0"),
             target,
@@ -233,7 +237,7 @@ class ModpackExportTest {
         write("mods/sodium.jar", "sodium content")
         write("mods/other.jar", "other content")
         val lookup = ModpackExport.CurseLookup { emptyMap() }
-        val target = File(root, "cf/none.zip")
+        val target = root.child("cf/none.zip")
         val result = ModpackExport.export(
             instance(),
             target,
@@ -250,7 +254,7 @@ class ModpackExportTest {
     fun `核对 CurseForge 失败时整包照打并留一句警告`() = runBlocking {
         write("mods/sodium.jar")
         val lookup = ModpackExport.CurseLookup { throw java.io.IOException("连不上") }
-        val target = File(root, "cf/fail.zip")
+        val target = root.child("cf/fail.zip")
         val result = ModpackExport.export(
             instance(),
             target,
@@ -267,7 +271,7 @@ class ModpackExportTest {
     fun `MCBBS 包的清单里不写 files 列表`() = runBlocking {
         write("mods/sodium.jar")
         val lookup = ModpackExport.CurseLookup { mapOf(123L to (1 to 2)) }
-        val target = File(root, "cf/mcbbs.zip")
+        val target = root.child("cf/mcbbs.zip")
         ModpackExport.export(
             instance(),
             target,
@@ -283,7 +287,7 @@ class ModpackExportTest {
     @Test
     fun `Modrinth 包的 dependencies 用 fabric-loader 这个键`() = runBlocking {
         write("mods/sodium.jar")
-        val target = File(root, "pack.mrpack")
+        val target = root.child("pack.mrpack")
         ModpackExport.export(instance(), target, ModpackExportOptions(format = ModpackExportFormat.MRPACK))
         val index = textOf(target, ModpackExport.INDEX_NAME).orEmpty()
         assertTrue(index.contains("\"fabric-loader\""), index)
@@ -297,7 +301,7 @@ class ModpackExportTest {
         write("mods/qsl.jar")
         val quilt = instance(LoaderKind.QUILT, "0.24.0")
 
-        val mcbbs = File(root, "quilt.zip")
+        val mcbbs = root.child("quilt.zip")
         ModpackExport.export(quilt, mcbbs, ModpackExportOptions())
         val packmeta = textOf(mcbbs, ModpackExport.PACKMETA_NAME).orEmpty()
         assertTrue(packmeta.contains("\"id\": \"quilt\""), packmeta)
@@ -305,12 +309,12 @@ class ModpackExportTest {
         val manifest = textOf(mcbbs, ModpackExport.MANIFEST_NAME).orEmpty()
         assertTrue(manifest.contains("quilt-0.24.0"), manifest)
 
-        val mrpack = File(root, "quilt.mrpack")
+        val mrpack = root.child("quilt.mrpack")
         ModpackExport.export(quilt, mrpack, ModpackExportOptions(format = ModpackExportFormat.MRPACK))
         val index = textOf(mrpack, ModpackExport.INDEX_NAME).orEmpty()
         assertTrue(index.contains("\"quilt-loader\": \"0.24.0\""), index)
 
-        val curse = File(root, "quilt-cf.zip")
+        val curse = root.child("quilt-cf.zip")
         val result = ModpackExport.export(
             quilt,
             curse,
@@ -328,8 +332,8 @@ class ModpackExportTest {
     @Test
     fun `认出来的文件只留下载地址不打进包里`() = runBlocking {
         val jar = write("mods/sodium.jar", "sodium-bytes")
-        val sha1 = ModUpdateChecker.sha1Of(jar.toFsPath())
-        val target = File(root, "hosted.mrpack")
+        val sha1 = ModUpdateChecker.sha1Of(jar)
+        val target = root.child("hosted.mrpack")
         val result = ModpackExport.export(
             instance = instance(),
             target = target,
@@ -350,7 +354,7 @@ class ModpackExportTest {
     @Test
     fun `核对网络失败时全部打进包里并留一句警告`() = runBlocking {
         write("mods/sodium.jar", "sodium-bytes")
-        val target = File(root, "offline.mrpack")
+        val target = root.child("offline.mrpack")
         val result = ModpackExport.export(
             instance = instance(),
             target = target,
@@ -366,8 +370,8 @@ class ModpackExportTest {
     @Test
     fun `下载地址里 Modrinth 自己的排最后`() = runBlocking {
         val jar = write("mods/sodium.jar", "sodium-bytes")
-        val sha1 = ModUpdateChecker.sha1Of(jar.toFsPath())
-        val target = File(root, "order.mrpack")
+        val sha1 = ModUpdateChecker.sha1Of(jar)
+        val target = root.child("order.mrpack")
         ModpackExport.export(
             instance = instance(),
             target = target,
@@ -389,7 +393,7 @@ class ModpackExportTest {
     @Test
     fun `导出的 MCBBS 包能被自己的解析器读回来`() = runBlocking {
         write("mods/sodium.jar")
-        val target = File(root, "roundtrip.zip")
+        val target = root.child("roundtrip.zip")
         ModpackExport.export(
             instance(LoaderKind.NEOFORGE, "21.1.77"),
             target,
@@ -412,9 +416,9 @@ class ModpackExportTest {
     @Test
     fun `导出的 Modrinth 包能被自己的解析器读回来`() = runBlocking {
         write("mods/sodium.jar", "sodium-bytes")
-        val jar = File(root, "versions/test-1.20.1/mods/sodium.jar")
-        val sha1 = ModUpdateChecker.sha1Of(jar.toFsPath())
-        val target = File(root, "roundtrip.mrpack")
+        val jar = root.child("versions/test-1.20.1/mods/sodium.jar")
+        val sha1 = ModUpdateChecker.sha1Of(jar)
+        val target = root.child("roundtrip.mrpack")
         ModpackExport.export(
             instance = instance(),
             target = target,
@@ -437,19 +441,19 @@ class ModpackExportTest {
 
     @Test
     fun `没有可导出文件时不写包而是说清原因`() = runBlocking {
-        val target = File(root, "empty.zip")
+        val target = root.child("empty.zip")
         val error = kotlin.runCatching {
             ModpackExport.export(instance(), target, ModpackExportOptions())
         }.exceptionOrNull()
         assertTrue(error is ModpackExportException, error?.toString().orEmpty())
-        assertFalse(target.exists(), "失败时不该留下半个包")
+        assertFalse(LocalFiles.isFile(target), "失败时不该留下半个包")
     }
 
     @Test
     fun `目标文件已存在时覆盖掉而不是报错`() = runBlocking {
         write("mods/sodium.jar")
-        val target = File(root, "overwrite.zip")
-        target.writeText("旧内容")
+        val target = root.child("overwrite.zip")
+        LocalFiles.writeText(target, "旧内容")
         ModpackExport.export(instance(), target, ModpackExportOptions())
         assertTrue(entriesOf(target).contains(ModpackExport.PACKMETA_NAME))
     }
@@ -457,14 +461,14 @@ class ModpackExportTest {
     @Test
     fun `加载器版本缺失时留一句警告`() = runBlocking {
         write("mods/sodium.jar")
-        val target = File(root, "noversion.zip")
+        val target = root.child("noversion.zip")
         val result = ModpackExport.export(instance(LoaderKind.FORGE, null), target, ModpackExportOptions())
         assertTrue(result.warnings.any { it.contains("加载器版本") }, result.warnings.toString())
     }
 
     @Test
     fun `没装模组的实例导出来会被拒绝并说明白`() = runBlocking {
-        val target = File(root, "nothing.zip")
+        val target = root.child("nothing.zip")
         val error = kotlin.runCatching {
             ModpackExport.export(instance(), target, ModpackExportOptions())
         }.exceptionOrNull()

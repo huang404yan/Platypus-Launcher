@@ -4,7 +4,12 @@ import io.github.huang404yan.platypus.core.auth.Session
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.version.OsFamily
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +25,7 @@ import kotlin.test.assertTrue
  */
 class LaunchPlannerTest {
 
-    private val root: File = Files.createTempDirectory("platypus-plan-test").toFile()
+    private val root: FsPath = Files.createTempDirectory("platypus-plan-test").toFile().toFsPath()
 
     private fun session() = Session(
         username = "Steve",
@@ -29,19 +34,19 @@ class LaunchPlannerTest {
     )
 
     /** 造 <root>/versions/<id>/<id>.json 与 <id>.jar。 */
-    private fun versionDir(id: String, json: String, withJar: Boolean = true): File {
-        val dir = File(File(root, "versions"), id)
-        dir.mkdirs()
-        File(dir, id + ".json").writeText(json.trimIndent(), Charsets.UTF_8)
-        if (withJar) File(dir, id + ".jar").writeText("jar", Charsets.UTF_8)
+    private fun versionDir(id: String, json: String, withJar: Boolean = true): FsPath {
+        val dir = root.child("versions").child(id)
+        LocalFiles.makeDirs(dir)
+        LocalFiles.writeText(dir.child(id + ".json"), json.trimIndent())
+        if (withJar) LocalFiles.writeText(dir.child(id + ".jar"), "jar")
         return dir
     }
 
-    private fun instance(dir: File, memoryMb: Int = 2048, extraJvmArgs: List<String> = emptyList()) = Instance(
+    private fun instance(dir: FsPath, memoryMb: Int = 2048, extraJvmArgs: List<String> = emptyList()) = Instance(
         id = "1",
         name = "测试实例",
         gameVersion = "1.20.1",
-        directory = dir.absolutePath,
+        directory = dir.text,
         memoryMb = memoryMb,
         extraJvmArgs = extraJvmArgs,
     )
@@ -88,14 +93,14 @@ class LaunchPlannerTest {
         val plan = LaunchPlanner.plan(request(instance(dir)), os = OsFamily.WINDOWS, arch = "amd64")
         assertEquals(dir.name, plan.layout.versionDir.name)
         assertNotNull(plan.clientJar)
-        assertEquals(File(dir, "1.20.1.jar").absolutePath, plan.clientJar!!.absolutePath)
+        assertEquals(dir.child("1.20.1.jar").text, plan.clientJar!!.text)
         assertTrue(plan.context.classpath.any { it.name == "1.20.1.jar" }, plan.context.classpath.toString())
     }
 
     @Test
     fun `版本文件不存在时直接说清是哪个路径`() {
-        val dir = File(File(root, "versions"), "1.20.1")
-        dir.mkdirs()
+        val dir = root.child("versions").child("1.20.1")
+        LocalFiles.makeDirs(dir)
         val error = runCatching { LaunchPlanner.plan(request(instance(dir))) }.exceptionOrNull()
         assertNotNull(error)
         assertTrue(error!!.message!!.contains("版本文件不存在"), error.message!!)
@@ -145,9 +150,9 @@ class LaunchPlannerTest {
             os = OsFamily.WINDOWS,
             arch = "amd64",
         )
-        assertEquals(dir.absolutePath, isolated.context.gameDir.absolutePath)
-        assertEquals(root.absolutePath, shared.context.gameDir.absolutePath)
-        assertEquals(InstanceLayouts.of(instance(dir)).gameRoot.absolutePath, shared.context.gameDir.absolutePath)
+        assertEquals(dir.text, isolated.context.gameDir.text)
+        assertEquals(root.text, shared.context.gameDir.text)
+        assertEquals(InstanceLayouts.of(instance(dir)).gameRoot.text, shared.context.gameDir.text)
     }
 
     @Test
@@ -204,18 +209,18 @@ class LaunchPlannerTest {
         )
         assertNotNull(file)
         try {
-            val text = file!!.readText(Charsets.UTF_8)
+            val text = (LocalFiles.readText(file!!) as Outcome.Ok).value
             assertTrue(text.contains("***"), text)
             assertTrue(!text.contains("token-abc"), text)
         } finally {
-            file.delete()
+            LocalFiles.delete(file)
         }
     }
 
     @Test
     fun `历史遗留的实例目录解析不出来时不留半成品`() {
-        val missing = File(root, "not-a-version-dir")
-        missing.mkdirs()
+        val missing = root.child("not-a-version-dir")
+        LocalFiles.makeDirs(missing)
         assertNull(runCatching { LaunchPlanner.plan(request(instance(missing))) }.getOrNull())
     }
 }

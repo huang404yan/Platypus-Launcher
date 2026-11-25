@@ -89,11 +89,11 @@ internal fun SavesPanel(
     val layout = remember(instance.directory) {
         runCatching { InstanceLayouts.of(instance) }.getOrNull()
     }
-    val gameDir: File = layout?.gameDir ?: File(instance.directory.trim().trim('"'))
-    val gameRoot: File = layout?.gameRoot ?: gameDir
+    val gameDir: FsPath = layout?.gameDir ?: LocalFiles.parsePath(instance.directory)
+    val gameRoot: FsPath = layout?.gameRoot ?: gameDir
     // 存档那一套接口在 core 里收 [FsPath]，界面上仍用 File 方便交给系统对话框，两边都留着。
-    val gameDirPath: FsPath = gameDir.toFsPath()
-    val gameRootPath: FsPath = gameRoot.toFsPath()
+    val gameDirPath: FsPath = gameDir
+    val gameRootPath: FsPath = gameRoot
 
     var snapshot by remember { mutableStateOf<SavesSnapshot?>(null) }
     var backups by remember { mutableStateOf<List<WorldBackup>>(emptyList()) }
@@ -189,7 +189,7 @@ internal fun SavesPanel(
             Text("存档", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         }
         Text(
-            "这里的读写目标是 " + gameDir.absolutePath + (if (layout?.gameDir != layout?.gameRoot) "（这个实例开着版本隔离）" else "（与同目录其他版本共用）") +
+            "这里的读写目标是 " + gameDir.text + (if (layout?.gameDir != layout?.gameRoot) "（这个实例开着版本隔离）" else "（与同目录其他版本共用）") +
                 "。删世界会先备份，备份在原目录的 platypus/saves-backup 里。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

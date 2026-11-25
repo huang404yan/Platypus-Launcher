@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.core.instance
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 一次「这个实例该落在哪个版本目录」的决定。
@@ -14,7 +17,7 @@ import java.io.File
  */
 data class Allocation(
     val versionId: String,
-    val dir: File,
+    val dir: FsPath,
     val copyIndex: Int? = null,
 ) {
     val copied: Boolean get() = copyIndex != null
@@ -32,16 +35,15 @@ object InstanceAllocator {
     const val STAGE_ALLOCATE: String = "分配实例目录"
 
     /** `versions/<versionId>`。与 [InstanceDuplicator] 里的私有版本一致，这里公开给调用点算路径。 */
-    fun versionDir(gameRoot: File, versionId: String): File =
-        File(File(gameRoot, InstanceLayouts.VERSIONS_DIR_NAME), versionId)
+    fun versionDir(gameRoot: FsPath, versionId: String): FsPath =
+        gameRoot.child(InstanceLayouts.VERSIONS_DIR_NAME).child(versionId)
 
     /** 磁盘上现有的版本目录名。给「动手之前先拍个快照」用，见 [allocate] 的 existedBefore。 */
-    fun versionIdsOnDisk(gameRoot: File): Set<String> =
-        File(gameRoot, InstanceLayouts.VERSIONS_DIR_NAME)
-            .listFiles { f -> f.isDirectory }
-            ?.map { it.name }
-            ?.toSet()
-            .orEmpty()
+    fun versionIdsOnDisk(gameRoot: FsPath): Set<String> =
+        LocalFiles.childrenOrEmpty(gameRoot.child(InstanceLayouts.VERSIONS_DIR_NAME))
+            .filter { LocalFiles.isDirectory(it) }
+            .map { it.name }
+            .toSet()
 
     /**
      * 决定 [desiredId] 这次该落在哪儿。
@@ -59,13 +61,13 @@ object InstanceAllocator {
      * @throws IllegalStateException 需要复制但复制失败（见 [InstanceDuplicator.duplicate]）。
      */
     fun allocate(
-        gameRoot: File,
+        gameRoot: FsPath,
         desiredId: String,
         keepExisting: Boolean,
         existedBefore: Boolean? = null,
     ): Allocation {
         val dir = versionDir(gameRoot, desiredId)
-        val present = existedBefore ?: dir.exists()
+        val present = existedBefore ?: LocalFiles.exists(dir)
         val needsCopy = keepExisting && present && InstanceDuplicator.canDuplicate(gameRoot, desiredId)
         if (!needsCopy) return Allocation(versionId = desiredId, dir = dir, copyIndex = null)
         val newId = InstanceDuplicator.nextFreeId(gameRoot, desiredId)

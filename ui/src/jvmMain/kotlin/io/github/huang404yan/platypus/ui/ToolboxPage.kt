@@ -51,7 +51,9 @@ import io.github.huang404yan.platypus.core.instance.formatBytes
 import io.github.huang404yan.platypus.core.instance.instanceKey
 import io.github.huang404yan.platypus.core.instance.mergeInstances
 import io.github.huang404yan.platypus.core.instance.pruneMissing
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,7 +89,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
     val selected = instances.firstOrNull { instanceKey(it) == selectedKey }
 
     /** 读实例清单：已登记的 + 磁盘上扫描到的。和启动页用的是同一个合并口径。 */
-    suspend fun loadInstances(root: File) {
+    suspend fun loadInstances(root: FsPath) {
         val registered = withContext(Dispatchers.IO) {
             runCatching { backend?.instances?.list() }.getOrNull().orEmpty()
         }
@@ -122,7 +124,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
     fun reanalyze() {
         if (analyzing) return
         analyzing = true
-        val root = File(gameRoot.trim())
+        val root = LocalFiles.parsePath(gameRoot)
         // 便携模式下启动器数据在启动器目录里，不在游戏目录下；两者不重合时单独列一行，
         // 否则「存档备份吃掉几个 GB」这件事永远不出现在这一页上。
         val data = backend?.portableDataDir
@@ -135,7 +137,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
     }
 
     LaunchedEffect(gameRoot) {
-        val root = File(gameRoot.trim())
+        val root = LocalFiles.parsePath(gameRoot)
         loadInstances(root)
         // 首屏就把空间分析跑起来：这一页的信息是「看一眼」的性质，不该还要按一次。
         analyzing = true

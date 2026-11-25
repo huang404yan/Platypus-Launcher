@@ -33,8 +33,8 @@ data class AccountSession(
  */
 object AccountBootstrap {
 
-    /** 账号索引文件（`File` 是因为 [JsonAccountRepository] 还没换类型，P4 收）。 */
-    fun indexFile(gameRoot: FsPath): java.io.File = JsonAccountRepository.defaultIndexFile(gameRoot.toFile())
+    /** 账号索引文件。 */
+    fun indexFile(gameRoot: FsPath): FsPath = JsonAccountRepository.defaultIndexFile(gameRoot)
 
     fun settingsFile(gameRoot: FsPath): FsPath = JsonSettingsRepository.defaultFile(gameRoot)
 
@@ -130,7 +130,7 @@ object AccountBootstrap {
         }
         val repository = repository(gameRoot)
         if (account.isYggdrasil) {
-            val service = YggdrasilAccountAuth(gameRoot = gameRoot.toFile(), repository = repository)
+            val service = YggdrasilAccountAuth(gameRoot = gameRoot, repository = repository)
             onStage("正在验证外置登录账号")
             val session = service.sessionFor(account)
             onStage("正在准备外置登录")

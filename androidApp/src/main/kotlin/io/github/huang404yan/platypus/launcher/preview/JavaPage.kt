@@ -50,6 +50,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * Java 页（手机）。
@@ -113,9 +114,8 @@ internal fun JavaPage() {
         // 实例列表从游戏目录里读，读不到就整块不画，不拿空表冒充「一个版本都没有」。
         instances = withContext(Dispatchers.IO) {
             runCatching {
-                val root = File(defaultGameRoot())
-                val registered = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root)).list()
-                val scan = InstanceScanner.scan(root)
+                val scan = InstanceScanner.scan(LocalFiles.parsePath(defaultGameRoot()))
+                val registered = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(scan.root)).list()
                 // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
                 val live = pruneMissing(registered, scan.versionNames, scan.root)
                 mergeInstances(live.kept, scan.instances, scan.libraryVersions)

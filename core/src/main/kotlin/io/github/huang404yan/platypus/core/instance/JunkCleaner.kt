@@ -2,7 +2,10 @@ package io.github.huang404yan.platypus.core.instance
 
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 
 /**
  * 一类可以放心删掉的垃圾。
@@ -14,7 +17,7 @@ import java.io.File
  */
 data class JunkTarget(
     val label: String,
-    val path: File,
+    val path: FsPath,
     val exists: Boolean,
     val files: Int,
     val bytes: Long,
@@ -31,7 +34,7 @@ data class JunkTarget(
 data class JunkReport(
     val instanceId: String,
     val instanceName: String,
-    val gameRoot: File,
+    val gameRoot: FsPath,
     val targets: List<JunkTarget>,
 ) {
     val totalFiles: Int get() = targets.sumOf { it.files }
@@ -91,16 +94,16 @@ object JunkCleaner {
      */
     fun scan(instance: Instance): JunkReport {
         val layout = InstanceLayouts.of(instance)
-        val dirs = linkedSetOf(layout.gameDir.absoluteFile, layout.versionDir.absoluteFile)
+        val dirs = listOf(layout.gameDir, layout.versionDir).distinct()
 
         val targets = mutableListOf<JunkTarget>()
         for (dir in dirs) {
             for ((name, label) in JUNK_NAMES) {
-                val path = File(dir, name)
+                val path = dir.child(name)
                 // 越界防线：layout 由 instance.directory 推出来，理论上不会跑出去，
                 // 但清理是删除动作，宁可多一次判断。用 canonical 比，防 ../ 与符号链接。
-                if (!InstanceDeleter.isInside(path, layout.versionDir) &&
-                    !InstanceDeleter.isInside(path, layout.gameRoot)
+                if (!PathCompare.isInside(path, layout.versionDir) &&
+                    !PathCompare.isInside(path, layout.gameRoot)
                 ) {
                     continue
                 }
@@ -108,7 +111,7 @@ object JunkCleaner {
                 targets += JunkTarget(
                     label = label,
                     path = path,
-                    exists = path.exists(),
+                    exists = LocalFiles.exists(path),
                     files = stats.files,
                     bytes = stats.bytes,
                     truncated = stats.truncated,
@@ -145,35 +148,34 @@ object JunkCleaner {
 
         for (target in report.targets) {
             val path = target.path
-            if (!path.exists()) continue
-            if (path.isFile) {
-                val size = runCatching { path.length() }.getOrDefault(0L)
-                if (runCatching { path.delete() }.getOrDefault(false)) {
+            if (!LocalFiles.exists(path)) continue
+            if (LocalFiles.isFile(path)) {
+                val size = LocalFiles.sizeOrZero(path)
+                if (LocalFiles.delete(path) is Outcome.Ok) {
                     deleted++
                     freed += size
                 } else {
                     failed++
-                    if (failures.size < 5) failures += path.absolutePath
+                    if (failures.size < 5) failures += path.text
                 }
                 continue
             }
-            // walkBottomUp：先删叶子文件，最后才轮到（空）子目录。顶层目录本身保留。
-            path.walkBottomUp().forEach { entry ->
-                if (entry == path) return@forEach
-                if (entry.isFile) {
-                    val size = runCatching { entry.length() }.getOrDefault(0L)
-                    if (runCatching { entry.delete() }.getOrDefault(false)) {
-                        deleted++
-                        freed += size
-                    } else {
-                        failed++
-                        if (failures.size < 5) failures += entry.absolutePath
-                    }
+            // 先删叶子文件，最后才轮到（空）子目录。顶层目录本身保留。
+            // 遍历顺序由 [LocalFiles.walkFiles] 保证是先深后浅。
+            for (entry in LocalFiles.walkFiles(path)) {
+                val size = LocalFiles.sizeOrZero(entry)
+                if (LocalFiles.delete(entry) is Outcome.Ok) {
+                    deleted++
+                    freed += size
                 } else {
-                    // 子目录删不掉不算失败（里面还有删不掉的文件时它本来就删不掉），
-                    // 但尽力删一次：日志目录里的空子目录留着没意义。
-                    runCatching { entry.delete() }
+                    failed++
+                    if (failures.size < 5) failures += entry.text
                 }
+            }
+            // 子目录本身尽力删一遍（空目录留着没意义），删不掉不算失败：
+            // 里面还有删不掉的文件时它本来就删不掉。
+            for (sub in LocalFiles.childrenOrEmpty(path)) {
+                if (!LocalFiles.isFile(sub)) LocalFiles.deleteTree(sub)
             }
         }
         if (deleted == 0 && failed > 0) {

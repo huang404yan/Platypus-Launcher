@@ -8,6 +8,7 @@ import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent
 import java.io.File
 import kotlin.system.exitProcess
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 
 /**
  * 帧时间探针：无头渲染整棵界面树，量「切一页要多久才画得出来」。
@@ -41,7 +42,7 @@ import kotlin.system.exitProcess
 fun main(args: Array<String>) {
     val dir = File(args.getOrElse(0) { error("缺少参数：临时目录") })
     dir.mkdirs()
-    val services = DesktopServices.create(dir)
+    val services = DesktopServices.create(dir.toFsPath())
     val passes = System.getProperty("framePasses")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
     repeat(passes) { index ->
         println()

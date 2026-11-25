@@ -11,7 +11,9 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.DirectoryNotEmptyException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption
@@ -322,6 +324,10 @@ object LocalFiles {
     fun lastModifiedOrZero(path: FsPath): Long =
         runCatching { File(path.text).lastModified() }.getOrDefault(0L)
 
+    /** 改最后修改时间。只有测试会用到（要造「哪一个更新」这种局面）。 */
+    fun setLastModified(path: FsPath, millis: Long): Boolean =
+        runCatching { File(path.text).setLastModified(millis) }.getOrDefault(false)
+
     /** 一层子项。目录不在或读不了就是空表 —— 「没有」和「读不了」对列目录是同一件事。 */
     fun childrenOrEmpty(dir: FsPath): List<FsPath> {
         val file = File(dir.text)
@@ -404,6 +410,212 @@ object LocalFiles {
     }
 
     /**
+     * 走一遍整棵树，只在**某一段目录**上停一下（不进它的子目录），把那个目录本身也算一条。
+     *
+     * 与 [walkFiles] 的唯一区别：`descend` 对某个目录返 false 时，[walkFiles] 是整支都不进去、
+     * 连那个目录名都看不到；这里会先把「这里有这么一个目录、它多大」记下来再跳过。
+     * 「日志占了多少」这种问题要的正是这个数字 —— 用户不在乎日志里有几个子目录。
+     *
+     * [onDir] 收到的是那个目录的**绝对路径**与它整棵树的统计（走内部那遍是为了拿大小，
+     * 不为别的）。所以它比 [walkFiles] 贵，只在「要算出每个目录占多大」时用。
+     *
+     * 读不动的子项跳过、不抛；[maxFiles] 数到顶就停并把 truncated 置真（与 [measure] 同一口径）。
+     */
+    fun walkTree(
+        root: FsPath,
+        maxFiles: Int = DEFAULT_MAX_FILES,
+        descend: (FsPath) -> Boolean = { true },
+        onDir: (FsPath, TreeTotal) -> Unit,
+    ): TreeTotal {
+        val start = File(root.text)
+        if (!start.exists()) return TreeTotal()
+        if (start.isFile) {
+            val single = TreeTotal(files = 1, bytes = lengthOrZero(root), lastModified = lastModifiedOrZero(root))
+            onDir(root, single)
+            return single
+        }
+        var files = 0
+        var bytes = 0L
+        var last = 0L
+        var truncated = false
+        runCatching {
+            start.walkTopDown()
+                .onEnter { entry ->
+                    val path = FsPath(absoluteText(entry))
+                    if (entry == start) return@onEnter true
+                    if (truncated) return@onEnter false
+                    val sub = measure(path, maxFiles - files)
+                    if (sub.truncated) truncated = true
+                    files += sub.files
+                    bytes += sub.bytes
+                    if (sub.lastModified > last) last = sub.lastModified
+                    if (descend(path)) {
+                        true
+                    } else {
+                        onDir(path, sub)
+                        false
+                    }
+                }
+                .forEach { entry ->
+                    if (entry == start) return@forEach
+                    if (entry.isFile) {
+                        files++
+                        bytes += runCatching { entry.length() }.getOrDefault(0L)
+                        val stamp = runCatching { entry.lastModified() }.getOrDefault(0L)
+                        if (stamp > last) last = stamp
+                    }
+                }
+        }
+        return TreeTotal(files = files, bytes = bytes, lastModified = last, truncated = truncated)
+    }
+
+    /**
+     * 一个文件或一整棵树，拷进 [to]（`File.copyRecursively` 的替身）。
+     *
+     * [skipExisting] 为真时，目标里已经有的同名项整支跳过、不往下走：`true` 的那支也**不覆盖**，
+     * 这是「导入存档 / 合并目录」默认该有的行为 —— 悄悄覆盖等于替用户删了他那份。
+     *
+     * [onSkipped] / [onFailed] 收的是**相对 [from] 的路径**，界面直接拿来列一行。
+     * 一个文件读不动不该让整次复制失败，所以失败项收集起来继续走；真到「目标根本建不出来」
+     * 才返 `Failed`。
+     */
+    fun copyTree(
+        from: FsPath,
+        to: FsPath,
+        skipExisting: Boolean = true,
+        onProgress: (files: Int, bytes: Long) -> Unit = { _, _ -> },
+        onSkipped: (relative: String) -> Unit = {},
+        onFailed: (relative: String, reason: String) -> Unit = { _, _ -> },
+    ): Outcome<CopyTotal> {
+        val source = File(from.text)
+        if (!source.exists()) return missing(STAGE_COPY, source)
+        val target = File(to.text)
+        if (!target.exists() && !target.mkdirs() && !target.isDirectory) {
+            return failure(STAGE_COPY, "建不出目标目录：" + target.absolutePath, HINT_WRITE_DIR)
+        }
+        var files = 0
+        var bytes = 0L
+        var skipped = 0
+        var failed = 0
+        val rootLen = absoluteText(source).length
+        fun relative(file: File): String {
+            val text = absoluteText(file)
+            return if (text.length > rootLen) text.substring(rootLen).trimStart('/') else text
+        }
+
+        if (source.isFile) {
+            val dest = File(target, source.name)
+            return try {
+                if (skipExisting && dest.exists()) {
+                    Outcome.Ok(CopyTotal(files = 0, bytes = 0L, skipped = 1, failed = 0))
+                } else {
+                    val size = copyInto(source, dest)
+                    Outcome.Ok(CopyTotal(files = 1, bytes = size, skipped = 0, failed = 0))
+                }
+            } catch (e: IOException) {
+                failure(STAGE_COPY, "复制不动：" + source.absolutePath, HINT_WRITE, e)
+            } catch (e: SecurityException) {
+                failure(STAGE_COPY, "没权限复制：" + source.absolutePath, HINT_PERMISSION, e)
+            }
+        }
+
+        try {
+            source.walkTopDown().forEach { entry ->
+                if (entry == source) return@forEach
+                val dest = File(target, relative(entry))
+                if (entry.isDirectory) {
+                    if (!dest.isDirectory && !dest.mkdirs() && !dest.isDirectory) {
+                        failed++
+                        onFailed(relative(entry), "建不了目录")
+                    }
+                    return@forEach
+                }
+                if (skipExisting && dest.exists()) {
+                    skipped++
+                    onSkipped(relative(entry))
+                    return@forEach
+                }
+                try {
+                    files++
+                    bytes += copyInto(entry, dest)
+                    onProgress(files, bytes)
+                } catch (e: IOException) {
+                    failed++
+                    onFailed(relative(entry), e.message ?: "复制失败")
+                } catch (e: SecurityException) {
+                    failed++
+                    onFailed(relative(entry), "没有权限")
+                }
+            }
+        } catch (e: SecurityException) {
+            failed++
+            onFailed("", "没权限读：" + source.absolutePath)
+        }
+        return Outcome.Ok(CopyTotal(files = files, bytes = bytes, skipped = skipped, failed = failed))
+    }
+
+    private fun copyInto(source: File, target: File): Long {
+        val parent = target.absoluteFile.parentFile
+        if (parent != null && !parent.isDirectory) parent.mkdirs()
+        Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        return runCatching { source.length() }.getOrDefault(0L)
+    }
+
+    /**
+     * 改名（同一块盘上瞬时、不复制内容）。
+     *
+     * 与 [move] 的区别是**撞名怎么办**：[move] 撞名就失败了事，这里会往后加 `-1`、`-2` 试，
+     * 最多九次。理由是它的调用方要的是「把这个目录挪到一边去」，名字被占了不该让整件事失败。
+     *
+     * 返回真正用上的目标路径；九次都撞就返 `Failed`（这时磁盘上什么都没变）。
+     */
+    fun rename(from: FsPath, to: FsPath): Outcome<FsPath> {
+        val source = File(from.text)
+        val target = File(to.text)
+        if (!source.exists()) return missing(STAGE_MOVE, source)
+        val parent = target.absoluteFile.parentFile
+        if (parent != null && !parent.isDirectory) parent.mkdirs()
+        try {
+            if (!target.exists()) {
+                Files.move(source.toPath(), target.toPath())
+                return Outcome.Ok(to)
+            }
+            var n = 1
+            while (n <= 9) {
+                val candidate = File(parent, target.name + "-" + n)
+                if (!candidate.exists()) {
+                    Files.move(source.toPath(), candidate.toPath())
+                    return Outcome.Ok(FsPath(absoluteText(candidate)))
+                }
+                n++
+            }
+            return failure(STAGE_MOVE, "目标名字都被占了，改不了名：" + target.absolutePath, "换个名字再来一次。")
+        } catch (e: IOException) {
+            return failure(STAGE_MOVE, "改名失败：" + from.text + " → " + to.text, HINT_BUSY, e)
+        } catch (e: SecurityException) {
+            return failure(STAGE_MOVE, "没权限改这个路径的名字：" + from.text, HINT_PERMISSION, e)
+        }
+    }
+
+    /** 这个路径是不是一个符号链接（或者是它的祖先）。读不动就当不是。 */
+    fun isLink(path: FsPath): Boolean =
+        runCatching { Files.isSymbolicLink(File(path.text).toPath()) }.getOrDefault(false)
+
+    /** 文件的大小；不是文件或读不出来就是 0。 */
+    fun sizeOrZero(path: FsPath): Long = runCatching { File(path.text).length() }.getOrDefault(0L)
+
+    /** 在读之前先问一句「这几个名字里谁在」。批量判断用，省得每处各拼一遍 [stat]。 */
+    fun kindsOf(paths: List<FsPath>): Map<FsPath, PathKind> = paths.associateWith { path ->
+        val file = File(path.text)
+        when {
+            file.isFile -> PathKind.FILE
+            file.isDirectory -> PathKind.DIRECTORY
+            file.exists() -> PathKind.OTHER
+            else -> PathKind.MISSING
+        }
+    }
+
+    /**
      * 打开一个写入句柄。失败返 null（调用方自己决定怎么说）。
      *
      * 存在的理由：压缩包这一面**不进路径契约**（docs/69 §六第 2 条），
@@ -442,6 +654,30 @@ object LocalFiles {
     /** 相对路径，一律 `/`。两个路径先各自解析再比，绕不出根目录。 */
     fun relativeText(root: FsPath, file: FsPath): String? =
         PathCompare.relativeText(File(root.text), File(file.text))
+
+    /**
+     * 把一段字符串变成路径：抹掉两侧空白与引号、补绝对、折掉 `..` 与多余的斜杠、统一 `/`。
+     *
+     * **不碰盘**（`absolutePath` 不做存在性检查，也不解析符号链接），所以对拔掉的移动硬盘、
+     * 还没下完的目标路径都成立 —— 这一点与 [resolve] 正相反，那个会去问系统。
+     *
+     * 空白串原样返回 `FsPath("")`，由调用方自己决定那是「没填」还是错误：这里每多一种
+     * 特殊返回值，调用方就多一条要记住的分支。
+     */
+    fun parsePath(text: String): FsPath {
+        val cleaned = text.trim().trim('"')
+        if (cleaned.isEmpty()) return FsPath("")
+        return FsPath(absoluteText(File(cleaned)))
+    }
+
+    /**
+     * 把一个相对名字接到 [parent] 下面，返回**绝对**路径。
+     *
+     * [name] 里带分隔符时照接（`versions/1.20.1` 接到 `C:/mc` 就是 `C:/mc/versions/1.20.1`），
+     * 别的什么都不做 —— 越界判断是调用方在不同时机各自决定的事（见 docs/69 §五），
+     * 这里替它挡反而会让「这个路径到底指哪儿」说不清。
+     */
+    fun join(parent: FsPath, name: String): FsPath = parsePath(parent.text + "/" + name)
 
     /**
      * 打开一个 zip 写入器。打不开返 null。
@@ -508,6 +744,7 @@ object LocalFiles {
     private const val HINT_DELETE_BUSY = "可能被别的程序占着（游戏、资源管理器、杀毒软件），关掉再试。"
     private const val HINT_DELETE_NOT_EMPTY =
         "要删整棵树得由调用方按自己的顺序来（哪些先删、只读的怎么办、要不要先备份）。"
+    private const val HINT_BUSY = "多半是被占用着（游戏、资源管理器、杀毒软件），关掉占着它的程序再试。"
 
     private fun isWindows(): Boolean =
         (System.getProperty("os.name") ?: "").lowercase().contains("windows")
@@ -598,6 +835,18 @@ class ZipReader internal constructor(private val archive: ZipFile) : java.io.Clo
         archive.close()
     }
 }
+/**
+ * 一次树复制的四个数（`LocalFiles.copyTree`）。
+ *
+ * 不返 `Outcome<Unit>`：全成功是常态，而调用方每次都要说「拷了几个、跳过几个、几个没拷成」。
+ */
+data class CopyTotal(
+    val files: Int = 0,
+    val bytes: Long = 0L,
+    val skipped: Int = 0,
+    val failed: Int = 0,
+)
+
 /** [LocalFiles.measure] 的三个数。 */
 data class TreeTotal(
     val files: Int = 0,

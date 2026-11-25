@@ -74,6 +74,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.settings.defaultSettingsFileOf
+import io.github.huang404yan.platypus.core.contract.fs.parent
 
 /**
  * 启动页（手机）。
@@ -112,8 +117,8 @@ internal fun LaunchPage() {
     val scope = rememberCoroutineScope()
     val abi = remember { AndroidJavaCatalog.supportedAbi(Build.SUPPORTED_ABIS?.toList().orEmpty()) }
     val javaRoot = remember { File(context.filesDir, "java") }
-    val nativeRoot = remember { File(context.filesDir, "natives") }
-    val tmpDir = remember { context.cacheDir }
+    val nativeRoot = remember { File(context.filesDir, "natives").toFsPath() }
+    val tmpDir = remember { context.cacheDir.toFsPath() }
     val service = remember(javaRoot, abi) { AndroidJavaRuntimeService(javaRoot, abi) }
 
     var root by remember { mutableStateOf(defaultGameRoot()) }
@@ -143,37 +148,37 @@ internal fun LaunchPage() {
     val graphicsState = GraphicsInstallRunner.state.collectAsState().value
 
     /** 这个实例的 natives 目录：一个实例一份，免得两个版本互相盖掉。 */
-    fun nativeDirOf(instance: Instance?): File {
+    fun nativeDirOf(instance: Instance?): FsPath {
         val raw = instance?.directory.orEmpty().trim().trim('"')
         val name = raw.replace('\\', '/').trimEnd('/').substringAfterLast('/')
-        return if (name.isBlank()) File(nativeRoot, "default") else File(nativeRoot, name)
+        return if (name.isBlank()) nativeRoot.child("default") else nativeRoot.child(name)
     }
 
     // 引导页把一套图形后端下在 natives/default（那时还没有实例）。已经有实例的人不该为
     // 此再下一次四十兆，所以第一次进到某个实例时把那份复制过来 —— 只复制，不删原件。
-    val sharedNativeDir = remember(nativeRoot) { File(nativeRoot, "default") }
+    val sharedNativeDir = remember(nativeRoot) { nativeRoot.child("default") }
     var gfxCopiedAt by remember { mutableStateOf(0L) }
     LaunchedEffect(abi, selected?.directory, graphicsState.doneAt) {
         val bundle = AndroidGraphicsCatalog.bundleOf(renderer, abi.orEmpty()) ?: return@LaunchedEffect
         val target = nativeDirOf(selected)
-        if (target.absolutePath == sharedNativeDir.absolutePath) return@LaunchedEffect
+        if (target.text == sharedNativeDir.text) return@LaunchedEffect
         if (runCatching { bundle.isInstalled(target) }.getOrDefault(false)) return@LaunchedEffect
         if (!runCatching { bundle.isInstalled(sharedNativeDir) }.getOrDefault(false)) return@LaunchedEffect
         val copied = withContext(Dispatchers.IO) {
             runCatching {
-                target.mkdirs()
+                LocalFiles.makeDirs(target)
                 var count = 0
                 for (file in bundle.files) {
-                    val source = File(sharedNativeDir, file.name)
-                    if (!source.isFile) continue
-                    source.copyTo(File(target, file.name), overwrite = true)
+                    val source = sharedNativeDir.child(file.name)
+                    if (!LocalFiles.isFile(source)) continue
+                    LocalFiles.copy(source, target.child(file.name))
                     count++
                 }
                 count
             }.getOrDefault(0)
         }
         if (copied > 0) {
-            notice = "从 natives/default 复制了 " + copied + " 个图形后端文件到 " + target.absolutePath
+            notice = "从 natives/default 复制了 " + copied + " 个图形后端文件到 " + target.text
             gfxCopiedAt = System.currentTimeMillis()
         }
     }
@@ -210,7 +215,7 @@ internal fun LaunchPage() {
     }
 
     fun scan() {
-        val dir = File(root.trim())
+        val dir = LocalFiles.parsePath(root)
         busy = true
         scope.launch {
             val list = withContext(Dispatchers.IO) {
@@ -308,7 +313,7 @@ internal fun LaunchPage() {
                 runCatching {
                     val result = NativesExtractor.extract(plan.nativeArchives, target)
                     val builder = StringBuilder()
-                    builder.append("解压了 ").append(result.extracted).append(" 个文件到 ").append(target.absolutePath)
+                    builder.append("解压了 ").append(result.extracted).append(" 个文件到 ").append(target.text)
                     if (result.warnings.isNotEmpty()) {
                         builder.append('；').append(result.warnings.joinToString("；"))
                     }
@@ -327,17 +332,17 @@ internal fun LaunchPage() {
         scope.launch {
             val text = withContext(Dispatchers.IO) {
                 runCatching {
-                    val logs = File(current.env.gameDir, "logs")
-                    logs.mkdirs()
-                    val file = File(logs, "platypus-launch-android.txt")
+                    val logs = current.env.gameDir.child("logs")
+                    LocalFiles.makeDirs(logs)
+                    val file = logs.child("platypus-launch-android.txt")
                     // 用的是自检那一刻的令牌。自检没换过身份（sessionInfo 为空）时打不了码，
                     // 那就如实写出来 —— 参数表本身得是真的。
                     val token = sessionInfo?.session?.accessToken.orEmpty()
                     val body = current.fullCommand.joinToString(System.lineSeparator()) { arg ->
                         if (token.isNotBlank() && arg.contains(token)) arg.replace(token, "***") else arg
                     }
-                    file.writeText(body + System.lineSeparator(), Charsets.UTF_8)
-                    file.absolutePath
+                    LocalFiles.writeText(file, body + System.lineSeparator())
+                    file.text
                 }.getOrElse { "写文件失败：" + describe(it) }
             }
             busy = false
@@ -355,15 +360,15 @@ internal fun LaunchPage() {
      */
     suspend fun autoBackup(preparation: AndroidLaunchPreparation): String {
         return runCatching {
-            val gameRoot = File(root.trim().ifBlank { defaultGameRoot() })
-            val stored = JsonSettingsRepository(JsonSettingsRepository.defaultFile(gameRoot.toFsPath())).load()
+            val gameRoot = LocalFiles.parsePath(root.trim().ifBlank { defaultGameRoot() })
+            val stored = JsonSettingsRepository(JsonSettingsRepository.defaultFile(gameRoot)).load()
             val policy: AutoBackupPolicy = LauncherSettings.policyOf(stored)
             if (!policy.enabled) {
                 ""
             } else {
                 val result = SavesAutoBackup.run(
-                    gameDir = preparation.env.gameDir.toFsPath(),
-                    gameRoot = gameRoot.toFsPath(),
+                    gameDir = preparation.env.gameDir,
+                    gameRoot = gameRoot,
                     policy = policy,
                 )
                 when {
@@ -399,7 +404,7 @@ internal fun LaunchPage() {
                     is GameOptions.LangWrite.Already -> "游戏语言已经是 " + written.lang + "。"
                     is GameOptions.LangWrite.Written -> "游戏语言写成 " + written.lang + "。"
                     is GameOptions.LangWrite.Failed ->
-                        "没能把游戏语言写成 " + written.lang + "（" + file.path + " 可能没有写权限）。"
+                        "没能把游戏语言写成 " + written.lang + "（" + file.text + " 可能没有写权限）。"
                 }
             }
             val outcome = withContext(Dispatchers.IO) {
@@ -433,18 +438,19 @@ internal fun LaunchPage() {
     val pickLibrary = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val instance = latestSelected
-        val target = File(nativeDirOf(instance), latestRenderer.libraryName)
+        val target = nativeDirOf(instance).child(latestRenderer.libraryName)
         busy = true
         scope.launch {
             val text = withContext(Dispatchers.IO) {
                 runCatching {
-                    target.parentFile?.mkdirs()
+                    LocalFiles.makeDirs(target.parent ?: nativeRoot)
                     val input = context.contentResolver.openInputStream(uri)
                         ?: return@runCatching "读不到这个文件（系统没给出输入流）。"
                     input.use { source ->
-                        target.outputStream().use { sink -> source.copyTo(sink) }
+                        LocalFiles.openOutput(target)?.use { sink -> source.copyTo(sink) }
+                            ?: return@runCatching "写不进去：" + target.text
                     }
-                    "已放入 " + target.absolutePath + "（" + target.length() + " 字节）"
+                    "已放入 " + target.text + "（" + LocalFiles.sizeOrZero(target) + " 字节）"
                 }.getOrElse { "复制失败：" + describe(it) }
             }
             busy = false
@@ -453,7 +459,7 @@ internal fun LaunchPage() {
     }
 
     LaunchedEffect(Unit) {
-        val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(root.trim()).toFsPath()))
+        val store = JsonSettingsRepository(defaultSettingsFileOf(root))
         val stored = runCatching { store.load() }.getOrNull()
         username = stored?.offlineUsername ?: LauncherSettings.DEFAULT_OFFLINE_USERNAME
         gameLanguage = stored?.gameLanguage.orEmpty()
@@ -582,7 +588,7 @@ internal fun LaunchPage() {
             val gfxDir = nativeDirOf(selected)
             val gfxBundle = remember(renderer, gfxAbi) { AndroidGraphicsCatalog.bundleOf(renderer, gfxAbi) }
             // 装完那一刻盘上的东西变了，但 Composition 不知道 —— 用 doneAt 当钥匙重扫一次。
-            val gfxReady = remember(gfxBundle, gfxDir.absolutePath, graphicsState.doneAt, gfxCopiedAt) {
+            val gfxReady = remember(gfxBundle, gfxDir.text, graphicsState.doneAt, gfxCopiedAt) {
                 runCatching { gfxBundle?.isInstalled(gfxDir) ?: false }.getOrDefault(false)
             }
             val gfxOptions = remember(gfxAbi) { AndroidGraphicsCatalog.renderersOn(gfxAbi) }
@@ -630,7 +636,7 @@ internal fun LaunchPage() {
                 }
 
                 Text(
-                    "放这里：" + gfxDir.absolutePath,
+                    "放这里：" + gfxDir.text,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontFamily = FontFamily.Monospace,
@@ -668,7 +674,7 @@ internal fun LaunchPage() {
                     OutlinedButton(
                         onClick = {
                             val removed = AndroidGraphicsInstaller.remove(gfxDir, gfxBundle)
-                            notice = "删掉了 " + removed + " 个文件（" + gfxDir.absolutePath + "）"
+                            notice = "删掉了 " + removed + " 个文件（" + gfxDir.text + "）"
                         },
                         enabled = !busy,
                     ) { Text("删掉这套后端") }

@@ -1,7 +1,9 @@
 package io.github.huang404yan.platypus.core.install
 
-import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -58,7 +60,7 @@ interface ServerRepository {
  * 与 [io.github.huang404yan.platypus.core.instance.JsonInstanceRepository] 同一套做法：
  * 人眼能看、出错能手工修、写坏了不至于连游戏都开不了；写入走临时文件再改名。
  */
-class JsonServerRepository(private val indexFile: File) : ServerRepository {
+class JsonServerRepository(private val indexFile: FsPath) : ServerRepository {
 
     private val mutex = Mutex()
 
@@ -71,7 +73,7 @@ class JsonServerRepository(private val indexFile: File) : ServerRepository {
     }
 
     /** 索引文件路径（界面上告诉用户「登记存在哪」用）。 */
-    val path: String get() = indexFile.absolutePath
+    val path: String get() = indexFile.text
 
     override suspend fun list(): List<ServerEntry> = mutex.withLock { read() }
 
@@ -96,8 +98,8 @@ class JsonServerRepository(private val indexFile: File) : ServerRepository {
     }
 
     private fun read(): List<ServerEntry> {
-        if (!indexFile.isFile) return emptyList()
-        val text = runCatching { indexFile.readText(Charsets.UTF_8) }.getOrNull().orEmpty()
+        if (!LocalFiles.isFile(indexFile)) return emptyList()
+        val text = (LocalFiles.readText(indexFile) as? Outcome.Ok)?.value.orEmpty()
         if (text.isBlank()) return emptyList()
         return runCatching {
             json.decodeFromString(ListSerializer(ServerEntry.serializer()), text)
@@ -106,7 +108,7 @@ class JsonServerRepository(private val indexFile: File) : ServerRepository {
 
     private fun write(entries: List<ServerEntry>) {
         val text = json.encodeToString(ListSerializer(ServerEntry.serializer()), entries)
-        AtomicFiles.writeText(indexFile, text)
+        LocalFiles.writeText(indexFile, text)
     }
 
     private fun sameDir(a: ServerEntry, b: ServerEntry): Boolean =
@@ -115,7 +117,7 @@ class JsonServerRepository(private val indexFile: File) : ServerRepository {
 
     companion object {
         /** 默认索引位置：<gameRoot>/platypus/servers.json，与实例索引平级。 */
-        fun defaultIndexFile(gameRoot: File): File = File(File(gameRoot, "platypus"), "servers.json")
+        fun defaultIndexFile(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child("servers.json")
     }
 }
 

@@ -6,7 +6,10 @@ import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.runtime.AndroidJavaCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.IOException
 
 /**
@@ -38,13 +41,13 @@ data class AndroidGraphicsBundle(
     val totalBytes: Long get() = files.sumOf { it.size }
 
     /** 必需的那几个里缺了哪几个（可选的缺了不算）。 */
-    fun missingIn(nativeDir: File): List<AndroidGraphicsFile> =
-        files.filter { !it.optional && !File(nativeDir, it.name).isFile }
+    fun missingIn(nativeDir: FsPath): List<AndroidGraphicsFile> =
+        files.filter { !it.optional && !LocalFiles.isFile(nativeDir.child(it.name)) }
 
     /** 自带的那一个 .so 在不在 —— 自检里「渲染库文件」查的就是它。 */
-    fun rendererLibIn(nativeDir: File): File = File(nativeDir, renderer.libraryName)
+    fun rendererLibIn(nativeDir: FsPath): FsPath = nativeDir.child(renderer.libraryName)
 
-    fun isInstalled(nativeDir: File): Boolean = missingIn(nativeDir).isEmpty()
+    fun isInstalled(nativeDir: FsPath): Boolean = missingIn(nativeDir).isEmpty()
 
     /** 一个文件的候选地址：主镜像在前，备用镜像与原生域跟在后面。 */
     fun urlsOf(file: AndroidGraphicsFile): List<String> {
@@ -57,12 +60,12 @@ data class AndroidGraphicsBundle(
     }
 
     /** 还没落盘的那几个变成下载条目；已经在盘上的不再下一次。 */
-    fun downloadItems(nativeDir: File): List<DownloadItem> =
-        files.filter { !File(nativeDir, it.name).isFile }.map { file ->
+    fun downloadItems(nativeDir: FsPath): List<DownloadItem> =
+        files.filter { !LocalFiles.isFile(nativeDir.child(it.name)) }.map { file ->
             val urls = urlsOf(file)
             DownloadItem(
                 url = urls.first(),
-                target = File(nativeDir, file.name).absolutePath,
+                target = nativeDir.child(file.name).text,
                 size = file.size,
                 mirrors = urls.drop(1),
             )
@@ -86,7 +89,7 @@ data class AndroidGraphicsProgress(
 /** 装完之后的结果。[badFiles] 非空说明这几个长度对不上（上游换过文件）。 */
 data class AndroidGraphicsResult(
     val bundle: AndroidGraphicsBundle,
-    val nativeDir: File,
+    val nativeDir: FsPath,
     val downloaded: Int,
     val skipped: Int,
     val badFiles: List<String>,
@@ -274,20 +277,20 @@ object AndroidGraphicsCatalog {
 object AndroidGraphicsInstaller {
 
     suspend fun install(
-        nativeDir: File,
+        nativeDir: FsPath,
         bundle: AndroidGraphicsBundle,
         onProgress: (AndroidGraphicsProgress) -> Unit = {},
     ): AndroidGraphicsResult = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
         val total = bundle.totalBytes
-        nativeDir.mkdirs()
-        if (!nativeDir.isDirectory) {
-            throw IOException("建不出原生库目录 " + nativeDir.absolutePath + "，检查一下存储权限")
+        LocalFiles.makeDirs(nativeDir)
+        if (!LocalFiles.isDirectory(nativeDir)) {
+            throw IOException("建不出原生库目录 " + nativeDir.text + "，检查一下存储权限")
         }
 
         val items = bundle.downloadItems(nativeDir)
         if (items.isEmpty()) {
-            onProgress(AndroidGraphicsProgress("已就绪", nativeDir.absolutePath, total, total))
+            onProgress(AndroidGraphicsProgress("已就绪", nativeDir.text, total, total))
             return@withContext AndroidGraphicsResult(
                 bundle = bundle,
                 nativeDir = nativeDir,
@@ -314,25 +317,25 @@ object AndroidGraphicsInstaller {
             val first = report.failures.first()
             throw IOException(
                 "下载图形后端失败：" + first.reason +
-                    "（已经下完的部分留在 " + nativeDir.absolutePath + "，再点一次会接着下）",
+                    "（已经下完的部分留在 " + nativeDir.text + "，再点一次会接着下）",
             )
         }
 
         onProgress(AndroidGraphicsProgress("校验", "文件长度", total, total))
         val bad = ArrayList<String>()
         for (file in bundle.files) {
-            val target = File(nativeDir, file.name)
-            if (!target.isFile) {
+            val target = nativeDir.child(file.name)
+            if (!LocalFiles.isFile(target)) {
                 if (!file.optional) bad += file.name
                 continue
             }
-            if (target.length() != file.size) {
+            if (LocalFiles.sizeOrZero(target) != file.size) {
                 // 长度不对就删：留着它游戏会崩在它身上，而报错里看不出是它。
-                target.delete()
+                LocalFiles.delete(target)
                 if (!file.optional) bad += file.name
             }
         }
-        onProgress(AndroidGraphicsProgress("完成", nativeDir.absolutePath, total, total))
+        onProgress(AndroidGraphicsProgress("完成", nativeDir.text, total, total))
         AndroidGraphicsResult(
             bundle = bundle,
             nativeDir = nativeDir,
@@ -344,11 +347,11 @@ object AndroidGraphicsInstaller {
     }
 
     /** 删掉这套后端下过的文件。只删清单里列过的名字，不删目录里别人放的东西。 */
-    fun remove(nativeDir: File, bundle: AndroidGraphicsBundle): Int {
+    fun remove(nativeDir: FsPath, bundle: AndroidGraphicsBundle): Int {
         var removed = 0
         for (file in bundle.files) {
-            val target = File(nativeDir, file.name)
-            if (target.isFile && target.delete()) removed++
+            val target = nativeDir.child(file.name)
+            if (LocalFiles.isFile(target) && LocalFiles.delete(target) is Outcome.Ok) removed++
         }
         return removed
     }

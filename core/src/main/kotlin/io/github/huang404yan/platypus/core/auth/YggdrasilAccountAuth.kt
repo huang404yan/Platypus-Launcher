@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.auth
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import java.io.File
 
 /**
@@ -15,7 +16,7 @@ import java.io.File
  * 多带 serverUrl 与 clientToken。两类账号混在一张表里，界面上也是一起列的。
  */
 class YggdrasilAccountAuth(
-    private val gameRoot: File,
+    private val gameRoot: FsPath,
     private val repository: AccountRepository? = null,
     /**
      * 下载 authlib-injector 的入口，抽成参数是为了单测不联网。
@@ -28,7 +29,7 @@ class YggdrasilAccountAuth(
 ) : AccountAuth {
 
     /** jar 将来会被放在哪（界面上显示路径用，不保证已经存在）。 */
-    fun jarFile(): File = AuthlibInjector.jarOf(gameRoot)
+    fun jarFile(): File = AuthlibInjector.jarOf(File(gameRoot.text))
 
     /**
      * 用账号密码登录一个外置服。
@@ -117,7 +118,7 @@ class YggdrasilAccountAuth(
         if (root.isEmpty()) {
             throw YggdrasilException("这条外置登录记录没有服务器地址，重新登录一次。")
         }
-        val jar = ensureJar(AuthlibInjector.jarOf(gameRoot), onProgress)
+        val jar = ensureJar(AuthlibInjector.jarOf(File(gameRoot.text)), onProgress)
         val metadata = runCatching { YggdrasilClient(root).metadata() }.getOrNull()
         val args = AuthlibInjector.jvmArgs(jar, root, metadata)
         if (args.isEmpty()) {

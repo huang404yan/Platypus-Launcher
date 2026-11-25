@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.core.launch
 
 import io.github.huang404yan.platypus.core.version.parseVersionJson
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipEntry
@@ -46,7 +47,7 @@ class LaunchPipelineTest {
                 ),
             )
             val target = File(root, "natives")
-            val result = NativesExtractor.extract(listOf(NativeArchive(jar, emptyList())), target)
+            val result = NativesExtractor.extract(listOf(NativeArchive(jar.toFsPath(), emptyList())), target.toFsPath())
             assertEquals(2, result.extracted)
             assertTrue(File(target, "lwjgl.dll").isFile)
             assertTrue(File(target, "glfw.dll").isFile)
@@ -64,7 +65,7 @@ class LaunchPipelineTest {
             val jar = File(root, "custom.jar")
             zip(jar, mapOf("keep.dll" to "keep", "assets/icon.png" to "png"))
             val target = File(root, "natives")
-            val result = NativesExtractor.extract(listOf(NativeArchive(jar, listOf("assets/"))), target)
+            val result = NativesExtractor.extract(listOf(NativeArchive(jar.toFsPath(), listOf("assets/"))), target.toFsPath())
             assertEquals(1, result.extracted)
             assertTrue(File(target, "keep.dll").isFile)
             assertFalse(File(target, "assets").exists())
@@ -78,8 +79,8 @@ class LaunchPipelineTest {
         val root = tempDir("platypus-natives-missing-test")
         try {
             val result = NativesExtractor.extract(
-                listOf(NativeArchive(File(root, "nope.jar"), emptyList())),
-                File(root, "natives"),
+                listOf(NativeArchive(File(root, "nope.jar").toFsPath(), emptyList())),
+                File(root, "natives").toFsPath(),
             )
             assertEquals(0, result.extracted)
             assertEquals(0, result.archives)

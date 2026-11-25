@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.core.instance
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -17,11 +20,11 @@ import kotlin.test.assertTrue
  */
 class LocalInstanceTest {
 
-    private val roots = mutableListOf<File>()
+    private val roots = mutableListOf<FsPath>()
 
     @AfterTest
     fun cleanup() {
-        roots.forEach { it.deleteRecursively() }
+        roots.forEach { LocalFiles.deleteTree(it) }
         roots.clear()
     }
 
@@ -31,13 +34,13 @@ class LocalInstanceTest {
         jar: Boolean = true,
         jarBytes: Int = 8,
         inheritsFrom: String? = null,
-    ): Pair<File, File> {
-        val root = Files.createTempDirectory("platypus-local").toFile()
+    ): Pair<FsPath, FsPath> {
+        val root = Files.createTempDirectory("platypus-local").toFile().toFsPath()
         roots += root
-        val dir = File(File(root, "versions"), id)
-        dir.mkdirs()
+        val dir = root.child("versions").child(id)
+        LocalFiles.makeDirs(dir)
         val inherit = if (inheritsFrom == null) "" else """"inheritsFrom": "$inheritsFrom","""
-        File(dir, "$id.json").writeText(
+        LocalFiles.writeText(dir.child("$id.json"), 
             """
             {
               "id": "$id",
@@ -49,7 +52,7 @@ class LocalInstanceTest {
             }
             """.trimIndent(),
         )
-        if (jar) File(dir, "$id.jar").writeBytes(ByteArray(jarBytes) { 1 })
+        if (jar) LocalFiles.writeBytes(dir.child("$id.jar"), ByteArray(jarBytes) { 1 })
         return root to dir
     }
 
@@ -64,7 +67,7 @@ class LocalInstanceTest {
         assertEquals("1.20.1", adopted.name)
         assertEquals("1.20.1", adopted.gameVersion)
         assertEquals(LoaderKind.VANILLA, adopted.loader)
-        assertEquals(dir.absolutePath, adopted.directory)
+        assertEquals(dir.text, adopted.directory)
         assertTrue(adopted.registered, "认养出来的实例必须是已登记状态，否则界面改不了内存")
         assertEquals(Instance.DEFAULT_MEMORY_MB, adopted.memoryMb)
     }
@@ -80,9 +83,9 @@ class LocalInstanceTest {
 
     @Test
     fun `版本 json 不存在时返回 null`() {
-        val root = Files.createTempDirectory("platypus-local").toFile()
+        val root = Files.createTempDirectory("platypus-local").toFile().toFsPath()
         roots += root
-        File(File(root, "versions"), "1.18.2").mkdirs()
+        LocalFiles.makeDirs(root.child("versions").child("1.18.2"))
 
         assertNull(LocalInstance.adopt(root, "1.18.2"))
     }

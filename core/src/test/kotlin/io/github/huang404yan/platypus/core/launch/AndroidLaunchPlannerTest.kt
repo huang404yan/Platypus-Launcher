@@ -3,7 +3,10 @@ package io.github.huang404yan.platypus.core.launch
 import io.github.huang404yan.platypus.core.auth.Session
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -21,14 +24,14 @@ import kotlin.test.assertTrue
  */
 class AndroidLaunchPlannerTest {
 
-    private val root: File = Files.createTempDirectory("platypus-android-plan").toFile()
+    private val root: FsPath = Files.createTempDirectory("platypus-android-plan").toFile().toFsPath()
 
     @AfterTest
     fun cleanup() {
-        root.deleteRecursively()
+        LocalFiles.deleteTree(root)
     }
 
-    private fun dir(name: String): File = File(root, name).also { it.mkdirs() }
+    private fun dir(name: String): FsPath = root.child(name).also { LocalFiles.makeDirs(it) }
 
     private fun session() = Session(
         username = "Steve",
@@ -51,26 +54,26 @@ class AndroidLaunchPlannerTest {
         }
     """.replace("@D@", "$")
 
-    private fun versionDir(id: String, withJar: Boolean = true): File {
-        val dir = File(File(root, "versions"), id)
-        dir.mkdirs()
-        File(dir, id + ".json").writeText(vanillaJson.replace("1.20.1", id), Charsets.UTF_8)
-        if (withJar) File(dir, id + ".jar").writeText("jar", Charsets.UTF_8)
+    private fun versionDir(id: String, withJar: Boolean = true): FsPath {
+        val dir = root.child("versions").child(id)
+        LocalFiles.makeDirs(dir)
+        LocalFiles.writeText(dir.child(id + ".json"), vanillaJson.replace("1.20.1", id))
+        if (withJar) LocalFiles.writeText(dir.child(id + ".jar"), "jar")
         return dir
     }
 
-    private fun instance(dir: File, extraJvmArgs: List<String> = emptyList(), memoryMb: Int = 4096) = Instance(
+    private fun instance(dir: FsPath, extraJvmArgs: List<String> = emptyList(), memoryMb: Int = 4096) = Instance(
         id = "1",
         name = "测试实例",
         gameVersion = "1.20.1",
-        directory = dir.absolutePath,
+        directory = dir.text,
         memoryMb = memoryMb,
         extraJvmArgs = extraJvmArgs,
     )
 
     private fun request(instance: Instance, jvmArgs: List<String> = emptyList()) = LaunchRequest(
         instance = instance,
-        java = JavaRuntime(path = File(root, "java/bin/java").absolutePath, majorVersion = 17),
+        java = JavaRuntime(path = root.child("java/bin/java").text, majorVersion = 17),
         session = session(),
         jvmArgs = jvmArgs,
     )
@@ -79,13 +82,13 @@ class AndroidLaunchPlannerTest {
     private fun readyConfig(renderer: AndroidRenderer = AndroidRenderer.DEFAULT): AndroidLaunchConfig {
         // javaHome 是从 request.java.path 往上两级推的，所以 JRE 必须落在 <root>/java 下。
         val javaHome = dir("java")
-        File(javaHome, "bin").mkdirs()
-        File(javaHome, "release").writeText("JAVA_VERSION=\"17.0.9\"")
-        File(javaHome, "lib").mkdirs()
-        File(javaHome, "lib/libjvm.so").writeText("x")
-        File(javaHome, "bin/java").writeText("x")
+        LocalFiles.makeDirs(javaHome.child("bin"))
+        LocalFiles.writeText(javaHome.child("release"), "JAVA_VERSION=\"17.0.9\"")
+        LocalFiles.makeDirs(javaHome.child("lib"))
+        LocalFiles.writeText(javaHome.child("lib/libjvm.so"), "x")
+        LocalFiles.writeText(javaHome.child("bin/java"), "x")
         val nativeDir = dir("natives")
-        File(nativeDir, renderer.libraryName).writeText("x")
+        LocalFiles.writeText(nativeDir.child(renderer.libraryName), "x")
         val tmpDir = dir("tmp")
         return AndroidLaunchConfig(
             abi = "arm64-v8a",
@@ -159,14 +162,14 @@ class AndroidLaunchPlannerTest {
         val config = readyConfig()
         val prep = AndroidLaunchPlanner.prepare(request(instance(version)), config)
         // request 里给的是 <root>/java/bin/java → home 应是 <root>/java
-        assertEquals(File(root, "java").absolutePath, prep.env.javaHome.absolutePath)
-        assertTrue(prep.fullCommand.contains("-Djava.home=" + File(root, "java").absolutePath))
+        assertEquals(root.child("java").text, prep.env.javaHome.text)
+        assertTrue(prep.fullCommand.contains("-Djava.home=" + root.child("java").text))
     }
 
     @Test
     fun `版本文件不在时说清楚而不是拼一张跑不起来的表`() {
-        val version = File(File(root, "versions"), "1.20.1")
-        version.mkdirs()
+        val version = root.child("versions").child("1.20.1")
+        LocalFiles.makeDirs(version)
         val prep = AndroidLaunchPlanner.prepare(request(instance(version)), readyConfig())
         assertNull(prep.plan)
         assertTrue(prep.fullCommand.isEmpty())
@@ -180,7 +183,7 @@ class AndroidLaunchPlannerTest {
         val version = versionDir("1.20.1")
         val config = readyConfig()
         val prep = AndroidLaunchPlanner.prepare(
-            request(instance(version)).copy(java = JavaRuntime(path = File(root, "nope/bin/java").absolutePath, majorVersion = 17)),
+            request(instance(version)).copy(java = JavaRuntime(path = root.child("nope/bin/java").text, majorVersion = 17)),
             config,
         )
         assertEquals(1, prep.blocked.size)
@@ -195,7 +198,7 @@ class AndroidLaunchPlannerTest {
     fun `渲染库没解出来时挡住启动`() {
         val version = versionDir("1.20.1")
         val config = readyConfig()
-        File(config.nativeDir, config.renderer.libraryName).delete()
+        LocalFiles.delete(config.nativeDir.child(config.renderer.libraryName))
         val prep = AndroidLaunchPlanner.prepare(request(instance(version)), config)
         assertEquals(1, prep.blocked.size)
         assertEquals("渲染库文件", prep.blocked[0].label)

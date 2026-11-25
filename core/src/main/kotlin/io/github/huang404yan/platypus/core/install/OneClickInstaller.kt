@@ -479,7 +479,7 @@ object OneClickInstaller {
                 }
                 val allocation = try {
                     InstanceAllocator.allocate(
-                        gameRoot = gameDir.toFile(),
+                        gameRoot = gameDir,
                         desiredId = effectiveVersionId,
                         keepExisting = true,
                         existedBefore = effectiveVersionId in preexistingVersionIds,
@@ -491,7 +491,7 @@ object OneClickInstaller {
                 }
                 if (allocation.copied) {
                     val newId = allocation.versionId
-                    val copyDir = allocation.dir.toFsPath()
+                    val copyDir = allocation.dir
                     copiedDir = copyDir
                     // 复制出来的目录已经带着 <id>.json，扫描器会立刻把它当成一个现成实例。
                     // 登记完成前先挂「正在装」标记挡住它，写完登记再撤。

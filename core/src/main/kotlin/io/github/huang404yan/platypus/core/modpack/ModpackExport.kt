@@ -1,13 +1,24 @@
 package io.github.huang404yan.platypus.core.modpack
 
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.contract.fs.relativeTo
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.mods.CurseForgeFingerprint
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,11 +32,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import java.io.File
-import java.io.IOException
-import java.security.MessageDigest
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 /** 导出成整合包时能选的格式。 */
 enum class ModpackExportFormat(val label: String, val extension: String) {
@@ -85,7 +91,7 @@ data class ModpackExportOptions(
 data class ModpackExportEntry(
     /** 相对实例目录的路径，斜杠分隔，例如 mods/sodium.jar。 */
     val path: String,
-    val file: File,
+    val file: FsPath,
     val bytes: Long,
 ) {
     /** 写进 zip 时套的那一层前缀。 */
@@ -129,7 +135,7 @@ data class ModpackExportProgress(
 
 /** 导出结果。 */
 data class ModpackExportResult(
-    val archive: File,
+    val archive: FsPath,
     /** 包内总共写了几个文件（含元数据）。 */
     val entries: Int,
     /** 只留下载地址、没打进包的文件数。 */
@@ -195,52 +201,39 @@ object ModpackExport {
      * 扫出这个实例里要导出的文件。纯读盘、不联网，出问题一律返回空表而不是抛异常
      * （目录不存在是很正常的：没装过模组的实例就只有 config/）。
      */
-    fun collect(gameDir: File, options: ModpackExportOptions): List<ModpackExportEntry> {
-        if (!gameDir.isDirectory) return emptyList()
+    fun collect(gameDir: FsPath, options: ModpackExportOptions): List<ModpackExportEntry> {
+        if (!LocalFiles.isDirectory(gameDir)) return emptyList()
         val out = mutableListOf<ModpackExportEntry>()
         for (category in ModpackExportCategory.entries) {
             if (category !in options.categories) continue
-            val root = File(gameDir, category.dirName)
-            if (!root.isDirectory) continue
-            val files = runCatching {
-                root.walkTopDown()
-                    .onEnter { it == root || !it.name.startsWith(".") }
-                    .filter { it.isFile && !it.name.startsWith(".") }
-                    .toList()
-            }.getOrDefault(emptyList())
+            val root = gameDir.child(category.dirName)
+            if (!LocalFiles.isDirectory(root)) continue
+            val files = LocalFiles.walkFiles(root, maxFiles = MAX_FILES) { !it.name.startsWith(".") }
+                .filter { !it.name.startsWith(".") }
             for (file in files) {
                 if (out.size >= MAX_FILES) return out.sortedBy { it.path.lowercase() }
-                val relative = file.relativeTo(root).invariantSeparatorsPath
+                val relative = file.relativeTo(root) ?: continue
                 val path = ModpackMeta.safeRelativePath(category.dirName + "/" + relative) ?: continue
-                val bytes = runCatching { file.length() }.getOrDefault(0L)
-                out += ModpackExportEntry(path, file, bytes)
+                out += ModpackExportEntry(path, file, LocalFiles.sizeOrZero(file))
             }
         }
         return out.distinctBy { it.path }.sortedBy { it.path.lowercase() }
     }
 
     /** 算一个文件的 sha512（十六进制小写）。 */
-    fun sha512Of(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-512")
-        try {
-            file.inputStream().use { input ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read <= 0) break
-                    digest.update(buffer, 0, read)
-                }
-            }
-        } catch (e: IOException) {
-            throw IOException("读不了 " + file.name + "：" + (e.message ?: e::class.simpleName), e)
-        }
-        return ModUpdateChecker.hex(digest.digest())
+    fun sha512Of(file: FsPath): String = when (val hashed = LocalFiles.digest(file, "SHA-512")) {
+        is Outcome.Ok -> hashed.value
+        is Outcome.Failed -> throw IOException(
+            "读不了 " + file.name + "：" + hashed.reason.message,
+            hashed.reason.cause,
+        )
+        is Outcome.Cancelled -> throw IOException("算 " + file.name + " 的摘要时被取消")
     }
 
     /** 导出成压缩包。会先写临时文件，成功才改名 —— 中途失败不留下半个包。 */
     suspend fun export(
         instance: Instance,
-        target: File,
+        target: FsPath,
         options: ModpackExportOptions,
         hostedLookup: HostedLookup? = null,
         curseLookup: CurseLookup? = null,
@@ -299,7 +292,7 @@ object ModpackExport {
             onProgress(ModpackExportProgress("计算文件指纹", 0, packaged.size))
             val byPath = linkedMapOf<String, Long>()
             packaged.forEachIndexed { index, entry ->
-                runCatching { CurseForgeFingerprint.of(entry.file.toFsPath()) }
+                runCatching { CurseForgeFingerprint.of(entry.file) }
                     .onSuccess { byPath[entry.path] = it }
                 if (index % 20 == 0) onProgress(ModpackExportProgress("计算文件指纹", index, packaged.size))
             }
@@ -330,10 +323,10 @@ object ModpackExport {
         }
 
         onProgress(ModpackExportProgress("写入压缩包", 0, packaged.size))
-        val parent = target.absoluteFile.parentFile
-        if (parent != null && !parent.isDirectory) parent.mkdirs()
-        val temp = File(parent ?: File("."), target.name + AtomicFiles.TEMP_SUFFIX)
-        if (temp.exists()) temp.delete()
+        val parent = target.parent ?: target
+        LocalFiles.makeDirs(parent)
+        val temp = parent.child(target.name + AtomicFiles.TEMP_SUFFIX)
+        LocalFiles.delete(temp)
         val bytes = writeZip(temp, resolved, instance, hosted, packaged, curseFiles) { done ->
             onProgress(ModpackExportProgress("写入压缩包", done, packaged.size))
         }
@@ -357,7 +350,7 @@ object ModpackExport {
     ): List<Triple<ModpackExportEntry, String, String>> {
         val out = mutableListOf<Triple<ModpackExportEntry, String, String>>()
         entries.forEachIndexed { index, entry ->
-            val sha1 = ModUpdateChecker.sha1Of(entry.file.toFsPath())
+            val sha1 = ModUpdateChecker.sha1Of(entry.file)
             val sha512 = sha512Of(entry.file)
             out += Triple(entry, sha1, sha512)
             if (index % 20 == 0) onProgress(ModpackExportProgress("计算文件哈希", index, entries.size))
@@ -384,22 +377,22 @@ object ModpackExport {
      * 早先这里是「先删目标，再改名」，删成功而改名失败时，**用户原来那个包也没了**。
      * 现在交给 [AtomicFiles.replace]：目标存在也照成功，失败时原包不动。
      */
-    private fun replaceFile(temp: File, target: File) {
-        when (val done = AtomicFiles.replace(temp, target)) {
+    private fun replaceFile(temp: FsPath, target: FsPath) {
+        when (val done = AtomicFiles.replace(File(temp.text), File(target.text))) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> {
-                runCatching { temp.delete() }
+                LocalFiles.delete(temp)
                 throw ModpackExportException(done.reason.message, done.reason.cause)
             }
             Outcome.Cancelled -> {
-                runCatching { temp.delete() }
+                LocalFiles.delete(temp)
                 throw CancellationException("导出时被取消")
             }
         }
     }
 
     private fun writeZip(
-        file: File,
+        file: FsPath,
         options: ModpackExportOptions,
         instance: Instance,
         hosted: List<ModpackHostedEntry>,
@@ -408,7 +401,8 @@ object ModpackExport {
         onEntry: (Int) -> Unit,
     ): Long {
         var written = 0L
-        ZipOutputStream(file.outputStream().buffered()).use { zip ->
+        val out = LocalFiles.openOutput(file) ?: throw ModpackExportException("写不进这个文件：" + file.text)
+        ZipOutputStream(out.buffered()).use { zip ->
             when (options.format) {
                 ModpackExportFormat.MRPACK -> {
                     writeText(
@@ -448,7 +442,9 @@ object ModpackExport {
             }
             packaged.forEachIndexed { index, entry ->
                 zip.putNextEntry(ZipEntry(entry.overridePath))
-                entry.file.inputStream().use { input -> written += input.copyTo(zip) }
+                val input = LocalFiles.openInput(entry.file)
+                    ?: throw IOException("读不了 " + entry.file.name)
+                input.use { written += it.copyTo(zip) }
                 zip.closeEntry()
                 onEntry(index + 1)
             }

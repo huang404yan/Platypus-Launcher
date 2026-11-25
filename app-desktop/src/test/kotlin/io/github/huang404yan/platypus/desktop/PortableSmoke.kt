@@ -1,11 +1,19 @@
 package io.github.huang404yan.platypus.desktop
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.instance.PortableMode
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.settings.LauncherSettings
 import java.io.File
-import kotlinx.coroutines.runBlocking
 import kotlin.system.exitProcess
+import kotlinx.coroutines.runBlocking
 
 /**
  * 无头验收：便携模式下，启动器数据必须落在 <启动器目录>/data 下，而不是游戏目录里。
@@ -34,59 +42,59 @@ fun main(args: Array<String>) {
         if (!ok) exit = 1
     }
 
-    println("launcherDir=" + launcherDir.absolutePath)
-    println("gameDir=" + gameDir.absolutePath)
+    println("launcherDir=" + launcherDir.path)
+    println("gameDir=" + gameDir.path)
 
     // ① 先验「没标记文件就不便携」，否则后面的断言可能只是碰巧成立。
-    check("没有 portable.txt 时不便携", PortableMode.dataDir(launcherDir, env = null) == null)
+    check("没有 portable.txt 时不便携", PortableMode.dataDir(launcherDir.toFsPath(), env = null) == null)
 
-    PortableMode.markerIn(launcherDir).writeText("")
-    val portableHome = PortableMode.dataDir(launcherDir, env = null)
+    LocalFiles.writeText(PortableMode.markerIn(launcherDir.toFsPath()), "")
+    val portableHome = PortableMode.dataDir(launcherDir.toFsPath(), env = null)
     check(
         "有 portable.txt 就给出 <启动器目录>/data",
-        portableHome != null && portableHome.path == File(launcherDir, "data").path,
-        portableHome?.absolutePath.orEmpty(),
+        portableHome != null && portableHome.text == launcherDir.toFsPath().child("data").text,
+        portableHome?.text.orEmpty(),
     )
 
-    val expectedSettings = File(File(portableHome!!, "platypus"), "settings.json")
-    val forbiddenSettings = File(File(gameDir, "platypus"), "settings.json")
+    val expectedSettings = portableHome!!.child("platypus").child("settings.json")
+    val forbiddenSettings = gameDir.toFsPath().child("platypus").child("settings.json")
 
     runBlocking {
         // ② 装配后的路径：设置必须在便携目录下。
         val services = DesktopServices.create(
-            gameRoot = gameDir,
+            gameRoot = gameDir.toFsPath(),
             instanceIndex = null,
-            launcherDir = launcherDir,
+            launcherDir = launcherDir.toFsPath(),
             homeDir = portableHome,
         )
-        check("后端报出便携目录", services.portableDataDir != null, services.portableDataDir?.absolutePath.orEmpty())
+        check("后端报出便携目录", services.portableDataDir != null, services.portableDataDir?.text.orEmpty())
         val settingsPath = (services.settings as JsonSettingsRepository).path
         check(
             "设置仓库指向 data/platypus/settings.json",
-            File(settingsPath).path == expectedSettings.path,
+            settingsPath == expectedSettings.text,
             settingsPath,
         )
 
         // ③ 存一次：文件落在便携目录，游戏目录里不该冒出同名文件。
         services.settings.save(LauncherSettings(offlineUsername = "PortableSteve"))
-        check("保存后文件真的在便携目录", expectedSettings.isFile, expectedSettings.absolutePath)
-        check("游戏目录下没有被写一份", !forbiddenSettings.exists(), forbiddenSettings.absolutePath)
+        check("保存后文件真的在便携目录", LocalFiles.isFile(expectedSettings), expectedSettings.text)
+        check("游戏目录下没有被写一份", !LocalFiles.isFile(forbiddenSettings), forbiddenSettings.text)
 
         // ④ 重新装配后读回（模拟关掉程序再打开）。
         val reopened = DesktopServices.create(
-            gameRoot = gameDir,
+            gameRoot = gameDir.toFsPath(),
             instanceIndex = null,
-            launcherDir = launcherDir,
-            homeDir = PortableMode.dataDir(launcherDir, env = null),
+            launcherDir = launcherDir.toFsPath(),
+            homeDir = PortableMode.dataDir(launcherDir.toFsPath(), env = null),
         ).settings.load()
         check("重开后读回用户名", reopened.offlineUsername == "PortableSteve", reopened.offlineUsername)
 
         // ⑤ 不传 homeDir 时必须回到老位置 —— 证明「便携」是显式选择，不是装配点默认。
-        val plain = DesktopServices.create(gameRoot = gameDir, instanceIndex = null, launcherDir = launcherDir)
+        val plain = DesktopServices.create(gameRoot = gameDir.toFsPath(), instanceIndex = null, launcherDir = launcherDir.toFsPath())
         val plainPath = (plain.settings as JsonSettingsRepository).path
         check(
             "不传 homeDir 时仍写 <游戏目录>/platypus/settings.json",
-            File(plainPath).path == forbiddenSettings.path,
+            plainPath == forbiddenSettings.text,
             plainPath,
         )
         check("常规模式后端不报便携目录", plain.portableDataDir == null)

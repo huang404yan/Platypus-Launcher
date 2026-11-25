@@ -70,6 +70,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 
 /**
  * 存档（手机）。
@@ -96,12 +97,12 @@ internal fun SavesScreen(
     val scope = rememberCoroutineScope()
 
     val layout = remember(instance.directory) { runCatching { InstanceLayouts.of(instance) }.getOrNull() }
-    val gameDir: File = layout?.gameDir ?: File(instance.directory.trim().trim('"'))
-    val rootDir: File = layout?.gameRoot ?: File(gameRoot.trim().ifBlank { gameDir.absolutePath })
+    val gameDirPath: FsPath = layout?.gameDir ?: LocalFiles.parsePath(instance.directory.trim().trim('"'))
+    val rootDirPath: FsPath = layout?.gameRoot ?: LocalFiles.parsePath(gameRoot.trim().ifBlank { gameDirPath.text })
+    val gameDir: File = gameDirPath.toFile()
+    val rootDir: File = rootDirPath.toFile()
     // 存档那一套接口在 core 里收 [FsPath]，这里两套都留着：路径要拼给用户看时用 File 方便。
-    val gameDirPath: FsPath = gameDir.toFsPath()
-    val rootDirPath: FsPath = rootDir.toFsPath()
-    val settingsFile = remember(rootDir.absolutePath) { JsonSettingsRepository.defaultFile(rootDirPath) }
+    val settingsFile = remember(rootDirPath.text) { JsonSettingsRepository.defaultFile(rootDirPath) }
 
     var snapshot by remember(instance.directory) { mutableStateOf<SavesSnapshot?>(null) }
     var backups by remember(instance.directory) { mutableStateOf<List<WorldBackup>>(emptyList()) }

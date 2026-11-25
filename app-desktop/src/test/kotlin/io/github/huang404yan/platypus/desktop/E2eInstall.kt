@@ -1,25 +1,32 @@
 package io.github.huang404yan.platypus.desktop
 
 import io.github.huang404yan.platypus.core.auth.OfflineProfile
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.install.InstallStep
+import io.github.huang404yan.platypus.core.install.InstallStepException
+import io.github.huang404yan.platypus.core.install.OneClickInstaller
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.launch.GameHandle
 import io.github.huang404yan.platypus.core.launch.LaunchDiagnosis
 import io.github.huang404yan.platypus.core.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.launch.LaunchRequest
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.desktop.runtime.DesktopGameRuntime
 import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
-import io.github.huang404yan.platypus.core.install.InstallStep
-import io.github.huang404yan.platypus.core.install.InstallStepException
-import io.github.huang404yan.platypus.core.install.OneClickInstaller
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.system.exitProcess
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.system.exitProcess
 
 /**
  * 开发期无头验收驱动：在一个真实目录上走一遍「下载 → 补 Java → 登记实例 → 启动进主菜单」。
@@ -47,14 +54,14 @@ fun main(args: Array<String>) {
         report.appendText(text + System.lineSeparator())
     }
 
-    say("gameDir=" + gameDir.absolutePath)
+    say("gameDir=" + gameDir.path)
     say("version=" + versionId + " user=" + username)
     say("emptyDir=" + (gameDir.listFiles()?.isEmpty() ?: true))
 
     // scanGlobalLaunchers=false：本机 %APPDATA%/.minecraft/runtime 下已经有 java-runtime-beta(17)，
     // 开着它探测会直接命中，自动下载那条路就永远不会被执行，测出来的"通过"是假的。
-    val javaService = DesktopJavaRuntimeService(gameRoot = gameDir, scanGlobalLaunchers = false)
-    val repository = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(gameDir))
+    val javaService = DesktopJavaRuntimeService(gameRoot = gameDir.toFsPath(), scanGlobalLaunchers = false)
+    val repository = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(gameDir.toFsPath()))
     val startedAt = System.currentTimeMillis()
     var lastStep: InstallStep? = null
 
@@ -144,11 +151,14 @@ fun main(args: Array<String>) {
     say("RESULT menuReached=" + (menuAt != 0L) + " launchMs=" + launchMs + " exitCode=" + exitCode)
     say("TOTAL ms=" + (System.currentTimeMillis() - startedAt))
     say("report=" + report.absolutePath)
-    say("gameLog=" + gameLog.absolutePath)
+    say("gameLog=" + gameLog.path)
 
     if (menuAt == 0L) {
         say("--- game log tail (40) ---")
-        gameLog.takeIf { it.isFile }?.readLines()?.takeLast(40)?.forEach { say("  | " + it) }
+        gameLog.takeIf { LocalFiles.isFile(it.toFsPath()) }
+            ?.let { (LocalFiles.readText(it.toFsPath()) as? Outcome.Ok)?.value }
+            ?.lines()
+            ?.takeLast(40)?.forEach { say("  | " + it) }
         exitProcess(4)
     }
     exitProcess(0)

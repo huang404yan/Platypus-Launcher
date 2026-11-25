@@ -1,9 +1,12 @@
 package io.github.huang404yan.platypus.core.launch
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.version.VersionDownloads
 import io.github.huang404yan.platypus.core.version.VersionJson
 import io.github.huang404yan.platypus.core.version.parseVersionJson
-import java.io.File
 
 /**
  * 一个可以拿来启动的版本：json 已经沿 inheritsFrom 链合并过，客户端 jar 也定位好了。
@@ -14,7 +17,7 @@ data class ResolvedVersion(
     val id: String,
     val version: VersionJson,
     /** 客户端 jar；找不到时是 null，启动前应当报错而不是硬起一个空 classpath。 */
-    val clientJar: File?,
+    val clientJar: FsPath?,
     /** 合并链上出现过的问题（缺父版本 json、缺 client jar 之类），给界面提示用。 */
     val warnings: List<String> = emptyList(),
 )
@@ -29,18 +32,18 @@ data class ResolvedVersion(
 object VersionResolver {
 
     /** 版本目录：gameRoot/versions/<id>。 */
-    fun versionDir(gameRoot: File, versionId: String): File = File(File(gameRoot, "versions"), versionId)
+    fun versionDir(gameRoot: FsPath, versionId: String): FsPath = gameRoot.child("versions").child(versionId)
 
-    fun jsonFile(gameRoot: File, versionId: String): File = File(versionDir(gameRoot, versionId), versionId + ".json")
+    fun jsonFile(gameRoot: FsPath, versionId: String): FsPath = versionDir(gameRoot, versionId).child(versionId + ".json")
 
-    fun jarFile(gameRoot: File, versionId: String): File = File(versionDir(gameRoot, versionId), versionId + ".jar")
+    fun jarFile(gameRoot: FsPath, versionId: String): FsPath = versionDir(gameRoot, versionId).child(versionId + ".jar")
 
     /**
      * 读一个版本（沿 inheritsFrom 往上最多 [maxDepth] 层）。
      *
      * 返回 null 只表示「本版本的 json 不存在或解析失败」；父版本缺失会记进 warnings 但不算失败。
      */
-    fun load(gameRoot: File, versionId: String, maxDepth: Int = 4): ResolvedVersion? {
+    fun load(gameRoot: FsPath, versionId: String, maxDepth: Int = 4): ResolvedVersion? {
         val own = read(gameRoot, versionId) ?: return null
         val warnings = mutableListOf<String>()
         var merged = own
@@ -70,19 +73,19 @@ object VersionResolver {
     fun resolve(child: VersionJson, ancestors: List<VersionJson>): VersionJson =
         ancestors.fold(child) { acc, parent -> merge(acc, parent) }
 
-    private fun read(gameRoot: File, versionId: String): VersionJson? {
+    private fun read(gameRoot: FsPath, versionId: String): VersionJson? {
         val file = jsonFile(gameRoot, versionId)
-        if (!file.isFile) return null
-        return runCatching { parseVersionJson(file.readText()) }.getOrNull()
+        val text = (LocalFiles.readText(file) as? Outcome.Ok)?.value ?: return null
+        return runCatching { parseVersionJson(text) }.getOrNull()
     }
 
     /** 客户端 jar：先找自己的，再沿继承链找父版本的（Forge 的 client jar 常常直接复用原版）。 */
-    private fun locateClientJar(gameRoot: File, versionId: String, warnings: MutableList<String>): File? {
+    private fun locateClientJar(gameRoot: FsPath, versionId: String, warnings: MutableList<String>): FsPath? {
         val own = jarFile(gameRoot, versionId)
-        if (own.isFile) return own
+        if (LocalFiles.isFile(own)) return own
         val parent = read(gameRoot, versionId)?.inheritsFrom?.takeIf { it.isNotBlank() } ?: return null
         val inherited = jarFile(gameRoot, parent)
-        if (inherited.isFile) {
+        if (LocalFiles.isFile(inherited)) {
             warnings += "本版本没有 client jar，使用父版本 $parent 的 jar"
             return inherited
         }

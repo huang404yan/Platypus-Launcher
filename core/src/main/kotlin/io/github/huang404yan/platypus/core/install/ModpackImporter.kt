@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.HttpDownloader
 import io.github.huang404yan.platypus.core.instance.Instance
@@ -16,14 +18,16 @@ import io.github.huang404yan.platypus.core.modpack.ModpackManifest
 import io.github.huang404yan.platypus.core.modpack.ModpackMeta
 import io.github.huang404yan.platypus.core.modpack.ModpackOverrides
 import io.github.huang404yan.platypus.core.modpack.ModpackParse
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.util.zip.ZipFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.util.zip.ZipFile
 
 /**
  * 整合包导入在界面上要走的步骤。
@@ -96,7 +100,7 @@ data class ModpackImportOutcome(
     /** 最终登记下来的实例（可能已经带上额外 JVM 参数）。 */
     val instance: Instance,
     /** 实例目录（`<gameRoot>/versions/<id>`），overrides 就解在这里。 */
-    val instanceDir: File,
+    val instanceDir: FsPath,
     val downloadedFiles: Int,
     val downloadedBytes: Long,
     val overrideFiles: Int,
@@ -231,15 +235,15 @@ object ModpackImporter {
             )
         }
 
-        val instanceDir = File(install.instance.directory)
-        if (!instanceDir.isDirectory && !instanceDir.mkdirs()) {
+        val instanceDir = LocalFiles.parsePath(install.instance.directory)
+        if (!LocalFiles.isDirectory(instanceDir) && LocalFiles.makeDirs(instanceDir) !is Outcome.Ok) {
             throw ModpackImportException(
                 ModpackStep.INSTALLING_GAME,
-                "无法创建实例目录：" + instanceDir.absolutePath,
+                "无法创建实例目录：" + instanceDir.text,
             )
         }
         // 顺手把实例该有的子目录建出来，用户打开目录就能看到 mods/、config/ 在哪。
-        InstanceLayouts.perInstanceDirs(instanceDir).forEach { runCatching { it.mkdirs() } }
+        InstanceLayouts.perInstanceDirs(instanceDir).forEach { LocalFiles.makeDirs(it) }
 
         // ③ 下包内文件（MCBBS 包没有这一段）
         var downloadedFiles = 0
@@ -250,7 +254,7 @@ object ModpackImporter {
             val items = manifest.files.map { f ->
                 DownloadItem(
                     url = f.url,
-                    target = File(instanceDir, f.path).absolutePath,
+                    target = instanceDir.child(f.path).text,
                     sha1 = f.sha1,
                     size = f.size,
                     mirrors = f.mirrors,
@@ -362,7 +366,7 @@ object ModpackImporter {
      * 界面不能停在「下载 77 / 77」上不动 —— 那看起来像卡住了。
      */
     private suspend fun verifyPackedFiles(
-        instanceDir: File,
+        instanceDir: FsPath,
         files: List<ModpackFile>,
         onProgress: (ModpackProgress) -> Unit,
     ): List<ModpackFileIssue> {
@@ -392,7 +396,7 @@ object ModpackImporter {
         archive: File,
         basePrefix: String,
         manifest: ModpackManifest,
-        instanceDir: File,
+        instanceDir: FsPath,
         allowOverwriteUserData: Boolean,
         onWarning: (String) -> Unit,
     ): Int {
@@ -410,21 +414,26 @@ object ModpackImporter {
                         basePrefix = basePrefix,
                         prefixes = listOf(layer),
                     ) ?: continue
-                    val target = File(instanceDir, relative)
+                    val target = instanceDir.child(relative)
                     if (!PathCompare.isInside(target, instanceDir)) {
                         skippedEscape++
                         continue
                     }
-                    if (ModpackOverrides.touchesUserData(relative) && target.exists() && !allowOverwriteUserData) {
+                    if (ModpackOverrides.touchesUserData(relative) &&
+                        LocalFiles.isFile(target) &&
+                        !allowOverwriteUserData
+                    ) {
                         skippedUserData++
                         continue
                     }
                     try {
-                        target.parentFile?.mkdirs()
+                        val out = LocalFiles.openOutput(target) ?: throw IOException("建不出这个文件：" + target.text)
                         zip.getInputStream(entry).use { input ->
-                            target.outputStream().use { output -> input.copyTo(output) }
+                            out.use { output -> input.copyTo(output) }
                         }
                         written++
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         onWarning("解压 " + relative + " 失败：" + describe(e))
                     }

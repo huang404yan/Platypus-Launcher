@@ -1,7 +1,11 @@
 package io.github.huang404yan.platypus.core.instance
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.launch.LaunchArguments
-import java.io.File
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 一次启动用到的目录集合。
@@ -20,12 +24,12 @@ import java.io.File
  * @param nativesDir 原生库解压目录（按实例分，见 [LaunchArguments.nativesDirFor]）
  */
 data class InstanceLayout(
-    val versionDir: File,
-    val gameDir: File,
-    val gameRoot: File,
-    val librariesDir: File,
-    val assetsDir: File,
-    val nativesDir: File,
+    val versionDir: FsPath,
+    val gameDir: FsPath,
+    val gameRoot: FsPath,
+    val librariesDir: FsPath,
+    val assetsDir: FsPath,
+    val nativesDir: FsPath,
 )
 
 /**
@@ -56,10 +60,10 @@ object InstanceLayouts {
         if (instance.isolatedFollowsDefault) defaultIsolated else instance.isolated
 
     fun of(instance: Instance): InstanceLayout =
-        of(File(instance.directory.trim().trim('"')), isolated = effectiveIsolated(instance))
+        of(LocalFiles.parsePath(instance.directory), isolated = effectiveIsolated(instance))
 
-    fun of(versionDir: File, isolated: Boolean = true): InstanceLayout {
-        val dir = versionDir.absoluteFile
+    fun of(versionDir: FsPath, isolated: Boolean = true): InstanceLayout {
+        val dir = LocalFiles.parsePath(versionDir.text)
         val root = gameRootOf(dir)
         return InstanceLayout(
             versionDir = dir,
@@ -68,8 +72,8 @@ object InstanceLayouts {
             // （版本目录里干干净净，游戏的 --gameDir 又指进了版本目录）——所以留一个关掉的口子。
             gameDir = if (isolated) dir else root,
             gameRoot = root,
-            librariesDir = File(root, "libraries"),
-            assetsDir = File(root, "assets"),
+            librariesDir = root.child("libraries"),
+            assetsDir = root.child("assets"),
             nativesDir = LaunchArguments.nativesDirFor(dir, dir.name),
         )
     }
@@ -81,10 +85,10 @@ object InstanceLayouts {
      * libraries/assets 指到实例目录下（会找不到、启动时报缺库），也不要凭空猜一层
      * 跑到别人的游戏目录去。
      */
-    fun gameRootOf(versionDir: File): File {
-        val versions = versionDir.parentFile ?: return versionDir
+    fun gameRootOf(versionDir: FsPath): FsPath {
+        val versions = versionDir.parent ?: return versionDir
         if (!versions.name.equals(VERSIONS_DIR_NAME, ignoreCase = true)) return versionDir
-        return versions.parentFile ?: versionDir
+        return versions.parent ?: versionDir
     }
 
     /**
@@ -94,13 +98,13 @@ object InstanceLayouts {
      * 真正的游戏根目录，关掉隔离才有意义。手填 `<gameRoot>/instances/xx` 这种目录
      * 关不关都是同一个地方，界面该把开关藏起来而不是给一个点了没反应的东西。
      */
-    fun supportsIsolation(versionDir: File): Boolean {
-        val parent = versionDir.absoluteFile.parentFile ?: return false
-        return parent.name.equals(VERSIONS_DIR_NAME, ignoreCase = true) && parent.parentFile != null
+    fun supportsIsolation(versionDir: FsPath): Boolean {
+        val parent = versionDir.parent ?: return false
+        return parent.name.equals(VERSIONS_DIR_NAME, ignoreCase = true) && parent.parent != null
     }
 
     /** 实例之间会互相干扰的那些目录（隔离后应该各自一份）。 */
-    fun perInstanceDirs(versionDir: File): List<File> = listOf(
+    fun perInstanceDirs(versionDir: FsPath): List<FsPath> = listOf(
         "mods", "saves", "config", "resourcepacks", "shaderpacks", "screenshots", "logs", "crash-reports",
-    ).map { File(versionDir, it) }
+    ).map { versionDir.child(it) }
 }

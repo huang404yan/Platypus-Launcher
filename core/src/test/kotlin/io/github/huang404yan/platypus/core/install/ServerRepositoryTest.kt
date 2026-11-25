@@ -8,10 +8,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.contract.fs.parent
 
 class ServerRepositoryTest {
 
-    private fun tempDir(): File = Files.createTempDirectory("platypus-server-repo").toFile()
+    private fun tempDir(): FsPath = Files.createTempDirectory("platypus-server-repo").toFile().toFsPath()
 
     private fun entry(
         id: String = "server-a",
@@ -38,7 +43,7 @@ class ServerRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
-            val dir = File(root, "mc-server").absolutePath
+            val dir = root.child("mc-server").text
             repo.save(entry(directory = dir, memoryMb = 4096))
 
             val all = repo.list()
@@ -53,7 +58,7 @@ class ServerRepositoryTest {
             // 没给创建时间也要补上一个，否则按时间排序会乱
             assertTrue(saved.createdAt > 0)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -62,7 +67,7 @@ class ServerRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
-            val dir = File(root, "mc-server").absolutePath
+            val dir = root.child("mc-server").text
             repo.save(entry(id = "server-a", directory = dir, memoryMb = 2048))
             // 重装同一个服务端会拿到新 id，但目录一样 —— 列表里只该有一条
             repo.save(entry(id = "server-b", directory = dir, memoryMb = 8192))
@@ -72,7 +77,7 @@ class ServerRepositoryTest {
             assertEquals(8192, all.first().memoryMb)
             assertEquals("server-b", all.first().id)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -87,7 +92,7 @@ class ServerRepositoryTest {
 
             assertEquals(1, repo.list().size)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -96,13 +101,13 @@ class ServerRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
-            repo.save(entry(id = "low", directory = File(root, "low").absolutePath, memoryMb = 64))
-            repo.save(entry(id = "high", directory = File(root, "high").absolutePath, memoryMb = 1_000_000))
+            repo.save(entry(id = "low", directory = root.child("low").text, memoryMb = 64))
+            repo.save(entry(id = "high", directory = root.child("high").text, memoryMb = 1_000_000))
 
             assertEquals(512, repo.list().first { it.id == "low" }.memoryMb)
             assertEquals(32768, repo.list().first { it.id == "high" }.memoryMb)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -111,8 +116,8 @@ class ServerRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
-            repo.save(entry(id = "a", directory = File(root, "a").absolutePath))
-            repo.save(entry(id = "b", directory = File(root, "b").absolutePath))
+            repo.save(entry(id = "a", directory = root.child("a").text))
+            repo.save(entry(id = "b", directory = root.child("b").text))
 
             repo.remove("a")
             assertEquals(listOf("b"), repo.list().map { it.id })
@@ -120,7 +125,7 @@ class ServerRepositoryTest {
             repo.remove("nope")
             assertEquals(listOf("b"), repo.list().map { it.id })
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -129,16 +134,16 @@ class ServerRepositoryTest {
         val root = tempDir()
         try {
             val file = JsonServerRepository.defaultIndexFile(root)
-            file.parentFile.mkdirs()
-            file.writeText("{ 这不是 json", Charsets.UTF_8)
+            LocalFiles.makeDirs(file.parent ?: root)
+            LocalFiles.writeText(file, "{ 这不是 json")
             val repo = JsonServerRepository(file)
 
             assertTrue(repo.list().isEmpty())
             // 坏文件不该把后续登记也堵死：存一条之后能正常读回
-            repo.save(entry(directory = File(root, "mc-server").absolutePath))
+            repo.save(entry(directory = root.child("mc-server").text))
             assertEquals(1, repo.list().size)
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
@@ -151,16 +156,16 @@ class ServerRepositoryTest {
             assertFailsWith<IllegalArgumentException> { repo.save(entry(directory = "  ")) }
             assertTrue(repo.list().isEmpty())
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 
     @Test
     fun 默认索引跟实例索引放在一起() {
-        val root = File("C:/mc")
+        val root = FsPath("C:/mc")
         assertEquals(
-            File(root, "platypus/servers.json").path,
-            JsonServerRepository.defaultIndexFile(root).path,
+            root.child("platypus/servers.json").text,
+            JsonServerRepository.defaultIndexFile(root).text,
         )
     }
 
@@ -212,12 +217,12 @@ class ServerRepositoryTest {
         try {
             val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
             // 故意先存晚的那个
-            repo.save(entry(id = "late", directory = File(root, "late").absolutePath, createdAt = 2_000L))
-            repo.save(entry(id = "early", directory = File(root, "early").absolutePath, createdAt = 1_000L))
+            repo.save(entry(id = "late", directory = root.child("late").text, createdAt = 2_000L))
+            repo.save(entry(id = "early", directory = root.child("early").text, createdAt = 1_000L))
 
             assertEquals(listOf("early", "late"), repo.list().map { it.id })
         } finally {
-            root.deleteRecursively()
+            LocalFiles.deleteTree(root)
         }
     }
 }

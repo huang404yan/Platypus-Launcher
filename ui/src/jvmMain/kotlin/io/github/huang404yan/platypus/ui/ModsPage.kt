@@ -49,7 +49,8 @@ import io.github.huang404yan.platypus.core.mods.ModProject
 import io.github.huang404yan.platypus.core.mods.ModScanner
 import io.github.huang404yan.platypus.core.mods.ModrinthDependencySource
 import io.github.huang404yan.platypus.core.mods.ModrinthSource
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.search.SearchTerm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -136,13 +137,13 @@ fun ModsPage(
             instances = emptyList()
             return emptyList()
         }
-        val root = File(rootText.trim())
+        val root = LocalFiles.parsePath(rootText)
         val scanned = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root) }.getOrNull() }
         val registered = withContext(Dispatchers.IO) {
             runCatching { backend?.instances?.list() }.getOrNull().orEmpty()
         }
         scanError = when {
-            scanned == null -> "读不了这个目录：" + root.absolutePath
+            scanned == null -> "读不了这个目录：" + root.text
             !scanned.isGameDirectory -> "这里不是游戏目录（缺少 versions/、libraries/ 或 assets/）"
             else -> ""
         }
@@ -245,7 +246,7 @@ fun ModsPage(
     suspend fun solveDependencies(
         rootTitle: String,
         missing: List<String>,
-        instanceDir: File,
+        instanceDir: FsPath,
         kind: LoaderKind,
         suggestedOptional: List<String> = emptyList(),
     ) {
@@ -254,7 +255,7 @@ fun ModsPage(
         try {
             val plan = withContext(Dispatchers.IO) {
                 val source = ModrinthDependencySource(gameVersion.trim().ifBlank { null }, kind)
-                val modsDir = ModScanner.modsDir(instanceDir.toFsPath())
+                val modsDir = ModScanner.modsDir(instanceDir)
                 if (missing.isEmpty()) {
                     // 没有必需前置，只有作者标的可选依赖：以前这里直接 return，结果是
                     // 「装完 Sodium 这种没前置的模组，可选提示全丢了」。可选依赖不进安装计划，
@@ -320,7 +321,7 @@ fun ModsPage(
         try {
             val done = withContext(Dispatchers.IO) {
                 flow.installBest(
-                    instanceDir = GameDir(instanceDir.path),
+                    instanceDir = GameDir(instanceDir.text),
                     slug = project.slug,
                     gameVersion = gameVersion.trim().ifBlank { null },
                     loader = kind,
@@ -383,7 +384,7 @@ fun ModsPage(
         try {
             outcome = withContext(Dispatchers.IO) {
                 ModDependencyResolver.install(
-                    gameDir = dir.toFsPath(),
+                    gameDir = dir,
                     plan = plan,
                     onStep = { depStep = it },
                     onProgress = { progress = it },

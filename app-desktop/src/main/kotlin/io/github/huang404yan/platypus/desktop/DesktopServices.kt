@@ -13,13 +13,14 @@ import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.launch.GameRuntime
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.settings.SettingsRepository
 import io.github.huang404yan.platypus.desktop.runtime.DesktopGameRuntime
 import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
 import io.github.huang404yan.platypus.ui.LauncherBackend
-import java.io.File
 
 /**
  * 桌面侧的服务装配（组合根）。
@@ -51,7 +52,7 @@ class DesktopServices private constructor(
      * 它非空就说明这一份启动器不往系统用户目录写东西：设置、账号、实例、服务端索引
      * 全在这下面，与游戏目录彼此独立。界面拿它显示状态。
      */
-    override val portableDataDir: File?,
+    override val portableDataDir: FsPath?,
 ) : LauncherBackend {
 
     /**
@@ -60,20 +61,20 @@ class DesktopServices private constructor(
      * 界面拿它判断「这份托管运行时归不归我删」——运行时就在 `<launcherDir>/java/<组件>` 下。
      * 拿不到时为空，界面就不会画删除按钮（宁可少一个按钮，不能删错目录）。
      */
-    override val launcherDir: File? = (javaRuntimes as? DesktopJavaRuntimeService)?.launcherDir
+    override val launcherDir: File? = (javaRuntimes as? DesktopJavaRuntimeService)?.launcherDir?.let { File(it.text) }
 
     companion object {
         /**
          * @param gameRoot 当前游戏目录，可为 null。探测 Java 时会连带扫它的 runtime/ 子目录
          *   （PCL、HMCL、官方启动器把托管运行时都放在这里）；实例登记也存在它的 platypus/ 下。
          */
-        fun create(gameRoot: File?): DesktopServices = create(gameRoot, null)
+        fun create(gameRoot: FsPath?): DesktopServices = create(gameRoot, null)
 
         /**
          * @param instanceIndex 实例索引文件；null 时按 gameRoot 推导，gameRoot 也为 null 时
          *   退到用户目录下的 .platypus/instances.json（先能存下来，之后用户指了目录再迁移）。
          */
-        fun create(gameRoot: File?, instanceIndex: File?): DesktopServices =
+        fun create(gameRoot: FsPath?, instanceIndex: FsPath?): DesktopServices =
             create(gameRoot, instanceIndex, launcherDir = null)
 
         /**
@@ -81,7 +82,7 @@ class DesktopServices private constructor(
          *   托管运行时（自动补的 Java）落在这里的 java/ 下，而不是游戏目录 —— 见
          *   [DesktopJavaRuntimeService]。null 时退回游戏目录，方便无头冒烟与单测。
          */
-        fun create(gameRoot: File?, instanceIndex: File?, launcherDir: File?): DesktopServices =
+        fun create(gameRoot: FsPath?, instanceIndex: FsPath?, launcherDir: FsPath?): DesktopServices =
             create(gameRoot, instanceIndex, launcherDir, homeDir = null)
 
         /**
@@ -93,10 +94,10 @@ class DesktopServices private constructor(
          * 账号与设置不该跟着一起消失。
          */
         fun create(
-            gameRoot: File?,
-            instanceIndex: File?,
-            launcherDir: File?,
-            homeDir: File?,
+            gameRoot: FsPath?,
+            instanceIndex: FsPath?,
+            launcherDir: FsPath?,
+            homeDir: FsPath?,
         ): DesktopServices {
             // 账号仓库要被登录流程和界面共用一份：两边各 new 一个会让「刚登录的账号
             // 没出现在列表里」这类问题变成偶发。
@@ -105,17 +106,17 @@ class DesktopServices private constructor(
                 gameRoot = gameRoot,
                 instanceIndex = instanceIndex,
                 accountRepository = accountRepository,
-                launcherDir = launcherDir?.takeIf { it.isDirectory },
+                launcherDir = launcherDir?.takeIf { LocalFiles.isDirectory(it) },
                 homeDir = homeDir,
             )
         }
 
         private fun assemble(
-            gameRoot: File?,
-            instanceIndex: File?,
+            gameRoot: FsPath?,
+            instanceIndex: FsPath?,
             accountRepository: AccountRepository,
-            launcherDir: File?,
-            homeDir: File?,
+            launcherDir: FsPath?,
+            homeDir: FsPath?,
         ): DesktopServices {
             // 设置仓库与登录共用同一份：Client ID 存在设置里，登录时现读，
             // 两个实例指向同一个文件也问题不大，但共用一份能少一次「为什么刚填的没生效」。
@@ -147,14 +148,14 @@ class DesktopServices private constructor(
         }
 
         /** 账号索引与实例索引同层：有游戏目录时 <gameRoot>/platypus/accounts.json。 */
-        private fun defaultAccountIndex(gameRoot: File?, homeDir: File?): File =
+        private fun defaultAccountIndex(gameRoot: FsPath?, homeDir: FsPath?): FsPath =
             JsonAccountRepository.defaultIndexFile(dataRoot(gameRoot, homeDir))
 
         /** 服务端索引与实例索引同层：有游戏目录时 <gameRoot>/platypus/servers.json。 */
-        private fun defaultServerIndex(gameRoot: File?, homeDir: File?): File =
+        private fun defaultServerIndex(gameRoot: FsPath?, homeDir: FsPath?): FsPath =
             JsonServerRepository.defaultIndexFile(dataRoot(gameRoot, homeDir))
 
-        private fun defaultInstanceIndex(gameRoot: File?, homeDir: File?): File =
+        private fun defaultInstanceIndex(gameRoot: FsPath?, homeDir: FsPath?): FsPath =
             JsonInstanceRepository.defaultIndexFile(dataRoot(gameRoot, homeDir))
 
         /**
@@ -164,8 +165,8 @@ class DesktopServices private constructor(
          * 刻意不跟着「用户当前选中的目录」漂移：设置本身记的就是那个目录，
          * 若设置文件也跟着目录走，换目录就看不到上次的选择了。
          */
-        private fun settingsFile(gameRoot: File?, homeDir: File?): FsPath =
-            JsonSettingsRepository.defaultFile(dataRoot(gameRoot, homeDir).toFsPath())
+        private fun settingsFile(gameRoot: FsPath?, homeDir: FsPath?): FsPath =
+            JsonSettingsRepository.defaultFile(dataRoot(gameRoot, homeDir))
 
         /**
          * 启动器自己的数据该落在哪个根上，优先级：便携目录 > 游戏目录 > 用户目录。
@@ -173,12 +174,12 @@ class DesktopServices private constructor(
          * 便携模式排第一的理由见 [create] 的 homeDir 说明：启动器数据要跟着启动器走，
          * 而不是跟着游戏目录走。三者都可能为 null 之外的场合才用到 [fallbackHome]。
          */
-        private fun dataRoot(gameRoot: File?, homeDir: File?): File =
+        private fun dataRoot(gameRoot: FsPath?, homeDir: FsPath?): FsPath =
             homeDir ?: gameRoot ?: fallbackHome()
 
-        private fun fallbackHome(): File {
+        private fun fallbackHome(): FsPath {
             val home = System.getProperty("user.home").orEmpty().ifBlank { "." }
-            return File(home, ".platypus")
+            return LocalFiles.parsePath(home).child(".platypus")
         }
     }
 }
