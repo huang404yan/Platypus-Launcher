@@ -1,11 +1,14 @@
 package io.github.huang404yan.platypus.core.packs
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import java.io.File
-import java.util.zip.ZipFile
 
 /**
  * 光影包、资源包还是数据包。
@@ -35,6 +38,9 @@ enum class PackKind(val dirName: String, val label: String, val projectType: Str
  *
  * 元数据读不到不算错误 —— 用户从群里拿到的 zip 常常没有 pack.mcmeta，游戏也可能照样认，
  * 所以只把原因写进 [problem]，条目照样列出来，让人自己决定删不删。
+ *
+ * [path] 是**字符串**而不是 [FsPath]：界面拿它当列表 key、当图片缓存的依赖项，
+ * 换个类型只多一圈 `.text`，换不来任何安全。
  */
 data class PackEntry(
     val fileName: String,
@@ -58,7 +64,7 @@ data class PackEntry(
 }
 
 data class PackScanResult(
-    val dir: File,
+    val dir: FsPath,
     val kind: PackKind,
     val exists: Boolean,
     /** 已启用的（.zip 或目录）。 */
@@ -88,27 +94,29 @@ object PackScanner {
     private val DISABLED_SUFFIXES = listOf(".zip.disabled", ".zip.bak", ".disabled")
 
     /** 包目录的位置：`<实例目录>/<shaderpacks|resourcepacks>`。 */
-    fun dirOf(kind: PackKind, instanceDir: File): File = File(instanceDir, kind.dirName)
+    fun dirOf(kind: PackKind, instanceDir: FsPath): FsPath = instanceDir.child(kind.dirName)
 
     fun isDisabledName(fileName: String): Boolean =
         DISABLED_SUFFIXES.any { fileName.endsWith(it, ignoreCase = true) }
 
-    fun scan(kind: PackKind, instanceDir: File): PackScanResult {
+    fun scan(kind: PackKind, instanceDir: FsPath): PackScanResult {
         val dir = dirOf(kind, instanceDir)
-        if (!dir.isDirectory) {
+        if (!LocalFiles.isDirectory(dir)) {
             return PackScanResult(dir = dir, kind = kind, exists = false)
         }
         val warnings = mutableListOf<String>()
         val enabled = mutableListOf<PackEntry>()
         val disabled = mutableListOf<PackEntry>()
 
-        val files = dir.listFiles()?.sortedBy { it.name.lowercase() }.orEmpty()
+        // 只扫一层：游戏也只认这几个目录里的直接子项，子目录里有什么与它无关
+        val files = LocalFiles.childrenOrEmpty(dir).sortedBy { it.name.lowercase() }
         for (file in files) {
             val name = file.name
             val isDisabled = isDisabledName(name)
+            val isFile = LocalFiles.isFile(file)
+            val isDir = LocalFiles.isDirectory(file)
             // 停用名的尾巴把 .zip 顶掉了，光看 endsWith(".zip") 会把它们当成噪声跳过
-            val isZip = file.isFile && (name.endsWith(".zip", ignoreCase = true) || isDisabled)
-            val isDir = file.isDirectory
+            val isZip = isFile && (name.endsWith(".zip", ignoreCase = true) || isDisabled)
             if (!isZip && !isDir) {
                 // 说明.txt / .DS_Store 这类不列，免得清单被噪声淹没
                 if (!name.startsWith(".") && !name.endsWith(".txt", ignoreCase = true)) {
@@ -123,16 +131,17 @@ object PackScanner {
     }
 
     /** 读一个包的信息。任何异常都折成 [PackEntry.problem]，绝不抛。 */
-    fun describe(kind: PackKind, file: File, enabled: Boolean = true): PackEntry {
+    fun describe(kind: PackKind, file: FsPath, enabled: Boolean = true): PackEntry {
+        val isDirectory = LocalFiles.isDirectory(file)
         val base = PackEntry(
             fileName = file.name,
-            path = file.absolutePath,
-            sizeBytes = if (file.isDirectory) directorySize(file) else runCatching { file.length() }.getOrDefault(0L),
-            isDirectory = file.isDirectory,
+            path = file.text,
+            sizeBytes = if (isDirectory) LocalFiles.measure(file).bytes else LocalFiles.lengthOrZero(file),
+            isDirectory = isDirectory,
             enabled = enabled,
         )
-        val meta = runCatching { readMeta(kind, file) }.getOrNull()
-            ?: return base.copy(problem = problemFor(kind, file))
+        val meta = runCatching { readMeta(kind, file, isDirectory) }.getOrNull()
+            ?: return base.copy(problem = problemFor(kind))
         return base.copy(displayName = meta.displayName, packFormat = meta.packFormat)
     }
 
@@ -141,24 +150,21 @@ object PackScanner {
     /**
      * 资源包读 pack.mcmeta；光影看有没有 shaders/。
      *
-     * 两种包都可能是文件夹形态（用户自己解压的），所以这里对 [File] 分两条路走，
+     * 两种包都可能是文件夹形态（用户自己解压的），所以这里对 [FsPath] 分两条路走，
      * 但对外只暴露一个 [Meta]。
      */
-    private fun readMeta(kind: PackKind, file: File): Meta? = when (kind) {
-        PackKind.RESOURCE_PACK, PackKind.DATAPACK -> readPackMcmeta(file)
-        PackKind.SHADER -> if (hasShadersDir(file)) Meta(null, null) else null
+    private fun readMeta(kind: PackKind, file: FsPath, isDirectory: Boolean): Meta? = when (kind) {
+        PackKind.RESOURCE_PACK, PackKind.DATAPACK -> readPackMcmeta(file, isDirectory)
+        PackKind.SHADER -> if (hasShadersDir(file, isDirectory)) Meta(null, null) else null
     }
 
-    private fun readPackMcmeta(file: File): Meta? {
-        val text = if (file.isDirectory) {
-            val meta = File(file, "pack.mcmeta")
-            if (!meta.isFile) null else meta.readText(Charsets.UTF_8)
+    private fun readPackMcmeta(file: FsPath, isDirectory: Boolean): Meta? {
+        val text = if (isDirectory) {
+            val meta = file.child("pack.mcmeta")
+            if (!LocalFiles.isFile(meta)) null else (LocalFiles.readText(meta) as? Outcome.Ok)?.value
         } else {
-            ZipFile(file).use { zip ->
-                zip.getEntry("pack.mcmeta")?.let { entry ->
-                    zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
-                }
-            }
+            val reader = LocalFiles.openZipReader(file) ?: return null
+            reader.use { it.readText("pack.mcmeta") }
         } ?: return null
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         val pack = root["pack"] as? JsonObject
@@ -169,16 +175,17 @@ object PackScanner {
         return Meta(description, format)
     }
 
-    private fun hasShadersDir(file: File): Boolean {
-        if (file.isDirectory) return File(file, "shaders").isDirectory
-        return ZipFile(file).use { zip ->
-            // 只认根目录的 shaders/：Iris 就是这么找的，套了一层文件夹的包游戏也不认
-            zip.getEntry("shaders/") != null ||
-                zip.entries().asSequence().any { it.name.startsWith("shaders/") }
+    private fun hasShadersDir(file: FsPath, isDirectory: Boolean): Boolean {
+        if (isDirectory) return LocalFiles.isDirectory(file.child("shaders"))
+        val reader = LocalFiles.openZipReader(file) ?: return false
+        return reader.use { zip ->
+            // 只认根目录的 shaders/：Iris 就是这么找的，套了一层文件夹的包游戏也不认。
+            // 空目录在 zip 里只留一条 `shaders/`，所以目录条目也要认。
+            zip.contains("shaders/") || zip.entries().any { it.name.startsWith("shaders/") }
         }
     }
 
-    private fun problemFor(kind: PackKind, file: File): String = when (kind) {
+    private fun problemFor(kind: PackKind): String = when (kind) {
         PackKind.SHADER -> "zip 里没有 shaders/ 目录（游戏的「光影」页面多半不认它）"
         PackKind.RESOURCE_PACK -> "zip 里没有 pack.mcmeta（游戏不认这个资源包）"
         PackKind.DATAPACK -> "zip 里没有 pack.mcmeta（游戏不认这个数据包）"
@@ -201,7 +208,4 @@ object PackScanner {
 
     private fun intOf(root: JsonObject, key: String): Int? =
         (root[key] as? JsonPrimitive)?.content?.trim()?.toIntOrNull()
-
-    private fun directorySize(dir: File): Long =
-        dir.walkTopDown().filter { it.isFile }.sumOf { runCatching { it.length() }.getOrDefault(0L) }
 }

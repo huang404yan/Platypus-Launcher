@@ -45,7 +45,10 @@ import io.github.huang404yan.platypus.core.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.mods.ModScanner
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.mods.ModUpdateResult
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.mods.ModUpdateStatus
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -151,7 +154,7 @@ internal fun InstalledModsSection(
         opError = ""
         try {
             val renamed = withContext(Dispatchers.IO) {
-                ModFileOps.setEnabled(ModScanner.modsDir(baseDir), entry.fileName, enabled)
+                ModFileOps.setEnabled(ModScanner.modsDir(baseDir.toFsPath()), entry.fileName, enabled)
             }
             opNotice = (if (enabled) "已启用 " else "已停用 ") + renamed.name
             // 停用/启用会换文件名，旧的选择与更新记录都对不上了，重新扫一遍最省事
@@ -168,7 +171,7 @@ internal fun InstalledModsSection(
         opError = ""
         try {
             val removed = withContext(Dispatchers.IO) {
-                ModFileOps.delete(ModScanner.modsDir(baseDir), entry.fileName)
+                ModFileOps.delete(ModScanner.modsDir(baseDir.toFsPath()), entry.fileName)
             }
             opNotice = if (removed) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
             updates = updates.filterNot { it.fileName == entry.fileName }
@@ -192,7 +195,7 @@ internal fun InstalledModsSection(
         try {
             val found = withContext(Dispatchers.IO) {
                 ModUpdateChecker.check(
-                    modsDir = ModScanner.modsDir(baseDir),
+                    modsDir = ModScanner.modsDir(baseDir.toFsPath()),
                     gameVersion = gameVersion.trim().ifBlank { null },
                     loader = loader,
                 ) { updateProgress = it }
@@ -227,7 +230,7 @@ internal fun InstalledModsSection(
         conflictProgress = ""
         try {
             val report = withContext(Dispatchers.IO) {
-                ModConflictChecker.check(ModScanner.modsDir(baseDir)) { conflictProgress = it }
+                ModConflictChecker.check(ModScanner.modsDir(baseDir.toFsPath())) { conflictProgress = it }
             }
             conflictReport = report
             conflictProgress = when {
@@ -259,7 +262,7 @@ internal fun InstalledModsSection(
             val installed = withContext(Dispatchers.IO) {
                 installOne(flow, baseDir, latest)
             }
-            val modsDir = ModScanner.modsDir(baseDir)
+            val modsDir = ModScanner.modsDir(baseDir.toFsPath())
             val disableNote = withContext(Dispatchers.IO) {
                 runCatching {
                     // 新文件名与旧文件同名时它会拒绝（那是同一个包），此时不需要停用
@@ -269,7 +272,7 @@ internal fun InstalledModsSection(
                         ModFileOps.setEnabled(modsDir, result.fileName, false)
                     }
                 }.fold(
-                    onSuccess = { renamed: File? ->
+                    onSuccess = { renamed: FsPath? ->
                         if (renamed == null) "" else "旧版已停用（改名成 " + renamed.name + "），想回退就删掉新版再启用它。"
                     },
                     onFailure = { "旧版没停用：" + (it.message ?: "") },
@@ -310,7 +313,7 @@ internal fun InstalledModsSection(
         val failed = mutableListOf<String>()
         var done = 0
         try {
-            val modsDir = ModScanner.modsDir(baseDir)
+            val modsDir = ModScanner.modsDir(baseDir.toFsPath())
             for (result in targets) {
                 val latest = result.latest ?: continue
                 val slug = result.project?.slug ?: result.lookup?.projectId ?: continue
@@ -416,7 +419,7 @@ internal fun InstalledModsSection(
         }
         snapshot?.let {
             Text(
-                it.modsDir.absolutePath,
+                it.modsDir.text,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -520,7 +523,7 @@ private fun LegacyModsRow(snapshot: InstanceModsSnapshot, onAdopt: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "在 " + snapshot.legacyModsDir.absolutePath + "。这个实例现在看不到它们。",
+                "在 " + snapshot.legacyModsDir.text + "。这个实例现在看不到它们。",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

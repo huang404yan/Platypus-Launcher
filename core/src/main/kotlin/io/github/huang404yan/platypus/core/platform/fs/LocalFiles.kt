@@ -546,11 +546,43 @@ class ZipWriter internal constructor(private val out: ZipOutputStream) : java.io
 /** 从一个 zip 里按名字取内容。只在 [LocalFiles.openZipReader] 里造得出来。 */
 class ZipReader internal constructor(private val archive: ZipFile) : java.io.Closeable {
 
+    /** 一个条目。给「有没有、多大、是不是目录」这类判断用。 */
+    data class Entry(val name: String, val isDirectory: Boolean, val size: Long)
+
     /** 所有**文件**条目（目录条目不要）。 */
     fun names(): List<String> = archive.entries().asSequence()
         .filter { !it.isDirectory }
         .map { it.name }
         .toList()
+
+    /**
+     * 所有条目，**含目录**，按 zip 里的顺序。
+     *
+     * 与 [names] 分开是因为两件事：列清单时目录条目是噪声，而「这个包有没有 shaders/ 目录」
+     * 只能靠目录条目或前缀判断（zip 允许空目录只留一条 `shaders/`）。
+     */
+    fun entries(): List<Entry> = archive.entries().asSequence()
+        .map { Entry(it.name, it.isDirectory, it.size) }
+        .toList()
+
+    /** 有没有这个条目。目录要带尾斜杠（zip 的约定）。 */
+    fun contains(name: String): Boolean = archive.getEntry(name) != null
+
+    /** 按名字读成文本（UTF-8）；条目不在返 null。**读不动会抛 [IOException]。** */
+    fun readText(name: String): String? {
+        val bytes = readBytes(name) ?: return null
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    /**
+     * 按名字读成字节；条目不在返 null。**读不动会抛 [IOException]。**
+     *
+     * 一次读进内存：调用方自己管大小上限（读图标的两个地方都按几百 KB 封顶）。要拷大文件请用 [extract]。
+     */
+    fun readBytes(name: String): ByteArray? {
+        val entry = archive.getEntry(name) ?: return null
+        return archive.getInputStream(entry).use { it.readBytes() }
+    }
 
     /** 条目不在时返 false；**读不动会抛 [IOException]**，让调用方整次还原作废。 */
     fun extract(name: String, target: FsPath): Boolean {

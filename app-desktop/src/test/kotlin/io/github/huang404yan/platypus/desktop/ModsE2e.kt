@@ -12,6 +12,7 @@ import io.github.huang404yan.platypus.core.mods.ModEntry
 import io.github.huang404yan.platypus.core.mods.ModScanner
 import io.github.huang404yan.platypus.core.mods.ModrinthDependencySource
 import io.github.huang404yan.platypus.core.mods.ModrinthMeta
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -118,7 +119,7 @@ fun main(args: Array<String>): Unit = runBlocking {
         if (result.optionalDependencies.isNotEmpty()) {
             say("  optional dependencies not installed: " + result.optionalDependencies.joinToString(", "))
             val source = ModrinthDependencySource(gameVersion, loader)
-            val modsDir = ModScanner.modsDir(gameDir)
+            val modsDir = ModScanner.modsDir(gameDir.toFsPath())
             val installed = ModDependencyResolver.installedProjectIds(modsDir)
             val suggested = withTimeoutOrNull(timeoutMs) {
                 ModDependencyResolver.suggestOptional(
@@ -138,7 +139,7 @@ fun main(args: Array<String>): Unit = runBlocking {
             }
         }
 
-        val scan = ModScanner.scan(gameDir)
+        val scan = ModScanner.scan(gameDir.toFsPath())
         say("SCAN exists=" + scan.exists + " enabled=" + scan.mods.size + " disabled=" + scan.disabled.size +
             " warnings=" + scan.warnings.size)
         (scan.mods + scan.disabled).forEach { entry: ModEntry ->

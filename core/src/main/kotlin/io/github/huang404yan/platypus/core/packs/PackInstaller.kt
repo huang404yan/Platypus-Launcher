@@ -10,9 +10,11 @@ import io.github.huang404yan.platypus.core.mods.ModVersionFile
 import io.github.huang404yan.platypus.core.mods.ModrinthMeta
 import io.github.huang404yan.platypus.core.mods.getOrNull
 import io.github.huang404yan.platypus.core.mods.reasonOrNull
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 
 /**
@@ -77,7 +79,7 @@ object PackInstaller {
 
     /** 一步到位：查版本 → 挑最合适的 → 下载进 shaderpacks/ 或 resourcepacks/。 */
     suspend fun install(
-        instanceDir: File,
+        instanceDir: FsPath,
         slug: String,
         gameVersion: String?,
         kind: PackKind,
@@ -93,25 +95,29 @@ object PackInstaller {
 
     /** 已选中某个具体版本文件时走这里。 */
     suspend fun installFile(
-        instanceDir: File,
+        instanceDir: FsPath,
         kind: PackKind,
         slug: String,
         file: ModVersionFile,
         onProgress: (PackInstallProgress) -> Unit = {},
     ): PackInstallResult {
         val dir = PackScanner.dirOf(kind, instanceDir)
-        if (!dir.isDirectory && !dir.mkdirs()) {
-            throw IOException("建不了 " + kind.dirName + " 目录：" + dir.absolutePath)
+        if (!LocalFiles.isDirectory(dir)) {
+            // 建不出来就让下面的下载去撞「目标目录不存在」，这里只把原因说清
+            LocalFiles.makeDirs(dir)
+            if (!LocalFiles.isDirectory(dir)) {
+                throw IOException("建不了 " + kind.dirName + " 目录：" + dir.text)
+            }
         }
         // 服务器给的名字最稳：同作者的多个包常靠文件名区分，改名会让光影自己的 include 找不到文件
         val fileName = file.fileName.substringAfterLast('/').substringAfterLast('\\')
         if (fileName.isBlank() || !fileName.endsWith(".zip", ignoreCase = true)) {
             throw IOException("Modrinth 给的文件名不可用：" + file.fileName)
         }
-        val target = File(dir, fileName)
+        val target = dir.child(fileName)
 
         onProgress(PackInstallProgress("下载", "下载 " + fileName, file.size))
-        val item = DownloadItem(url = file.url, target = target.absolutePath, sha1 = file.sha1, size = file.size)
+        val item = DownloadItem(url = file.url, target = target.text, sha1 = file.sha1, size = file.size)
         val report: DownloadReport = HttpDownloader().download(listOf(item)) { p ->
             onProgress(
                 PackInstallProgress(
@@ -133,7 +139,7 @@ object PackInstaller {
             file = target,
             entry = entry,
             version = file.versionNumber,
-            downloadedBytes = if (target.length() > 0) target.length() else 0L,
+            downloadedBytes = LocalFiles.lengthOrZero(target),
         )
     }
 }
@@ -150,7 +156,7 @@ data class PackInstallProgress(
 
 data class PackInstallResult(
     val slug: String,
-    val file: File,
+    val file: FsPath,
     val entry: PackEntry,
     val version: String,
     val downloadedBytes: Long,

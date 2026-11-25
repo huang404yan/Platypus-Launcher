@@ -16,3 +16,11 @@ fun File.toFsPath(): FsPath = FsPath(absolutePath.replace('\\', '/'))
 
 /** [FsPath] → `File`。只在要交给 JDK 那套 API 的地方用。 */
 fun FsPath.toFile(): File = File(text)
+
+/**
+ * 一个裸字符串 → [FsPath]，只把分隔符统一成 `/`。
+ *
+ * 给「路径本来就是从字符串拼出来的」那些地方用（系统属性、配置里存的目录），
+ * 免得为了转个类型先造一个 `File` 又立刻拆掉。
+ */
+fun fsPathOf(text: String): FsPath = FsPath(text.replace('\\', '/'))

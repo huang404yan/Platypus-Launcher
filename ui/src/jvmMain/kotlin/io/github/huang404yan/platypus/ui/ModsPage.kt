@@ -49,6 +49,7 @@ import io.github.huang404yan.platypus.core.mods.ModProject
 import io.github.huang404yan.platypus.core.mods.ModScanner
 import io.github.huang404yan.platypus.core.mods.ModrinthDependencySource
 import io.github.huang404yan.platypus.core.mods.ModrinthSource
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.search.SearchTerm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -253,7 +254,7 @@ fun ModsPage(
         try {
             val plan = withContext(Dispatchers.IO) {
                 val source = ModrinthDependencySource(gameVersion.trim().ifBlank { null }, kind)
-                val modsDir = ModScanner.modsDir(instanceDir)
+                val modsDir = ModScanner.modsDir(instanceDir.toFsPath())
                 if (missing.isEmpty()) {
                     // 没有必需前置，只有作者标的可选依赖：以前这里直接 return，结果是
                     // 「装完 Sodium 这种没前置的模组，可选提示全丢了」。可选依赖不进安装计划，
@@ -382,7 +383,7 @@ fun ModsPage(
         try {
             outcome = withContext(Dispatchers.IO) {
                 ModDependencyResolver.install(
-                    gameDir = dir,
+                    gameDir = dir.toFsPath(),
                     plan = plan,
                     onStep = { depStep = it },
                     onProgress = { progress = it },

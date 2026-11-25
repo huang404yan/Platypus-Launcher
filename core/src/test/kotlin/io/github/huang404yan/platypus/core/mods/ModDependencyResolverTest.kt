@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.core.mods
 
 import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -312,7 +313,7 @@ class ModDependencyResolverTest {
             ),
         )
         val outcome = kotlinx.coroutines.runBlocking {
-            ModDependencyResolver.install(dir, plan) { mod ->
+            ModDependencyResolver.install(dir.toFsPath(), plan) { mod ->
                 if (mod.slug == "b") throw IOException("下载失败：404")
             }
         }
@@ -328,7 +329,7 @@ class ModDependencyResolverTest {
         val dir = tempDir("install-ok")
         val plan = DependencyPlan(mods = listOf(PlannedMod("P1", "a", "A", file("a"), 0)))
         val outcome = kotlinx.coroutines.runBlocking {
-            ModDependencyResolver.install(dir, plan) { }
+            ModDependencyResolver.install(dir.toFsPath(), plan) { }
         }
         assertEquals(1, outcome.installed.size)
         assertTrue(outcome.complete)
@@ -345,7 +346,7 @@ class ModDependencyResolverTest {
             ),
         )
         kotlinx.coroutines.runBlocking {
-            ModDependencyResolver.install(dir, plan, onStep = { steps += it }) { }
+            ModDependencyResolver.install(dir.toFsPath(), plan, onStep = { steps += it }) { }
         }
         assertEquals(2, steps.size)
         assertTrue(steps[0].contains("1/2"), steps[0])

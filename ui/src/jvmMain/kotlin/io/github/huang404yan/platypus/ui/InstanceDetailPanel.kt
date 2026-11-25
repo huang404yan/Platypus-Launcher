@@ -53,6 +53,7 @@ import io.github.huang404yan.platypus.core.instance.InstanceMigration
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.instance.formatBytes
 import io.github.huang404yan.platypus.core.packs.PackEntry
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.packs.PackFileOps
 import io.github.huang404yan.platypus.core.packs.PackKind
 import io.github.huang404yan.platypus.core.packs.PackScanResult
@@ -226,10 +227,10 @@ internal fun InstanceDetailPanel(
      */
     suspend fun rescanContent(baseDir: File) {
         packScan = withContext(Dispatchers.IO) {
-            runCatching { PackScanner.scan(PackKind.RESOURCE_PACK, baseDir) }.getOrNull()
+            runCatching { PackScanner.scan(PackKind.RESOURCE_PACK, baseDir.toFsPath()) }.getOrNull()
         }
         shaderScan = withContext(Dispatchers.IO) {
-            runCatching { PackScanner.scan(PackKind.SHADER, baseDir) }.getOrNull()
+            runCatching { PackScanner.scan(PackKind.SHADER, baseDir.toFsPath()) }.getOrNull()
         }
     }
 
@@ -308,7 +309,7 @@ internal fun InstanceDetailPanel(
         notice = ""
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching { PackFileOps.setEnabled(PackScanner.dirOf(kind, baseDir), entry.fileName, enabled) }
+                runCatching { PackFileOps.setEnabled(PackScanner.dirOf(kind, baseDir.toFsPath()), entry.fileName, enabled) }
                     .exceptionOrNull()
             }
             notice = if (error == null) {
@@ -333,8 +334,8 @@ internal fun InstanceDetailPanel(
             val error = withContext(Dispatchers.IO) {
                 runCatching {
                     when (kind) {
-                        KIND_SHADER -> PackFileOps.delete(PackScanner.dirOf(PackKind.SHADER, baseDir), fileName)
-                        else -> PackFileOps.delete(PackScanner.dirOf(PackKind.RESOURCE_PACK, baseDir), fileName)
+                        KIND_SHADER -> PackFileOps.delete(PackScanner.dirOf(PackKind.SHADER, baseDir.toFsPath()), fileName)
+                        else -> PackFileOps.delete(PackScanner.dirOf(PackKind.RESOURCE_PACK, baseDir.toFsPath()), fileName)
                     }
                 }.exceptionOrNull()
             }

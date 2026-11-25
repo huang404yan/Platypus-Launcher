@@ -1,7 +1,11 @@
 package io.github.huang404yan.platypus.core.mods
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * 改文件名与删文件这两件「用户以前得自己去资源管理器做的事」。
@@ -10,7 +14,8 @@ import java.io.IOException
  * 停用 = 把 `x.jar` 改成 `x.jar.disabled`；启用 = 改回来。这里不发明新机制，
  * 因为用户从别的启动器搬过来的 mods 目录里本来就全是这种命名。
  *
- * 为什么放在 core：安卓端也要用同一套规则，`File.renameTo` 两端都有。
+ * 为什么放在 core：安卓端也要用同一套规则，改名与删除这两个动作在 [LocalFiles] 里
+ * 两端是同一份实现。
  */
 object ModFileOps {
 
@@ -22,32 +27,41 @@ object ModFileOps {
         DISABLED_SUFFIXES.any { fileName.endsWith(it, ignoreCase = true) }
 
     /**
-     * 启用 / 停用。返回改好之后的新文件。
+     * 启用 / 停用。返回改好之后的新路径。
      *
      * 只改名字、不移动目录、不碰内容：改错了再点一次就改回来。目标名已存在时抛错，
      * 不覆盖 —— 覆盖会让一个模组无声消失。
+     *
+     * 判据是 [LocalFiles.isFile] 而不是 exists：一个叫 `x.jar` 的**目录**不该被当成模组。
      */
-    fun setEnabled(modsDir: File, fileName: String, enabled: Boolean): File {
-        val source = File(modsDir, fileName)
-        if (!source.isFile) throw IOException("文件不在了：" + source.absolutePath)
+    fun setEnabled(modsDir: FsPath, fileName: String, enabled: Boolean): FsPath {
+        val source = modsDir.child(fileName)
+        if (!LocalFiles.isFile(source)) throw IOException("文件不在了：" + source.text)
         val targetName = if (enabled) enabledName(fileName) else disabledName(fileName)
         if (targetName == fileName) return source
-        val target = File(modsDir, targetName)
-        if (target.exists()) {
+        val target = modsDir.child(targetName)
+        if (LocalFiles.exists(target)) {
             throw IOException("已经有同名文件 " + targetName + "，不覆盖。先把它处理掉再试。")
         }
-        if (!source.renameTo(target)) {
-            throw IOException("改名失败（文件可能被游戏占用）：" + fileName + " → " + targetName)
+        when (val moved = LocalFiles.move(source, target)) {
+            is Outcome.Ok -> return target
+            is Outcome.Failed -> throw IOException(
+                "改名失败（文件可能被游戏占用）：" + fileName + " → " + targetName,
+                moved.reason.cause,
+            )
+            Outcome.Cancelled -> throw CancellationException("改名时被取消：" + fileName)
         }
-        return target
     }
 
     /** 删一个模组。删不掉就抛错，让界面说实话，而不是「看着删了其实没删」。 */
-    fun delete(modsDir: File, fileName: String): Boolean {
-        val target = File(modsDir, fileName)
-        if (!target.exists()) return false
-        if (!target.delete()) throw IOException("删不掉（文件可能被游戏占用）：" + target.absolutePath)
-        return true
+    fun delete(modsDir: FsPath, fileName: String): Boolean {
+        val target = modsDir.child(fileName)
+        if (!LocalFiles.exists(target)) return false
+        return when (val done = LocalFiles.delete(target)) {
+            is Outcome.Ok -> true
+            is Outcome.Failed -> throw IOException("删不掉（文件可能被游戏占用）：" + target.text, done.reason.cause)
+            Outcome.Cancelled -> throw CancellationException("删模组时被取消：" + fileName)
+        }
     }
 
     /** `x.jar.disabled` → `x.jar`；认不出尾巴时原样返回。 */

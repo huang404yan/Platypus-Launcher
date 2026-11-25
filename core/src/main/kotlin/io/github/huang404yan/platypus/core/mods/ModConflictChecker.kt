@@ -1,8 +1,10 @@
 package io.github.huang404yan.platypus.core.mods
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 
 /**
@@ -137,12 +139,12 @@ object ModConflictChecker {
      * 网络整体失败才抛异常（否则会给出「没有冲突」这种假好消息）。
      */
     suspend fun check(
-        modsDir: File,
+        modsDir: FsPath,
         onProgress: (String) -> Unit = {},
     ): ModConflictReport = withContext(Dispatchers.IO) {
-        val jars = modsDir.listFiles { f -> f.isFile && f.name.endsWith(".jar", ignoreCase = true) }
-            ?.sortedBy { it.name.lowercase() }
-            .orEmpty()
+        val jars = LocalFiles.childrenOrEmpty(modsDir)
+            .filter { LocalFiles.isFile(it) && it.name.endsWith(".jar", ignoreCase = true) }
+            .sortedBy { it.name.lowercase() }
         if (jars.isEmpty()) return@withContext ModConflictReport()
 
         onProgress("读取 " + jars.size + " 个文件")

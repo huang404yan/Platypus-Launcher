@@ -1,10 +1,19 @@
 package io.github.huang404yan.platypus.core.mods
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
-import java.io.File
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * 一个实例的 mods/ 现状，以及「隔离之前」还留在游戏根目录下的那批模组。
@@ -20,10 +29,10 @@ import java.io.IOException
  * @param legacyScan 共享 mods/ 的扫描结果；与 [modsDir] 是同一个目录时为 null
  */
 data class InstanceModsSnapshot(
-    val instanceDir: File,
-    val modsDir: File,
+    val instanceDir: FsPath,
+    val modsDir: FsPath,
     val scan: ModScanResult,
-    val legacyModsDir: File,
+    val legacyModsDir: FsPath,
     val legacyScan: ModScanResult? = null,
 ) {
     /** 游戏根目录下还有隔离前留下的模组，值得提示一句。 */
@@ -39,7 +48,7 @@ data class InstanceModsSnapshot(
  * 走复制而不是移动：老目录里可能还有别的实例要的东西，搬走一个实例就等于替别人做了决定。
  */
 data class LegacyAdoptResult(
-    val targetDir: File,
+    val targetDir: FsPath,
     val copied: List<String> = emptyList(),
     val skipped: List<String> = emptyList(),
     val failed: Map<String, String> = emptyMap(),
@@ -53,6 +62,9 @@ data class LegacyAdoptResult(
  *
  * 为什么不把这些塞进 [ModScanner]：ModScanner 的职责只是「给我一个目录，我告诉你里面有什么」，
  * 它不该知道实例这个概念。谁来当那个目录，是这一层的事。
+ *
+ * 这一层为什么还有 `toFile()` / `toFsPath()` 的转换：[InstanceLayouts] 属 instance 包，
+ * 它的路径还是 `File`，等那一批换完这里的转换就跟着消失（docs/69 §七 P4 结束时归零）。
  */
 object InstanceMods {
 
@@ -63,10 +75,11 @@ object InstanceMods {
      * 是 `<gameRoot>/mods` —— 那时候游戏自己就读游戏根目录下的那份，界面再指着
      * 版本目录里的空 mods/，用户会看到「一个模组都没有」却装不进去也删不掉。
      */
-    fun modsDirOf(instance: Instance): File = ModScanner.modsDir(InstanceLayouts.of(instance).gameDir)
+    fun modsDirOf(instance: Instance): FsPath =
+        ModScanner.modsDir(InstanceLayouts.of(instance).gameDir.toFsPath())
 
-    fun modsDirOf(instanceDir: File, isolated: Boolean = true): File =
-        ModScanner.modsDir(InstanceLayouts.of(instanceDir, isolated).gameDir)
+    fun modsDirOf(instanceDir: FsPath, isolated: Boolean = true): FsPath =
+        ModScanner.modsDir(InstanceLayouts.of(instanceDir.toFile(), isolated).gameDir.toFsPath())
 
     /**
      * 隔离前所有实例共用的那个 mods/：游戏根目录下的 `mods`。
@@ -74,22 +87,26 @@ object InstanceMods {
      * 实例目录本身不是 `versions/<id>` 形状时，[InstanceLayouts.gameRootOf] 会退回实例目录自身，
      * 这时「共享目录」就是实例自己的目录，调用方要按 [InstanceModsSnapshot.legacyScan] 为 null 处理。
      */
-    fun legacyModsDir(instance: Instance): File {
-        val instanceDir = File(instance.directory.trim().trim('"'))
-        return ModScanner.modsDir(InstanceLayouts.gameRootOf(instanceDir))
+    fun legacyModsDir(instance: Instance): FsPath {
+        val instanceDir = instance.directory.trim().trim('"')
+        return ModScanner.modsDir(InstanceLayouts.gameRootOf(fsPathOf(instanceDir).toFile()).toFsPath())
     }
 
     /** 扫一个实例的 mods/，顺带看看共享 mods/ 里还剩什么。只读，不建目录。 */
     fun scan(instance: Instance): InstanceModsSnapshot {
-        val instanceDir = File(instance.directory.trim().trim('"')).absoluteFile
+        val instanceDir = fsPathOf(instance.directory.trim().trim('"'))
         // 非隔离实例的 mods/ 就在游戏根目录，扫的就是那一份
         val gameDir = InstanceLayouts.of(instance).gameDir
         val modsDir = modsDirOf(instance)
-        val scan = ModScanner.scan(gameDir)
+        val scan = ModScanner.scan(gameDir.toFsPath())
         val legacyDir = legacyModsDir(instance)
         // 非标准布局下 gameRoot 退回实例目录，此时 legacyDir 与 modsDir 是同一个目录，
         // 再扫一遍只会得到同一份清单，还容易让界面提示「有 N 个旧模组要搬」而搬到自己身上。
-        val legacy = if (sameDir(legacyDir, modsDir)) null else ModScanner.scan(legacyDir.parentFile ?: legacyDir)
+        val legacy = if (sameDir(legacyDir, modsDir)) {
+            null
+        } else {
+            ModScanner.scan(legacyDir.parent ?: legacyDir)
+        }
         return InstanceModsSnapshot(
             instanceDir = instanceDir,
             modsDir = modsDir,
@@ -109,30 +126,33 @@ object InstanceMods {
         val snapshot = scan(instance)
         val legacy = snapshot.legacyScan
             ?: throw IOException("这个实例的 mods/ 与共享 mods/ 是同一个目录，不需要搬。")
-        if (!legacy.exists) throw IOException("共享目录里没有 mods/：" + legacy.dir.absolutePath)
+        if (!legacy.exists) throw IOException("共享目录里没有 mods/：" + legacy.dir.text)
         val target = snapshot.modsDir
-        if (!target.isDirectory && !target.mkdirs()) {
-            throw IOException("建不了实例的 mods 目录：" + target.absolutePath)
+        if (!LocalFiles.isDirectory(target)) {
+            LocalFiles.makeDirs(target)
+            if (!LocalFiles.isDirectory(target)) {
+                throw IOException("建不了实例的 mods 目录：" + target.text)
+            }
         }
         val copied = mutableListOf<String>()
         val skipped = mutableListOf<String>()
         val failed = linkedMapOf<String, String>()
         for (entry in legacy.mods + legacy.disabled) {
-            val source = File(entry.path)
-            val dest = File(target, source.name)
-            if (dest.exists() && !overwrite) {
-                skipped += source.name
+            val source = fsPathOf(entry.path)
+            val name = source.name
+            val dest = target.child(name)
+            if (LocalFiles.exists(dest) && !overwrite) {
+                skipped += name
                 continue
             }
-            try {
-                source.copyTo(dest, overwrite = true)
-                copied += source.name
-            } catch (e: Exception) {
-                failed[source.name] = e.message ?: e::class.simpleName ?: "复制失败"
+            when (val done = LocalFiles.copy(source, dest)) {
+                is Outcome.Ok -> copied += name
+                is Outcome.Failed -> failed[name] = done.reason.message
+                Outcome.Cancelled -> throw CancellationException("搬模组时被取消：" + name)
             }
         }
         return LegacyAdoptResult(targetDir = target, copied = copied, skipped = skipped, failed = failed)
     }
 
-    private fun sameDir(a: File, b: File): Boolean = PathCompare.sameAs(a, b)
+    private fun sameDir(a: FsPath, b: FsPath): Boolean = PathCompare.sameAs(a.toFile(), b.toFile())
 }

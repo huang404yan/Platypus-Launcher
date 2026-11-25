@@ -41,10 +41,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.component.Component
 import io.github.huang404yan.platypus.core.component.ComponentIcons
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.component.ComponentKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * 一条已装组件的统一长相。
@@ -220,12 +223,12 @@ internal fun ComponentRow(
  */
 @Composable
 internal fun ComponentIcon(component: Component, size: Dp = 40.dp) {
-    val file by produceState<File?>(initialValue = null, component.path, component.sizeBytes) {
+    val file by produceState<FsPath?>(initialValue = null, component.path, component.sizeBytes) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 ComponentIcons.iconOf(
                     kind = component.kind,
-                    file = File(component.path),
+                    file = fsPathOf(component.path),
                     fileName = component.fileName,
                     cacheDir = componentIconCacheDir(),
                 )
@@ -236,12 +239,12 @@ internal fun ComponentIcon(component: Component, size: Dp = 40.dp) {
 }
 
 /** 图标缓存目录，与 ModIcon 共用一份（同一个临时目录下的 icons/）。 */
-private fun componentIconCacheDir(): File =
-    File(File(System.getProperty("java.io.tmpdir") ?: ".", "platypus-mod-icons"), "icons")
+private fun componentIconCacheDir(): FsPath =
+    fsPathOf(System.getProperty("java.io.tmpdir") ?: ".").child("platypus-mod-icons").child("icons")
 
 @Composable
-private fun ComponentIconBox(file: File?, title: String, size: Dp) {
-    val bitmap = rememberIconBitmap(file)
+private fun ComponentIconBox(file: FsPath?, title: String, size: Dp) {
+    val bitmap = rememberIconBitmap(file?.toFile())
     Box(
         modifier = Modifier.size(size).clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant),

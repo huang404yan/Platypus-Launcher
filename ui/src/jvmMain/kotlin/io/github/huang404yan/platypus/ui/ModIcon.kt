@@ -20,17 +20,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.mods.ModEntry
 import io.github.huang404yan.platypus.core.mods.ModIcons
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.mods.ModProject
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * 图标缓存目录。整个进程共用一份，和 core 里的 [ModIcons] 落盘位置一致。
  *
  * 用 lazy 而不是 remember：它跟界面生命周期无关，换页、重建包装都不该重新算路径。
  */
-private val iconCacheDir: File by lazy { ModIcons.defaultCacheDir() }
+private val iconCacheDir: FsPath by lazy { ModIcons.defaultCacheDir() }
 
 /**
  * 一个模组的方图标（照 Modrinth 网页那种方形缩略图）。
@@ -43,7 +45,7 @@ private val iconCacheDir: File by lazy { ModIcons.defaultCacheDir() }
  */
 @Composable
 internal fun ModIcon(project: ModProject, size: Dp = 40.dp) {
-    val file by produceState<File?>(initialValue = null, project.iconUrl) {
+    val file by produceState<FsPath?>(initialValue = null, project.iconUrl) {
         value = withContext(Dispatchers.IO) {
             if (project.iconUrl.isBlank()) null
             else runCatching { ModIcons.fetch(project.iconUrl, iconCacheDir) }.getOrNull()
@@ -55,18 +57,18 @@ internal fun ModIcon(project: ModProject, size: Dp = 40.dp) {
 /** 本地 jar 的图标。同一个 jar 只解一次，之后都命中磁盘缓存。 */
 @Composable
 internal fun ModIcon(entry: ModEntry, size: Dp = 40.dp) {
-    val file by produceState<File?>(initialValue = null, entry.path, entry.sizeBytes) {
+    val file by produceState<FsPath?>(initialValue = null, entry.path, entry.sizeBytes) {
         value = withContext(Dispatchers.IO) {
-            runCatching { ModIcons.fromJar(File(entry.path), entry.modId, iconCacheDir) }.getOrNull()
+            runCatching { ModIcons.fromJar(fsPathOf(entry.path), entry.modId, iconCacheDir) }.getOrNull()
         }
     }
     IconBox(file = file, title = entry.title, size = size)
 }
 
 @Composable
-private fun IconBox(file: File?, title: String, size: Dp) {
+private fun IconBox(file: FsPath?, title: String, size: Dp) {
     // 解码在 IO 线程（见 rememberIconBitmap）：先画首字母，图到了再换。
-    val bitmap = rememberIconBitmap(file)
+    val bitmap = rememberIconBitmap(file?.toFile())
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = Modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant),

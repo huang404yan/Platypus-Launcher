@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.install
 
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.modpack.ModpackFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -81,7 +82,7 @@ object ModpackVerifier {
             }
             // 大小未知时没有别的证据可用，只能读一遍算 sha1。
             if (file.size <= 0L && !file.sha1.isNullOrBlank()) {
-                val digest = runCatching { ModUpdateChecker.sha1Of(target) }.getOrNull()
+                val digest = runCatching { ModUpdateChecker.sha1Of(target.toFsPath()) }.getOrNull()
                 if (digest == null) {
                     issues += ModpackFileIssue(file.path, "读不了这个文件")
                 } else if (!digest.equals(file.sha1, ignoreCase = true)) {

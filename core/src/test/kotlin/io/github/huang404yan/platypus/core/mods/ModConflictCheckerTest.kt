@@ -1,6 +1,6 @@
 package io.github.huang404yan.platypus.core.mods
 
-import java.io.File
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -8,9 +8,9 @@ import kotlin.test.assertTrue
 
 class ModConflictCheckerTest {
 
-    /** cross() 不读盘，所以这里造个只有名字的 File 就够。 */
+    /** cross() 不读盘，所以这里造个只有名字的路径就够。 */
     private fun local(fileName: String, sha1: String = "s" + fileName.hashCode()) =
-        LocalModFile(fileName, File(fileName), sha1)
+        LocalModFile(fileName, fsPathOf(fileName), sha1)
 
     private fun lookup(
         sha1: String,

@@ -3,12 +3,14 @@ package io.github.huang404yan.platypus.core.mods
 import io.github.huang404yan.platypus.core.contract.GameDir
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.mod.ModSource
 import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 
 /**
@@ -424,7 +426,7 @@ object ModDependencyResolver {
      * 而不用为了一个失败分支去搭桩服务器。
      */
     suspend fun install(
-        gameDir: File,
+        gameDir: FsPath,
         plan: DependencyPlan,
         onStep: (String) -> Unit = {},
         onProgress: (ModInstallProgress) -> Unit = {},
@@ -450,11 +452,11 @@ object ModDependencyResolver {
 
     /** 默认的「装一个」：走契约安装器，失败原因翻回异常，好让外层逐个记账。 */
     private suspend fun installOneFile(
-        gameDir: File,
+        gameDir: FsPath,
         file: ModVersionFile,
         onProgress: (ModInstallProgress) -> Unit,
     ) {
-        when (val done = flow.installFile(GameDir(gameDir.path), file, onProgress)) {
+        when (val done = flow.installFile(GameDir(gameDir.text), file, onProgress)) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> throw IOException(done.reason.message)
             Outcome.Cancelled -> throw CancellationException("安装已取消")
@@ -473,10 +475,9 @@ object ModDependencyResolver {
      *
      * 网络失败返回空集合而不是抛：算不出「已装什么」只会导致多装一份，不该让整个安装失败。
      */
-    suspend fun installedProjectIds(modsDir: File): Set<String> = withContext(Dispatchers.IO) {
-        val jars = modsDir.listFiles { f -> f.isFile && f.name.endsWith(".jar", ignoreCase = true) }
-            ?.toList()
-            .orEmpty()
+    suspend fun installedProjectIds(modsDir: FsPath): Set<String> = withContext(Dispatchers.IO) {
+        val jars = LocalFiles.childrenOrEmpty(modsDir)
+            .filter { LocalFiles.isFile(it) && it.name.endsWith(".jar", ignoreCase = true) }
         if (jars.isEmpty()) return@withContext emptySet()
         val locals = runCatching { ModUpdateChecker.hashAll(jars) }.getOrNull().orEmpty()
         if (locals.isEmpty()) return@withContext emptySet()

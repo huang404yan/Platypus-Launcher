@@ -8,11 +8,13 @@ import io.github.huang404yan.platypus.core.contract.mod.ModInstallResult as Cont
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallStage
 import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
 import io.github.huang404yan.platypus.core.download.DownloadFailure
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.DownloadProgress
 import io.github.huang404yan.platypus.core.download.DownloadReport
 import io.github.huang404yan.platypus.core.download.Downloader
 import kotlinx.coroutines.CancellationException
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -95,8 +97,8 @@ class ModInstallEngineTest {
         size = size,
     )
 
-    private fun engine(downloader: Downloader, hash: (File) -> String = { "deadbeef" }) =
-        ModInstallEngine(downloader = downloader, hashOf = hash, dirOf = { dir -> File(dir.path) })
+    private fun engine(downloader: Downloader, hash: (FsPath) -> String = { "deadbeef" }) =
+        ModInstallEngine(downloader = downloader, hashOf = hash, dirOf = { dir -> fsPathOf(dir.path) })
 
     private fun ok(result: Outcome<ContractResult>): ContractResult {
         val value = (result as? Outcome.Ok<*>)?.value
@@ -116,7 +118,7 @@ class ModInstallEngineTest {
         assertEquals("sodium-1.0.jar", installed[0].fileName)
         val target = File(instanceDir, "mods/sodium-1.0.jar")
         assertTrue(target.isFile, "文件应该真落到 mods/ 下")
-        assertEquals(target.absolutePath, installed[0].path)
+        assertEquals(target.absolutePath.replace('\\', '/'), installed[0].path)
         assertEquals(1, downloader.requested.size)
     }
 

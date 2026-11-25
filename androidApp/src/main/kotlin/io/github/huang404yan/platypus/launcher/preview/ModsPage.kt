@@ -62,6 +62,9 @@ import io.github.huang404yan.platypus.core.mods.ModrinthSource
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.mods.ModUpdateResult
 import io.github.huang404yan.platypus.core.mods.ModUpdateStatus
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -292,7 +295,7 @@ internal fun ModsPage() {
         opError = ""
         try {
             val renamed = withContext(Dispatchers.IO) {
-                ModFileOps.setEnabled(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName, enabled)
+                ModFileOps.setEnabled(ModScanner.modsDir(InstanceLayouts.of(target).gameDir.toFsPath()), entry.fileName, enabled)
             }
             opNotice = (if (enabled) "已启用 " else "已停用 ") + renamed.name
             // 改名之后旧的选择与更新记录都对不上，重扫最省事
@@ -314,7 +317,7 @@ internal fun ModsPage() {
         opError = ""
         try {
             val removed = withContext(Dispatchers.IO) {
-                ModFileOps.delete(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName)
+                ModFileOps.delete(ModScanner.modsDir(InstanceLayouts.of(target).gameDir.toFsPath()), entry.fileName)
             }
             opNotice = if (removed) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
             updates = updates.filterNot { it.fileName == entry.fileName }
@@ -342,7 +345,7 @@ internal fun ModsPage() {
         try {
             val found = withContext(Dispatchers.IO) {
                 ModUpdateChecker.check(
-                    modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir),
+                    modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir.toFsPath()),
                     gameVersion = gameVersion.trim().ifBlank { null },
                     loader = loader ?: LoaderKind.FABRIC,
                 ) { opNotice = it }
@@ -379,7 +382,7 @@ internal fun ModsPage() {
         conflictProgress = ""
         try {
             val report = withContext(Dispatchers.IO) {
-                ModConflictChecker.check(ModScanner.modsDir(InstanceLayouts.of(target).gameDir)) { conflictProgress = it }
+                ModConflictChecker.check(ModScanner.modsDir(InstanceLayouts.of(target).gameDir.toFsPath())) { conflictProgress = it }
             }
             conflictReport = report
             conflictProgress = when {
@@ -412,7 +415,7 @@ internal fun ModsPage() {
             val installed = withContext(Dispatchers.IO) {
                 installOne(flow, InstanceLayouts.of(target).gameDir, latest)
             }
-            val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
+            val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir.toFsPath())
             val disableNote = withContext(Dispatchers.IO) {
                 runCatching {
                     // 新文件名与旧文件同名说明是同一个包，不需要停用
@@ -422,7 +425,7 @@ internal fun ModsPage() {
                         ModFileOps.setEnabled(modsDir, result.fileName, false)
                     }
                 }.fold(
-                    onSuccess = { renamed: File? ->
+                    onSuccess = { renamed: FsPath? ->
                         if (renamed == null) "" else "旧版已停用（改名成 " + renamed.name + "），想回退就删掉新版再启用它。"
                     },
                     onFailure = { "旧版没停用：" + (it.message ?: "") },
@@ -695,7 +698,7 @@ internal fun ModsPage() {
         if (snap != null) {
             item {
                 Text(
-                    snap.modsDir.absolutePath,
+                    snap.modsDir.text,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

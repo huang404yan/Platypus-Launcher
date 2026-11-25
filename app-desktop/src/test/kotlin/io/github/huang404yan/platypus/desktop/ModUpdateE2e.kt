@@ -9,7 +9,11 @@ import io.github.huang404yan.platypus.core.mods.ModFileOps
 import io.github.huang404yan.platypus.core.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.mods.ModScanner
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.mods.ModUpdateStatus
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.time.LocalDateTime
@@ -55,13 +59,13 @@ fun main(args: Array<String>): Unit = runBlocking {
     }
 
     try {
-        val modsDir = ModScanner.modsDir(instanceDir)
-        say("MOD UPDATE E2E start; instance=" + instanceDir.absolutePath + " mods=" + modsDir.absolutePath +
+        val modsDir = ModScanner.modsDir(instanceDir.toFsPath())
+        say("MOD UPDATE E2E start; instance=" + instanceDir.absolutePath + " mods=" + modsDir.text +
             " gv=" + gameVersion + " loader=" + loader + " slug=" + slug)
-        modsDir.mkdirs()
+        LocalFiles.makeDirs(modsDir)
 
         // 从干净状态开始，免得上一轮的残留把「装上了」证成假象
-        modsDir.listFiles()?.forEach { it.delete() }
+        LocalFiles.childrenOrEmpty(modsDir).forEach { LocalFiles.delete(it) }
 
         say("INSTALL " + slug)
         val done = try {
@@ -98,7 +102,7 @@ fun main(args: Array<String>): Unit = runBlocking {
         )
 
         // 扫描器要能认出它（元数据读得出来）
-        var scan = ModScanner.scan(instanceDir)
+        var scan = ModScanner.scan(instanceDir.toFsPath())
         val entry = scan.mods.firstOrNull { it.fileName == installed.fileName }
         check(entry != null, "扫描认得出这个模组", entry?.let { it.title + " / " + it.loader } ?: "没扫到")
         if (entry == null) return@runBlocking exitWith(out, 3)
@@ -131,8 +135,8 @@ fun main(args: Array<String>): Unit = runBlocking {
 
         say("DISABLE")
         val disabled = ModFileOps.setEnabled(modsDir, installed.fileName, false)
-        check(!disabled.path.endsWith(".jar"), "停用后名字不带 .jar 结尾", disabled.name)
-        scan = ModScanner.scan(instanceDir)
+        check(!disabled.text.endsWith(".jar"), "停用后名字不带 .jar 结尾", disabled.name)
+        scan = ModScanner.scan(instanceDir.toFsPath())
         check(
             scan.mods.none { it.fileName == installed.fileName } && scan.disabled.any { it.fileName == disabled.name },
             "停用后落到 disabled 分组",
@@ -142,7 +146,7 @@ fun main(args: Array<String>): Unit = runBlocking {
         say("ENABLE")
         val enabled = ModFileOps.setEnabled(modsDir, disabled.name, true)
         check(enabled.name == installed.fileName, "启用后名字回到原样", enabled.name)
-        scan = ModScanner.scan(instanceDir)
+        scan = ModScanner.scan(instanceDir.toFsPath())
         check(
             scan.mods.any { it.fileName == installed.fileName },
             "启用后回到启用分组",
@@ -151,11 +155,11 @@ fun main(args: Array<String>): Unit = runBlocking {
 
         say("DELETE")
         val removed = ModFileOps.delete(modsDir, installed.fileName)
-        check(removed && !enabled.exists(), "删除真的删掉了", enabled.absolutePath)
+        check(removed && !LocalFiles.exists(enabled), "删除真的删掉了", enabled.text)
 
         // 收尾：把这一轮碰过的文件清干净，目录保持原样
-        modsDir.listFiles()?.forEach { it.delete() }
-        say("CLEANED " + modsDir.absolutePath)
+        LocalFiles.childrenOrEmpty(modsDir).forEach { LocalFiles.delete(it) }
+        say("CLEANED " + modsDir.text)
         say("RESULT failures=" + failures)
         out.close()
         if (failures > 0) kotlin.system.exitProcess(4) else kotlin.system.exitProcess(0)

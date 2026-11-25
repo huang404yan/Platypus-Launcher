@@ -1,7 +1,10 @@
 package io.github.huang404yan.platypus.core.mods
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.IOException
+import java.io.InputStream
 
 /**
  * CurseForge 认的那种文件指纹：MurmurHash2（32 位，种子 1），但**先去掉空白字节**。
@@ -33,7 +36,7 @@ object CurseForgeFingerprint {
     fun of(bytes: ByteArray): Long = unsigned(hashOf(withoutWhitespace(bytes)))
 
     /** 算一个文件的指纹。读不动抛 IOException，message 里带文件名。 */
-    fun of(file: File): Long {
+    fun of(file: FsPath): Long {
         val length = try {
             countStripped(file)
         } catch (e: IOException) {
@@ -107,10 +110,14 @@ object CurseForgeFingerprint {
         return h
     }
 
+    /** 打开这个文件来读。打不开就抛，让调用方包成「读不了 xxx」。 */
+    private fun open(file: FsPath): InputStream =
+        LocalFiles.openInput(file) ?: throw IOException("文件不在或打不开")
+
     /** 第一遍：数出「去掉空白之后」有多少字节（MurmurHash2 的初值要用长度）。 */
-    private fun countStripped(file: File): Long {
+    private fun countStripped(file: FsPath): Long {
         var count = 0L
-        file.inputStream().buffered(64 * 1024).use { input ->
+        open(file).buffered(64 * 1024).use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
                 val read = input.read(buffer)
@@ -124,11 +131,11 @@ object CurseForgeFingerprint {
     }
 
     /** 第二遍：按第一遍数出来的长度读成数组。两次读盘换来不吃内存。 */
-    private fun readStripped(file: File, length: Long): ByteArray {
+    private fun readStripped(file: FsPath, length: Long): ByteArray {
         if (length > Int.MAX_VALUE) throw IOException(file.name + " 太大（" + length + " 字节），算不了指纹")
         val out = ByteArray(length.toInt())
         var index = 0
-        file.inputStream().buffered(64 * 1024).use { input ->
+        open(file).buffered(64 * 1024).use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
                 val read = input.read(buffer)

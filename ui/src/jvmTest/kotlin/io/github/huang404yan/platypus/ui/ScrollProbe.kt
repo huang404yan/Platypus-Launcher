@@ -16,7 +16,10 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.component.Component
 import io.github.huang404yan.platypus.core.component.ComponentIcons
 import io.github.huang404yan.platypus.core.component.ComponentInventories
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.mods.ModScanner
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import kotlinx.coroutines.runBlocking
 import java.awt.Color
 import java.awt.Font
@@ -193,13 +196,14 @@ private fun runPass(label: String, entries: List<Component>, scrolls: Int, warmu
  * 解码直接摊在组合那一帧里。这一段就照那个写法在调用线程上同步做一遍，用它的耗时
  * 说明那项改动值多少 —— 不看它在探针里省了几毫秒（改了之后就已经不在关键路径上了）。
  */
-private fun measureLegacyDecode(entries: List<Component>, cacheDir: File): Double = runBlocking<Double> {
+private fun measureLegacyDecode(entries: List<Component>, cacheDir: FsPath): Double = runBlocking<Double> {
     val began = System.nanoTime()
     var decoded = 0
     entries.forEach { component ->
-        val file = ComponentIcons.iconOf(component.kind, File(component.path), component.fileName, cacheDir)
-        if (file != null && file.isFile) {
-            runCatching { file.inputStream().use { loadImageBitmap(it) } }.onSuccess { decoded++ }
+        val file = ComponentIcons.iconOf(component.kind, fsPathOf(component.path), component.fileName, cacheDir)
+        val real = file?.toFile()
+        if (real != null && real.isFile) {
+            runCatching { real.inputStream().use { loadImageBitmap(it) } }.onSuccess { decoded++ }
         }
     }
     val ms = (System.nanoTime() - began) / 1_000_000.0
@@ -294,7 +298,7 @@ fun main(args: Array<String>) {
     var exit = 0
     try {
         val scanBegan = System.nanoTime()
-        val entries = ComponentInventories.ofMods(ModScanner.scan(gameDir)).enabled
+        val entries = ComponentInventories.ofMods(ModScanner.scan(fsPathOf(gameDir.absolutePath))).enabled
         println("scan " + entries.size + " entries in " + ((System.nanoTime() - scanBegan) / 1_000_000) + " ms")
         if (entries.isEmpty()) {
             println("FAIL no mods found under " + gameDir.absolutePath)
@@ -307,11 +311,11 @@ fun main(args: Array<String>) {
             val warm = runPass("warm", entries, SCROLL_FRAMES, warmupFrames = WARM_FRAMES)
 
             // 用独立的缓存目录，别污染产品那份（也保证这里是真解一遍，不是命中缓存）。
-            val legacyCache = Files.createTempDirectory("scroll-probe-icons").toFile()
+            val legacyCache = fsPathOf(Files.createTempDirectory("scroll-probe-icons").toFile().absolutePath)
             try {
                 measureLegacyDecode(entries, legacyCache)
             } finally {
-                legacyCache.deleteRecursively()
+                legacyCache.toFile().deleteRecursively()
             }
 
             val warmMedian = median(warm.during)

@@ -1,16 +1,19 @@
 package io.github.huang404yan.platypus.core.mods
 
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.orEmpty
 import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.security.MessageDigest
 
 /** 一个本地 jar 及其 sha1。算一次能重复用，检查更新要用它当查询键。 */
-data class LocalModFile(val fileName: String, val file: File, val sha1: String)
+data class LocalModFile(val fileName: String, val file: FsPath, val sha1: String)
 
 /** 检查更新的结论。界面按这个分四类显示，不要用一句「有 3 个可更新」糊过去。 */
 enum class ModUpdateStatus {
@@ -73,13 +76,15 @@ object ModUpdateChecker {
     const val LOOKUP_BATCH = 100
 
     /** 算一个文件的 sha1。读失败抛 IOException，让界面如实报「哪个文件读不了」。 */
-    fun sha1Of(file: File): String {
+    fun sha1Of(file: FsPath): String {
         val digest = MessageDigest.getInstance("SHA-1")
+        val input: InputStream = LocalFiles.openInput(file)
+            ?: throw IOException("读不了 " + file.name + "：文件不在或打不开")
         try {
-            file.inputStream().use { input ->
+            input.use { stream ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
-                    val read = input.read(buffer)
+                    val read = stream.read(buffer)
                     if (read <= 0) break
                     digest.update(buffer, 0, read)
                 }
@@ -102,7 +107,7 @@ object ModUpdateChecker {
     }
 
     /** 给一批文件算 sha1。按 100 一批反查，避免一次性 POST 一个巨大的数组。 */
-    suspend fun hashAll(files: List<File>): List<LocalModFile> = withContext(Dispatchers.IO) {
+    suspend fun hashAll(files: List<FsPath>): List<LocalModFile> = withContext(Dispatchers.IO) {
         files.map { LocalModFile(it.name, it, sha1Of(it)) }
     }
 
@@ -132,14 +137,14 @@ object ModUpdateChecker {
      * 网络层失败才整体抛出（否则用户会看到「全部已是最新」这种假好消息）。
      */
     suspend fun check(
-        modsDir: File,
+        modsDir: FsPath,
         gameVersion: String?,
         loader: LoaderKind,
         onProgress: (String) -> Unit = {},
     ): List<ModUpdateResult> = withContext(Dispatchers.IO) {
-        val jars = modsDir.listFiles { f -> f.isFile && f.name.endsWith(".jar", ignoreCase = true) }
-            ?.sortedBy { it.name.lowercase() }
-            .orEmpty()
+        val jars = LocalFiles.childrenOrEmpty(modsDir)
+            .filter { LocalFiles.isFile(it) && it.name.endsWith(".jar", ignoreCase = true) }
+            .sortedBy { it.name.lowercase() }
         if (jars.isEmpty()) return@withContext emptyList()
 
         onProgress("读取 " + jars.size + " 个文件")

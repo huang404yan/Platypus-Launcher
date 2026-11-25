@@ -1,5 +1,9 @@
 package io.github.huang404yan.platypus.core.packs
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -11,10 +15,12 @@ import kotlin.test.assertTrue
 
 class PackFileOpsTest {
 
-    private fun tempDir(prefix: String): File =
-        Files.createTempDirectory(prefix).toFile().also { it.deleteOnExit() }
+    private fun tempDir(prefix: String): FsPath =
+        Files.createTempDirectory(prefix).toFile().also { it.deleteOnExit() }.toFsPath()
 
-    private fun pack(dir: File, name: String): File = File(dir, name).also {
+    private fun file(dir: FsPath, name: String): File = File(dir.child(name).text)
+
+    private fun pack(dir: FsPath, name: String): File = file(dir, name).also {
         it.writeText("PK zip payload", Charsets.UTF_8)
     }
 
@@ -25,7 +31,7 @@ class PackFileOpsTest {
 
         val renamed = PackFileOps.setEnabled(dir, "Complementary.zip", enabled = false)
         assertEquals("Complementary.zip.disabled", renamed.name)
-        assertFalse(File(dir, "Complementary.zip").exists())
+        assertFalse(file(dir, "Complementary.zip").exists())
         assertTrue(PackFileOps.isDisabledName(renamed.name))
     }
 
@@ -52,14 +58,14 @@ class PackFileOpsTest {
     @Test
     fun `文件夹形态的包拒绝停用并说明原因`() {
         val dir = tempDir("packops-dir")
-        File(dir, "MyPack").mkdirs()
+        file(dir, "MyPack").mkdirs()
 
         val error = assertFailsWith<IOException> {
             PackFileOps.setEnabled(dir, "MyPack", enabled = false)
         }
         assertTrue(error.message!!.contains("文件夹形态"))
         // 目录必须原样还在，不能因为拒绝而丢东西
-        assertTrue(File(dir, "MyPack").isDirectory)
+        assertTrue(file(dir, "MyPack").isDirectory)
     }
 
     @Test
@@ -72,7 +78,7 @@ class PackFileOpsTest {
             PackFileOps.setEnabled(dir, "Pack.zip", enabled = false)
         }
         assertTrue(error.message!!.contains("不覆盖"))
-        assertTrue(File(dir, "Pack.zip.disabled").exists())
+        assertTrue(file(dir, "Pack.zip.disabled").exists())
     }
 
     @Test
@@ -90,7 +96,7 @@ class PackFileOpsTest {
         pack(dir, "gone.zip")
 
         assertTrue(PackFileOps.delete(dir, "gone.zip"))
-        assertFalse(File(dir, "gone.zip").exists())
+        assertFalse(file(dir, "gone.zip").exists())
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.mods
 
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -23,14 +24,14 @@ class ModUpdateCheckerTest {
     fun `空文件 sha1 是已知常量`() {
         val dir = tempDir("sha1-empty")
         val empty = write(dir, "empty.jar", "")
-        assertEquals("da39a3ee5e6b4b0d3255bfef95601890afd80709", ModUpdateChecker.sha1Of(empty))
+        assertEquals("da39a3ee5e6b4b0d3255bfef95601890afd80709", ModUpdateChecker.sha1Of(empty.toFsPath()))
     }
 
     @Test
     fun `abc 的 sha1 是已知常量`() {
         val dir = tempDir("sha1-abc")
         val f = write(dir, "abc.jar", "abc")
-        assertEquals("a9993e364706816aba3e25717850c26c9cd0d89d", ModUpdateChecker.sha1Of(f))
+        assertEquals("a9993e364706816aba3e25717850c26c9cd0d89d", ModUpdateChecker.sha1Of(f.toFsPath()))
     }
 
     @Test
@@ -42,7 +43,7 @@ class ModUpdateCheckerTest {
     fun `读不存在的文件说清是哪个`() {
         val dir = tempDir("sha1-missing")
         val e = assertFailsWith<java.io.IOException> {
-            ModUpdateChecker.sha1Of(File(dir, "nope.jar"))
+            ModUpdateChecker.sha1Of(File(dir, "nope.jar").toFsPath())
         }
         assertTrue(e.message.orEmpty().contains("nope.jar"), e.message.orEmpty())
     }

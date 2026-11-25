@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.modpack
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
@@ -202,7 +203,7 @@ class ModpackExportTest {
     @Test
     fun `对上号的文件把 ID 写进清单但实体仍打进包里`() = runBlocking {
         val jar = write("mods/sodium.jar", "sodium content")
-        val fingerprint = io.github.huang404yan.platypus.core.mods.CurseForgeFingerprint.of(jar)
+        val fingerprint = io.github.huang404yan.platypus.core.mods.CurseForgeFingerprint.of(jar.toFsPath())
         var asked: List<Long> = emptyList()
         val lookup = ModpackExport.CurseLookup { idList ->
             asked = idList
@@ -327,7 +328,7 @@ class ModpackExportTest {
     @Test
     fun `认出来的文件只留下载地址不打进包里`() = runBlocking {
         val jar = write("mods/sodium.jar", "sodium-bytes")
-        val sha1 = ModUpdateChecker.sha1Of(jar)
+        val sha1 = ModUpdateChecker.sha1Of(jar.toFsPath())
         val target = File(root, "hosted.mrpack")
         val result = ModpackExport.export(
             instance = instance(),
@@ -365,7 +366,7 @@ class ModpackExportTest {
     @Test
     fun `下载地址里 Modrinth 自己的排最后`() = runBlocking {
         val jar = write("mods/sodium.jar", "sodium-bytes")
-        val sha1 = ModUpdateChecker.sha1Of(jar)
+        val sha1 = ModUpdateChecker.sha1Of(jar.toFsPath())
         val target = File(root, "order.mrpack")
         ModpackExport.export(
             instance = instance(),
@@ -412,7 +413,7 @@ class ModpackExportTest {
     fun `导出的 Modrinth 包能被自己的解析器读回来`() = runBlocking {
         write("mods/sodium.jar", "sodium-bytes")
         val jar = File(root, "versions/test-1.20.1/mods/sodium.jar")
-        val sha1 = ModUpdateChecker.sha1Of(jar)
+        val sha1 = ModUpdateChecker.sha1Of(jar.toFsPath())
         val target = File(root, "roundtrip.mrpack")
         ModpackExport.export(
             instance = instance(),

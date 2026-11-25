@@ -1,10 +1,13 @@
 package io.github.huang404yan.platypus.core.component
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.mods.ModScanResult
 import io.github.huang404yan.platypus.core.packs.PackKind
 import io.github.huang404yan.platypus.core.packs.PackScanResult
-import java.io.File
 
 /**
  * 游戏目录里「放进去就生效、拿出来就没了」的那几类东西。
@@ -18,7 +21,7 @@ enum class ComponentKind(val id: String, val label: String, val dirName: String)
     DATAPACK("datapack", "数据包", "datapacks");
 
     /** 相对实例目录的位置，例如 `<实例>/mods`。 */
-    fun dirOf(instanceDir: File): File = File(instanceDir, dirName)
+    fun dirOf(instanceDir: FsPath): FsPath = instanceDir.child(dirName)
 
     companion object {
         fun ofPackKind(kind: PackKind): ComponentKind = when (kind) {
@@ -66,7 +69,7 @@ data class Component(
  */
 data class ComponentInventory(
     val kind: ComponentKind,
-    val dir: File,
+    val dir: FsPath,
     val exists: Boolean,
     val enabled: List<Component> = emptyList(),
     val disabled: List<Component> = emptyList(),
@@ -157,7 +160,7 @@ object ComponentInventories {
  * 拿到的是同一个 id，列表项不会在切换分组时被当成新条目。
  */
 internal fun stableId(path: String, fileName: String, kind: ComponentKind): String {
-    val parent = File(path).parentFile?.absolutePath.orEmpty()
+    val parent = fsPathOf(path).parent?.text.orEmpty()
     val base = if (kind == ComponentKind.MOD) {
         io.github.huang404yan.platypus.core.mods.ModFileOps.enabledName(fileName)
     } else {
@@ -176,14 +179,14 @@ internal fun stableId(path: String, fileName: String, kind: ComponentKind): Stri
  */
 object ComponentOps {
 
-    fun setEnabled(component: Component, enabled: Boolean): File = setEnabled(
+    fun setEnabled(component: Component, enabled: Boolean): FsPath = setEnabled(
         kind = component.kind,
-        dir = File(component.path).parentFile ?: error("没有上级目录：" + component.path),
+        dir = fsPathOf(component.path).parent ?: error("没有上级目录：" + component.path),
         fileName = component.fileName,
         enabled = enabled,
     )
 
-    fun setEnabled(kind: ComponentKind, dir: File, fileName: String, enabled: Boolean): File =
+    fun setEnabled(kind: ComponentKind, dir: FsPath, fileName: String, enabled: Boolean): FsPath =
         if (kind == ComponentKind.MOD) {
             io.github.huang404yan.platypus.core.mods.ModFileOps.setEnabled(dir, fileName, enabled)
         } else {
@@ -192,11 +195,11 @@ object ComponentOps {
 
     fun delete(component: Component): Boolean = delete(
         kind = component.kind,
-        dir = File(component.path).parentFile ?: error("没有上级目录：" + component.path),
+        dir = fsPathOf(component.path).parent ?: error("没有上级目录：" + component.path),
         fileName = component.fileName,
     )
 
-    fun delete(kind: ComponentKind, dir: File, fileName: String): Boolean =
+    fun delete(kind: ComponentKind, dir: FsPath, fileName: String): Boolean =
         if (kind == ComponentKind.MOD) {
             io.github.huang404yan.platypus.core.mods.ModFileOps.delete(dir, fileName)
         } else {

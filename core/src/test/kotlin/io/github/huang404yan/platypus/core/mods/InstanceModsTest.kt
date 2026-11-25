@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.mods
 
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -60,7 +61,7 @@ class InstanceModsTest {
         try {
             val inst = instance(root, "1.20.1-fabric")
             val expected = File(File(File(root, "versions"), "1.20.1-fabric"), "mods")
-            assertEquals(expected.absolutePath, InstanceMods.modsDirOf(inst).absolutePath)
+            assertEquals(expected.toFsPath().text, InstanceMods.modsDirOf(inst).text)
         } finally {
             root.deleteRecursively()
         }
@@ -72,7 +73,7 @@ class InstanceModsTest {
         try {
             val a = InstanceMods.modsDirOf(instance(root, "a"))
             val b = InstanceMods.modsDirOf(instance(root, "b"))
-            assertTrue(a.absolutePath != b.absolutePath, "两个实例不应共用 mods：" + a.path)
+            assertTrue(a.text != b.text, "两个实例不应共用 mods：" + a.text)
         } finally {
             root.deleteRecursively()
         }
@@ -106,7 +107,7 @@ class InstanceModsTest {
             assertTrue(snapshot.scan.totalCount == 0, "实例自己还没装东西")
             assertTrue(snapshot.hasLegacy)
             assertEquals(1, snapshot.legacyCount)
-            assertEquals(shared.absolutePath, snapshot.legacyModsDir.absolutePath)
+            assertEquals(shared.toFsPath().text, snapshot.legacyModsDir.text)
         } finally {
             root.deleteRecursively()
         }
@@ -134,7 +135,7 @@ class InstanceModsTest {
             flat.mkdirs()
             val inst = Instance(id = "packed", name = "packed", gameVersion = "1.20.1", directory = flat.absolutePath)
             val snapshot = InstanceMods.scan(inst)
-            assertEquals(InstanceMods.modsDirOf(inst).absolutePath, snapshot.modsDir.absolutePath)
+            assertEquals(InstanceMods.modsDirOf(inst).text, snapshot.modsDir.text)
             assertNull(snapshot.legacyScan, "重合时不该再扫一遍，否则界面会让人把模组搬给自己")
             assertFalse(snapshot.hasLegacy)
         } finally {
@@ -152,7 +153,7 @@ class InstanceModsTest {
             val result = InstanceMods.adoptLegacy(inst)
             assertEquals(listOf("old.jar"), result.copied)
             assertTrue(result.ok)
-            assertTrue(File(InstanceMods.modsDirOf(inst), "old.jar").isFile)
+            assertTrue(File(InstanceMods.modsDirOf(inst).text, "old.jar").isFile)
             assertTrue(source.isFile, "共享目录里的原件不该被删掉")
         } finally {
             root.deleteRecursively()
@@ -181,7 +182,7 @@ class InstanceModsTest {
             val inst = instance(root, "1.20.1")
             val shared = File(root, "mods")
             jar(shared, "sodium.jar")
-            val own = File(InstanceMods.modsDirOf(inst), "sodium.jar")
+            val own = File(InstanceMods.modsDirOf(inst).text, "sodium.jar")
             own.parentFile.mkdirs()
             own.writeText("installed-by-launcher")
             val result = InstanceMods.adoptLegacy(inst)
@@ -200,7 +201,7 @@ class InstanceModsTest {
             val inst = instance(root, "1.20.1")
             val shared = File(root, "mods")
             jar(shared, "sodium.jar")
-            val own = File(InstanceMods.modsDirOf(inst), "sodium.jar")
+            val own = File(InstanceMods.modsDirOf(inst).text, "sodium.jar")
             own.parentFile.mkdirs()
             own.writeText("stale")
             val result = InstanceMods.adoptLegacy(inst, overwrite = true)
@@ -216,7 +217,7 @@ class InstanceModsTest {
         val root = tempRoot("platypus-imods-shared")
         try {
             val inst = instance(root, "1.20.1").copy(isolated = false)
-            assertEquals(ModScanner.modsDir(root).absolutePath, InstanceMods.modsDirOf(inst).absolutePath)
+            assertEquals(ModScanner.modsDir(root.toFsPath()).text, InstanceMods.modsDirOf(inst).text)
             // 游戏根目录下那份模组就是它自己的，按需扫描要能看见
             jar(File(root, "mods"), "flat.jar")
             val snapshot = InstanceMods.scan(inst)

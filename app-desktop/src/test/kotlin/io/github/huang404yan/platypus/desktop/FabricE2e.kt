@@ -22,6 +22,7 @@ import io.github.huang404yan.platypus.core.install.InstallStep
 import io.github.huang404yan.platypus.core.install.InstallStepException
 import io.github.huang404yan.platypus.core.install.LoaderChoice
 import io.github.huang404yan.platypus.core.install.OneClickInstaller
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -226,7 +227,7 @@ fun main(args: Array<String>) {
                 say("  MODS required dependencies not installed: " +
                     modResult.requiredDependencies.joinToString(", "))
             }
-            val modScan = ModScanner.scan(instanceDir)
+            val modScan = ModScanner.scan(instanceDir.toFsPath())
             say("MODS SCAN enabled=" + modScan.mods.size + " disabled=" + modScan.disabled.size +
                 " warnings=" + modScan.warnings.size)
             (modScan.mods + modScan.disabled).forEach {

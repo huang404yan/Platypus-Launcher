@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.install
 
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.modpack.ModpackFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -196,7 +197,7 @@ class ModpackVerifierTest {
 
     private fun sha1(bytes: ByteArray): String {
         write("__sha1_probe.bin", bytes)
-        val digest = ModUpdateChecker.sha1Of(File(root, "__sha1_probe.bin"))
+        val digest = ModUpdateChecker.sha1Of(File(root, "__sha1_probe.bin").toFsPath())
         File(root, "__sha1_probe.bin").delete()
         return digest
     }

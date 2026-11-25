@@ -10,14 +10,17 @@ import io.github.huang404yan.platypus.core.contract.mod.ModInstallStage
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress as ContractProgress
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallResult as ContractResult
 import io.github.huang404yan.platypus.core.contract.mod.ModInstaller as ModInstallerContract
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.DownloadProgress
 import io.github.huang404yan.platypus.core.download.Downloader
 import io.github.huang404yan.platypus.core.download.HttpDownloader
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 
 /**
@@ -35,8 +38,8 @@ import java.io.IOException
  */
 class ModInstallEngine(
     private val downloader: Downloader = HttpDownloader(),
-    private val hashOf: (File) -> String = { ModUpdateChecker.sha1Of(it) },
-    private val dirOf: (GameDir) -> File = { File(it.path) },
+    private val hashOf: (FsPath) -> String = { ModUpdateChecker.sha1Of(it) },
+    private val dirOf: (GameDir) -> FsPath = { fsPathOf(it.path) },
 ) : ModInstallerContract {
 
     override suspend fun install(
@@ -72,14 +75,17 @@ class ModInstallEngine(
         onProgress: (ContractProgress) -> Unit,
     ): Outcome<ContractResult> = withContext(Dispatchers.IO) {
         val modsDir = ModScanner.modsDir(dirOf(request.instanceDir))
-        if (!modsDir.isDirectory && !modsDir.mkdirs()) {
-            return@withContext Outcome.Failed(
-                FailureReason(
-                    stage = ModInstallStage.PLACE.label,
-                    message = "建不出 mods 目录：" + modsDir.absolutePath,
-                    hint = "检查游戏目录是否可写",
-                ),
-            )
+        if (!LocalFiles.isDirectory(modsDir)) {
+            LocalFiles.makeDirs(modsDir)
+            if (!LocalFiles.isDirectory(modsDir)) {
+                return@withContext Outcome.Failed(
+                    FailureReason(
+                        stage = ModInstallStage.PLACE.label,
+                        message = "建不出 mods 目录：" + modsDir.text,
+                        hint = "检查游戏目录是否可写",
+                    ),
+                )
+            }
         }
 
         val installed = mutableListOf<InstalledModFile>()
@@ -115,7 +121,7 @@ class ModInstallEngine(
 
     private suspend fun installOne(
         file: ModVersionFile,
-        modsDir: File,
+        modsDir: FsPath,
         overwrite: Boolean,
         position: Int,
         count: Int,
@@ -131,23 +137,23 @@ class ModInstallEngine(
         if (!name.endsWith(".jar", ignoreCase = true)) {
             return One(failure = ModInstallFailure(slug, name, "不是 .jar 文件，模组目录只收 jar"))
         }
-        val target = File(modsDir, name)
+        val target = modsDir.child(name)
 
-        if (target.isFile && !overwrite && matches(target, file)) {
+        if (LocalFiles.isFile(target) && !overwrite && matches(target, file)) {
             return One(
                 skipped = InstalledModFile(
                     slug = slug,
                     fileName = name,
                     version = file.versionNumber,
-                    path = target.absolutePath,
-                    bytes = target.length(),
+                    path = target.text,
+                    bytes = LocalFiles.lengthOrZero(target),
                 ),
             )
         }
 
         onProgress(ContractProgress(ModInstallStage.DOWNLOAD, "第 " + position + "/" + count + " 个：" + name))
         val report = downloader.download(
-            listOf(DownloadItem(url = file.url, target = target.absolutePath, sha1 = file.sha1, size = file.size)),
+            listOf(DownloadItem(url = file.url, target = target.text, sha1 = file.sha1, size = file.size)),
         ) { p: DownloadProgress ->
             onProgress(
                 ContractProgress(
@@ -162,8 +168,8 @@ class ModInstallEngine(
             val reason = report.failures.firstOrNull()?.reason?.takeIf { it.isNotBlank() } ?: "下载失败"
             return One(failure = ModInstallFailure(slug, name, reason))
         }
-        if (!target.isFile) {
-            return One(failure = ModInstallFailure(slug, name, "下载报告说成功了，但文件不在：" + target.absolutePath))
+        if (!LocalFiles.isFile(target)) {
+            return One(failure = ModInstallFailure(slug, name, "下载报告说成功了，但文件不在：" + target.text))
         }
 
         onProgress(ContractProgress(ModInstallStage.PLACE, "放进 mods 目录：" + name))
@@ -172,8 +178,8 @@ class ModInstallEngine(
                 slug = slug,
                 fileName = name,
                 version = file.versionNumber,
-                path = target.absolutePath,
-                bytes = target.length(),
+                path = target.text,
+                bytes = LocalFiles.lengthOrZero(target),
             ),
         )
     }
@@ -184,7 +190,7 @@ class ModInstallEngine(
      * 有 sha1 就比 sha1；没有就退而比体积（与服务端给的 size 一致即可）。
      * 两样都拿不到时一律当「不是」，走重下 —— 宁可多下一次，也不要把一个装了一半的 jar 当成品。
      */
-    private fun matches(target: File, file: ModVersionFile): Boolean {
+    private fun matches(target: FsPath, file: ModVersionFile): Boolean {
         val expected = file.sha1?.takeIf { it.isNotBlank() }
         if (expected != null) {
             val actual = try {
@@ -196,6 +202,6 @@ class ModInstallEngine(
             }
             return actual.equals(expected, ignoreCase = true)
         }
-        return file.size > 0 && target.length() == file.size
+        return file.size > 0 && LocalFiles.lengthOrZero(target) == file.size
     }
 }

@@ -1,12 +1,14 @@
 package io.github.huang404yan.platypus.core.mods
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import java.io.File
-import java.util.zip.ZipFile
 
 /**
  * mods/ 目录里的一个 jar。
@@ -14,6 +16,9 @@ import java.util.zip.ZipFile
  * 元数据（[modId] / [displayName] / [version]）是从 jar 里读出来的，读不到不算错误 ——
  * 有些模组只带 Forge 的 mods.toml、有些是打包用的聚合包，认不出来也不能拒绝加载，
  * 所以读不到时只把原因写进 [problem]，条目照样列出来。
+ *
+ * [path] 是**字符串**而不是 [FsPath]：界面拿它当列表 key、当图片缓存的依赖项，
+ * 换个类型只多一圈 `.text`，换不来任何安全。
  */
 data class ModEntry(
     val fileName: String,
@@ -33,7 +38,7 @@ data class ModEntry(
 }
 
 data class ModScanResult(
-    val dir: File,
+    val dir: FsPath,
     val exists: Boolean,
     /** 已启用的模组（.jar 结尾）。 */
     val mods: List<ModEntry> = emptyList(),
@@ -68,18 +73,20 @@ object ModScanner {
      * 现在传实例目录，每个实例一份。参数名保留 gameDir 是因为上层传进来的东西
      * 最终就是游戏的 `--gameDir`，改名反而会让调用点看不出对应关系。
      */
-    fun modsDir(gameDir: File): File = File(gameDir, MODS_DIR_NAME)
+    fun modsDir(gameDir: FsPath): FsPath = gameDir.child(MODS_DIR_NAME)
 
-    fun scan(gameDir: File): ModScanResult {
+    fun scan(gameDir: FsPath): ModScanResult {
         val dir = modsDir(gameDir)
-        if (!dir.isDirectory) {
+        if (!LocalFiles.isDirectory(dir)) {
             return ModScanResult(dir = dir, exists = false)
         }
         val warnings = mutableListOf<String>()
         val enabled = mutableListOf<ModEntry>()
         val disabled = mutableListOf<ModEntry>()
 
-        val files = dir.listFiles { f -> f.isFile }?.sortedBy { it.name.lowercase() }.orEmpty()
+        val files = LocalFiles.childrenOrEmpty(dir)
+            .filter { LocalFiles.isFile(it) }
+            .sortedBy { it.name.lowercase() }
         for (file in files) {
             val name = file.name
             val isJar = name.endsWith(".jar", ignoreCase = true)
@@ -100,11 +107,11 @@ object ModScanner {
     }
 
     /** 读一个 jar 的元数据。任何异常都折成 [ModEntry.problem]，绝不抛。 */
-    fun describe(file: File, enabled: Boolean = true): ModEntry {
+    fun describe(file: FsPath, enabled: Boolean = true): ModEntry {
         val base = ModEntry(
             fileName = file.name,
-            path = file.absolutePath,
-            sizeBytes = runCatching { file.length() }.getOrDefault(0L),
+            path = file.text,
+            sizeBytes = LocalFiles.lengthOrZero(file),
             enabled = enabled,
         )
         val meta = runCatching { readMetadata(file) }.getOrNull()
@@ -130,13 +137,13 @@ object ModScanner {
      * 2. META-INF/neoforge.mods.toml —— NeoForge 1.20.5+
      * 3. META-INF/mods.toml —— Forge
      */
-    private fun readMetadata(file: File): Metadata? {
-        ZipFile(file).use { zip ->
-            zip.getEntry("fabric.mod.json")?.let { entry ->
-                val text = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+    private fun readMetadata(file: FsPath): Metadata? {
+        val reader = LocalFiles.openZipReader(file) ?: return null
+        return reader.use { zip ->
+            zip.readText("fabric.mod.json")?.let { text ->
                 val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
                 if (root != null) {
-                    return Metadata(
+                    return@use Metadata(
                         modId = stringOf(root, "id"),
                         displayName = stringOf(root, "name"),
                         version = stringOf(root, "version"),
@@ -148,14 +155,14 @@ object ModScanner {
                 "META-INF/neoforge.mods.toml" to LoaderKind.NEOFORGE,
                 "META-INF/mods.toml" to LoaderKind.FORGE,
             )) {
-                zip.getEntry(path)?.let { entry ->
-                    val text = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val text = zip.readText(path)
+                if (text != null) {
                     val parsed = parseToml(text, loader)
-                    if (parsed != null) return parsed
+                    if (parsed != null) return@use parsed
                 }
             }
+            null
         }
-        return null
     }
 
     private fun stringOf(root: JsonObject, key: String): String? =

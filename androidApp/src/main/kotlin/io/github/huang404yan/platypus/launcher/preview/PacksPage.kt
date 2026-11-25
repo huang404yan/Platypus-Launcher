@@ -50,6 +50,8 @@ import io.github.huang404yan.platypus.core.packs.PackInstaller
 import io.github.huang404yan.platypus.core.packs.PackKind
 import io.github.huang404yan.platypus.core.packs.PackScanner
 import io.github.huang404yan.platypus.core.packs.PackScanResult
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -148,7 +150,7 @@ internal fun PacksPage() {
         }
         scanning = true
         try {
-            snapshot = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir) }.getOrNull() }
+            snapshot = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir.toFsPath()) }.getOrNull() }
             val target = instances.firstOrNull { instanceKey(it) == selectedKey }
             if (gameVersion.isBlank() && target != null && target.gameVersion.isNotBlank()) {
                 gameVersion = target.gameVersion
@@ -173,7 +175,7 @@ internal fun PacksPage() {
         opError = ""
         try {
             val renamed = withContext(Dispatchers.IO) {
-                PackFileOps.setEnabled(PackScanner.dirOf(kind, dir), entry.fileName, enabled)
+                PackFileOps.setEnabled(PackScanner.dirOf(kind, dir.toFsPath()), entry.fileName, enabled)
             }
             opNotice = (if (enabled) "已启用 " else "已停用 ") + renamed.name
             // 改名之后旧的条目、旧的选择都对不上，重扫最省事
@@ -195,7 +197,7 @@ internal fun PacksPage() {
         opError = ""
         try {
             val removed = withContext(Dispatchers.IO) {
-                PackFileOps.delete(PackScanner.dirOf(kind, dir), entry.fileName)
+                PackFileOps.delete(PackScanner.dirOf(kind, dir.toFsPath()), entry.fileName)
             }
             opNotice = if (removed) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
             rescanPacks()
@@ -501,7 +503,7 @@ internal fun PacksPage() {
         snapshot?.let {
             item {
                 Text(
-                    it.dir.absolutePath,
+                    it.dir.text,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

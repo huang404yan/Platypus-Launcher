@@ -7,6 +7,7 @@ import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.mods.CurseForgeFingerprint
 import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -298,7 +299,7 @@ object ModpackExport {
             onProgress(ModpackExportProgress("计算文件指纹", 0, packaged.size))
             val byPath = linkedMapOf<String, Long>()
             packaged.forEachIndexed { index, entry ->
-                runCatching { CurseForgeFingerprint.of(entry.file) }
+                runCatching { CurseForgeFingerprint.of(entry.file.toFsPath()) }
                     .onSuccess { byPath[entry.path] = it }
                 if (index % 20 == 0) onProgress(ModpackExportProgress("计算文件指纹", index, packaged.size))
             }
@@ -356,7 +357,7 @@ object ModpackExport {
     ): List<Triple<ModpackExportEntry, String, String>> {
         val out = mutableListOf<Triple<ModpackExportEntry, String, String>>()
         entries.forEachIndexed { index, entry ->
-            val sha1 = ModUpdateChecker.sha1Of(entry.file)
+            val sha1 = ModUpdateChecker.sha1Of(entry.file.toFsPath())
             val sha512 = sha512Of(entry.file)
             out += Triple(entry, sha1, sha512)
             if (index % 20 == 0) onProgress(ModpackExportProgress("计算文件哈希", index, entries.size))

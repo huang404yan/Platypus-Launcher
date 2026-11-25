@@ -1,18 +1,23 @@
 package io.github.huang404yan.platypus.core.mods
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
+import io.github.huang404yan.platypus.core.platform.fs.ZipReader
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.http.JvmHttp
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import io.github.huang404yan.platypus.core.contract.Outcome
-import io.github.huang404yan.platypus.core.contract.http.Http
-import io.github.huang404yan.platypus.core.contract.http.HttpRequest
-import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
-import io.github.huang404yan.platypus.core.platform.http.JvmHttp
-import kotlinx.coroutines.CancellationException
-import java.io.File
 import java.security.MessageDigest
-import java.util.zip.ZipFile
 
 /**
  * 模组图标的抓取与缓存（联网拉 Modrinth 的 icon_url、或从本地 jar 里抽 icon.png）。
@@ -23,6 +28,8 @@ import java.util.zip.ZipFile
  *
  * 缓存落盘在系统临时目录（[defaultCacheDir]）：图标是纯粹的派生数据，重建零成本，
  * 不值得塞进游戏目录或用户文档里跟着备份走。键是 URL / jar 内容的摘要，所以换了链接自然失效。
+ *
+ * 返回 [FsPath] 而不是 `File`：界面拿到它只是往 `Image` 里塞，本来也不需要 JDK 那个类型。
  */
 object ModIcons {
 
@@ -39,27 +46,29 @@ object ModIcons {
 
     private val imageSuffixes = listOf(".png", ".jpg", ".jpeg", ".webp", ".gif")
 
-    /** 默认缓存目录：<tmpdir>/platypus-mod-icons/。 */
-    fun defaultCacheDir(): File =
-        File(File(System.getProperty("java.io.tmpdir") ?: ".", "platypus-mod-icons"), "icons")
+    /** 默认缓存目录：<tmpdir>/platypus-mod-icons/icons。 */
+    fun defaultCacheDir(): FsPath {
+        val temporary = System.getProperty("java.io.tmpdir") ?: "."
+        return fsPathOf(temporary).child("platypus-mod-icons").child("icons")
+    }
 
     /** 网络图标的缓存文件名：URL 的 sha1，扩展名无所谓 —— 界面解码靠内容不靠后缀。 */
-    fun cachedFileForUrl(cacheDir: File, url: String): File =
-        File(cacheDir, sha1Hex(url) + ".img")
+    fun cachedFileForUrl(cacheDir: FsPath, url: String): FsPath = cacheDir.child(sha1Hex(url) + ".img")
 
     /** 缓存目录可能还没建过（第一次装模组、或者临时目录被清过），写之前补一下。 */
-    private fun ensureDir(cacheDir: File): Boolean =
-        cacheDir.isDirectory || cacheDir.mkdirs()
+    private fun ensureDir(cacheDir: FsPath): Boolean =
+        LocalFiles.isDirectory(cacheDir) ||
+            (LocalFiles.makeDirs(cacheDir) is Outcome.Ok)
 
     /**
      * 取一张网络图标：命中缓存直接返回，否则下载后落盘。
      * 失败（断网、404、不是图）返回 null，由调用方画占位图。
      */
-    suspend fun fetch(url: String, cacheDir: File): File? {
+    suspend fun fetch(url: String, cacheDir: FsPath): FsPath? {
         if (url.isBlank()) return null
         if (!ensureDir(cacheDir)) return null
         val target = cachedFileForUrl(cacheDir, url)
-        if (target.isFile && target.length() > 0L) return target
+        if (LocalFiles.isFile(target) && LocalFiles.lengthOrZero(target) > 0L) return target
         val bytes = try {
             download(url)
         } catch (e: CancellationException) {
@@ -78,21 +87,22 @@ object ModIcons {
      * 根目录 icon.png → assets/<modId>/icon.png → assets/<modId>/textures/icon.png。
      * 都没有就返回 null —— Forge 的 mods.toml 没有图标约定，很多老模组确实一张图都没有。
      */
-    suspend fun fromJar(jar: File, modId: String?, cacheDir: File): File? {
-        if (!jar.isFile) return null
+    suspend fun fromJar(jar: FsPath, modId: String?, cacheDir: FsPath): FsPath? {
+        if (!LocalFiles.isFile(jar)) return null
         if (!ensureDir(cacheDir)) return null
-        val target = File(
-            cacheDir,
-            sha1Hex(jar.absolutePath + "|" + jar.length() + "|" + jar.lastModified()) + ".img",
+        val key = sha1Hex(
+            jar.text + "|" + LocalFiles.lengthOrZero(jar) + "|" + LocalFiles.lastModifiedOrZero(jar),
         )
-        if (target.isFile && target.length() > 0L) return target
+        val target = cacheDir.child(key + ".img")
+        if (LocalFiles.isFile(target) && LocalFiles.lengthOrZero(target) > 0L) return target
         val bytes = runCatching { iconBytesOf(jar, modId) }.getOrNull() ?: return null
         if (bytes.isEmpty()) return null
         return writeAtomically(target, bytes)
     }
 
-    private fun iconBytesOf(jar: File, modId: String?): ByteArray? {
-        ZipFile(jar).use { zip ->
+    private fun iconBytesOf(jar: FsPath, modId: String?): ByteArray? {
+        val reader = LocalFiles.openZipReader(jar) ?: return null
+        return reader.use { zip ->
             val declared = runCatching { declaredIconPath(zip) }.getOrNull()
             val candidates = buildList {
                 declared?.let { add(it) }
@@ -104,22 +114,19 @@ object ModIcons {
                 }
             }
             for (path in candidates) {
-                val entry = zip.getEntry(path) ?: continue
-                if (entry.isDirectory) continue
-                if (entry.size > MAX_BYTES) continue
-                return zip.getInputStream(entry).use { it.readBytes() }
+                val bytes = zip.readBytes(path) ?: continue
+                if (bytes.size > MAX_BYTES) continue
+                return@use bytes
             }
             // fabric.mod.json 写了路径但拼错、或者只写了目录名时，退一步按 assets/*/icon.png 找
-            zip.entries().asSequence()
+            zip.entries()
                 .firstOrNull { !it.isDirectory && it.name.endsWith("/icon.png") && it.size <= MAX_BYTES }
-                ?.let { return zip.getInputStream(it).use { stream -> stream.readBytes() } }
+                ?.let { zip.readBytes(it.name) }
         }
-        return null
     }
 
-    private fun declaredIconPath(zip: ZipFile): String? {
-        val entry = zip.getEntry("fabric.mod.json") ?: return null
-        val text = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+    private fun declaredIconPath(zip: ZipReader): String? {
+        val text = zip.readText("fabric.mod.json") ?: return null
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         return when (val icon = root["icon"]) {
             is JsonPrimitive -> icon.content.takeIf { it.isNotBlank() }
@@ -160,8 +167,8 @@ object ModIcons {
      *
      * 失败返 null 是**对的语义**（图标是「有更好、没有也行」），所以这里不把失败往上报。
      */
-    private fun writeAtomically(target: File, bytes: ByteArray): File? =
-        when (AtomicFiles.write(target, bytes)) {
+    private fun writeAtomically(target: FsPath, bytes: ByteArray): FsPath? =
+        when (AtomicFiles.write(target.toFile(), bytes)) {
             is Outcome.Ok -> target
             is Outcome.Failed -> null
             Outcome.Cancelled -> null

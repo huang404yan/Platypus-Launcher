@@ -1,10 +1,12 @@
 package io.github.huang404yan.platypus.core.component
 
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.mods.ModIcons
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
-import java.io.File
-import java.util.zip.ZipFile
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 
 /**
  * 组件图标的兜底顺序：模组读 jar 里的 icon.png，光影与资源包读自己带的预览图。
@@ -37,40 +39,41 @@ object ComponentIcons {
      *
      * @param fileName 磁盘上的文件名，用来算缓存键 —— 停用改过名也算同一个，基名一样。
      */
-    suspend fun iconOf(kind: ComponentKind, file: File, fileName: String, cacheDir: File): File? {
+    suspend fun iconOf(kind: ComponentKind, file: FsPath, fileName: String, cacheDir: FsPath): FsPath? {
         if (kind == ComponentKind.MOD) {
             // 模组名里带着 .disabled 时 ModIcons 照样读得到内容，它只看 zip 里有什么
             return ModIcons.fromJar(file, modId = null, cacheDir = cacheDir)
         }
-        if (!file.isFile) return null
-        val target = File(cacheDir, cacheKey(file, fileName) + ".img")
-        if (target.isFile && target.length() > 0L) return target
+        if (!LocalFiles.isFile(file)) return null
+        val target = cacheDir.child(cacheKey(file, fileName) + ".img")
+        if (LocalFiles.isFile(target) && LocalFiles.lengthOrZero(target) > 0L) return target
         val bytes = runCatching { imageBytesOf(kind, file) }.getOrNull() ?: return null
         if (bytes.isEmpty()) return null
         return writeAtomically(target, bytes)
     }
 
-    private fun imageBytesOf(kind: ComponentKind, file: File): ByteArray? {
+    private fun imageBytesOf(kind: ComponentKind, file: FsPath): ByteArray? {
         val candidates = when (kind) {
             ComponentKind.SHADER -> SHADER_CANDIDATES
             else -> PACK_CANDIDATES
         }
-        ZipFile(file).use { zip ->
+        val reader = LocalFiles.openZipReader(file) ?: return null
+        return reader.use { zip ->
             for (path in candidates) {
-                val entry = zip.getEntry(path) ?: continue
+                val entry = zip.entries().firstOrNull { it.name == path } ?: continue
                 if (entry.isDirectory || entry.size <= 0L || entry.size > MAX_BYTES) continue
-                return zip.getInputStream(entry).use { it.readBytes() }
+                return@use zip.readBytes(path)
             }
-            // 光影包常把预览图塞进自己的子目录，退一步按后缀找第一张
+            // 光影包常把预览图塞进自己的子目录，退一步按后缀找层级最浅的一张
             if (kind == ComponentKind.SHADER) {
-                zip.entries().asSequence()
+                zip.entries()
                     .filter { !it.isDirectory && it.size in 1..MAX_BYTES }
                     .filter { entry -> IMAGE_SUFFIXES.any { entry.name.endsWith(it, ignoreCase = true) } }
                     .minByOrNull { it.name.count { ch -> ch == '/' } }
-                    ?.let { return zip.getInputStream(it).use { stream -> stream.readBytes() } }
+                    ?.let { return@use zip.readBytes(it.name) }
             }
+            null
         }
-        return null
     }
 
     private val IMAGE_SUFFIXES = listOf(".png", ".jpg", ".jpeg", ".webp")
@@ -81,9 +84,9 @@ object ComponentIcons {
      * 不用 [ModIcons] 那套 sha1 是因为没必要再引一份摘要 —— 同一个文件名换内容时
      * 大小或时间必然变，够用了。
      */
-    private fun cacheKey(file: File, fileName: String): String {
+    private fun cacheKey(file: FsPath, fileName: String): String {
         val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        return "comp-" + safeName + "-" + file.length() + "-" + file.lastModified()
+        return "comp-" + safeName + "-" + LocalFiles.lengthOrZero(file) + "-" + LocalFiles.lastModifiedOrZero(file)
     }
 
     /**
@@ -91,8 +94,8 @@ object ComponentIcons {
      *
      * 失败返 null 是**对的语义**（图标是「有更好、没有也行」），所以这里不把失败往上报。
      */
-    private fun writeAtomically(target: File, bytes: ByteArray): File? =
-        when (AtomicFiles.write(target, bytes)) {
+    private fun writeAtomically(target: FsPath, bytes: ByteArray): FsPath? =
+        when (AtomicFiles.write(target.toFile(), bytes)) {
             is Outcome.Ok -> target
             is Outcome.Failed -> null
             Outcome.Cancelled -> null

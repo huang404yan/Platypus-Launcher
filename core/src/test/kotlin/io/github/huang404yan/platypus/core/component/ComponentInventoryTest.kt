@@ -1,11 +1,16 @@
 package io.github.huang404yan.platypus.core.component
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.mods.ModEntry
 import io.github.huang404yan.platypus.core.mods.ModScanResult
 import io.github.huang404yan.platypus.core.packs.PackEntry
 import io.github.huang404yan.platypus.core.packs.PackKind
 import io.github.huang404yan.platypus.core.packs.PackScanResult
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -17,11 +22,11 @@ import kotlin.test.assertTrue
 
 class ComponentInventoryTest {
 
-    private val temp: File = Files.createTempDirectory("platypus-component").toFile()
+    private val temp: FsPath = Files.createTempDirectory("platypus-component").toFile().toFsPath()
 
     @AfterTest
     fun cleanup() {
-        temp.deleteRecursively()
+        File(temp.text).deleteRecursively()
     }
 
     private fun modEntry(
@@ -31,7 +36,7 @@ class ComponentInventoryTest {
         modId: String? = "sodium",
     ) = ModEntry(
         fileName = name,
-        path = File(temp, name).absolutePath,
+        path = temp.child(name).text,
         sizeBytes = 1234L,
         modId = modId,
         displayName = displayName,
@@ -42,7 +47,7 @@ class ComponentInventoryTest {
 
     private fun packEntry(name: String, kind: PackKind, enabled: Boolean = true) = PackEntry(
         fileName = name,
-        path = File(temp, name).absolutePath,
+        path = temp.child(name).text,
         sizeBytes = 4321L,
         displayName = null,
         packFormat = if (kind == PackKind.SHADER) null else 15,
@@ -135,18 +140,19 @@ class ComponentInventoryTest {
 
     @Test
     fun `目录位置按类型算`() {
-        val dir = File(temp, "instance")
-        assertEquals(File(dir, "mods"), ComponentKind.MOD.dirOf(dir))
-        assertEquals(File(dir, "resourcepacks"), ComponentKind.RESOURCE_PACK.dirOf(dir))
-        assertEquals(File(dir, "shaderpacks"), ComponentKind.SHADER.dirOf(dir))
-        assertEquals(File(dir, "datapacks"), ComponentKind.DATAPACK.dirOf(dir))
+        val dir = temp.child("instance")
+        assertEquals(dir.child("mods").text, ComponentKind.MOD.dirOf(dir).text)
+        assertEquals(dir.child("resourcepacks").text, ComponentKind.RESOURCE_PACK.dirOf(dir).text)
+        assertEquals(dir.child("shaderpacks").text, ComponentKind.SHADER.dirOf(dir).text)
+        assertEquals(dir.child("datapacks").text, ComponentKind.DATAPACK.dirOf(dir).text)
     }
 
     @Test
     fun `给 zip 停用改的是 zip 后缀，不是 jar`() {
         // 拿模组那套规则去改 x.zip 会变成 x.zip.jar：游戏照样加载，看着「停用了但没停」。
-        val packDir = File(temp, "shaderpacks").apply { mkdirs() }
-        val zip = File(packDir, "bsl.zip").apply { writeText("x") }
+        val packDir = temp.child("shaderpacks")
+        File(packDir.text).mkdirs()
+        val zip = File(packDir.text, "bsl.zip").apply { writeText("x") }
         val component = Component(
             id = zip.absolutePath,
             path = zip.absolutePath,
@@ -158,13 +164,14 @@ class ComponentInventoryTest {
         )
         val renamed = ComponentOps.setEnabled(component, enabled = false)
         assertEquals("bsl.zip.disabled", renamed.name)
-        assertTrue(renamed.isFile)
+        assertTrue(LocalFiles.isFile(renamed))
     }
 
     @Test
     fun `给 jar 停用走模组那一套`() {
-        val modsDir = File(temp, "mods").apply { mkdirs() }
-        val jar = File(modsDir, "sodium.jar").apply { writeText("x") }
+        val modsDir = temp.child("mods")
+        File(modsDir.text).mkdirs()
+        val jar = File(modsDir.text, "sodium.jar").apply { writeText("x") }
         val component = Component(
             id = jar.absolutePath,
             path = jar.absolutePath,
@@ -179,8 +186,9 @@ class ComponentInventoryTest {
 
     @Test
     fun `删除按类型派发，删掉了返回真、再删一次返回假`() {
-        val packDir = File(temp, "resourcepacks").apply { mkdirs() }
-        val zip = File(packDir, "pack.zip").apply { writeText("x") }
+        val packDir = temp.child("resourcepacks")
+        File(packDir.text).mkdirs()
+        val zip = File(packDir.text, "pack.zip").apply { writeText("x") }
         val component = Component(
             id = zip.absolutePath,
             path = zip.absolutePath,

@@ -46,7 +46,9 @@ import io.github.huang404yan.platypus.core.packs.PackInstallProgress
 import io.github.huang404yan.platypus.core.packs.PackInstaller
 import io.github.huang404yan.platypus.core.packs.PackKind
 import io.github.huang404yan.platypus.core.packs.PackScanner
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.packs.PackScanResult
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.search.SearchTerm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -148,7 +150,7 @@ fun PacksPage(
         scanning = true
         try {
             val dir = InstanceLayouts.of(target).gameDir
-            snapshot = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir) }.getOrNull() }
+            snapshot = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir.toFsPath()) }.getOrNull() }
         } finally {
             scanning = false
         }
@@ -238,7 +240,7 @@ fun PacksPage(
         installingSlug = project.slug
         progress = null
         try {
-            val result = PackInstaller.install(dir, project.slug, gameVersion.trim().ifBlank { null }, kind) {
+            val result = PackInstaller.install(dir.toFsPath(), project.slug, gameVersion.trim().ifBlank { null }, kind) {
                 progress = it
             }
             notice = "已装 " + result.entry.fileName + "（" + result.version + "，" +
@@ -568,7 +570,7 @@ private fun InstalledPacksColumn(
                     )
                     inventory?.let {
                         Text(
-                            it.dir.absolutePath,
+                            it.dir.text,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

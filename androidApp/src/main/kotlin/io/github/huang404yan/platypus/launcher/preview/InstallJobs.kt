@@ -12,6 +12,7 @@ import io.github.huang404yan.platypus.core.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.packs.PackInstallProgress
 import io.github.huang404yan.platypus.core.packs.PackInstaller
 import io.github.huang404yan.platypus.core.packs.PackKind
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -185,7 +186,7 @@ internal object PackInstallRunner {
         job = AndroidTasks.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    PackInstaller.install(instanceDir, slug, gameVersion, kind) { p: PackInstallProgress ->
+                    PackInstaller.install(instanceDir.toFsPath(), slug, gameVersion, kind) { p: PackInstallProgress ->
                         _state.update { it.copy(progress = p) }
                     }
                 }

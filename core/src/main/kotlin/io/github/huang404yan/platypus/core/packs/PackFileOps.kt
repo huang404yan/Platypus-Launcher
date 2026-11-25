@@ -1,7 +1,12 @@
 package io.github.huang404yan.platypus.core.packs
 
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * 光影 / 资源包的启用、停用、删除。
@@ -13,6 +18,10 @@ import java.io.IOException
  * 为什么不复用 [io.github.huang404yan.platypus.core.mods.ModFileOps]：那边把 `.jar` 写死在
  * 名字拼装里（`x.jar` ↔ `x.jar.disabled`），拿它改 `x.zip` 会变成 `x.zip.jar`。
  * 两边的规则几乎一样但后缀不同，复制一份比加参数更不容易改错。
+ *
+ * 改名一律走 [LocalFiles.move] 而不是 `File.renameTo`：后者在 Windows 上目标已存在时
+ * 只返回 false 不抛，且不是原子的。这里先判「目标在不在」再搬，正是为了保住
+ * 「不覆盖」这条契约 —— 判完到搬之间被别的程序抢了先，[LocalFiles.move] 会如实报错。
  */
 object PackFileOps {
 
@@ -24,35 +33,42 @@ object PackFileOps {
         DISABLED_SUFFIXES.any { fileName.endsWith(it, ignoreCase = true) }
 
     /**
-     * 启用 / 停用。返回改好之后的新文件。
+     * 启用 / 停用。返回改好之后的新路径。
      *
      * 文件夹形态的包（用户自己解压出来的）不支持停用：游戏对目录只看名字不看后缀，
      * 改名成 `x.disabled` 依然是个目录，照样会被列出。与其假装停用了，不如说清原因。
      */
-    fun setEnabled(packDir: File, fileName: String, enabled: Boolean): File {
-        val source = File(packDir, fileName)
-        if (!source.exists()) throw IOException("文件不在了：" + source.absolutePath)
-        if (source.isDirectory) {
+    fun setEnabled(packDir: FsPath, fileName: String, enabled: Boolean): FsPath {
+        val source = packDir.child(fileName)
+        if (!LocalFiles.exists(source)) throw IOException("文件不在了：" + source.text)
+        if (LocalFiles.isDirectory(source)) {
             throw IOException("文件夹形态的包不支持直接停用（改名后游戏照样认这个目录）。要停用它，把整个文件夹移出 " + packDir.name + "/ 或先压缩成 .zip。")
         }
         val targetName = if (enabled) enabledName(fileName) else disabledName(fileName)
         if (targetName == fileName) return source
-        val target = File(packDir, targetName)
-        if (target.exists()) {
+        val target = packDir.child(targetName)
+        if (LocalFiles.exists(target)) {
             throw IOException("已经有同名文件 " + targetName + "，不覆盖。先把它处理掉再试。")
         }
-        if (!source.renameTo(target)) {
-            throw IOException("改名失败（文件可能被游戏占用）：" + fileName + " → " + targetName)
+        when (val moved = LocalFiles.move(source, target)) {
+            is Outcome.Ok -> return target
+            is Outcome.Failed -> throw IOException(
+                "改名失败（文件可能被游戏占用）：" + fileName + " → " + targetName,
+                moved.reason.cause,
+            )
+            Outcome.Cancelled -> throw CancellationException("改名时被取消：" + fileName)
         }
-        return target
     }
 
     /** 删一个包。删不掉就抛错，让界面说实话。 */
-    fun delete(packDir: File, fileName: String): Boolean {
-        val target = File(packDir, fileName)
-        if (!target.exists()) return false
-        if (!target.delete()) throw IOException("删不掉（文件可能被游戏占用）：" + target.absolutePath)
-        return true
+    fun delete(packDir: FsPath, fileName: String): Boolean {
+        val target = packDir.child(fileName)
+        if (!LocalFiles.exists(target)) return false
+        return when (val done = LocalFiles.delete(target)) {
+            is Outcome.Ok -> true
+            is Outcome.Failed -> throw IOException("删不掉（文件可能被游戏占用）：" + target.text, done.reason.cause)
+            Outcome.Cancelled -> throw CancellationException("删包时被取消：" + fileName)
+        }
     }
 
     /** `x.zip.disabled` → `x.zip`；认不出尾巴时原样返回。 */
