@@ -191,6 +191,69 @@ class JvmProcessTest {
     }
 
     @Test
+    fun `environment 里的变量子进程能读到`() = runBlocking<Unit> {
+        // 这是「启动前要给子进程设点什么」的唯一通路：以前 ProcessRequest 没有这个字段，
+        // 想给 java 传一个环境变量只能去改全局的，那会连启动器自己一起改。
+        val output = ok(
+            process.capture(
+                ProcessRequest(
+                    echoNamed("PLATYPUS_TEST_MARK"),
+                    environment = mapOf("PLATYPUS_TEST_MARK" to "mark-42"),
+                ),
+            ),
+        )
+        assertTrue(output.text.contains("mark-42"), "子进程该读到我们设的值，实际：" + output.text)
+    }
+
+    @Test
+    fun `clearedEnvironment 里的变量子进程读不到`() = runBlocking<Unit> {
+        // 用 PATH 是因为它在任何机器上都必然存在，不需要先假设用户设过 JAVA_TOOL_OPTIONS。
+        assertTrue(System.getenv("PATH").orEmpty().isNotBlank(), "这条测试要求父进程有 PATH")
+        val output = ok(
+            process.capture(
+                ProcessRequest(echoNamed("PATH"), clearedEnvironment = listOf("PATH")),
+            ),
+        )
+        // 删掉之后 cmd / sh 里的 %PATH% / $PATH 展开不出东西，原样或空串都算「读不到」，
+        // 但绝不能出现父进程那个真实值。
+        assertTrue(
+            !output.text.contains(System.getenv("PATH").orEmpty()),
+            "清掉的变量不该还能读到父进程的值，实际：" + output.text.take(200),
+        )
+    }
+
+    @Test
+    fun `同一个名字既要清又要设的时候以设的为准`() = runBlocking<Unit> {
+        // 顺序是契约的一部分：先删后放。反过来的话「我明确要它等于这个值」会被悄悄删掉。
+        val output = ok(
+            process.capture(
+                ProcessRequest(
+                    echoNamed("PLATYPUS_TEST_BOTH"),
+                    environment = mapOf("PLATYPUS_TEST_BOTH" to "kept"),
+                    clearedEnvironment = listOf("PLATYPUS_TEST_BOTH"),
+                ),
+            ),
+        )
+        assertTrue(output.text.contains("kept"), "实际：" + output.text)
+    }
+
+    @Test
+    fun `改环境变量不影响启动器自己的进程`() = runBlocking<Unit> {
+        // builder.environment() 改的是子进程那一张表。父进程的 System.getenv() 是只读视图，
+        // 万一哪个实现去改了它，启动器后面所有别的子进程都会跟着变 —— 那是很难查的那种 bug。
+        val before = System.getenv("PLATYPUS_TEST_ISOLATED")
+        ok(process.capture(ProcessRequest(echoNamed("PLATYPUS_TEST_ISOLATED"), environment = mapOf("PLATYPUS_TEST_ISOLATED" to "child-only"))))
+        assertEquals(before, System.getenv("PLATYPUS_TEST_ISOLATED"))
+    }
+
+    /** 让 shell 把某个环境变量的值念出来（不经过 Kotlin 的字符串模板）。 */
+    private fun echoNamed(name: String): List<String> = if (windows) {
+        listOf("cmd", "/c", "echo", "%" + name + "%")
+    } else {
+        listOf("/bin/sh", "-c", "printf '%s' \"\$" + name + "\"")
+    }
+
+    @Test
     fun `关掉标准输入之后进程能自己退出`() = runBlocking<Unit> {
         val command = if (windows) {
             listOf("cmd", "/c", "more")

@@ -89,6 +89,16 @@ const val STAGE_RUN_PROCESS: String = "运行外部程序"
  * @param discardOutput 不接管道，直接把输出丢掉。**这一条不是懒省事**：接了管道又不读，
  *   子进程写满缓冲区就会阻塞或收到 EPIPE，陶瓦守护进程（Rust）收到 EPIPE 会 panic 并以 0
  *   退出，表现成「装了陶瓦怎么都起不来，端口文件永远是空的」。
+ * @param environment 在父进程环境之上**追加或覆盖**的变量。子进程默认继承父进程的全部环境 ——
+ *   这在启动游戏与开服时是个陷阱：用户很久以前为别的程序设的 `JAVA_TOOL_OPTIONS` 会被
+ *   java.exe 原样读走，参数加在命令行后面，表现成一句莫名其妙的 `Unrecognized option`。
+ *   要清掉某个变量用 [clearedEnvironment]，**不要**把它设成空串 —— 空串是一个值，JVM 会当成
+ *   「给了个空参数」，与「没有这个变量」是两回事。
+ * @param clearedEnvironment 在起进程前从**继承来的环境**里删掉的变量名。
+ *   与 [environment] 的先后关系固定：先删 [clearedEnvironment]，再放 [environment]，
+ *   所以同一个名字两处都出现时以 [environment] 为准（「我明确要它等于这个值」比
+ *   「我不想要它」更具体）。实现方只许在 `builder.environment()` 上动，不许去改父进程自己的
+ *   `System.getenv()`（那张表本来也是只读的）。
  */
 data class ProcessRequest(
     val command: List<String>,
@@ -97,6 +107,8 @@ data class ProcessRequest(
     val mergeErrorStream: Boolean = true,
     val closeStdin: Boolean = false,
     val discardOutput: Boolean = false,
+    val environment: Map<String, String> = emptyMap(),
+    val clearedEnvironment: List<String> = emptyList(),
 )
 
 /**

@@ -115,6 +115,12 @@ class JvmProcess(private val killGraceMillis: Long = DEFAULT_KILL_GRACE_MILLIS) 
      */
     private fun open(request: ProcessRequest): Outcome<Process> {
         val builder = ProcessBuilder(request.command)
+        // 环境必须在 start() 之前改好：builder.environment() 交出去的是子进程那一张表，
+        // 改了父进程的 System.getenv() 是改不动的（它是只读视图）。
+        // 顺序固定：先删要清的，再放要设的 —— 同一个名字两处都出现时以「明确要设」为准。
+        val env = builder.environment()
+        for (name in request.clearedEnvironment) env.remove(name)
+        if (request.environment.isNotEmpty()) env.putAll(request.environment)
         if (request.workingDir.isNotBlank()) {
             val dir = File(request.workingDir)
             if (!dir.isDirectory) {

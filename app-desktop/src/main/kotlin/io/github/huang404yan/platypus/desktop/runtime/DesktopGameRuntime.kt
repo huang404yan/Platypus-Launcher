@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.process.RunningProcess
+import io.github.huang404yan.platypus.core.launch.GameEnvironment
 import io.github.huang404yan.platypus.core.launch.GameHandle
 import io.github.huang404yan.platypus.core.launch.GameLanguage
 import io.github.huang404yan.platypus.core.launch.GameOptions
@@ -104,14 +105,25 @@ class DesktopGameRuntime(
         LaunchPlanner.dumpCommandLine(plan.layout.gameDir, plan.layout.versionDir.name, arguments, request.session)
             ?.let { file -> onEvent(LaunchEvent.LogLine("命令行已写入 " + file.text)) }
 
+        // 这台机器上到底设了哪几个会干扰 JVM 的变量：只有确实存在才值得在日志里念一遍，
+        // 一个都没有的时候打出来只是噪音。念的目的是「用户知道自己设的东西被清了」，
+        // 否则同一台机器上「别的启动器带了参数、这里没带」会被当成 bug 查半天。
+        val cleared = GameEnvironment.presentIn(System.getenv())
+        if (cleared.isNotEmpty()) {
+            onEvent(LaunchEvent.LogLine(GameEnvironment.noteFor(cleared)))
+        }
+
         // Minecraft 的日志一半在 stdout 一半在 stderr，合流后逐行回调即可；
         // 关掉 stdin 是因为它不读标准输入，留着只会让子进程在某些环境下卡住。
+        // 清环境变量同理：子进程默认继承父进程的全部环境，用户机器上旧的 JAVA_TOOL_OPTIONS
+        // 会被 java.exe 读走并加在命令行后面，表现成一句看不懂的 Unrecognized option。
         val started = host.start(
             ProcessRequest(
                 command = arguments,
                 workingDir = context.gameDir.text,
                 mergeErrorStream = true,
                 closeStdin = true,
+                clearedEnvironment = GameEnvironment.STRIPPED,
             ),
         )
         val process = when (started) {
