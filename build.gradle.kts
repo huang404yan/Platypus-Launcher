@@ -355,6 +355,7 @@ val checkEngineBoundaries = tasks.register("checkEngineBoundaries") {
     doLast {
         val separator = File.separator
         // 豁免整条 platform/：那里就是「唯一认识 java.io 的地方」，fs 只是其中最忙的一个子目录。
+        // 注意这条只看「自己 new File」。端上绕过接口直接调 LocalFiles 是另一条规则，见文件末尾的 checkPlatformAccess。
         val allowed = "${separator}platform${separator}"
         val mainPath = "${separator}src${separator}main${separator}"
         val problems = mutableListOf<String>()
@@ -390,6 +391,68 @@ val checkEngineBoundaries = tasks.register("checkEngineBoundaries") {
         }
         logger.lifecycle("[engine] 检查通过：core 里自己 new File 的地方只有 platform 一处")
     }
+}
+
+// ---- 端上不许绕过接口去调平台层（docs/71 §三，2026-11-25） ----
+//
+// core 的三区里，platform/ 是「唯一认识操作系统的地方」。业务代码不许自己 new File 有 checkEngineBoundaries 守着；
+// 但端上（ui / androidApp / app-desktop）今天仍在直接调 LocalFiles、PathCompare、JvmProcess —— 114 行。
+// 后果是「这一格只该有一份实现」这句话在端上是失效的：页面可以自己删树、自己先规范化路径再比、自己起进程。
+//
+// 这条规则把「端上只认 contract/」钉住，端上要用平台能力就等 LauncherBackend 长出对应的方法
+// （见 docs/71 的 E1–E3）。豁免清单里的每一项都要写清楚为什么现在必须留着。
+val checkPlatformAccess = tasks.register("checkPlatformAccess") {
+    group = "verification"
+    description = "端上不许直接 import core/platform，只许用 core/contract"
+
+    // 只扫 src/main：测试本来就要造各种刁钻的盘上状态（删只读文件、造符号链接、断言盘上结果），
+    // 让它走接口是把被测对象和测试一起钉死。与 checkEngineBoundaries 的口径一致。
+    val scanned = listOf("ui", "androidApp", "app-desktop")
+    inputs.files(scanned.map { fileTree(it) { include("src/main/**/*.kt") } })
+
+    doLast {
+        val prefix = "import io.github.huang404yan.platypus.core.platform."
+        // 豁免：加一条就要能说清楚「为什么现在改不了」。过渡期条目随 docs/71 的批次逐条消失。
+        val allowed = listOf(
+            // 双轨互转：FsPath 与 File 之间的桥。端上仍有 AWT / Swing 选择器吃 File。
+            "fs.toFsPath",
+            "fs.toFile",
+            "fs.fsPathOf",
+        )
+        val problems = mutableListOf<String>()
+        for (module in scanned) {
+            val root = file(module)
+            if (!root.isDirectory) continue
+            root.walkTopDown()
+                .filter { it.isFile && it.name.endsWith(".kt") && it.path.contains("${File.separator}src${File.separator}main${File.separator}") }
+                .forEach { source ->
+                    val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                    source.readLines().forEachIndexed { index, line ->
+                        val trimmed = line.trim()
+                        if (!trimmed.startsWith("import ")) return@forEachIndexed
+                        if (!trimmed.startsWith(prefix)) return@forEachIndexed
+                        val rest = trimmed.removePrefix(prefix)
+                        if (allowed.any { rest.startsWith(it) }) return@forEachIndexed
+                        problems += "$rel:${index + 1}  $trimmed"
+                    }
+                }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "端上有 " + problems.size + " 处绕过接口直接调平台层：\n" + problems.joinToString("\n") +
+                    "\n\n端上只认 core/contract：要读写文件走 LauncherBackend 注入进来的接口，" +
+                    "要起进程拿 ProcessHost。现在直接调 core/platform 的这几处都是「组装根还没长出对应方法」的临时状态，" +
+                    "见 docs/71-pei-zhi-ceng-jiekou.md。",
+            )
+        }
+        logger.lifecycle("[platform] 检查通过：端上只认 core/contract，直接调平台层的只剩双轨互转")
+    }
+}
+
+// 只有在手动跑它时才失败：端上还有 21 处没搬完（docs/71 §六的 E1–E5）。
+// 这条临时差别写在这里而不是注释里 —— 注释会被下一个人当成「已经生效了」。
+checkPlatformAccess.configure {
+    onlyIf { !gradle.startParameter.taskNames.any { it.endsWith("check") } && !gradle.startParameter.taskNames.any { it.endsWith("Check") } }
 }
 
 // 挂到每个模块的 check：跑 :core:check 或 :androidApp:check 都会顺带红。
