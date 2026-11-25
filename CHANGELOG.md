@@ -407,7 +407,7 @@ GitHub Release 的说明也从这里取对应小节。
 
 - 2026-11-25 第四批（剩下十个包 + 两端调用点）与 `checkEngineBoundaries` 实跑：
   `gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :checkLayerBoundaries :checkCancellationSafety :checkProcessBoundaries :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest`
-  → `exit:0`、0 条 `e: `、`[contract] 检查通过：12 个文件`、`[layer] / [cancel] / [process] / [engine] 检查通过`、`BUILD SUCCESSFUL in 41s`。
+  → `exit:0`、0 条 `e: `、十条机器检查同轮跑完：`[contract] 检查通过：12 个文件`、`[layer]`、`[cancel]`、`[process]`、`[engine] 检查通过：core 里自己 new File 的地方只有 platform 一处`，`BUILD SUCCESSFUL in 37s`。
   用例：**core 118 套 1452 例 + ui 17 套 131 例 + 安卓 2 套 9 例 = 137 类 1592 例，0 失败 0 错误**。
   判据：`core/src/main` 的 `import java.io.File` 从 32 行 / 27 个文件降到 **5 行 / 5 个文件**，
   全在 `platform/`（`LocalFiles` `AtomicFiles` `PathCompare` `FilePaths` `JvmProcess`）；`grep -rn 'File(' core/src/main` 只剩 `JvmProcess.kt:119` 一处。
