@@ -45,6 +45,7 @@ import io.github.huang404yan.platypus.core.instance.IntegrityState
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -118,7 +119,7 @@ internal fun InstanceDetailScreen(
         val settingsRoot = File(gameRoot.trim().ifBlank { defaultGameRoot() })
         val stored = withContext(Dispatchers.IO) {
             runCatching {
-                JsonSettingsRepository(JsonSettingsRepository.defaultFile(settingsRoot)).load()
+                JsonSettingsRepository(JsonSettingsRepository.defaultFile(settingsRoot.toFsPath())).load()
             }.getOrNull()
         } ?: return@LaunchedEffect
         // 设置页那边开着「自动」时，defaultMemoryMb 里存的是上次算出来的快照；

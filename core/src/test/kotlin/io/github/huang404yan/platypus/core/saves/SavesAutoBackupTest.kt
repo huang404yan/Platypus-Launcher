@@ -1,6 +1,12 @@
 package io.github.huang404yan.platypus.core.saves
 
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -12,8 +18,8 @@ import kotlin.test.assertTrue
 /** 自动备份的「该不该备、备了之后清哪几份」。全程离线，全部在临时目录里做。 */
 class SavesAutoBackupTest {
     private val root: File = Files.createTempDirectory("platypus-autobackup-test").toFile()
-    private val gameRoot: File = File(root, "game")
-    private val gameDir: File = File(gameRoot, "minecraft")
+    private val gameRoot: FsPath = File(root, "game").toFsPath()
+    private val gameDir: FsPath = gameRoot.child("minecraft")
 
     @AfterTest
     fun tearDown() {
@@ -67,7 +73,7 @@ class SavesAutoBackupTest {
 
     @Test
     fun `读不出元数据的世界与空目录都不备`() {
-        val saves = File(gameDir, "saves")
+        val saves = File(gameDir.text, "saves")
         // 复制一半的目录：没有 level.dat
         File(saves, "half-copied/region").mkdirs()
         File(saves, "half-copied/region/r.0.0.mca").writeText("x")
@@ -92,11 +98,11 @@ class SavesAutoBackupTest {
         writeWorld("world", "我的世界", mapOf("level.dat" to "x", "region/r.0.0.mca" to "abc"))
         val result = SavesAutoBackup.run(gameDir, gameRoot)
         assertEquals(1, result.backedUp.size)
-        assertTrue(result.backedUp.single().zip.isFile)
+        assertTrue(LocalFiles.isFile(result.backedUp.single().zip))
         assertEquals("world", result.backedUp.single().name)
         assertTrue(result.failed.isEmpty(), result.failed.toString())
         // 备份目录就落在 platypus/saves-backup，与手动备份、删除时留的那份同一个地方
-        assertEquals(Saves.backupDir(gameRoot), result.backedUp.single().zip.parentFile)
+        assertEquals(Saves.backupDir(gameRoot), result.backedUp.single().zip.parent)
     }
 
     @Test
@@ -109,14 +115,14 @@ class SavesAutoBackupTest {
         val fresh = (Saves.backup(worldB, gameRoot) as Outcome.Ok).value
         val dir = Saves.backupDir(gameRoot)
         val oldForB = (0 until 8).map { index ->
-            val zip = File(dir, "b-2020010" + (index + 1) + "-000000.zip")
+            val zip = File(dir.text, "b-2020010" + (index + 1) + "-000000.zip")
             zip.writeText("old")
             zip
         }
         val policy = AutoBackupPolicy.of(enabled = true, intervalHours = 24, keep = 2)
         val result = SavesAutoBackup.run(gameDir, gameRoot, policy)
         assertEquals(listOf("a"), result.backedUp.map { it.name })
-        assertTrue(fresh.zip.isFile, "世界乙的最新备份应当还在")
+        assertTrue(LocalFiles.isFile(fresh.zip), "世界乙的最新备份应当还在")
         assertTrue(oldForB.all { it.isFile }, "世界乙的旧备份不该被清理")
     }
 
@@ -124,9 +130,9 @@ class SavesAutoBackupTest {
     fun `同一个世界备份多了按 keep 从最旧的开始删`() {
         writeWorld("world", "我的世界", mapOf("level.dat" to "x"))
         val dir = Saves.backupDir(gameRoot)
-        dir.mkdirs()
+        File(dir.text).mkdirs()
         val olds = (1..4).map { day ->
-            val zip = File(dir, "world-2026110" + day + "-000000.zip")
+            val zip = File(dir.text, "world-2026110" + day + "-000000.zip")
             zip.writeText("old")
             zip
         }
@@ -142,7 +148,7 @@ class SavesAutoBackupTest {
     fun `备份目录被同名文件占住时只报失败不抛出去`() {
         writeWorld("world", "我的世界", mapOf("level.dat" to "x"))
         // platypus 本该是目录，这里故意占成一个文件：建不出备份目录
-        File(gameRoot, "platypus").writeText("不是目录")
+        File(gameRoot.text, "platypus").writeText("不是目录")
         val result = SavesAutoBackup.run(gameDir, gameRoot)
         assertTrue(result.backedUp.isEmpty())
         assertEquals(1, result.failed.size)
@@ -161,7 +167,7 @@ class SavesAutoBackupTest {
     }
 
     private fun writeWorld(name: String, levelName: String, files: Map<String, String>) {
-        val dir = File(File(gameDir, "saves"), name)
+        val dir = File(File(gameDir.text, "saves"), name)
         dir.mkdirs()
         LevelDatWriter.write(File(dir, LevelDat.FILE_NAME), levelName, lastPlayed = 1_000L)
         for ((path, text) in files) {
@@ -174,7 +180,7 @@ class SavesAutoBackupTest {
 
     /** 只在判断逻辑里用得上的假备份：盘上有没有这个 zip 不重要。 */
     private fun fakeBackup(name: String, createdAt: Long): WorldBackup = WorldBackup(
-        zip = File(Saves.backupDir(gameRoot), name + "-20261115-000000.zip"),
+        zip = File(Saves.backupDir(gameRoot).text, name + "-20261115-000000.zip").toFsPath(),
         name = name,
         createdAt = createdAt,
         sizeBytes = 0L,

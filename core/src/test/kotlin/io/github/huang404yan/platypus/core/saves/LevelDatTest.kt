@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.saves
 
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.GZIPOutputStream
@@ -39,7 +40,7 @@ class LevelDatTest {
             putString("generatorName", "default")
             child("Version") { putString("Name", "1.20.1") }
         }
-        val info = LevelDat.read(dir)
+        val info = LevelDat.read(dir.toFsPath())
         assertEquals("生存存档", info?.levelName)
         assertEquals(1_700_000_000_000L, info?.lastPlayed)
         assertEquals(1, info?.gameType)
@@ -53,7 +54,7 @@ class LevelDatTest {
     fun `没有元数据文件时返回 null 而不是抛`() {
         val dir = File(root, "empty")
         dir.mkdirs()
-        assertNull(LevelDat.read(dir))
+        assertNull(LevelDat.read(dir.toFsPath()))
     }
 
     @Test
@@ -61,7 +62,7 @@ class LevelDatTest {
         val dir = File(root, "broken")
         dir.mkdirs()
         File(dir, LevelDat.FILE_NAME).writeBytes(byteArrayOf(10, 0, 0, 1, 2, 3))
-        assertNull(LevelDat.read(dir))
+        assertNull(LevelDat.read(dir.toFsPath()))
     }
 
     @Test
@@ -69,7 +70,7 @@ class LevelDatTest {
         val dir = File(root, "plain")
         dir.mkdirs()
         File(dir, LevelDat.FILE_NAME).writeBytes(nbtBytes { putString("LevelName", "裸的") })
-        assertEquals("裸的", LevelDat.read(dir)?.levelName)
+        assertEquals("裸的", LevelDat.read(dir.toFsPath())?.levelName)
     }
 
     @Test
@@ -77,7 +78,7 @@ class LevelDatTest {
         val dir = File(root, "thin")
         dir.mkdirs()
         write(dir) { putString("LevelName", "只有名字") }
-        val info = LevelDat.read(dir)
+        val info = LevelDat.read(dir.toFsPath())
         assertEquals("只有名字", info?.levelName)
         assertNull(info?.gameType)
         assertEquals(0L, info?.lastPlayed)

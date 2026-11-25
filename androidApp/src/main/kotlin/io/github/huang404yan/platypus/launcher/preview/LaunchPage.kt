@@ -64,6 +64,7 @@ import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.saves.AutoBackupPolicy
 import io.github.huang404yan.platypus.core.saves.SavesAutoBackup
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.settings.LauncherSettings
 import io.github.huang404yan.platypus.launcher.preview.runtime.JvmBridge
@@ -183,8 +184,8 @@ internal fun LaunchPage() {
             val dir = File(root.trim().ifBlank { defaultGameRoot() })
             val pair = withContext(Dispatchers.IO) {
                 runCatching {
-                    val stored = AccountBootstrap.settings(dir)
-                    (stored?.activeAccountUuid.orEmpty()) to AccountBootstrap.list(dir)
+                    val stored = AccountBootstrap.settings(dir.toFsPath())
+                    (stored?.activeAccountUuid.orEmpty()) to AccountBootstrap.list(dir.toFsPath())
                 }.getOrDefault(" " to emptyList())
             }
             activeUuid = pair.first
@@ -204,7 +205,7 @@ internal fun LaunchPage() {
         exported = " "
         scope.launch {
             val dir = File(root.trim().ifBlank { defaultGameRoot() })
-            withContext(Dispatchers.IO) { runCatching { AccountBootstrap.markActive(dir, key) } }
+            withContext(Dispatchers.IO) { runCatching { AccountBootstrap.markActive(dir.toFsPath(), key) } }
         }
     }
 
@@ -254,7 +255,7 @@ internal fun LaunchPage() {
             val resolved = withContext(Dispatchers.IO) {
                 runCatching {
                     AccountBootstrap.resolve(
-                        gameRoot = File(root.trim().ifBlank { defaultGameRoot() }),
+                        gameRoot = File(root.trim().ifBlank { defaultGameRoot() }).toFsPath(),
                         offlineName = username,
                         onStage = { text -> stage = text },
                     )
@@ -355,14 +356,14 @@ internal fun LaunchPage() {
     suspend fun autoBackup(preparation: AndroidLaunchPreparation): String {
         return runCatching {
             val gameRoot = File(root.trim().ifBlank { defaultGameRoot() })
-            val stored = JsonSettingsRepository(JsonSettingsRepository.defaultFile(gameRoot)).load()
+            val stored = JsonSettingsRepository(JsonSettingsRepository.defaultFile(gameRoot.toFsPath())).load()
             val policy: AutoBackupPolicy = LauncherSettings.policyOf(stored)
             if (!policy.enabled) {
                 ""
             } else {
                 val result = SavesAutoBackup.run(
-                    gameDir = preparation.env.gameDir,
-                    gameRoot = gameRoot,
+                    gameDir = preparation.env.gameDir.toFsPath(),
+                    gameRoot = gameRoot.toFsPath(),
                     policy = policy,
                 )
                 when {
@@ -452,7 +453,7 @@ internal fun LaunchPage() {
     }
 
     LaunchedEffect(Unit) {
-        val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(root.trim())))
+        val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(root.trim()).toFsPath()))
         val stored = runCatching { store.load() }.getOrNull()
         username = stored?.offlineUsername ?: LauncherSettings.DEFAULT_OFFLINE_USERNAME
         gameLanguage = stored?.gameLanguage.orEmpty()

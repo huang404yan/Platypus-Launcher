@@ -40,7 +40,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.orThrow
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.settings.LauncherSettings
@@ -85,6 +91,9 @@ internal fun SavesPanel(
     }
     val gameDir: File = layout?.gameDir ?: File(instance.directory.trim().trim('"'))
     val gameRoot: File = layout?.gameRoot ?: gameDir
+    // 存档那一套接口在 core 里收 [FsPath]，界面上仍用 File 方便交给系统对话框，两边都留着。
+    val gameDirPath: FsPath = gameDir.toFsPath()
+    val gameRootPath: FsPath = gameRoot.toFsPath()
 
     var snapshot by remember { mutableStateOf<SavesSnapshot?>(null) }
     var backups by remember { mutableStateOf<List<WorldBackup>>(emptyList()) }
@@ -114,8 +123,8 @@ internal fun SavesPanel(
     fun reload() {
         scope.launch {
             loading = true
-            val scanned = withContext(Dispatchers.IO) { runCatching { Saves.scan(gameDir) }.getOrNull() }
-            val listed = withContext(Dispatchers.IO) { runCatching { Saves.backups(gameRoot) }.getOrDefault(emptyList()) }
+            val scanned = withContext(Dispatchers.IO) { runCatching { Saves.scan(gameDirPath) }.getOrNull() }
+            val listed = withContext(Dispatchers.IO) { runCatching { Saves.backups(gameRootPath) }.getOrDefault(emptyList()) }
             snapshot = scanned
             backups = listed
             loading = false
@@ -146,17 +155,17 @@ internal fun SavesPanel(
 
 
     fun backupWorld(world: WorldEntry) = runAction("正在备份 " + world.displayName) {
-        val made = Saves.backup(world, gameRoot).orThrow()
+        val made = Saves.backup(world, gameRootPath).orThrow()
         "备份好了：" + made.zip.name + "（" + sizeTextOf(made.sizeBytes) + "）。"
     }
 
     fun deleteWorld(world: WorldEntry) = runAction("正在备份并删除 " + world.displayName) {
-        val made = Saves.delete(world, gameRoot).orThrow()
+        val made = Saves.delete(world, gameRootPath).orThrow()
         "已删除「" + world.displayName + "」。删之前留了一份备份：" + made.zip.name + "，要反悔就在下面的备份列表里还原。"
     }
 
     fun restoreBackup(backup: WorldBackup, name: String, overwrite: Boolean) = runAction("正在还原 " + backup.name) {
-        val result = Saves.restore(backup.zip, gameDir, name = name, overwrite = overwrite).orThrow()
+        val result = Saves.restore(backup.zip, gameDirPath, name = name, overwrite = overwrite).orThrow()
         "还原好了：" + result.name + "（" + result.files + " 个文件）。"
     }
 
@@ -165,7 +174,7 @@ internal fun SavesPanel(
             ?: File(System.getProperty("user.home"))
         val chosen = chooseOpenFile(title = "选一个世界 zip 导进来", extension = "zip", startDir = startDir) ?: return
         runAction("正在导入 " + chosen.name) {
-            val result = Saves.importZip(chosen, gameDir).orThrow()
+            val result = Saves.importZip(chosen.toFsPath(), gameDirPath).orThrow()
             "导入好了：" + result.name + "（" + result.files + " 个文件）。"
         }
     }
@@ -188,14 +197,14 @@ internal fun SavesPanel(
 
         SavesCard("存档目录") {
             Text(
-                Saves.savesDir(gameDir).absolutePath,
+                Saves.savesDir(gameDirPath).text,
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { openInExplorer(Saves.savesDir(gameDir)) }) { Text("打开存档目录") }
+                OutlinedButton(onClick = { openInExplorer(Saves.savesDir(gameDirPath).toFile()) }) { Text("打开存档目录") }
                 OutlinedButton(onClick = { importBackup() }, enabled = busyText.isBlank()) { Text("导入存档包…") }
-                OutlinedButton(onClick = { openInExplorer(Saves.backupDir(gameRoot)) }) { Text("打开备份目录") }
+                OutlinedButton(onClick = { openInExplorer(Saves.backupDir(gameRootPath).toFile()) }) { Text("打开备份目录") }
             }
         }
 
@@ -290,7 +299,7 @@ internal fun SavesPanel(
                 )
             } else {
                 Text(
-                    backups.size.toString() + " 份备份，都在 " + Saves.backupDir(gameRoot).absolutePath,
+                    backups.size.toString() + " 份备份，都在 " + Saves.backupDir(gameRootPath).text,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -361,7 +370,7 @@ internal fun SavesPanel(
     if (restoring != null) {
         RestoreDialog(
             backup = restoring,
-            gameDir = gameDir,
+            gameDir = gameDirPath,
             onDismiss = { pendingRestore = null },
             onConfirm = { name, overwrite ->
                 pendingRestore = null
@@ -380,14 +389,14 @@ internal fun SavesPanel(
 @Composable
 private fun RestoreDialog(
     backup: WorldBackup,
-    gameDir: File,
+    gameDir: FsPath,
     onDismiss: () -> Unit,
     onConfirm: (name: String, overwrite: Boolean) -> Unit,
 ) {
-    var name by remember(backup.zip.absolutePath) { mutableStateOf(backup.name) }
-    var overwrite by remember(backup.zip.absolutePath) { mutableStateOf(false) }
+    var name by remember(backup.zip.text) { mutableStateOf(backup.name) }
+    var overwrite by remember(backup.zip.text) { mutableStateOf(false) }
     val cleaned = Saves.safeFileName(name)
-    val exists = File(Saves.savesDir(gameDir), cleaned).exists()
+    val exists = LocalFiles.exists(Saves.savesDir(gameDir).child(cleaned))
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("还原 " + backup.name) },
@@ -492,7 +501,7 @@ private fun WorldRow(
 private fun WorldIcon(world: WorldEntry) {
     val file = world.iconFile
     // world.lastModified 当时间戳：世界里截了新图，缓存要跟着换。
-    val bitmap = rememberIconBitmap(file, world.lastModified)
+    val bitmap = rememberIconBitmap(file?.toFile(), world.lastModified)
     val shape = RoundedCornerShape(6.dp)
     Box(
         modifier = Modifier.size(44.dp, 44.dp).background(MaterialTheme.colorScheme.surface, shape),

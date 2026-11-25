@@ -46,6 +46,7 @@ import io.github.huang404yan.platypus.core.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.launch.GameLanguage
 import io.github.huang404yan.platypus.core.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.theme.paletteOf
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.settings.normalizeOfflineUsername
@@ -106,7 +107,7 @@ internal fun SettingsPage(
 
     suspend fun load() {
         val root = File(gameRoot.trim().ifBlank { defaultGameRoot() })
-        val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root))
+        val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root.toFsPath()))
         val settings = withContext(Dispatchers.IO) { store.load() }
         repo = store
         base = settings
@@ -535,7 +536,7 @@ internal fun SettingsPage(
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("这个设置文件在哪", fontWeight = FontWeight.SemiBold)
                 Text(
-                    repo?.path ?: JsonSettingsRepository.defaultFile(File(gameRoot.trim())).absolutePath,
+                    repo?.path ?: JsonSettingsRepository.defaultFile(File(gameRoot.trim()).toFsPath()).text,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

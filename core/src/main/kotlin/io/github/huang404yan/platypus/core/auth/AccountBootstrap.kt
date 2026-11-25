@@ -1,8 +1,9 @@
 package io.github.huang404yan.platypus.core.auth
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.settings.LauncherSettings
-import java.io.File
 
 /**
  * 一次启动要用的会话，以及它是怎么来的。
@@ -32,17 +33,18 @@ data class AccountSession(
  */
 object AccountBootstrap {
 
-    fun indexFile(gameRoot: File): File = JsonAccountRepository.defaultIndexFile(gameRoot)
+    /** 账号索引文件（`File` 是因为 [JsonAccountRepository] 还没换类型，P4 收）。 */
+    fun indexFile(gameRoot: FsPath): java.io.File = JsonAccountRepository.defaultIndexFile(gameRoot.toFile())
 
-    fun settingsFile(gameRoot: File): File = JsonSettingsRepository.defaultFile(gameRoot)
+    fun settingsFile(gameRoot: FsPath): FsPath = JsonSettingsRepository.defaultFile(gameRoot)
 
-    fun repository(gameRoot: File): JsonAccountRepository = JsonAccountRepository(indexFile(gameRoot))
+    fun repository(gameRoot: FsPath): JsonAccountRepository = JsonAccountRepository(indexFile(gameRoot))
 
-    suspend fun settings(gameRoot: File): LauncherSettings? =
+    suspend fun settings(gameRoot: FsPath): LauncherSettings? =
         runCatching { JsonSettingsRepository(settingsFile(gameRoot)).load() }.getOrNull()
 
     /** 磁盘上登记的账号；读不出来一律当空表，界面上显示「还没有登录过」。 */
-    suspend fun list(gameRoot: File): List<StoredAccount> =
+    suspend fun list(gameRoot: FsPath): List<StoredAccount> =
         runCatching { repository(gameRoot).list() }.getOrNull().orEmpty()
 
     /**
@@ -62,7 +64,7 @@ object AccountBootstrap {
     }
 
     /** 当前要用的账号：设置里 activeAccountUuid 指哪条就是哪条，指不到算没登录。 */
-    suspend fun active(gameRoot: File): StoredAccount? {
+    suspend fun active(gameRoot: FsPath): StoredAccount? {
         val wanted = settings(gameRoot)?.activeAccountUuid?.trim().orEmpty()
         if (wanted.isBlank()) return null
         return list(gameRoot).firstOrNull { matches(it, wanted) }
@@ -77,7 +79,7 @@ object AccountBootstrap {
      * 走 [SettingsRepository.edit] 而不是读出来拼一份再写：[edit] 在仓库的锁里读-改-写，
      * 设置页、账号页、首次运行窗都可能同时写同一个文件，中间被人插一次就被盖回去了。
      */
-    suspend fun markActive(gameRoot: File, uuid: String) {
+    suspend fun markActive(gameRoot: FsPath, uuid: String) {
         val repository = JsonSettingsRepository(settingsFile(gameRoot))
         val trimmed = uuid.trim()
         // 能对上账号就存它的 key：调用方传进来的是带横线的 UUID，而 key 是小写无横线的，
@@ -93,7 +95,7 @@ object AccountBootstrap {
     }
 
     /** 改应用 ID（微软登录用）；同样走 copy，理由见 [markActive]。 */
-    suspend fun saveClientId(gameRoot: File, raw: String) {
+    suspend fun saveClientId(gameRoot: FsPath, raw: String) {
         val repository = JsonSettingsRepository(settingsFile(gameRoot))
         val cleaned = raw.trim().trim('"').trim()
         // keepUserFilled = false：这一下的目的就是把 ID 改成传入值，包括用户主动清空。
@@ -111,7 +113,7 @@ object AccountBootstrap {
      * 3. 令牌每次启动现换，不缓存 —— MC 令牌两小时就过期，存下来的十个九个是废的。
      */
     suspend fun resolve(
-        gameRoot: File,
+        gameRoot: FsPath,
         offlineName: String,
         onStage: (String) -> Unit = {},
     ): AccountSession {
@@ -128,7 +130,7 @@ object AccountBootstrap {
         }
         val repository = repository(gameRoot)
         if (account.isYggdrasil) {
-            val service = YggdrasilAccountAuth(gameRoot = gameRoot, repository = repository)
+            val service = YggdrasilAccountAuth(gameRoot = gameRoot.toFile(), repository = repository)
             onStage("正在验证外置登录账号")
             val session = service.sessionFor(account)
             onStage("正在准备外置登录")

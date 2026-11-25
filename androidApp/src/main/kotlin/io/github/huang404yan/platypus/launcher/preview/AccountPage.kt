@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.auth.AccountBootstrap
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.auth.ClientIds
 import io.github.huang404yan.platypus.core.auth.DeviceCodeGrant
 import io.github.huang404yan.platypus.core.auth.MicrosoftAccountAuth
@@ -96,11 +97,11 @@ internal fun AccountPage() {
     var externalStep by remember { mutableStateOf("") }
 
     val gameRoot = File(root.trim().ifBlank { defaultGameRoot() })
-    val repository = remember(gameRoot.absolutePath) { AccountBootstrap.repository(gameRoot) }
+    val repository = remember(gameRoot.absolutePath) { AccountBootstrap.repository(gameRoot.toFsPath()) }
 
     suspend fun reload() {
-        val stored = AccountBootstrap.settings(gameRoot)
-        accounts = AccountBootstrap.list(gameRoot)
+        val stored = AccountBootstrap.settings(gameRoot.toFsPath())
+        accounts = AccountBootstrap.list(gameRoot.toFsPath())
         activeUuid = stored?.activeAccountUuid.orEmpty()
         clientId = stored?.microsoftClientId.orEmpty()
     }
@@ -113,7 +114,7 @@ internal fun AccountPage() {
     fun useAccount(uuid: String) {
         scope.launch {
             val failure = withContext(Dispatchers.IO) {
-                runCatching { AccountBootstrap.markActive(gameRoot, uuid) }.exceptionOrNull()
+                runCatching { AccountBootstrap.markActive(gameRoot.toFsPath(), uuid) }.exceptionOrNull()
             }
             if (failure != null) {
                 noticeIsError = true
@@ -132,7 +133,7 @@ internal fun AccountPage() {
         scope.launch {
             val cleaned = raw.trim().trim('"').trim()
             val failure = withContext(Dispatchers.IO) {
-                runCatching { AccountBootstrap.saveClientId(gameRoot, cleaned) }.exceptionOrNull()
+                runCatching { AccountBootstrap.saveClientId(gameRoot.toFsPath(), cleaned) }.exceptionOrNull()
             }
             if (failure != null) {
                 noticeIsError = true
@@ -276,7 +277,7 @@ internal fun AccountPage() {
         loading = true
         val target = withContext(Dispatchers.IO) {
             // 游戏目录默认取设置里那个；设置里没有才用设备上的默认位置。
-            val stored = AccountBootstrap.settings(gameRoot)
+            val stored = AccountBootstrap.settings(gameRoot.toFsPath())
             stored?.defaultGameRoot.orEmpty().takeIf { it.isNotBlank() }
         }
         if (root.trim().isBlank() && target != null) {

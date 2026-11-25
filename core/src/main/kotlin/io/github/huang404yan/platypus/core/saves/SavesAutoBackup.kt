@@ -1,7 +1,8 @@
 package io.github.huang404yan.platypus.core.saves
 
 import io.github.huang404yan.platypus.core.contract.Outcome
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 自动备份的策略。
@@ -140,8 +141,8 @@ object SavesAutoBackup {
      * @param onProgress 世界名与「第几个 / 共几个世界」，给界面显示用。
      */
     fun run(
-        gameDir: File,
-        gameRoot: File,
+        gameDir: FsPath,
+        gameRoot: FsPath,
         policy: AutoBackupPolicy = AutoBackupPolicy.DEFAULT,
         now: Long = System.currentTimeMillis(),
         onProgress: (String, Int, Int) -> Unit = { _, _, _ -> },
@@ -175,7 +176,7 @@ object SavesAutoBackup {
             backups = backups + made
             // 新备份成立之后才清理：失败时那份旧的可能是唯一的退路。
             for (stale in excessBackups(backups, world.name, policy.keep)) {
-                if (runCatching { stale.zip.delete() }.getOrDefault(false)) {
+                if (LocalFiles.delete(stale.zip) is Outcome.Ok) {
                     removed += stale
                     backups = backups.filterNot { it.zip == stale.zip }
                 }

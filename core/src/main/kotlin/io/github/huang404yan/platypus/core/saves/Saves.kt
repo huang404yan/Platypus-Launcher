@@ -2,12 +2,13 @@ package io.github.huang404yan.platypus.core.saves
 
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
-import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
-import io.github.huang404yan.platypus.core.platform.fs.PathCompare
-import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.contract.fs.relativeOrNull
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import java.io.IOException
 
 /**
  * 一个存档（世界）。
@@ -17,7 +18,7 @@ import java.util.zip.ZipOutputStream
  * 显示名退回目录名（[displayName] 已经处理了）。
  */
 data class WorldEntry(
-    val dir: File,
+    val dir: FsPath,
     val name: String,
     val sizeBytes: Long = 0L,
     val fileCount: Int = 0,
@@ -33,12 +34,12 @@ data class WorldEntry(
         get() = info?.levelName?.takeIf { it.isNotBlank() } ?: name
 
     /** 图标文件，只有 [hasIcon] 为真时才有。 */
-    val iconFile: File? get() = if (hasIcon) File(dir, "icon.png") else null
+    val iconFile: FsPath? get() = if (hasIcon) dir.child("icon.png") else null
 }
 
 /** 一次扫描的结果。 */
 data class SavesSnapshot(
-    val savesDir: File,
+    val savesDir: FsPath,
     val exists: Boolean,
     val worlds: List<WorldEntry> = emptyList(),
     val warnings: List<String> = emptyList(),
@@ -53,7 +54,7 @@ data class SavesSnapshot(
  * 用户把它丢进群里也不会因为多出几十层的子目录把自己绕晕。
  */
 data class WorldBackup(
-    val zip: File,
+    val zip: FsPath,
     /** 备份时的世界目录名（还原时默认用它）。 */
     val name: String,
     /** 备份时间，取文件名里的时间戳。 */
@@ -69,7 +70,7 @@ data class WorldBackup(
  * 调用方得先判 `ok` 才能取 [target]，忘了判就会拿一个 null 去用。
  */
 data class RestoredWorld(
-    val dir: File,
+    val dir: FsPath,
     val name: String,
     val files: Int = 0,
 )
@@ -105,10 +106,10 @@ object Saves {
     // 允许结尾多一个 -2：同一秒点两次备份时不覆盖，第二份会带序号。
     private val BACKUP_NAME = Regex("^(.+)-(\\d{8}-\\d{6})(?:-(\\d+))?\\.zip$")
 
-    fun savesDir(gameDir: File): File = File(gameDir, SAVES_DIR_NAME)
+    fun savesDir(gameDir: FsPath): FsPath = gameDir.child(SAVES_DIR_NAME)
 
     /** 备份目录：跟着游戏根目录走，换实例也能看到同一批备份。 */
-    fun backupDir(gameRoot: File): File = File(File(gameRoot, "platypus"), BACKUP_DIR_NAME)
+    fun backupDir(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child(BACKUP_DIR_NAME)
 
     /**
      * 扫一遍存档目录。
@@ -116,14 +117,13 @@ object Saves {
      * 目录不存在不是错误（新装的游戏就没有），返回 [SavesSnapshot.exists] = false 的空表。
      * 单个世界读不出来也只记一条 warning，不影响别的世界。
      */
-    fun scan(gameDir: File): SavesSnapshot {
+    fun scan(gameDir: FsPath): SavesSnapshot {
         val dir = savesDir(gameDir)
-        if (!dir.isDirectory) return SavesSnapshot(savesDir = dir, exists = false)
+        if (!LocalFiles.isDirectory(dir)) return SavesSnapshot(savesDir = dir, exists = false)
         val warnings = mutableListOf<String>()
         val worlds = ArrayList<WorldEntry>()
-        val children = runCatching { dir.listFiles() }.getOrNull().orEmpty()
-        for (child in children) {
-            if (!child.isDirectory) continue
+        for (child in LocalFiles.childrenOrEmpty(dir)) {
+            if (!LocalFiles.isDirectory(child)) continue
             if (child.name.startsWith(".")) continue // 回收站之类的隐藏目录不列
             runCatching {
                 worlds += worldOf(child)
@@ -142,47 +142,37 @@ object Saves {
         )
     }
 
-    private fun worldOf(dir: File): WorldEntry {
-        var files = 0
-        var bytes = 0L
-        var lastModified = 0L
-        runCatching {
-            dir.walkTopDown()
-                .onEnter { it == dir || !it.name.startsWith(".") }
-                .forEach { file ->
-                    if (files >= MAX_FILES_PER_WORLD) return@forEach
-                    if (file.isFile) {
-                        files++
-                        bytes += runCatching { file.length() }.getOrDefault(0L)
-                        val stamp = runCatching { file.lastModified() }.getOrDefault(0L)
-                        if (stamp > lastModified) lastModified = stamp
-                    }
-                }
-        }
+    private fun worldOf(dir: FsPath): WorldEntry {
+        // 大小、文件数、最近修改一次走完；`.` 开头的隐藏子目录不进去（与 collectFiles 一致）。
+        val total = LocalFiles.measure(
+            root = dir,
+            maxFiles = MAX_FILES_PER_WORLD,
+            descend = { !it.name.startsWith(".") },
+        )
         val info = LevelDat.read(dir)
         return WorldEntry(
             dir = dir,
             name = dir.name,
-            sizeBytes = bytes,
-            fileCount = files,
-            lastModified = lastModified,
+            sizeBytes = total.bytes,
+            fileCount = total.files,
+            lastModified = total.lastModified,
             info = info,
-            hasIcon = File(dir, "icon.png").isFile,
+            hasIcon = LocalFiles.isFile(dir.child("icon.png")),
             broken = info == null,
         )
     }
 
     /** 读备份目录里的所有 zip，最近的排前面。目录不存在返回空表。 */
-    fun backups(gameRoot: File): List<WorldBackup> {
+    fun backups(gameRoot: FsPath): List<WorldBackup> {
         val dir = backupDir(gameRoot)
-        if (!dir.isDirectory) return emptyList()
-        return runCatching { dir.listFiles() }.getOrNull().orEmpty()
-            .filter { it.isFile && it.name.endsWith(".zip", ignoreCase = true) }
+        if (!LocalFiles.isDirectory(dir)) return emptyList()
+        return LocalFiles.childrenOrEmpty(dir)
+            .filter { LocalFiles.isFile(it) && it.name.endsWith(".zip", ignoreCase = true) }
             .mapNotNull { backupOf(it) }
             .sortedByDescending { it.createdAt }
     }
 
-    private fun backupOf(zip: File): WorldBackup? {
+    private fun backupOf(zip: FsPath): WorldBackup? {
         val base = zip.name.removeSuffix(".zip").removeSuffix(".ZIP")
         val match = BACKUP_NAME.matchEntire(zip.name) ?: return null
         val name = match.groupValues[1]
@@ -191,7 +181,7 @@ object Saves {
             zip = zip,
             name = name.ifBlank { base },
             createdAt = stamp,
-            sizeBytes = runCatching { zip.length() }.getOrDefault(0L),
+            sizeBytes = LocalFiles.lengthOrZero(zip),
         )
     }
 
@@ -225,13 +215,13 @@ object Saves {
      *
      * 同名备份不覆盖：文件名带秒级时间戳，同一秒点两次会加 `-2`。
      */
-    fun backup(world: WorldEntry, gameRoot: File, onProgress: (Int, Int) -> Unit = { _, _ -> }): Outcome<WorldBackup> {
+    fun backup(world: WorldEntry, gameRoot: FsPath, onProgress: (Int, Int) -> Unit = { _, _ -> }): Outcome<WorldBackup> {
         val files = collectFiles(world.dir)
         if (files.isEmpty()) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_BACKUP,
-                    message = "这个存档目录里没有文件：" + world.dir.absolutePath,
+                    message = "这个存档目录里没有文件：" + world.dir.text,
                     hint = "空目录打不成备份。要留就先把文件放进去，不要了就直接删掉这个目录。",
                 ),
             )
@@ -246,42 +236,46 @@ object Saves {
             )
         }
         val dir = backupDir(gameRoot)
-        if (!dir.isDirectory && !dir.mkdirs()) {
-            return Outcome.Failed(
-                FailureReason(
-                    stage = STAGE_BACKUP,
-                    message = "建不出备份目录：" + dir.absolutePath,
-                    hint = "看看这个路径能不能写，或者换一个游戏根目录。",
-                ),
-            )
+        if (!LocalFiles.isDirectory(dir)) {
+            when (val made = LocalFiles.makeDirs(dir)) {
+                is Outcome.Ok -> Unit
+                is Outcome.Failed -> return Outcome.Failed(
+                    FailureReason(
+                        stage = STAGE_BACKUP,
+                        message = "建不出备份目录：" + made.reason.message,
+                        hint = "看看这个路径能不能写，或者换一个游戏根目录。",
+                    ),
+                )
+                Outcome.Cancelled -> return Outcome.Cancelled
+            }
         }
         val stamp = stampText()
-        var target = File(dir, safeFileName(world.name) + "-" + stamp + ".zip")
+        var target = dir.child(safeFileName(world.name) + "-" + stamp + ".zip")
         var index = 2
-        while (target.exists()) {
-            target = File(dir, safeFileName(world.name) + "-" + stamp + "-" + index + ".zip")
+        while (LocalFiles.exists(target)) {
+            target = dir.child(safeFileName(world.name) + "-" + stamp + "-" + index + ".zip")
             index++
         }
-        val temp = File(dir, target.name + ".part")
+        val temp = dir.child(target.name + ".part")
         var written = 0
         try {
-            ZipOutputStream(temp.outputStream().buffered()).use { zip ->
+            val writer = LocalFiles.openZipWriter(temp)
+                ?: throw IOException("建不出备份文件：" + temp.text)
+            writer.use { zip ->
                 for (file in files) {
                     val relative = relativeOf(world.dir, file) ?: continue
-                    zip.putNextEntry(ZipEntry(relative))
-                    file.inputStream().use { input -> input.copyTo(zip) }
-                    zip.closeEntry()
+                    zip.put(relative, file)
                     written++
                     onProgress(written, files.size)
                 }
             }
             // 整个文件一次换上：目标存在也照成功，失败时原来那份备份不动。
-            when (val promoted = AtomicFiles.replace(temp, target)) {
+            when (val promoted = LocalFiles.replace(temp, target)) {
                 is Outcome.Ok -> Unit
-                is Outcome.Failed -> throw java.io.IOException(promoted.reason.message, promoted.reason.cause)
+                is Outcome.Failed -> throw IOException(promoted.reason.message, promoted.reason.cause)
                 Outcome.Cancelled -> return Outcome.Cancelled
             }
-        } catch (e: java.io.IOException) {
+        } catch (e: IOException) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_BACKUP,
@@ -291,14 +285,14 @@ object Saves {
                 ),
             )
         } finally {
-            if (temp.exists()) runCatching { temp.delete() }
+            if (LocalFiles.exists(temp)) LocalFiles.delete(temp)
         }
         return Outcome.Ok(
             WorldBackup(
                 zip = target,
                 name = world.name,
                 createdAt = System.currentTimeMillis(),
-                sizeBytes = runCatching { target.length() }.getOrDefault(0L),
+                sizeBytes = LocalFiles.lengthOrZero(target),
             ),
         )
     }
@@ -311,30 +305,34 @@ object Saves {
      *   要做也得由界面先问过用户。
      */
     fun restore(
-        zip: File,
-        gameDir: File,
+        zip: FsPath,
+        gameDir: FsPath,
         name: String = "",
         overwrite: Boolean = false,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
     ): Outcome<RestoredWorld> {
-        if (!zip.isFile) {
+        if (!LocalFiles.isFile(zip)) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_RESTORE,
-                    message = "找不到这个备份文件：" + zip.absolutePath,
+                    message = "找不到这个备份文件：" + zip.text,
                     hint = "它可能已经被删了，或者落在别的备份目录里。",
                 ),
             )
         }
         val saves = savesDir(gameDir)
-        if (!saves.isDirectory && !saves.mkdirs()) {
-            return Outcome.Failed(
-                FailureReason(
-                    stage = STAGE_RESTORE,
-                    message = "建不出存档目录：" + saves.absolutePath,
-                    hint = "看看这个路径能不能写，或者换一个游戏根目录。",
-                ),
-            )
+        if (!LocalFiles.isDirectory(saves)) {
+            when (val made = LocalFiles.makeDirs(saves)) {
+                is Outcome.Ok -> Unit
+                is Outcome.Failed -> return Outcome.Failed(
+                    FailureReason(
+                        stage = STAGE_RESTORE,
+                        message = "建不出存档目录：" + made.reason.message,
+                        hint = "看看这个路径能不能写，或者换一个游戏根目录。",
+                    ),
+                )
+                Outcome.Cancelled -> return Outcome.Cancelled
+            }
         }
         val wanted = name.ifBlank { backupOf(zip)?.name.orEmpty() }.trim()
         if (wanted.isBlank()) {
@@ -356,8 +354,8 @@ object Saves {
                 ),
             )
         }
-        val target = File(saves, safe)
-        if (target.exists() && !overwrite) {
+        val target = saves.child(safe)
+        if (LocalFiles.exists(target) && !overwrite) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_RESTORE,
@@ -367,18 +365,15 @@ object Saves {
             )
         }
 
-        val entries = ArrayList<Pair<ZipEntry, File>>()
-        var total = 0
-        try {
-            ZipFile(zip).use { archive ->
-                for (entry in archive.entries()) {
-                    if (entry.isDirectory) continue
-                    val relative = safeZipPath(entry.name) ?: continue
-                    entries += entry to relative
-                    total++
-                }
+        // 先只读条目名，把打不开的包挡在动盘之前：能早失败的不要留半份。
+        // 原始名与规整后的相对路径都留着：规整会改斜杠、去掉 `./`，按规整后的名字回 zip 里找会找不到。
+        val entries: List<Pair<String, String>> = try {
+            val reader = LocalFiles.openZipReader(zip)
+                ?: throw IOException("这个文件不是 zip，或者正被别的程序占着")
+            reader.use { archive ->
+                archive.names().mapNotNull { raw -> relativeOrNull(raw)?.let { raw to it } }
             }
-        } catch (e: Exception) {
+        } catch (e: IOException) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_RESTORE,
@@ -398,33 +393,42 @@ object Saves {
             )
         }
 
-        val staging = File(saves, ".restoring-" + System.currentTimeMillis())
+        val staging = saves.child(".restoring-" + System.currentTimeMillis())
         var done = 0
         try {
-            ZipFile(zip).use { archive ->
-                for ((entry, relative) in entries) {
-                    val out = File(staging, relative.path)
-                    if (!PathCompare.isInside(out, staging)) continue
-                    out.parentFile?.mkdirs()
-                    archive.getInputStream(entry).use { input -> out.outputStream().buffered().use { input.copyTo(it) } }
+            val reader = LocalFiles.openZipReader(zip)
+                ?: throw IOException("这个文件不是 zip，或者正被别的程序占着")
+            reader.use { archive ->
+                for ((entryName, relative) in entries) {
+                    val out = staging.child(relative)
+                    // 真写盘之前再按解析后的路径比一次：条目名里的 `..` 已经在 relativeOrNull 挡掉，
+                    // 这一层是防符号链接把落点绕到存档目录外面去。
+                    val inside = when (val checked = LocalFiles.isInside(out, staging)) {
+                        is Outcome.Ok -> checked.value
+                        is Outcome.Failed -> false
+                        Outcome.Cancelled -> return Outcome.Cancelled
+                    }
+                    if (!inside) continue
+                    out.parent?.let { LocalFiles.makeDirs(it) }
+                    archive.extract(entryName, out)
                     done++
-                    onProgress(done, total)
+                    onProgress(done, entries.size)
                 }
             }
-            if (target.exists()) {
+            if (LocalFiles.exists(target)) {
                 // 走到这里说明调用方明确要求覆盖（overwrite = true）。
-                val trash = File(saves, "." + safe + ".replaced-" + System.currentTimeMillis())
-                if (!target.renameTo(trash)) throw java.io.IOException("旧的「" + safe + "」搬不开，可能被游戏占着")
-                if (!staging.renameTo(target)) {
-                    runCatching { trash.renameTo(target) }
-                    throw java.io.IOException("新的「" + safe + "」放不进去")
+                val trash = saves.child("." + safe + ".replaced-" + System.currentTimeMillis())
+                if (!moveTo(target, trash)) throw IOException("旧的「" + safe + "」搬不开，可能被游戏占着")
+                if (!moveTo(staging, target)) {
+                    moveTo(trash, target)
+                    throw IOException("新的「" + safe + "」放不进去")
                 }
-                runCatching { trash.deleteRecursively() }
-            } else if (!staging.renameTo(target)) {
-                throw java.io.IOException("放不进存档目录：" + target.absolutePath)
+                LocalFiles.deleteTree(trash)
+            } else if (!moveTo(staging, target)) {
+                throw IOException("放不进存档目录：" + target.text)
             }
         } catch (e: Exception) {
-            runCatching { staging.deleteRecursively() }
+            LocalFiles.deleteTree(staging)
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_RESTORE,
@@ -443,18 +447,18 @@ object Saves {
      * **先备份再删**，且备份失败就整个中止 —— 删存档是不可撤销的操作，
      * 而备份只要一两秒。返回的备份给界面显示「删了，可以在这里找回来」。
      */
-    fun delete(world: WorldEntry, gameRoot: File): Outcome<WorldBackup> {
+    fun delete(world: WorldEntry, gameRoot: FsPath): Outcome<WorldBackup> {
         val backup = when (val made = backup(world, gameRoot)) {
             is Outcome.Ok -> made.value
             is Outcome.Failed -> return made
             Outcome.Cancelled -> return Outcome.Cancelled
         }
-        world.dir.deleteRecursively()
-        if (world.dir.exists()) {
+        LocalFiles.deleteTree(world.dir)
+        if (LocalFiles.exists(world.dir)) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_DELETE,
-                    message = "删不干净：" + world.dir.absolutePath + "（可能被游戏或资源管理器占着）",
+                    message = "删不干净：" + world.dir.text + "（可能被游戏或资源管理器占着）",
                     hint = "备份已经打好了，先把游戏和文件管理器关掉，再删一次。",
                 ),
             )
@@ -463,31 +467,18 @@ object Saves {
     }
 
     /** 导入一个外部 zip 当存档（用户从群里下了一份世界）。 */
-    fun importZip(zip: File, gameDir: File, name: String = "", overwrite: Boolean = false): Outcome<RestoredWorld> =
+    fun importZip(zip: FsPath, gameDir: FsPath, name: String = "", overwrite: Boolean = false): Outcome<RestoredWorld> =
         restore(zip, gameDir, name = name, overwrite = overwrite)
 
-    private fun collectFiles(dir: File): List<File> {
-        val files = ArrayList<File>()
-        runCatching {
-            dir.walkTopDown()
-                .onEnter { it == dir || !it.name.startsWith(".") }
-                .forEach { if (it.isFile) files += it }
-        }
-        return files
-    }
+    /** 世界里所有文件（不列 `.` 开头的隐藏子目录）。 */
+    private fun collectFiles(dir: FsPath): List<FsPath> =
+        LocalFiles.walkFiles(root = dir, descend = { !it.name.startsWith(".") })
 
     /** 相对路径，一律用 `/` —— zip 里写反斜杠的话，别的工具解出来是一个名字奇怪的文件。 */
-    private fun relativeOf(root: File, file: File): String? = PathCompare.relativeText(root, file)
+    private fun relativeOf(root: FsPath, file: FsPath): String? = LocalFiles.relativeText(root, file)
 
-    /** zip 条目路径的兜底：拦掉 `..`、绝对路径与盘符。 */
-    private fun safeZipPath(raw: String): File? {
-        val normalized = raw.replace('\\', '/').trimStart('/')
-        if (normalized.isBlank()) return null
-        if (normalized.contains(':')) return null
-        val parts = normalized.split('/').filter { it.isNotBlank() && it != "." }
-        if (parts.isEmpty() || parts.any { it == ".." }) return null
-        return File(parts.joinToString(File.separator))
-    }
+    /** 搬一个目录/文件，失败只说「没成」，理由由调用方按自己的话讲。 */
+    private fun moveTo(from: FsPath, to: FsPath): Boolean = LocalFiles.move(from, to) is Outcome.Ok
 
     private fun stampText(): String {
         val now = java.util.Calendar.getInstance()

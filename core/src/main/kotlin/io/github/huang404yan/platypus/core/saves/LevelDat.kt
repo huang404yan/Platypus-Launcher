@@ -1,8 +1,11 @@
 package io.github.huang404yan.platypus.core.saves
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.ByteArrayInputStream
 import java.io.DataInputStream
-import java.io.File
 import java.util.zip.GZIPInputStream
 
 /**
@@ -43,11 +46,15 @@ object LevelDat {
     )
 
     /** 读一个世界目录；没有 `level.dat` 或读不动时返回 null。 */
-    fun read(worldDir: File): Info? {
-        val file = File(worldDir, FILE_NAME)
-        if (!file.isFile) return null
+    fun read(worldDir: FsPath): Info? {
+        val file = worldDir.child(FILE_NAME)
+        val bytes = when (val loaded = LocalFiles.readBytes(file)) {
+            is Outcome.Ok -> loaded.value
+            // 「不在」与「读不动」对这个文件是同一件事：都当作没有元数据。
+            is Outcome.Failed -> return null
+            Outcome.Cancelled -> return null
+        }
         return runCatching {
-            val bytes = file.readBytes()
             if (bytes.size < 3) return null
             // 极少数工具写出来的 level.dat 是未压缩的裸 NBT；gzip 头是 1F 8B，认一下不费事。
             val payload = if (bytes[0] == 0x1F.toByte() && bytes[1] == 0x8B.toByte()) {

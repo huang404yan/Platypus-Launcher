@@ -12,6 +12,7 @@ import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.download.DownloadPreference
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.setup.AndroidSetup
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.theme.LauncherTheme
@@ -107,11 +108,11 @@ internal fun PlatypusTheme(theme: LauncherTheme, content: @Composable () -> Unit
  */
 internal suspend fun applyProcessDefaults() {
     val root = runCatching { File(defaultGameRoot()) }.getOrNull() ?: return
-    val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root))
+    val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root.toFsPath()))
     val settings = runCatching { store.load() }.getOrNull() ?: return
     val actual = settings.defaultGameRoot.trim()
     val effective = if (actual.isNotEmpty() && actual != root.absolutePath) {
-        val moved = JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(actual)))
+        val moved = JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(actual).toFsPath()))
         runCatching { moved.load() }.getOrNull() ?: settings
     } else {
         settings
@@ -130,12 +131,12 @@ internal suspend fun applyProcessDefaults() {
  */
 internal suspend fun androidGuideNeeded(): Boolean {
     val root = runCatching { File(defaultGameRoot()) }.getOrNull() ?: return false
-    val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root))
+    val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root.toFsPath()))
     val loaded = runCatching { store.load() }.getOrNull() ?: return false
     val actual = loaded.defaultGameRoot.trim()
     if (actual.isNotEmpty() && actual != root.absolutePath) {
         val moved = runCatching {
-            JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(actual))).load()
+            JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(actual).toFsPath())).load()
         }.getOrNull()
         if (moved != null) return AndroidSetup.needed(moved)
     }
@@ -151,12 +152,12 @@ internal suspend fun androidGuideNeeded(): Boolean {
  */
 internal suspend fun readSettingsFile(): LauncherSettings? {
     val root = runCatching { File(defaultGameRoot()) }.getOrNull() ?: return null
-    val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root))
+    val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root.toFsPath()))
     val settings = runCatching { store.load() }.getOrNull() ?: return null
     // 设置文件跟着游戏目录走，而设置里可能又写了另一个游戏目录 —— 与上面两个函数同一套走两跳。
     val actual = settings.defaultGameRoot.trim()
     if (actual.isNotEmpty() && actual != root.absolutePath) {
-        runCatching { JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(actual))).load() }
+        runCatching { JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(actual).toFsPath())).load() }
             .getOrNull()?.let { return it }
     }
     return settings
@@ -170,11 +171,11 @@ internal suspend fun readReduceMotion(): Boolean = runCatching { readSettingsFil
 
 internal suspend fun readThemePreference(): LauncherTheme {
     val root = runCatching { File(defaultGameRoot()) }.getOrNull() ?: return LauncherTheme.AUTO
-    val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root))
+    val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root.toFsPath()))
     val settings = runCatching { store.load() }.getOrNull() ?: return LauncherTheme.AUTO
     val actual = settings.defaultGameRoot.trim()
     if (actual.isNotEmpty() && actual != root.absolutePath) {
-        val moved = JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(actual)))
+        val moved = JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(actual).toFsPath()))
         runCatching { moved.load() }.getOrNull()?.let { return launcherThemeOf(it.theme) }
     }
     return launcherThemeOf(settings.theme)

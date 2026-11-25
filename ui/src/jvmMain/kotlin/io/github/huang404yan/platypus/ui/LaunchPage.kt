@@ -81,6 +81,7 @@ import io.github.huang404yan.platypus.core.launch.LaunchDiagnosis
 import io.github.huang404yan.platypus.core.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.launch.LaunchRequest
 import io.github.huang404yan.platypus.core.launch.RunningGames
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.runtime.JavaRecommender
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
@@ -476,8 +477,8 @@ fun LaunchPage(
         return runCatching {
             val layout = InstanceLayouts.of(instance)
             val result = SavesAutoBackup.run(
-                gameDir = layout.gameDir,
-                gameRoot = layout.gameRoot,
+                gameDir = layout.gameDir.toFsPath(),
+                gameRoot = layout.gameRoot.toFsPath(),
                 policy = policy,
             )
             if (result.hasWork) {

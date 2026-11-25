@@ -46,6 +46,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.contract.orThrow
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
@@ -93,7 +98,10 @@ internal fun SavesScreen(
     val layout = remember(instance.directory) { runCatching { InstanceLayouts.of(instance) }.getOrNull() }
     val gameDir: File = layout?.gameDir ?: File(instance.directory.trim().trim('"'))
     val rootDir: File = layout?.gameRoot ?: File(gameRoot.trim().ifBlank { gameDir.absolutePath })
-    val settingsFile = remember(rootDir.absolutePath) { JsonSettingsRepository.defaultFile(rootDir) }
+    // 存档那一套接口在 core 里收 [FsPath]，这里两套都留着：路径要拼给用户看时用 File 方便。
+    val gameDirPath: FsPath = gameDir.toFsPath()
+    val rootDirPath: FsPath = rootDir.toFsPath()
+    val settingsFile = remember(rootDir.absolutePath) { JsonSettingsRepository.defaultFile(rootDirPath) }
 
     var snapshot by remember(instance.directory) { mutableStateOf<SavesSnapshot?>(null) }
     var backups by remember(instance.directory) { mutableStateOf<List<WorldBackup>>(emptyList()) }
@@ -118,9 +126,9 @@ internal fun SavesScreen(
     fun reload() {
         scope.launch {
             loading = true
-            val scanned = withContext(Dispatchers.IO) { runCatching { Saves.scan(gameDir) }.getOrNull() }
+            val scanned = withContext(Dispatchers.IO) { runCatching { Saves.scan(gameDirPath) }.getOrNull() }
             val listed = withContext(Dispatchers.IO) {
-                runCatching { Saves.backups(rootDir) }.getOrDefault(emptyList())
+                runCatching { Saves.backups(rootDirPath) }.getOrDefault(emptyList())
             }
             snapshot = scanned
             backups = listed
@@ -162,19 +170,19 @@ internal fun SavesScreen(
 
 
     fun backupWorld(world: WorldEntry) = runAction("正在备份 " + world.displayName) {
-        val made = Saves.backup(world, rootDir).orThrow()
+        val made = Saves.backup(world, rootDirPath).orThrow()
         "备份好了：" + made.zip.name + "（" + sizeTextOf(made.sizeBytes) + "）。"
     }
 
     fun deleteWorld(world: WorldEntry) = runAction("正在备份并删除 " + world.displayName) {
-        val made = Saves.delete(world, rootDir).orThrow()
+        val made = Saves.delete(world, rootDirPath).orThrow()
         "已删除「" + world.displayName + "」。删之前留了一份备份：" + made.zip.name +
             "，要反悔就在下面的备份列表里还原。"
     }
 
     fun restoreBackup(backup: WorldBackup, name: String, overwrite: Boolean) =
         runAction("正在还原 " + backup.name) {
-            val result = Saves.restore(backup.zip, gameDir, name = name, overwrite = overwrite).orThrow()
+            val result = Saves.restore(backup.zip, gameDirPath, name = name, overwrite = overwrite).orThrow()
             "还原好了：" + result.name + "（" + result.files + " 个文件）。"
         }
 
@@ -189,7 +197,7 @@ internal fun SavesScreen(
                     input.use { source ->
                         temp.outputStream().use { sink -> source.copyTo(sink) }
                     }
-                    val result = Saves.importZip(temp, gameDir).orThrow()
+                    val result = Saves.importZip(temp.toFsPath(), gameDirPath).orThrow()
                     "导入好了：" + result.name + "（" + result.files + " 个文件）。"
                 } finally {
                     // 临时文件只用于这一趟导入：core 已经把内容解进存档目录了。
@@ -248,27 +256,27 @@ internal fun SavesScreen(
         Text(
             "读写目标是 " + gameDir.absolutePath +
                 (if (layout?.gameDir != layout?.gameRoot) "（这一版开着版本隔离）" else "（与同目录其他版本共用）") +
-                "。删世界会先自动备份，备份在 " + Saves.backupDir(rootDir).absolutePath + "。",
+                "。删世界会先自动备份，备份在 " + Saves.backupDir(rootDirPath).text + "。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         SavesCard("存档目录") {
             Text(
-                Saves.savesDir(gameDir).absolutePath,
+                Saves.savesDir(gameDirPath).text,
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
-                    onClick = { notice = copyToClipboard(context, Saves.savesDir(gameDir).absolutePath) },
+                    onClick = { notice = copyToClipboard(context, Saves.savesDir(gameDirPath).text) },
                 ) { Text("复制存档路径") }
                 OutlinedButton(
                     onClick = { pickZip.launch(arrayOf("*/*")) },
                     enabled = busyText.isBlank(),
                 ) { Text("导入存档包…") }
                 OutlinedButton(
-                    onClick = { notice = copyToClipboard(context, Saves.backupDir(rootDir).absolutePath) },
+                    onClick = { notice = copyToClipboard(context, Saves.backupDir(rootDirPath).text) },
                 ) { Text("复制备份路径") }
             }
             Text(
@@ -395,7 +403,7 @@ internal fun SavesScreen(
                 )
             } else {
                 Text(
-                    backups.size.toString() + " 份备份，都在 " + Saves.backupDir(rootDir).absolutePath,
+                    backups.size.toString() + " 份备份，都在 " + Saves.backupDir(rootDirPath).text,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -446,7 +454,7 @@ internal fun SavesScreen(
             text = {
                 Text(
                     "「" + doomed.displayName + "」会被删掉。删之前会自动备份一份到 " +
-                        Saves.backupDir(rootDir).absolutePath + "，要反悔就在备份列表里还原回来。备份（" +
+                        Saves.backupDir(rootDirPath).text + "，要反悔就在备份列表里还原回来。备份（" +
                         sizeTextOf(doomed.sizeBytes) + "）会占一份空间。",
                 )
             },
@@ -465,7 +473,7 @@ internal fun SavesScreen(
     pendingRestore?.let { restoring ->
         RestoreDialog(
             backup = restoring,
-            gameDir = gameDir,
+            gameDir = gameDirPath,
             onDismiss = { pendingRestore = null },
             onConfirm = { name, overwrite ->
                 pendingRestore = null
@@ -484,16 +492,16 @@ internal fun SavesScreen(
 @Composable
 private fun RestoreDialog(
     backup: WorldBackup,
-    gameDir: File,
+    gameDir: io.github.huang404yan.platypus.core.contract.fs.FsPath,
     onDismiss: () -> Unit,
     onConfirm: (name: String, overwrite: Boolean) -> Unit,
 ) {
     // 用 safeFileName 过一遍：core 的 restore 见到不安全的目录名会直接拒绝，
     // 这里先显示成最终会用到的那个名字，免得用户敲完才被告知有非法字符。
-    var name by remember(backup.zip.absolutePath) { mutableStateOf(Saves.safeFileName(backup.name)) }
-    var overwrite by remember(backup.zip.absolutePath) { mutableStateOf(false) }
+    var name by remember(backup.zip.text) { mutableStateOf(Saves.safeFileName(backup.name)) }
+    var overwrite by remember(backup.zip.text) { mutableStateOf(false) }
     val cleaned = Saves.safeFileName(name)
-    val exists = File(Saves.savesDir(gameDir), cleaned).exists()
+    val exists = LocalFiles.exists(Saves.savesDir(gameDir).child(cleaned))
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("还原 " + backup.name) },
@@ -603,11 +611,11 @@ private fun WorldRow(
 @Composable
 private fun WorldIcon(world: WorldEntry) {
     val file = world.iconFile
-    val bitmap: ImageBitmap? = remember(file?.absolutePath, world.lastModified) {
+    val bitmap: ImageBitmap? = remember(file?.text, world.lastModified) {
         if (file == null) {
             null
         } else {
-            runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull()
+            runCatching { BitmapFactory.decodeFile(file.text)?.asImageBitmap() }.getOrNull()
         }
     }
     val shape = RoundedCornerShape(6.dp)

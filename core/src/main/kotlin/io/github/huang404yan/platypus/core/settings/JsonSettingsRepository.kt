@@ -1,7 +1,12 @@
 package io.github.huang404yan.platypus.core.settings
 
-import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
-import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.contract.fs.sibling
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26,7 +31,7 @@ import kotlinx.serialization.json.Json
  * 再写新的（否则用户手改坏一个逗号，重启一次设置就全没了）；每次真正改变内容的
  * 覆盖写之前把上一版留成 .bak，给「被别的调用点冲掉了」留一条回退路。
  */
-class JsonSettingsRepository(private val file: File) : SettingsRepository {
+class JsonSettingsRepository(private val file: FsPath) : SettingsRepository {
 
     private val mutex = Mutex()
     private val json = Json {
@@ -38,7 +43,7 @@ class JsonSettingsRepository(private val file: File) : SettingsRepository {
     }
 
     /** 设置文件路径（界面上用来告诉用户「存在哪」）。 */
-    val path: String get() = file.absolutePath
+    val path: String get() = file.text
 
     override suspend fun load(): LauncherSettings = mutex.withLock { read() }
 
@@ -105,8 +110,12 @@ class JsonSettingsRepository(private val file: File) : SettingsRepository {
     private class Stored(val settings: LauncherSettings?, val damagedText: String?)
 
     private fun readStored(): Stored {
-        if (!file.isFile) return Stored(null, null)
-        val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull().orEmpty()
+        if (!LocalFiles.isFile(file)) return Stored(null, null)
+        val text = when (val loaded = LocalFiles.readText(file)) {
+            is Outcome.Ok -> loaded.value
+            is Outcome.Failed -> ""
+            Outcome.Cancelled -> ""
+        }
         if (text.isBlank()) return Stored(null, null)
         val parsed = runCatching {
             LauncherSettings.normalize(json.decodeFromString(LauncherSettings.serializer(), text))
@@ -141,12 +150,12 @@ class JsonSettingsRepository(private val file: File) : SettingsRepository {
     }
 
     private fun keepDamaged(text: String) {
-        val parent = file.absoluteFile.parentFile ?: return
+        if (file.parent == null) return
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
-        val target = File(parent, file.name + ".broken-" + stamp)
+        val target = file.sibling(file.name + ".broken-" + stamp) ?: return
         // 同一秒内连着写两次只留第一份：内容一样，多存几份只是给目录添乱。
-        if (target.exists()) return
-        runCatching { target.writeText(text, Charsets.UTF_8) }
+        if (LocalFiles.exists(target)) return
+        LocalFiles.writeText(target, text)
     }
 
     /**
@@ -158,11 +167,11 @@ class JsonSettingsRepository(private val file: File) : SettingsRepository {
      */
     private fun write(settings: LauncherSettings, keepPrevious: Boolean) {
         val text = json.encodeToString(LauncherSettings.serializer(), settings)
-        AtomicFiles.writeText(file, text, keepPrevious = keepPrevious)
+        LocalFiles.writeAtomically(file, text.toByteArray(Charsets.UTF_8), keepPrevious = keepPrevious)
     }
 
     companion object {
         /** 默认位置：<gameRoot>/platypus/settings.json，与 instances.json 同级。 */
-        fun defaultFile(gameRoot: File): File = File(File(gameRoot, "platypus"), "settings.json")
+        fun defaultFile(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child("settings.json")
     }
 }

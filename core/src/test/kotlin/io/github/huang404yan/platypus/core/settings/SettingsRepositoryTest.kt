@@ -1,6 +1,12 @@
 package io.github.huang404yan.platypus.core.settings
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.download.DownloadPreference
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +21,7 @@ import kotlin.test.assertTrue
 
 class SettingsRepositoryTest {
 
-    private fun tempDir(): File = Files.createTempDirectory("platypus-settings-test").toFile()
+    private fun tempDir(): FsPath = Files.createTempDirectory("platypus-settings-test").toFile().toFsPath()
 
     @Test
     fun missingFileFallsBackToDefaults() = runBlocking {
@@ -28,7 +34,7 @@ class SettingsRepositoryTest {
             assertEquals(2048, settings.defaultMemoryMb)
             assertEquals(0L, settings.updatedAt)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -53,7 +59,7 @@ class SettingsRepositoryTest {
             assertEquals("D:\\Games\\.minecraft", reloaded.defaultGameRoot)
             assertEquals(8192, reloaded.defaultMemoryMb)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -72,7 +78,7 @@ class SettingsRepositoryTest {
             val huge = repo.save(LauncherSettings(offlineUsername = "Alex", defaultMemoryMb = 999_999))
             assertEquals(32768, huge.defaultMemoryMb)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -81,13 +87,13 @@ class SettingsRepositoryTest {
         val dir = tempDir()
         try {
             val file = JsonSettingsRepository.defaultFile(dir)
-            file.parentFile.mkdirs()
-            file.writeText("{ 这不是 json", Charsets.UTF_8)
+            LocalFiles.makeDirs(file.parent!!)
+            LocalFiles.writeText(file, "{ 这不是 json")
             val settings = JsonSettingsRepository(file).load()
             assertEquals(LauncherSettings.DEFAULT_OFFLINE_USERNAME, settings.offlineUsername)
             assertEquals(2048, settings.defaultMemoryMb)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -96,16 +102,16 @@ class SettingsRepositoryTest {
         val dir = tempDir()
         try {
             val file = JsonSettingsRepository.defaultFile(dir)
-            file.parentFile.mkdirs()
-            file.writeText(
+            LocalFiles.makeDirs(file.parent!!)
+            LocalFiles.writeText(
+                file,
                 """{"offlineUsername":"Notch","futureField":{"a":1},"defaultMemoryMb":4096}""",
-                Charsets.UTF_8,
             )
             val settings = JsonSettingsRepository(file).load()
             assertEquals("Notch", settings.offlineUsername)
             assertEquals(4096, settings.defaultMemoryMb)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -123,7 +129,7 @@ class SettingsRepositoryTest {
             val reloaded = JsonSettingsRepository(JsonSettingsRepository.defaultFile(dir)).load()
             assertEquals("12345678-1234-1234-1234-123456789abc", reloaded.microsoftClientId)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -132,13 +138,13 @@ class SettingsRepositoryTest {
         val dir = tempDir()
         try {
             val file = JsonSettingsRepository.defaultFile(dir)
-            file.parentFile.mkdirs()
+            LocalFiles.makeDirs(file.parent!!)
             // preview.9 之前的文件没有这个字段，读出来必须是空串而不是抛异常。
-            file.writeText("""{"offlineUsername":"Notch","defaultMemoryMb":4096}""", Charsets.UTF_8)
+            LocalFiles.writeText(file, """{"offlineUsername":"Notch","defaultMemoryMb":4096}""")
             val settings = JsonSettingsRepository(file).load()
             assertEquals("", settings.microsoftClientId)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -154,9 +160,9 @@ class SettingsRepositoryTest {
         val dir = tempDir()
         try {
             val file = JsonSettingsRepository.defaultFile(dir)
-            file.parentFile.mkdirs()
+            LocalFiles.makeDirs(file.parent!!)
             // preview.24 之前的文件没有 trayEnabled 这一格。
-            file.writeText("""{"offlineUsername":"Notch","defaultMemoryMb":4096}""", Charsets.UTF_8)
+            LocalFiles.writeText(file, """{"offlineUsername":"Notch","defaultMemoryMb":4096}""")
             val settings = JsonSettingsRepository(file).load()
             assertEquals(false, settings.trayEnabled)
 
@@ -165,7 +171,7 @@ class SettingsRepositoryTest {
             assertTrue(saved.trayEnabled)
             assertTrue(JsonSettingsRepository(file).load().trayEnabled)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -179,7 +185,7 @@ class SettingsRepositoryTest {
             assertEquals(DownloadPreference.MAX_CONNECTIONS, saved.downloadConnections)
             assertEquals(DownloadPreference.MAX_CONNECTIONS, repo.load().downloadConnections)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -201,7 +207,7 @@ class SettingsRepositoryTest {
                 repo.save(LauncherSettings(parallelTasks = 0)).parallelTasks,
             )
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -210,11 +216,11 @@ class SettingsRepositoryTest {
         val dir = tempDir()
         try {
             val settings = JsonSettingsRepository.defaultFile(dir)
-            val instances = io.github.huang404yan.platypus.core.instance.JsonInstanceRepository.defaultIndexFile(dir)
-            assertEquals(instances.parentFile, settings.parentFile)
+            val instances = io.github.huang404yan.platypus.core.instance.JsonInstanceRepository.defaultIndexFile(dir.toFile())
+            assertEquals(instances.parentFile!!.toFsPath(), settings.parent)
             assertEquals("settings.json", settings.name)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -243,7 +249,7 @@ class SettingsRepositoryTest {
             assertEquals("https://mirror.example.com/bmclapi", reloaded.serverBase)
             assertEquals("cf-key", reloaded.curseForgeApiKey)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -267,7 +273,7 @@ class SettingsRepositoryTest {
             assertEquals("", saved.curseForgeApiKey)
             assertEquals("", JsonSettingsRepository(file).load().microsoftClientId)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -276,22 +282,22 @@ class SettingsRepositoryTest {
         val dir = tempDir()
         try {
             val file = JsonSettingsRepository.defaultFile(dir)
-            file.parentFile.mkdirs()
+            LocalFiles.makeDirs(file.parent!!)
             // 用户手改坏了一处（这里大括号没闭合），但三格其实都还在。
             // 注意不能只少一个逗号：解析器是宽松模式，那种程度它照样吃得下。
-            file.writeText(
+            LocalFiles.writeText(
+                file,
                 """{"microsoftClientId":"12345678-1234-1234-1234-123456789abc","serverBase":"https://mirror.example.com/bmclapi","curseForgeApiKey":""",
-                Charsets.UTF_8,
             )
             val saved = JsonSettingsRepository(file).save(LauncherSettings(offlineUsername = "Alex"))
             assertEquals("12345678-1234-1234-1234-123456789abc", saved.microsoftClientId)
             assertEquals("https://mirror.example.com/bmclapi", saved.serverBase)
             // 损坏原文要留档，用户能手工找回别的字段。
-            val broken = file.parentFile.listFiles().orEmpty().filter { it.name.startsWith("settings.json.broken-") }
+            val broken = File(file.parent!!.text).listFiles().orEmpty().filter { it.name.startsWith("settings.json.broken-") }
             assertEquals(1, broken.size)
             assertTrue(broken[0].readText(Charsets.UTF_8).contains("mirror.example.com"))
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -303,7 +309,7 @@ class SettingsRepositoryTest {
             val repo = JsonSettingsRepository(file)
             repo.save(LauncherSettings(offlineUsername = "Steve"))
             repo.save(LauncherSettings(offlineUsername = "Alex"))
-            val bak = File(file.absolutePath + ".bak")
+            val bak = File(file.text + ".bak")
             assertTrue(bak.isFile)
             assertTrue(bak.readText(Charsets.UTF_8).contains("Steve"))
 
@@ -312,7 +318,7 @@ class SettingsRepositoryTest {
             repo.save(LauncherSettings(offlineUsername = "Alex"))
             assertEquals(1_000L, bak.lastModified())
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -344,7 +350,7 @@ class SettingsRepositoryTest {
             assertEquals("zh_cn", after.gameLanguage)
             assertEquals(true, after.trayEnabled)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -357,7 +363,7 @@ class SettingsRepositoryTest {
             JsonSettingsRepository(file).edit { it.copy(downloadConnections = 32) }
             assertEquals(32, JsonSettingsRepository(file).load().downloadConnections)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 
@@ -390,7 +396,7 @@ class SettingsRepositoryTest {
             assertEquals(32, finalSettings.downloadConnections)
             assertEquals("Steve", finalSettings.offlineUsername)
         } finally {
-            dir.deleteRecursively()
+            LocalFiles.deleteTree(dir)
         }
     }
 }

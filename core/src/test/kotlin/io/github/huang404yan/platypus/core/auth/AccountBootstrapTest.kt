@@ -1,5 +1,10 @@
 package io.github.huang404yan.platypus.core.auth
 
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.settings.LauncherSettings
 import java.io.File
@@ -20,16 +25,16 @@ import kotlin.test.assertTrue
  */
 class AccountBootstrapTest {
 
-    private val roots = mutableListOf<File>()
+    private val roots = mutableListOf<FsPath>()
 
     @AfterTest
     fun cleanUp() {
-        roots.forEach { root -> root.deleteRecursively() }
+        roots.forEach { root -> LocalFiles.deleteTree(root) }
         roots.clear()
     }
 
-    private fun tempRoot(): File {
-        val root = Files.createTempDirectory("platypus-account").toFile()
+    private fun tempRoot(): FsPath {
+        val root = Files.createTempDirectory("platypus-account").toFile().toFsPath()
         roots += root
         return root
     }
@@ -37,8 +42,14 @@ class AccountBootstrapTest {
     @Test
     fun `账号文件与设置文件都在游戏目录下的 platypus 里`() {
         val root = tempRoot()
-        assertEquals(File(root, "platypus/accounts.json"), AccountBootstrap.indexFile(root))
-        assertEquals(File(root, "platypus/settings.json"), AccountBootstrap.settingsFile(root))
+        assertEquals(
+            File(root.text, "platypus/accounts.json"),
+            AccountBootstrap.indexFile(root),
+        )
+        assertEquals(
+            File(root.text, "platypus/settings.json").toFsPath(),
+            AccountBootstrap.settingsFile(root),
+        )
     }
 
     @Test
@@ -160,8 +171,8 @@ class AccountBootstrapTest {
     fun `读不出来的设置文件不会让这一页崩掉`() = runBlocking {
         val root = tempRoot()
         val file = AccountBootstrap.settingsFile(root)
-        file.parentFile?.mkdirs()
-        file.writeText("{ 这不是 json ", Charsets.UTF_8)
+        file.parent?.let { LocalFiles.makeDirs(it) }
+        LocalFiles.writeText(file, "{ 这不是 json ")
         // 读失败一律退回默认值：账号页不该因为一个手改坏的文件整页白屏。
         assertNull(AccountBootstrap.settings(root)?.activeAccountUuid?.takeIf { it.isNotBlank() })
         assertTrue(AccountBootstrap.resolve(root, "阿强").isOffline)

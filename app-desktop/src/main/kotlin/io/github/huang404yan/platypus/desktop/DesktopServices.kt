@@ -12,6 +12,8 @@ import io.github.huang404yan.platypus.core.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.launch.GameRuntime
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.settings.SettingsRepository
 import io.github.huang404yan.platypus.desktop.runtime.DesktopGameRuntime
@@ -162,8 +164,8 @@ class DesktopServices private constructor(
          * 刻意不跟着「用户当前选中的目录」漂移：设置本身记的就是那个目录，
          * 若设置文件也跟着目录走，换目录就看不到上次的选择了。
          */
-        private fun settingsFile(gameRoot: File?, homeDir: File?): File =
-            JsonSettingsRepository.defaultFile(dataRoot(gameRoot, homeDir))
+        private fun settingsFile(gameRoot: File?, homeDir: File?): FsPath =
+            JsonSettingsRepository.defaultFile(dataRoot(gameRoot, homeDir).toFsPath())
 
         /**
          * 启动器自己的数据该落在哪个根上，优先级：便携目录 > 游戏目录 > 用户目录。
