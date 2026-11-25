@@ -66,7 +66,7 @@ Copyright 2026 Platypus contributors
                                   单独列成一张带已装标记的表的排版参照了它。它是 Rust + Vue
                                   的桌面应用，技术栈与本项目完全不同，代码未取。
                                   https://github.com/Axolotl-Launcher/Axolotl
-  XMCL                          MIT。模块怎么切分看了一眼：实例 / 安装 / Java / 用户 /
+  XMCL（X Minecraft Launcher）     MIT。模块怎么切分看了一眼：实例 / 安装 / Java / 用户 /
                                   启动 / 市场 / 备份 / 联机 / 服务端状态各成一块，边界靠事件
                                   而不是互相调用。本项目按自己的 docs/67 分层重写，它那份 MIT
                                   代码一行也没进来。
