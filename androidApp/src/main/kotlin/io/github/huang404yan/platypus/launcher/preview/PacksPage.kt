@@ -43,6 +43,7 @@ import io.github.huang404yan.platypus.core.instance.instanceKey
 import io.github.huang404yan.platypus.core.instance.mergeInstances
 import io.github.huang404yan.platypus.core.instance.pruneMissing
 import io.github.huang404yan.platypus.core.mods.ModProject
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.packs.PackEntry
 import io.github.huang404yan.platypus.core.packs.PackFileOps
 import io.github.huang404yan.platypus.core.packs.PackInstallProgress
@@ -52,7 +53,6 @@ import io.github.huang404yan.platypus.core.packs.PackScanner
 import io.github.huang404yan.platypus.core.packs.PackScanResult
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -176,17 +176,16 @@ internal fun PacksPage() {
         }
         opNotice = ""
         opError = ""
-        try {
-            val renamed = withContext(Dispatchers.IO) {
-                PackFileOps.setEnabled(PackScanner.dirOf(kind, dir), entry.fileName, enabled)
+        when (val done = withContext(Dispatchers.IO) {
+            PackFileOps.setEnabled(PackScanner.dirOf(kind, dir), entry.fileName, enabled)
+        }) {
+            is Outcome.Ok -> {
+                opNotice = (if (enabled) "已启用 " else "已停用 ") + done.value.name
+                // 改名之后旧的条目、旧的选择都对不上，重扫最省事
+                rescanPacks()
             }
-            opNotice = (if (enabled) "已启用 " else "已停用 ") + renamed.name
-            // 改名之后旧的条目、旧的选择都对不上，重扫最省事
-            rescanPacks()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            opError = e.message ?: e.toString()
+            is Outcome.Failed -> opError = done.reason.message
+            Outcome.Cancelled -> Unit
         }
     }
 
@@ -198,16 +197,15 @@ internal fun PacksPage() {
         }
         opNotice = ""
         opError = ""
-        try {
-            val removed = withContext(Dispatchers.IO) {
-                PackFileOps.delete(PackScanner.dirOf(kind, dir), entry.fileName)
+        when (val done = withContext(Dispatchers.IO) {
+            PackFileOps.delete(PackScanner.dirOf(kind, dir), entry.fileName)
+        }) {
+            is Outcome.Ok -> {
+                opNotice = if (done.value) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
+                rescanPacks()
             }
-            opNotice = if (removed) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
-            rescanPacks()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            opError = e.message ?: e.toString()
+            is Outcome.Failed -> opError = done.reason.message
+            Outcome.Cancelled -> Unit
         }
     }
 
@@ -225,14 +223,16 @@ internal fun PacksPage() {
         }
         searching = true
         try {
-            results = withContext(Dispatchers.IO) {
+            when (val found = withContext(Dispatchers.IO) {
                 PackInstaller.search(text, gameVersion.trim(), kind)
+            }) {
+                is Outcome.Ok -> results = found.value
+                is Outcome.Failed -> {
+                    results = emptyList()
+                    searchError = found.reason.message
+                }
+                Outcome.Cancelled -> results = emptyList()
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            results = emptyList()
-            searchError = e.message ?: e.toString()
         } finally {
             searched = true
             searching = false

@@ -186,25 +186,47 @@ internal object PackInstallRunner {
         _state.value = PackInstallState(busySlug = slug, title = title)
         job = AndroidTasks.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
+                when (val done = withContext(Dispatchers.IO) {
                     PackInstaller.install(instanceDir.toFsPath(), slug, gameVersion, kind) { p: PackInstallProgress ->
                         _state.update { it.copy(progress = p) }
                     }
-                }
-                Notices.push(
-                    title = "装好了：" + result.entry.fileName,
-                    body = "已放进 " + instanceName + "，" + fmtBytes(result.downloadedBytes) + "。",
-                    goto = "DOWNLOAD|packs",
-                )
-                _state.update {
-                    it.copy(
-                        busySlug = "",
-                        progress = null,
-                        message = "已装进 " + instanceName + "：" + result.entry.fileName + "（" +
-                            result.version + "，" + fmtBytes(result.downloadedBytes) + "）",
-                        failed = false,
-                        doneAt = System.currentTimeMillis(),
-                    )
+                }) {
+                    is Outcome.Ok -> {
+                        val result = done.value
+                        Notices.push(
+                            title = "装好了：" + result.entry.fileName,
+                            body = "已放进 " + instanceName + "，" + fmtBytes(result.downloadedBytes) + "。",
+                            goto = "DOWNLOAD|packs",
+                        )
+                        _state.update {
+                            it.copy(
+                                busySlug = "",
+                                progress = null,
+                                message = "已装进 " + instanceName + "：" + result.entry.fileName + "（" +
+                                    result.version + "，" + fmtBytes(result.downloadedBytes) + "）",
+                                failed = false,
+                                doneAt = System.currentTimeMillis(),
+                            )
+                        }
+                    }
+                    is Outcome.Failed -> _state.update {
+                        it.copy(
+                            busySlug = "",
+                            progress = null,
+                            message = "装 " + title + " 失败：" + done.reason.message,
+                            failed = true,
+                            doneAt = System.currentTimeMillis(),
+                        )
+                    }
+                    Outcome.Cancelled -> _state.update {
+                        it.copy(
+                            busySlug = "",
+                            progress = null,
+                            message = "已取消安装 " + title + "。已经下完的文件留在盘上，再点一次会跳过校验通过的部分。",
+                            failed = false,
+                            doneAt = System.currentTimeMillis(),
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 _state.update {

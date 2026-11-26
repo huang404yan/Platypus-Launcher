@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.component
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -44,6 +46,21 @@ class ComponentInventoryTest {
         loader = LoaderKind.FABRIC,
         enabled = enabled,
     )
+
+    private fun renamed(done: Outcome<FsPath>): FsPath {
+        assertTrue(done is Outcome.Ok, "应当改成功，实际是 " + done)
+        return (done as Outcome.Ok).value
+    }
+
+    private fun removed(done: Outcome<Boolean>): Boolean {
+        assertTrue(done is Outcome.Ok, "删除本身应当没出错，实际是 " + done)
+        return (done as Outcome.Ok).value
+    }
+
+    private fun failure(done: Outcome<*>): FailureReason {
+        assertTrue(done is Outcome.Failed, "应当返失败，实际是 " + done)
+        return (done as Outcome.Failed).reason
+    }
 
     private fun packEntry(name: String, kind: PackKind, enabled: Boolean = true) = PackEntry(
         fileName = name,
@@ -162,9 +179,9 @@ class ComponentInventoryTest {
             sizeBytes = 1L,
             enabled = true,
         )
-        val renamed = ComponentOps.setEnabled(component, enabled = false)
-        assertEquals("bsl.zip.disabled", renamed.name)
-        assertTrue(LocalFiles.isFile(renamed))
+        val target = renamed(ComponentOps.setEnabled(component, enabled = false))
+        assertEquals("bsl.zip.disabled", target.name)
+        assertTrue(LocalFiles.isFile(target))
     }
 
     @Test
@@ -181,7 +198,7 @@ class ComponentInventoryTest {
             sizeBytes = 1L,
             enabled = true,
         )
-        assertEquals("sodium.jar.disabled", ComponentOps.setEnabled(component, enabled = false).name)
+        assertEquals("sodium.jar.disabled", renamed(ComponentOps.setEnabled(component, enabled = false)).name)
     }
 
     @Test
@@ -198,8 +215,8 @@ class ComponentInventoryTest {
             sizeBytes = 1L,
             enabled = true,
         )
-        assertTrue(ComponentOps.delete(component))
+        assertTrue(removed(ComponentOps.delete(component)))
         assertFalse(zip.exists())
-        assertFalse(ComponentOps.delete(component))
+        assertFalse(removed(ComponentOps.delete(component)))
     }
 }

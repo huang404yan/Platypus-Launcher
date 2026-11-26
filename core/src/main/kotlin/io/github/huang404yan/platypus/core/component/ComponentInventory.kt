@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.component
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.parent
@@ -179,27 +181,41 @@ internal fun stableId(path: String, fileName: String, kind: ComponentKind): Stri
  */
 object ComponentOps {
 
-    fun setEnabled(component: Component, enabled: Boolean): FsPath = setEnabled(
-        kind = component.kind,
-        dir = fsPathOf(component.path).parent ?: error("没有上级目录：" + component.path),
-        fileName = component.fileName,
-        enabled = enabled,
-    )
+    private const val STAGE_RENAME = "改文件名"
+    private const val STAGE_DELETE = "删除文件"
 
-    fun setEnabled(kind: ComponentKind, dir: FsPath, fileName: String, enabled: Boolean): FsPath =
+    fun setEnabled(component: Component, enabled: Boolean): Outcome<FsPath> {
+        val dir = fsPathOf(component.path).parent
+            ?: return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_RENAME,
+                    message = "算不出上级目录：" + component.path,
+                    hint = "刷新一下清单再试。",
+                ),
+            )
+        return setEnabled(component.kind, dir, component.fileName, enabled)
+    }
+
+    fun setEnabled(kind: ComponentKind, dir: FsPath, fileName: String, enabled: Boolean): Outcome<FsPath> =
         if (kind == ComponentKind.MOD) {
             io.github.huang404yan.platypus.core.mods.ModFileOps.setEnabled(dir, fileName, enabled)
         } else {
             io.github.huang404yan.platypus.core.packs.PackFileOps.setEnabled(dir, fileName, enabled)
         }
 
-    fun delete(component: Component): Boolean = delete(
-        kind = component.kind,
-        dir = fsPathOf(component.path).parent ?: error("没有上级目录：" + component.path),
-        fileName = component.fileName,
-    )
+    fun delete(component: Component): Outcome<Boolean> {
+        val dir = fsPathOf(component.path).parent
+            ?: return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_DELETE,
+                    message = "算不出上级目录：" + component.path,
+                    hint = "刷新一下清单再试。",
+                ),
+            )
+        return delete(component.kind, dir, component.fileName)
+    }
 
-    fun delete(kind: ComponentKind, dir: FsPath, fileName: String): Boolean =
+    fun delete(kind: ComponentKind, dir: FsPath, fileName: String): Outcome<Boolean> =
         if (kind == ComponentKind.MOD) {
             io.github.huang404yan.platypus.core.mods.ModFileOps.delete(dir, fileName)
         } else {

@@ -134,7 +134,14 @@ fun main(args: Array<String>): Unit = runBlocking {
         )
 
         say("DISABLE")
-        val disabled = ModFileOps.setEnabled(modsDir, installed.fileName, false)
+        val disabled = when (val done = ModFileOps.setEnabled(modsDir, installed.fileName, false)) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> {
+                say("RESULT 停用失败：" + done.reason.message)
+                return@runBlocking exitWith(out, 6)
+            }
+            Outcome.Cancelled -> return@runBlocking exitWith(out, 3)
+        }
         check(!disabled.text.endsWith(".jar"), "停用后名字不带 .jar 结尾", disabled.name)
         scan = ModScanner.scan(instanceDir.toFsPath())
         check(
@@ -144,7 +151,14 @@ fun main(args: Array<String>): Unit = runBlocking {
         )
 
         say("ENABLE")
-        val enabled = ModFileOps.setEnabled(modsDir, disabled.name, true)
+        val enabled = when (val done = ModFileOps.setEnabled(modsDir, disabled.name, true)) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> {
+                say("RESULT 启用失败：" + done.reason.message)
+                return@runBlocking exitWith(out, 6)
+            }
+            Outcome.Cancelled -> return@runBlocking exitWith(out, 3)
+        }
         check(enabled.name == installed.fileName, "启用后名字回到原样", enabled.name)
         scan = ModScanner.scan(instanceDir.toFsPath())
         check(
@@ -154,7 +168,14 @@ fun main(args: Array<String>): Unit = runBlocking {
         )
 
         say("DELETE")
-        val removed = ModFileOps.delete(modsDir, installed.fileName)
+        val removed = when (val done = ModFileOps.delete(modsDir, installed.fileName)) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> {
+                say("RESULT 删除失败：" + done.reason.message)
+                return@runBlocking exitWith(out, 6)
+            }
+            Outcome.Cancelled -> return@runBlocking exitWith(out, 3)
+        }
         check(removed && !LocalFiles.exists(enabled), "删除真的删掉了", enabled.text)
 
         // 收尾：把这一轮碰过的文件清干净，目录保持原样

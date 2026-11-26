@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -311,14 +312,13 @@ internal fun InstanceDetailPanel(
         val baseDir = details?.gameDir ?: return
         notice = ""
         scope.launch {
-            val error = withContext(Dispatchers.IO) {
-                runCatching { PackFileOps.setEnabled(PackScanner.dirOf(kind, baseDir), entry.fileName, enabled) }
-                    .exceptionOrNull()
+            val done = withContext(Dispatchers.IO) {
+                PackFileOps.setEnabled(PackScanner.dirOf(kind, baseDir), entry.fileName, enabled)
             }
-            notice = if (error == null) {
-                (if (enabled) "已启用 " else "已停用 ") + entry.fileName
-            } else {
-                "改名失败：" + (error.message ?: error.toString())
+            notice = when (done) {
+                is Outcome.Ok -> (if (enabled) "已启用 " else "已停用 ") + entry.fileName
+                is Outcome.Failed -> "改名失败：" + done.reason.message
+                Outcome.Cancelled -> "改名被取消。"
             }
             rescanContent(baseDir)
         }
@@ -334,15 +334,17 @@ internal fun InstanceDetailPanel(
         val baseDir = details?.gameDir ?: return
         notice = ""
         scope.launch {
-            val error = withContext(Dispatchers.IO) {
-                runCatching {
-                    when (kind) {
-                        KIND_SHADER -> PackFileOps.delete(PackScanner.dirOf(PackKind.SHADER, baseDir), fileName)
-                        else -> PackFileOps.delete(PackScanner.dirOf(PackKind.RESOURCE_PACK, baseDir), fileName)
-                    }
-                }.exceptionOrNull()
+            val done = withContext(Dispatchers.IO) {
+                when (kind) {
+                    KIND_SHADER -> PackFileOps.delete(PackScanner.dirOf(PackKind.SHADER, baseDir), fileName)
+                    else -> PackFileOps.delete(PackScanner.dirOf(PackKind.RESOURCE_PACK, baseDir), fileName)
+                }
             }
-            notice = if (error == null) "已删除 " + fileName else "删除失败：" + (error.message ?: error.toString())
+            notice = when (done) {
+                is Outcome.Ok -> if (done.value) "已删除 " + fileName else "文件本来就不在了：" + fileName
+                is Outcome.Failed -> "删除失败：" + done.reason.message
+                Outcome.Cancelled -> "删除被取消。"
+            }
             rescanContent(baseDir)
         }
     }

@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.packs
 
+import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.download.DownloadItem
 import io.github.huang404yan.platypus.core.download.DownloadReport
 import io.github.huang404yan.platypus.core.download.HttpDownloader
@@ -16,6 +19,7 @@ import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * 从 Modrinth 找光影包 / 资源包 / 数据包并装进实例对应的目录。
@@ -25,8 +29,20 @@ import java.io.IOException
  * 2. 版本查询的 `loaders` 不同 —— 光影标的是 `iris` / `optifine`，资源包标的是 `minecraft`，
  *    数据包标的是 `datapack`，照模组的 `fabric` 去查会一条都查不到（这是实测算出来的，不是猜的）；
  * 3. 落盘目录是 `shaderpacks/` / `resourcepacks/` / `datapacks/`，文件名允许 `.zip`。
+ *
+ * 失败一律是 [Outcome.Failed]，不抛异常：这三件事全都由按钮触发，调用方是界面，
+ * 它要的是「哪一步没成、为什么、下一步怎么办」这一句人话，不是一个要 catch 的异常。
+ * 异常只留一种 —— 用户点了取消，[CancellationException] 原样冒出去，界面回到空闲态。
  */
 object PackInstaller {
+
+    /** 失败原因里的「卡在哪一步」。这几个词会直接显示给用户，写业务流程里的说法。 */
+    private const val STAGE_SEARCH = "搜索包"
+    private const val STAGE_VERSIONS = "查询版本"
+    private const val STAGE_PREPARE = "准备目录"
+    private const val STAGE_DOWNLOAD = "下载文件"
+
+    private const val HINT_NETWORK = "检查网络后重试；Modrinth 在大陆偶尔连不上，换个时间或挂代理再试。"
 
     /**
      * 各类型包在 Modrinth 的版本 `loaders` 取值。
@@ -42,15 +58,38 @@ object PackInstaller {
         PackKind.DATAPACK -> listOf("datapack")
     }
 
+    /**
+     * 要一段 Modrinth 的文本。
+     *
+     * [ModrinthHttp] 那一层还在抛 [IOException]（它同时服务着六条还没改造的链路），
+     * 这里是这条链路的边界：翻成 [Outcome]，之后一路都不再有异常。
+     * 取消不在这里翻 —— 用户点取消要能一路冒到界面，包成 Failed 会被显示成「搜索失败」。
+     */
+    private suspend fun fetch(stage: String, url: String): Outcome<String> = try {
+        Outcome.Ok(ModrinthHttp.fetchText(url))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        Outcome.Failed(
+            FailureReason(
+                stage = stage,
+                message = e.message?.takeIf { it.isNotBlank() } ?: "连不上 Modrinth",
+                cause = e,
+                hint = if (url.isBlank()) Endpoints.SHELL_HINT else HINT_NETWORK,
+            ),
+        )
+    }
+
     /** 搜索：按关键词 + 游戏版本过滤，不按加载器过滤（包类没有 fabric/forge 之分）。 */
     suspend fun search(
         query: String,
         gameVersion: String?,
         kind: PackKind,
         limit: Int = ModrinthMeta.DEFAULT_SEARCH_LIMIT,
-    ): List<ModProject> = withContext(Dispatchers.IO) {
+    ): Outcome<List<ModProject>> = withContext(Dispatchers.IO) {
         val text = query.trim()
-        if (text.isEmpty()) return@withContext emptyList()
+        // 空关键词不是失败：用户还没打完字，结果就是「没有」。
+        if (text.isEmpty()) return@withContext Outcome.Ok(emptyList())
         // 传 VANILLA 让 loaderName 返回 null，就不会被加上 categories:fabric 这种错误的 facet
         val url = ModrinthMeta.searchUrl(
             query = text,
@@ -60,9 +99,20 @@ object PackInstaller {
             offset = 0,
             projectType = kind.projectType,
         )
-        val body = ModrinthHttp.fetchText(url)
+        val body = when (val fetched = fetch(STAGE_SEARCH, url)) {
+            is Outcome.Ok -> fetched.value
+            is Outcome.Failed -> return@withContext fetched
+            Outcome.Cancelled -> return@withContext Outcome.Cancelled
+        }
         val parsed = ModrinthMeta.parseSearch(body)
-        parsed.getOrNull() ?: throw IOException("解析 Modrinth 搜索结果失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))
+        val value = parsed.getOrNull() ?: return@withContext Outcome.Failed(
+            FailureReason(
+                stage = STAGE_SEARCH,
+                message = "解析 Modrinth 搜索结果失败：" + (parsed.reasonOrNull() ?: "响应格式不对"),
+                hint = HINT_NETWORK,
+            ),
+        )
+        Outcome.Ok(value)
     }
 
     /** 某个包在该游戏版本下的所有文件（新的在前）。 */
@@ -70,11 +120,22 @@ object PackInstaller {
         slug: String,
         gameVersion: String?,
         kind: PackKind,
-    ): List<ModVersionFile> = withContext(Dispatchers.IO) {
+    ): Outcome<List<ModVersionFile>> = withContext(Dispatchers.IO) {
         val url = ModrinthMeta.versionsUrl(slug, gameVersion, LoaderKind.VANILLA, loadersOf(kind))
-        val body = ModrinthHttp.fetchText(url)
+        val body = when (val fetched = fetch(STAGE_VERSIONS, url)) {
+            is Outcome.Ok -> fetched.value
+            is Outcome.Failed -> return@withContext fetched
+            Outcome.Cancelled -> return@withContext Outcome.Cancelled
+        }
         val parsed = ModrinthMeta.parseVersions(body, slug)
-        parsed.getOrNull() ?: throw IOException("解析 Modrinth 版本列表失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))
+        val value = parsed.getOrNull() ?: return@withContext Outcome.Failed(
+            FailureReason(
+                stage = STAGE_VERSIONS,
+                message = "解析 Modrinth 版本列表失败：" + (parsed.reasonOrNull() ?: "响应格式不对"),
+                hint = HINT_NETWORK,
+            ),
+        )
+        Outcome.Ok(value)
     }
 
     /** 一步到位：查版本 → 挑最合适的 → 下载进 shaderpacks/ 或 resourcepacks/。 */
@@ -84,11 +145,19 @@ object PackInstaller {
         gameVersion: String?,
         kind: PackKind,
         onProgress: (PackInstallProgress) -> Unit = {},
-    ): PackInstallResult {
-        onProgress(PackInstallProgress("查询版本", "查询 " + slug + " 的版本列表"))
-        val versions = versionsOf(slug, gameVersion, kind)
-        val chosen = ModrinthMeta.pickBest(versions) ?: throw IOException(
-            "Modrinth 上 " + slug + " 没有适配 " + (gameVersion ?: "任意版本") + " 的文件",
+    ): Outcome<PackInstallResult> {
+        onProgress(PackInstallProgress(STAGE_VERSIONS, "查询 " + slug + " 的版本列表"))
+        val versions = when (val listed = versionsOf(slug, gameVersion, kind)) {
+            is Outcome.Ok -> listed.value
+            is Outcome.Failed -> return listed
+            Outcome.Cancelled -> return Outcome.Cancelled
+        }
+        val chosen = ModrinthMeta.pickBest(versions) ?: return Outcome.Failed(
+            FailureReason(
+                stage = STAGE_VERSIONS,
+                message = "Modrinth 上 " + slug + " 没有适配 " + (gameVersion ?: "任意版本") + " 的文件",
+                hint = "换一个游戏版本，或者到这个包的主页看它都支持哪些版本。",
+            ),
         )
         return installFile(instanceDir, kind, slug, chosen, onProgress)
     }
@@ -100,28 +169,40 @@ object PackInstaller {
         slug: String,
         file: ModVersionFile,
         onProgress: (PackInstallProgress) -> Unit = {},
-    ): PackInstallResult {
+    ): Outcome<PackInstallResult> {
         val dir = PackScanner.dirOf(kind, instanceDir)
         if (!LocalFiles.isDirectory(dir)) {
             // 建不出来就让下面的下载去撞「目标目录不存在」，这里只把原因说清
             LocalFiles.makeDirs(dir)
             if (!LocalFiles.isDirectory(dir)) {
-                throw IOException("建不了 " + kind.dirName + " 目录：" + dir.text)
+                return Outcome.Failed(
+                    FailureReason(
+                        stage = STAGE_PREPARE,
+                        message = "建不了 " + kind.dirName + " 目录：" + dir.text,
+                        hint = "看这个目录在不在、有没有写权限；实例目录整个不见了就重新建一个实例。",
+                    ),
+                )
             }
         }
         // 服务器给的名字最稳：同作者的多个包常靠文件名区分，改名会让光影自己的 include 找不到文件
         val fileName = file.fileName.substringAfterLast('/').substringAfterLast('\\')
         if (fileName.isBlank() || !fileName.endsWith(".zip", ignoreCase = true)) {
-            throw IOException("Modrinth 给的文件名不可用：" + file.fileName)
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_PREPARE,
+                    message = "Modrinth 给的文件名不可用：" + file.fileName,
+                    hint = "这个版本上传得有问题，换一个版本或换一个包试试。",
+                ),
+            )
         }
         val target = dir.child(fileName)
 
-        onProgress(PackInstallProgress("下载", "下载 " + fileName, file.size))
+        onProgress(PackInstallProgress(STAGE_DOWNLOAD, "下载 " + fileName, file.size))
         val item = DownloadItem(url = file.url, target = target.text, sha1 = file.sha1, size = file.size)
         val report: DownloadReport = HttpDownloader().download(listOf(item)) { p ->
             onProgress(
                 PackInstallProgress(
-                    "下载",
+                    STAGE_DOWNLOAD,
                     "下载 " + fileName,
                     total = if (p.totalBytes > 0) p.totalBytes else file.size,
                     done = p.completedBytes,
@@ -129,17 +210,25 @@ object PackInstaller {
             )
         }
         if (!report.ok) {
-            throw IOException("下载失败：" + (report.failures.firstOrNull()?.reason ?: "未知原因"))
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_DOWNLOAD,
+                    message = "下载 " + fileName + " 失败：" + (report.failures.firstOrNull()?.reason ?: "未知原因"),
+                    hint = HINT_NETWORK,
+                ),
+            )
         }
 
         onProgress(PackInstallProgress("校验文件", "校验 " + fileName, file.size, file.size))
         val entry = PackScanner.describe(kind, target, enabled = true)
-        return PackInstallResult(
-            slug = slug,
-            file = target,
-            entry = entry,
-            version = file.versionNumber,
-            downloadedBytes = LocalFiles.lengthOrZero(target),
+        return Outcome.Ok(
+            PackInstallResult(
+                slug = slug,
+                file = target,
+                entry = entry,
+                version = file.versionNumber,
+                downloadedBytes = LocalFiles.lengthOrZero(target),
+            ),
         )
     }
 }

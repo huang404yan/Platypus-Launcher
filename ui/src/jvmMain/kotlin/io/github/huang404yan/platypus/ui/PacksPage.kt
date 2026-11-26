@@ -46,12 +46,12 @@ import io.github.huang404yan.platypus.core.packs.PackInstallProgress
 import io.github.huang404yan.platypus.core.packs.PackInstaller
 import io.github.huang404yan.platypus.core.packs.PackKind
 import io.github.huang404yan.platypus.core.packs.PackScanner
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.packs.PackScanResult
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.search.SearchTerm
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -179,28 +179,26 @@ fun PacksPage(
     suspend fun setEnabled(component: Component, enabled: Boolean) {
         opNotice = ""
         opError = ""
-        try {
-            val renamed = withContext(Dispatchers.IO) { ComponentOps.setEnabled(component, enabled) }
-            opNotice = (if (enabled) "已启用 " else "已停用 ") + renamed.name
-            rescanPacks()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            opError = e.message ?: e.toString()
+        when (val done = withContext(Dispatchers.IO) { ComponentOps.setEnabled(component, enabled) }) {
+            is Outcome.Ok -> {
+                opNotice = (if (enabled) "已启用 " else "已停用 ") + done.value.name
+                rescanPacks()
+            }
+            is Outcome.Failed -> opError = done.reason.message
+            Outcome.Cancelled -> Unit
         }
     }
 
     suspend fun deletePack(component: Component) {
         opNotice = ""
         opError = ""
-        try {
-            val removed = withContext(Dispatchers.IO) { ComponentOps.delete(component) }
-            opNotice = if (removed) "已删除 " + component.fileName else "文件已经不在了：" + component.fileName
-            rescanPacks()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            opError = e.message ?: e.toString()
+        when (val done = withContext(Dispatchers.IO) { ComponentOps.delete(component) }) {
+            is Outcome.Ok -> {
+                opNotice = if (done.value) "已删除 " + component.fileName else "文件已经不在了：" + component.fileName
+                rescanPacks()
+            }
+            is Outcome.Failed -> opError = done.reason.message
+            Outcome.Cancelled -> Unit
         }
     }
 
@@ -219,13 +217,14 @@ fun PacksPage(
         }
         searching = true
         try {
-            results = PackInstaller.search(text, gameVersion.trim(), kind)
-            searched = true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            searchError = e.message ?: e.toString()
-            results = emptyList()
+            when (val found = PackInstaller.search(text, gameVersion.trim(), kind)) {
+                is Outcome.Ok -> results = found.value
+                is Outcome.Failed -> {
+                    searchError = found.reason.message
+                    results = emptyList()
+                }
+                Outcome.Cancelled -> results = emptyList()
+            }
             searched = true
         } finally {
             searching = false
@@ -241,17 +240,19 @@ fun PacksPage(
         installingSlug = project.slug
         progress = null
         try {
-            val result = PackInstaller.install(dir, project.slug, gameVersion.trim().ifBlank { null }, kind) {
+            when (val done = PackInstaller.install(dir, project.slug, gameVersion.trim().ifBlank { null }, kind) {
                 progress = it
+            }) {
+                is Outcome.Ok -> {
+                    val result = done.value
+                    notice = "已装 " + result.entry.fileName + "（" + result.version + "，" +
+                        formatBytesShort(result.downloadedBytes) + "）"
+                    // 装完立刻刷新已装清单，切过去就能看见
+                    rescanPacks()
+                }
+                is Outcome.Failed -> notice = "装 " + project.title + " 失败：" + done.reason.message
+                Outcome.Cancelled -> notice = "已取消装 " + project.title + "。"
             }
-            notice = "已装 " + result.entry.fileName + "（" + result.version + "，" +
-                formatBytesShort(result.downloadedBytes) + "）"
-            // 装完立刻刷新已装清单，切过去就能看见
-            rescanPacks()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            notice = "装 " + project.title + " 失败：" + (e.message ?: e.toString())
         } finally {
             installingSlug = ""
             progress = null

@@ -151,34 +151,32 @@ internal fun InstalledModsSection(
     suspend fun setEnabled(entry: ModEntry, enabled: Boolean) {
         opNotice = ""
         opError = ""
-        try {
-            val renamed = withContext(Dispatchers.IO) {
-                ModFileOps.setEnabled(ModScanner.modsDir(baseDir), entry.fileName, enabled)
+        when (val done = withContext(Dispatchers.IO) {
+            ModFileOps.setEnabled(ModScanner.modsDir(baseDir), entry.fileName, enabled)
+        }) {
+            is Outcome.Ok -> {
+                opNotice = (if (enabled) "已启用 " else "已停用 ") + done.value.name
+                // 停用/启用会换文件名，旧的选择与更新记录都对不上了，重新扫一遍最省事
+                rescan()
             }
-            opNotice = (if (enabled) "已启用 " else "已停用 ") + renamed.name
-            // 停用/启用会换文件名，旧的选择与更新记录都对不上了，重新扫一遍最省事
-            rescan()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            opError = e.message ?: e.toString()
+            is Outcome.Failed -> opError = done.reason.message
+            Outcome.Cancelled -> Unit
         }
     }
 
     suspend fun deleteMod(entry: ModEntry) {
         opNotice = ""
         opError = ""
-        try {
-            val removed = withContext(Dispatchers.IO) {
-                ModFileOps.delete(ModScanner.modsDir(baseDir), entry.fileName)
+        when (val done = withContext(Dispatchers.IO) {
+            ModFileOps.delete(ModScanner.modsDir(baseDir), entry.fileName)
+        }) {
+            is Outcome.Ok -> {
+                opNotice = if (done.value) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
+                updates = updates.filterNot { it.fileName == entry.fileName }
+                rescan()
             }
-            opNotice = if (removed) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
-            updates = updates.filterNot { it.fileName == entry.fileName }
-            rescan()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            opError = e.message ?: e.toString()
+            is Outcome.Failed -> opError = done.reason.message
+            Outcome.Cancelled -> Unit
         }
     }
 
@@ -263,19 +261,16 @@ internal fun InstalledModsSection(
             }
             val modsDir = ModScanner.modsDir(baseDir)
             val disableNote = withContext(Dispatchers.IO) {
-                runCatching {
-                    // 新文件名与旧文件同名时它会拒绝（那是同一个包），此时不需要停用
-                    if (installed.fileName == result.fileName) {
-                        null
-                    } else {
-                        ModFileOps.setEnabled(modsDir, result.fileName, false)
+                // 新文件名与旧文件同名时它本来就是同一个包，不需要停用
+                if (installed.fileName == result.fileName) {
+                    ""
+                } else {
+                    when (val renamed = ModFileOps.setEnabled(modsDir, result.fileName, false)) {
+                        is Outcome.Ok -> "旧版已停用（改名成 " + renamed.value.name + "），想回退就删掉新版再启用它。"
+                        is Outcome.Failed -> "旧版没停用：" + renamed.reason.message
+                        Outcome.Cancelled -> ""
                     }
-                }.fold(
-                    onSuccess = { renamed: FsPath? ->
-                        if (renamed == null) "" else "旧版已停用（改名成 " + renamed.name + "），想回退就删掉新版再启用它。"
-                    },
-                    onFailure = { "旧版没停用：" + (it.message ?: "") },
-                )
+                }
             }
             opNotice = "已更新到 " + installed.version + "：" + installed.fileName + "。" + disableNote
             updates = updates.map {
@@ -321,7 +316,8 @@ internal fun InstalledModsSection(
                         val installed = installOne(flow, baseDir, latest)
                         // 新文件名与旧文件同名时它本来就是同一个包，不需要停用旧版
                         if (installed.fileName != result.fileName) {
-                            runCatching { ModFileOps.setEnabled(modsDir, result.fileName, false) }
+                            // 停不掉旧版不该让这次更新算失败：新版已经装好了
+                            ModFileOps.setEnabled(modsDir, result.fileName, false)
                         }
                         installed
                     }

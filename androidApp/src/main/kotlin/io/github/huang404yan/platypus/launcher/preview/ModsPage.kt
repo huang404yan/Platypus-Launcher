@@ -295,17 +295,16 @@ internal fun ModsPage() {
         }
         opNotice = ""
         opError = ""
-        try {
-            val renamed = withContext(Dispatchers.IO) {
-                ModFileOps.setEnabled(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName, enabled)
+        when (val done = withContext(Dispatchers.IO) {
+            ModFileOps.setEnabled(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName, enabled)
+        }) {
+            is Outcome.Ok -> {
+                opNotice = (if (enabled) "已启用 " else "已停用 ") + done.value.name
+                // 改名之后旧的选择与更新记录都对不上，重扫最省事
+                rescanMods()
             }
-            opNotice = (if (enabled) "已启用 " else "已停用 ") + renamed.name
-            // 改名之后旧的选择与更新记录都对不上，重扫最省事
-            rescanMods()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            opError = e.message ?: e.toString()
+            is Outcome.Failed -> opError = done.reason.message
+            Outcome.Cancelled -> Unit
         }
     }
 
@@ -317,17 +316,16 @@ internal fun ModsPage() {
         }
         opNotice = ""
         opError = ""
-        try {
-            val removed = withContext(Dispatchers.IO) {
-                ModFileOps.delete(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName)
+        when (val done = withContext(Dispatchers.IO) {
+            ModFileOps.delete(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName)
+        }) {
+            is Outcome.Ok -> {
+                opNotice = if (done.value) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
+                updates = updates.filterNot { it.fileName == entry.fileName }
+                rescanMods()
             }
-            opNotice = if (removed) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
-            updates = updates.filterNot { it.fileName == entry.fileName }
-            rescanMods()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            opError = e.message ?: e.toString()
+            is Outcome.Failed -> opError = done.reason.message
+            Outcome.Cancelled -> Unit
         }
     }
 
@@ -419,19 +417,16 @@ internal fun ModsPage() {
             }
             val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
             val disableNote = withContext(Dispatchers.IO) {
-                runCatching {
-                    // 新文件名与旧文件同名说明是同一个包，不需要停用
-                    if (installed.fileName == result.fileName) {
-                        null
-                    } else {
-                        ModFileOps.setEnabled(modsDir, result.fileName, false)
+                // 新文件名与旧文件同名说明是同一个包，不需要停用
+                if (installed.fileName == result.fileName) {
+                    ""
+                } else {
+                    when (val renamed = ModFileOps.setEnabled(modsDir, result.fileName, false)) {
+                        is Outcome.Ok -> "旧版已停用（改名成 " + renamed.value.name + "），想回退就删掉新版再启用它。"
+                        is Outcome.Failed -> "旧版没停用：" + renamed.reason.message
+                        Outcome.Cancelled -> ""
                     }
-                }.fold(
-                    onSuccess = { renamed: FsPath? ->
-                        if (renamed == null) "" else "旧版已停用（改名成 " + renamed.name + "），想回退就删掉新版再启用它。"
-                    },
-                    onFailure = { "旧版没停用：" + (it.message ?: "") },
-                )
+                }
             }
             opNotice = "已更新到 " + installed.version + "：" + installed.fileName + "。" + disableNote
             updates = updates.map {
