@@ -50,6 +50,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.name
 
@@ -144,14 +145,14 @@ internal fun ServerPage() {
         val result = state.result ?: return@LaunchedEffect
         val dir = result.dir.text
         if (dir == registeredDir) return@LaunchedEffect
-        val saved = runCatching {
-            withContext(Dispatchers.IO) { repoOf().save(serverEntryOf(result, memoryMb = lastMemoryMb)) }
-        }
-        saved.onSuccess {
-            registeredDir = dir
-            reloadEntries()
-        }.onFailure {
-            registryError = "装好了，但写不进服务端登记：" + (it.message ?: it.toString())
+        when (val saved = withContext(Dispatchers.IO) { repoOf().save(serverEntryOf(result, memoryMb = lastMemoryMb)) }) {
+            is Outcome.Ok -> {
+                registeredDir = dir
+                reloadEntries()
+            }
+            is Outcome.Failed -> registryError = "装好了，但写不进服务端登记：" + saved.reason.message +
+                (saved.reason.hint?.let { "（" + it + "）" } ?: "")
+            Outcome.Cancelled -> Unit
         }
     }
 
@@ -447,14 +448,14 @@ internal fun ServerPage() {
                                 OutlinedButton(
                                     onClick = {
                                         scope.launch {
-                                            val error = runCatching {
-                                                withContext(Dispatchers.IO) { repoOf().remove(entry.id) }
-                                            }.exceptionOrNull()
-                                            if (error != null) {
-                                                registryNotice = "删登记失败：" + (error.message ?: error.toString())
-                                            } else {
-                                                registryNotice = "已从列表里去掉 " + entry.title + "（目录和文件都还在）。"
-                                                reloadEntries()
+                                            when (val done = withContext(Dispatchers.IO) { repoOf().remove(entry.id) }) {
+                                                is Outcome.Ok -> {
+                                                    registryNotice = "已从列表里去掉 " + entry.title + "（目录和文件都还在）。"
+                                                    reloadEntries()
+                                                }
+                                                is Outcome.Failed -> registryNotice = "删登记失败：" + done.reason.message +
+                                                    (done.reason.hint?.let { "（" + it + "）" } ?: "")
+                                                Outcome.Cancelled -> Unit
                                             }
                                         }
                                     },

@@ -5,9 +5,9 @@ import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -15,6 +15,16 @@ import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.contract.fs.parent
 
 class ServerRepositoryTest {
+
+    /** 写盘应当成功。失败时把原因原样打出来 —— 只说「应当成功」看不出是权限还是磁盘满。 */
+    private fun Outcome<*>.mustOk() {
+        assertTrue(this is Outcome.Ok, "写盘应当成功，实际是 " + this)
+    }
+
+    private fun failure(done: Outcome<*>): FailureReason {
+        assertTrue(done is Outcome.Failed, "应当返失败，实际是 " + done)
+        return (done as Outcome.Failed).reason
+    }
 
     private fun tempDir(): FsPath = Files.createTempDirectory("platypus-server-repo").toFile().toFsPath()
 
@@ -44,7 +54,7 @@ class ServerRepositoryTest {
         try {
             val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
             val dir = root.child("mc-server").text
-            repo.save(entry(directory = dir, memoryMb = 4096))
+            repo.save(entry(directory = dir, memoryMb = 4096)).mustOk()
 
             val all = repo.list()
             assertEquals(1, all.size)
@@ -68,9 +78,9 @@ class ServerRepositoryTest {
         try {
             val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
             val dir = root.child("mc-server").text
-            repo.save(entry(id = "server-a", directory = dir, memoryMb = 2048))
+            repo.save(entry(id = "server-a", directory = dir, memoryMb = 2048)).mustOk()
             // 重装同一个服务端会拿到新 id，但目录一样 —— 列表里只该有一条
-            repo.save(entry(id = "server-b", directory = dir, memoryMb = 8192))
+            repo.save(entry(id = "server-b", directory = dir, memoryMb = 8192)).mustOk()
 
             val all = repo.list()
             assertEquals(1, all.size)
@@ -86,9 +96,9 @@ class ServerRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
-            repo.save(entry(id = "a", directory = "D:\\mc-server"))
+            repo.save(entry(id = "a", directory = "D:\\mc-server")).mustOk()
             // 反斜杠换正斜杠、大小写不同、多一层引号，都还是同一个目录
-            repo.save(entry(id = "b", directory = "\"d:/MC-Server\""))
+            repo.save(entry(id = "b", directory = "\"d:/MC-Server\"")).mustOk()
 
             assertEquals(1, repo.list().size)
         } finally {
@@ -101,8 +111,8 @@ class ServerRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
-            repo.save(entry(id = "low", directory = root.child("low").text, memoryMb = 64))
-            repo.save(entry(id = "high", directory = root.child("high").text, memoryMb = 1_000_000))
+            repo.save(entry(id = "low", directory = root.child("low").text, memoryMb = 64)).mustOk()
+            repo.save(entry(id = "high", directory = root.child("high").text, memoryMb = 1_000_000)).mustOk()
 
             assertEquals(512, repo.list().first { it.id == "low" }.memoryMb)
             assertEquals(32768, repo.list().first { it.id == "high" }.memoryMb)
@@ -116,13 +126,13 @@ class ServerRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
-            repo.save(entry(id = "a", directory = root.child("a").text))
-            repo.save(entry(id = "b", directory = root.child("b").text))
+            repo.save(entry(id = "a", directory = root.child("a").text)).mustOk()
+            repo.save(entry(id = "b", directory = root.child("b").text)).mustOk()
 
-            repo.remove("a")
+            repo.remove("a").mustOk()
             assertEquals(listOf("b"), repo.list().map { it.id })
             // 删不存在的 id 不抛异常，也不改文件
-            repo.remove("nope")
+            repo.remove("nope").mustOk()
             assertEquals(listOf("b"), repo.list().map { it.id })
         } finally {
             LocalFiles.deleteTree(root)
@@ -140,7 +150,7 @@ class ServerRepositoryTest {
 
             assertTrue(repo.list().isEmpty())
             // 坏文件不该把后续登记也堵死：存一条之后能正常读回
-            repo.save(entry(directory = root.child("mc-server").text))
+            repo.save(entry(directory = root.child("mc-server").text)).mustOk()
             assertEquals(1, repo.list().size)
         } finally {
             LocalFiles.deleteTree(root)
@@ -152,8 +162,31 @@ class ServerRepositoryTest {
         val root = tempDir()
         try {
             val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
-            assertFailsWith<IllegalArgumentException> { repo.save(entry(id = "", directory = "D:/x")) }
-            assertFailsWith<IllegalArgumentException> { repo.save(entry(directory = "  ")) }
+            // 参数不合法也是「没登记成」，不是异常：说清哪一条不对
+            val noId = failure(repo.save(entry(id = "", directory = "D:/x")))
+            assertTrue(noId.message.contains("没有 id"), noId.message)
+            assertEquals("登记服务端", noId.stage)
+            val noDir = failure(repo.save(entry(directory = "  ")))
+            assertTrue(noDir.message.contains("没有目录"), noDir.message)
+            assertTrue(repo.list().isEmpty())
+        } finally {
+            LocalFiles.deleteTree(root)
+        }
+    }
+
+    @Test
+    fun 写不进盘时如实说而不是假装存上了() = runBlocking {
+        val root = tempDir()
+        try {
+            // 让写盘的第一步（建目录）就失败：platypus 这个名字被一个普通文件占了。
+            // 改造前这里返 Unit，界面以为登记好了，下次打开列表里什么都没有。
+            LocalFiles.writeText(root.child("platypus"), "挡住")
+            val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
+
+            val reason = failure(repo.save(entry(directory = root.child("mc-server").text)))
+            assertEquals("写文件", reason.stage)
+            assertTrue(reason.message.contains("建不出目录"), reason.message)
+            assertTrue(!reason.hint.isNullOrBlank(), "写盘失败要告诉用户下一步怎么办")
             assertTrue(repo.list().isEmpty())
         } finally {
             LocalFiles.deleteTree(root)
@@ -217,8 +250,8 @@ class ServerRepositoryTest {
         try {
             val repo = JsonServerRepository(JsonServerRepository.defaultIndexFile(root))
             // 故意先存晚的那个
-            repo.save(entry(id = "late", directory = root.child("late").text, createdAt = 2_000L))
-            repo.save(entry(id = "early", directory = root.child("early").text, createdAt = 1_000L))
+            repo.save(entry(id = "late", directory = root.child("late").text, createdAt = 2_000L)).mustOk()
+            repo.save(entry(id = "early", directory = root.child("early").text, createdAt = 1_000L)).mustOk()
 
             assertEquals(listOf("early", "late"), repo.list().map { it.id })
         } finally {

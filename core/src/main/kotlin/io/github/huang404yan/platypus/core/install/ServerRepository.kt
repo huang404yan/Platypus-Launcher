@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
@@ -48,11 +49,16 @@ data class ServerEntry(
         }
 }
 
-/** 服务端登记的读写。界面只需要这几个动作，实现见 [JsonServerRepository]。 */
+/**
+ * 服务端登记的读写。界面只需要这几个动作，实现见 [JsonServerRepository]。
+ *
+ * 写操作返回 [Outcome]：磁盘满、目录只读、文件被杀软锁住的时候，
+ * `Unit` 与「存上了」对调用方完全一样 —— 用户会以为登记好了，下次打开却没了。
+ */
 interface ServerRepository {
     suspend fun list(): List<ServerEntry>
-    suspend fun save(entry: ServerEntry)
-    suspend fun remove(id: String)
+    suspend fun save(entry: ServerEntry): Outcome<Unit>
+    suspend fun remove(id: String): Outcome<Unit>
 }
 
 /**
@@ -78,9 +84,25 @@ class JsonServerRepository(private val indexFile: FsPath) : ServerRepository {
 
     override suspend fun list(): List<ServerEntry> = mutex.withLock { read() }
 
-    override suspend fun save(entry: ServerEntry) = mutex.withLock {
-        require(entry.id.isNotBlank()) { "服务端 id 不能为空" }
-        require(entry.directory.isNotBlank()) { "服务端目录不能为空" }
+    override suspend fun save(entry: ServerEntry): Outcome<Unit> = mutex.withLock {
+        if (entry.id.isBlank()) {
+            return@withLock Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_SAVE,
+                    message = "这条服务端没有 id，登记不了。",
+                    hint = "id 是装的时候自动生成的；刷新一下列表，重新装一次或手工改 servers.json 里那一条。",
+                ),
+            )
+        }
+        if (entry.directory.isBlank()) {
+            return@withLock Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_SAVE,
+                    message = "这条服务端没有目录，登记不了。",
+                    hint = "重新装一次就会带上目录；装好的服务端也可以手工填 servers.json 里的 directory。",
+                ),
+            )
+        }
         val current = read().toMutableList()
         val stored = entry.copy(
             memoryMb = entry.memoryMb.coerceIn(512, 32768),
@@ -92,10 +114,11 @@ class JsonServerRepository(private val indexFile: FsPath) : ServerRepository {
         write(current.sortedBy { it.createdAt })
     }
 
-    override suspend fun remove(id: String) = mutex.withLock {
+    /** 要删的那条本来就不在时也算成功：这时候的目的已经达到了。 */
+    override suspend fun remove(id: String): Outcome<Unit> = mutex.withLock {
         val current = read()
         val kept = current.filterNot { it.id == id }
-        if (kept.size != current.size) write(kept)
+        if (kept.size == current.size) Outcome.Ok(Unit) else write(kept)
     }
 
     private fun read(): List<ServerEntry> {
@@ -107,9 +130,10 @@ class JsonServerRepository(private val indexFile: FsPath) : ServerRepository {
         }.getOrElse { emptyList() }
     }
 
-    private fun write(entries: List<ServerEntry>) {
+    /** 写盘失败原样透传 [LocalFiles] 的原因：它已经带上了路径与权限提示。 */
+    private fun write(entries: List<ServerEntry>): Outcome<Unit> {
         val text = json.encodeToString(ListSerializer(ServerEntry.serializer()), entries)
-        LocalFiles.writeText(indexFile, text)
+        return LocalFiles.writeText(indexFile, text)
     }
 
     private fun sameDir(a: ServerEntry, b: ServerEntry): Boolean =
@@ -117,6 +141,9 @@ class JsonServerRepository(private val indexFile: FsPath) : ServerRepository {
             b.directory.trim().trim('"').replace('\\', '/').lowercase()
 
     companion object {
+        /** 失败原因里的「卡在哪一步」。这一句会直接显示给用户。 */
+        private const val STAGE_SAVE = "登记服务端"
+
         /** 默认索引位置：<gameRoot>/platypus/servers.json，与实例索引平级。 */
         fun defaultIndexFile(gameRoot: FsPath): FsPath = ConfigFiles.under(gameRoot).servers
     }
