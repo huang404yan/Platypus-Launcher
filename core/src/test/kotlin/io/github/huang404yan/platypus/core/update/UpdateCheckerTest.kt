@@ -150,4 +150,31 @@ class UpdateCheckerTest {
         val drafts = UpdateChecker.parseReleases(list(release("v9.9.9", draft = true)))
         assertNull(UpdateChecker.pickNewest(drafts, "0.8.0"))
     }
+
+    @Test
+    fun `404 说的是仓库地址不对而不是网络不通`() {
+        val reason = UpdateChecker.reasonOfStatus(404)
+        assertEquals("检查更新", reason.stage)
+        assertTrue(reason.message.contains("404"))
+        assertTrue(reason.hint!!.contains("服务地址"))
+    }
+
+    @Test
+    fun `403 与 429 都说被限流`() {
+        for (status in listOf(403, 429)) {
+            val reason = UpdateChecker.reasonOfStatus(status)
+            assertEquals("检查更新", reason.stage)
+            assertTrue(reason.message.contains("限流"))
+            assertTrue(reason.message.contains(status.toString()))
+            assertTrue(reason.hint!!.contains("过一会儿再试"))
+        }
+    }
+
+    @Test
+    fun `别的状态码给通用原因并指到发布页`() {
+        val reason = UpdateChecker.reasonOfStatus(500)
+        assertEquals("检查更新", reason.stage)
+        assertTrue(reason.message.contains("500"))
+        assertTrue(reason.hint!!.contains("发布页"))
+    }
 }

@@ -46,6 +46,7 @@ import io.github.huang404yan.platypus.core.setup.SetupItem
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.update.UpdateChecker
+import io.github.huang404yan.platypus.core.contract.Outcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -118,19 +119,22 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
         if (checkingUpdate) return
         checkingUpdate = true
         scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { UpdateChecker.check() } }
+            val result = withContext(Dispatchers.IO) { UpdateChecker.check() }
             checkingUpdate = false
             updateChecked = true
-            updateMessage = result.fold(
-                onSuccess = { r ->
+            updateMessage = when (result) {
+                is Outcome.Ok -> {
+                    val r = result.value
                     if (r.hasUpdate) {
                         "有新版本 " + (r.latest?.version ?: "") + "。装完这几件再去「关于」页下载就行。"
                     } else {
                         "已经是最新的 " + Brand.version + "。"
                     }
-                },
-                onFailure = { e -> "这次没查成：" + (e.message ?: "网络不通") + "。不影响用，稍后再查也行。" },
-            )
+                }
+                is Outcome.Failed -> "这次没查成：" + result.reason.message + "。不影响用，稍后再查也行。"
+                // 切走页面不算失败，什么都不写
+                Outcome.Cancelled -> ""
+            }
         }
     }
 

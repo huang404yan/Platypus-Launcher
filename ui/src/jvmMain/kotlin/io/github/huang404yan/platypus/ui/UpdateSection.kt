@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.Brand
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.update.ReleaseInfo
 import io.github.huang404yan.platypus.core.update.UpdateChecker
 import java.awt.Desktop
@@ -47,13 +49,15 @@ internal fun UpdateSection() {
         if (state == UpdateUiState.Checking) return
         state = UpdateUiState.Checking
         scope.launch {
-            state = runCatching { UpdateChecker.check() }.fold(
-                onSuccess = { result ->
-                    val latest = result.latest
+            state = when (val done = UpdateChecker.check()) {
+                is Outcome.Ok -> {
+                    val latest = done.value.latest
                     if (latest != null) UpdateUiState.Available(latest) else UpdateUiState.UpToDate
-                },
-                onFailure = { error -> UpdateUiState.Failed(reasonOf(error)) },
-            )
+                }
+                is Outcome.Failed -> UpdateUiState.Failed(describe(done.reason))
+                // 用户切走页面不是一次失败：什么都不写，下次进来会重新查
+                Outcome.Cancelled -> UpdateUiState.Idle
+            }
         }
     }
 
@@ -174,9 +178,11 @@ private fun summarize(body: String): String {
     return if (lines.size > 6) head + "\n（还有 " + (lines.size - 6) + " 行，去发布页看全部）" else head
 }
 
-private fun reasonOf(error: Throwable): String {
-    val message = error.message?.trim().orEmpty()
-    return if (message.isNotEmpty()) message else "连不上 GitHub（" + (error::class.simpleName ?: "未知错误") + "）。"
+/** 失败那一行显示什么：原因是一句，建议跟上；没有建议就只显示原因。 */
+private fun describe(reason: FailureReason): String {
+    val message = reason.message.trim()
+    val hint = reason.hint?.trim().orEmpty()
+    return if (hint.isNotEmpty()) message + " " + hint else message
 }
 
 private fun sizeText(bytes: Long): String = when {

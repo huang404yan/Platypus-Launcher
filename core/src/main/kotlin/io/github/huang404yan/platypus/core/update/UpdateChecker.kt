@@ -11,12 +11,12 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
-import kotlinx.coroutines.CancellationException
-import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 /** 一个发布包里能下载的东西。 */
 data class ReleaseAsset(
@@ -87,6 +87,9 @@ object UpdateChecker {
             "/repos/" + REPOSITORY + "/releases?per_page=30",
         )
 
+    /** 失败原因里的「卡在哪一步」。这一句会直接显示给用户。 */
+    private const val STAGE_REQUEST = "检查更新"
+
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 20_000
     private val USER_AGENT: String = "PlatypusLauncher/0.1 (+" + Brand.HOMEPAGE + ")"
@@ -97,19 +100,30 @@ object UpdateChecker {
     /**
      * 拉一个仓库的全部 Release 并挑出比 [currentVersion] 新的那个。
      *
-     * 网络错误直接抛 IOException，由调用方决定怎么显示 —— 这里不吞异常，
-     * 因为「检查失败」和「已经是最新」是两件必须分清的事。
+     * 失败返 [Outcome.Failed]，不抛异常：三处调用点全在界面上，而且都是「进页面自动查一次」，
+     * 它们要的是一个能直接显示的原因，不是一个要 catch 的异常。
+     * 「检查失败」与「已经是最新」仍然是两件必须分清的事 —— [Outcome.Ok] 里 latest 为 null
+     * 才是「已是最新」，[Outcome.Failed] 一律是「这次没查成」。
+     *
+     * 取消原样抛 [CancellationException]，不折成 [Outcome.Cancelled]：用户切走页面不是一次失败。
      */
     suspend fun check(
         currentVersion: String = Brand.version,
         url: String = RELEASES_URL,
-    ): UpdateCheckResult = withContext(Dispatchers.IO) {
-        val releases = parseReleases(fetch(url))
+    ): Outcome<UpdateCheckResult> = withContext(Dispatchers.IO) {
+        val body = when (val fetched = fetch(url)) {
+            is Outcome.Ok -> fetched.value
+            is Outcome.Failed -> return@withContext fetched
+            Outcome.Cancelled -> return@withContext Outcome.Cancelled
+        }
+        val releases = parseReleases(body)
         val newest = pickNewest(releases, currentVersion)
-        UpdateCheckResult(
-            currentVersion = currentVersion,
-            latest = newest?.takeIf { compareVersions(it.version, currentVersion) > 0 },
-            newestSeen = newest,
+        Outcome.Ok(
+            UpdateCheckResult(
+                currentVersion = currentVersion,
+                latest = newest?.takeIf { compareVersions(it.version, currentVersion) > 0 },
+                newestSeen = newest,
+            ),
         )
     }
 
@@ -222,9 +236,18 @@ object UpdateChecker {
      *
      * 404 / 403 / 429 的文案是分开的，因为对用户是三件不同的事：仓库没了、被限流了、
      * 别的失败。混成一句「检查更新失败」的话，用户除了再点一次没有别的办法。
+     * 三种都给 hint：那一句是「下一步能做什么」，比状态码本身有用。
      */
-    private suspend fun fetch(url: String): String {
-        if (url.isBlank()) throw IOException(Endpoints.SHELL_HINT)
+    private suspend fun fetch(url: String): Outcome<String> {
+        if (url.isBlank()) {
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_REQUEST,
+                    message = "还没有填服务地址，查不了更新",
+                    hint = Endpoints.SHELL_HINT,
+                ),
+            )
+        }
         val outcome = http.execute(
             HttpRequest(
                 url = url,
@@ -235,15 +258,35 @@ object UpdateChecker {
         )
         val response = when (outcome) {
             is Outcome.Ok -> outcome.value
-            is Outcome.Failed -> throw IOException(outcome.reason.message, outcome.reason.cause)
-            Outcome.Cancelled -> throw CancellationException("检查更新已取消")
+            // 网络层的失败已经带着说清原因的一句话与建议，原样往上传，别在这里重写一遍
+            is Outcome.Failed -> return outcome
+            Outcome.Cancelled -> return Outcome.Cancelled
         }
-        when {
-            response.status == 404 -> throw IOException("GitHub 上没有这个仓库的发布页（404）。")
-            response.status == 403 || response.status == 429 ->
-                throw IOException("GitHub 把这个 IP 的请求限流了（" + response.status + "），过一会儿再试。")
-            !response.ok -> throw IOException("GitHub 返回 " + response.status + "。")
-        }
-        return response.text
+        if (response.ok) return Outcome.Ok(response.text)
+        return Outcome.Failed(reasonOfStatus(response.status))
+    }
+
+    /**
+     * 一个非 2xx 的状态码该怎么说。抽出来是为了能单测 —— 这三句是用户唯一能看到的东西。
+     *
+     * 404 / 403 / 429 分开：对用户是三件不同的事（仓库地址不对 / 被限流 / 别的失败）。
+     * 混成一句「检查更新失败」的话，用户除了再点一次没有别的办法。
+     */
+    internal fun reasonOfStatus(status: Int): FailureReason = when (status) {
+        404 -> FailureReason(
+            stage = STAGE_REQUEST,
+            message = "GitHub 上没有这个仓库的发布页（404）",
+            hint = "看看设置里的服务地址填得对不对；自己编译的版本改过仓库地址就会这样。",
+        )
+        403, 429 -> FailureReason(
+            stage = STAGE_REQUEST,
+            message = "GitHub 把这个 IP 的请求限流了（" + status + "）",
+            hint = "过一会儿再试。GitHub 对同一个 IP 每小时有次数上限，临时挂个代理也能绕开。",
+        )
+        else -> FailureReason(
+            stage = STAGE_REQUEST,
+            message = "GitHub 返回 " + status,
+            hint = "过一会儿再试；一直这样就到发布页自己看一眼有没有新版。",
+        )
     }
 }
