@@ -115,6 +115,10 @@ val checkContractBoundaries = tasks.register("checkContractBoundaries") {
         val files = dir.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }.toList()
         val problems = mutableListOf<String>()
         val platformImport = Regex("""^\s*import\s+(java|javax|android)\.""")
+        // 反过来这一条：契约层是被实现方依赖的，它自己不许认识实现。
+        // 现在靠人守（docs/70 §六 把这条列成「顺带要加」），一旦有人图省事在契约里
+        // import 一个 JvmHttp 当默认值，平台能力就会从接口漏回契约，三区的隔离从这里开始塌。
+        val engineImport = Regex("""^\s*import\s+io\.github\.huang404yan\.platypus\.core\.(engine|platform)\.""")
         val objectDecl = Regex("""^\s*(internal\s+|private\s+)?object\s+\w+""")
         val topLevelVar = Regex("""^(internal\s+|private\s+)?var\s+\w+""")
         for (file in files) {
@@ -122,6 +126,7 @@ val checkContractBoundaries = tasks.register("checkContractBoundaries") {
             file.readLines().forEachIndexed { index, line ->
                 val at = rel + ":" + (index + 1) + "  " + line.trim()
                 if (platformImport.containsMatchIn(line)) problems += "[平台类型进契约] " + at
+                if (engineImport.containsMatchIn(line)) problems += "[契约层反引实现] " + at
                 if (objectDecl.containsMatchIn(line)) problems += "[契约里不许有 object] " + at
                 if (topLevelVar.containsMatchIn(line)) problems += "[契约里不许有可变全局状态] " + at
             }
@@ -130,7 +135,8 @@ val checkContractBoundaries = tasks.register("checkContractBoundaries") {
             throw GradleException(
                 "契约层边界被破坏（" + problems.size + " 处）：\n" + problems.joinToString("\n") +
                     "\n\n契约层只放 interface、跨层 data class、失败与事件类型、描述性枚举。" +
-                    "要碰文件/网络/进程，把能力写成接口，实现放 engine/ 或 platform/。详见 docs/67 §一。",
+                    "要碰文件/网络/进程，把能力写成接口，实现放 engine/ 或 platform/；契约层反过来 import 实现同样不行。" +
+                    "详见 docs/67 §一。",
             )
         }
         logger.lifecycle("[contract] 检查通过：" + files.size + " 个文件")
