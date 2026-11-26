@@ -42,7 +42,12 @@ class MicrosoftAuthClient(
     suspend fun requestDeviceCode(clientId: String = MicrosoftEndpoints.DEFAULT_CLIENT_ID): DeviceCodeGrant {
         // 空 ID 在本地就挡掉：发出去只会换回一个 AADSTS700016，用户看不懂。
         val resolved = MicrosoftAuth.requireClientId(clientId)
-        val body = postForm(MicrosoftEndpoints.DEVICE_CODE_URL, MicrosoftAuth.deviceCodeForm(resolved))
+        // HttpFailure 是本类的私有异常：漏出去界面只能显示一段原始 JSON。
+        val body = try {
+            postForm(MicrosoftEndpoints.DEVICE_CODE_URL, MicrosoftAuth.deviceCodeForm(resolved))
+        } catch (e: HttpFailure) {
+            throw e.asAuthException()
+        }
         return MicrosoftAuth.parseDeviceCode(body)
     }
 
@@ -67,7 +72,10 @@ class MicrosoftAuthClient(
             currentCoroutineContext().ensureActive()
             val remaining = ((deadline - System.currentTimeMillis()) / 1000L).toInt()
             if (remaining <= 0) {
-                throw MicrosoftAuthException("等了 " + grant.expiresInSeconds + " 秒还没输完短码，重新点一次登录。")
+                throw MicrosoftAuthException(
+                    "等了 " + grant.expiresInSeconds + " 秒还没输完短码，重新点一次登录。",
+                    problem = AccountProblem.LOGIN_TIMEOUT,
+                )
             }
             onTick(remaining)
             delay(interval * 1000L)
@@ -84,10 +92,15 @@ class MicrosoftAuthClient(
                         interval += 5
                         PollOutcome.Pending
                     }
-                    null -> throw MicrosoftAuthException("换令牌时微软回了 HTTP " + e.status + "。", e)
+                    null -> throw MicrosoftAuthException(
+                        "换令牌时微软回了 HTTP " + e.status + "。",
+                        e,
+                        AccountProblem.UNKNOWN,
+                    )
                     else -> throw MicrosoftAuthException(
                         MicrosoftAuth.describeOAuthError(code, e.oauthDescription),
                         e,
+                        AccountFailure.fromOAuthCode(code),
                     )
                 }
             }
@@ -107,7 +120,13 @@ class MicrosoftAuthClient(
     suspend fun refresh(refreshToken: String, clientId: String = MicrosoftEndpoints.DEFAULT_CLIENT_ID): OAuthTokens {
         // 刷新必须用登录时那个 ID：微软把 refresh_token 与应用绑定，换了 ID 一律 invalid_grant。
         val resolved = MicrosoftAuth.requireClientId(clientId)
-        val body = postForm(MicrosoftEndpoints.TOKEN_URL, MicrosoftAuth.refreshForm(resolved, refreshToken))
+        // 这一步是启动路径上最常失败的一处（凭据被作废就是它），原来会把 HttpFailure
+        // 直接漏到界面，用户看到的是「HTTP 400：{"error":"invalid_grant"...}」。
+        val body = try {
+            postForm(MicrosoftEndpoints.TOKEN_URL, MicrosoftAuth.refreshForm(resolved, refreshToken))
+        } catch (e: HttpFailure) {
+            throw e.asAuthException()
+        }
         return MicrosoftAuth.parseTokens(body)
     }
 
@@ -117,31 +136,54 @@ class MicrosoftAuthClient(
      * 中间任何一步失败都抛，文案已经翻成人话。
      */
     suspend fun authenticate(accessToken: String, refreshToken: String): MinecraftLogin {
-        val xbl = postJson(MicrosoftEndpoints.XBL_URL, MicrosoftAuth.xblBody(accessToken))
+        val xbl = try {
+            postJson(MicrosoftEndpoints.XBL_URL, MicrosoftAuth.xblBody(accessToken))
+        } catch (e: HttpFailure) {
+            throw e.asAuthException()
+        }
         val xblToken = MicrosoftAuth.parseXbl(xbl)
 
         val xsts = try {
             postJson(MicrosoftEndpoints.XSTS_URL, MicrosoftAuth.xstsBody(xblToken))
         } catch (e: HttpFailure) {
-            throw MicrosoftAuthException(MicrosoftAuth.describeXstsError(e.xerrOrThrow()), e)
+            throw MicrosoftAuthException(
+                MicrosoftAuth.describeXstsError(e.xerrOrThrow()),
+                e,
+                AccountFailure.fromXsts(e.xerrOrThrow()),
+            )
         }
         val xbox = MicrosoftAuth.parseXsts(xsts)
 
-        val mcBody = postJson(
-            MicrosoftEndpoints.MC_LOGIN_URL,
-            MicrosoftAuth.mcLoginBody(xbox.token, xbox.userHash),
-        )
+        // MC 这几步原来直接漏 HttpFailure 出去：界面拿到的是「HTTP 401：{...一段 JSON}」，
+        // 而 describeMcLoginStatus 早就写好了 401/403/429/503/封禁各自的说法，一直没被调用。
+        val mcBody = try {
+            postJson(
+                MicrosoftEndpoints.MC_LOGIN_URL,
+                MicrosoftAuth.mcLoginBody(xbox.token, xbox.userHash),
+            )
+        } catch (e: HttpFailure) {
+            throw e.asAuthException()
+        }
         val mcToken = MicrosoftAuth.parseMcLogin(mcBody)
 
-        val entitlements = get(MicrosoftEndpoints.MC_ENTITLEMENTS_URL, mcToken)
+        val entitlements = try {
+            get(MicrosoftEndpoints.MC_ENTITLEMENTS_URL, mcToken)
+        } catch (e: HttpFailure) {
+            throw e.asAuthException()
+        }
         if (!MicrosoftAuth.hasGameEntitlement(entitlements)) {
             throw MicrosoftAuthException(
                 "这个微软账号没有 Minecraft 的持有记录。要么没买过（Xbox Game Pass 到期也算），" +
                     "要么游戏买在了另一个微软账号上。",
+                problem = AccountProblem.NOT_OWNED,
             )
         }
 
-        val profileBody = get(MicrosoftEndpoints.MC_PROFILE_URL, mcToken)
+        val profileBody = try {
+            get(MicrosoftEndpoints.MC_PROFILE_URL, mcToken)
+        } catch (e: HttpFailure) {
+            throw e.asAuthException()
+        }
         val profile = MicrosoftAuth.parseProfile(profileBody)
         val session = Session(
             username = profile.name,
@@ -205,9 +247,12 @@ class MicrosoftAuthClient(
                 if (!response.ok) throw HttpFailure(response.status, response.text)
                 response.text
             }
+            // 走到这里一定是网络层：这条文案原来就写着「检查网络或代理」，只是没标分类，
+            // 界面把它和「凭据作废」归成同一句「去重新登录」。
             is Outcome.Failed -> throw MicrosoftAuthException(
                 "连不上微软的服务器（" + outcome.reason.message + "），检查网络或代理。",
                 outcome.reason.cause,
+                AccountProblem.NETWORK,
             )
             Outcome.Cancelled -> throw CancellationException("微软登录已取消")
         }
@@ -225,6 +270,32 @@ class MicrosoftAuthClient(
             HttpFailure.LENIENT.parseToJsonElement(body)
                 .jsonObject["error_description"]?.jsonPrimitive?.content
         }.getOrNull().orEmpty()
+
+        /**
+         * 翻成带分类的公开异常。
+         *
+         * 分类按「这一步拿状态码能说出什么」来定：OAuth 端点看 error 字段，MC 端点看
+         * 状态码与 ACCOUNT_SUSPENDED。说不出具体原因时归 UNKNOWN，交给界面那句兜底。
+         */
+        fun asAuthException(): MicrosoftAuthException {
+            val code = oauthError
+            // OAuth 端点会带 error 字段，MC 端点不会 —— 靠这个区分是哪一种回话。
+            if (code != null) {
+                return MicrosoftAuthException(
+                    MicrosoftAuth.describeOAuthError(code, oauthDescription),
+                    this,
+                    AccountFailure.fromOAuthCode(code),
+                )
+            }
+            val problem = AccountFailure.fromMcStatus(status, body)
+            // MC 端点认得出原因时用那句写好的文案；认不出就老实说回了什么，别编。
+            val text = if (problem != AccountProblem.UNKNOWN) {
+                MicrosoftAuth.describeMcLoginStatus(status, body)
+            } else {
+                "微软服务器回了 HTTP " + status + "（" + body.take(120).replace("\n", " ") + "）。"
+            }
+            return MicrosoftAuthException(text, this, problem)
+        }
 
         /** XSTS 失败时把错误码放在 XErr 字段里；没有就是 0（对应「未知」那条文案）。 */
         fun xerrOrThrow(): Long = runCatching {

@@ -89,8 +89,18 @@ data class XboxToken(val token: String, val userHash: String)
 /** MC 玩家档案。[id] 是带横线的标准 UUID，启动参数那边会自己去掉横线。 */
 data class MinecraftProfile(val id: String, val name: String)
 
-/** 登录链路上任何一步失败都抛这个，message 直接显示给用户。 */
-class MicrosoftAuthException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+/**
+ * 登录链路上任何一步失败都抛这个，message 直接显示给用户。
+ *
+ * [problem] 是给界面用的分类（见 [AccountFailure]）：message 说的是「发生了什么」，
+ * 它说的是「所以现在该做什么」。默认 UNKNOWN 而不是随便挑一个 —— 没标分类的
+ * 调用点会被 [AccountFailure.advise] 兜到那句最保守的建议上，不会误报成「重登能修」。
+ */
+class MicrosoftAuthException(
+    message: String,
+    cause: Throwable? = null,
+    val problem: AccountProblem = AccountProblem.UNKNOWN,
+) : RuntimeException(message, cause)
 
 /**
  * 微软登录的协议细节：拼请求、读响应、把错误翻成人话。

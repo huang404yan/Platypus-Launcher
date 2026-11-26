@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.auth.AccountBootstrap
+import io.github.huang404yan.platypus.core.auth.AccountFailure
 import io.github.huang404yan.platypus.core.auth.ClientIds
 import io.github.huang404yan.platypus.core.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.auth.StoredAccount
@@ -596,10 +597,15 @@ fun LaunchPage(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        // 原来这里对所有失败都追加同一句「去重新登录，或者改用离线模式」。
+                        // 对断网、封禁、没买过这三类都是错的建议 —— 前一类重登没用，
+                        // 后两类重登一百次也一样。分类与处置文案在 core 的 [AccountFailure] 里，
+                        // 这里只负责把「服务器说什么」和「所以该做什么」拼成一句。
+                        val problem = AccountFailure.classify(e)
                         phase = LaunchPhase.Failed(
                             (if (external) "外置登录验证失败：" else "正版账号验证失败：") +
                                 (e.message ?: e.javaClass.simpleName) +
-                                " 去「设置 → 账号」重新登录，或者在那里改用离线模式。",
+                                " " + AccountFailure.advise(problem),
                         )
                         stageText = ""
                         return@launch

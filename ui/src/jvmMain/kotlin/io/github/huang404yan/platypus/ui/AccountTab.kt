@@ -675,8 +675,17 @@ private fun AccountRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // 「持有游戏」只有微软账号才有这个概念：外置登录走自己那套认证，从不查微软的
+        // entitlements，给它写「已验证持有」是假信息。微软账号里 ownsGame=false 基本只出现在
+        // 手工改过或异常写入的记录上（能正常存进来的账号都过了所有权校验），所以按「缺记录」
+        // 陈述事实，不写成催用户去验证 —— 界面上本来也没有这个按钮。
+        val ownership = when {
+            account.isYggdrasil -> ""
+            account.ownsGame -> " · 已验证持有游戏"
+            else -> " · 未验证持有游戏"
+        }
         Text(
-            "上次登录：" + formatLoginTime(account.lastLoginAt),
+            "上次登录：" + formatLoginTime(account.lastLoginAt) + ownership,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
