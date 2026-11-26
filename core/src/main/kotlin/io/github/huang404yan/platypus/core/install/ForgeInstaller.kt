@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -84,6 +85,10 @@ object ForgeInstaller {
     /**
      * 装 Forge 到 gameRoot。
      *
+     * 与 [FabricInstaller.install] 同一形状：失败走 [Outcome.Failed]，卡在哪一步在
+     * [FailureReason.stage] 里（就是 [ForgeStep.label] 那句），下一步建议在 [FailureReason.hint] 里。
+     * 取消仍然原样抛 [CancellationException]，不包成 [Outcome.Cancelled]。
+     *
      * @param vanillaVersion 原版版本号（1.20.1）；installer 装出来的版本 json 的 inheritsFrom。
      * @param forgeVersion 具体 Forge 版本（47.4.0）；传空则取 recommended，没有就取 latest。
      * @param javaPath 跑 installer 用的 java；用游戏本身要求的那个主版本最稳（老版本 Forge 要 Java 8）。
@@ -94,7 +99,7 @@ object ForgeInstaller {
         javaPath: String,
         forgeVersion: String? = null,
         onProgress: (ForgeProgress) -> Unit = {},
-    ): ForgeInstallResult = withContext(Dispatchers.IO) {
+    ): Outcome<ForgeInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
         var step = ForgeStep.VERSIONS
         // 哪个目录被打了「正在装」标记（没打就是 null），收尾时按它撤。
@@ -128,17 +133,20 @@ object ForgeInstaller {
                 val repairedJar = ensureClientJar(gameRoot, versionId, vanillaVersion) { detail ->
                     onProgress(ForgeProgress(step, detail))
                 }
-                return@withContext ForgeInstallResult(
-                    versionId = versionId,
-                    jsonFile = versionJsonFile,
-                    forgeVersion = chosen,
-                    versionJson = existing,
-                    installerFile = ForgeMeta.installersDir(gameRoot).child(ForgeMeta.installerFileName(vanillaVersion, chosen)),
-                    logFile = ForgeMeta.installersDir(gameRoot).child(versionId + "-install.log"),
-                    installerExitCode = 0,
-                    downloadedBytes = 0L,
-                    elapsedMs = Duration.between(started, Instant.now()).toMillis(),
-                    clientJarFile = repairedJar,
+                return@withContext Outcome.Ok(
+                    ForgeInstallResult(
+                        versionId = versionId,
+                        jsonFile = versionJsonFile,
+                        forgeVersion = chosen,
+                        versionJson = existing,
+                        installerFile = ForgeMeta.installersDir(gameRoot)
+                            .child(ForgeMeta.installerFileName(vanillaVersion, chosen)),
+                        logFile = ForgeMeta.installersDir(gameRoot).child(versionId + "-install.log"),
+                        installerExitCode = 0,
+                        downloadedBytes = 0L,
+                        elapsedMs = Duration.between(started, Instant.now()).toMillis(),
+                        clientJarFile = repairedJar,
+                    ),
                 )
             }
 
@@ -251,24 +259,33 @@ object ForgeInstaller {
                 onProgress(ForgeProgress(step, detail))
             }
 
-            ForgeInstallResult(
-                versionId = versionId,
-                jsonFile = versionJsonFile,
-                forgeVersion = chosen,
-                versionJson = json,
-                installerFile = installer,
-                logFile = logFile,
-                installerExitCode = exitCode,
-                downloadedBytes = installerBytes,
-                elapsedMs = Duration.between(started, Instant.now()).toMillis(),
-                clientJarFile = clientJar,
+            Outcome.Ok(
+                ForgeInstallResult(
+                    versionId = versionId,
+                    jsonFile = versionJsonFile,
+                    forgeVersion = chosen,
+                    versionJson = json,
+                    installerFile = installer,
+                    logFile = logFile,
+                    installerExitCode = exitCode,
+                    downloadedBytes = installerBytes,
+                    elapsedMs = Duration.between(started, Instant.now()).toMillis(),
+                    clientJarFile = clientJar,
+                ),
             )
         } catch (e: CancellationException) {
-            // 用户点了「取消」：这不是失败，别包成 ForgeInstallException 让界面报红。
+            // 用户点了「取消」：这不是失败，别包成失败让界面报红。
             throw e
         } catch (e: Exception) {
-            if (e is ForgeInstallException) throw e
-            throw ForgeInstallException(step, e.message ?: e::class.simpleName ?: "未知错误", e)
+            Outcome.Failed(
+                FailureReason(
+                    stage = step.label,
+                    message = e.message?.takeIf { it.isNotBlank() }
+                        ?: (e::class.simpleName ?: "未知错误"),
+                    cause = e,
+                    hint = step.hint,
+                ),
+            )
         } finally {
             markDir?.let { InstallMark.clear(it) }
         }
@@ -356,7 +373,7 @@ object ForgeInstaller {
         when (val copied = LocalFiles.copy(source, target)) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> throw IOException(copied.reason.message, copied.reason.cause)
-            is Outcome.Cancelled -> throw IOException("复制版本 jar 时被取消")
+            is Outcome.Cancelled -> throw CancellationException("复制版本 jar 时被取消")
         }
         return target
     }
@@ -408,14 +425,16 @@ object ForgeInstaller {
     }
 }
 
-/** 安装步骤；失败时抛 [ForgeInstallException]，step 说明卡在哪。 */
-enum class ForgeStep(val label: String) {
-    VERSIONS("查询 Forge 版本"),
-    INSTALLER("下载 Forge 安装器"),
-    PREPARE("准备启动器档案"),
-    RUN("运行 Forge 安装器"),
-    VERIFY("校验安装结果"),
-    CLIENT_JAR("补齐版本 jar"),
+/**
+ * 安装步骤；失败时 [ForgeStep.label] 直接进 [FailureReason.stage]，[ForgeStep.hint] 进 hint。
+ */
+enum class ForgeStep(val label: String, val hint: String?) {
+    VERSIONS("查询 Forge 版本", "检查网络后重试；Forge 的版本清单在 files.minecraftforge.net。"),
+    INSTALLER("下载 Forge 安装器", "安装器来自 Forge 官方；下载失败多半是网络，重试即可，已下完的部分会跳过。"),
+    PREPARE("准备启动器档案", "看看游戏目录能不能写；launcher_profiles.json 是你自己的档案，已有就不会覆盖。"),
+    RUN("运行 Forge 安装器", "安装器要跑三分钟，日志里能看到卡在哪；超时或退出码非零就重试，或换低一档的 Forge 版本。"),
+    VERIFY("校验安装结果", "安装器说成功但没产出 json，先看日志；磁盘满或杀软拦截都会这样。"),
+    CLIENT_JAR("补齐版本 jar", "缺原版 jar 就先装一遍原版；补齐只是把原版 client jar 复制过来。"),
 }
 
 data class ForgeProgress(
@@ -427,12 +446,6 @@ data class ForgeProgress(
     val fraction: Float
         get() = if (total > 0) (done.toDouble() / total).toFloat().coerceIn(0f, 1f) else 0f
 }
-
-class ForgeInstallException(
-    val step: ForgeStep,
-    message: String,
-    cause: Throwable? = null,
-) : RuntimeException(message, cause)
 
 data class ForgeInstallResult(
     val versionId: String,

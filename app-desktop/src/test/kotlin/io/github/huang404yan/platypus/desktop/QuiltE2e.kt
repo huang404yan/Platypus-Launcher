@@ -11,7 +11,6 @@ import io.github.huang404yan.platypus.core.install.InstallStep
 import io.github.huang404yan.platypus.core.install.InstallStepException
 import io.github.huang404yan.platypus.core.install.LoaderChoice
 import io.github.huang404yan.platypus.core.install.OneClickInstaller
-import io.github.huang404yan.platypus.core.install.QuiltInstallException
 import io.github.huang404yan.platypus.core.install.QuiltInstaller
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
@@ -146,8 +145,8 @@ fun main(args: Array<String>) {
             say("SKIP-ORIG 需要已有的原版客户端：" + vanillaJar.text + " 不存在")
             exitProcess(5)
         }
-        val quilt = try {
-            runBlocking {
+        val quilt = when (
+            val done = runBlocking {
                 QuiltInstaller.install(
                     gameRoot = gameDir.toFsPath(),
                     vanillaVersion = gameVersion,
@@ -156,9 +155,16 @@ fun main(args: Array<String>) {
                     say("  QUILT " + p.step.name + " " + p.detail)
                 }
             }
-        } catch (e: QuiltInstallException) {
-            say("QUILT FAILED at " + e.step.name + ": " + e.message)
-            exitProcess(2)
+        ) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> {
+                say("QUILT FAILED at " + done.reason.stage + ": " + done.reason.message)
+                exitProcess(2)
+            }
+            Outcome.Cancelled -> {
+                say("QUILT CANCELLED")
+                exitProcess(3)
+            }
         }
         say("QUILT OK in " + quilt.elapsedMs + " ms; versionId=" + quilt.versionId +
             " libs=" + quilt.libraryFiles + " bytes=" + quilt.downloadedBytes +

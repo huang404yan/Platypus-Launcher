@@ -7,7 +7,6 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
-import io.github.huang404yan.platypus.core.install.FabricInstallException
 import io.github.huang404yan.platypus.core.install.FabricInstaller
 import io.github.huang404yan.platypus.core.install.InstallStep
 import io.github.huang404yan.platypus.core.install.InstallStepException
@@ -144,8 +143,8 @@ fun main(args: Array<String>) {
             say("SKIP-ORIG 需要已有的原版客户端：" + vanillaJar.text + " 不存在")
             exitProcess(5)
         }
-        val fabric = try {
-            runBlocking {
+        val fabric = when (
+            val done = runBlocking {
                 FabricInstaller.install(
                     gameRoot = gameDir.toFsPath(),
                     vanillaVersion = gameVersion,
@@ -154,9 +153,16 @@ fun main(args: Array<String>) {
                     say("  FABRIC " + p.step.name + " " + p.detail)
                 }
             }
-        } catch (e: FabricInstallException) {
-            say("FABRIC FAILED at " + e.step.name + ": " + e.message)
-            exitProcess(2)
+        ) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> {
+                say("FABRIC FAILED at " + done.reason.stage + ": " + done.reason.message)
+                exitProcess(2)
+            }
+            Outcome.Cancelled -> {
+                say("FABRIC CANCELLED")
+                exitProcess(3)
+            }
         }
         say("FABRIC OK in " + fabric.elapsedMs + " ms; versionId=" + fabric.versionId +
             " libs=" + fabric.libraryFiles + " bytes=" + fabric.downloadedBytes)

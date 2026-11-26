@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -298,8 +300,8 @@ object OneClickInstaller {
                         if (wanted.isEmpty()) "查询 Fabric 最新稳定版" else "安装 Fabric " + wanted,
                     ),
                 )
-                try {
-                    fabric = FabricInstaller.install(
+                when (
+                    val done = FabricInstaller.install(
                         gameRoot = gameDir,
                         vanillaVersion = plan.versionId,
                         loaderVersion = wanted.takeIf { it.isNotEmpty() },
@@ -313,20 +315,14 @@ object OneClickInstaller {
                             ),
                         )
                     }
-                } catch (e: FabricInstallException) {
-                    throw InstallStepException(
+                ) {
+                    is Outcome.Ok -> fabric = done.value
+                    is Outcome.Failed -> throw InstallStepException(
                         InstallStep.LOADER_INSTALL,
-                        "Fabric " + e.step.label + "失败：" + describe(e),
-                        e,
+                        "Fabric " + done.reason.stage + "失败：" + done.reason.message,
+                        done.reason.cause,
                     )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    throw InstallStepException(
-                        InstallStep.LOADER_INSTALL,
-                        "装 Fabric 失败：" + describe(e),
-                        e,
-                    )
+                    Outcome.Cancelled -> throw CancellationException("装 Fabric 时被取消")
                 }
                 effectiveVersionId = fabric.versionId
             }
@@ -339,10 +335,10 @@ object OneClickInstaller {
                         if (wanted.isEmpty()) "查询 Forge 推荐版本" else "安装 Forge " + wanted,
                     ),
                 )
-                try {
-                    // 用刚确定下来的那个 java 跑安装器：老版本 Forge（1.16 及以前）只认 Java 8，
-                    // 直接拿本机默认 java 常常跑不起来，而这里拿的正是这个游戏版本要求的精确主版本。
-                    forge = ForgeInstaller.install(
+                // 用刚确定下来的那个 java 跑安装器：老版本 Forge（1.16 及以前）只认 Java 8，
+                // 直接拿本机默认 java 常常跑不起来，而这里拿的正是这个游戏版本要求的精确主版本。
+                when (
+                    val done = ForgeInstaller.install(
                         gameRoot = gameDir,
                         vanillaVersion = plan.versionId,
                         javaPath = java.path,
@@ -359,20 +355,14 @@ object OneClickInstaller {
                             ),
                         )
                     }
-                } catch (e: ForgeInstallException) {
-                    throw InstallStepException(
+                ) {
+                    is Outcome.Ok -> forge = done.value
+                    is Outcome.Failed -> throw InstallStepException(
                         InstallStep.LOADER_INSTALL,
-                        "Forge " + e.step.label + "失败：" + describe(e),
-                        e,
+                        "Forge " + done.reason.stage + "失败：" + done.reason.message,
+                        done.reason.cause,
                     )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    throw InstallStepException(
-                        InstallStep.LOADER_INSTALL,
-                        "装 Forge 失败：" + describe(e),
-                        e,
-                    )
+                    Outcome.Cancelled -> throw CancellationException("装 Forge 时被取消")
                 }
                 effectiveVersionId = forge.versionId
             }
@@ -385,10 +375,10 @@ object OneClickInstaller {
                         if (wanted.isEmpty()) "查询 " + plan.gameVersion + " 对应的 NeoForge 版本" else "安装 NeoForge " + wanted,
                     ),
                 )
-                try {
-                    // 与 Forge 同理，用这个游戏版本要求的精确主版本来跑安装器。
-                    // NeoForge 的 installer 会在跑之前复核 jar 内 inheritsFrom，装错版本会被拦下。
-                    neoforge = NeoForgeInstaller.install(
+                // 与 Forge 同理，用这个游戏版本要求的精确主版本来跑安装器。
+                // NeoForge 的 installer 会在跑之前复核 jar 内 inheritsFrom，装错版本会被拦下。
+                when (
+                    val done = NeoForgeInstaller.install(
                         gameRoot = gameDir,
                         vanillaVersion = plan.versionId,
                         javaPath = java.path,
@@ -404,20 +394,14 @@ object OneClickInstaller {
                             ),
                         )
                     }
-                } catch (e: NeoForgeInstallException) {
-                    throw InstallStepException(
+                ) {
+                    is Outcome.Ok -> neoforge = done.value
+                    is Outcome.Failed -> throw InstallStepException(
                         InstallStep.LOADER_INSTALL,
-                        "NeoForge " + e.step.label + "失败：" + describe(e),
-                        e,
+                        "NeoForge " + done.reason.stage + "失败：" + done.reason.message,
+                        done.reason.cause,
                     )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    throw InstallStepException(
-                        InstallStep.LOADER_INSTALL,
-                        "装 NeoForge 失败：" + describe(e),
-                        e,
-                    )
+                    Outcome.Cancelled -> throw CancellationException("装 NeoForge 时被取消")
                 }
                 effectiveVersionId = neoforge.versionId
             }
@@ -431,9 +415,9 @@ object OneClickInstaller {
                         if (wanted.isEmpty()) "查询 Quilt 最新稳定版" else "安装 Quilt " + wanted,
                     ),
                 )
-                try {
-                    // Quilt 与 Fabric 同理，不跑安装器进程：拉 profile json 写完就是叠好了。
-                    quilt = QuiltInstaller.install(
+                // Quilt 与 Fabric 同理，不跑安装器进程：拉 profile json 写完就是叠好了。
+                when (
+                    val done = QuiltInstaller.install(
                         gameRoot = gameDir,
                         vanillaVersion = plan.versionId,
                         loaderVersion = wanted.takeIf { it.isNotEmpty() },
@@ -448,20 +432,14 @@ object OneClickInstaller {
                             ),
                         )
                     }
-                } catch (e: QuiltInstallException) {
-                    throw InstallStepException(
+                ) {
+                    is Outcome.Ok -> quilt = done.value
+                    is Outcome.Failed -> throw InstallStepException(
                         InstallStep.LOADER_INSTALL,
-                        "Quilt " + e.step.label + "失败：" + describe(e),
-                        e,
+                        "Quilt " + done.reason.stage + "失败：" + done.reason.message,
+                        done.reason.cause,
                     )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    throw InstallStepException(
-                        InstallStep.LOADER_INSTALL,
-                        "装 Quilt 失败：" + describe(e),
-                        e,
-                    )
+                    Outcome.Cancelled -> throw CancellationException("装 Quilt 时被取消")
                 }
                 effectiveVersionId = quilt.versionId
             }

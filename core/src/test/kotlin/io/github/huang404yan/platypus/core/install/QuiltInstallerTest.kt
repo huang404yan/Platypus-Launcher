@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.instance.InstallMark
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceRepository
@@ -13,7 +15,6 @@ import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -179,11 +180,24 @@ class QuiltInstallerTest {
     }
 
     @Test
-    fun `每个步骤都有中文名，失败时能说清卡在哪`() {
-        QuiltStep.entries.forEach { assertTrue(it.label.isNotBlank(), it.name + " 没有中文名") }
-        val error = QuiltInstallException(QuiltStep.PROFILE, "拉不到 profile")
-        assertEquals(QuiltStep.PROFILE, error.step)
-        assertEquals("拉不到 profile", error.message)
-        assertNull(error.cause)
+    fun `每个步骤都有中文名与下一步建议`() {
+        QuiltStep.entries.forEach {
+            assertTrue(it.label.isNotBlank(), it.name + " 没有中文名")
+            assertTrue(it.hint?.isNotBlank() == true, it.name + " 没有下一步建议")
+        }
+    }
+
+    @Test
+    fun `失败时说清卡在哪一步、下一步做什么`() {
+        val failed = Outcome.Failed(
+            FailureReason(
+                stage = QuiltStep.PROFILE.label,
+                message = "拉不到 profile",
+                hint = QuiltStep.PROFILE.hint,
+            ),
+        )
+        assertEquals(QuiltStep.PROFILE.label, failed.reason.stage)
+        assertEquals("拉不到 profile", failed.reason.message)
+        assertEquals(QuiltStep.PROFILE.hint, failed.reason.hint)
     }
 }

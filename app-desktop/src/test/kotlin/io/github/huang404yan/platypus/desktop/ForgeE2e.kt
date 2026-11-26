@@ -6,7 +6,6 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
-import io.github.huang404yan.platypus.core.install.ForgeInstallException
 import io.github.huang404yan.platypus.core.install.ForgeInstaller
 import io.github.huang404yan.platypus.core.install.InstallStep
 import io.github.huang404yan.platypus.core.install.InstallStepException
@@ -166,8 +165,8 @@ fun main(args: Array<String>) {
                 "skipOrig 模式不自带补 Java；请先跑一次完整模式")
             exitProcess(6)
         }
-        val forge = try {
-            runBlocking {
+        val forge = when (
+            val done = runBlocking {
                 ForgeInstaller.install(
                     gameRoot = gameDir.toFsPath(),
                     vanillaVersion = gameVersion,
@@ -177,9 +176,16 @@ fun main(args: Array<String>) {
                     say("  FORGE " + p.step.name + " " + p.detail)
                 }
             }
-        } catch (e: ForgeInstallException) {
-            say("FORGE FAILED at " + e.step.name + ": " + e.message)
-            exitProcess(2)
+        ) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> {
+                say("FORGE FAILED at " + done.reason.stage + ": " + done.reason.message)
+                exitProcess(2)
+            }
+            Outcome.Cancelled -> {
+                say("FORGE CANCELLED")
+                exitProcess(3)
+            }
         }
         say("FORGE OK in " + forge.elapsedMs + " ms; versionId=" + forge.versionId +
             " version=" + forge.forgeVersion + " exit=" + forge.installerExitCode +

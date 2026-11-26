@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
@@ -645,32 +646,62 @@ internal object DownloadJobRunner {
         return try {
             when (pick.kind) {
                 LoaderKind.FABRIC -> {
-                    val result = FabricInstaller.install(
-                        gameRoot = gameDir,
-                        vanillaVersion = vanillaVersion,
-                        loaderVersion = pick.version.ifBlank { null },
-                    ) { progress ->
-                        _phase.value = Phase.Loader(
-                            label = label,
-                            detail = progress.step.label + " · " + progress.detail,
-                            fraction = if (progress.total > 0L) progress.fraction else null,
-                        )
+                    when (
+                        val done = FabricInstaller.install(
+                            gameRoot = gameDir,
+                            vanillaVersion = vanillaVersion,
+                            loaderVersion = pick.version.ifBlank { null },
+                        ) { progress ->
+                            _phase.value = Phase.Loader(
+                                label = label,
+                                detail = progress.step.label + " · " + progress.detail,
+                                fraction = if (progress.total > 0L) progress.fraction else null,
+                            )
+                        }
+                    ) {
+                        is Outcome.Ok -> label + " " + done.value.loaderVersion
+                        is Outcome.Failed -> {
+                            _phase.value = Phase.Failed(
+                                "原版下好了，但 " + label + " 没装上：" +
+                                    done.reason.stage + "失败：" + done.reason.message,
+                                listOf(
+                                    done.reason.hint
+                                        ?: "文件都已经在盘上，再点一次会跳过已下完的部分，只补加载器。",
+                                ),
+                            )
+                            return null
+                        }
+                        Outcome.Cancelled -> throw CancellationException("装 " + label + " 时被取消")
                     }
-                    label + " " + result.loaderVersion
                 }
                 LoaderKind.QUILT -> {
-                    val result = QuiltInstaller.install(
-                        gameRoot = gameDir,
-                        vanillaVersion = vanillaVersion,
-                        loaderVersion = pick.version.ifBlank { null },
-                    ) { progress ->
-                        _phase.value = Phase.Loader(
-                            label = label,
-                            detail = progress.step.label + " · " + progress.detail,
-                            fraction = if (progress.total > 0L) progress.fraction else null,
-                        )
+                    when (
+                        val done = QuiltInstaller.install(
+                            gameRoot = gameDir,
+                            vanillaVersion = vanillaVersion,
+                            loaderVersion = pick.version.ifBlank { null },
+                        ) { progress ->
+                            _phase.value = Phase.Loader(
+                                label = label,
+                                detail = progress.step.label + " · " + progress.detail,
+                                fraction = if (progress.total > 0L) progress.fraction else null,
+                            )
+                        }
+                    ) {
+                        is Outcome.Ok -> label + " " + done.value.loaderVersion
+                        is Outcome.Failed -> {
+                            _phase.value = Phase.Failed(
+                                "原版下好了，但 " + label + " 没装上：" +
+                                    done.reason.stage + "失败：" + done.reason.message,
+                                listOf(
+                                    done.reason.hint
+                                        ?: "文件都已经在盘上，再点一次会跳过已下完的部分，只补加载器。",
+                                ),
+                            )
+                            return null
+                        }
+                        Outcome.Cancelled -> throw CancellationException("装 " + label + " 时被取消")
                     }
-                    label + " " + result.loaderVersion
                 }
                 else -> ""
             }

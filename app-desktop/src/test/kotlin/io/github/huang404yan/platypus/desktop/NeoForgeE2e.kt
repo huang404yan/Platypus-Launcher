@@ -9,7 +9,6 @@ import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.install.InstallStep
 import io.github.huang404yan.platypus.core.install.InstallStepException
 import io.github.huang404yan.platypus.core.install.LoaderChoice
-import io.github.huang404yan.platypus.core.install.NeoForgeInstallException
 import io.github.huang404yan.platypus.core.install.NeoForgeInstaller
 import io.github.huang404yan.platypus.core.install.OneClickInstaller
 import io.github.huang404yan.platypus.core.instance.Instance
@@ -168,8 +167,8 @@ fun main(args: Array<String>) {
                 "skipOrig 模式不自带补 Java；请先跑一次完整模式")
             exitProcess(6)
         }
-        val nf = try {
-            runBlocking {
+        val nf = when (
+            val done = runBlocking {
                 NeoForgeInstaller.install(
                     gameRoot = gameDir.toFsPath(),
                     vanillaVersion = gameVersion,
@@ -179,9 +178,16 @@ fun main(args: Array<String>) {
                     say("  NEOFORGE " + p.step.name + " " + p.detail)
                 }
             }
-        } catch (e: NeoForgeInstallException) {
-            say("NEOFORGE FAILED at " + e.step.name + ": " + e.message)
-            exitProcess(2)
+        ) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> {
+                say("NEOFORGE FAILED at " + done.reason.stage + ": " + done.reason.message)
+                exitProcess(2)
+            }
+            Outcome.Cancelled -> {
+                say("NEOFORGE CANCELLED")
+                exitProcess(3)
+            }
         }
         say("NEOFORGE OK in " + nf.elapsedMs + " ms; versionId=" + nf.versionId +
             " version=" + nf.neoforgeVersion + " exit=" + nf.installerExitCode +

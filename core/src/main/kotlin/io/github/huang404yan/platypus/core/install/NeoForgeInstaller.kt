@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -74,7 +75,7 @@ object NeoForgeInstaller {
         javaPath: String,
         neoforgeVersion: String? = null,
         onProgress: (NeoForgeProgress) -> Unit = {},
-    ): NeoForgeInstallResult = withContext(Dispatchers.IO) {
+    ): Outcome<NeoForgeInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
         var step = NeoForgeStep.VERSIONS
         // 哪个目录被打了「正在装」标记（没打就是 null），收尾时按它撤。
@@ -111,17 +112,20 @@ object NeoForgeInstaller {
                 val repairedJar = ensureClientJar(gameRoot, versionId, vanillaVersion) { detail ->
                     onProgress(NeoForgeProgress(step, detail))
                 }
-                return@withContext NeoForgeInstallResult(
-                    versionId = versionId,
-                    jsonFile = versionJsonFile,
-                    neoforgeVersion = chosen,
-                    versionJson = existing,
-                    installerFile = NeoForgeMeta.installersDir(gameRoot).child(NeoForgeMeta.installerFileName(chosen)),
-                    logFile = NeoForgeMeta.installersDir(gameRoot).child(versionId + "-install.log"),
-                    installerExitCode = 0,
-                    downloadedBytes = 0L,
-                    elapsedMs = Duration.between(started, Instant.now()).toMillis(),
-                    clientJarFile = repairedJar,
+                return@withContext Outcome.Ok(
+                    NeoForgeInstallResult(
+                        versionId = versionId,
+                        jsonFile = versionJsonFile,
+                        neoforgeVersion = chosen,
+                        versionJson = existing,
+                        installerFile = NeoForgeMeta.installersDir(gameRoot)
+                            .child(NeoForgeMeta.installerFileName(chosen)),
+                        logFile = NeoForgeMeta.installersDir(gameRoot).child(versionId + "-install.log"),
+                        installerExitCode = 0,
+                        downloadedBytes = 0L,
+                        elapsedMs = Duration.between(started, Instant.now()).toMillis(),
+                        clientJarFile = repairedJar,
+                    ),
                 )
             }
 
@@ -251,24 +255,33 @@ object NeoForgeInstaller {
                 onProgress(NeoForgeProgress(step, detail))
             }
 
-            NeoForgeInstallResult(
-                versionId = versionId,
-                jsonFile = versionJsonFile,
-                neoforgeVersion = chosen,
-                versionJson = json,
-                installerFile = installer,
-                logFile = logFile,
-                installerExitCode = exitCode,
-                downloadedBytes = installerBytes + preparedBytes,
-                elapsedMs = Duration.between(started, Instant.now()).toMillis(),
-                clientJarFile = clientJar,
+            Outcome.Ok(
+                NeoForgeInstallResult(
+                    versionId = versionId,
+                    jsonFile = versionJsonFile,
+                    neoforgeVersion = chosen,
+                    versionJson = json,
+                    installerFile = installer,
+                    logFile = logFile,
+                    installerExitCode = exitCode,
+                    downloadedBytes = installerBytes + preparedBytes,
+                    elapsedMs = Duration.between(started, Instant.now()).toMillis(),
+                    clientJarFile = clientJar,
+                ),
             )
         } catch (e: CancellationException) {
-            // 用户点了「取消」：这不是失败，别包成 NeoForgeInstallException 让界面报红。
+            // 用户点了「取消」：这不是失败，别包成失败让界面报红。
             throw e
         } catch (e: Exception) {
-            if (e is NeoForgeInstallException) throw e
-            throw NeoForgeInstallException(step, e.message ?: e::class.simpleName ?: "未知错误", e)
+            Outcome.Failed(
+                FailureReason(
+                    stage = step.label,
+                    message = e.message?.takeIf { it.isNotBlank() }
+                        ?: (e::class.simpleName ?: "未知错误"),
+                    cause = e,
+                    hint = step.hint,
+                ),
+            )
         } finally {
             markDir?.let { InstallMark.clear(it) }
         }
@@ -438,7 +451,7 @@ object NeoForgeInstaller {
         when (val copied = LocalFiles.copy(source, target)) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> throw IOException(copied.reason.message, copied.reason.cause)
-            is Outcome.Cancelled -> throw IOException("复制版本 jar 时被取消")
+            is Outcome.Cancelled -> throw CancellationException("复制版本 jar 时被取消")
         }
         return target
     }
@@ -491,16 +504,18 @@ object NeoForgeInstaller {
     }
 }
 
-/** 安装步骤；失败时抛 [NeoForgeInstallException]，step 说明卡在哪。 */
-enum class NeoForgeStep(val label: String) {
-    VERSIONS("查询 NeoForge 版本"),
-    INSTALLER("下载 NeoForge 安装器"),
-    VERIFY_TARGET("复核目标游戏版本"),
-    PREPARE("准备启动器档案"),
-    PREPARE_LIBS("预铺 NeoForge 依赖库"),
-    RUN("运行 NeoForge 安装器"),
-    VERIFY("校验安装结果"),
-    CLIENT_JAR("补齐版本 jar"),
+/**
+ * 安装步骤；失败时 [NeoForgeStep.label] 直接进 [FailureReason.stage]，[NeoForgeStep.hint] 进 hint。
+ */
+enum class NeoForgeStep(val label: String, val hint: String?) {
+    VERSIONS("查询 NeoForge 版本", "检查网络后重试；NeoForge 的版本清单在 maven.neoforged.net。"),
+    INSTALLER("下载 NeoForge 安装器", "安装器来自 NeoForge 官方；下载失败多半是网络，重试即可，已下完的部分会跳过。"),
+    VERIFY_TARGET("复核目标游戏版本", "安装器里写的原版版本与你选的不一致，换一个对得上的 NeoForge 版本再装。"),
+    PREPARE("准备启动器档案", "看看游戏目录能不能写；launcher_profiles.json 是你自己的档案，已有就不会覆盖。"),
+    PREPARE_LIBS("预铺 NeoForge 依赖库", "预铺只是省安装器的等待；失败不致命，重试或让它自己在安装器里下。"),
+    RUN("运行 NeoForge 安装器", "安装器要跑几分钟，日志里能看到卡在哪；超时或退出码非零就重试。"),
+    VERIFY("校验安装结果", "安装器说成功但没产出 json，先看日志；磁盘满或杀软拦截都会这样。"),
+    CLIENT_JAR("补齐版本 jar", "缺原版 jar 就先装一遍原版；补齐只是把原版 client jar 复制过来。"),
 }
 
 data class NeoForgeProgress(
@@ -512,12 +527,6 @@ data class NeoForgeProgress(
     val fraction: Float
         get() = if (total > 0) (done.toDouble() / total).toFloat().coerceIn(0f, 1f) else 0f
 }
-
-class NeoForgeInstallException(
-    val step: NeoForgeStep,
-    message: String,
-    cause: Throwable? = null,
-) : RuntimeException(message, cause)
 
 data class NeoForgeInstallResult(
     val versionId: String,

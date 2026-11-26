@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -58,6 +59,10 @@ object QuiltInstaller {
     /**
      * 装 Quilt 到 gameRoot。
      *
+     * 与 [FabricInstaller.install] 同一形状：失败走 [Outcome.Failed]，卡在哪一步在
+     * [FailureReason.stage] 里（就是 [QuiltStep.label] 那句），下一步建议在 [FailureReason.hint] 里。
+     * 取消仍然原样抛 [CancellationException]，不包成 [Outcome.Cancelled]。
+     *
      * @param vanillaVersion 原版版本号（1.20.1）；它也必须是 profile 的 inheritsFrom。
      * @param loaderVersion 具体 loader 版本（0.24.0）；传空则按 [QuiltMeta.latestGrown] 挑一个正式版。
      */
@@ -67,7 +72,7 @@ object QuiltInstaller {
         loaderVersion: String? = null,
         parallelism: Int = HttpDownloader.DEFAULT_PARALLELISM,
         onProgress: (QuiltProgress) -> Unit = {},
-    ): QuiltInstallResult = withContext(Dispatchers.IO) {
+    ): Outcome<QuiltInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
         var step = QuiltStep.LOADER_LIST
         // 加载器目录写出 json 之后扫描器就会列它，但库这时还没下完，看起来像装好了。
@@ -147,23 +152,32 @@ object QuiltInstaller {
                 )
             }
 
-            QuiltInstallResult(
-                versionId = versionId,
-                jsonFile = jsonFile,
-                loaderVersion = chosen,
-                versionJson = profile.versionJson,
-                downloadReport = report,
-                downloadedBytes = items.sumOf { if (it.size > 0) it.size else 0L },
-                elapsedMs = Duration.between(started, Instant.now()).toMillis(),
-                checksumFilled = checksummed.filled,
-                checksumMissing = checksummed.stillMissing,
+            Outcome.Ok(
+                QuiltInstallResult(
+                    versionId = versionId,
+                    jsonFile = jsonFile,
+                    loaderVersion = chosen,
+                    versionJson = profile.versionJson,
+                    downloadReport = report,
+                    downloadedBytes = items.sumOf { if (it.size > 0) it.size else 0L },
+                    elapsedMs = Duration.between(started, Instant.now()).toMillis(),
+                    checksumFilled = checksummed.filled,
+                    checksumMissing = checksummed.stillMissing,
+                ),
             )
         } catch (e: CancellationException) {
-            // 用户点了取消：这不是安装失败，别包成 QuiltInstallException 让界面报红。
+            // 用户点了取消：这不是安装失败，别包成失败让界面报红。
             throw e
         } catch (e: Exception) {
-            if (e is QuiltInstallException) throw e
-            throw QuiltInstallException(step, e.message ?: e::class.simpleName ?: "未知错误", e)
+            Outcome.Failed(
+                FailureReason(
+                    stage = step.label,
+                    message = e.message?.takeIf { it.isNotBlank() }
+                        ?: (e::class.simpleName ?: "未知错误"),
+                    cause = e,
+                    hint = step.hint,
+                ),
+            )
         } finally {
             markDir?.let { InstallMark.clear(it) }
         }
@@ -218,12 +232,14 @@ object QuiltInstaller {
     }
 }
 
-/** 下载步骤；失败时抛 [QuiltInstallException]，step 说明卡在哪。 */
-enum class QuiltStep(val label: String) {
-    LOADER_LIST("查询 Quilt 版本"),
-    PROFILE("拉取 Quilt 配置"),
-    WRITE_JSON("写入版本 json"),
-    LIBRARIES("下载 Quilt 库"),
+/**
+ * 安装步骤；失败时 [QuiltStep.label] 直接进 [FailureReason.stage]，[QuiltStep.hint] 进 hint。
+ */
+enum class QuiltStep(val label: String, val hint: String?) {
+    LOADER_LIST("查询 Quilt 版本", "检查网络后重试；Quilt 的版本清单在 meta.quiltmc.org。"),
+    PROFILE("拉取 Quilt 配置", "检查网络后重试；能查到版本却拉不到配置，通常是镜像暂时不可用。"),
+    WRITE_JSON("写入版本 json", "看看游戏目录能不能写、磁盘是不是满了，然后重试。"),
+    LIBRARIES("下载 Quilt 库", "再点一次会跳过已下完的部分；一直卡在同一个库就换个下载源试试。"),
 }
 
 data class QuiltProgress(
@@ -235,12 +251,6 @@ data class QuiltProgress(
     val fraction: Float
         get() = if (total > 0) (done.toDouble() / total).toFloat().coerceIn(0f, 1f) else 0f
 }
-
-class QuiltInstallException(
-    val step: QuiltStep,
-    message: String,
-    cause: Throwable? = null,
-) : RuntimeException(message, cause)
 
 data class QuiltInstallResult(
     val versionId: String,

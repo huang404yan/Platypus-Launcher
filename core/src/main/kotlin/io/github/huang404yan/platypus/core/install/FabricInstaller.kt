@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -54,6 +55,14 @@ object FabricInstaller {
     /**
      * 装 Fabric 到 gameRoot。
      *
+     * 失败走返回值（[Outcome.Failed]），不抛异常：这条链路以前抛一个自定义异常，
+     * 而「卡在哪一步」这个信息只在异常里带着，调用方要么再 catch 一遍、要么把步骤丢掉。
+     * 换成 [Outcome] 之后，卡在哪一步是 [FailureReason.stage] 的一部分，
+     * 与界面上的步骤名同一句话（见 [FabricStep.label]）。
+     *
+     * **取消仍然原样抛**，不包成 [Outcome.Cancelled]：包了等于替上层宣布「这件事结束了」，
+     * 而它只是被叫停，协程层级要收到 [CancellationException] 才会正确回收。
+     *
      * @param vanillaVersion 原版版本号（1.20.1）；它也必须是 profile 的 inheritsFrom。
      * @param loaderVersion 具体 loader 版本（0.16.14）；传空则自动挑最新 stable。
      */
@@ -63,7 +72,7 @@ object FabricInstaller {
         loaderVersion: String? = null,
         parallelism: Int = HttpDownloader.DEFAULT_PARALLELISM,
         onProgress: (FabricProgress) -> Unit = {},
-    ): FabricInstallResult = withContext(Dispatchers.IO) {
+    ): Outcome<FabricInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
         var step = FabricStep.LOADER_LIST
         // 加载器目录一旦写出 json，扫描器就会把它当实例列出来；下载库还没跑完时那样看起来像装好了。
@@ -142,23 +151,32 @@ object FabricInstaller {
                 )
             }
 
-            FabricInstallResult(
-                versionId = versionId,
-                jsonFile = jsonFile,
-                loaderVersion = chosen,
-                versionJson = profile.versionJson,
-                downloadReport = report,
-                downloadedBytes = items.sumOf { if (it.size > 0) it.size else 0L },
-                elapsedMs = Duration.between(started, Instant.now()).toMillis(),
-                checksumFilled = checksummed.filled,
-                checksumMissing = checksummed.stillMissing,
+            Outcome.Ok(
+                FabricInstallResult(
+                    versionId = versionId,
+                    jsonFile = jsonFile,
+                    loaderVersion = chosen,
+                    versionJson = profile.versionJson,
+                    downloadReport = report,
+                    downloadedBytes = items.sumOf { if (it.size > 0) it.size else 0L },
+                    elapsedMs = Duration.between(started, Instant.now()).toMillis(),
+                    checksumFilled = checksummed.filled,
+                    checksumMissing = checksummed.stillMissing,
+                ),
             )
         } catch (e: CancellationException) {
-            // 用户点了「取消」：这不是安装失败，别包成 FabricInstallException 让界面报红。
+            // 用户点了「取消」：这不是安装失败，别包成失败让界面报红。
             throw e
         } catch (e: Exception) {
-            if (e is FabricInstallException) throw e
-            throw FabricInstallException(step, e.message ?: e::class.simpleName ?: "未知错误", e)
+            Outcome.Failed(
+                FailureReason(
+                    stage = step.label,
+                    message = e.message?.takeIf { it.isNotBlank() }
+                        ?: (e::class.simpleName ?: "未知错误"),
+                    cause = e,
+                    hint = step.hint,
+                ),
+            )
         } finally {
             markDir?.let { InstallMark.clear(it) }
         }
@@ -214,12 +232,17 @@ object FabricInstaller {
     }
 }
 
-/** 下载步骤；失败时抛 [FabricInstallException]，step 说明卡在哪。 */
-enum class FabricStep(val label: String) {
-    LOADER_LIST("查询 Fabric 版本"),
-    PROFILE("拉取 Fabric 配置"),
-    WRITE_JSON("写入版本 json"),
-    LIBRARIES("下载 Fabric 库"),
+/**
+ * 安装步骤；失败时 [FabricStep.label] 直接进 [FailureReason.stage]。
+ *
+ * [hint] 是「下一步该怎么办」那一句，只在这一步失败时才有用 —— 把四句写在这里而不是
+ * 让调用方按 step 分支拼，是因为它们与步骤是同一条知识：换步骤就得跟着换建议。
+ */
+enum class FabricStep(val label: String, val hint: String?) {
+    LOADER_LIST("查询 Fabric 版本", "检查网络后重试；Fabric 的版本清单在 meta.fabricmc.net。"),
+    PROFILE("拉取 Fabric 配置", "检查网络后重试；能查到版本却拉不到配置，通常是镜像暂时不可用。"),
+    WRITE_JSON("写入版本 json", "看看游戏目录能不能写、磁盘是不是满了，然后重试。"),
+    LIBRARIES("下载 Fabric 库", "再点一次会跳过已下完的部分；一直卡在同一个库就换个下载源试试。"),
 }
 
 data class FabricProgress(
@@ -231,12 +254,6 @@ data class FabricProgress(
     val fraction: Float
         get() = if (total > 0) (done.toDouble() / total).toFloat().coerceIn(0f, 1f) else 0f
 }
-
-class FabricInstallException(
-    val step: FabricStep,
-    message: String,
-    cause: Throwable? = null,
-) : RuntimeException(message, cause)
 
 data class FabricInstallResult(
     val versionId: String,
