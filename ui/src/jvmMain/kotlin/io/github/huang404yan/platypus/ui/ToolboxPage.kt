@@ -52,7 +52,7 @@ import io.github.huang404yan.platypus.core.instance.instanceKey
 import io.github.huang404yan.platypus.core.instance.mergeInstances
 import io.github.huang404yan.platypus.core.instance.pruneMissing
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -124,7 +124,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
     fun reanalyze() {
         if (analyzing) return
         analyzing = true
-        val root = LocalFiles.parsePath(gameRoot)
+        val root = parsePath(gameRoot)
         // 便携模式下启动器数据在启动器目录里，不在游戏目录下；两者不重合时单独列一行，
         // 否则「存档备份吃掉几个 GB」这件事永远不出现在这一页上。
         val data = backend?.portableDataDir
@@ -137,7 +137,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
     }
 
     LaunchedEffect(gameRoot) {
-        val root = LocalFiles.parsePath(gameRoot)
+        val root = parsePath(gameRoot)
         loadInstances(root)
         // 首屏就把空间分析跑起来：这一页的信息是「看一眼」的性质，不该还要按一次。
         analyzing = true

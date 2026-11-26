@@ -108,6 +108,18 @@ object Saves {
 
     fun savesDir(gameDir: FsPath): FsPath = gameDir.child(SAVES_DIR_NAME)
 
+    /**
+     * 存档目录里有没有一个叫这个名字的世界。
+     *
+     * 还原前要问这一句：同名世界已经存在时，直接点「还原」要么覆盖玩家正在玩的那个、
+     * 要么静默失败，两种都糟。
+     *
+     * 为什么不用 [scan] 去查：这个判断在输入框每敲一个字都要重算一次，而 [scan] 会把
+     * 每个世界的 `level.dat` 都读一遍（还顺带算目录体积）。这里只需要一次 stat。
+     */
+    fun exists(gameDir: FsPath, name: String): Boolean =
+        name.isNotBlank() && LocalFiles.exists(savesDir(gameDir).child(name))
+
     /** 备份目录：跟着游戏根目录走，换实例也能看到同一批备份。 */
     fun backupDir(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child(BACKUP_DIR_NAME)
 

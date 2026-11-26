@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.install.ServerInstallProgress
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.install.ServerInstaller
 import io.github.huang404yan.platypus.core.install.ServerInstaller.ServerInstallResult
@@ -60,6 +59,7 @@ import kotlinx.coroutines.withContext
 import java.awt.Desktop
 import java.io.File
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 
 /**
  * 服务端下载的三个阶段。
@@ -328,7 +328,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         }
         lastMemoryMb = memory
         ServerRunner.start(
-            targetDir = LocalFiles.parsePath(dir),
+            targetDir = parsePath(dir),
             versionId = id,
             loader = ServerLoader(kind = kind, loaderVersion = loaderVersion.trim().ifBlank { null }),
             memoryMb = memory,
@@ -351,7 +351,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         // 只有当正在跑的就是这个目录时才标「运行中」：跑着的可能是另一个服务端。
         val sameDir = console.dir.replace('\\', '/').equals(openConfig.replace('\\', '/'), ignoreCase = true)
         ServerConfigPanel(
-            dir = LocalFiles.parsePath(openConfig),
+            dir = parsePath(openConfig),
             running = console.running && sameDir,
             onBack = { configDir = null },
             // 正在跑的不是这个目录时必须拒发：命令只能进一个控制台，发错了就是把
@@ -540,7 +540,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 onStart = { entry ->
                     // 直接执行目录里现成的开服脚本。Forge 的 run.bat 带着安装器生成的
                     // 一长串参数，自己拼 java 命令只会拼错。
-                    ServerRuntime.start(entry.directory)
+                    ServerRuntime.start(entry.directory, backend?.processes)
                 },
                 onConfig = { entry -> configDir = entry.directory },
                 onForget = { entry ->

@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
 import java.util.Locale
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 进程级的一键安装 / 整合包导入任务。
@@ -468,7 +467,8 @@ internal object ModpackRunner {
                         phase = ImportPhase.Idle,
                         message = "",
                         remoteNotice = "已下载《" + parsed.manifest.name + "》" + picked.versionNumber +
-                            "（" + formatBytes(LocalFiles.sizeOrZero(local)) + "），下面确认后开始导入。",
+                            // 包多大由解析结果带出来（ModpackPreview.archiveBytes），界面不再自己读盘。
+                            "（" + formatBytes(parsed.archiveBytes) + "），下面确认后开始导入。",
                     )
                 }
             } catch (e: CancellationException) {

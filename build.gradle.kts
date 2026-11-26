@@ -422,6 +422,26 @@ val checkPlatformAccess = tasks.register("checkPlatformAccess") {
             "fs.toFile",
             "fs.fsPathOf",
         )
+        // 文件级豁免：按「模块 + 路径」列具体文件，不按目录前缀 —— 前缀会把以后新加的文件一起放过，
+        // 而豁免的意思是「这几个文件现在只能这样」，新文件该走接口。每一条都要写清楚为什么留着。
+        val allowedFiles = listOf(
+            // 桌面线的组装根：它负责把 JvmProcess、LocalFiles 这类平台实现造出来塞进 DesktopServices，
+            // 再由 LauncherBackend 交给界面。组装根如果不认识平台层，就没有任何地方认识了。
+            // 这四处都只做「造实例」和「装配前探一下目录在不在」，没有业务判断。
+            "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/DesktopServices.kt",
+            "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/runtime/DesktopGameRuntime.kt",
+            "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/runtime/DesktopJavaRuntimeService.kt",
+            "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/runtime/MojangJavaRuntimeInstaller.kt",
+            // 安卓这条线自己的组装根还没立起来（docs/68 的 M0 暂停中）。这六个页面直接读写盘，
+            // 是「安卓线缺一层自己的服务」这一格欠的账，归 docs/68 收，不在 docs/71 的范围。
+            // 等安卓线开工、组装根长出来后逐条删。
+            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/DiagnosticPage.kt",
+            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/DownloadPage.kt",
+            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/LaunchPage.kt",
+            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/SavesScreen.kt",
+            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/SettingsPage.kt",
+            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/runtime/JvmBridge.kt",
+        )
         val problems = mutableListOf<String>()
         for (module in scanned) {
             val root = file(module)
@@ -435,6 +455,7 @@ val checkPlatformAccess = tasks.register("checkPlatformAccess") {
                 }
                 .forEach { source ->
                     val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                    if (allowedFiles.contains(rel)) return@forEach
                     source.readLines().forEachIndexed { index, line ->
                         val trimmed = line.trim()
                         if (!trimmed.startsWith("import ")) return@forEachIndexed
@@ -453,7 +474,10 @@ val checkPlatformAccess = tasks.register("checkPlatformAccess") {
                     "见 docs/71-pei-zhi-ceng-jiekou.md。",
             )
         }
-        logger.lifecycle("[platform] 检查通过：端上只认 core/contract，直接调平台层的只剩双轨互转")
+        logger.lifecycle(
+            "[platform] 检查通过：端上只认 core/contract，直接调平台层的只剩双轨互转与 " +
+                allowedFiles.size + " 个登记在案的文件",
+        )
     }
 }
 
@@ -612,6 +636,7 @@ subprojects {
             checkCancellationSafety,
             checkProcessBoundaries,
             checkEngineBoundaries,
+            checkPlatformAccess,
             checkDonateLinks,
             checkNoticeCredits,
         )

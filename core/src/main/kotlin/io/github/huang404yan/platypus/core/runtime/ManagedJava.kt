@@ -68,6 +68,24 @@ object ManagedJava {
         return home
     }
 
+    /**
+     * 认作「托管」的所有根：启动器目录的 `java/`（新版）与游戏目录的 `runtime/`（老版本）。
+     *
+     * 为什么去重按**解析后**的路径比：老位置的运行时可能是通过链接指向新位置，两串文字不同、
+     * 落盘上是同一份；按字面去重会把它算两次，界面上就会出现两条一模一样的运行时，
+     * 删掉一条之后另一条还显示「可以删」。
+     *
+     * 为什么这一步在 core 里而不是让界面各写一遍：桌面界面的 Java 页与桌面端的
+     * [io.github.huang404yan.platypus.core.runtime.JavaRuntimeService] 都要算这组根，
+     * 两处各写一遍就得各自 import 平台层的路径解析（docs/71 说的「端上绕过接口直调平台层」）。
+     * 它只依赖纯路径运算，放进这里既不让界面碰平台层，也不会两边算出不一样的结果。
+     */
+    fun rootsOf(launcherDir: FsPath?, gameRoot: FsPath?): List<FsPath> =
+        listOfNotNull(
+            launcherDir?.let { rootOf(it) },
+            gameRoot?.let { legacyRootOf(it) },
+        ).distinctBy { PathCompare.resolve(it).text.lowercase() }
+
     /** 在几个托管根里找这份 java 属于哪一份运行时；都不属于返回 null。 */
     fun homeIn(javaPath: String, runtimeRoots: List<FsPath>): FsPath? {
         for (root in runtimeRoots) {

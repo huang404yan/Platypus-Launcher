@@ -42,12 +42,11 @@ import io.github.huang404yan.platypus.core.install.ServerEntry
 import io.github.huang404yan.platypus.core.lan.LanDiscovery
 import io.github.huang404yan.platypus.core.lan.LocalAddresses
 import io.github.huang404yan.platypus.core.lan.LocalBinding
-import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 
 /** 联机页的两栏。 */
 internal const val LINK_TAB_LOCAL = "local"
@@ -86,7 +85,9 @@ fun LinkPage(
     // 本地程序联机：记住那个 exe，点一下就拉起来。
     var programPath by remember { mutableStateOf(" ") }
     var programNotice by remember { mutableStateOf(" ") }
-    val programHost = remember { JvmProcess() }
+    // 起进程走组装根那一份，与游戏启动、Java 探测共用同一个实现（见 LauncherBackend.processes）。
+    // 拿不到后端时这个按钮置灰：宁可少一个功能，也不让界面自己造一个出来。
+    val programHost = backend?.processes
     val scope = rememberCoroutineScope()
 
     fun copy(text: String, label: String) {
@@ -237,14 +238,17 @@ fun LinkPage(
                 Button(
                     onClick = {
                         val file = File(programPath.trim())
-                        if (!file.isFile) {
+                        val host = programHost
+                        if (host == null) {
+                            programNotice = "后端没装配，起不了外部程序。"
+                        } else if (!file.isFile) {
                             programNotice = "这个路径下没有文件，先用「选择…」挑一个。"
                         } else {
                             programNotice = "正在启动…"
                             scope.launch {
                                 // 拉起就不管了：不读它的输出，也不需要它退出。
                                 // discardOutput 是必须的 —— 接了管道又没人读，输出一多子进程就会卡在写上。
-                                val started = programHost.start(
+                                val started = host.start(
                                     ProcessRequest(
                                         command = listOf(file.absolutePath),
                                         workingDir = file.parentFile?.absolutePath.orEmpty(),
@@ -259,7 +263,7 @@ fun LinkPage(
                             }
                         }
                     },
-                    enabled = programPath.isNotBlank(),
+                    enabled = programPath.isNotBlank() && programHost != null,
                 ) { Text("启动这个程序") }
                 if (programNotice.isNotBlank()) LinkHint(programNotice)
             }
@@ -330,7 +334,7 @@ private fun ServerColumn(
     val openConfig = configDir
     if (openConfig != null) {
         ServerConfigPanel(
-            dir = LocalFiles.parsePath(openConfig),
+            dir = parsePath(openConfig),
             running = console.running && sameDir(console.dir, openConfig),
             onBack = { configDir = null },
             // 第二道闸：命令只进当前这个目录对应的那个控制台。
@@ -360,7 +364,7 @@ private fun ServerColumn(
                     entry = entry,
                     running = console.running && sameDir(console.dir, entry.directory),
                     busy = console.starting,
-                    onStart = { ServerRuntime.start(entry.directory) },
+                    onStart = { ServerRuntime.start(entry.directory, backend?.processes) },
                     onStop = { ServerRuntime.stop() },
                     onConfig = { configDir = entry.directory },
                     onOpenDir = { openInExplorer(File(entry.directory)) },

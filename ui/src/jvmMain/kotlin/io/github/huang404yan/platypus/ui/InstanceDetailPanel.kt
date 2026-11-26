@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.instance.DeletionPlan
 import io.github.huang404yan.platypus.core.instance.DirUsage
 import io.github.huang404yan.platypus.core.instance.Instance
@@ -56,7 +57,6 @@ import io.github.huang404yan.platypus.core.instance.InstanceMigration
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.instance.formatBytes
 import io.github.huang404yan.platypus.core.packs.PackEntry
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.packs.PackFileOps
 import io.github.huang404yan.platypus.core.packs.PackKind
 import io.github.huang404yan.platypus.core.packs.PackScanResult
@@ -152,7 +152,7 @@ internal fun InstanceDetailPanel(
     // 版本隔离：关掉之后 --gameDir 指回游戏根目录，存档/模组/配置与同目录下别的版本共用。
     // 只有标准布局（versions/<id>）才给这个开关，别的目录关不关都是同一个地方。
     val canToggleIsolation = remember(instance.directory) {
-        InstanceLayouts.supportsIsolation(LocalFiles.parsePath(instance.directory))
+        InstanceLayouts.supportsIsolation(parsePath(instance.directory))
     }
     var isolated by remember(instance.directory, instance.isolated) { mutableStateOf(instance.isolated) }
     // 「跟随设置里的默认」开着时，上面那个数不生效，真正用的是这里读到的全局默认值。
@@ -262,7 +262,7 @@ internal fun InstanceDetailPanel(
         } else {
             withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceMigration.pending(LocalFiles.parsePath(instance.directory))
+                    InstanceMigration.pending(parsePath(instance.directory))
                 }.getOrDefault(emptyList())
             }
         }
@@ -279,7 +279,7 @@ internal fun InstanceDetailPanel(
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceMigration.merge(LocalFiles.parsePath(instance.directory))
+                    InstanceMigration.merge(parsePath(instance.directory))
                 }
             }
             merging = false
@@ -291,7 +291,7 @@ internal fun InstanceDetailPanel(
             // 合并完再算一次：这时列表应当空了，按钮也就该消失了。
             pendingDirs = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceMigration.pending(LocalFiles.parsePath(instance.directory))
+                    InstanceMigration.pending(parsePath(instance.directory))
                 }.getOrDefault(emptyList())
             }
             notice = when {
@@ -1285,9 +1285,11 @@ private fun DirLine(usage: DirUsage) {
 
 /** 打开目录：失败不抛，返回 false 让调用方自己决定要不要提示。 */
 private fun openFolder(dir: FsPath): Boolean = runCatching {
-    if (!LocalFiles.isDirectory(dir)) return false
+    // 下面本来就要一个 File（Desktop.open 吃 File），判断在不在用它自己的 isDirectory 就够。
+    val folder = File(dir.text)
+    if (!folder.isDirectory) return false
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-        Desktop.getDesktop().open(File(dir.text))
+        Desktop.getDesktop().open(folder)
         true
     } else {
         false

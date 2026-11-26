@@ -34,10 +34,10 @@ import io.github.huang404yan.platypus.core.launch.CrashReport
 import io.github.huang404yan.platypus.core.launch.CrashReports
 import io.github.huang404yan.platypus.core.launch.DiagnosticBundle
 import io.github.huang404yan.platypus.core.launch.DiagnosticFacts
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
@@ -68,7 +68,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
     val scope = rememberCoroutineScope()
 
     suspend fun collect() {
-        val root = LocalFiles.parsePath(gameRoot)
+        val root = parsePath(gameRoot)
         crash = withContext(Dispatchers.IO) { runCatching { CrashReports.read(root) }.getOrNull() }
         settingsPath = withContext(Dispatchers.IO) {
             runCatching { backend?.settings?.load()?.defaultGameRoot }.getOrNull().orEmpty()
@@ -107,7 +107,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
      */
     fun exportBundle() {
         if (bundling) return
-        val root = LocalFiles.parsePath(gameRoot)
+        val root = parsePath(gameRoot)
         val target = chooseSaveFile(
             title = "把诊断包存到哪",
             suggestedName = DiagnosticBundle.suggestedName(),

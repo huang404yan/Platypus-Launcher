@@ -6,7 +6,6 @@ import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import io.github.huang404yan.platypus.core.runtime.JavaCandidatePaths
 import io.github.huang404yan.platypus.core.runtime.JavaDetectCache
@@ -94,8 +93,7 @@ class DesktopJavaRuntimeService(
      * 漏一个就会退化成「删不掉」。
      */
     private val runtimeRoots: List<FsPath>
-        get() = listOfNotNull(launcherDir?.let { ManagedJava.rootOf(it) }, gameRoot?.let { ManagedJava.legacyRootOf(it) })
-            .distinctBy { PathCompare.resolve(it).text.lowercase() }
+        get() = ManagedJava.rootsOf(launcherDir, gameRoot)
 
     /** 探测结果缓存。见 [JavaDetectCache] 与 [detect] 的 useCache 参数。 */
     private val detectCache = JavaDetectCache()

@@ -31,9 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.runtime.JavaRecommendation
@@ -89,12 +88,10 @@ internal fun JavaTab(
 
     // 认作「托管的」所有根：启动器目录的 java/（新版）与游戏目录的 runtime/（老版本）都算。
     // 拿不到启动器目录时只剩后一个 —— 老用户的那份仍删得掉，只是界面上不会出现新版那份。
+    // 去重按解析后的路径 —— 老位置的运行时可能是链接指向新位置，两串文字不同、落盘上是同一份。
+    // 这一步在 core 里（ManagedJava.rootsOf），界面不再自己碰平台层的路径解析。
     val runtimeRoots = remember(launcherDir, gameRoot) {
-        val roots = ArrayList<FsPath>(2)
-        launcherDir?.let { roots += ManagedJava.rootOf(it) }
-        if (gameRoot.isNotBlank()) roots += ManagedJava.legacyRootOf(LocalFiles.parsePath(gameRoot))
-        // 同一份运行时可能同时命中两个根（老位置的通过链接指向新位置），去重按解析后的路径。
-        roots.distinctBy { PathCompare.resolve(it).text.lowercase() }
+        ManagedJava.rootsOf(launcherDir, if (gameRoot.isBlank()) null else parsePath(gameRoot))
     }
 
     fun rootProblem(): String? {

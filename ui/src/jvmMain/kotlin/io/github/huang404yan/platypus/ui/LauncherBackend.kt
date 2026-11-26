@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.auth.AccountAuth
 import io.github.huang404yan.platypus.core.auth.AccountRepository
@@ -91,4 +92,18 @@ interface LauncherBackend {
      * 给默认 null：只关心实例与运行时的假后端不用为了实现它跟着改。
      */
     val configFiles: ConfigFiles? get() = null
+
+    /**
+     * 起外部程序的那个口子。
+     *
+     * 界面自己需要起进程的地方只有「联机页把用户挑的那个 exe 拉起来」一处 —— 它不属于
+     * 游戏启动（[gameRuntime]），也不属于 Java 探测（[javaRuntimes]），就是「双击一个 exe」。
+     * 但**它必须和那两处用的是同一个实现**：挂 Job 杀子孙、按行读、编码兜底这些细节
+     * 只该在 platform 层有一份，界面各自 new 一个出来只会让「同一个 exe 从联机页能起、
+     * 从实例页起不来」这种问题变成偶发。
+     *
+     * 给默认 null：只关心实例与运行时的假后端不用为了实现它跟着改；界面拿不到时
+     * 就把按钮置灰并说明原因，而不是偷偷退回自己造一个。
+     */
+    val processes: ProcessHost? get() = null
 }

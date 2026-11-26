@@ -16,6 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.swing.Swing
+import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -69,7 +70,7 @@ class ServerCommandThreadingTest {
                 "enable-rcon=true\r\nrcon.port=" + rcon.port + "\r\nrcon.password=pw123\r\n",
                 Charsets.UTF_8,
             )
-            ServerRuntime.start(dir.absolutePath)
+            ServerRuntime.start(dir.absolutePath, JvmProcess())
             assertTrue(
                 waitUntil(25_000) { ServerRuntime.state.value.channel == "RCON" },
                 "没接上 RCON，channel=" + ServerRuntime.state.value.channel,

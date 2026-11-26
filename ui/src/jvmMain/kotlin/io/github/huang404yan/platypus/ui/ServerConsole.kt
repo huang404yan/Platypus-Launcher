@@ -30,15 +30,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.process.RunningProcess
-import io.github.huang404yan.platypus.core.install.ServerInstaller
 import io.github.huang404yan.platypus.core.install.ServerPorts
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import io.github.huang404yan.platypus.core.server.RconClient
+import io.github.huang404yan.platypus.core.server.ServerFiles
 import io.github.huang404yan.platypus.core.server.ServerProperties
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 
 /**
  * 一个正在跑（或刚跑过）的服务端。
@@ -120,9 +118,6 @@ internal object ServerRuntime {
     /** 起来之后的那个进程；为 null 表示没有我们在管的服务端。 */
     private var running: RunningProcess? = null
 
-    /** 交给谁起进程。默认就是本机这份实现，测试和别处可以换。 */
-    private val host: ProcessHost = JvmProcess()
-
     /** 两条命令通道的名字，state.channel 用它。 */
     private const val RCON_CHANNEL = "RCON"
     private const val STDIN_CHANNEL = "标准输入"
@@ -152,24 +147,26 @@ internal object ServerRuntime {
      */
     private var pinned: String = ""
 
-    /** 目录里能开服的那个脚本。Windows 优先 .bat，其它平台 .sh。 */
-    /** 读一个小文本文件，读不出来当空串。只在同意 EULA 那一处用。 */
-    private fun textOf(file: FsPath): String = (LocalFiles.readText(file) as? Outcome.Ok)?.value.orEmpty()
+    /** 目录里能开服的那个脚本。认哪几个名字、按什么顺序，归 [ServerFiles] 管。 */
+    fun scriptOf(dir: FsPath): FsPath? = ServerFiles.scriptOf(dir)
 
-    fun scriptOf(dir: FsPath): FsPath? {
-        val names = if (isWindows()) {
-            listOf("start.bat", "run.bat", "start.sh", "run.sh")
-        } else {
-            listOf("start.sh", "run.sh", "start.bat", "run.bat")
-        }
-        return names.map { dir.child(it) }.firstOrNull { LocalFiles.isFile(it) }
-    }
-
-    fun start(dirText: String) {
+    /**
+     * 开服。
+     *
+     * [host] 由界面从组装根递进来（见 `LauncherBackend.processes`）。为什么不在这里留一个
+     * 默认实现：这一层是单例、拿不到后端，如果它自己造一个 `JvmProcess()`，界面上就会出现
+     * 「游戏启动用一个进程实现、开服用另一个」——两边对「挂 Job 杀子孙」的做法可能不一样，
+     * 而用户看到的只是「有时候关不干净」。没有后端时按钮置灰并说明，比偷偷兜底诚实。
+     */
+    fun start(dirText: String, host: ProcessHost?) {
         val current = _state.value
         if (current.running || current.starting) return
-        val dir = LocalFiles.parsePath(dirText.trim())
-        if (!LocalFiles.isDirectory(dir)) {
+        if (host == null) {
+            notice("后端没装配，起不了服务端。")
+            return
+        }
+        val dir = parsePath(dirText.trim())
+        if (!ServerFiles.isDirectory(dir)) {
             notice("目录不存在：" + dirText)
             return
         }
@@ -178,12 +175,12 @@ internal object ServerRuntime {
             return
         }
         // EULA 没同意时服务端会直接退出并打一行英文，用户看到的就是「闪一下没了」。
-        // 在这里先挡住，说清怎么处理，比让他读那行英文强。
-        val eula = dir.child("eula.txt")
-        val agreed = runCatching { LocalFiles.isFile(eula) && ServerInstaller.eulaAgreed(textOf(eula)) }
-            .getOrDefault(false)
-        if (!agreed) {
-            notice("还没同意 EULA：目录里没有 eula=true。点上面的「安装」会自动写；手动开服要先看过 https://aka.ms/MinecraftEULA 再改 eula.txt。")
+        // 在这里先挡住，说清怎么处理，比让他读那行英文强。判定与安装器同一套（ServerFiles）。
+        if (!ServerFiles.eulaAgreed(dir)) {
+            notice(
+                "还没同意 EULA：目录里没有 eula=true。点上面的「安装」会自动写；" +
+                    "手动开服要先看过 " + ServerFiles.EULA_URL + " 再改 " + ServerFiles.EULA_FILE_NAME + "。",
+            )
             return
         }
 
@@ -195,7 +192,7 @@ internal object ServerRuntime {
         )
         // 端口预检放后台：查占用者要跑一遍 netstat，最长等 1.5 秒，压在界面线程上会卡一下。
         // 先亮「正在启动」，用户点完立刻有反馈，检查完再决定是真起还是拦住。
-        scope.launch { startProcess(dir, script) }
+        scope.launch { startProcess(dir, script, host) }
     }
 
     /**
@@ -204,7 +201,7 @@ internal object ServerRuntime {
      * 端口被占时不放行，让服务端自己去撞：那样界面上只会看到日志刷两行、状态变回
      * 「已停止」，真正的原因（那句 FAILED TO BIND TO PORT）夹在一屏英文中间，很容易漏掉。
      */
-    private suspend fun startProcess(dir: FsPath, script: FsPath) {
+    private suspend fun startProcess(dir: FsPath, script: FsPath, host: ProcessHost) {
         val port = ServerPorts.portOf(dir)
         if (!ServerPorts.isFree(port)) {
             _state.update { it.copy(starting = false, notice = ServerPorts.occupiedHint(dir, port)) }
@@ -401,8 +398,8 @@ internal object ServerRuntime {
             // 服务端实际读的不是同一份」：用户刚手改过、或者从别的工作目录起。这时只能事后认领。
             val dir = _state.value.dir
                 .takeIf { it.isNotBlank() }
-                ?.let { LocalFiles.parsePath(it) }
-            if (dir != null && LocalFiles.isDirectory(dir)) {
+                ?.let { parsePath(it) }
+            if (dir != null && ServerFiles.isDirectory(dir)) {
                 pinned = ServerPorts.bindFailureHint(dir, ServerPorts.portOf(dir))
             }
         }

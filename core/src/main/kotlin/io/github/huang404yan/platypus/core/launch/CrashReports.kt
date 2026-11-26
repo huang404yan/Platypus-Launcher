@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.launch
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -83,6 +84,14 @@ object CrashReports {
             advice = CrashAdvice.advise(text, description),
         )
     }
+
+    /**
+     * 一份崩溃报告的全文；读不出来当空串。
+     *
+     * 界面要「展开全文」和「复制全文」两处都要这一份文本。为什么不让界面自己读：
+     * 端上直接读盘就得 import 平台层的文件接口（docs/71），而这里本来就已经在读同一个文件了。
+     */
+    fun readText(file: FsPath): String = (LocalFiles.readText(file) as? Outcome.Ok)?.value.orEmpty()
 
     /** 挑出 `Description: xxx` 那一行的后半句。 */
     fun pickDescription(text: String): String =

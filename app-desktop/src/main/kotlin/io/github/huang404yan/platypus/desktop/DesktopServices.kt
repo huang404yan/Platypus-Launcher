@@ -14,8 +14,10 @@ import io.github.huang404yan.platypus.core.launch.GameRuntime
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import java.io.File
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
@@ -60,6 +62,14 @@ class DesktopServices private constructor(
      * 界面要显示「数据在哪儿」时也拿它，而不是自己拼。
      */
     override val configFiles: ConfigFiles,
+    /**
+     * 起外部程序的口子。
+     *
+     * 与 [javaRuntimes]、[gameRuntime] 用的是**同一个实例**：三处各自 new 一个 `JvmProcess()`
+     * 也能跑，但「谁起的进程、怎么杀」会变成三份彼此不知道的账。它本身无状态，
+     * 共用一份不牵动任何行为。
+     */
+    override val processes: ProcessHost,
 ) : LauncherBackend {
 
     /**
@@ -132,9 +142,11 @@ class DesktopServices private constructor(
             // 设置仓库与登录共用同一份：Client ID 存在设置里，登录时现读，
             // 两个实例指向同一个文件也问题不大，但共用一份能少一次「为什么刚填的没生效」。
             val settingsRepository = JsonSettingsRepository(configFiles.settings)
+            // 起进程的实现先建一份，三个用处（Java 探测、游戏启动、联机页拉 exe）共用。
+            val processes = JvmProcess()
             return DesktopServices(
-                javaRuntimes = DesktopJavaRuntimeService(gameRoot = gameRoot, launcherDir = launcherDir),
-                gameRuntime = DesktopGameRuntime(),
+                javaRuntimes = DesktopJavaRuntimeService(gameRoot = gameRoot, launcherDir = launcherDir, host = processes),
+                gameRuntime = DesktopGameRuntime(host = processes),
                 instances = JsonInstanceRepository(instanceIndex ?: configFiles.instances),
                 settings = settingsRepository,
                 servers = JsonServerRepository(configFiles.servers),
@@ -157,6 +169,7 @@ class DesktopServices private constructor(
                 portableDataDir = homeDir,
                 // 与四个仓库用的是同一份，界面拿它显示「数据在哪儿」就不会和实际落盘位置分叉。
                 configFiles = configFiles,
+                processes = processes,
             )
         }
 

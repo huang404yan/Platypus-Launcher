@@ -43,8 +43,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.orThrow
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.instance.Instance
@@ -89,7 +89,7 @@ internal fun SavesPanel(
     val layout = remember(instance.directory) {
         runCatching { InstanceLayouts.of(instance) }.getOrNull()
     }
-    val gameDir: FsPath = layout?.gameDir ?: LocalFiles.parsePath(instance.directory)
+    val gameDir: FsPath = layout?.gameDir ?: parsePath(instance.directory)
     val gameRoot: FsPath = layout?.gameRoot ?: gameDir
     // 存档那一套接口在 core 里收 [FsPath]，界面上仍用 File 方便交给系统对话框，两边都留着。
     val gameDirPath: FsPath = gameDir
@@ -396,7 +396,7 @@ private fun RestoreDialog(
     var name by remember(backup.zip.text) { mutableStateOf(backup.name) }
     var overwrite by remember(backup.zip.text) { mutableStateOf(false) }
     val cleaned = Saves.safeFileName(name)
-    val exists = LocalFiles.exists(Saves.savesDir(gameDir).child(cleaned))
+    val exists = Saves.exists(gameDir, cleaned)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("还原 " + backup.name) },

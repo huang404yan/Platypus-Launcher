@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.modpack.ModpackExport
 import io.github.huang404yan.platypus.core.modpack.ModpackExportCategory
@@ -49,7 +50,6 @@ import io.github.huang404yan.platypus.core.modpack.ModpackExportProgress
 import io.github.huang404yan.platypus.core.modpack.ModpackExportResult
 import io.github.huang404yan.platypus.core.mods.CurseForgeLookup
 import io.github.huang404yan.platypus.core.mods.ModrinthHostedLookup
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +74,7 @@ internal fun ExportPanel(
 ) {
     val scope = rememberCoroutineScope()
     val gameDir = remember(instance.directory) {
-        LocalFiles.parsePath(instance.directory)
+        parsePath(instance.directory)
     }
 
     var format by remember(instance.directory) { mutableStateOf(ModpackExportFormat.MCBBS) }
@@ -174,7 +174,8 @@ internal fun ExportPanel(
         } else {
             File(chosen.parentFile, chosen.name + "." + format.extension)
         }
-        if (LocalFiles.isFile(target.toFsPath())) {
+        // target 本来就是一个 File（AWT 选择器给的），问它在不在是 File 自己的事，不必绕路径契约。
+        if (target.isFile) {
             confirmOverwrite = true
             pendingTarget = target.toFsPath()
         } else {

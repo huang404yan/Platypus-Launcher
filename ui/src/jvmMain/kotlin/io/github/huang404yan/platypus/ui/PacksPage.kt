@@ -49,7 +49,7 @@ import io.github.huang404yan.platypus.core.packs.PackScanner
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.packs.PackScanResult
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.search.SearchTerm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -118,7 +118,7 @@ fun PacksPage(
             snapshot = null
             return emptyList()
         }
-        val root = LocalFiles.parsePath(rootText)
+        val root = parsePath(rootText)
         val scanned = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root) }.getOrNull() }
         val registered = withContext(Dispatchers.IO) {
             runCatching { backend?.instances?.list() }.getOrNull().orEmpty()

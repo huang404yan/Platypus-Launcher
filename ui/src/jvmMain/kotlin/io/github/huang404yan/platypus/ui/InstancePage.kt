@@ -54,7 +54,7 @@ import io.github.huang404yan.platypus.core.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.contract.fs.name
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.instance.LocalInstance
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.instance.PruneResult
@@ -173,7 +173,7 @@ fun InstancePage(
     suspend fun rescan() {
         val text = rootText.trim()
         val scan = withContext(Dispatchers.IO) {
-            if (text.isEmpty()) null else InstanceScanner.scan(LocalFiles.parsePath(text))
+            if (text.isEmpty()) null else InstanceScanner.scan(parsePath(text))
         }
         val saved = withContext(Dispatchers.IO) {
             if (backend == null) {
@@ -403,7 +403,7 @@ fun InstancePage(
             message = "先在上面填游戏目录，才知道要删的是哪个路径。"
             return
         }
-        val gameRoot = LocalFiles.parsePath(dirText)
+        val gameRoot = parsePath(dirText)
         val known = registered
         // 统计文件数要遍历目录，放 IO 线程；算完才弹窗，弹窗里显示的数字就是真实数字。
         scope.launch {
@@ -487,7 +487,7 @@ fun InstancePage(
             return
         }
         val memoryMb = Instance.clampMemoryMb(memoryMbInput)
-        val dir = LocalFiles.parsePath(dirText)
+        val dir = parsePath(dirText)
         val displayName = name.trim().ifBlank { id }
 
         phase = NewPhase.Running(InstallStep.PLANNING, "准备中…", 0L, 0L)

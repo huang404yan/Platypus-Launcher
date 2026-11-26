@@ -77,6 +77,15 @@ class ModpackImportException(
  */
 data class ModpackPreview(
     val archive: FsPath,
+    /**
+     * 压缩包本身多大（字节）。
+     *
+     * 界面要显示「已下载《某某》1.2 版（83.4 MB）」，这个数只能从盘上读一次。
+     * 为什么由这里带出来而不是让界面自己去问一句：端上问「这个文件多大」就得
+     * import 平台层的 [io.github.huang404yan.platypus.core.platform.fs.LocalFiles]，
+     * 而解析包这一层本来就要读它一次（空文件要在下面挡掉），顺手记下来是零成本的。
+     */
+    val archiveBytes: Long,
     val layout: ModpackLayout,
     val manifest: ModpackManifest,
     /** 建议的实例名（取包名，太长的截断）。 */
@@ -481,7 +490,9 @@ object ModpackImporter {
         if (!LocalFiles.isFile(archive)) {
             throw ModpackImportException(ModpackStep.PARSING, "文件不存在：" + archive.text)
         }
-        if (LocalFiles.sizeOrZero(archive) <= 0L) {
+        // 这一次读既用来挡空包，也随预览结果交出去（界面要显示包多大）。
+        val archiveBytes = LocalFiles.sizeOrZero(archive)
+        if (archiveBytes <= 0L) {
             throw ModpackImportException(ModpackStep.PARSING, "文件是空的：" + archive.name)
         }
         val entryNames: List<String>
@@ -548,6 +559,7 @@ object ModpackImporter {
         }
         return ModpackPreview(
             archive = archive,
+            archiveBytes = archiveBytes,
             layout = layout,
             manifest = reported,
             suggestedName = suggestName(manifest.name, archive.name.substringBeforeLast('.', archive.name)),

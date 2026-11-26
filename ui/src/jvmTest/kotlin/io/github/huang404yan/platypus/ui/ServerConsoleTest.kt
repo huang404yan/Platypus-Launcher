@@ -5,6 +5,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
+import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -68,7 +69,7 @@ class ServerConsoleTest {
             ),
         )
 
-        ServerRuntime.start(dir.absolutePath)
+        ServerRuntime.start(dir.absolutePath, JvmProcess())
         assertTrue(waitUntil(8000) { ServerRuntime.state.value.running }, "进程没有进入 running")
         assertTrue(
             waitUntil(8000) { ServerRuntime.state.value.lines.any { it.contains("[BOOT]") } },
@@ -91,7 +92,7 @@ class ServerConsoleTest {
     @Test
     fun `没有 eula 时拒绝启动并说明原因`() {
         writeScript(listOf("@echo off", "echo should-not-run"))
-        ServerRuntime.start(dir.absolutePath)
+        ServerRuntime.start(dir.absolutePath, JvmProcess())
         // 拒绝是同步发生的，不需要等
         val state = ServerRuntime.state.value
         assertFalse(state.running, "没有 eula 却启动了")
@@ -101,7 +102,7 @@ class ServerConsoleTest {
     @Test
     fun `目录里没有脚本时给出可操作的提示`() {
         writeEula()
-        ServerRuntime.start(dir.absolutePath)
+        ServerRuntime.start(dir.absolutePath, JvmProcess())
         val state = ServerRuntime.state.value
         assertFalse(state.running, "没有脚本却启动了")
         assertTrue(state.notice.contains("开服脚本"), "提示不对，实际：" + state.notice)
@@ -117,7 +118,7 @@ class ServerConsoleTest {
             socket.reuseAddress = false
             socket.bind(InetSocketAddress(0), 1)
             File(dir, "server.properties").writeText("server-port=" + socket.localPort + "\n", Charsets.UTF_8)
-            ServerRuntime.start(dir.absolutePath)
+            ServerRuntime.start(dir.absolutePath, JvmProcess())
             // 预检在后台线程里做（要跑 netstat 查占用者），所以要等它出结论。
             assertTrue(
                 waitUntil(8000) { ServerRuntime.state.value.notice.isNotBlank() },
@@ -150,7 +151,7 @@ class ServerConsoleTest {
                 "exit /b 1",
             ),
         )
-        ServerRuntime.start(dir.absolutePath)
+        ServerRuntime.start(dir.absolutePath, JvmProcess())
         // 关键点：说明是在日志中间认出来的，后面还会继续刷行；那些行不许把说明顶掉。
         assertTrue(
             waitUntil(8000) { ServerRuntime.state.value.lines.any { it.contains("又一行普通日志") } },

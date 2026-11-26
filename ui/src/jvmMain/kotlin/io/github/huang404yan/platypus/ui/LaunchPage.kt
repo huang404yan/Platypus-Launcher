@@ -1,7 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
-import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,7 +84,6 @@ import io.github.huang404yan.platypus.core.launch.LaunchDiagnosis
 import io.github.huang404yan.platypus.core.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.launch.LaunchRequest
 import io.github.huang404yan.platypus.core.launch.RunningGames
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.runtime.JavaRecommender
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
@@ -293,7 +292,7 @@ fun LaunchPage(
         // 扫目录与读登记表互不依赖，并行发起：扫目录要遍历 versions/ 下几十个 json，
         // 读登记表只是一次小文件读取。串着做的话打开启动器时那段等待是两份相加。
         val result = async(Dispatchers.IO) {
-            if (text.isEmpty()) null else InstanceScanner.scan(LocalFiles.parsePath(text))
+            if (text.isEmpty()) null else InstanceScanner.scan(parsePath(text))
         }
         val saved = async(Dispatchers.IO) {
             runCatching { backend.instances.list() }.getOrDefault(emptyList())
@@ -698,7 +697,7 @@ fun LaunchPage(
                                 // 不额外开协程：退出这一刻界面正等着出结论，异步读会让卡片晚一拍才出现。
                                 // 两道闸：退出码为 0 说明游戏自己退干净了；报告还得比本次启动新。
                                 val crash = if (event.code == 0) null else runCatching {
-                                    CrashReports.read(LocalFiles.parsePath(instance.directory))
+                                    CrashReports.read(parsePath(instance.directory))
                                         ?.takeIf { it.modifiedAt >= startedAt - CRASH_MTIME_SLACK_MS }
                                 }.getOrNull()
                                 phase = LaunchPhase.Exited(
@@ -1174,7 +1173,7 @@ fun LaunchPage(
             (phase as? LaunchPhase.Exited)?.crash?.let { crash ->
                 CrashCard(
                     crash = crash,
-                    instanceDir = selected?.let { LocalFiles.parsePath(it.directory) },
+                    instanceDir = selected?.let { parsePath(it.directory) },
                     onNotice = { notice = it },
                 )
             }
@@ -1200,7 +1199,7 @@ fun LaunchPage(
                     enabled = logs.isNotEmpty() && selected != null,
                 ) { Text("导出") }
                 TextButton(
-                    onClick = { notice = openCrashDir(selected?.let { LocalFiles.parsePath(it.directory) }) },
+                    onClick = { notice = openCrashDir(selected?.let { parsePath(it.directory) }) },
                     enabled = selected != null,
                 ) { Text("打开崩溃报告目录") }
             }
@@ -1385,7 +1384,7 @@ private fun CrashCard(crash: CrashReport, instanceDir: FsPath?, onNotice: (Strin
     // 报告全文只读一次：展开时读盘，之后重组、滚动都用这份缓存。
     // 原来写在 items(...) 的参数里，每重组一次就重新读一遍 256 KB。
     val reportLines = remember(crash.file.text, expanded) {
-        if (expanded) {(LocalFiles.readText(crash.file) as? Outcome.Ok)?.value.orEmpty().lines()} else emptyList()
+        if (expanded) CrashReports.readText(crash.file).lines() else emptyList()
     }
     Card(
         Modifier.fillMaxWidth(),
@@ -1440,7 +1439,7 @@ private fun CrashCard(crash: CrashReport, instanceDir: FsPath?, onNotice: (Strin
                 TextButton(onClick = { expanded = !expanded }) {
                     Text(if (expanded) "收起全文" else "查看全文")
                 }
-                TextButton(onClick = { onNotice(copyText((LocalFiles.readText(crash.file) as? Outcome.Ok)?.value.orEmpty(), "崩溃报告全文")) }) {
+                TextButton(onClick = { onNotice(copyText(CrashReports.readText(crash.file), "崩溃报告全文")) }) {
                     Text("复制全文")
                 }
                 TextButton(
