@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -47,6 +48,17 @@ enum class ModpackStep(val label: String) {
     EXTRACTING("解压 overrides"),
     FINISHING("写入实例设置"),
     DONE("完成"),
+    ;
+
+    companion object {
+        /**
+         * 按界面上的步骤名反查。
+         *
+         * FailureReason.stage 存的就是 [label]：界面画完失败原因，还要知道在哪一格打红勾。
+         * 认不出来返回 null —— 那说明失败发生在更早的一步（比如还没开始解析）。
+         */
+        fun fromLabel(label: String): ModpackStep? = entries.firstOrNull { it.label == label }
+    }
 }
 
 /** 一次步骤回调。字段语义与 [StepProgress] 一致，只是换了一套 step 枚举。 */
@@ -61,13 +73,6 @@ data class ModpackProgress(
     val fraction: Float
         get() = if (total <= 0L) 0f else (done.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
 }
-
-/** 卡在某一步时抛这个：界面才能说清是「解析包」失败还是「下模组」失败。 */
-class ModpackImportException(
-    val step: ModpackStep,
-    message: String,
-    cause: Throwable? = null,
-) : RuntimeException(message, cause)
 
 /**
  * 只解析、不落盘、不联网的预览结果。
@@ -157,11 +162,38 @@ object ModpackImporter {
     val SUPPORTED_EXTENSIONS: List<String> = listOf("mrpack", "zip")
 
     /**
+     * 把「卡在哪一步 + 为什么」折成 [Outcome.Failed]。
+     *
+     * stage 直接用 [ModpackStep.label]：它本来就是给界面看的人话，
+     * 界面不必再造一张「英文名 → 中文」对照表，步骤名只有一处定义。
+     */
+    private fun failed(
+        step: ModpackStep,
+        message: String,
+        cause: Throwable? = null,
+        hint: String? = null,
+    ): Outcome.Failed = Outcome.Failed(
+        FailureReason(stage = step.label, message = message, cause = cause, hint = hint),
+    )
+
+    /**
+     * [readPreview] 内部的中转。
+     *
+     * 解析要在 ZipFile.use 的 lambda 里做，而 lambda 没法直接 return 一个 Outcome ——
+     * 先把失败扔出来，出了 zip 块再统一折成 Outcome.Failed。只在这一处用，不对外。
+     */
+    private class PreviewFailure(val reason: FailureReason) : Exception(reason.message, reason.cause)
+
+    private fun parseFailed(message: String, cause: Throwable? = null): PreviewFailure =
+        PreviewFailure(FailureReason(stage = ModpackStep.PARSING.label, message = message, cause = cause))
+
+    /**
      * 只读解析：认出格式、读出清单，不做任何写入。
      *
-     * 认不出格式或关键字段缺失时抛 [ModpackImportException]，reason 是给人看的一句话。
+     * 认不出格式或关键字段缺失时返回 [Outcome.Failed]：stage 是「解析整合包」，
+     * message 是给人看的一句话。
      */
-    suspend fun inspect(archive: FsPath): ModpackPreview = withContext(Dispatchers.IO) {
+    suspend fun inspect(archive: FsPath): Outcome<ModpackPreview> = withContext(Dispatchers.IO) {
         readPreview(archive)
     }
 
@@ -186,13 +218,17 @@ object ModpackImporter {
         memoryMb: Int = Instance.DEFAULT_MEMORY_MB,
         allowOverwriteUserData: Boolean = false,
         onProgress: (ModpackProgress) -> Unit = {},
-    ): ModpackImportOutcome = withContext(Dispatchers.IO) {
+    ): Outcome<ModpackImportOutcome> = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
         val warnings = mutableListOf<String>()
 
         // ① 解析包
         onProgress(ModpackProgress(ModpackStep.PARSING, "读取 " + archive.name))
-        val preview = readPreview(archive)
+        val preview = when (val done = readPreview(archive)) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> return@withContext done
+            Outcome.Cancelled -> return@withContext Outcome.Cancelled
+        }
         val manifest = preview.manifest
         warnings += manifest.warnings
         if (manifest.extraGameArgs.isNotEmpty()) {
@@ -240,16 +276,13 @@ object ModpackImporter {
             }
         ) {
             is Outcome.Ok -> done.value
-            is Outcome.Failed -> {
+            is Outcome.Failed -> return@withContext failed(
+                ModpackStep.INSTALLING_GAME,
                 // reason.stage 与 InstallStep.label 是同一个词，直接给用户看。
-                val hint = done.reason.hint
-                throw ModpackImportException(
-                    ModpackStep.INSTALLING_GAME,
-                    "安装游戏本体失败（" + done.reason.stage + "）：" + done.reason.message +
-                        if (hint.isNullOrBlank()) "" else " " + hint,
-                    done.reason.cause,
-                )
-            }
+                "安装游戏本体失败（" + done.reason.stage + "）：" + done.reason.message,
+                done.reason.cause,
+                done.reason.hint,
+            )
 
             // 取消不是导入失败，交给上层按取消处理（原来也是这么走的）。
             Outcome.Cancelled -> throw CancellationException("装游戏本体时被取消")
@@ -257,9 +290,10 @@ object ModpackImporter {
 
         val instanceDir = LocalFiles.parsePath(install.instance.directory)
         if (!LocalFiles.isDirectory(instanceDir) && LocalFiles.makeDirs(instanceDir) !is Outcome.Ok) {
-            throw ModpackImportException(
+            return@withContext failed(
                 ModpackStep.INSTALLING_GAME,
                 "无法创建实例目录：" + instanceDir.text,
+                hint = "看游戏目录能不能写、磁盘是不是满了。",
             )
         }
         // 顺手把实例该有的子目录建出来，用户打开目录就能看到 mods/、config/ 在哪。
@@ -310,18 +344,20 @@ object ModpackImporter {
                 // 取消不是「下载中断」，交给上层按取消处理。
                 throw e
             } catch (e: Exception) {
-                throw ModpackImportException(
+                return@withContext failed(
                     ModpackStep.DOWNLOADING_FILES,
                     "下载整合包文件中断：" + describe(e),
                     e,
+                    "检查网络或换一个下载源再试。",
                 )
             }
             if (!report.ok) {
                 val first = report.failures.first()
-                throw ModpackImportException(
+                return@withContext failed(
                     ModpackStep.DOWNLOADING_FILES,
                     report.failures.size.toString() + " 个文件下载失败，第一个是 " +
                         fsPathOf(first.item.target).name + "：" + first.reason,
+                    hint = "检查网络或换一个下载源重试；已经下好的文件会跳过。",
                 )
             }
             downloadedFiles = report.succeeded
@@ -364,7 +400,7 @@ object ModpackImporter {
         }
 
         onProgress(ModpackProgress(ModpackStep.DONE, "可以启动了", done = 1L, total = 1L))
-        ModpackImportOutcome(
+        val result = ModpackImportOutcome(
             manifest = manifest,
             install = install,
             instance = instance,
@@ -377,6 +413,7 @@ object ModpackImporter {
             warnings = warnings.distinct(),
             fileIssues = fileIssues,
         )
+        Outcome.Ok(result)
     }
 
     /**
@@ -495,14 +532,14 @@ object ModpackImporter {
         return manifest.copy(warnings = manifest.warnings + extra)
     }
     /** 开 zip、认格式、读标记文件、解析成清单。不写盘。 */
-    private fun readPreview(archive: FsPath): ModpackPreview {
+    private fun readPreview(archive: FsPath): Outcome<ModpackPreview> {
         if (!LocalFiles.isFile(archive)) {
-            throw ModpackImportException(ModpackStep.PARSING, "文件不存在：" + archive.text)
+            return failed(ModpackStep.PARSING, "文件不存在：" + archive.text)
         }
         // 这一次读既用来挡空包，也随预览结果交出去（界面要显示包多大）。
         val archiveBytes = LocalFiles.sizeOrZero(archive)
         if (archiveBytes <= 0L) {
-            throw ModpackImportException(ModpackStep.PARSING, "文件是空的：" + archive.name)
+            return failed(ModpackStep.PARSING, "文件是空的：" + archive.name)
         }
         val entryNames: List<String>
         val layout: ModpackLayout
@@ -511,22 +548,16 @@ object ModpackImporter {
             ZipFile(archive.text).use { zip ->
                 entryNames = zip.entries().asSequence().map { it.name }.toList()
                 if (entryNames.isEmpty()) {
-                    throw ModpackImportException(ModpackStep.PARSING, "压缩包里没有任何文件：" + archive.name)
+                    throw parseFailed("压缩包里没有任何文件：" + archive.name)
                 }
                 layout = ModpackMeta.detect(entryNames)
                 manifest = when (layout.kind) {
                     ModpackKind.MRPACK -> {
                         val text = readEntry(zip, layout.entry(ModpackMeta.MRPACK_INDEX))
-                            ?: throw ModpackImportException(
-                                ModpackStep.PARSING,
-                                "包里找不到 " + ModpackMeta.MRPACK_INDEX,
-                            )
+                            ?: throw parseFailed("包里找不到 " + ModpackMeta.MRPACK_INDEX)
                         when (val parsed = ModpackMeta.parseMrpack(text, archive.name.substringBeforeLast('.', archive.name))) {
                             is ModpackParse.Ok -> parsed.value
-                            is ModpackParse.Failure -> throw ModpackImportException(
-                                ModpackStep.PARSING,
-                                parsed.reason,
-                            )
+                            is ModpackParse.Failure -> throw parseFailed(parsed.reason)
                         }
                     }
                     ModpackKind.MCBBS_V2 -> {
@@ -534,27 +565,26 @@ object ModpackImporter {
                         val cfManifest = readEntry(zip, layout.entry(ModpackMeta.MCBBS_MANIFEST))
                         when (val parsed = ModpackMeta.parseMcbbs(packmeta, cfManifest, archive.name.substringBeforeLast('.', archive.name))) {
                             is ModpackParse.Ok -> parsed.value
-                            is ModpackParse.Failure -> throw ModpackImportException(
-                                ModpackStep.PARSING,
-                                parsed.reason,
-                            )
+                            is ModpackParse.Failure -> throw parseFailed(parsed.reason)
                         }
                     }
-                    ModpackKind.UNKNOWN -> throw ModpackImportException(
-                        ModpackStep.PARSING,
+                    ModpackKind.UNKNOWN -> throw parseFailed(
                         "认不出这个整合包格式（既没有 " + ModpackMeta.MRPACK_INDEX +
                             "，也没有 " + ModpackMeta.MCBBS_META + "）。" +
                             "如果是 Prism/HMCL 的 mmc-pack.json 包，本启动器还没实现。",
                     )
                 }
             }
-        } catch (e: ModpackImportException) {
+        } catch (e: PreviewFailure) {
+            return Outcome.Failed(e.reason)
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw ModpackImportException(
+            return failed(
                 ModpackStep.PARSING,
                 "打不开压缩包（不是 zip 或文件损坏）：" + describe(e),
                 e,
+                "确认文件完整、没有被别的程序占着，再选一次。",
             )
         }
 
@@ -566,14 +596,16 @@ object ModpackImporter {
         } else {
             manifest
         }
-        return ModpackPreview(
-            archive = archive,
-            archiveBytes = archiveBytes,
-            layout = layout,
-            manifest = reported,
-            suggestedName = suggestName(manifest.name, archive.name.substringBeforeLast('.', archive.name)),
-            totalDownloadBytes = if (manifest.files.isEmpty() || allSized) sized else -1L,
-            content = content,
+        return Outcome.Ok(
+            ModpackPreview(
+                archive = archive,
+                archiveBytes = archiveBytes,
+                layout = layout,
+                manifest = reported,
+                suggestedName = suggestName(manifest.name, archive.name.substringBeforeLast('.', archive.name)),
+                totalDownloadBytes = if (manifest.files.isEmpty() || allSized) sized else -1L,
+                content = content,
+            ),
         )
     }
 

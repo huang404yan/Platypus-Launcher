@@ -9,7 +9,6 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.install.InstallOutcome
 import io.github.huang404yan.platypus.core.install.InstallStep
 import io.github.huang404yan.platypus.core.install.LoaderChoice
-import io.github.huang404yan.platypus.core.install.ModpackImportException
 import io.github.huang404yan.platypus.core.install.ModpackImportOutcome
 import io.github.huang404yan.platypus.core.install.ModpackImporter
 import io.github.huang404yan.platypus.core.install.ModpackPreview
@@ -387,8 +386,14 @@ internal object ModpackRunner {
         }
         inspectJob = TaskCenter.launch {
             try {
-                val parsed = ModpackImporter.inspect(file)
-                _state.update { it.copy(preview = parsed) }
+                when (val done = ModpackImporter.inspect(file)) {
+                    is Outcome.Ok -> _state.update { it.copy(preview = done.value) }
+                    is Outcome.Failed -> _state.update {
+                        it.copy(previewError = describeFailure(done.reason.message, done.reason.hint))
+                    }
+                    // 取消不算失败：finally 会把 loadingPreview 收掉，界面回到「选个包」那一屏。
+                    Outcome.Cancelled -> Unit
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -422,38 +427,61 @@ internal object ModpackRunner {
         // 用户点了「开始导入」只看到界面不动。
         val opened = TaskCenter.open(TaskCenter.MODPACK, title = "导入 " + archive.name) {
             try {
-                val outcome = ModpackImporter.import(
-                    archive = archive,
-                    gameDir = gameDir,
-                    javaRuntimes = javaRuntimes,
-                    instances = instances,
-                    memoryMb = memoryMb,
-                    allowOverwriteUserData = allowOverwrite,
-                ) { step ->
-                    _state.update { current ->
-                        current.copy(
-                            progress = step,
-                            message = if (step.detail.isNotBlank()) step.detail else current.message,
+                when (
+                    val done = ModpackImporter.import(
+                        archive = archive,
+                        gameDir = gameDir,
+                        javaRuntimes = javaRuntimes,
+                        instances = instances,
+                        memoryMb = memoryMb,
+                        allowOverwriteUserData = allowOverwrite,
+                    ) { step ->
+                        _state.update { current ->
+                            current.copy(
+                                progress = step,
+                                message = if (step.detail.isNotBlank()) step.detail else current.message,
+                            )
+                        }
+                    }
+                ) {
+                    is Outcome.Ok -> {
+                        val outcome = done.value
+                        Notices.push(
+                            title = "整合包装好了：" + outcome.instance.name,
+                            body = "写了 " + outcome.overrideFiles + " 个包内文件，用时 " + formatDuration(outcome.elapsedMs) + "。点这里去启动它。",
+                            goto = Page.LAUNCH,
                         )
+                        _state.update {
+                            it.copy(phase = ImportPhase.Finished(outcome), progress = null, message = "")
+                        }
+                    }
+                    is Outcome.Failed -> {
+                        // stage 存的是步骤名（ModpackStep.label），反查回枚举才能知道在哪一格打红勾。
+                        // 认不出来就用进度里最后停住的那一步——比硬塞 PARSING 准。
+                        val step = ModpackStep.fromLabel(done.reason.stage)
+                            ?: _state.value.progress?.step
+                            ?: ModpackStep.PARSING
+                        val text = describeFailure(done.reason.message, done.reason.hint)
+                        _state.update {
+                            it.copy(phase = ImportPhase.Failed(step, text), progress = null)
+                        }
+                    }
+                    Outcome.Cancelled -> {
+                        // 先记下来再原样抛：抛出是协程的规矩（吞掉会让外层以为跑完了），
+                        // 但界面得知道「这次导入断了」——留在 Running 会一直转灰条。
+                        val step = _state.value.progress?.step ?: ModpackStep.PARSING
+                        _state.update { it.copy(phase = ImportPhase.Canceled(step), progress = null, message = "") }
+                        throw CancellationException("导入已取消")
                     }
                 }
-                Notices.push(
-                    title = "整合包装好了：" + outcome.instance.name,
-                    body = "写了 " + outcome.overrideFiles + " 个包内文件，用时 " + formatDuration(outcome.elapsedMs) + "。点这里去启动它。",
-                    goto = Page.LAUNCH,
-                )
-                _state.update {
-                    it.copy(phase = ImportPhase.Finished(outcome), progress = null, message = "")
-                }
             } catch (e: CancellationException) {
-                // 先记下来再原样抛：抛出是协程的规矩（吞掉会让外层以为跑完了），
-                // 但界面得知道「这次导入断了」——留在 Running 会一直转灰条。
-                val step = _state.value.progress?.step ?: ModpackStep.PARSING
-                _state.update { it.copy(phase = ImportPhase.Canceled(step), progress = null, message = "") }
                 throw e
             } catch (e: Exception) {
+                // 走到这里说明有意外异常溜出来了（导入本身已经把失败折成 Outcome）。
+                // 没有步骤信息可用，就落在进度最后停住的那一步，比硬塞 PARSING 准。
+                val step = _state.value.progress?.step ?: ModpackStep.PARSING
                 _state.update {
-                    it.copy(phase = ImportPhase.Failed(stepOf(e), describeImportError(e)), progress = null)
+                    it.copy(phase = ImportPhase.Failed(step, describeImportError(e)), progress = null)
                 }
             }
         }
@@ -503,18 +531,26 @@ internal object ModpackRunner {
                     _state.update { it.copy(downloadProgress = p, preparingDetail = p.step + " " + p.detail) }
                 }
                 _state.update { it.copy(downloadProgress = null, preparingDetail = "读取压缩包…") }
-                val parsed = ModpackImporter.inspect(local)
-                _state.update {
-                    it.copy(
-                        archivePath = local.text,
-                        preview = parsed,
-                        previewError = null,
-                        phase = ImportPhase.Idle,
-                        message = "",
-                        remoteNotice = "已下载《" + parsed.manifest.name + "》" + picked.versionNumber +
-                            // 包多大由解析结果带出来（ModpackPreview.archiveBytes），界面不再自己读盘。
-                            "（" + formatBytes(parsed.archiveBytes) + "），下面确认后开始导入。",
-                    )
+                when (val done = ModpackImporter.inspect(local)) {
+                    is Outcome.Ok -> {
+                        val parsed = done.value
+                        _state.update {
+                            it.copy(
+                                archivePath = local.text,
+                                preview = parsed,
+                                previewError = null,
+                                phase = ImportPhase.Idle,
+                                message = "",
+                                remoteNotice = "已下载《" + parsed.manifest.name + "》" + picked.versionNumber +
+                                    // 包多大由解析结果带出来（ModpackPreview.archiveBytes），界面不再自己读盘。
+                                    "（" + formatBytes(parsed.archiveBytes) + "），下面确认后开始导入。",
+                            )
+                        }
+                    }
+                    is Outcome.Failed -> _state.update {
+                        it.copy(remoteNotice = describeFailure(done.reason.message, done.reason.hint))
+                    }
+                    Outcome.Cancelled -> Unit
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -562,9 +598,6 @@ internal object ModpackRunner {
         _state.value = ImportState()
     }
 }
-
-private fun stepOf(error: Throwable): ModpackStep =
-    (error as? ModpackImportException)?.step ?: ModpackStep.PARSING
 
 private fun describeImportError(error: Throwable): String =
     error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: "未知错误")

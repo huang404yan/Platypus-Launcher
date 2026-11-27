@@ -468,8 +468,34 @@ GitHub Release 的说明也从这里取对应小节。
   以及五个无头冒烟（`E2eInstall` / `FabricE2e` / `ForgeE2e` / `NeoForgeE2e` / `QuiltE2e`）。
   新增 `InstallStepTest` 四例钉住往返：每个 label 都能反查回自己、label 互不重复、认不出来的返回 null 而不是猜一格、
   label 必须是给人看的中文（不能漏出枚举名）。
+- **整合包导入也改走返回值了，包的格式不对与网络断了不再共用同一个异常类型**（阶段 3 第九条链路）。
+  `ModpackImporter.import` 原来返 `ModpackImportOutcome`、失败时抛 `ModpackImportException(step, message)`；
+  `inspect` 原来返 `ModpackPreview` 且可能抛同一个异常。现在两者都返 `Outcome`，`FailureReason.stage` 用
+  `ModpackStep.label`，界面用新增的 `ModpackStep.fromLabel` 反查回那一格去打红勾 —— 与一键安装的 `InstallStep` 同一套做法。
+  这条链的病根不是「异常会崩」，而是**十处抛出点里有六处都记 `PARSING`**：用户下了一个损坏的包，
+  看到的失败原因与「包里找不到 modrinth.index」一模一样，不知道该重下还是该换源。
+  现在每处带自己的 stage 与 hint：下载中断「检查网络或换一个下载源再试」、有文件下失败「已经下好的文件会跳过」、
+  建不出实例目录「看游戏目录能不能写、磁盘是不是满了」、打不开压缩包「确认文件完整、没有被别的程序占着」。
+  **两处「不是失败」的语义原样保留**：`verifyPackedFiles` 返回的文件缺失清单与 `extractOverrides` 跳过的用户数据仍然只是提示，
+  不折成 `Outcome.Failed` —— 实例已经注册好了，把它整条判死会让用户看到一个失败的实例却不知道它少了什么。
+  跟着改的四处调用点：桌面 `InstallRunners`（`inspect` 两处、`startImport` 一处，失败文案统一走上一轮那个 `describeFailure`；
+  原来那个 `stepOf(error: Throwable)` 整个删掉，改由 `ModpackStep.fromLabel` 反查）、
+  `ModpackSection` 里同名的一份 `stepOf` 也一并删（连 `ModpackImportException`、`ModpackStep` 两个 import）、
+  以及两个无头冒烟（`ModpackE2e` 的预览与导入、`DuplicateImportSmoke.importOnce`）。
+  取消的分支仍然**先写成 `Canceled` 相再抛 `CancellationException`**：抛出是协程的规矩（吞掉会让外层以为跑完了），
+  但界面必须知道这次导入断了，否则会一直转灰条。
+  新增 `ModpackStepTest` 六例：步骤名往返、互不重复、认不出来的返回 null、除「完成」外不与 `InstallStep` 撞名、
+  文件不存在与空文件这两种失败都记在「解析整合包」这一步。
 ### 校验
 
+- 2026-11-27 整合包导入改返回值实跑：
+  `gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :checkLayerBoundaries :checkCancellationSafety :checkProcessBoundaries :checkEngineBoundaries :checkPlatformAccess :checkDonateLinks :checkNoticeCredits :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest`
+  → `exit:0`、0 条 `e: `、八条机器检查同轮跑完：`[contract] 检查通过：13 个文件`、`[layer]`、`[cancel]`、`[process]`、`[engine]`、`[platform] ... 10 个登记在案的文件`、`[donate] 5 条打赏入口在册`、`[notice] 6 条设计参考`。
+  用例：**core 123 套 1514 例 + ui 17 套 131 例 + 安卓 2 套 9 例 = 142 类 1654 例，0 失败 0 错误**（三个结果目录 `grep -rl '<failure|<error'` 均空）。
+  比上一轮多的 6 例是新增的 `ModpackStepTest`；第一轮跑的时候它里面「除完成外不与 InstallStep 撞名」那条是红的 ——
+  真实撞名是 `VERIFYING("核对包内文件")` 之外 `DONE("完成")` 两边都叫「完成」，那条断言改成排除 `DONE` 后转绿，
+  这条红过的经验留在测试注释里：`DONE` 只是终点标记，失败永远不会记在它上面。
+  判据：`grep -rn 'ModpackImportException' --include=*.kt .` 零命中（旧异常类已删）。
 - 2026-11-27 一键安装改返回值实跑：
   `gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :checkLayerBoundaries :checkCancellationSafety :checkProcessBoundaries :checkEngineBoundaries :checkPlatformAccess :checkDonateLinks :checkNoticeCredits :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest`
   → `exit:0`、0 条 `e: `、八条机器检查同轮跑完：`[contract] 检查通过：13 个文件`、`[layer]`、`[cancel]`、`[process]`、`[engine]`、`[platform] ... 10 个登记在案的文件`、`[donate] 5 条打赏入口在册`、`[notice] 6 条设计参考`。

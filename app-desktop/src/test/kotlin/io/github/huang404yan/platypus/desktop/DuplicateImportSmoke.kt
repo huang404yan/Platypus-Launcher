@@ -5,7 +5,6 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
-import io.github.huang404yan.platypus.core.install.ModpackImportException
 import io.github.huang404yan.platypus.core.install.ModpackImporter
 import io.github.huang404yan.platypus.core.install.ModpackStep
 import io.github.huang404yan.platypus.core.instance.Instance
@@ -138,7 +137,7 @@ fun main(args: Array<String>) {
     fun importOnce(archive: FsPath, label: String): io.github.huang404yan.platypus.core.install.ModpackImportOutcome {
         say("── IMPORT " + label + " " + archive.name)
         lastStep = null
-        return try {
+        val done = try {
             kotlinx.coroutines.runBlocking {
                 ModpackImporter.import(
                     archive = archive,
@@ -154,13 +153,23 @@ fun main(args: Array<String>) {
                     say("    " + p.step.name + " " + p.detail)
                 }
             }
-        } catch (e: ModpackImportException) {
-            say("IMPORT FAILED at " + e.step.name + ": " + e.message)
-            exitProcess(3)
         } catch (e: Throwable) {
             say("IMPORT FAILED (unexpected): " + e)
             e.stackTrace.take(8).forEach { say("  at " + it) }
             exitProcess(3)
+        }
+        return when (done) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> {
+                say("IMPORT FAILED stage=" + done.reason.stage + ": " + done.reason.message)
+                done.reason.hint?.let { say("  hint: " + it) }
+                done.reason.cause?.stackTrace?.take(8)?.forEach { say("  at " + it) }
+                exitProcess(3)
+            }
+            Outcome.Cancelled -> {
+                say("IMPORT CANCELLED")
+                exitProcess(4)
+            }
         }
     }
 

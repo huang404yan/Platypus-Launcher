@@ -35,13 +35,11 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
-import io.github.huang404yan.platypus.core.install.ModpackImportException
 import io.github.huang404yan.platypus.core.install.ModpackImportOutcome
 import io.github.huang404yan.platypus.core.install.ModpackImporter
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.install.ModpackPreview
 import io.github.huang404yan.platypus.core.install.ModpackProgress
-import io.github.huang404yan.platypus.core.install.ModpackStep
 import io.github.huang404yan.platypus.core.install.ModpackVerifier
 import io.github.huang404yan.platypus.core.mods.ModProject
 import io.github.huang404yan.platypus.core.mods.ModrinthMeta
@@ -679,9 +677,6 @@ private fun loaderNameOf(kind: LoaderKind): String = when (kind) {
     LoaderKind.VANILLA -> "原版"
     else -> "其他"
 }
-
-private fun stepOf(error: Throwable): ModpackStep =
-    (error as? ModpackImportException)?.step ?: ModpackStep.PARSING
 
 private fun describeImportError(error: Throwable): String =
     error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: "未知错误")

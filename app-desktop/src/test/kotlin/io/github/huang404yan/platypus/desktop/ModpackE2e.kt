@@ -6,7 +6,6 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
-import io.github.huang404yan.platypus.core.install.ModpackImportException
 import io.github.huang404yan.platypus.core.install.ModpackImporter
 import io.github.huang404yan.platypus.core.install.ModpackStep
 import io.github.huang404yan.platypus.core.instance.Instance
@@ -136,11 +135,25 @@ fun main(args: Array<String>) {
     say("archive=" + archive.absolutePath + " bytes=" + archive.length())
 
     // ── 2. 只读预览 ─────────────────────────────────────────────────────────
-    val preview = try {
-        runBlocking { ModpackImporter.inspect(archive.toFsPath()) }
-    } catch (e: ModpackImportException) {
-        say("INSPECT FAILED at " + e.step.name + ": " + e.message)
-        exitProcess(2)
+    val preview = when (
+        val done = try {
+            runBlocking { ModpackImporter.inspect(archive.toFsPath()) }
+        } catch (e: Throwable) {
+            say("INSPECT FAILED (unexpected): " + e)
+            exitProcess(2)
+        }
+    ) {
+        is Outcome.Ok -> done.value
+        is Outcome.Failed -> {
+            say("INSPECT FAILED stage=" + done.reason.stage + ": " + done.reason.message)
+            done.reason.hint?.let { say("  hint: " + it) }
+            done.reason.cause?.stackTrace?.take(8)?.forEach { say("  at " + it) }
+            exitProcess(2)
+        }
+        Outcome.Cancelled -> {
+            say("INSPECT CANCELLED")
+            exitProcess(4)
+        }
     }
     say("INSPECT kind=" + preview.layout.kind + " name=" + preview.manifest.name +
         " game=" + preview.manifest.gameVersion + " loader=" + preview.manifest.loader +
@@ -174,7 +187,7 @@ fun main(args: Array<String>) {
     val startedAt = System.currentTimeMillis()
     var lastStep: ModpackStep? = null
 
-    val outcome = try {
+    val done = try {
         runBlocking {
             ModpackImporter.import(
                 archive = archive.toFsPath(),
@@ -191,13 +204,23 @@ fun main(args: Array<String>) {
                 say("  " + p.step.name + " " + p.detail + pct)
             }
         }
-    } catch (e: ModpackImportException) {
-        say("IMPORT FAILED at " + e.step.name + ": " + e.message)
-        e.stackTrace.take(8).forEach { say("  at " + it) }
-        exitProcess(3)
     } catch (e: Throwable) {
         say("IMPORT FAILED (unexpected): " + e)
+        e.stackTrace.take(8).forEach { say("  at " + it) }
         exitProcess(3)
+    }
+    val outcome = when (done) {
+        is Outcome.Ok -> done.value
+        is Outcome.Failed -> {
+            say("IMPORT FAILED stage=" + done.reason.stage + ": " + done.reason.message)
+            done.reason.hint?.let { say("  hint: " + it) }
+            done.reason.cause?.stackTrace?.take(8)?.forEach { say("  at " + it) }
+            exitProcess(3)
+        }
+        Outcome.Cancelled -> {
+            say("IMPORT CANCELLED")
+            exitProcess(4)
+        }
     }
 
     val elapsed = System.currentTimeMillis() - startedAt

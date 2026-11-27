@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.orThrow
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -55,7 +56,7 @@ class ModpackPreviewTest {
                     "overrides/tacz/ak47.zip" to "pk",
                 ),
             )
-            val preview = ModpackImporter.inspect(archive)
+            val preview = ModpackImporter.inspect(archive).orThrow()
             assertEquals(0, preview.fileCount, "MCBBS 包清单里的 files 恒为空")
             assertEquals(0, preview.content.modJars)
             assertEquals(2, preview.content.totalFiles)
@@ -81,7 +82,7 @@ class ModpackPreviewTest {
                     "overrides/mods/b.jar" to "j",
                 ),
             )
-            val preview = ModpackImporter.inspect(archive)
+            val preview = ModpackImporter.inspect(archive).orThrow()
             assertEquals(2, preview.content.modJars)
             assertTrue(
                 preview.manifest.warnings.none { it.contains("mods/ 是空的") },
@@ -101,7 +102,7 @@ class ModpackPreviewTest {
                 "bare.zip",
                 mapOf("mcbbs.packmeta" to packmeta),
             )
-            val preview = ModpackImporter.inspect(archive)
+            val preview = ModpackImporter.inspect(archive).orThrow()
             assertTrue(preview.content.isEmpty)
             assertTrue(
                 preview.manifest.warnings.any { it.contains("没有带任何文件") },
