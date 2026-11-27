@@ -72,9 +72,9 @@ import io.github.huang404yan.platypus.core.version.VersionManifest
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.runtime.findExactMajor
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.install.InstallOutcome
 import io.github.huang404yan.platypus.core.install.InstallStep
-import io.github.huang404yan.platypus.core.install.InstallStepException
 import io.github.huang404yan.platypus.core.install.OneClickInstaller
 import io.github.huang404yan.platypus.core.install.StepProgress
 import io.github.huang404yan.platypus.core.install.VanillaInstaller
@@ -533,25 +533,45 @@ fun InstancePage(
                 val manifest = withContext(Dispatchers.IO) {
                     runCatching { VanillaInstaller.loadManifest() }.getOrNull()
                 }
-                val outcome = OneClickInstaller.install(
-                    gameDir = dir,
-                    versionId = id,
-                    javaRuntimes = backend.javaRuntimes,
-                    instances = backend.instances,
-                    manifest = manifest,
-                    memoryMb = memoryMb,
-                    instanceName = displayName,
-                ) { step: StepProgress ->
-                    phase = NewPhase.Running(step.step, step.detail, step.done, step.total)
+                when (
+                    val done = OneClickInstaller.install(
+                        gameDir = dir,
+                        versionId = id,
+                        javaRuntimes = backend.javaRuntimes,
+                        instances = backend.instances,
+                        manifest = manifest,
+                        memoryMb = memoryMb,
+                        instanceName = displayName,
+                    ) { step: StepProgress ->
+                        phase = NewPhase.Running(step.step, step.detail, step.done, step.total)
+                    }
+                ) {
+                    is Outcome.Ok -> {
+                        val outcome = done.value
+                        phase = NewPhase.Done(outcome)
+                        showForm = false
+                        message = "已建好实例 " + outcome.instance.name + "，用时 " + (outcome.elapsedMs / 1000L) + " 秒。"
+                        rescan()
+                    }
+
+                    is Outcome.Failed -> {
+                        // stage 存的就是 InstallStep.label，反查回那一格才能在界面上标红；
+                        // 认不出来（外层更早的失败）就退回当前跑的这一步。
+                        val step = InstallStep.fromLabel(done.reason.stage)
+                            ?: (phase as? NewPhase.Running)?.step
+                            ?: InstallStep.PLANNING
+                        phase = NewPhase.Failed(step, describeFailure(done.reason.message, done.reason.hint))
+                        message = ""
+                    }
+
+                    // 取消不是失败：表单留着，用户可以再点一次。
+                    Outcome.Cancelled -> {
+                        phase = NewPhase.Idle
+                        message = "已取消，已经下好的文件会跳过。"
+                    }
                 }
-                phase = NewPhase.Done(outcome)
-                showForm = false
-                message = "已建好实例 " + outcome.instance.name + "，用时 " + (outcome.elapsedMs / 1000L) + " 秒。"
-                rescan()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: InstallStepException) {
-                phase = NewPhase.Failed(e.step, e.message ?: "未知错误")
             } catch (e: Exception) {
                 val step = (phase as? NewPhase.Running)?.step ?: InstallStep.PLANNING
                 phase = NewPhase.Failed(step, describe(e))

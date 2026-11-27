@@ -39,6 +39,18 @@ enum class InstallStep(val label: String) {
     LOADER_INSTALL("安装加载器"),
     REGISTERING("登记实例"),
     DONE("完成"),
+    ;
+
+    companion object {
+        /**
+         * 按界面上的步骤名反查一步。
+         *
+         * [FailureReason.stage] 存的正是 [label]，界面把失败原因画出来之后还要知道
+         * 该在哪一格打红勾，所以这里必须有条反向路。认不出来就返回 null ——
+         * 那说明 stage 不是这一步写的（比如外层更早的失败），界面按「没定位到」处理。
+         */
+        fun fromLabel(label: String): InstallStep? = entries.firstOrNull { it.label == label }
+    }
 }
 
 /** 一次步骤回调：step 是当前步骤，detail 是给人看的一句话，done/total 用于进度条。 */
@@ -67,13 +79,6 @@ data class StepProgress(
     val fraction: Float
         get() = if (total <= 0L) 0f else (done.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
 }
-
-/** 卡在某一步时抛这个，界面才能说清是「下载」还是「补 Java」失败。 */
-class InstallStepException(
-    val step: InstallStep,
-    message: String,
-    cause: Throwable? = null,
-) : RuntimeException(message, cause)
 
 /** 一键装的最终产物。 */
 data class InstallOutcome(
@@ -133,7 +138,9 @@ sealed interface LoaderChoice {
 /**
  * 「选版本 → 下载 → 补 Java → 建实例」的一条龙。
  *
- * 每一步失败都折算成 [InstallStepException]，step 指向真正卡住的那一步；
+ * 每一步失败都折成 [Outcome.Failed]，[FailureReason.stage] 直接用 [InstallStep.label]，
+ * 界面拿 [InstallStep.fromLabel] 反查就能知道在哪一格打红勾；取消走 [Outcome.Cancelled]，
+ * 与「失败」分开（取消不该在界面上留一条红字）。
  * 下载与解压都在调用方给的后台调度器上跑（本函数本身是 suspend 的，直接写状态即可）。
  */
 object OneClickInstaller {
@@ -161,7 +168,7 @@ object OneClickInstaller {
          */
         duplicateIfExists: Boolean = false,
         onProgress: (StepProgress) -> Unit = {},
-    ): InstallOutcome = withContext(Dispatchers.IO) {
+    ): Outcome<InstallOutcome> = withContext(Dispatchers.IO) {
         // 装的过程中版本目录会陆续冒出半成品 json（原版一次、加载器一次），
         // 扫描器只看 json 在不在，于是装到一半的目录会先一步出现在实例列表里。
         // 整个安装期间给原版目录挂「正在装」标记（加载器目录由各自 installer 自己挂），
@@ -190,7 +197,7 @@ object OneClickInstaller {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                throw InstallStepException(
+                return@withContext failed(
                     InstallStep.PLANNING,
                     "拉取版本元数据失败：" + describe(e),
                     e,
@@ -233,11 +240,16 @@ object OneClickInstaller {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                throw InstallStepException(InstallStep.DOWNLOADING, "下载中断：" + describe(e), e)
+                return@withContext failed(
+                    InstallStep.DOWNLOADING,
+                    "下载中断：" + describe(e),
+                    e,
+                    hint = "检查网络或换一个下载源再试。",
+                )
             }
             if (!report.ok) {
                 val first = report.failures.first()
-                throw InstallStepException(
+                return@withContext failed(
                     InstallStep.DOWNLOADING,
                     report.failures.size.toString() + " 个文件下载失败，第一个是 " +
                         fsPathOf(first.item.target).name + "：" + first.reason,
@@ -252,7 +264,7 @@ object OneClickInstaller {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                throw InstallStepException(InstallStep.JAVA_CHECK, "探测本机 Java 失败：" + describe(e), e)
+                return@withContext failed(InstallStep.JAVA_CHECK, "探测本机 Java 失败：" + describe(e), e)
             }
             val existing = local.findExactMajor(requiredMajor)
             val javaInstalled = existing == null
@@ -281,7 +293,7 @@ object OneClickInstaller {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    throw InstallStepException(
+                    return@withContext failed(
                         InstallStep.JAVA_INSTALL,
                         "补 Java " + requiredMajor + " 失败：" + describe(e),
                         e,
@@ -317,7 +329,7 @@ object OneClickInstaller {
                     }
                 ) {
                     is Outcome.Ok -> fabric = done.value
-                    is Outcome.Failed -> throw InstallStepException(
+                    is Outcome.Failed -> return@withContext failed(
                         InstallStep.LOADER_INSTALL,
                         "Fabric " + done.reason.stage + "失败：" + done.reason.message,
                         done.reason.cause,
@@ -357,7 +369,7 @@ object OneClickInstaller {
                     }
                 ) {
                     is Outcome.Ok -> forge = done.value
-                    is Outcome.Failed -> throw InstallStepException(
+                    is Outcome.Failed -> return@withContext failed(
                         InstallStep.LOADER_INSTALL,
                         "Forge " + done.reason.stage + "失败：" + done.reason.message,
                         done.reason.cause,
@@ -396,7 +408,7 @@ object OneClickInstaller {
                     }
                 ) {
                     is Outcome.Ok -> neoforge = done.value
-                    is Outcome.Failed -> throw InstallStepException(
+                    is Outcome.Failed -> return@withContext failed(
                         InstallStep.LOADER_INSTALL,
                         "NeoForge " + done.reason.stage + "失败：" + done.reason.message,
                         done.reason.cause,
@@ -434,7 +446,7 @@ object OneClickInstaller {
                     }
                 ) {
                     is Outcome.Ok -> quilt = done.value
-                    is Outcome.Failed -> throw InstallStepException(
+                    is Outcome.Failed -> return@withContext failed(
                         InstallStep.LOADER_INSTALL,
                         "Quilt " + done.reason.stage + "失败：" + done.reason.message,
                         done.reason.cause,
@@ -465,7 +477,7 @@ object OneClickInstaller {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    throw InstallStepException(InstallStep.REGISTERING, "复制版本目录失败：" + describe(e), e)
+                    return@withContext failed(InstallStep.REGISTERING, "复制版本目录失败：" + describe(e), e)
                 }
                 if (allocation.copied) {
                     val newId = allocation.versionId
@@ -529,11 +541,16 @@ object OneClickInstaller {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                throw InstallStepException(InstallStep.REGISTERING, "写实例登记失败：" + describe(e), e)
+                return@withContext failed(
+                    InstallStep.REGISTERING,
+                    "写实例登记失败：" + describe(e),
+                    e,
+                    hint = "看游戏目录能不能写、磁盘是不是满了。",
+                )
             }
 
             onProgress(StepProgress(InstallStep.DONE, "可以启动了", done = 1L, total = 1L))
-            InstallOutcome(
+            val result = InstallOutcome(
                 instance = instance,
                 versionId = effectiveVersionId,
                 java = java,
@@ -545,11 +562,28 @@ object OneClickInstaller {
                 neoforge = neoforge,
                 quilt = quilt,
             )
+            Outcome.Ok(result)
         } finally {
             vanillaDir?.let { InstallMark.clear(it) }
             copiedDir?.let { InstallMark.clear(it) }
         }
     }
+
+    /**
+     * 把一次失败收成终态。
+     *
+     * [FailureReason.stage] 直接用 [InstallStep.label] —— 它本来就是给界面看的人话
+     * （「下载游戏文件」「补 Java」），不是 `STEP_03` 那种要给维护者翻译的编号。
+     * 这样界面不必再造一张「步骤英文名 → 中文」的对照表，步骤名只有一处定义。
+     */
+    private fun failed(
+        step: InstallStep,
+        message: String,
+        cause: Throwable? = null,
+        hint: String? = null,
+    ): Outcome.Failed = Outcome.Failed(
+        FailureReason(stage = step.label, message = message, cause = cause, hint = hint),
+    )
 
     private fun describe(error: Throwable): String =
         error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: "未知错误")

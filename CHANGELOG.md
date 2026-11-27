@@ -454,8 +454,28 @@ GitHub Release 的说明也从这里取对应小节。
   测试从「断言抛什么异常」改成「断言返哪种终态 + stage 说的是哪一步」：原有两例 `空的刷新令牌挡在写盘之前` / `空的UUID挡在写盘之前`
   现在断言 `stage == "保存账号"`、`message` 指明缺哪个字段、`hint` 非空、且**没写出文件**；新增一例
   `写不进盘时如实说而不是假装存上了` —— 把 `platypus` 这个目录名先占成一个文件让 `makeDirs` 必然失败，验证失败原因带人话与建议、且列表仍为空。
+- **一键安装从「抛异常」改成「返回结果」，卡住的那一步与下一步建议跟着一起回来**（阶段 3 第八条链路，也是这一阶段最大的一块）。
+  `OneClickInstaller.install` 原来返 `InstallOutcome`、失败时抛 `InstallStepException(step, message)`；
+  现在返 `Outcome<InstallOutcome>`，`FailureReason.stage` **直接用 `InstallStep.label`**（"下载游戏文件"这种给人看的话，
+  不是 `STEP_03` 那种编号），界面用新增的 `InstallStep.fromLabel` 反查回那一格去打红勾 —— 步骤名从此只有一处定义，
+  不用再造第二张「英文枚举名 → 中文」对照表。
+  动它的理由不是「异常不好」：`core/install/` 是四个加载器安装器的上游，它先长出第四套步骤描述，后面再想统一就得全改一遍。
+  顺带补了两处 hint（下载中断「检查网络或换一个下载源再试」、登记实例失败「看游戏目录能不能写、磁盘是不是满了」），
+  以前这两句话只有 message 没有出路，用户看到「下载中断」不知道该不该换源。
+  取消仍然走 `Outcome.Cancelled` 并且**界面不弹红字**：回到「没在跑」，已经下好的文件下次跳过。
+  跟着改的六处调用点：桌面 `InstallRunners`（新增 `failAt(reason)` 与顶层 `describeFailure(message, hint)`，两者都被下载页、
+  实例页、整合包导入共用）、`DownloadsPage` 两处文案、`InstancePage.createInstance`、`ModpackImporter` 里装本体那一段、
+  以及五个无头冒烟（`E2eInstall` / `FabricE2e` / `ForgeE2e` / `NeoForgeE2e` / `QuiltE2e`）。
+  新增 `InstallStepTest` 四例钉住往返：每个 label 都能反查回自己、label 互不重复、认不出来的返回 null 而不是猜一格、
+  label 必须是给人看的中文（不能漏出枚举名）。
 ### 校验
 
+- 2026-11-27 一键安装改返回值实跑：
+  `gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :checkLayerBoundaries :checkCancellationSafety :checkProcessBoundaries :checkEngineBoundaries :checkPlatformAccess :checkDonateLinks :checkNoticeCredits :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest`
+  → `exit:0`、0 条 `e: `、八条机器检查同轮跑完：`[contract] 检查通过：13 个文件`、`[layer]`、`[cancel]`、`[process]`、`[engine]`、`[platform] ... 10 个登记在案的文件`、`[donate] 5 条打赏入口在册`、`[notice] 6 条设计参考`。
+  用例：**core 122 套 1508 例 + ui 17 套 131 例 + 安卓 2 套 9 例 = 141 类 1648 例，0 失败 0 错误**（三个结果目录 `grep -rl '<failure|<error'` 均空）。
+  比上一轮多的 4 例是新增的 `InstallStepTest`（步骤名往返 4 条）；另外这一轮第一次编译时 `core` 只报 `ModpackImporter.kt` 一处漏改（它也调 `OneClickInstaller.install`），补完 `ecols=0`。
+  判据：`grep -rn 'InstallStepException' --include=*.kt .` 零命中（旧异常类已删，只剩一句 KDoc 提过它的历史）。
 - 2026-11-27 账号存取改返回值实跑：
   `gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :checkLayerBoundaries :checkCancellationSafety :checkProcessBoundaries :checkEngineBoundaries :checkPlatformAccess :checkDonateLinks :checkNoticeCredits :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest`
   → `exit:0`、0 条 `e: `、八条机器检查同轮跑完：`[contract] 检查通过：13 个文件`、`[layer]`、`[cancel]`、`[process]`、`[engine]`、`[platform] ... 10 个登记在案的文件`、`[donate] 5 条打赏入口在册`、`[notice] 6 条设计参考`。

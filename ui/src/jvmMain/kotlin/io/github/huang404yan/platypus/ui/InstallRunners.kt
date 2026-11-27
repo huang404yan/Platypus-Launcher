@@ -2,11 +2,12 @@ package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.install.InstallOutcome
 import io.github.huang404yan.platypus.core.install.InstallStep
-import io.github.huang404yan.platypus.core.install.InstallStepException
 import io.github.huang404yan.platypus.core.install.LoaderChoice
 import io.github.huang404yan.platypus.core.install.ModpackImportException
 import io.github.huang404yan.platypus.core.install.ModpackImportOutcome
@@ -54,7 +55,13 @@ internal sealed interface InstallPhase {
     data object Idle : InstallPhase
     data object Running : InstallPhase
     data class Finished(val outcome: InstallOutcome) : InstallPhase
-    data class Failed(val step: InstallStep, val message: String) : InstallPhase
+    /**
+     * 失败。[hint] 是「下一步该怎么办」，没有可操作建议时为 null。
+     *
+     * core 那边已经把 hint 与 message 分开写了，界面不该只显示前半句 ——
+     * 只说「下载中断」用户不知道要不要换网络。
+     */
+    data class Failed(val step: InstallStep, val message: String, val hint: String? = null) : InstallPhase
 }
 
 /** 界面上依次展示的步骤（不含 IDLE 与 DONE）。 */
@@ -121,7 +128,7 @@ internal object OneClickRunner {
                 message = "正在解析 " + versionId + " 的版本元数据…",
             )
             try {
-                val outcome = OneClickInstaller.install(
+                val done = OneClickInstaller.install(
                     gameDir = gameDir,
                     versionId = versionId,
                     javaRuntimes = javaRuntimes,
@@ -135,39 +142,44 @@ internal object OneClickRunner {
                     // 与存档被悄悄换掉；加载器算出的版本 id 是定死的，不复制就必然撞车。
                     duplicateIfExists = true,
                 ) { step -> onStep(step, startedAt) }
-                val elapsed = System.currentTimeMillis() - startedAt
-                // 装完的东西用户这会儿可能根本没在看这一页（切页不会打断任务），
-                // 所以在进程级挂一条提示，App 那一层负责画出来。
-                Notices.push(
-                    title = "装好了：" + outcome.versionId,
-                    body = "用时 " + formatDuration(elapsed) + "。点这里去启动它。",
-                    goto = Page.LAUNCH,
-                )
-                _state.update {
-                    it.copy(
-                        phase = InstallPhase.Finished(outcome),
-                        currentStep = InstallStep.DONE,
-                        // 只把真跑过的步骤标成成功：只装原版时不该给「安装 Fabric 加载器」打勾。
-                        stepStates = it.stepStates.mapValues { StepState.Succeeded },
-                        progress = null,
-                        elapsedMs = elapsed,
-                        finishedAtMillis = System.currentTimeMillis(),
-                        message = describeOutcome(outcome),
-                    )
+                when (done) {
+                    is Outcome.Ok -> {
+                        val outcome = done.value
+                        val elapsed = System.currentTimeMillis() - startedAt
+                        // 装完的东西用户这会儿可能根本没在看这一页（切页不会打断任务），
+                        // 所以在进程级挂一条提示，App 那一层负责画出来。
+                        Notices.push(
+                            title = "装好了：" + outcome.versionId,
+                            body = "用时 " + formatDuration(elapsed) + "。点这里去启动它。",
+                            goto = Page.LAUNCH,
+                        )
+                        _state.update {
+                            it.copy(
+                                phase = InstallPhase.Finished(outcome),
+                                currentStep = InstallStep.DONE,
+                                // 只把真跑过的步骤标成成功：只装原版时不该给「安装 Fabric 加载器」打勾。
+                                stepStates = it.stepStates.mapValues { StepState.Succeeded },
+                                progress = null,
+                                elapsedMs = elapsed,
+                                finishedAtMillis = System.currentTimeMillis(),
+                                message = describeOutcome(outcome),
+                            )
+                        }
+                    }
+
+                    is Outcome.Failed -> failAt(done.reason)
+
+                    // 取消不弹红字：界面回到「没在跑」，已经下好的文件留着下次接着用。
+                    Outcome.Cancelled -> _state.update {
+                        it.copy(
+                            phase = InstallPhase.Idle,
+                            currentStep = InstallStep.IDLE,
+                            progress = null,
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: InstallStepException) {
-                val reason = e.message ?: "失败"
-                _state.update {
-                    it.copy(
-                        phase = InstallPhase.Failed(e.step, reason),
-                        currentStep = e.step,
-                        stepStates = it.stepStates + (e.step to StepState.Failed(reason)),
-                        progress = null,
-                        message = "卡在「" + e.step.label + "」：" + reason,
-                    )
-                }
             } catch (e: Exception) {
                 val reason = e.message ?: (e::class.simpleName ?: "未知错误")
                 _state.update { current ->
@@ -208,6 +220,27 @@ internal object OneClickRunner {
     /** 输入校验没通过时借同一块提示区说一句话，不启动任务。 */
     fun hint(text: String) {
         _state.update { it.copy(message = text) }
+    }
+
+    /**
+     * 按失败原因把界面切到「卡在哪一步」。
+     *
+     * 步骤是从 reason.stage（就是 [InstallStep.label]）反查回来的：界面要的是那一格的红勾，
+     * 不该再拿一句中文去和八个 label 逐个比对。认不出来（外层更早的失败）就退回当前步骤。
+     */
+    private fun failAt(reason: FailureReason) {
+        _state.update { current ->
+            val step = InstallStep.fromLabel(reason.stage)
+                ?: current.currentStep.takeIf { it != InstallStep.IDLE }
+                ?: InstallStep.PLANNING
+            current.copy(
+                phase = InstallPhase.Failed(step, reason.message, reason.hint),
+                currentStep = step,
+                stepStates = current.stepStates + (step to StepState.Failed(reason.message)),
+                progress = null,
+                message = "卡在「" + step.label + "」：" + describeFailure(reason.message, reason.hint),
+            )
+        }
     }
 
     private fun onStep(step: StepProgress, startedAt: Long) {
@@ -278,6 +311,18 @@ internal object OneClickRunner {
         append(formatDuration(outcome.elapsedMs))
     }
 }
+
+/**
+ * 把「哪儿错了」和「下一步该怎么办」拼成一句。
+ *
+ * 下一步那句来自 core 的 [FailureReason.hint]，它知道这次失败的上下文（是网络、是磁盘、还是要换源）；
+ * 界面不该自己按 stage 猜。没有 hint 时只显示前半句。
+ *
+ * 放在顶层而不是 [OneClickRunner] 里：整合包导入（[ModpackImporter]）的失败提示也要用同一句拼法，
+ * 不能每个页面再抄一遍。
+ */
+internal fun describeFailure(message: String, hint: String?): String =
+    if (hint.isNullOrBlank()) message else message + " " + hint
 
 /** 整合包导入的整体阶段。 */
 internal sealed interface ImportPhase {

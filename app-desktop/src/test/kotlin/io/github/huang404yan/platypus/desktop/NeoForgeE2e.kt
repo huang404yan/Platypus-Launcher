@@ -7,7 +7,6 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.install.InstallStep
-import io.github.huang404yan.platypus.core.install.InstallStepException
 import io.github.huang404yan.platypus.core.install.LoaderChoice
 import io.github.huang404yan.platypus.core.install.NeoForgeInstaller
 import io.github.huang404yan.platypus.core.install.OneClickInstaller
@@ -84,7 +83,7 @@ fun main(args: Array<String>) {
         var lastStep: InstallStep? = null
         val outcome = try {
             runBlocking {
-                OneClickInstaller.install(
+                val done = OneClickInstaller.install(
                     gameDir = gameDir.toFsPath(),
                     versionId = gameVersion,
                     javaRuntimes = javaService,
@@ -99,11 +98,20 @@ fun main(args: Array<String>) {
                         say("  " + p.step.name + " " + p.detail + pct)
                     },
                 )
+                when (done) {
+                    is Outcome.Ok -> done.value
+                    is Outcome.Failed -> {
+                        say("INSTALL FAILED stage=" + done.reason.stage + ": " + done.reason.message)
+                        done.reason.hint?.let { say("  hint: " + it) }
+                        done.reason.cause?.stackTrace?.take(10)?.forEach { say("  at " + it) }
+                        exitProcess(2)
+                    }
+                    Outcome.Cancelled -> {
+                        say("INSTALL CANCELLED")
+                        exitProcess(4)
+                    }
+                }
             }
-        } catch (e: InstallStepException) {
-            say("INSTALL FAILED at step " + e.step.name + ": " + e.message)
-            e.stackTrace.take(10).forEach { say("  at " + it) }
-            exitProcess(2)
         } catch (e: Throwable) {
             say("INSTALL FAILED (unexpected): " + e)
             var cause: Throwable? = e.cause

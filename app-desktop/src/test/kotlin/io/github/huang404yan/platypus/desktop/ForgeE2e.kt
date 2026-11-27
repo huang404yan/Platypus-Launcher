@@ -8,7 +8,6 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.install.ForgeInstaller
 import io.github.huang404yan.platypus.core.install.InstallStep
-import io.github.huang404yan.platypus.core.install.InstallStepException
 import io.github.huang404yan.platypus.core.install.LoaderChoice
 import io.github.huang404yan.platypus.core.install.OneClickInstaller
 import io.github.huang404yan.platypus.core.instance.Instance
@@ -83,7 +82,7 @@ fun main(args: Array<String>) {
         var lastStep: InstallStep? = null
         val outcome = try {
             runBlocking {
-                OneClickInstaller.install(
+                val done = OneClickInstaller.install(
                     gameDir = gameDir.toFsPath(),
                     versionId = gameVersion,
                     javaRuntimes = javaService,
@@ -98,11 +97,20 @@ fun main(args: Array<String>) {
                         say("  " + p.step.name + " " + p.detail + pct)
                     },
                 )
+                when (done) {
+                    is Outcome.Ok -> done.value
+                    is Outcome.Failed -> {
+                        say("INSTALL FAILED stage=" + done.reason.stage + ": " + done.reason.message)
+                        done.reason.hint?.let { say("  hint: " + it) }
+                        done.reason.cause?.stackTrace?.take(10)?.forEach { say("  at " + it) }
+                        exitProcess(2)
+                    }
+                    Outcome.Cancelled -> {
+                        say("INSTALL CANCELLED")
+                        exitProcess(4)
+                    }
+                }
             }
-        } catch (e: InstallStepException) {
-            say("INSTALL FAILED at step " + e.step.name + ": " + e.message)
-            e.stackTrace.take(10).forEach { say("  at " + it) }
-            exitProcess(2)
         } catch (e: Throwable) {
             // NoClassDefFoundError 的 message 只有类名，真正原因在 cause 里（类初始化失败时会套一层
             // ExceptionInInitializerError）。这里把 cause 链和栈都打出来，否则日志看不出所以然。

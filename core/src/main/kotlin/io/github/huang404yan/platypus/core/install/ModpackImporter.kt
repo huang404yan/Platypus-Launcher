@@ -213,8 +213,8 @@ object ModpackImporter {
             else -> LoaderChoice.Vanilla
         }
         onProgress(ModpackProgress(ModpackStep.INSTALLING_GAME, "准备安装 " + manifest.summary))
-        val install = try {
-            OneClickInstaller.install(
+        val install = when (
+            val done = OneClickInstaller.install(
                 gameDir = gameDir,
                 versionId = manifest.gameVersion,
                 javaRuntimes = javaRuntimes,
@@ -238,12 +238,21 @@ object ModpackImporter {
                     ),
                 )
             }
-        } catch (e: InstallStepException) {
-            throw ModpackImportException(
-                ModpackStep.INSTALLING_GAME,
-                "安装游戏本体失败（" + e.step.label + "）：" + describe(e),
-                e,
-            )
+        ) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> {
+                // reason.stage 与 InstallStep.label 是同一个词，直接给用户看。
+                val hint = done.reason.hint
+                throw ModpackImportException(
+                    ModpackStep.INSTALLING_GAME,
+                    "安装游戏本体失败（" + done.reason.stage + "）：" + done.reason.message +
+                        if (hint.isNullOrBlank()) "" else " " + hint,
+                    done.reason.cause,
+                )
+            }
+
+            // 取消不是导入失败，交给上层按取消处理（原来也是这么走的）。
+            Outcome.Cancelled -> throw CancellationException("装游戏本体时被取消")
         }
 
         val instanceDir = LocalFiles.parsePath(install.instance.directory)

@@ -439,7 +439,7 @@ fun DownloadsPage(
     val message = install.message
     // 失败时 phase 里存着原始原因，state.message 也拼了同一句话；而「条件没满足」的提示
     // 只写进 message、不动 phase。下面两处提示靠这一行分辨：同一个话题只说一次。
-    val failureText = (phase as? InstallPhase.Failed)?.let { "卡在「" + it.step.label + "」：" + it.message }
+    val failureText = (phase as? InstallPhase.Failed)?.let { "卡在「" + it.step.label + "」：" + describeFailure(it.message, it.hint) }
     // 点「一键安装 / 重试这一步」时把页面送回顶部：状态摘要卡在那里，不滚回去就等于没反馈。
     // 必须声明在 startInstall() 之前 —— 局部函数看不到它后面才声明的局部变量。
     val scroll = rememberScrollState()
@@ -1059,7 +1059,7 @@ private fun InstallStatusBanner(
             ("正在" + currentStep.label + detail + speed + source + stall +
                 " · 已用 " + formatDuration(elapsedMs)) to false
         }
-        is InstallPhase.Failed -> ("卡在「" + phase.step.label + "」：" + phase.message) to true
+        is InstallPhase.Failed -> ("卡在「" + phase.step.label + "」：" + describeFailure(phase.message, phase.hint)) to true
         is InstallPhase.Finished -> {
             // 摘要那句话（describeOutcome）本来就写在状态里，装完直接拿它当正文，
             // 不再在页面下方另起一行灰字讲同一件事。
