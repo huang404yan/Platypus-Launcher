@@ -440,8 +440,27 @@ GitHub Release 的说明也从这里取对应小节。
   两个 `UpdateSection` 的 `Cancelled` 分支都回到 `Idle`，什么都不写。
   三处调用点从 `runCatching{}.fold(...)` 换成 `when`；两个文件里原来那个 `reasonOf(error: Throwable)` /
   `updateReasonOf(error)` 也随之删掉，换成 `describe(reason: FailureReason)`（没有 hint 就只显示原因）。
+- **账号的存取也改走返回值了，而且「登录成功但存不下」与「登录失败」分开说**（阶段 3 第四条链路）。
+  `AccountRepository` 的 `save` / `remove` / `removeKey` 从返 `Unit`（失败抛 `IllegalArgumentException`）改成 `Outcome<Unit>`，
+  `MicrosoftAccountAuth.login` 与 `YggdrasilAccountAuth.login` 从返 `StoredAccount` 改成 `Outcome<StoredAccount>`。
+  这条链的病根不是「会崩」，而是**两个完全不同的失败长成一样**：微软那边已经放行了、只是 `accounts.json` 写不进去，
+  界面却弹「登录失败」—— 用户于是去怀疑密码和网络，反复重登，而该做的是腾磁盘空间。
+  现在存不下时返回的 `FailureReason` 是 `stage = "保存账号"`、`message = "登录成功了，但这个账号存不下来：…"`、
+  `hint = "看游戏目录能不能写、磁盘是不是满了；腾出空间再登录一次。"`，与登录本身的失败明确分开。
+  另外两处「不是失败」的判断写死在那里免得后面被当 bug 修：删一条本来就不存在的账号返 `Outcome.Ok(Unit)`（目的已经达到）；
+  `sessionFor` 里换到新 refresh_token 后回存失败**不拦这次启动**（内存里这份是好的，游戏能照常开，代价只是下次启动拿旧令牌去换）。
+  桌面 `AccountTab` 与安卓 `AccountPage` 的四个调用点从 `try/catch` 换成 `when`；两边各自补了 `describe(reason: FailureReason)`，
+  删掉了原来那个接 `Throwable` 的 `describe`。
+  测试从「断言抛什么异常」改成「断言返哪种终态 + stage 说的是哪一步」：原有两例 `空的刷新令牌挡在写盘之前` / `空的UUID挡在写盘之前`
+  现在断言 `stage == "保存账号"`、`message` 指明缺哪个字段、`hint` 非空、且**没写出文件**；新增一例
+  `写不进盘时如实说而不是假装存上了` —— 把 `platypus` 这个目录名先占成一个文件让 `makeDirs` 必然失败，验证失败原因带人话与建议、且列表仍为空。
 ### 校验
 
+- 2026-11-27 账号存取改返回值实跑：
+  `gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :checkLayerBoundaries :checkCancellationSafety :checkProcessBoundaries :checkEngineBoundaries :checkPlatformAccess :checkDonateLinks :checkNoticeCredits :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest`
+  → `exit:0`、0 条 `e: `、八条机器检查同轮跑完：`[contract] 检查通过：13 个文件`、`[layer]`、`[cancel]`、`[process]`、`[engine]`、`[platform] ... 10 个登记在案的文件`、`[donate] 5 条打赏入口在册`、`[notice] 6 条设计参考`。
+  用例：**core 121 套 1504 例 + ui 17 套 131 例 + 安卓 2 套 9 例 = 140 类 1644 例，0 失败 0 错误**（三个结果目录 `grep -rl '<failure|<error'` 均空）。
+  比上一轮多的 2 例是 `AccountStoreTest` 新加的 `写不进盘时如实说而不是假装存上了`，以及原来两例 `require` 断言改成的终态断言。
 - 2026-11-26 检查更新改返回值实跑：
   `gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :checkLayerBoundaries :checkCancellationSafety :checkProcessBoundaries :checkEngineBoundaries :checkPlatformAccess :checkDonateLinks :checkNoticeCredits :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest`
   → `exit:0`、0 条 `e: `、八条机器检查同轮跑完：`[contract] 检查通过：13 个文件`、`[layer]`、`[cancel]`、`[process]`、`[engine]`、`[platform] ... 10 个登记在案的文件`、`[donate] 5 条打赏入口在册`、`[notice] 6 条设计参考`。
