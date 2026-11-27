@@ -57,6 +57,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.parent
 
 /**
@@ -177,18 +179,33 @@ internal fun AccountTab(
         loggingIn = true
         loginJob = scope.launch {
             try {
-                val stored = auth.login(
-                    onCode = { code -> grant = code },
-                    onTick = { seconds -> remaining = seconds },
-                )
-                accounts = withContext(Dispatchers.IO) {
-                    repository?.let { runCatching { it.list() }.getOrNull() }.orEmpty()
+                when (
+                    val done = auth.login(
+                        onCode = { code -> grant = code },
+                        onTick = { seconds -> remaining = seconds },
+                    )
+                ) {
+                    is Outcome.Ok -> {
+                        val stored = done.value
+                        accounts = withContext(Dispatchers.IO) {
+                            repository?.let { runCatching { it.list() }.getOrNull() }.orEmpty()
+                        }
+                        // 刚登录的账号默认就是接下来要用的那个 —— 用户点「登录」的意图就是这个。
+                        onUseAccount(stored.uuid)
+                        notice = (if (relogin) "已重新登录：" else "已登录：") + stored.name +
+                            "，接下来启动游戏就用这个账号。"
+                        noticeIsError = false
+                    }
+                    is Outcome.Failed -> {
+                        noticeIsError = true
+                        notice = (if (relogin) "重新登录失败：" else "登录失败：") +
+                            describe(done.reason)
+                    }
+                    Outcome.Cancelled -> {
+                        notice = "已取消登录。"
+                        noticeIsError = false
+                    }
                 }
-                // 刚登录的账号默认就是接下来要用的那个 —— 用户点「登录」的意图就是这个。
-                onUseAccount(stored.uuid)
-                notice = (if (relogin) "已重新登录：" else "已登录：") + stored.name +
-                    "，接下来启动游戏就用这个账号。"
-                noticeIsError = false
             } catch (e: CancellationException) {
                 notice = "已取消登录。"
                 noticeIsError = false
@@ -232,20 +249,34 @@ internal fun AccountTab(
         externalStep = "正在登录"
         loginJob = scope.launch {
             try {
-                val stored = service.login(
-                    serverUrl = serverText,
-                    username = externalUser.trim(),
-                    password = externalPassword,
-                    onProgress = { step -> externalStep = step },
-                )
-                accounts = withContext(Dispatchers.IO) {
-                    repository?.let { runCatching { it.list() }.getOrNull() }.orEmpty()
+                when (
+                    val done = service.login(
+                        serverUrl = serverText,
+                        username = externalUser.trim(),
+                        password = externalPassword,
+                        onProgress = { step -> externalStep = step },
+                    )
+                ) {
+                    is Outcome.Ok -> {
+                        val stored = done.value
+                        accounts = withContext(Dispatchers.IO) {
+                            repository?.let { runCatching { it.list() }.getOrNull() }.orEmpty()
+                        }
+                        // 密码用完就清掉，不在内存里留着。
+                        externalPassword = ""
+                        onUseAccount(stored.uuid)
+                        noticeIsError = false
+                        notice = "已登录外置服账号：" + stored.name + "，接下来启动游戏就用这个账号。"
+                    }
+                    is Outcome.Failed -> {
+                        noticeIsError = true
+                        notice = "外置登录失败：" + describe(done.reason)
+                    }
+                    Outcome.Cancelled -> {
+                        notice = "已取消外置登录。"
+                        noticeIsError = false
+                    }
                 }
-                // 密码用完就清掉，不在内存里留着。
-                externalPassword = ""
-                onUseAccount(stored.uuid)
-                noticeIsError = false
-                notice = "已登录外置服账号：" + stored.name + "，接下来启动游戏就用这个账号。"
             } catch (e: CancellationException) {
                 notice = "已取消外置登录。"
                 noticeIsError = false
@@ -291,14 +322,16 @@ internal fun AccountTab(
 
     fun forget(account: StoredAccount) {
         scope.launch {
-            val failure = withContext(Dispatchers.IO) {
-                // 按 key 删而不是按 uuid：外置服上的账号和微软账号可能是同一个 UUID，
-                // 按 uuid 删会把另一条也顺手删掉。
-                runCatching { repository?.removeKey(account.key) }.exceptionOrNull()
+            val done = repository?.let { repo ->
+                withContext(Dispatchers.IO) {
+                    // 按 key 删而不是按 uuid：外置服上的账号和微软账号可能是同一个 UUID，
+                    // 按 uuid 删会把另一条也顺手删掉。
+                    repo.removeKey(account.key)
+                }
             }
-            if (failure != null) {
+            if (done is Outcome.Failed) {
                 noticeIsError = true
-                notice = "移除失败：" + (failure.message ?: failure.javaClass.simpleName)
+                notice = "移除失败：" + describe(done.reason)
                 return@launch
             }
             if (AccountBootstrap.matches(account, activeUuid)) onUseOffline()
@@ -710,6 +743,13 @@ private fun openUrl(url: String): String = runCatching {
     desktop.browse(URI(url))
     "已用默认浏览器打开。"
 }.getOrElse { "打不开浏览器（" + (it.message ?: it.javaClass.simpleName) + "），手动复制：" + url }
+
+/** 把失败原因拼成一句话：先说卡在哪一步，再给一句该怎么办。 */
+private fun describe(reason: FailureReason): String {
+    val message = reason.message.trim()
+    val hint = reason.hint?.trim().orEmpty()
+    return if (hint.isNotEmpty()) message + " " + hint else message
+}
 
 /** 把毫秒时间戳写成「2026-11-14 18:02」；0 表示没记录过。 */
 private fun formatLoginTime(millis: Long): String {

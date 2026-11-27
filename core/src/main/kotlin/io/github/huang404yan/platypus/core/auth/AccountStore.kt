@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.auth
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
@@ -85,11 +86,17 @@ data class StoredAccount(
     }
 }
 
-/** 账号的存取。和实例、服务端一样走单文件 JSON。 */
+/**
+ * 账号的存取。和实例、服务端一样走单文件 JSON。
+ *
+ * 写操作返回 [Outcome]：这个文件里是 refresh_token，写不进去的时候哪怕只是
+ * 「新存的一个没落地」也得让用户知道 —— 否则下次启动会突然要重新登录，
+ * 而用户以为自己早就存过了。
+ */
 interface AccountRepository {
     suspend fun list(): List<StoredAccount>
-    suspend fun save(account: StoredAccount)
-    suspend fun remove(uuid: String)
+    suspend fun save(account: StoredAccount): Outcome<Unit>
+    suspend fun remove(uuid: String): Outcome<Unit>
 
     /**
      * 按 [StoredAccount.key] 精确删除一条。
@@ -98,9 +105,7 @@ interface AccountRepository {
      * 按 UUID 删会把不相干的那条也删掉。默认实现退化成 [remove]（对微软账号两者等价），
      * 已有的实现不写这个方法也不会坏。
      */
-    suspend fun removeKey(key: String) {
-        remove(key)
-    }
+    suspend fun removeKey(key: String): Outcome<Unit> = remove(key)
 }
 
 /**
@@ -129,9 +134,9 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
 
     override suspend fun list(): List<StoredAccount> = mutex.withLock { read() }
 
-    override suspend fun save(account: StoredAccount) = mutex.withLock {
-        require(account.uuid.isNotBlank()) { "账号 UUID 不能为空" }
-        require(account.refreshToken.isNotBlank()) { "refresh_token 不能为空" }
+    override suspend fun save(account: StoredAccount): Outcome<Unit> = mutex.withLock {
+        if (account.uuid.isBlank()) return@withLock missingField("UUID")
+        if (account.refreshToken.isBlank()) return@withLock missingField("刷新令牌")
         val current = read().toMutableList()
         val stored = account.copy(
             uuid = MicrosoftAuth.normalizeUuid(account.uuid),
@@ -143,18 +148,19 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
         write(current.sortedBy { it.createdAt })
     }
 
-    override suspend fun remove(uuid: String) = mutex.withLock {
+    /** 要删的那条本来就不在时也算成功：这时候的目的已经达到了。 */
+    override suspend fun remove(uuid: String): Outcome<Unit> = mutex.withLock {
         val key = MicrosoftAuth.compactUuid(uuid).lowercase()
         val current = read()
         // 只删微软那条：同一个 UUID 还可能对应某个外置服上的账号，那不是同一个人。
         val kept = current.filterNot { !it.isYggdrasil && it.key == key }
-        if (kept.size != current.size) write(kept)
+        if (kept.size == current.size) Outcome.Ok(Unit) else write(kept)
     }
 
-    override suspend fun removeKey(key: String) = mutex.withLock {
+    override suspend fun removeKey(key: String): Outcome<Unit> = mutex.withLock {
         val current = read()
         val kept = current.filterNot { it.key == key }
-        if (kept.size != current.size) write(kept)
+        if (kept.size == current.size) Outcome.Ok(Unit) else write(kept)
     }
 
     private fun read(): List<StoredAccount> {
@@ -166,12 +172,24 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
         }.getOrElse { emptyList() }
     }
 
-    private fun write(accounts: List<StoredAccount>) {
+    /** 写盘失败原样透传 [LocalFiles] 的原因：它已经带上了路径与权限提示。 */
+    private fun write(accounts: List<StoredAccount>): Outcome<Unit> {
         val text = json.encodeToString(ListSerializer(StoredAccount.serializer()), accounts)
-        LocalFiles.writeText(indexFile, text)
+        return LocalFiles.writeText(indexFile, text)
     }
 
+    private fun missingField(field: String): Outcome<Unit> = Outcome.Failed(
+        FailureReason(
+            stage = STAGE_SAVE,
+            message = "这个账号没有 " + field + "，存不了。",
+            hint = "重新登录一次就会补上；一直这样就到「账号」页把这一条移除再登。",
+        ),
+    )
+
     companion object {
+        /** 失败原因里的「卡在哪一步」。这一句会直接显示给用户。 */
+        private const val STAGE_SAVE = "保存账号"
+
         /** 默认位置：<gameRoot>/platypus/accounts.json，与实例、服务端索引平级。 */
         fun defaultIndexFile(gameRoot: FsPath): FsPath = ConfigFiles.under(gameRoot).accounts
     }

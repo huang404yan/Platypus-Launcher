@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.auth
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -55,7 +56,7 @@ class MicrosoftAccountAuth(
         clientId: String? = null,
         onCode: (DeviceCodeGrant) -> Unit,
         onTick: (remainingSeconds: Int) -> Unit = {},
-    ): StoredAccount {
+    ): Outcome<StoredAccount> {
         val resolved = clientId ?: clientIdProvider()
         val grant = client.requestDeviceCode(resolved)
         onCode(grant)
@@ -70,8 +71,22 @@ class MicrosoftAccountAuth(
             refreshToken = login.refreshToken.ifBlank { tokens.refreshToken },
             entitledAt = System.currentTimeMillis(),
         )
-        repository?.save(stored)
-        return stored
+        // 微软那边已经放行了，存不进本地是另一件事：这时候说「登录失败」会让用户
+        // 以为令牌没拿到、反复重登。分开说，并且点明「存不下」而不是「登不上」。
+        repository?.let { repo ->
+            when (val done = repo.save(stored)) {
+                is Outcome.Ok -> Unit
+                is Outcome.Failed -> return Outcome.Failed(
+                    done.reason.copy(
+                        stage = STAGE_STORE,
+                        message = "登录成功了，但这个账号存不下来：" + done.reason.message,
+                        hint = "看游戏目录能不能写、磁盘是不是满了；腾出空间再登录一次。",
+                    ),
+                )
+                Outcome.Cancelled -> return Outcome.Cancelled
+            }
+        }
+        return Outcome.Ok(stored)
     }
 
     override suspend fun sessionFor(account: StoredAccount): Session {
@@ -86,6 +101,8 @@ class MicrosoftAccountAuth(
         // 微软有时不发新的 refresh_token（旧的还能用）。发的时候就换掉 ——
         // 不换的话，旧凭据在微软那边轮换过一次之后就作废了，下次启动会突然要重登。
         val rotated = tokens.refreshToken
+        // 回存失败不拦这次启动：令牌刚换到手的这一份在内存里是好的，游戏能照常开。
+        // 代价只是下次启动拿旧令牌去换 —— 微软那边会不会认，届时再说，比现在开不了游戏强。
         if (rotated.isNotBlank() && rotated != account.refreshToken) {
             repository?.save(account.copy(refreshToken = rotated, lastLoginAt = System.currentTimeMillis()))
         } else if (account.entitledAt <= 0L && account.lastLoginAt > 0L) {
@@ -94,5 +111,15 @@ class MicrosoftAccountAuth(
             repository?.save(account.copy(entitledAt = account.lastLoginAt))
         }
         return client.authenticate(tokens.accessToken, rotated.ifBlank { account.refreshToken }).session
+    }
+
+    private companion object {
+        /**
+         * 失败原因里的「卡在哪一步」。
+         *
+         * 与「登录」分开写是有意的：登录本身成功了、只是账号没存下来，用户该做的是
+         * 腾磁盘空间再登一次，而不是怀疑自己的账号或网络。
+         */
+        const val STAGE_STORE = "保存账号"
     }
 }

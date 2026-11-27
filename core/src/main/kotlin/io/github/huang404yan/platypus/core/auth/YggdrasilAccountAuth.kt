@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.auth
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 
 /**
@@ -43,7 +44,7 @@ class YggdrasilAccountAuth(
         username: String,
         password: String,
         onProgress: (String) -> Unit = {},
-    ): StoredAccount = withContext(Dispatchers.IO) {
+    ): Outcome<StoredAccount> = withContext(Dispatchers.IO) {
         onProgress("正在确认认证服务器")
         val client = YggdrasilClient(serverUrl)
         val metadata = runCatching { client.metadata() }.getOrNull()
@@ -66,9 +67,22 @@ class YggdrasilAccountAuth(
             serverUrl = metadata?.apiRoot ?: client.apiRoot,
             clientToken = session.clientToken,
         )
-        repository?.save(stored)
+        // 认证服务器已经放行了，存不进本地是另一件事：分开说，用户才知道该腾磁盘还是改密码。
+        repository?.let { repo ->
+            when (val done = repo.save(stored)) {
+                is Outcome.Ok -> Unit
+                is Outcome.Failed -> return@withContext Outcome.Failed(
+                    done.reason.copy(
+                        stage = STAGE_STORE,
+                        message = "登录成功了，但这个账号存不下来：" + done.reason.message,
+                        hint = "看游戏目录能不能写、磁盘是不是满了；腾出空间再登录一次。",
+                    ),
+                )
+                Outcome.Cancelled -> return@withContext Outcome.Cancelled
+            }
+        }
         onProgress("登录成功")
-        stored
+        Outcome.Ok(stored)
     }
 
     /**
@@ -125,5 +139,10 @@ class YggdrasilAccountAuth(
         }
         onProgress("外置登录已挂上")
         args
+    }
+
+    private companion object {
+        /** 失败原因里的「卡在哪一步」。登录本身成功、只是没存下来时用它，免得用户去怀疑密码。 */
+        const val STAGE_STORE = "保存账号"
     }
 }
