@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -20,9 +21,9 @@ import io.github.huang404yan.platypus.core.version.parseVersionJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.FileInputStream
-import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * 下载服务端并把它变成「双击就能开」的样子。
@@ -89,6 +90,14 @@ object ServerInstaller {
     /**
      * 装一个服务端到 [targetDir]。
      *
+     * 成功返回 [Outcome.Ok]，失败返回 [Outcome.Failed]（[FailureReason.stage] 就是界面上的
+     * 步骤名：准备目录 / 解析版本 / 下载服务端 / 下载安装器 / 运行安装器）。取消仍然原样抛
+     * [CancellationException] —— 取消是用户的选择，包成结果等于替上层宣布「这件事结束了」。
+     *
+     * 内部的失败仍然靠异常中转（[ServerInstallFailure]），但**异常边界只在这一处**：
+     * 下面的私有分支照旧抛，出了这一段全部折成 [Outcome.Failed]。这样每处失败点在写的时候
+     * 就把「卡在哪一步、下一步怎么办」一起定下来，不必让每个分支各自拼一遍 Outcome。
+     *
      * @param versionId 游戏版本号（1.20.1）。
      * @param loader 装哪种加载器；默认原版。
      * @param javaPath 跑 Forge / NeoForge 安装器用的 java；其它加载器不需要。
@@ -101,20 +110,77 @@ object ServerInstaller {
         memoryMb: Int = DEFAULT_MEMORY_MB,
         javaPath: String? = null,
         onProgress: (ServerInstallProgress) -> Unit = {},
-    ): ServerInstallResult = withContext(Dispatchers.IO) {
+    ): Outcome<ServerInstallResult> = withContext(Dispatchers.IO) {
+        onProgress(ServerInstallProgress("准备目录", "准备 " + targetDir.text))
         val requested = versionId.trim()
-        if (requested.isEmpty()) throw IOException("版本号不能为空")
-        if (LocalFiles.makeDirs(targetDir) !is Outcome.Ok) {
-            throw IOException("建不了目录：" + targetDir.text)
+        if (requested.isEmpty()) {
+            return@withContext Outcome.Failed(
+                FailureReason(
+                    stage = "准备目录",
+                    message = "版本号不能为空",
+                    hint = "在「游戏版本」里填一个版本号，例如 1.20.1。",
+                ),
+            )
         }
-        when (loader.kind) {
-            ServerKind.VANILLA -> installVanilla(targetDir, requested, manifest, memoryMb, onProgress)
-            ServerKind.PAPER -> installPaper(targetDir, requested, loader.loaderVersion, memoryMb, onProgress)
-            ServerKind.FABRIC -> installFabric(targetDir, requested, loader.loaderVersion, memoryMb, onProgress)
-            ServerKind.FORGE, ServerKind.NEOFORGE ->
-                installWithInstaller(targetDir, requested, loader, memoryMb, javaPath, onProgress)
+        if (LocalFiles.makeDirs(targetDir) !is Outcome.Ok) {
+            return@withContext Outcome.Failed(
+                FailureReason(
+                    stage = "准备目录",
+                    message = "建不了目录：" + targetDir.text,
+                    hint = "看这个目录的上级在不在、有没有写权限；磁盘满了也会这样。",
+                ),
+            )
+        }
+        // 兜底 catch 的 stage 跟着进度走：私有分支每报一次进度就记下当前步骤，
+        // 于是网络 / 上游数据这类没被分支自己标步骤的意外异常，落到的是「当时正在做的那一步」，
+        // 而不是笼统的「安装失败」。分支里主动抛的 [ServerInstallFailure] 仍以它自己的 stage 为准。
+        var stage = "解析版本"
+        val reportProgress: (ServerInstallProgress) -> Unit = { progress ->
+            stage = progress.step
+            onProgress(progress)
+        }
+        try {
+            Outcome.Ok(
+                when (loader.kind) {
+                    ServerKind.VANILLA -> installVanilla(targetDir, requested, manifest, memoryMb, reportProgress)
+                    ServerKind.PAPER -> installPaper(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress)
+                    ServerKind.FABRIC -> installFabric(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress)
+                    ServerKind.FORGE, ServerKind.NEOFORGE ->
+                        installWithInstaller(targetDir, requested, loader, memoryMb, javaPath, reportProgress)
+                },
+            )
+        } catch (e: CancellationException) {
+            // 用户点了取消：这不是安装失败，原样抛给协程层级回收。
+            throw e
+        } catch (e: ServerInstallFailure) {
+            Outcome.Failed(e.reason)
+        } catch (e: Exception) {
+            Outcome.Failed(
+                FailureReason(
+                    stage = stage,
+                    message = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: "未知错误"),
+                    cause = e,
+                    hint = "检查网络后重试；已经下好的文件会跳过。",
+                ),
+            )
         }
     }
+
+    /**
+     * [install] 内部的中转异常。
+     *
+     * 只在这一个 object 里用，不对外：私有分支写 `throw stepFailed(...)` 比每层都手拼
+     * `Outcome.Failed` 短得多，而 stage / hint 与失败点在同一行，不会漏。
+     */
+    private class ServerInstallFailure(val reason: FailureReason) : Exception(reason.message, reason.cause)
+
+    /** 把「卡在哪一步 + 为什么 + 下一步」折成一次失败并抛出。只在 [install] 内部用。 */
+    private fun stepFailed(
+        stage: String,
+        message: String,
+        cause: Throwable? = null,
+        hint: String? = null,
+    ): Nothing = throw ServerInstallFailure(FailureReason(stage = stage, message = message, cause = cause, hint = hint))
 
     // ---- 原版 ----
 
@@ -131,11 +197,19 @@ object ServerInstaller {
         val version = parseVersionJson(text)
         val resolvedId = version.id.ifBlank { requested }
         val server = version.downloads?.server
-            ?: throw IOException(
-                "Mojang 没有给 " + resolvedId + " 提供服务端 jar。1.2.5 之前的服务端要单独下载，" +
+            ?: stepFailed(
+                stage = "解析版本",
+                message = "Mojang 没有给 " + resolvedId + " 提供服务端 jar。1.2.5 之前的服务端要单独下载，" +
                     "这一版只做能从版本 json 里直接拿到的版本。",
+                hint = "换一个能直接拿到服务端 jar 的游戏版本（1.2.5 之后都行）。",
             )
-        if (server.url.isBlank()) throw IOException(resolvedId + " 的服务端地址是空的，Mojang 那边数据有问题。")
+        if (server.url.isBlank()) {
+            stepFailed(
+                stage = "解析版本",
+                message = resolvedId + " 的服务端地址是空的，Mojang 那边数据有问题。",
+                hint = "换个时间再试；一直这样就是上游清单坏了，先换一个游戏版本。",
+            )
+        }
 
         val jar = targetDir.child(JAR_NAME)
         val usable = LocalFiles.isFile(jar) && LocalFiles.sizeOrZero(jar) > 0L && matches(jar, server.sha1, server.size)
@@ -184,16 +258,21 @@ object ServerInstaller {
         val text = VanillaInstaller.fetchText(listOf(PaperMeta.buildsUrl(gameVersion)))
         val builds = PaperMeta.parseBuilds(text)
         if (builds.isEmpty()) {
-            throw IOException(
+            stepFailed(
+                stage = "解析版本",
                 // 不写死域名：空壳包里这个上游会被换成用户自己填的镜像根，点名一个站会把人带偏。
-                "Paper 没有 " + gameVersion + " 的构建：构建站返回了空列表。" +
-                    "换个游戏版本，或者先用原版服务端。",
+                message = "Paper 没有 " + gameVersion + " 的构建：构建站返回了空列表。",
+                hint = "换个游戏版本，或者先用原版服务端。",
             )
         }
         val wanted = buildText?.trim()?.toIntOrNull()
         val build = if (wanted != null) {
             builds.firstOrNull { it.id == wanted }
-                ?: throw IOException("Paper " + gameVersion + " 没有构建 " + wanted + "，最新是 " + PaperMeta.latest(builds)?.id + "。")
+                ?: stepFailed(
+                    stage = "解析版本",
+                    message = "Paper " + gameVersion + " 没有构建 " + wanted + "，最新是 " + PaperMeta.latest(builds)?.id + "。",
+                    hint = "构建号留空就会用最新的；想指定版本就照着构建站上的号填。",
+                )
         } else {
             PaperMeta.latest(builds) ?: builds.first()
         }
@@ -217,7 +296,11 @@ object ServerInstaller {
             )
             if (build.sha256.isNotBlank() && !matchesSha256(jar, build.sha256)) {
                 LocalFiles.delete(jar)
-                throw IOException("Paper 服务端 sha256 对不上，已删掉重下：" + build.url)
+                stepFailed(
+                    stage = "下载服务端",
+                    message = "Paper 服务端 sha256 对不上，坏文件已经删掉了：" + build.url,
+                    hint = "再点一次会重新下载；一直对不上就换一个构建，或者换下载源。",
+                )
             }
         }
         return finish(
@@ -257,7 +340,11 @@ object ServerInstaller {
         onProgress(ServerInstallProgress("解析版本", "查询 Fabric installer 版本"))
         val installerText = VanillaInstaller.fetchText(listOf(FabricServer.installerListUrl()))
         val installerVersion = FabricServer.parseInstallerVersion(installerText)
-            ?: throw IOException("Fabric 的 installer 版本列表形状变了，解析不出来。")
+            ?: stepFailed(
+                stage = "解析版本",
+                message = "Fabric 的 installer 版本列表形状变了，解析不出来。",
+                hint = "上游接口改了形状，换个时间再试；一直这样先装原版或 Paper 服务端。",
+            )
 
         val url = FabricServer.serverJarUrl(gameVersion, loaderVersion, installerVersion)
         val jar = targetDir.child(JAR_NAME)
@@ -307,8 +394,10 @@ object ServerInstaller {
     ): ServerInstallResult {
         val java = javaPath?.trim().orEmpty()
         if (java.isBlank()) {
-            throw IOException(
-                "装 " + loader.kind.label + " 服务端要用 Java 跑安装器：先选一个 Java，或者点「自动补 Java」。",
+            stepFailed(
+                stage = "运行安装器",
+                message = "装 " + loader.kind.label + " 服务端要用 Java 跑安装器，还没选 Java。",
+                hint = "先选一个 Java，或者点「自动补 Java」。",
             )
         }
         val isForge = loader.kind == ServerKind.FORGE
@@ -384,8 +473,10 @@ object ServerInstaller {
             },
         )
         if (exitCode != 0) {
-            throw IOException(
-                loader.kind.label + " 服务端安装器退出码 " + exitCode + "，日志在 " + logFile.text,
+            stepFailed(
+                stage = "运行安装器",
+                message = loader.kind.label + " 服务端安装器退出码 " + exitCode + "，日志在 " + logFile.text,
+                hint = "打开那份日志看第一个报错；多半是 Java 版本不对，或者装到一半网断了。",
             )
         }
 
@@ -394,8 +485,10 @@ object ServerInstaller {
         val officialScript = targetDir.child(if (isWindows) "run.bat" else "run.sh")
         val serverJar = findInstalledServerJar(targetDir, gameVersion, chosen, isForge)
         if (!LocalFiles.isFile(officialScript) && serverJar == null) {
-            throw IOException(
-                "安装器跑完了，但既没有 run 脚本也没有服务端 jar，日志在 " + logFile.text,
+            stepFailed(
+                stage = "运行安装器",
+                message = "安装器跑完了，但既没有 run 脚本也没有服务端 jar，日志在 " + logFile.text,
+                hint = "看日志确认安装器真装完了；也可以换个加载器版本再来一次。",
             )
         }
 
@@ -524,7 +617,7 @@ object ServerInstaller {
 
     // ---- 下载 ----
 
-    /** 下单个文件并报进度；返回真正落盘的字节数。失败抛 [IOException]。 */
+    /** 下单个文件并报进度；返回真正落盘的字节数。失败抛 [ServerInstallFailure]，由 [install] 折成结果。 */
     private suspend fun download(
         url: String,
         target: FsPath,
@@ -554,7 +647,11 @@ object ServerInstaller {
             )
         }
         if (!report.ok) {
-            throw IOException(step + "失败：" + (report.failures.firstOrNull()?.reason ?: "未知原因"))
+            stepFailed(
+                stage = step,
+                message = step + "失败：" + (report.failures.firstOrNull()?.reason ?: "未知原因"),
+                hint = "检查网络或换一个下载源重试；已经下好的文件会跳过。",
+            )
         }
         return LocalFiles.sizeOrZero(target)
     }

@@ -1,6 +1,11 @@
 package io.github.huang404yan.platypus.core.install
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -78,4 +83,33 @@ class ServerInstallerTest {
         val bat = ServerInstaller.startScriptText(isWindows = true, memoryMb = 2048)
         assertTrue(bat.contains("pause"), "双击开服崩了要能看见报错")
     }
+
+    @Test
+    fun `版本号是空的就返失败而不是抛`() = runBlocking<Unit> {
+        // 参数错也要走返回值：抛出去的话界面上只能显示一句 e.message，没法给建议。
+        val result = ServerInstaller.install(FsPath(tempSubDir()), versionId = "   ")
+        val failed = result as? Outcome.Failed ?: error("应该是失败，实际是 $result")
+        assertEquals("准备目录", failed.reason.stage)
+        assertTrue(failed.reason.message.contains("版本号"), "原因要说清是版本号没填：${failed.reason.message}")
+        assertTrue(!failed.reason.hint.isNullOrBlank(), "失败要给用户一句能照做的提示")
+    }
+
+    @Test
+    fun `目标目录被同名文件占住时返失败而不是抛`() = runBlocking<Unit> {
+        // 拿一个真实存在的文件当「目录」传进去，建目录必然失败；这一步之前不会发请求。
+        val blocker = Files.createTempFile("platypus-server-blocker", ".tmp")
+        try {
+            val result = ServerInstaller.install(FsPath(blocker.toAbsolutePath().toString()), versionId = "1.20.1")
+            val failed = result as? Outcome.Failed ?: error("应该是失败，实际是 $result")
+            assertEquals("准备目录", failed.reason.stage)
+            assertTrue(failed.reason.message.contains("建不了目录"), "原因要指出是哪一步失败：${failed.reason.message}")
+            assertTrue(!failed.reason.hint.isNullOrBlank(), "失败要给用户一句能照做的提示")
+        } finally {
+            Files.deleteIfExists(blocker)
+        }
+    }
+
+    private fun tempSubDir(): String =
+        (System.getProperty("java.io.tmpdir") ?: ".").replace('\\', '/').trimEnd('/') +
+            "/platypus-server-test-" + System.nanoTime()
 }

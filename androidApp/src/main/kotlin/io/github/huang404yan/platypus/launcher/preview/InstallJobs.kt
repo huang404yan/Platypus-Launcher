@@ -305,30 +305,62 @@ internal object ServerInstallRunner {
         )
         job = AndroidTasks.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    ServerInstaller.install(
-                        targetDir = targetDir,
-                        versionId = versionId,
-                        loader = loader,
-                        memoryMb = memoryMb,
-                    ) { p: ServerInstallProgress ->
-                        _state.update { it.copy(progress = p, message = p.detail.ifBlank { it.message }) }
+                when (
+                    val done = withContext(Dispatchers.IO) {
+                        ServerInstaller.install(
+                            targetDir = targetDir,
+                            versionId = versionId,
+                            loader = loader,
+                            memoryMb = memoryMb,
+                        ) { p: ServerInstallProgress ->
+                            _state.update { it.copy(progress = p, message = p.detail.ifBlank { it.message }) }
+                        }
                     }
-                }
-                Notices.push(
-                    title = "服务端装好了",
-                    body = result.summary,
-                    goto = "DOWNLOAD|server",
-                )
-                _state.update {
-                    it.copy(
-                        busy = false,
-                        progress = null,
-                        message = result.summary,
-                        failed = false,
-                        doneAt = System.currentTimeMillis(),
-                        result = result,
-                    )
+                ) {
+                    is Outcome.Ok -> {
+                        val result = done.value
+                        Notices.push(
+                            title = "服务端装好了",
+                            body = result.summary,
+                            goto = "DOWNLOAD|server",
+                        )
+                        _state.update {
+                            it.copy(
+                                busy = false,
+                                progress = null,
+                                message = result.summary,
+                                failed = false,
+                                doneAt = System.currentTimeMillis(),
+                                result = result,
+                            )
+                        }
+                    }
+
+                    is Outcome.Failed -> _state.update {
+                        val hint = done.reason.hint?.trim().orEmpty()
+                        it.copy(
+                            busy = false,
+                            progress = null,
+                            message = "装服务端失败：" + if (hint.isEmpty()) {
+                                done.reason.message
+                            } else {
+                                done.reason.message + " " + hint
+                            },
+                            failed = true,
+                            doneAt = System.currentTimeMillis(),
+                        )
+                    }
+
+                    // 实际 install 遇到取消是直接抛，这个分支只为穷尽三态。
+                    Outcome.Cancelled -> _state.update {
+                        it.copy(
+                            busy = false,
+                            progress = null,
+                            message = "已取消。下了一半的文件留在盘上，再点一次会接着下。",
+                            failed = false,
+                            doneAt = System.currentTimeMillis(),
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 _state.update {

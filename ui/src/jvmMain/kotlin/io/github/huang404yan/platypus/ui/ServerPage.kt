@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.install.ServerInstallProgress
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.platform.fs.toFile
@@ -117,23 +118,50 @@ internal object ServerRunner {
         // 服务端安装占 SERVER 这一个槽位，与一键安装、整合包导入共用同一份并发上限。
         val opened = TaskCenter.open(TaskCenter.SERVER, title = "开 " + loader.kind.label + " 服务端 " + versionId) {
             try {
-                val result = ServerInstaller.install(
-                    targetDir = targetDir,
-                    versionId = versionId,
-                    loader = loader,
-                    manifest = manifest,
-                    memoryMb = memoryMb,
-                    javaPath = javaPath,
-                ) { step ->
-                    _state.update { current ->
-                        current.copy(
-                            progress = step,
-                            message = if (step.detail.isNotBlank()) step.detail else current.message,
+                when (
+                    val done = ServerInstaller.install(
+                        targetDir = targetDir,
+                        versionId = versionId,
+                        loader = loader,
+                        manifest = manifest,
+                        memoryMb = memoryMb,
+                        javaPath = javaPath,
+                    ) { step ->
+                        _state.update { current ->
+                            current.copy(
+                                progress = step,
+                                message = if (step.detail.isNotBlank()) step.detail else current.message,
+                            )
+                        }
+                    }
+                ) {
+                    is Outcome.Ok -> {
+                        val result = done.value
+                        _state.update {
+                            it.copy(
+                                phase = ServerPhase.Finished(result),
+                                progress = null,
+                                message = result.summary,
+                            )
+                        }
+                    }
+
+                    is Outcome.Failed -> _state.update {
+                        it.copy(
+                            phase = ServerPhase.Failed(describeFailure(done.reason.message, done.reason.hint)),
+                            progress = null,
                         )
                     }
-                }
-                _state.update {
-                    it.copy(phase = ServerPhase.Finished(result), progress = null, message = result.summary)
+
+                    // 取消不是失败：界面回到空闲，进度条停掉，别画红叉。
+                    // 实际上 [ServerInstaller.install] 遇到取消是直接抛，这个分支只为穷尽三态。
+                    Outcome.Cancelled -> _state.update {
+                        it.copy(
+                            phase = ServerPhase.Idle,
+                            progress = null,
+                            message = "已取消。已经下到一半的 server.jar 还在，再点一次会接着下。",
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 // 取消也要说出来：留在 Running 会一直转进度条，看着像卡死

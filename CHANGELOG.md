@@ -495,8 +495,30 @@ GitHub Release 的说明也从这里取对应小节。
   否则用户点取消会被显示成「搜索失败」、任务槽位也不释放。
   跟着改三处调用点：桌面 `InstallRunners` 的下版本列表与下载、`ModpackSection` 的搜索。
   新增两例单测（`ModpackBrowserTest` 从 9 例变 11 例）：文件名不是 `.mrpack` 与缓存目录被同名文件占住，都返 `Failed` 且不抛、**都不发请求**。
+- **装服务端失败也改成返回值了，卡在哪一步、下一步做什么都跟着回来**（阶段 3 第十一条链路）。
+  `ServerInstaller.install` 原来返 `ServerInstallResult`、十二处失败点各抛一句 `IOException`；现在返 `Outcome<ServerInstallResult>`，
+  卡在哪一步进 `FailureReason.stage`、下一步建议进 `hint`。这十二句里原本有八句是 JDK 的 `IOException`，
+  界面只能整句贴出来，用户看到的是「装 1.20.1 服务端失败：Paper 服务端 sha256 对不上，已删掉重下：https://…」——
+  「上游清单坏了」「你选的构建号不存在」「下载坏了」「安装器退出码非零」这四件事在界面上长得一模一样，而下一步完全不同。
+  现在 stage 用的是服务端页**自己那套给人看的步骤名**（解析版本 / 下载服务端 / 运行安装器 / 准备目录），没有另造一套枚举；
+  十二处失败逐条配了 hint：Mojang 没给服务端 jar →「换一个能直接拿到服务端 jar 的游戏版本」、
+  Paper 构建号不存在 →「构建号留空就会用最新的」、sha256 对不上 →「再点一次会重新下载，一直对不上就换一个构建」、
+  没选 Java →「先选一个 Java，或者点「自动补 Java」」、安装器退出码非零 →「打开那份日志看第一个报错」。
+  **异常边界只在 `install` 一处**：内部用一个私有 `ServerInstallFailure` 携带 `FailureReason`，十二处抛出点改成 `stepFailed(...)`，
+  在 `install` 的 `try` 里折成 `Outcome.Failed`。这样既把老的那些 throw 就地留在了原来那一步（不用把四层私有函数全部改成返值），
+  又保证这条链对外只有一种失败形状。兜底那层 `catch (e: Exception)` 的 stage 跟着进度走（`var stage` 每次 `onProgress` 时更新），
+  所以连没预料到的异常也说得清停在哪一步。取消仍然原样抛，`catch (CancellationException) { throw e }` 排在最前面。
+  跟着改两处调用点：桌面 `ServerPage` 的 `ServerRunner.start` 与安卓 `InstallJobs` 的 `ServerInstallRunner.start`，
+  都改成 `when (Ok / Failed / Cancelled)`；失败文案走 `describeFailure(message, hint)`（安卓侧内联拼，
+  它那个 `describe(reason)` 在 `UpdateSection.kt` 里是文件私有的）。取消分支都回空闲态、不画红字。
+  新增两例单测：版本号为空时返 `Failed` 且 `stage == "准备目录"`、目标目录被同名文件占住时同样返 `Failed` 而非抛异常，**两例都不发请求**。
 ### 校验
 
+- 2026-11-28 装服务端改返回值实跑：
+  `gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :checkLayerBoundaries :checkCancellationSafety :checkProcessBoundaries :checkEngineBoundaries :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest`
+  → `exit:0`、0 条 `e: `、五条机器检查同轮跑完（`[contract] 检查通过：13 个文件`、`[layer]`、`[cancel]`、`[process]`、`[engine]`）。
+  用例：**core 123 套 1518 例 + ui 17 套 131 例 + 安卓 2 套 9 例 = 142 类 1658 例，0 失败 0 错误**（三个结果目录 `grep -rl '<failure|<error'` 均空）。
+  比上一轮多的 2 例是 `ServerInstallerTest` 新增的两条失败用例。共享层动了（`ServerInstaller` 在 core），桌面线与移动线同轮都编译过。
 - 2026-11-28 远程整合包改返回值实跑：
   `gradle.bat --no-daemon :core:test :ui:jvmTest :core:checkContractBoundaries :checkLayerBoundaries :checkCancellationSafety :checkProcessBoundaries :checkEngineBoundaries :app-desktop:compileTestKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest`
   → `exit:0`、0 条 `e: `、五条机器检查同轮跑完（`[contract] 检查通过：13 个文件`、`[layer]`、`[cancel]`、`[process]`、`[engine]`）。
