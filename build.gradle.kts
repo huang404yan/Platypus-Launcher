@@ -173,14 +173,16 @@ val checkLayerBoundaries = tasks.register("checkLayerBoundaries") {
 // 规矩只有一条：suspend 函数里的 catch (e: Exception|Throwable)，要么前面已经有
 // catch (e: CancellationException) { throw e }，要么块里自己把取消重抛出去。
 //
-// 扫的是 core/src/main（底盘）。界面层的同类写法另有几十处，随各自阶段迁入时
-// 把这里的 scanned 加上 ui / androidApp —— 先把地底压稳，比一次全改安全。
+// 扫的是四个模块的主源码：core、ui（KMP，主源码在 src/jvmMain）、app-desktop、androidApp。
+// 一开始只扫 core，2026-11-28 扩到端上 —— 取消被吞这件事不分层，端上吞了取消一样是
+// 「用户点了取消，界面弹一个红色失败」。扩开当场就抓到 ui 里三处真漏（见 docs/67 §八）。
 val checkCancellationSafety = tasks.register("checkCancellationSafety") {
     group = "verification"
     description = "suspend 上下文里的 catch (Exception) 必须先把取消放行"
 
-    val scanned = listOf("core")
-    inputs.files(scanned.map { fileTree(it) { include("src/main/**/*.kt") } })
+    // 测试不扫 —— 测试里造异常是常态。
+    val scanned = listOf("core", "ui", "app-desktop", "androidApp")
+    inputs.files(scanned.map { fileTree(it) { include("src/**/*.kt") } })
 
     doLast {
         val catchHead = Regex("""^\s*}?\s*catch\s*\(\s*(\w+)\s*:\s*([\w.]+)\s*\)""")
@@ -189,7 +191,10 @@ val checkCancellationSafety = tasks.register("checkCancellationSafety") {
         val funHead = Regex("""^\s*(?:(?:private|internal|public|protected|override|open|operator|inline|tailrec|external|suspend|abstract|actual|expect)\s+)*fun\s""")
         val typeHead = Regex("""^\s*(?:(?:private|internal|public|abstract|open|data|sealed|enum|annotation)\s+)*(class|object|interface)\s""")
         val separator = File.separator
-        val mainPath = "${separator}src${separator}main${separator}"
+        val testPath = "${separator}src${separator}test${separator}"
+        val jvmTestPath = "${separator}src${separator}jvmTest${separator}"
+        // 安卓的单测在 src/test，桌面与 core 也是；ui 的 KMP 测试在 src/jvmTest。
+        fun isTest(p: String) = p.contains(testPath) || p.contains(jvmTestPath)
         val problems = mutableListOf<String>()
 
         // 从 catch 行数到它那一对花括号闭合的行号。行内字符串里的花括号极少见，够用了。
@@ -218,7 +223,9 @@ val checkCancellationSafety = tasks.register("checkCancellationSafety") {
             val root = file(module)
             if (!root.isDirectory) continue
             root.walkTopDown()
-                .filter { it.isFile && it.name.endsWith(".kt") && it.path.contains(mainPath) }
+                .filter { it.isFile && it.name.endsWith(".kt") }
+                // 主源码可以是 src/main、src/jvmMain（ui 是 KMP 结构）—— 排除测试目录比枚举主源码目录稳。
+                .filter { !isTest(it.path) }
                 .forEach { source ->
                     val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
                     val lines = source.readLines()
@@ -284,7 +291,7 @@ val checkCancellationSafety = tasks.register("checkCancellationSafety") {
                     "catch (x: CancellationException) { throw x }，或者把取消原样重抛出去。理由见 docs/67 第三节。",
             )
         }
-        logger.lifecycle("[cancel] 检查通过：suspend 里的 catch 都先把取消放行了")
+        logger.lifecycle("[cancel] 检查通过：四个模块（core / ui / app-desktop / androidApp）里 suspend 的 catch 都先把取消放行了")
     }
 }
 

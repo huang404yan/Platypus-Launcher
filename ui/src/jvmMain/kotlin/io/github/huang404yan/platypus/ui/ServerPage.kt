@@ -261,6 +261,8 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
             javaPath = javaPath?.takeIf { picked -> found.any { it.path == picked } }
                 ?: found.filter { it.majorVersion >= 17 }.maxByOrNull { it.majorVersion }?.path
                 ?: found.maxByOrNull { it.majorVersion }?.path
+        } catch (t: CancellationException) {
+            throw t
         } catch (t: Throwable) {
             javaError = t.message ?: (t::class.simpleName ?: "探测 Java 失败")
         } finally {
@@ -324,6 +326,8 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         withContext(Dispatchers.IO) {
             try {
                 manifest = VanillaInstaller.loadManifest()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 manifestError = e.message ?: (e::class.simpleName ?: "拉取版本列表失败")
             }

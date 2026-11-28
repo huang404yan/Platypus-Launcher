@@ -451,6 +451,8 @@ fun DownloadsPage(
         withContext(Dispatchers.IO) {
             try {
                 manifest = VanillaInstaller.loadManifest()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 manifestError = e.message ?: (e::class.simpleName ?: "拉取版本列表失败")
             }
