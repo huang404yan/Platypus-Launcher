@@ -66,7 +66,11 @@ import kotlinx.coroutines.withContext
  * 所以 PCL 那条「游戏关闭后提前 30 秒软提示」这里没有，只能等陶瓦自己报。
  */
 @Composable
-internal fun TerracottaSection(gameRoot: String?, onNotice: (String) -> Unit = {}) {
+internal fun TerracottaSection(
+    gameRoot: String?,
+    backend: LauncherBackend? = null,
+    onNotice: (String) -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
 
     // 目录跟着游戏根目录走：陶瓦是「这份游戏目录的附属物」，换个目录就该重新装一份。
@@ -91,11 +95,7 @@ internal fun TerracottaSection(gameRoot: String?, onNotice: (String) -> Unit = {
     var overrideText by remember(dir) { mutableStateOf("") }
 
     fun copy(text: String, label: String) {
-        val ok = runCatching {
-            java.awt.Toolkit.getDefaultToolkit().systemClipboard
-                .setContents(java.awt.datatransfer.StringSelection(text), null)
-        }.isSuccess
-        notice = if (ok) "已复制「" + label + "」：" + text else "复制失败，请手动选中这段：" + text
+        notice = shellNotice(copyText(backend?.systemShell, text), "已复制「" + label + "」：" + text)
     }
 
     // 每秒轮询一次。只在装了之后才轮询：没装的时候轮询什么都拿不到，白花一个协程。

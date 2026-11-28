@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.ui
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.contract.system.SystemShell
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -94,9 +95,6 @@ import io.github.huang404yan.platypus.core.engine.saves.SavesAutoBackup
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.engine.settings.normalizeOfflineUsername
 import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
-import java.awt.Desktop
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -1183,6 +1181,7 @@ fun LaunchPage(
                 CrashCard(
                     crash = crash,
                     instanceDir = selected?.let { parsePath(it.directory) },
+                    shell = backend?.systemShell,
                     onNotice = { notice = it },
                 )
             }
@@ -1200,7 +1199,7 @@ fun LaunchPage(
                 )
                 Spacer(Modifier.weight(1f))
                 TextButton(
-                    onClick = { notice = copyText(logs.joinToString("\n"), "日志") },
+                    onClick = { notice = copyToClipboard(backend?.systemShell, logs.joinToString("\n"), "日志") },
                     enabled = logs.isNotEmpty(),
                 ) { Text("复制") }
                 TextButton(
@@ -1208,7 +1207,7 @@ fun LaunchPage(
                     enabled = logs.isNotEmpty() && selected != null,
                 ) { Text("导出") }
                 TextButton(
-                    onClick = { notice = openCrashDir(selected?.let { parsePath(it.directory) }) },
+                    onClick = { notice = openCrashDir(backend?.systemShell, selected?.let { parsePath(it.directory) }) },
                     enabled = selected != null,
                 ) { Text("打开崩溃报告目录") }
             }
@@ -1277,13 +1276,10 @@ private const val DEFAULT_JAVA_MAJOR = 17
  */
 private const val CRASH_MTIME_SLACK_MS = 5_000L
 
-/** 复制到剪贴板；失败不抛，返回一行提示。 */
-private fun copyText(text: String, label: String): String {
+/** 复制到剪贴板；失败不抛，返回一行提示。空串就地说明，不去打扰系统剪贴板。 */
+private fun copyToClipboard(shell: SystemShell?, text: String, label: String): String {
     if (text.isBlank()) return label + "是空的，没有可复制的内容。"
-    val ok = runCatching {
-        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
-    }.isSuccess
-    return if (ok) "已复制" + label + "（" + text.length + " 字符）" else "复制失败，请手动选中再复制。"
+    return shellNotice(copyText(shell, text), "已复制" + label + "（" + text.length + " 字符）")
 }
 
 /** 导出日志到实例目录下 logs/platypus-时间.log，返回一行提示。 */
@@ -1301,17 +1297,12 @@ private fun exportLogs(instanceDir: File?, logs: List<String>): String {
 }
 
 /** 打开实例目录下的 crash-reports/；目录不存在时先不创建，直接提示。 */
-private fun openCrashDir(instanceDir: FsPath?): String {
+private fun openCrashDir(shell: SystemShell?, instanceDir: FsPath?): String {
     if (instanceDir == null) return "没有选中实例，无法定位崩溃报告目录。"
-    val dir = File(CrashReports.dirOf(instanceDir).text)
-    if (!dir.exists()) return "这个实例还没有 crash-reports 目录（没崩过，或报告被清掉了）。"
-    val ok = runCatching {
-        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-            Desktop.getDesktop().open(dir)
-            true
-        } else false
-    }.getOrDefault(false)
-    return if (ok) "已打开 " + dir.absolutePath else "打不开资源管理器，路径是：" + dir.absolutePath
+    // 不先探目录在不在：探存在性要平台层，界面没有那个能力；而 openFolder 失败时
+    // 本来就会带一句原因回来，比在这里猜更准（没崩过就是这个原因）。
+    val dir = CrashReports.dirOf(instanceDir)
+    return shellNotice(openFolder(shell, dir), "已打开 " + dir.text)
 }
 
 /**
@@ -1388,7 +1379,12 @@ private class LogBuffer {
  * 整份报告留给「打开目录」去看 —— 界面上摊开 256 KB 栈对用户没有意义。
  */
 @Composable
-private fun CrashCard(crash: CrashReport, instanceDir: FsPath?, onNotice: (String) -> Unit) {
+private fun CrashCard(
+    crash: CrashReport,
+    instanceDir: FsPath?,
+    shell: SystemShell?,
+    onNotice: (String) -> Unit,
+) {
     var expanded by remember(crash.file.text) { mutableStateOf(false) }
     // 报告全文只读一次：展开时读盘，之后重组、滚动都用这份缓存。
     // 原来写在 items(...) 的参数里，每重组一次就重新读一遍 256 KB。
@@ -1448,12 +1444,12 @@ private fun CrashCard(crash: CrashReport, instanceDir: FsPath?, onNotice: (Strin
                 TextButton(onClick = { expanded = !expanded }) {
                     Text(if (expanded) "收起全文" else "查看全文")
                 }
-                TextButton(onClick = { onNotice(copyText(CrashReports.readText(crash.file), "崩溃报告全文")) }) {
+                TextButton(onClick = { onNotice(copyToClipboard(shell, CrashReports.readText(crash.file), "崩溃报告全文")) }) {
                     Text("复制全文")
                 }
                 TextButton(
                     enabled = instanceDir != null,
-                    onClick = { onNotice(openCrashDir(instanceDir)) },
+                    onClick = { onNotice(openCrashDir(shell, instanceDir)) },
                 ) { Text("打开目录") }
             }
             if (expanded) {

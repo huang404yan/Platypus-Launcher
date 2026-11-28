@@ -27,7 +27,6 @@ import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.update.ReleaseInfo
 import io.github.huang404yan.platypus.core.engine.update.UpdateChecker
-import java.awt.Desktop
 import kotlinx.coroutines.launch
 
 /**
@@ -41,7 +40,7 @@ import kotlinx.coroutines.launch
  * 多数是想看版本号，网络不通不该妨碍他。
  */
 @Composable
-internal fun UpdateSection() {
+internal fun UpdateSection(onOpenUrl: (String) -> Unit = {}) {
     var state by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
     val scope = rememberCoroutineScope()
 
@@ -134,17 +133,17 @@ internal fun UpdateSection() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val msi = release.assetWith("msi")
                         if (msi != null) {
-                            Button(onClick = { openBrowser(msi.downloadUrl) }) {
+                            Button(onClick = { onOpenUrl(msi.downloadUrl) }) {
                                 Text("下载 .msi（" + sizeText(msi.size) + "）")
                             }
                         }
                         val zip = release.assetWith("zip")
                         if (zip != null) {
-                            OutlinedButton(onClick = { openBrowser(zip.downloadUrl) }) {
+                            OutlinedButton(onClick = { onOpenUrl(zip.downloadUrl) }) {
                                 Text("下载 .zip")
                             }
                         }
-                        OutlinedButton(onClick = { openBrowser(release.htmlUrl.ifBlank { Brand.HOMEPAGE }) }) {
+                        OutlinedButton(onClick = { onOpenUrl(release.htmlUrl.ifBlank { Brand.HOMEPAGE }) }) {
                             Text("打开发布页")
                         }
                     }
@@ -193,13 +192,3 @@ private fun sizeText(bytes: Long): String = when {
     else -> bytes.toString() + " B"
 }
 
-/** 用系统默认浏览器打开。打不开就什么都不做 —— 用户手里还有「仓库」那一行的地址可以复制。 */
-private fun openBrowser(url: String) {
-    if (url.isBlank()) return
-    runCatching {
-        if (!Desktop.isDesktopSupported()) return@runCatching
-        val desktop = Desktop.getDesktop()
-        if (!desktop.isSupported(Desktop.Action.BROWSE)) return@runCatching
-        desktop.browse(java.net.URI(url))
-    }
-}

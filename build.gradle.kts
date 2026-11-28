@@ -693,6 +693,9 @@ val checkPlatformAccess = tasks.register("checkPlatformAccess") {
             "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/runtime/DesktopGameRuntime.kt",
             "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/runtime/DesktopJavaRuntimeService.kt",
             "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/runtime/MojangJavaRuntimeInstaller.kt",
+            // SystemShell 的桌面实现。它就是「拿系统 API 干活」的那一层，跟上面几处一样是装配件，
+            // 只是走的是 AWT 而不是文件系统：它 import 平台层是为了把 FsPath 变成 File 交给 java.awt.Desktop。
+            "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/system/DesktopSystemShell.kt",
             // 安卓这条线自己的组装根还没立起来（docs/68 的 M0 暂停中）。这六个页面直接读写盘，
             // 是「安卓线缺一层自己的服务」这一格欠的账，归 docs/68 收，不在 docs/71 的范围。
             // 等安卓线开工、组装根长出来后逐条删。
@@ -881,6 +884,76 @@ val checkNoticeCredits = tasks.register("checkNoticeCredits") {
     }
 }
 
+// ---- 端上不许自己调系统外壳（2026-11-28） ----
+//
+// 「打开文件夹 / 打开文件 / 打开浏览器 / 复制文字」这四件事，动手前在界面上手写了十二份：
+// 八处 java.awt.Desktop（各自判一遍 isDesktopSupported、各有各的失败话术，其中两份逐字相同）、
+// 四份剪贴板。共同后果不是啰嗦，是**失败时的说法有十二种**，用户看到哪一句取决于他点的是哪个按钮；
+// 而且安卓端一行都复用不了 —— 那边的对应物是 Intent，不是 AWT。
+//
+// 现在唯一实现是 app-desktop 的 DesktopSystemShell，界面只认 core/contract 的 SystemShell。
+// 这条规则守住「不许再长回去」：端上出现 java.awt.Desktop / Toolkit.getDefaultToolkit 就是绕过接口。
+//
+// 为什么不去抓 systemClipboard 这个变量名：AccountTab 里的 systemClipboard 是 Compose 的
+// LocalClipboardManager（那是本地状态，不是系统剪贴板），抓词面会误报。只认 Toolkit 那一族。
+val checkSystemShellAccess = tasks.register("checkSystemShellAccess") {
+    group = "verification"
+    description = "端上不许自己调桌面壳与 AWT 剪贴板，打开与复制统一走 contract 的 SystemShell"
+
+    val scanned = listOf("ui", "app-desktop", "androidApp")
+    inputs.files(scanned.map { fileTree(it) { include("src/**/*.kt") } })
+
+    doLast {
+        // 这条实现本身就是「拿系统 API 干活」的那一层，它当然要用 AWT。
+        val allowedFiles = listOf(
+            "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/system/DesktopSystemShell.kt",
+        )
+        // 只认这几件事：桌面壳（Desktop）与 AWT 剪贴板（java.awt.datatransfer）。
+        // java.awt.Desktop 与 Desktop.getDesktop 要分开列：后者常以 import 之后的简名出现，
+        // 只抓全限定名会漏掉。
+        //
+        // 为什么**不**抓 Toolkit 整个族：app-desktop 的 Tray 与 ToastCard 拿
+        // Toolkit.getDefaultToolkit().getScreenInsets() 读任务栏占位来算气泡位置 ——
+        // 那是窗口几何，不是「打开东西 / 复制文字」，收进 SystemShell 既没意义也塞不进去。
+        // 规则按「要统一的那件事」写，不按关键字面写（checkProcessBoundaries 第一版就栽在这）。
+        val patterns = listOf(
+            Regex("java\\.awt\\.Desktop"),
+            Regex("(?<![A-Za-z0-9_.])Desktop\\.getDesktop\\("),
+            Regex("java\\.awt\\.datatransfer\\."),
+            Regex("Toolkit\\.getDefaultToolkit\\(\\)\\.systemClipboard"),
+        )
+        val problems = mutableListOf<String>()
+        for (module in scanned) {
+            val root = file(module)
+            if (!root.isDirectory) continue
+            root.walkTopDown()
+                .filter {
+                    it.isFile && it.name.endsWith(".kt") &&
+                        !it.invariantSeparatorsPath.contains("/src/test/") &&
+                        !it.invariantSeparatorsPath.contains("/src/jvmTest/")
+                }
+                .forEach { source ->
+                    val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                    if (allowedFiles.contains(rel)) return@forEach
+                    source.readLines().forEachIndexed { index, line ->
+                        val trimmed = line.trim()
+                        if (trimmed.startsWith("//") || trimmed.startsWith("*")) return@forEachIndexed
+                        val hit = patterns.firstOrNull { it.containsMatchIn(trimmed) }
+                        if (hit != null) problems += rel + ":" + (index + 1) + "  " + trimmed
+                    }
+                }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "端上有 " + problems.size + " 处自己调系统外壳：\n" + problems.joinToString("\n") +
+                    "\n\n界面只该说「打开这个 / 复制这段」，判断与话术都在 core/contract/system/SystemShell.kt 的实现里。" +
+                    "桌面实现是 app-desktop 的 DesktopSystemShell；安卓将来另写一份走 Intent，界面一行不用改。",
+            )
+        }
+        logger.lifecycle("[shell] 检查通过：端上没人自己调桌面壳与 AWT 剪贴板，系统外壳只有 DesktopSystemShell 一处")
+    }
+}
+
 // 只有在手动跑它时才失败：端上还有 21 处没搬完（docs/71 §六的 E1–E5）。
 // 这条临时差别写在这里而不是注释里 —— 注释会被下一个人当成「已经生效了」。
 checkPlatformAccess.configure {
@@ -901,6 +974,7 @@ subprojects {
             checkGlobalState,
             checkCoreLayout,
             checkPlatformAccess,
+            checkSystemShellAccess,
             checkDonateLinks,
             checkNoticeCredits,
         )

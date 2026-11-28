@@ -202,9 +202,9 @@ internal fun SavesPanel(
                 fontFamily = FontFamily.Monospace,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { openInExplorer(Saves.savesDir(gameDirPath).toFile()) }) { Text("打开存档目录") }
+                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, Saves.savesDir(gameDirPath)), "已打开存档目录。") }) { Text("打开存档目录") }
                 OutlinedButton(onClick = { importBackup() }, enabled = busyText.isBlank()) { Text("导入存档包…") }
-                OutlinedButton(onClick = { openInExplorer(Saves.backupDir(gameRootPath).toFile()) }) { Text("打开备份目录") }
+                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, Saves.backupDir(gameRootPath)), "已打开备份目录。") }) { Text("打开备份目录") }
             }
         }
 

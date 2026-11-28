@@ -19,6 +19,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -28,7 +32,7 @@ import io.github.huang404yan.platypus.core.Credit
 import io.github.huang404yan.platypus.core.CreditKind
 import io.github.huang404yan.platypus.core.Credits
 import io.github.huang404yan.platypus.core.Endpoints
-import java.awt.Desktop
+import io.github.huang404yan.platypus.core.contract.system.SystemShell
 
 /**
  * 关于页。免责声明必须在这里完整出现一次，
@@ -38,7 +42,10 @@ import java.awt.Desktop
  * 改一处就够，不会出现「关于页说没抄、NOTICE 里却写着抄了」这种自相矛盾。
  */
 @Composable
-fun AboutPage() {
+fun AboutPage(backend: LauncherBackend? = null) {
+    val shell = backend?.systemShell
+    var notice by remember { mutableStateOf("") }
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -84,23 +91,23 @@ fun AboutPage() {
         InfoRow("协议", "Apache-2.0")
         // 仓库地址以前只是一段能选中的文字。用户 2026-11-25 要求「关于页贴出项目地址」，
         // 贴在页面上还不够 —— 得能点开，否则还要人手抄一遍。
-        InfoRowLink("仓库", Brand.HOMEPAGE)
+        InfoRowLink("仓库", Brand.HOMEPAGE) { notice = openUrlNotice(shell, it) }
 
         Spacer(Modifier.height(4.dp))
-        DownloadGuide()
+        DownloadGuide { notice = openUrlNotice(shell, it) }
 
         Spacer(Modifier.height(4.dp))
-        UpdateSection()
-
-        Spacer(Modifier.height(4.dp))
-        HorizontalDivider()
-
-        CreditsSection()
+        UpdateSection { notice = openUrlNotice(shell, it) }
 
         Spacer(Modifier.height(4.dp))
         HorizontalDivider()
 
-        DonateSection()
+        CreditsSection { notice = openUrlNotice(shell, it) }
+
+        Spacer(Modifier.height(4.dp))
+        HorizontalDivider()
+
+        DonateSection { notice = openUrlNotice(shell, it) }
 
         Spacer(Modifier.height(4.dp))
         HorizontalDivider()
@@ -120,6 +127,14 @@ fun AboutPage() {
                 )
             }
         }
+
+        NoticeFade(notice) { shown ->
+            Text(
+                shown,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -134,7 +149,7 @@ fun AboutPage() {
  * 安卓的孵化版（开源版）不发产物、只公开源码，所以这里只提一句怎么拿源码，不指向发布页。
  */
 @Composable
-private fun DownloadGuide() {
+private fun DownloadGuide(onOpenUrl: (String) -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -158,22 +173,22 @@ private fun DownloadGuide() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = { openBrowser(Brand.RELEASES) }) {
+            OutlinedButton(onClick = { onOpenUrl(Brand.RELEASES) }) {
                 Text("打开发布页")
             }
         }
     }
 }
 
-/** 用系统默认浏览器打开。打不开就什么都不做 —— 上面「仓库」那一行的地址仍可复制。 */
-private fun openBrowser(url: String) {
-    if (url.isBlank()) return
-    runCatching {
-        if (!Desktop.isDesktopSupported()) return@runCatching
-        val desktop = Desktop.getDesktop()
-        if (!desktop.isSupported(Desktop.Action.BROWSE)) return@runCatching
-        desktop.browse(java.net.URI(url))
-    }
+/**
+ * 用系统默认浏览器打开一个网址，返回一句可以直接显示的提示。
+ *
+ * 打不开时不再「什么都不做」：地址仍印在按钮上，但用户点了没反应会以为按钮坏了。
+ * 现在至少说一句为什么，并把地址再贴一遍。
+ */
+private fun openUrlNotice(shell: SystemShell?, url: String): String {
+    if (url.isBlank()) return "这里没有填地址。"
+    return shellNotice(openUrl(shell, url), "已用默认浏览器打开：" + url)
 }
 
 /**
@@ -181,7 +196,7 @@ private fun openBrowser(url: String) {
  * 每组都带一句「这一类是什么」，否则用户看到 GPL-3.0 会以为自己装了个 GPL 启动器。
  */
 @Composable
-private fun CreditsSection() {
+private fun CreditsSection(onOpenUrl: (String) -> Unit) {
     Text("开源致谢", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     Text(
         Credits.INTRO_ZH,
@@ -206,7 +221,7 @@ private fun CreditsSection() {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (item in group) {
-                    CreditCard(item)
+                    CreditCard(item, onOpenUrl)
                 }
             }
         }
@@ -214,7 +229,7 @@ private fun CreditsSection() {
 }
 
 @Composable
-private fun CreditCard(item: Credit) {
+private fun CreditCard(item: Credit, onOpenUrl: (String) -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -243,7 +258,7 @@ private fun CreditCard(item: Credit) {
             if (item.url.isNotBlank()) {
                 // 地址本身也印出来：链接会失效，看得见才抄得下来。
                 TextButton(
-                    onClick = { openBrowser(item.url) },
+                    onClick = { onOpenUrl(item.url) },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                 ) {
                     Text(
@@ -268,7 +283,7 @@ private fun CreditCard(item: Credit) {
  * 把所有人的链接并排放在一起、标清名字，比藏在一个二级弹窗里诚实。
  */
 @Composable
-private fun DonateSection() {
+private fun DonateSection(onOpenUrl: (String) -> Unit) {
     Text("打赏", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     Text(
         "以下入口都是各位原作者自己公开的。这个启动器的设计参考了他们的作品，觉得好用请直接支持他们。",
@@ -290,7 +305,7 @@ private fun DonateSection() {
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { openBrowser(item.donateUrl) }) {
+                    TextButton(onClick = { onOpenUrl(item.donateUrl) }) {
                         Text("去支持")
                     }
                 }
@@ -312,7 +327,7 @@ private fun DonateSection() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                TextButton(onClick = { openBrowser(Brand.SELF_DONATE_URL) }) {
+                TextButton(onClick = { onOpenUrl(Brand.SELF_DONATE_URL) }) {
                     Text("支持鸭嘴兽")
                 }
             }
@@ -322,14 +337,14 @@ private fun DonateSection() {
 
 /** 一行「标签 + 可点链接」。地址本身也显示出来，因为链接会失效，看得见才抄得下来。 */
 @Composable
-private fun InfoRowLink(label: String, url: String) {
+private fun InfoRowLink(label: String, url: String, onOpenUrl: (String) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = { openBrowser(url) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+        TextButton(onClick = { onOpenUrl(url) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
             Text(url, style = MaterialTheme.typography.bodyMedium)
         }
     }

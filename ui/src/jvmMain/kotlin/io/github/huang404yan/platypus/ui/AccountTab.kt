@@ -47,8 +47,6 @@ import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAccountAuth
 import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAuth
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.auth.YggdrasilClient
-import java.awt.Desktop
-import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -371,7 +369,7 @@ internal fun AccountTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { openingPortal = openUrl(PORTAL_URL) }) {
+                OutlinedButton(onClick = { openingPortal = shellNotice(openUrl(backend?.systemShell, PORTAL_URL), "已用默认浏览器打开。") }) {
                     Text("打开 Azure 门户")
                 }
             }
@@ -734,15 +732,6 @@ private const val PORTAL_URL = "https://portal.azure.com/#view/Microsoft_AAD_Reg
  * 桌面端可能没有关联浏览器（极简系统、Server 版），也可能被安全软件拦；
  * 失败时把网址原样贴出来让用户自己复制，比一句「打开失败」有用。
  */
-private fun openUrl(url: String): String = runCatching {
-    if (!Desktop.isDesktopSupported()) return@runCatching "这台机器没法自动打开浏览器，手动复制：" + url
-    val desktop = Desktop.getDesktop()
-    if (!desktop.isSupported(Desktop.Action.BROWSE)) {
-        return@runCatching "这台机器没法自动打开浏览器，手动复制：" + url
-    }
-    desktop.browse(URI(url))
-    "已用默认浏览器打开。"
-}.getOrElse { "打不开浏览器（" + (it.message ?: it.javaClass.simpleName) + "），手动复制：" + url }
 
 /** 把失败原因拼成一句话：先说卡在哪一步，再给一句该怎么办。 */
 private fun describe(reason: FailureReason): String {

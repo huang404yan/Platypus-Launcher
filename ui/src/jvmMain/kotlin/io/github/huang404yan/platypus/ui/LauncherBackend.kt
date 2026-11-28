@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.ui
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
+import io.github.huang404yan.platypus.core.contract.system.SystemShell
 import io.github.huang404yan.platypus.core.engine.auth.AccountAuth
 import io.github.huang404yan.platypus.core.engine.auth.AccountRepository
 import io.github.huang404yan.platypus.core.engine.auth.YggdrasilAccountAuth
@@ -109,4 +110,16 @@ interface LauncherBackend {
      * 就把按钮置灰并说明原因，而不是偷偷退回自己造一个。
      */
     val processes: ProcessHost? get() = null
+
+    /**
+     * 交给操作系统去做的那三件小事：打开文件夹、打开网址、复制到剪贴板。
+     *
+     * 界面不自己调 `java.awt.Desktop` / 系统剪贴板：那些 API 要先判支不支持、抛的东西五花八门、
+     * 失败文案在不同页面上还会各写一套。收在这里之后，安卓端将来走 Intent 实现一份，
+     * 界面代码一行都不用改（安卓不依赖 ui，所以它自己注入自己的实现）。
+     *
+     * 给默认 null：只关心实例与运行时的假后端不用为了实现它跟着改；界面拿不到时
+     * 就把相关按钮置灰并说明原因，而不是偷偷退回自己造一个。
+     */
+    val systemShell: SystemShell? get() = null
 }

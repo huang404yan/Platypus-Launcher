@@ -59,17 +59,3 @@ internal fun chooseOpenFile(
     if (startDir != null && startDir.isDirectory) chooser.currentDirectory = startDir
     return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
 }
-
-/** 在系统文件管理器里定位到某个文件（或打开某个目录）；失败不抛。 */
-internal fun openInExplorer(path: File?): Boolean = runCatching {
-    val target = path ?: return false
-    if (!target.exists()) return false
-    if (java.awt.Desktop.isDesktopSupported() &&
-        java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.OPEN)
-    ) {
-        java.awt.Desktop.getDesktop().open(if (target.isDirectory) target else target.parentFile ?: target)
-        true
-    } else {
-        false
-    }
-}.getOrDefault(false)

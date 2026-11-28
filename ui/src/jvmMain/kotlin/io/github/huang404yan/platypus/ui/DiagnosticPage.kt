@@ -38,8 +38,6 @@ import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -152,11 +150,10 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
     val lines = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath)
 
     fun copyAll() {
-        notice = runCatching {
-            Toolkit.getDefaultToolkit().systemClipboard
-                .setContents(StringSelection(lines.joinToString("\n")), null)
-            "已复制：粘到哪儿都行，聊天窗口、issue 都认这段文字。"
-        }.getOrElse { "复制失败：" + (it.message ?: it.javaClass.simpleName) }
+        notice = shellNotice(
+            copyText(backend?.systemShell, lines.joinToString("\n")),
+            "已复制：粘到哪儿都行，聊天窗口、issue 都认这段文字。",
+        )
     }
 
     Column(

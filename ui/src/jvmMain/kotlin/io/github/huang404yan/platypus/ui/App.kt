@@ -454,7 +454,7 @@ fun App(
                             onThemeChange = { theme = it },
                         ) }
                         Page.MORE -> SubContent(sub) { shownSub -> when (shownSub) {
-                            MORE_TAB_ABOUT -> AboutPage()
+                            MORE_TAB_ABOUT -> AboutPage(backend = backend)
                             MORE_TAB_DIAG -> DiagnosticPage(backend = backend, initialGameRoot = initialGameRoot)
                             MORE_TAB_TOOLBOX -> ToolboxPage(backend = backend, initialGameRoot = initialGameRoot)
                             else -> HelpPage { target ->

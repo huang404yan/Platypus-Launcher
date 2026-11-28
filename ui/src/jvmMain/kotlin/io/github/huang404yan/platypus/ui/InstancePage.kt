@@ -800,9 +800,12 @@ fun InstancePage(
                                 onDelete = { prepareDelete(instance) },
                                 onDetails = { onOpenSetup(instance) },
                                 onOpenDir = {
-                                    if (!openInExplorer(File(instance.directory))) {
-                                        editNotice = "这台机器没法打开文件管理器。" +
-                                            "版本目录在 " + instance.directory
+                                    val done = openFolder(backend?.systemShell, parsePath(instance.directory))
+                                    if (done !is Outcome.Ok) {
+                                        // 失败原因由实现给（目录不在了 / 这台机器没文件管理器），
+                                        // 这里只补一句路径，让用户还能自己找过去。
+                                        editNotice = shellFailure(done).orEmpty() +
+                                            " 版本目录在 " + instance.directory
                                     }
                                 },
                                 enabled = !busy && !deleting,

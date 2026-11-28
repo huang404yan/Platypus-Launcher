@@ -57,10 +57,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.Desktop
 import java.io.File
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.contract.system.SystemShell
 
 /**
  * 服务端下载的三个阶段。
@@ -560,7 +560,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
             }
         }
 
-        (state.phase as? ServerPhase.Finished)?.let { ServerReadyCard(it.result) }
+        (state.phase as? ServerPhase.Finished)?.let { ServerReadyCard(it.result, backend?.systemShell) }
 
         if (registryError.isNotBlank()) ServerHint(registryError, error = true)
         if (registryNotice.isNotBlank()) ServerHint(registryNotice)
@@ -568,7 +568,12 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         if (entries.isNotEmpty()) {
             ServerRegistryCard(
                 entries = entries,
-                onOpen = { entry -> registryNotice = openDirectory(File(entry.directory)) },
+                onOpen = { entry ->
+                    registryNotice = shellNotice(
+                        openFolder(backend?.systemShell, parsePath(entry.directory)),
+                        "已打开 " + entry.directory,
+                    )
+                },
                 onStart = { entry ->
                     // 直接执行目录里现成的开服脚本。Forge 的 run.bat 带着安装器生成的
                     // 一长串参数，自己拼 java 命令只会拼错。
@@ -802,7 +807,7 @@ private fun ServerVersionRow(
  * 双击 start.bat 才是 Mojang 生态里所有人的习惯，也是用户能自己排查的方式。
  */
 @Composable
-private fun ServerReadyCard(result: ServerInstallResult) {
+private fun ServerReadyCard(result: ServerInstallResult, shell: SystemShell?) {
     var notice by remember { mutableStateOf("") }
     Card(
         Modifier.fillMaxWidth(),
@@ -840,13 +845,19 @@ private fun ServerReadyCard(result: ServerInstallResult) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { notice = openDirectory(File(result.dir.text)) }) { Text("打开目录") }
                 OutlinedButton(
                     onClick = {
-                        notice = runCatching {
-                            Desktop.getDesktop().open(File(result.startScript.text))
-                            "已打开 " + result.startScript.name
-                        }.getOrElse { "打不开，路径是：" + result.startScript.text }
+                        notice = shellNotice(openFolder(shell, result.dir), "已打开 " + result.dir.text)
+                    },
+                ) { Text("打开目录") }
+                OutlinedButton(
+                    onClick = {
+                        // 开服脚本是交给系统关联程序执行的，走 openFile 而不是 openDirectory ——
+                        // 两者在系统上是同一个 API，交给谁执行才是用户真正会看到的区别。
+                        notice = shellNotice(
+                            openFile(shell, result.startScript),
+                            "已打开 " + result.startScript.name,
+                        )
                     },
                 ) { Text("看开服脚本") }
             }
@@ -942,12 +953,4 @@ private fun defaultServerDir(initialGameRoot: String?): String {
     return File(parent, "mc-server").absolutePath
 }
 
-/** 打开一个目录；不行就把路径回给用户。 */
-private fun openDirectory(dir: File): String = runCatching {
-    if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-        Desktop.getDesktop().open(dir)
-        "已打开 " + dir.absolutePath
-    } else {
-        "打不开资源管理器，路径是：" + dir.absolutePath
-    }
-}.getOrElse { "打不开资源管理器，路径是：" + dir.absolutePath }
+

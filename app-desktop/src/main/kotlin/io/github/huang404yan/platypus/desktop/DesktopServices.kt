@@ -16,6 +16,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
+import io.github.huang404yan.platypus.core.contract.system.SystemShell
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -23,6 +24,7 @@ import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepositor
 import io.github.huang404yan.platypus.core.engine.settings.SettingsRepository
 import io.github.huang404yan.platypus.desktop.runtime.DesktopGameRuntime
 import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
+import io.github.huang404yan.platypus.desktop.system.DesktopSystemShell
 import io.github.huang404yan.platypus.ui.LauncherBackend
 
 /**
@@ -69,6 +71,13 @@ class DesktopServices private constructor(
      * 共用一份不牵动任何行为。
      */
     override val processes: ProcessHost,
+    /**
+     * 交给操作系统去做的那三件小事：打开文件夹、打开网址、复制到剪贴板。
+     *
+     * 唯一的实现是 [DesktopSystemShell]。界面只认这个接口 —— 那三件事以前在界面上
+     * 被手写了十二份，每份都自己判一遍「这台机器支不支持」、自己拼一句失败文案。
+     */
+    override val systemShell: SystemShell,
     /**
      * 启动器自己的目录（安装版 = 安装目录，便携版 = 解压出来的文件夹）。
      *
@@ -172,6 +181,8 @@ class DesktopServices private constructor(
                 // 与四个仓库用的是同一份，界面拿它显示「数据在哪儿」就不会和实际落盘位置分叉。
                 configFiles = configFiles,
                 processes = processes,
+                // 与 processes 同理：无状态，一份就够。
+                systemShell = DesktopSystemShell(),
                 // 与上面 [DesktopJavaRuntimeService] 拿到的是同一份，可空性也一致：装配层
                 // 已经 `takeIf { isDirectory }` 过一次，这里不必再兜。
                 launcherDir = launcherDir,

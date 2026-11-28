@@ -379,7 +379,13 @@ internal fun ExportPanel(
                         )
                     }
                     Row {
-                        TextButton(onClick = { openInExplorer(File((done.archive.parent ?: done.archive).text)) }) { Text("打开所在文件夹") }
+                        TextButton(
+                            onClick = {
+                                // 打不开就把原因写进 failure 那一行 —— 那是这块面板本来就有的提示位。
+                                shellFailure(openFolder(backend?.systemShell, done.archive.parent ?: done.archive))
+                                    ?.let { failure = it }
+                            },
+                        ) { Text("打开所在文件夹") }
                     }
                 }
             }

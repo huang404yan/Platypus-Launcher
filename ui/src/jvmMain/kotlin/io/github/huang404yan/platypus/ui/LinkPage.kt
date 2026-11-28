@@ -91,11 +91,7 @@ fun LinkPage(
     val scope = rememberCoroutineScope()
 
     fun copy(text: String, label: String) {
-        val ok = runCatching {
-            java.awt.Toolkit.getDefaultToolkit().systemClipboard
-                .setContents(java.awt.datatransfer.StringSelection(text), null)
-        }.isSuccess
-        notice = if (ok) "已复制「" + label + "」：" + text else "复制失败，请手动选中这段：" + text
+        notice = shellNotice(copyText(backend?.systemShell, text), "已复制「" + label + "」：" + text)
     }
 
     Column(
@@ -121,7 +117,7 @@ fun LinkPage(
         if (tab == LINK_TAB_LOCAL) {
             // 陶瓦置顶：跨网络这件事只有它不需要用户自己折腾路由器。
             // 排在第一位是因为点进这一页的人，九成就是为它来的。
-            TerracottaSection(gameRoot = initialGameRoot) { text -> notice = text }
+            TerracottaSection(gameRoot = initialGameRoot, backend = backend) { text -> notice = text }
 
             LinkCard(title = "跨网直连（公网 IP + 端口映射）", badge = "不用装东西") {
                 Text(
@@ -367,7 +363,7 @@ private fun ServerColumn(
                     onStart = { ServerRuntime.start(entry.directory, backend?.processes) },
                     onStop = { ServerRuntime.stop() },
                     onConfig = { configDir = entry.directory },
-                    onOpenDir = { openInExplorer(File(entry.directory)) },
+                    onOpenDir = { onNotice(shellNotice(openFolder(backend?.systemShell, parsePath(entry.directory)), "已打开 " + entry.directory)) },
                     onForget = {
                         val repo = backend?.servers
                         if (repo == null) {

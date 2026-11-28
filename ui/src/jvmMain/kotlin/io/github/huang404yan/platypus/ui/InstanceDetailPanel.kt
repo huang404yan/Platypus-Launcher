@@ -69,8 +69,6 @@ import io.github.huang404yan.platypus.core.engine.runtime.findExactMajor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.Desktop
-import java.io.File
 
 /**
  * 实例详情：一个实例到底是什么、装在哪、用什么 Java、多少内存。
@@ -709,8 +707,8 @@ internal fun InstanceDetailPanel(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = { openFolder(d.gameDir.child("resourcepacks")) }) { Text("打开资源包目录") }
-                                OutlinedButton(onClick = { openFolder(d.gameDir.child("shaderpacks")) }) { Text("打开光影目录") }
+                                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.gameDir.child("resourcepacks")), "已打开资源包目录。") }) { Text("打开资源包目录") }
+                                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.gameDir.child("shaderpacks")), "已打开光影目录。") }) { Text("打开光影目录") }
                                 OutlinedButton(onClick = { onOpenDownload(DOWNLOAD_TAB_SHADERS) }) { Text("去下载光影") }
                             }
                             PackContentSection(
@@ -789,8 +787,8 @@ internal fun InstanceDetailPanel(
                                 d.gameDir.text + if (d.isolated) "" else "（与同目录其他版本共用）",
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = { openFolder(d.versionDir) }) { Text("打开实例目录") }
-                                OutlinedButton(onClick = { openFolder(d.gameDir) }) { Text("打开存档目录") }
+                                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.versionDir), "已打开实例目录。") }) { Text("打开实例目录") }
+                                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.gameDir), "已打开存档目录。") }) { Text("打开存档目录") }
                             }
                         }
                         // 删实例放在「高级」最下面：它和「版本隔离」一样是对整个版本目录动手，
@@ -830,8 +828,8 @@ internal fun InstanceDetailPanel(
                             )
                             DetailLine("共享目录", "libraries/ 与 assets/ 由所有实例共用（放不下第二份）。")
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = { openFolder(d.versionDir) }) { Text("打开实例目录") }
-                                OutlinedButton(onClick = { openFolder(d.gameDir) }) { Text("打开存档目录") }
+                                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.versionDir), "已打开实例目录。") }) { Text("打开实例目录") }
+                                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.gameDir), "已打开存档目录。") }) { Text("打开存档目录") }
                                 OutlinedButton(onClick = { browsingSaves = true }) { Text("存档与备份") }
                                 // 简洁模式左列没有「导出整合包」这一节，这个按钮就是那条路 ——
                                 // 两档都得留着，否则导出在简洁模式里等于消失。
@@ -1285,15 +1283,4 @@ private fun DirLine(usage: DirUsage) {
     }
 }
 
-/** 打开目录：失败不抛，返回 false 让调用方自己决定要不要提示。 */
-private fun openFolder(dir: FsPath): Boolean = runCatching {
-    // 下面本来就要一个 File（Desktop.open 吃 File），判断在不在用它自己的 isDirectory 就够。
-    val folder = File(dir.text)
-    if (!folder.isDirectory) return false
-    if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-        Desktop.getDesktop().open(folder)
-        true
-    } else {
-        false
-    }
-}.getOrDefault(false)
+
