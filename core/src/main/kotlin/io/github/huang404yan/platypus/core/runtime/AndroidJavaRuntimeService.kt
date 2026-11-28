@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.runtime
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -46,7 +48,7 @@ class AndroidJavaRuntimeService(
         installedRuntimes()
     }
 
-    override suspend fun ensure(major: Int, onProgress: (Float) -> Unit): JavaRuntime =
+    override suspend fun ensure(major: Int, onProgress: (Float) -> Unit): Outcome<JavaRuntime> =
         ensureRuntime(major, null, onProgress)
 
     /**
@@ -60,8 +62,8 @@ class AndroidJavaRuntimeService(
         major: Int,
         component: String?,
         onProgress: (Float) -> Unit,
-    ): JavaRuntime {
-        detect().findExactMajor(major)?.let { return it }
+    ): Outcome<JavaRuntime> {
+        detect().findExactMajor(major)?.let { return Outcome.Ok(it) }
         return download(major, component, onProgress)
     }
 
@@ -98,19 +100,27 @@ class AndroidJavaRuntimeService(
         major: Int,
         component: String?,
         onProgress: (Float) -> Unit,
-    ): JavaRuntime {
-        val device = abi ?: throw JavaRuntimeUnavailableException(
-            "这台设备的 CPU 架构没有对应的 Java 运行时（" +
-                AndroidJavaCatalog.ABIS.joinToString("、") + " 才有）。",
+    ): Outcome<JavaRuntime> {
+        val device = abi ?: return Outcome.Failed(
+            FailureReason(
+                stage = STAGE_DOWNLOAD,
+                message = "这台设备的 CPU 架构没有对应的 Java 运行时（" +
+                    AndroidJavaCatalog.ABIS.joinToString("、") + " 才有）。",
+                hint = "这台机器装不了托管 Java；如果别处有能用的 JRE，用「指定 java」那一项手动挑。",
+            ),
         )
         val wanted = component?.let { parseComponent(it) }
         // component 里带了 ABI 且和本机不一致时以 component 为准：调用方明确指名了要哪个包。
         val deviceAbi = if (wanted?.second != null) wanted.second!! else device
         val offer = AndroidJavaCatalog.packages(deviceAbi) { null }
             .firstOrNull { it.majorVersion == major }
-            ?: throw JavaRuntimeUnavailableException(
-                "Java " + major + " 在 " + deviceAbi + " 上没有可用的包。" +
-                    "能下的是 " + AndroidJavaCatalog.MAJORS.joinToString("、") + "。",
+            ?: return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_DOWNLOAD,
+                    message = "Java " + major + " 在 " + deviceAbi + " 上没有可用的包。" +
+                        "能下的是 " + AndroidJavaCatalog.MAJORS.joinToString("、") + "。",
+                    hint = "换一个能下的版本；游戏一定要这一版，就得手动放一份 JRE 进去。",
+                ),
             )
         onProgress(0f)
         val home = try {
@@ -118,12 +128,25 @@ class AndroidJavaRuntimeService(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw JavaRuntimeUnavailableException("下载 Java " + major + " 失败：" + (e.message ?: e.javaClass.simpleName))
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_DOWNLOAD,
+                    message = "下载 Java " + major + " 失败：" + (e.message ?: e.javaClass.simpleName),
+                    cause = e,
+                    hint = "检查网络后重试；已经下完的那部分会跳过。",
+                ),
+            )
         }
         onProgress(1f)
-        return runtimeOf(home) ?: throw JavaRuntimeUnavailableException(
-            "下完了但 " + home.text + " 里认不出版本号（release 文件缺失或读不动）。",
-        )
+        val runtime = runtimeOf(home)
+            ?: return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_DOWNLOAD,
+                    message = "下完了但 " + home.text + " 里认不出版本号（release 文件缺失或读不动）。",
+                    hint = "删掉这个目录再下一次；一直这样就说明下载包本身有问题。",
+                ),
+            )
+        return Outcome.Ok(runtime)
     }
 
     /** 盘上所有通过 [canLaunch] 的 JRE。 */
@@ -159,6 +182,9 @@ class AndroidJavaRuntimeService(
         javaRoot.child("jre" + major + "-" + device)
 
     companion object {
+
+        /** 失败时报告的步骤名，与界面上「下载 Java」那张表的说法一致。 */
+        private const val STAGE_DOWNLOAD = "下载 Java"
 
         /** component 前缀：与桌面的 Mojang 组件名（jre-legacy / gamma …）区分开。 */
         const val COMPONENT_PREFIX = "android-jre"

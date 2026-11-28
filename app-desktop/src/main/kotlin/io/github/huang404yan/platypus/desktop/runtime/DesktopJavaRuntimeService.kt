@@ -1,7 +1,8 @@
 package io.github.huang404yan.platypus.desktop.runtime
 
-import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -16,7 +17,6 @@ import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.runtime.buildRuntimeOffers
 import io.github.huang404yan.platypus.core.runtime.javaExecutableInRuntime
 import io.github.huang404yan.platypus.core.runtime.runtimePlatform
-import io.github.huang404yan.platypus.core.runtime.JavaRuntimeUnavailableException
 import io.github.huang404yan.platypus.core.runtime.JavaSearchEnv
 import io.github.huang404yan.platypus.core.runtime.ManagedJava
 import io.github.huang404yan.platypus.core.runtime.findExactMajor
@@ -158,7 +158,7 @@ class DesktopJavaRuntimeService(
      * 只认精确匹配，不拿更高版本顶替：老版本 Minecraft（尤其带 Forge/Fabric mod 的 1.16.5）
      * 在 Java 16/17/21 上会直接崩，静默换一个「更高的 Java」比明确报错更难排查。
      */
-    override suspend fun ensure(major: Int, onProgress: (Float) -> Unit): JavaRuntime =
+    override suspend fun ensure(major: Int, onProgress: (Float) -> Unit): Outcome<JavaRuntime> =
         ensureRuntime(major, component = null, onProgress = onProgress)
 
     /**
@@ -169,38 +169,52 @@ class DesktopJavaRuntimeService(
         major: Int,
         component: String?,
         onProgress: (Float) -> Unit,
-    ): JavaRuntime {
+    ): Outcome<JavaRuntime> {
         // 这里必须绕开缓存：用户点「自动补 Java」时刚被缓存住的列表里多半没有这一份，
         // 拿缓存顶就等于「点了没反应」。
         val all = detect(useCache = false)
         all.findExactMajor(major)?.let {
             onProgress(1f)
-            return it
+            return Outcome.Ok(it)
         }
         onProgress(0.15f)
 
-        val root = installRoot ?: throw JavaRuntimeUnavailableException(
-            "本机没有 Java " + major + "，且不知道启动器装在哪儿，无法下载托管运行时；" +
-                "请手动指定 java.exe 或通过 -Dplatypus.gameDir 指定目录。",
+        val root = installRoot ?: return Outcome.Failed(
+            FailureReason(
+                stage = STAGE_ENSURE,
+                message = "本机没有 Java " + major + "，且不知道启动器装在哪儿，无法下载托管运行时。",
+                hint = "手动指定 java.exe，或者用 -Dplatypus.gameDir 指定游戏目录后再试。",
+            ),
         )
         val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root))
         val java = try {
             installer.ensure(major, component) { fraction -> onProgress(0.15f + 0.85f * fraction) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: JavaRuntimeInstallException) {
             val available = all.map { it.majorVersion }.distinct().sorted().joinToString("、") { "Java " + it }
             val suffix = if (available.isEmpty()) "本机没有探测到任何 Java。" else "本机现有 " + available + "。"
-            throw JavaRuntimeUnavailableException("自动下载 Java " + major + " 失败：" + e.message + " " + suffix)
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_ENSURE,
+                    message = "自动下载 Java " + major + " 失败：" + e.message + " " + suffix,
+                    cause = e,
+                    hint = "检查网络后重试；也可以先在本机装一份 Java " + major + "，启动时会自动扫到。",
+                ),
+            )
         }
         onProgress(1f)
         // 盘上多了一份运行时，缓存里那份旧列表立刻过期。
         detectCache.invalidate()
         // 装完立刻探一次，拿到 vendor/arch；探不动也用文件路径兜底（文件确实存在）。
         val probed = probe(java.text)?.runtime
-        return probed?.copy(managed = true) ?: JavaRuntime(
-            path = java.text,
-            majorVersion = major,
-            vendor = "Mojang",
-            managed = true,
+        return Outcome.Ok(
+            probed?.copy(managed = true) ?: JavaRuntime(
+                path = java.text,
+                majorVersion = major,
+                vendor = "Mojang",
+                managed = true,
+            ),
         )
     }
 
@@ -254,23 +268,38 @@ class DesktopJavaRuntimeService(
         major: Int,
         component: String?,
         onProgress: (Float) -> Unit,
-    ): JavaRuntime {
-        val root = installRoot ?: throw JavaRuntimeUnavailableException(
-            "不知道启动器装在哪儿，无法下载托管运行时；请手动指定 java.exe。",
+    ): Outcome<JavaRuntime> {
+        val root = installRoot ?: return Outcome.Failed(
+            FailureReason(
+                stage = STAGE_DOWNLOAD,
+                message = "不知道启动器装在哪儿，无法下载托管运行时。",
+                hint = "手动指定 java.exe，或者用 -Dplatypus.gameDir 指定游戏目录后再试。",
+            ),
         )
         val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root))
         val java = try {
             installer.ensure(major, component, onProgress)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: JavaRuntimeInstallException) {
-            throw JavaRuntimeUnavailableException("下载 Java " + major + " 失败：" + e.message)
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_DOWNLOAD,
+                    message = "下载 Java " + major + " 失败：" + e.message,
+                    cause = e,
+                    hint = "检查网络后重试；已经下完的那部分会跳过。",
+                ),
+            )
         }
         detectCache.invalidate()
         val probed = probe(java.text)?.runtime
-        return probed?.copy(managed = true) ?: JavaRuntime(
-            path = java.text,
-            majorVersion = major,
-            vendor = "Mojang",
-            managed = true,
+        return Outcome.Ok(
+            probed?.copy(managed = true) ?: JavaRuntime(
+                path = java.text,
+                majorVersion = major,
+                vendor = "Mojang",
+                managed = true,
+            ),
         )
     }
 
@@ -464,6 +493,10 @@ class DesktopJavaRuntimeService(
     private data class ProbeResult(val runtime: JavaRuntime, val home: String?)
 
     private companion object {
+        /** 失败时报告的步骤名，与界面上「Java 运行时」那张表的说法一致。 */
+        const val STAGE_ENSURE = "补 Java"
+        const val STAGE_DOWNLOAD = "下载 Java"
+
         /** 同时最多跑几个 java 探测，别把本机 CPU 打满。 */
         const val PROBE_PARALLELISM = 6
         const val MAX_SCAN_DEPTH = 4

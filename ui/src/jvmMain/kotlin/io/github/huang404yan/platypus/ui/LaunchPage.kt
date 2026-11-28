@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import androidx.compose.foundation.Canvas
@@ -342,18 +343,16 @@ fun LaunchPage(
         if (javaPhase is JavaPhase.Installing) return
         javaPhase = JavaPhase.Installing(0f, "本机还没有 Java，正在自动准备 Java " + major)
         scope.launch {
-            try {
-                backend.javaRuntimes.ensureRuntime(major, null) { fraction ->
-                    javaPhase = JavaPhase.Installing(fraction, "正在下载 Java " + major)
-                }
-                val refreshed = runCatching { backend.javaRuntimes.detect(useCache = false) }
-                    .getOrDefault(emptyList())
-                javaPhase = JavaPhase.Done(refreshed)
-            } catch (t: Throwable) {
-                val fallback = runCatching { backend.javaRuntimes.detect(useCache = false) }
-                    .getOrDefault(emptyList())
-                javaPhase = JavaPhase.Done(fallback)
+            // 静默装：结果不接。这条路径的语义是「装成了就当没发生，没装成也回到原样」，
+            // 两种终态要做的动作一样（重新探一遍），区别只体现在列表里有没有那一份。
+            // 失败也不置错误态 —— 界面上「没有找到任何 Java」那句话还在，
+            // 用户还能点「自动补 Java N」看原始说法。
+            backend.javaRuntimes.ensureRuntime(major, null) { fraction ->
+                javaPhase = JavaPhase.Installing(fraction, "正在下载 Java " + major)
             }
+            val refreshed = runCatching { backend.javaRuntimes.detect(useCache = false) }
+                .getOrDefault(emptyList())
+            javaPhase = JavaPhase.Done(refreshed)
         }
     }
 
@@ -387,18 +386,28 @@ fun LaunchPage(
         if (javaPhase is JavaPhase.Installing) return
         javaPhase = JavaPhase.Installing(0f, "准备下载 Java " + major)
         scope.launch {
-            try {
-                val runtime = backend.javaRuntimes.ensureRuntime(major, javaComponentOf(instance)) { fraction ->
-                    javaPhase = JavaPhase.Installing(fraction, "正在下载 Java " + major)
+            when (val result = backend.javaRuntimes.ensureRuntime(major, javaComponentOf(instance)) { fraction ->
+                javaPhase = JavaPhase.Installing(fraction, "正在下载 Java " + major)
+            }) {
+                is Outcome.Ok -> {
+                    // 刚下完，必须看盘上新状态，不能拿缓存里的旧列表把这一份盖掉。
+                    val refreshed = runCatching { backend.javaRuntimes.detect(useCache = false) }
+                        .getOrDefault(emptyList())
+                    javaPhase = JavaPhase.Done(refreshed)
+                    selectedJava = result.value
                 }
-                // 刚下完，必须看盘上新状态，不能拿缓存里的旧列表把这一份盖掉。
-                val refreshed = runCatching { backend.javaRuntimes.detect(useCache = false) }
-                    .getOrDefault(emptyList())
-                javaPhase = JavaPhase.Done(refreshed)
-                selectedJava = runtime
-            } catch (t: Throwable) {
-                // 下载失败的原文（清单里哪几个文件、什么原因）必须留在界面上
-                javaPhase = JavaPhase.Failed(t.message ?: t.javaClass.simpleName, duringInstall = true)
+                is Outcome.Failed -> {
+                    // 下载失败的原文（清单里哪几个文件、什么原因）必须留在界面上
+                    javaPhase = JavaPhase.Failed(
+                        describeFailure(result.reason.message, result.reason.hint),
+                        duringInstall = true,
+                    )
+                }
+                Outcome.Cancelled -> {
+                    val fallback = runCatching { backend.javaRuntimes.detect(useCache = false) }
+                        .getOrDefault(emptyList())
+                    javaPhase = JavaPhase.Done(fallback)
+                }
             }
         }
     }

@@ -279,8 +279,8 @@ object OneClickInstaller {
                         total = 100L,
                     ),
                 )
-                try {
-                    javaRuntimes.ensureRuntime(requiredMajor, plan.javaComponent) { fraction ->
+                when (
+                    val done = javaRuntimes.ensureRuntime(requiredMajor, plan.javaComponent) { fraction ->
                         onProgress(
                             StepProgress(
                                 InstallStep.JAVA_INSTALL,
@@ -290,14 +290,15 @@ object OneClickInstaller {
                             ),
                         )
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    return@withContext failed(
+                ) {
+                    is Outcome.Ok -> done.value
+                    is Outcome.Failed -> return@withContext failed(
                         InstallStep.JAVA_INSTALL,
-                        "补 Java " + requiredMajor + " 失败：" + describe(e),
-                        e,
+                        done.reason.message,
+                        done.reason.cause,
+                        done.reason.hint,
                     )
+                    Outcome.Cancelled -> return@withContext Outcome.Cancelled
                 }
             }
 

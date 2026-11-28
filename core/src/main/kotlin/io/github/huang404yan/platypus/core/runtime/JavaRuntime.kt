@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.runtime
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+
 /**
  * 一个可用的 Java 运行时。
  *
@@ -33,8 +35,14 @@ interface JavaRuntimeService {
      */
     suspend fun detect(useCache: Boolean): List<JavaRuntime> = detect()
 
-    /** 缺失时下载；返回可用运行时。 */
-    suspend fun ensure(major: Int, onProgress: (Float) -> Unit = {}): JavaRuntime
+    /**
+     * 缺失时下载；返回可用运行时。
+     *
+     * 没找到也下不动时返 [Outcome.Failed]，**不抛异常**：这条链路以前抛一个自定义异常，
+     * 界面只能 `catch (Throwable)` 猜是不是自己该管的错；
+     * 现在失败的三种情形（本机没有、托管目录不认、下载这一层挂了）由实现方分别说清。
+     */
+    suspend fun ensure(major: Int, onProgress: (Float) -> Unit = {}): Outcome<JavaRuntime>
 
     /**
      * 带「版本 json 里的 javaVersion.component」的版本。
@@ -47,7 +55,7 @@ interface JavaRuntimeService {
         major: Int,
         component: String?,
         onProgress: (Float) -> Unit = {},
-    ): JavaRuntime = ensure(major, onProgress)
+    ): Outcome<JavaRuntime> = ensure(major, onProgress)
 
     /**
      * 官方清单里这台机器能装的托管运行时，给「下载 Java」那张表用。
@@ -68,7 +76,7 @@ interface JavaRuntimeService {
         major: Int,
         component: String?,
         onProgress: (Float) -> Unit = {},
-    ): JavaRuntime = ensureRuntime(major, component, onProgress)
+    ): Outcome<JavaRuntime> = ensureRuntime(major, component, onProgress)
 
     /**
      * 删掉一份启动器自己装的运行时；返回是否真的删掉了。
@@ -107,9 +115,6 @@ data class JavaRuntimeOffer(
  * 决定是提示用户装 JDK 还是走自动下载。
  */
 fun List<JavaRuntime>.findExactMajor(major: Int): JavaRuntime? = firstOrNull { it.majorVersion == major }
-
-/** 本机没有满足要求的 Java，且自动下载运行时还没实现时抛这个。 */
-class JavaRuntimeUnavailableException(message: String) : RuntimeException(message)
 
 /**
  * 游戏版本 → 所需 Java 主版本。

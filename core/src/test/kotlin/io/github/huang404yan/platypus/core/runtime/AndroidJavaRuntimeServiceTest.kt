@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.runtime
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -7,7 +8,6 @@ import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -171,7 +171,8 @@ class AndroidJavaRuntimeServiceTest {
             abi = "arm64-v8a",
             installer = { _, _, _ -> installs++; root.child("unused") },
         )
-        val runtime = kotlinx.coroutines.runBlocking { counting.ensure(17) }
+        val done = kotlinx.coroutines.runBlocking { counting.ensure(17) }
+        val runtime = (done as? Outcome.Ok)?.value ?: error("应该拿到盘上那一份，实际是 " + done)
         assertEquals(17, runtime.majorVersion)
         assertEquals(0, installs)
     }
@@ -188,28 +189,30 @@ class AndroidJavaRuntimeServiceTest {
                 makeJre(target.child("jre" + offer.majorVersion + "-" + offer.abi), version = "21.0.1")
             },
         )
-        val runtime = kotlinx.coroutines.runBlocking { fake.ensure(21) }
+        val done = kotlinx.coroutines.runBlocking { fake.ensure(21) }
+        val runtime = (done as? Outcome.Ok)?.value ?: error("应该装成功，实际是 " + done)
         assertEquals(listOf(21), installed)
         assertEquals(21, runtime.majorVersion)
     }
 
     @Test
-    fun `没有可用 ABI 时下载直接说清楚`() {
+    fun `没有可用 ABI 时下载返失败而不是抛`() {
         val none = AndroidJavaRuntimeService(root, abi = null)
-        val error = assertFailsWith<JavaRuntimeUnavailableException> {
-            kotlinx.coroutines.runBlocking { none.download(17, null) }
-        }
-        assertTrue(error.message.orEmpty().contains("架构"), error.message.orEmpty())
+        val done = kotlinx.coroutines.runBlocking { none.download(17, null) }
+        val failed = done as? Outcome.Failed ?: error("应该是失败，实际是 " + done)
+        assertTrue(failed.reason.message.contains("架构"), failed.reason.message)
+        assertEquals("下载 Java", failed.reason.stage)
+        assertTrue(!failed.reason.hint.isNullOrBlank(), "失败要给用户一句能照做的提示")
     }
 
     @Test
     fun `要一个上游没发过的版本时说清能下哪些`() {
         val fake = AndroidJavaRuntimeService(root, abi = "x86", installer = { _, _, _ -> root.child("unused") })
         // jre25 没有 32 位 x86 的包。
-        val error = assertFailsWith<JavaRuntimeUnavailableException> {
-            kotlinx.coroutines.runBlocking { fake.download(25, null) }
-        }
-        assertTrue(error.message.orEmpty().contains("25"), error.message.orEmpty())
+        val done = kotlinx.coroutines.runBlocking { fake.download(25, null) }
+        val failed = done as? Outcome.Failed ?: error("应该是失败，实际是 " + done)
+        assertTrue(failed.reason.message.contains("25"), failed.reason.message)
+        assertTrue(!failed.reason.hint.isNullOrBlank(), "失败要给用户一句能照做的提示")
     }
 
     @Test
@@ -219,9 +222,10 @@ class AndroidJavaRuntimeServiceTest {
             abi = "arm64-v8a",
             installer = { _, _, _ -> throw java.io.IOException("连不上") },
         )
-        val error = assertFailsWith<JavaRuntimeUnavailableException> {
-            kotlinx.coroutines.runBlocking { fake.download(17, null) }
-        }
-        assertTrue(error.message.orEmpty().contains("连不上"), error.message.orEmpty())
+        val done = kotlinx.coroutines.runBlocking { fake.download(17, null) }
+        val failed = done as? Outcome.Failed ?: error("应该是失败，实际是 " + done)
+        assertTrue(failed.reason.message.contains("连不上"), failed.reason.message)
+        // 原始异常要带在 reason 里，日志与诊断才拿得到堆栈；界面只显示 message。
+        assertTrue(failed.reason.cause is java.io.IOException, "cause 应该是那个 IOException")
     }
 }

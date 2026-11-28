@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.instance.Instance
@@ -146,20 +147,24 @@ internal fun JavaTab(
         noticeIsError = false
         notice = ""
         scope.launch {
-            val result = runCatching {
-                backend.javaRuntimes.download(offer.majorVersion, offer.component) { fraction ->
-                    progress = fraction
-                }
+            val result = backend.javaRuntimes.download(offer.majorVersion, offer.component) { fraction ->
+                progress = fraction
             }
-            result.onSuccess { runtime ->
-                notice = "Java " + offer.majorVersion + " 已就绪：" + runtime.path
-                noticeIsError = false
-                installing = ""
-                reload()
-            }.onFailure {
-                notice = "下载 Java " + offer.majorVersion + " 失败：" + (it.message ?: it.javaClass.simpleName)
-                noticeIsError = true
-                installing = ""
+            installing = ""
+            when (result) {
+                is Outcome.Ok -> {
+                    notice = "Java " + offer.majorVersion + " 已就绪：" + result.value.path
+                    noticeIsError = false
+                    reload()
+                }
+                is Outcome.Failed -> {
+                    notice = describeFailure(result.reason.message, result.reason.hint)
+                    noticeIsError = true
+                }
+                Outcome.Cancelled -> {
+                    notice = "已取消，这次没有下完。"
+                    noticeIsError = false
+                }
             }
         }
     }
