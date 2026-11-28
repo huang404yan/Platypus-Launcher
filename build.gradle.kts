@@ -496,6 +496,109 @@ val checkEngineImports = tasks.register("checkEngineImports") {
     }
 }
 
+// ---- core 里能被外部写的进程级可变状态必须在册（docs/67 §零 第 3 条，2026-11-28） ----
+//
+// docs/67 §零 第 3 条点名过四处全局可变状态：「任何一处写都影响全进程，且看不出谁在什么时候改的」。
+// 其中 Endpoints.serverBase 带 private set，外部只能走 setServerBase，不属于「谁都能改」那一类；
+// 另外三处（下载源、同时下几个、新建实例默认隔离）是真正的进程级开关 —— 它们不是某次调用的参数，
+// 而是「这台机器上所有下载 / 所有新实例的默认行为」，一路透传要穿十几层，所以留在这里。
+//
+// 这条规则不打算把它们改成注入：那要动桌面 6 个页面与安卓 2 个文件，属于另一批。它守的是
+// 「别再长第四个」—— 新加一处全局可变状态时编译器不会拦，测试多半也不会红，只有在这里红的代价最低。
+//
+// 白名单的 key 是「对象名.变量名」，理由必须写清三件事：它是什么、谁在写、为什么不能透传。
+// 带 private set 的 var 不要求登记：外部改不了，就不属于这条规则管的风险。
+val checkGlobalState = tasks.register("checkGlobalState") {
+    group = "verification"
+    description = "core 里能被外部写的进程级可变状态必须登记在册，每条写清写入点"
+
+    // 不扫 contract：那里的 object 与 var 已经被 :core 的 checkContractBoundaries 全禁了，双保险没意义。
+    val scanned = fileTree(file("core")) {
+        include("src/main/**/*.kt")
+        exclude("src/main/**/contract/**")
+    }
+    inputs.files(scanned)
+
+    val inRegister = mapOf(
+        "DownloadPreference.source" to
+            "所有下载的默认源（官方 / 镜像）。写入点：启动时 ui/App.kt:151 从设置灌一次，" +
+                "用户改设置 SettingsPage.kt:828、在下载页就地换源 DownloadsPage.kt:471 与 :675。" +
+                "不能透传：下载器在安装器、模组安装、整合包导入、Java 下载、服务端安装这十几层里被新建，" +
+                "每层加一个参数，漏传一处就是「设置了没用」。",
+        "DownloadPreference.connections" to
+            "同时下几个文件，0 = 自适应。写入点：ui/App.kt:153、ui/SettingsPage.kt:581（含取消时的 :613 回滚）、" +
+                "安卓 SettingsPage.kt:127 与 :162。理由同上：它是机器的默认行为，不是某次下载的参数。",
+        "InstanceLayouts.defaultIsolated" to
+            "新建实例默认开隔离。写入点：桌面 App.kt:160 启动块、InstanceDetailPanel.kt:176、SettingsPage.kt:348，" +
+                "安卓 Theme.kt:120、SettingsPage.kt:126 与 :161。不能透传：真正读开关的是 InstanceLayouts.of，" +
+                "它有三十多个调用点散在 core / 桌面 / 安卓 / 测试里，把「跟随默认」的判断留在那一处，调用点一行都不用动。",
+    )
+
+    doLast {
+        val problems = mutableListOf<String>()
+        val seen = linkedSetOf<String>()
+        val openBrace = "{".first()
+        val closeBrace = "}".first()
+        val objectNamed = Regex("""(?:^|\s)object\s+(\w+)""")
+        val companion = Regex("""(?:^|\s)companion\s+object""")
+        val varDecl = Regex("""(?:^|\s)(?:private\s+|internal\s+|public\s+)?var\s+(\w+)\s*[:=]""")
+        scanned.forEach { source ->
+            val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+            val lines = source.readLines()
+            var depth = 0
+            // 栈里存「当前所在的 object 名」与它的 body 起始深度。只认直接成员，函数体里的局部 var 不算。
+            val stack = mutableListOf<Pair<String, Int>>()
+            lines.forEachIndexed { index, line ->
+                val trimmed = line.trim()
+                val isComment = trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")
+                if (!isComment) {
+                    val owner = when {
+                        companion.containsMatchIn(trimmed) && trimmed.contains("{") -> "companion object"
+                        objectNamed.containsMatchIn(trimmed) && trimmed.contains("{") ->
+                            objectNamed.find(trimmed)!!.groupValues[1]
+                        else -> null
+                    }
+                    if (owner != null) stack.add(owner to depth + 1)
+                    val mv = varDecl.find(trimmed)
+                    if (mv != null && stack.isNotEmpty() && depth == stack.last().second) {
+                        val name = stack.last().first + "." + mv.groupValues[1]
+                        // 往后看两行：带 private set 的 var 外部改不了，不算「谁都能改」。
+                        val tail = (index until minOf(index + 3, lines.size)).joinToString("\n") { lines[it] }
+                        if (!tail.contains("private set")) {
+                            seen += name
+                            if (name !in inRegister) {
+                                problems += rel + ":" + (index + 1) + "  " + trimmed +
+                                    "\n      → 这个 object 的 var 是进程级的：任何一处写都影响整个进程，" +
+                                    "且看不出谁在什么时候改的。" +
+                                    "\n      → 要么改成参数透传 / 构造注入，要么加进 build.gradle.kts 的 checkGlobalState 登记表，" +
+                                    "并写清「它是什么、谁在写、为什么不能透传」。"
+                            }
+                        }
+                    }
+                }
+                depth += line.count { it == openBrace } - line.count { it == closeBrace }
+                while (stack.isNotEmpty() && depth < stack.last().second) stack.removeAt(stack.size - 1)
+            }
+        }
+        val gone = inRegister.keys - seen
+        if (gone.isNotEmpty()) {
+            logger.lifecycle("[globals] 登记表里这几条在代码里已经找不到了，删掉它们：" + gone.joinToString(" / "))
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "core 里有 " + problems.size + " 处没登记的进程级可变状态：\n" + problems.joinToString("\n") +
+                    "\n\n全局可变状态的问题是「知识不在一个地方」：值在这，写入点散在六七个页面里，" +
+                    "读代码的人看不出它什么时候变过。能改成透传就改；确实改不了（要穿十几层）就登记，" +
+                    "让下一个读到它的人一眼看到全部写入点。理由见 docs/67 §零 第 3 条。",
+            )
+        }
+        logger.lifecycle(
+            "[globals] 检查通过：能被外部写的进程级可变状态 " + seen.size + " 处，都在册（" +
+                seen.sorted().joinToString(" / ") + "）",
+        )
+    }
+}
+
 // ---- core 顶层只许有三个区（docs/70 §六，2026-11-28） ----
 //
 // 上面两条守的是「某一件事只许一处实现」，这条守的是「形状」：搬家之前业务代码散在 core/ 下 22 个
@@ -788,6 +891,7 @@ subprojects {
             checkProcessBoundaries,
             checkEngineBoundaries,
             checkEngineImports,
+            checkGlobalState,
             checkCoreLayout,
             checkPlatformAccess,
             checkDonateLinks,
