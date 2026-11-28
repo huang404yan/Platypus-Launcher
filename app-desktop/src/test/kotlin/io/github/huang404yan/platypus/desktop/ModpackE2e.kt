@@ -15,7 +15,7 @@ import io.github.huang404yan.platypus.core.engine.launch.GameHandle
 import io.github.huang404yan.platypus.core.engine.launch.LaunchDiagnosis
 import io.github.huang404yan.platypus.core.engine.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.engine.launch.LaunchRequest
-import io.github.huang404yan.platypus.core.modpack.ModpackKind
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackKind
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath

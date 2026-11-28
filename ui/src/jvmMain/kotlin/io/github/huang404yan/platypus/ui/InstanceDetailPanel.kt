@@ -57,11 +57,11 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceMigration
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.instance.formatBytes
-import io.github.huang404yan.platypus.core.packs.PackEntry
-import io.github.huang404yan.platypus.core.packs.PackFileOps
-import io.github.huang404yan.platypus.core.packs.PackKind
-import io.github.huang404yan.platypus.core.packs.PackScanResult
-import io.github.huang404yan.platypus.core.packs.PackScanner
+import io.github.huang404yan.platypus.core.engine.packs.PackEntry
+import io.github.huang404yan.platypus.core.engine.packs.PackFileOps
+import io.github.huang404yan.platypus.core.engine.packs.PackKind
+import io.github.huang404yan.platypus.core.engine.packs.PackScanResult
+import io.github.huang404yan.platypus.core.engine.packs.PackScanner
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRecommender
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime

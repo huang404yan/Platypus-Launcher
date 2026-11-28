@@ -4,8 +4,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.sibling
-import io.github.huang404yan.platypus.core.modpack.ModpackFile
-import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackFile
+import io.github.huang404yan.platypus.core.engine.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers

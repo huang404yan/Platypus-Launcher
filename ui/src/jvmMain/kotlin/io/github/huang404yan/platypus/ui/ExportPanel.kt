@@ -41,15 +41,15 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.instance.Instance
-import io.github.huang404yan.platypus.core.modpack.ModpackExport
-import io.github.huang404yan.platypus.core.modpack.ModpackExportCategory
-import io.github.huang404yan.platypus.core.modpack.ModpackExportException
-import io.github.huang404yan.platypus.core.modpack.ModpackExportFormat
-import io.github.huang404yan.platypus.core.modpack.ModpackExportOptions
-import io.github.huang404yan.platypus.core.modpack.ModpackExportProgress
-import io.github.huang404yan.platypus.core.modpack.ModpackExportResult
-import io.github.huang404yan.platypus.core.mods.CurseForgeLookup
-import io.github.huang404yan.platypus.core.mods.ModrinthHostedLookup
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackExport
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackExportCategory
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackExportException
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackExportFormat
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackExportOptions
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackExportProgress
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackExportResult
+import io.github.huang404yan.platypus.core.engine.mods.CurseForgeLookup
+import io.github.huang404yan.platypus.core.engine.mods.ModrinthHostedLookup
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -426,7 +426,7 @@ private data class ExportPreview(
     val sizeText: String get() = sizeTextOf(bytes)
 
     companion object {
-        fun of(entries: List<io.github.huang404yan.platypus.core.modpack.ModpackExportEntry>): ExportPreview {
+        fun of(entries: List<io.github.huang404yan.platypus.core.engine.modpack.ModpackExportEntry>): ExportPreview {
             val perCategory = linkedMapOf<ModpackExportCategory, Int>()
             ModpackExportCategory.entries.forEach { perCategory[it] = 0 }
             entries.forEach { entry ->

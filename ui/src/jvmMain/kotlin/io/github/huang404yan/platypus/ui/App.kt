@@ -67,7 +67,7 @@ import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.launch.RunningGames
-import io.github.huang404yan.platypus.core.packs.PackKind
+import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf

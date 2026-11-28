@@ -1,7 +1,7 @@
 package io.github.huang404yan.platypus.core.install
 
-import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
-import io.github.huang404yan.platypus.core.modpack.ModpackFile
+import io.github.huang404yan.platypus.core.engine.mods.ModUpdateChecker
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.runBlocking
 import java.io.File

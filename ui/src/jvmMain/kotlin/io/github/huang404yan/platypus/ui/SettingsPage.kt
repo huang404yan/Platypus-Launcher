@@ -1469,7 +1469,7 @@ private fun DownloadTab(
                     OutlinedButton(onClick = { onSaveCurseKey("") }) { Text("清掉") }
                 }
             }
-            val problem = io.github.huang404yan.platypus.core.mods.CurseForgeLookup.apiKeyProblem(curseKey)
+            val problem = io.github.huang404yan.platypus.core.engine.mods.CurseForgeLookup.apiKeyProblem(curseKey)
             if (problem != null) {
                 Text(
                     problem,

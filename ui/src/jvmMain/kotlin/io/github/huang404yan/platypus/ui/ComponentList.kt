@@ -39,13 +39,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.component.Component
-import io.github.huang404yan.platypus.core.component.ComponentIcons
+import io.github.huang404yan.platypus.core.engine.component.Component
+import io.github.huang404yan.platypus.core.engine.component.ComponentIcons
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.platform.fs.toFile
-import io.github.huang404yan.platypus.core.component.ComponentKind
+import io.github.huang404yan.platypus.core.engine.component.ComponentKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

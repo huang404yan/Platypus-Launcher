@@ -48,20 +48,20 @@ import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
-import io.github.huang404yan.platypus.core.mods.InstanceMods
-import io.github.huang404yan.platypus.core.mods.InstanceModsSnapshot
-import io.github.huang404yan.platypus.core.mods.ModConflict
-import io.github.huang404yan.platypus.core.mods.ModConflictChecker
-import io.github.huang404yan.platypus.core.mods.ModConflictReport
-import io.github.huang404yan.platypus.core.mods.ModEntry
-import io.github.huang404yan.platypus.core.mods.ModFileOps
-import io.github.huang404yan.platypus.core.mods.ModProject
-import io.github.huang404yan.platypus.core.mods.ModInstallFlow
-import io.github.huang404yan.platypus.core.mods.ModScanner
-import io.github.huang404yan.platypus.core.mods.ModrinthSource
-import io.github.huang404yan.platypus.core.mods.ModUpdateChecker
-import io.github.huang404yan.platypus.core.mods.ModUpdateResult
-import io.github.huang404yan.platypus.core.mods.ModUpdateStatus
+import io.github.huang404yan.platypus.core.engine.mods.InstanceMods
+import io.github.huang404yan.platypus.core.engine.mods.InstanceModsSnapshot
+import io.github.huang404yan.platypus.core.engine.mods.ModConflict
+import io.github.huang404yan.platypus.core.engine.mods.ModConflictChecker
+import io.github.huang404yan.platypus.core.engine.mods.ModConflictReport
+import io.github.huang404yan.platypus.core.engine.mods.ModEntry
+import io.github.huang404yan.platypus.core.engine.mods.ModFileOps
+import io.github.huang404yan.platypus.core.engine.mods.ModProject
+import io.github.huang404yan.platypus.core.engine.mods.ModInstallFlow
+import io.github.huang404yan.platypus.core.engine.mods.ModScanner
+import io.github.huang404yan.platypus.core.engine.mods.ModrinthSource
+import io.github.huang404yan.platypus.core.engine.mods.ModUpdateChecker
+import io.github.huang404yan.platypus.core.engine.mods.ModUpdateResult
+import io.github.huang404yan.platypus.core.engine.mods.ModUpdateStatus
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -78,7 +78,7 @@ import io.github.huang404yan.platypus.core.platform.fs.toFile
  *
  * 手机上放不下桌面的左右双栏，改成一条竖着滚的流：游戏目录 → 选实例 → 本地已装 → 搜索 → 结果。
  * 逻辑与桌面端共用 [io.github.huang404yan.platypus.core.contract.mod.ModSource] /
- * [io.github.huang404yan.platypus.core.mods.ModInstallFlow] / [InstanceMods]，一行都没重写。
+ * [io.github.huang404yan.platypus.core.engine.mods.ModInstallFlow] / [InstanceMods]，一行都没重写。
  *
  * P1 之后每个实例有自己的 mods 目录（`<游戏目录>/versions/<id>/mods`），所以这页要先选实例：
  * 以前这里直接把游戏根目录当 mods 的父目录，隔离后那么写会显示旧目录、装进新目录，

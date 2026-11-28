@@ -42,11 +42,11 @@ import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.install.ModpackPreview
 import io.github.huang404yan.platypus.core.install.ModpackProgress
 import io.github.huang404yan.platypus.core.install.ModpackVerifier
-import io.github.huang404yan.platypus.core.mods.ModProject
-import io.github.huang404yan.platypus.core.mods.ModrinthMeta
-import io.github.huang404yan.platypus.core.modpack.ModpackBrowser
-import io.github.huang404yan.platypus.core.modpack.ModpackDownloadProgress
-import io.github.huang404yan.platypus.core.modpack.ModpackKind
+import io.github.huang404yan.platypus.core.engine.mods.ModProject
+import io.github.huang404yan.platypus.core.engine.mods.ModrinthMeta
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackBrowser
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackDownloadProgress
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackKind
 import io.github.huang404yan.platypus.core.engine.search.SearchTerm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

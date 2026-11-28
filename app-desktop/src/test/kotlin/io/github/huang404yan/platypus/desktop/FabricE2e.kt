@@ -18,8 +18,8 @@ import io.github.huang404yan.platypus.core.engine.launch.GameHandle
 import io.github.huang404yan.platypus.core.engine.launch.LaunchDiagnosis
 import io.github.huang404yan.platypus.core.engine.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.engine.launch.LaunchRequest
-import io.github.huang404yan.platypus.core.mods.ModInstallFlow
-import io.github.huang404yan.platypus.core.mods.ModScanner
+import io.github.huang404yan.platypus.core.engine.mods.ModInstallFlow
+import io.github.huang404yan.platypus.core.engine.mods.ModScanner
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath

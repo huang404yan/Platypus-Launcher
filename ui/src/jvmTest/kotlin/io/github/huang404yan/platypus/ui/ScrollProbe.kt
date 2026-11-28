@@ -13,11 +13,11 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.res.loadImageBitmap
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.component.Component
-import io.github.huang404yan.platypus.core.component.ComponentIcons
-import io.github.huang404yan.platypus.core.component.ComponentInventories
+import io.github.huang404yan.platypus.core.engine.component.Component
+import io.github.huang404yan.platypus.core.engine.component.ComponentIcons
+import io.github.huang404yan.platypus.core.engine.component.ComponentInventories
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.mods.ModScanner
+import io.github.huang404yan.platypus.core.engine.mods.ModScanner
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import kotlinx.coroutines.runBlocking
