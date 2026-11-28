@@ -1,9 +1,9 @@
 package io.github.huang404yan.platypus.desktop.runtime
 
 import io.github.huang404yan.platypus.core.Endpoints
-import io.github.huang404yan.platypus.core.download.DownloadItem
-import io.github.huang404yan.platypus.core.download.DownloadProgress
-import io.github.huang404yan.platypus.core.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
+import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeComponents
 import io.github.huang404yan.platypus.core.runtime.MOJANG_RUNTIME_INDEX_URL
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeEntry

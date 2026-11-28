@@ -4,9 +4,9 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.version.VersionDownloads
-import io.github.huang404yan.platypus.core.version.VersionJson
-import io.github.huang404yan.platypus.core.version.parseVersionJson
+import io.github.huang404yan.platypus.core.engine.version.VersionDownloads
+import io.github.huang404yan.platypus.core.engine.version.VersionJson
+import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
 
 /**
  * 一个可以拿来启动的版本：json 已经沿 inheritsFrom 链合并过，客户端 jar 也定位好了。
@@ -111,7 +111,7 @@ object VersionResolver {
             assetIndex = child.assetIndex ?: parent.assetIndex,
             downloads = mergeDownloads(child.downloads, parent.downloads),
             libraries = mergeLibraries(parent.libraries, child.libraries),
-            arguments = if (childArgs == null && parentArgs == null) null else io.github.huang404yan.platypus.core.version.Arguments(
+            arguments = if (childArgs == null && parentArgs == null) null else io.github.huang404yan.platypus.core.engine.version.Arguments(
                 game = (parentArgs?.game.orEmpty() + childArgs?.game.orEmpty()),
                 jvm = (parentArgs?.jvm.orEmpty() + childArgs?.jvm.orEmpty()),
             ),
@@ -134,8 +134,8 @@ object VersionResolver {
     }
 
     /** 父版本库在前、子版本库在后；同名（含 classifier）时保留子版本的那条。 */
-    internal fun mergeLibraries(parent: List<io.github.huang404yan.platypus.core.version.Library>, child: List<io.github.huang404yan.platypus.core.version.Library>): List<io.github.huang404yan.platypus.core.version.Library> {
-        val seen = LinkedHashMap<String, io.github.huang404yan.platypus.core.version.Library>()
+    internal fun mergeLibraries(parent: List<io.github.huang404yan.platypus.core.engine.version.Library>, child: List<io.github.huang404yan.platypus.core.engine.version.Library>): List<io.github.huang404yan.platypus.core.engine.version.Library> {
+        val seen = LinkedHashMap<String, io.github.huang404yan.platypus.core.engine.version.Library>()
         for (library in parent) seen[library.name] = library
         for (library in child) seen[library.name] = library
         return seen.values.toList()

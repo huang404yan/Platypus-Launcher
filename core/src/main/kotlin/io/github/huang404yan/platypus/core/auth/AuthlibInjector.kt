@@ -1,9 +1,9 @@
 package io.github.huang404yan.platypus.core.auth
 
 import io.github.huang404yan.platypus.core.Endpoints
-import io.github.huang404yan.platypus.core.download.DownloadItem
-import io.github.huang404yan.platypus.core.download.HttpDownloader
-import io.github.huang404yan.platypus.core.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

@@ -12,10 +12,10 @@ import io.github.huang404yan.platypus.core.contract.mod.ModInstallResult as Cont
 import io.github.huang404yan.platypus.core.contract.mod.ModInstaller as ModInstallerContract
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
-import io.github.huang404yan.platypus.core.download.DownloadItem
-import io.github.huang404yan.platypus.core.download.DownloadProgress
-import io.github.huang404yan.platypus.core.download.Downloader
-import io.github.huang404yan.platypus.core.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
+import io.github.huang404yan.platypus.core.engine.download.Downloader
+import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import kotlinx.coroutines.CancellationException

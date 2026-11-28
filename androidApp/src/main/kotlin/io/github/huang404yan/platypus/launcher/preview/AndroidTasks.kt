@@ -1,7 +1,7 @@
 package io.github.huang404yan.platypus.launcher.preview
 
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
-import io.github.huang404yan.platypus.core.task.DefaultTaskRunner
+import io.github.huang404yan.platypus.core.engine.task.DefaultTaskRunner
 
 /**
  * 安卓端的任务作用域。

@@ -42,9 +42,9 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
-import io.github.huang404yan.platypus.core.download.DownloadItem
-import io.github.huang404yan.platypus.core.download.DownloadProgress
-import io.github.huang404yan.platypus.core.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
+import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.install.FabricInstaller
 import io.github.huang404yan.platypus.core.install.QuiltInstaller
@@ -52,12 +52,12 @@ import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.version.DownloadPlanner
-import io.github.huang404yan.platypus.core.version.ManifestVersion
-import io.github.huang404yan.platypus.core.version.VersionManifest
-import io.github.huang404yan.platypus.core.version.parseAssetIndex
-import io.github.huang404yan.platypus.core.version.parseVersionJson
-import io.github.huang404yan.platypus.core.version.parseVersionManifest
+import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
+import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
+import io.github.huang404yan.platypus.core.engine.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.version.parseAssetIndex
+import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
+import io.github.huang404yan.platypus.core.engine.version.parseVersionManifest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,7 +75,7 @@ import java.net.URL
  * 这一步只负责「把文件铺到位」：客户端 jar、libraries、assets 索引与资源对象。
  * 启动（JVM、渲染、参数拼装）属于 runtime-android，不在这里。
  *
- * 平台规则用的是 core 的 [io.github.huang404yan.platypus.core.version.OsFamily.current]。
+ * 平台规则用的是 core 的 [io.github.huang404yan.platypus.core.engine.version.OsFamily.current]。
  * Android 上会得到 LINUX，于是 natives 按 Linux 取——手机真正运行时要不要换一批库，
  * 由 S1 spike 的结论决定，本页只保证目录内容与官方布局一致。
  */

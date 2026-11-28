@@ -21,7 +21,7 @@ import io.github.huang404yan.platypus.core.mods.ModrinthMeta
 import io.github.huang404yan.platypus.core.modpack.ModpackBrowser
 import io.github.huang404yan.platypus.core.modpack.ModpackDownloadProgress
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
-import io.github.huang404yan.platypus.core.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow

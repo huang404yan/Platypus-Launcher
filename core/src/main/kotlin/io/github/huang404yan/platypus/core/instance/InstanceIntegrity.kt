@@ -1,16 +1,16 @@
 package io.github.huang404yan.platypus.core.instance
 
-import io.github.huang404yan.platypus.core.download.DownloadItem
-import io.github.huang404yan.platypus.core.download.DownloadProgress
-import io.github.huang404yan.platypus.core.download.DownloadReport
-import io.github.huang404yan.platypus.core.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
+import io.github.huang404yan.platypus.core.engine.download.DownloadReport
+import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.launch.VersionResolver
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.version.DownloadPlanner
-import io.github.huang404yan.platypus.core.version.parseAssetIndex
+import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
+import io.github.huang404yan.platypus.core.engine.version.parseAssetIndex
 
 /** 清单里一个文件的本地状态。 */
 enum class IntegrityState {

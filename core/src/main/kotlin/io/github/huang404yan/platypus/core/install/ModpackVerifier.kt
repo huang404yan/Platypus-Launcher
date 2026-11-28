@@ -31,7 +31,7 @@ data class ModpackFileIssue(
  * 为什么下载器已经算过 sha1 了还要再核一遍：下载器保证的是「这个文件下完那一刻是对的」，
  * 而整合包导入是一个跨好几分钟、上百个文件的流程，中途可能出现进程被杀、任务被取消、
  * 别的安装器往同一目录写、杀毒软件把 jar 删掉或截断。那些情况下
- * [io.github.huang404yan.platypus.core.download.DownloadReport] 早就返回过了，
+ * [io.github.huang404yan.platypus.core.engine.download.DownloadReport] 早就返回过了，
  * 界面拿着旧结论说「导入完成」，用户进游戏才发现少了东西 —— 这正是要堵的窟窿。
  *
  * 代价控制：清单里带 fileSize 的文件（Modrinth 的 .mrpack 基本全带）只 stat 一下比大小，

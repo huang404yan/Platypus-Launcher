@@ -1,19 +1,19 @@
 package io.github.huang404yan.platypus.core.install
 
 import io.github.huang404yan.platypus.core.Endpoints
-import io.github.huang404yan.platypus.core.download.DownloadItem
-import io.github.huang404yan.platypus.core.download.DownloadProgress
-import io.github.huang404yan.platypus.core.download.DownloadReport
-import io.github.huang404yan.platypus.core.download.DownloadPreference
-import io.github.huang404yan.platypus.core.download.DownloadSources
-import io.github.huang404yan.platypus.core.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
+import io.github.huang404yan.platypus.core.engine.download.DownloadReport
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.download.DownloadSources
+import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.instance.InstallMark
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
-import io.github.huang404yan.platypus.core.version.DownloadPlanner
-import io.github.huang404yan.platypus.core.version.VersionManifest
-import io.github.huang404yan.platypus.core.version.parseAssetIndex
-import io.github.huang404yan.platypus.core.version.parseVersionJson
-import io.github.huang404yan.platypus.core.version.parseVersionManifest
+import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
+import io.github.huang404yan.platypus.core.engine.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.version.parseAssetIndex
+import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
+import io.github.huang404yan.platypus.core.engine.version.parseVersionManifest
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -31,7 +31,7 @@ import java.io.IOException
  *
  * 只做两件事：从 Mojang 拉版本元数据（BMCLAPI 镜像兜底），交给 core 的
  * [DownloadPlanner] 生成 [DownloadItem] 清单；真正的字节搬运由
- * [io.github.huang404yan.platypus.core.download.HttpDownloader] 完成。
+ * [io.github.huang404yan.platypus.core.engine.download.HttpDownloader] 完成。
  *
  * 所有函数都是阻塞的，调用方必须放在 Dispatchers.IO 上执行。
  */

@@ -1,15 +1,15 @@
-package io.github.huang404yan.platypus.core.version
+package io.github.huang404yan.platypus.core.engine.version
 
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
-import io.github.huang404yan.platypus.core.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import kotlinx.serialization.Serializable
 
 /**
  * 把版本元数据翻译成「要下载哪些文件、放到哪儿」。
  *
- * 这里只做纯计算，不联网、不写盘，方便单测；真正的下载由 [io.github.huang404yan.platypus.core.download.HttpDownloader] 执行。
+ * 这里只做纯计算，不联网、不写盘，方便单测；真正的下载由 [io.github.huang404yan.platypus.core.engine.download.HttpDownloader] 执行。
  * 资源文件（assets/objects）数量成千上万，单独由 [assets] 按索引生成。
  */
 object DownloadPlanner {

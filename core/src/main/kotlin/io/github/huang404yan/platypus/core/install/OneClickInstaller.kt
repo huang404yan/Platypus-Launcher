@@ -5,7 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
-import io.github.huang404yan.platypus.core.download.DownloadReport
+import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.instance.InstallMark
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceAllocator
@@ -23,8 +23,8 @@ import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.runtime.findExactMajor
-import io.github.huang404yan.platypus.core.version.DownloadPlanner
-import io.github.huang404yan.platypus.core.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
+import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

@@ -40,9 +40,9 @@ import io.github.huang404yan.platypus.core.install.ServerInstaller
 import io.github.huang404yan.platypus.core.install.ServerKind
 import io.github.huang404yan.platypus.core.install.ServerLoader
 import io.github.huang404yan.platypus.core.install.serverEntryOf
-import io.github.huang404yan.platypus.core.version.ManifestVersion
-import io.github.huang404yan.platypus.core.version.VersionManifest
-import io.github.huang404yan.platypus.core.version.parseVersionManifest
+import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
+import io.github.huang404yan.platypus.core.engine.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.version.parseVersionManifest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

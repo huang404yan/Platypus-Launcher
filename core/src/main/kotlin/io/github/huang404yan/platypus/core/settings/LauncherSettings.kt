@@ -1,7 +1,7 @@
 package io.github.huang404yan.platypus.core.settings
 
 import io.github.huang404yan.platypus.core.Endpoints
-import io.github.huang404yan.platypus.core.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.saves.AutoBackupPolicy
 import kotlinx.serialization.Serializable
@@ -197,7 +197,7 @@ data class LauncherSettings(
      * 同时下几个文件；0 表示自适应。
      *
      * 只影响「一次装多少个文件并发下」，不影响单个文件内部的分段（那个上限是
-     * [io.github.huang404yan.platypus.core.download.HttpDownloader] 里写死的：
+     * [io.github.huang404yan.platypus.core.engine.download.HttpDownloader] 里写死的：
      * 实测国内镜像对多段并发 Range 不友好，开得越多越慢，所以不给用户调）。
      */
     val downloadConnections: Int = 0,

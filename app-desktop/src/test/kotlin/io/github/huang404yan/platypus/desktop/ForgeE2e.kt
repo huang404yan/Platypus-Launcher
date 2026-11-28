@@ -163,8 +163,8 @@ fun main(args: Array<String>) {
         // Forge installer 自己也是个 java 程序：用游戏要求的那个主版本跑它最稳。
         val required = runCatching {
             val json = gameDir.toFsPath().child("versions/" + gameVersion + "/" + gameVersion + ".json")
-            io.github.huang404yan.platypus.core.version.VersionJsonFormat.decodeFromString(
-                io.github.huang404yan.platypus.core.version.VersionJson.serializer(),
+            io.github.huang404yan.platypus.core.engine.version.VersionJsonFormat.decodeFromString(
+                io.github.huang404yan.platypus.core.engine.version.VersionJson.serializer(),
                 (LocalFiles.readText(json) as? Outcome.Ok)?.value.orEmpty(),
             ).requiredJavaMajor
         }.getOrDefault(17)

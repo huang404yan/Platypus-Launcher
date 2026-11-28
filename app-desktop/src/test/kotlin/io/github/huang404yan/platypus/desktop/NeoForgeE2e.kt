@@ -165,8 +165,8 @@ fun main(args: Array<String>) {
         val detected = runBlocking { javaService.detect() }
         val required = runCatching {
             val json = gameDir.toFsPath().child("versions/" + gameVersion + "/" + gameVersion + ".json")
-            io.github.huang404yan.platypus.core.version.VersionJsonFormat.decodeFromString(
-                io.github.huang404yan.platypus.core.version.VersionJson.serializer(),
+            io.github.huang404yan.platypus.core.engine.version.VersionJsonFormat.decodeFromString(
+                io.github.huang404yan.platypus.core.engine.version.VersionJson.serializer(),
                 (LocalFiles.readText(json) as? Outcome.Ok)?.value.orEmpty(),
             ).requiredJavaMajor
         }.getOrDefault(21)

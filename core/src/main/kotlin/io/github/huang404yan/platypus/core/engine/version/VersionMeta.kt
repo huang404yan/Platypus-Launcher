@@ -1,4 +1,4 @@
-package io.github.huang404yan.platypus.core.version
+package io.github.huang404yan.platypus.core.engine.version
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json

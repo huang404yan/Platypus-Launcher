@@ -5,7 +5,7 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.version.OsFamily
+import io.github.huang404yan.platypus.core.engine.version.OsFamily
 
 /**
  * 安卓侧启动要的那几个路径与选择。

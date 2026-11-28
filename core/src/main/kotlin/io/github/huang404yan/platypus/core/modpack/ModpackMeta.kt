@@ -22,7 +22,7 @@ enum class ModpackKind(val label: String) {
 /**
  * 整合包里一个要从网上下载的文件。
  *
- * 字段刻意对齐 [io.github.huang404yan.platypus.core.download.DownloadItem]：
+ * 字段刻意对齐 [io.github.huang404yan.platypus.core.engine.download.DownloadItem]：
  * `path` 是相对实例目录的相对路径，`url` 是主地址，`mirrors` 是备用地址。
  * 这样导入流程把它转成下载任务时不用再猜一遍坐标系。
  */

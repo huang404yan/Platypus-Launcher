@@ -10,8 +10,8 @@ import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.instance.InstanceLayout
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.version.OsFamily
-import io.github.huang404yan.platypus.core.version.VersionJson
+import io.github.huang404yan.platypus.core.engine.version.OsFamily
+import io.github.huang404yan.platypus.core.engine.version.VersionJson
 
 /**
  * 一次启动要准备的全部东西：解析好的版本、拼好的上下文、拼好的命令行、要解压的 natives。

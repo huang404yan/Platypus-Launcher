@@ -1,10 +1,10 @@
 package io.github.huang404yan.platypus.core.loader
 
-import io.github.huang404yan.platypus.core.version.Library
+import io.github.huang404yan.platypus.core.engine.version.Library
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.version.OsFamily
-import io.github.huang404yan.platypus.core.version.VersionJsonFormat
+import io.github.huang404yan.platypus.core.engine.version.OsFamily
+import io.github.huang404yan.platypus.core.engine.version.VersionJsonFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -257,7 +257,7 @@ class FabricMetaTest {
 
     @Test
     fun planSkipsDisallowedLibrariesAndDedupesTargets() {
-        val version = VersionJsonFormat.decodeFromString<io.github.huang404yan.platypus.core.version.VersionJson>(
+        val version = VersionJsonFormat.decodeFromString<io.github.huang404yan.platypus.core.engine.version.VersionJson>(
             """
             {"libraries":[
               {"name":"org.ow2.asm:asm:9.8","url":"https://maven.fabricmc.net/"},
@@ -290,7 +290,7 @@ class FabricMetaTest {
             val versionId = FabricMeta.versionId("1.20.1", "0.16.14")
             val file = FabricFiles.writeProfile(root.toFsPath(), versionId, profileJson)
             assertEquals(File(root, "versions/1.20.1-fabric-0.16.14/1.20.1-fabric-0.16.14.json").absolutePath.replace('\\', '/'), file.text)
-            val written = VersionJsonFormat.decodeFromString<io.github.huang404yan.platypus.core.version.VersionJson>(
+            val written = VersionJsonFormat.decodeFromString<io.github.huang404yan.platypus.core.engine.version.VersionJson>(
                 file.toFile().readText(Charsets.UTF_8),
             )
             assertEquals("1.20.1-fabric-0.16.14", written.id)
@@ -301,7 +301,7 @@ class FabricMetaTest {
             assertEquals(1, written.arguments?.jvm?.size)
             assertEquals(
                 "fabric-loader-0.16.14-1.20.1",
-                VersionJsonFormat.decodeFromString<io.github.huang404yan.platypus.core.version.VersionJson>(profileJson).id,
+                VersionJsonFormat.decodeFromString<io.github.huang404yan.platypus.core.engine.version.VersionJson>(profileJson).id,
             )
         } finally {
             root.deleteRecursively()

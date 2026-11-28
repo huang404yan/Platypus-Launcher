@@ -43,11 +43,11 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.Endpoints
-import io.github.huang404yan.platypus.core.download.DownloadPreference
-import io.github.huang404yan.platypus.core.download.DownloadSource
-import io.github.huang404yan.platypus.core.download.DownloadSources
-import io.github.huang404yan.platypus.core.download.ProbeResult
-import io.github.huang404yan.platypus.core.download.SourceProbe
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.download.DownloadSource
+import io.github.huang404yan.platypus.core.engine.download.DownloadSources
+import io.github.huang404yan.platypus.core.engine.download.ProbeResult
+import io.github.huang404yan.platypus.core.engine.download.SourceProbe
 import io.github.huang404yan.platypus.core.install.VanillaInstaller
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts

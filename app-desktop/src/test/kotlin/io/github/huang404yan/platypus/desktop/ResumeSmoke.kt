@@ -1,8 +1,8 @@
 package io.github.huang404yan.platypus.desktop
 
-import io.github.huang404yan.platypus.core.download.DownloadItem
-import io.github.huang404yan.platypus.core.download.DownloadProgress
-import io.github.huang404yan.platypus.core.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
+import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI

@@ -1,4 +1,4 @@
-package io.github.huang404yan.platypus.core.download
+package io.github.huang404yan.platypus.core.engine.download
 
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http

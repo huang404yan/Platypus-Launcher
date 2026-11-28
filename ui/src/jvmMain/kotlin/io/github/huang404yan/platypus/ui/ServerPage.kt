@@ -47,8 +47,8 @@ import io.github.huang404yan.platypus.core.install.ServerLoader
 import io.github.huang404yan.platypus.core.install.serverEntryOf
 import io.github.huang404yan.platypus.core.install.VanillaInstaller
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
-import io.github.huang404yan.platypus.core.version.ManifestVersion
-import io.github.huang404yan.platypus.core.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
+import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow

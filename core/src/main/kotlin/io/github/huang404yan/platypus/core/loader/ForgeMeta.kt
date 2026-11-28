@@ -3,7 +3,7 @@ package io.github.huang404yan.platypus.core.loader
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
-import io.github.huang404yan.platypus.core.version.VersionJsonFormat
+import io.github.huang404yan.platypus.core.engine.version.VersionJsonFormat
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull

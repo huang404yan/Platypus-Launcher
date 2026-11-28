@@ -14,7 +14,7 @@ import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.version.parseVersionJson
+import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
 import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
 import java.io.File
 import java.time.LocalDateTime

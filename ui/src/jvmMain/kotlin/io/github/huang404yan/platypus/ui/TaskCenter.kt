@@ -6,14 +6,14 @@ import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.contract.task.TaskSnapshot
 import io.github.huang404yan.platypus.core.contract.task.TaskSpec
-import io.github.huang404yan.platypus.core.task.DefaultTaskRunner
+import io.github.huang404yan.platypus.core.engine.task.DefaultTaskRunner
 import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 桌面端长任务的**槽位**中心：一件事只在这里决定「现在能不能开跑、跑起来以后归谁管」。
  *
  * 它现在只剩一层薄壳 —— 槽位、并发上限、终态、取消后的收尾全在 core 的
- * [io.github.huang404yan.platypus.core.task.DefaultTaskRunner] 里，这里只负责
+ * [io.github.huang404yan.platypus.core.engine.task.DefaultTaskRunner] 里，这里只负责
  * 「把界面用的字符串 key 翻译成 [TaskSpec]」与「记住 key 对应的 [TaskId]」。
  * 之所以薄壳还要留着：一键安装、整合包导入、服务端安装三个调用方只认
  * `open(ONE_CLICK) { … }` 这种写法，而组装根（[LauncherBackend]）还没把 runner 带出来。

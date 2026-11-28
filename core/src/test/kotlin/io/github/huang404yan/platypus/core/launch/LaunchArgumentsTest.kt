@@ -1,8 +1,8 @@
 package io.github.huang404yan.platypus.core.launch
 
 import io.github.huang404yan.platypus.core.auth.Session
-import io.github.huang404yan.platypus.core.version.OsFamily
-import io.github.huang404yan.platypus.core.version.parseVersionJson
+import io.github.huang404yan.platypus.core.engine.version.OsFamily
+import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import kotlinx.serialization.json.Json
 import kotlin.test.Test

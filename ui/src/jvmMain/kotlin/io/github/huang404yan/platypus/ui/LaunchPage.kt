@@ -93,7 +93,7 @@ import io.github.huang404yan.platypus.core.saves.AutoBackupPolicy
 import io.github.huang404yan.platypus.core.saves.SavesAutoBackup
 import io.github.huang404yan.platypus.core.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.settings.normalizeOfflineUsername
-import io.github.huang404yan.platypus.core.version.parseVersionJson
+import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
 import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection

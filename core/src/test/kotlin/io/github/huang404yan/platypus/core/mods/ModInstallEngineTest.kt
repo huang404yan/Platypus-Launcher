@@ -7,12 +7,12 @@ import io.github.huang404yan.platypus.core.contract.mod.ModInstallRequest
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallResult as ContractResult
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallStage
 import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
-import io.github.huang404yan.platypus.core.download.DownloadFailure
+import io.github.huang404yan.platypus.core.engine.download.DownloadFailure
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.download.DownloadItem
-import io.github.huang404yan.platypus.core.download.DownloadProgress
-import io.github.huang404yan.platypus.core.download.DownloadReport
-import io.github.huang404yan.platypus.core.download.Downloader
+import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
+import io.github.huang404yan.platypus.core.engine.download.DownloadReport
+import io.github.huang404yan.platypus.core.engine.download.Downloader
 import kotlinx.coroutines.CancellationException
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import kotlinx.coroutines.runBlocking

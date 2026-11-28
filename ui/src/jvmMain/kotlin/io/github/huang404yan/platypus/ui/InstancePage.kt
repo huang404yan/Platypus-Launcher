@@ -44,7 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.download.DownloadReport
+import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.instance.DeletionPlan
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceCatalog
@@ -67,8 +67,8 @@ import io.github.huang404yan.platypus.core.instance.missingNotice
 import io.github.huang404yan.platypus.core.instance.pruneMissing
 import io.github.huang404yan.platypus.core.instance.sectionize
 import io.github.huang404yan.platypus.core.instance.withGroup
-import io.github.huang404yan.platypus.core.version.ManifestVersion
-import io.github.huang404yan.platypus.core.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
+import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.runtime.findExactMajor

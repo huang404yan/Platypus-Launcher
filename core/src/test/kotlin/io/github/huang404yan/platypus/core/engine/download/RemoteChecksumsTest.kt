@@ -1,4 +1,4 @@
-package io.github.huang404yan.platypus.core.download
+package io.github.huang404yan.platypus.core.engine.download
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer

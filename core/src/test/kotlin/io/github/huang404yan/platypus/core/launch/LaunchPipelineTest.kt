@@ -1,6 +1,6 @@
 package io.github.huang404yan.platypus.core.launch
 
-import io.github.huang404yan.platypus.core.version.parseVersionJson
+import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files

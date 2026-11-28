@@ -1,4 +1,4 @@
-package io.github.huang404yan.platypus.core.download
+package io.github.huang404yan.platypus.core.engine.download
 
 /**
  * 下载源偏好：同一个文件往往有官方源与国内镜像两条路，这里决定先走哪条。
