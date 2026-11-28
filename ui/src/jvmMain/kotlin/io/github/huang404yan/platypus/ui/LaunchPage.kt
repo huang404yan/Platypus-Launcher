@@ -1048,10 +1048,11 @@ fun LaunchPage(
                     )
                     OutlinedButton(
                         onClick = {
-                            pickDirectory(rootText)?.let {
-                                rootText = it.absolutePath
-                                scope.launch { rescan() }
-                            }
+                            pickDirectory(backend?.filePickers, "选择游戏目录", rootText) { notice = it }
+                                ?.let {
+                                    rootText = it.text
+                                    scope.launch { rescan() }
+                                }
                         },
                         enabled = !busy,
                     ) { Text("选择…") }

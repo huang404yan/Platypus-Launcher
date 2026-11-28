@@ -227,7 +227,8 @@ fun LinkPage(
                         singleLine = true,
                     )
                     OutlinedButton(onClick = {
-                        chooseOpenFile("选要联机启动的程序", "exe", null)?.let { programPath = it.absolutePath }
+                        pickOpenFile(backend?.filePickers, "选要联机启动的程序", listOf("exe")) { programNotice = it }
+                            ?.let { programPath = it.text }
                     }) { Text("选择…") }
                     OutlinedButton(onClick = { programPath = " "; programNotice = " " }) { Text("重置") }
                 }

@@ -16,6 +16,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
+import io.github.huang404yan.platypus.core.contract.system.FilePickers
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
@@ -24,6 +25,7 @@ import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepositor
 import io.github.huang404yan.platypus.core.engine.settings.SettingsRepository
 import io.github.huang404yan.platypus.desktop.runtime.DesktopGameRuntime
 import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
+import io.github.huang404yan.platypus.desktop.system.DesktopFilePickers
 import io.github.huang404yan.platypus.desktop.system.DesktopSystemShell
 import io.github.huang404yan.platypus.ui.LauncherBackend
 
@@ -78,6 +80,13 @@ class DesktopServices private constructor(
      * 被手写了十二份，每份都自己判一遍「这台机器支不支持」、自己拼一句失败文案。
      */
     override val systemShell: SystemShell,
+    /**
+     * 让用户挑路径的那个口子：选目录、选已存在的文件、选保存到哪。
+     *
+     * 唯一的实现是 [DesktopFilePickers]。界面只认这个接口 —— 那件事以前在 ui 里有四份
+     * 实现，其中整合包那一份用的还是 AWT 的 FileDialog（中文系统上按钮是英文）。
+     */
+    override val filePickers: FilePickers,
     /**
      * 启动器自己的目录（安装版 = 安装目录，便携版 = 解压出来的文件夹）。
      *
@@ -183,6 +192,8 @@ class DesktopServices private constructor(
                 processes = processes,
                 // 与 processes 同理：无状态，一份就够。
                 systemShell = DesktopSystemShell(),
+                // 与 systemShell 同理：无状态，一份就够。
+                filePickers = DesktopFilePickers(),
                 // 与上面 [DesktopJavaRuntimeService] 拿到的是同一份，可空性也一致：装配层
                 // 已经 `takeIf { isDirectory }` 过一次，这里不必再兜。
                 launcherDir = launcherDir,

@@ -126,7 +126,10 @@ internal fun ModpackPage(
                 singleLine = true,
             )
             OutlinedButton(
-                onClick = { pickDirectory(gameDirText)?.let { gameDirText = it.absolutePath } },
+                onClick = {
+                    pickDirectory(backend?.filePickers, "选择游戏目录", gameDirText) { ModpackRunner.hint(it) }
+                        ?.let { gameDirText = it.text }
+                },
                 enabled = !running,
             ) { Text("选择…") }
         }
@@ -321,7 +324,11 @@ internal fun ModpackSection(
                 ) {
                     OutlinedButton(
                         onClick = {
-                            val picked = pickArchive()?.toFsPath()
+                            val picked = pickOpenFile(
+                                pickers = backend?.filePickers,
+                                title = "选择整合包",
+                                extensions = ModpackImporter.SUPPORTED_EXTENSIONS,
+                            ) { error -> ModpackRunner.hint(error) }
                             if (picked != null) inspectArchive(picked)
                         },
                         enabled = enabled && !busy && !loadingPreview,
@@ -652,25 +659,6 @@ private fun RemotePackRow(
             }
         }
     }
-}
-
-/** 选文件对话框。Compose 桌面端没有内置文件选择器，直接用 AWT 的原生 FileDialog（Windows 上是系统的那个）。 */
-private fun pickArchive(): File? {
-    // owner 给 Compose 主窗口，对话框才会出现在窗口上方而不是屏幕角落里；
-    // 找不到时退回 null，对话框仍会正常弹出，只是不带父窗口。
-    val owner = java.awt.Window.getWindows()
-        .filterIsInstance<androidx.compose.ui.awt.ComposeWindow>()
-        .firstOrNull { it.isActive }
-        ?: java.awt.Window.getWindows().filterIsInstance<androidx.compose.ui.awt.ComposeWindow>().firstOrNull()
-    val dialog = java.awt.FileDialog(owner, "选择整合包（.mrpack / .zip）", java.awt.FileDialog.LOAD)
-    // Windows 的原生对话框会忽略 FilenameFilter，这里只是给支持的平台加一层过滤。
-    dialog.setFilenameFilter { _, name ->
-        ModpackImporter.SUPPORTED_EXTENSIONS.any { name.endsWith("." + it, ignoreCase = true) }
-    }
-    dialog.isVisible = true
-    val name = dialog.file ?: return null
-    val dir = dialog.directory ?: return null
-    return File(dir, name)
 }
 
 /** 整合包只会是原版之上的一层，所以加载器里没有 VANILLA：搜索留空反而更宽。 */

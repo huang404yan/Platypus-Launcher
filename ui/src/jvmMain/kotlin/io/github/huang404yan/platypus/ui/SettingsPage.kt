@@ -927,6 +927,8 @@ fun SettingsPage(
             )
             else -> {
                 LaunchTab(
+                    backend = backend,
+                    onNotice = { notice = it; noticeIsError = true },
                     gameRoot = gameRoot,
                     onGameRootChange = { gameRoot = it },
                     memoryText = memoryText,
@@ -989,6 +991,9 @@ fun SettingsPage(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LaunchTab(
+    backend: LauncherBackend?,
+    /** 这一页的临时提示：选目录失败时把它写回上层那行 notice。 */
+    onNotice: (String) -> Unit,
     gameRoot: String,
     onGameRootChange: (String) -> Unit,
     memoryText: String,
@@ -1022,7 +1027,10 @@ private fun LaunchTab(
                     placeholder = { Text("例如 C:\\Users\\你\\.minecraft") },
                 )
                 OutlinedButton(
-                    onClick = { pickDirectory(gameRoot)?.let { onGameRootChange(it.absolutePath) } },
+                    onClick = {
+                        pickDirectory(backend?.filePickers, "选择游戏目录", gameRoot, onFailure = onNotice)
+                            ?.let { onGameRootChange(it.text) }
+                    },
                     enabled = loaded,
                 ) { Text("选择…") }
             }

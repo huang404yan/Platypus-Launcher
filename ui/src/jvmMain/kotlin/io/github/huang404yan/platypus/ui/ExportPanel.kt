@@ -161,25 +161,24 @@ internal fun ExportPanel(
     fun pickTarget() {
         val safeName = sanitizeFileName(name.trim().ifBlank { instance.name })
         val suggested = safeName + "-" + versionText.trim().ifBlank { "1.0.0" } + "." + format.extension
-        val startDir = File(System.getProperty("user.home"), "Desktop").takeIf { it.isDirectory }
-            ?: File(System.getProperty("user.home"))
-        val chosen = chooseSaveFile(
+        val chosen = pickSaveFile(
+            pickers = backend?.filePickers,
             title = "导出整合包到",
             suggestedName = suggested,
             extension = format.extension,
-            startDir = startDir,
-        ) ?: return
-        val target = if (chosen.extension.equals(format.extension, ignoreCase = true)) {
-            chosen
-        } else {
-            File(chosen.parentFile, chosen.name + "." + format.extension)
-        }
-        // target 本来就是一个 File（AWT 选择器给的），问它在不在是 File 自己的事，不必绕路径契约。
-        if (target.isFile) {
+            startDir = desktopStartDir(),
+        ) { failure = it } ?: return
+        // 用户可以在对话框里把后缀改掉，所以这里按他的选择补齐：改写文件名比替他
+        // 静默改成另一个名字更容易让他看懂发生了什么。
+        val suffix = "." + format.extension
+        val target = if (chosen.text.endsWith(suffix, ignoreCase = true)) chosen else parsePath(chosen.text + suffix)
+        // 已经在盘上的话先问一句，别直接把人家上次导出的包盖掉。
+        val exists = runCatching { File(target.text).isFile }.getOrDefault(false)
+        if (exists) {
             confirmOverwrite = true
-            pendingTarget = target.toFsPath()
+            pendingTarget = target
         } else {
-            startExport(target.toFsPath())
+            startExport(target)
         }
     }
 

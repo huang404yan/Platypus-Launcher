@@ -229,6 +229,8 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     var filterText by remember { mutableStateOf("") }
     var manifest by remember { mutableStateOf<VersionManifest?>(null) }
     var manifestError by remember { mutableStateOf<String?>(null) }
+    // 选目录失败时的提示（弹不出选择窗口这类）。取消与成功都不写。
+    var dirError by remember { mutableStateOf("") }
     var loadingManifest by remember { mutableStateOf(false) }
 
     // 加载器：默认原版。Forge / NeoForge 要跑安装器，得先有一个 Java。
@@ -426,7 +428,10 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 enabled = !running,
             )
             OutlinedButton(
-                onClick = { pickDirectory(dirText)?.let { dirText = it.absolutePath } },
+                onClick = {
+                    pickDirectory(backend?.filePickers, "选择服务端目录", dirText) { dirError = it }
+                        ?.let { dirText = it.text }
+                },
                 enabled = !running,
             ) { Text("选择…") }
         }
@@ -534,6 +539,8 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         manifestError?.let {
             ServerHint(it + "（不影响手填版本号：会走 BMCLAPI 的版本接口兜底）", error = true)
         }
+
+        if (dirError.isNotBlank()) ServerHint(dirError, error = true)
 
         if (visible.isEmpty() && releases.isNotEmpty() && !loadingManifest) {
             ServerHint(

@@ -464,10 +464,11 @@ fun ModsPage(
             )
             OutlinedButton(
                 onClick = {
-                    pickDirectory(rootText)?.let {
-                        rootText = it.absolutePath
-                        scope.launch { rescanInstances(); syncSearchContext() }
-                    }
+                    pickDirectory(backend?.filePickers, "选择游戏目录", rootText) { notice = it }
+                        ?.let {
+                            rootText = it.text
+                            scope.launch { rescanInstances(); syncSearchContext() }
+                        }
                 },
             ) { Text("选择…") }
         }

@@ -170,11 +170,14 @@ internal fun SavesPanel(
     }
 
     fun importBackup() {
-        val startDir = File(System.getProperty("user.home"), "Desktop").takeIf { it.isDirectory }
-            ?: File(System.getProperty("user.home"))
-        val chosen = chooseOpenFile(title = "选一个世界 zip 导进来", extension = "zip", startDir = startDir) ?: return
-        runAction("正在导入 " + chosen.name) {
-            val result = Saves.importZip(chosen.toFsPath(), gameDirPath).orThrow()
+        val chosen = pickOpenFile(
+            pickers = backend?.filePickers,
+            title = "选一个世界 zip 导进来",
+            extensions = listOf("zip"),
+            startDir = desktopStartDir(),
+        ) { notice = it; noticeIsError = true } ?: return
+        runAction("正在导入 " + chosen.childName()) {
+            val result = Saves.importZip(chosen, gameDirPath).orThrow()
             "导入好了：" + result.name + "（" + result.files + " 个文件）。"
         }
     }

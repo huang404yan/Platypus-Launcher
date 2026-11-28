@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.ui
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
+import io.github.huang404yan.platypus.core.contract.system.FilePickers
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
 import io.github.huang404yan.platypus.core.engine.auth.AccountAuth
 import io.github.huang404yan.platypus.core.engine.auth.AccountRepository
@@ -122,4 +123,17 @@ interface LauncherBackend {
      * 就把相关按钮置灰并说明原因，而不是偷偷退回自己造一个。
      */
     val systemShell: SystemShell? get() = null
+
+    /**
+     * 让用户挑路径的那个口子：选目录、选已存在的文件、选保存到哪。
+     *
+     * 界面不自己 `new JFileChooser()`：改造前 ui 里有四份实现（`DirectoryPicker` 一份、
+     * `FileDialogs` 两份、整合包页一份 AWT `FileDialog`），各自配一遍外观、各自决定
+     * 点取消返回什么。于是同一件事弹出两种窗口 —— 一个中文按钮、一个英文按钮，
+     * 用户只会觉得这工具在某些地方是半成品。
+     *
+     * 给默认 null：只关心实例与运行时的假后端不用为了实现它跟着改；界面拿不到时
+     * 就说明原因让用户手填路径（输入框一直都在），而不是偷偷退回自己造一个。
+     */
+    val filePickers: FilePickers? get() = null
 }

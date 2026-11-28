@@ -696,6 +696,9 @@ val checkPlatformAccess = tasks.register("checkPlatformAccess") {
             // SystemShell 的桌面实现。它就是「拿系统 API 干活」的那一层，跟上面几处一样是装配件，
             // 只是走的是 AWT 而不是文件系统：它 import 平台层是为了把 FsPath 变成 File 交给 java.awt.Desktop。
             "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/system/DesktopSystemShell.kt",
+            // 文件选择器的桌面实现：与 DesktopSystemShell 同一类 —— 拿 Swing 的对话框干活，
+            // 需要把 FsPath 变成 File 交给 JFileChooser，所以它也认识平台层的双轨互转。
+            "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/system/DesktopFilePickers.kt",
             // 安卓这条线自己的组装根还没立起来（docs/68 的 M0 暂停中）。这六个页面直接读写盘，
             // 是「安卓线缺一层自己的服务」这一格欠的账，归 docs/68 收，不在 docs/71 的范围。
             // 等安卓线开工、组装根长出来后逐条删。
@@ -954,6 +957,71 @@ val checkSystemShellAccess = tasks.register("checkSystemShellAccess") {
     }
 }
 
+// ---- 端上不许自己弹文件选择器（2026-11-28） ----
+//
+// 「让用户挑一个路径」这件事，动手前在 ui 里有四份实现：DirectoryPicker 一份（选目录）、
+// FileDialogs 两份（选已存在文件、选保存位置）、ModpackSection 里一份（选整合包，用的是
+// AWT 的 FileDialog）。每一份都自己配一遍 JFileChooser：自己设 UIManager 外观、自己设
+// fileSelectionMode、自己决定「给的起始目录还能不能用」、自己决定点取消返回什么。
+//
+// 后果不是啰嗦，是同一件事长出两种行为：选整合包弹的是 AWT 原生窗口（中文系统上按钮是英文），
+// 选目录弹的是 Swing 的（按钮是中文）。用户不会知道那是两个组件，只会觉得这工具在某些地方
+// 是半成品；而「点取消」在四处的含义也不完全一样。
+//
+// 现在唯一实现是 app-desktop 的 DesktopFilePickers，界面只认 core/contract 的 FilePickers。
+// 这条规则守住「不许再长回去」。
+//
+// 为什么不去抓整个 java.awt：ui 的 Shortcuts 与 KeyboardShortcutHook 用 java.awt.event.KeyEvent
+// 做快捷键，那是按键不是文件对话框，抓面会误报。规则按「要统一的那件事」写，不按关键字面写
+// （checkProcessBoundaries 与 checkSystemShellAccess 第一版都栽在这一点上）。
+val checkFilePickerAccess = tasks.register("checkFilePickerAccess") {
+    group = "verification"
+    description = "端上不许自己建文件选择窗口，挑路径统一走 contract 的 FilePickers"
+
+    val scanned = listOf("ui", "app-desktop", "androidApp")
+    inputs.files(scanned.map { fileTree(it) { include("src/**/*.kt") } })
+
+    doLast {
+        // 这条实现本身就是「拿 Swing 对话框干活」的那一层。
+        val allowedFiles = listOf(
+            "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/system/DesktopFilePickers.kt",
+        )
+        val patterns = listOf(
+            Regex("javax\\.swing\\.JFileChooser"),
+            Regex("(?<![A-Za-z0-9_.])(JFileChooser|FileDialog)"),
+            Regex("UIManager\\.setLookAndFeel"),
+        )
+        val problems = mutableListOf<String>()
+        for (module in scanned) {
+            val root = file(module)
+            if (!root.isDirectory) continue
+            root.walkTopDown()
+                .filter {
+                    it.isFile && it.name.endsWith(".kt") &&
+                        !it.invariantSeparatorsPath.contains("/src/test/") &&
+                        !it.invariantSeparatorsPath.contains("/src/jvmTest/")
+                }
+                .forEach { source ->
+                    val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                    if (allowedFiles.contains(rel)) return@forEach
+                    source.readLines().forEachIndexed { index, line ->
+                        val trimmed = line.trim()
+                        if (trimmed.startsWith("//") || trimmed.startsWith("*")) return@forEachIndexed
+                        val hit = patterns.firstOrNull { it.containsMatchIn(trimmed) }
+                        if (hit != null) problems += rel + ":" + (index + 1) + "  " + trimmed
+                    }
+                }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "端上有 " + problems.size + " 处自己弹文件选择窗口：\n" + problems.joinToString("\n") +
+                    "\n\n界面只该说「让用户挑一个路径」，配外观、起始目录、取消语义都在 core/contract/system/FilePickers.kt 的实现里。" +
+                    "桌面实现是 app-desktop 的 DesktopFilePickers；安卓将来另写一份走 ActivityResultLauncher，界面一行不用改。",
+            )
+        }
+        logger.lifecycle("[pick] 检查通过：端上没人自己弹文件选择窗口，挑路径只有 DesktopFilePickers 一处")
+    }
+}
 // 只有在手动跑它时才失败：端上还有 21 处没搬完（docs/71 §六的 E1–E5）。
 // 这条临时差别写在这里而不是注释里 —— 注释会被下一个人当成「已经生效了」。
 checkPlatformAccess.configure {
@@ -975,6 +1043,7 @@ subprojects {
             checkCoreLayout,
             checkPlatformAccess,
             checkSystemShellAccess,
+            checkFilePickerAccess,
             checkDonateLinks,
             checkNoticeCredits,
         )

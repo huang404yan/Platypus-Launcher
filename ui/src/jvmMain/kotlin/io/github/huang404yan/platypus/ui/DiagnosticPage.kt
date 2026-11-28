@@ -106,12 +106,13 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
     fun exportBundle() {
         if (bundling) return
         val root = parsePath(gameRoot)
-        val target = chooseSaveFile(
+        val target = pickSaveFile(
+            pickers = backend?.filePickers,
             title = "把诊断包存到哪",
             suggestedName = DiagnosticBundle.suggestedName(),
             extension = "zip",
-            startDir = File(root.text).takeIf { it.isDirectory },
-        )?.toFsPath() ?: return
+            startDir = root.takeIf { root.text.isNotBlank() },
+        ) { notice = it } ?: return
         bundling = true
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {

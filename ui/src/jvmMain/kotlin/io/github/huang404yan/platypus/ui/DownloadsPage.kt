@@ -425,6 +425,8 @@ fun DownloadsPage(
 
     var manifest by remember { mutableStateOf<VersionManifest?>(null) }
     var manifestError by remember { mutableStateOf<String?>(null) }
+    // 选目录失败时的提示（弹不出选择窗口这类）。取消不写，成功也不写。
+    var pickNotice by remember { mutableStateOf("") }
     var loadingManifest by remember { mutableStateOf(false) }
 
     // 安装状态住在进程级的 OneClickRunner 里，不跟着页面走：
@@ -736,10 +738,14 @@ fun DownloadsPage(
                 enabled = !busy,
             )
             OutlinedButton(
-                onClick = { pickDirectory(gameDirText)?.let { gameDirText = it.absolutePath } },
+                onClick = {
+                    pickDirectory(backend?.filePickers, "选择游戏目录", gameDirText) { pickNotice = it }
+                        ?.let { gameDirText = it.text }
+                },
                 enabled = !busy,
             ) { Text("选择…") }
         }
+        if (pickNotice.isNotBlank()) DownloadHint(pickNotice, error = true)
 
         Row(
             Modifier.fillMaxWidth(),

@@ -330,10 +330,11 @@ fun PacksPage(
             )
             OutlinedButton(
                 onClick = {
-                    pickDirectory(rootText)?.let {
-                        rootText = it.absolutePath
-                        scope.launch { rescanInstances(); rescanPacks() }
-                    }
+                    pickDirectory(backend?.filePickers, "选择游戏目录", rootText) { notice = it }
+                        ?.let {
+                            rootText = it.text
+                            scope.launch { rescanInstances(); rescanPacks() }
+                        }
                 },
             ) { Text("选择…") }
             // 重扫按钮在左栏「下载 / 光影包」或「资源包」那一项上（↻）；这里不再放第二个入口。
