@@ -18,7 +18,6 @@ import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
-import java.io.File
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.settings.SettingsRepository
@@ -70,15 +69,18 @@ class DesktopServices private constructor(
      * 共用一份不牵动任何行为。
      */
     override val processes: ProcessHost,
-) : LauncherBackend {
-
     /**
      * 启动器自己的目录（安装版 = 安装目录，便携版 = 解压出来的文件夹）。
      *
      * 界面拿它判断「这份托管运行时归不归我删」——运行时就在 `<launcherDir>/java/<组件>` 下。
      * 拿不到时为空，界面就不会画删除按钮（宁可少一个按钮，不能删错目录）。
+     *
+     * 值由 [create] 在装配时算好传进来，**不再从 [javaRuntimes] 向下转型去掏**：那样装配层
+     * 就得认识 `DesktopJavaRuntimeService` 这个具体类，界面拿到的还是 `java.io.File` ——
+     * 两层都为「显示一段路径」付了不必要的耦合（docs/67 §六 阶段 4）。
      */
-    override val launcherDir: File? = (javaRuntimes as? DesktopJavaRuntimeService)?.launcherDir?.let { File(it.text) }
+    override val launcherDir: FsPath?,
+) : LauncherBackend {
 
     companion object {
         /**
@@ -170,6 +172,9 @@ class DesktopServices private constructor(
                 // 与四个仓库用的是同一份，界面拿它显示「数据在哪儿」就不会和实际落盘位置分叉。
                 configFiles = configFiles,
                 processes = processes,
+                // 与上面 [DesktopJavaRuntimeService] 拿到的是同一份，可空性也一致：装配层
+                // 已经 `takeIf { isDirectory }` 过一次，这里不必再兜。
+                launcherDir = launcherDir,
             )
         }
 

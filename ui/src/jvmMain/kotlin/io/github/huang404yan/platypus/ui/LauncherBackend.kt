@@ -11,7 +11,6 @@ import io.github.huang404yan.platypus.core.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.launch.GameRuntime
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.settings.SettingsRepository
-import java.io.File
 
 /**
  * 界面需要的后端能力集合。
@@ -71,8 +70,12 @@ interface LauncherBackend {
      * 只有「托管 Java 下在哪儿、哪份删得掉」用得上它（见 core 的 `ManagedJava`）。
      * 给默认 null：读不到就等于「不知道」，界面据此不画删除按钮 —— 宁可少一个按钮，
      * 也不能删到用户的系统 JDK。
+     *
+     * 类型是 core 的 [FsPath] 而不是 `java.io.File`：界面只拿它拼路径、显示文字，
+     * 不需要平台类型。以前这里给的是 File，装配层为了把 `DesktopJavaRuntimeService`
+     * 手里的 FsPath 变成 File 还多做了一次向下转型（见 docs/67 阶段 4）。
      */
-    val launcherDir: File? get() = null
+    val launcherDir: FsPath? get() = null
 
     /**
      * 便携模式的数据目录：非空就说明这一份启动器把设置、账号、实例索引全放在

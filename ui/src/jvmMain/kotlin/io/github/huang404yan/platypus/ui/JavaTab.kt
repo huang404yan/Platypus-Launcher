@@ -34,7 +34,6 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.runtime.JavaRecommendation
 import io.github.huang404yan.platypus.core.runtime.JavaRecommender
@@ -66,7 +65,7 @@ internal fun JavaTab(
     backend: LauncherBackend?,
     gameRoot: String,
     refreshTick: Int = 0,
-    launcherDir: FsPath? = backend?.launcherDir?.toFsPath(),
+    launcherDir: FsPath? = backend?.launcherDir,
 ) {
     val scope = rememberCoroutineScope()
 

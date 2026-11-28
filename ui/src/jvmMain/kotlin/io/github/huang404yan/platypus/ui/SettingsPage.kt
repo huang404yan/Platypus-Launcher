@@ -65,7 +65,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** 「启动」二级项的 id，与 Navigation.kt 里 PAGE_SUB_TABS 的定义对应。 */
 const val SETTINGS_TAB_LAUNCH = "launch"
@@ -1934,7 +1933,7 @@ private fun OtherTab(
     savedAt: Long,
     loaded: Boolean,
     portableDataDir: FsPath?,
-    launcherDir: File?,
+    launcherDir: FsPath?,
     onResetDefaults: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1969,7 +1968,7 @@ private fun OtherTab(
  * 继而以为「设置丢了」。这里把真实路径摆出来，附带切换办法。
  */
 @Composable
-private fun PortableCard(portableDataDir: FsPath?, launcherDir: File?) {
+private fun PortableCard(portableDataDir: FsPath?, launcherDir: FsPath?) {
     if (portableDataDir != null) {
         SettingCard(
             "便携模式",
@@ -1997,7 +1996,7 @@ private fun PortableCard(portableDataDir: FsPath?, launcherDir: File?) {
         )
         Text(
             "想开：在启动器目录" +
-                (launcherDir?.let { "（" + it.absolutePath + "）" } ?: "") +
+                (launcherDir?.let { "（" + it.text + "）" } ?: "") +
                 "里新建一个空的 portable.txt，重开程序。之后设置、账号、实例清单会写到那下面的 data/ 里 —— " +
                 "已经写在别处的不搬，所以先用便携模式跑一次确认没问题，再考虑清理旧位置。",
             style = MaterialTheme.typography.bodySmall,
