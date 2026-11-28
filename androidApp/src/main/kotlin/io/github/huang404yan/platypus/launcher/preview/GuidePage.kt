@@ -38,9 +38,9 @@ import io.github.huang404yan.platypus.core.launch.AndroidGraphicsBundle
 import io.github.huang404yan.platypus.core.launch.AndroidGraphicsCatalog
 import io.github.huang404yan.platypus.core.launch.AndroidRenderer
 import io.github.huang404yan.platypus.core.launch.megabytes
-import io.github.huang404yan.platypus.core.runtime.AndroidJavaCatalog
-import io.github.huang404yan.platypus.core.runtime.AndroidJavaPackage
-import io.github.huang404yan.platypus.core.runtime.AndroidJavaRuntimeService
+import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog
+import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaPackage
+import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaRuntimeService
 import io.github.huang404yan.platypus.core.engine.setup.AndroidSetup
 import io.github.huang404yan.platypus.core.engine.setup.SetupItem
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath

@@ -1,6 +1,6 @@
 package io.github.huang404yan.platypus.core.launch
 
-import io.github.huang404yan.platypus.core.auth.Session
+import io.github.huang404yan.platypus.core.engine.auth.Session
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.version.OsFamily
@@ -53,7 +53,7 @@ class LaunchPlannerTest {
 
     private fun request(instance: Instance, quickPlay: String = "") = LaunchRequest(
         instance = instance,
-        java = io.github.huang404yan.platypus.core.runtime.JavaRuntime(path = "/jdk/bin/java", majorVersion = 17),
+        java = io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime(path = "/jdk/bin/java", majorVersion = 17),
         session = session(),
         quickPlayServer = quickPlay,
     )

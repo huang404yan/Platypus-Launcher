@@ -41,7 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.Brand
-import io.github.huang404yan.platypus.core.auth.OfflineProfile
+import io.github.huang404yan.platypus.core.engine.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.instance.GameRoots
 import io.github.huang404yan.platypus.core.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.launch.AndroidLaunchArgs
@@ -49,10 +49,10 @@ import io.github.huang404yan.platypus.core.launch.AndroidLaunchConfig
 import io.github.huang404yan.platypus.core.launch.AndroidLaunchPlanner
 import io.github.huang404yan.platypus.core.launch.AndroidRenderer
 import io.github.huang404yan.platypus.core.launch.LaunchRequest
-import io.github.huang404yan.platypus.core.runtime.AndroidJavaCatalog
-import io.github.huang404yan.platypus.core.runtime.AndroidJavaRuntimeService
-import io.github.huang404yan.platypus.core.runtime.GameJavaRules
-import io.github.huang404yan.platypus.core.runtime.JavaRuntime
+import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog
+import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaRuntimeService
+import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
+import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.launcher.preview.runtime.JvmBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

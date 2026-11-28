@@ -1,7 +1,7 @@
 package io.github.huang404yan.platypus.core.edition
 
 import io.github.huang404yan.platypus.core.Endpoints
-import io.github.huang404yan.platypus.core.auth.ClientIds
+import io.github.huang404yan.platypus.core.engine.auth.ClientIds
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 
 /**
@@ -10,7 +10,7 @@ import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
  * 两条通道的规矩不一样，而且这个差别是产品决定、不是实现细节：
  * - **正式版**（1.0.0 起）要求先登录一个买过 Minecraft 的正版账号，验证一次就够。
  *   它发布的是编好的应用、源码不随包走；这种情况下允许离线进游戏，等于给盗版留一条
- *   明面上的入口。验证放在登录里做（[io.github.huang404yan.platypus.core.auth.MicrosoftAuthClient.authenticate]
+ *   明面上的入口。验证放在登录里做（[io.github.huang404yan.platypus.core.engine.auth.MicrosoftAuthClient.authenticate]
  *   的 `GET /entitlements/mcstore`），通过了才算数，之后不再重复问。
  * - **孵化版**（0.x-preview.N）就是开源版，谁都能自己编一份、把这几行判断改掉。
  *   对着一份能随手改的源码强制登录没有意义，反而把「想先看看界面长什么样」的人挡在门外。
@@ -46,7 +46,7 @@ object FirstRun {
      *
      * [signedIn] 表示当前是否选着一个微软账号（accounts.json 里有 kind=microsoft 的记录，
      * 且设置里选中了它）。[accountOwnsGame] 表示那个账号本身过没过所有权校验
-     *（[io.github.huang404yan.platypus.core.auth.StoredAccount.ownsGame]）。
+     *（[io.github.huang404yan.platypus.core.engine.auth.StoredAccount.ownsGame]）。
      * [accountsLoaded] 为假时一律当「还不知道」，此时正式版**不**拦 ——
      * 读账号是磁盘操作，第一帧还没读出来，按「没有账号」处理会让每个正式版用户先看到一堵墙，
      * 半秒后它又自己消失。

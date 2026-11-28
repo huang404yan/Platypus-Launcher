@@ -8,7 +8,7 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSources
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.instance.InstallMark
-import io.github.huang404yan.platypus.core.runtime.GameJavaRules
+import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import io.github.huang404yan.platypus.core.engine.version.parseAssetIndex

@@ -7,7 +7,7 @@ import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
-import io.github.huang404yan.platypus.core.server.ServerProperties
+import io.github.huang404yan.platypus.core.engine.server.ServerProperties
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 

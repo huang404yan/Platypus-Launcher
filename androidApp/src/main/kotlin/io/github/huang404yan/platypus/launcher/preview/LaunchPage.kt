@@ -37,9 +37,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.auth.AccountBootstrap
-import io.github.huang404yan.platypus.core.auth.AccountSession
-import io.github.huang404yan.platypus.core.auth.StoredAccount
+import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
+import io.github.huang404yan.platypus.core.engine.auth.AccountSession
+import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
@@ -58,10 +58,10 @@ import io.github.huang404yan.platypus.core.launch.GameLanguage
 import io.github.huang404yan.platypus.core.launch.GameOptions
 import io.github.huang404yan.platypus.core.launch.LaunchRequest
 import io.github.huang404yan.platypus.core.launch.NativesExtractor
-import io.github.huang404yan.platypus.core.runtime.AndroidJavaCatalog
-import io.github.huang404yan.platypus.core.runtime.AndroidJavaRuntimeService
-import io.github.huang404yan.platypus.core.runtime.GameJavaRules
-import io.github.huang404yan.platypus.core.runtime.JavaRuntime
+import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog
+import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaRuntimeService
+import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
+import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
 import io.github.huang404yan.platypus.core.engine.saves.SavesAutoBackup
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath

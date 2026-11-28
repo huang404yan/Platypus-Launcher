@@ -24,7 +24,7 @@ import io.github.huang404yan.platypus.core.modpack.ModpackParse
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
-import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
+import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.zip.ZipFile

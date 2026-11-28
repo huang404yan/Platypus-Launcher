@@ -137,7 +137,7 @@ object AndroidLaunchPlanner {
     /**
      * 从「选好的 Java」反推它的 home。
      *
-     * [io.github.huang404yan.platypus.core.runtime.JavaRuntime.path] 指的是可执行文件
+     * [io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime.path] 指的是可执行文件
      * （`<home>/bin/java`），JVM 自己是靠它反推 home 的 —— 而在安卓上它是被 dlopen 进来的，
      * 反推不出来，所以必须由我们显式给 `-Djava.home`。
      */

@@ -52,7 +52,7 @@ object AndroidSetup {
  * 界面里记着的那一份不会错位。
  */
 enum class SetupItem(val id: String, val label: String) {
-    /** 应用私有目录里的 JRE（见 [io.github.huang404yan.platypus.core.runtime.AndroidJavaCatalog]）。 */
+    /** 应用私有目录里的 JRE（见 [io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog]）。 */
     JAVA("java", "Java 运行时"),
 
     /** 下载到实例 natives 目录里的 GL4ES / Zink 那几份 `.so`。 */

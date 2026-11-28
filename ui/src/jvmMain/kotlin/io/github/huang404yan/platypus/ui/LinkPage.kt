@@ -39,9 +39,9 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.install.ServerEntry
-import io.github.huang404yan.platypus.core.lan.LanDiscovery
-import io.github.huang404yan.platypus.core.lan.LocalAddresses
-import io.github.huang404yan.platypus.core.lan.LocalBinding
+import io.github.huang404yan.platypus.core.engine.lan.LanDiscovery
+import io.github.huang404yan.platypus.core.engine.lan.LocalAddresses
+import io.github.huang404yan.platypus.core.engine.lan.LocalBinding
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

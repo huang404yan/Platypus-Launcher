@@ -50,11 +50,11 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.download.DownloadSources
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
-import io.github.huang404yan.platypus.core.loader.FabricLoaderVersion
-import io.github.huang404yan.platypus.core.loader.ForgeVersion
-import io.github.huang404yan.platypus.core.loader.NeoForgeVersion
-import io.github.huang404yan.platypus.core.loader.QuiltLoaderVersion
-import io.github.huang404yan.platypus.core.loader.QuiltMeta
+import io.github.huang404yan.platypus.core.engine.loader.FabricLoaderVersion
+import io.github.huang404yan.platypus.core.engine.loader.ForgeVersion
+import io.github.huang404yan.platypus.core.engine.loader.NeoForgeVersion
+import io.github.huang404yan.platypus.core.engine.loader.QuiltLoaderVersion
+import io.github.huang404yan.platypus.core.engine.loader.QuiltMeta
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import io.github.huang404yan.platypus.core.install.FabricInstaller

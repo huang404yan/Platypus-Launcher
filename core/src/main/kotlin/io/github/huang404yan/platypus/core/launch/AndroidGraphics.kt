@@ -3,7 +3,7 @@ package io.github.huang404yan.platypus.core.launch
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
-import io.github.huang404yan.platypus.core.runtime.AndroidJavaCatalog
+import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.huang404yan.platypus.core.contract.Outcome
@@ -76,7 +76,7 @@ data class AndroidGraphicsBundle(
         get() = renderer.label + "（" + abi + "）共 " + files.size + " 个文件，约 " + megabytes(totalBytes)
 }
 
-/** 下载与校验的进度。形状与 [io.github.huang404yan.platypus.core.runtime.AndroidJavaProgress] 一致。 */
+/** 下载与校验的进度。形状与 [io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaProgress] 一致。 */
 data class AndroidGraphicsProgress(
     val step: String,
     val detail: String = "",

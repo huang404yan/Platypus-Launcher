@@ -34,9 +34,9 @@ import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.process.RunningProcess
 import io.github.huang404yan.platypus.core.install.ServerPorts
-import io.github.huang404yan.platypus.core.server.RconClient
-import io.github.huang404yan.platypus.core.server.ServerFiles
-import io.github.huang404yan.platypus.core.server.ServerProperties
+import io.github.huang404yan.platypus.core.engine.server.RconClient
+import io.github.huang404yan.platypus.core.engine.server.ServerFiles
+import io.github.huang404yan.platypus.core.engine.server.ServerProperties
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -11,7 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import io.github.huang404yan.platypus.core.auth.StoredAccount
+import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.edition.FirstRun
 import io.github.huang404yan.platypus.core.edition.FirstRunState
 import kotlinx.coroutines.Dispatchers

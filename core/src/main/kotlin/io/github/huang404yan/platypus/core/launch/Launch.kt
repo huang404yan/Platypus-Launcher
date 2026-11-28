@@ -1,8 +1,8 @@
 package io.github.huang404yan.platypus.core.launch
 
-import io.github.huang404yan.platypus.core.auth.Session
+import io.github.huang404yan.platypus.core.engine.auth.Session
 import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.runtime.JavaRuntime
+import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 
 data class LaunchRequest(
     val instance: Instance,

@@ -69,9 +69,9 @@ import io.github.huang404yan.platypus.core.instance.sectionize
 import io.github.huang404yan.platypus.core.instance.withGroup
 import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
-import io.github.huang404yan.platypus.core.runtime.GameJavaRules
-import io.github.huang404yan.platypus.core.runtime.JavaRuntime
-import io.github.huang404yan.platypus.core.runtime.findExactMajor
+import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
+import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
+import io.github.huang404yan.platypus.core.engine.runtime.findExactMajor
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.install.InstallOutcome
 import io.github.huang404yan.platypus.core.install.InstallStep

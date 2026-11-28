@@ -1,7 +1,7 @@
 package io.github.huang404yan.platypus.core.install
 
 import io.github.huang404yan.platypus.core.Endpoints
-import io.github.huang404yan.platypus.core.loader.FabricMeta
+import io.github.huang404yan.platypus.core.engine.loader.FabricMeta
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

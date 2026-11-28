@@ -62,10 +62,10 @@ import io.github.huang404yan.platypus.core.packs.PackFileOps
 import io.github.huang404yan.platypus.core.packs.PackKind
 import io.github.huang404yan.platypus.core.packs.PackScanResult
 import io.github.huang404yan.platypus.core.packs.PackScanner
-import io.github.huang404yan.platypus.core.runtime.GameJavaRules
-import io.github.huang404yan.platypus.core.runtime.JavaRecommender
-import io.github.huang404yan.platypus.core.runtime.JavaRuntime
-import io.github.huang404yan.platypus.core.runtime.findExactMajor
+import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
+import io.github.huang404yan.platypus.core.engine.runtime.JavaRecommender
+import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
+import io.github.huang404yan.platypus.core.engine.runtime.findExactMajor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

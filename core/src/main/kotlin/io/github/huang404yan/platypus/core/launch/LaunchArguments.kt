@@ -1,6 +1,6 @@
 package io.github.huang404yan.platypus.core.launch
 
-import io.github.huang404yan.platypus.core.auth.Session
+import io.github.huang404yan.platypus.core.engine.auth.Session
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.version.Library

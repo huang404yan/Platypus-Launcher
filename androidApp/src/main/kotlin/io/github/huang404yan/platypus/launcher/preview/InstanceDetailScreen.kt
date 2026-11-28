@@ -44,7 +44,7 @@ import io.github.huang404yan.platypus.core.instance.IntegrityReport
 import io.github.huang404yan.platypus.core.instance.IntegrityState
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
-import io.github.huang404yan.platypus.core.runtime.GameJavaRules
+import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
 import kotlinx.coroutines.CancellationException

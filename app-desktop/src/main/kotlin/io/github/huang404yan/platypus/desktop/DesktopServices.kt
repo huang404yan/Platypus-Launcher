@@ -1,17 +1,17 @@
 package io.github.huang404yan.platypus.desktop
 
-import io.github.huang404yan.platypus.core.auth.AccountAuth
-import io.github.huang404yan.platypus.core.auth.AccountRepository
-import io.github.huang404yan.platypus.core.auth.JsonAccountRepository
-import io.github.huang404yan.platypus.core.auth.ClientIds
-import io.github.huang404yan.platypus.core.auth.MicrosoftAccountAuth
-import io.github.huang404yan.platypus.core.auth.YggdrasilAccountAuth
+import io.github.huang404yan.platypus.core.engine.auth.AccountAuth
+import io.github.huang404yan.platypus.core.engine.auth.AccountRepository
+import io.github.huang404yan.platypus.core.engine.auth.JsonAccountRepository
+import io.github.huang404yan.platypus.core.engine.auth.ClientIds
+import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAccountAuth
+import io.github.huang404yan.platypus.core.engine.auth.YggdrasilAccountAuth
 import io.github.huang404yan.platypus.core.install.JsonServerRepository
 import io.github.huang404yan.platypus.core.install.ServerRepository
 import io.github.huang404yan.platypus.core.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.launch.GameRuntime
-import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
+import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost

@@ -11,11 +11,11 @@ import io.github.huang404yan.platypus.core.instance.InstallMark
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.instance.LoaderKind
-import io.github.huang404yan.platypus.core.loader.ForgeMeta
-import io.github.huang404yan.platypus.core.loader.ForgeParse
-import io.github.huang404yan.platypus.core.loader.ForgeVersion
-import io.github.huang404yan.platypus.core.loader.parseForgePromotions
-import io.github.huang404yan.platypus.core.loader.parseForgeVersions
+import io.github.huang404yan.platypus.core.engine.loader.ForgeMeta
+import io.github.huang404yan.platypus.core.engine.loader.ForgeParse
+import io.github.huang404yan.platypus.core.engine.loader.ForgeVersion
+import io.github.huang404yan.platypus.core.engine.loader.parseForgePromotions
+import io.github.huang404yan.platypus.core.engine.loader.parseForgeVersions
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner

@@ -26,11 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.lan.LanDiscovery
-import io.github.huang404yan.platypus.core.lan.LanScanResult
-import io.github.huang404yan.platypus.core.lan.LanWorld
-import io.github.huang404yan.platypus.core.lan.LocalAddresses
-import io.github.huang404yan.platypus.core.lan.LocalBinding
+import io.github.huang404yan.platypus.core.engine.lan.LanDiscovery
+import io.github.huang404yan.platypus.core.engine.lan.LanScanResult
+import io.github.huang404yan.platypus.core.engine.lan.LanWorld
+import io.github.huang404yan.platypus.core.engine.lan.LocalAddresses
+import io.github.huang404yan.platypus.core.engine.lan.LocalBinding
 import kotlinx.coroutines.launch
 
 /**
