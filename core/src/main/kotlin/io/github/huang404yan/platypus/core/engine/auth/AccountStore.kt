@@ -111,7 +111,7 @@ interface AccountRepository {
 /**
  * 以单个 JSON 文件保存正版账号。
  *
- * 与 [io.github.huang404yan.platypus.core.instance.JsonInstanceRepository] 同一套做法：
+ * 与 [io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository] 同一套做法：
  * 人眼能看、写坏了不至于连游戏都开不了；写入走临时文件再改名。
  *
  * **这个文件里有 refresh_token，等价于账号密码**。界面上要提醒用户别把它发给别人；

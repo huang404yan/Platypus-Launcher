@@ -5,7 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.parent
-import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.mods.ModScanResult
 import io.github.huang404yan.platypus.core.packs.PackKind

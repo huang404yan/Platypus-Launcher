@@ -7,8 +7,8 @@ import io.github.huang404yan.platypus.core.engine.auth.AccountAuth
 import io.github.huang404yan.platypus.core.engine.auth.AccountRepository
 import io.github.huang404yan.platypus.core.engine.auth.YggdrasilAccountAuth
 import io.github.huang404yan.platypus.core.install.ServerRepository
-import io.github.huang404yan.platypus.core.instance.InstanceRepository
-import io.github.huang404yan.platypus.core.launch.GameRuntime
+import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
+import io.github.huang404yan.platypus.core.engine.launch.GameRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.engine.settings.SettingsRepository
 

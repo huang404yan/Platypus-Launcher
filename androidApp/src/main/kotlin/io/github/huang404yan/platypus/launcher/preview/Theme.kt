@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
-import io.github.huang404yan.platypus.core.instance.InstanceLayouts
+import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.setup.AndroidSetup
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository

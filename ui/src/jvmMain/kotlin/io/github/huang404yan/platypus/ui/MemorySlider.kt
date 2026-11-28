@@ -18,7 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.Instance
 import java.util.Locale
 
 /**

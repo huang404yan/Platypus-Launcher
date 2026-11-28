@@ -30,10 +30,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
-import io.github.huang404yan.platypus.core.launch.CrashReport
-import io.github.huang404yan.platypus.core.launch.CrashReports
-import io.github.huang404yan.platypus.core.launch.DiagnosticBundle
-import io.github.huang404yan.platypus.core.launch.DiagnosticFacts
+import io.github.huang404yan.platypus.core.engine.launch.CrashReport
+import io.github.huang404yan.platypus.core.engine.launch.CrashReports
+import io.github.huang404yan.platypus.core.engine.launch.DiagnosticBundle
+import io.github.huang404yan.platypus.core.engine.launch.DiagnosticFacts
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings

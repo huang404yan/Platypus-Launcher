@@ -15,7 +15,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 
 /**
- * 以单个 JSON 文件保存设置，写法和 [io.github.huang404yan.platypus.core.instance.JsonInstanceRepository] 一致：
+ * 以单个 JSON 文件保存设置，写法和 [io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository] 一致：
  * 临时文件 + 原子替换，读失败一律退回默认值而不抛。
  *
  * 与实例索引放在同一层目录（<gameRoot>/platypus/），用户想手工改或整个带走都方便。

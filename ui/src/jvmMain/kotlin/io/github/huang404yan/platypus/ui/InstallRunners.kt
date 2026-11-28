@@ -1,7 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
-import io.github.huang404yan.platypus.core.instance.InstanceRepository
-import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
+import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath

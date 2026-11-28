@@ -216,7 +216,7 @@ class SettingsRepositoryTest {
         val dir = tempDir()
         try {
             val settings = JsonSettingsRepository.defaultFile(dir)
-            val instances = io.github.huang404yan.platypus.core.instance.JsonInstanceRepository.defaultIndexFile(dir)
+            val instances = io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository.defaultIndexFile(dir)
             assertEquals(instances.parent, settings.parent)
             assertEquals("settings.json", settings.name)
         } finally {

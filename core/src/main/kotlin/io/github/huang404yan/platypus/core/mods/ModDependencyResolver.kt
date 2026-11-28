@@ -6,7 +6,7 @@ import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.mod.ModSource
-import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

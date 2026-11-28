@@ -1,7 +1,7 @@
 package io.github.huang404yan.platypus.desktop
 
 import io.github.huang404yan.platypus.core.contract.fs.child
-import io.github.huang404yan.platypus.core.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository

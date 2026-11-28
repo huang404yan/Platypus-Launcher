@@ -14,8 +14,8 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.huang404yan.platypus.core.Brand
-import io.github.huang404yan.platypus.core.instance.InstanceScanner
-import io.github.huang404yan.platypus.core.instance.PortableMode
+import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
+import io.github.huang404yan.platypus.core.engine.instance.PortableMode
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.ui.App

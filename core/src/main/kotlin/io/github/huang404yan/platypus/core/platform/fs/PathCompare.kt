@@ -11,9 +11,9 @@ import java.io.File
  * 大小写一半忽略一半敏感。结果是同一件事在 zip 解压里被拦下、在删目录那里放过去。
  *
  * 为什么是同步而不是走 [io.github.huang404yan.platypus.core.contract.fs.FileSystem.isInside]：
- * 用到它的这几处（[io.github.huang404yan.platypus.core.instance.InstanceDeleter]、
- * [io.github.huang404yan.platypus.core.instance.SpaceAnalyzer]、
- * [io.github.huang404yan.platypus.core.instance.GameRootCopier]）都是**同步函数**，而且本来就在
+ * 用到它的这几处（[io.github.huang404yan.platypus.core.engine.instance.InstanceDeleter]、
+ * [io.github.huang404yan.platypus.core.engine.instance.SpaceAnalyzer]、
+ * [io.github.huang404yan.platypus.core.engine.instance.GameRootCopier]）都是**同步函数**，而且本来就在
  * IO 线程上跑（调用方切好了）。把它们全改成 suspend 要牵动上面三层调用点，换不来任何东西。
  * 契约层那条 suspend 版本仍是对外的正门，这一份是它底下的同一套判据。
  *

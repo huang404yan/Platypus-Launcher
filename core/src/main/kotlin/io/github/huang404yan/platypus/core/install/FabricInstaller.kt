@@ -10,10 +10,10 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.download.RemoteChecksums
-import io.github.huang404yan.platypus.core.instance.InstallMark
-import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.instance.InstanceRepository
-import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.instance.InstallMark
+import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
+import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.loader.FabricFiles
 import io.github.huang404yan.platypus.core.engine.loader.FabricLibraries
 import io.github.huang404yan.platypus.core.engine.loader.FabricLoaderVersion

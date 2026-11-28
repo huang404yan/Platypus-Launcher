@@ -1,6 +1,6 @@
 package io.github.huang404yan.platypus.ui
 
-import io.github.huang404yan.platypus.core.instance.JunkCleanOutcome
+import io.github.huang404yan.platypus.core.engine.instance.JunkCleanOutcome
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

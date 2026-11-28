@@ -1,6 +1,6 @@
 package io.github.huang404yan.platypus.core.mods
 
-import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

@@ -69,22 +69,22 @@ import io.github.huang404yan.platypus.core.engine.auth.ClientIds
 import io.github.huang404yan.platypus.core.engine.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.edition.Edition
-import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.instance.InstanceLayouts
-import io.github.huang404yan.platypus.core.instance.MemoryDefaults
-import io.github.huang404yan.platypus.core.instance.InstanceScanner
-import io.github.huang404yan.platypus.core.instance.ScanResult
-import io.github.huang404yan.platypus.core.instance.instanceKey
-import io.github.huang404yan.platypus.core.instance.mergeInstances
-import io.github.huang404yan.platypus.core.instance.pruneMissing
-import io.github.huang404yan.platypus.core.launch.CrashReport
-import io.github.huang404yan.platypus.core.launch.CrashReports
-import io.github.huang404yan.platypus.core.launch.GameHandle
-import io.github.huang404yan.platypus.core.launch.LaunchArguments
-import io.github.huang404yan.platypus.core.launch.LaunchDiagnosis
-import io.github.huang404yan.platypus.core.launch.LaunchEvent
-import io.github.huang404yan.platypus.core.launch.LaunchRequest
-import io.github.huang404yan.platypus.core.launch.RunningGames
+import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
+import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
+import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
+import io.github.huang404yan.platypus.core.engine.instance.ScanResult
+import io.github.huang404yan.platypus.core.engine.instance.instanceKey
+import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
+import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
+import io.github.huang404yan.platypus.core.engine.launch.CrashReport
+import io.github.huang404yan.platypus.core.engine.launch.CrashReports
+import io.github.huang404yan.platypus.core.engine.launch.GameHandle
+import io.github.huang404yan.platypus.core.engine.launch.LaunchArguments
+import io.github.huang404yan.platypus.core.engine.launch.LaunchDiagnosis
+import io.github.huang404yan.platypus.core.engine.launch.LaunchEvent
+import io.github.huang404yan.platypus.core.engine.launch.LaunchRequest
+import io.github.huang404yan.platypus.core.engine.launch.RunningGames
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRecommender
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
@@ -112,7 +112,7 @@ import kotlinx.coroutines.Dispatchers
  * 启动页：选实例 → 选 Java → 起进程 → 看日志。内存不在这里调（在「设置 → 启动」里定默认值），
  * 这一页只在启动前把生效值对齐到实例上，具体见 [resolveLaunchInstance]。
  *
- * 实例来自两处：本地登记（[io.github.huang404yan.platypus.core.instance.InstanceRepository]）
+ * 实例来自两处：本地登记（[io.github.huang404yan.platypus.core.engine.instance.InstanceRepository]）
  * 与目录扫描（[InstanceScanner]），前者优先、后者补充，互不覆盖。
  *
  * 线程模型：GameRuntime 的 onEvent 来自 IO 线程，这里直接写 Compose 快照状态
@@ -1923,15 +1923,15 @@ private fun InstanceTile(
 
 /** 加载器徽标（原版 / Fabric / Forge / NeoForge / Quilt / OptiFine）。 */
 @Composable
-private fun LoaderTag(loader: io.github.huang404yan.platypus.core.instance.LoaderKind) {
+private fun LoaderTag(loader: io.github.huang404yan.platypus.core.engine.instance.LoaderKind) {
     val label = when (loader) {
-        io.github.huang404yan.platypus.core.instance.LoaderKind.VANILLA -> "原版"
-        io.github.huang404yan.platypus.core.instance.LoaderKind.FABRIC -> "Fabric"
-        io.github.huang404yan.platypus.core.instance.LoaderKind.FORGE -> "Forge"
-        io.github.huang404yan.platypus.core.instance.LoaderKind.NEOFORGE -> "NeoForge"
-        io.github.huang404yan.platypus.core.instance.LoaderKind.QUILT -> "Quilt"
-        io.github.huang404yan.platypus.core.instance.LoaderKind.OPTIFINE -> "OptiFine"
-        io.github.huang404yan.platypus.core.instance.LoaderKind.OTHER -> "其他"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.VANILLA -> "原版"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.FABRIC -> "Fabric"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.FORGE -> "Forge"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.NEOFORGE -> "NeoForge"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.QUILT -> "Quilt"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OPTIFINE -> "OptiFine"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OTHER -> "其他"
     }
     Text(
         label,
@@ -1949,13 +1949,13 @@ private fun LoaderTag(loader: io.github.huang404yan.platypus.core.instance.Loade
 /** 「Fabric 0.20.1」这种一行说明；原版就只有「原版」。 */
 private fun Instance.loaderLabel(): String {
     val tag = when (loader) {
-        io.github.huang404yan.platypus.core.instance.LoaderKind.VANILLA -> "原版"
-        io.github.huang404yan.platypus.core.instance.LoaderKind.FABRIC -> "Fabric"
-        io.github.huang404yan.platypus.core.instance.LoaderKind.FORGE -> "Forge"
-        io.github.huang404yan.platypus.core.instance.LoaderKind.NEOFORGE -> "NeoForge"
-        io.github.huang404yan.platypus.core.instance.LoaderKind.QUILT -> "Quilt"
-        io.github.huang404yan.platypus.core.instance.LoaderKind.OPTIFINE -> "OptiFine"
-        io.github.huang404yan.platypus.core.instance.LoaderKind.OTHER -> "其他"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.VANILLA -> "原版"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.FABRIC -> "Fabric"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.FORGE -> "Forge"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.NEOFORGE -> "NeoForge"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.QUILT -> "Quilt"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OPTIFINE -> "OptiFine"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OTHER -> "其他"
     }
     val version = loaderVersion?.takeIf { it.isNotBlank() }
     return if (version == null || tag == "原版") tag else tag + " " + version

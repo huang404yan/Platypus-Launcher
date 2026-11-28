@@ -11,7 +11,7 @@ import kotlinx.serialization.json.longOrNull
 /**
  * 服务端的加载器。
  *
- * 和客户端的 io.github.huang404yan.platypus.core.instance.LoaderKind 分开列：服务端有 Paper
+ * 和客户端的 io.github.huang404yan.platypus.core.engine.instance.LoaderKind 分开列：服务端有 Paper
  * 这种客户端根本没有的东西，客户端的 QUILT / OPTIFINE 也不可能出现在服务端目录里。
  * 硬塞进同一个枚举，每个 when 都要为不存在的组合写分支。
  */

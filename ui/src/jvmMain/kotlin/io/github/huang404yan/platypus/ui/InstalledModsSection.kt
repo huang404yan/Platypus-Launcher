@@ -30,9 +30,9 @@ import io.github.huang404yan.platypus.core.contract.GameDir
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.mod.InstalledModFile
 import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
-import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.instance.InstanceLayouts
-import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
+import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.mods.InstanceMods
 import io.github.huang404yan.platypus.core.mods.InstanceModsSnapshot
 import io.github.huang404yan.platypus.core.mods.LegacyAdoptResult

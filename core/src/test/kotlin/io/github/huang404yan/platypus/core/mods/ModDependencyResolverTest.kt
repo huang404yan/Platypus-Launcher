@@ -1,6 +1,6 @@
 package io.github.huang404yan.platypus.core.mods
 
-import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.io.IOException

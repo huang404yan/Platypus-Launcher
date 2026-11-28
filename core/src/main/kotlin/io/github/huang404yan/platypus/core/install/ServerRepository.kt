@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
 /**
  * 装过一次、还想再开一次的服务端。
  *
- * 为什么不复用游戏实例的 [io.github.huang404yan.platypus.core.instance.Instance]：
+ * 为什么不复用游戏实例的 [io.github.huang404yan.platypus.core.engine.instance.Instance]：
  * 服务端没有 versions/ 布局、不进启动页、也不需要 Java 探测那一套。硬塞进去会让
  * 「实例」列表里混进一堆点「启动」会报错的东西。
  *
@@ -64,7 +64,7 @@ interface ServerRepository {
 /**
  * 以单个 JSON 文件保存服务端登记。
  *
- * 与 [io.github.huang404yan.platypus.core.instance.JsonInstanceRepository] 同一套做法：
+ * 与 [io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository] 同一套做法：
  * 人眼能看、出错能手工修、写坏了不至于连游戏都开不了；写入走临时文件再改名。
  */
 class JsonServerRepository(private val indexFile: FsPath) : ServerRepository {

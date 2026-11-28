@@ -49,11 +49,11 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadSources
 import io.github.huang404yan.platypus.core.engine.download.ProbeResult
 import io.github.huang404yan.platypus.core.engine.download.SourceProbe
 import io.github.huang404yan.platypus.core.install.VanillaInstaller
-import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.instance.InstanceLayouts
-import io.github.huang404yan.platypus.core.instance.MemoryDefaults
-import io.github.huang404yan.platypus.core.launch.GameLanguage
-import io.github.huang404yan.platypus.core.launch.GameOptions
+import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
+import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
+import io.github.huang404yan.platypus.core.engine.launch.GameLanguage
+import io.github.huang404yan.platypus.core.engine.launch.GameOptions
 import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
@@ -979,7 +979,7 @@ fun SettingsPage(
  * 先是把假的「自动分配」删了：那个开关在 core 里没有任何读取方，勾上也不会改变 -Xmx，
  * 留着只会让人以为它在起作用。后来发现「自动」这个需求本身是真的 —— 启动器发给别人用，
  * 写死 2048 MB 在 8 GB 机器上会爆、在 64 GB 机器上浪费 —— 于是换成一个**真算**的自动：
- * 取物理内存的四成，见 [io.github.huang404yan.platypus.core.instance.MemoryDefaults]。
+ * 取物理内存的四成，见 [io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults]。
  * 差别在于这个自动值真的会写进 defaultMemoryMb 并在启动时落到实例上，而不是一个死开关。
  *
  * 「内存优化」那个勾选框删了（同一天）：它在 core 里同样没有任何读取方，勾上不会往

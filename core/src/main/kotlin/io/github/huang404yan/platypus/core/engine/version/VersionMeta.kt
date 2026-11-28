@@ -227,7 +227,7 @@ enum class OsFamily(val id: String, val ruleName: String = id) {
      *
      * 但「吃 Linux 的规则」不等于「安卓能直接跑」：natives 是 .so 且要额外挂图形转译层、
      * `-Djava.library.path` 指的位置、十几条必须手补的 -D 参数，都不是 rules 能表达的。
-     * 那些在 [io.github.huang404yan.platypus.core.launch.AndroidLaunchArgs] 里。
+     * 那些在 [io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchArgs] 里。
      */
     ANDROID("android", ruleName = "linux"),
 

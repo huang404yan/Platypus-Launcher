@@ -7,7 +7,7 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSources
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
-import io.github.huang404yan.platypus.core.instance.InstallMark
+import io.github.huang404yan.platypus.core.engine.instance.InstallMark
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
@@ -87,7 +87,7 @@ object VanillaInstaller {
      *
      * [markInstalling] 为真时顺带在这个版本目录上打一个「正在装」标记，
      * 让扫描器在装完之前不把它列成实例；标记由调用方在装完/失败/取消时撤掉，
-     * 见 [io.github.huang404yan.platypus.core.instance.InstallMark]。一键装会打开它，
+     * 见 [io.github.huang404yan.platypus.core.engine.instance.InstallMark]。一键装会打开它，
      * 单独调 plan 的调用方保持原样（不打标记）。
      */
     suspend fun plan(

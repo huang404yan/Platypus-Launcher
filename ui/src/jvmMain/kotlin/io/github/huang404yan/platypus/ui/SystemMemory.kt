@@ -14,7 +14,7 @@ import java.lang.management.ManagementFactory
  * 落到 else 分支 —— 两侧都由 runCatching 兜成 0，调用方把 0 当「不知道」。
  */
 internal object SystemMemory {
-    /** 探到的物理内存 MB；0 = 不知道，调用方退到 [io.github.huang404yan.platypus.core.instance.Instance.MAX_MEMORY_MB]。 */
+    /** 探到的物理内存 MB；0 = 不知道，调用方退到 [io.github.huang404yan.platypus.core.engine.instance.Instance.MAX_MEMORY_MB]。 */
     val totalMb: Int by lazy { detect() }
 
     private fun detect(): Int = runCatching {

@@ -7,10 +7,10 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.install.ModpackImporter
 import io.github.huang404yan.platypus.core.install.ModpackStep
-import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.instance.InstanceRepository
-import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
-import io.github.huang404yan.platypus.core.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
+import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
+import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
@@ -225,7 +225,7 @@ fun main(args: Array<String>) {
     // 客户端 jar 不一定在实例目录里：Fabric/Quilt 的版本 json 是 inheritsFrom 型，
     // jar 落在父版本 versions/1.20.1/1.20.1.jar 上。真正要保证的是「副本还能解析出 jar」，
     // 所以拿 VersionResolver 走一遍，而不是直接看文件在不在。
-    val resolved = io.github.huang404yan.platypus.core.launch.VersionResolver.load(gameDir.toFsPath(), secondId)
+    val resolved = io.github.huang404yan.platypus.core.engine.launch.VersionResolver.load(gameDir.toFsPath(), secondId)
     check("副本能解析成版本", resolved != null, secondId)
     check("副本能定位到客户端 jar", resolved?.clientJar?.let { LocalFiles.isFile(it) } == true, resolved?.clientJar?.text ?: "null")
     check("副本没带 A 的旧 json", !LocalFiles.isFile(secondDir.child(firstId + ".json")))

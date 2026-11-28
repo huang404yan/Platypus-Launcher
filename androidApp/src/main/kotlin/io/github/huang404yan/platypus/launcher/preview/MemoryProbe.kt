@@ -2,8 +2,8 @@ package io.github.huang404yan.platypus.launcher.preview
 
 import android.app.ActivityManager
 import android.content.Context
-import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.instance.MemoryDefaults
+import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 
 /**
  * 这台设备的物理内存（MB）。

@@ -5,11 +5,11 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
-import io.github.huang404yan.platypus.core.instance.DeletionRefusal
-import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.instance.InstanceDeleter
-import io.github.huang404yan.platypus.core.instance.JsonInstanceRepository
-import io.github.huang404yan.platypus.core.instance.formatBytes
+import io.github.huang404yan.platypus.core.engine.instance.DeletionRefusal
+import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.InstanceDeleter
+import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
+import io.github.huang404yan.platypus.core.engine.instance.formatBytes
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
@@ -299,7 +299,7 @@ fun main(args: Array<String>) {
         // ────────────────────────────────────────────────────────────────
         // ⑦ 重新扫描：删掉的版本不再出现在实例列表里
         // ────────────────────────────────────────────────────────────────
-        val after = io.github.huang404yan.platypus.core.instance.InstanceScanner.scan(fs(dir))
+        val after = io.github.huang404yan.platypus.core.engine.instance.InstanceScanner.scan(fs(dir))
         check(
             "scanner no longer sees deleted versions",
             after.instances.none { it.id == "1.20.1" || it.id == "1.18.2" },

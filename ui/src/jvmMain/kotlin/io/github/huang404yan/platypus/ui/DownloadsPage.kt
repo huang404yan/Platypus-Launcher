@@ -48,8 +48,8 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.download.DownloadSources
-import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.instance.MemoryDefaults
+import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.loader.FabricLoaderVersion
 import io.github.huang404yan.platypus.core.engine.loader.ForgeVersion
 import io.github.huang404yan.platypus.core.engine.loader.NeoForgeVersion

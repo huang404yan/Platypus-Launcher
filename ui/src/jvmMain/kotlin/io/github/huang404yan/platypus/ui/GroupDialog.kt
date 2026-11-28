@@ -18,15 +18,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.instance.MAX_GROUP_NAME_LENGTH
-import io.github.huang404yan.platypus.core.instance.normalizeGroupName
+import io.github.huang404yan.platypus.core.engine.instance.MAX_GROUP_NAME_LENGTH
+import io.github.huang404yan.platypus.core.engine.instance.normalizeGroupName
 
 /**
  * 给一个实例改分组。
  *
  * 只用一个文本框 + 几个「最近用过的组」的点选块，不做「新建组 / 删除组」的独立管理页：
  * 组是从实例上长出来的，没有实例的组留着也没意义，改空一个组的最后一条实例，那个组
- * 自己就消失了（[io.github.huang404yan.platypus.core.instance.sectionize] 只认实例上的名字）。
+ * 自己就消失了（[io.github.huang404yan.platypus.core.engine.instance.sectionize] 只认实例上的名字）。
  *
  * 那个选择「点已有组名直接填进框」而不是「点一下就保存」是故意的：点一下就保存会让
  * 「我想把它改到联机组」变成无法反悔的单步动作，而对话框还在，用户以为没生效会再点一次。

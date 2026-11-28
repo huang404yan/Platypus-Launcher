@@ -15,8 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.instance.MAX_GROUP_NAME_LENGTH
-import io.github.huang404yan.platypus.core.instance.normalizeGroupName
+import io.github.huang404yan.platypus.core.engine.instance.MAX_GROUP_NAME_LENGTH
+import io.github.huang404yan.platypus.core.engine.instance.normalizeGroupName
 
 /**
  * 给一个实例改分组（手机版）。

@@ -10,7 +10,7 @@ import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.process.RunningProcess
 import io.github.huang404yan.platypus.core.contract.process.STAGE_RUN_PROCESS
 import io.github.huang404yan.platypus.core.contract.process.STAGE_START_PROCESS
-import io.github.huang404yan.platypus.core.launch.LogLineReader
+import io.github.huang404yan.platypus.core.engine.launch.LogLineReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope

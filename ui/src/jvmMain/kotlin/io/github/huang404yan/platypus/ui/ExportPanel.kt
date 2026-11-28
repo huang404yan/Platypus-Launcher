@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
-import io.github.huang404yan.platypus.core.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.modpack.ModpackExport
 import io.github.huang404yan.platypus.core.modpack.ModpackExportCategory
 import io.github.huang404yan.platypus.core.modpack.ModpackExportException

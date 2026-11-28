@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.engine.settings
 
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
-import io.github.huang404yan.platypus.core.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
 import kotlinx.serialization.Serializable
 
@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
  * - [defaultGameRoot]：上次用的 .minecraft 目录。检测不到默认位置时，用户每次开程序都要重新填一遍。
  * - [defaultMemoryMb]：新登记实例的默认内存。实例自己的内存仍然存在 instances.json 里，
  *   这里只决定「第一次建实例给多少」。默认是按 [defaultMemoryAuto] 由物理内存算出来的，
- *   见 [io.github.huang404yan.platypus.core.instance.MemoryDefaults]。
+ *   见 [io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults]。
  *
  * 读写宽容是刻意的：文件损坏、字段缺失、以后加了新字段，都退到默认值继续跑，
  * 不让一个设置文件把启动器顶死。
@@ -29,7 +29,7 @@ data class LauncherSettings(
      * 默认内存按本机物理内存自动算（2026-11-16 加）。
      *
      * 为什么默认开：这一版是发给别人的，2048 MB 在 8 GB 的机器上开模组整合包必爆、
-     * 在 64 GB 的机器上又浪费。算法在 [io.github.huang404yan.platypus.core.instance.MemoryDefaults]，
+     * 在 64 GB 的机器上又浪费。算法在 [io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults]，
      * 读这个字段的界面**不要**直接用 [defaultMemoryMb]，要走
      * `MemoryDefaults.resolve(defaultMemoryMb, defaultMemoryAuto, 物理内存)`。
      *
@@ -57,7 +57,7 @@ data class LauncherSettings(
      *
      * 存的是 Minecraft 的 options.txt 里 lang: 那一行的值（zh_cn、en_us…），
      * 不是给人看的名字 —— 启动前原样写进文件，省一层映射就不会两边对不上。
-     * 空串时按系统语言猜，见 [io.github.huang404yan.platypus.core.launch.GameLanguage]。
+     * 空串时按系统语言猜，见 [io.github.huang404yan.platypus.core.engine.launch.GameLanguage]。
      */
     val gameLanguage: String = "",
     /**
@@ -124,7 +124,7 @@ data class LauncherSettings(
     /**
      * **已废弃**：界面上不再有「自动分配」这个开关（2026-11-16 删）。
      *
-     * 它从来没有接进 JVM 参数 —— [io.github.huang404yan.platypus.core.launch.LaunchPlanner]
+     * 它从来没有接进 JVM 参数 —— [io.github.huang404yan.platypus.core.engine.launch.LaunchPlanner]
      * 直接取实例上的 memoryMb，LaunchArguments 拿它拼 -Xmx，中间没人看这个字段。
      * 现在留着只为读旧 settings.json 时别报错（@Serializable 有默认值，删了也能读，
      * 但保留字段可以避免「存回去就把用户原来的值丢了」）；不要在新代码里读它。
@@ -135,7 +135,7 @@ data class LauncherSettings(
     // memoryMb，勾了也不会往 JVM 参数里加任何东西；后者全仓库没有任何读取方，是个纯存储位。
     // 删字段不会让旧 settings.json 读失败：Json 配了 ignoreUnknownKeys，多出来的键直接丢掉。
     /**
-     * 上次真正启动过的实例（[io.github.huang404yan.platypus.core.instance.instanceKey] 的写法）。
+     * 上次真正启动过的实例（[io.github.huang404yan.platypus.core.engine.instance.instanceKey] 的写法）。
      *
      * 启动页扫完目录后按「实例页点名 > 当前选中 > 上次启动的那个 > 列表第一个」挑，
      * 这样隔天再开程序，默认停在昨天玩的那个版本上，而不是按名字排在最前面的那个。
