@@ -294,40 +294,39 @@ val checkCancellationSafety = tasks.register("checkCancellationSafety") {
 // 「超时按什么算」每处都答得不一样，而这几件恰好是要么都对、要么出错就很难查的那种。
 // 端上（ui / app-desktop）这一轮不扫：调用点已经迁完，但它们本来也不属于「core 的业务代码」，
 // 且注释里还留着说明来历的 ProcessBuilder 字样，等真要收口再单独立一条。
+//
+// 2026-11-28 起扫描根按分区写，不再用「core 全量、豁免 platform/」：业务代码全部归位之后，
+// 按分区写才不会把以后新增的分区悄悄漏掉（漏掉的规则等于没有）。扫三处里除 platform 之外的两处：
+//   engine/    —— 业务代码；
+//   contract/  —— 契约层。checkContractBoundaries 只禁 java/javax/android 的 import，
+//                 ProcessBuilder 在 java.lang 里、不需要 import，所以那条例外管不住，这里补上。
 val checkProcessBoundaries = tasks.register("checkProcessBoundaries") {
     group = "verification"
-    description = "core 里除 platform/process 之外不许自己起进程"
+    description = "core/engine 与 core/contract 里不许自己起进程，起进程统一走 contract 的 ProcessHost"
 
-    val scanned = listOf("core")
-    inputs.files(scanned.map { fileTree(it) { include("src/main/**/*.kt") } })
+    val scanned = fileTree(file("core")) {
+        include("src/main/**/engine/**/*.kt")
+        include("src/main/**/contract/**/*.kt")
+    }
+    inputs.files(scanned)
 
     doLast {
-        val separator = File.separator
-        val allowed = "${separator}platform${separator}"
-        val mainPath = "${separator}src${separator}main${separator}"
         val problems = mutableListOf<String>()
-        for (module in scanned) {
-            val root = file(module)
-            if (!root.isDirectory) continue
-            root.walkTopDown()
-                .filter { it.isFile && it.name.endsWith(".kt") && it.path.contains(mainPath) }
-                .filter { !it.path.contains(allowed) }
-                .forEach { source ->
-                    val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
-                    source.readLines().forEachIndexed { index, line ->
-                        val trimmed = line.trim()
-                        if (trimmed.startsWith("//") || trimmed.startsWith("*")) return@forEachIndexed
-                        // 只认「起进程」这一件。ProcessHandle 是查进程（端口占用者、自己的 pid），
-                        // 不起进程，也不涉及下面那三条必须统一的细节。
-                        if (trimmed.contains("ProcessBuilder(")) {
-                            problems += rel + ":" + (index + 1) + "  " + trimmed
-                        }
-                    }
+        scanned.forEach { source ->
+            val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+            source.readLines().forEachIndexed { index, line ->
+                val trimmed = line.trim()
+                if (trimmed.startsWith("//") || trimmed.startsWith("*")) return@forEachIndexed
+                // 只认「起进程」这一件。ProcessHandle 是查进程（端口占用者、自己的 pid），
+                // 不起进程，也不涉及下面那三条必须统一的细节。
+                if (trimmed.contains("ProcessBuilder(")) {
+                    problems += rel + ":" + (index + 1) + "  " + trimmed
                 }
+            }
         }
         if (problems.isNotEmpty()) {
             throw GradleException(
-                "core 里有 " + problems.size + " 处自己起进程：\n" + problems.joinToString("\n") +
+                "core 的 engine 与 contract 里有 " + problems.size + " 处自己起进程：\n" + problems.joinToString("\n") +
                     "\n\n起进程统一走 core/contract/process/ProcessHost.kt，实现在 core/platform/process/。" +
                     "「取消要连派生进程一起杀」「stdout 是字节流不是字符串」「超时按墙钟算」" +
                     "这三件事只该有一份实现。理由见 docs/67 第一节 1.3。",
@@ -345,51 +344,98 @@ val checkProcessBoundaries = tasks.register("checkProcessBoundaries") {
 // 7 份「在不在我之内」语义各异，一处拦下一处放过。
 //
 // 只扫业务代码，不扫测试：测试本来就要造各种刁钻的盘上状态，让它走统一出口是把被测对象和测试一起钉死。
+//
+// 2026-11-28 起扫描根按分区写，不再用「core 全量、豁免 platform/」。搬家之前业务代码散在 22 个
+// 平铺包上，只能那么扫；engine/ 立起来之后按分区写才不会把以后新增的分区悄悄漏掉。
+// 三区各自的守卫是：
+//   platform/  —— 豁免，那里是唯一认识 java.io 的地方；
+//   contract/  —— 与 engine/ 一起由这一条扫（它另有更严的 import 规则，但不妨碍双保险）；
+//   engine/    —— 这一条。
+// 剩下三个散文件（Brand/Credits/Endpoints）是常量表，实测零命中，不单独立规则。
 val checkEngineBoundaries = tasks.register("checkEngineBoundaries") {
     group = "verification"
-    description = "core 里除 platform 之外不许自己 new File"
+    description = "core 的 engine 与 contract 里不许自己 new File，路径与读写统一走 platform"
 
-    val scanned = listOf("core")
-    inputs.files(scanned.map { fileTree(it) { include("src/main/**/*.kt") } })
+    val scanned = fileTree(file("core")) {
+        include("src/main/**/engine/**/*.kt")
+        include("src/main/**/contract/**/*.kt")
+    }
+    inputs.files(scanned)
 
     doLast {
-        val separator = File.separator
-        // 豁免整条 platform/：那里就是「唯一认识 java.io 的地方」，fs 只是其中最忙的一个子目录。
-        // 注意这条只看「自己 new File」。端上绕过接口直接调 LocalFiles 是另一条规则，见文件末尾的 checkPlatformAccess。
-        val allowed = "${separator}platform${separator}"
-        val mainPath = "${separator}src${separator}main${separator}"
         val problems = mutableListOf<String>()
-        for (module in scanned) {
-            val root = file(module)
-            if (!root.isDirectory) continue
-            root.walkTopDown()
-                .filter { it.isFile && it.name.endsWith(".kt") && it.path.contains(mainPath) }
-                .filter { !it.path.contains(allowed) }
-                .forEach { source ->
-                    val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
-                    source.readLines().forEachIndexed { index, line ->
-                        val trimmed = line.trim()
-                        if (trimmed.startsWith("//") || trimmed.startsWith("*")) return@forEachIndexed
-                        // 只认「自己造路径对象」这一件：`new File(...)`、`File(...)`。
-                        // 不能用 contains("File(")：`isFile(`、`ModVersionFile(`、`ZipFile(` 全都含这三个字母加括号，
-                        // 第一版就是这么写的，一开就误报 197 处。前面那个否定式是「左边不是标识符或小数点」，
-                        // 所以 LocalFiles.isFile( 这种带点的成员调用与合法类名不会命中。
-                        val fileCall = Regex("(?<![A-Za-z0-9_.])File\\(")
-                        if (fileCall.containsMatchIn(trimmed)) {
-                            problems += rel + ":" + (index + 1) + "  " + trimmed
-                        }
-                    }
+        scanned.forEach { source ->
+            val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+            source.readLines().forEachIndexed { index, line ->
+                val trimmed = line.trim()
+                if (trimmed.startsWith("//") || trimmed.startsWith("*")) return@forEachIndexed
+                // 只认「自己造路径对象」这一件：`new File(...)`、`File(...)`。
+                // 不能用 contains("File(")：`isFile(`、`ModVersionFile(`、`ZipFile(` 全都含这三个字母加括号，
+                // 第一版就是这么写的，一开就误报 197 处。前面那个否定式是「左边不是标识符或小数点」，
+                // 所以 LocalFiles.isFile( 这种带点的成员调用与合法类名不会命中。
+                val fileCall = Regex("(?<![A-Za-z0-9_.])File\\(")
+                if (fileCall.containsMatchIn(trimmed)) {
+                    problems += rel + ":" + (index + 1) + "  " + trimmed
                 }
+            }
         }
         if (problems.isNotEmpty()) {
             throw GradleException(
-                "core 里有 " + problems.size + " 处自己 new File：" + "\n" + problems.joinToString("\n") +
+                "core 的 engine 与 contract 里有 " + problems.size + " 处自己 new File：" + "\n" + problems.joinToString("\n") +
                 "\n" + "\n" + "路径统一用 core/contract/fs/FsPath.kt，读写统一走 core/platform/fs/LocalFiles.kt。" +
                 "「写文件是不是原子的」「这个目标在不在那个目录里」「删整个树按什么顺序」" +
                 "这三件事只该有一份实现。理由见 docs/69。",
             )
         }
         logger.lifecycle("[engine] 检查通过：core 里自己 new File 的地方只有 platform 一处")
+    }
+}
+
+// ---- core 顶层只许有三个区（docs/70 §六，2026-11-28） ----
+//
+// 上面两条守的是「某一件事只许一处实现」，这条守的是「形状」：搬家之前业务代码散在 core/ 下 22 个
+// 平铺包里，新加功能时放在 core/新包/ 与放在 core/engine/新包/ 一样能编过 —— 隔离没有物理约束，
+// 写在文档里的规矩没人记得。engine/ 立起来之后再补这条，才防得住「下次图省事又在顶层建一个包」，
+// 那是把 22 个平铺包重新长回来的起点。
+//
+// 白名单是穷举的，加区就得改这里；改这里就得先答「为什么值得新开一个区」。
+val checkCoreLayout = tasks.register("checkCoreLayout") {
+    group = "verification"
+    description = "core 顶层只许 contract、engine、platform 三个目录与三个散常量文件"
+
+    val corePkg = "io/github/huang404yan/platypus/core"
+    val mainDir = file("core/src/main/kotlin/" + corePkg)
+    val testDir = file("core/src/test/kotlin/" + corePkg)
+    inputs.dir(mainDir)
+    inputs.dir(testDir)
+
+    doLast {
+        // 主源码：三个区 + 三张常量表。Brand/Credits/Endpoints 是常量与文案，没有状态也没有 IO，
+        // 归到哪一区都不合适，就留在顶层并在这里点名。
+        val allowedDirs = setOf("contract", "engine", "platform")
+        val allowedFiles = setOf("Brand.kt", "Credits.kt", "Endpoints.kt")
+        val problems = mutableListOf<String>()
+        mainDir.listFiles()?.sortedBy { it.name }?.forEach { entry ->
+            if (entry.isDirectory) {
+                if (entry.name !in allowedDirs) problems += "core/…/" + entry.name + "/  是顶层目录，业务包要放进 engine/"
+            } else if (entry.name.endsWith(".kt") && entry.name !in allowedFiles) {
+                problems += "core/…/" + entry.name + "  是顶层文件，业务代码要放进 engine/"
+            }
+        }
+        // 测试源只查目录（测试文件名跟着被测对象起，不另立规矩），但同样不许再长出平铺业务包。
+        testDir.listFiles()?.sortedBy { it.name }?.forEach { entry ->
+            if (entry.isDirectory && entry.name !in allowedDirs) {
+                problems += "core test/…/" + entry.name + "/  是顶层目录，测试要跟着 engine 的分区走"
+            }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "core 顶层多了不该有的分区：" + "\n" + problems.joinToString("\n") +
+                    "\n" + "\n" + "core 只有三区：contract/（接口与跨层数据）、engine/（业务）、platform/（碰操作系统的实现）。" +
+                    "理由见 docs/70 §六与 docs/67 §1.2。真要新开一个区，先改这条的白名单。",
+            )
+        }
+        logger.lifecycle("[layout] 检查通过：core 顶层只有 contract / engine / platform 三个区")
     }
 }
 
@@ -636,6 +682,7 @@ subprojects {
             checkCancellationSafety,
             checkProcessBoundaries,
             checkEngineBoundaries,
+            checkCoreLayout,
             checkPlatformAccess,
             checkDonateLinks,
             checkNoticeCredits,
