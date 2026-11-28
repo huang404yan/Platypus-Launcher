@@ -391,6 +391,111 @@ val checkEngineBoundaries = tasks.register("checkEngineBoundaries") {
     }
 }
 
+// ---- engine 里不许直接碰文件流、网络、进程（docs/67 §八 第 2 条，2026-11-28） ----
+//
+// 前三条守的是「某一件事只许一处实现」，这条守的是「engine 只写业务逻辑」——
+// 它该调的只有 contract 的接口与 platform 的实现，不该自己开 FileInputStream、自己连 Socket、
+// 自己起进程。搬家（docs/70 的 B1–B6）之前这条写不了：业务代码散在 22 个平铺包上，
+// 说「engine 不许」等于说「谁都不许」。engine/ 立起来之后才有意义。
+//
+// 三档口径，不是一刀切：
+//   一、网络与进程 —— 硬禁、零豁免。这两件事的「怎么做」已经被 JvmHttp 与 JvmProcess 收口了，
+//       engine 里再出现一份就是往回长。实测现在是零命中（只剩 KDoc 里提到来历的字样），
+//       所以这条其实是回归护栏。
+//   二、java.net —— 默认禁，URLEncoder / URLDecoder 放行。这两个是纯字符串编解码，不碰网络，
+//       为它们单开一条豁免表不划算。
+//   三、文件流与 java.nio.file —— 白名单 + 逐条理由。RandomAccessFile 要 seek、
+//       FileOutputStream 要 fd.sync()、MulticastSocket 无可替代，这些不是「懒得改」，
+//       是 platform 里确实给不出对应能力；白名单里每条都写清是哪一件。
+//
+// 不扫 contract/：那里由 :core 的 checkContractBoundaries 管，连 java.* 的 import 都不许，比这条严。
+// 不扫测试：测试要造刁钻的盘上状态，钉死出口等于把被测对象和测试一起钉死。
+val checkEngineImports = tasks.register("checkEngineImports") {
+    group = "verification"
+    description = "core/engine 里不许直接开文件流、自己连网络、自己起进程，只能走 contract 与 platform"
+
+    val scanned = fileTree(file("core")) { include("src/main/**/engine/**/*.kt") }
+    inputs.files(scanned)
+
+    // 白名单按「相对 core/ 的路径」写，加一条之前先答两句：
+    // 「platform 里为什么给不出这个能力」「补进 LocalFiles / JvmHttp 的代价是什么」。答不上来就别加。
+    // 命中白名单的文件对第三条（文件流）与第二条（java.net）一起放行；第一条网络与进程不论谁都不放行。
+    val allowLowLevel = mapOf(
+        "engine/download/HttpDownloader.kt" to
+            "多段下载要按字节偏移追加写、要 fd.sync() 落盘；LocalFiles.openOutput 既不给 append 也不给 FileDescriptor",
+        "engine/runtime/AndroidJava.kt" to
+            "tar.xz 要流式解包、要建软/硬链接、要置可执行位；这三件 LocalFiles 都没有",
+        "engine/launch/DiagnosticBundle.kt" to
+            "只读日志末尾那一段，需要 seek；LocalFiles 只能整个读",
+        "engine/lan/TerracottaClient.kt" to
+            "要轮询守护进程写的端口文件（createTempFile + deleteIfExists），还要读锁文件前两字节",
+        "engine/server/Rcon.kt" to
+            "RCON 就是一条 TCP 长连接，协议本身要说 Socket",
+        "engine/lan/LanDiscovery.kt" to
+            "局域网发现靠 UDP 组播，platform 里没有对应接口，MulticastSocket 换不掉",
+        "engine/lan/LocalAddresses.kt" to
+            "列本机网卡做直连提示，NetworkInterface 换不掉",
+        "engine/install/ServerPorts.kt" to
+            "「这个端口有没有人听」的判据就是 ServerSocket 绑一下",
+    )
+
+    doLast {
+        val problems = mutableListOf<String>()
+        val exempted = mutableListOf<String>()
+        scanned.forEach { source ->
+            val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+            val key = rel.substringAfter("/core/", rel)
+            val exemptReason = allowLowLevel[key]
+            if (exemptReason != null) exempted += key
+            source.readLines().forEachIndexed { index, line ->
+                val trimmed = line.trim()
+                if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) return@forEachIndexed
+                val where = rel + ":" + (index + 1) + "  " + trimmed
+                // 一、网络与进程：谁都不许
+                if (trimmed.contains("HttpURLConnection") || trimmed.contains("openConnection(")) {
+                    problems += where +
+                        "\n      → HTTP 走 core/contract/http/HttpHost.kt，实现在 core/platform/http/JvmHttp.kt"
+                    return@forEachIndexed
+                }
+                if (trimmed.contains("ProcessBuilder(")) {
+                    problems += where +
+                        "\n      → 起进程走 core/contract/process/ProcessHost.kt，实现在 core/platform/process/"
+                    return@forEachIndexed
+                }
+                // 二、java.net：白名单文件放行；其余只放行纯字符串编解码那两个
+                if (trimmed.startsWith("import java.net.") && exemptReason == null) {
+                    val symbol = trimmed.removePrefix("import java.net.")
+                    if (symbol != "URLEncoder" && symbol != "URLDecoder") {
+                        problems += where +
+                            "\n      → engine 不直连网络。Socket / UDP / 网卡枚举要么搬进 platform，" +
+                            "要么加进 checkEngineImports 的白名单并写清为什么换不掉"
+                    }
+                }
+                // 三、文件流与 java.nio.file：白名单之外一律不许
+                val streamTouch = trimmed.contains("FileInputStream") ||
+                    trimmed.contains("FileOutputStream") ||
+                    trimmed.contains("RandomAccessFile")
+                if ((streamTouch || trimmed.startsWith("import java.nio.file.")) && exemptReason == null) {
+                    problems += where +
+                        "\n      → engine 不自己开文件流。读写走 core/platform/fs/LocalFiles.kt" +
+                        "（readText / writeBytes / writeAtomically / copy / digest / walkTree 都有）"
+                }
+            }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "core/engine 里有 " + problems.size + " 处越过了契约层与平台层：\n" + problems.joinToString("\n") +
+                    "\n\nengine 只写业务逻辑：读写走 LocalFiles，HTTP 走 JvmHttp，进程走 JvmProcess。" +
+                    "「某件事只该有一份实现」在这里表现为「engine 里没有第二份」。理由见 docs/67 第一节 1.6。",
+            )
+        }
+        logger.lifecycle(
+            "[imports] 检查通过：engine 不自己碰文件流、网络与进程，" +
+                "白名单 " + exempted.size + " 处（每条理由写在 build.gradle.kts 的 allowLowLevel 里）",
+        )
+    }
+}
+
 // ---- core 顶层只许有三个区（docs/70 §六，2026-11-28） ----
 //
 // 上面两条守的是「某一件事只许一处实现」，这条守的是「形状」：搬家之前业务代码散在 core/ 下 22 个
@@ -682,6 +787,7 @@ subprojects {
             checkCancellationSafety,
             checkProcessBoundaries,
             checkEngineBoundaries,
+            checkEngineImports,
             checkCoreLayout,
             checkPlatformAccess,
             checkDonateLinks,

@@ -20,8 +20,6 @@ import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.FileInputStream
-import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -717,31 +715,31 @@ object ServerInstaller {
     private fun matches(file: FsPath, sha1: String?, size: Long): Boolean {
         if (size > 0 && LocalFiles.sizeOrZero(file) != size) return false
         if (sha1.isNullOrBlank()) return false
-        return runCatching { sha1Of(file).equals(sha1, ignoreCase = true) }.getOrDefault(false)
+        return sha1Of(file)?.equals(sha1, ignoreCase = true) ?: false
     }
 
     /** Paper 只给 sha256；空校验值一律当作不通过（宁可重下也不带着坏包开服）。 */
     private fun matchesSha256(file: FsPath, expected: String): Boolean {
         if (expected.isBlank() || !LocalFiles.isFile(file)) return false
-        return runCatching { sha256Of(file).equals(expected, ignoreCase = true) }.getOrDefault(false)
+        return sha256Of(file)?.equals(expected, ignoreCase = true) ?: false
     }
 
-    private fun sha1Of(file: FsPath): String = digestOf(file, "SHA-1")
+    private fun sha1Of(file: FsPath): String? = digestOf(file, "SHA-1")
 
-    private fun sha256Of(file: FsPath): String = digestOf(file, "SHA-256")
+    private fun sha256Of(file: FsPath): String? = digestOf(file, "SHA-256")
 
-    private fun digestOf(file: FsPath, algorithm: String): String {
-        val digest = MessageDigest.getInstance(algorithm)
-        FileInputStream(file.text).use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                digest.update(buffer, 0, read)
-            }
+    /**
+     * 算不出来一律返回 null，调用方按「对不上」处理（宁可重下也不带着坏包开服）。
+     *
+     * 以前这里自己开 [java.io.FileInputStream] 走一遍 MessageDigest，和 [LocalFiles.digest] 是同一件事；
+     * engine 里「文件怎么读」只该有一份实现，所以整体换过去。
+     */
+    private fun digestOf(file: FsPath, algorithm: String): String? =
+        when (val done = LocalFiles.digest(file, algorithm)) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> null
+            Outcome.Cancelled -> null
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
 }
 
 /** 服务端安装进度：步骤名 + 细节 + 可选的字节进度。 */
