@@ -12,8 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
-import io.github.huang404yan.platypus.core.edition.FirstRun
-import io.github.huang404yan.platypus.core.edition.FirstRunState
+import io.github.huang404yan.platypus.core.engine.edition.FirstRun
+import io.github.huang404yan.platypus.core.engine.edition.FirstRunState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,11 +52,11 @@ internal fun FirstRunGate(
         if (repository == null) return@LaunchedEffect
         val settings = runCatching { repository.load() }.getOrNull() ?: return@LaunchedEffect
         // 账号只在真的要判的时候才读：孵化版根本用不上，多一次磁盘读只是拖慢启动。
-        val edition = io.github.huang404yan.platypus.core.edition.Edition.current()
+        val edition = io.github.huang404yan.platypus.core.engine.edition.Edition.current()
         var signedIn = false
         var ownsGame = false
         var loaded = true
-        if (edition == io.github.huang404yan.platypus.core.edition.Edition.FORMAL) {
+        if (edition == io.github.huang404yan.platypus.core.engine.edition.Edition.FORMAL) {
             val list = withContext(Dispatchers.IO) {
                 runCatching { accounts?.list() }.getOrNull()
             }

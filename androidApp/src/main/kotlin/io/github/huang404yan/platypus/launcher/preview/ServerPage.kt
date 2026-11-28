@@ -34,12 +34,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.install.JsonServerRepository
-import io.github.huang404yan.platypus.core.install.ServerEntry
-import io.github.huang404yan.platypus.core.install.ServerInstaller
-import io.github.huang404yan.platypus.core.install.ServerKind
-import io.github.huang404yan.platypus.core.install.ServerLoader
-import io.github.huang404yan.platypus.core.install.serverEntryOf
+import io.github.huang404yan.platypus.core.engine.install.JsonServerRepository
+import io.github.huang404yan.platypus.core.engine.install.ServerEntry
+import io.github.huang404yan.platypus.core.engine.install.ServerInstaller
+import io.github.huang404yan.platypus.core.engine.install.ServerKind
+import io.github.huang404yan.platypus.core.engine.install.ServerLoader
+import io.github.huang404yan.platypus.core.engine.install.serverEntryOf
 import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import io.github.huang404yan.platypus.core.engine.version.parseVersionManifest
@@ -479,7 +479,7 @@ private fun ServerStatusCard(
     running: Boolean,
     failed: Boolean,
     message: String,
-    progress: io.github.huang404yan.platypus.core.install.ServerInstallProgress?,
+    progress: io.github.huang404yan.platypus.core.engine.install.ServerInstallProgress?,
 ) {
     if (message.isBlank()) return
     val container = if (failed) {

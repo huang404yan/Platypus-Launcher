@@ -21,10 +21,10 @@ import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * 从 Modrinth 搜整合包，把 .mrpack 下到本地，剩下的交给 [io.github.huang404yan.platypus.core.install.ModpackImporter]。
+ * 从 Modrinth 搜整合包，把 .mrpack 下到本地，剩下的交给 [io.github.huang404yan.platypus.core.engine.install.ModpackImporter]。
  *
  * 为什么不让本对象直接装：整合包的「装」等于「解析 mrpack → 装游戏本体与加载器 → 下包内文件 → 解 overrides」，
- * 这一段 [io.github.huang404yan.platypus.core.install.ModpackImporter] 已经实现了，且只认本地文件。
+ * 这一段 [io.github.huang404yan.platypus.core.engine.install.ModpackImporter] 已经实现了，且只认本地文件。
  * 远程多了的只是「把 .mrpack 弄到本地」这一步，所以这里只做搜索 / 查版本 / 下载三件事，
  * 下载完返回一个 File，调用方再走一遍本地导入的老路 —— 两条路的进度、错误、重试都因此只有一份。
  *

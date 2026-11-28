@@ -5,8 +5,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
-import io.github.huang404yan.platypus.core.install.ModpackImporter
-import io.github.huang404yan.platypus.core.install.ModpackStep
+import io.github.huang404yan.platypus.core.engine.install.ModpackImporter
+import io.github.huang404yan.platypus.core.engine.install.ModpackStep
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
@@ -134,7 +134,7 @@ fun main(args: Array<String>) {
         JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(gameDir.toFsPath()))
 
     var lastStep: ModpackStep? = null
-    fun importOnce(archive: FsPath, label: String): io.github.huang404yan.platypus.core.install.ModpackImportOutcome {
+    fun importOnce(archive: FsPath, label: String): io.github.huang404yan.platypus.core.engine.install.ModpackImportOutcome {
         say("── IMPORT " + label + " " + archive.name)
         lastStep = null
         val done = try {

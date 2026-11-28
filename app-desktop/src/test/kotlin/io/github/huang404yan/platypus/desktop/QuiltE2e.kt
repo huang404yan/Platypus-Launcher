@@ -7,10 +7,10 @@ import io.github.huang404yan.platypus.core.contract.fs.PathKind
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
-import io.github.huang404yan.platypus.core.install.InstallStep
-import io.github.huang404yan.platypus.core.install.LoaderChoice
-import io.github.huang404yan.platypus.core.install.OneClickInstaller
-import io.github.huang404yan.platypus.core.install.QuiltInstaller
+import io.github.huang404yan.platypus.core.engine.install.InstallStep
+import io.github.huang404yan.platypus.core.engine.install.LoaderChoice
+import io.github.huang404yan.platypus.core.engine.install.OneClickInstaller
+import io.github.huang404yan.platypus.core.engine.install.QuiltInstaller
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind

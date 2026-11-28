@@ -48,7 +48,7 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.download.DownloadSources
 import io.github.huang404yan.platypus.core.engine.download.ProbeResult
 import io.github.huang404yan.platypus.core.engine.download.SourceProbe
-import io.github.huang404yan.platypus.core.install.VanillaInstaller
+import io.github.huang404yan.platypus.core.engine.install.VanillaInstaller
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults

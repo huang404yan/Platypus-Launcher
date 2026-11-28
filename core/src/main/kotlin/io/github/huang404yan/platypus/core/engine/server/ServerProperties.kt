@@ -126,7 +126,7 @@ object ServerProperties {
 
     const val FILE_NAME = "server.properties"
 
-    /** 原版默认端口。与 [io.github.huang404yan.platypus.core.install.ServerPorts.DEFAULT_PORT] 同一个值。 */
+    /** 原版默认端口。与 [io.github.huang404yan.platypus.core.engine.install.ServerPorts.DEFAULT_PORT] 同一个值。 */
     const val DEFAULT_PORT = 25565
 
     fun fileOf(dir: FsPath): FsPath = dir.child(FILE_NAME)

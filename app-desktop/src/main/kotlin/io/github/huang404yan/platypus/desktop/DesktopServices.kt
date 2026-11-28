@@ -6,8 +6,8 @@ import io.github.huang404yan.platypus.core.engine.auth.JsonAccountRepository
 import io.github.huang404yan.platypus.core.engine.auth.ClientIds
 import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAccountAuth
 import io.github.huang404yan.platypus.core.engine.auth.YggdrasilAccountAuth
-import io.github.huang404yan.platypus.core.install.JsonServerRepository
-import io.github.huang404yan.platypus.core.install.ServerRepository
+import io.github.huang404yan.platypus.core.engine.install.JsonServerRepository
+import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.engine.launch.GameRuntime

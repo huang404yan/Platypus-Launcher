@@ -1,0 +1,642 @@
+package io.github.huang404yan.platypus.core.engine.install
+
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
+import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
+import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackContent
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackContents
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackFile
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackKind
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackLayout
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackManifest
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackMeta
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackOverrides
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackParse
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.PathCompare
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.util.zip.ZipFile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * 整合包导入在界面上要走的步骤。
+ *
+ * 与 [InstallStep] 分开而不是往那个枚举里塞：装游戏本体那一段是复用
+ * [OneClickInstaller] 的（它自己的步骤表已经在下载页用着），而导入还多出
+ * 「解析包」「下包内文件」「解 overrides」三段，混进同一个枚举会让下载页的
+ * 步骤列表凭空多出三格永远不会亮的灯。
+ */
+enum class ModpackStep(val label: String) {
+    PARSING("解析整合包"),
+    INSTALLING_GAME("安装游戏与加载器"),
+    DOWNLOADING_FILES("下载整合包文件"),
+    VERIFYING("核对包内文件"),
+    EXTRACTING("解压 overrides"),
+    FINISHING("写入实例设置"),
+    DONE("完成"),
+    ;
+
+    companion object {
+        /**
+         * 按界面上的步骤名反查。
+         *
+         * FailureReason.stage 存的就是 [label]：界面画完失败原因，还要知道在哪一格打红勾。
+         * 认不出来返回 null —— 那说明失败发生在更早的一步（比如还没开始解析）。
+         */
+        fun fromLabel(label: String): ModpackStep? = entries.firstOrNull { it.label == label }
+    }
+}
+
+/** 一次步骤回调。字段语义与 [StepProgress] 一致，只是换了一套 step 枚举。 */
+data class ModpackProgress(
+    val step: ModpackStep,
+    val detail: String = "",
+    val done: Long = 0L,
+    val total: Long = 0L,
+    /** [total] 是否覆盖了这一步的全部工作（有体积未知的文件时为 false，界面应改显示文件数）。 */
+    val totalReliable: Boolean = true,
+) {
+    val fraction: Float
+        get() = if (total <= 0L) 0f else (done.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
+}
+
+/**
+ * 只解析、不落盘、不联网的预览结果。
+ *
+ * 界面上「选完文件先给用户看一眼」用这个：包是什么格式、要装哪个游戏版本、
+ * 带哪些加载器、有几个文件要下 —— 用户确认了再点导入。
+ */
+data class ModpackPreview(
+    val archive: FsPath,
+    /**
+     * 压缩包本身多大（字节）。
+     *
+     * 界面要显示「已下载《某某》1.2 版（83.4 MB）」，这个数只能从盘上读一次。
+     * 为什么由这里带出来而不是让界面自己去问一句：端上问「这个文件多大」就得
+     * import 平台层的 [io.github.huang404yan.platypus.core.platform.fs.LocalFiles]，
+     * 而解析包这一层本来就要读它一次（空文件要在下面挡掉），顺手记下来是零成本的。
+     */
+    val archiveBytes: Long,
+    val layout: ModpackLayout,
+    val manifest: ModpackManifest,
+    /** 建议的实例名（取包名，太长的截断）。 */
+    val suggestedName: String,
+    /** 包内文件里需要下载的总字节数；有体积未知的文件时为 -1。 */
+    val totalDownloadBytes: Long,
+    /**
+     * 配置层（overrides 等）里实际铺了多少文件、其中多少是模组 jar。
+     *
+     * MCBBS 包的 [ModpackManifest.files] 恒为空，光看 fileCount 分不出「包没带模组」和
+     * 「启动器把模组丢了」—— 用户报过这个（导入后 mods 是空的）。这个字段就是那面镜子。
+     */
+    val content: ModpackContent = ModpackContent(0, 0, emptyList()),
+) {
+    val fileCount: Int get() = manifest.files.size
+}
+
+/** 导入完成后的产物。 */
+data class ModpackImportOutcome(
+    val manifest: ModpackManifest,
+    /** 复用的一键装结果（游戏本体 + 加载器 + Java）。 */
+    val install: InstallOutcome,
+    /** 最终登记下来的实例（可能已经带上额外 JVM 参数）。 */
+    val instance: Instance,
+    /** 实例目录（`<gameRoot>/versions/<id>`），overrides 就解在这里。 */
+    val instanceDir: FsPath,
+    val downloadedFiles: Int,
+    val downloadedBytes: Long,
+    val overrideFiles: Int,
+    /** 包内配置层里明明有多少东西（与 [overrideFiles] 不同：那个是这次真写下去的）。 */
+    val content: ModpackContent = ModpackContent(0, 0, emptyList()),
+    val elapsedMs: Long,
+    /** 汇总后的提示（包自身的警告 + 导入过程中发现的问题）。 */
+    val warnings: List<String>,
+    /**
+     * 导入结束前按清单核对磁盘，发现没落好的文件。
+     *
+     * 非空就说明这个实例是「半成品」：界面必须说「没装齐」，不能报「导入完成」。
+     * 空列表才是真的装齐了。
+     */
+    val fileIssues: List<ModpackFileIssue> = emptyList(),
+) {
+    /** 包内文件是否真的全在磁盘上。 */
+    val complete: Boolean get() = fileIssues.isEmpty()
+}
+
+/**
+ * 整合包导入：`.mrpack` / MCBBS v2 包 → 一个能启动的实例。
+ *
+ * 顺序是：解析包 → 装原版 + 加载器（复用 [OneClickInstaller]）→ 下包内文件 →
+ * 按层解 overrides → 把包声明的 JVM 参数写进实例。
+ *
+ * 为什么先装游戏再下包内文件：包内文件落在实例目录（`versions/<id>/mods/...`），
+ * 而实例目录是 [OneClickInstaller] 在注册那一步才由版本号定下来的；先装能一次拿到
+ * 确定的路径，也顺带把 Java 补上 —— 加载器安装（Forge/NeoForge 的官方 installer）
+ * 本来就要一个能跑的 java 进程。
+ *
+ * 所有磁盘与网络操作都在 [Dispatchers.IO] 上跑，本类不碰 Compose 状态。
+ */
+object ModpackImporter {
+
+    /** 元数据文件（index / packmeta / manifest）的体积上限：正常只有几十 KB，超过就是畸形包。 */
+    const val MAX_META_BYTES: Long = 8L * 1024 * 1024
+
+    /** 建议实例名的最大长度：列表里放不下太长的名字，超了截断并加省略号。 */
+    private const val MAX_NAME_LENGTH = 48
+
+    /** 支持的扩展名，给文件选择器做过滤（zip 其实是 MRPACK 的常见后缀，一并接受）。 */
+    val SUPPORTED_EXTENSIONS: List<String> = listOf("mrpack", "zip")
+
+    /**
+     * 把「卡在哪一步 + 为什么」折成 [Outcome.Failed]。
+     *
+     * stage 直接用 [ModpackStep.label]：它本来就是给界面看的人话，
+     * 界面不必再造一张「英文名 → 中文」对照表，步骤名只有一处定义。
+     */
+    private fun failed(
+        step: ModpackStep,
+        message: String,
+        cause: Throwable? = null,
+        hint: String? = null,
+    ): Outcome.Failed = Outcome.Failed(
+        FailureReason(stage = step.label, message = message, cause = cause, hint = hint),
+    )
+
+    /**
+     * [readPreview] 内部的中转。
+     *
+     * 解析要在 ZipFile.use 的 lambda 里做，而 lambda 没法直接 return 一个 Outcome ——
+     * 先把失败扔出来，出了 zip 块再统一折成 Outcome.Failed。只在这一处用，不对外。
+     */
+    private class PreviewFailure(val reason: FailureReason) : Exception(reason.message, reason.cause)
+
+    private fun parseFailed(message: String, cause: Throwable? = null): PreviewFailure =
+        PreviewFailure(FailureReason(stage = ModpackStep.PARSING.label, message = message, cause = cause))
+
+    /**
+     * 只读解析：认出格式、读出清单，不做任何写入。
+     *
+     * 认不出格式或关键字段缺失时返回 [Outcome.Failed]：stage 是「解析整合包」，
+     * message 是给人看的一句话。
+     */
+    suspend fun inspect(archive: FsPath): Outcome<ModpackPreview> = withContext(Dispatchers.IO) {
+        readPreview(archive)
+    }
+
+    /**
+     * 把整合包导入成实例。
+     *
+     * @param archive 整合包文件（.mrpack / .zip）
+     * @param gameDir 游戏根目录（含 versions/、libraries/、assets/），与一键装用的是同一个
+     * @param memoryMb 新实例的内存；加载器包默认给得比原版高一点更稳（由调用方决定）
+     * @param allowOverwriteUserData 是否允许 overrides 覆盖已存在的存档/截图/日志。
+     *   默认 false：导入到的是一个全新的实例目录，本来就没有这些文件；万一撞上（版本目录里
+     *   已经放着上一份存档），宁可跳过并记警告，也不能悄悄盖掉。
+     *
+     * 同一个（游戏版本, 加载器）再导入一次时不会覆盖已有实例：一键装那一步会复制出一个带
+     * 后缀的新版本目录（见 [OneClickInstaller] 的 duplicateIfExists），登记成另一条实例。
+     */
+    suspend fun import(
+        archive: FsPath,
+        gameDir: FsPath,
+        javaRuntimes: JavaRuntimeService,
+        instances: InstanceRepository,
+        memoryMb: Int = Instance.DEFAULT_MEMORY_MB,
+        allowOverwriteUserData: Boolean = false,
+        onProgress: (ModpackProgress) -> Unit = {},
+    ): Outcome<ModpackImportOutcome> = withContext(Dispatchers.IO) {
+        val startedAt = System.currentTimeMillis()
+        val warnings = mutableListOf<String>()
+
+        // ① 解析包
+        onProgress(ModpackProgress(ModpackStep.PARSING, "读取 " + archive.name))
+        val preview = when (val done = readPreview(archive)) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> return@withContext done
+            Outcome.Cancelled -> return@withContext Outcome.Cancelled
+        }
+        val manifest = preview.manifest
+        warnings += manifest.warnings
+        if (manifest.extraGameArgs.isNotEmpty()) {
+            // Instance 目前没有「额外游戏参数」字段（只有 extraJvmArgs），
+            // 包要求的那几个游戏参数只能先记下来告诉用户，不能假装已经生效。
+            warnings += "包要求额外的游戏参数 " + manifest.extraGameArgs.joinToString(" ") +
+                "，当前实例模型还不保存游戏参数，需要的话在启动前手动补"
+        }
+
+        // ② 装游戏本体 + 加载器（复用一键装，进度原样透传）
+        val choice = when (manifest.loader) {
+            LoaderKind.FABRIC -> LoaderChoice.Fabric(manifest.loaderVersion)
+            LoaderKind.FORGE -> LoaderChoice.Forge(manifest.loaderVersion)
+            LoaderKind.NEOFORGE -> LoaderChoice.NeoForge(manifest.loaderVersion)
+            LoaderKind.QUILT -> LoaderChoice.Quilt(manifest.loaderVersion)
+            // OTHER / OPTIFINE 只能装原版，包里的模组大概率跑不起来，
+            // 这种情况在解析的 warnings 里已经写过一句。
+            else -> LoaderChoice.Vanilla
+        }
+        onProgress(ModpackProgress(ModpackStep.INSTALLING_GAME, "准备安装 " + manifest.summary))
+        val install = when (
+            val done = OneClickInstaller.install(
+                gameDir = gameDir,
+                versionId = manifest.gameVersion,
+                javaRuntimes = javaRuntimes,
+                instances = instances,
+                memoryMb = memoryMb,
+                instanceName = manifest.name,
+                loader = choice,
+                // 同一个（游戏版本, 加载器）已经装过时，另存成一条新实例：
+                // 直接装进老目录会让两个包的 mods/ 与 saves/ 挤在一起（表现为覆盖或「导入完只剩一条」）。
+                duplicateIfExists = true,
+            ) { step ->
+                if (step.step == InstallStep.IDLE || step.step == InstallStep.DONE) return@install
+                val detail = if (step.detail.isBlank()) step.step.label else step.step.label + "：" + step.detail
+                onProgress(
+                    ModpackProgress(
+                        ModpackStep.INSTALLING_GAME,
+                        detail,
+                        done = step.done,
+                        total = step.total,
+                        totalReliable = step.totalReliable,
+                    ),
+                )
+            }
+        ) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> return@withContext failed(
+                ModpackStep.INSTALLING_GAME,
+                // reason.stage 与 InstallStep.label 是同一个词，直接给用户看。
+                "安装游戏本体失败（" + done.reason.stage + "）：" + done.reason.message,
+                done.reason.cause,
+                done.reason.hint,
+            )
+
+            // 取消不是导入失败，交给上层按取消处理（原来也是这么走的）。
+            Outcome.Cancelled -> throw CancellationException("装游戏本体时被取消")
+        }
+
+        val instanceDir = LocalFiles.parsePath(install.instance.directory)
+        if (!LocalFiles.isDirectory(instanceDir) && LocalFiles.makeDirs(instanceDir) !is Outcome.Ok) {
+            return@withContext failed(
+                ModpackStep.INSTALLING_GAME,
+                "无法创建实例目录：" + instanceDir.text,
+                hint = "看游戏目录能不能写、磁盘是不是满了。",
+            )
+        }
+        // 顺手把实例该有的子目录建出来，用户打开目录就能看到 mods/、config/ 在哪。
+        InstanceLayouts.perInstanceDirs(instanceDir).forEach { LocalFiles.makeDirs(it) }
+
+        // ③ 下包内文件（MCBBS 包没有这一段）
+        var downloadedFiles = 0
+        var downloadedBytes = 0L
+        // 核对结果要在 if 外面可见：MCBBS 包没有文件段，天然就是空（没有什么可核的）。
+        var fileIssues: List<ModpackFileIssue> = emptyList()
+        if (manifest.files.isNotEmpty()) {
+            val items = manifest.files.map { f ->
+                DownloadItem(
+                    url = f.url,
+                    target = instanceDir.child(f.path).text,
+                    sha1 = f.sha1,
+                    size = f.size,
+                    mirrors = f.mirrors,
+                )
+            }
+            // 串行预建目录，规避多线程同时 mkdirs 的竞态（与 VanillaInstaller.download 同因）。
+            items.mapNotNull { fsPathOf(it.target).parent }.distinct().forEach { LocalFiles.makeDirs(it) }
+            val knownTotal = manifest.files.filter { it.size > 0 }.sumOf { it.size }
+            val allSized = manifest.files.all { it.size > 0 }
+            onProgress(
+                ModpackProgress(
+                    ModpackStep.DOWNLOADING_FILES,
+                    "共 " + items.size + " 个文件",
+                    done = 0L,
+                    total = knownTotal,
+                    totalReliable = allSized,
+                ),
+            )
+            val report = try {
+                HttpDownloader().download(items) { snapshot ->
+                    downloadedBytes = snapshot.completedBytes
+                    onProgress(
+                        ModpackProgress(
+                            ModpackStep.DOWNLOADING_FILES,
+                            "已完成 " + snapshot.completedFiles + " / " + snapshot.totalFiles + " 个文件",
+                            done = snapshot.completedBytes,
+                            total = snapshot.totalBytes,
+                            totalReliable = snapshot.fractionReliable,
+                        ),
+                    )
+                }
+            } catch (e: CancellationException) {
+                // 取消不是「下载中断」，交给上层按取消处理。
+                throw e
+            } catch (e: Exception) {
+                return@withContext failed(
+                    ModpackStep.DOWNLOADING_FILES,
+                    "下载整合包文件中断：" + describe(e),
+                    e,
+                    "检查网络或换一个下载源再试。",
+                )
+            }
+            if (!report.ok) {
+                val first = report.failures.first()
+                return@withContext failed(
+                    ModpackStep.DOWNLOADING_FILES,
+                    report.failures.size.toString() + " 个文件下载失败，第一个是 " +
+                        fsPathOf(first.item.target).name + "：" + first.reason,
+                    hint = "检查网络或换一个下载源重试；已经下好的文件会跳过。",
+                )
+            }
+            downloadedFiles = report.succeeded
+            if (downloadedBytes <= 0L) downloadedBytes = knownTotal
+
+            // ③.5 落盘核对：下载器只保证「下完那一刻」是对的，而这一整段可能跨好几分钟、
+            // 上百个文件，中途被取消/被杀/被别的程序改动都会让磁盘和清单对不上。
+            // 不在这里核一遍，界面就只能凭「下载器没报错」宣布导入完成 —— 那正是
+            // 「77 个文件少 1 个还显示导入完成」的来源。核对结果不抛异常，带回给界面：
+            // 实例已经注册好了，抛异常会让用户看到一个「失败」的实例却不知道它少了什么。
+            fileIssues = verifyPackedFiles(instanceDir, manifest.files, onProgress)
+        }
+
+        // ④ 解 overrides：按层顺序覆盖，后面的盖前面的
+        var overrideFiles = 0
+        if (manifest.overrideDirs.isNotEmpty()) {
+            onProgress(ModpackProgress(ModpackStep.EXTRACTING, "解压 " + manifest.overrideDirs.joinToString(" → ")))
+            overrideFiles = extractOverrides(
+                archive = archive,
+                basePrefix = preview.layout.basePrefix,
+                manifest = manifest,
+                instanceDir = instanceDir,
+                allowOverwriteUserData = allowOverwriteUserData,
+            ) { skipped -> warnings += skipped }
+        }
+
+        // ⑤ 把包声明的 JVM 参数写进实例
+        onProgress(ModpackProgress(ModpackStep.FINISHING, "写入实例设置"))
+        var instance = install.instance
+        val extraJvm = manifest.extraJvmArgs.map { it.trim() }.filter { it.isNotEmpty() }
+        if (extraJvm.isNotEmpty()) {
+            instance = instance.copy(extraJvmArgs = (instance.extraJvmArgs + extraJvm).distinct())
+            try {
+                instances.save(instance)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                warnings += "把整合包的 JVM 参数写进实例失败：" + describe(e)
+            }
+        }
+
+        onProgress(ModpackProgress(ModpackStep.DONE, "可以启动了", done = 1L, total = 1L))
+        val result = ModpackImportOutcome(
+            manifest = manifest,
+            install = install,
+            instance = instance,
+            instanceDir = instanceDir,
+            downloadedFiles = downloadedFiles,
+            downloadedBytes = downloadedBytes,
+            overrideFiles = overrideFiles,
+            content = preview.content,
+            elapsedMs = System.currentTimeMillis() - startedAt,
+            warnings = warnings.distinct(),
+            fileIssues = fileIssues,
+        )
+        Outcome.Ok(result)
+    }
+
+    /**
+     * 按清单核对刚下完的文件，返回对不上的那些。
+     *
+     * 进度用「已核对 X / Y 个文件」上报：文件多的时候这一步本身也要几秒（大小未知的要算 sha1），
+     * 界面不能停在「下载 77 / 77」上不动 —— 那看起来像卡住了。
+     */
+    private suspend fun verifyPackedFiles(
+        instanceDir: FsPath,
+        files: List<ModpackFile>,
+        onProgress: (ModpackProgress) -> Unit,
+    ): List<ModpackFileIssue> {
+        if (files.isEmpty()) return emptyList()
+        onProgress(ModpackProgress(ModpackStep.VERIFYING, "核对 " + files.size + " 个文件", done = 0L, total = files.size.toLong()))
+        val issues = ModpackVerifier.verify(instanceDir, files) { done, total ->
+            onProgress(
+                ModpackProgress(
+                    ModpackStep.VERIFYING,
+                    "已核对 " + done + " / " + total + " 个文件",
+                    done = done.toLong(),
+                    total = total.toLong(),
+                ),
+            )
+        }
+        return issues
+    }
+
+    /**
+     * 把 `overrides/<layer>` 下的文件写到实例目录。
+     *
+     * 两层防护缺一不可：
+     * 1. [ModpackOverrides.relativePath] 已经过了一遍 `safeRelativePath`（拦 `..`、盘符、绝对路径）；
+     * 2. 写盘前再用 [PathCompare.isInside] 比一次（解析后），防的是 `..` 藏在基础前缀和层名之间那类绕过。
+     */
+    private fun extractOverrides(
+        archive: FsPath,
+        basePrefix: String,
+        manifest: ModpackManifest,
+        instanceDir: FsPath,
+        allowOverwriteUserData: Boolean,
+        onWarning: (String) -> Unit,
+    ): Int {
+        var written = 0
+        var skippedUserData = 0
+        var skippedEscape = 0
+        ZipFile(archive.text).use { zip ->
+            // 外层循环是「层」，内层是 entry：层与层之间的覆盖顺序就是这么保证的
+            // （后面层的同名文件后写，自然盖掉前面层）。
+            for (layer in manifest.overrideDirs) {
+                for (entry in zip.entries().asSequence()) {
+                    if (entry.isDirectory) continue
+                    val relative = ModpackOverrides.relativePath(
+                        entryName = entry.name,
+                        basePrefix = basePrefix,
+                        prefixes = listOf(layer),
+                    ) ?: continue
+                    val target = instanceDir.child(relative)
+                    if (!PathCompare.isInside(target, instanceDir)) {
+                        skippedEscape++
+                        continue
+                    }
+                    if (ModpackOverrides.touchesUserData(relative) &&
+                        LocalFiles.isFile(target) &&
+                        !allowOverwriteUserData
+                    ) {
+                        skippedUserData++
+                        continue
+                    }
+                    try {
+                        val out = LocalFiles.openOutput(target) ?: throw IOException("建不出这个文件：" + target.text)
+                        zip.getInputStream(entry).use { input ->
+                            out.use { output -> input.copyTo(output) }
+                        }
+                        written++
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        onWarning("解压 " + relative + " 失败：" + describe(e))
+                    }
+                }
+            }
+        }
+        if (skippedUserData > 0) {
+            onWarning(
+                skippedUserData.toString() + " 个 overrides 文件会覆盖已有存档/截图/日志，已跳过（" +
+                    "需要覆盖请允许后再导入）",
+            )
+        }
+        if (skippedEscape > 0) {
+            onWarning(skippedEscape.toString() + " 个 overrides 文件的目标路径越出了实例目录，已丢弃")
+        }
+        return written
+    }
+
+    /**
+     * MCBBS 包的模组实体全在 `overrides/mods/` 里，清单不写一个字。
+     *
+     * 于是「导出时没勾模组」和「启动器把模组弄丢了」在界面上长得一模一样。
+     * 用户报过「导入后 mod 没进去」—— 打开他那份包一看，`overrides/mods/` 里零个 jar，
+     * 是导出那一步就没带。这里在预览阶段就把话说清楚，比等用户进游戏发现没模组好得多。
+     */
+    private fun warnIfNoMods(manifest: ModpackManifest, content: ModpackContent): ModpackManifest {
+        val extra = when {
+            content.isEmpty -> listOf(
+                "包里的 " + manifest.overrideDirs.joinToString("/") + "/ 是空的：这个包没有带任何文件，" +
+                    "导入后只有游戏本体和加载器。想要模组请在导出时勾上「模组」再导一次",
+            )
+            content.modJars == 0 -> listOf(
+                "包里的 mods/ 是空的（0 个 jar）：导入后不会有任何模组。" +
+                    "如果这份包是导出的，导出时请确认勾选了「模组」",
+            )
+            else -> emptyList()
+        }
+        if (extra.isEmpty()) return manifest
+        return manifest.copy(warnings = manifest.warnings + extra)
+    }
+    /** 开 zip、认格式、读标记文件、解析成清单。不写盘。 */
+    private fun readPreview(archive: FsPath): Outcome<ModpackPreview> {
+        if (!LocalFiles.isFile(archive)) {
+            return failed(ModpackStep.PARSING, "文件不存在：" + archive.text)
+        }
+        // 这一次读既用来挡空包，也随预览结果交出去（界面要显示包多大）。
+        val archiveBytes = LocalFiles.sizeOrZero(archive)
+        if (archiveBytes <= 0L) {
+            return failed(ModpackStep.PARSING, "文件是空的：" + archive.name)
+        }
+        val entryNames: List<String>
+        val layout: ModpackLayout
+        val manifest: ModpackManifest
+        try {
+            ZipFile(archive.text).use { zip ->
+                entryNames = zip.entries().asSequence().map { it.name }.toList()
+                if (entryNames.isEmpty()) {
+                    throw parseFailed("压缩包里没有任何文件：" + archive.name)
+                }
+                layout = ModpackMeta.detect(entryNames)
+                manifest = when (layout.kind) {
+                    ModpackKind.MRPACK -> {
+                        val text = readEntry(zip, layout.entry(ModpackMeta.MRPACK_INDEX))
+                            ?: throw parseFailed("包里找不到 " + ModpackMeta.MRPACK_INDEX)
+                        when (val parsed = ModpackMeta.parseMrpack(text, archive.name.substringBeforeLast('.', archive.name))) {
+                            is ModpackParse.Ok -> parsed.value
+                            is ModpackParse.Failure -> throw parseFailed(parsed.reason)
+                        }
+                    }
+                    ModpackKind.MCBBS_V2 -> {
+                        val packmeta = readEntry(zip, layout.entry(ModpackMeta.MCBBS_META))
+                        val cfManifest = readEntry(zip, layout.entry(ModpackMeta.MCBBS_MANIFEST))
+                        when (val parsed = ModpackMeta.parseMcbbs(packmeta, cfManifest, archive.name.substringBeforeLast('.', archive.name))) {
+                            is ModpackParse.Ok -> parsed.value
+                            is ModpackParse.Failure -> throw parseFailed(parsed.reason)
+                        }
+                    }
+                    ModpackKind.UNKNOWN -> throw parseFailed(
+                        "认不出这个整合包格式（既没有 " + ModpackMeta.MRPACK_INDEX +
+                            "，也没有 " + ModpackMeta.MCBBS_META + "）。" +
+                            "如果是 Prism/HMCL 的 mmc-pack.json 包，本启动器还没实现。",
+                    )
+                }
+            }
+        } catch (e: PreviewFailure) {
+            return Outcome.Failed(e.reason)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return failed(
+                ModpackStep.PARSING,
+                "打不开压缩包（不是 zip 或文件损坏）：" + describe(e),
+                e,
+                "确认文件完整、没有被别的程序占着，再选一次。",
+            )
+        }
+
+        val sized = manifest.files.filter { it.size > 0 }.sumOf { it.size }
+        val allSized = manifest.files.all { it.size > 0 }
+        val content = ModpackContents.scan(entryNames, layout.basePrefix, manifest.overrideDirs)
+        val reported = if (manifest.kind == ModpackKind.MCBBS_V2) {
+            warnIfNoMods(manifest, content)
+        } else {
+            manifest
+        }
+        return Outcome.Ok(
+            ModpackPreview(
+                archive = archive,
+                archiveBytes = archiveBytes,
+                layout = layout,
+                manifest = reported,
+                suggestedName = suggestName(manifest.name, archive.name.substringBeforeLast('.', archive.name)),
+                totalDownloadBytes = if (manifest.files.isEmpty() || allSized) sized else -1L,
+                content = content,
+            ),
+        )
+    }
+
+    /** 读一个 zip entry 的文本；不存在或过大返回 null。带 UTF-8 BOM 的先剥掉。 */
+    private fun readEntry(zip: ZipFile, name: String, limit: Long = MAX_META_BYTES): String? {
+        val entry = zip.getEntry(name) ?: return null
+        if (entry.isDirectory) return null
+        if (entry.size > limit) return null
+        val bytes = zip.getInputStream(entry).use { input ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0L
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > limit) return null
+                out.write(buffer, 0, read)
+            }
+            out.toByteArray()
+        }
+        return String(bytes, Charsets.UTF_8).removePrefix("\uFEFF")
+    }
+
+    /** 实例名：优先包名，空白就退回文件名，过长截断（列表里放不下）。 */
+    private fun suggestName(packName: String, fallback: String): String {
+        val raw = packName.trim().ifEmpty { fallback.trim() }
+        val name = raw.ifEmpty { "未命名整合包" }
+        return if (name.length <= MAX_NAME_LENGTH) name else name.take(MAX_NAME_LENGTH - 1) + "…"
+    }
+
+    private fun describe(error: Throwable): String =
+        error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: "未知错误")
+}

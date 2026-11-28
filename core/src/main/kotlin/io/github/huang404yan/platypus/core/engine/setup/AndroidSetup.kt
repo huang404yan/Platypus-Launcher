@@ -22,12 +22,12 @@ object AndroidSetup {
     /**
      * 这台设备是不是还没走过安卓的初次引导。
      *
-     * 只看设置里的那一格。游戏目录换掉会再走一遍 —— 与 [io.github.huang404yan.platypus.core.edition.FirstRun]
+     * 只看设置里的那一格。游戏目录换掉会再走一遍 —— 与 [io.github.huang404yan.platypus.core.engine.edition.FirstRun]
      * 同一个性质，因为设置文件是跟着游戏目录走的。
      */
     fun needed(settings: LauncherSettings): Boolean = settings.androidGuideAt <= NOT_DONE
 
-    /** 走完引导时要写进设置的时间戳。与 [io.github.huang404yan.platypus.core.edition.FirstRun.doneAt] 同义。 */
+    /** 走完引导时要写进设置的时间戳。与 [io.github.huang404yan.platypus.core.engine.edition.FirstRun.doneAt] 同义。 */
     fun doneAt(now: Long): Long = if (now > 0L) now else 1L
 
     /**
@@ -66,7 +66,7 @@ enum class SetupItem(val id: String, val label: String) {
  * 一次引导的进度快照。
  *
  * 「还差几件、差的是哪几件、能不能点开始」全在这里算好，界面里不再写第二份 if ——
- * 与 [io.github.huang404yan.platypus.core.edition.FirstRunState] 同一个理由。
+ * 与 [io.github.huang404yan.platypus.core.engine.edition.FirstRunState] 同一个理由。
  */
 data class SetupProgress(
     /** 全部三件，顺序固定。 */

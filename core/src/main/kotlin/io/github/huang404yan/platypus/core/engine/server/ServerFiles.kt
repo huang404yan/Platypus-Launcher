@@ -3,7 +3,7 @@ package io.github.huang404yan.platypus.core.engine.server
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
-import io.github.huang404yan.platypus.core.install.ServerInstaller
+import io.github.huang404yan.platypus.core.engine.install.ServerInstaller
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**

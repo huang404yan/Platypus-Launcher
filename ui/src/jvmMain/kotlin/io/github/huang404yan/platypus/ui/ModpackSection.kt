@@ -36,12 +36,12 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
-import io.github.huang404yan.platypus.core.install.ModpackImportOutcome
-import io.github.huang404yan.platypus.core.install.ModpackImporter
+import io.github.huang404yan.platypus.core.engine.install.ModpackImportOutcome
+import io.github.huang404yan.platypus.core.engine.install.ModpackImporter
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.install.ModpackPreview
-import io.github.huang404yan.platypus.core.install.ModpackProgress
-import io.github.huang404yan.platypus.core.install.ModpackVerifier
+import io.github.huang404yan.platypus.core.engine.install.ModpackPreview
+import io.github.huang404yan.platypus.core.engine.install.ModpackProgress
+import io.github.huang404yan.platypus.core.engine.install.ModpackVerifier
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthMeta
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackBrowser

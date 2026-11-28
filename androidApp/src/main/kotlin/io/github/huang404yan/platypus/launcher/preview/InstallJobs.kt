@@ -4,9 +4,9 @@ import io.github.huang404yan.platypus.core.contract.GameDir
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
-import io.github.huang404yan.platypus.core.install.ServerInstallProgress
-import io.github.huang404yan.platypus.core.install.ServerInstaller
-import io.github.huang404yan.platypus.core.install.ServerLoader
+import io.github.huang404yan.platypus.core.engine.install.ServerInstallProgress
+import io.github.huang404yan.platypus.core.engine.install.ServerInstaller
+import io.github.huang404yan.platypus.core.engine.install.ServerLoader
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.engine.packs.PackInstallProgress

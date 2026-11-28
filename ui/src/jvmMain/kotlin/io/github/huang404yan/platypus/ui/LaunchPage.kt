@@ -68,7 +68,7 @@ import io.github.huang404yan.platypus.core.engine.auth.AccountFailure
 import io.github.huang404yan.platypus.core.engine.auth.ClientIds
 import io.github.huang404yan.platypus.core.engine.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
-import io.github.huang404yan.platypus.core.edition.Edition
+import io.github.huang404yan.platypus.core.engine.edition.Edition
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults

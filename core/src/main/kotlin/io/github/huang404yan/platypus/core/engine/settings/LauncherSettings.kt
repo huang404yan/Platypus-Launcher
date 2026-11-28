@@ -147,7 +147,7 @@ data class LauncherSettings(
      *
      * 用时间戳而不是一个布尔：布尔能回答「走没走过」，时间戳还能回答「什么时候装的」。
      * 后者在排查「我明明登录过，为什么又弹窗」时是唯一的线索 —— 常见原因是游戏目录换了，
-     * 而 settings.json 是跟着游戏目录走的（见 [io.github.huang404yan.platypus.core.edition.FirstRun]）。
+     * 而 settings.json 是跟着游戏目录走的（见 [io.github.huang404yan.platypus.core.engine.edition.FirstRun]）。
      */
     val firstRunAt: Long = 0L,
     /**

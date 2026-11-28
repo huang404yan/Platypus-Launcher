@@ -73,11 +73,11 @@ import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.findExactMajor
 import io.github.huang404yan.platypus.core.contract.Outcome
-import io.github.huang404yan.platypus.core.install.InstallOutcome
-import io.github.huang404yan.platypus.core.install.InstallStep
-import io.github.huang404yan.platypus.core.install.OneClickInstaller
-import io.github.huang404yan.platypus.core.install.StepProgress
-import io.github.huang404yan.platypus.core.install.VanillaInstaller
+import io.github.huang404yan.platypus.core.engine.install.InstallOutcome
+import io.github.huang404yan.platypus.core.engine.install.InstallStep
+import io.github.huang404yan.platypus.core.engine.install.OneClickInstaller
+import io.github.huang404yan.platypus.core.engine.install.StepProgress
+import io.github.huang404yan.platypus.core.engine.install.VanillaInstaller
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

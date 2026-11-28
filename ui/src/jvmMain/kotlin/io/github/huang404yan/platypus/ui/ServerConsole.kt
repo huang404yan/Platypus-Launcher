@@ -33,7 +33,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.process.RunningProcess
-import io.github.huang404yan.platypus.core.install.ServerPorts
+import io.github.huang404yan.platypus.core.engine.install.ServerPorts
 import io.github.huang404yan.platypus.core.engine.server.RconClient
 import io.github.huang404yan.platypus.core.engine.server.ServerFiles
 import io.github.huang404yan.platypus.core.engine.server.ServerProperties

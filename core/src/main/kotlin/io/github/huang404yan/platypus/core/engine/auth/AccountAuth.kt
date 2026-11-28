@@ -64,7 +64,7 @@ class MicrosoftAccountAuth(
         val login = client.authenticate(tokens.accessToken, tokens.refreshToken)
         // entitledAt 写当下：能走到这一行，说明 [MicrosoftAuthClient.authenticate] 里那句
         // entitlements 校验刚刚放行了（没买过游戏的话它在那里就抛了，根本到不了这里）。
-        // 正式版的首次验证就是看这一格，见 [io.github.huang404yan.platypus.core.edition.FirstRun]。
+        // 正式版的首次验证就是看这一格，见 [io.github.huang404yan.platypus.core.engine.edition.FirstRun]。
         val stored = StoredAccount(
             uuid = login.profile.id,
             name = login.profile.name,
