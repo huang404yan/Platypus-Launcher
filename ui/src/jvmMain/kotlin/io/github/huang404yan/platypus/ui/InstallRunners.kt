@@ -509,11 +509,23 @@ internal object ModpackRunner {
         }
         prepareJob = TaskCenter.launch {
             try {
-                val versions = ModpackBrowser.versionsOf(
-                    slug = project.slug,
-                    gameVersion = gameVersion,
-                    loader = loader,
-                )
+                val versions = when (
+                    val listed = ModpackBrowser.versionsOf(
+                        slug = project.slug,
+                        gameVersion = gameVersion,
+                        loader = loader,
+                    )
+                ) {
+                    is Outcome.Ok -> listed.value
+                    is Outcome.Failed -> {
+                        _state.update {
+                            it.copy(remoteNotice = describeFailure(listed.reason.message, listed.reason.hint))
+                        }
+                        return@launch
+                    }
+                    // 取消不是失败：finally 会把准备状态收掉，界面回到「挑一个整合包」那一屏。
+                    Outcome.Cancelled -> return@launch
+                }
                 if (versions.isEmpty()) {
                     _state.update {
                         it.copy(
@@ -527,8 +539,19 @@ internal object ModpackRunner {
                 _state.update { it.copy(preparingDetail = "共 " + versions.size + " 个 .mrpack，挑最新的一个…") }
                 val picked = ModrinthMeta.pickBest(versions) ?: versions.first()
                 _state.update { it.copy(preparingDetail = "下载 " + picked.fileName) }
-                val local = ModpackBrowser.download(picked, ModpackBrowser.defaultCacheDir()) { p ->
-                    _state.update { it.copy(downloadProgress = p, preparingDetail = p.step + " " + p.detail) }
+                val local = when (
+                    val fetched = ModpackBrowser.download(picked, ModpackBrowser.defaultCacheDir()) { p ->
+                        _state.update { it.copy(downloadProgress = p, preparingDetail = p.step + " " + p.detail) }
+                    }
+                ) {
+                    is Outcome.Ok -> fetched.value
+                    is Outcome.Failed -> {
+                        _state.update {
+                            it.copy(remoteNotice = describeFailure(fetched.reason.message, fetched.reason.hint))
+                        }
+                        return@launch
+                    }
+                    Outcome.Cancelled -> return@launch
                 }
                 _state.update { it.copy(downloadProgress = null, preparingDetail = "读取压缩包…") }
                 when (val done = ModpackImporter.inspect(local)) {

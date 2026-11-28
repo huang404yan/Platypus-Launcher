@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.modpack
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -17,6 +18,7 @@ import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * 从 Modrinth 搜整合包，把 .mrpack 下到本地，剩下的交给 [io.github.huang404yan.platypus.core.install.ModpackImporter]。
@@ -31,13 +33,43 @@ import java.io.IOException
  */
 object ModpackBrowser {
 
+    /** 失败原因里的「卡在哪一步」。这几个词会直接显示给用户，写业务流程里的说法。 */
+    private const val STAGE_SEARCH = "搜索整合包"
+    private const val STAGE_VERSIONS = "查询整合包版本"
+    private const val STAGE_PREPARE = "准备下载目录"
+    private const val STAGE_DOWNLOAD = "下载整合包"
+
+    private const val HINT_NETWORK = "检查网络后重试；Modrinth 在大陆偶尔连不上，换个时间或挂代理再试。"
+
+    /**
+     * 要一段 Modrinth 的文本。
+     *
+     * [ModrinthHttp] 那一层还在抛 [IOException]（它同时服务着几条还没改造的链路），
+     * 这里是这条链路的边界：翻成 [Outcome]，之后一路都不再有异常。
+     * 取消不在这里翻 —— 用户点取消要能一路冒到界面，包成 Failed 会被显示成「搜索失败」。
+     */
+    private suspend fun fetch(stage: String, url: String): Outcome<String> = try {
+        Outcome.Ok(ModrinthHttp.fetchText(url))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        Outcome.Failed(
+            FailureReason(
+                stage = stage,
+                message = e.message?.takeIf { it.isNotBlank() } ?: "连不上 Modrinth",
+                cause = e,
+                hint = HINT_NETWORK,
+            ),
+        )
+    }
+
     /** 搜索：按关键词 + 游戏版本 + 加载器过滤。加载器为 VANILLA 时不加 categories facet。 */
     suspend fun search(
         query: String,
         gameVersion: String?,
         loader: LoaderKind,
         limit: Int = ModrinthMeta.DEFAULT_SEARCH_LIMIT,
-    ): List<ModProject> = withContext(Dispatchers.IO) {
+    ): Outcome<List<ModProject>> = withContext(Dispatchers.IO) {
         val text = query.trim()
         // 空关键词也放行：整合包列表本身就是内容（Modrinth 上有一万多个），
         // 用户想「看看有什么」时不该逼他先编一个词。空 query 接口实测返回 19,337 条。
@@ -49,9 +81,20 @@ object ModpackBrowser {
             offset = 0,
             projectType = ModrinthMeta.PROJECT_TYPE_MODPACK,
         )
-        val body = ModrinthHttp.fetchText(url)
+        val body = when (val fetched = fetch(STAGE_SEARCH, url)) {
+            is Outcome.Ok -> fetched.value
+            is Outcome.Failed -> return@withContext fetched
+            Outcome.Cancelled -> return@withContext Outcome.Cancelled
+        }
         val parsed = ModrinthMeta.parseSearch(body)
-        parsed.getOrNull() ?: throw IOException("解析 Modrinth 搜索结果失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))
+        val value = parsed.getOrNull() ?: return@withContext Outcome.Failed(
+            FailureReason(
+                stage = STAGE_SEARCH,
+                message = "解析 Modrinth 搜索结果失败：" + (parsed.reasonOrNull() ?: "响应格式不对"),
+                hint = HINT_NETWORK,
+            ),
+        )
+        Outcome.Ok(value)
     }
 
     /**
@@ -64,13 +107,22 @@ object ModpackBrowser {
         slug: String,
         gameVersion: String?,
         loader: LoaderKind,
-    ): List<ModVersionFile> = withContext(Dispatchers.IO) {
+    ): Outcome<List<ModVersionFile>> = withContext(Dispatchers.IO) {
         val url = ModrinthMeta.versionsUrl(slug, gameVersion, loader)
-        val body = ModrinthHttp.fetchText(url)
+        val body = when (val fetched = fetch(STAGE_VERSIONS, url)) {
+            is Outcome.Ok -> fetched.value
+            is Outcome.Failed -> return@withContext fetched
+            Outcome.Cancelled -> return@withContext Outcome.Cancelled
+        }
         val parsed = ModrinthMeta.parseVersions(body, slug)
-        val all = parsed.getOrNull()
-            ?: throw IOException("解析 Modrinth 版本列表失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))
-        mrpackOnly(all)
+        val all = parsed.getOrNull() ?: return@withContext Outcome.Failed(
+            FailureReason(
+                stage = STAGE_VERSIONS,
+                message = "解析 Modrinth 版本列表失败：" + (parsed.reasonOrNull() ?: "响应格式不对"),
+                hint = HINT_NETWORK,
+            ),
+        )
+        Outcome.Ok(mrpackOnly(all))
     }
 
     /** 只留 .mrpack。抽成函数是为了能在单测里直接验，不用联网。 */
@@ -93,11 +145,22 @@ object ModpackBrowser {
         file: ModVersionFile,
         cacheDir: FsPath,
         onProgress: (ModpackDownloadProgress) -> Unit = {},
-    ): FsPath {
-        val fileName = localFileNameOf(file.fileName)
-            ?: throw IOException("Modrinth 给的文件名不是 .mrpack：" + file.fileName)
+    ): Outcome<FsPath> {
+        val fileName = localFileNameOf(file.fileName) ?: return Outcome.Failed(
+            FailureReason(
+                stage = STAGE_PREPARE,
+                message = "Modrinth 给的文件名不是 .mrpack：" + file.fileName,
+                hint = "这个版本上传得有问题，换一个版本或换一个整合包试试。",
+            ),
+        )
         if (LocalFiles.makeDirs(cacheDir) !is Outcome.Ok) {
-            throw IOException("建不了整合包缓存目录：" + cacheDir.text)
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_PREPARE,
+                    message = "建不了整合包缓存目录：" + cacheDir.text,
+                    hint = "看这个目录的上级在不在、有没有写权限；磁盘满了也会这样。",
+                ),
+            )
         }
         val target = cacheDir.child(fileName)
         onProgress(ModpackDownloadProgress("下载整合包", fileName, total = file.size))
@@ -113,9 +176,15 @@ object ModpackBrowser {
             )
         }
         if (!report.ok) {
-            throw IOException("下载整合包失败：" + (report.failures.firstOrNull()?.reason ?: "未知原因"))
+            return Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_DOWNLOAD,
+                    message = "下载整合包失败：" + (report.failures.firstOrNull()?.reason ?: "未知原因"),
+                    hint = HINT_NETWORK,
+                ),
+            )
         }
-        return target
+        return Outcome.Ok(target)
     }
 
     /**

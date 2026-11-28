@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
@@ -226,12 +227,23 @@ internal fun ModpackSection(
         searching = true
         searchJob = scope.launch {
             try {
-                val found = ModpackBrowser.search(
-                    query = query,
-                    gameVersion = remoteVersion.trim().ifBlank { null },
-                    loader = remoteLoader,
-                    limit = 12,
-                )
+                val found = when (
+                    val searchedResult = ModpackBrowser.search(
+                        query = query,
+                        gameVersion = remoteVersion.trim().ifBlank { null },
+                        loader = remoteLoader,
+                        limit = 12,
+                    )
+                ) {
+                    is Outcome.Ok -> searchedResult.value
+                    is Outcome.Failed -> {
+                        searchError = describeFailure(searchedResult.reason.message, searchedResult.reason.hint)
+                        searched = true
+                        return@launch
+                    }
+                    // 取消不是失败：界面回到「没在搜」的样子，不留红字。
+                    Outcome.Cancelled -> return@launch
+                }
                 results = found
                 searched = true
                 if (found.isEmpty()) searchError = "没搜到整合包。换个关键词，或者把游戏版本清空再试。"

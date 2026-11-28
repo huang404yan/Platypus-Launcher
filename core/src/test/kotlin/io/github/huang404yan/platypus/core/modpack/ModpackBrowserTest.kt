@@ -1,8 +1,12 @@
 package io.github.huang404yan.platypus.core.modpack
 
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.instance.LoaderKind
 import io.github.huang404yan.platypus.core.mods.ModVersionFile
 import io.github.huang404yan.platypus.core.mods.ModrinthMeta
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -98,6 +102,33 @@ class ModpackBrowserTest {
         assertTrue(url.contains("query=&") || url.endsWith("query="), url)
         assertTrue(url.contains("modpack"), url)
     }
+
+    @Test
+    fun `下载非 mrpack 文件名时返失败而不是抛`() = runBlocking<Unit> {
+        // 走到这里不会发请求：文件名一验不过就直接返回，所以这个用例不依赖网络。
+        val result = ModpackBrowser.download(file("pack.zip"), FsPath(tempSubDir()))
+        val failed = result as? Outcome.Failed ?: error("应该是失败，实际是 $result")
+        assertEquals("准备下载目录", failed.reason.stage)
+        assertTrue(!failed.reason.hint.isNullOrBlank(), "失败要给用户一句能照做的提示")
+    }
+
+    @Test
+    fun `缓存目录被同名文件占住时返失败而不是抛`() = runBlocking<Unit> {
+        // 拿一个真实存在的文件当「目录」传进去，建目录必然失败；同样不会发请求。
+        val blocker = Files.createTempFile("platypus-modpack-blocker", ".tmp")
+        try {
+            val result = ModpackBrowser.download(file("pack.mrpack"), FsPath(blocker.toAbsolutePath().toString()))
+            val failed = result as? Outcome.Failed ?: error("应该是失败，实际是 $result")
+            assertEquals("准备下载目录", failed.reason.stage)
+            assertTrue(!failed.reason.hint.isNullOrBlank())
+        } finally {
+            Files.deleteIfExists(blocker)
+        }
+    }
+
+    private fun tempSubDir(): String =
+        (System.getProperty("java.io.tmpdir") ?: ".").replace('\\', '/').trimEnd('/') +
+            "/platypus-modpack-test-" + System.nanoTime()
 
     @Test
     fun `进度分数在没有分母时是 0`() {
