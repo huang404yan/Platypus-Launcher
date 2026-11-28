@@ -19,8 +19,8 @@ import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import io.github.huang404yan.platypus.core.contract.fs.child
-import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
-import io.github.huang404yan.platypus.core.settings.SettingsRepository
+import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
+import io.github.huang404yan.platypus.core.engine.settings.SettingsRepository
 import io.github.huang404yan.platypus.desktop.runtime.DesktopGameRuntime
 import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
 import io.github.huang404yan.platypus.ui.LauncherBackend

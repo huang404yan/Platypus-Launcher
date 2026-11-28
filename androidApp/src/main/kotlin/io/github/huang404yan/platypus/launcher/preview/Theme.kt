@@ -11,13 +11,13 @@ import androidx.compose.ui.graphics.Color
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
-import io.github.huang404yan.platypus.core.setup.AndroidSetup
+import io.github.huang404yan.platypus.core.engine.setup.AndroidSetup
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
-import io.github.huang404yan.platypus.core.settings.LauncherSettings
-import io.github.huang404yan.platypus.core.theme.LauncherTheme
-import io.github.huang404yan.platypus.core.theme.launcherThemeOf
-import io.github.huang404yan.platypus.core.theme.paletteOf
+import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
+import io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf
+import io.github.huang404yan.platypus.core.engine.theme.paletteOf
 import java.io.File
 
 /**
@@ -25,7 +25,7 @@ import java.io.File
  *
  * 两端各留一份而不是塞进 core：core 是纯 JVM，打包成 Long 就已经是为了不依赖图形库，
  * 再往里塞 Compose 的 ColorScheme 就等于让 core 拖上 Compose。色值本身在 core 的
- * [io.github.huang404yan.platypus.core.theme.ThemeColors] 里，这里只做「Long 转 Color」。
+ * [io.github.huang404yan.platypus.core.engine.theme.ThemeColors] 里，这里只做「Long 转 Color」。
  */
 @Composable
 internal fun PlatypusTheme(theme: LauncherTheme, content: @Composable () -> Unit) {

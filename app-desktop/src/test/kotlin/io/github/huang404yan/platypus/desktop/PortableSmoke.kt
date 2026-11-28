@@ -9,8 +9,8 @@ import io.github.huang404yan.platypus.core.instance.PortableMode
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
-import io.github.huang404yan.platypus.core.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import java.io.File
 import kotlin.system.exitProcess
 import kotlinx.coroutines.runBlocking

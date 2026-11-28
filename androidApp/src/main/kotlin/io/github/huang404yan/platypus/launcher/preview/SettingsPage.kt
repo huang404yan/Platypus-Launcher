@@ -44,20 +44,20 @@ import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.launch.GameLanguage
-import io.github.huang404yan.platypus.core.theme.LauncherTheme
-import io.github.huang404yan.platypus.core.theme.paletteOf
+import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
+import io.github.huang404yan.platypus.core.engine.theme.paletteOf
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
-import io.github.huang404yan.platypus.core.settings.LauncherSettings
-import io.github.huang404yan.platypus.core.settings.normalizeOfflineUsername
-import io.github.huang404yan.platypus.core.settings.usernameProblem
+import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.normalizeOfflineUsername
+import io.github.huang404yan.platypus.core.engine.settings.usernameProblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.settings.defaultSettingsFileOf
+import io.github.huang404yan.platypus.core.engine.settings.defaultSettingsFileOf
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.name
 

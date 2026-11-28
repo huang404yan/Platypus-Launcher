@@ -54,13 +54,13 @@ import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.launch.GameLanguage
 import io.github.huang404yan.platypus.core.launch.GameOptions
-import io.github.huang404yan.platypus.core.saves.AutoBackupPolicy
-import io.github.huang404yan.platypus.core.settings.LauncherSettings
-import io.github.huang404yan.platypus.core.theme.LauncherTheme
-import io.github.huang404yan.platypus.core.theme.paletteOf
-import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
-import io.github.huang404yan.platypus.core.settings.normalizeOfflineUsername
-import io.github.huang404yan.platypus.core.settings.usernameProblem
+import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
+import io.github.huang404yan.platypus.core.engine.theme.paletteOf
+import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
+import io.github.huang404yan.platypus.core.engine.settings.normalizeOfflineUsername
+import io.github.huang404yan.platypus.core.engine.settings.usernameProblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -101,7 +101,7 @@ const val SETTINGS_TAB_OTHER = "other"
  * 都会把用户堵在启动前。实例自己的内存仍在「版本设置」里改、存在 instances.json 里，
  * 这里只决定「新建实例的初值」。
  *
- * 读写都走 [io.github.huang404yan.platypus.core.settings.SettingsRepository]，
+ * 读写都走 [io.github.huang404yan.platypus.core.engine.settings.SettingsRepository]，
  * 界面只管输入与提示，不碰文件。
  *
  * 二级导航把这一页按「改了会影响什么」拆开：启动（目录与内存）、界面（现在只有只读信息）、
@@ -268,7 +268,7 @@ fun SettingsPage(
      * 这一下写盘允不允许把用户手填的凭据三格抹成空。
      *
      * 应用 ID、服务地址、CurseForge Key 只能由用户填出来，程序变不出新值，
-     * 所以 [io.github.huang404yan.platypus.core.settings.JsonSettingsRepository]
+     * 所以 [io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository]
      * 默认护住盘上已有的值。只有「用户亲手改过」才放行空值 —— 判断基准是 [base]，
      * 也就是打开这一页时从盘上读到的那一份。
      */

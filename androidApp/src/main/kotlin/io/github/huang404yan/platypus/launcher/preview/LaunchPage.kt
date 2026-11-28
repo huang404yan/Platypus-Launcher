@@ -62,11 +62,11 @@ import io.github.huang404yan.platypus.core.runtime.AndroidJavaCatalog
 import io.github.huang404yan.platypus.core.runtime.AndroidJavaRuntimeService
 import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
-import io.github.huang404yan.platypus.core.saves.AutoBackupPolicy
-import io.github.huang404yan.platypus.core.saves.SavesAutoBackup
+import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
+import io.github.huang404yan.platypus.core.engine.saves.SavesAutoBackup
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
-import io.github.huang404yan.platypus.core.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.launcher.preview.runtime.JvmBridge
 import io.github.huang404yan.platypus.launcher.preview.runtime.JvmStartResult
 import kotlinx.coroutines.CancellationException
@@ -78,7 +78,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.settings.defaultSettingsFileOf
+import io.github.huang404yan.platypus.core.engine.settings.defaultSettingsFileOf
 import io.github.huang404yan.platypus.core.contract.fs.parent
 
 /**

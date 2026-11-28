@@ -36,7 +36,7 @@ import io.github.huang404yan.platypus.core.launch.DiagnosticBundle
 import io.github.huang404yan.platypus.core.launch.DiagnosticFacts
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
-import io.github.huang404yan.platypus.core.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection

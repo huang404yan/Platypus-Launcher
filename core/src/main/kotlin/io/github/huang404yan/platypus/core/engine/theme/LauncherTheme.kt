@@ -1,4 +1,4 @@
-package io.github.huang404yan.platypus.core.theme
+package io.github.huang404yan.platypus.core.engine.theme
 
 /**
  * 启动器的配色方案。

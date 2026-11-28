@@ -89,10 +89,10 @@ import io.github.huang404yan.platypus.core.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.runtime.JavaRecommender
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.runtime.findExactMajor
-import io.github.huang404yan.platypus.core.saves.AutoBackupPolicy
-import io.github.huang404yan.platypus.core.saves.SavesAutoBackup
-import io.github.huang404yan.platypus.core.settings.LauncherSettings
-import io.github.huang404yan.platypus.core.settings.normalizeOfflineUsername
+import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
+import io.github.huang404yan.platypus.core.engine.saves.SavesAutoBackup
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.normalizeOfflineUsername
 import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
 import java.awt.Desktop
 import java.awt.Toolkit

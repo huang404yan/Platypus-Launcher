@@ -9,8 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.github.huang404yan.platypus.core.Brand
-import io.github.huang404yan.platypus.core.theme.LauncherTheme
-import io.github.huang404yan.platypus.core.theme.paletteOf
+import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
+import io.github.huang404yan.platypus.core.engine.theme.paletteOf
 
 /**
  * 把 [LauncherTheme] 的色值套到 Material 3 上。

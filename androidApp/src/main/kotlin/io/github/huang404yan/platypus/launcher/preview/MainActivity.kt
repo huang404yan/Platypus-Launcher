@@ -99,7 +99,7 @@ import io.github.huang404yan.platypus.core.instance.lastPlayedText
 import io.github.huang404yan.platypus.core.instance.mergeInstances
 import io.github.huang404yan.platypus.core.instance.sectionize
 import io.github.huang404yan.platypus.core.instance.withGroup
-import io.github.huang404yan.platypus.core.theme.LauncherTheme
+import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

@@ -47,7 +47,7 @@ import io.github.huang404yan.platypus.core.mods.ModrinthMeta
 import io.github.huang404yan.platypus.core.modpack.ModpackBrowser
 import io.github.huang404yan.platypus.core.modpack.ModpackDownloadProgress
 import io.github.huang404yan.platypus.core.modpack.ModpackKind
-import io.github.huang404yan.platypus.core.search.SearchTerm
+import io.github.huang404yan.platypus.core.engine.search.SearchTerm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

@@ -4,7 +4,7 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
+import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlin.system.exitProcess
@@ -41,7 +41,7 @@ fun main(args: Array<String>) {
 
         // ② 保存后落盘位置正确
         fresh.save(
-            io.github.huang404yan.platypus.core.settings.LauncherSettings(
+            io.github.huang404yan.platypus.core.engine.settings.LauncherSettings(
                 offlineUsername = "Steve",
                 defaultGameRoot = dir.path,
                 defaultMemoryMb = 4096,
@@ -59,7 +59,7 @@ fun main(args: Array<String>) {
 
         // ④ 规范化在装配层也生效：非法名字回默认、内存夹到范围内
         val normalized = DesktopServices.create(dirPath).settings.save(
-            io.github.huang404yan.platypus.core.settings.LauncherSettings(
+            io.github.huang404yan.platypus.core.engine.settings.LauncherSettings(
                 offlineUsername = "   ",
                 defaultMemoryMb = 999999,
             ),

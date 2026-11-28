@@ -41,17 +41,17 @@ import io.github.huang404yan.platypus.core.launch.megabytes
 import io.github.huang404yan.platypus.core.runtime.AndroidJavaCatalog
 import io.github.huang404yan.platypus.core.runtime.AndroidJavaPackage
 import io.github.huang404yan.platypus.core.runtime.AndroidJavaRuntimeService
-import io.github.huang404yan.platypus.core.setup.AndroidSetup
-import io.github.huang404yan.platypus.core.setup.SetupItem
+import io.github.huang404yan.platypus.core.engine.setup.AndroidSetup
+import io.github.huang404yan.platypus.core.engine.setup.SetupItem
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.settings.JsonSettingsRepository
-import io.github.huang404yan.platypus.core.update.UpdateChecker
+import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
+import io.github.huang404yan.platypus.core.engine.update.UpdateChecker
 import io.github.huang404yan.platypus.core.contract.Outcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import io.github.huang404yan.platypus.core.settings.defaultSettingsFileOf
+import io.github.huang404yan.platypus.core.engine.settings.defaultSettingsFileOf
 import io.github.huang404yan.platypus.core.contract.fs.child
 
 /**

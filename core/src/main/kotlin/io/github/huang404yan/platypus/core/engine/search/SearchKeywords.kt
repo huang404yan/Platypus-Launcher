@@ -1,4 +1,4 @@
-package io.github.huang404yan.platypus.core.search
+package io.github.huang404yan.platypus.core.engine.search
 
 /**
  * 一条「中文叫法 → Modrinth 上真能搜到的关键词」的对照。

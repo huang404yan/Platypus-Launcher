@@ -1,4 +1,4 @@
-package io.github.huang404yan.platypus.core.settings
+package io.github.huang404yan.platypus.core.engine.settings
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name

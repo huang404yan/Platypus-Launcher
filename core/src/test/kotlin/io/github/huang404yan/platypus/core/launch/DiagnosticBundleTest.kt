@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.launch
 
 import io.github.huang404yan.platypus.core.instance.Instance
 import io.github.huang404yan.platypus.core.runtime.JavaRuntime
-import io.github.huang404yan.platypus.core.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles

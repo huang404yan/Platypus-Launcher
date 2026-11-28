@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.edition
 
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.auth.ClientIds
-import io.github.huang404yan.platypus.core.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 
 /**
  * 首次启动时该拦住什么、该提示什么。

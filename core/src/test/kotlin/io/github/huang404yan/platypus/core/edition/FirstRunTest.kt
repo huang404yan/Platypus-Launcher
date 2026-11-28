@@ -1,7 +1,7 @@
 package io.github.huang404yan.platypus.core.edition
 
 import io.github.huang404yan.platypus.core.Brand
-import io.github.huang404yan.platypus.core.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

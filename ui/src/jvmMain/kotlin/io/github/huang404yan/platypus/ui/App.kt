@@ -68,9 +68,9 @@ import io.github.huang404yan.platypus.core.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.instance.instanceKey
 import io.github.huang404yan.platypus.core.launch.RunningGames
 import io.github.huang404yan.platypus.core.packs.PackKind
-import io.github.huang404yan.platypus.core.settings.LauncherSettings
-import io.github.huang404yan.platypus.core.theme.LauncherTheme
-import io.github.huang404yan.platypus.core.theme.launcherThemeOf
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
+import io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf
 import java.io.File
 
 /** 桌面默认的 .minecraft 位置：优先用 %APPDATA%\\.minecraft。 */

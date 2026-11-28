@@ -15,8 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.search.SearchKeywords
-import io.github.huang404yan.platypus.core.search.SearchTerm
+import io.github.huang404yan.platypus.core.engine.search.SearchKeywords
+import io.github.huang404yan.platypus.core.engine.search.SearchTerm
 
 /**
  * 中文搜索时给的提示与可点候选。

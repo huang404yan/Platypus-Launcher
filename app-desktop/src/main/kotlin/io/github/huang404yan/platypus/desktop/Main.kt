@@ -17,7 +17,7 @@ import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.instance.PortableMode
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.theme.LauncherTheme
+import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.ui.App
 import io.github.huang404yan.platypus.ui.defaultGameRoot
 import io.github.huang404yan.platypus.core.contract.fs.parsePath

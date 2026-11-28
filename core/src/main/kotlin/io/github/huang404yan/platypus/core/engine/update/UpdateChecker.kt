@@ -1,4 +1,4 @@
-package io.github.huang404yan.platypus.core.update
+package io.github.huang404yan.platypus.core.engine.update
 
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.Endpoints

@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
-import io.github.huang404yan.platypus.core.update.ReleaseInfo
-import io.github.huang404yan.platypus.core.update.UpdateChecker
+import io.github.huang404yan.platypus.core.engine.update.ReleaseInfo
+import io.github.huang404yan.platypus.core.engine.update.UpdateChecker
 import kotlinx.coroutines.launch
 
 /**

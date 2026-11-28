@@ -10,7 +10,7 @@ import io.github.huang404yan.platypus.core.install.ServerRepository
 import io.github.huang404yan.platypus.core.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.launch.GameRuntime
 import io.github.huang404yan.platypus.core.runtime.JavaRuntimeService
-import io.github.huang404yan.platypus.core.settings.SettingsRepository
+import io.github.huang404yan.platypus.core.engine.settings.SettingsRepository
 
 /**
  * 界面需要的后端能力集合。

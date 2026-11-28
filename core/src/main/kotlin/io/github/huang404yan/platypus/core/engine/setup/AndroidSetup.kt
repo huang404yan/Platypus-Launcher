@@ -1,6 +1,6 @@
-package io.github.huang404yan.platypus.core.setup
+package io.github.huang404yan.platypus.core.engine.setup
 
-import io.github.huang404yan.platypus.core.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 
 /**
  * 安卓端首次打开时要先把哪几件事准备好。

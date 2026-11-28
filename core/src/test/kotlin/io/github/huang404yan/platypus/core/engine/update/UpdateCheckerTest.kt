@@ -1,4 +1,4 @@
-package io.github.huang404yan.platypus.core.update
+package io.github.huang404yan.platypus.core.engine.update
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

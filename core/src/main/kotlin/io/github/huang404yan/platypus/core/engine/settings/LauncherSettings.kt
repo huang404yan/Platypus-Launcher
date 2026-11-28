@@ -1,9 +1,9 @@
-package io.github.huang404yan.platypus.core.settings
+package io.github.huang404yan.platypus.core.engine.settings
 
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.instance.Instance
-import io.github.huang404yan.platypus.core.saves.AutoBackupPolicy
+import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
 import kotlinx.serialization.Serializable
 
 /**
@@ -79,7 +79,7 @@ data class LauncherSettings(
      * 配色方案：`auto` 跟随版本（孵化版蓝橙 / 正式版深色），`natural` 或 `perry` 是用户手动选的。
      *
      * 存 id 字符串而不是枚举下标：以后加主题、改顺序都不会把老文件读歪。
-     * 认不出来的一律当 auto（[io.github.huang404yan.platypus.core.theme.launcherThemeOf]）。
+     * 认不出来的一律当 auto（[io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf]）。
      */
     val theme: String = "auto",
     /**
@@ -108,7 +108,7 @@ data class LauncherSettings(
      * 同一个世界隔多少小时再备份一次。
      *
      * 存数字而不是枚举档位：用户可能就想改成 6 小时，档位里塞不下这些组合。
-     * 超范围的值由 [normalize] 夹回 [io.github.huang404yan.platypus.core.saves.AutoBackupPolicy.INTERVAL_RANGE]。
+     * 超范围的值由 [normalize] 夹回 [io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy.INTERVAL_RANGE]。
      */
     val autoBackupHours: Int = AutoBackupPolicy.DEFAULT_INTERVAL_HOURS,
     /** 每个世界最多留几份自动备份；超出的从最旧的开始删。 */
@@ -156,7 +156,7 @@ data class LauncherSettings(
      * 为什么不复用 [firstRunAt]：那一格在桌面端也读，而且它管的是「正版账号那扇门」。
      * 手机上还有两件桌面没有的事 —— 应用内 JRE 与图形转译库 —— 缺了第一件事就寸步难行，
      * 混进同一格会让「桌面上走过了、导出到手机」的设备直接跳过正准备的事。
-     * 分开记的代价只是多一格（见 [io.github.huang404yan.platypus.core.setup.AndroidSetup]）。
+     * 分开记的代价只是多一格（见 [io.github.huang404yan.platypus.core.engine.setup.AndroidSetup]）。
      */
     val androidGuideAt: Long = 0L,
     /**
