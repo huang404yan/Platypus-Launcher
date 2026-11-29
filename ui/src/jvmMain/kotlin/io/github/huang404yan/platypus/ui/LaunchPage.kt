@@ -173,6 +173,13 @@ fun LaunchPage(
      * 而那一块根本不在。
      */
     uiMode: UiMode = UiMode.DEFAULT,
+    /**
+     * 这一页把身份换掉了。
+     *
+     * 顶栏那粒「当前用谁」由 App 层持有，它看不见这一页里的 [pickIdentity]；
+     * 换完喊一声，App 那边重读一次设置与账号名单。切换本身仍只在这一处发生。
+     */
+    onIdentityChanged: () -> Unit = {},
 ) {
     if (backend == null) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -417,6 +424,9 @@ fun LaunchPage(
      */
     fun pickIdentity(account: StoredAccount?) {
         activeAccount = account
+        // 先告诉上层：写盘是后台协程，等它回来再通知的话，
+        // 顶栏会在用户已经看到新身份之后再空一拍。
+        onIdentityChanged()
         val value = account?.let { AccountBootstrap.settingValueOf(it) }.orEmpty()
         val repository = backend.settings
         if (repository == null) return

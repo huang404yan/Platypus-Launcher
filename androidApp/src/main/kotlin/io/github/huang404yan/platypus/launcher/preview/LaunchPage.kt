@@ -212,6 +212,9 @@ internal fun LaunchPage() {
         scope.launch {
             val dir = File(root.trim().ifBlank { defaultGameRoot() })
             withContext(Dispatchers.IO) { runCatching { AccountBootstrap.markActive(dir.toFsPath(), key) } }
+            // 写盘之后再喊：侧栏那粒「我现在是谁」和本页都订阅这个计数器，
+            // 先喊会把它们读回旧值（markActive 还没落盘），界面上闪一下再变回来。
+            AccountRevision.bump()
         }
     }
 

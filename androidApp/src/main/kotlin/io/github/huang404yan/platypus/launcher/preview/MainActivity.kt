@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
@@ -74,6 +75,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -84,6 +86,9 @@ import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.Credit
 import io.github.huang404yan.platypus.core.CreditKind
 import io.github.huang404yan.platypus.core.Credits
+import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
+import io.github.huang404yan.platypus.core.engine.auth.IdentityLabel
+import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.instance.GameRoots
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceCatalog
@@ -99,6 +104,7 @@ import io.github.huang404yan.platypus.core.engine.instance.lastPlayedText
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.sectionize
 import io.github.huang404yan.platypus.core.engine.instance.withGroup
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -228,6 +234,31 @@ private fun AppShell(
     // 安装任务活在页面之外，装完那一刻用户多半已经切到别的页去了，
     // 所以提示得画在这一层，而不是让各个页面自己扛。
     val notices = Notices.items.collectAsState().value
+    // 侧栏那粒「我现在是谁」。桌面上由 App 层持有（那边一个 App 管全部状态），
+    // 手机上页面各自 remember，所以要靠 AccountRevision 这个计数器通知重读。
+    // 初值 0 也会触发一次，正好当首次读取用。
+    var sideIdentity by remember { mutableStateOf<StoredAccount?>(null) }
+    var sideOfflineName by remember { mutableStateOf(LauncherSettings.DEFAULT_OFFLINE_USERNAME) }
+    LaunchedEffect(AccountRevision.value) {
+        val dir = File(defaultGameRoot())
+        val snapshot = withContext(Dispatchers.IO) {
+            runCatching {
+                val stored = AccountBootstrap.settings(dir.toFsPath())
+                Triple(
+                    stored?.offlineUsername.orEmpty(),
+                    stored?.activeAccountUuid.orEmpty(),
+                    AccountBootstrap.list(dir.toFsPath()),
+                )
+            }.getOrNull()
+        }
+        if (snapshot != null) {
+            val (name, wanted, list) = snapshot
+            // 离线名与启动用的是同一套兜底：侧栏说「离线 · Dev」而游戏里也是 Dev。
+            sideOfflineName = name.trim().ifBlank { LauncherSettings.DEFAULT_OFFLINE_USERNAME }
+            // 找不到对应账号就当没选（启动那边也是这个行为），不额外报错。
+            sideIdentity = if (wanted.isBlank()) null else list.firstOrNull { AccountBootstrap.matches(it, wanted) }
+        }
+    }
     // 尺寸不写死：手机横屏两千多 px、平板更宽，同一套 dp 在两种屏上观感差很多。
     // 侧栏按屏宽取比例再夹在上下限之间，内容框的留白同理。
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -251,6 +282,13 @@ private fun AppShell(
                 currentSub = sub,
                 onSelect = { tab = it },
                 onSelectSub = { subSelection[tab.name] = it },
+                identityText = IdentityLabel.short(sideIdentity, sideOfflineName),
+                // 点它只是「送到切换处」：换身份仍然只有账号页那一处，
+                // 侧栏不做第二个选择器（那会与启动页的身份格重复，且手机屏放不下）。
+                onOpenIdentity = {
+                    tab = Tab.SETTINGS
+                    subSelection[Tab.SETTINGS.name] = SETTINGS_SUB_ACCOUNT
+                },
             )
             // 内容区自己带一个框（留白 + 圆角 + 描边），侧栏不带 —— 侧栏要铺到最左
             // 把摄像头盖住，给它留白就又露出挖孔了。中间不放分隔线：框就是边界。
@@ -401,6 +439,8 @@ private fun SideBar(
     currentSub: String,
     onSelect: (Tab) -> Unit,
     onSelectSub: (String) -> Unit,
+    identityText: String = "",
+    onOpenIdentity: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -497,6 +537,14 @@ private fun SideBar(
             }
         }
 
+        // 当前身份：一直显示，点一下去账号页换。
+        // 摆在底部而不是菜单上方 —— 菜单是要动的（碰不到），身份是「随时看得见」；
+        // 与桌面上把它放进顶栏是同一个意思，只是手机没有顶栏。
+        SideIdentityPill(
+            text = identityText,
+            onClick = onOpenIdentity,
+        )
+
         // 版本号与免责声明固定在底部。
         Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 20.dp)) {
             Text(
@@ -510,6 +558,50 @@ private fun SideBar(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/**
+ * 侧栏底部的「我现在是谁」。
+ *
+ * 与桌面 App.kt 的 IdentityPill 是同一个意思（那边摆在顶栏），但**不能复用**：
+ * 桌面那份在 ui 模块、依赖 jvm 侧的窗口宽度，手机上用不上。文案判断仍走 core 的
+ * [IdentityLabel]，所以两边不会说出不同的话。
+ *
+ * 为什么要点：这一行只说「当前用谁」，换人还是去账号页 —— 手机上再做一个下拉
+ * 选择器，会和启动页那张身份卡重复，且屏宽不够把「管理账号」那排按钮塞进侧栏。
+ * 点它跳到「设置 → 账号」，就是唯一那个切换处。
+ */
+@Composable
+private fun SideIdentityPill(text: String, onClick: () -> Unit) {
+    if (text.isBlank()) return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 圆点而不是人形图标：侧栏一行只有十几 dp 高，人形在那种尺寸下糊成一团；
+        // 小圆点够区分「这是一条状态」就行。
+        Box(
+            Modifier
+                .size(6.dp)
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

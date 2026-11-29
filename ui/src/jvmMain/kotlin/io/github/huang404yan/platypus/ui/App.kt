@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -57,10 +58,14 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
+import io.github.huang404yan.platypus.core.engine.auth.IdentityLabel
+import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -161,6 +166,26 @@ fun App(
         // 长任务并发同理：进程级全局量，开程序灌一次，设置页改完就地覆写。
         // 灌的是 TaskCenter 的上限 —— 一键安装、整合包导入、服务端安装三处共用这一个数。
         TaskCenter.parallelLimit = LauncherSettings.normalizeParallelTasks(settings.parallelTasks)
+    }
+
+    // 这一局用谁。顶栏每一页都要显示它 —— 用户在下载页装模组、在实例页改设置时
+    // 完全看不到自己此刻挂在哪个账号下，要换个号得先回启动页或进设置翻二级项。
+    //
+    // 由最外层持有而不是顶栏自己读：顶栏每帧都可能重组，读盘要放在这里。
+    // 改它的只有两处（启动页的身份选择器、账号页的「用这个 / 移除」），
+    // 那两处改完各喊一声 [identityTick]，这里重读一次。
+    var activeIdentity by remember { mutableStateOf<StoredAccount?>(null) }
+    var identityOfflineName by remember { mutableStateOf(LauncherSettings.DEFAULT_OFFLINE_USERNAME) }
+    var identityTick by remember { mutableStateOf(0) }
+    LaunchedEffect(backend, identityTick) {
+        val settingsRepository = backend?.settings ?: return@LaunchedEffect
+        val stored = runCatching { settingsRepository.load() }.getOrNull() ?: return@LaunchedEffect
+        identityOfflineName = stored.offlineUsername
+        val wanted = stored.activeAccountUuid
+        // 没有账号存储的后端（安装器只装配了一半）就按离线显示，不额外报错：
+        // 顶栏是常驻的，它不该因为一个可选依赖缺失而变成一块红字。
+        val all = backend.accounts?.let { runCatching { it.list() }.getOrNull() }.orEmpty()
+        activeIdentity = if (wanted.isBlank()) null else all.firstOrNull { AccountBootstrap.matches(it, wanted) }
     }
 
     LaunchedEffect(theme) { onThemeChanged(theme) }
@@ -296,6 +321,15 @@ fun App(
         Column(Modifier.fillMaxSize()) {
             TopBar(
                 current = page,
+                // 顶栏右侧那粒身份：每一页都在，点一下去「设置 → 账号」。
+                // 切换本身仍在启动页那一处（那边有完整的三格选择器），
+                // 这里只负责「随时看得见」和「一键到达」，不重复造第二个选择器。
+                identityText = IdentityLabel.short(activeIdentity, identityOfflineName),
+                identityDetail = IdentityLabel.detail(activeIdentity, identityOfflineName),
+                onOpenIdentity = {
+                    subSelection[Page.SETTINGS.name] = SETTINGS_TAB_ACCOUNT
+                    page = Page.SETTINGS
+                },
                 runningCount = runningCount,
                 runningTaskCount = runningTasks.size,
                 // 回到启动页并关掉可能正盖着的副页面：只在顶栏点一下却还停在
@@ -390,6 +424,8 @@ fun App(
                             uiMode = uiMode,
                             runningGames = runningGames,
                             runningTick = runningTick,
+                            // 启动页直接换了身份：顶栏那粒要跟着变。
+                            onIdentityChanged = { identityTick++ },
                         )
                         Page.DOWNLOAD -> SubContent(sub) { shownSub -> when (shownSub) {
                             DOWNLOAD_TAB_MODS -> ModsPage(
@@ -452,6 +488,8 @@ fun App(
                             // 那边会等内容帧提交之后再重画（见 Main.kt 的两个 withFrameNanos），
                             // 所以这里不能提前同步调用，否则标题栏又会抢在内容前面变。
                             onThemeChange = { theme = it },
+                            // 账号页换了身份（用这个 / 移除当前那条会自动退回离线）：顶栏跟着变。
+                            onIdentityChanged = { identityTick++ },
                         ) }
                         Page.MORE -> SubContent(sub) { shownSub -> when (shownSub) {
                             MORE_TAB_ABOUT -> AboutPage(backend = backend)
@@ -770,6 +808,17 @@ private fun TopBar(
     runningTaskCount: Int = 0,
     /** 点那个提示时干什么。现在展开一张清单，不再直接跳页。 */
     onOpenRunning: () -> Unit = {},
+    /**
+     * 这一局用谁，写成一行短标签（「正版 · Steve」）。空串表示还不知道，不画这一粒。
+     *
+     * 摆在顶栏而不是只留在启动页：游戏跑起来之后用户会切去下载页、设置页，
+     * 那时候启动页上的身份一个都看不见 —— 与右边那粒「运行中」是同一个理由。
+     */
+    identityText: String = "",
+    /** 悬停补充说明（外置登录挂在哪个服、正版 UUID）。空串不画提示。 */
+    identityDetail: String = "",
+    /** 点身份那粒：送到「设置 → 账号」。 */
+    onOpenIdentity: () -> Unit = {},
 ) {
     val compact = LocalWindowInfo.current.containerSize.width < 1100
     // 两端默认展开：第一次打开要让人知道自己用的是哪个启动器（孵化版）。
@@ -856,6 +905,15 @@ private fun TopBar(
             // 两类分开数：胶囊上的数字是「几个游戏在跑」，只有游戏一个都没有、但后台还有长任务时，
             // 才改显示任务数 —— 否则「1」到底是游戏还是装模组，用户看不出来。
             // 点开的那张卡里两类分开列，各自说得清。
+            if (identityText.isNotBlank()) {
+                Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
+                IdentityPill(
+                    text = identityText,
+                    detail = identityDetail,
+                    compact = compact,
+                    onClick = onOpenIdentity,
+                )
+            }
             if (runningCount > 0 || runningTaskCount > 0) {
                 Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
                 RunningPill(
@@ -977,6 +1035,70 @@ private fun TopTab(
  * 数量只有 1 时也写「1」，不省成「运行中」—— 多开是这一版的关键能力，
  * 数字要一直在，用户才会意识到「原来还能再开一个」。
  */
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun IdentityPill(text: String, detail: String, compact: Boolean, onClick: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.onSurfaceVariant
+    // 与「运行中」那粒同一个形状（圆角底 + 一行字），但配色不同：
+    // 那一粒是 primary（提醒「有东西在跑」），这一粒是次要色（常驻信息，不需要抢眼）。
+    val background by motionColorAsState(
+        targetValue = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+        label = "identityPillBg",
+    )
+    val content: @Composable () -> Unit = {
+        Row(
+            Modifier
+                .background(background, RoundedCornerShape(10.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            // 一个小头像位：用一个圆点而不是图标 —— 顶栏已经有五个自绘图标了，
+            // 再加一个「人」的形状会跟「设置」那个六边形在 20dp 下分不清。
+            Box(
+                Modifier
+                    .size(if (compact) 6.dp else 7.dp)
+                    .background(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+                        RoundedCornerShape(50),
+                    ),
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = accent,
+                maxLines = 1,
+                // 名字可能很长（外置登录、玩家的中文名 + 服务器名）：截断而不是撑开顶栏。
+                // 被截断的部分去悬停提示里看全。
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = if (compact) 92.dp else 150.dp),
+            )
+        }
+    }
+    if (detail.isBlank()) {
+        content()
+    } else {
+        TooltipArea(
+            tooltip = {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                    tonalElevation = 0.dp,
+                ) {
+                    Text(
+                        text = detail,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                    )
+                }
+            },
+            delayMillis = 520,
+        ) { content() }
+    }
+}
+
 @Composable
 private fun RunningPill(count: Int, compact: Boolean, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary

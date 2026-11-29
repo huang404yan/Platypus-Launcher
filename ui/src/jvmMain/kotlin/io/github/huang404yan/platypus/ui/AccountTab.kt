@@ -43,10 +43,12 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
 import io.github.huang404yan.platypus.core.engine.auth.ClientIds
 import io.github.huang404yan.platypus.core.engine.auth.DeviceCodeGrant
+import io.github.huang404yan.platypus.core.engine.auth.IdentityLabel
 import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAccountAuth
 import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAuth
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.auth.YggdrasilClient
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -81,6 +83,13 @@ internal fun AccountTab(
     backend: LauncherBackend?,
     activeUuid: String,
     clientId: String,
+    /**
+     * 设置里的离线用户名。
+     *
+     * 只用来把「当前：离线模式」那句写准 —— 离线身份的名字就是它，不写出来的话
+     * 用户得回「启动」页才知道自己这一局叫什么。
+     */
+    offlineName: String = LauncherSettings.DEFAULT_OFFLINE_USERNAME,
     onUseAccount: (String) -> Unit,
     onUseOffline: () -> Unit,
     onSaveClientId: (String) -> Unit,
@@ -635,13 +644,17 @@ internal fun AccountTab(
     ) {
         // 当前选中的是哪种账号，这里要说准：外置登录也是「有账号」，
         // 笼统写成「正版账号」会让用户在启动页找不到自己为什么进不去正版服。
+        // 说法统一由 core 的 IdentityLabel 给（顶栏那粒与安卓侧栏用的是同一句）。
         val current = accounts.firstOrNull { AccountBootstrap.matches(it, activeUuid) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                when {
-                    activeUuid.isBlank() -> "当前：离线模式"
-                    current?.isYggdrasil == true -> "当前：外置登录账号 " + current.name
-                    else -> "当前：正版账号"
+                "当前：" + if (activeUuid.isNotBlank() && current == null) {
+                    // 设置里记的那个账号已不在名单里（在别处被移除，或账号文件被换过）。
+                    // 这时启动会按离线走，说「离线模式」是对的，但要补一句为什么 ——
+                    // 否则用户会以为自己刚才选的正版号丢了。
+                    "离线模式（之前选的账号已不在列表里）"
+                } else {
+                    IdentityLabel.current(current, offlineName)
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )

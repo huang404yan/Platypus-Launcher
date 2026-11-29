@@ -41,11 +41,13 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.auth.ClientIds
 import io.github.huang404yan.platypus.core.engine.auth.DeviceCodeGrant
+import io.github.huang404yan.platypus.core.engine.auth.IdentityLabel
 import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAccountAuth
 import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAuth
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.auth.YggdrasilAccountAuth
 import io.github.huang404yan.platypus.core.engine.auth.YggdrasilClient
+import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -85,6 +87,8 @@ internal fun AccountPage() {
     var accounts by remember { mutableStateOf<List<StoredAccount>>(emptyList()) }
     var activeUuid by remember { mutableStateOf("") }
     var clientId by remember { mutableStateOf("") }
+    /** 离线身份用的名字。只为了把「当前：离线模式（xxx）」写准，不参与登录。 */
+    var offlineName by remember { mutableStateOf(LauncherSettings.DEFAULT_OFFLINE_USERNAME) }
     var loading by remember { mutableStateOf(true) }
     var notice by remember { mutableStateOf("") }
     var noticeIsError by remember { mutableStateOf(false) }
@@ -110,6 +114,8 @@ internal fun AccountPage() {
         accounts = AccountBootstrap.list(gameRoot.toFsPath())
         activeUuid = stored?.activeAccountUuid.orEmpty()
         clientId = stored?.microsoftClientId.orEmpty()
+        offlineName = stored?.offlineUsername.orEmpty().trim()
+            .ifBlank { LauncherSettings.DEFAULT_OFFLINE_USERNAME }
     }
 
     fun refresh() {
@@ -337,6 +343,35 @@ internal fun AccountPage() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
+        // 当前身份摆在最上面：这一页最主要的用途就是「换人」，
+        // 而换之前得先能确认现在是谁。文案与桌面端、侧栏同源（core 的 IdentityLabel），
+        // 不然三处各写一句，迟早有一处把外置登录也叫成「正版账号」。
+        AccountCard(
+            title = "当前身份",
+            hint = "下一局启动游戏时用的就是这个身份。",
+        ) {
+            val current = accounts.firstOrNull { AccountBootstrap.matches(it, activeUuid) }
+            Text(
+                text = if (activeUuid.isNotBlank() && current == null) {
+                    // 记着某个账号但它已经不在名单里（比如在桌面端移除了）：启动会按离线走，
+                    // 所以要补一句为什么，否则用户以为刚才选的正版号丢了。
+                    "离线模式（之前选的账号已不在列表里）"
+                } else {
+                    IdentityLabel.current(current, offlineName)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            val detail = IdentityLabel.detail(current, offlineName)
+            if (detail.isNotBlank()) {
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
         AccountCard(
             title = "游戏目录",

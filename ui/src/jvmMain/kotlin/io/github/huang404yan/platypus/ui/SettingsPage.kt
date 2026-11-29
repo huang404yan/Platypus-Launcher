@@ -151,6 +151,14 @@ fun SettingsPage(
     trayEnabled: Boolean = false,
     /** 用户改了这个开关：上层立刻通知宿主装/卸托盘，同时写进设置。 */
     onTrayEnabledChange: (Boolean) -> Unit = {},
+    /**
+     * 这一页把「这一局用谁」改掉了。
+     *
+     * 与 [onUiModeChange] 同一套：改的选择由这一页写盘，但顶栏那粒身份由上层持有，
+     * 它看不见这里 —— 喊一声让它重读。触发点只有 [useAccount]（换号、改回离线，
+     * 以及「移除的正好是当前那条」时那次自动退回离线）。
+     */
+    onIdentityChanged: () -> Unit = {},
 ) {
     if (backend == null) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -421,10 +429,15 @@ fun SettingsPage(
             result.onSuccess { stored ->
                 savedAt = stored.updatedAt
                 noticeIsError = false
+                // 顶栏那粒身份要跟着变。喊在写盘成功之后：失败时设置没改，
+                // 顶栏不该先变过去再变回来。
+                onIdentityChanged()
                 notice = if (stored.activeAccountUuid.isBlank()) {
                     "已改用离线模式。"
                 } else {
-                    "启动游戏时会用这个正版账号。"
+                    // 不能写「正版账号」：这里也可能是外置登录（Yggdrasil）挑的，
+                    // 两个在这台机器上的用法完全不同，说错会让人去查为什么进不去正版服。
+                    "启动游戏时会用这个账号。"
                 }
             }.onFailure {
                 noticeIsError = true
@@ -877,6 +890,9 @@ fun SettingsPage(
                 backend = backend,
                 activeUuid = activeAccountUuid,
                 clientId = microsoftClientId,
+                // 离线身份的名字取这一页手上那份（用户可能刚在「启动」二级项里改过，
+                // 还没点保存 —— 那一格与真正落盘的值在保存前必然不同，这里只是说明文字）。
+                offlineName = username,
                 onUseAccount = { useAccount(it) },
                 onUseOffline = { useAccount("") },
                 onSaveClientId = { saveClientId(it) },
