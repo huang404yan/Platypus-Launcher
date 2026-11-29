@@ -42,6 +42,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
+import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
@@ -770,9 +771,12 @@ internal object DownloadJobRunner {
                 _phase.value = Phase.Downloading(progress)
             }
             if (!report.ok) {
+                // 这一页本来就是「标题 + 明细」两段式，正好对上 core 的分层输出：
+                // 标题说清几个文件、像什么原因，明细一行一个（文件名：原因）
                 _phase.value = Phase.Failed(
-                    "有 " + report.failures.size + " 个文件下载失败",
-                    report.failures.take(6).map { File(it.item.target).name + "：" + it.reason },
+                    DownloadFailureText.headline(report.failures),
+                    DownloadFailureText.lines(report.failures, DownloadFailureText.MAX_LISTED) +
+                        DownloadFailureText.more(report.failures).let { if (it.isEmpty()) emptyList() else listOf(it) },
                 )
                 return
             }

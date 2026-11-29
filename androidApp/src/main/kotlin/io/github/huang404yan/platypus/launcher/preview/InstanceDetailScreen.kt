@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.instance.DeletionPlan
 import io.github.huang404yan.platypus.core.engine.instance.DirUsage
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -192,7 +193,9 @@ internal fun InstanceDetailScreen(
             repairText = if (result == null || result.ok) {
                 "补完了，正在复核…"
             } else {
-                "补完了，但还有 " + result.failures.size + " 个文件没下来，复核一遍看看。"
+                // 与桌面同一套说法：文件名、原因、以及「这批失败像什么」都由 core 给，
+                // 界面不再自己拼一句话（以前两端各写一份，都没说清是哪个文件、为什么）。
+                "补完了，但" + DownloadFailureText.describe(result.failures) + "\n下面会自动再核对一遍。"
             }
             val again = withContext(Dispatchers.IO) {
                 runCatching {

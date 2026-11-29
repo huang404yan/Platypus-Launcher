@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -352,12 +353,12 @@ object ModpackImporter {
                 )
             }
             if (!report.ok) {
-                val first = report.failures.first()
                 return@withContext failed(
                     ModpackStep.DOWNLOADING_FILES,
-                    report.failures.size.toString() + " 个文件下载失败，第一个是 " +
-                        fsPathOf(first.item.target).name + "：" + first.reason,
-                    hint = "检查网络或换一个下载源重试；已经下好的文件会跳过。",
+                    report.failures.size.toString() + " 个文件没下下来：" +
+                        DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
+                    // hint 也跟着失败性质走：内容坏了再去换下载源是白费力气
+                    hint = DownloadFailureText.hintFor(report.failures),
                 )
             }
             downloadedFiles = report.succeeded

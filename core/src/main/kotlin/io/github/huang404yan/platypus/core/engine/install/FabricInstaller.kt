@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
@@ -144,10 +145,10 @@ object FabricInstaller {
                 )
             }
             if (!report.ok) {
-                val first = report.failures.first()
+                // 一条失败就是一条线索：清单一律「文件名：原因」，不再只报第一个
                 throw IOException(
-                    "${report.failures.size} 个 Fabric 库下载失败，第一个是 " +
-                        "${fsPathOf(first.item.target).name}：${first.reason}",
+                    "${report.failures.size} 个 Fabric 库没下下来：" +
+                        DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
                 )
             }
 

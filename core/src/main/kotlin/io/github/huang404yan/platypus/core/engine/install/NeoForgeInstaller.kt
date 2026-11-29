@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
@@ -398,13 +399,9 @@ object NeoForgeInstaller {
         if (!report.ok) {
             // installer 对缺库是「跳过继续」，最后装出来的东西看着成功、一启动就崩，
             // 所以这里必须硬失败，并且说清是哪几个库。
-            val shown = report.failures.take(3).joinToString("；") { failure ->
-                fsPathOf(failure.item.target).name + "：" + failure.reason
-            }
-            val more = if (report.failures.size > 3) "（另有 " + (report.failures.size - 3) + " 个失败）" else ""
             throw IOException(
-                "NeoForge 依赖库有 " + report.failures.size + " 个没下下来，安装器会因此装不全。失败的库：" +
-                    shown + more,
+                "NeoForge 依赖库有 " + report.failures.size + " 个没下下来，安装器会因此装不全。\n" +
+                    DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
             )
         }
         return items.sumOf { LocalFiles.lengthOrZero(fsPathOf(it.target)) }

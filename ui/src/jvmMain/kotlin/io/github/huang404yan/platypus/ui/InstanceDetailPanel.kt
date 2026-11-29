@@ -42,6 +42,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.instance.DeletionPlan
 import io.github.huang404yan.platypus.core.engine.instance.DirUsage
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -474,7 +475,9 @@ internal fun InstanceDetailPanel(
             repairText = if (result == null || result.ok) {
                 "补完了，正在复核…"
             } else {
-                "补完了，但还有 " + result.failures.size + " 个文件没下来（网络或镜像的问题），复核一遍看看。"
+                // 之前这里一口咬定「网络或镜像的问题」，把 sha1 不符、磁盘写不进也归到网络头上；
+                // 现在按下载器标的性质说，并把每个失败文件的名字和原因逐行列出来。
+                "补完了，但" + DownloadFailureText.describe(result.failures) + "\n下面会自动再核对一遍。"
             }
             val again = withContext(Dispatchers.IO) {
                 runCatching {

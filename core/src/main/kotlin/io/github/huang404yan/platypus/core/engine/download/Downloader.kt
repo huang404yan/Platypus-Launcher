@@ -54,7 +54,21 @@ data class DownloadProgress(
     val fractionReliable: Boolean get() = unknownSizeFiles == 0 && totalBytes > 0
 }
 
-data class DownloadFailure(val item: DownloadItem, val reason: String)
+/**
+ * 一个没下成的文件。
+ *
+ * [reason] 是给人看的一句具体说明（带期望值与实际值），[kind] 是这句说明属于哪一类问题。
+ * 分开两个字段是因为下游界面对它们的用法不同：reason 原样显示，kind 决定「这批失败
+ * 到底该往哪个方向查」——以前下游只拿到 reason，就干脆不看它，一律写成「网络或镜像的问题」，
+ * 于是 sha1 不符、磁盘写不进全被当成网络故障。见 [DownloadFailureKind]。
+ *
+ * [kind] 有默认值，是为了让只关心 reason 的调用方（测试、以及还没标性质的路径）不必跟着改。
+ */
+data class DownloadFailure(
+    val item: DownloadItem,
+    val reason: String,
+    val kind: DownloadFailureKind = DownloadFailureKind.UNKNOWN,
+)
 
 data class DownloadReport(
     val succeeded: Int,

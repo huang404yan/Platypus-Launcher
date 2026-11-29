@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.desktop.runtime
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
@@ -110,8 +111,8 @@ class MojangJavaRuntimeInstaller(
             onProgress(scale(progress, plan))
         }
         if (!report.ok) {
-            val detail = report.failures.take(3).joinToString("；") { FsPath(it.item.target).name + " → " + it.reason }
-            lastFailure = "$resolved 有 ${report.failures.size} 个文件下载失败：$detail"
+            lastFailure = "$resolved 有 ${report.failures.size} 个文件没下下来：\n" +
+                DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED)
             throw JavaRuntimeInstallException(lastFailure!!)
         }
 

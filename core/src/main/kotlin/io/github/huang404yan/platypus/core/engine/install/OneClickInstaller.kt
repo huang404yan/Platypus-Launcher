@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -248,11 +249,11 @@ object OneClickInstaller {
                 )
             }
             if (!report.ok) {
-                val first = report.failures.first()
                 return@withContext failed(
                     InstallStep.DOWNLOADING,
-                    report.failures.size.toString() + " 个文件下载失败，第一个是 " +
-                        fsPathOf(first.item.target).name + "：" + first.reason,
+                    report.failures.size.toString() + " 个文件没下下来：" +
+                        DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
+                    hint = DownloadFailureText.hintFor(report.failures),
                 )
             }
 

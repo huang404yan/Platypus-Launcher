@@ -149,7 +149,7 @@ class HttpDownloader(
                             resumedBytes.addAndGet(outcome.resumedBytes)
                         }
                     } else {
-                        failures.add(DownloadFailure(item, reason))
+                        failures.add(DownloadFailure(item, reason, outcome.kind))
                     }
                     emit(force = true)
                 }
@@ -212,8 +212,17 @@ class HttpDownloader(
     /** 分段下载用到的一段：自己的临时文件 + 闭区间 [start, end]。 */
     private data class Segment(val file: FsPath, val start: Long, val end: Long)
 
-    /** 单个条目的下载结果：reason 为 null 表示成功，resumedBytes 表示这次有多少字节是接着上次下的。 */
-    private data class FetchOutcome(val reason: String?, val resumedBytes: Long = 0L) {
+    /**
+     * 单个条目的下载结果：reason 为 null 表示成功，resumedBytes 表示这次有多少字节是接着上次下的。
+     *
+     * [kind] 是和 [reason] 同时产生的：每种失败在这一层就已经知道自己属于哪一类，
+     * 让上层只看文本猜性质是猜不准的（「HTTP 404」和「sha1 校验失败」都是字符串）。
+     */
+    private data class FetchOutcome(
+        val reason: String?,
+        val kind: DownloadFailureKind = DownloadFailureKind.UNKNOWN,
+        val resumedBytes: Long = 0L,
+    ) {
         val ok: Boolean get() = reason == null
     }
 
@@ -266,7 +275,8 @@ class HttpDownloader(
             // File.mkdirs()，目录已存在时返回 false，会被误判成失败。
             when (val made = LocalFiles.ensureDirs(parent)) {
                 is Outcome.Ok -> Unit
-                is Outcome.Failed -> return FetchOutcome(made.reason.message)
+                // 建目录都失败，跟网络无关，是盘上的问题
+                is Outcome.Failed -> return FetchOutcome(made.reason.message, DownloadFailureKind.DISK)
                 is Outcome.Cancelled -> throw CancellationException("建目录时被取消")
             }
         }
@@ -277,7 +287,10 @@ class HttpDownloader(
         val candidates = memo?.alive(ordered) ?: ordered
         // 空壳包里地址全是空串，候选表必然为空 —— 这时给一句「去填镜像」比「没有可用的下载地址」有用。
         if (candidates.isEmpty()) {
-            return FetchOutcome(if (!Endpoints.serviceReady()) Endpoints.SHELL_HINT else "没有可用的下载地址")
+            return FetchOutcome(
+                if (!Endpoints.serviceReady()) Endpoints.SHELL_HINT else "没有可用的下载地址",
+                DownloadFailureKind.SERVER,
+            )
         }
 
         // 收到正数字节 = 连接还活着；负数是我们自己在回滚已经报过的进度，不算「有动静」。
@@ -304,6 +317,9 @@ class HttpDownloader(
         }
 
         var lastReason = "下载失败"
+        // 与 lastReason 同步更新：换地址时性质可能变（主地址 404、镜像连不上），
+        // 报给用户的性质要跟着最后一次尝试走。
+        var lastKind = DownloadFailureKind.UNKNOWN
         for (candidate in candidates) {
             // 每一个候选地址都报一次：主地址挂了退到镜像时，界面上的「现在走哪」要跟着变。
             onAddress(candidate)
@@ -313,6 +329,7 @@ class HttpDownloader(
                     memo?.succeeded(candidate)
                     return outcome
                 }
+                lastKind = outcome.kind
                 lastReason = if (attempt < retries) "${outcome.reason}（重试中）" else outcome.reason ?: "下载失败"
             }
             // 一个地址上的重试全部用完才记一次失败：记的是「这个地址对这份内容不行」，
@@ -320,7 +337,7 @@ class HttpDownloader(
             // 一个地址拉黑，而那时候可能只是这两个文件碰巧都缺。
             memo?.failed(candidate)
         }
-        return FetchOutcome(lastReason)
+        return FetchOutcome(lastReason, lastKind)
     }
 
     private suspend fun attemptOnce(
@@ -342,7 +359,7 @@ class HttpDownloader(
                 // 其实已经下完了，只是没来得及转正
                 if (partMatches(part, item)) {
                     onBytes(item.size)
-                    return FetchOutcome(promote(part, target), resumedBytes = item.size)
+                    return FetchOutcome(promote(part, target), DownloadFailureKind.DISK, resumedBytes = item.size)
                 }
                 removePart(part)
                 base = 0
@@ -362,6 +379,9 @@ class HttpDownloader(
         // onStart 里判出来的「不用读了」的理由（非 2xx、续传起点对不上、半成品读不全）。
         // 靠它把「关连接」和「返回什么」分成两步：回调只能返回 boolean，说不清原因。
         var rejection: String? = null
+        // 与 rejection 成对出现：服务器不给（4xx/5xx、不认断点）是 SERVER，
+        // 盘上那份半成品读不全则是 CONTENT。这两个原因用户要做的事完全不同。
+        var rejectionKind = DownloadFailureKind.SERVER
 
         val request = HttpRequest(
             url = url,
@@ -395,6 +415,7 @@ class HttpDownloader(
 
         val onStart: suspend (Int, Map<String, String>) -> Boolean = start@{ status, headers ->
             if (status !in 200..299) {
+                rejectionKind = DownloadFailureKind.SERVER
                 rejection = if (status == HTTP_RANGE_NOT_SATISFIABLE) {
                     removePart(part)
                     "服务器拒绝了断点（HTTP 416），已清掉半成品，将从零重下"
@@ -413,6 +434,7 @@ class HttpDownloader(
                     ?.toLongOrNull()
                 if (from != null && from != base) {
                     removePart(part)
+                    rejectionKind = DownloadFailureKind.SERVER
                     rejection = "续传起点对不上（要 $base，服务器给 $from），已清掉半成品"
                     return@start false
                 }
@@ -420,6 +442,7 @@ class HttpDownloader(
                 val fed = digestFile(part, digest)
                 if (fed != base) {
                     removePart(part)
+                    rejectionKind = DownloadFailureKind.CONTENT
                     rejection = "半成品读不全（期望 $base 字节，读到 $fed），已清掉"
                     return@start false
                 }
@@ -460,7 +483,10 @@ class HttpDownloader(
                 is Outcome.Failed -> {
                     dropSink()
                     // 连都没连上：保留 .part，下次同一个文件会自动续上
-                    return FetchOutcome(rollback(onBytes, charged, streamed.reason.message))
+                    return FetchOutcome(
+                        rollback(onBytes, charged, streamed.reason.message),
+                        DownloadFailureKind.NETWORK,
+                    )
                 }
                 Outcome.Cancelled -> {
                     dropSink()
@@ -473,7 +499,7 @@ class HttpDownloader(
             // onStart 里已经判死的（非 2xx、续传起点对不上、半成品读不全）：
             // 那时只来得及挂个理由并让 stream 停手，原因在这里说清楚。
             val refused = rejection
-            if (refused != null) return FetchOutcome(rollback(onBytes, charged, refused))
+            if (refused != null) return FetchOutcome(rollback(onBytes, charged, refused), rejectionKind)
 
             val total = base + received
             if (item.size >= 0 && total != item.size) {
@@ -481,10 +507,14 @@ class HttpDownloader(
                     // 提前 EOF：连接断了，但已经拿到的字节是好的，留着下次续
                     return FetchOutcome(
                         rollback(onBytes, charged, "下载中断：已收到 $total / ${item.size} 字节"),
+                        DownloadFailureKind.NETWORK,
                     )
                 }
                 removePart(part)
-                return FetchOutcome(rollback(onBytes, charged, "大小不符：期望 ${item.size}，实际 $total"))
+                return FetchOutcome(
+                    rollback(onBytes, charged, "大小不符：期望 ${item.size}，实际 $total"),
+                    DownloadFailureKind.CONTENT,
+                )
             }
 
             val actualSha1 = digest.digest().joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
@@ -492,11 +522,15 @@ class HttpDownloader(
                 removePart(part)
                 return FetchOutcome(
                     rollback(onBytes, charged, "sha1 校验失败：期望 ${item.sha1}，实际 $actualSha1"),
+                    DownloadFailureKind.CONTENT,
                 )
             }
 
             val promoteError = promote(part, target)
-            if (promoteError != null) return FetchOutcome(rollback(onBytes, charged, promoteError))
+            // 转正（.part 改名成目标）失败是磁盘的事，跟网络无关
+            if (promoteError != null) {
+                return FetchOutcome(rollback(onBytes, charged, promoteError), DownloadFailureKind.DISK)
+            }
             FetchOutcome(reason = null, resumedBytes = base)
         } catch (e: CancellationException) {
             dropSink()
@@ -504,7 +538,10 @@ class HttpDownloader(
         } catch (e: Exception) {
             dropSink()
             // 网络类异常一律保留 .part：下次同一个文件会自动续上
-            FetchOutcome(rollback(onBytes, charged, "下载失败：${e.message ?: e::class.simpleName}"))
+            FetchOutcome(
+                rollback(onBytes, charged, "下载失败：${e.message ?: e::class.simpleName}"),
+                DownloadFailureKind.NETWORK,
+            )
         }
     }
 

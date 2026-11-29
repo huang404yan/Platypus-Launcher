@@ -89,7 +89,12 @@ object ModpackVerifier {
                 if (digest == null) {
                     issues += ModpackFileIssue(file.path, "读不了这个文件")
                 } else if (!digest.equals(file.sha1, ignoreCase = true)) {
-                    issues += ModpackFileIssue(file.path, "内容与清单不一致（sha1 不符）")
+                    // 只说「不符」等于让用户自己去猜是清单写错了还是文件坏了 ——
+                    // 把两边的值都摆出来，抄给包作者也好，自己重下也好，都有依据。
+                    issues += ModpackFileIssue(
+                        file.path,
+                        "内容与清单不一致（sha1 不符：期望 " + file.sha1 + "，实际 " + digest + "）",
+                    )
                 }
             }
         }
