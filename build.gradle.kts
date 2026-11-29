@@ -133,11 +133,10 @@ val checkLayerBoundaries = tasks.register("checkLayerBoundaries") {
             }
         }
 
-        // 第四条：长任务的 CoroutineScope 只许一处，且是明确豁免的 ServerConsole。
-        // 判据的终点不是 0，是「1 处 + 一处写清楚为什么豁免」。
-        val scopeAllowed = setOf(
-            "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerConsole.kt",
-        )
+        // 第四条：长任务的 CoroutineScope 只许一处，那一处是 core 的 DefaultTaskRunner。
+        // 界面层的终点是 0 处：服务端控制台的 ServerRuntime 已于 2026-11-29 搬进 core/engine/server/，
+        // 原先给 ui/ServerConsole.kt 的那条豁免随之作废——留着它等于给「再搬一个作用域回来」开口子。
+        val scopeAllowed = emptySet<String>()
         val uiMain = file("ui/src/jvmMain/kotlin")
         if (uiMain.isDirectory) {
             uiMain.walkTopDown()
@@ -160,7 +159,7 @@ val checkLayerBoundaries = tasks.register("checkLayerBoundaries") {
                     "不要在页面里另开 CoroutineScope。详见 docs/67 §五与 §八。",
             )
         }
-        logger.lifecycle("[layer] 检查通过：桌面线与移动线互不引用，长任务作用域只有豁免的那一处")
+        logger.lifecycle("[layer] 检查通过：桌面线与移动线互不引用，界面层一处长任务作用域都没有")
     }
 }
 
@@ -535,6 +534,19 @@ val checkGlobalState = tasks.register("checkGlobalState") {
         "DownloadPreference.connections" to
             "同时下几个文件，0 = 自适应。写入点：ui/App.kt:153、ui/SettingsPage.kt:581（含取消时的 :613 回滚）、" +
                 "安卓 SettingsPage.kt:127 与 :162。理由同上：它是机器的默认行为，不是某次下载的参数。",
+        "ServerRuntime.running" to
+            "我们在管的那个服务端进程；null = 没有。写入点全在 core/engine/server/ServerRuntime.kt 自己：" +
+                "ServerRuntime.kt:205 拿到进程后设上、:278 盯退出收到码时清空。" +
+                "不能透传：「当前有没有在管的服务端」就是这层单例存在的理由，界面拿到的是只读的 state 流。" +
+                "这条是 2026-11-29 从 ui/ServerConsole.kt 搬进来时补登记的（搬迁前它叫 ServerRuntime.running，在 ui 层不算 core 的账）。",
+        "ServerRuntime.rcon" to
+            "连上的 RCON 连接；null = 走标准输入。写入点同样在本文件：" +
+                "ServerRuntime.kt:239 连上后设上、:329 停止时清空。" +
+                "不能透传：它是「命令该走哪条通道」的当前事实，随服务端起来与退出自己变，没有可传的调用链。",
+        "ServerRuntime.pinned" to
+            "要一支持续留在屏幕上的提示（现在只有端口绑不上这一种）。写入点：" +
+                "ServerRuntime.kt:158 开服时清空、:361 停止时清空、:374 从日志中间认出绑定失败时设上。" +
+                "不能透传：它是在 append 清空 notice 之后还要活下来的那一份，生命周期跟单次调用无关。",
         "InstanceLayouts.defaultIsolated" to
             "新建实例默认开隔离。写入点：桌面 App.kt:160 启动块、InstanceDetailPanel.kt:176、SettingsPage.kt:348，" +
                 "安卓 Theme.kt:120、SettingsPage.kt:126 与 :161。不能透传：真正读开关的是 InstanceLayouts.of，" +
@@ -1022,6 +1034,61 @@ val checkFilePickerAccess = tasks.register("checkFilePickerAccess") {
         logger.lifecycle("[pick] 检查通过：端上没人自己弹文件选择窗口，挑路径只有 DesktopFilePickers 一处")
     }
 }
+// ---- 服务端控制台只许剩界面（docs/66 阶段 4、docs/73 G5，2026-11-29） ----
+//
+// 搬迁之前的形态：状态和「跑进程」写在同一个 ui 文件里——
+// ServerRuntime 一个 object 里同时有 StateFlow、CoroutineScope、ProcessHost 调用、
+// RCON 重试与日志截断。后果是「服务端怎么跑」这件事只能靠 Swing 起来测，
+// 安卓端想复用一行都得先把它从 Compose 文件里摘出来。
+//
+// 搬完之后这条守的是「别搬回去」：ServerConsole*.kt 只该有 Composable。
+// 口径是三档，不是一刀切：
+//   一、状态与协程 —— MutableStateFlow / StateFlow / CoroutineScope 硬禁
+//      （rememberCoroutineScope 放行：界面自己起个作用域响应点击，本来就是界面的事）。
+//   二、进程 —— ProcessHost / ProcessRequest / RunningProcess / ProcessBuilder 硬禁。
+//   三、只扫文件名以 ServerConsole 开头的界面文件，不扫整个 ui：
+//      LinkPage 里那一处 ProcessRequest 是「联机页开服」的另一件事（docs/73 的 F 批），
+//      拿这条去卡它会红成误报。
+val checkServerConsoleSplit = tasks.register("checkServerConsoleSplit") {
+    group = "verification"
+    description = "服务端控制台的界面文件里不许出现状态流、协程作用域与进程调用，它们都在 core/engine/server"
+
+    val scanned = fileTree(file("ui")) {
+        include("src/**/ServerConsole*.kt")
+        exclude("src/**/test/**")
+        exclude("src/**/jvmTest/**")
+    }
+    inputs.files(scanned)
+
+    doLast {
+        val patterns = listOf(
+            Regex("(?<![A-Za-z0-9_])MutableStateFlow"),
+            Regex("(?<![A-Za-z0-9_])StateFlow"),
+            Regex("(?<![A-Za-z0-9_])CoroutineScope"),
+            Regex("(?<![A-Za-z0-9_])SupervisorJob"),
+            Regex("(?<![A-Za-z0-9_.])(ProcessHost|ProcessRequest|RunningProcess|ProcessBuilder)"),
+        )
+        val problems = mutableListOf<String>()
+        scanned.forEach { source ->
+            val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+            source.readLines().forEachIndexed { index, line ->
+                val trimmed = line.trim()
+                if (trimmed.startsWith("//") || trimmed.startsWith("*")) return@forEachIndexed
+                val hit = patterns.firstOrNull { it.containsMatchIn(trimmed) }
+                if (hit != null) problems += rel + ":" + (index + 1) + "  " + trimmed
+            }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "服务端控制台的界面文件里有 " + problems.size + " 处跑逻辑：" + "\n" + problems.joinToString("\n") +
+                    "\n\n" + "「服务端怎么跑」只在 core/engine/server/ServerRuntime.kt 一处：状态、协程、起进程、" +
+                    "RCON 重试与日志截断都在那里。界面只读 ServerConsoleState、调 ServerRuntime 的方法。" +
+                    "搬之前的状态见 docs/66 阶段 4 与 docs/73 的 G5。",
+            )
+        }
+        logger.lifecycle("[console] 检查通过：服务端控制台界面文件只剩 Composable")
+    }
+}
 // 只有在手动跑它时才失败：端上还有 21 处没搬完（docs/71 §六的 E1–E5）。
 // 这条临时差别写在这里而不是注释里 —— 注释会被下一个人当成「已经生效了」。
 checkPlatformAccess.configure {
@@ -1044,6 +1111,7 @@ subprojects {
             checkPlatformAccess,
             checkSystemShellAccess,
             checkFilePickerAccess,
+            checkServerConsoleSplit,
             checkDonateLinks,
             checkNoticeCredits,
         )

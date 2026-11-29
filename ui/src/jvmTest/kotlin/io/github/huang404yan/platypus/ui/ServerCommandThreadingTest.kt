@@ -20,6 +20,9 @@ import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.engine.server.CommandSend
+import io.github.huang404yan.platypus.core.engine.server.ServerConsoleState
+import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
 
 /**
  * 命令通道不能把界面线程堵住。

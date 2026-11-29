@@ -61,6 +61,9 @@ import java.io.File
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
+import io.github.huang404yan.platypus.core.engine.server.CommandSend
+import io.github.huang404yan.platypus.core.engine.server.ServerConsoleState
+import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
 
 /**
  * 服务端下载的三个阶段。

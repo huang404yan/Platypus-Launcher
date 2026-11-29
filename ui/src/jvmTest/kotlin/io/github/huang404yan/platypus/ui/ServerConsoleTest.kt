@@ -11,6 +11,9 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.engine.server.CommandSend
+import io.github.huang404yan.platypus.core.engine.server.ServerConsoleState
+import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
 
 /**
  * 服务端运行时的自动化验证。
