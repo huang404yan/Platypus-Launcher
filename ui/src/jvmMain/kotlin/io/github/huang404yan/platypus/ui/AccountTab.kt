@@ -120,6 +120,8 @@ internal fun AccountTab(
     // 做法照 PCL 自用版：默认遮住、按住才看明文、这个框不允许复制（粘贴照常）。
     var revealId by remember { mutableStateOf(false) }
     var copyBlocked by remember { mutableStateOf(false) }
+    /** 哪一行账户的「移除」点过一下、正在等第二下（存的是 account.key）。 */
+    var armedRemoveKey by remember { mutableStateOf<String?>(null) }
     // 「这个框里的东西不许外带」从写剪贴板那一层掐掉：委托给系统 ClipboardManager，
     // 只覆盖 setText —— 粘贴照旧可用（走 getText）。用委托而不是实现整个接口，
     // 是因为这个接口在不同 Compose 版本上成员会增减（getClip / setClip 是后来的）。
@@ -542,6 +544,8 @@ internal fun AccountTab(
                         busy = loggingIn,
                         onUse = { onUseAccount(account.uuid) },
                         onRelogin = { runLogin(relogin = true) },
+                        armedRemoveKey = armedRemoveKey,
+                        onArmedRemoveChange = { armedRemoveKey = it },
                         onForget = { forget(account) },
                     )
                 }
@@ -664,6 +668,9 @@ private fun AccountRow(
     busy: Boolean,
     onUse: () -> Unit,
     onRelogin: () -> Unit,
+    /** 正在等第二下确认的那一行（整页一份），见 ConfirmArm。 */
+    armedRemoveKey: String?,
+    onArmedRemoveChange: (String?) -> Unit,
     onForget: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -693,7 +700,16 @@ private fun AccountRow(
             if (!account.isYggdrasil) {
                 TextButton(onClick = onRelogin, enabled = !busy) { Text("重新登录") }
             }
-            TextButton(onClick = onForget, enabled = !busy) { Text("移除") }
+            // 移除只删本地令牌，账号本身没事；但点错了要重新走一遍设备码登录，
+            // 而且列表里那一行当场就没了，容易让人以为账号被注销。二次确认（ConfirmArm）。
+            ArmedTextRemoveButton(
+                targetKey = account.key,
+                armedKey = armedRemoveKey,
+                onArmedChange = onArmedRemoveChange,
+                plainLabel = "移除",
+                enabled = !busy,
+                onClick = onForget,
+            )
         }
         // 外置账号最要紧的信息不是 UUID，而是「这是哪个服的账号」——
         // 几个服可能都有叫 Steve 的人。

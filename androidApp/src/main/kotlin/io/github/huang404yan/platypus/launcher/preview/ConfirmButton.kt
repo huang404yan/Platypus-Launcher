@@ -1,0 +1,99 @@
+package io.github.huang404yan.platypus.launcher.preview
+
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.ui.ConfirmArm
+import kotlinx.coroutines.delay
+
+/**
+ * 「移除」「去掉」这类**只删登记、不动磁盘**的按钮：点一下变「确认移除？」，再点才执行。
+ *
+ * 判断在 core 的 [ConfirmArm]，这里只管三件事：把字换过来、到点自己换回去、禁用时清掉状态。
+ * 桌面端 ui 模块里有一份同样的组件（那边是 Compose Desktop，安卓依赖不了），
+ * 两边共用的是 core 的判断，不是这段画按钮的代码。
+ *
+ * 为什么不弹确认框：真删磁盘（删实例、删存档）不可逆，弹框值得；这里文件都还在、
+ * 随时能加回来，拦一下够了，弹框只会让常用操作变慢。
+ *
+ * [targetKey] 是这一行的标识（账户用 key、服务端用 id）；[armedKey] 与 [onArmedChange]
+ * 由页面持有 —— 一页里十几行共用一份状态，同一时刻只有一行在等确认。
+ */
+@Composable
+internal fun ArmedTextRemoveButton(
+    targetKey: String?,
+    armedKey: String?,
+    onArmedChange: (String?) -> Unit,
+    plainLabel: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    ArmedRemoveButtonCore(targetKey, armedKey, onArmedChange, plainLabel, modifier, enabled, true, onClick)
+}
+
+/** 同上，外框按钮版：和「复制路径」并排的那些行用这个才齐。 */
+@Composable
+internal fun ArmedOutlinedRemoveButton(
+    targetKey: String?,
+    armedKey: String?,
+    onArmedChange: (String?) -> Unit,
+    plainLabel: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    ArmedRemoveButtonCore(targetKey, armedKey, onArmedChange, plainLabel, modifier, enabled, false, onClick)
+}
+
+/**
+ * 文字兜一个最小宽度：「移除」和「确认移除？」差三个字，不兜的话点下去按钮变宽，
+ * 右边并排的按钮整排跟着挪 —— 手指还没抬起来位置就变了。
+ */
+private val MinLabelWidth = 88.dp
+
+@Composable
+private fun ArmedRemoveButtonCore(
+    targetKey: String?,
+    armedKey: String?,
+    onArmedChange: (String?) -> Unit,
+    plainLabel: String,
+    modifier: Modifier,
+    enabled: Boolean,
+    textStyle: Boolean,
+    onClick: () -> Unit,
+) {
+    val armed = ConfirmArm.resolve(armedKey, targetKey)
+
+    // 到点自己换回去：两段式没有取消按钮，挂着不动就等于没有退路。
+    // 键里带上 targetKey，换一行是重新计时，不是接着上一行剩的时间。
+    LaunchedEffect(armedKey, targetKey) {
+        if (armed) {
+            delay(ConfirmArm.WINDOW_MILLIS)
+            onArmedChange(null)
+        }
+    }
+    // 按钮中途被禁用（例如账户正在登录时「移除」会禁用）要顺手清掉确认状态，
+    // 否则状态卡在那儿，等它重新可用时第一下就直接执行了。
+    LaunchedEffect(enabled) {
+        if (!enabled && armed) onArmedChange(null)
+    }
+
+    val label: @Composable () -> Unit = {
+        Text(if (armed) ConfirmArm.ARMED_LABEL else plainLabel, Modifier.widthIn(min = MinLabelWidth))
+    }
+    val tapped: () -> Unit = {
+        onArmedChange(ConfirmArm.nextArmedKey(armedKey, targetKey))
+        if (armed) onClick()
+    }
+    if (textStyle) {
+        TextButton(onClick = tapped, enabled = enabled, modifier = modifier) { label() }
+    } else {
+        OutlinedButton(onClick = tapped, enabled = enabled, modifier = modifier) { label() }
+    }
+}

@@ -156,6 +156,15 @@ fun InstancePage(
      */
     var groupBySection by remember { mutableStateOf(false) }
 
+    /**
+     * 哪一张卡的「移除登记」点过一下、正在等第二下（存的是 instanceKey，null = 没有）。
+     *
+     * 状态放在页面而不是卡片里：卡片被 key(instanceKey(...)) 包着，但一页十几张卡共用
+     * 「同一时刻只有一行在等确认」这条规矩 —— 点 A 再点 B，A 要自己变回「移除登记」。
+     * 判断逻辑在 core 的 ConfirmArm，这里只存一个 key。
+     */
+    var armedRemoveKey by remember { mutableStateOf<String?>(null) }
+
     val scope = rememberCoroutineScope()
 
     /**
@@ -798,6 +807,8 @@ fun InstancePage(
                                 onRegister = { register(instance) },
                                 onLaunch = { onLaunch(instance) },
                                 onRemove = { removeRegistration(instance) },
+                                armedRemoveKey = armedRemoveKey,
+                                onArmedRemoveChange = { armedRemoveKey = it },
                                 onDelete = { prepareDelete(instance) },
                                 onDetails = { onOpenSetup(instance) },
                                 onOpenDir = {
@@ -1215,6 +1226,11 @@ private fun InstanceCard(
     onRegister: () -> Unit,
     onLaunch: () -> Unit,
     onRemove: () -> Unit,
+    /**
+     * 正在等第二下确认的那个 key（全页一份）。卡片自己不存，见 InstancePage 的 armedRemoveKey。
+     */
+    armedRemoveKey: String?,
+    onArmedRemoveChange: (String?) -> Unit,
     onDelete: () -> Unit,
     /** 「打开所在文件夹」：在资源管理器里定位到这一版。 */
     onOpenDir: () -> Unit,
@@ -1328,7 +1344,17 @@ private fun InstanceCard(
                     Text(if (instance.group.isBlank()) "分组" else "改组")
                 }
                 if (instance.registered) {
-                    OutlinedButton(onClick = onRemove, enabled = enabled) { Text("移除登记") }
+                    // 「移除登记」只删 instances.json 里那条，文件全在；但点错了当场看不出来
+                    // （列表里那一行没了，用户常以为文件也被删）。所以改成点一下变
+                    // 「确认移除？」、再点才移除，见 ConfirmArm。
+                    ArmedOutlinedRemoveButton(
+                        targetKey = instanceKey(instance),
+                        armedKey = armedRemoveKey,
+                        onArmedChange = onArmedRemoveChange,
+                        plainLabel = "移除登记",
+                        enabled = enabled,
+                        onClick = onRemove,
+                    )
                 } else {
                     OutlinedButton(onClick = onRegister, enabled = enabled) { Text("登记成实例") }
                 }

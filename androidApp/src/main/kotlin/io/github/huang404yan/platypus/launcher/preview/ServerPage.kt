@@ -100,6 +100,8 @@ internal fun ServerPage() {
     var registeredDir by remember { mutableStateOf("") }
     /** 本次启动用的内存，登记写它而不是读输入框。 */
     var lastMemoryMb by remember { mutableStateOf(ServerInstaller.DEFAULT_MEMORY_MB) }
+    /** 哪一条服务端的「去掉」点过一下、正在等第二下（存的是 entry.id）。 */
+    var armedRemoveKey by remember { mutableStateOf<String?>(null) }
 
     // 进度由进程级 runner 持有：切页、切 tab 都不打断，只有杀进程才停。
     val state = ServerInstallRunner.state.collectAsState().value
@@ -445,7 +447,13 @@ internal fun ServerPage() {
                                 OutlinedButton(
                                     onClick = { registryNotice = copyToClipboard(context, entry.directory) },
                                 ) { Text("复制路径") }
-                                OutlinedButton(
+                                // 只删登记不动目录，但点错了那一行当场就没了，容易以为服也删了。
+                                // 点一下先变「确认移除？」，再点才真去掉（ConfirmArm）。
+                                ArmedOutlinedRemoveButton(
+                                    targetKey = entry.id,
+                                    armedKey = armedRemoveKey,
+                                    onArmedChange = { armedRemoveKey = it },
+                                    plainLabel = "去掉",
                                     onClick = {
                                         scope.launch {
                                             when (val done = withContext(Dispatchers.IO) { repoOf().remove(entry.id) }) {
@@ -459,7 +467,7 @@ internal fun ServerPage() {
                                             }
                                         }
                                     },
-                                ) { Text("去掉") }
+                                )
                             }
                         }
                         Text(

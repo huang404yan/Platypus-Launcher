@@ -291,6 +291,8 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     var registryNotice by remember { mutableStateOf("") }
     var registryError by remember { mutableStateOf("") }
     var registeredDir by remember { mutableStateOf("") }
+    /** 哪一条服务端的「从列表里去掉」点过一下、正在等第二下（存的是 entry.id）。 */
+    var armedRemoveKey by remember { mutableStateOf<String?>(null) }
 
     suspend fun reloadEntries() {
         val repo = backend?.servers
@@ -590,6 +592,8 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                     ServerRuntime.start(entry.directory, backend?.processes)
                 },
                 onConfig = { entry -> configDir = entry.directory },
+                armedRemoveKey = armedRemoveKey,
+                onArmedRemoveChange = { armedRemoveKey = it },
                 onForget = { entry ->
                     val repo = backend?.servers
                     if (repo == null) {
@@ -900,6 +904,9 @@ private fun ServerRegistryCard(
     onOpen: (ServerEntry) -> Unit,
     onStart: (ServerEntry) -> Unit,
     onConfig: (ServerEntry) -> Unit,
+    /** 正在等第二下确认的那一条（全卡片一份），见 ConfirmArm。 */
+    armedRemoveKey: String?,
+    onArmedRemoveChange: (String?) -> Unit,
     onForget: (ServerEntry) -> Unit,
 ) {
     Card(
@@ -934,7 +941,14 @@ private fun ServerRegistryCard(
                     OutlinedButton(onClick = { onOpen(entry) }) { Text("打开目录") }
                     OutlinedButton(onClick = { onConfig(entry) }) { Text("配置") }
                     Button(onClick = { onStart(entry) }) { Text("启动") }
-                    OutlinedButton(onClick = { onForget(entry) }) { Text("从列表里去掉") }
+                    // 只删登记、不动磁盘，点错了却看不出区别，所以要二次确认（ConfirmArm）。
+                    ArmedOutlinedRemoveButton(
+                        targetKey = entry.id,
+                        armedKey = armedRemoveKey,
+                        onArmedChange = onArmedRemoveChange,
+                        plainLabel = "从列表里去掉",
+                        onClick = { onForget(entry) },
+                    )
                 }
             }
             Text(

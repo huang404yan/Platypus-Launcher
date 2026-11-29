@@ -99,6 +99,8 @@ internal fun AccountPage() {
     var externalPassword by remember { mutableStateOf("") }
     var externalBusy by remember { mutableStateOf(false) }
     var externalStep by remember { mutableStateOf("") }
+    /** 哪一行账户的「移除」点过一下、正在等第二下（存的是 account.key）。 */
+    var armedRemoveKey by remember { mutableStateOf<String?>(null) }
 
     val gameRoot = File(root.trim().ifBlank { defaultGameRoot() })
     val repository = remember(gameRoot.absolutePath) { AccountBootstrap.repository(gameRoot.toFsPath()) }
@@ -499,6 +501,8 @@ internal fun AccountPage() {
                         busy = loggingIn || externalBusy,
                         onUse = { useAccount(account.uuid) },
                         onRelogin = { runLogin(relogin = true) },
+                        armedRemoveKey = armedRemoveKey,
+                        onArmedRemoveChange = { armedRemoveKey = it },
                         onForget = { forget(account) },
                     )
                 }
@@ -601,6 +605,9 @@ private fun AccountRow(
     busy: Boolean,
     onUse: () -> Unit,
     onRelogin: () -> Unit,
+    /** 正在等第二下确认的那一行（整页一份），见 ConfirmArm。 */
+    armedRemoveKey: String?,
+    onArmedRemoveChange: (String?) -> Unit,
     onForget: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -641,7 +648,16 @@ private fun AccountRow(
             if (!account.isYggdrasil) {
                 TextButton(onClick = onRelogin, enabled = !busy) { Text("重新登录") }
             }
-            TextButton(onClick = onForget, enabled = !busy) { Text("移除") }
+            // 移除只删本地令牌，账号本身没事；但点错了要重新走一遍设备码登录，
+            // 而且那一行当场就从列表里消失，容易让人以为账号被注销。二次确认（ConfirmArm）。
+            ArmedTextRemoveButton(
+                targetKey = account.key,
+                armedKey = armedRemoveKey,
+                onArmedChange = onArmedRemoveChange,
+                plainLabel = "移除",
+                enabled = !busy,
+                onClick = onForget,
+            )
         }
     }
 }

@@ -314,6 +314,8 @@ private fun ServerColumn(
     var error by remember { mutableStateOf(" ") }
     var configDir by remember { mutableStateOf<String?>(null) }
     var commandText by remember { mutableStateOf(" ") }
+    /** 哪一条的「从列表去掉」点过一下、正在等第二下（存的是 entry.id）。 */
+    var armedRemoveKey by remember { mutableStateOf<String?>(null) }
 
     suspend fun reload() {
         val repo = backend?.servers
@@ -368,6 +370,8 @@ private fun ServerColumn(
                     onStop = { ServerRuntime.stop() },
                     onConfig = { configDir = entry.directory },
                     onOpenDir = { onNotice(shellNotice(openFolder(backend?.systemShell, parsePath(entry.directory)), "已打开 " + entry.directory)) },
+                    armedRemoveKey = armedRemoveKey,
+                    onArmedRemoveChange = { armedRemoveKey = it },
                     onForget = {
                         val repo = backend?.servers
                         if (repo == null) {
@@ -484,6 +488,9 @@ private fun ServerRow(
     onStop: () -> Unit,
     onConfig: () -> Unit,
     onOpenDir: () -> Unit,
+    /** 正在等第二下确认的那一条（整栏一份），见 ConfirmArm。 */
+    armedRemoveKey: String?,
+    onArmedRemoveChange: (String?) -> Unit,
     onForget: () -> Unit,
 ) {
     Card(
@@ -518,7 +525,16 @@ private fun ServerRow(
                 }
                 OutlinedButton(onClick = onConfig, enabled = !busy) { Text("配置") }
                 OutlinedButton(onClick = onOpenDir) { Text("目录") }
-                TextButton(onClick = onForget, enabled = !running) { Text("从列表去掉") }
+                // 服务端正在跑时这条置灰（下面要拦的正是「以为把服也关了」），
+                // 点一下先变「确认移除？」，再点才真从登记里去掉（ConfirmArm）。
+                ArmedTextRemoveButton(
+                    targetKey = entry.id,
+                    armedKey = armedRemoveKey,
+                    onArmedChange = onArmedRemoveChange,
+                    plainLabel = "从列表去掉",
+                    enabled = !running,
+                    onClick = onForget,
+                )
             }
         }
     }
