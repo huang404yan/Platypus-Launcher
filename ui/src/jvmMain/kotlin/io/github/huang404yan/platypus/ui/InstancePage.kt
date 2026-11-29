@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.instance.DeletionPlan
+import io.github.huang404yan.platypus.core.engine.instance.ForeignGameRoots
+import io.github.huang404yan.platypus.core.engine.instance.assignGroup
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceCatalog
 import io.github.huang404yan.platypus.core.engine.instance.InstanceDeleter
@@ -53,6 +55,7 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceSection
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.instance.LocalInstance
@@ -64,7 +67,9 @@ import io.github.huang404yan.platypus.core.engine.instance.groupNames
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.missingNotice
+import io.github.huang404yan.platypus.core.engine.instance.normalizeGroupName
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
+import io.github.huang404yan.platypus.core.engine.instance.renameGroup
 import io.github.huang404yan.platypus.core.engine.instance.sectionize
 import io.github.huang404yan.platypus.core.engine.instance.withGroup
 import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
@@ -156,6 +161,26 @@ fun InstancePage(
      */
     var groupBySection by remember { mutableStateOf(false) }
 
+    /** 「从别的启动器导入」对话框开着没有。 */
+    var importOpen by remember { mutableStateOf(false) }
+
+    /** 扫到的几处别的启动器目录。 */
+    var importFound by remember { mutableStateOf<List<ForeignGameRoots.Found>>(emptyList()) }
+
+    /**
+     * 是否正在扫。
+     *
+     * 扫目录要走一次盘（Prism 那种每条实例还得展开一层），所以点按钮先把对话框打开
+     * 显示「正在找」，扫完再填进来 —— 而不是点下去先卡几秒、画面什么都不动。
+     */
+    var importScanning by remember { mutableStateOf(false) }
+
+    /** 「批量分组」对话框开着没有。 */
+    var batchGroupOpen by remember { mutableStateOf(false) }
+
+    /** 正在整组改名的那个组名（null = 没开对话框）。 */
+    var renameGroupTarget by remember { mutableStateOf<String?>(null) }
+
     /**
      * 哪一张卡的「移除登记」点过一下、正在等第二下（存的是 instanceKey，null = 没有）。
      *
@@ -196,6 +221,37 @@ fun InstancePage(
         val live = liveRegistered(scan, saved)
         registered = live.kept
         prunedNotice = missingNotice(live.missing).orEmpty()
+    }
+
+    /**
+     * 找本机其它启动器的游戏目录。
+     *
+     * 先把对话框开起来显示「正在找」，再走盘 —— Prism 那种每个实例目录还得展开一层，
+     * 点下去卡两三秒而画面不动，用户会以为按钮坏了。
+     */
+    fun scanForeignRoots() {
+        importOpen = true
+        importScanning = true
+        scope.launch {
+            val found = withContext(Dispatchers.IO) {
+                runCatching { ForeignGameRoots.discover() }.getOrDefault(emptyList())
+            }
+            importFound = found
+            importScanning = false
+        }
+    }
+
+    /**
+     * 把游戏目录切到别处那一份，然后重扫。
+     *
+     * 只换目录、不复制文件：几个 G 的东西没有进度条就是在假装卡死，复制到一半断电
+     * 还会留下半个目录；而且存档留在原地，用户回原来的启动器还能接着玩。
+     */
+    fun useRoot(path: FsPath) {
+        importOpen = false
+        rootText = path.text
+        editNotice = "已切到 " + path.text + "。扫到的实例点「全部登记」收进来。"
+        scope.launch { rescan() }
     }
 
     /** 把「仅扫描到」的实例登记下来：内存用默认值，Java 找主版本精确匹配的那个。 */
@@ -382,6 +438,88 @@ fun InstancePage(
                 "已把 " + updated.name + " 移出分组。"
             } else {
                 "已把 " + updated.name + " 放进「" + updated.group + "」。"
+            }
+            rescan()
+        }
+    }
+
+    /**
+     * 一次把勾选的几条实例归到同一个组（组名为空 = 移出分组）。
+     *
+     * 写盘逐条 save：仓库的 save 每次都是整份读-改-写，一条失败不该让其余几条白写。
+     * 所以这里数失败条数，最后说清「几条成了、几条没成」，而不是第一条失败就整个放弃。
+     */
+    fun saveBatchGroup(ids: Set<String>, group: String) {
+        if (backend == null) {
+            editNotice = "后端未装配：没法保存分组。"
+            return
+        }
+        val all = mergeInstances(registered, result?.instances.orEmpty(), result?.libraryVersions.orEmpty())
+        val targets = assignGroup(all.filter { instanceKey(it) in ids }, group)
+        batchGroupOpen = false
+        if (targets.isEmpty()) {
+            // 勾的那几条本来就在这个组里。什么都不写，省得把修改时间刷一遍。
+            editNotice = "勾选的实例本来就分在这一组，没有改动。"
+            return
+        }
+        scope.launch {
+            var failed = 0
+            var firstError = ""
+            withContext(Dispatchers.IO) {
+                targets.forEach { instance ->
+                    val error = runCatching { backend.instances.save(instance) }.exceptionOrNull()
+                    if (error != null) {
+                        failed++
+                        if (firstError.isEmpty()) firstError = describe(error)
+                    }
+                }
+            }
+            if (group.isNotEmpty()) groupBySection = true
+            editNotice = if (failed == 0) {
+                if (group.isEmpty()) {
+                    "已把 " + targets.size + " 个实例移出分组。"
+                } else {
+                    "已把 " + targets.size + " 个实例放进「" + group + "」。"
+                }
+            } else {
+                "有 " + failed + " 个没存上（" + firstError + "），其余 " +
+                    (targets.size - failed) + " 个已保存。"
+            }
+            rescan()
+        }
+    }
+
+    /** 整组改名；新名字留空 = 整组解散。改成一个已有的组名就是合并，两条走同一条路。 */
+    fun saveGroupRename(from: String, to: String) {
+        if (backend == null) {
+            editNotice = "后端未装配：没法保存分组。"
+            return
+        }
+        val all = mergeInstances(registered, result?.instances.orEmpty(), result?.libraryVersions.orEmpty())
+        val targets = renameGroup(all, from, to)
+        renameGroupTarget = null
+        if (targets.isEmpty()) {
+            editNotice = "「" + from + "」里没有要改的实例。"
+            return
+        }
+        scope.launch {
+            var failed = 0
+            var firstError = ""
+            withContext(Dispatchers.IO) {
+                targets.forEach { instance ->
+                    val error = runCatching { backend.instances.save(instance) }.exceptionOrNull()
+                    if (error != null) {
+                        failed++
+                        if (firstError.isEmpty()) firstError = describe(error)
+                    }
+                }
+            }
+            if (to.isNotEmpty()) groupBySection = true
+            editNotice = when {
+                failed > 0 -> "有 " + failed + " 个没存上（" + firstError + "），其余 " +
+                    (targets.size - failed) + " 个已保存。"
+                to.isEmpty() -> "已解散「" + from + "」，" + targets.size + " 个实例回到未分组。"
+                else -> "已把「" + from + "」改名为「" + to + "」，共 " + targets.size + " 个实例。"
             }
             rescan()
         }
@@ -672,6 +810,11 @@ fun InstancePage(
             ) {
                 Text(if (showForm) "收起新建" else "新建实例")
             }
+            // 从 HMCL、Prism 换过来的人最卡的就是这一步：游戏文件明明在盘上，
+            // 却得自己去文件管理器翻出 .minecraft 再手打一遍路径。
+            OutlinedButton(onClick = { scanForeignRoots() }, enabled = !busy) {
+                Text("从别的启动器导入…")
+            }
         }
 
         if (showForm) {
@@ -730,7 +873,15 @@ fun InstancePage(
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
+                // 一条一条点开的时代，从别的启动器导进十几条之后想收进一个组得点十几次。
+                OutlinedButton(
+                    onClick = { batchGroupOpen = true },
+                    enabled = !busy && !deleting && allInstances.isNotEmpty(),
+                ) {
+                    Text("批量分组…")
+                }
             }
         }
         if (query.isNotBlank() && merged.isEmpty()) {
@@ -857,6 +1008,14 @@ fun InstancePage(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
+                                    // 段头给一个「改名」：整组改名是最常见的整理动作
+                                    // （「Mod」写成「模组」），而卡片上的「改组」只能改一条。
+                                    // 未分组那一段不给 —— 它不是用户建的组，没有名字可改。
+                                    if (!section.ungrouped) {
+                                        TextButton(onClick = { renameGroupTarget = section.name }) {
+                                            Text("改名…")
+                                        }
+                                    }
                                 }
                                 FlowRow(
                                     Modifier.fillMaxWidth(),
@@ -886,6 +1045,39 @@ fun InstancePage(
                 onConfirm = { picked -> saveGroup(pendingGroup, picked) },
             )
         }
+    }
+
+    if (batchGroupOpen) {
+        BatchGroupDialog(
+            instances = merged,
+            knownGroups = knownGroups,
+            onDismiss = { batchGroupOpen = false },
+            onConfirm = { ids, group -> saveBatchGroup(ids, group) },
+        )
+    }
+
+    // 按组名包一层：对话框里的输入框只在打开那一下取初值，换个组改名时若复用同一份
+    // 组合，框里会留着上一个组的名字。
+    val pendingRename = renameGroupTarget
+    if (pendingRename != null) {
+        key("rename:" + pendingRename) {
+            GroupRenameDialog(
+                group = pendingRename,
+                count = allInstances.count { normalizeGroupName(it.group) == pendingRename },
+                knownGroups = knownGroups,
+                onDismiss = { renameGroupTarget = null },
+                onConfirm = { to -> saveGroupRename(pendingRename, to) },
+            )
+        }
+    }
+
+    if (importOpen) {
+        ImportFromDialog(
+            found = importFound,
+            scanning = importScanning,
+            onDismiss = { importOpen = false },
+            onPick = { path -> useRoot(path) },
+        )
     }
 
     val pendingDelete = deletePlan

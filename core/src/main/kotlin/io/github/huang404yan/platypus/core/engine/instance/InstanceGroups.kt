@@ -79,3 +79,36 @@ fun groupNames(instances: List<Instance>): List<String> = instances
     .filter { it.isNotEmpty() }
     .distinct()
     .sortedBy { it.lowercase() }
+
+/**
+ * 把整整一组的实例改成另一个组名（[to] 传空串就是整组解散、全部移出分组）。
+ *
+ * 为什么要这一条：分组是按条存的，可用户心里的一组是一个东西。把「Mod」改叫
+ * 「模组」，原先得一条一条点开改；改到一半发现名字打错了，前几条已经落盘了。
+ * 这里一次算完，界面一次写完。
+ *
+ * 返回**只含真的变了的那几条**（组名本来就一样的跳过），调用方照着写盘就行。
+ * 比对走 [normalizeGroupName]，所以「Mod」与「Mod 」不会被当成两个组。
+ */
+fun renameGroup(instances: List<Instance>, from: String, to: String): List<Instance> {
+    val source = normalizeGroupName(from)
+    if (source.isEmpty()) return emptyList()
+    val target = normalizeGroupName(to)
+    if (source == target) return emptyList()
+    return instances
+        .filter { normalizeGroupName(it.group) == source }
+        .map { withGroup(it, target) }
+}
+
+/**
+ * 把一摞实例一次归到同一个组，返回只含真的变了的那几条。
+ *
+ * 与 [withGroup] 的区别是「已经在这个组里的不算」，否则批量写盘会把这批实例的
+ * 修改时间全刷一遍，界面上看不出哪条真的动了。
+ */
+fun assignGroup(instances: List<Instance>, group: String): List<Instance> {
+    val target = normalizeGroupName(group)
+    return instances
+        .filter { normalizeGroupName(it.group) != target }
+        .map { withGroup(it, target) }
+}

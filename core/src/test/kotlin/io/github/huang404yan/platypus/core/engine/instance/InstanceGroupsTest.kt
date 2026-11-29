@@ -112,4 +112,64 @@ class InstanceGroupsTest {
         assertEquals(1, sections.size)
         assertEquals(listOf("a", "b"), sections.single().instances.map { it.id })
     }
+
+    @Test
+    fun `整组改名只动该组的那几条`() {
+        val list = listOf(
+            instance("a", group = "Mod"),
+            instance("b", group = "联机"),
+            instance("c", group = "Mod"),
+        )
+        val changed = renameGroup(list, "Mod", "模组")
+        assertEquals(listOf("a", "c"), changed.map { it.id })
+        assertTrue(changed.all { it.group == "模组" })
+    }
+
+    @Test
+    fun `整组改名时新名字与旧名字一样就什么都不动`() {
+        val list = listOf(instance("a", group = "Mod"))
+        assertEquals(emptyList(), renameGroup(list, "Mod", " Mod "))
+    }
+
+    @Test
+    fun `整组改名叫空串就是解散分组`() {
+        val list = listOf(instance("a", group = "Mod"), instance("b", group = "Mod"))
+        val changed = renameGroup(list, "Mod", "")
+        assertEquals(listOf("a", "b"), changed.map { it.id })
+        assertTrue(changed.all { it.group.isEmpty() })
+        // 解散之后这一段就没了。
+        assertTrue(sectionize(changed).all { it.ungrouped })
+    }
+
+    @Test
+    fun `给不存在的组改名返回空`() {
+        val list = listOf(instance("a", group = "Mod"))
+        assertEquals(emptyList(), renameGroup(list, "联机", "别的"))
+        assertEquals(emptyList(), renameGroup(list, "", "别的"))
+    }
+
+    @Test
+    fun `批量归组不重复动已经在组里的那几条`() {
+        val list = listOf(
+            instance("a", group = "Mod"),
+            instance("b"),
+            instance("c", group = "联机"),
+        )
+        val changed = assignGroup(list, "Mod")
+        assertEquals(listOf("b", "c"), changed.map { it.id })
+        assertTrue(changed.all { it.group == "Mod" })
+    }
+
+    @Test
+    fun `批量归组会顺手把没登记的收进来`() {
+        val list = listOf(instance("a", registered = false))
+        val changed = assignGroup(list, "新组")
+        assertEquals(true, changed.single().registered)
+    }
+
+    @Test
+    fun `批量归组的组名也走归一化`() {
+        val changed = assignGroup(listOf(instance("a")), "  Mod\u3000战斗 ")
+        assertEquals("Mod 战斗", changed.single().group)
+    }
 }

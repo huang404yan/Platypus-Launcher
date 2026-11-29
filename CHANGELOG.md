@@ -119,6 +119,32 @@ GitHub Release 的说明也从这里取对应小节。
   core 补 `IdentityLabelTest` 八例：离线用设置里的名字而不是写死的词、空名与启动兜底一致、类型一定写在标签里、正版与外置不都叫正版、
   外置保留主机名、缺地址时明说、名字为空不产生空标签、离线悬停解释名字来源。
 
+- **「从别的启动器导入」：换过启动器的人不用自己去翻老目录在哪**（core 新增 `core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/instance/ForeignGameRoots.kt`，
+  桌面 `ui/ImportFromDialog.kt`、`ui/InstancePage.kt`，安卓 `launcher/preview/ImportFromDialog.kt`、`MainActivity.kt`）。
+  以前要让鸭嘴兽接管老游戏目录，只能在「游戏目录」输入框里手敲路径 —— 而 `.minecraft` 这种以点开头的目录在文件管理器里默认不显示，Prism 的实例藏在
+  `PrismLauncher/instances/<名字>/minecraft` 这种两三层里，多数人根本说不出自己那份在哪。现在目录行旁边多一个「从别的启动器导入…」，点开列出本机常见位置上真能找到的游戏目录：
+  官方的 `.minecraft`、Prism Launcher 与 MultiMC 的实例目录；安卓那边换成 `.minecraft`、`minecraft`、PojavLauncher 的两个位置，并标出每处是哪种来源。
+  **只切目录，不复制文件。** 一个版本目录动辄一两个 G，复制没有进度条就是卡死，中途断电还会留下半个目录；而原来的位置本来就能继续玩，存档、模组留在原处才是对的。
+  切换之后仍然走原来那条路：扫描 → 「全部登记」。判「这是不是一个游戏目录」用 `versions/` 或 `libraries/` 认，不解析任何启动器的私有配置 —— 那些文件它们改版一次我们就跟着坏一次。
+  候选根之外一层不展开（扫描本身不做递归），Prism 那种「实例目录里再套一层 `minecraft/`」的情况在探测时就摊平了，给出的永远是真正的游戏目录。
+  桌面这层探测的注入点照 `PortableMode.isEnabled` 的样子做（`env` / `home` / `onWindows` / `onMac` 都是默认参数），单测里不必改机器环境；`ForeignGameRootsTest` 补八例：
+  Windows 只认 APPDATA、没有 APPDATA 就返回空、Linux 认 home 与 Flatpak 位置、mac 认 Application Support、Prism 的根标成「装着实例的根」而不是游戏目录本身、
+  只列真的游戏目录、同一路径出现两次只算一次、一个都没装是空列表而不是错误。
+  过程中踩到一个坑记一笔：第一版用 `LocalFiles.parsePath` 拼这些路径，在 Linux 上跑测试时给 `/Users/me/...` 补上了本机的盘符（`D:/Users/me/...`）。
+  探测「别的平台」的路径不能借本机 `parsePath` 的默认平台判断，现在两个分支各自显式钉死 `onWindows = true/false`。
+- **分组能批量归、能整组改名或解散**（core `InstanceGroups.kt` 新增 `assignGroup` / `renameGroup`，桌面新增 `ui/BatchGroupDialog.kt`，
+  安卓新增 `launcher/preview/BatchGroupDialog.kt`，两端实例页接入）。
+  分组本身早就有了（卡片上的「分组」、按组摆、段头），但一次只能改一条：十来个「1.20 联机」的实例要归到一起，得开十次对话框、在同一个组名里打十遍字；
+  组名起错了想改，只能把每条重新点一遍，改名这件事在界面上根本不存在。现在补上两处：
+  列表上方多一个「批量分组…」，勾选若干条、填一个组名，一次写完；组名留空就是把这些移出分组 —— 加与减走同一个对话框，否则用户每回都得先判断「我现在是加还是减」。
+  分段摆着的时候，每个具名段的段头上多一个「改名…」，改完这一组一起换名字，留空就是解散（实例本身不动，回到未分组），填一个已有的组名就是合并。
+  落盘仍然只写 `instances.json`，不动版本目录里的任何文件。写盘失败不全盘放弃：逐条存、数出失败几条、把第一个报错原文带回去，剩下的照存 ——
+  写十条只是第二条撞上文件锁，把前一条也回滚掉只会让用户重勾一遍。
+  顺手把「已经在目标组里的那几条」从待写列表里摘掉（`assignGroup` 只返回真变了的），不然重复点一次会把整批的修改时间全刷一遍。
+  批量分组要顺手登记：只扫描到的外部实例不在 `instances.json` 里，不登记下次扫描分组就没了。
+  `InstanceGroupsTest` 补七例：整组改名只动该组的那几条、新旧名字一样就什么都不动、改名叫空串就是解散、给不存在的组改名返回空、
+  批量归组不重复动已经在组里的、批量归组顺手把没登记的收进来、组名也走归一化（全角空格要被收成一个半角）。
+
 ### 内部重构
 
 - **`File` 从 core 的业务代码里退干净了**：`core/src/main` 的 `import java.io.File` 从 88 行 / 56 个文件降到 **5 行 / 5 个文件**，全在 `platform/`，其余目录里再自己 new 一个 `File` 会让 `checkEngineBoundaries` 直接红。

@@ -64,6 +64,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,8 +90,14 @@ import io.github.huang404yan.platypus.core.Credits
 import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
 import io.github.huang404yan.platypus.core.engine.auth.IdentityLabel
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
+import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.normalized
 import io.github.huang404yan.platypus.core.engine.instance.GameRoots
 import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.assignGroup
+import io.github.huang404yan.platypus.core.engine.instance.normalizeGroupName
+import io.github.huang404yan.platypus.core.engine.instance.renameGroup
 import io.github.huang404yan.platypus.core.engine.instance.InstanceCatalog
 import io.github.huang404yan.platypus.core.engine.instance.missingNotice
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
@@ -110,6 +117,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 
@@ -622,6 +630,15 @@ private fun InstancePage() {
     // 实例一多，列表就得能搜：手机上滚一屏只放得下四五条，
     // 二十多个版本时靠滑很难找到「前几天刚装的那个」。
     var query by remember { mutableStateOf("") }
+    // 「从别的启动器导入」的候选与扫描态。手机上 enumerate 候选目录要判四次
+    // 「这个目录存在吗」，先开对话框显示「正在找」比点下去卡两秒没反应好。
+    var importOpen by remember { mutableStateOf(false) }
+    var importFound by remember { mutableStateOf(emptyList<Pair<FsPath, String>>()) }
+    var importScanning by remember { mutableStateOf(false) }
+    // 批量分组与整组改名共用的两个开关。整组改名存组名而不是实例：
+    // 段头点进来的就是这一组，存实例会在保存后拿旧快照去改已改过的那条。
+    var batchGroupOpen by remember { mutableStateOf(false) }
+    var renameGroupTarget by remember { mutableStateOf<String?>(null) }
 
     fun scan() {
         val path = root.trim()
@@ -652,6 +669,130 @@ private fun InstancePage() {
             scanning = false
             // 详情页开着时重扫，跟着刷成最新那份（否则保存完还显示旧值）
             selected = selected?.let { old -> r.instances.firstOrNull { instanceKey(it) == instanceKey(old) } }
+        }
+    }
+
+    /**
+     * 找出手机上的其它游戏目录。
+     *
+     * 只列 [GameRoots.androidLegacyGameDirs] 那几个固定位置，不猜第三方启动器的私有文件：
+     * 它们改版一次我们就跟着坏一次。判活用 `versions/` 或 `libraries/` 认，与桌面那套一致。
+     *
+     * 当前已经在用的目录不列 —— 点「用这个」切到自己正在看的目录上，等于什么都没发生，
+     * 但界面会闪一下、提示先说「已切到」。
+     */
+    fun scanImportTargets() {
+        importOpen = true
+        importScanning = true
+        scope.launch {
+            val current = LocalFiles.parsePath(root.trim()).normalized().text
+            val found = withContext(Dispatchers.IO) {
+                if (!granted) {
+                    emptyList()
+                } else {
+                    runCatching {
+                        val storage = storageRoot().toFsPath()
+                        GameRoots.androidLegacyGameDirs(storage)
+                            .filter { LocalFiles.isDirectory(it) && LocalFiles.isDirectory(it.child("versions")) }
+                            .map { it to GameRoots.androidSourceOf(storage, it).label }
+                    }.getOrDefault(emptyList())
+                }
+            }.filterNot { (path, _) -> path.normalized().text == current }
+            importFound = found
+            importScanning = false
+        }
+    }
+
+    /** 切到选中的目录并重扫。只切不搬家：对方的存档留在原地还能接着用。 */
+    fun useRoot(path: FsPath) {
+        importOpen = false
+        root = path.text
+        granted = hasFileAccess(context)
+        scan()
+    }
+
+    /**
+     * 批量归类。
+     *
+     * 与桌面同一条路：先算 targets（core 的 [assignGroup] 只返回真变了的），
+     * 再逐条落盘、数失败，最后重扫。手机上一次写十条要几百毫秒，
+     * 不给进度的话用户会以为没点中又点一次 —— 所以先关对话框、提示写在列表上方。
+     */
+    fun saveBatchGroup(ids: Set<String>, group: String) {
+        val all = result?.instances.orEmpty()
+        val targets = assignGroup(all.filter { instanceKey(it) in ids }, group)
+        batchGroupOpen = false
+        if (targets.isEmpty()) {
+            Notices.push("没改动", "勾选的实例本来就分在这一组。")
+            return
+        }
+        // 先就地改，让列表立刻反映新分组；写盘失败再刷回。
+        result = result?.let { r ->
+            r.copy(instances = r.instances.map { old ->
+                targets.firstOrNull { instanceKey(it) == instanceKey(old) } ?: old
+            })
+        }
+        if (group.isNotEmpty()) groupBySection = true
+        scope.launch {
+            var failed = 0
+            var firstError = ""
+            withContext(Dispatchers.IO) {
+                val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(parsePath(root)))
+                targets.forEach { instance ->
+                    val error = runCatching { repo.save(instance) }.exceptionOrNull()
+                    if (error != null) {
+                        failed++
+                        if (firstError.isEmpty()) firstError = error.message.orEmpty()
+                    }
+                }
+            }
+            Notices.push(
+                if (failed == 0) "分组已保存" else "有 " + failed + " 个没存上",
+                when {
+                    failed > 0 -> "第一个报错：" + firstError + "。其余 " + (targets.size - failed) + " 个已保存。"
+                    group.isEmpty() -> "已把 " + targets.size + " 个实例移出分组。"
+                    else -> "已把 " + targets.size + " 个实例放进「" + group + "」。"
+                },
+            )
+            scan()
+        }
+    }
+
+    /** 整组改名或解散。留空 = 解散，填已有组名 = 合并。 */
+    fun saveGroupRename(from: String, to: String) {
+        val targets = renameGroup(result?.instances.orEmpty(), from, to)
+        renameGroupTarget = null
+        if (targets.isEmpty()) {
+            Notices.push("没改动", "「" + from + "」里没有要改的实例。")
+            return
+        }
+        result = result?.let { r ->
+            r.copy(instances = r.instances.map { old ->
+                targets.firstOrNull { instanceKey(it) == instanceKey(old) } ?: old
+            })
+        }
+        scope.launch {
+            var failed = 0
+            var firstError = ""
+            withContext(Dispatchers.IO) {
+                val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(parsePath(root)))
+                targets.forEach { instance ->
+                    val error = runCatching { repo.save(instance) }.exceptionOrNull()
+                    if (error != null) {
+                        failed++
+                        if (firstError.isEmpty()) firstError = error.message.orEmpty()
+                    }
+                }
+            }
+            Notices.push(
+                if (failed == 0) "分组已保存" else "有 " + failed + " 个没存上",
+                when {
+                    failed > 0 -> "第一个报错：" + firstError + "。其余 " + (targets.size - failed) + " 个已保存。"
+                    to.isEmpty() -> "已解散「" + from + "」，" + targets.size + " 个实例回到未分组。"
+                    else -> "已把「" + from + "」改名为「" + to + "」，共 " + targets.size + " 个实例。"
+                },
+            )
+            scan()
         }
     }
 
@@ -803,6 +944,11 @@ private fun InstancePage() {
                 Text(if (scanning) "扫描中…" else "扫描")
             }
         }
+        // 换过启动器的人不知道自己的老目录在哪、叫什么（带点、藏在根下），
+        // 让他自己去文件管理器翻是绕远路；这里直接列出常见位置。
+        OutlinedButton(onClick = { scanImportTargets() }, enabled = !scanning) {
+            Text("从别的启动器导入…")
+        }
 
         val current = result
         when {
@@ -873,6 +1019,22 @@ private fun InstancePage() {
                             )
                         }
                     }
+                    // 批量分组不依赖「已经有组」：第一次归类恰恰是它的主要用途。
+                    // 列表只有一条时不给 —— 一条就是单条分组，勾选只会多一步。
+                    if (shown.size > 1) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(onClick = { batchGroupOpen = true }) { Text("批量分组…") }
+                            Text(
+                                "一次把好几条归到同一个组",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     if (shown.isEmpty()) {
                         Text(
                             "没有一条对得上「" + query + "」。",
@@ -891,7 +1053,11 @@ private fun InstancePage() {
                         } else {
                             sections.forEach { section ->
                                 item(key = "section:" + section.name) {
-                                    GroupHeader(name = section.name, count = section.instances.size)
+                                    GroupHeader(
+                                        name = section.name,
+                                        count = section.instances.size,
+                                        onRename = if (section.ungrouped) null else ({ renameGroupTarget = section.name }),
+                                    )
                                 }
                                 items(section.instances, key = { instanceKey(it) }) { instance ->
                                     card(instance)
@@ -916,6 +1082,34 @@ private fun InstancePage() {
             onConfirm = { picked -> saveGroup(pendingGroup, picked) },
         )
     }
+    if (batchGroupOpen) {
+        BatchGroupDialog(
+            instances = InstanceCatalog.search(result?.instances.orEmpty(), query),
+            knownGroups = groupNames(result?.instances.orEmpty()),
+            onDismiss = { batchGroupOpen = false },
+            onConfirm = { ids, group -> saveBatchGroup(ids, group) },
+        )
+    }
+    val pendingRename = renameGroupTarget
+    if (pendingRename != null) {
+        key("rename:" + pendingRename) {
+            GroupRenameDialog(
+                group = pendingRename,
+                count = result?.instances.orEmpty().count { normalizeGroupName(it.group) == pendingRename },
+                knownGroups = groupNames(result?.instances.orEmpty()),
+                onDismiss = { renameGroupTarget = null },
+                onConfirm = { to -> saveGroupRename(pendingRename, to) },
+            )
+        }
+    }
+    if (importOpen) {
+        ImportFromDialog(
+            found = importFound,
+            scanning = importScanning,
+            onDismiss = { importOpen = false },
+            onPick = { path -> useRoot(path) },
+        )
+    }
 }
 
 /**
@@ -924,7 +1118,7 @@ private fun InstancePage() {
  * 未分组那段没有名字，写「未分组」而不是空着：空着看起来像列表中间断了一截。
  */
 @Composable
-private fun GroupHeader(name: String, count: Int) {
+private fun GroupHeader(name: String, count: Int, onRename: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().padding(top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -941,6 +1135,10 @@ private fun GroupHeader(name: String, count: Int) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // 改名入口只在具名段上给：未分组不是「一个组」，没名字可改。
+        if (onRename != null) {
+            TextButton(onClick = onRename) { Text("改名…") }
+        }
     }
 }
 
