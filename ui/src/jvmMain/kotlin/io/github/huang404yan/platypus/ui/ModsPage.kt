@@ -144,6 +144,9 @@ fun ModsPage(
     var localBusy by remember { mutableStateOf(false) }
     var localCopying by remember { mutableStateOf("") }
 
+    /** 正有文件悬在这一页上方（拖拽中）。松开或移出去就复位。 */
+    var dragging by remember { mutableStateOf(false) }
+
     /** 扫游戏目录里的实例清单，尽量保住当前选择。 */
     suspend fun rescanInstances(): List<Instance> {
         if (rootText.isBlank()) {
@@ -434,8 +437,13 @@ fun ModsPage(
      *
      * 装完不展开依赖树 —— 本地 jar 里没有 Modrinth 的 project_id，查不出前置是谁，
      * 硬查只会得到一串「查不到」。提示里直接说清这件事，别让人以为漏了步骤。
+     *
+     * 收一批而不是一个：拖拽可以一次拖好几个文件进来，逐个调 [LocalInstaller.install]
+     * 会得到一串各说各的提示，还会每装一个就重扫一遍。判断与复制本来就该整批做一遍
+     * （core 那边一次 [LocalInstaller.install] 就有整批的 [LocalInstallResult.summary]）。
      */
-    suspend fun installLocal(path: FsPath) {
+    suspend fun installLocal(paths: List<FsPath>, skippedNote: String = "") {
+        if (paths.isEmpty()) return
         val target = instances.firstOrNull { instanceKey(it) == selectedKey } ?: run {
             notice = "先选一个实例：模组只能装进某个实例自己的 mods/。"
             return
@@ -444,8 +452,11 @@ fun ModsPage(
         notice = ""
         localBusy = true
         try {
-            localCopying = path.name
-            when (val done = LocalInstaller.install(dir, listOf(path), kind = LocalKind.MOD)) {
+            // 只报「正在复制哪个文件」：LocalFiles.copy 是一整块，中间拿不到字节数。
+            // 一批里报第一个就够，用户看到的是「正在复制 xxx.jar」，不会以为卡住了。
+            val head = paths.first().name
+            localCopying = head
+            when (val done = LocalInstaller.install(dir, paths, kind = LocalKind.MOD)) {
                 is Outcome.Ok -> {
                     val report = done.value
                     val text = report.summary()
@@ -453,10 +464,10 @@ fun ModsPage(
                         text + "它要是有前置，得自己去「版本设置 → Mod」里看冲突提示。"
                     } else {
                         text
-                    }
+                    } + skippedNote
                     if (report.rejected.isEmpty()) depPlan = null
                 }
-                is Outcome.Failed -> notice = "装 " + path.name + " 失败：" + done.reason.message
+                is Outcome.Failed -> notice = "装 " + head + " 失败：" + done.reason.message
                 Outcome.Cancelled -> notice = "已取消。"
             }
         } finally {
@@ -473,7 +484,37 @@ fun ModsPage(
         }
     }
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // 拖拽只在「选好了实例、手上没活」时认：没实例时拖进来也无处可放，
+    // 与其收下再弹一句「先选实例」，不如一开始就不高亮。
+    val canDrop = !localBusy && instances.isNotEmpty()
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .dropZone(
+                enabled = canDrop,
+                onDragChange = { dragging = it },
+                onFiles = { paths ->
+                    val jars = matchingSuffixes(paths, LocalKind.MOD.suffixes)
+                    if (jars.isEmpty()) {
+                        notice = "拖进来的不是模组：这一页只收 .jar。"
+                    } else {
+                        // 拖了一批、其中几个不是 .jar：说清另外几个没被收，别让用户以为全装上了。
+                        val skipped = paths.size - jars.size
+                        scope.launch {
+                            installLocal(
+                                jars,
+                                if (skipped > 0) "另外 " + skipped + " 个不是 .jar，没动它们。" else "",
+                            )
+                        }
+                    }
+                },
+            ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (dragging) {
+            DropHint("松手就放进这个实例的 mods/ —— 同名不同内容的不覆盖，只提示。")
+        }
         Text("模组", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
             "从 Modrinth 搜一个模组，装进选中实例自己的 mods/。已装的清单在「版本设置 → Mod」里。",
@@ -508,7 +549,7 @@ fun ModsPage(
                         title = "选一个模组文件",
                         extensions = listOf("jar"),
                     ) { notice = it }
-                    if (picked != null) scope.launch { installLocal(picked) }
+                    if (picked != null) scope.launch { installLocal(listOf(picked)) }
                 },
                 enabled = !localBusy && instances.isNotEmpty(),
             ) { Text("从本地文件安装…") }

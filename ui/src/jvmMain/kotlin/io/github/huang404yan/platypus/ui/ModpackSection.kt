@@ -56,6 +56,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 
 /** 整合包从哪来：本地已有的压缩包，还是当场从 Modrinth 下一个。 */
@@ -101,10 +102,43 @@ internal fun ModpackPage(
 
     val running = ModpackRunner.state.collectAsState().value.phase is ImportPhase.Running
 
+    /** 正有文件悬在这一页上方（拖拽中）。 */
+    var dragging by remember { mutableStateOf(false) }
+
+    // 整页都能接：包拖到标题上也算数。这里只到「只读解析」为止 —— 装不装由下面的
+    // 预览卡决定，所以不需要先填目标目录（那是导入时才用的）。
+    val canDrop = !running && backend != null
+
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .dropZone(
+                enabled = canDrop,
+                onDragChange = { dragging = it },
+                onFiles = { paths ->
+                    val packs = matchingSuffixes(paths, ModpackImporter.SUPPORTED_EXTENSIONS)
+                    when {
+                        packs.isEmpty() ->
+                            ModpackRunner.hint("拖进来的不是整合包：这一页只收 .mrpack 或 .zip。")
+                        else -> {
+                            // 一次只能装一个实例：多拖的说清只看第一个，别让用户以为都会装上。
+                            if (packs.size > 1) {
+                                ModpackRunner.hint(
+                                    "一次只解析一个：先看 " + packs.first().name +
+                                        "，其余的等这个装完再拖。",
+                                )
+                            }
+                            ModpackRunner.inspect(packs.first())
+                        }
+                    }
+                },
+            ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        if (dragging) {
+            DropHint("松手就只读解析这个包 —— 先把里面的模组、配置、游戏版本列给你看，再决定装不装。")
+        }
         Text("整合包", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
             "选一个 .mrpack 或 MCBBS v2 压缩包，直接装成能启动的实例：包里的模组、" +

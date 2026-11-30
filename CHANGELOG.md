@@ -92,6 +92,19 @@ GitHub Release 的说明也从这里取对应小节。
 
 ### 多了什么
 
+- **把文件直接拖进窗口就能装**（新增 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/DnD.kt`，模组页、光影 / 资源包 / 数据包页、整合包页各挂一个落点）。
+  此前三个页面都只有「从本地文件安装…」一颗按钮，手上现成的 jar/zip 得先点开文件选择窗口再一层层找过去；从资源管理器拖过来这条路一直是断的。
+  认拖拽这件事本身三页完全相同（只认文件、进入离开各回调一次、松手交出绝对路径），所以收进 `DnD.kt` 一份 ——
+  三页各写一遍的话，总有一处会忘了在「离开」时把高亮复位，界面就停在「亮着但其实没在拖」。
+  落点用 `rememberUpdatedState` 持有回调：拖拽目标必须整个过程是同一个对象（换对象等于把拖拽状态丢了），而回调每帧都可能是新 lambda。
+  拖动时页面顶上出一条提示（「松手就放进这个实例的 mods/」），不画半透明遮罩 —— 遮罩会盖住用户正在看的清单，而这里要说的话只有一行。
+  三页的后续动作按各自的语义分开：模组页按 `.jar` 收，一次拖一批，其它后缀的当场说「另外 N 个不是 .jar，没动它们」，装完仍走原来的四条汇总；
+  光影 / 资源包 / 数据包页按**当前页的类别**收 `.zip`，不按包内容猜（用户点的是光影页，按内容判成资源包等于偷偷改掉他的意思）；
+  整合包页只做只读解析 —— 先把里面的模组、配置、游戏版本列出来，装不装由预览卡决定，所以那一页连目标目录都不用先填。
+  一次拖多个整合包时只看第一个并说清其余的等装完再拖（一次只能装一个实例）。
+  后缀比较不区分大小写，带点与不带点两种写法都收（`LocalKind.suffixes` 带点、`ModpackImporter.SUPPORTED_EXTENSIONS` 不带点）。
+  `ui/src/jvmTest/kotlin/io/github/huang404yan/platypus/ui/DndTest.kt` 补五例：两种后缀写法都认、大小写不分、按原顺序只留命中的、
+  `noext` / `.jar` / `a.` 三个都不算命中、后缀表为空时不退化成「什么都收」。
 - **新建实例先挑版本，不用手敲版本号**（`ui/InstancePage.kt` 新增 `VersionPicker`，用户走查原话「版本管理里面新建实例应是直接下载当前是填版本名还有版本号不是很好用」）。
   原来那张卡只有两个输入框：版本号、实例名。想装「最新正式版」得自己记住 `1.21.4` 这种号再敲进去。现在打开卡片时拉一次官方版本清单（拉不到会自动退镜像），
   把正式版铺成一排可点的 `FilterChip`（新的在前、最多 24 个、横着划），点一下就填进版本号那一格。手填那一格留着 —— 加载器版本、快照、更老的版本清单里不一定有。
@@ -605,6 +618,12 @@ GitHub Release 的说明也从这里取对应小节。
 
 ### 校验
 
+- 2026-11-30 拖拽安装实跑：
+  `gradle.bat --no-daemon :core:check :ui:jvmTest :app-desktop:compileKotlin :androidApp:compileDebugKotlin :androidApp:testDebugUnitTest` → `exit:0`，0 条 `e: `，
+  十三条机器检查同轮全绿（`[contract]` 15 个文件、`[cancel]`、`[layout]`、`[donate]` 5 条、`[engine]`、`[imports]` 白名单 8 处、`[pick]`、
+  `[globals]` 6 处、`[layer]`、`[notice]` 6 条、`[process]`、`[console]`、`[shell]`）。
+  用例：**core 128 套 1585 例 + ui 18 套 136 例 + 安卓 2 套 9 例 = 148 类 1730 例，0 失败 0 错误**（ui 比 D4 那轮多的 5 例就是 `DndTest`）。
+  本次只动了 ui 层并新增 `DnD.kt` 一个文件，core 的业务代码没碰，共享层零改动。
 - 2026-11-29 下载失败分类与文案归一实跑：
   `gradle.bat --no-daemon :core:check :ui:jvmTest :app-desktop:compileKotlin :androidApp:compileDebugKotlin` → `exit:0`，
   十三条机器检查同轮全绿（`[contract]` 15 个文件、`[cancel]`、`[layout]`、`[donate]` 5 条、`[engine]`、`[imports]` 白名单 8 处、`[pick]`、

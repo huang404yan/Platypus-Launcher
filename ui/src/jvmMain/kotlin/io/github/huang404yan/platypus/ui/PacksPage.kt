@@ -122,6 +122,9 @@ fun PacksPage(
     var localBusy by remember { mutableStateOf(false) }
     var localCopying by remember { mutableStateOf("") }
 
+    /** 正有文件悬在这一页上方（拖拽中）。松开或移出去就复位。 */
+    var dragging by remember { mutableStateOf(false) }
+
     /** 扫游戏目录里的实例清单，尽量保住当前选择。 */
     suspend fun rescanInstances(): List<Instance> {
         if (rootText.isBlank()) {
@@ -287,7 +290,8 @@ fun PacksPage(
      * 这时候再按内容把它判成资源包，等于偷偷改掉他刚选的意思。判不出类别只影响拖拽
      * （那条路没有「当前是哪一页」可依，见 [LocalInstaller.kindOf]）。
      */
-    suspend fun installLocal(path: FsPath) {
+    suspend fun installLocal(paths: List<FsPath>, skippedNote: String = "") {
+        if (paths.isEmpty()) return
         val dir = currentInstanceDir()
         if (dir == null) {
             opError = "先选一个实例：包要放进这个实例自己的 " + kind.dirName + "/。"
@@ -299,11 +303,11 @@ fun PacksPage(
         try {
             // 复制几十上百 MB 时界面得有个回话：这里只报「正在复制哪个文件」，
             // 不装进度条 —— LocalFiles.copy 是一整块，中间拿不到已复制字节数。
-            localCopying = path.name
-            when (val done = LocalInstaller.install(dir, listOf(path), kind = localKind)) {
+            localCopying = paths.first().name
+            when (val done = LocalInstaller.install(dir, paths, kind = localKind)) {
                 is Outcome.Ok -> {
                     val report = done.value
-                    val text = report.summary()
+                    val text = report.summary() + skippedNote
                     if (report.rejected.isEmpty()) opNotice = text else opError = text
                     rescanPacks()
                 }
@@ -364,7 +368,37 @@ fun PacksPage(
 
     val current = snapshot
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // 拖拽只在「选好了实例、手上没活」时认：没实例时拖进来也无处可放。
+    val canDrop = !scanning && !localBusy && currentInstanceDir() != null
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .dropZone(
+                enabled = canDrop,
+                onDragChange = { dragging = it },
+                onFiles = { paths ->
+                    // 光影 / 资源包 / 数据包都是 .zip：按当前页的类别收，不按包内容猜
+                    // （用户点的是光影页，按内容判成资源包等于偷偷改掉他的意思）。
+                    val zips = matchingSuffixes(paths, localKind.suffixes)
+                    if (zips.isEmpty()) {
+                        opError = "拖进来的不是 " + kind.label + "：这一页只收 .zip。"
+                    } else {
+                        val skipped = paths.size - zips.size
+                        scope.launch {
+                            installLocal(
+                                zips,
+                                if (skipped > 0) "另外 " + skipped + " 个不是 .zip，没动它们。" else "",
+                            )
+                        }
+                    }
+                },
+            ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (dragging) {
+            DropHint("松手就放进这个实例的 " + kind.dirName + "/ —— 同名不同内容的不覆盖，只提示。")
+        }
         // 别拼 kind.label + "包"：「资源包」+「包」会变成「资源包包」（实测出来的）
         Text(
             packPageTitle(kind),
@@ -401,7 +435,7 @@ fun PacksPage(
                         title = "选一个" + kind.label,
                         extensions = listOf("zip"),
                     ) { opError = it }
-                    if (picked != null) scope.launch { installLocal(picked) }
+                    if (picked != null) scope.launch { installLocal(listOf(picked)) }
                 },
                 enabled = !scanning && !localBusy && currentInstanceDir() != null,
             ) { Text("从本地文件安装…") }
