@@ -23,6 +23,8 @@ class ModDependencyResolverTest {
         version: String = "1.0",
         deps: List<String> = emptyList(),
         optional: List<String> = emptyList(),
+        incompatible: List<String> = emptyList(),
+        embedded: List<String> = emptyList(),
     ) =
         ModVersionFile(
             projectSlug = slug,
@@ -34,6 +36,8 @@ class ModDependencyResolverTest {
             releaseType = "release",
             requiredDependencies = deps,
             optionalDependencies = optional,
+            incompatibleDependencies = incompatible,
+            embeddedDependencies = embedded,
         )
 
     /**
@@ -475,6 +479,158 @@ class ModDependencyResolverTest {
         assertEquals(listOf("sodium", "fabric-api"), plan.mods.map { it.slug })
         assertEquals(listOf(0, 1), plan.mods.map { it.depth })
         assertEquals(1, plan.dependencyCount)
+    }
+
+    @Test
+    fun `不兼容声明只提示，既不进计划也不算跳过`() {
+        val source = FakeSource(
+            projects = mapOf(
+                "P1" to project("P1", "embeddium", "Embeddium"),
+                "P2" to project("P2", "rubidium", "Rubidium"),
+            ),
+            versions = mapOf("embeddium" to listOf(file("embeddium", incompatible = listOf("P2")))),
+        )
+        val plan = kotlinx.coroutines.runBlocking {
+            ModDependencyResolver.solve(
+                roots = listOf(DependencyRoot("P1", "embeddium", "Embeddium", file("embeddium", incompatible = listOf("P2")))),
+                source = source,
+            )
+        }
+        assertEquals(1, plan.mods.size, "不兼容的那个不能被排进安装计划")
+        assertEquals(emptyList(), plan.skipped, "它不缺，不该占「跳过」的位置")
+        assertEquals(1, plan.blocking.size)
+        val blocking = plan.blocking.single()
+        assertEquals("P2", blocking.projectId)
+        assertEquals("Rubidium", blocking.title, "要变成人话，不是一串 id")
+        assertEquals(listOf("Embeddium"), blocking.declaredBy)
+        assertEquals(false, blocking.present)
+        assertEquals(false, blocking.planned)
+    }
+
+    @Test
+    fun `已经装着的和这次要装的不兼容分开标`() {
+        val source = FakeSource(
+            projects = mapOf(
+                "P1" to project("P1", "a", "A"),
+                "P2" to project("P2", "b", "B"),
+                "P3" to project("P3", "c", "C"),
+                "P4" to project("P4", "d", "D"),
+            ),
+            versions = mapOf(
+                "a" to listOf(file("a")),
+                "d" to listOf(file("d", deps = listOf("P2"), incompatible = listOf("P3", "P4"))),
+            ),
+        )
+        // A 与 D 都是根，一次展开两棵
+        val plan = kotlinx.coroutines.runBlocking {
+            ModDependencyResolver.solve(
+                roots = listOf(
+                    DependencyRoot("P1", "a", "A", file("a")),
+                    DependencyRoot("P4", "d", "D", file("d", deps = listOf("P2"), incompatible = listOf("P3"))),
+                ),
+                // B 已经装在实例里了
+                installedProjectIds = setOf("P2"),
+                source = source,
+            )
+        }
+        assertEquals(1, plan.blocking.size, "只有 D 声明了不兼容")
+        val blocking = plan.blocking.single()
+        assertEquals("P3", blocking.projectId)
+        assertEquals(false, blocking.present, "C 没装也不是这次要装的，只是预防性提醒")
+        assertEquals(false, blocking.planned)
+    }
+
+    @Test
+    fun `内嵌依赖只提示不用另装`() {
+        val source = FakeSource(
+            projects = mapOf(
+                "P1" to project("P1", "packed", "Packed Mod"),
+                "P2" to project("P2", "library", "Some Library"),
+            ),
+            versions = mapOf("packed" to listOf(file("packed", embedded = listOf("P2")))),
+        )
+        val plan = kotlinx.coroutines.runBlocking {
+            ModDependencyResolver.solve(
+                roots = listOf(DependencyRoot("P1", "packed", "Packed Mod", file("packed", embedded = listOf("P2")))),
+                source = source,
+            )
+        }
+        assertEquals(1, plan.mods.size, "内置的不装")
+        assertEquals(emptyList(), plan.skipped, "内置的不算缺")
+        val embedded = plan.embedded.single()
+        assertEquals("P2", embedded.projectId)
+        assertEquals("Some Library", embedded.title)
+        assertEquals(listOf("Packed Mod"), embedded.bundledBy)
+        assertEquals(false, embedded.present)
+    }
+
+    @Test
+    fun `已经单独装了的库又被打包时会被标出来`() {
+        val source = FakeSource(
+            projects = mapOf(
+                "P1" to project("P1", "packed", "Packed Mod"),
+                "P2" to project("P2", "library", "Some Library"),
+            ),
+            versions = mapOf("packed" to listOf(file("packed", embedded = listOf("P2")))),
+        )
+        val plan = kotlinx.coroutines.runBlocking {
+            ModDependencyResolver.solve(
+                roots = listOf(DependencyRoot("P1", "packed", "Packed Mod", file("packed", embedded = listOf("P2")))),
+                installedProjectIds = setOf("P2"),
+                source = source,
+            )
+        }
+        assertTrue(plan.embedded.single().present, "它已经在 mods/ 里躺着，跟 jar 内打包的那份重复")
+    }
+
+    @Test
+    fun `内置的那个如果本来就在必需树里就不再提示`() {
+        val source = FakeSource(
+            projects = mapOf(
+                "P1" to project("P1", "a", "A"),
+                "P2" to project("P2", "b", "B"),
+            ),
+            versions = mapOf(
+                "a" to listOf(file("a", deps = listOf("P2"), embedded = listOf("P2"))),
+                "b" to listOf(file("b")),
+            ),
+        )
+        val plan = kotlinx.coroutines.runBlocking {
+            ModDependencyResolver.solve(
+                roots = listOf(DependencyRoot("P1", "a", "A", file("a", deps = listOf("P2"), embedded = listOf("P2")))),
+                source = source,
+            )
+        }
+        assertEquals(2, plan.mods.size, "必需树里照常展开")
+        assertEquals(emptyList(), plan.embedded, "已经要装了，再写一句「已内置」只会让人以为冲突")
+    }
+
+    @Test
+    fun `只看一个模组时四类提示都能单独拿到`() {
+        val source = FakeSource(
+            projects = mapOf(
+                "P2" to project("P2", "library", "Library"),
+                "P3" to project("P3", "suggested", "Suggested"),
+                "P4" to project("P4", "enemy", "Enemy"),
+            ),
+            versions = mapOf("suggested" to listOf(file("suggested"))),
+        )
+        val root = file(
+            "solo",
+            optional = listOf("P3"),
+            incompatible = listOf("P4"),
+            embedded = listOf("P2"),
+        )
+        val plan = kotlinx.coroutines.runBlocking {
+            ModDependencyResolver.inspectRoot(root = root, title = "Solo", source = source)
+        }
+        assertEquals(emptyList(), plan.mods, "没有前置时不该凭空造一个安装计划")
+        assertEquals(1, plan.optional.size)
+        assertEquals("Suggested", plan.optional.single().title)
+        assertEquals(1, plan.blocking.size)
+        assertEquals("Enemy", plan.blocking.single().title)
+        assertEquals(1, plan.embedded.size)
+        assertEquals("Library", plan.embedded.single().title)
     }
 
     @Test

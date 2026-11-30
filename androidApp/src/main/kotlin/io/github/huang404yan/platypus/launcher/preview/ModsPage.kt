@@ -53,8 +53,14 @@ import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.engine.mods.InstanceMods
 import io.github.huang404yan.platypus.core.engine.mods.InstanceModsSnapshot
+import io.github.huang404yan.platypus.core.engine.mods.BlockingDependency
+import io.github.huang404yan.platypus.core.engine.mods.DependencyPlan
+import io.github.huang404yan.platypus.core.engine.mods.EmbeddedDependency
 import io.github.huang404yan.platypus.core.engine.mods.LocalInstaller
 import io.github.huang404yan.platypus.core.engine.mods.LocalKind
+import io.github.huang404yan.platypus.core.engine.mods.OptionalDependency
+import io.github.huang404yan.platypus.core.engine.mods.PlannedMod
+import io.github.huang404yan.platypus.core.engine.mods.SkippedDependency
 import io.github.huang404yan.platypus.core.engine.mods.ModConflict
 import io.github.huang404yan.platypus.core.engine.mods.ModConflictChecker
 import io.github.huang404yan.platypus.core.engine.mods.ModConflictReport
@@ -749,6 +755,27 @@ internal fun ModsPage() {
             }
         }
 
+        // 依赖卡紧跟在刚装完的那条提示后面：用户的视线还停在上面，往下一眼就是它。
+        // 关掉卡片只清提示，已经查好的依赖树不重跑 —— 再查一遍要跑三次网。
+        val deps = installState.deps
+        if (deps != null) {
+            item {
+                DependencyCard(
+                    plan = deps,
+                    busy = installState.busy,
+                    onInstall = {
+                        val target = current ?: return@DependencyCard
+                        ModInstallRunner.startDeps(
+                            instanceDir = InstanceLayouts.of(target).gameDir.toFile(),
+                            instanceName = target.name,
+                            plan = deps,
+                        )
+                    },
+                    onDismiss = { ModInstallRunner.dismissDeps() },
+                )
+            }
+        }
+
         item {
             Row(
                 Modifier.fillMaxWidth(),
@@ -947,6 +974,156 @@ private fun InstalledModRow(
                 TextButton(onClick = { confirmDelete = false }) { Text("取消") }
             },
         )
+    }
+}
+
+/**
+ * 依赖卡片（手机）。
+ *
+ * 五段并列：必须先装的、建议一起装的、不能一起用的、别人 jar 里已经带了的、查不到的。
+ * 桌面端是同一套分段与措辞，两端只差排版 —— 用户在手机和电脑上看到的应该是同一件事。
+ */
+@Composable
+private fun DependencyCard(
+    plan: DependencyPlan,
+    busy: Boolean,
+    onInstall: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                "这个模组还要别的东西才能跑",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                "作者在 Modrinth 上写明的依赖关系，不是启动器猜的。不带前置启动会崩，或者进游戏后功能是空的。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            // 与桌面同一套：整棵计划按层列出，depth 0 是用户自己点的那一个
+            if (plan.mods.isNotEmpty()) {
+                Text(
+                    "前置依赖 · " + plan.mods.size + " 个（按这个顺序装）：",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                plan.mods.forEach { mod: PlannedMod ->
+                    Text(
+                        "　".repeat(mod.depth.coerceAtMost(4)) +
+                            (if (mod.depth > 0) "└ " else "") +
+                            mod.title + " " + mod.file.versionNumber,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    if (mod.requiredBy.isNotEmpty()) {
+                        Text(
+                            "　".repeat(mod.depth.coerceAtMost(4) + 1) +
+                                "被 " + mod.requiredBy.joinToString("、") + " 需要",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            if (plan.optional.isNotEmpty()) {
+                Text(
+                    "可选 · " + plan.optional.size + " 个（不装也能开）：",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                plan.optional.forEach { dep: OptionalDependency ->
+                    Text(
+                        "· " + dep.title + if (dep.suggestedBy.isNotBlank()) "（" + dep.suggestedBy + " 提到）" else "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (plan.blocking.isNotEmpty()) {
+                Text(
+                    "冲突 · " + plan.blocking.size + " 个不能一起用：",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                plan.blocking.forEach { dep: BlockingDependency ->
+                    val why = when {
+                        dep.present -> "已经装着，两个得卸掉一个"
+                        dep.planned -> "这次也会一起装，作者说别这么配"
+                        else -> "作者说别一起用"
+                    }
+                    val owner = if (dep.declaredBy.isNotEmpty()) "（" + dep.declaredBy.joinToString("、") + " 声明）" else ""
+                    Text(
+                        "· " + dep.title + " —— " + why + owner,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+
+            if (plan.embedded.isNotEmpty()) {
+                Text(
+                    "已内置 · " + plan.embedded.size + " 个不用另装：",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                plan.embedded.forEach { dep: EmbeddedDependency ->
+                    val duplicate = if (dep.present) "，但 mods/ 里还单独躺了一份，两份同名的库会打架" else ""
+                    val owner = if (dep.bundledBy.isNotEmpty()) "（" + dep.bundledBy.joinToString("、") + " 自带）" else ""
+                    Text(
+                        "· " + dep.title + " —— 已经在 jar 里了" + duplicate + owner,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (dep.present) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+
+            if (plan.skipped.isNotEmpty()) {
+                Text(
+                    "跳过 " + plan.skipped.size + " 个：",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                plan.skipped.forEach { dep: SkippedDependency ->
+                    Text(
+                        "· " + dep.title + " —— " + dep.reason +
+                            if (dep.requiredBy.isNotBlank()) "（" + dep.requiredBy + " 需要）" else "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            plan.warnings.forEach { warning: String ->
+                Text("· " + warning, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            }
+            Text(
+                "标了可选的不装不影响启动；「已内置」的那几个是打包在别人 jar 里的，再单独装一份就重复了。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("", modifier = Modifier.weight(1f))
+                TextButton(onClick = onDismiss, enabled = !busy) { Text("先不管") }
+                // 只有可选依赖时没有「装齐」这回事：留一个灰着的按钮比不留更让人疑惑
+                if (plan.mods.isNotEmpty()) {
+                    OutlinedButton(onClick = onInstall, enabled = !busy) {
+                        Text(if (busy) "安装中…" else "一次装齐")
+                    }
+                }
+            }
+        }
     }
 }
 

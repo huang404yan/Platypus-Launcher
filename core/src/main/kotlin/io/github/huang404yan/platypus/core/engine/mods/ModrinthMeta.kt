@@ -195,6 +195,12 @@ object ModrinthMeta {
                 .filter { stringOf(it, "dependency_type") == "optional" }
                 .mapNotNull { stringOf(it, "project_id") }
                 .distinct()
+            // embedded：作者的 jar 里已经打了这个库。以前这一类被丢掉，用户会以为缺、再补装一份，
+            // 结果 classpath 上同名类打架。留一份只为在卡片上说清「这些不用另装」。
+            val embedded = depObjects
+                .filter { stringOf(it, "dependency_type") == "embedded" }
+                .mapNotNull { stringOf(it, "project_id") }
+                .distinct()
             ModVersionFile(
                 projectSlug = projectSlug,
                 versionNumber = stringOf(obj, "version_number") ?: fileName,
@@ -206,6 +212,7 @@ object ModrinthMeta {
                 requiredDependencies = deps,
                 incompatibleDependencies = conflicts,
                 optionalDependencies = optional,
+                embeddedDependencies = embedded,
             )
         }
         return ModrinthParse.Ok(versions)

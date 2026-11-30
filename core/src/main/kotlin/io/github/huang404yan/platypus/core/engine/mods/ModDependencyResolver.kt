@@ -54,6 +54,41 @@ data class OptionalDependency(
     val suggestedBy: String = "",
 )
 
+/**
+ * 作者声明「不能和它一起用」的那一项。
+ *
+ * 这一类**既不装也不跳过**：作者说的是「装了就出事」，所以它既不该排进安装计划，
+ * 也不该算「缺了什么」—— 它只是把「这一对放一起会打架」提前说出来。
+ *
+ * [present] 与 [planned] 分开，是因为三种情况的处理完全不同：已经装着的要劝人卸一个；
+ * 这次也要装的应该在点「一次装齐」之前就拦住；两个都不是的只是一句预防性提醒。
+ */
+data class BlockingDependency(
+    val projectId: String,
+    val title: String,
+    /** 谁声明了「不能和它共存」。双向声明时会有两个名字。 */
+    val declaredBy: List<String> = emptyList(),
+    /** 这个项目已经装在实例里了 —— 那就是真要出事。 */
+    val present: Boolean = false,
+    /** 这次的计划里也会把它装上 —— 点一下就会撞。 */
+    val planned: Boolean = false,
+)
+
+/**
+ * 作者把某个库直接打包进了自己 jar 的那一项。
+ *
+ * 它的用途只有一句提示：「这些已经跟着模组一起来了，不用再装」。所以它既不进安装计划，
+ * 也不算「跳过」—— 用户没缺东西，只是可能不知道某个库已经在包里。
+ */
+data class EmbeddedDependency(
+    val projectId: String,
+    val title: String,
+    /** 哪些模组把它打包了。 */
+    val bundledBy: List<String> = emptyList(),
+    /** 这个库已经被单独装在实例里了 —— 那反而可能撞（同名类两份）。 */
+    val present: Boolean = false,
+)
+
 /** 一棵展开好的依赖树。按 [mods] 的顺序装即可（根在前，前置在后）。 */
 data class DependencyPlan(
     val mods: List<PlannedMod>,
@@ -61,9 +96,23 @@ data class DependencyPlan(
     val warnings: List<String> = emptyList(),
     /** 可选依赖：只提示，不装。见 [OptionalDependency]。 */
     val optional: List<OptionalDependency> = emptyList(),
+    /** 作者声明不能共存的：只提示，绝不装、也不算缺。见 [BlockingDependency]。 */
+    val blocking: List<BlockingDependency> = emptyList(),
+    /** 已经打包进模组 jar 的库：只提示「不用另装」。见 [EmbeddedDependency]。 */
+    val embedded: List<EmbeddedDependency> = emptyList(),
 ) {
     /** 除根之外真正被捎带装的个数。 */
     val dependencyCount: Int get() = mods.count { it.depth > 0 }
+
+    /**
+     * 这张卡片有没有值得摆出来的东西。
+     *
+     * 全空就别占一块屏幕 —— 四类里任意一类有话说就该显示，光看 mods 会漏掉
+     * 「只有冲突声明、没有前置」这种最常见的模组。
+     */
+    val worthShowing: Boolean get() =
+        mods.isNotEmpty() || skipped.isNotEmpty() || optional.isNotEmpty() ||
+            blocking.isNotEmpty() || embedded.isNotEmpty() || warnings.isNotEmpty()
 }
 
 /** 一个根：用户点的那个模组，版本已经挑好了。 */
@@ -292,7 +341,76 @@ object ModDependencyResolver {
             source = source,
             onStep = onStep,
         )
-        return DependencyPlan(mods = plan, skipped = skipped, warnings = warnings, optional = optional)
+        val blocking = resolveBlocking(
+            mods = plan,
+            installedProjectIds = installedProjectIds,
+            source = source,
+            onStep = onStep,
+        )
+        val embedded = resolveEmbedded(
+            mods = plan,
+            installedProjectIds = installedProjectIds,
+            source = source,
+            onStep = onStep,
+        )
+        return DependencyPlan(
+            mods = plan,
+            skipped = skipped,
+            warnings = warnings,
+            optional = optional,
+            blocking = blocking,
+            embedded = embedded,
+        )
+    }
+
+    /**
+     * 把「作者声明不能共存」的 project_id 收集成提示项。
+     *
+     * 与可选依赖的三点不同：不为它挑文件（**不能**装）、不查它的版本（只查名字），
+     * 也绝不因为它而放弃展开 —— 声明来自计划里每个模组，顺便查一次名字就够了。
+     *
+     * 查名字失败只让标题退回 project_id：这条提示的价值在于「有这么一对会打架」，
+     * 名字好不好看是次要的。
+     */
+    private suspend fun resolveBlocking(
+        mods: List<PlannedMod>,
+        installedProjectIds: Set<String>,
+        source: ModDependencySource,
+        onStep: (String) -> Unit,
+    ): List<BlockingDependency> {
+        val declaredBy = LinkedHashMap<String, MutableList<String>>()
+        for (mod in mods) {
+            for (otherId in mod.file.incompatibleDependencies) {
+                val id = otherId.trim()
+                // 自己声明和自己不兼容是作者填错了，不该占用户的眼球
+                if (id.isBlank() || id == mod.projectId) continue
+                val names = declaredBy.getOrPut(id) { mutableListOf() }
+                if (mod.title.isNotBlank() && mod.title !in names) names += mod.title
+            }
+        }
+        if (declaredBy.isEmpty()) return emptyList()
+        val ids = declaredBy.keys.toList()
+        onStep("核对 " + ids.size + " 个不兼容声明")
+        val projects = runCatching { source.projects(ids) }.getOrNull().orEmpty()
+        val plannedIds = mods.mapNotNull { it.projectId.takeIf { id -> id.isNotBlank() } }.toSet()
+        val result = ids.map { id ->
+            val project = projects[id]
+            BlockingDependency(
+                projectId = id,
+                title = project?.title?.takeIf { it.isNotBlank() }
+                    ?: project?.slug?.takeIf { it.isNotBlank() }
+                    ?: id,
+                declaredBy = declaredBy.getValue(id).toList(),
+                present = id in installedProjectIds,
+                planned = id in plannedIds,
+            )
+        }
+        // 已经装着的排最前（真要出事），其次是这次也会装的，其余按名字排
+        return result.sortedWith(
+            compareByDescending<BlockingDependency> { it.present }
+                .thenByDescending { it.planned }
+                .thenBy { it.title.lowercase() },
+        )
     }
 
     /**
@@ -315,6 +433,91 @@ object ModDependencyResolver {
         source = source,
         onStep = onStep,
     )
+
+    /**
+     * 只看一个模组自己的依赖声明，不往下展开。
+     *
+     * 「这个模组没有必需前置」那条路用它：装了 Sodium 这种自给自足的模组时，用户仍然该看到
+     * 作者标的三件套 —— 建议一起装的、打包在 jar 里的、以及「别和那个一起用」。
+     * 以前这条路过早 return，四类里只剩「没有前置」一句话。
+     *
+     * 返回的计划里 [DependencyPlan.mods] 恒为空：没有要装的东西，只有提示。
+     */
+    /**
+     * 从一个「用户已经装好的模组」出发，把四类依赖一次查齐。
+     *
+     * 为什么要这一个入口：桌面和安卓都要在装完之后摆同一张卡片，两边各自拼一遍
+     * 「有必需前置就走 solve、没有就走 inspectRoot」的话，迟早有一边忘了补 requiredBy
+     * 或者漏掉某一类。规则放在核心层，端上只负责画。
+     *
+     * 四类全空是最常见的情况（Sodium 这类自给自足的模组），直接返回空计划，不跑网络。
+     */
+    suspend fun planFor(
+        root: ModVersionFile,
+        title: String,
+        source: ModDependencySource,
+        installedProjectIds: Set<String>,
+        onStep: (String) -> Unit = {},
+    ): DependencyPlan {
+        val nothingToSay = root.requiredDependencies.isEmpty() &&
+            root.optionalDependencies.isEmpty() &&
+            root.incompatibleDependencies.isEmpty() &&
+            root.embeddedDependencies.isEmpty()
+        if (nothingToSay) return DependencyPlan(mods = emptyList())
+
+        if (root.requiredDependencies.isEmpty()) {
+            // 没有必需前置：只剩可选 / 不兼容 / 已内置三类提示，「一次装齐」不会出现
+            return inspectRoot(root, title, source, installedProjectIds, onStep)
+        }
+        val (roots, skippedRoots) = rootsOf(root.requiredDependencies, source, onStep)
+        val solved = solve(roots, installedProjectIds, source, onStep)
+        // rootsOf 只拿得到一串 project_id，不知道是哪个模组报出来的，这里补上名字，
+        // 卡片上才不会只显示一串包名
+        return solved.copy(
+            mods = solved.mods.map { mod ->
+                if (mod.depth == 0) mod.copy(requiredBy = listOf(title)) else mod
+            },
+            skipped = skippedRoots.map {
+                if (it.requiredBy.isBlank()) it.copy(requiredBy = title) else it
+            } + solved.skipped,
+            optional = solved.optional.map {
+                if (it.suggestedBy.isBlank()) it.copy(suggestedBy = title) else it
+            },
+            blocking = solved.blocking.map {
+                if (it.declaredBy.isEmpty()) it.copy(declaredBy = listOf(title)) else it
+            },
+            embedded = solved.embedded.map {
+                if (it.bundledBy.isEmpty()) it.copy(bundledBy = listOf(title)) else it
+            },
+        )
+    }
+
+    suspend fun inspectRoot(
+        root: ModVersionFile,
+        title: String,
+        source: ModDependencySource,
+        installedProjectIds: Set<String> = emptySet(),
+        onStep: (String) -> Unit = {},
+    ): DependencyPlan {
+        val rootMod = PlannedMod(
+            projectId = "",
+            slug = root.projectSlug,
+            title = title,
+            file = root,
+            depth = 0,
+        )
+        return DependencyPlan(
+            mods = emptyList(),
+            optional = suggestOptional(
+                rootTitle = title,
+                projectIds = root.optionalDependencies,
+                source = source,
+                installedProjectIds = installedProjectIds,
+            ) { onStep(it) },
+            blocking = resolveBlocking(listOf(rootMod), installedProjectIds, source, onStep),
+            embedded = resolveEmbedded(listOf(rootMod), installedProjectIds, source, onStep),
+        )
+    }
 
     /**
      * 把可选依赖换成「挑好文件的提示项」。
@@ -364,6 +567,57 @@ object ModDependencyResolver {
             )
         }
         return result
+    }
+
+    /**
+     * 收集「已经跟着模组一起来的库」。
+     *
+     * 只提示、不装、也不算缺。两种情形的说法不同：计划里没它 —— 告诉用户「不用另装」；
+     * 实例里已经单独装了一份 —— 提醒「包里也有，可能重复」。后者才是真问题，
+     * 所以排在前面。
+     *
+     * 已经在必需树里排上的不再列：那种情况用户已经要装它了，再写一句「它已经内置」
+     * 只会让人以为冲突。
+     */
+    private suspend fun resolveEmbedded(
+        mods: List<PlannedMod>,
+        installedProjectIds: Set<String>,
+        source: ModDependencySource,
+        onStep: (String) -> Unit,
+    ): List<EmbeddedDependency> {
+        val plannedIds = mods.mapNotNull { it.projectId.takeIf { id -> id.isNotBlank() } }.toSet()
+        val plannedSlugs = mods.map { it.slug.lowercase() }.toSet()
+        val bundledBy = LinkedHashMap<String, MutableList<String>>()
+        for (mod in mods) {
+            for (otherId in mod.file.embeddedDependencies) {
+                val id = otherId.trim()
+                if (id.isBlank() || id == mod.projectId) continue
+                if (id in plannedIds) continue
+                val names = bundledBy.getOrPut(id) { mutableListOf() }
+                if (mod.title.isNotBlank() && mod.title !in names) names += mod.title
+            }
+        }
+        if (bundledBy.isEmpty()) return emptyList()
+        val ids = bundledBy.keys.toList()
+        onStep("核对 " + ids.size + " 个内置依赖")
+        val projects = runCatching { source.projects(ids) }.getOrNull().orEmpty()
+        val result = ids.mapNotNull { id ->
+            val project = projects[id]
+            val slug = project?.slug?.takeIf { it.isNotBlank() }.orEmpty()
+            if (slug.isNotBlank() && slug.lowercase() in plannedSlugs) return@mapNotNull null
+            EmbeddedDependency(
+                projectId = id,
+                title = project?.title?.takeIf { it.isNotBlank() }
+                    ?: slug.takeIf { it.isNotBlank() }
+                    ?: id,
+                bundledBy = bundledBy.getValue(id).toList(),
+                present = id in installedProjectIds,
+            )
+        }
+        return result.sortedWith(
+            compareByDescending<EmbeddedDependency> { it.present }
+                .thenBy { it.title.lowercase() },
+        )
     }
 
     private data class Request(val projectId: String, val requiredBy: String, val depth: Int)

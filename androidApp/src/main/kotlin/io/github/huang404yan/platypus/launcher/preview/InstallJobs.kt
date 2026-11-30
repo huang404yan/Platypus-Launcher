@@ -8,7 +8,11 @@ import io.github.huang404yan.platypus.core.engine.install.ServerInstallProgress
 import io.github.huang404yan.platypus.core.engine.install.ServerInstaller
 import io.github.huang404yan.platypus.core.engine.install.ServerLoader
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.mods.DependencyPlan
+import io.github.huang404yan.platypus.core.engine.mods.ModDependencyResolver
 import io.github.huang404yan.platypus.core.engine.mods.ModInstallFlow
+import io.github.huang404yan.platypus.core.engine.mods.ModScanner
+import io.github.huang404yan.platypus.core.engine.mods.ModrinthDependencySource
 import io.github.huang404yan.platypus.core.engine.packs.PackInstallProgress
 import io.github.huang404yan.platypus.core.engine.packs.PackInstaller
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
@@ -37,6 +41,13 @@ internal data class ModInstallState(
     val message: String = "",
     val failed: Boolean = false,
     val doneAt: Long = 0L,
+    /**
+     * 装完之后查出来的依赖提示（必需 / 可选 / 冲突 / 已内置四类）。
+     *
+     * 放在这里而不是让页面自己去查：装完那一刻页面可能已经被销毁了，回来再查一次等于重复跑
+     * 三次网络。没有值得说的事就是 null，页面据此决定画不画卡片。
+     */
+    val deps: DependencyPlan? = null,
 ) {
     val busy: Boolean get() = busySlug.isNotBlank()
 }
@@ -93,10 +104,37 @@ internal object ModInstallRunner {
                 }
                 val outcome = done.value
                 val bytes = outcome.installed?.bytes ?: 0L
-                val extra = if (outcome.requiredDependencies.isEmpty()) {
-                    "。"
-                } else {
-                    "。还差 " + outcome.requiredDependencies.size + " 个前置模组，需要自己再装。"
+                // 装完顺手把四类依赖查齐：装之前不知道用户会装哪个版本，装完才有这份文件，
+                // 而这张表就挂在 outcome.chosen 上。查不到不算安装失败，只是没提示。
+                val deps = withContext(Dispatchers.IO) {
+                    runCatching {
+                        ModDependencyResolver.planFor(
+                            root = outcome.chosen,
+                            title = title,
+                            source = ModrinthDependencySource(gameVersion.trim().ifBlank { null }, loader),
+                            installedProjectIds = ModDependencyResolver.installedProjectIds(
+                                ModScanner.modsDir(instanceDir.toFsPath()),
+                            ),
+                        )
+                    }.getOrNull()?.takeIf { it.worthShowing }
+                }
+                // 提示里只挑最该说的一句：前置最多（要用户动手），其次冲突（会直接崩），
+                // 再往下才是可选与已内置 —— 它们在卡片里，不占这次的通知
+                val extra = when {
+                    deps == null -> if (outcome.requiredDependencies.isEmpty()) {
+                        "。"
+                    } else {
+                        "。还差 " + outcome.requiredDependencies.size + " 个前置模组，需要自己再装。"
+                    }
+                    deps.mods.isNotEmpty() ->
+                        "。还差 " + deps.mods.count { it.depth > 0 } + " 个前置，点下面的卡片一次装齐。"
+                    deps.blocking.isNotEmpty() ->
+                        "。作者还标了 " + deps.blocking.size + " 个不能一起用的，已列在下面的卡片里。"
+                    deps.optional.isNotEmpty() ->
+                        "。作者另外标了 " + deps.optional.size + " 个建议一起装的，已列在下面的卡片里。"
+                    deps.embedded.isNotEmpty() ->
+                        "。它自带 " + deps.embedded.size + " 个依赖，不用再装。"
+                    else -> "。"
                 }
                 // 切到别的页去了的人不会回来看这条 message，所以再浮一张卡。
                 // 点卡去「下载 → 模组」，正好是他刚才点安装的那一栏。
@@ -113,6 +151,7 @@ internal object ModInstallRunner {
                             outcome.chosen.versionNumber + "（" + fmtBytes(bytes) + "）" + extra,
                         failed = false,
                         doneAt = System.currentTimeMillis(),
+                        deps = deps,
                     )
                 }
             } catch (e: CancellationException) {
@@ -141,6 +180,87 @@ internal object ModInstallRunner {
         }
     }
 
+    /**
+     * 把已经查好的依赖树一次装齐。
+     *
+     * 和 [start] 共用同一个 busy 位：两条路都在往 mods/ 写盘，允许并行只会互相覆盖。
+     * 单个失败不中断整棵树 —— 一个前置的版本被作者撤了，不该让其余九个白装。
+     */
+    fun startDeps(instanceDir: File, instanceName: String, plan: DependencyPlan) {
+        if (_state.value.busy) return
+        if (plan.mods.isEmpty()) return
+        _state.value = _state.value.copy(busySlug = "deps", title = "前置")
+        job = AndroidTasks.launch {
+            try {
+                val outcome = withContext(Dispatchers.IO) {
+                    ModDependencyResolver.install(
+                        gameDir = instanceDir.toFsPath(),
+                        plan = plan,
+                        onStep = { step -> _state.update { it.copy(message = step) } },
+                        onProgress = { p: ModInstallProgress -> _state.update { it.copy(progress = p) } },
+                    )
+                }
+                val done = outcome.installed
+                val failed = outcome.failed
+                val text = buildString {
+                    if (done.isNotEmpty()) {
+                        append("装了 ").append(done.size).append(" 个：")
+                            .append(done.joinToString("、") { it.title }).append("。")
+                    }
+                    if (failed.isNotEmpty()) {
+                        if (isNotEmpty()) append(" ")
+                        append("还有 ").append(failed.size).append(" 个没装上：")
+                        append(failed.joinToString("；") { it.mod.title + "（" + it.reason + "）" })
+                    }
+                    if (failed.isEmpty()) append("前置都装齐了。")
+                }
+                Notices.push(
+                    title = if (failed.isEmpty()) "前置装齐了" else "前置没装全",
+                    body = text,
+                    goto = "DOWNLOAD|mods",
+                )
+                _state.update {
+                    it.copy(
+                        busySlug = "",
+                        progress = null,
+                        message = "已装进 " + instanceName + " 的 mods/：" + text,
+                        failed = failed.isNotEmpty(),
+                        doneAt = System.currentTimeMillis(),
+                        // 装完的那批不再需要提示；有失败的把它们留在卡片里，用户能再点一次
+                        deps = if (failed.isEmpty()) null else plan.copy(
+                            mods = failed.map { it.mod },
+                            skipped = emptyList(),
+                            optional = emptyList(),
+                            blocking = emptyList(),
+                            embedded = emptyList(),
+                        ),
+                    )
+                }
+            } catch (e: CancellationException) {
+                _state.update {
+                    it.copy(
+                        busySlug = "",
+                        progress = null,
+                        message = "已取消装前置。已经下完的文件留在盘上，再点一次会跳过校验通过的部分。",
+                        failed = false,
+                        doneAt = System.currentTimeMillis(),
+                    )
+                }
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        busySlug = "",
+                        progress = null,
+                        message = "装前置失败：" + (e.message ?: e.toString()),
+                        failed = true,
+                        doneAt = System.currentTimeMillis(),
+                    )
+                }
+            }
+        }
+    }
+
     fun cancel() {
         if (!_state.value.busy) return
         job?.cancel()
@@ -151,6 +271,11 @@ internal object ModInstallRunner {
     fun hint(text: String) {
         if (_state.value.busy) return
         _state.value = _state.value.copy(message = text, failed = true)
+    }
+
+    /** 用户把卡片关掉：只清提示，不动正在跑的任务。 */
+    fun dismissDeps() {
+        _state.value = _state.value.copy(deps = null)
     }
 }
 

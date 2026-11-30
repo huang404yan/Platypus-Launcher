@@ -59,6 +59,13 @@ data class ModVersionFile(
      * 它只用于在依赖树卡片里单独写一句「作者建议一起装 X」。
      */
     val optionalDependencies: List<String> = emptyList(),
+    /**
+     * 作者标成「内置」的 project_id —— 这个模组的 jar 里已经打包了那些库。
+     *
+     * 以前这一类被直接丢掉，后果是用户看到某个库「缺了」就手动补装一份，结果两份同名的
+     * 类在 classpath 上打架。第四类有了位置，卡片才能写清「这些不用另装」。
+     */
+    val embeddedDependencies: List<String> = emptyList(),
 )
 
 /**

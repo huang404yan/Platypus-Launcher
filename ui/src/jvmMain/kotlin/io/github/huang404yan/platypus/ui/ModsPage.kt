@@ -34,6 +34,7 @@ import io.github.huang404yan.platypus.core.contract.GameDir
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
 import io.github.huang404yan.platypus.core.contract.mod.ModQuery
+import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
@@ -257,54 +258,27 @@ fun ModsPage(
      */
     suspend fun solveDependencies(
         rootTitle: String,
-        missing: List<String>,
+        root: ModVersionFile,
         instanceDir: FsPath,
         kind: LoaderKind,
-        suggestedOptional: List<String> = emptyList(),
     ) {
-        if (missing.isEmpty() && suggestedOptional.isEmpty()) return
         depStep = "查前置…"
         try {
             val plan = withContext(Dispatchers.IO) {
                 val source = ModrinthDependencySource(gameVersion.trim().ifBlank { null }, kind)
-                val modsDir = ModScanner.modsDir(instanceDir)
-                if (missing.isEmpty()) {
-                    // 没有必需前置，只有作者标的可选依赖：以前这里直接 return，结果是
-                    // 「装完 Sodium 这种没前置的模组，可选提示全丢了」。可选依赖不进安装计划，
-                    // 所以这张卡只有「先不管」是可点的。
-                    DependencyPlan(
-                        mods = emptyList(),
-                        optional = ModDependencyResolver.suggestOptional(
-                            rootTitle = rootTitle,
-                            projectIds = suggestedOptional,
-                            source = source,
-                            installedProjectIds = ModDependencyResolver.installedProjectIds(modsDir),
-                        ) { depStep = it },
-                    )
-                } else {
-                    val (roots, skippedRoots) = ModDependencyResolver.rootsOf(missing, source) { depStep = it }
-                    // 已经装过的（含刚装进去的那个根）不再下一遍：mods/ 里躺两份同名库，
-                    // Forge 会直接起不来
-                    val installedIds = ModDependencyResolver.installedProjectIds(modsDir)
-                    val solved = ModDependencyResolver.solve(roots, installedIds, source) { depStep = it }
-                    // 根这一层自己带着「谁缺它」的信息：rootsOf 只拿得到一串 project_id，
-                    // 不知道是哪个模组报出来的，这里补上，卡片上才不会只显示一串包名。
-                    solved.copy(
-                        mods = solved.mods.map { mod ->
-                            if (mod.depth == 0) mod.copy(requiredBy = listOf(rootTitle)) else mod
-                        },
-                        skipped = skippedRoots.map {
-                            if (it.requiredBy.isBlank()) it.copy(requiredBy = rootTitle) else it
-                        } + solved.skipped,
-                        // 可选依赖同理：根自己声明的可选依赖，rootsOf 这一层还不知道是谁提的
-                        optional = solved.optional.map {
-                            if (it.suggestedBy.isBlank()) it.copy(suggestedBy = rootTitle) else it
-                        },
-                    )
-                }
+                // 已经装过的（含刚装进去的那个根）不再下一遍：mods/ 里躺两份同名库，
+                // Forge 会直接起不来
+                val installedIds = ModDependencyResolver.installedProjectIds(ModScanner.modsDir(instanceDir))
+                // 走哪条路、四类怎么归堆都由核心层决定，这里只画
+                ModDependencyResolver.planFor(
+                    root = root,
+                    title = rootTitle,
+                    source = source,
+                    installedProjectIds = installedIds,
+                ) { depStep = it }
             }
-            // 一样都没查出来（既没有要装的前置，也没有可选的）就别弹一张空卡片占位置
-            depPlan = plan.takeIf { it.mods.isNotEmpty() || it.skipped.isNotEmpty() || it.optional.isNotEmpty() }
+            // 一样都没查出来就别弹一张空卡片占位置
+            depPlan = plan.takeIf { it.worthShowing }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -355,16 +329,21 @@ fun ModsPage(
                             outcome.optionalDependencies.isNotEmpty() ->
                                 "。它自己就能跑，作者另外标了 " + outcome.optionalDependencies.size +
                                     " 个建议一起装的，已列在下面的卡片里。"
+                            outcome.chosen.incompatibleDependencies.isNotEmpty() ->
+                                "。作者标了它跟 " + outcome.chosen.incompatibleDependencies.size +
+                                    " 个模组不能一起用，已列在下面的卡片里。"
+                            outcome.chosen.embeddedDependencies.isNotEmpty() ->
+                                "。它自带 " + outcome.chosen.embeddedDependencies.size +
+                                    " 个依赖，不用再装，已列在下面的卡片里。"
                             else -> "。"
                         }
                     // 把整棵前置依赖树展开，卡片就摆在这个页面，用户当场就能装齐。
                     // 只展开直接前置是不够的：前置自己还可能有前置，漏一层进游戏照样崩。
                     solveDependencies(
                         rootTitle = project.title,
-                        missing = outcome.requiredDependencies,
+                        root = outcome.chosen,
                         instanceDir = instanceDir,
                         kind = kind,
-                        suggestedOptional = outcome.optionalDependencies,
                     )
                 }
             }
@@ -874,6 +853,47 @@ private fun DependencyPlanCard(
                     )
                 }
             }
+            // 不兼容与已内置这两类以前根本没显示：用户装完看到「把它自己就能跑」就走了，
+            // 进游戏才发现跟另一个模组一起用会崩，或者自己手动补装的那份库跟 jar 里那份打架。
+            if (plan.blocking.isNotEmpty()) {
+                Text(
+                    "冲突 · " + plan.blocking.size + " 个不能一起用：",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                plan.blocking.forEach { dep ->
+                    val why = when {
+                        dep.present -> "已经装着，两个得卸掉一个"
+                        dep.planned -> "这次也会一起装，作者说别这么配"
+                        else -> "作者说别一起用"
+                    }
+                    val owner = if (dep.declaredBy.isNotEmpty()) "（" + dep.declaredBy.joinToString("、") + " 声明）" else ""
+                    Text(
+                        "· " + dep.title + " —— " + why + owner,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            if (plan.embedded.isNotEmpty()) {
+                Text(
+                    "已内置 · " + plan.embedded.size + " 个不用另装：",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                plan.embedded.forEach { dep ->
+                    // 拼接里凡是接 if 表达式都加括号：Kotlin 的 + 与 if 一起写时
+                    // "a" + if (c) "x" else "y" + "z" 会被解析成 "a" + if (c) "x" else ("y" + "z")
+                    val duplicate = if (dep.present) "，但 mods/ 里还单独躺了一份，两份同名的库会打架" else ""
+                    val owner = if (dep.bundledBy.isNotEmpty()) "（" + dep.bundledBy.joinToString("、") + " 自带）" else ""
+                    Text(
+                        "· " + dep.title + " —— 已经在 jar 里了" + duplicate + owner,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (dep.present) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (plan.skipped.isNotEmpty()) {
                 Text(
                     "跳过 " + plan.skipped.size + " 个：",
@@ -893,7 +913,8 @@ private fun DependencyPlanCard(
                 Text("· " + warning, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
             Text(
-                "不带前置启动会崩，或者进游戏后功能是空的；标了可选的不装不影响启动。",
+                "不带前置启动会崩，或者进游戏后功能是空的；标了可选的不装不影响启动；" +
+                    "「已内置」的那几个是打包在别人 jar 里的，再单独装一份就重复了。",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
