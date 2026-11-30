@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.launcher.preview
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +45,8 @@ import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
+import io.github.huang404yan.platypus.core.engine.mods.LocalInstaller
+import io.github.huang404yan.platypus.core.engine.mods.LocalKind
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.packs.PackEntry
@@ -101,6 +106,15 @@ internal fun PacksPage() {
     var searched by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
+
+    /**
+     * 本地文件复制进度。
+     *
+     * 和上面那个 installState 分开：那条路是联网装，下载器会报字节数；这条路只是把用户挑中的
+     * 那个 zip 从 cache 复制进实例目录，没有可报的进度，只有「正在复制哪个文件」。
+     */
+    var localBusy by remember { mutableStateOf(false) }
+    var localCopying by remember { mutableStateOf("") }
 
     // 安装跑在进程级的 PackInstallRunner 里：切页、切光影/资源包都不会打断。
     val installState = PackInstallRunner.state.collectAsState().value
@@ -254,6 +268,69 @@ internal fun PacksPage() {
             gameVersion = gameVersion.trim().ifBlank { null },
             kind = kind,
         )
+    }
+
+    /**
+     * 把用户自己下载好的 zip 收进选中实例。
+     *
+     * 与 [install] 的差别只有文件从哪来：那个从 Modrinth 下，这个从手机的存储里挑。
+     * 落到同一个目录、同一套重名规则，所以复用 core 的 [LocalInstaller] 而不是重写一遍。
+     *
+     * 类型固定按当前页的 [kind]，不按文件名猜 —— 用户在光影页点「从本地文件安装」，
+     * 拿一个其实是资源包的 zip 进来，也该放进 shaderpacks/；按内容判成资源包等于偷偷改了他的意思。
+     *
+     * 拿到的 content:// URI 没有可用路径，先复制到 cache 再交给 core（原因见 [UriFiles]）。
+     */
+    suspend fun installLocal(uri: android.net.Uri, dir: FsPath, targetKind: PackKind) {
+        val picked = UriFiles.displayNameOf(context, uri)
+        opNotice = ""
+        opError = ""
+        localBusy = true
+        try {
+            val (temp, copyError) = withContext(Dispatchers.IO) { UriFiles.copyToCache(context, uri, "pack-import") }
+            if (temp == null) {
+                opError = "选不了 " + picked + "：" + copyError
+                return
+            }
+            localCopying = picked
+            try {
+                val localKind = when (targetKind) {
+                    PackKind.SHADER -> LocalKind.SHADER
+                    PackKind.RESOURCE_PACK -> LocalKind.RESOURCE_PACK
+                    PackKind.DATAPACK -> LocalKind.DATAPACK
+                }
+                when (val done = withContext(Dispatchers.IO) {
+                    LocalInstaller.install(dir, listOf(temp.toFsPath()), kind = localKind)
+                }) {
+                    is Outcome.Ok -> {
+                        val report = done.value
+                        if (report.rejected.isEmpty()) opNotice = report.summary() else opError = report.summary()
+                        rescanPacks()
+                    }
+                    is Outcome.Failed -> opError = "装 " + picked + " 失败：" + done.reason.message
+                    Outcome.Cancelled -> opError = "已取消。"
+                }
+            } finally {
+                withContext(Dispatchers.IO) { UriFiles.drop(temp) }
+            }
+        } finally {
+            localBusy = false
+            localCopying = ""
+        }
+    }
+
+    // 选文件那个回调是 remember 的，捕获的是首次组合的变量值，得用最新的这份。
+    val latestInstanceDir by rememberUpdatedState(currentInstanceDir())
+    val latestKind by rememberUpdatedState(kind)
+    val pickLocalPack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val dir = latestInstanceDir
+        val targetKind = latestKind
+        if (dir == null) {
+            opError = "先选一个实例：包要放进这个实例自己的 " + targetKind.dirName + "/。"
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch { installLocal(uri, dir, targetKind) }
     }
 
     /** 首屏扫完了没有。用来区分「首屏」和「切包的类别」两种重扫。 */
@@ -501,6 +578,11 @@ internal fun PacksPage() {
                     enabled = !scanning,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 ) { Text("重新扫描", style = MaterialTheme.typography.labelSmall) }
+                OutlinedButton(
+                    onClick = { pickLocalPack.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                    enabled = !localBusy && currentInstanceDir() != null,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                ) { Text("本地安装", style = MaterialTheme.typography.labelSmall) }
             }
         }
         snapshot?.let {
@@ -513,6 +595,15 @@ internal fun PacksPage() {
             }
         }
 
+        if (localBusy) {
+            item {
+                Text(
+                    if (localCopying.isBlank()) "正在复制…" else "正在复制 " + localCopying,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (opError.isNotBlank()) {
             item { Text(opError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }

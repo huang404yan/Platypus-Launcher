@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.launcher.preview
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +53,8 @@ import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.engine.mods.InstanceMods
 import io.github.huang404yan.platypus.core.engine.mods.InstanceModsSnapshot
+import io.github.huang404yan.platypus.core.engine.mods.LocalInstaller
+import io.github.huang404yan.platypus.core.engine.mods.LocalKind
 import io.github.huang404yan.platypus.core.engine.mods.ModConflict
 import io.github.huang404yan.platypus.core.engine.mods.ModConflictChecker
 import io.github.huang404yan.platypus.core.engine.mods.ModConflictReport
@@ -129,6 +134,15 @@ internal fun ModsPage() {
     var opNotice by remember { mutableStateOf("") }
 
     /**
+     * 本地文件复制进度。
+     *
+     * 和上面那个 installState 分开：那条路是联网装，下载器会报字节数；这条路只是把用户挑中的
+     * 那个 jar 从 cache 复制进实例目录，没有可报的进度，只有「正在复制哪个文件」。
+     */
+    var localBusy by remember { mutableStateOf(false) }
+    var localCopying by remember { mutableStateOf("") }
+
+    /**
      * 加载器跟着实例走：换了实例就把选择对齐到那个实例的加载器。
      *
      * 记 [loaderInstanceKey] 而不是每次 rescan 都覆盖，是因为用户手动轮换过加载器时，
@@ -197,6 +211,70 @@ internal fun ModsPage() {
     suspend fun rescan() {
         rescanInstances()
         rescanMods()
+    }
+
+    /**
+     * 把用户自己下载好的 jar 收进选中实例的 mods/。
+     *
+     * 与 [install] 的差别只有文件从哪来：那个从 Modrinth 下，这个从手机的存储里挑。
+     * 落到同一个目录、同一套重名规则，所以复用 core 的 [LocalInstaller] 而不是重写一遍。
+     *
+     * 装完不查依赖也查不出 —— 本地 jar 里没有 Modrinth 的 project_id，无从知道前置是谁。
+     * 所以这条路的提示不说「依赖已装好」，只提示去冲突检测里看缺什么。
+     *
+     * 拿到的 content:// URI 没有可用路径，先复制到 cache 再交给 core（原因见 [UriFiles]）。
+     */
+    suspend fun installLocal(uri: android.net.Uri, target: Instance) {
+        val picked = UriFiles.displayNameOf(context, uri)
+        notice = ""
+        opError = ""
+        opNotice = ""
+        localBusy = true
+        try {
+            val (temp, copyError) = withContext(Dispatchers.IO) {
+                UriFiles.copyToCache(context, uri, "mod-import")
+            }
+            if (temp == null) {
+                opError = "选不了 " + picked + "：" + copyError
+                return
+            }
+            localCopying = picked
+            try {
+                val dir = InstanceLayouts.of(target).gameDir
+                when (val done = withContext(Dispatchers.IO) {
+                    LocalInstaller.install(dir, listOf(temp.toFsPath()), kind = LocalKind.MOD)
+                }) {
+                    is Outcome.Ok -> {
+                        val report = done.value
+                        if (report.rejected.isEmpty()) {
+                            opNotice = report.summary() + "它要是有前置，点上面的「检查冲突」看缺什么。"
+                        } else {
+                            opError = report.summary()
+                        }
+                        rescanMods()
+                    }
+                    is Outcome.Failed -> opError = "装 " + picked + " 失败：" + done.reason.message
+                    Outcome.Cancelled -> opError = "已取消。"
+                }
+            } finally {
+                withContext(Dispatchers.IO) { UriFiles.drop(temp) }
+            }
+        } finally {
+            localBusy = false
+            localCopying = ""
+        }
+    }
+
+    // 选文件那个回调是 remember 的，捕获的是首次组合的变量值，得用最新的这份。
+    val latestTarget by rememberUpdatedState(current)
+    val pickLocalMod = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val target = latestTarget
+        if (target == null) {
+            notice = "先选一个实例：模组只能装进某个实例自己的 mods/。"
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch { installLocal(uri, target) }
     }
 
     suspend fun adoptLegacy() {
@@ -504,6 +582,17 @@ internal fun ModsPage() {
                     },
                     enabled = !scanning && root.isNotBlank(),
                 ) { Text(if (scanning) "扫描中…" else "刷新") }
+                OutlinedButton(
+                    onClick = { pickLocalMod.launch(arrayOf("application/java-archive", "application/octet-stream", "*/*")) },
+                    enabled = !localBusy && current != null,
+                ) { Text(if (localBusy) "复制中…" else "本地安装") }
+            }
+            if (localBusy) {
+                Text(
+                    if (localCopying.isBlank()) "正在复制…" else "正在复制 " + localCopying,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 

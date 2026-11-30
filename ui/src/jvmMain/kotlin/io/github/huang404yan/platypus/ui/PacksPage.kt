@@ -40,6 +40,8 @@ import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
+import io.github.huang404yan.platypus.core.engine.mods.LocalInstaller
+import io.github.huang404yan.platypus.core.engine.mods.LocalKind
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
 import io.github.huang404yan.platypus.core.engine.packs.PackFileOps
 import io.github.huang404yan.platypus.core.engine.packs.PackInstallProgress
@@ -110,6 +112,15 @@ fun PacksPage(
     var installingSlug by remember { mutableStateOf("") }
     var progress by remember { mutableStateOf<PackInstallProgress?>(null) }
     var notice by remember { mutableStateOf("") }
+
+    /**
+     * 正在把本地文件复制进实例。
+     *
+     * 与联网安装的 [progress] 分开：那条路有下载器报字节数，这条路是 LocalFiles.copy 一整块，
+     * 只有「正在复制哪个文件」一句话可说。分开还避免两条路互相把对方的进度清掉。
+     */
+    var localBusy by remember { mutableStateOf(false) }
+    var localCopying by remember { mutableStateOf("") }
 
     /** 扫游戏目录里的实例清单，尽量保住当前选择。 */
     suspend fun rescanInstances(): List<Instance> {
@@ -259,6 +270,52 @@ fun PacksPage(
         }
     }
 
+    /** 这个页面收进来的本地文件，属于哪一类包（与当前页的 [kind] 是同一件事，转换只为复用 core）。 */
+    val localKind = when (kind) {
+        PackKind.SHADER -> LocalKind.SHADER
+        PackKind.RESOURCE_PACK -> LocalKind.RESOURCE_PACK
+        PackKind.DATAPACK -> LocalKind.DATAPACK
+    }
+
+    /**
+     * 把用户自己下载好的 .zip 收进选中实例。
+     *
+     * 与「搜着装」走的是同一个目录、同一套停用命名，只是文件来源不同 —— 所以直接复用
+     * core 的 [LocalInstaller]，不在这里另写一遍复制与重名判断。
+     *
+     * 分类固定按当前页的 [localKind]，不按包内容猜：用户点的是「光影」页的按钮，
+     * 这时候再按内容把它判成资源包，等于偷偷改掉他刚选的意思。判不出类别只影响拖拽
+     * （那条路没有「当前是哪一页」可依，见 [LocalInstaller.kindOf]）。
+     */
+    suspend fun installLocal(path: FsPath) {
+        val dir = currentInstanceDir()
+        if (dir == null) {
+            opError = "先选一个实例：包要放进这个实例自己的 " + kind.dirName + "/。"
+            return
+        }
+        opNotice = ""
+        opError = ""
+        localBusy = true
+        try {
+            // 复制几十上百 MB 时界面得有个回话：这里只报「正在复制哪个文件」，
+            // 不装进度条 —— LocalFiles.copy 是一整块，中间拿不到已复制字节数。
+            localCopying = path.name
+            when (val done = LocalInstaller.install(dir, listOf(path), kind = localKind)) {
+                is Outcome.Ok -> {
+                    val report = done.value
+                    val text = report.summary()
+                    if (report.rejected.isEmpty()) opNotice = text else opError = text
+                    rescanPacks()
+                }
+                is Outcome.Failed -> opError = done.reason.message
+                Outcome.Cancelled -> opNotice = "已取消。"
+            }
+        } finally {
+            localBusy = false
+            localCopying = ""
+        }
+    }
+
     /** 首次组合走完没有。用来区分「首屏」和「切二级页」两种重扫。 */
     var booted by remember { mutableStateOf(false) }
 
@@ -337,7 +394,25 @@ fun PacksPage(
                         }
                 },
             ) { Text("选择…") }
+            OutlinedButton(
+                onClick = {
+                    val picked = pickOpenFile(
+                        pickers = backend?.filePickers,
+                        title = "选一个" + kind.label,
+                        extensions = listOf("zip"),
+                    ) { opError = it }
+                    if (picked != null) scope.launch { installLocal(picked) }
+                },
+                enabled = !scanning && !localBusy && currentInstanceDir() != null,
+            ) { Text("从本地文件安装…") }
             // 重扫按钮在左栏「下载 / 光影包」或「资源包」那一项上（↻）；这里不再放第二个入口。
+            if (localBusy) {
+                Text(
+                    if (localCopying.isBlank()) "正在复制…" else "正在复制 " + localCopying,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (scanning) {
                 Text(
                     "扫描中…",

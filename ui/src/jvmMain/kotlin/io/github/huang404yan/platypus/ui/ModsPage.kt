@@ -43,6 +43,8 @@ import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.engine.mods.DependencyInstallOutcome
 import io.github.huang404yan.platypus.core.engine.mods.DependencyPlan
+import io.github.huang404yan.platypus.core.engine.mods.LocalInstaller
+import io.github.huang404yan.platypus.core.engine.mods.LocalKind
 import io.github.huang404yan.platypus.core.engine.mods.ModDependencyResolver
 import io.github.huang404yan.platypus.core.engine.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
@@ -50,6 +52,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModScanner
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthDependencySource
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthSource
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.search.SearchTerm
 import kotlinx.coroutines.CancellationException
@@ -130,6 +133,15 @@ fun ModsPage(
     /** 求解依赖树的过程中正在做什么（查询 N 个、解析 M 个），空串表示没在忙。 */
     var depStep by remember { mutableStateOf("") }
     var depsInstalling by remember { mutableStateOf(false) }
+
+    /**
+     * 正在把本地 .jar 复制进实例。
+     *
+     * 与联网安装的 [progress] 分开：这条路是 LocalFiles.copy 一整块，中间拿不到已复制字节数，
+     * 只能说「正在复制哪个文件」。
+     */
+    var localBusy by remember { mutableStateOf(false) }
+    var localCopying by remember { mutableStateOf("") }
 
     /** 扫游戏目录里的实例清单，尽量保住当前选择。 */
     suspend fun rescanInstances(): List<Instance> {
@@ -435,6 +447,45 @@ fun ModsPage(
         }
     }
 
+    /**
+     * 把用户自己下载好的 .jar 收进选中实例。
+     *
+     * 与 [install] 的差别只有文件从哪来：那个从 Modrinth 下，这个从用户磁盘复制。
+     * 落到同一个 mods/、同一套重名规则，所以复用 core 的 [LocalInstaller] 而不是重写。
+     *
+     * 装完不展开依赖树 —— 本地 jar 里没有 Modrinth 的 project_id，查不出前置是谁，
+     * 硬查只会得到一串「查不到」。提示里直接说清这件事，别让人以为漏了步骤。
+     */
+    suspend fun installLocal(path: FsPath) {
+        val target = instances.firstOrNull { instanceKey(it) == selectedKey } ?: run {
+            notice = "先选一个实例：模组只能装进某个实例自己的 mods/。"
+            return
+        }
+        val dir = InstanceLayouts.of(target).gameDir
+        notice = ""
+        localBusy = true
+        try {
+            localCopying = path.name
+            when (val done = LocalInstaller.install(dir, listOf(path), kind = LocalKind.MOD)) {
+                is Outcome.Ok -> {
+                    val report = done.value
+                    val text = report.summary()
+                    notice = if (report.rejected.isEmpty()) {
+                        text + "它要是有前置，得自己去「版本设置 → Mod」里看冲突提示。"
+                    } else {
+                        text
+                    }
+                    if (report.rejected.isEmpty()) depPlan = null
+                }
+                is Outcome.Failed -> notice = "装 " + path.name + " 失败：" + done.reason.message
+                Outcome.Cancelled -> notice = "已取消。"
+            }
+        } finally {
+            localBusy = false
+            localCopying = ""
+        }
+    }
+
     // 左栏那个「↻」：重扫目录里的实例。tick 为 0 是首次组合，不用重复扫。
     LaunchedEffect(refreshTick) {
         if (refreshTick > 0 && rootText.isNotBlank()) {
@@ -471,6 +522,20 @@ fun ModsPage(
                         }
                 },
             ) { Text("选择…") }
+            OutlinedButton(
+                onClick = {
+                    val picked = pickOpenFile(
+                        pickers = backend?.filePickers,
+                        title = "选一个模组文件",
+                        extensions = listOf("jar"),
+                    ) { notice = it }
+                    if (picked != null) scope.launch { installLocal(picked) }
+                },
+                enabled = !localBusy && instances.isNotEmpty(),
+            ) { Text("从本地文件安装…") }
+        }
+        if (localBusy) {
+            ModHint(if (localCopying.isBlank()) "正在复制…" else "正在复制 " + localCopying)
         }
 
         InstancePicker(
