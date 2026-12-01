@@ -40,7 +40,10 @@ object InstanceCatalog {
             append(instance.gameVersion.lowercase()).append('\n')
             append(instance.loader.name.lowercase()).append('\n')
             append((instance.loaderVersion ?: "").lowercase()).append('\n')
-            append(directory.lowercase())
+            append(directory.lowercase()).append('\n')
+            // 备注也进搜索：用户给实例写「试枪械的」时，脑子里记的是那句话，
+            // 而不是当初起的名字。不拼进来等于让备注写了却搜不到。
+            append(instance.note.lowercase())
         }
     }
 

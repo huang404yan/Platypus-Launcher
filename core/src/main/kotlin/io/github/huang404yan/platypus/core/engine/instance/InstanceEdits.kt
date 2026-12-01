@@ -56,6 +56,8 @@ object InstanceEdits {
      *   用户把「跟随」关掉的那一刻要有一个能回退的数）
      * @param gameArgsText 额外游戏参数框的原文；传 null 表示这次不改它 —— 只渲染了
      *   JVM 参数框的老调用点不能顺手把游戏参数清空
+     * @param note 备注框的原文；传 null 表示这次不改它。走 [normalizeNote] 归一化
+     *   （换行统一、去首尾空白、按上限截断），空串就是清掉备注
      */
     fun fromInput(
         instance: Instance,
@@ -65,6 +67,7 @@ object InstanceEdits {
         isolated: Boolean? = null,
         isolatedFollowsDefault: Boolean? = null,
         gameArgsText: String? = null,
+        note: String? = null,
     ): InstanceEditResult {
         val parsed = memoryText.trim().toIntOrNull()
             ?: return InstanceEditResult.Invalid(BAD_MEMORY_MESSAGE)
@@ -77,6 +80,7 @@ object InstanceEdits {
                 extraGameArgs = gameArgsText?.let { argsOf(it) } ?: instance.extraGameArgs,
                 isolated = isolated ?: instance.isolated,
                 isolatedFollowsDefault = isolatedFollowsDefault ?: instance.isolatedFollowsDefault,
+                note = note?.let { normalizeNote(it) } ?: instance.note,
                 registered = true,
             ),
             // 只比数值，不比文字：填 " 4096 " 与 "4096" 是一回事，不该提示「被改过」

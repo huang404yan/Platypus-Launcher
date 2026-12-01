@@ -165,6 +165,7 @@ class InstanceCopierTest {
                 lastPlayedAt = 1_700_000_100_000,
                 memoryMb = 8192,
                 isolated = false,
+                note = "试 TACZ 的，崩了就删",
             )
 
             val made = ok(InstanceCopier.copy(registered))
@@ -176,6 +177,8 @@ class InstanceCopierTest {
             assertFalse(copy.pinned)
             assertEquals(0L, copy.createdAt)
             assertEquals(0L, copy.lastPlayedAt)
+            // 备注是写给原来那一份的，复制品不该顶着同一句话
+            assertEquals("", copy.note)
             // 启动参数与内存这些是「怎么跑」，该继承
             assertEquals(8192, copy.memoryMb)
             assertFalse(copy.isolated)

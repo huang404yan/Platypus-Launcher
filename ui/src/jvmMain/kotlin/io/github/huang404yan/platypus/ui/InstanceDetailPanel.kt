@@ -56,8 +56,11 @@ import io.github.huang404yan.platypus.core.engine.instance.IntegrityReport
 import io.github.huang404yan.platypus.core.engine.instance.IntegrityState
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceMigration
+import io.github.huang404yan.platypus.core.engine.instance.MAX_NOTE_LENGTH
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.instance.formatBytes
+import io.github.huang404yan.platypus.core.engine.instance.normalizeNote
+import io.github.huang404yan.platypus.core.engine.instance.withNote
 import io.github.huang404yan.platypus.core.engine.packs.PackEntry
 import io.github.huang404yan.platypus.core.engine.packs.PackFileOps
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
@@ -163,6 +166,12 @@ internal fun InstanceDetailPanel(
         mutableStateOf(instance.isolatedFollowsDefault)
     }
     var defaultIsolation by remember { mutableStateOf(InstanceLayouts.defaultIsolated) }
+
+    // 备注：跟着实例目录重建，初值取实例上存的那份。
+    // 与 jvmArgsText 一样是「输入框里的草稿」，点保存才落盘 —— 边打边存会让 instances.json
+    // 每敲一个字就写一次。
+    var noteText by remember(instance.directory) { mutableStateOf(instance.note) }
+    var savingNote by remember(instance.directory) { mutableStateOf(false) }
 
     var notice by remember(instance.directory) { mutableStateOf("") }
     var saving by remember(instance.directory) { mutableStateOf(false) }
@@ -493,6 +502,42 @@ internal fun InstanceDetailPanel(
         }
     }
 
+    /**
+     * 单独保存备注。
+     *
+     * 为什么不并进下面那个 save()：那个按钮只在「启动与 Java」「高级」两节底下出现，
+     * 用户在总览里改完备注找不到保存的地方。这里给备注卡自己一颗按钮，
+     * 走同一个 `backend.instances.save` —— 两处写的是同一个字段，不存在两套规则。
+     */
+    fun saveNote() {
+        if (backend == null) {
+            notice = "后端未装配：改不了备注。"
+            return
+        }
+        val updated = withNote(instance, noteText)
+        if (updated.note == instance.note) {
+            // 没变就不写盘：写一次会把这条实例的修改时间刷一遍。
+            noteText = updated.note
+            notice = "备注没有变化。"
+            return
+        }
+        savingNote = true
+        scope.launch {
+            val error = withContext(Dispatchers.IO) {
+                runCatching { backend.instances.save(updated) }.exceptionOrNull()
+            }
+            savingNote = false
+            if (error != null) {
+                notice = "备注没存上：" + (error.message ?: error.toString())
+                return@launch
+            }
+            // 存的是截断后的那份：用户写了 300 字只留前 200，输入框要跟着变，
+            // 否则他看到的还是 300 字，下次再存又「没变化」。
+            noteText = updated.note
+            notice = if (updated.note.isEmpty()) "备注已清掉。" else "备注已保存。"
+        }
+    }
+
     fun save() {
         if (backend == null) {
             notice = "后端未装配：改不了实例设置。"
@@ -509,6 +554,7 @@ internal fun InstanceDetailPanel(
                 isolated = if (canToggleIsolation) isolated else null,
                 isolatedFollowsDefault = if (canToggleIsolation) isolatedFollowsDefault else null,
                 gameArgsText = gameArgsText,
+                note = noteText,
             )
         ) {
             is InstanceEditResult.Invalid -> {
@@ -859,6 +905,43 @@ internal fun InstanceDetailPanel(
                                 // 简洁模式左列没有「导出整合包」这一节，这个按钮就是那条路 ——
                                 // 两档都得留着，否则导出在简洁模式里等于消失。
                                 OutlinedButton(onClick = { exporting = true }) { Text("导出整合包") }
+                            }
+                        }
+                        // 备注卡放总览第一块之后：「这个实例在哪」是定位，「这个实例是什么」
+                        // 是用户自己写的那句话 —— 过半年回来看，后者比路径有用得多。
+                        DetailCard("备注") {
+                            Text(
+                                "写给自己看的，比如「试 TACZ 的，崩了就删」。只存在 instances.json 里，" +
+                                    "不往版本目录写文件，也会被实例页的搜索框搜到。最多 " + MAX_NOTE_LENGTH + " 个字。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedTextField(
+                                value = noteText,
+                                onValueChange = { if (it.length <= MAX_NOTE_LENGTH * 2) noteText = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("备注（留空就是清掉）") },
+                                minLines = 3,
+                                enabled = !savingNote,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(onClick = { saveNote() }, enabled = !savingNote) {
+                                    Text(if (savingNote) "保存中…" else "保存备注")
+                                }
+                                // 输入框里是草稿、盘上是原文：改到一半不想改了，这里能退回去。
+                                if (noteText != instance.note) {
+                                    OutlinedButton(
+                                        onClick = { noteText = instance.note },
+                                        enabled = !savingNote,
+                                    ) { Text("还原") }
+                                }
+                            }
+                            if (normalizeNote(noteText) != noteText) {
+                                Text(
+                                    "保存时会去掉首尾空白，超过 " + MAX_NOTE_LENGTH + " 字的部分会被截掉。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                         DetailCard("版本文件") {

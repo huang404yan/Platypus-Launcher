@@ -89,6 +89,19 @@ data class Instance(
      * 用「Mod-战斗」这种名字即可，不要一条实例两条命。
      */
     val group: String = "",
+    /**
+     * 用户给这一版写的备注（空串 = 没写）。
+     *
+     * 和 [group]、[pinned] 一样只落在 `instances.json`，不往版本目录写文件 —— 那个目录
+     * 常常是别的启动器（甚至压缩包）带来的，往里塞我们自己的配置属于污染。
+     *
+     * 干什么用：`1.20.1-fabric` 这种目录名过半年没人记得当初装了什么，一句「试 TACZ 的，
+     * 崩了就删」比任何字段都有用。备注也进搜索（见 InstanceCatalog.haystackOf），
+     * 所以「我那个试枪械的实例叫什么来着」能直接搜出来。
+     *
+     * 默认空串是为了不改老数据的意思：老实例一律算没写过备注，界面上不占那一行。
+     */
+    val note: String = "",
 ) {
     companion object {
         const val DEFAULT_MEMORY_MB = 2048

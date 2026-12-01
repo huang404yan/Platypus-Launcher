@@ -163,6 +163,29 @@ class InstanceEditsTest {
     }
 
     @Test
+    fun `传 null 的备注不动原有备注`() {
+        // 只渲染了内存 / 参数框的老调用点：不能顺手把用户写的备注清掉
+        val original = instance().copy(note = "试枪械的")
+        val updated = ok(InstanceEdits.fromInput(original, "2048", "", "")).instance
+        assertEquals("试枪械的", updated.note)
+    }
+
+    @Test
+    fun `备注走归一化 换行统一且首尾空白去掉`() {
+        val updated = ok(
+            InstanceEdits.fromInput(instance(), "2048", "", "", note = "  第一行\r\n第二行  "),
+        ).instance
+        assertEquals("第一行\n第二行", updated.note)
+    }
+
+    @Test
+    fun `备注传空串就是清掉`() {
+        val original = instance().copy(note = "旧备注")
+        val updated = ok(InstanceEdits.fromInput(original, "2048", "", "", note = "   ")).instance
+        assertEquals("", updated.note)
+    }
+
+    @Test
     fun `保存提示会把参数个数说清楚`() {
         assertEquals("已保存：2048 MB", InstanceEdits.savedMessage(ok(InstanceEdits.fromInput(instance(), "2048", "", ""))))
         assertEquals(

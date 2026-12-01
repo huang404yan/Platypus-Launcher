@@ -83,6 +83,22 @@ class InstanceCatalogTest {
     }
 
     @Test
+    fun `备注也能搜到`() {
+        val noted = instance(id = "x", name = "无名").copy(note = "试 TACZ 的，崩了就删")
+        assertEquals(listOf(noted), InstanceCatalog.search(listOf(noted), "TACZ"))
+        // 大小写不影响，和别的字段一个口径
+        assertEquals(listOf(noted), InstanceCatalog.search(listOf(noted), "tacz"))
+        // 备注里的多段也能当且的关系用
+        assertEquals(listOf(noted), InstanceCatalog.search(listOf(noted), "无名 TACZ"))
+    }
+
+    @Test
+    fun `没有备注时不影响原有搜索`() {
+        assertEquals(listOf(vanilla), InstanceCatalog.search(all, "原版"))
+        assertEquals(emptyList(), InstanceCatalog.search(all, "TACZ"))
+    }
+
+    @Test
     fun `加载器版本号也能搜`() {
         assertEquals(listOf(fabric), InstanceCatalog.search(all, "0.15.11"))
     }

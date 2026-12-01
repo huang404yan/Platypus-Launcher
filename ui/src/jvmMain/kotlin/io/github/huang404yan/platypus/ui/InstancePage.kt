@@ -70,10 +70,12 @@ import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.missingNotice
 import io.github.huang404yan.platypus.core.engine.instance.normalizeGroupName
+import io.github.huang404yan.platypus.core.engine.instance.notePreview
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.engine.instance.renameGroup
 import io.github.huang404yan.platypus.core.engine.instance.sectionize
 import io.github.huang404yan.platypus.core.engine.instance.withGroup
+import io.github.huang404yan.platypus.core.engine.instance.withNote
 import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import io.github.huang404yan.platypus.core.engine.version.VersionScope
@@ -199,6 +201,9 @@ fun InstancePage(
 
     /** 复制进度；null = 没在复制。 */
     var copyProgress by remember { mutableStateOf<CopyProgress?>(null) }
+
+    /** 正在写备注的实例（null = 没开对话框）。 */
+    var noteTarget by remember { mutableStateOf<Instance?>(null) }
 
     val scope = rememberCoroutineScope()
 
@@ -411,6 +416,40 @@ fun InstancePage(
                 "已收藏 " + updated.name + "，它会排在列表最前面。"
             } else {
                 "已取消收藏 " + updated.name + "。"
+            }
+            rescan()
+        }
+    }
+
+    /**
+     * 写一条实例的备注。
+     *
+     * 与 saveGroup 同一套做法（改一个字段、存一次、重扫），因为两者都只动 instances.json
+     * 里的一条记录、不碰磁盘上的任何文件。区别只在提示语：备注改了要给用户看到原文，
+     * 否则他会怀疑没存上（备注框关掉以后就没有别的地方能确认了）。
+     *
+     * 内容没变就不写盘：写一次会把这条实例的修改时间刷一遍，而备注是最容易反复点开看看的字段。
+     */
+    fun saveNote(instance: Instance, note: String) {
+        if (backend == null) {
+            editNotice = "后端未装配：没法保存备注。"
+            return
+        }
+        val updated = withNote(instance, note)
+        noteTarget = null
+        if (updated.note == instance.note) return
+        scope.launch {
+            val error = withContext(Dispatchers.IO) {
+                runCatching { backend.instances.save(updated) }.exceptionOrNull()
+            }
+            if (error != null) {
+                editNotice = "备注没存上：" + describe(error)
+                return@launch
+            }
+            editNotice = if (updated.note.isEmpty()) {
+                "已清掉 " + updated.name + " 的备注。"
+            } else {
+                "备注已存：" + updated.note
             }
             rescan()
         }
@@ -1018,6 +1057,7 @@ fun InstancePage(
                                 onArmedRemoveChange = { armedRemoveKey = it },
                                 onDelete = { prepareDelete(instance) },
                                 onCopy = { copyTarget = instance },
+                                onNote = { noteTarget = instance },
                                 onDetails = { onOpenSetup(instance) },
                                 onOpenDir = {
                                     val done = openFolder(backend?.systemShell, parsePath(instance.directory))
@@ -1086,6 +1126,19 @@ fun InstancePage(
                     }
                 }
             }
+        }
+    }
+
+    // 备注对话框与分组对话框同一个理由：按实例 key 重建，输入框只在打开那一下取初值。
+    val pendingNote = noteTarget
+    if (pendingNote != null) {
+        key(instanceKey(pendingNote)) {
+            NoteDialog(
+                instanceName = pendingNote.name,
+                current = pendingNote.note,
+                onDismiss = { noteTarget = null },
+                onConfirm = { picked -> saveNote(pendingNote, picked) },
+            )
         }
     }
 
@@ -1512,6 +1565,8 @@ private fun InstanceCard(
     onDelete: () -> Unit,
     /** 「复制」：照着这一份再建一份，要不要带存档与模组在对话框里选。 */
     onCopy: () -> Unit,
+    /** 点备注那一行：弹对话框写 / 改备注（没写过时那行显示「加备注」）。 */
+    onNote: () -> Unit,
     /** 「打开所在文件夹」：在资源管理器里定位到这一版。 */
     onOpenDir: () -> Unit,
     /** 点那颗星：收藏 / 取消收藏，收藏后排在列表最前面。 */
@@ -1577,6 +1632,23 @@ private fun InstanceCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    // 备注单独一行、常驻显示：没写过时写「加备注」，写过就显示压平后的一句。
+                    // 不加成第七个按钮 —— 卡片宽 336dp，动作行已经要折三行，再加一颗会把正文挤没。
+                    // 点这一行直接改，和上面目录那行「点一下开文件夹」是同一套省地方的手法。
+                    Text(
+                        if (instance.note.isBlank()) "加备注" else "备注 " + notePreview(instance.note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (instance.note.isBlank()) {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = enabled, onClick = onNote),
+                    )
                     val java = instance.javaPath
                     if (!java.isNullOrBlank()) {
                         Text(
