@@ -49,9 +49,11 @@ class LauncherThemeTest {
     }
 
     @Test
-    fun 只有自然原色是深色底() {
+    fun 深色浅色各两套且每套自己知道() {
         assertTrue(LauncherTheme.NATURAL.isDark)
+        assertTrue(LauncherTheme.MOSS.isDark)
         assertFalse(LauncherTheme.PERRY.isDark)
+        assertFalse(LauncherTheme.GLACIER.isDark)
         // AUTO 走到 isDark 说明调用方忘了先 resolve，给个安全的答案而不是崩。
         assertFalse(LauncherTheme.AUTO.isDark)
     }
@@ -62,15 +64,32 @@ class LauncherThemeTest {
     }
 
     @Test
-    fun 两套配色确实不一样() {
-        assertNotEquals(paletteOf(LauncherTheme.NATURAL).background, paletteOf(LauncherTheme.PERRY).background)
-        assertNotEquals(paletteOf(LauncherTheme.NATURAL).primary, paletteOf(LauncherTheme.PERRY).primary)
+    fun 四套配色两两都不一样() {
+        // 只要底色或强调色任一相同，两套在界面上就分不出来：
+        // 用户点了一下发现没变，会当成「这个按钮坏了」。
+        val palettes = CONCRETE.map { paletteOf(it) }
+        palettes.forEachIndexed { i, a ->
+            palettes.drop(i + 1).forEachIndexed { j, b ->
+                assertTrue(
+                    a.background != b.background || a.primary != b.primary,
+                    CONCRETE[i].id + " 与 " + CONCRETE[i + 1 + j].id + " 底色与强调色都一样",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun 每套颜色都能在设置里选中自己() {
+        // 设置页直接遍历 entries 画行，每一个都得能读回自己，否则点下去下次打开又变回跟随版本。
+        LauncherTheme.entries.forEach { theme ->
+            assertEquals(theme, launcherThemeOf(theme.id))
+        }
     }
 
     @Test
     fun 每套配色的色值都是不透明的() {
         // 色卡里写的是 0xFFRRGGBB；少写一位会变成半透明，界面上看着像没生效。
-        listOf(LauncherTheme.NATURAL, LauncherTheme.PERRY).forEach { theme ->
+        CONCRETE.forEach { theme ->
             allColorsOf(theme).forEach { value ->
                 assertTrue(
                     value in 0xFF000000L..0xFFFFFFFFL,
@@ -82,7 +101,7 @@ class LauncherThemeTest {
 
     @Test
     fun 正文压在自己底色上够清楚() {
-        listOf(LauncherTheme.NATURAL, LauncherTheme.PERRY).forEach { theme ->
+        CONCRETE.forEach { theme ->
             val colors = paletteOf(theme)
             assertTrue(
                 contrast(colors.onSurface, colors.surface) >= 4.5,
@@ -98,7 +117,7 @@ class LauncherThemeTest {
     @Test
     fun 强调色上的字也够清楚() {
         // 白字压 #FF8C00 只有 2.2:1，所以 onPrimary 用的是深色。
-        listOf(LauncherTheme.NATURAL, LauncherTheme.PERRY).forEach { theme ->
+        CONCRETE.forEach { theme ->
             val colors = paletteOf(theme)
             assertTrue(
                 contrast(colors.onPrimary, colors.primary) >= 4.5,
@@ -109,13 +128,31 @@ class LauncherThemeTest {
 
     @Test
     fun 卡片与底色能分出层次但不会太跳() {
-        listOf(LauncherTheme.NATURAL, LauncherTheme.PERRY).forEach { theme ->
+        CONCRETE.forEach { theme ->
             val colors = paletteOf(theme)
             val ratio = contrast(colors.surfaceVariant, colors.background)
             // 1.05 以下基本看不出是两块，3 以上会像两个不相干的界面。
             assertTrue(ratio in 1.05..3.0, theme.id + " 的卡片与底色对比度是 " + ratio)
         }
     }
+
+    @Test
+    fun 每个选项都有一句说明且不重复() {
+        // 设置页下面那行小字直接用 noteOf；空一句会留下一行空白，
+        // 两套写成一句话则分不出哪个是哪个。
+        val notes = CONCRETE.map { it.noteOf(it) }
+        notes.forEach { assertTrue(it.isNotBlank(), "有一套没写说明") }
+        assertEquals(notes.size, notes.toSet().size, "两套的说明写成了一句话")
+    }
+
+    @Test
+    fun 跟随版本那行要说出现在到底用的是哪套() {
+        assertEquals("现在用的是「特工蓝橙」", LauncherTheme.AUTO.noteOf(LauncherTheme.PERRY))
+        assertEquals("现在用的是「苔原绿」", LauncherTheme.AUTO.noteOf(LauncherTheme.MOSS))
+    }
+
+    /** 除「跟随版本」外的具体配色；对比度与不透明那几条要逐套过。 */
+    private val CONCRETE: List<LauncherTheme> = LauncherTheme.entries.filter { it != LauncherTheme.AUTO }
 
     // ---- 工具 ----
 

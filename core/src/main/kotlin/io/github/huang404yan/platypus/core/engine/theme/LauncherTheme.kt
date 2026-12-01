@@ -3,14 +3,17 @@ package io.github.huang404yan.platypus.core.engine.theme
 /**
  * 启动器的配色方案。
  *
- * 两套，按「60% 背景 + 30% 模块 + 10% 强调」定的，不是随手挑的色：
+ * 四套，都按「60% 背景 + 30% 模块 + 10% 强调」定的，不是随手挑的色：
  * - [NATURAL] 自然原色（深色）：深潭青底 + 泥土棕卡片 + 鸭嘴橙强调。正式版默认。
  * - [PERRY] 特工蓝橙（浅色）：灰白底 + 泰瑞蓝绿模块 + 亮橙强调。孵化版默认。
+ * - [MOSS] 苔原绿（深色）：墨绿底 + 苔藓灰绿卡片 + 嫩芽黄绿强调。
+ * - [GLACIER] 冰川蓝（浅色）：雾白底 + 冰蓝卡片 + 砖红强调。
  *
- * 为什么只有两套、且都只取「色」：正经工具软件的配色差一档就够用，
- * 做成可选调色盘会让人纠结十分钟然后随便选一个，还拖慢所有页面的验收。
+ * 为什么是这四套、且都只取「色」：两深两浅，深浅各给一个「暖强调」和一个「冷强调」——
+ * 挑不到合适的不是缺第十套，而是第一套不合口味。再多就成了调色盘：让人纠结十分钟
+ * 然后随便选一个，还拖慢所有页面的验收（每套都要过一遍对比度与截图走查）。
  *
- * [AUTO] 不是第三套颜色，是「还没选过」：按版本号决定用哪套 —— 孵化版走
+ * [AUTO] 不是其中一套颜色，是「还没选过」：按版本号决定用哪套 —— 孵化版走
  * 亮一点的蓝橙（一眼能和正式版区分开），正式版走护眼的深色。用户一旦手动
  * 选过，就记进设置文件，下次不再看版本号。
  *
@@ -21,24 +24,44 @@ enum class LauncherTheme(val id: String, val label: String) {
     AUTO("auto", "跟随版本"),
     NATURAL("natural", "自然原色"),
     PERRY("perry", "特工蓝橙"),
+    MOSS("moss", "苔原绿"),
+    GLACIER("glacier", "冰川蓝"),
     ;
 
     /**
      * 把 [AUTO] 解析成具体的一套。
      *
-     * 只有 [AUTO] 会用到 [isPreview]；显式选过的那两套原样返回 —— 用户在
+     * 只有 [AUTO] 会用到 [isPreview]；显式选过的几套原样返回 —— 用户在
      * 孵化版里选了「自然原色」，就该一直是自然原色，不能因为版本号是 preview 又跳回去。
      */
     fun resolve(isPreview: Boolean): LauncherTheme = when (this) {
         AUTO -> if (isPreview) PERRY else NATURAL
-        NATURAL, PERRY -> this
+        NATURAL, PERRY, MOSS, GLACIER -> this
+    }
+
+    /**
+     * 设置页那一行选项底下的小字。
+     *
+     * 放在这里而不是两端各写一份：桌面与安卓的设置页各自有一张配色卡，
+     * 两份文案早就漂开了（桌面多一句「夜里不刺眼」）。一个字段一句话，改一处两端都对。
+     *
+     * [effective] 是 [AUTO] 解析后的那一套，只有「跟随版本」用得到；它要回答的是「现在到底在用哪一套」。
+     */
+    fun noteOf(effective: LauncherTheme): String = when (this) {
+        AUTO -> "现在用的是「" + effective.label + "」"
+        NATURAL -> "深潭青底、泥土棕卡片、鸭嘴橙；夜里不刺眼"
+        PERRY -> "灰白底、泰瑞蓝绿模块、亮橙；清爽高对比"
+        MOSS -> "墨绿底、苔藓灰绿卡片、嫩芽黄绿；绿得克制"
+        GLACIER -> "雾白底、冰蓝模块、砖红；明亮不刺眼"
     }
 
     /** 这一套是不是深色底（决定 Material 3 用 darkColorScheme 还是 lightColorScheme 打底）。 */
     val isDark: Boolean
         get() = when (this) {
             NATURAL -> true
+            MOSS -> true
             PERRY -> false
+            GLACIER -> false
             // AUTO 走到这里说明没先 resolve，按正式版默认值给个安全的答案。
             AUTO -> false
         }
@@ -153,11 +176,81 @@ private val PERRY_PALETTE = ThemeColors(
     outlineVariant = 0xFFB9D6D2,
 )
 
+/**
+ * 苔原绿：墨绿底、苔藓灰绿卡片、嫩芽黄绿强调。
+ *
+ * 和自然原色同为深色，但换的是「冷调」那一半：自然原色的强调是暖橙，夜里看久了偏燥；
+ * 嫩芽黄绿把注意力引到同一处，眼睛却不用在橙红上反复对焦。绿底的彩度压得很低
+ * （#16211B 的 RGB 差只有 11），不然深绿在大屏上会发闷、看久了像屏幕坏了。
+ */
+private val MOSS_PALETTE = ThemeColors(
+    background = 0xFF16211B,
+    surface = 0xFF1E2C24,
+    surfaceVariant = 0xFF33422F,
+    onBackground = 0xFFE8F0E4,
+    onSurface = 0xFFE8F0E4,
+    onSurfaceVariant = 0xFFB6C7AE,
+    primary = 0xFFD9E04B,
+    onPrimary = 0xFF2A2F00,
+    primaryContainer = 0xFF4A5014,
+    onPrimaryContainer = 0xFFEAF0A8,
+    secondary = 0xFF7FB2A0,
+    onSecondary = 0xFF0E2A22,
+    secondaryContainer = 0xFF24483E,
+    onSecondaryContainer = 0xFFC4E6DA,
+    tertiary = 0xFFD98E5F,
+    onTertiary = 0xFF2E1405,
+    tertiaryContainer = 0xFF4C2A14,
+    onTertiaryContainer = 0xFFF4D2B8,
+    error = 0xFFFFB4AB,
+    onError = 0xFF690005,
+    errorContainer = 0xFF93000A,
+    onErrorContainer = 0xFFFFDAD6,
+    outline = 0xFF8A9B82,
+    outlineVariant = 0xFF46543F,
+)
+
+/**
+ * 冰川蓝：雾白底、冰蓝卡片、砖红强调。
+ *
+ * 和特工蓝橙同为浅色，但把强调色从亮橙换成砖红（#B23F1E）：亮橙压在白底上对比度只有
+ * 2.6:1，做强调色得靠大色块撑，砖红当文字色也有 5.8:1，能直接当链接与选中态的颜色用。
+ * 卡片蓝的饱和度刻意比特工那套再低一档，两种浅色主题并排放才不会「只是换了个色相」。
+ */
+private val GLACIER_PALETTE = ThemeColors(
+    background = 0xFFF2F6F8,
+    surface = 0xFFFFFFFF,
+    surfaceVariant = 0xFFDCE8EF,
+    onBackground = 0xFF22303A,
+    onSurface = 0xFF22303A,
+    onSurfaceVariant = 0xFF4C6270,
+    primary = 0xFFB23F1E,
+    onPrimary = 0xFFFFFFFF,
+    primaryContainer = 0xFFFFDBCF,
+    onPrimaryContainer = 0xFF3A0F00,
+    secondary = 0xFF2E7D8F,
+    onSecondary = 0xFFFFFFFF,
+    secondaryContainer = 0xFFC7E6EE,
+    onSecondaryContainer = 0xFF00323C,
+    tertiary = 0xFF5B6E7F,
+    onTertiary = 0xFFFFFFFF,
+    tertiaryContainer = 0xFFD3E1EC,
+    onTertiaryContainer = 0xFF1B2A36,
+    error = 0xFFB3261E,
+    onError = 0xFFFFFFFF,
+    errorContainer = 0xFFF9DEDC,
+    onErrorContainer = 0xFF410E0B,
+    outline = 0xFF6E828E,
+    outlineVariant = 0xFFB9CDD8,
+)
+
 /** 取一套配色的色值。传 [LauncherTheme.AUTO] 会拿到正式版那套（调用方应先用 [LauncherTheme.resolve]）。 */
 fun paletteOf(theme: LauncherTheme): ThemeColors = when (theme) {
     // 常量名必须带 _PALETTE：裸 NATURAL 在 when 分支里会被解析成那个顶层 val 而不是枚举常量，
     // 报 "'when' expression must be exhaustive" 外加一串 "Incompatible types LauncherTheme and ThemeColors"。
     LauncherTheme.NATURAL -> NATURAL_PALETTE
     LauncherTheme.PERRY -> PERRY_PALETTE
+    LauncherTheme.MOSS -> MOSS_PALETTE
+    LauncherTheme.GLACIER -> GLACIER_PALETTE
     LauncherTheme.AUTO -> NATURAL_PALETTE
 }

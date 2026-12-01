@@ -585,11 +585,8 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 )
                 Text(
-                    when (option) {
-                        LauncherTheme.AUTO -> "现在用的是「" + effective.label + "」"
-                        LauncherTheme.NATURAL -> "深潭青底、泥土棕卡片、鸭嘴橙"
-                        LauncherTheme.PERRY -> "灰白底、泰瑞蓝绿模块、亮橙"
-                    },
+                    // 文案在 core 的 LauncherTheme.noteOf 里，桌面与安卓共用一份；以前两边各写一遍，早就漂了。
+                    option.noteOf(effective),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

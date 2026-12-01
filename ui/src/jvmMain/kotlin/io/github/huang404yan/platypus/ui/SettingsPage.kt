@@ -2399,12 +2399,13 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
     }
 }
 
-/** 每个选项底下那行小字。 */
-private fun themeNoteOf(option: LauncherTheme, effective: LauncherTheme): String = when (option) {
-    LauncherTheme.AUTO -> "现在用的是「" + effective.label + "」"
-    LauncherTheme.NATURAL -> "深潭青底、泥土棕卡片、鸭嘴橙；夜里不刺眼"
-    LauncherTheme.PERRY -> "灰白底、泰瑞蓝绿模块、亮橙；清爽高对比"
-}
+/**
+ * 每个选项底下那行小字。
+ *
+ * 文案本身在 core 的 [LauncherTheme.noteOf]：安卓设置页有一张同样的配色卡，
+ * 两边各写一遍时早就漂了（桌面多一句「夜里不刺眼」）。
+ */
+private fun themeNoteOf(option: LauncherTheme, effective: LauncherTheme): String = option.noteOf(effective)
 
 /** 「其他」：文件在哪、上次什么时候存的、怎么恢复默认。 */
 @Composable
