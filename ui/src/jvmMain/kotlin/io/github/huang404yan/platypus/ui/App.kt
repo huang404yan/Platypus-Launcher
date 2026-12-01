@@ -58,9 +58,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import io.github.huang404yan.platypus.core.Brand
@@ -82,6 +84,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModEntry
 import io.github.huang404yan.platypus.core.engine.search.ModIndex
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.UiScale
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf
@@ -149,6 +152,12 @@ fun App(
     // 这一格同样在最外层持有，因为宿主要靠它决定装不装托盘图标。
     var trayEnabled by remember { mutableStateOf(false) }
 
+    // 界面缩放（百分比）。初值 100 = 完全听系统的，与「还没读到设置」时的样子一致。
+    //
+    // 与上面几项同一个理由放在最外层：它要灌进 LocalDensity，整棵树按同一个比例缩，
+    // 不是某一页自己放大字号。改它等于换一整套 dp 换算，所有页面一起重画。
+    var uiScale by remember { mutableStateOf(UiScale.DEFAULT_PERCENT) }
+
     // 界面语言。初值按系统语言猜：设置还没读回来之前，界面已经要画出来了，
     // 这时候按系统语言画比先铺一层中文再换掉更不闪 —— 对中文用户来说两者一样，
     // 对非中文用户来说则少一次整屏文字跳变。
@@ -164,6 +173,8 @@ fun App(
         uiMode = UiMode.of(settings.uiMode)
         // 界面语言同理：空串 = 跟随系统，认不出的值也退跟随系统（见 LauncherLanguage.resolve）。
         launcherLanguage = launcherLanguageOf(settings.launcherLanguage)
+        // 界面缩放：认不出的值（手改坏了、老版本没有这一项）一律退回 100%。
+        uiScale = UiScale.normalize(settings.uiScalePercent)
         // 托盘开关要顺手告诉宿主：它得在窗口出来之后才知道该不该装图标。
         trayEnabled = settings.trayEnabled
         onTrayEnabledChanged(settings.trayEnabled)
@@ -218,9 +229,19 @@ fun App(
         // 界面语言同样在最外层灌一次（与上面那些进程级全局量同一个理由）：页面切页会被
         // 重建，每页各读一次设置既慢又会在切换瞬间闪一下语言。换语言时换掉这里的值，
         // 整棵树按新语言重组一遍 —— 不用重启，也不用走「保存」按钮。
+        // 界面缩放的落点：把系统给的 density 乘上这一档的倍数。
+        //
+        // 为什么乘而不是直接给 scaleOf：系统 DPI 与用户在这一格里选的倍数是两件事，
+        // 直接给就等于把系统缩放关掉 —— 4K 屏上选 100% 会突然变成绿豆大的字。
+        // fontScale 原样透传，字号跟随系统那套照旧。
+        val baseDensity = LocalDensity.current
         CompositionLocalProvider(
             LocalReduceMotion provides UiPolicy.reducesMotion(uiMode),
             LocalUiStrings provides UiTexts.of(launcherLanguage),
+            LocalDensity provides Density(
+                density = baseDensity.density * UiScale.scaleOf(uiScale),
+                fontScale = baseDensity.fontScale,
+            ),
         ) {
         // 默认落在「启动」：开启动器的第一件事是「今天玩哪个版本、用谁的身份」。
         var page by remember { mutableStateOf(Page.LAUNCH) }
@@ -550,6 +571,10 @@ fun App(
                             onLauncherLanguageChange = { launcherLanguage = it },
 
                             trayEnabled = trayEnabled,
+                            // 缩放同理：设置页拖一下滑条，这里立刻换 LocalDensity 重画，
+                            // 写盘由设置页自己负责。
+                            uiScalePercent = uiScale,
+                            onUiScaleChange = { uiScale = it },
                             // 点了就立刻通知宿主：装上或卸掉托盘图标，比等下次开程序直接。
                             onTrayEnabledChange = {
                                 trayEnabled = it

@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +59,7 @@ import io.github.huang404yan.platypus.core.engine.launch.GameLanguage
 import io.github.huang404yan.platypus.core.engine.launch.GameOptions
 import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.UiScale
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
@@ -172,6 +174,15 @@ fun SettingsPage(
     /** 用户改了这个开关：上层立刻通知宿主装/卸托盘，同时写进设置。 */
     onTrayEnabledChange: (Boolean) -> Unit = {},
     /**
+     * 当前界面缩放百分比（80 ~ 150，100 = 不缩放）。
+     *
+     * 与 [uiMode]、[launcherLanguage] 是同一套约定：由 [App] 在最外层灌进 Density，
+     * 这一页只负责「把用户选的存下来」和「告诉上层立刻重画」。
+     */
+    uiScalePercent: Int = UiScale.DEFAULT_PERCENT,
+    /** 用户拖了缩放滑条：上层立刻重画，同时这一页把它写进设置。 */
+    onUiScaleChange: (Int) -> Unit = {},
+    /**
      * 这一页把「这一局用谁」改掉了。
      *
      * 与 [onUiModeChange] 同一套：改的选择由这一页写盘，但顶栏那粒身份由上层持有，
@@ -254,6 +265,8 @@ fun SettingsPage(
     var languageText by remember { mutableStateOf("") }
     /** 这一页手上那份托盘开关。与 [uiModeText] 同理：上层那份正在生效，这份是要写进文件的。 */
     var trayText by remember { mutableStateOf(false) }
+    /** 这一页手上那份界面缩放百分比。与 [trayText] 同理。 */
+    var scaleText by remember { mutableStateOf(UiScale.DEFAULT_PERCENT) }
     /** 同时下几个文件；0 = 自适应（交给 [DownloadPreference.effectiveConnections] 换算）。 */
     var downloadConnections by remember { mutableStateOf(0) }
     /** 同时跑几个长任务（一键安装 / 整合包导入 / 服务端安装共用这一个上限）。 */
@@ -304,6 +317,7 @@ fun SettingsPage(
         // 不该被设置页一进来就悄悄抹掉（他与 uiMode 同一套口径）。
         languageText = settings.launcherLanguage
         trayText = settings.trayEnabled
+        scaleText = UiScale.normalize(settings.uiScalePercent)
         downloadConnections = DownloadPreference.normalizeConnections(settings.downloadConnections)
         parallelTasks = LauncherSettings.normalizeParallelTasks(settings.parallelTasks)
     }
@@ -370,6 +384,7 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
+                uiScalePercent = scaleText,
                         activeAccountUuid = activeAccountUuid,
                         microsoftClientId = microsoftClientId,
                         theme = theme.id,
@@ -469,6 +484,7 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
+                uiScalePercent = scaleText,
                     )
                 }
             }
@@ -524,6 +540,7 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
+                uiScalePercent = scaleText,
                     )
                 }
             }
@@ -567,6 +584,7 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
+                uiScalePercent = scaleText,
                     )
                 }
             }.onSuccess { stored ->
@@ -611,6 +629,7 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
+                uiScalePercent = scaleText,
                     )
                 }
             }.onSuccess { stored ->
@@ -664,6 +683,7 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
+                uiScalePercent = scaleText,
                     )
                 }
             }.onSuccess { saved ->
@@ -679,6 +699,57 @@ fun SettingsPage(
         }
     }
 
+    /**
+     * 立刻把界面缩放写进设置并让上层重画。
+     *
+     * 与换模式、换语言同一套：拖一下滑条整棵树就换大小，不跟底部「保存」按钮走 ——
+     * 缩放这种事必须当场看见效果才能判断「够不够大」。
+     *
+     * 写盘失败要把滑条退回去：不然用户看到的是 130%，重启又变回 100%，
+     * 中间一句提示都没有。退回的是 [base] 里那份盘上原值。
+     */
+    fun persistUiScale(picked: Int, previous: Int) {
+        val cleaned = UiScale.normalize(picked)
+        scaleText = cleaned
+        onUiScaleChange(cleaned)
+        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
+        scope.launch {
+            runCatching {
+                repository.edit { current ->
+                    current.copy(
+                        offlineUsername = normalizeOfflineUsername(username),
+                        defaultGameRoot = gameRoot.trim(),
+                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
+                        activeAccountUuid = activeAccountUuid,
+                        microsoftClientId = microsoftClientId,
+                        theme = theme.id,
+                        uiMode = uiModeText,
+                        launcherLanguage = languageText,
+                        downloadSource = downloadSource,
+                        autoBackupEnabled = autoBackupEnabled,
+                        autoBackupHours = backupPolicyNow().intervalHours,
+                        autoBackupKeep = backupPolicyNow().keep,
+                        curseForgeApiKey = curseForgeKey,
+                        serverBase = serverBase,
+                        defaultIsolation = defaultIsolation,
+                        gameLanguage = gameLanguage,
+                        trayEnabled = trayText,
+                        uiScalePercent = cleaned,
+                    )
+                }
+            }.onSuccess { stored ->
+                base = stored
+                savedAt = stored.updatedAt
+                noticeIsError = false
+                notice = ""
+            }.onFailure {
+                scaleText = UiScale.normalize(previous)
+                onUiScaleChange(UiScale.normalize(previous))
+                noticeIsError = true
+                notice = "界面缩放没能存下来：" + (it.message ?: it.javaClass.simpleName)
+            }
+        }
+    }
     /**
      * 立刻把「同时下几个文件」写进设置。
      *
@@ -714,6 +785,7 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
+                uiScalePercent = scaleText,
                     )
                 }
             }.onSuccess { stored ->
@@ -978,6 +1050,7 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
+                uiScalePercent = scaleText,
                     )
                 }
             }.onSuccess {
@@ -1032,6 +1105,7 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
+                uiScalePercent = scaleText,
                     )
                 }
             }.onSuccess {
@@ -1072,6 +1146,7 @@ fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         trayEnabled = trayText,
+                uiScalePercent = scaleText,
                     )
                 }
             }.onSuccess {
@@ -1150,6 +1225,8 @@ fun SettingsPage(
                 onPickLanguage = { picked -> persistLanguage(picked) },
 
                 trayEnabled = trayText,
+                uiScalePercent = scaleText,
+                onPickUiScale = { picked -> persistUiScale(picked, base.uiScalePercent) },
                 onPickTrayEnabled = { picked -> persistTray(picked, base.trayEnabled) },
             )
             SETTINGS_TAB_OTHER -> OtherTab(
@@ -1938,6 +2015,9 @@ private fun InterfaceTab(
     /** 选了哪种；null = 跟随系统。 */
     onPickLanguage: (LauncherLanguage?) -> Unit,
     trayEnabled: Boolean,
+    /** 正在生效的界面缩放百分比：滑条停在哪看它。 */
+    uiScalePercent: Int,
+    onPickUiScale: (Int) -> Unit,
     onPickTrayEnabled: (Boolean) -> Unit,
 ) {
     val effective = theme.resolve(Brand.isPreview)
@@ -2011,6 +2091,76 @@ private fun InterfaceTab(
                         onClick = { onPickLanguage(option) },
                     )
                 }
+            }
+        }
+        // 界面缩放：整棵树按同一个比例缩，不是只放大字号。
+        //
+        // 为什么不提供「跟随系统」：系统 DPI 本来就一直在起作用，这一格是叠在它
+        // 上面的额外倍数，100% 就等于完全听系统的 —— 再给一格「跟随系统」等于把
+        // 「100%」换个说法，反而让人以为选 100% 会关掉系统缩放。
+        SettingCard(
+            "界面缩放",
+            "把整个启动器按比例放大或缩小，小屏幕看不清、大屏幕嫌空都能调。"
+                + "系统自己的缩放不受影响，这一格是叠在它上面的：选 100% 就等于完全听系统的。"
+                + "改完立刻生效并记下来，这一页没有「保存」按钮。",
+        ) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        UiScale.label(uiScalePercent),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        uiScaleSummary(uiScalePercent),
+
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // 滑条按「档位下标」走而不是按百分比：STOPS 是等距的，下标与百分比
+                // 一一对应，用下标能保证拖出来的值一定落在刻度上，不会出现 123%。
+                val stops = UiScale.STOPS
+                val currentIndex = stops.indexOf(UiScale.nearestStop(uiScalePercent)).coerceAtLeast(0)
+                Slider(
+                    value = currentIndex.toFloat(),
+                    onValueChange = { raw ->
+                        val picked = stops[raw.toInt().coerceIn(0, stops.size - 1)]
+                        if (picked != uiScalePercent) onPickUiScale(picked)
+                    },
+                    valueRange = 0f..(stops.size - 1).toFloat(),
+                    steps = (stops.size - 2).coerceAtLeast(0),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        UiScale.label(UiScale.MIN_PERCENT),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (!UiScale.isDefault(uiScalePercent)) {
+                        TextButton(onClick = { onPickUiScale(UiScale.DEFAULT_PERCENT) }) {
+                            Text("恢复 100%")
+                        }
+                    }
+                    Text(
+                        UiScale.label(UiScale.MAX_PERCENT),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    uiScaleNote(uiScalePercent) + "只改大小，不改布局：简洁模式收起来的那些东西不会因为放大就露出来。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         // 动效那格勾选框 2026-11-22 删掉了（用户口径 m07326：开着和关着几乎没差别，

@@ -205,6 +205,20 @@ data class LauncherSettings(
      */
     val trayEnabled: Boolean = false,
     /**
+     * 界面缩放百分比：80 ~ 150，100 = 不缩放（2026-12-02 加）。
+     *
+     * 为什么不是「字号大小」：只改字号会让卡片高度、按钮宽度、行间距全对不上，
+     * 一屏里一半挤一半空。整棵树按同一比例缩（渲染层的 density 倍数），比例才是对的。
+     *
+     * 默认 100 而不是「跟随系统」：系统 DPI 由操作系统给，这一格只叠在它上面，
+     * 100% 等于完全听系统的。
+     *
+     * 与 [trayEnabled] 不同，它**要**过 [normalize]：这一格是数字，手改 JSON 写成 400
+     * 或 -5 会让整棵树缩到看不见，所以范围由 [UiScale.normalize] 夹住（0 与负数兜底成
+     * 默认 100）。trayEnabled 那种布尔不需要这一道，认不出的值反序列化就会退默认。
+     */
+    val uiScalePercent: Int = UiScale.DEFAULT_PERCENT,
+    /**
      * 同时下几个文件；0 表示自适应。
      *
      * 只影响「一次装多少个文件并发下」，不影响单个文件内部的分段（那个上限是
@@ -262,6 +276,7 @@ data class LauncherSettings(
             downloadSource = raw.downloadSource.trim().lowercase(),
             downloadConnections = DownloadPreference.normalizeConnections(raw.downloadConnections),
             parallelTasks = normalizeParallelTasks(raw.parallelTasks),
+            uiScalePercent = UiScale.normalize(raw.uiScalePercent),
             serverBase = Endpoints.normalizeBase(raw.serverBase),
             curseForgeApiKey = raw.curseForgeApiKey.trim().trim('"').trim(),
             lastInstanceKey = raw.lastInstanceKey.trim(),

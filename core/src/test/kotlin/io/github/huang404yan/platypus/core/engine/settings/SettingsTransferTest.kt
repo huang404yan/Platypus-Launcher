@@ -36,6 +36,7 @@ class SettingsTransferTest {
         launcherLanguage = "en_us",
         reduceMotion = true,
         trayEnabled = true,
+        uiScalePercent = 130,
         downloadSource = "official",
         downloadConnections = 8,
         parallelTasks = 2,
@@ -197,5 +198,24 @@ class SettingsTransferTest {
         assertEquals("b", merged.lastInstanceKey)
         assertEquals("Steve", merged.offlineUsername, "可带走的项要跟过来")
         assertEquals(8192, merged.defaultMemoryMb)
+    }
+
+    @Test
+    fun theInterfaceScaleTravelsWithTheFile() {
+        // 换机之后屏幕大小很可能不一样，但「我在这台机器上把界面调大过」这件事
+        // 是用户的偏好，不是机器状态 —— 跟着文件走，导进来还能再改。
+        val text = SettingsTransfer.export(tuned, now = 5L)
+        assertTrue(text.contains("uiScalePercent"), "导出文件里要有这一项")
+        val merged = ok(SettingsTransfer.import(text, LauncherSettings())).settings
+        assertEquals(130, merged.uiScalePercent)
+    }
+
+    @Test
+    fun aHandEditedScaleIsClampedOnImport() {
+        // 手改 JSON 写成 400 或者 -5 都别照单全收：那会让整棵树缩到看不见。
+        val text = "{\"format\": \"platypus-settings\", \"version\": 1, \"uiScalePercent\": 400}"
+        assertEquals(UiScale.MAX_PERCENT, ok(SettingsTransfer.import(text, LauncherSettings())).settings.uiScalePercent)
+        val zero = "{\"format\": \"platypus-settings\", \"version\": 1, \"uiScalePercent\": -5}"
+        assertEquals(UiScale.DEFAULT_PERCENT, ok(SettingsTransfer.import(zero, LauncherSettings())).settings.uiScalePercent)
     }
 }
