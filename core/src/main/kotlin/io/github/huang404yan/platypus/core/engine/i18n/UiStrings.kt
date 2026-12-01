@@ -58,6 +58,8 @@ object UiStringsZhCn : UiStrings {
 
         UiText.SHORTCUT_CLOSE_TOP -> "关掉压在最上面的那层（版本选择 / 版本设置）"
 
+        UiText.SHORTCUT_SEARCH -> "搜一搜：实例、模组、页面"
+
         UiText.GO_INSTANCE_SELECT -> "版本选择"
 
         UiText.LANGUAGE_TITLE -> "语言"
@@ -106,6 +108,8 @@ object UiStringsEnUs : UiStrings {
         UiText.MODE_SIMPLE -> "Simple"
 
         UiText.SHORTCUT_CLOSE_TOP -> "Close the layer on top (version picker / version settings)"
+
+        UiText.SHORTCUT_SEARCH -> "Search instances, mods and pages"
 
         UiText.GO_INSTANCE_SELECT -> "Version picker"
 

@@ -60,13 +60,15 @@ class ShortcutsTest {
     fun hintsMatchWhatTheKeysActuallyDo() {
         // 设置页那张表是从 shortcutHints() 画的，表错了就是文档在骗人。
         val hints = shortcutHints(UiTexts.of(LauncherLanguage.ZH_CN))
-        assertEquals(Page.entries.size + 1, hints.size, "五个翻页加一条 Esc")
+        assertEquals(Page.entries.size + 2, hints.size, "五个翻页加搜索与 Esc")
         Page.entries.forEachIndexed { index, page ->
             val hint = hints[index]
             assertEquals("Ctrl+" + (index + 1), hint.combo)
             assertEquals("去「" + UiTexts.of(LauncherLanguage.ZH_CN).pageName(page) + "」", hint.what)
             assertEquals(LauncherIntent.GoPage(page), press(KeyEvent.VK_1 + index, ctrl = true))
         }
+        assertEquals("Ctrl+F", hints[hints.size - 2].combo)
+        assertEquals(LauncherIntent.OpenSearch, press(KeyEvent.VK_F, ctrl = true))
         assertEquals("Esc", hints.last().combo)
     }
 
@@ -93,6 +95,26 @@ class ShortcutsTest {
         assertNull(press(KeyEvent.VK_1, ctrl = true, overlayOpen = true))
         assertNull(press(KeyEvent.VK_4, ctrl = true, overlayOpen = true))
         assertEquals(LauncherIntent.CloseTop, press(KeyEvent.VK_ESCAPE, overlayOpen = true))
+    }
+
+    @Test
+    fun ctrlFOpensSearch() {
+        // 找东西用 Ctrl+F 是通行键位；它不该和 Ctrl+1..5 抢，因为用的是字母键。
+        assertEquals(LauncherIntent.OpenSearch, press(KeyEvent.VK_F, ctrl = true))
+    }
+
+    @Test
+    fun ctrlFNeedsNoOtherModifiers() {
+        assertNull(press(KeyEvent.VK_F, ctrl = true, shift = true))
+        assertNull(press(KeyEvent.VK_F, ctrl = true, alt = true))
+        // 裸 F 要能打进搜索框与端口输入框，一个字都不能吞。
+        assertNull(press(KeyEvent.VK_F))
+    }
+
+    @Test
+    fun ctrlFIsIgnoredWhileAnOverlayIsOpen() {
+        // 副页面盖着时再叠一层搜索，关起来要按两次 Esc，用户会以为卡住了。
+        assertNull(press(KeyEvent.VK_F, ctrl = true, overlayOpen = true))
     }
 
     @Test

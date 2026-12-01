@@ -74,6 +74,9 @@ enum class UiText {
     /** 快捷键表里的 Esc 那条。 */
     SHORTCUT_CLOSE_TOP,
 
+    /** 快捷键表里的 Ctrl+F 那条。 */
+    SHORTCUT_SEARCH,
+
     /** 「版本选择」这个副页面的名字，只在 [UiStrings.goTo] 里被包一层使用。 */
     GO_INSTANCE_SELECT,
 

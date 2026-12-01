@@ -17,6 +17,9 @@ internal sealed interface LauncherIntent {
 
     /** 关掉最上面那一层副页面（版本选择 / 版本设置）。 */
     data object CloseTop : LauncherIntent
+
+    /** 打开全局搜索浮层。 */
+    data object OpenSearch : LauncherIntent
 }
 
 /**
@@ -51,6 +54,9 @@ internal fun intentFor(
     // 注意这里不能靠把整条分发器停掉来实现——那样 Esc 也跟着一起没了（2026-11-22 走查 a6 / e5 报的就是这个）。
     if (overlayOpen) return null
     if (!ctrlDown || shiftDown || altDown) return null
+    // Ctrl+F 是「找东西」的通行键位，和浏览器、编辑器里那个是同一个意思。
+    // 放在数字键之前：它不占用 1..5，两者互不影响，但先认它读起来更顺。
+    if (keyCode == KeyEvent.VK_F) return LauncherIntent.OpenSearch
     // 数字键 1..5 正对着顶栏那五项的顺序。
     val page = when (keyCode) {
         KeyEvent.VK_1 -> Page.LAUNCH
@@ -88,5 +94,6 @@ internal fun shortcutHints(strings: UiStrings): List<ShortcutHint> = buildList {
     Page.entries.forEach { page ->
         add(ShortcutHint(pageShortcut(page), strings.goTo(strings.pageName(page))))
     }
+    add(ShortcutHint("Ctrl+F", strings[UiText.SHORTCUT_SEARCH]))
     add(ShortcutHint("Esc", strings[UiText.SHORTCUT_CLOSE_TOP]))
 }

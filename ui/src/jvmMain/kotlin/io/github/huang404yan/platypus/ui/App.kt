@@ -44,7 +44,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,10 +74,15 @@ import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
+import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
+import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.launch.RunningGames
+import io.github.huang404yan.platypus.core.engine.mods.ModEntry
+import io.github.huang404yan.platypus.core.engine.search.ModIndex
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf
 import java.io.File
@@ -246,6 +253,39 @@ fun App(
         // 就会出现「明明登记成功了，主页的版本卡片里没有」。
         var overlayTick by remember { mutableStateOf(0) }
 
+        // 全局搜索（Ctrl+F）。浮层开着的这一小段时间里要一份「实例 + 模组」快照：
+        // 不借用启动页手里那份，是因为启动页可能压根没被创建过（用户一上来就按 Ctrl+F），
+        // 而它自己那份还会随游戏目录输入框变。这里按「盘上现在有什么」现读一次。
+        var searchOpen by remember { mutableStateOf(false) }
+        var searchInstances by remember { mutableStateOf<List<Instance>>(emptyList()) }
+        var searchMods by remember { mutableStateOf<Map<String, List<ModEntry>>>(emptyMap()) }
+        var searchLoading by remember { mutableStateOf(false) }
+        LaunchedEffect(searchOpen) {
+            if (!searchOpen) return@LaunchedEffect
+            searchLoading = true
+            val loaded = withContext(Dispatchers.IO) {
+                val stored = backend?.settings?.let { runCatching { it.load() }.getOrNull() }
+                val registered = runCatching { backend?.instances?.list() }.getOrNull().orEmpty()
+                val rootText = stored?.defaultGameRoot?.takeIf { it.isNotBlank() }
+                    ?: initialGameRoot?.takeIf { it.isNotBlank() }
+                    ?: defaultGameRoot()
+                val scanned = if (rootText.isBlank()) {
+                    null
+                } else {
+                    runCatching { InstanceScanner.scan(parsePath(rootText)) }.getOrNull()
+                }
+                val merged = mergeInstances(
+                    registered,
+                    scanned?.instances.orEmpty(),
+                    scanned?.libraryVersions.orEmpty(),
+                )
+                merged to ModIndex.snapshot(merged)
+            }
+            searchInstances = loaded.first
+            searchMods = loaded.second
+            searchLoading = false
+        }
+
         // 「哪个版本在跑」是进程的事实，不能记在启动页里：切一次页，页面整个被销毁重建，
         // 再回到启动页就会以为什么都没在跑。表放在这一层，页面只负责往里登记与读。
         // tick 是因为 RunningGames 故意不是 Compose 快照状态（core 模块不认识 Compose），
@@ -318,6 +358,7 @@ fun App(
             when (intent) {
                 is LauncherIntent.GoPage -> goToPage(intent.page)
                 LauncherIntent.CloseTop -> closeOverlay()
+                LauncherIntent.OpenSearch -> searchOpen = true
             }
         }
 
@@ -362,6 +403,8 @@ fun App(
                 // 先说是哪几个，再给一条「去启动页」的出路 —— 直接跳过去的话，
                 // 长任务（装模组、导整合包）那几条根本不在启动页上，跳过去反而找不到。
                 onOpenRunning = { runningAsk = true },
+                // 放大镜：与 Ctrl+F 是同一件事，两个入口都在，谁顺手用谁。
+                onOpenSearch = { searchOpen = true },
                 onSelect = { target ->
                     // 点的是另一个一级项才重置它自己的二级项：从「下载 / 光影包」切到「设置」，
                     // 再点「下载」回来，应该回到「原版游戏」；而点当前这个一级项本身
@@ -654,6 +697,32 @@ fun App(
             onPicked = { uiMode = it },
         )
 
+        // 全局搜索浮层。点一条结果之后：
+        //  - 页面类 → 切到那一页（二级项一起带上），浮层关掉；
+        //  - 实例 / 模组类 → 直接打开那个实例的设置页，比「先回启动页再找它」少两步。
+        // 找不到对应实例（比如刚被删了）就只关浮层，不装作跳过去了。
+        if (searchOpen) {
+            GlobalSearchDialog(
+                instances = searchInstances,
+                mods = searchMods,
+                loading = searchLoading,
+                onPick = { target ->
+                    searchOpen = false
+                    when (target) {
+                        is SearchTarget.Place -> {
+                            val sub = target.sub
+                            if (sub.isNullOrBlank()) goToPage(target.page) else goToPageAndSub(target.page, sub)
+                        }
+                        is SearchTarget.Instance -> {
+                            val instance = searchInstances.firstOrNull { instanceKey(it) == target.key }
+                            if (instance != null) openSetup(instance)
+                        }
+                    }
+                },
+                onDismiss = { searchOpen = false },
+            )
+        }
+
         // 还有版本在跑时的关窗询问。三条路各说各的后果，不替用户选：
         // 「收进托盘」是把窗口藏起来、进程与游戏都留着（托盘里能再叫回来）；
         // 「结束游戏并退出」走的是游戏自己的 stop（会先发退出命令，给存档一点时间）。
@@ -852,6 +921,8 @@ private fun TopBar(
     identityDetail: String = "",
     /** 点身份那粒：送到「设置 → 账号」。 */
     onOpenIdentity: () -> Unit = {},
+    /** 点放大镜（或按 Ctrl+F）：打开全局搜索。 */
+    onOpenSearch: () -> Unit = {},
 ) {
     val compact = LocalWindowInfo.current.containerSize.width < 1100
     // 两端默认展开：第一次打开要让人知道自己用的是哪个启动器（孵化版）。
@@ -955,6 +1026,39 @@ private fun TopBar(
                     compact = compact,
                     onClick = onOpenRunning,
                 )
+            }
+            // 放大镜摆在文字开关左边：它和「这一排怎么显示」不是一类事，
+            // 但又在同一端 —— 五个一级项占满中间，右边这一串是「随时能用的小工具」。
+            // 悬停说明里写上 Ctrl+F：不写出来没人知道有这个键。
+            Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
+            TooltipArea(
+                tooltip = {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.inverseSurface,
+                        tonalElevation = 0.dp,
+                    ) {
+                        Text(
+                            "搜索  ·  Ctrl+F",
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                        )
+                    }
+                },
+                delayMillis = 520,
+            ) {
+                Box(
+                    Modifier
+                        .clickable(onClick = onOpenSearch)
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SearchGlyph(
+                        size = if (compact) 18.dp else 20.dp,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             // 文字开关放在这里而不是某个一级项里：它改的是「这一排怎么显示」，
             // 不是某一页的内容，塞进任何一项下面都属于找错地方。
@@ -1295,6 +1399,36 @@ private fun LabelToggle(size: Dp, expanded: Boolean, tint: Color) {
         }
     }
 }
+/**
+ * 放大镜。
+ *
+ * 和 [LabelToggle] 一样自己用 Canvas 画：ui 模块没有图标库依赖，
+ * 为一个 20dp 的图标拉一整套不划算，而这个形状本身就是「一个圆 + 一根斜线」。
+ */
+@Composable
+private fun SearchGlyph(size: Dp, tint: Color) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = w * 0.11f
+        val radius = w * 0.30f
+        drawCircle(
+            color = tint,
+            radius = radius,
+            center = Offset(w * 0.42f, h * 0.42f),
+            style = Stroke(width = stroke),
+        )
+        // 手柄从圆圈右下沿伸出去，角度 45°，长度到画布边缘为止。
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.63f, h * 0.63f),
+            end = Offset(w * 0.88f, h * 0.88f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
 /**
  * 品牌标志：一颗蛋（鸭嘴兽是从蛋里孵出来的，「孵化版」也接着这层意思）。
  *
