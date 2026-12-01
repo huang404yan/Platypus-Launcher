@@ -34,6 +34,9 @@ import io.github.huang404yan.platypus.core.engine.launch.CrashReport
 import io.github.huang404yan.platypus.core.engine.launch.CrashReports
 import io.github.huang404yan.platypus.core.engine.launch.DiagnosticBundle
 import io.github.huang404yan.platypus.core.engine.launch.DiagnosticFacts
+import io.github.huang404yan.platypus.core.engine.diagnosis.NetworkDiagnosis
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.net.HostResolution
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
@@ -63,6 +66,8 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
     var settingsPath by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var bundling by remember { mutableStateOf(false) }
+    var netReport by remember { mutableStateOf(NetworkDiagnosis.Report(emptyList())) }
+    var netBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     suspend fun collect() {
@@ -95,6 +100,48 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
         }
     }
 
+
+    /**
+     * 挨个解析下载会用到的几个域名，再把本机代理设置一起判一遍。
+     *
+     * 与「测速」分工不同：测速回答「哪条源此刻快」，这里回答「为什么一条都下不动」。
+     * 解析本身会发 DNS 查询，所以要挪到 IO 线程；代理只读本机设置，不联网。
+     */
+    fun runNetworkDiagnosis() {
+        val probe = backend?.networkProbe
+        if (probe == null) {
+            notice = "这个界面拿不到网络探测的实现，没法诊断。"
+            return
+        }
+        if (netBusy) return
+        netBusy = true
+        scope.launch {
+            val hosts = NetworkDiagnosis.DEFAULT_HOSTS
+            val results = mutableListOf<HostResolution>()
+            val failures = mutableListOf<String>()
+            for (host in hosts) {
+                when (val done = probe.resolve(host)) {
+                    is Outcome.Ok -> results += done.value
+                    is Outcome.Failed -> {
+                        // 失败也要留一条记录，不然「一个都没解析出来」会被当成「还没测」。
+                        results += HostResolution(host, emptyList(), 0L)
+                        failures += done.reason.message
+                    }
+                    Outcome.Cancelled -> {
+                        netBusy = false
+                        notice = "诊断被取消了。"
+                        return@launch
+                    }
+                }
+            }
+            val proxy = withContext(Dispatchers.IO) { probe.proxyInfo() }
+            netReport = NetworkDiagnosis.inspect(results, proxy, hosts)
+            netBusy = false
+            // 原始报错只在这里露一次：判据给的是「哪种坏法」，具体是哪个域名报了什么
+            // 由 probe 的失败理由带着，贴到通知里比塞进结论更好找。
+            notice = if (failures.isEmpty()) "网络诊断完成。" else failures.first()
+        }
+    }
 
     /**
      * 把排查要看的文件打成一个 zip。
@@ -148,7 +195,8 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
         detectJava()
     }
 
-    val lines = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath)
+    val lines = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath) +
+        networkDiagnosisLines(netReport)
 
     fun copyAll() {
         notice = shellNotice(
@@ -212,6 +260,42 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
                             (if (runtime.managed) " · 启动器托管" else ""),
                     )
                 }
+            }
+        }
+
+        DiagCard("网络") {
+            DiagLine("结论", netReport.headline)
+            if (netReport.findings.isNotEmpty()) DiagLine("计数", networkDiagnosisCounts(netReport))
+            netReport.findings.forEach { finding ->
+                val tint = when (finding.level) {
+                    NetworkDiagnosis.Level.PROBLEM -> MaterialTheme.colorScheme.error
+                    NetworkDiagnosis.Level.WARN -> MaterialTheme.colorScheme.tertiary
+                    NetworkDiagnosis.Level.OK -> MaterialTheme.colorScheme.primary
+                }
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        levelText(finding.level) + " · " + finding.title,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tint,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        finding.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = { runNetworkDiagnosis() },
+                enabled = !netBusy && backend?.networkProbe != null,
+            ) { Text(if (netBusy) "诊断中…" else "开始诊断") }
+            if (backend?.networkProbe == null) {
+                Text(
+                    "这个界面拿不到网络探测的实现，按钮先置灰。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 

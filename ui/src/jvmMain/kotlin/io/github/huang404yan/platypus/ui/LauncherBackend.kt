@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.net.NetworkProbe
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.contract.system.FilePickers
@@ -136,4 +137,16 @@ interface LauncherBackend {
      * 就说明原因让用户手填路径（输入框一直都在），而不是偷偷退回自己造一个。
      */
     val filePickers: FilePickers? get() = null
+
+    /**
+     * 问「本机到外面那一层通不通」的口子：域名解析得出来吗、请求走不走代理。
+     *
+     * 界面不自己调 `InetAddress` / `ProxySelector`：这两个都在 `java.net` 里，安卓端
+     * 有各自的一套（`Proxy` 在安卓上还要从 `ConnectivityManager` 读），收在契约后面
+     * 之后诊断页的判据一行都不用改。
+     *
+     * 给默认 null：只关心实例与运行时的假后端不用为了实现它跟着改；界面拿不到时
+     * 就说明原因并把「开始诊断」置灰，而不是偷偷退回自己造一个。
+     */
+    val networkProbe: NetworkProbe? get() = null
 }

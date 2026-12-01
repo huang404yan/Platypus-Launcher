@@ -14,7 +14,9 @@ import io.github.huang404yan.platypus.core.engine.launch.GameRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.contract.net.NetworkProbe
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
+import io.github.huang404yan.platypus.core.platform.net.JvmNetworkProbe
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.contract.system.FilePickers
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
@@ -98,6 +100,13 @@ class DesktopServices private constructor(
      * 两层都为「显示一段路径」付了不必要的耦合（docs/67 §六 阶段 4）。
      */
     override val launcherDir: FsPath?,
+    /**
+     * 网络诊断用的那个口子（域名解析 + 代理设置）。
+     *
+     * 唯一的实现是 [JvmNetworkProbe]。界面只认接口 —— 解析要 `InetAddress`、代理要问
+     * `ProxySelector`，两者都在 `java.net` 里，engine 不许直接碰；安卓端将来有自己一份。
+     */
+    override val networkProbe: NetworkProbe,
 ) : LauncherBackend {
 
     companion object {
@@ -197,6 +206,8 @@ class DesktopServices private constructor(
                 // 与上面 [DesktopJavaRuntimeService] 拿到的是同一份，可空性也一致：装配层
                 // 已经 `takeIf { isDirectory }` 过一次，这里不必再兜。
                 launcherDir = launcherDir,
+                // 与 systemShell 同理：无状态，一份就够。
+                networkProbe = JvmNetworkProbe(),
             )
         }
 
