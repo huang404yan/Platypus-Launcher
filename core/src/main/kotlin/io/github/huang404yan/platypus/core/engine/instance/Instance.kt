@@ -35,6 +35,17 @@ data class Instance(
     val javaPath: String? = null,
     val memoryMb: Int = DEFAULT_MEMORY_MB,
     val extraJvmArgs: List<String> = emptyList(),
+    /**
+     * 额外游戏参数（一行一个，界面上是「额外游戏参数」那个框）。
+     *
+     * 与 [extraJvmArgs] 分开存，因为两者去的地方完全不同：那一条进 java 的命令行
+     * （-XX、-D 那些），这一条进游戏自己的参数位（--width、--height、--fullscreen）。
+     * 合成一栏存的话启动时没法判断该塞给谁，而塞错不是「不生效」——把 -XX 塞给游戏，
+     * 游戏不认；把 --width 塞给 java，java 直接报「无法识别的选项」起不来。
+     *
+     * 默认空是为了不改老数据的意思：老实例一个游戏参数都没有。
+     */
+    val extraGameArgs: List<String> = emptyList(),
     val createdAt: Long = 0L,
     val registered: Boolean = false,
     val isolated: Boolean = true,

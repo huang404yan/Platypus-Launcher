@@ -48,7 +48,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.server.CommandSend
+import io.github.huang404yan.platypus.core.engine.server.OnlineParse
+import io.github.huang404yan.platypus.core.engine.server.OnlinePlayers
 import io.github.huang404yan.platypus.core.engine.server.ServerConsoleState
+import io.github.huang404yan.platypus.core.engine.server.ServerOnline
 import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
 
 /** 联机页的两栏。 */
@@ -460,6 +463,10 @@ private fun ServerColumn(
         }
     }
 
+    if (console.running) {
+        OnlineCard(console = console)
+    }
+
     LinkCard(title = "进别人的服务器") {
         Text(
             "填对方给你的地址。点「直接进」会用官方参数把游戏拉起来。",
@@ -574,7 +581,7 @@ private fun ManualJoinRow(onCopy: (String) -> Unit, onPlay: (String) -> Unit) {
 }
 
 @Composable
-private fun LinkCard(title: String, badge: String = " ", content: @Composable () -> Unit) {
+internal fun LinkCard(title: String, badge: String = " ", content: @Composable () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -652,7 +659,7 @@ private fun LocalAddressRow(binding: LocalBinding, port: Int, onCopy: () -> Unit
 }
 
 @Composable
-private fun LinkHint(text: String, error: Boolean = false) {
+internal fun LinkHint(text: String, error: Boolean = false) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
@@ -661,6 +668,137 @@ private fun LinkHint(text: String, error: Boolean = false) {
 }
 
 /** 两个路径是不是同一处。用 canonicalFile 是为了「D:\\a\\b」和「D:\\a\\.\\b」认成同一处。 */
-private fun sameDir(a: String, b: String): Boolean = runCatching {
+internal fun sameDir(a: String, b: String): Boolean = runCatching {
     File(a).canonicalFile == File(b).canonicalFile
 }.getOrDefault(a.equals(b, ignoreCase = true))
+
+/**
+ * 「在线玩家」这一卡：谁在线上、把谁踢了。
+ *
+ * 为什么用 `list` 命令的文本回执而不是查协议：原版服务端没有「列玩家」的网络接口，
+ * RCON 也只有命令这一条路。回执格式由 [ServerOnline] 解析（能单独测、认两种版本）。
+ *
+ * 只对自己开的服务端成立 —— 陶瓦联机的协议里没有成员表（见 `Terracotta`），
+ * 别人的服务器也不可能给你踢人的权限。这一点在卡片里直说，不让用户以为是漏做了。
+ */
+@Composable
+private fun OnlineCard(console: ServerConsoleState) {
+    val scope = rememberCoroutineScope()
+    var players by remember(console.dir) { mutableStateOf<List<String>>(emptyList()) }
+    var max by remember(console.dir) { mutableStateOf<Int?>(null) }
+    // 「已经问过 service 端一次」与「结果是空的」是两件事：前者才配说「没人在线」，
+    // 后者（还没点刷新）说「没人在线」就是在编。
+    var asked by remember(console.dir) { mutableStateOf(false) }
+    var busy by remember(console.dir) { mutableStateOf(false) }
+    var note by remember(console.dir) { mutableStateOf("") }
+
+    suspend fun refresh(): Boolean {
+        busy = true
+        val result = ServerRuntime.send("list")
+        busy = false
+        return when (result) {
+            is CommandSend.Rcon -> when (val parsed = ServerOnline.parseList(result.reply)) {
+                is OnlineParse.Ok -> {
+                    players = parsed.players.names
+                    max = parsed.players.max
+                    asked = true
+                    note = ""
+                    true
+                }
+                OnlineParse.Empty -> {
+                    note = "服务端没给回执，没问出来。过一秒再点一次。"
+                    false
+                }
+                is OnlineParse.Unknown -> {
+                    note = "看不懂服务端的回执，原样贴在这里：" + parsed.reply
+                    false
+                }
+            }
+            CommandSend.Stdin -> {
+                note = "这条走的是标准输入，没有回执 —— 去下面的控制台里看 list 的输出。"
+                false
+            }
+            CommandSend.NotRunning -> {
+                note = "服务端已经不在跑了。"
+                false
+            }
+            is CommandSend.Failed -> {
+                note = "没问出来：" + result.reason
+                false
+            }
+        }
+    }
+
+    suspend fun kick(name: String) {
+        val command = ServerOnline.kickCommand(name)
+        if (command == null) {
+            note = "「" + name + "」不是一个合法的用户名，没发出去。"
+            return
+        }
+        busy = true
+        val result = ServerRuntime.send(command)
+        busy = false
+        // 踢完立刻重问一次：踢没踢掉、还剩谁，看回执而不是猜。
+        // 顺序不能反 —— refresh() 会改写 note，先写再看，成功与否都把「踢了谁」这句留下。
+        val refreshed = runCatching { refresh() }.getOrDefault(false)
+        val notice = kickNotice(name, result)
+        note = if (refreshed) notice else notice + "（顺带没问出最新的名单）"
+    }
+
+    LinkCard(title = "在线玩家", badge = if (asked) players.size.toString() + " 人" else "") {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !busy) {
+                Text(if (asked) "刷新" else "看谁在线")
+            }
+            if (asked) {
+                val shown = OnlinePlayers(players, max)
+                Text(
+                    shown.capacity(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (asked && players.isEmpty()) {
+            LinkHint("现在没人在线。")
+        }
+        players.forEach { name ->
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                // 两下确认在别处用的是「点两次」；这里踢人不可撤销但代价小（对方能重连），
+                // 所以只给一个明确的按钮，不搞二次确认。
+                TextButton(onClick = { scope.launch { kick(name) } }, enabled = !busy) {
+                    Text("踢下线")
+                }
+            }
+        }
+        if (note.isNotBlank()) LinkHint(note, error = true)
+        Text(
+            "只能踢自己开的服务端。陶瓦联机的房间里没有成员表，别人的服务器也不给你这个权限。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * 踢一个人之后的说法。
+ *
+ * 与 [commandNotice] 分开写：这条的读者关心的是「他断没断」，不是「命令送到哪条通道」。
+ * 走标准输入时必须说清楚「发是发出去了，但没回执，不能确定踢掉」——
+ * 服务端不确认，用户以为踢了、其实没踢，下一局还会看见那个人。
+ */
+internal fun kickNotice(name: String, result: CommandSend): String = when (result) {
+    is CommandSend.Rcon -> "已踢掉 " + name + "，他会被断开连接。"
+    CommandSend.Stdin -> "已把 kick " + name + " 发进标准输入，但服务端不回执，踢没踢掉要去控制台看。"
+    CommandSend.NotRunning -> "服务端已经不在跑了，" + name + " 不用踢。"
+    is CommandSend.Failed -> "没踢成（" + result.reason + "），他和服务端的连接还是通的。"
+}

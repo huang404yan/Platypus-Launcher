@@ -31,11 +31,17 @@ object InstanceEdits {
     const val BAD_MEMORY_MESSAGE = "内存要填整数，单位 MB。"
 
     /**
-     * JVM 参数输入框是「一行一个」。空行与首尾空格丢掉：
+     * 参数输入框是「一行一个」。空行与首尾空格丢掉：
      * 用户从别处粘贴常常带空行，原样传给 java 会变成空串参数，启动直接报错。
+     *
+     * JVM 参数与游戏参数用的是同一套规矩 —— 两边都只是「一串字符串」，差别只在于
+     * 送进 java 的命令行还是送进游戏。分成两个函数会让空行处理迟早走岔。
      */
-    fun jvmArgsOf(text: String): List<String> =
+    fun argsOf(text: String): List<String> =
         text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** 旧名字，留给还在调它的地方；行为与 [argsOf] 完全一样。 */
+    fun jvmArgsOf(text: String): List<String> = argsOf(text)
 
     /**
      * 把输入框的原文合并进 [instance]。
@@ -48,6 +54,8 @@ object InstanceEdits {
      * @param isolatedFollowsDefault 这个实例的隔离是不是「跟随设置里的默认」；传 null
      *   表示这次不改它。为 true 时 [isolated] 存的那份不作数（但照样写进去，
      *   用户把「跟随」关掉的那一刻要有一个能回退的数）
+     * @param gameArgsText 额外游戏参数框的原文；传 null 表示这次不改它 —— 只渲染了
+     *   JVM 参数框的老调用点不能顺手把游戏参数清空
      */
     fun fromInput(
         instance: Instance,
@@ -56,6 +64,7 @@ object InstanceEdits {
         javaPath: String,
         isolated: Boolean? = null,
         isolatedFollowsDefault: Boolean? = null,
+        gameArgsText: String? = null,
     ): InstanceEditResult {
         val parsed = memoryText.trim().toIntOrNull()
             ?: return InstanceEditResult.Invalid(BAD_MEMORY_MESSAGE)
@@ -64,7 +73,8 @@ object InstanceEdits {
             instance = instance.copy(
                 javaPath = javaPath.trim().ifBlank { null },
                 memoryMb = clamped,
-                extraJvmArgs = jvmArgsOf(jvmArgsText),
+                extraJvmArgs = argsOf(jvmArgsText),
+                extraGameArgs = gameArgsText?.let { argsOf(it) } ?: instance.extraGameArgs,
                 isolated = isolated ?: instance.isolated,
                 isolatedFollowsDefault = isolatedFollowsDefault ?: instance.isolatedFollowsDefault,
                 registered = true,
@@ -75,11 +85,12 @@ object InstanceEdits {
     }
 
     /** 保存成功后的提示句，两端共用。 */
-    fun savedMessage(result: InstanceEditResult.Ok): String =
-        "已保存：" + result.instance.memoryMb + " MB" +
-            if (result.instance.extraJvmArgs.isEmpty()) {
-                ""
-            } else {
-                "，" + result.instance.extraJvmArgs.size + " 个 JVM 参数"
-            }
+    fun savedMessage(result: InstanceEditResult.Ok): String {
+        val instance = result.instance
+        val extra = buildString {
+            if (instance.extraJvmArgs.isNotEmpty()) append("，").append(instance.extraJvmArgs.size).append(" 个 JVM 参数")
+            if (instance.extraGameArgs.isNotEmpty()) append("，").append(instance.extraGameArgs.size).append(" 个游戏参数")
+        }
+        return "已保存：" + instance.memoryMb + " MB" + extra
+    }
 }

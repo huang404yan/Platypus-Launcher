@@ -301,12 +301,6 @@ object ModpackImporter {
         onProgress: (ModpackProgress) -> Unit,
     ): Outcome<ModpackImportOutcome> {
         warnings += manifest.warnings
-        if (manifest.extraGameArgs.isNotEmpty()) {
-            // Instance 目前没有「额外游戏参数」字段（只有 extraJvmArgs），
-            // 包要求的那几个游戏参数只能先记下来告诉用户，不能假装已经生效。
-            warnings += "包要求额外的游戏参数 " + manifest.extraGameArgs.joinToString(" ") +
-                "，当前实例模型还不保存游戏参数，需要的话在启动前手动补"
-        }
 
         // ② 装游戏本体 + 加载器（复用一键装，进度原样透传）
         val choice = when (manifest.loader) {
@@ -458,18 +452,23 @@ object ModpackImporter {
             ) { skipped -> warnings += skipped }
         }
 
-        // ⑤ 把包声明的 JVM 参数写进实例
+        // ⑤ 把包声明的启动参数写进实例
         onProgress(ModpackProgress(ModpackStep.FINISHING, "写入实例设置"))
         var instance = install.instance
         val extraJvm = manifest.extraJvmArgs.map { it.trim() }.filter { it.isNotEmpty() }
-        if (extraJvm.isNotEmpty()) {
-            instance = instance.copy(extraJvmArgs = (instance.extraJvmArgs + extraJvm).distinct())
+        val extraGame = manifest.extraGameArgs.map { it.trim() }.filter { it.isNotEmpty() }
+        if (extraJvm.isNotEmpty() || extraGame.isNotEmpty()) {
+            // distinct 而不是直接加：同一个包重复导入时不该把参数叠成两份
+            instance = instance.copy(
+                extraJvmArgs = (instance.extraJvmArgs + extraJvm).distinct(),
+                extraGameArgs = (instance.extraGameArgs + extraGame).distinct(),
+            )
             try {
                 instances.save(instance)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                warnings += "把整合包的 JVM 参数写进实例失败：" + describe(e)
+                warnings += "把整合包的启动参数写进实例失败：" + describe(e)
             }
         }
 

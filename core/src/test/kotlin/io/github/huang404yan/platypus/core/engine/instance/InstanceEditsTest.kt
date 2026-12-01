@@ -137,11 +137,47 @@ class InstanceEditsTest {
     }
 
     @Test
+    fun `游戏参数与 JVM 参数用同一套规整规矩`() {
+        val text = "--width 1280\n\n  --fullscreen  \n"
+        assertEquals(listOf("--width 1280", "--fullscreen"), InstanceEdits.argsOf(text))
+        assertEquals(emptyList(), InstanceEdits.argsOf("\n  \n"))
+        // 旧名字还是同一个规矩，不许分叉
+        assertEquals(InstanceEdits.argsOf(text), InstanceEdits.jvmArgsOf(text))
+    }
+
+    @Test
+    fun `游戏参数单独存，不会串到 JVM 那一栏`() {
+        val saved = ok(
+            InstanceEdits.fromInput(instance(), "2048", "-XX:+UseG1GC", "", gameArgsText = "--width 1280\n--height 720"),
+        ).instance
+        assertEquals(listOf("-XX:+UseG1GC"), saved.extraJvmArgs)
+        assertEquals(listOf("--width 1280", "--height 720"), saved.extraGameArgs)
+    }
+
+    @Test
+    fun `不传游戏参数时不改它`() {
+        // 老调用点（只渲染 JVM 框的地方）不许把已有游戏参数顺手清空
+        val original = instance().copy(extraGameArgs = listOf("--fullscreen"))
+        val updated = ok(InstanceEdits.fromInput(original, "2048", "", "")).instance
+        assertEquals(listOf("--fullscreen"), updated.extraGameArgs)
+    }
+
+    @Test
     fun `保存提示会把参数个数说清楚`() {
         assertEquals("已保存：2048 MB", InstanceEdits.savedMessage(ok(InstanceEdits.fromInput(instance(), "2048", "", ""))))
         assertEquals(
             "已保存：2048 MB，2 个 JVM 参数",
             InstanceEdits.savedMessage(ok(InstanceEdits.fromInput(instance(), "2048", "-Xms1g\n-Xmx2g", ""))),
+        )
+        assertEquals(
+            "已保存：2048 MB，1 个 JVM 参数，2 个游戏参数",
+            InstanceEdits.savedMessage(
+                ok(InstanceEdits.fromInput(instance(), "2048", "-Xms1g", "", gameArgsText = "--width 1280\n--height 720")),
+            ),
+        )
+        assertEquals(
+            "已保存：2048 MB，1 个游戏参数",
+            InstanceEdits.savedMessage(ok(InstanceEdits.fromInput(instance(), "2048", "", "", gameArgsText = "--fullscreen"))),
         )
     }
 }

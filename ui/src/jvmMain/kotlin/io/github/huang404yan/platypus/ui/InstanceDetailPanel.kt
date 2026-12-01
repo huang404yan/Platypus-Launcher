@@ -149,6 +149,9 @@ internal fun InstanceDetailPanel(
     // （规则见 Instance.effectiveMemoryMb）；它异步读到，所以下面还有一个 LaunchedEffect 回填。
     var defaultMemoryMb by remember { mutableStateOf(Instance.DEFAULT_MEMORY_MB) }
     var jvmArgsText by remember(instance.directory) { mutableStateOf(instance.extraJvmArgs.joinToString("\n")) }
+    // 游戏参数与 JVM 参数分开两栏：合成一栏的话启动时分不清该给 java 还是给游戏，
+    // 塞错不是「不生效」而是直接起不来（--width 给 java 会报「无法识别的选项」）。
+    var gameArgsText by remember(instance.directory) { mutableStateOf(instance.extraGameArgs.joinToString("\n")) }
     // 版本隔离：关掉之后 --gameDir 指回游戏根目录，存档/模组/配置与同目录下别的版本共用。
     // 只有标准布局（versions/<id>）才给这个开关，别的目录关不关都是同一个地方。
     val canToggleIsolation = remember(instance.directory) {
@@ -505,6 +508,7 @@ internal fun InstanceDetailPanel(
                 javaPath,
                 isolated = if (canToggleIsolation) isolated else null,
                 isolatedFollowsDefault = if (canToggleIsolation) isolatedFollowsDefault else null,
+                gameArgsText = gameArgsText,
             )
         ) {
             is InstanceEditResult.Invalid -> {
@@ -739,6 +743,11 @@ internal fun InstanceDetailPanel(
                                 onChange = { memoryMb = it },
                                 enabled = !saving,
                             )
+                            Text(
+                                "内存这个数直接进 -Xmx：点「保存」写进实例，启动页左栏也是同一个数，两边改都算数。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             OutlinedTextField(
                                 value = jvmArgsText,
                                 onValueChange = { jvmArgsText = it },
@@ -747,7 +756,20 @@ internal fun InstanceDetailPanel(
                                 minLines = 3,
                             )
                             Text(
-                                "这个数直接进 -Xmx：点「保存」写进实例，启动页左栏也是同一个数，两边改都算数。",
+                                "交给 java 本身，影响内存、GC、编码这类。不知道填什么就留空。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedTextField(
+                                value = gameArgsText,
+                                onValueChange = { gameArgsText = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("额外游戏参数（一行一个，如 --width 1280）") },
+                                minLines = 3,
+                            )
+                            Text(
+                                "交给游戏本体，影响窗口、画质这类（--width / --height / --fullscreen）。" +
+                                    "放到 JVM 那一栏不会生效，会直接启动失败。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -137,8 +137,10 @@ object LaunchPlanner {
             arch = arch,
             launcherName = launcherName,
             launcherVersion = launcherVersion,
+            // 实例上存的那份在前，本次请求带来的在后：后者是「这一次启动临时加的」
+            // （外置登录的 agent、界面上点的那一下），该盖过长期设置。
             extraJvmArgs = request.instance.extraJvmArgs + request.jvmArgs,
-            extraGameArgs = request.gameArgs,
+            extraGameArgs = request.instance.extraGameArgs + request.gameArgs,
         )
         val classpath = buildList {
             addAll(LaunchArguments.classpathLibraries(version, placeholder))

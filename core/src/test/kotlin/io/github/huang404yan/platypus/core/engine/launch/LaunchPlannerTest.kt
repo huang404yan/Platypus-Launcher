@@ -42,20 +42,27 @@ class LaunchPlannerTest {
         return dir
     }
 
-    private fun instance(dir: FsPath, memoryMb: Int = 2048, extraJvmArgs: List<String> = emptyList()) = Instance(
+    private fun instance(
+        dir: FsPath,
+        memoryMb: Int = 2048,
+        extraJvmArgs: List<String> = emptyList(),
+        extraGameArgs: List<String> = emptyList(),
+    ) = Instance(
         id = "1",
         name = "测试实例",
         gameVersion = "1.20.1",
         directory = dir.text,
         memoryMb = memoryMb,
         extraJvmArgs = extraJvmArgs,
+        extraGameArgs = extraGameArgs,
     )
 
-    private fun request(instance: Instance, quickPlay: String = "") = LaunchRequest(
+    private fun request(instance: Instance, quickPlay: String = "", gameArgs: List<String> = emptyList()) = LaunchRequest(
         instance = instance,
         java = io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime(path = "/jdk/bin/java", majorVersion = 17),
         session = session(),
         quickPlayServer = quickPlay,
+        gameArgs = gameArgs,
     )
 
     /** json 里的占位符先写成 @D@，用时再换成真正的美元符 —— 直接写会在 Kotlin 里被当模板求值。 */
@@ -166,6 +173,36 @@ class LaunchPlannerTest {
         val jsonLast = plan.command.jvmArgs.indexOfLast { it == "-cp" || it.startsWith("-Djava.library.path") }
         val mine = plan.command.jvmArgs.indexOf("-Dmy.flag=1")
         assertTrue(mine > jsonLast, plan.command.jvmArgs.toString())
+    }
+
+    @Test
+    fun `实例里的游戏参数进游戏参数位，不进 JVM`() {
+        val dir = versionDir("1.20.1", vanillaJson)
+        val plan = LaunchPlanner.plan(
+            request(instance(dir, extraGameArgs = listOf("--width", "1280"))),
+            os = OsFamily.WINDOWS,
+            arch = "amd64",
+        )
+        val game = plan.command.gameArgs
+        assertTrue(game.contains("--width"), game.toString())
+        // 值要跟着键一起过去，且顺序不能反 —— "--width 1280" 拆成两行存的就是这两个元素
+        assertTrue(game.indexOf("--width") < game.indexOf("1280"), game.toString())
+        // 塞进 java 那边不是「不生效」而是「无法识别的选项」直接起不来，所以一条都不许漏过去
+        assertTrue(!plan.command.jvmArgs.contains("--width"), plan.command.jvmArgs.toString())
+    }
+
+    @Test
+    fun `本次启动临时带的游戏参数排在实例设置之后`() {
+        // 后者是这一次启动临时加的（快捷服务器、界面上点的那一下），该盖过长期设置
+        val dir = versionDir("1.20.1", vanillaJson)
+        val plan = LaunchPlanner.plan(
+            request(instance(dir, extraGameArgs = listOf("--width", "1280")), gameArgs = listOf("--height", "720")),
+            os = OsFamily.WINDOWS,
+            arch = "amd64",
+        )
+        val game = plan.command.gameArgs
+        assertTrue(game.indexOf("1280") < game.indexOf("--height"), game.toString())
+        assertTrue(game.indexOf("--height") < game.indexOf("720"), game.toString())
     }
 
     @Test

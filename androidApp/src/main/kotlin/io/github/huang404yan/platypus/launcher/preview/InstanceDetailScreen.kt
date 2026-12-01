@@ -85,6 +85,8 @@ internal fun InstanceDetailScreen(
     // 它要读一次 settings.json，是异步的，所以下面另有 LaunchedEffect 回填。
     var defaultMemoryMb by remember { mutableStateOf(Instance.DEFAULT_MEMORY_MB) }
     var jvmArgsText by remember(instance.directory) { mutableStateOf(instance.extraJvmArgs.joinToString("\n")) }
+    // 游戏参数与 JVM 参数分开两栏，与桌面详情页同一套字段（core 的 Instance.extraGameArgs）。
+    var gameArgsText by remember(instance.directory) { mutableStateOf(instance.extraGameArgs.joinToString("\n")) }
     var javaPath by remember(instance.directory, instance.javaPath) { mutableStateOf(instance.javaPath.orEmpty()) }
     var notice by remember(instance.directory) { mutableStateOf("") }
     var saving by remember(instance.directory) { mutableStateOf(false) }
@@ -259,7 +261,11 @@ internal fun InstanceDetailScreen(
      */
     fun save() {
         // 输入合并规则在 core 的 InstanceEdits 里，与桌面详情页是同一个函数。
-        val result = when (val edited = InstanceEdits.fromInput(instance, memoryText, jvmArgsText, javaPath)) {
+        val result = when (
+            val edited = InstanceEdits.fromInput(
+                instance, memoryText, jvmArgsText, javaPath, gameArgsText = gameArgsText,
+            )
+        ) {
             is InstanceEditResult.Invalid -> {
                 notice = edited.message
                 return
@@ -382,6 +388,13 @@ internal fun InstanceDetailScreen(
                 onValueChange = { jvmArgsText = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("额外 JVM 参数（一行一个）") },
+                minLines = 2,
+            )
+            OutlinedTextField(
+                value = gameArgsText,
+                onValueChange = { gameArgsText = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("额外游戏参数（一行一个，如 --width 1280）") },
                 minLines = 2,
             )
             Text(
