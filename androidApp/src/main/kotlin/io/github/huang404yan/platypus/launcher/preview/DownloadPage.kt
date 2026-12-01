@@ -41,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
@@ -50,7 +49,7 @@ import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.install.FabricInstaller
 import io.github.huang404yan.platypus.core.engine.install.QuiltInstaller
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.engine.install.VersionJsonWriter
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
@@ -751,15 +750,22 @@ internal object DownloadJobRunner {
         try {
             val versionText = withContext(Dispatchers.IO) { fetchText(target.url) }
             val version = withContext(Dispatchers.IO) { parseVersionJson(versionText) }
-            withContext(Dispatchers.IO) { LocalFiles.makeDirs(gameDir) }
 
             // 版本 json 本身也要落到 versions/<id>/<id>.json，
             // 否则 InstanceScanner 扫不到刚下完的这个版本。
             if (version.id.isNotBlank()) {
-                withContext(Dispatchers.IO) {
-                    val dir = DownloadPlanner.versionDir(gameDir, version.id)
-                    LocalFiles.makeDirs(dir)
-                    LocalFiles.writeText(dir.child("${version.id}.json"), versionText)
+                val written = withContext(Dispatchers.IO) {
+                    VersionJsonWriter.write(gameDir, version.id, versionText)
+                }
+                if (written is Outcome.Failed) {
+                    _phase.value = Phase.Failed(
+                        "版本文件没写进去",
+                        listOf(written.reason.message).let { lines ->
+                            val hint = written.reason.hint
+                            if (hint.isNullOrBlank()) lines else lines + hint
+                        },
+                    )
+                    return
                 }
             }
             val downloader = HttpDownloader()

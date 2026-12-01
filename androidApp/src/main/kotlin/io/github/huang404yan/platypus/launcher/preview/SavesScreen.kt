@@ -48,9 +48,7 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
-import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.contract.orThrow
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -502,7 +500,7 @@ private fun RestoreDialog(
     var name by remember(backup.zip.text) { mutableStateOf(Saves.safeFileName(backup.name)) }
     var overwrite by remember(backup.zip.text) { mutableStateOf(false) }
     val cleaned = Saves.safeFileName(name)
-    val exists = LocalFiles.exists(Saves.savesDir(gameDir).child(cleaned))
+    val exists = Saves.exists(gameDir, cleaned)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("还原 " + backup.name) },

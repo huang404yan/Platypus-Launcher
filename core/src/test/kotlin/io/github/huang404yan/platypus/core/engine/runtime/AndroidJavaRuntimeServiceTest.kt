@@ -228,4 +228,46 @@ class AndroidJavaRuntimeServiceTest {
         // 原始异常要带在 reason 里，日志与诊断才拿得到堆栈；界面只显示 message。
         assertTrue(failed.reason.cause is java.io.IOException, "cause 应该是那个 IOException")
     }
+
+    @Test
+    fun `libjvm 在 lib 根上时相对名就是它自己`() {
+        val home = root.child("jre-flat")
+        LocalFiles.makeDirs(home.child("lib"))
+        LocalFiles.writeBytes(home.child("lib/libjvm.so"), ByteArray(4))
+        assertEquals("libjvm.so", AndroidJavaRuntimeService.libJvmRelativePath(home))
+        assertTrue(AndroidJavaRuntimeService.hasLibJvm(home))
+    }
+
+    @Test
+    fun `Linux 构建常见的 lib server 下也认`() {
+        val home = root.child("jre-server")
+        LocalFiles.makeDirs(home.child("lib/server"))
+        LocalFiles.writeBytes(home.child("lib/server/libjvm.so"), ByteArray(4))
+        assertEquals("server/libjvm.so", AndroidJavaRuntimeService.libJvmRelativePath(home))
+    }
+
+    @Test
+    fun `再套一层架构名时也能找出来，且给的是相对 lib 的路径`() {
+        val home = root.child("jre-nested")
+        LocalFiles.makeDirs(home.child("lib/aarch64/server"))
+        LocalFiles.writeBytes(home.child("lib/aarch64/server/libjvm.so"), ByteArray(4))
+        assertEquals("aarch64/server/libjvm.so", AndroidJavaRuntimeService.libJvmRelativePath(home))
+    }
+
+    @Test
+    fun `连 lib 目录都没有时返 null，不猜`() {
+        val home = root.child("jre-empty")
+        LocalFiles.makeDirs(home)
+        assertNull(AndroidJavaRuntimeService.libJvmRelativePath(home))
+        assertFalse(AndroidJavaRuntimeService.hasLibJvm(home))
+        assertNull(AndroidJavaRuntimeService.libJvmRelativePath(root.child("no-such-jre")))
+    }
+
+    @Test
+    fun `有 lib 但里面没有 libjvm 时也返 null`() {
+        val home = root.child("jre-nolibjvm")
+        LocalFiles.makeDirs(home.child("lib/server"))
+        LocalFiles.writeBytes(home.child("lib/server/别的.so"), ByteArray(4))
+        assertNull(AndroidJavaRuntimeService.libJvmRelativePath(home))
+    }
 }

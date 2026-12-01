@@ -716,12 +716,6 @@ val checkPlatformAccess = tasks.register("checkPlatformAccess") {
             // 页面已经不再认识平台层了。剩下六个页面直接读写盘是还没收编的业务动作，
             // 归 docs/68 的 M2 之后逐条删，不在 docs/71 的范围。
             "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/AndroidServices.kt",
-            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/DiagnosticPage.kt",
-            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/DownloadPage.kt",
-            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/LaunchPage.kt",
-            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/SavesScreen.kt",
-            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/SettingsPage.kt",
-            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/runtime/JvmBridge.kt",
         )
         val problems = mutableListOf<String>()
         for (module in scanned) {

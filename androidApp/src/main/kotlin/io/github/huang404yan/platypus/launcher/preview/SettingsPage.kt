@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.instance.GameRootCopier
+import io.github.huang404yan.platypus.core.engine.instance.GameDirs
 import io.github.huang404yan.platypus.core.engine.instance.GameRoots
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
@@ -56,7 +57,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.engine.settings.defaultSettingsFileOf
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -294,7 +294,7 @@ internal fun SettingsPage(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
-            val exists = LocalFiles.isDirectory(parsePath(gameRoot))
+            val exists = GameDirs.exists(parsePath(gameRoot))
             // 这个目录是谁的、在不在，各说一句：用户改到别的启动器的目录时，
             // 得能一眼看出「现在指向的是别人那套」，而不是等进游戏发现模组不对。
             val source = GameRoots.androidSourceOf(AndroidServices.storageRoot(), parsePath(gameRoot))

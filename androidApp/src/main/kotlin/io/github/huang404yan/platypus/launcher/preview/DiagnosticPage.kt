@@ -40,7 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.engine.auth.OfflineProfile
-import io.github.huang404yan.platypus.core.engine.instance.GameRoots
+import io.github.huang404yan.platypus.core.engine.instance.GameDirs
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchArgs
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchConfig
@@ -63,7 +63,6 @@ import java.util.Date
 import java.util.Locale
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.child
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 
 /**
@@ -578,20 +577,14 @@ internal object Diagnostics {
 
     private fun gameDirectories(): DiagnosticSection {
         val rows = mutableListOf<DiagnosticRow>()
-        // 候选取自 GameRoots，与「默认游戏目录」用的是同一份清单：
+        // 候选清单在 core 的 GameDirs 里，与「默认游戏目录」用的是同一份：
         // 诊断页看到的顺序就是选目录时的顺序，两边对不上会让人以为规则变了。
         val root = AndroidServices.storageRoot()
-        val candidates = listOf(GameRoots.androidDefaultGame(root)) +
-            GameRoots.androidLegacyGameDirs(root) +
-            listOf(root.child(".platypus"))
-        candidates.forEach { path ->
-            val versions = path.child("versions")
-            val count = LocalFiles.childrenOrEmpty(versions).size
-            val here = LocalFiles.isDirectory(path)
+        GameDirs.androidCandidates(root).forEach { probe ->
             rows += DiagnosticRow(
-                path.text.removePrefix(root.text),
-                if (here) "存在，versions 下 " + count + " 项" else "不存在",
-                here,
+                probe.path.text.removePrefix(root.text),
+                probe.summary,
+                probe.exists,
             )
         }
         rows += DiagnosticRow("默认游戏目录", AndroidServices.gameRoot().text)

@@ -104,14 +104,13 @@ object VanillaInstaller {
         val resolvedId = version.id.ifBlank { requested }
 
         val versionDir = DownloadPlanner.versionDir(gameDir, resolvedId)
-        val jsonFile = versionDir.child(resolvedId + ".json")
         // 先打标记再写 json：顺序反过来的话，扫描器有机会在两步之间读到刚写好的 json。
         // 从这里到 plan 返回，目录还没交给调用方，出了岔子只能自己撤标记；
         // 正常返回时标记留给调用方（一键装）在装完/失败/取消时撤。
         if (markInstalling) InstallMark.mark(versionDir)
         try {
-            when (val written = LocalFiles.writeText(jsonFile, jsonText)) {
-                is Outcome.Ok -> Unit
+            val jsonPath = when (val written = VersionJsonWriter.write(gameDir, resolvedId, jsonText)) {
+                is Outcome.Ok -> written.value
                 is Outcome.Failed -> throw IOException(written.reason.message, written.reason.cause)
                 is Outcome.Cancelled -> throw IOException("写版本 json 时被取消")
             }
@@ -133,7 +132,7 @@ object VanillaInstaller {
             val declaredJava = version.javaVersion
             return InstallPlan(
                 versionId = resolvedId,
-                versionJsonPath = jsonFile.text,
+                versionJsonPath = jsonPath.text,
                 totalBytes = totalBytes,
                 items = unique,
                 gameVersion = resolvedId,

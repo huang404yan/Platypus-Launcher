@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
 import io.github.huang404yan.platypus.core.engine.auth.AccountSession
+import io.github.huang404yan.platypus.core.engine.auth.Session
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
@@ -56,6 +57,7 @@ import io.github.huang404yan.platypus.core.engine.launch.AndroidRenderer
 import io.github.huang404yan.platypus.core.engine.launch.GameLanguage
 import io.github.huang404yan.platypus.core.engine.launch.GameOptions
 import io.github.huang404yan.platypus.core.engine.launch.LaunchRequest
+import io.github.huang404yan.platypus.core.engine.launch.LaunchPlanner
 import io.github.huang404yan.platypus.core.engine.launch.NativesExtractor
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaRuntimeService
@@ -72,12 +74,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.child
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.engine.settings.defaultSettingsFileOf
-import io.github.huang404yan.platypus.core.contract.fs.parent
 
 /**
  * 启动页（手机）。
@@ -164,17 +165,7 @@ internal fun LaunchPage() {
         if (runCatching { bundle.isInstalled(target) }.getOrDefault(false)) return@LaunchedEffect
         if (!runCatching { bundle.isInstalled(sharedNativeDir) }.getOrDefault(false)) return@LaunchedEffect
         val copied = withContext(Dispatchers.IO) {
-            runCatching {
-                LocalFiles.makeDirs(target)
-                var count = 0
-                for (file in bundle.files) {
-                    val source = sharedNativeDir.child(file.name)
-                    if (!LocalFiles.isFile(source)) continue
-                    LocalFiles.copy(source, target.child(file.name))
-                    count++
-                }
-                count
-            }.getOrDefault(0)
+            AndroidGraphicsInstaller.copyTo(target, sharedNativeDir, bundle)
         }
         if (copied > 0) {
             notice = "从 natives/default 复制了 " + copied + " 个图形后端文件到 " + target.text
@@ -334,18 +325,17 @@ internal fun LaunchPage() {
         scope.launch {
             val text = withContext(Dispatchers.IO) {
                 runCatching {
-                    val logs = current.env.gameDir.child("logs")
-                    LocalFiles.makeDirs(logs)
-                    val file = logs.child("platypus-launch-android.txt")
                     // 用的是自检那一刻的令牌。自检没换过身份（sessionInfo 为空）时打不了码，
-                    // 那就如实写出来 —— 参数表本身得是真的。
-                    val token = sessionInfo?.session?.accessToken.orEmpty()
-                    val body = current.fullCommand.joinToString(System.lineSeparator()) { arg ->
-                        if (token.isNotBlank() && arg.contains(token)) arg.replace(token, "***") else arg
-                    }
-                    LocalFiles.writeText(file, body + System.lineSeparator())
-                    file.text
-                }.getOrElse { "写文件失败：" + describe(it) }
+                    // 那就如实写出来 —— 参数表本身得是真的（[LaunchPlanner.dumpCommandLine] 在
+                    // 令牌为空时原样写，与这里的老做法一致）。
+                    val session = sessionInfo?.session ?: Session("", "", "")
+                    LaunchPlanner.dumpCommandLine(
+                        gameDir = current.env.gameDir,
+                        versionName = "android",
+                        arguments = current.fullCommand,
+                        session = session,
+                    )?.text
+                }.getOrElse { "写文件失败：" + describe(it) } ?: "写文件失败：日志目录写不进去。"
             }
             busy = false
             exported = text
@@ -445,14 +435,14 @@ internal fun LaunchPage() {
         scope.launch {
             val text = withContext(Dispatchers.IO) {
                 runCatching {
-                    LocalFiles.makeDirs(target.parent ?: nativeRoot)
                     val input = context.contentResolver.openInputStream(uri)
                         ?: return@runCatching "读不到这个文件（系统没给出输入流）。"
-                    input.use { source ->
-                        LocalFiles.openOutput(target)?.use { sink -> source.copyTo(sink) }
-                            ?: return@runCatching "写不进去：" + target.text
+                    val copied = input.use { source -> AndroidGraphicsInstaller.saveLibrary(target, source) }
+                    if (copied is Outcome.Failed) {
+                        return@runCatching "写不进去：" + copied.reason.message
                     }
-                    "已放入 " + target.text + "（" + LocalFiles.sizeOrZero(target) + " 字节）"
+                    val bytes = (copied as? Outcome.Ok)?.value ?: 0L
+                    "已放入 " + target.text + "（" + bytes + " 字节）"
                 }.getOrElse { "复制失败：" + describe(it) }
             }
             busy = false

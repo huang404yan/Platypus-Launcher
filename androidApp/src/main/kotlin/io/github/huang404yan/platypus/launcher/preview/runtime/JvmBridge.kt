@@ -2,10 +2,10 @@ package io.github.huang404yan.platypus.launcher.preview.runtime
 
 import android.util.Log
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchPreparation
+import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaRuntimeService
 import java.io.File
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
  * 把 [AndroidLaunchPreparation] 算出来的参数表交给 native 层，在那里造一个 JVM 并把游戏跑起来。
@@ -54,7 +54,7 @@ object JvmBridge {
         }
 
         val libDir = prep.env.javaHome.child("lib")
-        val jvmFile = findLibJvm(libDir)
+        val jvmFile = AndroidJavaRuntimeService.libJvmRelativePath(prep.env.javaHome)
             ?: return JvmStartResult.Failed(
                 "在 " + libDir.text + " 里找不到 libjvm.so —— 这份运行时是残缺的，" +
                     "去「Java 运行时」里重装一次。"
@@ -72,13 +72,6 @@ object JvmBridge {
 
         val detail = runCatching { nativeLastError() }.getOrDefault("")
         return JvmStartResult.Failed(describe(code) + if (detail.isBlank()) "" else "\n\n详情：" + detail)
-    }
-
-    /** 在 lib 目录里找 libjvm.so。有的运行时铺在 lib/ 下，有的在 lib/server/ 下。 */
-    private fun findLibJvm(libDir: FsPath): String? {
-        if (LocalFiles.isFile(libDir.child("libjvm.so"))) return "libjvm.so"
-        if (LocalFiles.isFile(libDir.child("server/libjvm.so"))) return "server/libjvm.so"
-        return null
     }
 
     /** 返回码翻人话。负数与 native 侧的宏一一对应，改一边必须改另一边。 */

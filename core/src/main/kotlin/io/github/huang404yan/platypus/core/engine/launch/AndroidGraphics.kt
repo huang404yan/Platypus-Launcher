@@ -11,6 +11,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.IOException
+import java.io.InputStream
 
 /**
  * 图形后端要的一个 .so。
@@ -344,6 +345,34 @@ object AndroidGraphicsInstaller {
             badFiles = bad,
             elapsedMs = System.currentTimeMillis() - startedAt,
         )
+    }
+
+    /**
+     * 把 [from] 里这套后端的文件复制到 [nativeDir]，返回复制了几个。
+     *
+     * 存在的理由：引导页把图形后端下在 `natives/default`（那时还没有实例），
+     * 已经有实例的人不该为了一个实例再下一次四十兆。只复制、不删原件 —— 原件还要
+     * 留给下一个新实例。已经在目标里放着的文件跳过，不覆盖用户手动换过的库。
+     */
+    /**
+     * 把用户手选的一份 `.so` 落成 [target]。
+     *
+     * 来源是系统给的输入流（`ContentResolver` 打开的那个），拿不到路径，所以要能接流。
+     * 覆盖是**允许**的：这是用户点名要换掉这个文件，与 [install] 不碰已有文件不同 ——
+     * 官方的四种后端下不下来的机器，唯一的办法就是自己找一份放进去。
+     */
+    fun saveLibrary(target: FsPath, source: InputStream): Outcome<Long> =
+        LocalFiles.writeFrom(source, target)
+    fun copyTo(nativeDir: FsPath, from: FsPath, bundle: AndroidGraphicsBundle): Int {
+        if (nativeDir.text == from.text) return 0
+        var copied = 0
+        for (file in bundle.files) {
+            val source = from.child(file.name)
+            val target = nativeDir.child(file.name)
+            if (!LocalFiles.isFile(source) || LocalFiles.isFile(target)) continue
+            if (LocalFiles.copy(source, target) is Outcome.Ok) copied++
+        }
+        return copied
     }
 
     /** 删掉这套后端下过的文件。只删清单里列过的名字，不删目录里别人放的东西。 */

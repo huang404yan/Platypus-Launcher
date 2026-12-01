@@ -285,6 +285,43 @@ object LocalFiles {
         }
     }
 
+    /**
+     * 把一段字节流落到 [to] 上，返回写了多少字节。
+     *
+     * 存在的理由和 [openOutput] 一样：外面拿到的是一个 `InputStream`（安卓那边来自
+     * `ContentResolver`，是系统给的，没法变成路径），而写盘规矩只该有一份 ——
+     * 父目录怎么建、半截文件怎么处理，都跟 [copy] 保持一致。
+     *
+     * 写一半失败时把目标删掉：留下半截库文件比没有更糟，加载时它会先崩在别的地方。
+     */
+    fun writeFrom(source: InputStream, to: FsPath): Outcome<Long> {
+        val target = File(to.text)
+        val sink = openOutput(to) ?: return failure(
+            STAGE_WRITE_STREAM,
+            "写不进这个文件：" + to.text,
+            HINT_WRITE_DIR,
+        )
+        return try {
+            var copied = 0L
+            sink.buffered(BUFFER_BYTES).use { out ->
+                val buffer = ByteArray(BUFFER_BYTES)
+                while (true) {
+                    val read = source.read(buffer)
+                    if (read <= 0) break
+                    out.write(buffer, 0, read)
+                    copied += read
+                }
+            }
+            Outcome.Ok(copied)
+        } catch (e: IOException) {
+            runCatching { target.delete() }
+            failure(STAGE_WRITE_STREAM, "写一半失败了：" + to.text, HINT_WRITE, e)
+        } catch (e: SecurityException) {
+            runCatching { target.delete() }
+            failure(STAGE_WRITE_STREAM, "没权限写这个路径：" + to.text, HINT_PERMISSION, e)
+        }
+    }
+
     fun digest(path: FsPath, algorithm: String = "SHA-1"): Outcome<String> {
         val file = File(path.text)
         return try {
@@ -771,6 +808,7 @@ object LocalFiles {
     const val STAGE_DELETE = "删文件"
     const val STAGE_MOVE = "搬文件"
     const val STAGE_COPY = "复制文件"
+    const val STAGE_WRITE_STREAM = "写入文件"
     const val STAGE_DIGEST = "算摘要"
     const val STAGE_RESOLVE = "解析路径"
 

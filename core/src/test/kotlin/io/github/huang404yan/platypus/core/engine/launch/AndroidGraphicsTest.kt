@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.engine.launch
 
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -122,5 +123,80 @@ class AndroidGraphicsTest {
         assertEquals("未知", megabytes(-1L))
         assertEquals("未知", megabytes(0L))
         assertEquals("1.0 MB", megabytes(1024L * 1024L))
+    }
+
+    @Test
+    fun `copyTo 只复制源里真有的那几个，缺的跳过不算失败`() {
+        val bundle = assertNotNull(AndroidGraphicsCatalog.bundleOf(AndroidRenderer.GL4ES, "arm64-v8a"))
+        val from = root.child("natives/default").also { LocalFiles.makeDirs(it) }
+        val only = bundle.files.take(2)
+        for (file in only) LocalFiles.writeBytes(from.child(file.name), ByteArray(8))
+        val target = root.child("natives/instance")
+
+        val copied = AndroidGraphicsInstaller.copyTo(target, from, bundle)
+
+        assertEquals(2, copied)
+        for (file in only) assertTrue(LocalFiles.isFile(target.child(file.name)), file.name)
+        assertFalse(LocalFiles.isFile(target.child(bundle.files.last().name)))
+    }
+
+    @Test
+    fun `copyTo 不覆盖目标里已有的文件，用户手换的库要留住`() {
+        val bundle = assertNotNull(AndroidGraphicsCatalog.bundleOf(AndroidRenderer.GL4ES, "arm64-v8a"))
+        val from = root.child("natives/default").also { LocalFiles.makeDirs(it) }
+        val name = bundle.files.first().name
+        LocalFiles.writeBytes(from.child(name), ByteArray(8) { 1 })
+
+        val target = root.child("natives/instance").also { LocalFiles.makeDirs(it) }
+        LocalFiles.writeBytes(target.child(name), ByteArray(8) { 7 })
+
+        assertEquals(0, AndroidGraphicsInstaller.copyTo(target, from, bundle))
+        val kept = LocalFiles.readBytes(target.child(name)) as? Outcome.Ok ?: error("应该读得回来")
+        assertEquals(7.toByte(), kept.value.first())
+    }
+
+    @Test
+    fun `copyTo 源和目标是同一个目录时什么都不做`() {
+        val bundle = assertNotNull(AndroidGraphicsCatalog.bundleOf(AndroidRenderer.GL4ES, "arm64-v8a"))
+        val dir = root.child("natives/default").also { LocalFiles.makeDirs(it) }
+        for (file in bundle.files) LocalFiles.writeBytes(dir.child(file.name), ByteArray(4))
+        assertEquals(0, AndroidGraphicsInstaller.copyTo(dir, dir, bundle))
+    }
+
+    @Test
+    fun `saveLibrary 写成功时返回字节数`() {
+        val target = root.child("natives/instance/libuser.so")
+        val done = AndroidGraphicsInstaller.saveLibrary(target, ByteArray(12) { 3 }.inputStream())
+        val ok = done as? Outcome.Ok ?: error("应该是成功，实际是 " + done)
+        assertEquals(12L, ok.value)
+        assertEquals(12L, LocalFiles.sizeOrZero(target))
+    }
+
+    @Test
+    fun `saveLibrary 读到一半失败时目标不残留半截文件`() {
+        val target = root.child("natives/instance/libuser.so")
+        val boom = object : java.io.InputStream() {
+            private var served = 0
+            override fun read(): Int = throw java.io.IOException("读到一半断了")
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (served >= 4) throw java.io.IOException("读到一半断了")
+                served++
+                b[off] = 1
+                return 1
+            }
+        }
+        val done = AndroidGraphicsInstaller.saveLibrary(target, boom)
+        val failed = done as? Outcome.Failed ?: error("应该是失败，实际是 " + done)
+        assertEquals("写入文件", failed.reason.stage)
+        assertFalse(LocalFiles.exists(target), "失败后不该留下半截文件")
+    }
+
+    @Test
+    fun `saveLibrary 允许覆盖，这是用户点名要换的那个文件`() {
+        val target = root.child("natives/instance/libuser.so")
+        assertTrue(AndroidGraphicsInstaller.saveLibrary(target, ByteArray(4) { 1 }.inputStream()) is Outcome.Ok)
+        val second = AndroidGraphicsInstaller.saveLibrary(target, ByteArray(9) { 2 }.inputStream())
+        assertTrue(second is Outcome.Ok)
+        assertEquals(9L, LocalFiles.sizeOrZero(target))
     }
 }

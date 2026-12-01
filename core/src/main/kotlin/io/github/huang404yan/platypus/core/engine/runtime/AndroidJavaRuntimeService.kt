@@ -218,15 +218,27 @@ class AndroidJavaRuntimeService(
         }
 
         /** `libjvm.so` 在 lib/ 下某一层，Linux 构建通常在 `lib/server/`。 */
-        fun hasLibJvm(javaHome: FsPath): Boolean {
+        fun hasLibJvm(javaHome: FsPath): Boolean = libJvmRelativePath(javaHome) != null
+
+        /**
+         * 相对 `lib/` 的那条 libjvm 路径：`libjvm.so` 或 `server/libjvm.so`，找不到 null。
+         *
+         * 为什么要相对名而不是绝对路径：应用内起 JVM 的那一层（安卓 `JvmBridge`）要分别
+         * 把 `lib` 目录与 libjvm 文件名交给 JNI，两个参数各有各的用处 —— 绝对路径它自己
+         * 拼不出来得再查一次盘，所以这里一次查完、两个都给。
+         */
+        fun libJvmRelativePath(javaHome: FsPath): String? {
             val lib = javaHome.child("lib")
-            if (!LocalFiles.isDirectory(lib)) return false
-            if (LocalFiles.isFile(lib.child("libjvm.so"))) return true
-            // 再往下找三层：Linux 构建通常在 lib/server/，个别发行版还会再套一层架构名。
+            if (!LocalFiles.isDirectory(lib)) return null
+            if (LocalFiles.isFile(lib.child("libjvm.so"))) return "libjvm.so"
+            if (LocalFiles.isFile(lib.child("server").child("libjvm.so"))) return "server/libjvm.so"
+            // 再往下找三层：个别发行版会在 lib/ 下再套一层架构名。
             // 这一步仍是 java.io 的目录遍历：读不动的子目录直接跳过，不抛。
             return runCatching {
-                lib.toFile().walkTopDown().maxDepth(3).any { it.isFile && it.name == "libjvm.so" }
-            }.getOrDefault(false)
+                lib.toFile().walkTopDown().maxDepth(3)
+                    .firstOrNull { it.isFile && it.name == "libjvm.so" }
+                    ?.let { found -> LocalFiles.relativeText(lib, LocalFiles.parsePath(found.absolutePath)) }
+            }.getOrNull()
         }
 
         /** `jre17-arm64-v8a` → 17；`jre25-x86` → 25；认不出 null。 */
