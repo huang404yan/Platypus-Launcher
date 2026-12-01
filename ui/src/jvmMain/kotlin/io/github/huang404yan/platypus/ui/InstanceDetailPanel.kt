@@ -46,6 +46,7 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.instance.DeletionPlan
 import io.github.huang404yan.platypus.core.engine.instance.DirUsage
 import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.InstanceArchive
 import io.github.huang404yan.platypus.core.engine.instance.InstanceDeleter
 import io.github.huang404yan.platypus.core.engine.instance.InstanceDetails
 import io.github.huang404yan.platypus.core.engine.instance.InstanceDetailsLoader
@@ -538,6 +539,42 @@ internal fun InstanceDetailPanel(
         }
     }
 
+    /**
+     * 把这个实例整个打包成一个 zip。
+     *
+     * 和「导出整合包」是两件事：那个给整合包作者（只留清单，模组另发），
+     * 这个给用户搬机器（版本目录里有什么就装什么，连存档一起）。
+     */
+    fun backupInstance() {
+        val chosen = pickSaveFile(
+            pickers = backend?.filePickers,
+            title = "备份到",
+            suggestedName = InstanceArchive.suggestedNameOf(instance),
+            extension = "zip",
+            startDir = desktopStartDir(),
+        ) { notice = it } ?: return
+        // 用户能在对话框里改名改后缀，这里按他的选择补齐。
+        val suffix = ".zip"
+        val target = if (chosen.text.endsWith(suffix, ignoreCase = true)) chosen else parsePath(chosen.text + suffix)
+        notice = "正在打包…"
+        scope.launch {
+            val done = withContext(Dispatchers.IO) {
+                InstanceArchive.backup(
+                    instance = instance,
+                    target = target,
+                    onProgress = { doneFiles, total ->
+                        notice = "正在打包：" + doneFiles + " / " + total + " 个文件"
+                    },
+                )
+            }
+            notice = when (done) {
+                is Outcome.Ok -> backupResultText(done.value)
+                is Outcome.Failed -> "没备份成：" + describeFailure(done.reason.message, done.reason.hint)
+                Outcome.Cancelled -> "备份被取消了，没有写出完整的包。"
+            }
+        }
+    }
+
     fun save() {
         if (backend == null) {
             notice = "后端未装配：改不了实例设置。"
@@ -905,6 +942,10 @@ internal fun InstanceDetailPanel(
                                 // 简洁模式左列没有「导出整合包」这一节，这个按钮就是那条路 ——
                                 // 两档都得留着，否则导出在简洁模式里等于消失。
                                 OutlinedButton(onClick = { exporting = true }) { Text("导出整合包") }
+                                // 备份与导出并列摆：用户分不清两者时，两句按钮名至少能点开看看。
+                                OutlinedButton(onClick = { backupInstance() }, enabled = !saving) {
+                                    Text("备份整个实例…")
+                                }
                             }
                         }
                         // 备注卡放总览第一块之后：「这个实例在哪」是定位，「这个实例是什么」

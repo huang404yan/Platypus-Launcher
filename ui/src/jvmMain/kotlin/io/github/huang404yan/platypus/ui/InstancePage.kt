@@ -49,6 +49,7 @@ import io.github.huang404yan.platypus.core.engine.instance.DeletionPlan
 import io.github.huang404yan.platypus.core.engine.instance.ForeignGameRoots
 import io.github.huang404yan.platypus.core.engine.instance.assignGroup
 import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.InstanceArchive
 import io.github.huang404yan.platypus.core.engine.instance.InstanceCatalog
 import io.github.huang404yan.platypus.core.engine.instance.InstanceCopier
 import io.github.huang404yan.platypus.core.engine.instance.InstanceCopyScope
@@ -201,6 +202,9 @@ fun InstancePage(
 
     /** 复制进度；null = 没在复制。 */
     var copyProgress by remember { mutableStateOf<CopyProgress?>(null) }
+
+    /** 还原进行中：一次只允许一个 —— 还原要往 versions/ 里建目录，同时点两下会出来两份。 */
+    var restoring by remember { mutableStateOf(false) }
 
     /** 正在写备注的实例（null = 没开对话框）。 */
     var noteTarget by remember { mutableStateOf<Instance?>(null) }
@@ -593,6 +597,46 @@ fun InstancePage(
     }
 
     /**
+     * 从一份实例备份还原出一个新实例。
+     *
+     * 还原出来的是**未登记**的实例：文件躺进 versions/ 了，但内存、Java、隔离都还没记。
+     * 这里顺手把它登记上（与复制那条路径一致），用户不用再点一次「登记」才看得到「去启动」。
+     * 登记失败与还原失败分开说 —— 文件确实已经解出来了，不能因为索引写不进去就让用户以为白解了一遍。
+     */
+    fun restoreInstance() {
+        val backendRef = backend
+        if (backendRef == null) {
+            message = "后端未装配：还原实例需要桌面端注入实例存储实现。"
+            return
+        }
+        val root = parsePath(rootText.trim())
+        val chosen = pickOpenFile(
+            pickers = backend.filePickers,
+            title = "选一份实例备份",
+            extensions = listOf("zip"),
+            startDir = desktopStartDir(),
+        ) { editNotice = it } ?: return
+        restoring = true
+        scope.launch {
+            val done = withContext(Dispatchers.IO) { InstanceArchive.restore(chosen, root) }
+            when (done) {
+                is Outcome.Ok -> {
+                    val made = done.value
+                    val error = withContext(Dispatchers.IO) {
+                        runCatching { backendRef.instances.save(made.instance) }.exceptionOrNull()
+                    }
+                    message = restoreResultText(made) +
+                        if (error == null) "" else " 文件都在，但没登记上：" + describe(error)
+                    rescan()
+                }
+                is Outcome.Failed -> message = "没还原成：" +
+                    describeFailure(done.reason.message, done.reason.hint)
+                Outcome.Cancelled -> message = "还原被取消了，没有解出任何东西。"
+            }
+            restoring = false
+        }
+    }
+    /**
      * 复制一个实例。
      *
      * 复制是纯本地动作（不联网、不重新装），但它会真拷盘上的文件，所以走 IO 线程并报进度。
@@ -909,6 +953,11 @@ fun InstancePage(
             // 却得自己去文件管理器翻出 .minecraft 再手打一遍路径。
             OutlinedButton(onClick = { scanForeignRoots() }, enabled = !busy) {
                 Text("从别的启动器导入…")
+            }
+            // 还原是「把一个 zip 变回一个实例」：入口必须在列表页，因为还原之前列表里
+            // 还没有这条实例，用户没有别的地方可点。
+            OutlinedButton(onClick = { restoreInstance() }, enabled = !busy && !restoring && backend != null) {
+                Text(if (restoring) "还原中…" else "还原实例…")
             }
         }
 

@@ -105,14 +105,14 @@ object InstanceDuplicator {
     }
 
     /** 版本目录只认 <id>.json 与 <id>.jar；别的顶层文件（如 options.txt）照样带过去不改名。 */
-    private fun renameFor(name: String, sourceId: String, targetId: String): String {
+    internal fun renameFor(name: String, sourceId: String, targetId: String): String {
         if (name == sourceId + ".json" || name == sourceId + ".jar") {
             return targetId + name.removePrefix(sourceId)
         }
         return name
     }
 
-    private fun isOurVersionJson(name: String, sourceId: String): Boolean = name == sourceId + ".json"
+    internal fun isOurVersionJson(name: String, sourceId: String): Boolean = name == sourceId + ".json"
 
     /**
      * 把版本 json 里的 id 换成新的版本 id。
@@ -121,7 +121,7 @@ object InstanceDuplicator {
      * 其余字段（inheritsFrom、libraries、mainClass、arguments 里的版本名占位符）都是按
      * 目录名或父版本解析的，复制后自然对得上，不需要动。
      */
-    private fun reidJson(text: String, targetVersionId: String): String {
+    internal fun reidJson(text: String, targetVersionId: String): String {
         val obj = runCatching { VersionJsonFormat.parseToJsonElement(text).jsonObject }.getOrNull()
             ?: return text
         val patched = JsonObject(obj.toMutableMap().apply { put("id", JsonPrimitive(targetVersionId)) })
