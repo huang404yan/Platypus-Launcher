@@ -39,6 +39,14 @@ internal data class LauncherNotice(
      * 不用把 Instance 对象穿过通知中心传一遍。
      */
     val goto: Page? = null,
+    /**
+     * 跳到 [goto] 之后要选中哪个二级项，null 表示用该页的默认二级项。
+     *
+     * 为什么需要它：整合包导入没装齐时，提示说的是「去整合包页点补齐」，
+     * 而「下载」页的默认二级项是「原版游戏」—— 只给 page 的话，点通知会把人送到
+     * 一个跟补件毫无关系的页面，他还得自己再找一次「整合包」。
+     */
+    val gotoSub: String? = null,
 )
 
 /**
@@ -62,8 +70,13 @@ internal object Notices {
     private var seq = 0L
 
     /** 放一条提示进去，返回它。调用方一般不需要这个返回值。 */
-    fun push(title: String, body: String, goto: Page? = null): LauncherNotice {
-        val notice = LauncherNotice(id = ++seq, title = title, body = body, goto = goto)
+    fun push(
+        title: String,
+        body: String,
+        goto: Page? = null,
+        gotoSub: String? = null,
+    ): LauncherNotice {
+        val notice = LauncherNotice(id = ++seq, title = title, body = body, goto = goto, gotoSub = gotoSub)
         _items.update { it + notice }
         return notice
     }

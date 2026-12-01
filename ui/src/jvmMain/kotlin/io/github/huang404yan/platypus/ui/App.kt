@@ -286,6 +286,15 @@ fun App(
             closeOverlay()
         }
 
+        // 带着二级项跳。通知卡用这一条：整合包没装齐时说的是「去整合包页点补齐」，
+        // 而「下载」页的默认二级项是「原版游戏」—— 只给 page 会把人送错地方。
+        // 指定了 sub 就不再走上面那条「换页就清空」的分支，直接把选中项写进去。
+        val goToPageAndSub: (Page, String) -> Unit = { target, sub ->
+            subSelection[target.name] = sub
+            page = target
+            closeOverlay()
+        }
+
         // 键盘入口：Ctrl+1..5 去五个一级页，Esc 退出副页面。
         // 副页面盖着时只是不收数字键（判断在 intentFor 里），整条分发器不能停——
         // 一停连 Esc 都进不来，副页面就彻底关不掉了（2026-11-22 走查 a6 / e5）。
@@ -777,7 +786,12 @@ fun App(
             Box(Modifier.fillMaxSize()) {
                 NoticeStack(notices) { notice ->
                     Notices.dismiss(notice.id)
-                    notice.goto?.let(goToPage)
+                    val sub = notice.gotoSub
+                    if (sub != null) {
+                        notice.goto?.let { goToPageAndSub(it, sub) }
+                    } else {
+                        notice.goto?.let(goToPage)
+                    }
                 }
             }
         }

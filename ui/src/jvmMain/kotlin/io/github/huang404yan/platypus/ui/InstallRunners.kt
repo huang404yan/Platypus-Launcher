@@ -446,11 +446,25 @@ internal object ModpackRunner {
                 ) {
                     is Outcome.Ok -> {
                         val outcome = done.value
-                        Notices.push(
-                            title = "整合包装好了：" + outcome.instance.name,
-                            body = "写了 " + outcome.overrideFiles + " 个包内文件，用时 " + formatDuration(outcome.elapsedMs) + "。点这里去启动它。",
-                            goto = Page.LAUNCH,
-                        )
+                        // 通知是我们主动推给用户的一句话，不能比结果页更乐观：
+                        // 核下来有文件没落好时，「装好了」会把人骗进一个缺模组的游戏。
+                        val missing = outcome.fileIssues.size
+                        if (missing == 0) {
+                            Notices.push(
+                                title = "整合包装好了：" + outcome.instance.name,
+                                body = "写了 " + outcome.overrideFiles + " 个包内文件，用时 " + formatDuration(outcome.elapsedMs) + "。点这里去启动它。",
+                                goto = Page.LAUNCH,
+                            )
+                        } else {
+                            Notices.push(
+                                title = "整合包装好了，还差 " + missing + " 个文件：" + outcome.instance.name,
+                                body = "有 " + missing + " 个包内文件没下下来。在整合包页点「补齐这几个文件」只补它们，不用整包重来。",
+                                // 落在「下载 → 整合包」，不是「下载」页的默认二级项（原版游戏）：
+                                // 提示让人去点补齐，就得把整合包页直接摊在他面前。
+                                goto = Page.DOWNLOAD,
+                                gotoSub = DOWNLOAD_TAB_MODPACK,
+                            )
+                        }
                         _state.update {
                             it.copy(phase = ImportPhase.Finished(outcome), progress = null, message = "")
                         }

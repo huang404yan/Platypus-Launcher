@@ -41,6 +41,7 @@ import io.github.huang404yan.platypus.core.engine.install.ModpackImporter
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.install.ModpackPreview
 import io.github.huang404yan.platypus.core.engine.install.ModpackProgress
+import io.github.huang404yan.platypus.core.engine.install.ModpackRepair
 import io.github.huang404yan.platypus.core.engine.install.ModpackVerifier
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthMeta
@@ -233,6 +234,14 @@ internal fun ModpackSection(
     val running = phase is ImportPhase.Running
     val busy = running || searching || preparingSlug.isNotBlank()
 
+    // 「补齐」只在导入结果出来之后才有的动作：那一刻才知道是哪几个文件、该从哪下。
+    // 状态留在页面里而不是 ModpackRunner 里 —— 它只对当前这一次结果有效，
+    // 换一个包（inspect 或重新导入）就该清掉，见下面的 LaunchedEffect。
+    var repairing by remember { mutableStateOf(false) }
+    var repairNotice by remember { mutableStateOf("") }
+    var repairError by remember { mutableStateOf("") }
+    var repairedNow by remember { mutableStateOf(false) }
+
     fun inspectArchive(file: FsPath) {
         ModpackRunner.inspect(file)
     }
@@ -256,6 +265,58 @@ internal fun ModpackSection(
             javaRuntimes = backend.javaRuntimes,
             instances = backend.instances,
         )
+    }
+
+    /**
+     * 只补没落好的那几个文件。
+     *
+     * 与「开始导入」的区别：那条路整包重跑一遍，而且会因为「这个版本已经装过」另存一个
+     * 新实例目录 —— 用户点了两次就会得到两个半成品。这条路按货真价实的清单补，
+     * 已经下好的文件由 HttpDownloader 自己跳过（比 sha1，或清单没给 sha1 时比大小）。
+     */
+    fun repairMissing(outcome: ModpackImportOutcome) {
+        if (repairing) return
+        scope.launch {
+            repairing = true
+            repairError = ""
+            repairNotice = "正在补没下齐的文件…"
+            try {
+                val done = ModpackRepair.repair(outcome.instanceDir, outcome.fileIssues) { snapshot ->
+                    repairNotice = "已补 " + snapshot.completedFiles + " / " + snapshot.totalFiles +
+                        " 个（" + formatSize(snapshot.completedBytes) + " / " +
+                        formatSize(snapshot.totalBytes) + "）"
+                }
+                when (done) {
+                    is Outcome.Ok -> {
+                        val result = done.value
+                        if (result.ok) {
+                            repairedNow = true
+                            repairNotice = "补齐了：" + result.planned +
+                                " 个文件都落到磁盘上了，去启动就行。"
+                        } else {
+                            repairNotice = ""
+                            repairError = ModpackRepair.describe(result)
+                        }
+                    }
+                    is Outcome.Failed -> {
+                        repairNotice = ""
+                        repairError = describeFailure(done.reason.message, done.reason.hint)
+                    }
+                    Outcome.Cancelled -> repairNotice = "补文件已取消。"
+                }
+            } finally {
+                repairing = false
+            }
+        }
+    }
+
+    // 换了一个包（重新 inspect、或者换了要导入的 archive）就把上一次的补齐结果清掉，
+    // 否则新包的「导入没装齐」会顶着旧包已经修好的绿字。
+    LaunchedEffect(archivePath) {
+        repairing = false
+        repairNotice = ""
+        repairError = ""
+        repairedNow = false
     }
 
     fun runSearch() {
@@ -545,9 +606,12 @@ internal fun ModpackSection(
 
             val canceled = phase as? ImportPhase.Canceled
             if (canceled != null) {
+                // 以前这里写「再点一次会续上没下完的」—— 与实现不符：再导入是整包重跑，
+                // 而且「这个版本已经装过」还会另存一个实例目录。现在照实说，并把
+                // 「只补缺的那几个」交给下面的补齐按钮（那才是真会续传的那条路）。
                 Text(
-                    "导入已中断（停在「" + canceled.step.label + "」）。实例目录里已经下好的文件不会白费，" +
-                        "再点一次「开始导入」会自动续上没下完的那几个。",
+                    "导入已中断（停在「" + canceled.step.label + "」）。已经下好的文件留在实例目录里，" +
+                        "但这条导入流程停了：再点「开始导入」会整包重来一遍，并且可能另存一个新实例。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -570,7 +634,8 @@ internal fun ModpackSection(
             if (finished != null) {
                 // 「导入完成」只在核对通过时才敢说。清单里有一个文件没落好，就说明这个实例
                 // 是半成品 —— 用户拿它进游戏会看到缺模组的报错，比在这里承认没装齐糟得多。
-                val incomplete = !finished.outcome.complete
+                // 点过「补齐」并且补成功（repairedNow）之后，同一份结果也该亮绿灯。
+                val incomplete = !finished.outcome.complete && !repairedNow
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         (if (incomplete) "导入没装齐：" else "导入完成：") + finished.outcome.instance.name,
@@ -593,10 +658,33 @@ internal fun ModpackSection(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { repairMissing(finished.outcome) },
+                                enabled = enabled && !repairing && !running,
+                            ) { Text(if (repairing) "正在补…" else "补齐这几个文件") }
+                            Text(
+                                "只下缺的那几个，已经下好的不会再下一遍。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (repairNotice.isNotBlank()) {
                         Text(
-                            "再点一次「开始导入」会只补没下完的那些文件；已经下好的不会重下。",
+                            repairNotice,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (repairError.isNotBlank()) {
+                        Text(
+                            repairError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
                         )
                     }
                     finished.outcome.warnings.forEach {

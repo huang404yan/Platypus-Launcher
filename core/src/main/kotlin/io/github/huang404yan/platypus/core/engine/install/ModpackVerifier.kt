@@ -20,6 +20,15 @@ import kotlinx.coroutines.withContext
 data class ModpackFileIssue(
     val path: String,
     val reason: String,
+    /**
+     * 清单里对应的那一条，拿来重下用。
+     *
+     * 核对本身用不到它（大小与 sha1 都在 [ModpackFile] 里，但要先拿到才判断），
+     * 真正需要的是「补这几个文件」：那条路要 url、sha1、size、mirrors，
+     * 只留一句 reason 是补不了的 —— 界面上就得让用户整包重导一遍。
+     * 默认 null 是给只做展示的调用方（与老测试）留的口子。
+     */
+    val file: ModpackFile? = null,
 ) {
     /** 只有文件名，塞进提示行时比整条路径好读。 */
     val fileName: String get() = path.substringAfterLast('/')
@@ -69,9 +78,10 @@ object ModpackVerifier {
                     ModpackFileIssue(
                         file.path,
                         "只下到一半（" + formatBytes(LocalFiles.sizeOrZero(part)) + " / " + sizeText(file.size) + "），还没落到最终位置",
+                        file,
                     )
                 } else {
-                    ModpackFileIssue(file.path, "文件不存在")
+                    ModpackFileIssue(file.path, "文件不存在", file)
                 }
                 continue
             }
@@ -80,6 +90,7 @@ object ModpackVerifier {
                 issues += ModpackFileIssue(
                     file.path,
                     "大小不符（期望 " + formatBytes(file.size) + "，实际 " + formatBytes(actual) + "）",
+                    file,
                 )
                 continue
             }
@@ -87,13 +98,14 @@ object ModpackVerifier {
             if (file.size <= 0L && !file.sha1.isNullOrBlank()) {
                 val digest = runCatching { ModUpdateChecker.sha1Of(target) }.getOrNull()
                 if (digest == null) {
-                    issues += ModpackFileIssue(file.path, "读不了这个文件")
+                    issues += ModpackFileIssue(file.path, "读不了这个文件", file)
                 } else if (!digest.equals(file.sha1, ignoreCase = true)) {
                     // 只说「不符」等于让用户自己去猜是清单写错了还是文件坏了 ——
                     // 把两边的值都摆出来，抄给包作者也好，自己重下也好，都有依据。
                     issues += ModpackFileIssue(
                         file.path,
                         "内容与清单不一致（sha1 不符：期望 " + file.sha1 + "，实际 " + digest + "）",
+                        file,
                     )
                 }
             }
@@ -114,7 +126,10 @@ object ModpackVerifier {
         val listed = issues.take(MAX_LISTED).joinToString("、") { it.fileName + "（" + it.reason + "）" }
         val rest = if (issues.size > MAX_LISTED) "等 " + issues.size + " 个" else ""
         val hasPartial = issues.any { it.reason.contains("一半") }
-        val tail = if (hasPartial) "。半成品会在下次导入同一个包时自动续传。" else ""
+        // 这句原来写的是「下次导入同一个包时自动续传」——那是错的：再导一次是整包重跑，
+        // 而且会另存成一个新实例目录。现在有专门的补件入口（ModpackRepair），
+        // 说的就得是那条路。
+        val tail = if (hasPartial) "。补这几个文件会接着没下完的那半截继续。" else ""
         return head + listed + rest + tail
     }
 

@@ -162,7 +162,9 @@ class ModpackVerifierTest {
 
         assertTrue(text.contains("1 个不对"), "应报数量：$text")
         assertTrue(text.contains("Cobblemon-fabric-1.8.4+1.21.1.jar"), "应带文件名：$text")
-        assertTrue(text.contains("续传"), "半成品要告诉用户会被续上：$text")
+        // 「补这几个文件会接着没下完的那半截继续」—— 走的是 ModpackRepair 那条路，
+        // 不是「再导一次会自动续上」（那是错的：再导一次整包重跑并另存新实例）。
+        assertTrue(text.contains("补这几个文件"), "半成品要指出补件那条路：$text")
     }
 
     @Test
@@ -174,7 +176,7 @@ class ModpackVerifierTest {
         assertTrue(text.contains("8 个不对"), "应报总数：$text")
         assertTrue(text.contains("等 8 个"), "超过 5 个后应折叠：$text")
         assertTrue(!text.contains("m6.jar"), "折叠后不应再列第 6 个：$text")
-        assertTrue(!text.contains("续传"), "没有半成品时不该提续传：$text")
+        assertTrue(!text.contains("补这几个文件"), "没有半成品时不该提补件：$text")
     }
 
     @Test

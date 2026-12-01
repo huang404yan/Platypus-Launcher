@@ -5,9 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
-import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
-import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
@@ -24,7 +22,6 @@ import io.github.huang404yan.platypus.core.engine.modpack.ModpackOverrides
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackParse
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
-import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -306,17 +303,10 @@ object ModpackImporter {
         // 核对结果要在 if 外面可见：MCBBS 包没有文件段，天然就是空（没有什么可核的）。
         var fileIssues: List<ModpackFileIssue> = emptyList()
         if (manifest.files.isNotEmpty()) {
-            val items = manifest.files.map { f ->
-                DownloadItem(
-                    url = f.url,
-                    target = instanceDir.child(f.path).text,
-                    sha1 = f.sha1,
-                    size = f.size,
-                    mirrors = f.mirrors,
-                )
-            }
-            // 串行预建目录，规避多线程同时 mkdirs 的竞态（与 VanillaInstaller.download 同因）。
-            items.mapNotNull { fsPathOf(it.target).parent }.distinct().forEach { LocalFiles.makeDirs(it) }
+            // 清单 → 下载项收在 [ModpackDownloadItems] 里：「补没下齐的那几个」必须落到
+            // 同一组目标路径，两处各拼一遍迟早有一处写歪。
+            val items = ModpackDownloadItems.of(instanceDir, manifest.files)
+            ModpackDownloadItems.prepareDirs(items)
             val knownTotal = manifest.files.filter { it.size > 0 }.sumOf { it.size }
             val allSized = manifest.files.all { it.size > 0 }
             onProgress(
@@ -353,13 +343,22 @@ object ModpackImporter {
                 )
             }
             if (!report.ok) {
-                return@withContext failed(
-                    ModpackStep.DOWNLOADING_FILES,
-                    report.failures.size.toString() + " 个文件没下下来：" +
-                        DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
-                    // hint 也跟着失败性质走：内容坏了再去换下载源是白费力气
-                    hint = DownloadFailureText.hintFor(report.failures),
-                )
+                // 一个都没下来就是整包失败，继续解 overrides 只会做出一个必然跑不起来的实例。
+                if (report.succeeded == 0) {
+                    return@withContext failed(
+                        ModpackStep.DOWNLOADING_FILES,
+                        report.failures.size.toString() + " 个文件没下下来：" +
+                            DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
+                        // hint 也跟着失败性质走：内容坏了再去换下载源是白费力气
+                        hint = DownloadFailureText.hintFor(report.failures),
+                    )
+                }
+                // 只坏了一部分：不能整次判失败。实例已经登记好了，把流程走完、
+                // 如实记下哪几个没下来，用户点一下「补齐」就能收尾 ——
+                // 这比丢掉整个实例、让他重新导一遍（还会另存一个新目录）好得多。
+                // 只说清「为什么没下来」（按失败性质分句）；「是哪几个」由下面③.5 的
+                // 落盘核对逐条列，那里给出的文件名与用户要补的东西是同一份。
+                warnings += DownloadFailureText.headline(report.failures) + " " + DownloadFailureText.hintFor(report.failures)
             }
             downloadedFiles = report.succeeded
             if (downloadedBytes <= 0L) downloadedBytes = knownTotal

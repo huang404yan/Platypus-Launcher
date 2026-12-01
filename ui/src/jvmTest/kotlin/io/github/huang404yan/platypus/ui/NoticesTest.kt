@@ -50,6 +50,17 @@ class NoticesTest {
     }
 
     @Test
+    fun gotoSubIsCarriedThrough() {
+        // 「下载」页的默认二级项是「原版游戏」，而整合包没装齐时的提示让人「去整合包页点补齐」。
+        // 不带二级项的话，点通知会把人送到一个跟补件毫无关系的页面。
+        val notice = Notices.push("整合包装好了，还差 2 个文件", "", goto = Page.DOWNLOAD, gotoSub = "modpack")
+        assertEquals(Page.DOWNLOAD, notice.goto)
+        assertEquals("modpack", notice.gotoSub)
+        // 没指定二级项的仍用页面默认，别把 null 变成「空字符串的二级项」（那会选中不存在的项）。
+        assertEquals(null, Notices.push("装好了", "").gotoSub)
+    }
+
+    @Test
     fun clearDropsEverything() {
         Notices.push("a", "")
         Notices.push("b", "")
