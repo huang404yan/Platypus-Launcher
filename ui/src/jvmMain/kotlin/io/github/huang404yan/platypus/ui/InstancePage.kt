@@ -50,6 +50,8 @@ import io.github.huang404yan.platypus.core.engine.instance.ForeignGameRoots
 import io.github.huang404yan.platypus.core.engine.instance.assignGroup
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceCatalog
+import io.github.huang404yan.platypus.core.engine.instance.InstanceCopier
+import io.github.huang404yan.platypus.core.engine.instance.InstanceCopyScope
 import io.github.huang404yan.platypus.core.engine.instance.InstanceDeleter
 import io.github.huang404yan.platypus.core.engine.instance.InstanceSection
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
@@ -191,6 +193,12 @@ fun InstancePage(
      * 判断逻辑在 core 的 ConfirmArm，这里只存一个 key。
      */
     var armedRemoveKey by remember { mutableStateOf<String?>(null) }
+
+    /** 正在确认复制的实例（null = 没开对话框）。 */
+    var copyTarget by remember { mutableStateOf<Instance?>(null) }
+
+    /** 复制进度；null = 没在复制。 */
+    var copyProgress by remember { mutableStateOf<CopyProgress?>(null) }
 
     val scope = rememberCoroutineScope()
 
@@ -542,6 +550,52 @@ fun InstancePage(
             }
             message = "已移除 " + instance.name + " 的登记。文件没删，随时可以再登记回来。"
             rescan()
+        }
+    }
+
+    /**
+     * 复制一个实例。
+     *
+     * 复制是纯本地动作（不联网、不重新装），但它会真拷盘上的文件，所以走 IO 线程并报进度。
+     * core 那边只负责把文件拷好、返回一个「未登记」的实例，登记是界面这一步做的 ——
+     * 这样将来安卓要是想「先拷出来、用户点了才登记」，不用回头改 core。
+     * 登记失败与复制失败要分开说：文件确实已经拷好了，不能因为索引写不进去就让用户以为白拷了一遍。
+     */
+    fun copyInstance(source: Instance, newId: String, copyScope: InstanceCopyScope) {
+        val backendRef = backend
+        copyProgress = CopyProgress(0, 0L)
+        scope.launch {
+            val done = withContext(Dispatchers.IO) {
+                InstanceCopier.copy(
+                    instance = source,
+                    scope = copyScope,
+                    newId = newId,
+                    onProgress = { files, bytes ->
+                        // 进度回调在 IO 线程上，写的是 Compose 状态；同线程串行赋值，
+                        // 这里只要保证不在回调里做别的事。
+                        copyProgress = CopyProgress(files, bytes)
+                    },
+                )
+            }
+            copyProgress = null
+            copyTarget = null
+            when (done) {
+                is Outcome.Ok -> {
+                    val made = done.value
+                    val registered = backendRef?.let { repo ->
+                        val error = withContext(Dispatchers.IO) {
+                            runCatching { repo.instances.save(made.instance) }.exceptionOrNull()
+                        }
+                        if (error == null) "" else " 文件都在，但没登记上：" + describe(error)
+                    }.orEmpty()
+                    message = copyResultText(made) + registered
+                    // 复制出来的目录名带 _2 这类后缀，扫一次列表才看得见它。
+                    rescan()
+                }
+                is Outcome.Failed -> message = "没复制成：" +
+                    describeFailure(done.reason.message, done.reason.hint)
+                Outcome.Cancelled -> message = "复制被取消了，已经拷过去的那份留在 versions/ 下，可以手动删掉。"
+            }
         }
     }
 
@@ -963,6 +1017,7 @@ fun InstancePage(
                                 armedRemoveKey = armedRemoveKey,
                                 onArmedRemoveChange = { armedRemoveKey = it },
                                 onDelete = { prepareDelete(instance) },
+                                onCopy = { copyTarget = instance },
                                 onDetails = { onOpenSetup(instance) },
                                 onOpenDir = {
                                     val done = openFolder(backend?.systemShell, parsePath(instance.directory))
@@ -1080,6 +1135,20 @@ fun InstancePage(
             onDismiss = { importOpen = false },
             onPick = { path -> useRoot(path) },
         )
+    }
+
+    // 按实例 key 包一层：对话框里的输入框只在打开那一下取初值，
+    // 换一条实例复制时若复用同一份组合，框里会留着上一条的名字。
+    val pendingCopy = copyTarget
+    if (pendingCopy != null) {
+        key("copy:" + instanceKey(pendingCopy)) {
+            CopyInstanceDialog(
+                instance = pendingCopy,
+                progress = copyProgress,
+                onDismiss = { if (copyProgress == null) copyTarget = null },
+                onConfirm = { newId, picked -> copyInstance(pendingCopy, newId, picked) },
+            )
+        }
     }
 
     val pendingDelete = deletePlan
@@ -1441,6 +1510,8 @@ private fun InstanceCard(
     armedRemoveKey: String?,
     onArmedRemoveChange: (String?) -> Unit,
     onDelete: () -> Unit,
+    /** 「复制」：照着这一份再建一份，要不要带存档与模组在对话框里选。 */
+    onCopy: () -> Unit,
     /** 「打开所在文件夹」：在资源管理器里定位到这一版。 */
     onOpenDir: () -> Unit,
     /** 点那颗星：收藏 / 取消收藏，收藏后排在列表最前面。 */
@@ -1545,6 +1616,9 @@ private fun InstanceCard(
             ) {
                 Button(onClick = onLaunch, enabled = enabled) { Text("去启动") }
                 OutlinedButton(onClick = onDetails, enabled = enabled) { Text("详情") }
+                // 复制对「已登记」和「仅扫描到」都开放：照着磁盘上那个版本目录复制，
+                // 与这条登记在不在无关（复制完新的一份会自动登记进来）。
+                OutlinedButton(onClick = onCopy, enabled = enabled) { Text("复制…") }
                 // 删除文件对「已登记」和「仅扫描到」都开放：用户清理磁盘时不关心当初是谁登记的。
                 OutlinedButton(onClick = onDelete, enabled = enabled) { Text("删除文件…") }
                 // 「分组」对「已登记」和「仅扫描到」都开放：给扫描到的实例分组时
