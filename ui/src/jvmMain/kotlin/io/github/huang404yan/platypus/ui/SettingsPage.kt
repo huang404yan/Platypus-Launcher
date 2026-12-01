@@ -40,7 +40,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
@@ -60,7 +62,10 @@ import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.engine.theme.paletteOf
+import io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf
 import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
+import io.github.huang404yan.platypus.core.engine.settings.SettingsTransfer
+import io.github.huang404yan.platypus.core.engine.settings.SettingsImport
 import io.github.huang404yan.platypus.core.engine.settings.normalizeOfflineUsername
 import io.github.huang404yan.platypus.core.engine.settings.usernameProblem
 import kotlinx.coroutines.CancellationException
@@ -264,10 +269,17 @@ fun SettingsPage(
      */
     var base by remember { mutableStateOf(LauncherSettings()) }
 
-    LaunchedEffect(Unit) {
-        val settings = withContext(Dispatchers.IO) {
-            runCatching { repository.load() }.getOrDefault(LauncherSettings())
-        }
+    /** 导出 / 导入正在读写盘：两个按钮跟着禁用，免得连点两下同时写同一个文件。 */
+    var transferBusy by remember { mutableStateOf(false) }
+
+    /**
+     * 把一份设置铺回这一页的所有输入框。
+     *
+     * 打开这一页时读盘用它、导入设置之后也用它 —— 两处要铺的字段一模一样，
+     * 分成两份写的话，以后加字段一定会漏掉一处（漏在导入那侧的表现是「导了但界面没变」，
+     * 用户会以为导入失败，然后再导一遍）。
+     */
+    fun fillInputs(settings: LauncherSettings) {
         username = settings.offlineUsername
         gameRoot = settings.defaultGameRoot
         memoryAuto = settings.defaultMemoryAuto
@@ -294,6 +306,12 @@ fun SettingsPage(
         trayText = settings.trayEnabled
         downloadConnections = DownloadPreference.normalizeConnections(settings.downloadConnections)
         parallelTasks = LauncherSettings.normalizeParallelTasks(settings.parallelTasks)
+    }
+    LaunchedEffect(Unit) {
+        val settings = withContext(Dispatchers.IO) {
+            runCatching { repository.load() }.getOrDefault(LauncherSettings())
+        }
+        fillInputs(settings)
         base = settings
         loaded = true
         loadedFrom = (repository as? JsonSettingsRepository)?.path.orEmpty()
@@ -814,6 +832,118 @@ fun SettingsPage(
     }
 
     /**
+     * 把设置导到用户挑的位置。
+     *
+     * 导的是**盘上那份**，不是这一页输入框里的草稿：用户可能刚改了几格还没点保存，
+     * 导出一份「半改不改」的设置去另一台机器，比导出旧版更容易让人困惑。
+     * 想让草稿生效就先点保存，这条写在按钮旁边那行说明里。
+     */
+    fun exportSettings() {
+        val chosen = pickSaveFile(
+            pickers = backend.filePickers,
+            title = "导出设置到",
+            suggestedName = "platypus-settings.json",
+            extension = "json",
+            startDir = desktopStartDir(),
+        ) { notice = it; noticeIsError = true } ?: return
+        // 用户可以在对话框里把后缀改掉，这里按他的选择补齐 —— 与导出整合包同一套处理。
+        val suffix = ".json"
+        val target = if (chosen.text.endsWith(suffix, ignoreCase = true)) chosen else parsePath(chosen.text + suffix)
+        transferBusy = true
+        scope.launch {
+            val snapshot = withContext(Dispatchers.IO) {
+                runCatching { repository.load() }.getOrElse { base }
+            }
+            val done = withContext(Dispatchers.IO) { SettingsTransfer.exportTo(target, snapshot) }
+            transferBusy = false
+            when (done) {
+                is Outcome.Ok -> {
+                    noticeIsError = false
+                    notice = settingsExportText(done.value)
+                }
+                is Outcome.Failed -> {
+                    noticeIsError = true
+                    notice = "没导成：" + describeFailure(done.reason.message, done.reason.hint)
+                }
+                Outcome.Cancelled -> {
+                    noticeIsError = false
+                    notice = "导出被取消了，没有写任何文件。"
+                }
+            }
+        }
+    }
+
+    /**
+     * 从用户挑的那份文件导入设置。
+     *
+     * 导入完直接落盘、并且把界面立刻改成新值 —— 不要求再点一次「保存」。
+     * 理由：用户刚说完「把设置搬过来」，最自然的期待就是搬完立刻生效；
+     * 要是还留一步，他很可能切去别的页、再回来发现没变，以为导入失败了。
+     *
+     * 文件里没写的字段保持原样（见 [SettingsTransfer.import] 的 base 语义），
+     * 所以「只导一项」的文件不会把别的设置冲回出厂值。
+     */
+    fun importSettings() {
+        val chosen = pickOpenFile(
+            pickers = backend.filePickers,
+            title = "选一份设置文件",
+            extensions = listOf("json"),
+            startDir = desktopStartDir(),
+        ) { notice = it; noticeIsError = true } ?: return
+        transferBusy = true
+        scope.launch {
+            val current = withContext(Dispatchers.IO) {
+                runCatching { repository.load() }.getOrElse { base }
+            }
+            val done = withContext(Dispatchers.IO) { SettingsTransfer.importFrom(chosen, current) }
+            when (done) {
+                is Outcome.Failed -> {
+                    transferBusy = false
+                    noticeIsError = true
+                    notice = "没导进来：" + describeFailure(done.reason.message, done.reason.hint)
+                }
+                Outcome.Cancelled -> {
+                    transferBusy = false
+                    noticeIsError = false
+                    notice = "导入被取消了，设置没动。"
+                }
+                is Outcome.Ok -> {
+                    val result = done.value
+                    val saved = withContext(Dispatchers.IO) {
+                        runCatching { repository.save(result.settings) }
+                    }
+                    transferBusy = false
+                    saved.onSuccess { stored ->
+                        fillInputs(stored)
+                        base = stored
+                        savedAt = stored.updatedAt
+                        // 进程级那份也要跟着变：否则回列表页点启动，用的还是老默认。
+                        InstanceLayouts.defaultIsolated = stored.defaultIsolation
+                        // 配色 / 界面模式 / 语言 / 托盘由上层持有，这里只喊一声让它重画。
+                        // 判一下「真的变了」再喊：这四项的持有方都会去动宿主（换皮、装托盘图标），
+                        // 没变也喊一遍等于每次导入都白折腾一次。
+                        if (stored.theme != theme.id) onThemeChange(launcherThemeOf(stored.theme))
+                        val mode = UiMode.of(stored.uiMode)
+                        if (mode != uiMode) onUiModeChange(mode)
+                        val language = launcherLanguageOf(stored.launcherLanguage)
+                        if (language != launcherLanguage) onLauncherLanguageChange(language)
+                        if (stored.trayEnabled != trayEnabled) onTrayEnabledChange(stored.trayEnabled)
+                        noticeIsError = false
+                        notice = settingsImportText(result)
+                    }.onFailure {
+                        // 解析成功、写盘失败：要把这件事和「文件不对」分开说，
+                        // 否则用户会拿着一个其实没问题的文件反复重导。
+                        noticeIsError = true
+                        notice = "设置读出来了，但没写进去：" +
+                            (it.message ?: it.javaClass.simpleName) +
+                            " 这些改动没有生效，可以稍后再点一次导入。"
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * 立刻把下载源偏好写进设置，并就地更新进程级的那份。
      *
      * 与配色一样不跟底部「保存」按钮走：用户改完就想马上重试一次下载，
@@ -1029,6 +1159,9 @@ fun SettingsPage(
                 portableDataDir = backend.portableDataDir,
                 launcherDir = backend.launcherDir,
                 onResetDefaults = { resetDefaults() },
+                transferBusy = transferBusy,
+                onExport = { exportSettings() },
+                onImport = { importSettings() },
             )
             else -> {
                 LaunchTab(
@@ -2132,6 +2265,9 @@ private fun OtherTab(
     portableDataDir: FsPath?,
     launcherDir: FsPath?,
     onResetDefaults: () -> Unit,
+    transferBusy: Boolean,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PortableCard(portableDataDir = portableDataDir, launcherDir = launcherDir)
@@ -2151,6 +2287,23 @@ private fun OtherTab(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        SettingCard(
+            "换机迁移",
+            "把这一份设置导成一个 JSON 文件带到别的机器上，或者从别人给的 JSON 里把偏好导过来。" +
+                "导的是盘上那一份，这一页还没点保存的改动不跟走；账号、应用 ID、CurseForge Key 不在文件里。",
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = onExport, enabled = loaded && !transferBusy) { Text("导出设置…") }
+                OutlinedButton(onClick = onImport, enabled = loaded && !transferBusy) { Text("导入设置…") }
+            }
+            if (transferBusy) {
+                Text(
+                    "正在读写文件…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         SettingCard("恢复默认值", "只是把输入框填回默认，要点「保存」才写进文件。") {
             OutlinedButton(onClick = onResetDefaults, enabled = loaded) { Text("填回默认值") }
