@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.net.NetworkProbe
+import io.github.huang404yan.platypus.core.contract.net.ServerPinger
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.contract.system.FilePickers
@@ -149,4 +150,15 @@ interface LauncherBackend {
      * 就说明原因并把「开始诊断」置灰，而不是偷偷退回自己造一个。
      */
     val networkProbe: NetworkProbe? get() = null
+
+    /**
+     * 问「某个游戏服现在什么状态」的口子：在线人数、MOTD、延迟、版本。
+     *
+     * 与 [networkProbe] 分开：那边问本机 DNS 与代理通不通，这边问一个具体服务器开没开。
+     * 界面不自己开 Socket —— 原版那条状态协议要手写 VarInt 与字节序，只该有一份实现。
+     *
+     * 给默认 null：只关心实例与运行时的假后端不用为了实现它跟着改；界面拿不到时
+     * 就把查询按钮置灰并说明原因。
+     */
+    val serverPinger: ServerPinger? get() = null
 }

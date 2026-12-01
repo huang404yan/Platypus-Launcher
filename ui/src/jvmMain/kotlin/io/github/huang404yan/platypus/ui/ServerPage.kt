@@ -626,6 +626,10 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
             )
         }
 
+        // 查远端服务器：和上面那张「本机装过什么」的卡不是一件事，
+        // 所以是独立一张，放在登记卡与控制台之间。
+        ServerStatusCard(pinger = backend?.serverPinger)
+
         // 只要有活动会话（正在跑，或者跑过一次刚停下）就显示控制台：
         // 排查「为什么没开起来」全靠这段输出，收起来等于让人回去双击脚本。
         if (console.dir.isNotBlank()) {

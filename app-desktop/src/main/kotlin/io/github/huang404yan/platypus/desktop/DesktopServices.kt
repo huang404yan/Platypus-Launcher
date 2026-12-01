@@ -15,8 +15,10 @@ import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.net.NetworkProbe
+import io.github.huang404yan.platypus.core.contract.net.ServerPinger
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.platform.net.JvmNetworkProbe
+import io.github.huang404yan.platypus.core.platform.net.JvmServerPinger
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.contract.system.FilePickers
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
@@ -107,6 +109,9 @@ class DesktopServices private constructor(
      * `ProxySelector`，两者都在 `java.net` 里，engine 不许直接碰；安卓端将来有自己一份。
      */
     override val networkProbe: NetworkProbe,
+
+    /** 查远端服务器状态。实现见 [JvmServerPinger]。 */
+    override val serverPinger: ServerPinger,
 ) : LauncherBackend {
 
     companion object {
@@ -208,6 +213,7 @@ class DesktopServices private constructor(
                 launcherDir = launcherDir,
                 // 与 systemShell 同理：无状态，一份就够。
                 networkProbe = JvmNetworkProbe(),
+                serverPinger = JvmServerPinger(),
             )
         }
 
