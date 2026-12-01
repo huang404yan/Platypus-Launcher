@@ -1,8 +1,6 @@
 package io.github.huang404yan.platypus.launcher.preview
 
 import android.app.ActivityManager
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.opengl.EGL14
 import android.opengl.EGLConfig
@@ -175,11 +173,15 @@ private fun RowView(row: DiagnosticRow) {
     }
 }
 
-internal fun copyToClipboard(context: Context, text: String): String {
-    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    manager.setPrimaryClip(ClipData.newPlainText("Platypus diagnostics", text))
-    return "已复制 " + text.length + " 个字符，粘到聊天窗口发回来就行。"
-}
+/**
+ * 复制一段文字，并回一句能直接显示的话。
+ *
+ * 复制这个动作本身已经收进 [copyText]（实现是 [AndroidSystemShell]），这里只剩「成功时说什么」。
+ * 失败时不再假装成功：以前剪贴板被别的程序占着也照样回一句「已复制 N 个字符」，
+ * 用户粘出来是空的，还以为是自己点错了。
+ */
+internal fun copyToClipboard(context: Context, text: String): String =
+    shellNotice(copyText(context, text), "已复制 " + text.length + " 个字符，粘到聊天窗口发回来就行。")
 
 internal fun describe(t: Throwable): String {
     val message = t.message

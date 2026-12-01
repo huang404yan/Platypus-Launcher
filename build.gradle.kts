@@ -908,24 +908,26 @@ val checkNoticeCredits = tasks.register("checkNoticeCredits") {
 // 四份剪贴板。共同后果不是啰嗦，是**失败时的说法有十二种**，用户看到哪一句取决于他点的是哪个按钮；
 // 而且安卓端一行都复用不了 —— 那边的对应物是 Intent，不是 AWT。
 //
-// 现在唯一实现是 app-desktop 的 DesktopSystemShell，界面只认 core/contract 的 SystemShell。
+// 现在有两份实现：app-desktop 的 DesktopSystemShell（AWT）与 androidApp 的 AndroidSystemShell（Intent /
+// ClipboardManager）。界面只认 core/contract 的 SystemShell，两端页面一行不用改。
 // 这条规则守住「不许再长回去」：端上出现 java.awt.Desktop / Toolkit.getDefaultToolkit 就是绕过接口。
 //
 // 为什么不去抓 systemClipboard 这个变量名：AccountTab 里的 systemClipboard 是 Compose 的
 // LocalClipboardManager（那是本地状态，不是系统剪贴板），抓词面会误报。只认 Toolkit 那一族。
 val checkSystemShellAccess = tasks.register("checkSystemShellAccess") {
     group = "verification"
-    description = "端上不许自己调桌面壳与 AWT 剪贴板，打开与复制统一走 contract 的 SystemShell"
+    description = "端上不许自己调系统外壳（桌面 AWT / 安卓 Intent 与剪贴板），打开与复制统一走 contract 的 SystemShell"
 
     val scanned = listOf("ui", "app-desktop", "androidApp")
     inputs.files(scanned.map { fileTree(it) { include("src/**/*.kt") } })
 
     doLast {
-        // 这条实现本身就是「拿系统 API 干活」的那一层，它当然要用 AWT。
+        // 这两份实现本身就是「拿系统 API 干活」的那一层，它们当然要用 AWT / Intent。
         val allowedFiles = listOf(
             "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/system/DesktopSystemShell.kt",
+            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/AndroidSystemShell.kt",
         )
-        // 只认这几件事：桌面壳（Desktop）与 AWT 剪贴板（java.awt.datatransfer）。
+        // 只认这几件事：桌面壳（Desktop）、AWT 剪贴板（java.awt.datatransfer）、安卓的 Intent 与系统剪贴板。
         // java.awt.Desktop 与 Desktop.getDesktop 要分开列：后者常以 import 之后的简名出现，
         // 只抓全限定名会漏掉。
         //
@@ -933,11 +935,22 @@ val checkSystemShellAccess = tasks.register("checkSystemShellAccess") {
         // Toolkit.getDefaultToolkit().getScreenInsets() 读任务栏占位来算气泡位置 ——
         // 那是窗口几何，不是「打开东西 / 复制文字」，收进 SystemShell 既没意义也塞不进去。
         // 规则按「要统一的那件事」写，不按关键字面写（checkProcessBoundaries 第一版就栽在这）。
+        // 安卓那两个也照同一件事写，不照关键字面写：
+        //
+        // - 抓 `Intent.ACTION_VIEW` 而不是 `startActivity`：MainActivity 的 openAllFilesSettings
+        //   也调 startActivity，但它跳的是系统设置页（ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION），
+        //   不是「打开东西 / 复制文字」这四件事里的任何一件，抓词面就会逼着给它开豁免。
+        // - 抓 `ClipData.newPlainText` 与 `setPrimaryClip` 而不是 `ClipboardManager`：
+        //   桌面端 AccountTab 里的 `ClipboardManager` 是 Compose 的 LocalClipboardManager
+        //   （管密码框的复制出口），与系统剪贴板是两回事。与上面不抓 systemClipboard 同理。
         val patterns = listOf(
             Regex("java\\.awt\\.Desktop"),
             Regex("(?<![A-Za-z0-9_.])Desktop\\.getDesktop\\("),
             Regex("java\\.awt\\.datatransfer\\."),
             Regex("Toolkit\\.getDefaultToolkit\\(\\)\\.systemClipboard"),
+            Regex("(?<![A-Za-z0-9_])Intent\\.ACTION_VIEW"),
+            Regex("(?<![A-Za-z0-9_])ClipData\\.new[A-Za-z]+\\("),
+            Regex("\\.setPrimaryClip\\("),
         )
         val problems = mutableListOf<String>()
         for (module in scanned) {
@@ -964,10 +977,10 @@ val checkSystemShellAccess = tasks.register("checkSystemShellAccess") {
             throw GradleException(
                 "端上有 " + problems.size + " 处自己调系统外壳：\n" + problems.joinToString("\n") +
                     "\n\n界面只该说「打开这个 / 复制这段」，判断与话术都在 core/contract/system/SystemShell.kt 的实现里。" +
-                    "桌面实现是 app-desktop 的 DesktopSystemShell；安卓将来另写一份走 Intent，界面一行不用改。",
+                    "桌面实现是 app-desktop 的 DesktopSystemShell，安卓是 androidApp 的 AndroidSystemShell。",
             )
         }
-        logger.lifecycle("[shell] 检查通过：端上没人自己调桌面壳与 AWT 剪贴板，系统外壳只有 DesktopSystemShell 一处")
+        logger.lifecycle("[shell] 检查通过：端上没人自己调桌面壳、AWT 剪贴板、安卓 Intent 与系统剪贴板，系统外壳只有两份实现")
     }
 }
 
@@ -1091,11 +1104,12 @@ val checkServerConsoleSplit = tasks.register("checkServerConsoleSplit") {
         logger.lifecycle("[console] 检查通过：服务端控制台界面文件只剩 Composable")
     }
 }
-// 只有在手动跑它时才失败：端上还有 21 处没搬完（docs/71 §六的 E1–E5）。
-// 这条临时差别写在这里而不是注释里 —— 注释会被下一个人当成「已经生效了」。
-checkPlatformAccess.configure {
-    onlyIf { !gradle.startParameter.taskNames.any { it.endsWith("check") } && !gradle.startParameter.taskNames.any { it.endsWith("Check") } }
-}
+// 这里曾经有过一条 onlyIf：命令行任务名以 check / Check 结尾时整条跳过。
+// 那时的理由是「端上还有 21 处没搬完（docs/71 §六的 E1–E5）」，不想让全量判据天天红。
+//
+// 那个理由已经不成立了（2026-12-01 实测：单跑 exit 0，13 处都登记在案），但它留下的后果还在：
+// 全量判据**永远**看不到这条检查红 —— 检查开着、日志里却是 SKIPPED，比没有这条检查更糟。
+// 所以把它删掉，让 check 真的跑它。
 
 // 挂到每个模块的 check：跑 :core:check 或 :androidApp:check 都会顺带红。
 // configureEach 是惰性的，对之后才注册的任务同样生效 —— androidApp 的 check 由 AGP

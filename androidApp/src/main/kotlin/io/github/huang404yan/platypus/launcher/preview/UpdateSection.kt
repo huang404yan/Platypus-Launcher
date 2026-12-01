@@ -1,7 +1,5 @@
 package io.github.huang404yan.platypus.launcher.preview
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -136,7 +134,7 @@ internal fun UpdateSection() {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val apk = release.assetWith("apk")
                         if (apk != null) {
-                            Button(onClick = { openInBrowser(context, apk.downloadUrl) }) {
+                            Button(onClick = { openUrl(context, apk.downloadUrl) }) {
                                 Text("下载 .apk（" + sizeText(apk.size) + "）")
                             }
                             Text(
@@ -151,7 +149,7 @@ internal fun UpdateSection() {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        OutlinedButton(onClick = { openInBrowser(context, release.htmlUrl.ifBlank { Brand.HOMEPAGE }) }) {
+                        OutlinedButton(onClick = { openUrl(context, release.htmlUrl.ifBlank { Brand.HOMEPAGE }) }) {
                             Text("打开发布页")
                         }
                     }
@@ -200,17 +198,4 @@ private fun sizeText(bytes: Long): String = when {
     else -> bytes.toString() + " B"
 }
 
-/**
- * 用系统浏览器打开。
- *
- * 加 NEW_TASK 是因为 context 理论上可能不是 Activity（Compose 的 LocalContext 在
- * Activity 里就是它本身，但此处不做此假设）；打不开就静默放弃，下面「仓库」那一行的地址仍可复制。
- */
-private fun openInBrowser(context: android.content.Context, url: String) {
-    if (url.isBlank()) return
-    runCatching {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }
-}
+

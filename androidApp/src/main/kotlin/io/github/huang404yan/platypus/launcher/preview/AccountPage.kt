@@ -1,7 +1,5 @@
 package io.github.huang404yan.platypus.launcher.preview
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -73,7 +71,7 @@ import io.github.huang404yan.platypus.core.platform.fs.toFile
  * ## 与桌面端的三个差别
  *
  * 1. 没有可以弹的独立窗口，短码就写在卡片里，配一个「打开浏览器」；
- * 2. 跳转走 `Intent.ACTION_VIEW`，桌面端是 `Desktop.browse`；
+ * 2. 跳转走系统外壳（`AndroidSystemShell.openUrl` → `Intent.ACTION_VIEW`），桌面端是 `Desktop.browse`；
  * 3. 应用 ID 的输入框只在安装包确实没带 ID 时才出现 —— 带了的包（正式版）不该让用户
  *    看见一个「填 ID」的框，那会让人以为还得自己申请。
  *
@@ -408,18 +406,11 @@ internal fun AccountPage() {
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedButton(onClick = {
-                    val opened = runCatching {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse(PORTAL_URL))
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }.isSuccess
-                    noticeIsError = !opened
-                    notice = if (opened) {
-                        "已用浏览器打开。"
-                    } else {
-                        "这台设备上没有能打开的浏览器，手动访问：" + PORTAL_URL
-                    }
+                    val done = openUrl(context, PORTAL_URL)
+                    // 原来这里自己拼一句「这台设备上没有能打开的浏览器」，现在用契约给的那句：
+                    // 那不只是同一件事的另一个说法，它还带上「把地址复制到浏览器里」这个下一步。
+                    noticeIsError = done is Outcome.Failed
+                    notice = shellNotice(done, "已用浏览器打开。")
                 }) { Text("打开 Azure 门户") }
                 OutlinedTextField(
                     value = idText,
@@ -494,15 +485,10 @@ internal fun AccountPage() {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
-                            val opened = runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(code.verificationUri))
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            }.isSuccess
-                            if (!opened) {
+                            // 失败时才有话说：成功就是浏览器起来了，屏幕上已经能看见，不必再印一句。
+                            shellFailure(openUrl(context, code.verificationUri))?.let {
                                 noticeIsError = false
-                                notice = "没有能打开浏览器的应用，手动访问：" + code.verificationUri
+                                notice = it
                             }
                         }) { Text("打开浏览器") }
                         TextButton(onClick = {

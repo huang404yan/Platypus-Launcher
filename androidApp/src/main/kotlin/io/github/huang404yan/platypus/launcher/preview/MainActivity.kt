@@ -1306,20 +1306,10 @@ private fun DownloadGuide() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = { openGuideUrl(context, Brand.RELEASES) }) {
+            OutlinedButton(onClick = { openUrl(context, Brand.RELEASES) }) {
                 Text("打开发布页")
             }
         }
-    }
-}
-
-/** 用系统浏览器打开。跟 `UpdateSection.kt` 里那个同名函数各写一份：那边是私有实现，跨文件用不了。 */
-private fun openGuideUrl(context: Context, url: String) {
-    if (url.isBlank()) return
-    runCatching {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
     }
 }
 
@@ -1383,7 +1373,7 @@ private fun CreditCard(item: Credit) {
             if (item.url.isNotBlank()) {
                 // 地址本身也印出来：链接会失效，看得见才抄得下来。
                 TextButton(
-                    onClick = { openGuideUrl(context, item.url) },
+                    onClick = { openUrl(context, item.url) },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                 ) {
                     Text(item.url, style = MaterialTheme.typography.labelSmall)
@@ -1419,7 +1409,7 @@ private fun DonateSection() {
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { openGuideUrl(context, item.donateUrl) }) {
+                TextButton(onClick = { openUrl(context, item.donateUrl) }) {
                     Text("去支持")
                 }
             }
@@ -1435,7 +1425,7 @@ private fun DonateSection() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                TextButton(onClick = { openGuideUrl(context, Brand.SELF_DONATE_URL) }) {
+                TextButton(onClick = { openUrl(context, Brand.SELF_DONATE_URL) }) {
                     Text("支持鸭嘴兽")
                 }
             }
@@ -1474,7 +1464,7 @@ private fun InfoRowLink(label: String, url: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         TextButton(
-            onClick = { openGuideUrl(context, url) },
+            onClick = { openUrl(context, url) },
             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
         ) {
             Text(url, style = MaterialTheme.typography.bodySmall)
