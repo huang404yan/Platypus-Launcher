@@ -35,6 +35,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
+import io.github.huang404yan.platypus.core.engine.runtime.JavaDiagnosis
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRecommendation
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRecommender
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
@@ -350,6 +351,57 @@ internal fun JavaTab(
                     TextButton(onClick = { pendingDelete = null }) { Text("取消") }
                 },
             )
+        }
+
+        // 诊断卡放在「已经找到」之后：先看见有什么，再看这几份有没有毛病。
+        // 判据全在 core 的 JavaDiagnosis 里，这里只负责把三档画成三种颜色。
+        val diagnosis = remember(detected, instances, runtimeRoots) {
+            JavaDiagnosis.inspect(
+                runtimes = detected,
+                requiredMajors = instances.map { GameJavaRules.requiredMajor(it.gameVersion) }.distinct(),
+                runtimeRoots = runtimeRoots,
+                hostArch = System.getProperty("os.arch").orEmpty(),
+            )
+        }
+        SettingCard(
+            "Java 环境诊断",
+            "把上面那份列表按「能不能用」再判一遍：路径还在不在、位数对不对、实例要的那一版有没有。",
+        ) {
+            Text(
+                javaDiagnosisCounts(diagnosis) + "　" + diagnosis.headline,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            for (finding in diagnosis.findings) {
+                val color = when (finding.level) {
+                    JavaDiagnosis.Level.PROBLEM -> MaterialTheme.colorScheme.error
+                    JavaDiagnosis.Level.WARN -> MaterialTheme.colorScheme.tertiary
+                    JavaDiagnosis.Level.OK -> MaterialTheme.colorScheme.primary
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        when (finding.level) {
+                            JavaDiagnosis.Level.PROBLEM -> "问题"
+                            JavaDiagnosis.Level.WARN -> "提醒"
+                            JavaDiagnosis.Level.OK -> "正常"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = color,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(finding.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            finding.detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
 
         NoticeFade(notice) { shown ->
