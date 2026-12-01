@@ -44,7 +44,6 @@ import io.github.huang404yan.platypus.core.engine.instance.JunkCleaner
 import io.github.huang404yan.platypus.core.engine.instance.JunkCleanOutcome
 import io.github.huang404yan.platypus.core.engine.instance.JunkReport
 import io.github.huang404yan.platypus.core.engine.instance.JunkTarget
-import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.SpaceAnalyzer
 import io.github.huang404yan.platypus.core.engine.instance.SpaceItem
 import io.github.huang404yan.platypus.core.engine.instance.SpaceReport
@@ -76,7 +75,7 @@ internal fun ToolboxPage() {
     val scope = rememberCoroutineScope()
     var granted by rememberFileAccessState(context)
 
-    var gameRoot by remember { mutableStateOf(defaultGameRoot()) }
+    var gameRoot by remember { mutableStateOf(AndroidServices.gameRoot().text) }
     var instances by remember { mutableStateOf<List<Instance>>(emptyList()) }
     var selectedKey by remember { mutableStateOf("") }
     var junk by remember { mutableStateOf<JunkReport?>(null) }
@@ -96,7 +95,7 @@ internal fun ToolboxPage() {
 
     suspend fun loadInstances(root: FsPath) {
         val registered = withContext(Dispatchers.IO) {
-            runCatching { JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root)).list() }
+            runCatching { AndroidServices.instances(root).list() }
                 .getOrNull().orEmpty()
         }
         val scan = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root) }.getOrNull() }

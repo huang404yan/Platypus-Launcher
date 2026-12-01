@@ -44,10 +44,8 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceIntegrity
 import io.github.huang404yan.platypus.core.engine.instance.IntegrityReport
 import io.github.huang404yan.platypus.core.engine.instance.IntegrityState
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
-import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -120,10 +118,10 @@ internal fun InstanceDetailScreen(
     }
 
     LaunchedEffect(instance.directory, gameRoot) {
-        val settingsRoot = File(gameRoot.trim().ifBlank { defaultGameRoot() })
+        val settingsRoot = File(gameRoot.trim().ifBlank { AndroidServices.gameRoot().text })
         val stored = withContext(Dispatchers.IO) {
             runCatching {
-                JsonSettingsRepository(JsonSettingsRepository.defaultFile(settingsRoot.toFsPath())).load()
+                AndroidServices.settings(settingsRoot.toFsPath()).load()
             }.getOrNull()
         } ?: return@LaunchedEffect
         // 设置页那边开着「自动」时，defaultMemoryMb 里存的是上次算出来的快照；
@@ -245,7 +243,7 @@ internal fun InstanceDetailScreen(
             }
             // 文件没了，登记也必须跟着没：否则下次扫描会把「已登记却指向不存在的目录」留在列表里。
             withContext(Dispatchers.IO) {
-                runCatching { JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root)).remove(instance.id) }
+                runCatching { AndroidServices.instances(root).remove(instance.id) }
             }
             deleting = false
             deletePlan = null
@@ -283,7 +281,7 @@ internal fun InstanceDetailScreen(
         scope.launch {
             val error = withContext(Dispatchers.IO) {
                 runCatching {
-                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root)).save(updated)
+                    AndroidServices.instances(root).save(updated)
                 }.exceptionOrNull()
             }
             saving = false

@@ -44,7 +44,6 @@ import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaRuntimeServ
 import io.github.huang404yan.platypus.core.engine.setup.AndroidSetup
 import io.github.huang404yan.platypus.core.engine.setup.SetupItem
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.engine.update.UpdateChecker
 import io.github.huang404yan.platypus.core.contract.Outcome
 import kotlinx.coroutines.Dispatchers
@@ -155,7 +154,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
         scope.launch {
             withContext(Dispatchers.IO) {
                 runCatching {
-                    val repo = JsonSettingsRepository(defaultSettingsFileOf(defaultGameRoot()))
+                    val repo = AndroidServices.settings()
                     val settings = repo.load()
                     if (AndroidSetup.needed(settings)) {
                         repo.save(settings.copy(androidGuideAt = AndroidSetup.doneAt(System.currentTimeMillis())))

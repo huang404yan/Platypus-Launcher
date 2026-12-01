@@ -274,7 +274,7 @@ internal object Diagnostics {
         rows += DiagnosticRow("所有文件访问权限", if (managerGranted) "已授予" else "未授予", managerGranted)
         rows += DiagnosticRow("hasFileAccess()", hasFileAccess(context).toString(), hasFileAccess(context))
 
-        val base = storageRoot()
+        val base = File(AndroidServices.storageRoot().text)
         rows += DiagnosticRow("外部存储根", base.absolutePath)
         rows += DiagnosticRow("根目录存在", if (base.isDirectory) "是" else "否", base.isDirectory)
         rows += DiagnosticRow("根目录可读", if (base.canRead()) "是" else "否", base.canRead())
@@ -522,7 +522,7 @@ internal object Diagnostics {
             runtimes.isNotEmpty(),
         )
 
-        val root = runCatching { parsePath(defaultGameRoot()) }.getOrNull()
+        val root = runCatching { parsePath(AndroidServices.gameRoot().text) }.getOrNull()
         val instances = runCatching { InstanceScanner.scan(root!!).instances }.getOrElse { emptyList() }
         rows += DiagnosticRow(
             "启动页能用的实例",
@@ -578,7 +578,7 @@ internal object Diagnostics {
         val rows = mutableListOf<DiagnosticRow>()
         // 候选取自 GameRoots，与「默认游戏目录」用的是同一份清单：
         // 诊断页看到的顺序就是选目录时的顺序，两边对不上会让人以为规则变了。
-        val root = storageRoot().toFsPath()
+        val root = AndroidServices.storageRoot()
         val candidates = listOf(GameRoots.androidDefaultGame(root)) +
             GameRoots.androidLegacyGameDirs(root) +
             listOf(root.child(".platypus"))
@@ -592,7 +592,7 @@ internal object Diagnostics {
                 here,
             )
         }
-        rows += DiagnosticRow("默认游戏目录", defaultGameRoot())
+        rows += DiagnosticRow("默认游戏目录", AndroidServices.gameRoot().text)
         return DiagnosticSection("游戏目录", rows)
     }
 }

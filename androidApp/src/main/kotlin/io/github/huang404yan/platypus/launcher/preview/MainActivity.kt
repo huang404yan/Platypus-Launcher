@@ -91,9 +91,6 @@ import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
 import io.github.huang404yan.platypus.core.engine.auth.IdentityLabel
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
-import io.github.huang404yan.platypus.core.contract.fs.child
-import io.github.huang404yan.platypus.core.contract.fs.normalized
-import io.github.huang404yan.platypus.core.engine.instance.GameRoots
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.assignGroup
 import io.github.huang404yan.platypus.core.engine.instance.normalizeGroupName
@@ -102,7 +99,6 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceCatalog
 import io.github.huang404yan.platypus.core.engine.instance.missingNotice
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
-import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.ScanResult
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
@@ -117,7 +113,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 
@@ -248,7 +243,7 @@ private fun AppShell(
     var sideIdentity by remember { mutableStateOf<StoredAccount?>(null) }
     var sideOfflineName by remember { mutableStateOf(LauncherSettings.DEFAULT_OFFLINE_USERNAME) }
     LaunchedEffect(AccountRevision.value) {
-        val dir = File(defaultGameRoot())
+        val dir = File(AndroidServices.gameRoot().text)
         val snapshot = withContext(Dispatchers.IO) {
             runCatching {
                 val stored = AccountBootstrap.settings(dir.toFsPath())
@@ -618,7 +613,7 @@ private fun InstancePage() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var granted by rememberFileAccessState(context)
-    var root by remember { mutableStateOf(defaultGameRoot()) }
+    var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
     var result by remember { mutableStateOf<ScanResult?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Instance?>(null) }
@@ -650,7 +645,7 @@ private fun InstancePage() {
                 // 扫描结果 + 本启动器登记过的实例合并：同一条目录以登记的那份为准，
                 // 这样改过的内存与 Java 路径不会在下次扫描时被打回默认值。
                 val registered = runCatching {
-                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(dir)).list()
+                    AndroidServices.instances(dir).list()
                 }.getOrNull().orEmpty()
                 val scanned = InstanceScanner.scan(dir)
                 val merged = mergeInstances(registered, scanned.instances, scanned.libraryVersions)
@@ -675,29 +670,20 @@ private fun InstancePage() {
     /**
      * 找出手机上的其它游戏目录。
      *
-     * 只列 [GameRoots.androidLegacyGameDirs] 那几个固定位置，不猜第三方启动器的私有文件：
-     * 它们改版一次我们就跟着坏一次。判活用 `versions/` 或 `libraries/` 认，与桌面那套一致。
-     *
-     * 当前已经在用的目录不列 —— 点「用这个」切到自己正在看的目录上，等于什么都没发生，
-     * 但界面会闪一下、提示先说「已切到」。
+     * 只列那几个固定的老位置，不猜第三方启动器的私有文件：它们改版一次我们就跟着坏一次。
+     * 认哪个目录算数、哪些文件该在，都在 [AndroidServices.importTargets] 里判 —— 页面不碰盘。
      */
     fun scanImportTargets() {
         importOpen = true
         importScanning = true
         scope.launch {
-            val current = LocalFiles.parsePath(root.trim()).normalized().text
             val found = withContext(Dispatchers.IO) {
                 if (!granted) {
                     emptyList()
                 } else {
-                    runCatching {
-                        val storage = storageRoot().toFsPath()
-                        GameRoots.androidLegacyGameDirs(storage)
-                            .filter { LocalFiles.isDirectory(it) && LocalFiles.isDirectory(it.child("versions")) }
-                            .map { it to GameRoots.androidSourceOf(storage, it).label }
-                    }.getOrDefault(emptyList())
+                    runCatching { AndroidServices.importTargets(root.trim()) }.getOrDefault(emptyList())
                 }
-            }.filterNot { (path, _) -> path.normalized().text == current }
+            }
             importFound = found
             importScanning = false
         }
@@ -737,7 +723,7 @@ private fun InstancePage() {
             var failed = 0
             var firstError = ""
             withContext(Dispatchers.IO) {
-                val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(parsePath(root)))
+                val repo = AndroidServices.instances(parsePath(root))
                 targets.forEach { instance ->
                     val error = runCatching { repo.save(instance) }.exceptionOrNull()
                     if (error != null) {
@@ -775,7 +761,7 @@ private fun InstancePage() {
             var failed = 0
             var firstError = ""
             withContext(Dispatchers.IO) {
-                val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(parsePath(root)))
+                val repo = AndroidServices.instances(parsePath(root))
                 targets.forEach { instance ->
                     val error = runCatching { repo.save(instance) }.exceptionOrNull()
                     if (error != null) {
@@ -818,8 +804,7 @@ private fun InstancePage() {
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(parsePath(root)))
-                        .save(updated)
+                    AndroidServices.instances(parsePath(root)).save(updated)
                 }.isSuccess
             }
             if (!ok) {
@@ -856,8 +841,7 @@ private fun InstancePage() {
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(parsePath(root)))
-                        .save(updated)
+                    AndroidServices.instances(parsePath(root)).save(updated)
                 }.isSuccess
             }
             if (!ok) {
@@ -1523,21 +1507,3 @@ internal fun openAllFilesSettings(context: Context) {
         .onFailure { runCatching { context.startActivity(fallback) } }
 }
 
-/**
- * 外部存储根（`/storage/emulated/0`）。
- *
- * 拿不到时退回 `/sdcard` 这层软链：宁可给一条可能不存在的路径，也不要让各页面
- * 拿到空串 —— 空的 `File("")` 指向的是进程的当前目录，那会把东西写到谁也找不到的地方。
- */
-@Suppress("DEPRECATION")
-internal fun storageRoot(): File = runCatching { Environment.getExternalStorageDirectory() }.getOrNull()
-    ?: File("/sdcard")
-
-/**
- * 默认游戏目录。
- *
- * 规则在 [GameRoots.androidGameDir]：老位置（`/sdcard/.minecraft`、PojavLauncher 的目录）
- * 里已经有东西就继续用老的，一个都没有才落到 `/sdcard/Platypus/game`。**不静默搬家** ——
- * 升级一下就把用了半年的目录换掉，用户第一眼只会觉得存档全丢了。
- */
-internal fun defaultGameRoot(): String = GameRoots.androidGameDir(storageRoot().toFsPath()).text

@@ -42,7 +42,6 @@ import io.github.huang404yan.platypus.core.engine.auth.AccountSession
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
-import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsBundle
@@ -65,7 +64,6 @@ import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
 import io.github.huang404yan.platypus.core.engine.saves.SavesAutoBackup
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.launcher.preview.runtime.JvmBridge
 import io.github.huang404yan.platypus.launcher.preview.runtime.JvmStartResult
@@ -122,7 +120,7 @@ internal fun LaunchPage() {
     val tmpDir = remember { context.cacheDir.toFsPath() }
     val service = remember(javaRoot, abi) { AndroidJavaRuntimeService(javaRoot, abi) }
 
-    var root by remember { mutableStateOf(defaultGameRoot()) }
+    var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
     var instances by remember { mutableStateOf<List<Instance>>(emptyList()) }
     var selected by remember { mutableStateOf<Instance?>(null) }
     var runtimes by remember { mutableStateOf<List<JavaRuntime>>(emptyList()) }
@@ -187,7 +185,7 @@ internal fun LaunchPage() {
     /** 启动页只读身份，不建身份：读的是账号文件里已有的名单和当前选中的那一个。 */
     fun loadIdentities() {
         scope.launch {
-            val dir = File(root.trim().ifBlank { defaultGameRoot() })
+            val dir = File(root.trim().ifBlank { AndroidServices.gameRoot().text })
             val pair = withContext(Dispatchers.IO) {
                 runCatching {
                     val stored = AccountBootstrap.settings(dir.toFsPath())
@@ -210,7 +208,7 @@ internal fun LaunchPage() {
         prep = null
         exported = " "
         scope.launch {
-            val dir = File(root.trim().ifBlank { defaultGameRoot() })
+            val dir = File(root.trim().ifBlank { AndroidServices.gameRoot().text })
             withContext(Dispatchers.IO) { runCatching { AccountBootstrap.markActive(dir.toFsPath(), key) } }
             // 写盘之后再喊：侧栏那粒「我现在是谁」和本页都订阅这个计数器，
             // 先喊会把它们读回旧值（markActive 还没落盘），界面上闪一下再变回来。
@@ -224,7 +222,7 @@ internal fun LaunchPage() {
         scope.launch {
             val list = withContext(Dispatchers.IO) {
                 val registered = runCatching {
-                    JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(dir)).list()
+                    AndroidServices.instances(dir).list()
                 }.getOrNull().orEmpty()
                 val scan = InstanceScanner.scan(dir)
                 // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
@@ -264,7 +262,7 @@ internal fun LaunchPage() {
             val resolved = withContext(Dispatchers.IO) {
                 runCatching {
                     AccountBootstrap.resolve(
-                        gameRoot = File(root.trim().ifBlank { defaultGameRoot() }).toFsPath(),
+                        gameRoot = File(root.trim().ifBlank { AndroidServices.gameRoot().text }).toFsPath(),
                         offlineName = username,
                         onStage = { text -> stage = text },
                     )
@@ -364,8 +362,8 @@ internal fun LaunchPage() {
      */
     suspend fun autoBackup(preparation: AndroidLaunchPreparation): String {
         return runCatching {
-            val gameRoot = parsePath(root.trim().ifBlank { defaultGameRoot() })
-            val stored = JsonSettingsRepository(JsonSettingsRepository.defaultFile(gameRoot)).load()
+            val gameRoot = parsePath(root.trim().ifBlank { AndroidServices.gameRoot().text })
+            val stored = AndroidServices.settings(gameRoot).load()
             val policy: AutoBackupPolicy = LauncherSettings.policyOf(stored)
             if (!policy.enabled) {
                 ""
@@ -463,7 +461,7 @@ internal fun LaunchPage() {
     }
 
     LaunchedEffect(Unit) {
-        val store = JsonSettingsRepository(defaultSettingsFileOf(root))
+        val store = AndroidServices.settings(parsePath(root))
         val stored = runCatching { store.load() }.getOrNull()
         username = stored?.offlineUsername ?: LauncherSettings.DEFAULT_OFFLINE_USERNAME
         gameLanguage = stored?.gameLanguage.orEmpty()

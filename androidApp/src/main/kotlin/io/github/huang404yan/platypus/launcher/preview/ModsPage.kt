@@ -46,7 +46,6 @@ import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
-import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
@@ -107,7 +106,7 @@ internal fun ModsPage() {
     val flow = remember { ModInstallFlow() }
 
     var granted by rememberFileAccessState(context)
-    var root by remember { mutableStateOf(defaultGameRoot()) }
+    var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
     var instances by remember { mutableStateOf<List<Instance>>(emptyList()) }
     var selectedKey by remember { mutableStateOf("") }
     var gameVersion by remember { mutableStateOf("") }
@@ -168,7 +167,7 @@ internal fun ModsPage() {
         // 模组页先前只列扫描结果、完全没读登记表，于是「已登记但目录里没有 json」的实例
         // 在这里看不到。合并的口径要跟实例页一致，否则同一个目录在两边是不同的两套列表。
         val registered = withContext(Dispatchers.IO) {
-            runCatching { JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(parsePath(path))).list() }
+            runCatching { AndroidServices.instances(parsePath(path)).list() }
                 .getOrNull().orEmpty()
         }
         // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。

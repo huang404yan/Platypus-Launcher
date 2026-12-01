@@ -711,9 +711,11 @@ val checkPlatformAccess = tasks.register("checkPlatformAccess") {
             // 文件选择器的桌面实现：与 DesktopSystemShell 同一类 —— 拿 Swing 的对话框干活，
             // 需要把 FsPath 变成 File 交给 JFileChooser，所以它也认识平台层的双轨互转。
             "app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/system/DesktopFilePickers.kt",
-            // 安卓这条线自己的组装根还没立起来（docs/68 的 M0 暂停中）。这六个页面直接读写盘，
-            // 是「安卓线缺一层自己的服务」这一格欠的账，归 docs/68 收，不在 docs/71 的范围。
-            // 等安卓线开工、组装根长出来后逐条删。
+            // 安卓这条线自己的组装根（2026-12-01 立起来，docs/68 的 M1）。它和桌面那几处同理：
+            // 造 Json 仓库、算默认游戏目录、认出哪些老目录能直接拿来用，都是装配前的探路，
+            // 页面已经不再认识平台层了。剩下六个页面直接读写盘是还没收编的业务动作，
+            // 归 docs/68 的 M2 之后逐条删，不在 docs/71 的范围。
+            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/AndroidServices.kt",
             "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/DiagnosticPage.kt",
             "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/DownloadPage.kt",
             "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/LaunchPage.kt",

@@ -138,7 +138,7 @@ internal fun DownloadPage() {
     val context = LocalContext.current
 
     var granted by rememberFileAccessState(context)
-    var root by remember { mutableStateOf(defaultGameRoot()) }
+    var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
     var filter by remember { mutableStateOf("") }
     var catalog by remember { mutableStateOf<CatalogState>(CatalogState.Loading) }
     var selected by remember { mutableStateOf<String?>(null) }

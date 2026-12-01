@@ -13,7 +13,6 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.setup.AndroidSetup
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf
@@ -107,16 +106,7 @@ internal fun PlatypusTheme(theme: LauncherTheme, content: @Composable () -> Unit
  * 与 LauncherSettings 里那两个字段的默认值一致。
  */
 internal suspend fun applyProcessDefaults() {
-    val root = runCatching { File(defaultGameRoot()) }.getOrNull() ?: return
-    val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root.toFsPath()))
-    val settings = runCatching { store.load() }.getOrNull() ?: return
-    val actual = settings.defaultGameRoot.trim()
-    val effective = if (actual.isNotEmpty() && actual != root.absolutePath) {
-        val moved = JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(actual).toFsPath()))
-        runCatching { moved.load() }.getOrNull() ?: settings
-    } else {
-        settings
-    }
+    val effective = runCatching { AndroidServices.settingsOf() }.getOrNull() ?: return
     InstanceLayouts.defaultIsolated = effective.defaultIsolation
     // 0 表示「自动」，核心那份会把它折算成代码里的默认并发数。
     DownloadPreference.connections = DownloadPreference.normalizeConnections(effective.downloadConnections)
@@ -125,58 +115,32 @@ internal suspend fun applyProcessDefaults() {
 /**
  * 这台设备是不是还没走过安卓的初次引导。
  *
- * 与 [readThemePreference] 同一套「走两跳」的找法：设置文件跟着游戏目录走，而设置里
- * 可能又写了另一个游戏目录。读不到一律当作**不需要引导** —— 宁可不弹，也不要在
- * 读不出设置的情况下把人锁在一页准备界面里。
+ * 读不到一律当作**不需要引导** —— 宁可不弹，也不要在读不出设置的情况下把人锁在一页
+ * 准备界面里。
  */
 internal suspend fun androidGuideNeeded(): Boolean {
-    val root = runCatching { File(defaultGameRoot()) }.getOrNull() ?: return false
-    val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root.toFsPath()))
-    val loaded = runCatching { store.load() }.getOrNull() ?: return false
-    val actual = loaded.defaultGameRoot.trim()
-    if (actual.isNotEmpty() && actual != root.absolutePath) {
-        val moved = runCatching {
-            JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(actual).toFsPath())).load()
-        }.getOrNull()
-        if (moved != null) return AndroidSetup.needed(moved)
-    }
-    return AndroidSetup.needed(loaded)
+    val settings = runCatching { AndroidServices.settingsOf() }.getOrNull() ?: return false
+    return AndroidSetup.needed(settings)
 }
 
 /**
- * 启动时读一次用户选的配色。
- *
- * 走两跳：先看默认游戏目录下的 settings.json，如果里面写了别的游戏目录，再去那儿读一次。
- * 安卓这边没有全局的「当前游戏目录」状态（每个页面自己算），而设置文件是跟着游戏目录走的，
- * 所以只能这样找。读不到、读坏了、字段认不出来，一律当 [LauncherTheme.AUTO]。
+ * 启动时读一次用户选的配色。读不到、读坏了、字段认不出来，一律当 [LauncherTheme.AUTO]。
  */
-internal suspend fun readSettingsFile(): LauncherSettings? {
-    val root = runCatching { File(defaultGameRoot()) }.getOrNull() ?: return null
-    val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root.toFsPath()))
-    val settings = runCatching { store.load() }.getOrNull() ?: return null
-    // 设置文件跟着游戏目录走，而设置里可能又写了另一个游戏目录 —— 与上面两个函数同一套走两跳。
-    val actual = settings.defaultGameRoot.trim()
-    if (actual.isNotEmpty() && actual != root.absolutePath) {
-        runCatching { JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(actual).toFsPath())).load() }
-            .getOrNull()?.let { return it }
-    }
-    return settings
+internal suspend fun readThemePreference(): LauncherTheme {
+    val stored = readSettingsFile() ?: return LauncherTheme.AUTO
+    return launcherThemeOf(stored.theme)
 }
 
 /**
  * 启动时读一次「少动一点」。读不到一律当没勾 —— 动效是默认状态，
  * 读失败时把界面变死板比偶尔多晃一下更让人困惑。
  */
-internal suspend fun readReduceMotion(): Boolean = runCatching { readSettingsFile()?.reduceMotion }.getOrNull() ?: false
+internal suspend fun readReduceMotion(): Boolean = readSettingsFile()?.reduceMotion ?: false
 
-internal suspend fun readThemePreference(): LauncherTheme {
-    val root = runCatching { File(defaultGameRoot()) }.getOrNull() ?: return LauncherTheme.AUTO
-    val store = JsonSettingsRepository(JsonSettingsRepository.defaultFile(root.toFsPath()))
-    val settings = runCatching { store.load() }.getOrNull() ?: return LauncherTheme.AUTO
-    val actual = settings.defaultGameRoot.trim()
-    if (actual.isNotEmpty() && actual != root.absolutePath) {
-        val moved = JsonSettingsRepository(JsonSettingsRepository.defaultFile(File(actual).toFsPath()))
-        runCatching { moved.load() }.getOrNull()?.let { return launcherThemeOf(it.theme) }
-    }
-    return launcherThemeOf(settings.theme)
-}
+/**
+ * 读一次实际生效的设置，读不到就当没有。三个调用点都只关心其中一格。
+ *
+ * 「走两跳找设置文件」这件事已经收进 [AndroidServices.settingsOf]，这里只剩一层容错。
+ */
+internal suspend fun readSettingsFile(): LauncherSettings? =
+    runCatching { AndroidServices.settingsOf() }.getOrNull()

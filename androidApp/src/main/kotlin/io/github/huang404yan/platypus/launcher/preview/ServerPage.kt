@@ -35,11 +35,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.engine.install.JsonServerRepository
 import io.github.huang404yan.platypus.core.engine.install.ServerEntry
 import io.github.huang404yan.platypus.core.engine.install.ServerInstaller
 import io.github.huang404yan.platypus.core.engine.install.ServerKind
 import io.github.huang404yan.platypus.core.engine.install.ServerLoader
+import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.install.serverEntryOf
 import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
@@ -69,7 +69,8 @@ import io.github.huang404yan.platypus.core.contract.fs.name
  * 2. **没有「打开目录」**。安卓上 file:// 的 Intent 从 7.0 起直接抛 FileUriExposedException，
  *    要给 FileProvider 才能分享，为一条路径不值当；改成「复制路径」，用户自己去文件管理器粘。
  *
- * 装好的服务端会登记进 `<游戏目录>/platypus/servers.json`，和桌面同一套 [JsonServerRepository]。
+ * 装好的服务端会登记进 `<游戏目录>/platypus/servers.json`，和桌面同一套 [ServerRepository]，
+ * 由 [AndroidServices.servers] 现取，页面不自己 new。
  */
 /** 安卓上能装的三类。Forge / NeoForge 要 java 子进程，手机上不做。 */
 private val ANDROID_SERVER_KINDS = listOf(ServerKind.VANILLA, ServerKind.PAPER, ServerKind.FABRIC)
@@ -83,7 +84,7 @@ internal fun ServerPage() {
     val scope = rememberCoroutineScope()
 
     var granted by rememberFileAccessState(context)
-    var root by remember { mutableStateOf(defaultGameRoot()) }
+    var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
     var dirText by remember { mutableStateOf(defaultServerDir(root)) }
     var versionText by remember { mutableStateOf("") }
     var memoryText by remember { mutableStateOf(ServerInstaller.DEFAULT_MEMORY_MB.toString()) }
@@ -111,9 +112,7 @@ internal fun ServerPage() {
     val state = ServerInstallRunner.state.collectAsState().value
     val running = state.busy
 
-    fun repoOf(): JsonServerRepository = JsonServerRepository(
-        JsonServerRepository.defaultIndexFile(parsePath(root.trim().ifBlank { defaultGameRoot() })),
-    )
+    fun repoOf(): ServerRepository = AndroidServices.servers(parsePath(root.trim().ifBlank { AndroidServices.gameRoot().text }))
 
     suspend fun reloadEntries() {
         registryError = ""
@@ -620,7 +619,7 @@ private fun androidLoaderHint(kind: ServerKind): String = when (kind) {
 
 /** 服务端的默认落点：游戏目录旁边的 mc-server/，不和 .minecraft 混在一起。 */
 private fun defaultServerDir(gameRoot: String): String {
-    val base = File(gameRoot.trim().ifBlank { defaultGameRoot() }).parentFile ?: return "mc-server"
+    val base = File(gameRoot.trim().ifBlank { AndroidServices.gameRoot().text }).parentFile ?: return "mc-server"
     return File(base, "mc-server").absolutePath
 }
 

@@ -61,7 +61,6 @@ import io.github.huang404yan.platypus.core.engine.saves.SavesAutoBackup
 import io.github.huang404yan.platypus.core.engine.saves.SavesSnapshot
 import io.github.huang404yan.platypus.core.engine.saves.WorldBackup
 import io.github.huang404yan.platypus.core.engine.saves.WorldEntry
-import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -103,7 +102,7 @@ internal fun SavesScreen(
     val gameDir: File = gameDirPath.toFile()
     val rootDir: File = rootDirPath.toFile()
     // 存档那一套接口在 core 里收 [FsPath]，这里两套都留着：路径要拼给用户看时用 File 方便。
-    val settingsFile = remember(rootDirPath.text) { JsonSettingsRepository.defaultFile(rootDirPath) }
+    val settings = remember(rootDirPath.text) { AndroidServices.settings(rootDirPath) }
 
     var snapshot by remember(instance.directory) { mutableStateOf<SavesSnapshot?>(null) }
     var backups by remember(instance.directory) { mutableStateOf<List<WorldBackup>>(emptyList()) }
@@ -140,7 +139,7 @@ internal fun SavesScreen(
 
     LaunchedEffect(instance.directory) {
         val stored = withContext(Dispatchers.IO) {
-            runCatching { JsonSettingsRepository(settingsFile).load() }.getOrNull()
+            runCatching { settings.load() }.getOrNull()
         }
         val loaded = stored?.let { LauncherSettings.policyOf(it) } ?: AutoBackupPolicy.DEFAULT
         policy = loaded
@@ -217,7 +216,7 @@ internal fun SavesScreen(
             try {
                 val parsed = AutoBackupPolicy.parse(enabled, hoursText, keepText)
                 val stored = withContext(Dispatchers.IO) {
-                    JsonSettingsRepository(settingsFile).edit { current ->
+                    settings.edit { current ->
                         current.copy(
                             autoBackupEnabled = parsed.enabled,
                             autoBackupHours = parsed.intervalHours,

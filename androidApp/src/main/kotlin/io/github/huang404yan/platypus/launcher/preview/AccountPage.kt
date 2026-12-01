@@ -83,7 +83,7 @@ import io.github.huang404yan.platypus.core.platform.fs.toFile
 internal fun AccountPage() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var root by remember { mutableStateOf(defaultGameRoot()) }
+    var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
     var accounts by remember { mutableStateOf<List<StoredAccount>>(emptyList()) }
     var activeUuid by remember { mutableStateOf("") }
     var clientId by remember { mutableStateOf("") }
@@ -106,7 +106,7 @@ internal fun AccountPage() {
     /** 哪一行账户的「移除」点过一下、正在等第二下（存的是 account.key）。 */
     var armedRemoveKey by remember { mutableStateOf<String?>(null) }
 
-    val gameRoot = File(root.trim().ifBlank { defaultGameRoot() })
+    val gameRoot = File(root.trim().ifBlank { AndroidServices.gameRoot().text })
     val repository = remember(gameRoot.absolutePath) { AccountBootstrap.repository(gameRoot.toFsPath()) }
 
     suspend fun reload() {

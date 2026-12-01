@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
-import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
@@ -89,7 +88,7 @@ internal fun PacksPage() {
     val scope = rememberCoroutineScope()
 
     var granted by rememberFileAccessState(context)
-    var root by remember { mutableStateOf(defaultGameRoot()) }
+    var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
     var instances by remember { mutableStateOf<List<Instance>>(emptyList()) }
     var selectedKey by remember { mutableStateOf("") }
     var gameVersion by remember { mutableStateOf("") }
@@ -134,7 +133,7 @@ internal fun PacksPage() {
         val dir = parsePath(path)
         val scanned = withContext(Dispatchers.IO) {
             val registered = runCatching {
-                JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(dir)).list()
+                AndroidServices.instances(dir).list()
             }.getOrNull().orEmpty()
             runCatching { InstanceScanner.scan(dir) }.getOrNull()?.let { scan ->
                 // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。

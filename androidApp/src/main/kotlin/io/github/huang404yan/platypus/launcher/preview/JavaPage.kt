@@ -37,7 +37,6 @@ import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaRuntimeServ
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
-import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
@@ -116,8 +115,8 @@ internal fun JavaPage() {
         // 实例列表从游戏目录里读，读不到就整块不画，不拿空表冒充「一个版本都没有」。
         instances = withContext(Dispatchers.IO) {
             runCatching {
-                val scan = InstanceScanner.scan(parsePath(defaultGameRoot()))
-                val registered = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(scan.root)).list()
+                val scan = InstanceScanner.scan(parsePath(AndroidServices.gameRoot().text))
+                val registered = AndroidServices.instances(scan.root).list()
                 // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
                 val live = pruneMissing(registered, scan.versionNames, scan.root)
                 mergeInstances(live.kept, scan.instances, scan.libraryVersions)

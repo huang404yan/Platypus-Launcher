@@ -44,10 +44,10 @@ import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.launch.GameLanguage
+import io.github.huang404yan.platypus.core.engine.settings.SettingsRepository
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.engine.theme.paletteOf
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.engine.settings.normalizeOfflineUsername
 import io.github.huang404yan.platypus.core.engine.settings.usernameProblem
@@ -64,7 +64,7 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 /**
  * 设置页（手机）。
  *
- * 与桌面 SettingsPage 读写同一个 [JsonSettingsRepository]：游戏目录下的
+ * 与桌面 SettingsPage 读写同一个 [SettingsRepository]（由 [AndroidServices.settings] 现取）：游戏目录下的
  * `platypus/settings.json`，所以同一个目录在手机与桌面之间来回拷也能读。
  *
  * 只放几件真正影响「关掉再开还能用」的事：离线用户名、默认游戏目录、默认内存、
@@ -85,13 +85,15 @@ internal fun SettingsPage(
     val scope = rememberCoroutineScope()
 
     var loaded by remember { mutableStateOf(false) }
-    var repo by remember { mutableStateOf<JsonSettingsRepository?>(null) }
+    var repo by remember { mutableStateOf<SettingsRepository?>(null) }
+    // 设置文件的实际路径。接口上没有 path，单独记一份给「这个设置文件在哪」那栏用。
+    var repoPath by remember { mutableStateOf("") }
     // 读出来的整份设置。保存时在它上面改三个字段再写回去，
     // 不能凭空 new 一个 LauncherSettings(...) —— 那会把桌面端写进来的
     // activeAccountUuid、microsoftClientId、theme 一起冲成默认值。
     var base by remember { mutableStateOf(LauncherSettings()) }
     var username by remember { mutableStateOf(LauncherSettings.DEFAULT_OFFLINE_USERNAME) }
-    var gameRoot by remember { mutableStateOf(defaultGameRoot()) }
+    var gameRoot by remember { mutableStateOf(AndroidServices.gameRoot().text) }
     var memoryMb by remember { mutableStateOf(Instance.DEFAULT_MEMORY_MB.toString()) }
     var memoryAuto by remember { mutableStateOf(true) }
     // 新建实例默认隔离：与桌面端同一个字段，实例里标了 isolatedFollowsDefault 的跟着它走。
@@ -110,9 +112,10 @@ internal fun SettingsPage(
     val autoMemoryMb = MemoryDefaults.autoMb(deviceTotalMemoryMb(context))
 
     suspend fun load() {
-        val store = JsonSettingsRepository(defaultSettingsFileOf(gameRoot.trim().ifBlank { defaultGameRoot() }))
+        val store = AndroidServices.settings(parsePath(gameRoot.trim().ifBlank { AndroidServices.gameRoot().text }))
         val settings = withContext(Dispatchers.IO) { store.load() }
         repo = store
+        repoPath = AndroidServices.configFiles(parsePath(gameRoot.trim().ifBlank { AndroidServices.gameRoot().text })).settings.text
         base = settings
         username = settings.offlineUsername
         if (settings.defaultGameRoot.isNotBlank()) gameRoot = settings.defaultGameRoot
@@ -163,7 +166,7 @@ internal fun SettingsPage(
             memoryAuto = saved.defaultMemoryAuto
             memoryMb = MemoryDefaults.resolve(saved.defaultMemoryMb, saved.defaultMemoryAuto, deviceTotalMemoryMb(context))
                 .toString()
-            status = "已保存到 " + store.path +
+            status = "已保存到 " + repoPath +
                 if (problem != null) "（注意：$problem）" else ""
         } catch (e: CancellationException) {
             throw e
@@ -294,14 +297,14 @@ internal fun SettingsPage(
             val exists = LocalFiles.isDirectory(parsePath(gameRoot))
             // 这个目录是谁的、在不在，各说一句：用户改到别的启动器的目录时，
             // 得能一眼看出「现在指向的是别人那套」，而不是等进游戏发现模组不对。
-            val source = GameRoots.androidSourceOf(storageRoot().toFsPath(), parsePath(gameRoot))
+            val source = GameRoots.androidSourceOf(AndroidServices.storageRoot(), parsePath(gameRoot))
             Text(
                 (if (exists) "目录存在" else "目录不存在（第一次下载时会建）") + " · " + source.label,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (exists) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
             if (source != GameRoots.AndroidSource.OUR_HOME) {
-                val target = GameRoots.androidDefaultGame(storageRoot().toFsPath())
+                val target = GameRoots.androidDefaultGame(AndroidServices.storageRoot())
                 Text(
                     "新版默认放在 " + target.text + "：一层看得见的目录，卸载启动器也不动它。" +
                         "现在这个位置换成新版会「多一个文件夹」，旧的不动，想合并可以复制过去。",
@@ -520,7 +523,7 @@ internal fun SettingsPage(
             OutlinedButton(
                 onClick = {
                     username = LauncherSettings.DEFAULT_OFFLINE_USERNAME
-                    gameRoot = defaultGameRoot()
+                    gameRoot = AndroidServices.gameRoot().text
                     memoryAuto = true
                     memoryMb = autoMemoryMb.toString()
                     defaultIsolation = true
@@ -539,7 +542,7 @@ internal fun SettingsPage(
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("这个设置文件在哪", fontWeight = FontWeight.SemiBold)
                 Text(
-                    repo?.path ?: defaultSettingsFileOf(gameRoot).text,
+                    repoPath.ifBlank { defaultSettingsFileOf(gameRoot).text },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
