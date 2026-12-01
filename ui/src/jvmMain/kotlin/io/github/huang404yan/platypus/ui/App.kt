@@ -68,6 +68,8 @@ import io.github.huang404yan.platypus.core.engine.auth.IdentityLabel
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
@@ -140,6 +142,11 @@ fun App(
     // 这一格同样在最外层持有，因为宿主要靠它决定装不装托盘图标。
     var trayEnabled by remember { mutableStateOf(false) }
 
+    // 界面语言。初值按系统语言猜：设置还没读回来之前，界面已经要画出来了，
+    // 这时候按系统语言画比先铺一层中文再换掉更不闪 —— 对中文用户来说两者一样，
+    // 对非中文用户来说则少一次整屏文字跳变。
+    var launcherLanguage by remember { mutableStateOf(LauncherLanguage.systemDefault()) }
+
     // 只在最外层读一次设置。放这里而不是每页各读一次：切页会重建页面，
     // 每页各读会让主题在切换瞬间闪一下，而且同一份文件被反复解析。
     LaunchedEffect(backend) {
@@ -148,6 +155,8 @@ fun App(
         theme = runCatching { launcherThemeOf(settings.theme) }.getOrDefault(LauncherTheme.AUTO)
         // 没存过（空串）就是默认档（简洁），见 UiMode.of 与 UiMode.DEFAULT。
         uiMode = UiMode.of(settings.uiMode)
+        // 界面语言同理：空串 = 跟随系统，认不出的值也退跟随系统（见 LauncherLanguage.resolve）。
+        launcherLanguage = launcherLanguageOf(settings.launcherLanguage)
         // 托盘开关要顺手告诉宿主：它得在窗口出来之后才知道该不该装图标。
         trayEnabled = settings.trayEnabled
         onTrayEnabledChanged(settings.trayEnabled)
@@ -198,7 +207,14 @@ fun App(
         // 只由界面模式决定（2026-11-22 用户口径）：简洁档兼作性能档，完整档留动效。
         // 原先那格独立的「少动一点」已经删了 —— 两个开关叠在一起，勾哪个都看不出差别。
         // 判断收在 UiPolicy 里，这里只取结果 —— 页面侧仍不需要知道有这一档。
-        CompositionLocalProvider(LocalReduceMotion provides UiPolicy.reducesMotion(uiMode)) {
+        //
+        // 界面语言同样在最外层灌一次（与上面那些进程级全局量同一个理由）：页面切页会被
+        // 重建，每页各读一次设置既慢又会在切换瞬间闪一下语言。换语言时换掉这里的值，
+        // 整棵树按新语言重组一遍 —— 不用重启，也不用走「保存」按钮。
+        CompositionLocalProvider(
+            LocalReduceMotion provides UiPolicy.reducesMotion(uiMode),
+            LocalUiStrings provides UiTexts.of(launcherLanguage),
+        ) {
         // 默认落在「启动」：开启动器的第一件事是「今天玩哪个版本、用谁的身份」。
         var page by remember { mutableStateOf(Page.LAUNCH) }
 
@@ -486,6 +502,9 @@ fun App(
                             uiMode = uiMode,
                             // 换模式与换配色同一套：点一下立刻重画，同时由设置页自己写盘。
                             onUiModeChange = { uiMode = it },
+                            launcherLanguage = launcherLanguage,
+                            // 换语言同理：立刻重画，同时由设置页把选择写进设置文件。
+                            onLauncherLanguageChange = { launcherLanguage = it },
 
                             trayEnabled = trayEnabled,
                             // 点了就立刻通知宿主：装上或卸掉托盘图标，比等下次开程序直接。
@@ -838,6 +857,7 @@ private fun TopBar(
     // 两端默认展开：第一次打开要让人知道自己用的是哪个启动器（孵化版）。
     var brandOpen by remember { mutableStateOf(true) }
     var versionOpen by remember { mutableStateOf(true) }
+    val strings = LocalUiStrings.current
     // 一级项的文字可以藏起来，只留图标（用户 2026-11-16 口径）。
     // 藏起来不是为了省那点宽度，是为了让五个图标自己站成一排 —— 用熟了以后认形状比读字快。
     var showLabels by remember { mutableStateOf(true) }
@@ -891,7 +911,7 @@ private fun TopBar(
                                 tonalElevation = 0.dp,
                             ) {
                                 Text(
-                                    item.label + "  ·  " + pageShortcut(item),
+                                    strings.pageName(item) + "  ·  " + pageShortcut(item),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.inverseOnSurface,
@@ -995,6 +1015,7 @@ private fun TopTab(
     onClick: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    val strings = LocalUiStrings.current
     // 选中态的颜色跟着走一小段，而不是「啪」地换色：顶栏是鼠标最常经过的地方，
     // 硬切会让人误以为点错了地方又点回来。
     // 用 motionColorAsState 而不是 animateColorAsState：勾了「少动一点」时它直接给目标色，
@@ -1021,7 +1042,7 @@ private fun TopTab(
             TabGlyph(page = page, size = glyphSize, tint = tint)
             if (showLabel) {
                 Text(
-                    text = page.label,
+                    text = strings.pageName(page),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = tint,
@@ -1359,7 +1380,10 @@ private fun SubColumn(
     onSelectSub: (String) -> Unit,
     onRefreshSub: (String) -> Unit,
 ) {
-    // 窄窗口收到 150dp：这一列只放中文短标签，不需要更宽。
+    val strings = LocalUiStrings.current
+    // 窄窗口收到 150dp：这一列只放短标签，不需要更宽。
+    // （英文比中文长一点，但这一列的项名最短的也有 4 个字母、最长的 "Resource Packs"
+    //  也就 14 个，150dp 放得下 —— 真放不下时 Text 会省略尾巴，不会把布局顶破。）
     val compact = LocalWindowInfo.current.containerSize.width < 1100
     Surface(
         modifier = Modifier.width(if (compact) 150.dp else 176.dp).fillMaxHeight(),
@@ -1373,9 +1397,10 @@ private fun SubColumn(
             groups.forEach { group ->
                 // 带标题的组前面先画一行小字。只在简洁模式下出现（完整模式只有一个无标题组），
                 // 作用是告诉用户「下面这几项还在，只是不常点」。
-                if (group.label != null) {
+                val groupLabel = strings.groupName(group)
+                if (groupLabel != null) {
                     Text(
-                        group.label,
+                        groupLabel,
                         Modifier.padding(start = 10.dp, top = 10.dp, bottom = 2.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1403,7 +1428,7 @@ private fun SubColumn(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            sub.label,
+                            strings.subName(sub),
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,

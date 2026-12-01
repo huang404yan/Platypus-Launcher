@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,9 +20,11 @@ class NavigationTest {
     @Test
     fun `顶部只有五项，顺序是启动下载联机设置更多`() {
         assertEquals(5, Page.entries.size, "顶部项一多就又回到竖排侧栏那种「什么都摆上来」")
+        // 这里钉的是顺序（键的顺序），不是某一国文字：文字在 UiStrings 里，
+        // 一页一页翻译时会改，顺序改不改是另一件事。
         assertEquals(
             listOf("启动", "下载", "联机", "设置", "更多"),
-            Page.entries.map { it.label },
+            Page.entries.map { UiStringsZhCn.pageName(it) },
         )
     }
 
@@ -88,14 +93,14 @@ class NavigationTest {
             "「这个版本用哪个 Java」与「本机装了哪些 Java」是同一件事，拆两页反而要来回切",
         )
         assertEquals(SETTINGS_TAB_LAUNCH, subs.first().id)
-        assertEquals("启动", subs.first().label)
+        assertEquals("启动", UiStringsZhCn.subName(subs.first()))
     }
 
     @Test
     fun `设置里有一项账号`() {
         val subs = PAGE_SUB_TABS.getValue(Page.SETTINGS)
         assertEquals(SETTINGS_TAB_ACCOUNT, subs[1].id, "账号紧跟「启动」：它决定「以谁的身份进游戏」")
-        assertEquals("账号", subs[1].label)
+        assertEquals("账号", UiStringsZhCn.subName(subs[1]))
         // 账号页没有远端清单可刷新，登录状态由页面自己重读
         assertFalse(subs[1].refreshable)
     }
@@ -113,7 +118,7 @@ class NavigationTest {
             listOf(MORE_TAB_HELP, MORE_TAB_ABOUT, MORE_TAB_DIAG, MORE_TAB_TOOLBOX),
             subs.map { it.id },
         )
-        assertEquals(listOf("帮助", "关于与鸣谢", "诊断", "百宝箱"), subs.map { it.label })
+        assertEquals(listOf("帮助", "关于与鸣谢", "诊断", "百宝箱"), subs.map { UiStringsZhCn.subName(it) })
     }
 
     @Test
@@ -127,7 +132,35 @@ class NavigationTest {
     @Test
     fun `每个二级项都有中文名`() {
         PAGE_SUB_TABS.values.flatten().forEach {
-            assertTrue(it.label.isNotBlank(), it.id + " 没有名字")
+            assertTrue(UiStringsZhCn.subName(it).isNotBlank(), it.id + " 没有名字")
         }
+    }
+
+    @Test
+    fun `两套语言下每一项都说得出话`() {
+        // 穷尽 here() 已经保证了「不会漏翻」，这一条拦的是另一种滑头：
+        // 键在、值是空串。空串等于用户看到一片空白，比漏翻更难发现。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            Page.entries.forEach { page ->
+                assertTrue(strings.pageName(page).isNotBlank(), page.name + " 在 " + language.id + " 下没有名字")
+            }
+            PAGE_SUB_TABS.values.flatten().forEach { sub ->
+                assertTrue(strings.subName(sub).isNotBlank(), sub.id + " 在 " + language.id + " 下没有名字")
+            }
+            UiMode.entries.forEach { mode ->
+                assertTrue(strings.modeName(mode).isNotBlank(), mode.id + " 在 " + language.id + " 下没有名字")
+            }
+        }
+    }
+
+    @Test
+    fun `英文下确实换了话，不是把中文抄了一遍`() {
+        // 两套实现长得很像，容易在其中一套里复制粘贴完忘了改。
+        // 只比对一级项与模式名：这两组是纯功能词，任何语言下都不该撞车。
+        val zh = UiTexts.of(LauncherLanguage.ZH_CN)
+        val en = UiTexts.of(LauncherLanguage.EN_US)
+        assertEquals(zh.pageName(Page.SETTINGS) != en.pageName(Page.SETTINGS), true)
+        assertEquals(zh.modeName(UiMode.SIMPLE) != en.modeName(UiMode.SIMPLE), true)
     }
 }

@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -59,7 +61,7 @@ class UiModeTest {
     fun `完整模式只有一个不加标题的组`() {
         val groups = UiPolicy.subTabGroups(Page.SETTINGS, UiMode.FULL)
         assertEquals(1, groups.size)
-        assertEquals(null, groups[0].label)
+        assertEquals(null, groups[0].textKey)
         assertEquals(PAGE_SUB_TABS.getValue(Page.SETTINGS).size, groups[0].tabs.size)
     }
 
@@ -67,8 +69,10 @@ class UiModeTest {
     fun `简洁模式把不常用的项收进更多，常用项仍在上面`() {
         val groups = UiPolicy.subTabGroups(Page.DOWNLOAD, UiMode.SIMPLE)
         assertEquals(2, groups.size)
-        assertEquals(null, groups[0].label)
-        assertEquals("更多", groups[1].label)
+        assertEquals(null, groups[0].textKey)
+        // 组标题也是查表来的：这里钉住「确实有标题」与中文下那句话，
+        // 具体文字在 UiStrings 里，翻译时改那边。
+        assertEquals("更多", UiTexts.of(LauncherLanguage.ZH_CN).groupName(groups[1]))
         // 原版与模组是「装个什么」的两条主路，必须留在上面
         assertEquals(listOf(DOWNLOAD_TAB_VANILLA, DOWNLOAD_TAB_MODS, DOWNLOAD_TAB_MODPACK, DOWNLOAD_TAB_RESOURCEPACKS), groups[0].tabs.map { it.id })
         assertEquals(listOf(DOWNLOAD_TAB_DATAPACKS, DOWNLOAD_TAB_SHADERS, DOWNLOAD_TAB_SERVER), groups[1].tabs.map { it.id })

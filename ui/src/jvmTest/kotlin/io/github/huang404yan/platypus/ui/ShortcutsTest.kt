@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import java.awt.event.KeyEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -56,15 +58,32 @@ class ShortcutsTest {
 
     @Test
     fun hintsMatchWhatTheKeysActuallyDo() {
-        // 设置页那张表是从 SHORTCUT_HINTS 画的，表错了就是文档在骗人。
-        assertEquals(Page.entries.size + 1, SHORTCUT_HINTS.size, "五个翻页加一条 Esc")
+        // 设置页那张表是从 shortcutHints() 画的，表错了就是文档在骗人。
+        val hints = shortcutHints(UiTexts.of(LauncherLanguage.ZH_CN))
+        assertEquals(Page.entries.size + 1, hints.size, "五个翻页加一条 Esc")
         Page.entries.forEachIndexed { index, page ->
-            val hint = SHORTCUT_HINTS[index]
+            val hint = hints[index]
             assertEquals("Ctrl+" + (index + 1), hint.combo)
-            assertEquals("去「" + page.label + "」", hint.what)
+            assertEquals("去「" + UiTexts.of(LauncherLanguage.ZH_CN).pageName(page) + "」", hint.what)
             assertEquals(LauncherIntent.GoPage(page), press(KeyEvent.VK_1 + index, ctrl = true))
         }
-        assertEquals("Esc", SHORTCUT_HINTS.last().combo)
+        assertEquals("Esc", hints.last().combo)
+    }
+
+    @Test
+    fun `换语言后那张表跟着换`() {
+        // 表里那几句话是查表来的，不是写死的，所以英文下也得说英文。
+        val zh = shortcutHints(UiTexts.of(LauncherLanguage.ZH_CN))
+        val en = shortcutHints(UiTexts.of(LauncherLanguage.EN_US))
+        assertEquals(zh.size, en.size)
+        Page.entries.forEachIndexed { index, page ->
+            assertEquals(zh[index].combo, en[index].combo, "键位不随语言变")
+            // 英文那一行必须真的不一样：里面带着页面名，页面名换了它也该换。
+            assertEquals(
+                zh[index].what != en[index].what,
+                UiTexts.of(LauncherLanguage.ZH_CN).pageName(page) != UiTexts.of(LauncherLanguage.EN_US).pageName(page),
+            )
+        }
     }
 
     @Test

@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.Brand
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
  * 帮助页：给玩家看的说明书。
@@ -430,7 +432,7 @@ fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
         if (target != null) {
             // 手册最容易失效的地方就是「看完了不知道按钮在哪」，所以能跳就让它跳。
             OutlinedButton(onClick = { onGo(target) }) {
-                Text(goLabelOf(target))
+                Text(goLabelOf(target, LocalUiStrings.current))
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -443,9 +445,9 @@ fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
 }
 
 /** 「去这里」按钮上的字。副页面得说清是「打开哪一页」，不能只说页面名。 */
-internal fun goLabelOf(target: NavTarget): String = when (target) {
-    is NavTarget.Tab -> "去「" + target.page.label + "」"
-    NavTarget.InstanceSelect -> "去「版本选择」"
+internal fun goLabelOf(target: NavTarget, strings: UiStrings): String = when (target) {
+    is NavTarget.Tab -> strings.goTo(strings.pageName(target.page))
+    NavTarget.InstanceSelect -> strings.goTo(strings[UiText.GO_INSTANCE_SELECT])
 }
 
 @Composable

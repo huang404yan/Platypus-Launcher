@@ -86,6 +86,8 @@ internal fun UiModeChooserGate(
         }
     }
 
+    val strings = LocalUiStrings.current
+
     AlertDialog(
         // 点外面、按 Esc 都不算数：给两个档的卡片点一下就选定了，走「随便点一下空白」
         // 那条路只会让人以为自己选过了（2026-11-22 用户口径）。默认档的按钮在下面。
@@ -96,7 +98,7 @@ internal fun UiModeChooserGate(
                 Text(
                     "两档看的是同一份东西，只是收起来多少不一样。以后想换，" +
                         "去「设置 → 界面」点一下就行，不用重装。不选的话按" +
-                        UiMode.DEFAULT.label + "模式来。",
+                        strings.modeName(UiMode.DEFAULT) + "模式来。",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 UiMode.entries.forEach { mode ->
@@ -113,7 +115,7 @@ internal fun UiModeChooserGate(
                         ) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    mode.label,
+                                    strings.modeName(mode),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                 )

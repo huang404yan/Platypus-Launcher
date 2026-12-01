@@ -56,6 +56,8 @@ import io.github.huang404yan.platypus.core.engine.launch.GameLanguage
 import io.github.huang404yan.platypus.core.engine.launch.GameOptions
 import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.engine.theme.paletteOf
 import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
@@ -143,6 +145,19 @@ fun SettingsPage(
     onUiModeChange: (UiMode) -> Unit = {},
 
     /**
+     * 当前界面语言。
+     *
+     * 与 [theme]、[uiMode] 是同一套约定：由 [App] 持有并决定整棵树用哪份文案，
+     * 这一页只负责「把用户选的存下来」和「告诉上层立刻换」。
+     *
+     * 默认按系统语言猜，与 [App] 里的初值同源 —— 单独测这一页时看到的是
+     * 「这台机器本来会显示的那种语言」，不是一个假的默认值。
+     */
+    launcherLanguage: LauncherLanguage = LauncherLanguage.systemDefault(),
+    /** 用户点了另一种语言：上层立刻换，同时这一页把它写进设置。 */
+    onLauncherLanguageChange: (LauncherLanguage) -> Unit = {},
+
+    /**
      * 「收进通知区」（托盘）开关。
      *
      * 同一套约定：由 [App] 持有并立刻通知宿主去装/卸图标，这一页只负责存下来。
@@ -224,6 +239,14 @@ fun SettingsPage(
      * 这一份是「设置文件里记着的」。正常情况下两者一致，点一下就是先改上层再写盘。
      */
     var uiModeText by remember { mutableStateOf(UiMode.DEFAULT.id) }
+    /**
+     * 这一格存的是空串或某个语言的 id：空串 = 跟随系统。
+     *
+     * 与 [uiModeText] 不同，空串在这里是有意义的值（不是「还没读到」），
+     * 所以用字符串而不是 [LauncherLanguage] 存 —— 枚举里没有「跟随系统」这一项，
+     * 硬塞一个进去会让「跟随系统」变成一个能被写进文件的假语言。
+     */
+    var languageText by remember { mutableStateOf("") }
     /** 这一页手上那份托盘开关。与 [uiModeText] 同理：上层那份正在生效，这份是要写进文件的。 */
     var trayText by remember { mutableStateOf(false) }
     /** 同时下几个文件；0 = 自适应（交给 [DownloadPreference.effectiveConnections] 换算）。 */
@@ -264,6 +287,10 @@ fun SettingsPage(
         curseForgeKey = settings.curseForgeApiKey
         serverBase = settings.serverBase
         uiModeText = UiMode.of(settings.uiMode).id
+        // 存原样，不在这里「认不出就洗成空串」：认不出说明这值不是这个版本写的，
+        // 读取方的 LauncherLanguage.resolve 会退「跟随系统」，而用户手改的字符串
+        // 不该被设置页一进来就悄悄抹掉（他与 uiMode 同一套口径）。
+        languageText = settings.launcherLanguage
         trayText = settings.trayEnabled
         downloadConnections = DownloadPreference.normalizeConnections(settings.downloadConnections)
         parallelTasks = LauncherSettings.normalizeParallelTasks(settings.parallelTasks)
@@ -331,6 +358,7 @@ fun SettingsPage(
                         // uiModeText 是本页刚写进去的那份（换模式成功会回写），
                         // 显式带上是为了「刚点完模式、没等回调就点保存」这一瞬间也不被冲回去。
                         uiMode = uiModeText,
+                        launcherLanguage = languageText,
                         downloadSource = downloadSource,
                         autoBackupEnabled = autoBackupEnabled,
                         autoBackupHours = clampedHours,
@@ -511,6 +539,7 @@ fun SettingsPage(
                         microsoftClientId = microsoftClientId,
                         theme = picked.id,
                         uiMode = uiModeText,
+                        launcherLanguage = languageText,
                         downloadSource = downloadSource,
                         autoBackupEnabled = autoBackupEnabled,
                         autoBackupHours = backupPolicyNow().intervalHours,
@@ -554,6 +583,7 @@ fun SettingsPage(
                         microsoftClientId = microsoftClientId,
                         theme = theme.id,
                         uiMode = picked.id,
+                        launcherLanguage = languageText,
                         downloadSource = downloadSource,
                         autoBackupEnabled = autoBackupEnabled,
                         autoBackupHours = backupPolicyNow().intervalHours,
@@ -576,6 +606,57 @@ fun SettingsPage(
                 onUiModeChange(previous)
                 noticeIsError = true
                 notice = "界面模式没能存下来：" + (it.message ?: it.javaClass.simpleName)
+            }
+        }
+    }
+
+    /**
+     * 立刻换界面语言并落盘。
+     *
+     * 与换模式同一套：点一下整棵树就按新语言重画，同时写进设置 —— 下次开程序还是这套话。
+     * [picked] 为 null 表示「跟随系统」：存空串，读取方按系统语言换算。
+     *
+     * 失败要把界面退回去：不然用户看到的是英文，重启又变回中文，中间一句提示都没有。
+     * 退回的是 [base] 里那份盘上原值（可能是空串 = 跟随系统），不是「刚才那种语言」——
+     * 从「跟随系统」切到英文再失败，退回英文就与文件对不上了。
+     */
+    fun persistLanguage(picked: LauncherLanguage?) {
+        val stored = picked?.id.orEmpty()
+        languageText = stored
+        onLauncherLanguageChange(picked ?: launcherLanguageOf(""))
+        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
+        scope.launch {
+            runCatching {
+                repository.edit { current ->
+                    current.copy(
+                        offlineUsername = normalizeOfflineUsername(username),
+                        defaultGameRoot = gameRoot.trim(),
+                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
+                        activeAccountUuid = activeAccountUuid,
+                        microsoftClientId = microsoftClientId,
+                        theme = theme.id,
+                        uiMode = uiModeText,
+                        launcherLanguage = stored,
+                        downloadSource = downloadSource,
+                        autoBackupEnabled = autoBackupEnabled,
+                        autoBackupHours = backupPolicyNow().intervalHours,
+                        autoBackupKeep = backupPolicyNow().keep,
+                        curseForgeApiKey = curseForgeKey,
+                        serverBase = serverBase,
+                        defaultIsolation = defaultIsolation,
+                        gameLanguage = gameLanguage,
+                        trayEnabled = trayText,
+                    )
+                }
+            }.onSuccess { saved ->
+                base = saved
+                savedAt = saved.updatedAt
+                noticeIsError = false
+            }.onFailure {
+                languageText = base.launcherLanguage
+                onLauncherLanguageChange(launcherLanguageOf(base.launcherLanguage))
+                noticeIsError = true
+                notice = "界面语言没能存下来：" + (it.message ?: it.javaClass.simpleName)
             }
         }
     }
@@ -604,6 +685,7 @@ fun SettingsPage(
                         microsoftClientId = microsoftClientId,
                         theme = theme.id,
                         uiMode = uiModeText,
+                        launcherLanguage = languageText,
                         downloadSource = downloadSource,
                         downloadConnections = cleaned,
                         autoBackupEnabled = autoBackupEnabled,
@@ -683,6 +765,7 @@ fun SettingsPage(
                         microsoftClientId = microsoftClientId,
                         theme = theme.id,
                         uiMode = uiModeText,
+                        launcherLanguage = languageText,
                         trayEnabled = picked,
                         downloadSource = downloadSource,
                         autoBackupEnabled = autoBackupEnabled,
@@ -929,6 +1012,12 @@ fun SettingsPage(
                 uiMode = UiMode.of(uiModeText),
                 // 换模式不跟「保存」按钮走：与换配色一样是即时反馈的事。
                 onPickUiMode = { picked -> persistUiMode(picked, UiMode.of(base.uiMode)) },
+
+                // 语言那格同样即时生效：用的是上层传下来的那份（正在生效的），
+                // 而不是本页语言状态换算出来的 —— 两者正常一致，选中的打勾才对得上画面。
+                launcherLanguage = launcherLanguage,
+                languageSetting = languageText,
+                onPickLanguage = { picked -> persistLanguage(picked) },
 
                 trayEnabled = trayText,
                 onPickTrayEnabled = { picked -> persistTray(picked, base.trayEnabled) },
@@ -1709,6 +1798,12 @@ private fun InterfaceTab(
     onPick: (LauncherTheme) -> Unit,
     uiMode: UiMode,
     onPickUiMode: (UiMode) -> Unit,
+    /** 正在生效的那种语言：选中哪一格看它。 */
+    launcherLanguage: LauncherLanguage,
+    /** 设置文件里存的那一格原值：空串表示「跟随系统」。 */
+    languageSetting: String,
+    /** 选了哪种；null = 跟随系统。 */
+    onPickLanguage: (LauncherLanguage?) -> Unit,
     trayEnabled: Boolean,
     onPickTrayEnabled: (Boolean) -> Unit,
 ) {
@@ -1753,6 +1848,34 @@ private fun InterfaceTab(
                         option = option,
                         selected = option == uiMode,
                         onClick = { onPickUiMode(option) },
+                    )
+                }
+            }
+        }
+        // 这一张卡自己也得跟着语言变：只读英文的人在满页中文里得先找得到它，
+        // 才谈得上把界面切过去。所以卡名与说明取自同一份文案表（见 UiText.LANGUAGE_TITLE）。
+        val effective = LocalUiStrings.current
+        val system = LauncherLanguage.systemDefault()
+        SettingCard(effective[UiText.LANGUAGE_TITLE], effective[UiText.LANGUAGE_NOTE]) {
+            // 每一项都画成「语言自己的写法 + 它对应的 id」：只能读英文的人在
+            // 一列汉字里找不到自己那一项，所以 "English" 永远写成 English。
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LanguageRow(
+                    title = effective[UiText.LANGUAGE_FOLLOW_SYSTEM],
+                    // 「跟随系统」那一格要显示它现在实际落在哪种语言上，否则用户看不出
+                    // 自己眼前这段英文是选的还是跟着系统来的。这里只写语言名本身，
+                    // 不写「现在：」—— 那三个字也得翻译，而语言名已经说明白了。
+                    note = system.label,
+                    selected = languageSetting.isBlank(),
+                    onClick = { onPickLanguage(null) },
+                )
+                LauncherLanguage.entries.forEach { option ->
+                    LanguageRow(
+                        title = option.label,
+                        // 小字写的是存进设置的那个值：用户手改文件时能对上号。
+                        note = option.id,
+                        selected = languageSetting.isNotBlank() && option == launcherLanguage,
+                        onClick = { onPickLanguage(option) },
                     )
                 }
             }
@@ -1807,13 +1930,63 @@ private fun InterfaceTab(
                 + "以后加页面会自动多一行，不会出现「这里还写着旧顺序」的情况。",
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SHORTCUT_HINTS.forEach { hint -> InfoLine(hint.combo, hint.what) }
+                // 这张表要按当前界面语言生成，所以取的是函数结果而不是一个常量。
+                shortcutHints(LocalUiStrings.current).forEach { hint -> InfoLine(hint.combo, hint.what) }
             }
         }
         SettingCard("还没做的", "没做的不摆控件。") {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 InfoLine("字号", "Material 3 默认五档，未提供整体缩放")
                 InfoLine("导航", "左侧一级栏 + 选中项的二级项；二级项的选中状态随页面切换保留到本次运行结束")
+                InfoLine("翻译范围", "现在只有导航、模式名与这张表是双语的；其余页面的正文仍是中文，一批一批往后搬")
+            }
+        }
+    }
+}
+
+/**
+ * 一行语言选项。
+ *
+ * 与 [UiModeRow] 同一个造型（整行可点、选中打勾），左边不放示意图 ——
+ * 语言之间的差别不在画面上，给个色块或小条只会占地方。
+ * 名字用这种语言自己的写法（"English" 就写 English），小字写存进设置的那个值，
+ * 用户想去文件里手改时能对上号。
+ */
+@Composable
+private fun LanguageRow(title: String, note: String, selected: Boolean, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surface
+            },
+        ),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                )
+                Text(
+                    note,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (selected) {
+                Text(
+                    "✓",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
     }
@@ -1865,7 +2038,7 @@ private fun UiModeRow(option: UiMode, selected: Boolean, onClick: () -> Unit) {
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    option.label,
+                    LocalUiStrings.current.modeName(option),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 )

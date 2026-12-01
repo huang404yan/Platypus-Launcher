@@ -171,6 +171,17 @@ data class LauncherSettings(
      */
     val uiMode: String = "",
     /**
+     * 启动器界面用哪种语言：`zh_cn` 简体中文、`en_us` 英文；空串表示跟随系统（2026-12-01 加）。
+     *
+     * 与 [gameLanguage] 是两件事，别合并：那一格写进实例的 options.txt 决定游戏里说什么话，
+     * 这一格只决定启动器窗口里的字。一个人完全可能界面用中文、进游戏用英文（对着攻略玩）。
+     *
+     * 同样存 id 字符串而不是下标：以后加第三种语言不用改读法。这一格也**只影响渲染**，
+     * 所以与 [uiMode] 一样不进 [normalize] 的白名单 —— 认不出的值让读取方退「跟随系统」，
+     * 不要把用户手改的字符串洗成空。
+     */
+    val launcherLanguage: String = "",
+    /**
      * 关掉界面动效（2026-11-21 加）。
      *
      * 远程桌面、录屏、老机器上动画会拖慢操作，而「这台机器跑不跑得动动画」没法自动判断
@@ -247,6 +258,7 @@ data class LauncherSettings(
             microsoftClientId = raw.microsoftClientId.trim().trim('"').trim(),
             theme = raw.theme.trim().lowercase(),
             uiMode = raw.uiMode.trim().lowercase(),
+            launcherLanguage = raw.launcherLanguage.trim().lowercase(),
             downloadSource = raw.downloadSource.trim().lowercase(),
             downloadConnections = DownloadPreference.normalizeConnections(raw.downloadConnections),
             parallelTasks = normalizeParallelTasks(raw.parallelTasks),

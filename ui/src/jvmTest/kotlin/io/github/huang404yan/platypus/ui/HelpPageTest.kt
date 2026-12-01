@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -72,7 +75,7 @@ class HelpPageTest {
                 val ids = PAGE_SUB_TABS[target.page].orEmpty().map { it.id }
                 assertTrue(
                     sub in ids,
-                    chapter.id + " 想跳到「" + target.page.label + "」下的 " + sub + "，但那里只有：" + ids.joinToString(","),
+                    chapter.id + " 想跳到「" + UiStringsZhCn.pageName(target.page) + "」下的 " + sub + "，但那里只有：" + ids.joinToString(","),
                 )
             }
         }
@@ -96,7 +99,7 @@ class HelpPageTest {
     fun `帮助是「更多」下面的第一项`() {
         val subs = PAGE_SUB_TABS.getValue(Page.MORE)
         assertEquals(MORE_TAB_HELP, subs.first().id)
-        assertEquals("帮助", subs.first().label)
+        assertEquals("帮助", UiStringsZhCn.subName(subs.first()))
         // 顶部五项里没有「帮助」自己
         assertTrue(Page.entries.none { it.name == "HELP" })
     }
@@ -112,7 +115,12 @@ class HelpPageTest {
     fun `每章的去处都能说成一句话`() {
         HELP_CHAPTERS.forEach { chapter ->
             val target = chapter.target ?: return@forEach
-            assertTrue(goLabelOf(target).isNotBlank(), chapter.id + " 的去处没有文案")
+            assertTrue(goLabelOf(target, UiStringsZhCn).isNotBlank(), chapter.id + " 的去处没有文案")
+            // 英文下也得说得出话：这是帮助页里唯一一个由我们拼的句子，容易只照顾中文。
+            assertTrue(
+                goLabelOf(target, UiTexts.of(LauncherLanguage.EN_US)).isNotBlank(),
+                chapter.id + " 的去处没有英文文案",
+            )
         }
     }
 

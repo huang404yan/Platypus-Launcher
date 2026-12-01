@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
+
 /**
  * 界面模式：完整 / 简洁。
  *
@@ -10,9 +12,9 @@ package io.github.huang404yan.platypus.ui
  * 为什么不叫「新手/专家」：这两档不是能力差别，是「一眼想看多少」。
  * 老玩家也常想要简洁模式，第一次装的人也常想一次看全。
  */
-enum class UiMode(val id: String, val label: String) {
-    FULL("full", "完整"),
-    SIMPLE("simple", "简洁"),
+enum class UiMode(val id: String, val textKey: UiText) {
+    FULL("full", UiText.MODE_FULL),
+    SIMPLE("simple", UiText.MODE_SIMPLE),
 
     ; // 后面还有 companion object，枚举项末尾这个分号不能省
 
@@ -43,10 +45,10 @@ enum class UiMode(val id: String, val label: String) {
 /**
  * 左列二级项的一组。
  *
- * [label] 为空表示这组平铺、不加小标题；非空时左列会先画一行灰字小标题再画这组。
+ * [textKey] 为空表示这组平铺、不加小标题；非空时左列会先画一行灰字小标题再画这组。
  * 简洁模式靠它把不常用的项收在「更多类型」下面 —— 收起而不是删掉，功能入口始终在。
  */
-data class SubTabGroup(val label: String?, val tabs: List<SubTab>)
+data class SubTabGroup(val textKey: UiText?, val tabs: List<SubTab>)
 
 /**
  * 两档模式各显示什么、藏什么。
@@ -81,7 +83,7 @@ object UiPolicy {
         val (main, more) = all.partition { it.id !in nested }
         // 「更多类型 / 更多设置」用同一个标题：用户不需要分清它在哪个页面，
         // 只需要知道「常用的在上面，其余的在下面」。
-        return listOf(SubTabGroup(null, main), SubTabGroup("更多", more))
+        return listOf(SubTabGroup(null, main), SubTabGroup(UiText.GROUP_MORE, more))
     }
 
     /** [subTabGroups] 摊平后的结果：简洁模式必须覆盖完整模式的每一项，一项都不能少。 */

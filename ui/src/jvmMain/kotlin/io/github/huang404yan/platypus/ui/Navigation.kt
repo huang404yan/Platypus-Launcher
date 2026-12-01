@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
+
 /**
  * 一级导航。照 PCL 的顶部横排五项做（custom/FormMain.xaml:123-131 的五个 MyRadioButton：
  * 启动 / 下载 / 联机 / 设置 / 更多），不再用左侧竖排。
@@ -13,12 +15,12 @@ package io.github.huang404yan.platypus.ui
  * [MORE] 里收的是「帮助 / 关于 / 诊断」：三件事都是「出了问题或想了解」时才去，
  * 平时不占视线；但它们又必须能一眼找到，所以不做成二级里再套一层。
  */
-enum class Page(val label: String) {
-    LAUNCH("启动"),
-    DOWNLOAD("下载"),
-    LINK("联机"),
-    SETTINGS("设置"),
-    MORE("更多"),
+enum class Page(val textKey: UiText) {
+    LAUNCH(UiText.PAGE_LAUNCH),
+    DOWNLOAD(UiText.PAGE_DOWNLOAD),
+    LINK(UiText.PAGE_LINK),
+    SETTINGS(UiText.PAGE_SETTINGS),
+    MORE(UiText.PAGE_MORE),
 }
 
 /**
@@ -43,7 +45,14 @@ sealed interface Overlay {
  */
 data class SubTab(
     val id: String,
-    val label: String,
+    /**
+     * 这一项显示成什么字。
+     *
+     * 存的是键而不是写好的字符串：同一个「原版游戏」在英文界面下要显示成 "Vanilla"，
+     * 而这张表是进程级的常量、在界面语言定下来之前就已经建好了。真正的字由
+     * [io.github.huang404yan.platypus.core.engine.i18n.UiStrings] 在渲染时查。
+     */
+    val textKey: UiText,
     /**
      * 这一项旁边要不要挂一个「刷新」按钮。
      *
@@ -74,36 +83,36 @@ data class SubTab(
  */
 val PAGE_SUB_TABS: Map<Page, List<SubTab>> = mapOf(
     Page.DOWNLOAD to listOf(
-        SubTab("vanilla", "原版游戏", refreshable = true),
-        SubTab("mods", "Mod", refreshable = true),
+        SubTab("vanilla", UiText.SUB_VANILLA, refreshable = true),
+        SubTab("mods", UiText.SUB_MODS, refreshable = true),
         // 整合包页没有「已经拉下来的清单」可刷新：搜到的结果随搜随出，导入进度也自带重试。
-        SubTab("modpack", "整合包"),
+        SubTab("modpack", UiText.SUB_MODPACK),
         // 数据包挨着整合包（都是「改世界」），资源包与光影包挨在一起（都是「改观感」）。
-        SubTab("datapacks", "数据包", refreshable = true),
-        SubTab("resourcepacks", "资源包", refreshable = true),
-        SubTab("shaders", "光影包", refreshable = true),
+        SubTab("datapacks", UiText.SUB_DATAPACKS, refreshable = true),
+        SubTab("resourcepacks", UiText.SUB_RESOURCEPACKS, refreshable = true),
+        SubTab("shaders", UiText.SUB_SHADERS, refreshable = true),
         // 服务端是「下载一个能开服的东西」，没有已装清单可刷，也就不挂刷新。
-        SubTab("server", "服务端"),
+        SubTab("server", UiText.SUB_SERVER),
     ),
     Page.SETTINGS to listOf(
         // 标可刷新：这一页里要读本机 Java 清单，用户重装 / 换目录后需要手动重读。
-        SubTab(SETTINGS_TAB_LAUNCH, "启动", refreshable = true),
+        SubTab(SETTINGS_TAB_LAUNCH, UiText.SUB_SETTINGS_LAUNCH, refreshable = true),
         // 账号紧跟「启动」：它决定「以谁的身份进游戏」，比目录和内存更靠前。
-        SubTab(SETTINGS_TAB_ACCOUNT, "账号"),
+        SubTab(SETTINGS_TAB_ACCOUNT, UiText.SUB_SETTINGS_ACCOUNT),
         // 下载源属于「装东西的那条路怎么走」，和外观无关，放中间。
-        SubTab(SETTINGS_TAB_DOWNLOAD, "下载"),
+        SubTab(SETTINGS_TAB_DOWNLOAD, UiText.SUB_SETTINGS_DOWNLOAD),
         // 存档自动备份：它是玩家唯一下不回来的东西，单独一项。
-        SubTab(SETTINGS_TAB_SAVES, "存档"),
-        SubTab(SETTINGS_TAB_UI, "界面"),
-        SubTab(SETTINGS_TAB_OTHER, "其他"),
+        SubTab(SETTINGS_TAB_SAVES, UiText.SUB_SETTINGS_SAVES),
+        SubTab(SETTINGS_TAB_UI, UiText.SUB_SETTINGS_UI),
+        SubTab(SETTINGS_TAB_OTHER, UiText.SUB_SETTINGS_OTHER),
     ),
     // 「更多」四项：帮助在最前（遇到问题第一站），关于与诊断在后，
     // 百宝箱压在最后 —— 它是「平时想不起来、想起来才去翻」的工具页，不该占前排。
     Page.MORE to listOf(
-        SubTab(MORE_TAB_HELP, "帮助"),
-        SubTab(MORE_TAB_ABOUT, "关于与鸣谢"),
-        SubTab(MORE_TAB_DIAG, "诊断"),
-        SubTab(MORE_TAB_TOOLBOX, "百宝箱"),
+        SubTab(MORE_TAB_HELP, UiText.SUB_HELP),
+        SubTab(MORE_TAB_ABOUT, UiText.SUB_ABOUT),
+        SubTab(MORE_TAB_DIAG, UiText.SUB_DIAG),
+        SubTab(MORE_TAB_TOOLBOX, UiText.SUB_TOOLBOX),
     ),
 )
 

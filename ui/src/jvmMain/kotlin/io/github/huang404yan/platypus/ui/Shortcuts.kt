@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import java.awt.event.KeyEvent
 
 /**
@@ -78,10 +80,13 @@ internal data class ShortcutHint(val combo: String, val what: String)
  * 从 [Page.entries] 生成而不是手写五行：顶栏加一页时这张表跟着长，
  * 不会出现「表里还写着 Ctrl+5 是更多、实际顺序已经变了」这种谎。
  * 组合键的写法固定成 `Ctrl+数字`，与 [intentFor] 里那五个分支一一对应。
+ *
+ * 是个函数而不是常量：里面那几句说明要按界面语言查表，而语言是渲染时才知道的。
+ * 做成进程级常量就只有一种语言的版本，切语言时这张表不会跟着变。
  */
-internal val SHORTCUT_HINTS: List<ShortcutHint> = buildList {
+internal fun shortcutHints(strings: UiStrings): List<ShortcutHint> = buildList {
     Page.entries.forEach { page ->
-        add(ShortcutHint(pageShortcut(page), "去「" + page.label + "」"))
+        add(ShortcutHint(pageShortcut(page), strings.goTo(strings.pageName(page))))
     }
-    add(ShortcutHint("Esc", "关掉压在最上面的那层（版本选择 / 版本设置）"))
+    add(ShortcutHint("Esc", strings[UiText.SHORTCUT_CLOSE_TOP]))
 }
