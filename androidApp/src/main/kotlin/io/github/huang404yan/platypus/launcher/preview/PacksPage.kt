@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -54,6 +55,7 @@ import io.github.huang404yan.platypus.core.engine.packs.PackFileOps
 import io.github.huang404yan.platypus.core.engine.packs.PackInstallProgress
 import io.github.huang404yan.platypus.core.engine.packs.PackInstaller
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
+import io.github.huang404yan.platypus.core.engine.packs.PackOrder
 import io.github.huang404yan.platypus.core.engine.packs.PackScanner
 import io.github.huang404yan.platypus.core.engine.packs.PackScanResult
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -167,7 +169,17 @@ internal fun PacksPage() {
         }
         scanning = true
         try {
-            snapshot = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir) }.getOrNull() }
+            val scanned = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir) }.getOrNull() }
+            // 资源包的顺序由游戏 options.txt 说了算，扫描器只按文件名排；
+            // 不按那份顺序重排，用户进游戏调过的优先级在启动器里就看不见（桌面端同一处逻辑）。
+            snapshot = when {
+                scanned == null -> null
+                kind != PackKind.RESOURCE_PACK -> scanned
+                else -> {
+                    val keys = withContext(Dispatchers.IO) { runCatching { PackOrder.readKeys(dir) }.getOrNull() }
+                    scanned.copy(packs = PackOrder.sort(scanned.packs, keys))
+                }
+            }
             val target = instances.firstOrNull { instanceKey(it) == selectedKey }
             if (gameVersion.isBlank() && target != null && target.gameVersion.isNotBlank()) {
                 gameVersion = target.gameVersion
@@ -180,6 +192,34 @@ internal fun PacksPage() {
     suspend fun rescan() {
         rescanInstances()
         rescanPacks()
+    }
+
+    /**
+     * 把某个资源包往上或往下挪一格。
+     *
+     * 只有资源包有顺序可言：光影由 Iris 按文件名挑一个生效，数据包看 enabled 标记、不读顺序。
+     * 挪完立刻写回 options.txt —— 只在界面上换位置不落盘，等于骗人。
+     */
+    suspend fun movePack(entry: PackEntry, delta: Int) {
+        val dir = currentInstanceDir() ?: return
+        val current = snapshot?.packs.orEmpty()
+        val index = current.indexOfFirst { it.fileName == entry.fileName }
+        if (index < 0) return
+        val target = index + delta
+        if (target !in current.indices) return
+        val reordered = PackOrder.move(current, index, target)
+        opNotice = ""
+        opError = ""
+        when (val done = withContext(Dispatchers.IO) {
+            PackOrder.write(dir, reordered.map { PackOrder.keyOf(it.fileName) })
+        }) {
+            is Outcome.Ok -> {
+                opNotice = "已把 " + entry.title + " 挪到第 " + (target + 1) + " 位"
+                rescanPacks()
+            }
+            is Outcome.Failed -> opError = done.reason.message
+            Outcome.Cancelled -> Unit
+        }
     }
 
     /** 启用 / 停用：改文件名，x.zip 与 x.zip.disabled 之间来回。文件夹形态的包会失败，原因显示出来。 */
@@ -636,11 +676,43 @@ internal fun PacksPage() {
             }
         }
 
-        val installed = snap?.let { it.packs + it.disabled }.orEmpty()
-        items(installed, key = { it.path }) { entry ->
+        if (kind == PackKind.RESOURCE_PACK && snap != null && snap.packs.size > 1) {
+            item {
+                Text(
+                    "上面的盖住下面的：排得越高优先级越高，最后才生效。" +
+                        "这条顺序就是游戏 options.txt 里记的那份，改完下次启动就按这个走。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        // 已启用的单独排一遍，顺序按钮要知道自己是不是到头了；停用的跟在后面、没有顺序可言。
+        val enabled = snap?.packs.orEmpty()
+        itemsIndexed(enabled, key = { _, it -> it.path }) { index, entry ->
             InstalledPackRow(
                 entry = entry,
-                onToggleEnabled = { enabled -> scope.launch { toggleEnabled(entry, enabled) } },
+                position = if (kind == PackKind.RESOURCE_PACK) index + 1 else null,
+                onMove = if (kind == PackKind.RESOURCE_PACK) {
+                    { delta -> scope.launch { movePack(entry, delta) } }
+                } else {
+                    null
+                },
+                canMoveUp = index > 0,
+                canMoveDown = index < enabled.lastIndex,
+                onToggleEnabled = { enabledNow -> scope.launch { toggleEnabled(entry, enabledNow) } },
+                onDelete = { scope.launch { deletePack(entry) } },
+            )
+        }
+        val disabled = snap?.disabled.orEmpty()
+        items(disabled, key = { it.path }) { entry ->
+            InstalledPackRow(
+                entry = entry,
+                position = null,
+                onMove = null,
+                canMoveUp = false,
+                canMoveDown = false,
+                onToggleEnabled = { enabledNow -> scope.launch { toggleEnabled(entry, enabledNow) } },
                 onDelete = { scope.launch { deletePack(entry) } },
             )
         }
@@ -734,6 +806,11 @@ private fun packProgressDetail(progress: PackInstallProgress?): String {
 @Composable
 private fun InstalledPackRow(
     entry: PackEntry,
+    /** 资源包在已启用清单里的名次（从 1 起）；没有顺序概念的类别传 null。 */
+    position: Int?,
+    onMove: ((Int) -> Unit)?,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
     onToggleEnabled: (Boolean) -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -746,7 +823,16 @@ private fun InstalledPackRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(checked = entry.enabled, onCheckedChange = { onToggleEnabled(it) })
-                Text(entry.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(entry.title, style = MaterialTheme.typography.bodyMedium)
+                    if (position != null) {
+                        Text(
+                            "第 " + position + " 位" + (if (position == 1) "（优先级最低）" else ""),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 Text(
                     if (entry.enabled) fmtBytes(entry.sizeBytes) else "停用",
                     style = MaterialTheme.typography.labelSmall,
@@ -766,8 +852,17 @@ private fun InstalledPackRow(
             entry.problem?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text("", modifier = Modifier.weight(1f))
+                if (onMove != null) {
+                    // 到头那个按钮变灰而不是消失：时有时无会让整行左右乱跳
+                    TextButton(onClick = { onMove(-1) }, enabled = canMoveUp) { Text("上移") }
+                    TextButton(onClick = { onMove(1) }, enabled = canMoveDown) { Text("下移") }
+                }
                 TextButton(onClick = { confirmDelete = true }, enabled = !confirmDelete) { Text("删除") }
             }
         }

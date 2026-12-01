@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.ui
 
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -22,12 +25,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.component.Component
@@ -46,6 +54,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModProject
 import io.github.huang404yan.platypus.core.engine.packs.PackFileOps
 import io.github.huang404yan.platypus.core.engine.packs.PackInstallProgress
 import io.github.huang404yan.platypus.core.engine.packs.PackInstaller
+import io.github.huang404yan.platypus.core.engine.packs.PackOrder
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.packs.PackScanner
 import io.github.huang404yan.platypus.core.contract.Outcome
@@ -165,7 +174,18 @@ fun PacksPage(
         scanning = true
         try {
             val dir = InstanceLayouts.of(target).gameDir
-            snapshot = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir) }.getOrNull() }
+            val scanned = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir) }.getOrNull() }
+            // 资源包的顺序由游戏的 options.txt 说了算，扫描器只按文件名排。
+            // 不在这里按游戏那份顺序重排，用户进游戏调过的优先级在启动器里就看不见了 ——
+            // 界面显示的与游戏实际加载的对不上，比不显示顺序更糟。
+            snapshot = when {
+                scanned == null -> null
+                kind != PackKind.RESOURCE_PACK -> scanned
+                else -> {
+                    val keys = withContext(Dispatchers.IO) { runCatching { PackOrder.readKeys(dir) }.getOrNull() }
+                    scanned.copy(packs = PackOrder.sort(scanned.packs, keys))
+                }
+            }
         } finally {
             scanning = false
         }
@@ -209,6 +229,40 @@ fun PacksPage(
         when (val done = withContext(Dispatchers.IO) { ComponentOps.delete(component) }) {
             is Outcome.Ok -> {
                 opNotice = if (done.value) "已删除 " + component.fileName else "文件已经不在了：" + component.fileName
+                rescanPacks()
+            }
+            is Outcome.Failed -> opError = done.reason.message
+            Outcome.Cancelled -> Unit
+        }
+    }
+
+    /**
+     * 把某个资源包往上或往下挪一格。
+     *
+     * [delta] 为 -1 是往上（优先级变高）、+1 是往下。挪完立刻写回 `options.txt` ——
+     * 只在界面上换位置不落盘，等于骗人：进游戏一看顺序还是老样子。
+     *
+     * 只有资源包有这回事：光影由 Iris 按文件名挑一个生效，数据包按 `enabled` 标记、
+     * 也不读顺序，给它们加「上移/下移」是凭空的按钮。
+     */
+    suspend fun movePack(component: Component, delta: Int) {
+        opNotice = ""
+        opError = ""
+        val dir = currentInstanceDir() ?: return
+        val current = snapshot?.packs.orEmpty()
+        val index = current.indexOfFirst { it.fileName == component.fileName }
+        if (index < 0) return
+        val target = index + delta
+        if (target !in current.indices) return
+        val reordered = PackOrder.move(current, index, target)
+        when (
+            val done = withContext(Dispatchers.IO) {
+                PackOrder.write(dir, reordered.map { PackOrder.keyOf(it.fileName) })
+            }
+        ) {
+            is Outcome.Ok -> {
+                // 说的是「到了第几位」而不是「挪了一格」：拖动一次可能跨好几格。
+                opNotice = "已把 " + component.title + " 挪到第 " + (target + 1) + " 位"
                 rescanPacks()
             }
             is Outcome.Failed -> opError = done.reason.message
@@ -496,6 +550,12 @@ fun PacksPage(
             onRefresh = { scope.launch { rescanPacks() } },
             onToggleEnabled = { component, enabled -> scope.launch { setEnabled(component, enabled) } },
             onDelete = { component -> scope.launch { deletePack(component) } },
+            // 只有资源包有顺序可言；光影与数据包传 null，那一列按钮就不出现。
+            onMove = if (kind == PackKind.RESOURCE_PACK) {
+                { component, delta -> scope.launch { movePack(component, delta) } }
+            } else {
+                null
+            },
             kindDirName = kind.dirName,
         )
     }
@@ -580,6 +640,8 @@ private fun BrowsePacksTab(
     onRefresh: () -> Unit,
     onToggleEnabled: (Component, Boolean) -> Unit,
     onDelete: (Component) -> Unit,
+    /** 上移 / 下移一格；null 表示这一类没有顺序可言（光影、数据包）。 */
+    onMove: ((Component, Int) -> Unit)?,
     kindDirName: String,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -649,6 +711,7 @@ private fun BrowsePacksTab(
             onRefresh = onRefresh,
             onToggleEnabled = onToggleEnabled,
             onDelete = onDelete,
+            onMove = onMove,
         )
     }
 }
@@ -663,6 +726,7 @@ private fun InstalledPacksColumn(
     onRefresh: () -> Unit,
     onToggleEnabled: (Component, Boolean) -> Unit,
     onDelete: (Component) -> Unit,
+    onMove: ((Component, Int) -> Unit)?,
 ) {
     // 折成统一组件壳：图标、停用分组、删除措辞由 ComponentList 那一套统一，
     // 这一页只负责「扫描结果从哪来」和「点下去改哪个文件」。
@@ -703,7 +767,24 @@ private fun InstalledPacksColumn(
                     // 启用反过来，删除则整条消失 —— 没有这一步，它是在原地瞬间换位置的，
                     // 用户分不清「是我点错了」还是「它自己动了」。
                     // 简洁档不留动效时 MotionItem 返回空 Modifier，不挂 animateItem。
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onMove != null) {
+                        PackHint(
+                            "上面的盖住下面的：排得越高优先级越高，最后才生效。" +
+                                "这条顺序就是游戏 options.txt 里记的那份，改完下次启动就按这个走。",
+                        )
+                    }
+                    // 拖动排序用的是 Compose 自己的手势，不复用 [Modifier.dropZone]：
+                    // 那个只认从系统拖进来的文件（DragData.FilesList），列表内部换位置它看不见。
+                    // 每个已启用条目各自记下「它现在在视口的哪一段」，松手时在拉起来的那一行
+                    // 身上比较各段的中心，离得最近的那一行就是落点。之所以不让每一行自己判断
+                    // 「手指进没进我的框」：行高不一致，中间有 8dp 的缝，落在缝里谁都不接。
+                    // 这一份只在手势回调里读，不进组合，所以用普通 Map 而不是快照状态 ——
+                    // 每次布局都往快照里写一遍是白白多出来的失效通知。
+                    val rowBounds = remember { HashMap<Any, Pair<Float, Float>>() }
+                    var draggedKey by remember { mutableStateOf<Any?>(null) }
+                    var draggedOffset by remember { mutableFloatStateOf(0f) }
+                    val listState = rememberLazyListState()
+                    LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (current.disabled.isNotEmpty()) {
                             item(key = "disabled-group") {
                                 DisabledComponentsGroup(
@@ -714,14 +795,93 @@ private fun InstalledPacksColumn(
                                 )
                             }
                         }
-                        items(current.enabled, key = { it.id }) { component ->
-                            Box(MotionItem()) {
+                        itemsIndexed(current.enabled, key = { _, it -> it.id }) { index, component ->
+                            // 每一行把自己的位置报上去（相对这个列表，随滚动一起变），
+                            // 拉起来的那一行才知道别家在哪。
+                            val draggable = onMove != null
+                            Box(
+                                MotionItem()
+                                    .onGloballyPositioned { coords ->
+                                        rowBounds[component.id] = coords.positionInParent().y to coords.size.height.toFloat()
+                                    }
+                                    .then(
+                                        if (draggable) {
+                                            Modifier.pointerInput(component.id) {
+                                                detectDragGestures(
+                                                    onDragStart = {
+                                                        draggedKey = component.id
+                                                        draggedOffset = 0f
+                                                    },
+                                                    onDrag = { change, amount ->
+                                                        change.consume()
+                                                        draggedOffset += amount.y
+                                                    },
+                                                    onDragEnd = {
+                                                        val mine = rowBounds[component.id]
+                                                        if (mine != null) {
+                                                            val center = draggedCenterY(mine.first.toInt(), mine.second.toInt(), draggedOffset)
+                                                            val order = current.enabled.map { it.id }
+                                                            val targetId = dropTargetKey(
+                                                                center,
+                                                                order.mapNotNull { id ->
+                                                                    rowBounds[id]?.let { DragRow(id, it.first + it.second / 2f) }
+                                                                },
+                                                            )
+                                                            val target = order.indexOf(targetId)
+                                                            if (target >= 0 && target != index) onMove(component, target - index)
+                                                        }
+                                                        draggedKey = null
+                                                        draggedOffset = 0f
+                                                    },
+                                                    onDragCancel = {
+                                                        draggedKey = null
+                                                        draggedOffset = 0f
+                                                    },
+                                                )
+                                            }
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .then(
+                                        if (draggedKey == component.id) {
+                                            // 被拖的那一行抬起来、半透明，让下面的落点看得见。
+                                            Modifier.graphicsLayer {
+                                                translationY = draggedOffset
+                                                alpha = 0.85f
+                                            }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                            ) {
                                 ComponentRow(
                                     component = component,
                                     busy = false,
                                     onToggleEnabled = { onToggleEnabled(component, it) },
                                     onDelete = { onDelete(component) },
                                     onClick = { onToggleEnabled(component, !component.enabled) },
+                                    hint = if (onMove == null) {
+                                        null
+                                    } else {
+                                        "第 " + (index + 1) + " 位 · 点条目可停用，按住可拖动换位置"
+                                    },
+                                    trailing = {
+                                        if (onMove != null) {
+                                            // 排在「停用」左边的两个小箭头。到头那个变灰而不是消失 ——
+                                            // 按钮时有时无会让整行左右乱跳。
+                                            TextButton(
+                                                onClick = { onMove(component, -1) },
+                                                enabled = index > 0,
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                            ) { Text("上移") }
+                                            TextButton(
+                                                onClick = { onMove(component, 1) },
+                                                enabled = index < current.enabled.lastIndex,
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                            ) { Text("下移") }
+                                        }
+                                    },
                                 )
                             }
                         }
