@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
-import io.github.huang404yan.platypus.core.contract.orThrowWithHint
 import io.github.huang404yan.platypus.core.engine.lan.Terracotta
 import io.github.huang404yan.platypus.core.engine.lan.TerracottaClient
 import io.github.huang404yan.platypus.core.engine.lan.TerracottaInstaller
@@ -136,16 +135,28 @@ internal fun TerracottaSection(
         latestProblem = result.exceptionOrNull()?.message.orEmpty()
     }
 
-    fun run(label: String, block: suspend () -> String) {
+    /**
+     * 装 / 建房 / 复位 / 关闭 / 更新 / 加入六个动作共用一段外壳：置忙、跑、说话、放开。
+     *
+     * [block] 直接给 [Outcome]，而不是「一个会抛的 String」：陶瓦安装那两步在 core 里
+     * 早就是三态了，以前在这里用 `.orThrowWithHint()` 翻回异常、再被 catch 接住，
+     * 等于把「用户取消」和「装坏了」压成同一句红字。现在三态各说各的。
+     *
+     * 不把 block 整个包进 `withContext(Dispatchers.IO)`：这几个块里要写 Compose 状态
+     * （`installed`、`state`、`roomInput`），得留在主线程；真正碰盘和网络的部分
+     * 由 block 自己 withContext 圈起来。
+     */
+    fun run(label: String, block: suspend () -> Outcome<String>) {
         if (busy.isNotBlank()) return
         busy = label
         scope.launch {
             try {
-                val text = block()
+                val text = terracottaActionText(block())
                 if (text.isNotBlank()) notice = text
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // 兜底：这六个动作在 core 里不抛，但 client 之类的外围代码仍可能抛。
                 notice = e.message ?: e.toString()
             } finally {
                 busy = ""
@@ -202,7 +213,7 @@ internal fun TerracottaSection(
                             run("正在安装陶瓦…") {
                                 // onProgress 必须写名字：ensure 的最后一个参数是 force（Boolean），
                                 // 尾随 lambda 会绑到 force 上，报「但这里要 Boolean」。
-                                val exe = TerracottaInstaller.ensure(
+                                val done = TerracottaInstaller.ensure(
                                     dir,
                                     onProgress = { p ->
                                         busy = if (p.total > 0L) {
@@ -212,11 +223,19 @@ internal fun TerracottaSection(
                                         }
                                     },
                                     checkUpdate = true,
-                                ).orThrowWithHint()
-                                installed = true
-                                installedVersion = TerracottaInstaller.readInstalledVersion(dir).orEmpty()
-                                "陶瓦装好了（" + installedVersion.ifBlank { "版本未知" } + "）：" +
-                                    exe.name + "。可以点「创建房间」了。"
+                                )
+                                when (done) {
+                                    is Outcome.Ok -> {
+                                        installed = true
+                                        installedVersion = TerracottaInstaller.readInstalledVersion(dir).orEmpty()
+                                        Outcome.Ok(
+                                            "陶瓦装好了（" + installedVersion.ifBlank { "版本未知" } + "）：" +
+                                                done.value.name + "。可以点「创建房间」了。",
+                                        )
+                                    }
+                                    is Outcome.Failed -> done
+                                    Outcome.Cancelled -> Outcome.Cancelled
+                                }
                             }
                         },
                         enabled = busy.isBlank(),
@@ -263,6 +282,7 @@ internal fun TerracottaSection(
                             withContext(Dispatchers.IO) { client?.host().orEmpty() }.also {
                                 state = client?.let { readState(it) } ?: TerracottaState()
                             }
+                            Outcome.Ok("")
                         }
                     },
                     enabled = busy.isBlank() && client != null,
@@ -276,7 +296,7 @@ internal fun TerracottaSection(
                             lastStage = ""
                             overrideText = ""
                             state = TerracottaState()
-                            "已复位，当前房间码作废。"
+                            Outcome.Ok("已复位，当前房间码作废。")
                         }
                     },
                     enabled = busy.isBlank() && state.ok,
@@ -289,7 +309,7 @@ internal fun TerracottaSection(
                             lastStage = ""
                             overrideText = ""
                             state = TerracottaState()
-                            "已请求关闭陶瓦，房间码作废，游戏里的联机会随之断开。"
+                            Outcome.Ok("已请求关闭陶瓦，房间码作废，游戏里的联机会随之断开。")
                         }
                     },
                     enabled = busy.isBlank() && state.ok,
@@ -304,7 +324,7 @@ internal fun TerracottaSection(
                             lastStage = ""
                             overrideText = ""
                             state = TerracottaState()
-                            val exe = TerracottaInstaller.ensure(
+                            val done = TerracottaInstaller.ensure(
                                 dir,
                                 onProgress = { p ->
                                     busy = if (p.total > 0L) {
@@ -314,17 +334,25 @@ internal fun TerracottaSection(
                                     }
                                 },
                                 checkUpdate = true,
-                            ).orThrowWithHint()
-                            installedVersion = TerracottaInstaller.readInstalledVersion(dir).orEmpty()
-                            installed = true
-                            // 装完再问一次在线最新。不能直接把 latestVersion 写成 installedVersion ——
-                            // 查不到官方版本时 ensure 会退回内置版本，那样写会把「其实没查到」说成「已是最新」。
-                            val fresh = withContext(Dispatchers.IO) {
-                                runCatching { TerracottaReleases.fetchLatest() }
+                            )
+                            when (done) {
+                                is Outcome.Ok -> {
+                                    installedVersion = TerracottaInstaller.readInstalledVersion(dir).orEmpty()
+                                    installed = true
+                                    // 装完再问一次在线最新。不能直接把 latestVersion 写成 installedVersion ——
+                                    // 查不到官方版本时 ensure 会退回内置版本，那样写会把「其实没查到」说成「已是最新」。
+                                    val fresh = withContext(Dispatchers.IO) {
+                                        runCatching { TerracottaReleases.fetchLatest() }
+                                    }
+                                    latestVersion = fresh.getOrNull()?.version.orEmpty()
+                                    latestProblem = fresh.exceptionOrNull()?.message.orEmpty()
+                                    Outcome.Ok(
+                                        "陶瓦现在是 " + installedVersion.ifBlank { "版本未知" } + "：" + done.value.name,
+                                    )
+                                }
+                                is Outcome.Failed -> done
+                                Outcome.Cancelled -> Outcome.Cancelled
                             }
-                            latestVersion = fresh.getOrNull()?.version.orEmpty()
-                            latestProblem = fresh.exceptionOrNull()?.message.orEmpty()
-                            "陶瓦现在是 " + installedVersion.ifBlank { "版本未知" } + "：" + exe.name
                         }
                     },
                     enabled = busy.isBlank(),
@@ -405,6 +433,7 @@ internal fun TerracottaSection(
                             withContext(Dispatchers.IO) { client?.join(roomInput).orEmpty() }.also {
                                 state = client?.let { readState(it) } ?: TerracottaState()
                             }
+                            Outcome.Ok("")
                         }
                     },
                     enabled = busy.isBlank() && roomInput.isNotBlank(),
@@ -459,3 +488,17 @@ private fun TerracottaHint(text: String, error: Boolean = false) {
         color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
     )
 }
+
+/**
+ * 陶瓦动作的三态压成一句给人看的话。
+ *
+ * 抽出来是为了能被单测直接盯住：安装与更新那两步以前是 `.orThrowWithHint()` 接
+ * `try/catch`，用户点取消和装坏了都会走 catch 变成同一句红字，而那段逻辑没有任何
+ * 测试能触到。现在取消说取消、失败说原因加下一步。
+ */
+internal fun terracottaActionText(done: Outcome<String>): String = when (done) {
+    is Outcome.Ok -> done.value
+    is Outcome.Failed -> describeFailure(done.reason.message, done.reason.hint)
+    Outcome.Cancelled -> "操作被取消了，陶瓦那边没动。"
+}
+
