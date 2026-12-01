@@ -39,6 +39,26 @@ object DiagnosticBundle {
     /** 单个文本文件最多读这么多字节（从末尾读，日志与崩溃报告的重点都在尾部）。 */
     private const val MAX_TEXT_BYTES = 512L * 1024L
 
+    /**
+     * JWT 形状：三段 base64url 用点连起来，第三段可有可无（有的网关只回两段）。
+     * 限定每段长度，免得把普通英文句子误判成令牌。
+     */
+    private val JWT = Regex("""eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]{8,})?""")
+
+    /** `Authorization: Bearer xxx` 里的那一段。 */
+    private val BEARER = Regex("""(?i)(bearer\s+)("[^"]*"|'[^']*'|[A-Za-z0-9._~+/=-]{8,})""")
+
+    /** 账号文件里加密后的那一格。 */
+    private val SEALED = Regex("""sealed:[A-Za-z0-9+/=]{16,}""")
+
+    /**
+     * 带字段名的令牌：`"refreshToken":"..."`、`access_token=...`、`clientToken: "..."`。
+     * 只认这几种名字 —— 泛化成「任何 key＝value」会把日志里的普通设置也抹掉。
+     */
+    private val NAMED_TOKEN = Regex(
+        """(?i)("?(?:refresh_?token|access_?token|client_?token|session_?token|authorization)"?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&)]+)""",
+    )
+
     /** 打出来文件名里的时间戳格式，与日志导出一致。 */
     private val STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
 
@@ -179,9 +199,30 @@ object DiagnosticBundle {
     }.getOrNull()
 
     /** 把本机用户目录换成 `<home>`，别让路径说出这是谁。两种分隔符都换一遍。 */
+    /**
+     * 把「不该发出去的东西」从一段文本里抹掉。
+     *
+     * 这里做两件事：
+     * 1. 路径里的用户名换成 `<home>`；
+     * 2. 抹掉长得像令牌的串 —— 日志正文有时候会把请求头、响应体、异常信息整段打出来，
+     *    账号令牌就这么跟着进了包。**这一条是兜底，不是主要防线**：真令牌本来就不该被
+     *    打到日志里，这里只是保证「万一打出来了」也不会随包发出去。
+     *
+     * 顺序有讲究：先抹令牌再换 home。反过来也没错，只是令牌正则里有 `Bearer\s+`，
+     * 路径不会被它吃掉，先抹令牌能少扫一遍长路径。
+     */
     private fun redact(text: String, home: String): String {
-        if (home.isBlank()) return text
-        return text
+        val scrubbed = text
+            // JWT：三段 base64url，用点连起来。微软的 access_token 与很多网关的令牌都是这个形状。
+            .replace(JWT, "<token>")
+            // Bearer 后面的串（可能带引号），保留前面那个词，读起来还知道这里原本是认证头。
+            .replace(BEARER) { it.groupValues[1] + "<token>" }
+            // 自家账号文件里那一格密文；包发出去也不该带着它。
+            .replace(SEALED, "<token>")
+            // JSON / 查询串里的字段名 ＋ 值：只换值，字段名留着，看日志的人还知道漏了什么。
+            .replace(NAMED_TOKEN) { it.groupValues[1] + "<token>" }
+        if (home.isBlank()) return scrubbed
+        return scrubbed
             .replace(home.replace('\\', '/'), "<home>")
             .replace(home, "<home>")
     }

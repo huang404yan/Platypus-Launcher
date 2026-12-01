@@ -3,7 +3,10 @@ package io.github.huang404yan.platypus.core.engine.auth
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
+import io.github.huang404yan.platypus.core.platform.crypto.LocalSecrets
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -132,6 +135,14 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
     /** 索引文件路径（界面上告诉用户「账号存在哪」用）。 */
     val path: String get() = indexFile.text
 
+    /**
+     * 密钥文件，就放在账号文件旁边：`<gameRoot>/platypus/accounts.key`。
+     *
+     * 与账号文件同目录是有意的：挪动游戏目录时两个一起走，不会出现「密文在这里、
+     * 密钥留在原处」那种全员解不开的状态。
+     */
+    private val keyFile: FsPath get() = indexFile.parent?.child("accounts.key") ?: indexFile
+
     override suspend fun list(): List<StoredAccount> = mutex.withLock { read() }
 
     override suspend fun save(account: StoredAccount): Outcome<Unit> = mutex.withLock {
@@ -167,15 +178,38 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
         if (!LocalFiles.isFile(indexFile)) return emptyList()
         val text = (LocalFiles.readText(indexFile) as? Outcome.Ok)?.value.orEmpty()
         if (text.isBlank()) return emptyList()
-        return runCatching {
+        val parsed = runCatching {
             json.decodeFromString(ListSerializer(StoredAccount.serializer()), text)
-        }.getOrElse { emptyList() }
+        }.getOrElse { return emptyList() }
+        // 密钥不存在时文件里不可能有密文（第一次写盘才生成密钥），直接当明文用。
+        val key = LocalSecrets.readKey(keyFile) ?: return parsed
+        return parsed.map { it.unsealed(key) }
     }
 
-    /** 写盘失败原样透传 [LocalFiles] 的原因：它已经带上了路径与权限提示。 */
+    /**
+     * 整表一次换上，令牌两格加密。
+     *
+     * 写失败原样透传 [LocalFiles] 的原因：它已经带上了路径与权限提示。
+     *
+     * 走 [LocalFiles.writeAtomically] 而不是 writeText：这个文件现在装着解密后等同于
+     * 账号密码的东西，写到一半断电留下半截 JSON，等于把所有账号弄丢一次。
+     */
     private fun write(accounts: List<StoredAccount>): Outcome<Unit> {
-        val text = json.encodeToString(ListSerializer(StoredAccount.serializer()), accounts)
-        return LocalFiles.writeText(indexFile, text)
+        val key = when (val loaded = LocalSecrets.loadOrCreateKey(keyFile)) {
+            is Outcome.Ok -> loaded.value
+            is Outcome.Failed -> return Outcome.Failed(loaded.reason)
+            Outcome.Cancelled -> return Outcome.Cancelled
+        }
+        val sealed = ArrayList<StoredAccount>(accounts.size)
+        for (account in accounts) {
+            when (val done = account.sealed(key)) {
+                is Outcome.Ok -> sealed += done.value
+                is Outcome.Failed -> return Outcome.Failed(done.reason)
+                Outcome.Cancelled -> return Outcome.Cancelled
+            }
+        }
+        val text = json.encodeToString(ListSerializer(StoredAccount.serializer()), sealed)
+        return LocalFiles.writeAtomically(indexFile, text.toByteArray(Charsets.UTF_8))
     }
 
     private fun missingField(field: String): Outcome<Unit> = Outcome.Failed(
@@ -193,4 +227,37 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
         /** 默认位置：<gameRoot>/platypus/accounts.json，与实例、服务端索引平级。 */
         fun defaultIndexFile(gameRoot: FsPath): FsPath = ConfigFiles.under(gameRoot).accounts
     }
+}
+
+/**
+ * 把一条记录里真正算秘密的两格换成密文。
+ *
+ * 只有 [StoredAccount.refreshToken] 与 [StoredAccount.clientToken] 加密：其余字段要拿来看
+ * 账号列表、算「有没有这个游戏」，整条加密的话密钥一坏连列表都是空的。
+ */
+private fun StoredAccount.sealed(key: ByteArray): Outcome<StoredAccount> {
+    val token = when (val done = LocalSecrets.seal(key, refreshToken)) {
+        is Outcome.Ok -> done.value
+        is Outcome.Failed -> return Outcome.Failed(done.reason)
+        Outcome.Cancelled -> return Outcome.Cancelled
+    }
+    val client = when (val done = LocalSecrets.seal(key, clientToken)) {
+        is Outcome.Ok -> done.value
+        is Outcome.Failed -> return Outcome.Failed(done.reason)
+        Outcome.Cancelled -> return Outcome.Cancelled
+    }
+    return Outcome.Ok(copy(refreshToken = token, clientToken = client))
+}
+
+/**
+ * 把密文两格换回明文；解不开的格保留原样。
+ *
+ * 保留原样而不是清空：密钥坏掉时宁可留一串解不开的密文，也不能在一次无关的写入里
+ * 把用户的令牌真删掉 —— 那份密钥要是还能找回来，记录就还是完整的。
+ */
+private fun StoredAccount.unsealed(key: ByteArray): StoredAccount {
+    val token = LocalSecrets.open(key, refreshToken)
+    val client = LocalSecrets.open(key, clientToken)
+    if (token == null && client == null) return this
+    return copy(refreshToken = token ?: refreshToken, clientToken = client ?: clientToken)
 }

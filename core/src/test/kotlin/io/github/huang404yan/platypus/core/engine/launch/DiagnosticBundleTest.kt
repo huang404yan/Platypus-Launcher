@@ -162,4 +162,46 @@ class DiagnosticBundleTest {
         assertTrue(text.contains("已省略"), "截断要写明，否则看的人以为日志就这么短")
         assertTrue(text.contains("结尾标记"), "末尾那截才是崩溃现场")
     }
+
+    @Test
+    fun `日志正文里的令牌会被抹掉`() {
+        val gameRoot = temp.child("game").also { LocalFiles.makeDirs(it) }
+        val instanceDir = temp.child("instance").also { LocalFiles.makeDirs(it) }
+        val logs = instanceDir.child("logs").also { LocalFiles.makeDirs(it) }
+        // 真实日志里出现过的几种形状：请求头、JSON 响应体、账号文件里那一格密文。
+        LocalFiles.writeText(
+            logs.child("debug.log"),
+            listOf(
+                "Authorization: Bearer abcdefgh12345678",
+                "\"refreshToken\":\"SECRET-RT-SHOULD-NOT-LEAK\"",
+                "access_token=SECRET-AT-SHOULD-NOT-LEAK&x=1",
+                "eyJhbGciOiJSUzI1NiJ9.eyJ4IjoxMjM0NTY3ODkwfQ.SECRET-SIG-SHOULD-NOT-LEAK",
+                "sealed:QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=",
+                "普通一行：启动完成",
+            ).joinToString("\n"),
+        )
+        val target = temp.child("out.zip")
+        val instance = Instance(id = "a", name = "1.20.1", gameVersion = "1.20.1", directory = instanceDir.text)
+        DiagnosticBundle.write(
+            target,
+            DiagnosticFacts(
+                gameRoot = gameRoot,
+                settings = LauncherSettings(),
+                instance = instance,
+                sessionLogs = listOf("会话内日志也带一句", "\"clientToken\":\"SECRET-CT-SHOULD-NOT-LEAK\""),
+            ),
+        )
+        val all = readEntries(target).values.joinToString("\n")
+        listOf(
+            "SECRET-RT-SHOULD-NOT-LEAK",
+            "SECRET-AT-SHOULD-NOT-LEAK",
+            "SECRET-SIG-SHOULD-NOT-LEAK",
+            "SECRET-CT-SHOULD-NOT-LEAK",
+            "abcdefgh12345678",
+            "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=",
+        ).forEach { secret -> assertFalse(all.contains(secret), "令牌不能进包：" + secret) }
+        assertTrue(all.contains("<token>"), "应当留下痕迹，让人看出这里原本有令牌")
+        assertTrue(all.contains("普通一行：启动完成"), "普通日志不能被误伤")
+        assertTrue(all.contains("会话内日志也带一句"), "会话日志正文要留着")
+    }
 }

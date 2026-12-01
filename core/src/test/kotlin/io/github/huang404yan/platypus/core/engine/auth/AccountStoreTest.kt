@@ -153,4 +153,81 @@ class AccountStoreTest {
         repo.save(account("069a79f444e94726a5befca90e38aaf5", "Notch")).mustOk()
         assertEquals("069a79f4-44e9-4726-a5be-fca90e38aaf5", repo.list()[0].uuid)
     }
+
+    @Test
+    fun 磁盘上的令牌是密文() = runBlocking {
+        val repo = repo()
+        repo.save(account("069a79f4-44e9-4726-a5be-fca90e38aaf5", "Notch", "rt-plain-secret")).mustOk()
+        val raw = (LocalFiles.readText(dir.child("accounts.json")) as Outcome.Ok).value
+        assertFalse(raw.contains("rt-plain-secret"), "刷新令牌不能以明文躺在文件里：" + raw)
+        assertTrue(raw.contains("sealed:"), "应当写成密文，实际：" + raw)
+        // 名字与 UUID 要留着明文：账号列表要靠它们画。
+        assertTrue(raw.contains("Notch"))
+        assertEquals("rt-plain-secret", repo.list()[0].refreshToken)
+    }
+
+    @Test
+    fun 外置登录的clientToken也一起加密() = runBlocking {
+        val repo = repo()
+        val ygg = account("069a79f4-44e9-4726-a5be-fca90e38aaf5", "Steve", "access-secret").copy(
+            kind = StoredAccount.KIND_YGGDRASIL,
+            serverUrl = "https://littleskin.cn/api/yggdrasil",
+            clientToken = "client-secret",
+        )
+        repo.save(ygg).mustOk()
+        val raw = (LocalFiles.readText(dir.child("accounts.json")) as Outcome.Ok).value
+        assertFalse(raw.contains("access-secret"))
+        assertFalse(raw.contains("client-secret"))
+        val back = repo.list().single()
+        assertEquals("access-secret", back.refreshToken)
+        assertEquals("client-secret", back.clientToken)
+    }
+
+    @Test
+    fun 老版本写的明文文件照样读得动() = runBlocking {
+        // 加密上线前写下的文件：两格都是明文，盘上没有 .key。
+        LocalFiles.writeText(
+            dir.child("accounts.json"),
+            "[{\"uuid\":\"069a79f4-44e9-4726-a5be-fca90e38aaf5\",\"name\":\"Notch\",\"refreshToken\":\"old-plain\",\"createdAt\":1,\"lastLoginAt\":1}]",
+        )
+        val repo = repo()
+        assertEquals("old-plain", repo.list().single().refreshToken)
+        // 下一次写盘就整体迁到密文，不需要用户做什么。
+        repo.save(account("853c80ef3c3749fdaa49938b674adae6", "Alex", "new-token")).mustOk()
+        val raw = (LocalFiles.readText(dir.child("accounts.json")) as Outcome.Ok).value
+        assertFalse(raw.contains("old-plain"), "老明文要在下一次写盘时一并迁成密文：" + raw)
+        assertFalse(raw.contains("new-token"))
+        assertEquals(setOf("old-plain", "new-token"), repo.list().map { it.refreshToken }.toSet())
+    }
+
+    @Test
+    fun 密钥丢了账号列表还在只是解不开() = runBlocking {
+        val repo = repo()
+        repo.save(account("069a79f4-44e9-4726-a5be-fca90e38aaf5", "Notch", "rt-secret")).mustOk()
+        // 密钥文件被删（同步盘漏传、用户手滑），密文还在。
+        LocalFiles.delete(dir.child("accounts.key"))
+        val list = repo.list()
+        assertEquals(1, list.size, "密钥丢了也得把列表画出来，不能让用户以为账号没了")
+        assertEquals("Notch", list[0].name)
+        assertTrue(list[0].refreshToken.startsWith("sealed:"), "解不开的格子保留密文，绝不当成空串清掉")
+    }
+
+    @Test
+    fun 密钥文件就放在账号文件旁边() = runBlocking {
+        val repo = repo()
+        repo.save(account("069a79f4-44e9-4726-a5be-fca90e38aaf5", "Notch")).mustOk()
+        assertTrue(LocalFiles.isFile(dir.child("accounts.key")), "密钥要与账号文件同目录，挪目录时两个一起走")
+        // 只是看一眼列表不该凭空造出密钥文件。
+        val other = Files.createTempDirectory("platypus-accounts-peek").toFile().toFsPath()
+        try {
+            LocalFiles.writeText(
+                other.child("accounts.json"),
+                "[{\"uuid\":\"069a79f4-44e9-4726-a5be-fca90e38aaf5\",\"name\":\"Notch\",\"refreshToken\":\"plain\"}]",
+            )
+            JsonAccountRepository(other.child("accounts.json")).list()
+            assertFalse(LocalFiles.isFile(other.child("accounts.key")), "只读列表不该生成密钥文件")
+        } finally {
+            LocalFiles.deleteTree(other)
+        }
+    }
 }
