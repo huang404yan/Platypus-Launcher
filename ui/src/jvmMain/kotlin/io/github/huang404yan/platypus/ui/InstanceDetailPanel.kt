@@ -200,6 +200,8 @@ internal fun InstanceDetailPanel(
     // 不做成独立导航项 —— 这两件事永远是从某个具体实例出发的，脱离实例没有意义。
     var exporting by remember(instance.directory) { mutableStateOf(false) }
     var browsingSaves by remember(instance.directory) { mutableStateOf(false) }
+    // 多人列表（servers.dat）也是一整页子页：要加、要删、要改地址，塞进右栏会挤成一小条。
+    var browsingServers by remember(instance.directory) { mutableStateOf(false) }
     // 左栏当前分区。默认「总览」：用户从启动页点「版本设置」进来，先要看的是「这是个什么版本」。
     var section by remember(instance.directory) { mutableStateOf(SETUP_OVERALL) }
     // 这一页左列能出现哪些节，由界面模式决定。
@@ -653,6 +655,11 @@ internal fun InstanceDetailPanel(
         return
     }
 
+    if (browsingServers) {
+        ServerListPanel(instance = instance, backend = backend, onBack = { browsingServers = false })
+        return
+    }
+
     // 删除确认。core 的 delete 用的是 File.delete()，删了不进回收站，
     // 所以这里不能像「停用」那样点一下就完事。
     pendingDelete?.let { (kind, fileName) ->
@@ -939,6 +946,9 @@ internal fun InstanceDetailPanel(
                                 OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.versionDir), "已打开实例目录。") }) { Text("打开实例目录") }
                                 OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.gameDir), "已打开存档目录。") }) { Text("打开存档目录") }
                                 OutlinedButton(onClick = { browsingSaves = true }) { Text("存档与备份") }
+                                // 多人列表与存档并列：两者都是「这个版本的游戏数据」，用户找它们时
+                                // 想的是同一件事，不该一个在总览、一个藏在别处。
+                                OutlinedButton(onClick = { browsingServers = true }) { Text("多人服务器…") }
                                 // 简洁模式左列没有「导出整合包」这一节，这个按钮就是那条路 ——
                                 // 两档都得留着，否则导出在简洁模式里等于消失。
                                 OutlinedButton(onClick = { exporting = true }) { Text("导出整合包") }
