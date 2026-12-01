@@ -49,6 +49,8 @@ import io.github.huang404yan.platypus.core.engine.install.VanillaInstaller
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.version.VersionScope
+import io.github.huang404yan.platypus.core.engine.version.VersionType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -230,6 +232,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     var versionText by remember { mutableStateOf("") }
     var memoryText by remember { mutableStateOf(ServerInstaller.DEFAULT_MEMORY_MB.toString()) }
     var filterText by remember { mutableStateOf("") }
+    var versionScope by remember { mutableStateOf(VersionScope()) }
     var manifest by remember { mutableStateOf<VersionManifest?>(null) }
     var manifestError by remember { mutableStateOf<String?>(null) }
     // 选目录失败时的提示（弹不出选择窗口这类）。取消与成功都不写。
@@ -380,8 +383,9 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         if (manifest == null) refreshManifest()
     }
 
-    val releases = manifest?.releases().orEmpty()
-    val visible = if (filterText.isBlank()) releases else releases.filter {
+    // 服务端同样能装快照：官方快照服的模组生态另说，但「装来试」是常见需求。
+    val versions = manifest?.scope(versionScope).orEmpty()
+    val visible = if (filterText.isBlank()) versions else versions.filter {
         it.id.contains(filterText.trim(), ignoreCase = true)
     }
 
@@ -527,19 +531,27 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 value = filterText,
                 onValueChange = { filterText = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("在版本列表里过滤（只看正式版）") },
+                label = { Text("在版本列表里过滤") },
                 singleLine = true,
             )
             Text(
                 when {
                     loadingManifest -> "正在拉取版本列表…"
                     manifestError != null -> "版本列表拉取失败"
-                    else -> releases.size.toString() + " 个正式版"
+                    else -> versions.size.toString() + " 个版本"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+
+        VersionScopeRow(
+            scope = versionScope,
+            onChange = { versionScope = it },
+            hasSnapshots = manifest?.hasType(VersionType.SNAPSHOT) == true,
+            hasAncient = manifest?.hasType(*VersionType.ancients) == true,
+            enabled = !running,
+        )
 
         manifestError?.let {
             ServerHint(it + "（不影响手填版本号：会走 BMCLAPI 的版本接口兜底）", error = true)
@@ -547,10 +559,10 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
 
         if (dirError.isNotBlank()) ServerHint(dirError, error = true)
 
-        if (visible.isEmpty() && releases.isNotEmpty() && !loadingManifest) {
+        if (visible.isEmpty() && versions.isNotEmpty() && !loadingManifest) {
             ServerHint(
-                "没有名字里带「" + filterText.trim() + "」的正式版。清空过滤框能看全部 " +
-                    releases.size + " 个；也可以直接在版本号里手填。",
+                "没有名字里带「" + filterText.trim() + "」的版本。清空过滤框能看全部 " +
+                    versions.size + " 个；也可以直接在版本号里手填。",
             )
         }
 
@@ -806,6 +818,14 @@ private fun ServerVersionRow(
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
+        versionTypeLabel(entry.type)?.let { label ->
+            Text(
+                label,
+                Modifier.padding(end = 8.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
         Text(
             entry.releaseTime.take(10),
             style = MaterialTheme.typography.labelSmall,

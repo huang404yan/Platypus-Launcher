@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
@@ -177,19 +178,24 @@ object OneClickInstaller {
         var vanillaDir: FsPath? = null
         // 复制出来的新目录也要在 finally 里撤标记，否则登记失败会把新实例挡在列表外 6 小时。
         var copiedDir: FsPath? = null
+        // 这次安装最终落在哪个版本目录。装到一半失败时要整棵删掉它（见 finally），
+        // 所以从一开始就赋值，plan 失败时也有得删。
+        var finalVersionDir: FsPath? = null
+        // 哪些版本目录是「本来就在的」。装失败时只删本次新建的，老目录里可能有用户的存档、
+        // 配置和手动塞进去的模组，绝不能连坐。这个集合还有第二个用处：导入整合包时
+        // 目标还落在老目录上就说明同游戏版本、同加载器装过一次，要复制一份新的再登记
+        // （四个加载器算出来的 id 是定死的），见下面 ⑤ 与参数 duplicateIfExists。
+        var preexistingVersionIds: Set<String> = emptySet()
+        // 装成功才置 true。失败与取消都走 finally 里那条清理。
+        var finished = false
         try {
             val startedAt = System.currentTimeMillis()
-            // 导入整合包时得先记住「哪些版本目录本来就在」：装完之后目标还落在这个老目录上，
-            // 就说明同游戏版本、同加载器已经装过一次（四个加载器算出来的 id 是定死的），
-            // 那就复制一份新的再登记，见下面 ⑤ 与参数 duplicateIfExists。
-            val preexistingVersionIds: Set<String> = if (duplicateIfExists) {
-                LocalFiles.childrenOrEmpty(gameDir.child(InstanceLayouts.VERSIONS_DIR_NAME))
-                    .filter { LocalFiles.isDirectory(it) }
-                    .map { it.name }
-                    .toSet()
-            } else {
-                emptySet()
-            }
+            preexistingVersionIds = LocalFiles
+                .childrenOrEmpty(gameDir.child(InstanceLayouts.VERSIONS_DIR_NAME))
+                .filter { LocalFiles.isDirectory(it) }
+                .map { it.name }
+                .toSet()
+            finalVersionDir = DownloadPlanner.versionDir(gameDir, versionId)
 
             // ① 解析版本元数据（会把 <game>/versions/<id>/<id>.json 写盘）
             onProgress(StepProgress(InstallStep.PLANNING, "解析 " + versionId + " 的版本元数据"))
@@ -564,10 +570,17 @@ object OneClickInstaller {
                 neoforge = neoforge,
                 quilt = quilt,
             )
+            finished = true
             Outcome.Ok(result)
         } finally {
             vanillaDir?.let { InstallMark.clear(it) }
             copiedDir?.let { InstallMark.clear(it) }
+            // 没装成：把本次新建的版本目录整棵删掉，别在 instances 里留半个版本。
+            // 先撤「正在装」标记再删——标记文件本身也在目录里，不撤的话删完还会剩一个空壳，
+            // 而且删的过程中扫描器一旦跑起来，看到的仍是一个「正在装」的目录。
+            if (!finished) {
+                removeVersionDirsCreatedByInstall(gameDir, finalVersionDir, copiedDir, preexistingVersionIds)
+            }
         }
     }
 
@@ -589,4 +602,47 @@ object OneClickInstaller {
 
     private fun describe(error: Throwable): String =
         error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: "未知错误")
+}
+
+/**
+ * 装失败时删掉本次新建的版本目录，别在 versions/ 下留半个版本。
+ *
+ * 判断依据一律是「装之前不在」：版本目录的名字由 (游戏版本, 加载器, 加载器版本) 算出来，
+ * 同参数的目录早就存在时那里放的是上一个成功的实例，里面可能有存档、配置和用户手动
+ * 塞进去的模组，删它就是删用户的数据。真正要清掉的是装到一半新建出来的那些。
+ *
+ * 三个来源都要看：[finalVersionDir]（原版，也可能是加载器的最终落点）、
+ * [copiedDir]（导入整合包时复制出来的第二份）、以及 versions/ 下所有装前不存在的目录
+ * ——加载器自己会建目录，失败时它不会替我们删。先撤「正在装」标记再删：标记文件本身
+ * 就在目录里，不撤的话删完还会剩一个空壳，而且删的过程中扫描器一旦跑起来，
+ * 看到的仍是一个「正在装」的目录。
+ *
+ * 删除失败不影响结论：这个函数返 void，调用方仍在 finally 里，装失败的返回值照常返回。
+ * 宁可留一个删不掉的目录（下次扫描会看到它，用户可以自己删），也不能把失败说成成功。
+ */
+internal fun removeVersionDirsCreatedByInstall(
+    gameDir: FsPath,
+    finalVersionDir: FsPath?,
+    copiedDir: FsPath?,
+    preexistingVersionIds: Set<String>,
+) {
+    val versionsRoot = gameDir.child(InstanceLayouts.VERSIONS_DIR_NAME)
+    val observed = LocalFiles.childrenOrEmpty(versionsRoot).filter { LocalFiles.isDirectory(it) }
+    val candidates = buildList {
+        finalVersionDir?.let { add(it) }
+        copiedDir?.let { add(it) }
+        addAll(observed)
+    }
+    // 候选一律收在 versions/ 的直接子目录里：版本号传空时算出来的就是 versions/ 本身，
+    // 不加这一层会把整个 versions 目录连它的所有实例一起删掉。
+    val rootText = versionsRoot.text
+    candidates
+        .filter { LocalFiles.isDirectory(it) }
+        .filter { it.parent?.text == rootText }
+        .filter { it.name !in preexistingVersionIds }
+        .distinctBy { it.text }
+        .forEach { dir ->
+            InstallMark.clear(dir)
+            LocalFiles.deleteTree(dir)
+        }
 }

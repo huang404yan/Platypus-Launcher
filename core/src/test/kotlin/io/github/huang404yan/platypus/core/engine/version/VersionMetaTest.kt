@@ -67,6 +67,53 @@ class VersionMetaTest {
         assertNull(manifest.find("不存在"))
     }
 
+    // 一份四类版本都齐全的清单：正式版居中，新快照在最前，远古版在最后。
+    private val fullManifestJson = """
+        {
+          "latest": { "release": "1.21.4", "snapshot": "26w01a" },
+          "versions": [
+            { "id": "26w01a", "type": "snapshot", "url": "https://example.com/a.json", "time": "2025-01-07T10:00:00+00:00" },
+            { "id": "1.21.4", "type": "release", "url": "https://example.com/b.json", "time": "2024-12-03T10:00:00+00:00" },
+            { "id": "1.0", "type": "old_beta", "url": "https://example.com/c.json", "time": "2011-11-11T10:00:00+00:00" },
+            { "id": "a1.2.6", "type": "old_alpha", "url": "https://example.com/d.json", "time": "2010-11-11T10:00:00+00:00" }
+          ]
+        }
+    """.trimIndent()
+
+    @Test
+    fun `default scope keeps only releases`() {
+        val manifest = parseVersionManifest(fullManifestJson)
+        assertEquals(listOf("1.21.4"), manifest.scope(VersionScope()).map { it.id })
+    }
+
+    @Test
+    fun `snapshot switch adds test versions`() {
+        val manifest = parseVersionManifest(fullManifestJson)
+        assertEquals(listOf("26w01a", "1.21.4"), manifest.scope(VersionScope(snapshots = true)).map { it.id })
+    }
+
+    @Test
+    fun `ancient switch adds beta and alpha`() {
+        val manifest = parseVersionManifest(fullManifestJson)
+        assertEquals(
+            listOf("1.21.4", "1.0", "a1.2.6"),
+            manifest.scope(VersionScope(ancient = true)).map { it.id },
+        )
+        assertEquals(4, manifest.scope(VersionScope(snapshots = true, ancient = true)).size)
+    }
+
+    @Test
+    fun `scope reports which switches are worth showing`() {
+        val full = parseVersionManifest(fullManifestJson)
+        assertTrue(full.hasType(VersionType.SNAPSHOT))
+        assertTrue(full.hasType(*VersionType.ancients))
+
+        // 只有正式版的清单不应给出任何开关：给了也永远筛不出东西。
+        val onlyReleases = parseVersionManifest(manifestJson)
+        assertTrue(onlyReleases.hasType(VersionType.SNAPSHOT))
+        assertFalse(onlyReleases.hasType(*VersionType.ancients))
+    }
+
     @Test
     fun `parses version json with libraries`() {
         val version = parseVersionJson(versionJson)

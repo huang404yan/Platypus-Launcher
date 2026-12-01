@@ -36,6 +36,55 @@ data class VersionManifest(
 
     /** 正式版列表，按 json 里的顺序（新的在前）。 */
     fun releases(): List<ManifestVersion> = versions.filter { it.type == "release" }
+
+    /** 按显示范围过滤后的列表，顺序与 json 一致（新的在前）。 */
+    fun scope(scope: VersionScope): List<ManifestVersion> = versions.filter { scope.accepts(it.type) }
+
+    /** 清单里有没有这几类中的任意一类。没有就别渲染对应的开关。 */
+    fun hasType(vararg types: String): Boolean = types.any { wanted -> versions.any { it.type == wanted } }
+}
+
+/**
+ * 版本列表要显示哪些类型。
+ *
+ * 正式版永远显示；测试版、远古版各占一个开关。默认两个都不开，
+ * 和以前的「只看正式版」行为一致——绝大多数人装的就是正式版，
+ * 把几百个快照混进去只会让人多翻几屏。
+ */
+data class VersionScope(
+    val snapshots: Boolean = false,
+    val ancient: Boolean = false,
+) {
+    fun accepts(type: String): Boolean = when (type) {
+        VersionType.RELEASE -> true
+        VersionType.SNAPSHOT -> snapshots
+        // 未知类型归到「远古」这一档：将来清单里多出第五类时，
+        // 打开最宽的那个开关就能看见，总比永远藏起来好。
+        else -> ancient
+    }
+}
+
+/** 清单里 type 字段的四种取值，以及各自怎么叫人。 */
+object VersionType {
+    const val RELEASE = "release"
+    const val SNAPSHOT = "snapshot"
+    const val OLD_BETA = "old_beta"
+    const val OLD_ALPHA = "old_alpha"
+
+    /** 全部远古档的类型，供界面判断要不要渲染那个开关。 */
+    val ancients: Array<String> = arrayOf(OLD_BETA, OLD_ALPHA)
+
+    /**
+     * 类型徽标上的字。正式版不给标签——列表里绝大多数是它，每条都挂一个「正式版」
+     * 只会把真正需要提醒的那几条淹掉。
+     */
+    fun labelOf(type: String): String? = when (type) {
+        RELEASE -> null
+        SNAPSHOT -> "测试版"
+        OLD_BETA -> "远古 beta"
+        OLD_ALPHA -> "远古 alpha"
+        else -> type
+    }
 }
 
 @Serializable

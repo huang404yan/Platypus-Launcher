@@ -57,6 +57,8 @@ import io.github.huang404yan.platypus.core.engine.loader.QuiltLoaderVersion
 import io.github.huang404yan.platypus.core.engine.loader.QuiltMeta
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.version.VersionScope
+import io.github.huang404yan.platypus.core.engine.version.VersionType
 import io.github.huang404yan.platypus.core.engine.install.FabricInstaller
 import io.github.huang404yan.platypus.core.engine.install.ForgeInstaller
 import io.github.huang404yan.platypus.core.engine.install.InstallStep
@@ -100,8 +102,18 @@ internal fun holdRemainMs(finishedAtMillis: Long): Long {
  */
 private const val STALL_WARN_SECONDS = 10L
 
-/** 下拉里的一项：版本号 + 右侧标签（stable/beta、推荐/最新）。 */
-private data class LoaderOption(val version: String, val tag: String, val selected: Boolean)
+/**
+ * 下拉里的一项：版本号 + 右侧标签（stable/beta、推荐/最新）。
+ *
+ * [stable] 单独留一格而不是从 tag 里认字：标签是给人看的（「稳定」「预发布」「推荐」），
+ * 哪天换个措辞，筛选逻辑不该跟着一起坏。
+ */
+private data class LoaderOption(
+    val version: String,
+    val tag: String,
+    val selected: Boolean,
+    val stable: Boolean = true,
+)
 
 /**
  * 「顺带装某个加载器」的一行：勾选框 + 状态说明 + 版本下拉。
@@ -124,10 +136,39 @@ private fun LoaderPickerRow(
     onPick: (String) -> Unit,
     errorPrefix: String,
     error: String?,
+    /**
+     * 这个加载器有没有「稳定 / 测试」的区分。没有就别渲染那个勾选框：
+     * 一个永远筛不出东西的开关比没有更糟。
+     */
+    hasStableTiers: Boolean = false,
+    stableOnly: Boolean = false,
+    onStableOnlyChange: ((Boolean) -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    // 筛之后还剩谁。没开筛选时就是原样，不做无谓的复制。
+    val shown = if (stableOnly && hasStableTiers) options.filter { it.stable } else options
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (hasStableTiers && options.isNotEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Checkbox(
+                    checked = stableOnly,
+                    onCheckedChange = { onStableOnlyChange?.invoke(it) },
+                    enabled = enabled,
+                )
+                Text("只看稳定版", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    // 给一个数，让用户知道勾上之后还剩几条：一个只是「少了一些」的开关
+                    // 等于没开关。
+                    "（" + options.count { it.stable } + " / " + options.size + "）",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -154,12 +195,15 @@ private fun LoaderPickerRow(
                     .weight(1f, fill = false)
                     .widthIn(min = 180.dp)
                     .heightIn(min = 44.dp),
-                enabled = enabled && options.isNotEmpty(),
+                enabled = enabled && shown.isNotEmpty(),
             ) {
                 Text(
                     when {
                         expanded -> "收起版本列表"
                         options.isEmpty() -> "选 loader 版本"
+                        shown.isEmpty() -> "勾上稳定版才有的选"
+                        // 选中的版本可能被「只看稳定版」筛掉了，按钮上仍然要显示它：
+                        // 用户选过的那个才是在装的那个，不能说成「选 loader 版本」。
                         else -> options.firstOrNull { it.selected }?.let { "版本 " + it.version } ?: "选 loader 版本"
                     },
                     maxLines = 1,
@@ -167,13 +211,13 @@ private fun LoaderPickerRow(
             }
         }
 
-        if (expanded && options.isNotEmpty()) {
+        if (expanded) {
             Card(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 240.dp).padding(4.dp)) {
-                    items(options, key = { it.version }) { entry ->
+                    items(shown, key = { it.version }) { entry ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -227,6 +271,8 @@ private fun FabricRow(
     onSelectedChange: (String) -> Unit,
     loading: Boolean,
     error: String?,
+    stableOnly: Boolean,
+    onStableOnlyChange: (Boolean) -> Unit,
 ) {
     LoaderPickerRow(
         enabled = enabled,
@@ -242,11 +288,19 @@ private fun FabricRow(
             else -> selected + "（" + versions.size + " 个可选）"
         },
         options = versions.map {
-            LoaderOption(version = it.version, tag = if (it.stable) "stable" else "beta", selected = it.version == selected)
+            LoaderOption(
+                version = it.version,
+                tag = if (it.stable) "stable" else "beta",
+                selected = it.version == selected,
+                stable = it.stable,
+            )
         },
         onPick = onSelectedChange,
         errorPrefix = "Fabric",
         error = error,
+        hasStableTiers = true,
+        stableOnly = stableOnly,
+        onStableOnlyChange = onStableOnlyChange,
     )
 }
 
@@ -308,6 +362,8 @@ private fun NeoForgeRow(
     onSelectedChange: (String) -> Unit,
     loading: Boolean,
     error: String?,
+    stableOnly: Boolean,
+    onStableOnlyChange: (Boolean) -> Unit,
 ) {
     LoaderPickerRow(
         enabled = enabled,
@@ -323,11 +379,19 @@ private fun NeoForgeRow(
             else -> selected + "（" + versions.size + " 个可选）"
         },
         options = versions.map {
-            LoaderOption(version = it.version, tag = it.label, selected = it.version == selected)
+            LoaderOption(
+                version = it.version,
+                tag = it.label,
+                selected = it.version == selected,
+                stable = it.stable,
+            )
         },
         onPick = onSelectedChange,
         errorPrefix = "NeoForge",
         error = error,
+        hasStableTiers = true,
+        stableOnly = stableOnly,
+        onStableOnlyChange = onStableOnlyChange,
     )
 }
 
@@ -393,9 +457,14 @@ fun DownloadsPage(
     var preferredSource by remember { mutableStateOf(DownloadSource.DEFAULT) }
     var versionText by remember { mutableStateOf("") }
     var filterText by remember { mutableStateOf("") }
+    // 版本列表显示到哪一档。默认只看正式版：清单里四百多个版本，
+    // 把快照和远古版一起铺出来等于让用户自己拿过滤框猜。
+    var versionScope by remember { mutableStateOf(VersionScope()) }
 
     // Fabric：选中的版本变化时重新拉 loader 列表，默认落在最新 stable 上。
     var installFabric by remember { mutableStateOf(false) }
+    // 「只看稳定版」默认开着：绝大多数人要的是能跑的那个，而不是刚推上去的 beta。
+    var fabricStableOnly by remember { mutableStateOf(true) }
     var loaderVersions by remember { mutableStateOf<List<FabricLoaderVersion>>(emptyList()) }
     var loaderVersion by remember { mutableStateOf("") }
     var loaderError by remember { mutableStateOf<String?>(null) }
@@ -411,6 +480,7 @@ fun DownloadsPage(
 
     // NeoForge：一次能列出几十个真实版本号，同样与上面两个互斥。
     var installNeoForge by remember { mutableStateOf(false) }
+    var neoforgeStableOnly by remember { mutableStateOf(true) }
     var neoforgeVersions by remember { mutableStateOf<List<NeoForgeVersion>>(emptyList()) }
     var neoforgeVersion by remember { mutableStateOf("") }
     var neoforgeError by remember { mutableStateOf<String?>(null) }
@@ -688,11 +758,12 @@ fun DownloadsPage(
     }
 
     val busy = phase is InstallPhase.Running
-    val releases = manifest?.releases().orEmpty()
+    // 先按范围筛档位，再按过滤词筛名字：两个条件都作用在「这一屏要显示什么」上。
+    val versions = manifest?.scope(versionScope).orEmpty()
     val visible = if (filterText.isBlank()) {
-        releases
+        versions
     } else {
-        releases.filter { it.id.contains(filterText.trim(), ignoreCase = true) }
+        versions.filter { it.id.contains(filterText.trim(), ignoreCase = true) }
     }
 
     // 整页要能滚：一键装的步骤列表、进度、失败重试、整合包导入都在版本列表下面，
@@ -806,6 +877,8 @@ fun DownloadsPage(
             onSelectedChange = { loaderVersion = it },
             loading = loadingLoaders,
             error = loaderError,
+            stableOnly = fabricStableOnly,
+            onStableOnlyChange = { fabricStableOnly = it },
         )
 
         ForgeRow(
@@ -844,6 +917,8 @@ fun DownloadsPage(
             onSelectedChange = { neoforgeVersion = it },
             loading = loadingNeoForge,
             error = neoforgeError,
+            stableOnly = neoforgeStableOnly,
+            onStableOnlyChange = { neoforgeStableOnly = it },
         )
 
         QuiltRow(
@@ -874,27 +949,35 @@ fun DownloadsPage(
                 value = filterText,
                 onValueChange = { filterText = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("在版本列表里过滤（只看正式版）") },
+                label = { Text("在版本列表里过滤") },
                 singleLine = true,
             )
             Text(
                 when {
                     loadingManifest -> "正在拉取版本列表…"
                     manifestError != null -> "版本列表拉取失败"
-                    else -> releases.size.toString() + " 个正式版"
+                    else -> versions.size.toString() + " 个版本"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
+        VersionScopeRow(
+            scope = versionScope,
+            onChange = { versionScope = it },
+            hasSnapshots = manifest?.hasType(VersionType.SNAPSHOT) == true,
+            hasAncient = manifest?.hasType(*VersionType.ancients) == true,
+            enabled = !busy,
+        )
+
         manifestError?.let { DownloadHint(it + "（不影响手填版本号：会走 BMCLAPI 的版本接口兜底）", error = true) }
 
         // 过滤词打错了要立刻说，否则用户会盯着空列表以为版本列表挂了
-        if (visible.isEmpty() && releases.isNotEmpty() && !loadingManifest) {
+        if (visible.isEmpty() && versions.isNotEmpty() && !loadingManifest) {
             DownloadHint(
-                "没有名字里带「" + filterText.trim() + "」的正式版。清空过滤框能看全部 " +
-                    releases.size + " 个；也可以直接在版本号里手填。",
+                "没有名字里带「" + filterText.trim() + "」的版本。清空过滤框能看全部 " +
+                    versions.size + " 个；也可以直接在版本号里手填。",
             )
         }
 
@@ -925,6 +1008,16 @@ fun DownloadsPage(
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             )
+                            // 勾了测试版或远古版之后列表里就混着四种类型了，
+                            // 不标出来用户分不清 1.21.4 和 26w01a 哪个能日常玩。
+                            versionTypeLabel(entry.type)?.let { label ->
+                                Text(
+                                    label,
+                                    Modifier.padding(end = 8.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                )
+                            }
                             Text(
                                 entry.releaseTime.take(10),
                                 style = MaterialTheme.typography.labelSmall,

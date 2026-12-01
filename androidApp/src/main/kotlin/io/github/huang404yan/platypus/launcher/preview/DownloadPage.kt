@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -56,6 +57,8 @@ import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.version.VersionScope
+import io.github.huang404yan.platypus.core.engine.version.VersionType
 import io.github.huang404yan.platypus.core.engine.version.parseAssetIndex
 import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
 import io.github.huang404yan.platypus.core.engine.version.parseVersionManifest
@@ -139,6 +142,9 @@ internal fun DownloadPage() {
     var filter by remember { mutableStateOf("") }
     var catalog by remember { mutableStateOf<CatalogState>(CatalogState.Loading) }
     var selected by remember { mutableStateOf<String?>(null) }
+    // 版本列表显示到哪一档。默认只看正式版：手机屏幕比桌面窄得多，
+    // 一屏只放得下十来行，混进几百个快照等于没法用。
+    var versionScope by remember { mutableStateOf(VersionScope()) }
 
     // 加载器：默认原版。换成 Fabric / Quilt 之后要拉它们的 loader 版本清单，
     // 拉不到（没网 / 元数据站挂了）就只留「最新稳定版」这一条，别把安装堵住。
@@ -159,8 +165,14 @@ internal fun DownloadPage() {
         catalog = loaded
     }
 
-    val releases = (catalog as? CatalogState.Ready)?.manifest?.releases().orEmpty()
-    val chosen = releases.firstOrNull { it.id == selected }
+    /*
+     * chosen 是拉加载器清单与开下载的入参，它查的是整张清单而不是「这一屏显示什么」：
+     * 用户选了个快照、随后又把「测试版」开关关掉，那一行会从列表里消失，
+     * 但选中的仍是那个快照，下载不该因此变成空操作。
+     */
+    val manifest = (catalog as? CatalogState.Ready)?.manifest
+    val versions = manifest?.scope(versionScope).orEmpty()
+    val chosen = selected?.let { id -> manifest?.find(id) }
     val busy = phase is Phase.Preparing || phase is Phase.Downloading
 
     // 换加载器或换游戏版本都要重拉 loader 清单：Fabric 的每个原版版本各有自己的一批
@@ -219,6 +231,21 @@ internal fun DownloadPage() {
                 label = { Text("搜索版本") },
                 singleLine = true,
             )
+            // 手机上不放「远古版本」：能跑它的机器早就不在手机上了，
+            // 多一个开关只是多一行要滚过去的字。
+            if (manifest?.hasType(VersionType.SNAPSHOT) == true) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Checkbox(
+                        checked = versionScope.snapshots,
+                        onCheckedChange = { versionScope = versionScope.copy(snapshots = it) },
+                        enabled = !busy,
+                    )
+                    Text("显示测试版", style = MaterialTheme.typography.bodySmall)
+                }
+            }
             when (val state = catalog) {
                 CatalogState.Loading -> {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -234,11 +261,11 @@ internal fun DownloadPage() {
                     )
                 }
                 is CatalogState.Ready -> {
-                    val visible = releases.filter {
+                    val visible = versions.filter {
                         filter.isBlank() || it.id.contains(filter.trim(), ignoreCase = true)
                     }
                     Text(
-                        "共 ${releases.size} 个正式版，显示 ${visible.size} 个",
+                        "共 ${versions.size} 个版本，显示 ${visible.size} 个",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -453,13 +480,15 @@ private fun VersionRow(version: ManifestVersion, selected: Boolean, onClick: () 
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        if (version.type != "release") {
+        // 类型徽标：清单里的 type 是 release / snapshot / old_beta / old_alpha，
+        // 直接给人看英文不合适。映射在 core 的 VersionType.labelOf，桌面端用的是同一份。
+        VersionType.labelOf(version.type)?.let { label ->
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 shape = RoundedCornerShape(6.dp),
             ) {
                 Text(
-                    version.type,
+                    label,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     style = MaterialTheme.typography.labelSmall,
                 )

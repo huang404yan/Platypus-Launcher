@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -42,6 +43,8 @@ import io.github.huang404yan.platypus.core.engine.install.ServerLoader
 import io.github.huang404yan.platypus.core.engine.install.serverEntryOf
 import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.version.VersionScope
+import io.github.huang404yan.platypus.core.engine.version.VersionType
 import io.github.huang404yan.platypus.core.engine.version.parseVersionManifest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +88,7 @@ internal fun ServerPage() {
     var versionText by remember { mutableStateOf("") }
     var memoryText by remember { mutableStateOf(ServerInstaller.DEFAULT_MEMORY_MB.toString()) }
     var filterText by remember { mutableStateOf("") }
+    var versionScope by remember { mutableStateOf(VersionScope()) }
 
     var manifest by remember { mutableStateOf<VersionManifest?>(null) }
     var manifestError by remember { mutableStateOf("") }
@@ -188,11 +192,12 @@ internal fun ServerPage() {
         )
     }
 
-    val releases = manifest?.releases().orEmpty()
+    // 服务端同样能装快照：装来试是常见需求，勾上就多出几百条。
+    val versions = manifest?.scope(versionScope).orEmpty()
     val visible = if (filterText.isBlank()) {
-        releases
+        versions
     } else {
-        releases.filter { it.id.contains(filterText.trim(), ignoreCase = true) }
+        versions.filter { it.id.contains(filterText.trim(), ignoreCase = true) }
     }
 
     LazyColumn(
@@ -340,9 +345,23 @@ internal fun ServerPage() {
                 value = filterText,
                 onValueChange = { filterText = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("在版本列表里过滤（只看正式版）") },
+                label = { Text("在版本列表里过滤") },
                 singleLine = true,
             )
+            // 手机上不放「远古版本」：能跑它的机器早就不在手机上了。
+            if (manifest?.hasType(VersionType.SNAPSHOT) == true) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Checkbox(
+                        checked = versionScope.snapshots,
+                        onCheckedChange = { versionScope = versionScope.copy(snapshots = it) },
+                        enabled = !running,
+                    )
+                    Text("显示测试版", style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
 
         if (loadingManifest) {
@@ -362,11 +381,11 @@ internal fun ServerPage() {
             }
         }
 
-        if (releases.isNotEmpty() && visible.isEmpty()) {
+        if (versions.isNotEmpty() && visible.isEmpty()) {
             item {
                 Text(
-                    "没有名字里带「" + filterText.trim() + "」的正式版。清空过滤框能看全部 " +
-                        releases.size + " 个；也可以直接在版本号里手填。",
+                    "没有名字里带「" + filterText.trim() + "」的版本。清空过滤框能看全部 " +
+                        versions.size + " 个；也可以直接在版本号里手填。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -544,6 +563,14 @@ private fun ServerVersionRow(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
+        VersionType.labelOf(entry.type)?.let { label ->
+            Text(
+                label,
+                modifier = Modifier.padding(end = 8.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
         Text(
             entry.releaseTime.take(10),
             style = MaterialTheme.typography.labelSmall,

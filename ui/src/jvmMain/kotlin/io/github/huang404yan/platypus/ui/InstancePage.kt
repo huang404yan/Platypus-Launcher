@@ -74,6 +74,8 @@ import io.github.huang404yan.platypus.core.engine.instance.sectionize
 import io.github.huang404yan.platypus.core.engine.instance.withGroup
 import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.version.VersionScope
+import io.github.huang404yan.platypus.core.engine.version.VersionType
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.findExactMajor
@@ -1319,11 +1321,13 @@ private fun VersionPicker(
     onReload: () -> Unit,
     onPick: (String) -> Unit,
 ) {
-    val releases: List<ManifestVersion> = manifest?.releases().orEmpty()
+    // 默认只看正式版；想装快照或远古版就把开关勾上。
+    var scope by remember { mutableStateOf(VersionScope()) }
+    val versions: List<ManifestVersion> = manifest?.scope(scope).orEmpty()
     val picked = selected.trim()
     // 选中的号不在清单里（手填的、或者清单里没有的快照）时也要说一句，
     // 不然用户敲完发现屏幕上没有任何一处认得他敲的字。
-    val known = releases.isEmpty() || releases.any { it.id == picked }
+    val known = versions.isEmpty() || versions.any { it.id == picked }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
@@ -1345,19 +1349,19 @@ private fun VersionPicker(
         }
 
         when {
-            loading && releases.isEmpty() -> Text(
+            loading && versions.isEmpty() -> Text(
                 "正在读版本清单…",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            releases.isEmpty() && loadError.isNotBlank() -> Text(
+            versions.isEmpty() && loadError.isNotBlank() -> Text(
                 "版本清单没读下来：" + loadError + "。上面照样能手填版本号。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
 
-            releases.isEmpty() -> Text(
+            versions.isEmpty() -> Text(
                 "版本清单是空的。上面照样能手填版本号。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1365,7 +1369,7 @@ private fun VersionPicker(
 
             else -> {
                 Text(
-                    "正式版 " + releases.size + " 个，新的在前（横着划）：",
+                    versions.size.toString() + " 个版本，新的在前（横着划）：",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1373,21 +1377,34 @@ private fun VersionPicker(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    releases.take(MAX_VERSION_CHIPS).forEach { ver ->
+                    versions.take(MAX_VERSION_CHIPS).forEach { ver ->
                         FilterChip(
                             selected = ver.id == picked,
                             onClick = { onPick(ver.id) },
                             enabled = enabled,
-                            label = { Text(ver.id) },
+                            label = {
+                                // 勾了范围开关之后这排里就混着快照了，
+                                // 只写版本号看不出它能不能日常玩。
+                                val typeLabel = versionTypeLabel(ver.type)
+                                Text(if (typeLabel == null) ver.id else ver.id + " · " + typeLabel)
+                            },
                         )
                     }
                 }
             }
         }
 
+        VersionScopeRow(
+            scope = scope,
+            onChange = { scope = it },
+            hasSnapshots = manifest?.hasType(VersionType.SNAPSHOT) == true,
+            hasAncient = manifest?.hasType(*VersionType.ancients) == true,
+            enabled = enabled,
+        )
+
         if (!known && picked.isNotBlank()) {
             Text(
-                "「" + picked + "」不在正式版清单里：会照着这个号去装或登记，号写错了要到下载那一边才会报错。",
+                "「" + picked + "」不在清单里：会照着这个号去装或登记，号写错了要到下载那一边才会报错。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
