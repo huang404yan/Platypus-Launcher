@@ -83,6 +83,7 @@ import io.github.huang404yan.platypus.core.engine.launch.CrashReports
 import io.github.huang404yan.platypus.core.engine.launch.GameHandle
 import io.github.huang404yan.platypus.core.engine.launch.LaunchArguments
 import io.github.huang404yan.platypus.core.engine.launch.LaunchDiagnosis
+import io.github.huang404yan.platypus.core.engine.launch.LogFilter
 import io.github.huang404yan.platypus.core.engine.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.engine.launch.LaunchRequest
 import io.github.huang404yan.platypus.core.engine.launch.RunningGames
@@ -264,6 +265,8 @@ fun LaunchPage(
     var menuReached by remember { mutableStateOf(false) }
     // 日志区按钮的一次性反馈（复制/导出成功或失败），不做气泡通知，一行字够了
     var notice by remember { mutableStateOf("") }
+    // 日志的过滤条件。跟着这一页走、不落盘：它是「这次我要看什么」，不是一项偏好。
+    var logQuery by remember { mutableStateOf(LogFilter.Query()) }
     // 本次启动的开始时刻：退出后只认比它新的 crash-report，
     // 否则实例上一次崩过的话，这次正常退出也会把旧报告当成新的挂出来。
     var startedAt by remember { mutableStateOf(0L) }
@@ -1198,24 +1201,35 @@ fun LaunchPage(
             }
 
             // 日志
+            //
+            // 过滤只影响「露不露面」，不动原文：复制出去、导出出去的都是游戏自己写的那几行。
+            // 三个集合都按 logs.size 重算 —— logs 是 SnapshotStateList，只追加，size 变了内容才可能变。
+            val visibleLogs = remember(logs.size, logQuery) { LogFilter.filter(logs, logQuery) }
+            val logTally = remember(logs.size) { LogFilter.tally(logs) }
+            val logSources = remember(logs.size) { LogFilter.sources(logs) }
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    if (logs.isEmpty()) "日志" else "日志 · " + logs.size + " 行",
+                    logHeaderText(logQuery, visibleLogs.size, logs.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.weight(1f))
                 TextButton(
-                    onClick = { notice = copyToClipboard(backend?.systemShell, logs.joinToString("\n"), "日志") },
-                    enabled = logs.isNotEmpty(),
+                    onClick = {
+                        // 筛过之后复制的是筛出来的那些行，label 得跟着变 ——
+                        // 只说「日志」会让人以为拿到的是全量。
+                        val label = if (logQuery.isActive) "筛出的日志" else "日志"
+                        notice = copyToClipboard(backend?.systemShell, visibleLogs.joinToString("\n"), label)
+                    },
+                    enabled = visibleLogs.isNotEmpty(),
                 ) { Text("复制") }
                 TextButton(
-                    onClick = { notice = exportLogs(selected?.let { File(it.directory) }, logs) },
-                    enabled = logs.isNotEmpty() && selected != null,
+                    onClick = { notice = exportLogs(selected?.let { File(it.directory) }, visibleLogs, logQuery) },
+                    enabled = visibleLogs.isNotEmpty() && selected != null,
                 ) { Text("导出") }
                 TextButton(
                     onClick = { notice = openCrashDir(backend?.systemShell, selected?.let { parsePath(it.directory) }) },
@@ -1230,6 +1244,15 @@ fun LaunchPage(
                 )
             }
 
+            if (logs.isNotEmpty()) {
+                LogFilterBar(
+                    query = logQuery,
+                    sources = logSources,
+                    tally = logTally,
+                    onChange = { logQuery = it },
+                )
+            }
+
             // 固定高度而不是 weight(1f)：外层已经是可滚动 Column，weight 在滚动容器里拿不到
             // 有界高度；日志列表本身用 LazyColumn，也必须有个确定的上界才能滚动。
             Surface(
@@ -1237,20 +1260,20 @@ fun LaunchPage(
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 shape = RoundedCornerShape(8.dp),
             ) {
-                if (logs.isEmpty()) {
+                if (visibleLogs.isEmpty()) {
                     Column(Modifier.fillMaxSize().padding(12.dp)) {
                         Text(
-                            "启动后游戏的 stdout/stderr 会实时出现在这里。",
+                            logEmptyAfterFilterText(logQuery),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 } else {
                     AutoScrollLogList(
-                        itemCount = logs.size,
+                        itemCount = visibleLogs.size,
                         modifier = Modifier.fillMaxSize().padding(10.dp),
                     ) {
-                        items(logs) { line ->
+                        items(visibleLogs) { line ->
                             Text(
                                 line,
                                 style = MaterialTheme.typography.bodySmall,
@@ -1293,8 +1316,13 @@ private fun copyToClipboard(shell: SystemShell?, text: String, label: String): S
     return shellNotice(copyText(shell, text), "已复制" + label + "（" + text.length + " 字符）")
 }
 
-/** 导出日志到实例目录下 logs/platypus-时间.log，返回一行提示。 */
-private fun exportLogs(instanceDir: File?, logs: List<String>): String {
+/**
+ * 导出日志到实例目录下 logs/platypus-时间.log，返回一行提示。
+ *
+ * [query] 只用来在提示里说清「导出的是筛出来的那部分」——筛过之后导出的**不是全量**，
+ * 不说清楚的话，用户拿这份日志去问人，对方看到的东西比现场少一截。
+ */
+private fun exportLogs(instanceDir: File?, logs: List<String>, query: LogFilter.Query = LogFilter.Query()): String {
     if (instanceDir == null) return "没有选中实例，无法确定导出位置。"
     if (logs.isEmpty()) return "日志是空的，没有可导出的内容。"
     val dir = File(instanceDir, "logs")
@@ -1303,7 +1331,7 @@ private fun exportLogs(instanceDir: File?, logs: List<String>): String {
     val target = File(dir, name)
     return runCatching {
         target.writeText(logs.joinToString("\n"), Charsets.UTF_8)
-        "已导出到 " + target.absolutePath
+        logExportNote(query, logs.size, target.absolutePath)
     }.getOrElse { "导出失败：" + (it.message ?: it.javaClass.simpleName) }
 }
 
