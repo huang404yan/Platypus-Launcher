@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 import io.github.huang404yan.platypus.core.engine.server.CommandSend
+import io.github.huang404yan.platypus.core.engine.server.ServerAdvice
 import io.github.huang404yan.platypus.core.engine.server.ServerConsoleState
 import kotlinx.coroutines.launch
 
@@ -101,6 +102,33 @@ internal fun ServerConsoleCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            // 认得出的原因直接摆在日志上面：让人贴一屏日志来问，是最费时的支持场景。
+            // 一条都认不出时不画横幅 —— 画一个空盒子只会让人以为漏读了什么。
+            val advices = remember(state.lines) { ServerAdvice.inspect(state.lines) }
+            if (advices.isNotEmpty()) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(8.dp))
+                        .padding(10.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            serverAdviceHeadline(advices),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        advices.forEach { advice ->
+                            Text(
+                                serverAdviceLine(advice),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                    }
+                }
             }
             Box(
                 Modifier
