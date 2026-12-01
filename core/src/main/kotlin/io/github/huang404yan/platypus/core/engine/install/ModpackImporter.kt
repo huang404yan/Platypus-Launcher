@@ -227,7 +227,79 @@ object ModpackImporter {
             is Outcome.Failed -> return@withContext done
             Outcome.Cancelled -> return@withContext Outcome.Cancelled
         }
-        val manifest = preview.manifest
+        return@withContext importManifest(
+            manifest = preview.manifest,
+            content = preview.content,
+            // 本地包才有压缩包：overrides 那一段要从它里面解。
+            archive = archive,
+            basePrefix = preview.layout.basePrefix,
+            gameDir = gameDir,
+            javaRuntimes = javaRuntimes,
+            instances = instances,
+            memoryMb = memoryMb,
+            allowOverwriteUserData = allowOverwriteUserData,
+            startedAt = startedAt,
+            warnings = warnings,
+            onProgress = onProgress,
+        )
+    }
+
+    /**
+     * 手上已经有一份清单时直接装（远程来源走这里）。
+     *
+     * 与 [import] 的差别只有一处：**没有压缩包**。FTB 与 Technic 的文件清单是平台接口直接给的，
+     * 不存在「从包里解 overrides」这一步 —— 它们的所有文件（含 config、kubejs）都在清单里，
+     * 走的是正常的下载流程。所以这里把 [archive] 固定成 null，其余步骤与本地包一模一样。
+     *
+     * 为什么不复制一份安装流程出来：复制出来的那份迟早会缺一段（比如漏了落盘核对），
+     * 而用户看到的差别只是「远程装的包偶尔少几个文件」。
+     */
+    suspend fun importFromManifest(
+        manifest: ModpackManifest,
+        gameDir: FsPath,
+        javaRuntimes: JavaRuntimeService,
+        instances: InstanceRepository,
+        memoryMb: Int = Instance.DEFAULT_MEMORY_MB,
+        content: ModpackContent = ModpackContent(0, 0, emptyList()),
+        onProgress: (ModpackProgress) -> Unit = {},
+    ): Outcome<ModpackImportOutcome> = withContext(Dispatchers.IO) {
+        importManifest(
+            manifest = manifest,
+            content = content,
+            archive = null,
+            basePrefix = "",
+            gameDir = gameDir,
+            javaRuntimes = javaRuntimes,
+            instances = instances,
+            memoryMb = memoryMb,
+            allowOverwriteUserData = false,
+            startedAt = System.currentTimeMillis(),
+            warnings = mutableListOf(),
+            onProgress = onProgress,
+        )
+    }
+
+    /**
+     * 清单到手之后的安装流程。
+     *
+     * @param archive 本地整合包；远程来源为 null，此时 overrides 段整段跳过
+     * @param basePrefix 压缩包里那层顶层目录前缀，远程来源传空串
+     * @param warnings 由调用方传进来累积：取消/失败时上层也要能读到已经记下的那几条
+     */
+    private suspend fun importManifest(
+        manifest: ModpackManifest,
+        content: ModpackContent,
+        archive: FsPath?,
+        basePrefix: String,
+        gameDir: FsPath,
+        javaRuntimes: JavaRuntimeService,
+        instances: InstanceRepository,
+        memoryMb: Int,
+        allowOverwriteUserData: Boolean,
+        startedAt: Long,
+        warnings: MutableList<String>,
+        onProgress: (ModpackProgress) -> Unit,
+    ): Outcome<ModpackImportOutcome> {
         warnings += manifest.warnings
         if (manifest.extraGameArgs.isNotEmpty()) {
             // Instance 目前没有「额外游戏参数」字段（只有 extraJvmArgs），
@@ -274,7 +346,7 @@ object ModpackImporter {
             }
         ) {
             is Outcome.Ok -> done.value
-            is Outcome.Failed -> return@withContext failed(
+            is Outcome.Failed -> return failed(
                 ModpackStep.INSTALLING_GAME,
                 // reason.stage 与 InstallStep.label 是同一个词，直接给用户看。
                 "安装游戏本体失败（" + done.reason.stage + "）：" + done.reason.message,
@@ -288,7 +360,7 @@ object ModpackImporter {
 
         val instanceDir = LocalFiles.parsePath(install.instance.directory)
         if (!LocalFiles.isDirectory(instanceDir) && LocalFiles.makeDirs(instanceDir) !is Outcome.Ok) {
-            return@withContext failed(
+            return failed(
                 ModpackStep.INSTALLING_GAME,
                 "无法创建实例目录：" + instanceDir.text,
                 hint = "看游戏目录能不能写、磁盘是不是满了。",
@@ -335,7 +407,7 @@ object ModpackImporter {
                 // 取消不是「下载中断」，交给上层按取消处理。
                 throw e
             } catch (e: Exception) {
-                return@withContext failed(
+                return failed(
                     ModpackStep.DOWNLOADING_FILES,
                     "下载整合包文件中断：" + describe(e),
                     e,
@@ -345,7 +417,7 @@ object ModpackImporter {
             if (!report.ok) {
                 // 一个都没下来就是整包失败，继续解 overrides 只会做出一个必然跑不起来的实例。
                 if (report.succeeded == 0) {
-                    return@withContext failed(
+                    return failed(
                         ModpackStep.DOWNLOADING_FILES,
                         report.failures.size.toString() + " 个文件没下下来：" +
                             DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
@@ -371,13 +443,15 @@ object ModpackImporter {
             fileIssues = verifyPackedFiles(instanceDir, manifest.files, onProgress)
         }
 
-        // ④ 解 overrides：按层顺序覆盖，后面的盖前面的
+        // ④ 解 overrides：按层顺序覆盖，后面的盖前面的。
+        // 远程来源没有压缩包，这一段整段跳过 —— 它们的 config / kubejs 都在清单里，
+        // 已经跟着上面③下载过了，再走一遍解压只会重复。
         var overrideFiles = 0
-        if (manifest.overrideDirs.isNotEmpty()) {
+        if (archive != null && manifest.overrideDirs.isNotEmpty()) {
             onProgress(ModpackProgress(ModpackStep.EXTRACTING, "解压 " + manifest.overrideDirs.joinToString(" → ")))
             overrideFiles = extractOverrides(
                 archive = archive,
-                basePrefix = preview.layout.basePrefix,
+                basePrefix = basePrefix,
                 manifest = manifest,
                 instanceDir = instanceDir,
                 allowOverwriteUserData = allowOverwriteUserData,
@@ -408,12 +482,12 @@ object ModpackImporter {
             downloadedFiles = downloadedFiles,
             downloadedBytes = downloadedBytes,
             overrideFiles = overrideFiles,
-            content = preview.content,
+            content = content,
             elapsedMs = System.currentTimeMillis() - startedAt,
             warnings = warnings.distinct(),
             fileIssues = fileIssues,
         )
-        Outcome.Ok(result)
+        return Outcome.Ok(result)
     }
 
     /**
@@ -568,7 +642,9 @@ object ModpackImporter {
                             is ModpackParse.Failure -> throw parseFailed(parsed.reason)
                         }
                     }
-                    ModpackKind.UNKNOWN -> throw parseFailed(
+                    // FTB / TECHNIC 是网上直接拿清单的来源，不会从 zip 里认出来；
+                    // 真走到这里说明 detect 认错了，按「认不出」处理。
+                    else -> throw parseFailed(
                         "认不出这个整合包格式（既没有 " + ModpackMeta.MRPACK_INDEX +
                             "，也没有 " + ModpackMeta.MCBBS_META + "）。" +
                             "如果是 Prism/HMCL 的 mmc-pack.json 包，本启动器还没实现。",

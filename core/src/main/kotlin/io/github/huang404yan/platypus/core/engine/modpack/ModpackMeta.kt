@@ -15,6 +15,17 @@ enum class ModpackKind(val label: String) {
     /** MCBBS v2：zip 里有 `mcbbs.packmeta`，兜底读 CurseForge 风格的 `manifest.json`。 */
     MCBBS_V2("MCBBS v2"),
 
+    /**
+     * Feed The Beast 的官方包。
+     *
+     * 这种包没有本地压缩包：文件清单由平台接口直接下发，所以 [ModpackKind] 里凡是
+     * 需要「打开 zip 才知道」的东西（overrides 前缀、包内布局）对它都不适用。
+     */
+    FTB("Feed The Beast"),
+
+    /** Technic 的 Solder 包，同样没有本地压缩包。 */
+    TECHNIC("Technic"),
+
     /** 认不出来（或者认得但本启动器还没实现，例如 Prism 的 `mmc-pack.json`）。 */
     UNKNOWN("未知格式"),
 }

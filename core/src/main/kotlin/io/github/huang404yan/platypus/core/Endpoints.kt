@@ -51,6 +51,15 @@ object Endpoints {
     private const val REAL_PAPER = "https://fill.papermc.io"
     private const val REAL_GITHUB_API = "https://api.github.com"
 
+    // 整合包来源。这几个主机跟启动游戏没关系，只有「从平台上挑一个整合包」时才用得上；
+    // 但空壳包同样可能被要求不出网，所以照样走 use()。
+    private const val REAL_FTB_API = "https://api.feed-the-beast.com"
+    private const val REAL_FTB_FILES = "https://files.feed-the-beast.com"
+    private const val REAL_FTB_CDN = "https://cdn.feed-the-beast.com"
+    private const val REAL_FORGE_CDN = "https://edge.forgecdn.net"
+    private const val REAL_TECHNIC_SOLDER = "https://solder.technicpack.net"
+    private const val REAL_TECHNIC_MIRROR = "https://mirror-mods.technicpack.net"
+
     // ── 空壳版 ────────────────────────────────────────────────────────────────
 
     /** 这个包是不是空壳版。编译期定死，运行期改不了。 */
@@ -116,6 +125,12 @@ object Endpoints {
         "https://fill.papermc.io",
         "https://authlib-injector.yushi.moe",
         "https://api.github.com",
+        "https://api.feed-the-beast.com",
+        "https://files.feed-the-beast.com",
+        "https://cdn.feed-the-beast.com",
+        "https://edge.forgecdn.net",
+        "https://solder.technicpack.net",
+        "https://mirror-mods.technicpack.net",
     )
 
     /**
@@ -217,6 +232,24 @@ object Endpoints {
     fun paper(): String = use(REAL_PAPER)
 
     fun gitHubApi(): String = use(REAL_GITHUB_API)
+
+    /** Feed The Beast 的清单接口。 */
+    fun ftbApi(): String = use(REAL_FTB_API)
+
+    /** Feed The Beast 的文件主机（清单里大部分 url 落在它上面）。 */
+    fun ftbFiles(): String = use(REAL_FTB_FILES)
+
+    /** Feed The Beast 的图片主机，整合包封面在这。 */
+    fun ftbCdn(): String = use(REAL_FTB_CDN)
+
+    /** CurseForge 的 CDN，FTB 有一部分文件从这里下。 */
+    fun forgeCdn(): String = use(REAL_FORGE_CDN)
+
+    /** Technic 的 Solder 接口，公开可读，不需要 key。 */
+    fun technicSolder(): String = use(REAL_TECHNIC_SOLDER)
+
+    /** Technic 的模组镜像，Solder 返回的 url 本来就带这个主机。 */
+    fun technicMirror(): String = use(REAL_TECHNIC_MIRROR)
 
     /**
      * 这个包现在能不能对外发请求。

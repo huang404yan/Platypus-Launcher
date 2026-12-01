@@ -135,6 +135,9 @@ class DefaultTaskRunnerTest {
         val record = runner.tasks.value.first { it.id == id }
         assertEquals(TaskPhase.Cancelled, record.phase, "取消要留成终态，不能当失败")
         assertNotNull(runner.start(spec("other") { Outcome.Ok(Unit) }), "收尾之后名额要还回来")
+        // 上面那件要先真的收尾，否则槽位还占着，下面这句会因为「满员」被拒而不是因为 key 残留 ——
+        // 两者同一条失败信息，混在一起就分不清是哪个规则坏了。
+        awaitIdle()
         // 收尾完之后同一个 key 也要能再开（登记摘干净了），否则用户取消一次就再也装不了。
         assertNotNull(runner.start(spec("job") { Outcome.Ok(Unit) }), "同一个 key 收尾后应当能再开")
     }

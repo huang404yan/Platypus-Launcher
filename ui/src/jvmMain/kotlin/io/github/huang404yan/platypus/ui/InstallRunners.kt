@@ -16,6 +16,11 @@ import io.github.huang404yan.platypus.core.engine.install.ModpackProgress
 import io.github.huang404yan.platypus.core.engine.install.ModpackStep
 import io.github.huang404yan.platypus.core.engine.install.OneClickInstaller
 import io.github.huang404yan.platypus.core.engine.install.StepProgress
+import io.github.huang404yan.platypus.core.engine.modpack.FtbModpacks
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackContent
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackManifest
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackRemoteVersion
+import io.github.huang404yan.platypus.core.engine.modpack.TechnicModpacks
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthMeta
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackBrowser
@@ -340,6 +345,24 @@ internal sealed interface ImportPhase {
     data class Canceled(val step: ModpackStep) : ImportPhase
 }
 
+/**
+ * 整合包从哪来。
+ *
+ * 四种来源的取包方式完全不同：本地压缩包直接读，Modrinth 要下一个 .mrpack 再读，
+ * FTB 与 Technic 没有压缩包、文件清单由接口直接下发。放成 internal 枚举
+ * 是为了让 [ModpackRunner] 能在准备与导入时按来源分派 —— 页面只负责选。
+ */
+internal enum class ModpackSource {
+    /** 本机的 .mrpack / .zip / MCBBS 包。 */
+    LOCAL,
+    /** Modrinth：搜到之后下 .mrpack，再走本地那条路。 */
+    MODRINTH,
+    /** Feed The Beast 官方平台。 */
+    FTB,
+    /** Technic 平台。 */
+    TECHNIC,
+}
+
 /** 整合包导入在页面上的全部可读状态。 */
 internal data class ImportState(
     val archivePath: String = "",
@@ -349,11 +372,20 @@ internal data class ImportState(
     val phase: ImportPhase = ImportPhase.Idle,
     val progress: ModpackProgress? = null,
     val message: String = "",
-    /** 正在从 Modrinth 准备（查版本 / 下 .mrpack）的那个包；空表示没在准备。 */
+    /** 正在从远程平台准备（查版本 / 下 .mrpack / 拉文件清单）的那个包；空表示没在准备。 */
     val preparingSlug: String = "",
     val preparingDetail: String = "",
     val downloadProgress: ModpackDownloadProgress? = null,
     val remoteNotice: String = "",
+    /**
+     * 从 FTB / Technic 拿到的文件清单，等用户点「开始导入」。
+     *
+     * 与 [preview] 二选一：那个代表「手上有个压缩包，可以看包里有什么」，这个代表
+     * 「清单已经下发了，没有压缩包可看」。两条路的导入按钮共用，但调的是不同的 core 入口。
+     */
+    val remoteManifest: ModpackManifest? = null,
+    /** 上面那个清单对应的包名，用于结果页与通知里的称呼（清单自身只有 slug）。 */
+    val remotePackTitle: String = "",
 )
 
 /** 导入槽位被占（或已被别的事占满）时的统一说法。 */
@@ -444,31 +476,7 @@ internal object ModpackRunner {
                         }
                     }
                 ) {
-                    is Outcome.Ok -> {
-                        val outcome = done.value
-                        // 通知是我们主动推给用户的一句话，不能比结果页更乐观：
-                        // 核下来有文件没落好时，「装好了」会把人骗进一个缺模组的游戏。
-                        val missing = outcome.fileIssues.size
-                        if (missing == 0) {
-                            Notices.push(
-                                title = "整合包装好了：" + outcome.instance.name,
-                                body = "写了 " + outcome.overrideFiles + " 个包内文件，用时 " + formatDuration(outcome.elapsedMs) + "。点这里去启动它。",
-                                goto = Page.LAUNCH,
-                            )
-                        } else {
-                            Notices.push(
-                                title = "整合包装好了，还差 " + missing + " 个文件：" + outcome.instance.name,
-                                body = "有 " + missing + " 个包内文件没下下来。在整合包页点「补齐这几个文件」只补它们，不用整包重来。",
-                                // 落在「下载 → 整合包」，不是「下载」页的默认二级项（原版游戏）：
-                                // 提示让人去点补齐，就得把整合包页直接摊在他面前。
-                                goto = Page.DOWNLOAD,
-                                gotoSub = DOWNLOAD_TAB_MODPACK,
-                            )
-                        }
-                        _state.update {
-                            it.copy(phase = ImportPhase.Finished(outcome), progress = null, message = "")
-                        }
-                    }
+                    is Outcome.Ok -> finishOk(done.value)
                     is Outcome.Failed -> {
                         // stage 存的是步骤名（ModpackStep.label），反查回枚举才能知道在哪一格打红勾。
                         // 认不出来就用进度里最后停住的那一步——比硬塞 PARSING 准。
@@ -507,6 +515,206 @@ internal object ModpackRunner {
                     message = busyMessage(),
                 )
             }
+        }
+    }
+
+    /**
+     * 两个「没有本地压缩包」平台的取清单入口。
+     *
+     * 统一成一个方法而不是在页面里分别调 FTB / Technic：页面只该知道「这是哪个来源」，
+     * 不该知道每个平台的接口长什么样。清单到手后不直接开装 —— 先停下来让用户看一眼
+     * 「要下多少个文件、什么游戏版本」，与本地包的预览卡是同一个位置上的确认动作。
+     */
+    fun prepareFromPlatform(source: ModpackSource, project: ModProject, versionId: String? = null) {
+        prepareJob?.cancel()
+        _state.update {
+            it.copy(
+                preparingSlug = project.slug,
+                preparingDetail = "查版本…",
+                downloadProgress = null,
+                remoteNotice = "",
+            )
+        }
+        prepareJob = TaskCenter.launch {
+            try {
+                val versions = when (val listed = versionsOf(source, project)) {
+                    is Outcome.Ok -> listed.value
+                    is Outcome.Failed -> {
+                        _state.update {
+                            it.copy(remoteNotice = describeFailure(listed.reason.message, listed.reason.hint))
+                        }
+                        return@launch
+                    }
+                    Outcome.Cancelled -> return@launch
+                }
+                if (versions.isEmpty()) {
+                    _state.update {
+                        it.copy(remoteNotice = "《" + project.title + "》在平台上没有可装的版本。")
+                    }
+                    return@launch
+                }
+                // 没指定版本就取第一个：两个平台都按「新的在前」返回，第一项就是推荐的那个。
+                val picked = versions.firstOrNull { it.id == versionId } ?: versions.first()
+                _state.update { it.copy(preparingDetail = "读取 " + picked.name + " 的文件清单…") }
+                val manifest = when (val fetched = manifestOf(source, project, picked)) {
+                    is Outcome.Ok -> fetched.value
+                    is Outcome.Failed -> {
+                        _state.update {
+                            it.copy(remoteNotice = describeFailure(fetched.reason.message, fetched.reason.hint))
+                        }
+                        return@launch
+                    }
+                    Outcome.Cancelled -> return@launch
+                }
+                _state.update {
+                    it.copy(
+                        remoteManifest = manifest,
+                        remotePackTitle = project.title,
+                        // 换了来源就不能留着上一个本地包的预览，否则两个「开始导入」抢同一块界面。
+                        preview = null,
+                        archivePath = "",
+                        previewError = null,
+                        phase = ImportPhase.Idle,
+                        message = "",
+                        remoteNotice = "已取到《" + manifest.name + "》" + picked.name +
+                            " 的清单（" + manifest.files.size + " 个文件），下面确认后开始导入。",
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(downloadProgress = null, remoteNotice = describeImportError(e)) }
+            } finally {
+                _state.update { it.copy(preparingSlug = "", preparingDetail = "") }
+            }
+        }
+    }
+
+    private suspend fun versionsOf(
+        source: ModpackSource,
+        project: ModProject,
+    ): Outcome<List<ModpackRemoteVersion>> = when (source) {
+        ModpackSource.FTB -> FtbModpacks.versionsOf(project.projectId.ifBlank { project.slug })
+        ModpackSource.TECHNIC -> TechnicModpacks.versionsOf(project.slug)
+        // 本地与 Modrinth 不走这条路：前者手上已有压缩包，后者要下的是 .mrpack。
+        ModpackSource.LOCAL, ModpackSource.MODRINTH -> Outcome.Ok(emptyList())
+    }
+
+    private suspend fun manifestOf(
+        source: ModpackSource,
+        project: ModProject,
+        version: ModpackRemoteVersion,
+    ): Outcome<ModpackManifest> = when (source) {
+        ModpackSource.FTB -> FtbModpacks.manifest(project.projectId.ifBlank { project.slug }, version.id)
+        ModpackSource.TECHNIC -> TechnicModpacks.manifest(project.slug, version.id)
+        ModpackSource.LOCAL, ModpackSource.MODRINTH -> Outcome.Failed(
+            FailureReason(stage = "读取文件清单", message = "这个来源没有文件清单可用。"),
+        )
+    }
+
+    /**
+     * 按清单开装（FTB / Technic）。
+     *
+     * 与 [startImport] 走同一个槽位、同一套结果处理，只是核心入口换成
+     * [ModpackImporter.importFromManifest] —— 没有压缩包，也就没有「解压 overrides」那一段。
+     */
+    fun startManifestImport(
+        manifest: ModpackManifest,
+        gameDir: FsPath,
+        memoryMb: Int,
+        javaRuntimes: JavaRuntimeService,
+        instances: InstanceRepository,
+    ) {
+        if (_state.value.phase is ImportPhase.Running) {
+            hint(IMPORT_BUSY_MESSAGE)
+            return
+        }
+        inspectJob?.cancel()
+        prepareJob?.cancel()
+        _state.update {
+            it.copy(phase = ImportPhase.Running, progress = null, message = "", previewError = null)
+        }
+        val opened = TaskCenter.open(TaskCenter.MODPACK, title = "导入 " + manifest.name) {
+            try {
+                when (
+                    val done = ModpackImporter.importFromManifest(
+                        manifest = manifest,
+                        gameDir = gameDir,
+                        javaRuntimes = javaRuntimes,
+                        instances = instances,
+                        memoryMb = memoryMb,
+                        // 远程平台没有压缩包，所以「配置层多少个文件」这一栏本来就不存在；
+                        // 按空内容传，界面显示 0 个，而不是编一个数出来。
+                        content = ModpackContent(0, 0, emptyList()),
+                    ) { step ->
+                        _state.update { current ->
+                            current.copy(
+                                progress = step,
+                                message = if (step.detail.isNotBlank()) step.detail else current.message,
+                            )
+                        }
+                    }
+                ) {
+                    is Outcome.Ok -> finishOk(done.value)
+                    is Outcome.Failed -> {
+                        val step = ModpackStep.fromLabel(done.reason.stage)
+                            ?: _state.value.progress?.step
+                            ?: ModpackStep.PARSING
+                        val text = describeFailure(done.reason.message, done.reason.hint)
+                        _state.update { it.copy(phase = ImportPhase.Failed(step, text), progress = null) }
+                    }
+                    Outcome.Cancelled -> {
+                        val step = _state.value.progress?.step ?: ModpackStep.PARSING
+                        _state.update {
+                            it.copy(phase = ImportPhase.Canceled(step), progress = null, message = "")
+                        }
+                        throw CancellationException("导入已取消")
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val step = _state.value.progress?.step ?: ModpackStep.PARSING
+                _state.update {
+                    it.copy(phase = ImportPhase.Failed(step, describeImportError(e)), progress = null)
+                }
+            }
+        }
+        if (!opened) {
+            _state.update {
+                it.copy(phase = ImportPhase.Idle, progress = null, message = busyMessage())
+            }
+        }
+    }
+
+    /**
+     * 导入成功后的统一收尾：推一条通知 + 写结果状态。
+     *
+     * 两条导入入口（压缩包 / 清单）共用，免得一处说「装好了」另一处忘了检查没下齐的文件。
+     */
+    private fun finishOk(outcome: ModpackImportOutcome) {
+        // 通知是我们主动推给用户的一句话，不能比结果页更乐观：
+        // 核下来有文件没落好时，「装好了」会把人骗进一个缺模组的游戏。
+        val missing = outcome.fileIssues.size
+        if (missing == 0) {
+            Notices.push(
+                title = "整合包装好了：" + outcome.instance.name,
+                body = "写了 " + outcome.overrideFiles + " 个包内文件，用时 " + formatDuration(outcome.elapsedMs) +
+                    "。点这里去启动它。",
+                goto = Page.LAUNCH,
+            )
+        } else {
+            Notices.push(
+                title = "整合包装好了，还差 " + missing + " 个文件：" + outcome.instance.name,
+                body = "有 " + missing + " 个包内文件没下下来。在整合包页点「补齐这几个文件」只补它们，不用整包重来。",
+                // 落在「下载 → 整合包」，不是「下载」页的默认二级项（原版游戏）：
+                // 提示让人去点补齐，就得把整合包页直接摊在他面前。
+                goto = Page.DOWNLOAD,
+                gotoSub = DOWNLOAD_TAB_MODPACK,
+            )
+        }
+        _state.update {
+            it.copy(phase = ImportPhase.Finished(outcome), progress = null, message = "", remoteManifest = null)
         }
     }
 

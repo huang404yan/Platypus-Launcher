@@ -130,4 +130,49 @@ class EndpointsTest {
         assertEquals("https://mirror.example.com/", Endpoints.dir("https://mirror.example.com"))
         assertEquals("", Endpoints.dir(""))
     }
+
+    @Test
+    fun `整合包平台的主机也走镜像`() {
+        // 空壳包漏登记一个主机，对应的来源就整块打不开，所以每个来源都要有一条。
+        assertEquals(
+            "https://mirror.example.com/v1/modpacks/public/modpack/all",
+            Endpoints.rewriteHost(
+                "https://api.feed-the-beast.com/v1/modpacks/public/modpack/all",
+                "https://mirror.example.com",
+            ),
+        )
+        assertEquals(
+            "https://mirror.example.com/mods/armorbar-v0.7.1.zip",
+            Endpoints.rewriteHost(
+                "https://mirror-mods.technicpack.net/mods/armorbar-v0.7.1.zip",
+                "https://mirror.example.com",
+            ),
+        )
+        assertEquals(
+            "https://mirror.example.com/api/modpack/hexxit",
+            Endpoints.rewriteHost("https://solder.technicpack.net/api/modpack/hexxit", "https://mirror.example.com"),
+        )
+    }
+
+    @Test
+    fun `整合包里用到的文件站也走镜像`() {
+        assertEquals(
+            "https://mirror.example.com/blob/aa/x.png",
+            Endpoints.rewriteHost("https://cdn.feed-the-beast.com/blob/aa/x.png", "https://mirror.example.com"),
+        )
+        assertEquals(
+            "https://mirror.example.com/files/119/1.zip",
+            Endpoints.rewriteHost("https://files.feed-the-beast.com/files/119/1.zip", "https://mirror.example.com"),
+        )
+        assertEquals(
+            "https://mirror.example.com/curse/maven/x.jar",
+            Endpoints.rewriteHost("https://edge.forgecdn.net/curse/maven/x.jar", "https://mirror.example.com"),
+        )
+    }
+
+    @Test
+    fun `没填镜像根时整合包平台地址也变空串`() {
+        assertEquals("", Endpoints.rewriteHost("https://api.feed-the-beast.com/x", ""))
+        assertEquals("", Endpoints.rewriteHost("https://solder.technicpack.net/api/x", ""))
+    }
 }

@@ -45,9 +45,12 @@ import io.github.huang404yan.platypus.core.engine.install.ModpackRepair
 import io.github.huang404yan.platypus.core.engine.install.ModpackVerifier
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthMeta
+import io.github.huang404yan.platypus.core.engine.modpack.FtbModpacks
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackBrowser
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackDownloadProgress
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackKind
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackManifest
+import io.github.huang404yan.platypus.core.engine.modpack.TechnicModpacks
 import io.github.huang404yan.platypus.core.engine.search.SearchTerm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -59,9 +62,6 @@ import java.util.Locale
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
-
-/** 整合包从哪来：本地已有的压缩包，还是当场从 Modrinth 下一个。 */
-private enum class ModpackSource { LOCAL, REMOTE }
 
 /**
  * 整合包页：一个 .mrpack / MCBBS v2 包，装成能启动的实例。
@@ -210,6 +210,8 @@ internal fun ModpackSection(
     val importState = ModpackRunner.state.collectAsState().value
     val archivePath = importState.archivePath
     val preview = importState.preview
+    val remoteManifest = importState.remoteManifest
+    val remotePackTitle = importState.remotePackTitle
     val previewError = importState.previewError
     val loadingPreview = importState.loadingPreview
     val phase = importState.phase
@@ -262,6 +264,26 @@ internal fun ModpackSection(
             gameDir = File(dirText).toFsPath(),
             memoryMb = defaultMemoryMb,
             allowOverwrite = allowOverwrite,
+            javaRuntimes = backend.javaRuntimes,
+            instances = backend.instances,
+        )
+    }
+
+    /** 按平台下发的清单开装（FTB / Technic）。与 [startImport] 的区别只在入口，没有压缩包。 */
+    fun startManifestImport(manifest: ModpackManifest) {
+        val dirText = gameDir.trim()
+        if (dirText.isEmpty()) {
+            ModpackRunner.hint("先在上面填一个目标目录，比如 D:/mc-test。")
+            return
+        }
+        if (backend == null) {
+            ModpackRunner.hint("后端未装配：导入整合包需要桌面端注入 Java 与实例存储实现。")
+            return
+        }
+        ModpackRunner.startManifestImport(
+            manifest = manifest,
+            gameDir = File(dirText).toFsPath(),
+            memoryMb = defaultMemoryMb,
             javaRuntimes = backend.javaRuntimes,
             instances = backend.instances,
         )
@@ -326,11 +348,11 @@ internal fun ModpackSection(
         searchJob = scope.launch {
             try {
                 val found = when (
-                    val searchedResult = ModpackBrowser.search(
+                    val searchedResult = searchSourceOf(
+                        source = source,
                         query = query,
                         gameVersion = remoteVersion.trim().ifBlank { null },
                         loader = remoteLoader,
-                        limit = 12,
                     )
                 ) {
                     is Outcome.Ok -> searchedResult.value
@@ -344,7 +366,14 @@ internal fun ModpackSection(
                 }
                 results = found
                 searched = true
-                if (found.isEmpty()) searchError = "没搜到整合包。换个关键词，或者把游戏版本清空再试。"
+                if (found.isEmpty()) {
+                    searchError = if (source == ModpackSource.TECHNIC) {
+                        // Technic 只有 9 个包，且平台不提供搜索 —— 说清楚，别让人以为关键词写错了。
+                        "没找到。Technic 平台上只有几个固定的大包（Tekkit、Hexxit 之类），换关键词也搜不到更多。"
+                    } else {
+                        "没搜到整合包。换个关键词，或者把游戏版本清空再试。"
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -360,11 +389,16 @@ internal fun ModpackSection(
             ModpackRunner.hint("后端未装配：装整合包需要桌面端注入 Java 与实例存储实现。")
             return
         }
-        ModpackRunner.downloadRemote(
-            project = project,
-            gameVersion = remoteVersion.trim().ifBlank { null },
-            loader = remoteLoader,
-        )
+        when (source) {
+            ModpackSource.MODRINTH -> ModpackRunner.downloadRemote(
+                project = project,
+                gameVersion = remoteVersion.trim().ifBlank { null },
+                loader = remoteLoader,
+            )
+            // 这两个平台的文件清单由接口直接下发，没有「先下一个包」这一步。
+            ModpackSource.FTB, ModpackSource.TECHNIC -> ModpackRunner.prepareFromPlatform(source, project)
+            ModpackSource.LOCAL -> Unit
+        }
     }
 
     Card(
@@ -386,28 +420,21 @@ internal fun ModpackSection(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Text(
-                    "支持 Modrinth（.mrpack）与 MCBBS v2",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(
-                    onClick = { source = ModpackSource.LOCAL },
-                    enabled = !busy,
-                ) {
-                    Text(
-                        "本地文件",
-                        fontWeight = if (source == ModpackSource.LOCAL) FontWeight.SemiBold else FontWeight.Normal,
-                    )
-                }
-                TextButton(
-                    onClick = { source = ModpackSource.REMOTE },
-                    enabled = !busy,
-                ) {
-                    Text(
-                        "从 Modrinth 搜",
-                        fontWeight = if (source == ModpackSource.REMOTE) FontWeight.SemiBold else FontWeight.Normal,
-                    )
+                listOf(
+                    ModpackSource.LOCAL to "本地文件",
+                    ModpackSource.MODRINTH to "Modrinth",
+                    ModpackSource.FTB to "FTB",
+                    ModpackSource.TECHNIC to "Technic",
+                ).forEach { (value, label) ->
+                    TextButton(
+                        onClick = { source = value },
+                        enabled = !busy,
+                    ) {
+                        Text(
+                            label,
+                            fontWeight = if (source == value) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
                 }
             }
 
@@ -445,13 +472,25 @@ internal fun ModpackSection(
                     onGameVersionChange = { remoteVersion = it },
                     loader = remoteLoader,
                     onCycleLoader = { remoteLoader = nextRemoteLoader(remoteLoader) },
+                    // Technic 的接口不接受游戏版本 / 加载器筛选，把这两栏藏掉，
+                    // 免得人填了之后发现筛不动还以为是搜索坏了。
+                    filterable = source != ModpackSource.TECHNIC,
                     searching = searching,
                     onSearch = { runSearch() },
                     enabled = enabled && !running && preparingSlug.isBlank(),
                 )
                 Text(
-                    "搜到的是整个整合包（含游戏版本、加载器、模组清单）。" +
-                        "挑一个装：会自动下最新的 .mrpack 到系统临时目录，再走下面同一条导入流水线。",
+                    when (source) {
+                        ModpackSource.FTB ->
+                            "Feed The Beast 自家平台。搜到的是整个整合包，挑一个装：" +
+                                "文件清单由平台直接下发，不再下整包，直接按清单装。"
+                        ModpackSource.TECHNIC ->
+                            "Technic 平台只有几个固定的大包。挑一个装：文件清单由平台直接下发，" +
+                                "直接按清单装。"
+                        else ->
+                            "搜到的是整个整合包（含游戏版本、加载器、模组清单）。" +
+                                "挑一个装：会自动下最新的 .mrpack 到系统临时目录，再走下面同一条导入流水线。"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -578,14 +617,58 @@ internal fun ModpackSection(
                 }
             }
 
+            remoteManifest?.let { m ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        m.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "来源 " + m.kind.label + " · 游戏 " + m.summary,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        m.files.size.toString() + " 个文件要下载" +
+                            if (remotePackTitle.isNotBlank() && remotePackTitle != m.name) {
+                                "（" + remotePackTitle + "）"
+                            } else {
+                                ""
+                            },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    // 远程来源没有压缩包，所以「覆盖层」与「配置层」两栏本来就不存在。
+                    // 与其显示两个 0 让人以为是坏了，不如明说这一段没有。
+                    Text(
+                        "这种平台的包不带压缩包：没有配置层要解压，文件全在清单里一起下。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    m.warnings.forEach {
+                        Text(
+                            "· " + it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    // 这里没有「允许覆盖已有存档」的勾选：那个开关管的是解压覆盖层时是否盖掉同名文件，
+                    // 而这类平台根本不发压缩包。摆一个不起作用的勾选，比不摆更容易让人误会。
+                }
+            }
+
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Button(
-                    onClick = { preview?.let { startImport(it.archive) } },
-                    enabled = enabled && !running && preview != null && preparingSlug.isBlank(),
+                    onClick = {
+                        val fromPlatform = remoteManifest
+                        if (fromPlatform != null) startManifestImport(fromPlatform) else preview?.let { startImport(it.archive) }
+                    },
+                    enabled = enabled && !running && (preview != null || remoteManifest != null) &&
+                        preparingSlug.isBlank(),
                 ) { Text("开始导入") }
                 if (running) {
                     OutlinedButton(onClick = { ModpackRunner.cancelImport() }) { Text("取消") }
@@ -710,6 +793,7 @@ private fun RemoteSearchRow(
     onGameVersionChange: (String) -> Unit,
     loader: LoaderKind,
     onCycleLoader: () -> Unit,
+    filterable: Boolean,
     searching: Boolean,
     onSearch: () -> Unit,
     enabled: Boolean,
@@ -727,21 +811,42 @@ private fun RemoteSearchRow(
             label = { Text("搜整合包（如 cobblemon、fabulously optimized；留空看热门）") },
             enabled = enabled,
         )
-        androidx.compose.material3.OutlinedTextField(
-            value = gameVersion,
-            onValueChange = onGameVersionChange,
-            modifier = Modifier.weight(0.7f),
-            singleLine = true,
-            label = { Text("游戏版本") },
-            enabled = enabled,
-        )
-        OutlinedButton(onClick = onCycleLoader, enabled = enabled) {
-            Text(if (loader == LoaderKind.VANILLA) "不限加载器" else loaderNameOf(loader))
+        if (filterable) {
+            androidx.compose.material3.OutlinedTextField(
+                value = gameVersion,
+                onValueChange = onGameVersionChange,
+                modifier = Modifier.weight(0.7f),
+                singleLine = true,
+                label = { Text("游戏版本") },
+                enabled = enabled,
+            )
+            OutlinedButton(onClick = onCycleLoader, enabled = enabled) {
+                Text(if (loader == LoaderKind.VANILLA) "不限加载器" else loaderNameOf(loader))
+            }
         }
         Button(onClick = onSearch, enabled = enabled && !searching) {
             Text(if (searching) "搜索中…" else "搜索")
         }
     }
+}
+
+/**
+ * 按来源去搜。三个平台的取数口径差得远，分派收在一处。
+ *
+ * 放在文件级而不是页面内部：Kotlin 的局部函数只能在自己的声明点之后调用，
+ * 而它要用到的关键词、游戏版本、加载器本来就是页面里的普通变量，显式传进来更好读。
+ */
+private suspend fun searchSourceOf(
+    source: ModpackSource,
+    query: String,
+    gameVersion: String?,
+    loader: LoaderKind,
+): Outcome<List<ModProject>> = when (source) {
+    ModpackSource.MODRINTH -> ModpackBrowser.search(query, gameVersion, loader, limit = 12)
+    ModpackSource.FTB -> FtbModpacks.search(query, gameVersion, loader, limit = 12)
+    // Technic 只有固定的几个包，不支持按游戏版本 / 加载器筛，也搜不了关键词以外的东西。
+    ModpackSource.TECHNIC -> TechnicModpacks.search(query = query, limit = 12)
+    ModpackSource.LOCAL -> Outcome.Ok(emptyList())
 }
 
 /** 一条搜索结果。正在准备的包显示进度文案，其余按钮禁用避免并发下载。 */
