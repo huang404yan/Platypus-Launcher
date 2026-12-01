@@ -44,7 +44,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
-import io.github.huang404yan.platypus.core.contract.orThrow
+import io.github.huang404yan.platypus.core.contract.map
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -133,18 +133,26 @@ internal fun SavesPanel(
 
     LaunchedEffect(gameDir, gameRoot) { reload() }
 
-    /** 备份、还原、删除三种动作共用一段外壳：置忙、跑、刷新列表、说话。 */
-    fun runAction(busy: String, block: suspend () -> String) {
+    /**
+     * 备份、还原、删除三种动作共用一段外壳：置忙、跑、刷新列表、说话。
+     *
+     * [block] 直接给 [Outcome]，而不是「一个会抛的 String」：存档那四个动作在 core 里
+     * 早就是三态了，以前在这里用 `.orThrow()` 翻回异常、再被 catch 接住，等于把
+     * 「用户取消」和「磁盘写不进去」压成同一句红字。现在取消回到空闲态并刷新列表，
+     * 失败才显示原因与下一步。
+     */
+    fun runAction(busy: String, block: suspend () -> Outcome<String>) {
         if (busyText.isNotBlank()) return
         busyText = busy
         notice = ""
         scope.launch {
             try {
-                val message = withContext(Dispatchers.IO) { block() }
-                speak(message)
+                val done = withContext(Dispatchers.IO) { block() }
+                speak(savesActionText(done), error = done is Outcome.Failed)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // 兜底：core 那四个动作不抛，但 reload() 之类的外围代码仍可能抛。
                 speak(e.message ?: ("操作失败：" + e.javaClass.simpleName), error = true)
             } finally {
                 busyText = ""
@@ -153,20 +161,22 @@ internal fun SavesPanel(
         }
     }
 
-
     fun backupWorld(world: WorldEntry) = runAction("正在备份 " + world.displayName) {
-        val made = Saves.backup(world, gameRootPath).orThrow()
-        "备份好了：" + made.zip.name + "（" + sizeTextOf(made.sizeBytes) + "）。"
+        Saves.backup(world, gameRootPath).map { made ->
+            "备份好了：" + made.zip.name + "（" + sizeTextOf(made.sizeBytes) + "）。"
+        }
     }
 
     fun deleteWorld(world: WorldEntry) = runAction("正在备份并删除 " + world.displayName) {
-        val made = Saves.delete(world, gameRootPath).orThrow()
-        "已删除「" + world.displayName + "」。删之前留了一份备份：" + made.zip.name + "，要反悔就在下面的备份列表里还原。"
+        Saves.delete(world, gameRootPath).map { made ->
+            "已删除「" + world.displayName + "」。删之前留了一份备份：" + made.zip.name + "，要反悔就在下面的备份列表里还原。"
+        }
     }
 
     fun restoreBackup(backup: WorldBackup, name: String, overwrite: Boolean) = runAction("正在还原 " + backup.name) {
-        val result = Saves.restore(backup.zip, gameDirPath, name = name, overwrite = overwrite).orThrow()
-        "还原好了：" + result.name + "（" + result.files + " 个文件）。"
+        Saves.restore(backup.zip, gameDirPath, name = name, overwrite = overwrite).map { result ->
+            "还原好了：" + result.name + "（" + result.files + " 个文件）。"
+        }
     }
 
     fun importBackup() {
@@ -177,8 +187,9 @@ internal fun SavesPanel(
             startDir = desktopStartDir(),
         ) { notice = it; noticeIsError = true } ?: return
         runAction("正在导入 " + chosen.childName()) {
-            val result = Saves.importZip(chosen, gameDirPath).orThrow()
-            "导入好了：" + result.name + "（" + result.files + " 个文件）。"
+            Saves.importZip(chosen, gameDirPath).map { result ->
+                "导入好了：" + result.name + "（" + result.files + " 个文件）。"
+            }
         }
     }
 
@@ -557,4 +568,16 @@ private fun SavesCard(title: String, content: @Composable () -> Unit) {
             content()
         }
     }
+}
+
+/**
+ * 存档动作的三态压成一句给人看的话。
+ *
+ * 抽出来是为了能被单测直接盯住：这三个分支以前散在 `try/catch` 里，取消和失败
+ * 都会走 catch 变成同一句红字，而那段逻辑没有任何测试能触到。
+ */
+internal fun savesActionText(done: Outcome<String>): String = when (done) {
+    is Outcome.Ok -> done.value
+    is Outcome.Failed -> describeFailure(done.reason.message, done.reason.hint)
+    Outcome.Cancelled -> "操作被取消了，列表已刷新。"
 }
