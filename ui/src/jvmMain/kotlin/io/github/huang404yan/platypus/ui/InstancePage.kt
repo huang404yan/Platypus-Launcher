@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
+import io.github.huang404yan.platypus.core.engine.guide.EmptyGuide
 import io.github.huang404yan.platypus.core.engine.instance.DeletionPlan
 import io.github.huang404yan.platypus.core.engine.instance.ForeignGameRoots
 import io.github.huang404yan.platypus.core.engine.instance.assignGroup
@@ -1028,27 +1029,40 @@ fun InstancePage(
                 }
             }
         }
-        if (query.isNotBlank() && merged.isEmpty()) {
-            Hint("没有名字里带「" + query.trim() + "」的版本。清空搜索看全部。")
-        }
         Box(Modifier.fillMaxWidth()) {
             when {
-                current == null && merged.isEmpty() -> Hint("还没有扫描。填入目录后点「扫描」。")
-
-                current != null && !current.isGameDirectory && merged.isEmpty() -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Hint("这个目录看起来不是游戏目录。")
-                        current.warnings.forEach { WarningLine(it) }
-                    }
-                }
-
-                // 搜索筛空的情况上面已经提示过，这里不再重复一句「没有识别到版本」——
-                // 那句话说的是目录里没版本，而目录里其实有，只是被筛掉了。
-                query.isNotBlank() && merged.isEmpty() -> Unit
-
+                // 空状态给一张带按钮的引导卡：灰字只说「现在是什么样」，
+                // 没告诉人下一步点哪儿，第一次打开时最容易卡在这一屏。
                 merged.isEmpty() -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Hint("没有识别到版本。点「新建实例」装一个，或检查 versions/ 下每个版本是否都有同名 .json。")
+                    val guide = EmptyGuide.forInstance(
+                        scanned = current != null,
+                        isGameDirectory = current?.isGameDirectory == true,
+                        total = allInstances.size,
+                        shown = merged.size,
+                        query = query,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (guide != null) {
+                            EmptyGuideCard(card = guide) { action ->
+                                when (action) {
+                                    EmptyGuide.Action.SCAN -> scope.launch { rescan() }
+                                    EmptyGuide.Action.PICK_DIR -> {
+                                        pickDirectory(backend?.filePickers, "选择游戏目录", rootText) { editNotice = it }
+                                            ?.let {
+                                                rootText = it.text
+                                                scope.launch { rescan() }
+                                            }
+                                    }
+                                    EmptyGuide.Action.CREATE -> {
+                                        showForm = true
+                                        phase = NewPhase.Idle
+                                    }
+                                    EmptyGuide.Action.CLEAR_FILTER -> query = ""
+                                    // 下载页那两种不会从实例页出，列全是为了加枚举成员时立刻编译失败。
+                                    EmptyGuide.Action.RETRY, EmptyGuide.Action.NONE -> Unit
+                                }
+                            }
+                        }
                         current?.warnings.orEmpty().forEach { WarningLine(it) }
                     }
                 }

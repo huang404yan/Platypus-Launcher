@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.download.DownloadSources
+import io.github.huang404yan.platypus.core.engine.guide.EmptyGuide
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.loader.FabricLoaderVersion
@@ -973,12 +974,32 @@ fun DownloadsPage(
 
         manifestError?.let { DownloadHint(it + "（不影响手填版本号：会走 BMCLAPI 的版本接口兜底）", error = true) }
 
-        // 过滤词打错了要立刻说，否则用户会盯着空列表以为版本列表挂了
-        if (visible.isEmpty() && versions.isNotEmpty() && !loadingManifest) {
-            DownloadHint(
-                "没有名字里带「" + filterText.trim() + "」的版本。清空过滤框能看全部 " +
-                    versions.size + " 个；也可以直接在版本号里手填。",
+        // 列表空着的时候给一张带按钮的引导卡。原来这里只在「过滤词打错了」时有一句灰字，
+        // 清单还在拉、拉失败、这一档没版本这三种情况一个字都没有 —— 用户盯着空白区
+        // 只能以为版本列表挂了。
+        val emptyGuide = if (visible.isEmpty()) {
+            EmptyGuide.forDownload(
+                hasManifest = manifest != null,
+                loading = loadingManifest,
+                failed = manifestError != null,
+                total = versions.size,
+                shown = visible.size,
+                filter = filterText,
             )
+        } else {
+            null
+        }
+        if (emptyGuide != null) {
+            EmptyGuideCard(card = emptyGuide) { action ->
+                when (action) {
+                    EmptyGuide.Action.CLEAR_FILTER -> filterText = ""
+                    EmptyGuide.Action.RETRY -> scrollScope.launch { refreshManifest() }
+                    // 另外三种（扫描 / 换目录 / 新建实例）不会从下载页出，但 when 上必须列全：
+                    // 以后给 Action 加成员时，这两页会立刻编译失败，而不是静默吞掉。
+                    EmptyGuide.Action.SCAN, EmptyGuide.Action.PICK_DIR, EmptyGuide.Action.CREATE,
+                    EmptyGuide.Action.NONE -> Unit
+                }
+            }
         }
 
         if (visible.isNotEmpty()) {
