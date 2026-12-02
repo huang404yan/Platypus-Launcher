@@ -49,6 +49,9 @@ object Endpoints {
     private const val REAL_CURSEFORGE = "https://api.curseforge.com"
     private const val REAL_AUTHLIB = "https://authlib-injector.yushi.moe"
     private const val REAL_PAPER = "https://fill.papermc.io"
+    private const val REAL_PURPUR = "https://api.purpurmc.org"
+    private const val REAL_LEAVES = "https://api.leavesmc.org"
+    private const val REAL_MOHIST = "https://api.mohistmc.com"
     private const val REAL_GITHUB_API = "https://api.github.com"
 
     // 整合包来源。这几个主机跟启动游戏没关系，只有「从平台上挑一个整合包」时才用得上；
@@ -230,6 +233,15 @@ object Endpoints {
     fun authlibInjector(): String = use(REAL_AUTHLIB)
 
     fun paper(): String = use(REAL_PAPER)
+
+    /** Purpur 的构建与下载接口根。 */
+    fun purpur(): String = use(REAL_PURPUR)
+
+    /** Leaves 的构建与下载接口根。 */
+    fun leaves(): String = use(REAL_LEAVES)
+
+    /** Mohist 的构建与下载接口根（老地址 /api/v2 已整站 410）。 */
+    fun mohist(): String = use(REAL_MOHIST)
 
     fun gitHubApi(): String = use(REAL_GITHUB_API)
 

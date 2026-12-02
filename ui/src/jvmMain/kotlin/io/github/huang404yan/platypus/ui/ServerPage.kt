@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -417,8 +418,10 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         )
         Text(
             "下一个能直接开的服务端，顺手写好 eula.txt 和双击就能开的启动脚本。" +
-                "五种都支持：原版走 Mojang 的 server.jar、Paper 走它自己的构建站、" +
-                "Fabric 用 meta 现成的 server jar、Forge 与 NeoForge 跑各自的 installer（要几分钟）。",
+                "十一种核心：原版走 Mojang 的 server.jar，Paper / Folia / Velocity / Waterfall " +
+                "走同一个构建站（只是项目不同），Purpur / Leaves / Mohist 各有自己的构建站，" +
+                "Fabric 用 meta 现成的 server jar，Forge 与 NeoForge 跑各自的 installer（要几分钟）。" +
+                "Velocity 与 Waterfall 是代理端：它们没有 eula.txt，版本号也不是游戏版本。",
   // 这里不点域名：空壳包里所有上游都会被换成用户自己填的镜像根，写死一个站名只会让人
   // 以为「这个站一定是通的」。具体走哪条路由 Endpoints 决定。
             style = MaterialTheme.typography.bodyMedium,
@@ -445,17 +448,18 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
             ) { Text("选择…") }
         }
 
-        // 加载器：五个平铺按钮，跟 PCL 的服务端安装页一样（那边也是选完版本再选加载器）
-        Row(
+        // 加载器：选完版本再选加载器。十一种一排放不下，用 FlowRow 折行；
+        // 标题单独一行，免得折行之后第二行从「加载器」两个字下面开始，看着像没对齐。
+        Text(
+            "加载器",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
             Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                "加载器",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             ServerKind.entries.forEach { item ->
                 LoaderChip(
                     label = item.label,
@@ -504,7 +508,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 label = { Text("版本号") },
                 singleLine = true,
                 enabled = !running,
-                supportingText = { Text("手填也行，例如 1.20.1；1.2.5 之前的版本没有服务端 jar。") },
+                supportingText = { Text(versionHintOf(kind)) },
             )
             OutlinedTextField(
                 value = memoryText,
@@ -558,6 +562,13 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         }
 
         if (dirError.isNotBlank()) ServerHint(dirError, error = true)
+
+        if (kind.isProxy) {
+            ServerHint(
+                "上面这份列表是游戏版本，代理端用不上：直接在「版本号」里填代理版本（例如 " +
+                    (if (kind == ServerKind.VELOCITY) "3.4.0" else "1.20") + "）。",
+            )
+        }
 
         if (visible.isEmpty() && versions.isNotEmpty() && !loadingManifest) {
             ServerHint(
@@ -755,6 +766,24 @@ private fun loaderHintOf(kind: ServerKind): String = when (kind) {
     ServerKind.FABRIC -> "填 loader 版本，例如 0.15.11；留空取最新稳定版。"
     ServerKind.FORGE -> "填 Forge 版本，例如 47.4.0；留空取推荐版。"
     ServerKind.NEOFORGE -> "填 NeoForge 版本，例如 21.1.266；留空取适配该游戏版本的版本。"
+    ServerKind.PURPUR -> "填构建号，例如 2062；留空取最新构建。Purpur 的构建号跟 Paper 的不是一套。"
+    ServerKind.LEAVES -> "填构建号，例如 4；留空取最新构建。"
+    ServerKind.FOLIA -> "填构建号，例如 17；留空取最新构建。Folia 的版本线比 Paper 少，老版本可能没有。"
+    ServerKind.MOHIST -> "填构建号，例如 1003；留空取最新构建。"
+    ServerKind.VELOCITY -> "填构建号，例如 566；留空取最新构建。"
+    ServerKind.WATERFALL -> "填构建号，例如 549；留空取最新构建。Waterfall 已停止新功能开发，只修安全问题。"
+}
+
+/**
+ * 版本号输入框下面的说明。
+ *
+ * 代理端要单独说：它们的版本号是代理自己的（3.4.0 / 1.20），不是游戏版本，
+ * 照「填 1.20.1」的提示去填会查不到任何构建。
+ */
+private fun versionHintOf(kind: ServerKind): String = when {
+    kind == ServerKind.VELOCITY -> "填代理版本，例如 3.4.0 或 4.0.0；这不是游戏版本。"
+    kind == ServerKind.WATERFALL -> "填代理版本，例如 1.20 或 1.21；这不是游戏版本。"
+    else -> "手填也行，例如 1.20.1；1.2.5 之前的版本没有服务端 jar。"
 }
 
 /** 顶部状态条：一屏里最靠上的地方说清「现在在干什么」，免得用户以为按钮没反应。 */

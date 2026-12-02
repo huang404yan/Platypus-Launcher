@@ -139,11 +139,20 @@ object ServerInstaller {
         }
         try {
             Outcome.Ok(
-                when (loader.kind) {
-                    ServerKind.VANILLA -> installVanilla(targetDir, requested, manifest, memoryMb, reportProgress)
-                    ServerKind.PAPER -> installPaper(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress)
-                    ServerKind.FABRIC -> installFabric(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress)
-                    ServerKind.FORGE, ServerKind.NEOFORGE ->
+                // 按「东西从哪儿来」分派，不按核心名分派：fill 家族的四个项目共用一条路，
+                // 逐个核心写分支只会得到四份一模一样的代码。
+                when (loader.kind.source) {
+                    CoreSource.MOJANG -> installVanilla(targetDir, requested, manifest, memoryMb, reportProgress)
+                    CoreSource.FABRIC -> installFabric(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress)
+                    CoreSource.FILL ->
+                        installFill(targetDir, requested, loader.kind, loader.loaderVersion, memoryMb, reportProgress)
+                    CoreSource.PURPUR ->
+                        installPurpur(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress)
+                    CoreSource.LEAVES ->
+                        installLeaves(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress)
+                    CoreSource.MOHIST ->
+                        installMohist(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress)
+                    CoreSource.INSTALLER ->
                         installWithInstaller(targetDir, requested, loader, memoryMb, javaPath, reportProgress)
                 },
             )
@@ -242,38 +251,44 @@ object ServerInstaller {
         )
     }
 
-    // ---- Paper ----
+    // ---- fill 家族：Paper / Folia / Velocity / Waterfall ----
 
-    /** Paper：fill.papermc.io 的构建列表，挑最新（或用户指定的构建号）。 */
-    private suspend fun installPaper(
+    /**
+     * fill.papermc.io 上的四个项目共用这一条路：接口形状一样，只有 project 不同。
+     *
+     * 版本号对 Paper / Folia 是游戏版本（1.20.1），对 Velocity / Waterfall 是代理自己的版本
+     * （3.4.0 / 1.20）—— 上游就是按这个分的，这里不换算，传什么查什么。
+     */
+    private suspend fun installFill(
         targetDir: FsPath,
         gameVersion: String,
+        kind: ServerKind,
         buildText: String?,
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
     ): ServerInstallResult {
-        onProgress(ServerInstallProgress("解析版本", "查询 Paper " + gameVersion + " 的构建列表"))
-        val text = VanillaInstaller.fetchText(listOf(PaperMeta.buildsUrl(gameVersion)))
-        val builds = PaperMeta.parseBuilds(text)
+        val project = kind.fillProject
+            ?: stepFailed(
+                stage = "解析版本",
+                message = kind.label + " 不在 fill 家族里，没有构建站可以查。",
+                hint = "这是分派错了，换一个核心再试。",
+            )
+        onProgress(ServerInstallProgress("解析版本", "查询 " + kind.label + " " + gameVersion + " 的构建列表"))
+        val text = VanillaInstaller.fetchText(listOf(FillMeta.buildsUrl(project, gameVersion)))
+        val builds = FillMeta.parseBuilds(text)
         if (builds.isEmpty()) {
             stepFailed(
                 stage = "解析版本",
                 // 不写死域名：空壳包里这个上游会被换成用户自己填的镜像根，点名一个站会把人带偏。
-                message = "Paper 没有 " + gameVersion + " 的构建：构建站返回了空列表。",
-                hint = "换个游戏版本，或者先用原版服务端。",
+                message = kind.label + " 没有 " + gameVersion + " 的构建：构建站返回了空列表。",
+                hint = if (kind.isProxy) {
+                    "代理端的版本号不是游戏版本：Velocity 填 3.4.0 这种，Waterfall 填 1.20 这种。"
+                } else {
+                    "换个游戏版本，或者先用原版服务端。"
+                },
             )
         }
-        val wanted = buildText?.trim()?.toIntOrNull()
-        val build = if (wanted != null) {
-            builds.firstOrNull { it.id == wanted }
-                ?: stepFailed(
-                    stage = "解析版本",
-                    message = "Paper " + gameVersion + " 没有构建 " + wanted + "，最新是 " + PaperMeta.latest(builds)?.id + "。",
-                    hint = "构建号留空就会用最新的；想指定版本就照着构建站上的号填。",
-                )
-        } else {
-            PaperMeta.latest(builds) ?: builds.first()
-        }
+        val build = pickBuild(builds, buildText, kind, gameVersion)
 
         val jar = targetDir.child(JAR_NAME)
         val usable = LocalFiles.isFile(jar) && matchesSha256(jar, build.sha256)
@@ -281,7 +296,7 @@ object ServerInstaller {
         if (usable) {
             onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
         } else {
-            // Paper 只发 sha256，HttpDownloader 只认 sha1；这里按 size 下，下完自己算 sha256。
+            // 这几家只发 sha256，HttpDownloader 只认 sha1；这里按 size 下，下完自己算 sha256。
             downloaded = download(
                 url = build.url,
                 target = jar,
@@ -296,7 +311,7 @@ object ServerInstaller {
                 LocalFiles.delete(jar)
                 stepFailed(
                     stage = "下载服务端",
-                    message = "Paper 服务端 sha256 对不上，坏文件已经删掉了：" + build.url,
+                    message = kind.label + " 服务端 sha256 对不上，坏文件已经删掉了：" + build.url,
                     hint = "再点一次会重新下载；一直对不上就换一个构建，或者换下载源。",
                 )
             }
@@ -305,17 +320,265 @@ object ServerInstaller {
             targetDir = targetDir,
             versionId = gameVersion,
             jar = jar,
-            kind = ServerKind.PAPER,
+            kind = kind,
+            loaderVersion = build.id.toString(),
+            downloadedBytes = downloaded,
+            javaMajorVersion = javaMajorOf(kind, gameVersion),
+            alreadyPresent = usable,
+            startScriptName = null,
+            memoryMb = memoryMb,
+            note = kind.label + " " + build.label + " 已就绪（" + gameVersion + "）。",
+            onProgress = onProgress,
+        )
+    }
+
+    // ---- Purpur ----
+
+    /**
+     * Purpur：构建列表里只有构建号，没有文件名也没有校验值。
+     *
+     * 文件名按上游的约定拼（purpur-<版本>-<构建>.jar），校验值要再问一次构建详情，
+     * 而且那边**只有 md5** —— 不是我们漏了 sha256，是数据源就没有。
+     */
+    private suspend fun installPurpur(
+        targetDir: FsPath,
+        gameVersion: String,
+        buildText: String?,
+        memoryMb: Int,
+        onProgress: (ServerInstallProgress) -> Unit,
+    ): ServerInstallResult {
+        onProgress(ServerInstallProgress("解析版本", "查询 Purpur " + gameVersion + " 的构建列表"))
+        val text = VanillaInstaller.fetchText(listOf(PurpurMeta.buildsUrl(gameVersion)))
+        val builds = PurpurMeta.parseBuilds(text, gameVersion)
+        if (builds.isEmpty()) {
+            stepFailed(
+                stage = "解析版本",
+                message = "Purpur 没有 " + gameVersion + " 的构建：构建站返回了空列表。",
+                hint = "换个游戏版本；Purpur 只跟到 Paper 有的版本。",
+            )
+        }
+        val build = pickBuild(builds, buildText, ServerKind.PURPUR, gameVersion)
+
+        // md5 在构建详情里，列表接口不给。拿不到就当上游没给校验值，不因此拦下整个安装。
+        val md5 = try {
+            PurpurMeta.parseMd5(
+                VanillaInstaller.fetchText(listOf(PurpurMeta.buildDetailUrl(gameVersion, build.id))),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ""
+        }
+
+        val jar = targetDir.child(JAR_NAME)
+        // 没有校验值时就退回「存在且非空」：这种情况跟 Fabric 一样，只能这么判。
+        val usable = LocalFiles.isFile(jar) && LocalFiles.sizeOrZero(jar) > 0L &&
+            (md5.isBlank() || matchesMd5(jar, md5))
+        var downloaded = 0L
+        if (usable) {
+            onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
+        } else {
+            downloaded = download(
+                url = build.url,
+                target = jar,
+                sha1 = null,
+                size = build.size,
+                mirrors = emptyList(),
+                step = "下载服务端",
+                detail = "下载 " + build.fileName,
+                onProgress = onProgress,
+            )
+            if (md5.isNotBlank() && !matchesMd5(jar, md5)) {
+                LocalFiles.delete(jar)
+                stepFailed(
+                    stage = "下载服务端",
+                    message = "Purpur 服务端 md5 对不上，坏文件已经删掉了：" + build.url,
+                    hint = "再点一次会重新下载；一直对不上就换一个构建，或者换下载源。",
+                )
+            }
+        }
+        return finish(
+            targetDir = targetDir,
+            versionId = gameVersion,
+            jar = jar,
+            kind = ServerKind.PURPUR,
             loaderVersion = build.id.toString(),
             downloadedBytes = downloaded,
             javaMajorVersion = GameJavaRules.requiredMajor(gameVersion),
             alreadyPresent = usable,
             startScriptName = null,
             memoryMb = memoryMb,
-            note = "Paper " + build.label + " 已就绪（" + gameVersion + "）。",
+            note = "Purpur " + build.label + " 已就绪（" + gameVersion + "）。" +
+                if (md5.isBlank()) "上游没给校验值，这一次没核对文件完整性。" else "",
             onProgress = onProgress,
         )
     }
+
+    // ---- Leaves ----
+
+    /**
+     * Leaves：接口照搬 PaperMC 的 v2，下载地址 302 到 GitHub Releases，有 sha256。
+     *
+     * 字段名跟别家不一样：构建号叫 build 而不是 id，解析在 [LeavesMeta] 里。
+     */
+    private suspend fun installLeaves(
+        targetDir: FsPath,
+        gameVersion: String,
+        buildText: String?,
+        memoryMb: Int,
+        onProgress: (ServerInstallProgress) -> Unit,
+    ): ServerInstallResult {
+        onProgress(ServerInstallProgress("解析版本", "查询 Leaves " + gameVersion + " 的构建列表"))
+        val text = VanillaInstaller.fetchText(listOf(LeavesMeta.buildsUrl(gameVersion)))
+        val builds = LeavesMeta.parseBuilds(text, gameVersion)
+        if (builds.isEmpty()) {
+            stepFailed(
+                stage = "解析版本",
+                message = "Leaves 没有 " + gameVersion + " 的构建：构建站返回了空列表。",
+                hint = "换个游戏版本；Leaves 只跟到它自己发过版的版本。",
+            )
+        }
+        val build = pickBuild(builds, buildText, ServerKind.LEAVES, gameVersion)
+
+        val jar = targetDir.child(JAR_NAME)
+        val usable = LocalFiles.isFile(jar) && matchesSha256(jar, build.sha256)
+        var downloaded = 0L
+        if (usable) {
+            onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
+        } else {
+            downloaded = download(
+                url = build.url,
+                target = jar,
+                sha1 = null,
+                size = build.size,
+                mirrors = emptyList(),
+                step = "下载服务端",
+                detail = "下载 " + build.fileName,
+                onProgress = onProgress,
+            )
+            if (build.sha256.isNotBlank() && !matchesSha256(jar, build.sha256)) {
+                LocalFiles.delete(jar)
+                stepFailed(
+                    stage = "下载服务端",
+                    message = "Leaves 服务端 sha256 对不上，坏文件已经删掉了：" + build.url,
+                    hint = "再点一次会重新下载；一直对不上就换一个构建，或者换下载源。",
+                )
+            }
+        }
+        return finish(
+            targetDir = targetDir,
+            versionId = gameVersion,
+            jar = jar,
+            kind = ServerKind.LEAVES,
+            loaderVersion = build.id.toString(),
+            downloadedBytes = downloaded,
+            javaMajorVersion = GameJavaRules.requiredMajor(gameVersion),
+            alreadyPresent = usable,
+            startScriptName = null,
+            memoryMb = memoryMb,
+            note = "Leaves " + build.label + " 已就绪（" + gameVersion + "）。",
+            onProgress = onProgress,
+        )
+    }
+
+    // ---- Mohist ----
+
+    /**
+     * Mohist：Forge 与 Bukkit 的混合端，能同时跑模组和插件。
+     *
+     * 老接口 mohistmc.com/api/v2 已整站 410，新接口路径不带 /api；列表里就带 file_sha256。
+     */
+    private suspend fun installMohist(
+        targetDir: FsPath,
+        gameVersion: String,
+        buildText: String?,
+        memoryMb: Int,
+        onProgress: (ServerInstallProgress) -> Unit,
+    ): ServerInstallResult {
+        onProgress(ServerInstallProgress("解析版本", "查询 Mohist " + gameVersion + " 的构建列表"))
+        val text = VanillaInstaller.fetchText(listOf(MohistMeta.buildsUrl(gameVersion)))
+        val builds = MohistMeta.parseBuilds(text, gameVersion)
+        if (builds.isEmpty()) {
+            stepFailed(
+                stage = "解析版本",
+                message = "Mohist 没有 " + gameVersion + " 的构建：构建站返回了空列表。",
+                hint = "换个游戏版本；Mohist 只跟到它自己发过版的版本。",
+            )
+        }
+        val build = pickBuild(builds, buildText, ServerKind.MOHIST, gameVersion)
+
+        val jar = targetDir.child(JAR_NAME)
+        val usable = LocalFiles.isFile(jar) && matchesSha256(jar, build.sha256)
+        var downloaded = 0L
+        if (usable) {
+            onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
+        } else {
+            downloaded = download(
+                url = build.url,
+                target = jar,
+                sha1 = null,
+                size = build.size,
+                mirrors = emptyList(),
+                step = "下载服务端",
+                detail = "下载 " + build.fileName,
+                onProgress = onProgress,
+            )
+            if (build.sha256.isNotBlank() && !matchesSha256(jar, build.sha256)) {
+                LocalFiles.delete(jar)
+                stepFailed(
+                    stage = "下载服务端",
+                    message = "Mohist 服务端 sha256 对不上，坏文件已经删掉了：" + build.url,
+                    hint = "再点一次会重新下载；一直对不上就换一个构建，或者换下载源。",
+                )
+            }
+        }
+        return finish(
+            targetDir = targetDir,
+            versionId = gameVersion,
+            jar = jar,
+            kind = ServerKind.MOHIST,
+            loaderVersion = build.id.toString(),
+            downloadedBytes = downloaded,
+            javaMajorVersion = GameJavaRules.requiredMajor(gameVersion),
+            alreadyPresent = usable,
+            startScriptName = null,
+            memoryMb = memoryMb,
+            note = "Mohist " + build.label + " 已就绪（" + gameVersion + "）。Mohist 是混合端，" +
+                "第一次开服会比纯服务端慢，它在展开模组。",
+            onProgress = onProgress,
+        )
+    }
+
+    /**
+     * 从构建列表里挑一个：填了号就找那个号，留空取最新。
+     *
+     * 填了号却找不到时**不静默退回最新**：用户填 196 就是想要 196，给他 203 等于偷偷
+     * 改了他的选择，装完才发现是另一个构建，比直接报错更难查。
+     */
+    private fun pickBuild(
+        builds: List<CoreBuild>,
+        buildText: String?,
+        kind: ServerKind,
+        gameVersion: String,
+    ): CoreBuild {
+        val latest = builds.maxByOrNull { it.id } ?: builds.first()
+        val wanted = buildText?.trim()?.toIntOrNull() ?: return latest
+        return builds.firstOrNull { it.id == wanted }
+            ?: stepFailed(
+                stage = "解析版本",
+                message = kind.label + " " + gameVersion + " 没有构建 " + wanted + "，最新是 " + latest.id + "。",
+                hint = "构建号留空就会用最新的；想指定版本就照着构建站上的号填。",
+            )
+    }
+
+    /**
+     * 这个核心要的 Java 主版本。
+     *
+     * 代理端不能套游戏版本的算法（见 [ServerKind.proxyJavaMajor]）：版本号是 3.4.0 这种，
+     * 拿去按 1.x 算会得出 Java 8，装完双击就是 UnsupportedClassVersionError。
+     */
+    private fun javaMajorOf(kind: ServerKind, versionId: String): Int =
+        if (kind.isProxy) kind.proxyJavaMajor(versionId) else GameJavaRules.requiredMajor(versionId)
 
     // ---- Fabric ----
 
@@ -574,14 +837,18 @@ object ServerInstaller {
         note: String = "",
         jarNameForScript: String? = null,
     ): ServerInstallResult {
-        onProgress(ServerInstallProgress("写 eula.txt", "同意 Minecraft 最终用户许可协议", 1, 1))
         val eula = targetDir.child("eula.txt")
-        // 已经写过 eula=true 就不动它：用户可能在里面加了自己的备注
-        val agreed = LocalFiles.isFile(eula) && runCatching {
-            eulaAgreed((LocalFiles.readText(eula) as? Outcome.Ok)?.value.orEmpty())
-        }.getOrDefault(false)
-        if (!agreed) {
-            LocalFiles.writeText(eula, eulaText())
+        // 代理端（Velocity / Waterfall）不是 Minecraft 服务端，没有 eula.txt 这回事：
+        // 写一个进去只会让人以为这个文件对代理端有什么用途。
+        if (!kind.isProxy) {
+            onProgress(ServerInstallProgress("写 eula.txt", "同意 Minecraft 最终用户许可协议", 1, 1))
+            // 已经写过 eula=true 就不动它：用户可能在里面加了自己的备注
+            val agreed = LocalFiles.isFile(eula) && runCatching {
+                eulaAgreed((LocalFiles.readText(eula) as? Outcome.Ok)?.value.orEmpty())
+            }.getOrDefault(false)
+            if (!agreed) {
+                LocalFiles.writeText(eula, eulaText())
+            }
         }
 
         onProgress(ServerInstallProgress("写开服脚本", "生成双击就能开的脚本"))
@@ -591,7 +858,7 @@ object ServerInstaller {
         // 已经存在就不覆盖：用户多半在里面加过自己的 -Xmx。Forge 的 run.bat 更不能碰。
         if (startScriptName == null && !LocalFiles.isFile(script)) {
             val jarName = jarNameForScript ?: jar?.name ?: JAR_NAME
-            LocalFiles.writeText(script, startScriptText(windows, memoryMb, jarName))
+            LocalFiles.writeText(script, startScriptText(windows, memoryMb, jarName, kind.isProxy))
             if (!windows) {
                 runCatching { script.toFile().setExecutable(true) }
             }
@@ -679,14 +946,22 @@ object ServerInstaller {
      * 1. Windows 用 cd /d %~dp0，sh 用 cd 到脚本所在目录 —— 服务端会把存档写在工作目录，
      *    双击时工作目录不一定对，错了就找不回来。
      * 2. .bat 的行尾必须是 CRLF，所以这里显式拼 \r\n。
-     * 3. nogui 不是可选项：双击 bat 开服时让控制台留在窗口里，别再弹一个图形界面。
+     * 3. 服务端的 nogui 不是可选项：双击 bat 开服时让控制台留在窗口里，别再弹一个图形界面。
+     *    代理端（Velocity / Waterfall）反过来不能带：它们不认这个参数，带上就是未知选项。
      *
      * [jarName] 默认 server.jar；Forge 老版本生成的 jar 名字不一样，由调用方传进来。
      */
-    fun startScriptText(isWindows: Boolean, memoryMb: Int, jarName: String = JAR_NAME): String {
+    fun startScriptText(
+        isWindows: Boolean,
+        memoryMb: Int,
+        jarName: String = JAR_NAME,
+        proxy: Boolean = false,
+    ): String {
         val memory = memoryMb.coerceIn(512, 32768)
         val minMemory = (memory / 2).coerceAtLeast(512)
-        val command = "java -Xms" + minMemory + "M -Xmx" + memory + "M -jar " + jarName + " nogui"
+        // 代理端不吃 nogui：它不是 Minecraft 服务端，多给一个参数会被当成未知选项直接退出。
+        val command = "java -Xms" + minMemory + "M -Xmx" + memory + "M -jar " + jarName +
+            if (proxy) "" else " nogui"
         return if (isWindows) {
             listOf(
                 "@echo off",
@@ -722,6 +997,12 @@ object ServerInstaller {
     private fun matchesSha256(file: FsPath, expected: String): Boolean {
         if (expected.isBlank() || !LocalFiles.isFile(file)) return false
         return sha256Of(file)?.equals(expected, ignoreCase = true) ?: false
+    }
+
+    /** Purpur 只发 md5。空校验值同样当作不通过（宁可重下也不带着坏包开服）。 */
+    private fun matchesMd5(file: FsPath, expected: String): Boolean {
+        if (expected.isBlank() || !LocalFiles.isFile(file)) return false
+        return digestOf(file, "MD5")?.equals(expected, ignoreCase = true) ?: false
     }
 
     private fun sha1Of(file: FsPath): String? = digestOf(file, "SHA-1")

@@ -68,6 +68,23 @@ class ServerInstallerTest {
     }
 
     @Test
+    fun `代理端的开服脚本不带 nogui`() {
+        // Velocity / Waterfall 不是 Minecraft 服务端：多给一个 nogui 会被当成未知选项直接退出
+        val bat = ServerInstaller.startScriptText(true, 2048, "velocity.jar", proxy = true)
+        assertTrue(bat.contains("velocity.jar"), bat)
+        assertFalse(bat.contains("nogui"), "代理端带上 nogui 就起不来：" + bat)
+        val sh = ServerInstaller.startScriptText(false, 2048, "waterfall.jar", proxy = true)
+        assertFalse(sh.contains("nogui"), sh)
+    }
+
+    @Test
+    fun `服务端的开服脚本仍然带 nogui`() {
+        val bat = ServerInstaller.startScriptText(true, 2048, "paper.jar")
+        assertTrue(bat.contains("paper.jar"))
+        assertTrue(bat.contains("paper.jar nogui"), "jar 名字换了 nogui 也得跟着在：" + bat)
+    }
+
+    @Test
     fun `bat 用 CRLF 行尾而 sh 用 LF`() {
         // Windows 的 cmd 读不了纯 LF 的 bat，会把整行拼错
         val bat = ServerInstaller.startScriptText(isWindows = true, memoryMb = 2048)

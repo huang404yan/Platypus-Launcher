@@ -26,7 +26,7 @@ class ServerKindsTest {
 
     @Test
     fun `Paper 的构建列表能解析出文件名地址与 sha256`() {
-        val builds = PaperMeta.parseBuilds(paperJson)
+        val builds = FillMeta.parseBuilds(paperJson)
         assertEquals(2, builds.size)
         assertEquals(196, builds[0].id)
         assertEquals("paper-1.20.1-196.jar", builds[0].fileName)
@@ -37,7 +37,7 @@ class ServerKindsTest {
 
     @Test
     fun `Paper 只认 server default 不拿 mojang 那份`() {
-        val build = PaperMeta.parseBuilds(paperJson).first()
+        val build = FillMeta.parseBuilds(paperJson).first()
         // server:mojang 是喂给别的工具的原始产物，拿错了开不起来
         assertEquals("https://fill-data/paper-196.jar", build.url)
         assertFalse(build.url.contains("mojang"))
@@ -45,23 +45,23 @@ class ServerKindsTest {
 
     @Test
     fun `Paper 取最新构建时按 id 而不是数组顺序`() {
-        val builds = PaperMeta.parseBuilds(paperJson)
-        assertEquals(196, PaperMeta.latest(builds)?.id)
+        val builds = FillMeta.parseBuilds(paperJson)
+        assertEquals(196, FillMeta.latest(builds)?.id)
         // 顺序反过来也应该是 196
-        assertEquals(196, PaperMeta.latest(builds.reversed())?.id)
+        assertEquals(196, FillMeta.latest(builds.reversed())?.id)
     }
 
     @Test
     fun `Paper 的空响应当作没有构建而不是崩掉`() {
-        assertTrue(PaperMeta.parseBuilds("").isEmpty())
-        assertTrue(PaperMeta.parseBuilds("not json").isEmpty())
-        assertTrue(PaperMeta.parseBuilds("{}").isEmpty())
-        assertNull(PaperMeta.latest(emptyList()))
+        assertTrue(FillMeta.parseBuilds("").isEmpty())
+        assertTrue(FillMeta.parseBuilds("not json").isEmpty())
+        assertTrue(FillMeta.parseBuilds("{}").isEmpty())
+        assertNull(FillMeta.latest(emptyList()))
     }
 
     @Test
     fun `Paper 的构建地址用 fill 而不是已经下线的 api`() {
-        val url = PaperMeta.buildsUrl("1.20.1")
+        val url = FillMeta.buildsUrl("paper", "1.20.1")
         assertEquals("https://fill.papermc.io/v3/projects/paper/versions/1.20.1/builds", url)
         assertFalse(url.contains("api.papermc.io"))
     }
@@ -69,10 +69,105 @@ class ServerKindsTest {
     @Test
     fun `Paper 缺 checksums 也不丢掉这一项`() {
         val json = """[{"id":7,"downloads":{"server:default":{"name":"p.jar","url":"https://x/p.jar"}}}]"""
-        val build = PaperMeta.parseBuilds(json).single()
+        val build = FillMeta.parseBuilds(json).single()
         assertEquals(7, build.id)
         assertEquals("", build.sha256)
         assertEquals(-1L, build.size)
+    }
+
+    @Test
+    fun `Purpur 的列表只有构建号 文件名与地址得自己拼`() {
+        // 上游只回 {"builds":{"latest":"2062","all":["2061","2062"]}}，没有文件名也没有校验值
+        val json = "{\"builds\":{\"latest\":\"2062\",\"all\":[\"2061\",\"2062\"]}}"
+        val builds = PurpurMeta.parseBuilds(json, "1.20.1")
+        assertEquals(2, builds.size)
+        assertEquals(2062, builds.maxByOrNull { it.id }?.id)
+        assertEquals("purpur-1.20.1-2061.jar", builds[0].fileName)
+        assertEquals(
+            "https://api.purpurmc.org/v2/purpur/1.20.1/2061/download",
+            builds[0].url,
+        )
+        assertEquals("", builds[0].sha256, "Purpur 不发 sha256，别假装有")
+        assertEquals(-1L, builds[0].size, "大小也没给，别填 0 冒充")
+    }
+
+    @Test
+    fun `Purpur 的 md5 在构建详情里 单独解析`() {
+        assertEquals("0c1d2f", PurpurMeta.parseMd5("{\"md5\":\"0c1d2f\"}"))
+        assertEquals("", PurpurMeta.parseMd5("not json"), "字段丢了就退化成不校验，不能崩")
+        assertEquals("", PurpurMeta.parseMd5("{\"project\":\"purpur\"}"))
+        assertEquals(
+            "https://api.purpurmc.org/v2/purpur/1.20.1/2062",
+            PurpurMeta.buildDetailUrl("1.20.1", 2062),
+        )
+    }
+
+    @Test
+    fun `Leaves 的构建号在 build 字段 文件名与 sha256 在 downloads application 里`() {
+        val json = "[{\"build\":4,\"channel\":\"default\",\"downloads\":{" +
+            "\"application\":{\"name\":\"leaves-1.21.4-4.jar\",\"sha256\":\"aa11\"}}}]"
+        val build = LeavesMeta.parseBuilds(json, "1.21.4").single()
+        assertEquals(4, build.id)
+        assertEquals("leaves-1.21.4-4.jar", build.fileName)
+        assertEquals("aa11", build.sha256)
+        assertEquals(
+            "https://api.leavesmc.org/v2/projects/leaves/versions/1.21.4/builds/4/downloads/leaves-1.21.4-4.jar",
+            build.url,
+        )
+        // 没有 downloads.application 就没文件名，拼不出地址，这一项直接跳过
+        assertTrue(LeavesMeta.parseBuilds("[{\"build\":5}]", "1.21.4").isEmpty())
+    }
+
+    @Test
+    fun `Mohist 的列表用 id 与 file_sha256 而 latest 是个对象不是数组`() {
+        val list = MohistMeta.parseBuilds("[{\"id\":1003,\"file_sha256\":\"7c50\"}]", "1.20.1").single()
+        assertEquals(1003, list.id)
+        assertEquals("7c50", list.sha256)
+        assertEquals("https://api.mohistmc.com/project/mohist/1.20.1/builds/1003/download", list.url)
+
+        val latest = MohistMeta.parseLatest("{\"id\":1004,\"file_sha256\":\"beef\"}", "1.20.1")
+        assertEquals(1004, latest?.id)
+        assertEquals("beef", latest?.sha256)
+        // latest 的下载地址是固定的那一条，不带构建号
+        assertEquals("https://api.mohistmc.com/project/mohist/1.20.1/builds/latest/download", latest?.url)
+        assertNull(MohistMeta.parseLatest("[]", "1.20.1"), "对象接口拿到数组就当没有")
+    }
+
+    @Test
+    fun `每种核心按东西从哪儿来分派 而不是按名字`() {
+        assertEquals(CoreSource.FILL, ServerKind.PAPER.source)
+        assertEquals(CoreSource.FILL, ServerKind.FOLIA.source)
+        assertEquals(CoreSource.FILL, ServerKind.VELOCITY.source, "Velocity 也走 fill，只是项目名不同")
+        assertEquals(CoreSource.FILL, ServerKind.WATERFALL.source)
+        assertEquals(CoreSource.PURPUR, ServerKind.PURPUR.source)
+        assertEquals(CoreSource.LEAVES, ServerKind.LEAVES.source)
+        assertEquals(CoreSource.MOHIST, ServerKind.MOHIST.source)
+        assertEquals(CoreSource.MOJANG, ServerKind.VANILLA.source)
+        assertEquals(CoreSource.FABRIC, ServerKind.FABRIC.source)
+        assertEquals(CoreSource.INSTALLER, ServerKind.FORGE.source)
+        assertEquals(CoreSource.INSTALLER, ServerKind.NEOFORGE.source)
+    }
+
+    @Test
+    fun `只有 fill 家族有项目名`() {
+        assertEquals("velocity", ServerKind.VELOCITY.fillProject)
+        assertEquals("waterfall", ServerKind.WATERFALL.fillProject)
+        assertNull(ServerKind.PURPUR.fillProject, "Purpur 自己的接口，不该走 fill")
+        assertNull(ServerKind.MOHIST.fillProject)
+        assertNull(ServerKind.VANILLA.fillProject)
+    }
+
+    @Test
+    fun `代理端要的 Java 版本按代理版本算 不按游戏版本算`() {
+        // GameJavaRules 拿 "3.4.0-SNAPSHOT" 去算会得出 Java 8，那是错的
+        assertEquals(17, ServerKind.VELOCITY.proxyJavaMajor("3.4.0-SNAPSHOT"))
+        assertEquals(21, ServerKind.VELOCITY.proxyJavaMajor("4.0.0-SNAPSHOT"))
+        assertEquals(17, ServerKind.WATERFALL.proxyJavaMajor("1.20"), "Waterfall 只支持 17")
+        assertEquals(17, ServerKind.VELOCITY.proxyJavaMajor("garbage"), "认不出就按 17，别崩")
+        assertTrue(ServerKind.VELOCITY.isProxy)
+        assertTrue(ServerKind.WATERFALL.isProxy)
+        assertFalse(ServerKind.PAPER.isProxy)
+        assertFalse(ServerKind.FOLIA.isProxy, "Folia 是服务端，它要 nogui 也要 eula")
     }
 
     @Test
