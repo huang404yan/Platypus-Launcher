@@ -630,6 +630,21 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         if (registryError.isNotBlank()) ServerHint(registryError, error = true)
         if (registryNotice.isNotBlank()) ServerHint(registryNotice)
 
+        // 接管已有服务器：放在登记卡之前 —— 手上什么都没登记的人第一眼该看到的是这条路，
+        // 而不是一个空列表。
+        ServerAdoptionCard(
+            backend = backend,
+            enabled = true,
+            onAdopted = {
+                // reloadEntries 本身是 suspend，这里借 javaScope 起一个协程。
+                javaScope.launch { reloadEntries() }
+            },
+            onNotice = { text, isError ->
+                registryNotice = text
+                registryError = if (isError) text else ""
+            },
+        )
+
         if (entries.isNotEmpty()) {
             ServerRegistryCard(
                 entries = entries,
