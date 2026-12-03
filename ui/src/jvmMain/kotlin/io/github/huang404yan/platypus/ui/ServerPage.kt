@@ -47,6 +47,7 @@ import io.github.huang404yan.platypus.core.engine.install.ServerKind
 import io.github.huang404yan.platypus.core.engine.install.ServerLoader
 import io.github.huang404yan.platypus.core.engine.install.serverEntryOf
 import io.github.huang404yan.platypus.core.engine.install.VanillaInstaller
+import io.github.huang404yan.platypus.core.engine.install.VersionManifestCache
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
@@ -238,6 +239,8 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     var versionScope by remember { mutableStateOf(VersionScope()) }
     var manifest by remember { mutableStateOf<VersionManifest?>(null) }
     var manifestError by remember { mutableStateOf<String?>(null) }
+    // 用缓存时的一句说明；不是错误，列表照样能挑能装。
+    var manifestNotice by remember { mutableStateOf("") }
     // 选目录失败时的提示（弹不出选择窗口这类）。取消与成功都不写。
     var dirError by remember { mutableStateOf("") }
     var loadingManifest by remember { mutableStateOf(false) }
@@ -364,9 +367,14 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     suspend fun refreshManifest() {
         loadingManifest = true
         manifestError = null
+        manifestNotice = ""
         withContext(Dispatchers.IO) {
             try {
-                manifest = VanillaInstaller.loadManifest()
+                val loaded = VanillaInstaller.loadManifestDetailed(backend?.configFiles?.manifestCache)
+                manifest = loaded.manifest
+                if (loaded.fromCache) {
+                    manifestNotice = VersionManifestCache.cachedManifestHint(loaded.savedAtMillis)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -590,6 +598,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         manifestError?.let {
             ServerHint(it + "（不影响手填版本号：会走 BMCLAPI 的版本接口兜底）", error = true)
         }
+        if (manifestNotice.isNotBlank()) ServerHint(manifestNotice)
 
         if (dirError.isNotBlank()) ServerHint(dirError, error = true)
 

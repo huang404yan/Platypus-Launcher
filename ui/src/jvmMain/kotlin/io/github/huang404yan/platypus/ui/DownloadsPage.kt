@@ -70,6 +70,7 @@ import io.github.huang404yan.platypus.core.engine.install.NeoForgeInstaller
 import io.github.huang404yan.platypus.core.engine.install.QuiltInstaller
 import io.github.huang404yan.platypus.core.engine.install.StepProgress
 import io.github.huang404yan.platypus.core.engine.install.VanillaInstaller
+import io.github.huang404yan.platypus.core.engine.install.VersionManifestCache
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -548,6 +549,9 @@ fun DownloadsPage(
 
     var manifest by remember { mutableStateOf<VersionManifest?>(null) }
     var manifestError by remember { mutableStateOf<String?>(null) }
+    // 用的是缓存时的一句提示。它不是错误（列表能用、能装），但用户得知道为什么
+    // 屏幕上没有「最新快照」——那是网络没通的后果，不是启动器没实现。
+    var manifestNotice by remember { mutableStateOf("") }
     // 选目录失败时的提示（弹不出选择窗口这类）。取消不写，成功也不写。
     var pickNotice by remember { mutableStateOf("") }
     var loadingManifest by remember { mutableStateOf(false) }
@@ -573,9 +577,14 @@ fun DownloadsPage(
     suspend fun refreshManifest() {
         loadingManifest = true
         manifestError = null
+        manifestNotice = ""
         withContext(Dispatchers.IO) {
             try {
-                manifest = VanillaInstaller.loadManifest()
+                val loaded = VanillaInstaller.loadManifestDetailed(backend?.configFiles?.manifestCache)
+                manifest = loaded.manifest
+                if (loaded.fromCache) {
+                    manifestNotice = VersionManifestCache.cachedManifestHint(loaded.savedAtMillis)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1088,6 +1097,7 @@ fun DownloadsPage(
         )
 
         manifestError?.let { DownloadHint(it + "（不影响手填版本号：会走 BMCLAPI 的版本接口兜底）", error = true) }
+        if (manifestNotice.isNotBlank()) DownloadHint(manifestNotice)
 
         // 列表空着的时候给一张带按钮的引导卡。原来这里只在「过滤词打错了」时有一句灰字，
         // 清单还在拉、拉失败、这一档没版本这三种情况一个字都没有 —— 用户盯着空白区

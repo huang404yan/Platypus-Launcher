@@ -91,6 +91,7 @@ import io.github.huang404yan.platypus.core.engine.install.InstallStep
 import io.github.huang404yan.platypus.core.engine.install.OneClickInstaller
 import io.github.huang404yan.platypus.core.engine.install.StepProgress
 import io.github.huang404yan.platypus.core.engine.install.VanillaInstaller
+import io.github.huang404yan.platypus.core.engine.install.VersionManifestCache
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -994,6 +995,7 @@ fun InstancePage(
         if (showForm) {
             NewInstanceCard(
                 gameDir = rootText.trim(),
+                manifestCache = backend?.configFiles?.manifestCache,
                 defaultMemoryMb = defaultMemoryMb,
                 busy = busy,
                 phase = phase,
@@ -1388,6 +1390,8 @@ private fun DeleteConfirmDialog(
 @Composable
 private fun NewInstanceCard(
     gameDir: String,
+    /** 版本清单缓存文件；为 null（假后端）时只有网络一条路。 */
+    manifestCache: FsPath?,
     /** 表单初值：设置页的「默认内存」。 */
     defaultMemoryMb: Int,
     busy: Boolean,
@@ -1403,17 +1407,24 @@ private fun NewInstanceCard(
     var manifest by remember { mutableStateOf<VersionManifest?>(null) }
     var loadingManifest by remember { mutableStateOf(false) }
     var manifestError by remember { mutableStateOf("") }
+    // 用缓存时的一句说明；不是错误，列表照样能挑能装。
+    var manifestNotice by remember { mutableStateOf("") }
 
-    // 清单只在打开这张卡片时拉一次：官方源拉不到会自己退 BMCLAPI，仍然失败才报错。
-    // 拉不到不影响手填 —— 这条路径必须留在，镜像整段挂掉时用户还能自己写版本号。
+    // 清单只在打开这张卡片时拉一次：官方源拉不到会自己退 BMCLAPI，再不行用上次存的副本，
+    // 全都拿不到才报错。拉不到不影响手填 —— 这条路径必须留在，镜像整段挂掉时
+    // 用户还能自己写版本号。
     fun loadManifest() {
         if (loadingManifest) return
         loadingManifest = true
         manifestError = ""
+        manifestNotice = ""
         scope.launch {
             try {
-                val loaded = withContext(Dispatchers.IO) { VanillaInstaller.loadManifest() }
-                manifest = loaded
+                val loaded = withContext(Dispatchers.IO) { VanillaInstaller.loadManifestDetailed(manifestCache) }
+                manifest = loaded.manifest
+                if (loaded.fromCache) {
+                    manifestNotice = VersionManifestCache.cachedManifestHint(loaded.savedAtMillis)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1440,6 +1451,13 @@ private fun NewInstanceCard(
             // 版本先挑再填：多数人要的是「装个最新正式版」，让他手敲版本号纯属添堵
             // （2026-11-22 用户口径：「新建实例应是直接下载，当前是填版本名还有版本号不是很好用」）。
             // 手填那一格留着 —— 加载器版本、快照、更老的版本还是得自己写。
+            if (manifestNotice.isNotBlank()) {
+                Text(
+                    manifestNotice,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             VersionPicker(
                 manifest = manifest,
                 loading = loadingManifest,

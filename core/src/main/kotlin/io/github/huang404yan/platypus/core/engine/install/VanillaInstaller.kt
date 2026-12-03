@@ -8,6 +8,7 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSources
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
+import io.github.huang404yan.platypus.core.engine.launch.VersionResolver
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
@@ -25,6 +26,7 @@ import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 
 /**
  * 把「版本号 + 目标目录」翻译成一次真实的原版（vanilla）安装。
@@ -72,11 +74,49 @@ object VanillaInstaller {
         val totalFiles: Int get() = items.size
     }
 
+    /**
+     * 一次清单加载的结果。
+     *
+     * [fromCache] 为真是「网没通，用的是上次存的副本」，界面要照着这个改文案：
+     * 同样是拿到清单，一种是正常的，另一种是降级，不能让用户以为网络好好的。
+     */
+    data class ManifestLoad(
+        val manifest: VersionManifest,
+        val fromCache: Boolean,
+        /** 缓存的存盘时刻（毫秒）；[fromCache] 为假时是 0。 */
+        val savedAtMillis: Long,
+    )
+
     /** 版本清单（version_manifest_v2.json）。官方源失败时用 BMCLAPI 镜像。 */
-    suspend fun loadManifest(): VersionManifest {
+    suspend fun loadManifest(): VersionManifest = loadManifestDetailed().manifest
+
+    /**
+     * 拉版本清单，失败时退到本地缓存。
+     *
+     * [cacheFile] 由调用方给（桌面端传 `ConfigFiles.manifestCache`）；不传就只用网络，
+     * 行为与 [loadManifest] 一样。
+     *
+     * 只有「网络确实没成」才读缓存。写缓存失败不抛：清单已经在手里了，
+     * 因为存不下去而报错，等于把一次成功的加载变成失败。
+     */
+    suspend fun loadManifestDetailed(cacheFile: FsPath? = null): ManifestLoad {
         // 空壳包里两个地址会归并成同一个（都从用户填的镜像根拼），先去重再试。
         val urls = listOf(MANIFEST_URL, MANIFEST_MIRROR_URL).filter { it.isNotBlank() }.distinct()
-        return parseVersionManifest(fetchText(urls))
+        try {
+            val text = fetchText(urls)
+            val manifest = parseVersionManifest(text)
+            if (cacheFile != null) VersionManifestCache.write(cacheFile, text)
+            return ManifestLoad(manifest, fromCache = false, savedAtMillis = 0L)
+        } catch (e: CancellationException) {
+            // 取消是用户或宿主的决定，不是「网络不通」，不能拿缓存把取消糊过去。
+            throw e
+        } catch (e: Exception) {
+            val cached = cacheFile?.let { VersionManifestCache.read(it) }
+            if (cached != null) {
+                return ManifestLoad(cached.manifest, fromCache = true, savedAtMillis = cached.savedAtMillis)
+            }
+            throw e
+        }
     }
 
     /**
@@ -99,7 +139,13 @@ object VanillaInstaller {
         val requested = versionId.trim()
         require(requested.isNotEmpty()) { "版本号不能为空" }
 
-        val jsonText = loadVersionJson(requested, manifest)
+        // 联网失败就退到磁盘上已有的那份：重装、从别的启动器搬过来的版本目录、
+        // 断网时补装一次资源索引，都会走到这里。json 已经在 `versions/<id>/<id>.json`，
+        // 没必要因为这一下没网就整个装不下去。
+        val jsonText = firstOrFallback(
+            load = { loadVersionJson(requested, manifest) },
+            fallback = { localVersionJson(gameDir, requested) },
+        )
         val version = parseVersionJson(jsonText)
         val resolvedId = version.id.ifBlank { requested }
 
@@ -172,6 +218,18 @@ object VanillaInstaller {
         return fetchText(versionJsonUrls(requested, manifest))
     }
 
+    /**
+     * 磁盘上 `versions/<id>/<id>.json` 的原文，没有就返回 null。
+     *
+     * 只认这个精确位置：同一个版本号在启动器里就对应这一个目录（加载器版本也各有自己的 id），
+     * 靠「文件名里带这个号」去猜会在一堆同类版本里挑错一个，那比直接失败更糟。
+     */
+    private fun localVersionJson(gameDir: FsPath, versionId: String): String? {
+        val file = VersionResolver.jsonFile(gameDir, versionId)
+        if (!LocalFiles.exists(file)) return null
+        return (LocalFiles.readText(file) as? Outcome.Ok)?.value?.takeIf { it.isNotBlank() }
+    }
+
     private fun versionJsonUrls(id: String, manifest: VersionManifest?): List<String> {
         val urls = mutableListOf<String>()
         val entry = manifest?.find(id)
@@ -233,3 +291,21 @@ object VanillaInstaller {
         return response.text.takeIf { response.ok }
     }
 }
+
+/**
+ * 先试 [load]；它抛非取消异常时改用 [fallback]，两样都拿不到就把原异常抛出去。
+ *
+ * 取消必须原样穿透：`CancellationException` 是「用户改了主意」或「宿主被关了」，
+ * 拿磁盘上的旧文件把取消糊过去，会让切页、关窗这类操作卡在原地等下完。
+ *
+ * 单独抽出来是为了能测：真去联网的路径在测试里没法稳定复现，
+ * 「失败之后到底退到哪儿」这件事却必须有断言看着。
+ */
+internal inline fun <T> firstOrFallback(load: () -> T, fallback: () -> T?): T =
+    try {
+        load()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        fallback() ?: throw e
+    }

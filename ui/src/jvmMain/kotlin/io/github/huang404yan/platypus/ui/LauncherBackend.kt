@@ -91,7 +91,7 @@ interface LauncherBackend {
     val portableDataDir: FsPath? get() = null
 
     /**
-     * 设置、实例、服务端、账号四个配置文件的位置。
+     * 设置、实例、服务端、账号这几个配置文件的位置（外加版本清单缓存）。
      *
      * 界面要显示「数据在哪儿」、或者要判断「这份启动器有没有自己的数据目录」时用它，
      * 省得自己拿根目录拼一遍 —— 拼法在 core 里只该有一份（见 `ConfigFiles`）。

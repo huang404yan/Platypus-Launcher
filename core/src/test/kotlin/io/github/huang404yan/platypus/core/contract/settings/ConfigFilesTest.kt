@@ -6,27 +6,29 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * 四个配置文件的位置。
+ * 启动器那几个配置文件的位置。
  *
- * 这些断言看着琐碎，它们存在的理由是「四个文件名在 core 里只许有一份拼法」——
+ * 这些断言看着琐碎，它们存在的理由是「文件名在 core 里只许有一份拼法」——
  * 哪天有人把 `platypus` 换成别的名字、或者给某个文件挪了目录，这里会先红。
  */
 class ConfigFilesTest {
 
     @Test
-    fun `四个文件都在同一个目录下`() {
+    fun `所有文件都在同一个目录下`() {
         val files = ConfigFiles.under(FsPath("C:/game"))
         assertEquals("C:/game/platypus/settings.json", files.settings.text)
         assertEquals("C:/game/platypus/instances.json", files.instances.text)
         assertEquals("C:/game/platypus/servers.json", files.servers.text)
         assertEquals("C:/game/platypus/accounts.json", files.accounts.text)
+        assertEquals("C:/game/platypus/manifest-cache.json", files.manifestCache.text)
     }
 
     @Test
-    fun `目录一项就是四个文件所在处`() {
+    fun `目录一项就是这些文件所在处`() {
         val files = ConfigFiles.under(FsPath("C:/game"))
         assertEquals("C:/game/platypus", files.directory.text)
         assertEquals("C:/game/platypus", files.settings.parent?.text)
+        assertEquals(files.directory, files.manifestCache.parent)
     }
 
     @Test
@@ -42,10 +44,16 @@ class ConfigFilesTest {
     }
 
     @Test
-    fun `四个文件互不相同`() {
+    fun `这些文件互不相同`() {
         val files = ConfigFiles.under(FsPath("C:/game"))
-        val all = listOf(files.settings, files.instances, files.servers, files.accounts)
-        assertEquals(4, all.toSet().size)
+        val all = listOf(
+            files.settings,
+            files.instances,
+            files.servers,
+            files.accounts,
+            files.manifestCache,
+        )
+        assertEquals(5, all.toSet().size)
     }
 
     @Test
