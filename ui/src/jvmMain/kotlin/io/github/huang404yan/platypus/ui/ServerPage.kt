@@ -66,7 +66,9 @@ import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
 import io.github.huang404yan.platypus.core.engine.server.CommandSend
 import io.github.huang404yan.platypus.core.engine.server.ServerConsoleState
+import io.github.huang404yan.platypus.core.engine.server.ServerBackup
 import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
+import io.github.huang404yan.platypus.core.engine.server.ServerSchedule
 
 /**
  * 服务端下载的三个阶段。
@@ -298,6 +300,19 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     /** 哪一条服务端的「从列表里去掉」点过一下、正在等第二下（存的是 entry.id）。 */
     var armedRemoveKey by remember { mutableStateOf<String?>(null) }
 
+    // —— 备份与定时（2026-12-03 加）——
+    /** 当前编辑的那份策略。进页面时从登记里读，换服务端时跟着换。 */
+    var schedulePolicy by remember { mutableStateOf(ServerSchedule.Policy()) }
+    /** 备份目录里已有几份；只用于显示。 */
+    var existingBackups by remember { mutableStateOf(0) }
+    /** 正在备份：按钮置灰，避免同一条连点两次打出两份。 */
+    var backingUp by remember { mutableStateOf(false) }
+    /** 备份结果那一行说明；成功与失败共用，靠 [backupNoticeIsError] 分颜色。 */
+    var backupNotice by remember { mutableStateOf("") }
+    var backupNoticeIsError by remember { mutableStateOf(false) }
+    /** 每台服务端各自的保留份数。暂时跟登记里的策略无关，只影响这一台。 */
+    val scheduleKeep = ServerBackup.DEFAULT_KEEP
+
     suspend fun reloadEntries() {
         val repo = backend?.servers
         if (repo == null) {
@@ -313,6 +328,21 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     }
 
     LaunchedEffect(Unit) { reloadEntries() }
+
+    // 策略与备份份数跟着「当前这台」走。控制台的目录才是当前这台；没有会话时取第一台登记的。
+    // 两个 source 一起当 key：只跟 entries 的话，切到正在跑的那台不会刷新。
+    val scheduleDirKey = console.dir.ifBlank { entries.firstOrNull()?.directory.orEmpty() }
+    LaunchedEffect(scheduleDirKey, entries) {
+        if (scheduleDirKey.isBlank()) return@LaunchedEffect
+        val entry = entries.firstOrNull { it.directory == scheduleDirKey }
+        // 登记里没有这一台（比如被人手工删了登记）时退回全关，而不是留着上一台的策略。
+        schedulePolicy = entry?.schedule ?: ServerSchedule.Policy()
+        existingBackups = withContext(Dispatchers.IO) {
+            ServerBackup.backupsOf(parsePath(scheduleDirKey)).size
+        }
+        // 正在跑的那台要把策略推给 Runtime，调度循环读的是它手上那份。
+        ServerRuntime.applyPolicy(schedulePolicy)
+    }
 
     // 装完自动登记一次。用目录去重而不是用 id：页面切走再回来还会看到同一个 Finished，
     // 那时结果对象还是原来那个，重复登记只会把同一条覆盖成一样的内容。
@@ -610,6 +640,9 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                     )
                 },
                 onStart = { entry ->
+                    // 先把这台自己的策略交给 Runtime 再起：调度循环在进程起来后立刻开始读它，
+                    // 顺序反了的话第一分钟用的是上一台（或者默认全关）的策略。
+                    ServerRuntime.applyPolicy(entry.schedule)
                     // 直接执行目录里现成的开服脚本。Forge 的 run.bat 带着安装器生成的
                     // 一长串参数，自己拼 java 命令只会拼错。
                     ServerRuntime.start(entry.directory, backend?.processes)
@@ -648,6 +681,76 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 state = console,
                 onStop = { ServerRuntime.stop() },
                 onSend = { ServerRuntime.send(it) },
+            )
+        }
+
+        // 备份与定时：只有选中了某台服务端才有主，所以跟着控制台之后出现。
+        // 用控制台的那个目录（它才是「当前这台」），没有会话时用第一台登记的。
+        val scheduleDir = console.dir.ifBlank { entries.firstOrNull()?.directory.orEmpty() }
+        if (scheduleDir.isNotBlank()) {
+            ServerScheduleCard(
+                policy = schedulePolicy,
+                existingBackups = existingBackups,
+                busy = backingUp,
+                backupNotice = backupNotice,
+                backupNoticeIsError = backupNoticeIsError,
+                onBackupNow = {
+                    if (!backingUp) {
+                        backingUp = true
+                        backupNotice = ""
+                        javaScope.launch {
+                            val dir = parsePath(scheduleDir)
+                            val result = withContext(Dispatchers.IO) {
+                                ServerBackup.backup(dir, keep = scheduleKeep)
+                            }
+                            when (result) {
+                                is Outcome.Ok -> {
+                                    backupNotice = result.value.summary()
+                                    backupNoticeIsError = false
+                                }
+                                is Outcome.Failed -> {
+                                    backupNotice = describeFailure(result.reason.message, result.reason.hint)
+                                    backupNoticeIsError = true
+                                }
+                                Outcome.Cancelled -> {
+                                    backupNotice = "这次备份取消了。"
+                                    backupNoticeIsError = false
+                                }
+                            }
+                            backingUp = false
+                            existingBackups = withContext(Dispatchers.IO) { ServerBackup.backupsOf(dir).size }
+                        }
+                    }
+                },
+                onChange = { next ->
+                    schedulePolicy = next
+                    // 立刻写回登记：策略要跟着这台服务端一起活，不能只活在本次运行里。
+                    val repo = backend?.servers
+                    if (repo == null) {
+                        backupNotice = "后端没装配，策略只在本次运行里有效。"
+                        backupNoticeIsError = true
+                    } else {
+                        val entry = entries.firstOrNull { it.directory == scheduleDir }
+                        if (entry == null) {
+                            backupNotice = "这台服务端还没登记，策略先记在本次运行里。"
+                            backupNoticeIsError = true
+                        } else {
+                            javaScope.launch {
+                                val saved = withContext(Dispatchers.IO) {
+                                    repo.save(entry.copy(schedule = next))
+                                }
+                                if (saved is Outcome.Failed) {
+                                    backupNotice = "策略没存进去：" + saved.reason.message
+                                    backupNoticeIsError = true
+                                } else {
+                                    // 正在跑的话，调度循环读的是 Runtime 里那份，得同步过去。
+                                    ServerRuntime.applyPolicy(next)
+                                    reloadEntries()
+                                }
+                            }
+                        }
+                    }
+                },
             )
         }
     }

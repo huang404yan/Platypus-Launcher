@@ -547,6 +547,32 @@ val checkGlobalState = tasks.register("checkGlobalState") {
             "要一支持续留在屏幕上的提示（现在只有端口绑不上这一种）。写入点：" +
                 "ServerRuntime.kt:158 开服时清空、:361 停止时清空、:374 从日志中间认出绑定失败时设上。" +
                 "不能透传：它是在 append 清空 notice 之后还要活下来的那一份，生命周期跟单次调用无关。",
+        "ServerRuntime.lastDir" to
+            "上一次起来的是哪个目录；崩溃自动重启用它把同一套参数再走一遍。写入点全在本文件：" +
+                "ServerRuntime.kt:97 在 startProcess 里设上。" +
+                "不能透传：要它活到进程退出之后（maybeAutoRestart 才读），而那时调用链已经结束了。",
+        "ServerRuntime.lastHost" to
+            "上一次起来用的进程实现，同上配套。写入点：ServerRuntime.kt:98。" +
+                "不能透传：理由同上，退出后的重启发生在协程里，手上没有原始调用参数。",
+        "ServerRuntime.policy" to
+            "这个服务端的定时与自动重启策略。写入点：ServerRuntime.kt:102（默认全关）、" +
+                "applyPolicy（界面改设置时推过来，ServerPage.kt）。读方是调度循环与 maybeAutoRestart。" +
+                "不能透传：调度循环在后台协程里跑，与界面不是同一条调用链，只能靠这里共享。",
+        "ServerRuntime.crashCount" to
+            "这个服务端连续崩了几次，退避用。写入点：ServerRuntime.kt:105 归零、maybeAutoRestart 自增、" +
+                "stop() 与 watch 正常退出时归零。" +
+                "不能透传：它要跨多次 start 存活（退避靠的就是「上一轮崩过」这件事）。",
+        "ServerRuntime.manualStop" to
+            "这一轮是不是用户点「停止」停的。写入点：ServerRuntime.kt:113 复位、startProcess 里清、" +
+                "stop() 里设 true。" +
+                "不能透传：stop 与 watch 是两条协程，中间隔着 15 秒宽限；光看退出码分不出「用户停的」与「崩了」。",
+        "ServerRuntime.lastCheckedMinute" to
+            "上次做定时检查是「今天第几分钟」。写入点：ServerRuntime.kt:116、startScheduler 与调度循环各更新一次。" +
+                "不能透传：它必须跨循环迭代累加，是调度状态本身。",
+        "ServerRuntime.scheduleJob" to
+            "定时与自动重启共用的那条协程句柄；开服时起、退出时收。写入点：ServerRuntime.kt:119 起、" +
+                "startScheduler 里换、watch 末尾取消。" +
+                "不能透传：它是「当前有没有在跑调度」的当前事实，生命周期跟着服务端进程走。",
         "InstanceLayouts.defaultIsolated" to
             "新建实例默认开隔离。写入点：桌面 App.kt:160 启动块、InstanceDetailPanel.kt:176、SettingsPage.kt:348，" +
                 "安卓 Theme.kt:120、SettingsPage.kt:126 与 :161。不能透传：真正读开关的是 InstanceLayouts.of，" +

@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.server.ServerSchedule
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -35,6 +36,14 @@ data class ServerEntry(
     val memoryMb: Int = ServerInstaller.DEFAULT_MEMORY_MB,
     val javaPath: String? = null,
     val createdAt: Long = 0L,
+    /**
+     * 这个服务端的定时任务与崩溃自动重启策略（2026-12-03 加）。
+     *
+     * 跟着登记一起存而不是单独一个文件：策略属于某个具体目录，脱离目录没有意义；
+     * 分两个文件存就会出现「登记删了策略还在」或者反过来的半份状态。
+     * 老版本写的 JSON 里没有这一段，反序列化时取默认值（全关），不会报错。
+     */
+    val schedule: ServerSchedule.Policy = ServerSchedule.Policy(),
 ) {
     /** 列表上那一行：「Paper 1.20.1 196」「Forge 1.20.1 47.4.0」。 */
     val title: String

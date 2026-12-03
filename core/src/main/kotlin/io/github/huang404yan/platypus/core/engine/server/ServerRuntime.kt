@@ -12,6 +12,7 @@ import io.github.huang404yan.platypus.core.engine.server.RconClient
 import io.github.huang404yan.platypus.core.engine.server.ServerFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,6 +90,35 @@ object ServerRuntime {
     /** 起来之后的那个进程；为 null 表示没有我们在管的服务端。 */
     private var running: RunningProcess? = null
 
+    /**
+     * 上一次是怎么起来的。崩溃自动重启要用它把同一套参数再走一遍 ——
+     * 记目录与 host 就够了，脚本在 [startProcess] 里重新求一次，用户中途换了开服脚本也能跟上。
+     */
+    private var lastDir: FsPath? = null
+    private var lastHost: ProcessHost? = null
+
+    /** 当前的定时与自动重启策略。界面改它，调度循环读它。 */
+    @Volatile
+    private var policy: ServerSchedule.Policy = ServerSchedule.Policy()
+
+    /** 这个服务端连续崩了几次。手动停止与正常退出都清零。 */
+    private var crashCount: Int = 0
+
+    /**
+     * 这一轮是用户点「停止」停的。
+     *
+     * 光看退出码不够：点了 stop 之后服务端多数情况下仍然返回非 0，
+     * 只看退出码会把「用户自己停的」算成崩溃，连着停几次就把自动重启关掉了。
+     */
+    private var manualStop: Boolean = false
+
+    /** 上次做定时检查是「今天第几分钟」。跨午夜时它比现在大，[ServerSchedule.dueTasks] 认这种情形。 */
+    private var lastCheckedMinute: Int = -1
+
+    /** 定时与自动重启共用的那条协程；开服时起，退出时收。 */
+    private var scheduleJob: Job? = null
+
+
     /** 两条命令通道的名字，state.channel 用它。 */
     private const val RCON_CHANNEL = "RCON"
     private const val STDIN_CHANNEL = "标准输入"
@@ -104,6 +134,12 @@ object ServerRuntime {
     /** 点「停止」之后给它自己退的时间，以及多久看一眼。 */
     private const val STOP_GRACE_MILLIS = 15_000L
     private const val STOP_POLL_MILLIS = 500L
+
+    /** 定时循环多久看一次表。一分钟一次就够：判据按分钟算，看太勤只是空转。 */
+    private const val SCHEDULE_POLL_MILLIS = 20_000L
+
+    /** 到点重启时最多等它退多久。比 [STOP_GRACE_MILLIS] 多留一点，强杀之后也要时间收尸。 */
+    private const val RESTART_WAIT_MILLIS = 25_000L
 
     /** 连上之后的 RCON 连接；为 null 表示走标准输入。 */
     @Volatile
@@ -203,11 +239,76 @@ object ServerRuntime {
             }
         }
         running = handle
+        lastDir = dir
+        lastHost = host
+        manualStop = false
         _state.update { it.copy(starting = false, running = true) }
         scope.launch { pump(handle) }
         scope.launch { watch(handle) }
         scope.launch { attachRcon(dir) }
+        startScheduler(dir)
     }
+
+    /**
+     * 起（或换掉）那条定时循环。
+     *
+     * 一条协程同时管两件事：定点执行命令与重启、崩溃之后的退避重启。合成一条是因为
+     * 它们都要回答「现在该不该动这个服」，两条协程各自判断就会打架 —— 定时重启刚把服
+     * 停掉，崩溃重启看到进程没了又去拉一次。
+     */
+    private fun startScheduler(dir: FsPath) {
+        scheduleJob?.cancel()
+        // 一进页面就把「上次检查」对齐到现在，不然刚点开服就会把今天早上错过的定时全补一遍。
+        lastCheckedMinute = ServerSchedule.minuteOfNow(System.currentTimeMillis())
+        scheduleJob = scope.launch {
+            while (true) {
+                delay(SCHEDULE_POLL_MILLIS)
+                val now = ServerSchedule.minuteOfNow(System.currentTimeMillis())
+                val due = ServerSchedule.dueTasks(policy, now, lastCheckedMinute)
+                lastCheckedMinute = now
+                if (due.isEmpty()) continue
+                if (running?.isAlive() != true) continue
+                for (task in due) {
+                    val clock = ServerSchedule.clockText(task.minuteOfDay)
+                    if (task.isRestart) {
+                        append("[定时] " + clock + " 到点，重启服务端")
+                        restart(dir)
+                        break
+                    }
+                    append("[定时] " + clock + " 到点，执行：" + task.command)
+                    val sent = sendBlocking(task.command)
+                    if (sent is CommandSend.Failed) append("[定时] 没发出去：" + sent.reason)
+                }
+            }
+        }
+    }
+
+    /**
+     * 到点重启：先请它自己停，等它真的退了再拉起来。
+     *
+     * 不能 stop 之后立刻 start：[stop] 是异步的（还要等 15 秒宽限），而 [start] 看到
+     * running 还是 true 会直接返回 —— 结果是「说重启了其实没动」。
+     */
+    private suspend fun restart(dir: FsPath) {
+        stop()
+        val deadline = System.currentTimeMillis() + RESTART_WAIT_MILLIS
+        while (running != null && System.currentTimeMillis() < deadline) delay(STOP_POLL_MILLIS)
+        if (running != null) {
+            append("[定时] 没停下来，放弃这次重启")
+            return
+        }
+        // 手动重启不算崩溃，别把崩溃计数往上加。
+        crashCount = 0
+        start(dir.text, lastHost)
+    }
+
+    /** 界面改策略时调它。只换判据，不动正在跑的进程。 */
+    fun applyPolicy(next: ServerSchedule.Policy) {
+        policy = next
+    }
+
+    /** 当前策略，界面重进页面时回读用。 */
+    fun currentPolicy(): ServerSchedule.Policy = policy
 
     /**
      * 试着接管一条 RCON 通道。
@@ -276,6 +377,45 @@ object ServerRuntime {
         closeRcon()
         _state.update { it.copy(running = false, exitCode = code, channel = "") }
         running = null
+        scheduleJob?.cancel()
+        scheduleJob = null
+        // 两种情形都不算崩溃：用户点了停止，或退出码是 0（服自己 shutdown 了）。
+        if (manualStop || code == 0) {
+            manualStop = false
+            crashCount = 0
+            return
+        }
+        maybeAutoRestart()
+    }
+
+    /**
+     * 崩了之后要不要再来一次。
+     *
+     * 三个前提缺一不可：策略里开了自动重启、还没超过退避次数、目录还记得住。
+     * 退避秒数是给「配置写错会秒崩」那种服留的缓冲 —— 连着崩的时候，重启越快越像死循环。
+     */
+    private fun maybeAutoRestart() {
+        val dir = lastDir ?: return
+        val config = policy.autoRestart
+        crashCount += 1
+        if (!config.allows(crashCount)) {
+            if (config.enabled) {
+                append(
+                    "[崩溃] 连续 " + crashCount + " 次没起来，按设置不再自动重启。" +
+                        "先看控制台里第一条报错，改完再手动启动。",
+                )
+            }
+            crashCount = 0
+            return
+        }
+        val waitSeconds = config.delayAfter(crashCount)
+        append("[崩溃] 第 " + crashCount + " 次异常退出，" + waitSeconds + " 秒后自动重启")
+        scope.launch {
+            delay(waitSeconds.toLong() * 1000L)
+            // 等的这段时间里用户可能已经手动起了，别再拉第二个。
+            if (running != null) return@launch
+            start(dir.text, lastHost)
+        }
     }
 
     /**
@@ -339,6 +479,9 @@ object ServerRuntime {
     fun stop() {
         val handle = running ?: return
         append("[本地] stop")
+        // 标记成「手动停的」：这一轮退出不管退出码是什么，都不该触发自动重启。
+        manualStop = true
+        crashCount = 0
         handle.write("stop\n")
         scope.launch {
             // 15 秒还不走就强杀整棵进程树 —— kill 里连 descendants 一起处理。

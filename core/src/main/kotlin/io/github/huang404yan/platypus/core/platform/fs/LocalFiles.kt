@@ -849,6 +849,18 @@ class ZipWriter internal constructor(private val out: ZipOutputStream) : java.io
         }
     }
 
+    /**
+     * 把一段文本按 [name] 塞进去，UTF-8 编码。
+     *
+     * 与 [put] 分开是因为调用方手上常常只有字符串（包里那份元信息），
+     * 为了塞它先落一个临时文件再删掉毫无意义。
+     */
+    fun putText(name: String, text: String) {
+        out.putNextEntry(ZipEntry(name))
+        out.write(text.toByteArray(Charsets.UTF_8))
+        out.closeEntry()
+    }
+
     /** 关掉并写出中央目录。**这一步失败会抛** —— 少了它打出来的是个坏包。 */
     override fun close() {
         out.close()
