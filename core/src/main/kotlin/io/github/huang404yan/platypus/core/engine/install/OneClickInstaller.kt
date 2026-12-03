@@ -16,6 +16,7 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.loader.FabricMeta
 import io.github.huang404yan.platypus.core.engine.loader.ForgeMeta
+import io.github.huang404yan.platypus.core.engine.loader.LegacyFabricMeta
 import io.github.huang404yan.platypus.core.engine.loader.NeoForgeMeta
 import io.github.huang404yan.platypus.core.engine.loader.QuiltMeta
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -99,6 +100,8 @@ data class InstallOutcome(
     val neoforge: NeoForgeInstallResult? = null,
     /** 装了加载器时的 Quilt 安装结果；原版安装为 null。 */
     val quilt: QuiltInstallResult? = null,
+    /** 装了加载器时的 Legacy Fabric 安装结果；原版安装为 null。 */
+    val legacyFabric: LegacyFabricInstallResult? = null,
 )
 
 /**
@@ -135,6 +138,15 @@ sealed interface LoaderChoice {
      * 所以下载完必须自己补校验和，见 [QuiltInstaller]。
      */
     data class Quilt(val loaderVersion: String? = null) : LoaderChoice
+
+    /**
+     * Legacy Fabric；loaderVersion 留空表示装最新稳定版。
+     *
+     * 与 Fabric 同一套机制（拉 profile json 叠在原版上），差别全在元数据与仓库地址：
+     * 版本清单在 meta.legacyfabric.net，intermediary 的 maven group 是 net.legacyfabric。
+     * 它最高只到 1.13.2，再往后的版本没有。
+     */
+    data class LegacyFabric(val loaderVersion: String? = null) : LoaderChoice
 }
 
 /**
@@ -464,6 +476,44 @@ object OneClickInstaller {
                 effectiveVersionId = quilt.versionId
             }
 
+            var legacyFabric: LegacyFabricInstallResult? = null
+            if (loader is LoaderChoice.LegacyFabric) {
+                val wanted = loader.loaderVersion?.trim().orEmpty()
+                onProgress(
+                    StepProgress(
+                        InstallStep.LOADER_INSTALL,
+                        if (wanted.isEmpty()) "查询 Legacy Fabric 最新稳定版" else "安装 Legacy Fabric " + wanted,
+                    ),
+                )
+                // 与 Fabric / Quilt 同理，不跑安装器进程：拉 profile json 写完就是叠好了。
+                when (
+                    val done = LegacyFabricInstaller.install(
+                        gameRoot = gameDir,
+                        vanillaVersion = plan.versionId,
+                        loaderVersion = wanted.takeIf { it.isNotEmpty() },
+                    ) { p ->
+                        onProgress(
+                            StepProgress(
+                                InstallStep.LOADER_INSTALL,
+                                p.step.label + if (p.detail.isBlank()) "" else "：" + p.detail,
+                                done = p.done,
+                                total = p.total,
+                                totalReliable = p.total > 0L,
+                            ),
+                        )
+                    }
+                ) {
+                    is Outcome.Ok -> legacyFabric = done.value
+                    is Outcome.Failed -> return@withContext failed(
+                        InstallStep.LOADER_INSTALL,
+                        "Legacy Fabric " + done.reason.stage + "失败：" + done.reason.message,
+                        done.reason.cause,
+                    )
+                    Outcome.Cancelled -> throw CancellationException("装 Legacy Fabric 时被取消")
+                }
+                effectiveVersionId = legacyFabric.versionId
+            }
+
             // ⑤ 已经装过同游戏版本、同加载器 → 复制一份新目录，别把新导入的包塞进老实例里。
             // 触发条件是「装完之后落地目录本来就在」：四个加载器算出来的版本 id 是定死的
             // （1.20.1-fabric-0.16.14 之类），所以重复安装必然撞同一个目录。
@@ -504,18 +554,21 @@ object OneClickInstaller {
                     forge = forge?.copy(versionId = newId, jsonFile = newJson)
                     neoforge = neoforge?.copy(versionId = newId, jsonFile = newJson)
                     quilt = quilt?.copy(versionId = newId, jsonFile = newJson)
+                    legacyFabric = legacyFabric?.copy(versionId = newId, jsonFile = newJson)
                     onProgress(StepProgress(InstallStep.REGISTERING, "已从 " + oldId + " 复制出 " + newId))
                 }
             }
 
             // ⑥ 登记实例
             onProgress(StepProgress(InstallStep.REGISTERING, "写入实例登记"))
-            val loaderVersion = fabric?.loaderVersion ?: forge?.forgeVersion ?: neoforge?.neoforgeVersion ?: quilt?.loaderVersion
+            val loaderVersion = fabric?.loaderVersion ?: forge?.forgeVersion ?: neoforge?.neoforgeVersion
+                ?: quilt?.loaderVersion ?: legacyFabric?.loaderVersion
             val loaderKind = when {
                 fabric != null -> LoaderKind.FABRIC
                 forge != null -> LoaderKind.FORGE
                 neoforge != null -> LoaderKind.NEOFORGE
                 quilt != null -> LoaderKind.QUILT
+                legacyFabric != null -> LoaderKind.LEGACY_FABRIC
                 else -> LoaderKind.VANILLA
             }
             val baseName = when {
@@ -524,6 +577,8 @@ object OneClickInstaller {
                 // NeoForge 的版本号自身就带着 MC 版本语义，不再重复原版号
                 neoforge != null -> NeoForgeMeta.displayName(neoforge.neoforgeVersion)
                 quilt != null -> QuiltMeta.displayName(plan.gameVersion, quilt.loaderVersion)
+                legacyFabric != null ->
+                    LegacyFabricMeta.displayName(plan.gameVersion, legacyFabric.loaderVersion)
                 else -> plan.versionId
             }
             // 复制出来的第二份实例要跟第一份在列表里区分得开：名字后加 (2)、(3)…
@@ -569,6 +624,7 @@ object OneClickInstaller {
                 forge = forge,
                 neoforge = neoforge,
                 quilt = quilt,
+                legacyFabric = legacyFabric,
             )
             finished = true
             Outcome.Ok(result)

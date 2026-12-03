@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.launcher.preview
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -8,7 +9,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.setup.AndroidSetup
@@ -28,8 +28,8 @@ import java.io.File
  */
 @Composable
 internal fun PlatypusTheme(theme: LauncherTheme, content: @Composable () -> Unit) {
-    // AUTO 在这里兜底解析：没打开过设置页的用户拿到的就是 AUTO，得按版本挑一套。
-    val resolved = theme.resolve(Brand.isPreview)
+    // AUTO 在这里兜底解析：没打开过设置页的用户拿到的就是 AUTO，得按系统当前的深浅色挑一套。
+    val resolved = theme.resolve(isSystemInDarkTheme())
     val palette = paletteOf(resolved)
     val scheme = if (resolved.isDark) {
         darkColorScheme(

@@ -253,6 +253,11 @@ object FabricLibraries {
 
         val group = LibraryName.parse(library.name)?.group.orEmpty()
         val base = when {
+            // net.legacyfabric 是 Legacy Fabric 的自家仓库：它的 intermediary 与三个老 lwjgl
+            // 在 maven.fabricmc.net 上没有，落到 Mojang 兜底会 404。Legacy Fabric 的 profile
+            // json 里每个库都自带 url，正常走不到这里；这是 url 缺失时的保险。
+            group.startsWith("net.legacyfabric") ->
+                LegacyFabricMeta.LEGACY_MAVEN.ifEmpty { FabricMeta.FABRIC_MAVEN }
             group.startsWith("net.fabricmc") || group.startsWith("org.quiltmc") -> FabricMeta.FABRIC_MAVEN
             else -> FabricMeta.MOJANG_LIBRARIES
         }

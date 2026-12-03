@@ -53,6 +53,7 @@ import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.loader.FabricLoaderVersion
 import io.github.huang404yan.platypus.core.engine.loader.ForgeVersion
+import io.github.huang404yan.platypus.core.engine.loader.LegacyFabricLoaderVersion
 import io.github.huang404yan.platypus.core.engine.loader.NeoForgeVersion
 import io.github.huang404yan.platypus.core.engine.loader.QuiltLoaderVersion
 import io.github.huang404yan.platypus.core.engine.loader.QuiltMeta
@@ -63,6 +64,7 @@ import io.github.huang404yan.platypus.core.engine.version.VersionType
 import io.github.huang404yan.platypus.core.engine.install.FabricInstaller
 import io.github.huang404yan.platypus.core.engine.install.ForgeInstaller
 import io.github.huang404yan.platypus.core.engine.install.InstallStep
+import io.github.huang404yan.platypus.core.engine.install.LegacyFabricInstaller
 import io.github.huang404yan.platypus.core.engine.install.LoaderChoice
 import io.github.huang404yan.platypus.core.engine.install.NeoForgeInstaller
 import io.github.huang404yan.platypus.core.engine.install.QuiltInstaller
@@ -438,6 +440,49 @@ private fun QuiltRow(
 }
 
 /**
+ * Legacy Fabric 那一行。
+ *
+ * 与 Quilt 长得一样，差别在默认值怎么挑：它的清单本身带 stable 字段（与 Fabric 同构），
+ * 拿第一个标了 stable 的就行，不需要像 Quilt 那样按版本号自己数。
+ *
+ * 它能装的游戏版本最高只到 1.13.2 —— 版本清单为空时要说清是「这个版本没有」，
+ * 而不是让人以为网络坏了。
+ */
+@Composable
+private fun LegacyFabricRow(
+    enabled: Boolean,
+    installLegacyFabric: Boolean,
+    onInstallLegacyFabricChange: (Boolean) -> Unit,
+    gameVersion: String,
+    versions: List<LegacyFabricLoaderVersion>,
+    selected: String,
+    onSelectedChange: (String) -> Unit,
+    loading: Boolean,
+    error: String?,
+) {
+    LoaderPickerRow(
+        enabled = enabled,
+        checked = installLegacyFabric,
+        onCheckedChange = onInstallLegacyFabricChange,
+        title = "顺带装 Legacy Fabric",
+        status = when {
+            gameVersion.isBlank() -> "先选一个原版版本"
+            loading -> "正在查 Legacy Fabric 版本…"
+            error != null -> "Legacy Fabric 版本拉取失败"
+            versions.isEmpty() -> "这个版本没有 Legacy Fabric（它最高支持到 1.13.2）"
+            selected.isBlank() -> "选一个 Legacy Fabric 版本"
+            else -> selected + "（" + versions.size + " 个可选）"
+        },
+        options = versions.map {
+            LoaderOption(version = it.version, tag = it.label, selected = it.version == selected)
+        },
+        onPick = onSelectedChange,
+        errorPrefix = "Legacy Fabric",
+        error = error,
+    )
+}
+
+/**
  * 下载页：选一个原版版本，一次完成「下载 → 补 Java → 建实例」。
  *
  * 解析、下载、解压都在 Dispatchers.IO 上跑，界面只读状态，不阻塞 UI 线程。
@@ -493,6 +538,13 @@ fun DownloadsPage(
     var quiltVersion by remember { mutableStateOf("") }
     var quiltError by remember { mutableStateOf<String?>(null) }
     var loadingQuilt by remember { mutableStateOf(false) }
+
+    // Legacy Fabric：同样「原版之上叠一层」，与上面四个两两互斥。
+    var installLegacyFabric by remember { mutableStateOf(false) }
+    var legacyFabricVersions by remember { mutableStateOf<List<LegacyFabricLoaderVersion>>(emptyList()) }
+    var legacyFabricVersion by remember { mutableStateOf("") }
+    var legacyFabricError by remember { mutableStateOf<String?>(null) }
+    var loadingLegacyFabric by remember { mutableStateOf(false) }
 
     var manifest by remember { mutableStateOf<VersionManifest?>(null) }
     var manifestError by remember { mutableStateOf<String?>(null) }
@@ -576,12 +628,20 @@ fun DownloadsPage(
             OneClickRunner.hint("还没选 Quilt 版本：等下面的版本列表拉出来，或者取消「装 Quilt」。")
             return
         }
+        if (installLegacyFabric && legacyFabricVersion.isBlank()) {
+            OneClickRunner.hint(
+                "还没选 Legacy Fabric 版本：等下面的版本列表拉出来，或者取消「装 Legacy Fabric」。" +
+                    "这个版本可能根本没有——它最高只支持到 1.13.2。",
+            )
+            return
+        }
         val dir = File(dirText)
         val choice = when {
             installFabric -> LoaderChoice.Fabric(loaderVersion)
             installForge -> LoaderChoice.Forge(forgeVersion)
             installNeoForge -> LoaderChoice.NeoForge(neoforgeVersion)
             installQuilt -> LoaderChoice.Quilt(quiltVersion)
+            installLegacyFabric -> LoaderChoice.LegacyFabric(legacyFabricVersion)
             else -> LoaderChoice.Vanilla
         }
         // 跑在 OneClickRunner 的进程级作用域里：切页不会打断，回来还能看到进度。
@@ -650,6 +710,34 @@ fun DownloadsPage(
             quiltError = e.message ?: (e::class.simpleName ?: "拉取 Quilt 版本失败")
         } finally {
             loadingQuilt = false
+        }
+    }
+
+    /** 拉某个原版版本的 Legacy Fabric loader 列表；失败只记原因，不弹错。 */
+    suspend fun refreshLegacyFabricLoaders(gameVersion: String) {
+        if (gameVersion.isBlank()) {
+            legacyFabricVersions = emptyList()
+            legacyFabricVersion = ""
+            return
+        }
+        loadingLegacyFabric = true
+        legacyFabricError = null
+        try {
+            withContext(Dispatchers.IO) {
+                val versions = LegacyFabricInstaller.listLoaders(gameVersion)
+                legacyFabricVersions = versions
+                // 清单与 Fabric 同构，带 stable 标记，取第一个 stable 的。
+                val preferred = versions.firstOrNull { it.stable } ?: versions.firstOrNull()
+                legacyFabricVersion = preferred?.version.orEmpty()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            legacyFabricVersions = emptyList()
+            legacyFabricVersion = ""
+            legacyFabricError = e.message ?: (e::class.simpleName ?: "拉取 Legacy Fabric 版本失败")
+        } finally {
+            loadingLegacyFabric = false
         }
     }
 
@@ -731,6 +819,8 @@ fun DownloadsPage(
         refreshNeoForgeVersions(versionText.trim())
         // Quilt 的 loader 清单与 Fabric 一样只几 KB，顺手一起拉。
         refreshQuiltLoaders(versionText.trim())
+        // Legacy Fabric 同理；它只认 1.13.2 及以下，上面那些版本会返回空清单。
+        refreshLegacyFabricLoaders(versionText.trim())
     }
 
     LaunchedEffect(Unit) {
@@ -841,6 +931,7 @@ fun DownloadsPage(
                         installForge -> "安装 Forge"
                         installNeoForge -> "安装 NeoForge"
                         installQuilt -> "安装 Quilt"
+                        installLegacyFabric -> "安装 Legacy Fabric"
                         else -> "一键安装"
                     },
                 )
@@ -870,6 +961,7 @@ fun DownloadsPage(
                     installForge = false
                     installNeoForge = false
                     installQuilt = false
+                    installLegacyFabric = false
                 }
             },
             gameVersion = versionText.trim(),
@@ -891,6 +983,7 @@ fun DownloadsPage(
                     installFabric = false
                     installNeoForge = false
                     installQuilt = false
+                    installLegacyFabric = false
                 }
             },
             gameVersion = versionText.trim(),
@@ -910,6 +1003,7 @@ fun DownloadsPage(
                     installFabric = false
                     installForge = false
                     installQuilt = false
+                    installLegacyFabric = false
                 }
             },
             gameVersion = versionText.trim(),
@@ -931,6 +1025,7 @@ fun DownloadsPage(
                     installFabric = false
                     installForge = false
                     installNeoForge = false
+                    installLegacyFabric = false
                 }
             },
             gameVersion = versionText.trim(),
@@ -939,6 +1034,26 @@ fun DownloadsPage(
             onSelectedChange = { quiltVersion = it },
             loading = loadingQuilt,
             error = quiltError,
+        )
+
+        LegacyFabricRow(
+            enabled = !busy,
+            installLegacyFabric = installLegacyFabric,
+            onInstallLegacyFabricChange = {
+                installLegacyFabric = it
+                if (it) {
+                    installFabric = false
+                    installForge = false
+                    installNeoForge = false
+                    installQuilt = false
+                }
+            },
+            gameVersion = versionText.trim(),
+            versions = legacyFabricVersions,
+            selected = legacyFabricVersion,
+            onSelectedChange = { legacyFabricVersion = it },
+            loading = loadingLegacyFabric,
+            error = legacyFabricError,
         )
 
         Row(

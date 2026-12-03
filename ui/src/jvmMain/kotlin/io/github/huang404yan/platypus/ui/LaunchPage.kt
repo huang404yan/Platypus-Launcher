@@ -32,7 +32,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -66,10 +65,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
 import io.github.huang404yan.platypus.core.engine.auth.AccountFailure
-import io.github.huang404yan.platypus.core.engine.auth.ClientIds
 import io.github.huang404yan.platypus.core.engine.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
-import io.github.huang404yan.platypus.core.engine.edition.Edition
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
@@ -87,6 +84,7 @@ import io.github.huang404yan.platypus.core.engine.launch.LogFilter
 import io.github.huang404yan.platypus.core.engine.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.engine.launch.LaunchRequest
 import io.github.huang404yan.platypus.core.engine.launch.RunningGames
+import io.github.huang404yan.platypus.core.engine.loader.LoaderSupport
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRecommender
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
@@ -217,13 +215,8 @@ fun LaunchPage(
     // 不记这个的话，每次开程序都停在按名字排第一的那个版本上。
     var lastInstanceKey by remember { mutableStateOf("") }
 
-    // 设置里的 microsoftClientId 原值。只有孵化版（开源版）拿它做启动门禁：
-    // 仓库里不带 Client ID，没填就登不了正版，给了也会在登录时才失败 —— 不如提前拦住。
-    var clientIdValue by remember { mutableStateOf("") }
     // 进游戏用哪个语言（设置 → 启动 → 游戏语言）。空串 = 不插手 options.txt。
     var gameLanguage by remember { mutableStateOf("") }
-    // 侧栏那个「测试启动」勾选：孵化版没填 ID 时唯一的绕行口，只跳门禁，不修登录。
-    var testLaunch by remember { mutableStateOf(false) }
 
     var username by remember { mutableStateOf("Dev") }
     // 上次从设置文件里读到的名字；启动时只有在用户改过名的情况下才回写，避免每次启动都写盘
@@ -513,25 +506,13 @@ fun LaunchPage(
     }
 
     /**
-     * 启动。孵化版（开源版）是空壳：包里既不内置应用 ID，也不带任何下载与搜索服务地址，
-     * 没有 ID 时正版登录这条路走不通 —— 默认在这里拦住；
-     * [bypassClientGate] 只有侧栏那个「测试启动」勾选会传 true。
+     * 启动。
+     *
+     * 这里不设「必须先填应用 ID」的门禁：孵化版（开源版）与正式版走同一条路 ——
+     * 游戏能不能进由账号决定，登不上正版就用离线身份进，不需要为「没填 ID」额外拦一道。
+     * 填 ID 是为了登正版（见设置 → 账号），不是能不能启动的前提。
      */
-    fun launchGame(bypassClientGate: Boolean = false) {
-        // 门禁放在最前面（早于写盘与备份）：被拦下时不该顺手改用户的设置文件。
-        if (Edition.current() == Edition.PREVIEW && !bypassClientGate) {
-            val issue = ClientIds.missingProblem(clientIdValue)
-            if (issue != null) {
-                phase = LaunchPhase.Failed(
-                    "孵化版是开源空壳：包里没有内置的应用 ID，也没有任何下载与搜索服务地址，" +
-                        "正版登录这条路走不通，所以没有启动。" +
-                        "要联网就得自己填：先去「设置 → 下载 → 服务地址」填一个镜像根，" +
-                        "再去「设置 → 账号」填一个自己申请的应用 ID。" +
-                        "只想跑这一次，就勾上左栏的「测试启动」。",
-                )
-                return
-            }
-        }
+    fun launchGame() {
         launchCancelRequested = false
         val instance = resolveLaunchInstance() ?: return
         val java = selectedJava ?: run {
@@ -815,7 +796,6 @@ fun LaunchPage(
                     rootText = stored.defaultGameRoot
                 }
                 defaultMemoryMb = MemoryDefaults.resolve(stored.defaultMemoryMb, stored.defaultMemoryAuto, SystemMemory.totalMb)
-                clientIdValue = stored.microsoftClientId
                 gameLanguage = stored.gameLanguage
                 // 要在下面的 rescan() 之前就位：它是「扫完后选谁」的一级兜底。
                 lastInstanceKey = stored.lastInstanceKey
@@ -857,7 +837,6 @@ fun LaunchPage(
             if (settingsRepository != null) {
                 val stored = withContext(Dispatchers.IO) { runCatching { settingsRepository.load() }.getOrNull() }
                 if (stored != null) {
-                    clientIdValue = stored.microsoftClientId
                     gameLanguage = stored.gameLanguage
                     defaultMemoryMb = MemoryDefaults.resolve(stored.defaultMemoryMb, stored.defaultMemoryAuto, SystemMemory.totalMb)
                 }
@@ -892,10 +871,6 @@ fun LaunchPage(
         selected?.let { runningGames.get(instanceKey(it)) }
     }
 
-    // 孵化版没有内置 Client ID 时，正版登录这条路根本走不通；预先拦住，别让用户在登录那一刻才发现。
-    // missingProblem 读的是「内置 + 设置里的」两份来源，用户填过就从这里消失（见 ClientIds）。
-    val clientIssue = ClientIds.missingProblem(clientIdValue)
-    val clientGatePassed = Edition.current() != Edition.PREVIEW || clientIssue == null
     val requiredMajor = selected?.let { GameJavaRules.requiredMajor(it.gameVersion) }
     val merged = mergeInstances(registered, scanned?.instances.orEmpty(), scanned?.libraryVersions.orEmpty())
     // 本机有没有这一版要的 Java，统一问 JavaRecommender：它把「本机已有优先、没有再看能不能下」
@@ -928,19 +903,13 @@ fun LaunchPage(
             onOpenAccountPage = onOpenAccountPage,
             // 选中的这一版已经在跑时，主按钮不能再拉一次：同一个实例起两份会互抢存档目录。
             // 这时左栏下方那颗「结束这个版本的游戏」就是这一版唯一的主动作。
-            canLaunch = selected != null && selectedJava != null && (clientGatePassed || testLaunch) &&
-                selectedRunning == null,
+            canLaunch = selected != null && selectedJava != null && selectedRunning == null,
             // 「按钮是灰的，为什么」——以前只在折叠块里才看得到缺 Java，用户以为是要先填 clientId。
             blockedHint = when {
                 selected == null -> "还没选版本。在右边点一张版本卡片。"
                 // 已经跑起来的那一版不再重复说明缺什么：此刻按钮灰的原因是「它在跑」，
                 // 再讲一遍 Java 或应用 ID 会把人引到错的方向。要结束就点下面的按钮。
                 selectedRunning != null -> ""
-                // 这条要排在「缺 Java」前面：门禁没过时补 Java 也没用，说了反而误导。
-                !clientGatePassed && !testLaunch ->
-                    "孵化版是开源空壳：没有内置应用 ID，也没有下载与搜索服务地址，正版登录走不通，所以启动被拦下了。" +
-                        "要能联网，先去「设置 → 下载」填服务地址、再去「设置 → 账号」填自己申请的应用 ID；" +
-                        "只想跑这一次就勾上上面的「测试启动」。"
                 selectedJava != null -> ""
                 // 刚进页面时 Java 还在探测、自动挑选还没发生：这时说「缺 Java」是误报，先等等
                 javaPhase is JavaPhase.Detecting || javaPhase is JavaPhase.Idle -> ""
@@ -966,10 +935,7 @@ fun LaunchPage(
                     "去「版本设置 → 启动与 Java」，里面能一键补。"
                 }
             },
-            onLaunch = { launchGame(bypassClientGate = testLaunch) },
-            showTestLaunch = Edition.current() == Edition.PREVIEW,
-            testLaunch = testLaunch,
-            onTestLaunchChange = { testLaunch = it },
+            onLaunch = { launchGame() },
             onStop = { stopGame() },
         )
         Column(
@@ -1647,10 +1613,6 @@ private fun LaunchSidePanel(
     canLaunch: Boolean,
     /** 不能启动时的一句话原因（空串 = 能启动）。只用来解释按钮为什么是灰的。 */
     blockedHint: String,
-    /** 孵化版才画「测试启动」那个勾选框；正式版自带 Client ID，没有这条路。 */
-    showTestLaunch: Boolean,
-    testLaunch: Boolean,
-    onTestLaunchChange: (Boolean) -> Unit,
     onLaunch: () -> Unit,
     onStop: () -> Unit,
 ) {
@@ -1689,6 +1651,11 @@ private fun LaunchSidePanel(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // 认出来却装不了的加载器（现在只有 LiteLoader），在版本号下面补一句。
+                // 不补的话，用户会照着「游戏 1.12.2 · LITELOADER」去下载页找安装入口，
+                // 而下载页里根本没有 —— 找不到按钮时他默认是自己没看见，不会想到是没做。
+                // 文案在 core 的 LoaderSupport 里，与详情页那张卡同源，两处不会说岔。
+                selected?.loader?.let { LoaderSupport.sideHintOf(it) }?.let { SectionHint(it) }
                 // 身份三格照 PCL 的 PageLaunchLeft.xaml:43-60（正版 / 离线 / 第三方 三个 MyRadioButton）。
                 // 格子上只留三个词，解释放到下面账号行里 —— 三格回答「用哪一类身份」，
                 // 具体用哪个号在下面选，不让用户在格子上先读一遍说明书。
@@ -1744,21 +1711,6 @@ private fun LaunchSidePanel(
                     },
                     style = MaterialTheme.typography.titleMedium,
                 )
-            }
-            // 孵化版唯一的绕行口：没填 Client ID 也能把这一版跑起来（登录该失败还是失败）。
-            if (showTestLaunch) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Checkbox(checked = testLaunch, onCheckedChange = onTestLaunchChange, enabled = !busy)
-                    Text(
-                        "测试启动（跳过 ID 检查）",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
             // 运行中不再把启动按钮变灰（见调用方的 busy 说明），所以这里必须给一条
             // 明确出口：否则用户看着「启动游戏」亮着，点了会被挡回来，却不知道为什么。
@@ -1965,6 +1917,8 @@ private fun LoaderTag(loader: io.github.huang404yan.platypus.core.engine.instanc
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.FORGE -> "Forge"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.NEOFORGE -> "NeoForge"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.QUILT -> "Quilt"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.LITELOADER -> "LiteLoader"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OPTIFINE -> "OptiFine"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OTHER -> "其他"
     }
@@ -1989,6 +1943,8 @@ private fun Instance.loaderLabel(): String {
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.FORGE -> "Forge"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.NEOFORGE -> "NeoForge"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.QUILT -> "Quilt"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.LITELOADER -> "LiteLoader"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OPTIFINE -> "OptiFine"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OTHER -> "其他"
     }

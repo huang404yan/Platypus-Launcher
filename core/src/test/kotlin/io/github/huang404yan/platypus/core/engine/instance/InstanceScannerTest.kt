@@ -134,6 +134,32 @@ class InstanceScannerTest {
     }
 
     @Test
+    fun detectsLegacyFabric() {
+        // 本启动器自己起的名字
+        val (kind, ver) = InstanceScanner.detectLoader("1.12.2-legacyfabric-0.16.14")
+        assertEquals(LoaderKind.LEGACY_FABRIC, kind)
+        assertEquals("0.16.14", ver)
+    }
+
+    @Test
+    fun legacyFabricIsNotSwallowedByFabric() {
+        // legacyfabric 这个词里含 fabric：分支顺序反了这里会变成 FABRIC
+        assertEquals(LoaderKind.LEGACY_FABRIC, InstanceScanner.detectLoader("1.12.2-legacyfabric-0.16.14").first)
+        assertEquals(LoaderKind.LEGACY_FABRIC, InstanceScanner.detectLoader("1.12.2-LegacyFabric-0.16.14").first)
+        // 主线 Fabric 不能反过来被认成 Legacy
+        assertEquals(LoaderKind.FABRIC, InstanceScanner.detectLoader("1.20.1-fabric-0.16.14").first)
+    }
+
+    @Test
+    fun detectsLiteLoader() {
+        // LiteLoader 安装器写的 id：版本号紧贴前缀
+        val (kind, ver) = InstanceScanner.detectLoader("1.12.2-LiteLoader1.12.2")
+        assertEquals(LoaderKind.LITELOADER, kind)
+        assertEquals("1.12.2", ver)
+        assertEquals(LoaderKind.LITELOADER, InstanceScanner.detectLoader("liteloader-1.12.2").first)
+    }
+
+    @Test
     fun detectsOptiFine() {
         val (kind, _) = InstanceScanner.detectLoader("1.20.1-OptiFine_HD_U_I6")
         assertEquals(LoaderKind.OPTIFINE, kind)

@@ -57,6 +57,7 @@ import io.github.huang404yan.platypus.core.engine.instance.IntegrityReport
 import io.github.huang404yan.platypus.core.engine.instance.IntegrityState
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceMigration
+import io.github.huang404yan.platypus.core.engine.loader.LoaderSupport
 import io.github.huang404yan.platypus.core.engine.instance.MAX_NOTE_LENGTH
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.instance.formatBytes
@@ -956,6 +957,19 @@ internal fun InstanceDetailPanel(
                                 OutlinedButton(onClick = { backupInstance() }, enabled = !saving) {
                                     Text("备份整个实例…")
                                 }
+                            }
+                        }
+                        // 认出来却装不了的加载器（现在只有 LiteLoader）单独一张卡。
+                        // 放在「这个实例在哪」之后、即将有的备注之前：先定位、再解释它是什么，
+                        // 最后才是用户自己写的那句话。能正常安装的加载器这里什么都不画。
+                        LoaderSupport.noteOf(d.instance.loader)?.let { note ->
+                            DetailCard(note.title) {
+                                Text(
+                                    note.reason,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(note.advice, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         // 备注卡放总览第一块之后：「这个实例在哪」是定位，「这个实例是什么」

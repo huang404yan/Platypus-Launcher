@@ -178,6 +178,12 @@ object InstanceScanner {
                 matchVersion(base, "quilt[-_]loader[-_]([0-9][0-9.]*)")
                     ?: matchVersion(base, "quilt[-_]([0-9][0-9.]*)$")
                 )
+            // 1.12.2-legacyfabric-0.16.14 必须排在 fabric 之前：legacyfabric 这个词里就含 fabric，
+            // 顺序反了会被下面那支吃掉，Legacy Fabric 的实例全被当成主线 Fabric。
+            lower.contains("legacyfabric") -> LoaderKind.LEGACY_FABRIC to (
+                matchVersion(base, "legacyfabric[-_]([0-9][0-9.]*)")
+                    ?: matchVersion(base, "fabric[-_]loader[-_]([0-9][0-9.]*)")
+                )
             // fabric-loader-0.16.14-1.20.1（Fabric 官方 profile 的 id）与
             // 1.20.1-fabric-0.16.14（本启动器自己起的名字）两种都认。
             lower.contains("fabric") -> LoaderKind.FABRIC to (
@@ -185,6 +191,9 @@ object InstanceScanner {
                     ?: matchVersion(base, "fabric[-_]([0-9][0-9.]*)$")
                 )
             lower.contains("forge") -> LoaderKind.FORGE to matchVersion(base, "forge[-_]([0-9][0-9A-Za-z.\\-]*)")
+            // 1.12.2-LiteLoader1.12.2（LiteLoader 安装器写的 id，版本号紧贴前缀、中间没有分隔符）
+            // 只认得出、不提供安装与启动：它的入口靠 tweakClass 叠在 Forge 上，是另一套参数拼装。
+            lower.contains("liteloader") -> LoaderKind.LITELOADER to matchVersion(base, "liteloader[-_ ]*([0-9][0-9.]*)")
             lower.contains("optifine") -> LoaderKind.OPTIFINE to null
             else -> LoaderKind.VANILLA to null
         }

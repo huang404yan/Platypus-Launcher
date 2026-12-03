@@ -16,16 +16,16 @@ import kotlin.test.assertTrue
 class LauncherThemeTest {
 
     @Test
-    fun 孵化版默认是特工蓝橙而正式版默认是自然原色() {
-        assertEquals(LauncherTheme.PERRY, LauncherTheme.AUTO.resolve(isPreview = true))
-        assertEquals(LauncherTheme.NATURAL, LauncherTheme.AUTO.resolve(isPreview = false))
+    fun 跟随系统时深色给自然原色而浅色给特工蓝橙() {
+        assertEquals(LauncherTheme.NATURAL, LauncherTheme.AUTO.resolve(isSystemDark = true))
+        assertEquals(LauncherTheme.PERRY, LauncherTheme.AUTO.resolve(isSystemDark = false))
     }
 
     @Test
-    fun 手动选过的配色不再看版本号() {
-        // 用户在孵化版里选了自然原色，就一直是自然原色；反过来也一样。
-        assertEquals(LauncherTheme.NATURAL, LauncherTheme.NATURAL.resolve(isPreview = true))
-        assertEquals(LauncherTheme.PERRY, LauncherTheme.PERRY.resolve(isPreview = false))
+    fun 手动选过的配色不再看系统深浅色() {
+        // 用户在深色系统里选了特工蓝橙，就一直是特工蓝橙；反过来也一样。
+        assertEquals(LauncherTheme.NATURAL, LauncherTheme.NATURAL.resolve(isSystemDark = false))
+        assertEquals(LauncherTheme.PERRY, LauncherTheme.PERRY.resolve(isSystemDark = true))
     }
 
     @Test
@@ -42,7 +42,7 @@ class LauncherThemeTest {
     }
 
     @Test
-    fun 认不出来的配色一律当跟随版本() {
+    fun 认不出来的配色一律当跟随系统() {
         // 字段可能是手改的，也可能来自以后版本里已经删掉的主题名。
         assertEquals(LauncherTheme.AUTO, launcherThemeOf(""))
         assertEquals(LauncherTheme.AUTO, launcherThemeOf("solarized"))
@@ -59,7 +59,7 @@ class LauncherThemeTest {
     }
 
     @Test
-    fun 跟随版本取色时退回正式版那套() {
+    fun 跟随系统取色时要先解析不能用那个占位() {
         assertEquals(paletteOf(LauncherTheme.NATURAL), paletteOf(LauncherTheme.AUTO))
     }
 
@@ -80,7 +80,7 @@ class LauncherThemeTest {
 
     @Test
     fun 每套颜色都能在设置里选中自己() {
-        // 设置页直接遍历 entries 画行，每一个都得能读回自己，否则点下去下次打开又变回跟随版本。
+        // 设置页直接遍历 entries 画行，每一个都得能读回自己，否则点下去下次打开又变回跟随系统。
         LauncherTheme.entries.forEach { theme ->
             assertEquals(theme, launcherThemeOf(theme.id))
         }
@@ -146,12 +146,12 @@ class LauncherThemeTest {
     }
 
     @Test
-    fun 跟随版本那行要说出现在到底用的是哪套() {
+    fun 跟随系统那行要说出现在到底用的是哪套() {
         assertEquals("现在用的是「特工蓝橙」", LauncherTheme.AUTO.noteOf(LauncherTheme.PERRY))
         assertEquals("现在用的是「苔原绿」", LauncherTheme.AUTO.noteOf(LauncherTheme.MOSS))
     }
 
-    /** 除「跟随版本」外的具体配色；对比度与不透明那几条要逐套过。 */
+    /** 除「跟随系统」外的具体配色；对比度与不透明那几条要逐套过。 */
     private val CONCRETE: List<LauncherTheme> = LauncherTheme.entries.filter { it != LauncherTheme.AUTO }
 
     // ---- 工具 ----

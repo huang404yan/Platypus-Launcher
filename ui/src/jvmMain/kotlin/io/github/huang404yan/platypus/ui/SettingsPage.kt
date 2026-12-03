@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
-import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
@@ -1995,9 +1995,9 @@ private fun SavesTab(
 
 /** 「界面」：选配色。
  *
- * 只有两套可选，外加一个「跟随版本」。这不是设置项没做完 —— 配色多到能调的时候，
- * 用户会先花十分钟纠结，然后所有页面的验收都要乘以主题数量。两套够用来区分
- * 正式版与孵化版的气质，也够让晚上玩的人自己挑一个不刺眼的。
+ * 四套可选，外加一个「跟随系统」。这不是设置项没做完 —— 配色多到能调的时候，
+ * 用户会先花十分钟纠结，然后所有页面的验收都要乘以主题数量。深浅各两套够让
+ * 白天用的人挑一个亮的、晚上用的人挑一个不刺眼的，想要自动化就交给「跟随系统」。
  *
  * 点一下立刻生效并落盘，不跟底部「保存」按钮走：换配色是即时反馈的事，
  * 点完还要再点一次保存，中间那一眼看到的新颜色就像没生效。
@@ -2020,30 +2020,32 @@ private fun InterfaceTab(
     onPickUiScale: (Int) -> Unit,
     onPickTrayEnabled: (Boolean) -> Unit,
 ) {
-    val effective = theme.resolve(Brand.isPreview)
+    // 系统当前深浅色：只用来给「跟随系统」那一行显示它现在落在哪一套。
+    val systemDark = isSystemInDarkTheme()
+    val effective = theme.resolve(systemDark)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingCard(
             "配色",
-            "两套。「跟随版本」会按你现在装的是正式版还是孵化版自动挑："
-                + "孵化版走亮一点的蓝橙，正式版走护眼的深色。手动选过就记住你的选择，不再看版本号。"
+            "「跟随系统」按你系统的深浅色挑：系统是深色走护眼的深色，系统是浅色走亮一点的蓝橙。"
+                + "手动选过就记住你的选择，不再看系统。"
                 + "改完立刻生效并记下来，这一页没有「保存」按钮。",
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LauncherTheme.entries.forEach { option ->
                     ThemeRow(
                         option = option,
-                        // 「跟随版本」要显示它现在实际落在哪一套，否则用户看不出自己看到的是哪个。
-                        effective = if (option == LauncherTheme.AUTO) effective else option.resolve(Brand.isPreview),
+                        // 「跟随系统」要显示它现在实际落在哪一套，否则用户看不出自己看到的是哪个。
+                        effective = option.resolve(systemDark),
                         selected = option == theme,
                         onClick = { onPick(option) },
                     )
                 }
-                // 标题栏不跟着配色走，这一点必须单独说明：用户切到深色后发现顶部
-                // 还是浅色那条，很容易当成 bug 反复切。用 tertiary 色让它和普通
-                // 说明文字区分开，不至于被当成又一段描述扫过去。
+                // 标题栏在窗口那一层画，不归 Compose 管，所以单独说明它会跟着走：
+                // 用户切到深色后发现顶部也变深，才知道这是设计好的，而不是碰巧。
+                // 用 tertiary 色让它和普通说明文字区分开，不至于被当成又一段描述扫过去。
                 Text(
-                    "窗口标题栏的颜色由版本决定（正式版深色、孵化版浅色），"
-                        + "切换上面的配色只改界面，不会改标题栏。",
+                    "窗口标题栏跟着当前这套配色换深浅：深色配色配深色标题栏，"
+                        + "浅色配色配浅色，切完立刻跟上。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary,
                 )

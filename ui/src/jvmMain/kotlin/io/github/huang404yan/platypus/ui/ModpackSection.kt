@@ -901,6 +901,8 @@ private fun loaderNameOf(kind: LoaderKind): String = when (kind) {
     LoaderKind.FORGE -> "Forge"
     LoaderKind.NEOFORGE -> "NeoForge"
     LoaderKind.QUILT -> "Quilt"
+    LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
+    LoaderKind.LITELOADER -> "LiteLoader"
     LoaderKind.VANILLA -> "原版"
     else -> "其他"
 }

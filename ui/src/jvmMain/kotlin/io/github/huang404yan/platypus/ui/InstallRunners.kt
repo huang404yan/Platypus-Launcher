@@ -306,6 +306,20 @@ internal object OneClickRunner {
             append(it.logFile.name)
             append("）")
         }
+        // Legacy Fabric 与 Fabric 同形，但库的来源多了 maven.legacyfabric.net 一处，
+        // 装完把 loader 版本和库个数一起说清，对不上时一眼能看出差在哪。
+        outcome.legacyFabric?.let {
+            append("（Legacy Fabric ")
+            append(it.loaderVersion)
+            append("，")
+            append(it.libraryFiles)
+            append(" 个库")
+            if (it.downloadedBytes > 0) {
+                append("，")
+                append(formatBytes(it.downloadedBytes))
+            }
+            append("）")
+        }
         append("，Java ")
         append(outcome.java.majorVersion)
         append(if (outcome.javaInstalled) "（这次新下的）" else "（本机已有）")
@@ -852,6 +866,8 @@ private fun loaderNameOf(kind: LoaderKind): String = when (kind) {
     LoaderKind.FORGE -> "Forge"
     LoaderKind.NEOFORGE -> "NeoForge"
     LoaderKind.QUILT -> "Quilt"
+    LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
+    LoaderKind.LITELOADER -> "LiteLoader"
     LoaderKind.VANILLA -> "原版"
     else -> "其他"
 }

@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.desktop
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,6 +83,9 @@ fun main(args: Array<String>) {
         // 点右上角那个 × 只是「提出关窗」，不直接退：还有游戏在跑的时候要先问一句
         // （见 App 的 closeSignal）。真正退出的入口只有一个 —— onCloseConfirmed。
         var closeSignal by remember { mutableStateOf(0) }
+        // 用户在设置里选的那一格配色；AUTO 表示跟着系统走。标题栏要用它算深浅色，
+        // 而配色状态在 App 内部，所以由 App 通过 onThemeChanged 回传上来。
+        var currentTheme by remember { mutableStateOf(LauncherTheme.AUTO) }
 
         // 托盘：默认**不装**。设置里那个「收进通知区」打开之后才装，装上了关窗口才是收起来。
         //
@@ -135,33 +139,27 @@ fun main(args: Array<String>) {
                 // 否则用户关了开关、点了 ×，窗口还是被收起来 —— 那等于开关没生效。
                 trayReady = if (trayWanted) tray.install(loadTrayBytes(), title) else { tray.dispose(); false }
             }
-            // 标题栏由系统画，深色主题下那条浅灰白接缝很扎眼，所以这里跟着配色改。
-            // 存成一个状态而不是直接在回调里调：窗口刚组合时 peer 可能还没建好，
-            // LaunchedEffect 会等一帧再重试一次（见下面那段 delay）。
-            // 标题栏固定深色，不跟随配色。
+            // 标题栏跟着界面实际用哪套配色走：不跟的话，界面切成深色、顶部还是浅灰白那条，
+            // 接缝很扎眼，用户会当成没生效。
             //
-            // 原因见 WindowTheme 顶部的注释：Win10 上这个属性常常只能单向生效
-            // （能设成深色、设不回浅色），跟随的结果是「界面变浅了、标题栏还是黑的」。
-            // 固定一个两套配色都能接受的颜色更稳：深潭青与「自然原色」完全一致，
-            // 配「特工蓝橙」也是常见的「浅色界面 + 深色标题栏」观感。
-            LaunchedEffect(Unit) {
-                // 标题栏按版本定，不跟随用户选的配色：
-                // 正式版默认「自然原色」（深色界面）配深色标题栏，孵化版默认
-                // 「特工蓝橙」（浅色界面）配浅色标题栏 —— 各与本版本的默认配色对齐。
-                // 同一版本内不再变化，也就没有「切回浅色切不动」的问题。
-                val dark = !Brand.isPreview
+            // 「跟随系统」时会随系统深浅色一起变；显式选了某一套就按那一套的深浅固定。
+            // Win10 上这个属性有只能单向生效的先例（见 WindowTheme 顶部），所以这里不假设
+            // 一次调用就成功：applyDarkTitleBar 自己会回读，失败时等一帧再试一次。
+            val systemDark = isSystemInDarkTheme()
+            LaunchedEffect(currentTheme, systemDark) {
+                val dark = currentTheme.resolve(systemDark).isDark
                 var applied = WindowTheme.applyDarkTitleBar(window, dark)
                 if (!applied) {
                     kotlinx.coroutines.delay(250)
                     applied = WindowTheme.applyDarkTitleBar(window, dark)
                 }
-                println("[ui] title bar dark=$dark applied=$applied")
+                println("[ui] title bar dark=$dark applied=$applied theme=" + currentTheme.id)
             }
             App(
                 initialGameRoot = root.ifBlank { null },
                 backend = services,
-                // 配色不再影响标题栏，接口保留只是为了不牵动 ui 模块的签名。
-                onThemeChanged = { },
+                // 标题栏在窗口这一层画，配色状态在 App 里，所以由它把当前那一格回传上来。
+                onThemeChanged = { currentTheme = it },
                 closeSignal = closeSignal,
                 onCloseConfirmed = { exitApplication() },
                 // 托盘装上了才给这条回调：给了就意味着「×」不再是退出。

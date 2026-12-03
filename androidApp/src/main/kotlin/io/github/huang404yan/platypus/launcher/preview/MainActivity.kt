@@ -1200,6 +1200,8 @@ private fun LoaderBadge(loader: LoaderKind) {
         LoaderKind.NEOFORGE -> "NeoForge" to MaterialTheme.colorScheme.tertiaryContainer
         LoaderKind.FABRIC -> "Fabric" to MaterialTheme.colorScheme.primaryContainer
         LoaderKind.QUILT -> "Quilt" to MaterialTheme.colorScheme.primaryContainer
+        LoaderKind.LEGACY_FABRIC -> "Legacy Fabric" to MaterialTheme.colorScheme.primaryContainer
+        LoaderKind.LITELOADER -> "LiteLoader" to MaterialTheme.colorScheme.secondaryContainer
         LoaderKind.OPTIFINE -> "OptiFine" to MaterialTheme.colorScheme.secondaryContainer
         LoaderKind.OTHER -> "其他" to MaterialTheme.colorScheme.surfaceVariant
     }

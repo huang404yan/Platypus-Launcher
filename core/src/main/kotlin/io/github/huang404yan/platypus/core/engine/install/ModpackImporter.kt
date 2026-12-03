@@ -308,8 +308,10 @@ object ModpackImporter {
             LoaderKind.FORGE -> LoaderChoice.Forge(manifest.loaderVersion)
             LoaderKind.NEOFORGE -> LoaderChoice.NeoForge(manifest.loaderVersion)
             LoaderKind.QUILT -> LoaderChoice.Quilt(manifest.loaderVersion)
-            // OTHER / OPTIFINE 只能装原版，包里的模组大概率跑不起来，
-            // 这种情况在解析的 warnings 里已经写过一句。
+            LoaderKind.LEGACY_FABRIC -> LoaderChoice.LegacyFabric(manifest.loaderVersion)
+            // OTHER / OPTIFINE / LITELOADER 只能装原版：OptiFine 与 LiteLoader 都不走
+            // 「原版之上叠一层 json」那条路，本启动器没有它们的安装链路，
+            // 包里的模组大概率跑不起来，这种情况在解析的 warnings 里已经写过一句。
             else -> LoaderChoice.Vanilla
         }
         onProgress(ModpackProgress(ModpackStep.INSTALLING_GAME, "准备安装 " + manifest.summary))

@@ -40,6 +40,9 @@ object Endpoints {
     private const val REAL_BMCLAPI = "https://bmclapi2.bangbang93.com"
     private const val REAL_FABRIC_META = "https://meta.fabricmc.net"
     private const val REAL_FABRIC_MAVEN = "https://maven.fabricmc.net"
+    private const val REAL_LEGACY_FABRIC_META = "https://meta.legacyfabric.net"
+    private const val REAL_LEGACY_FABRIC_MAVEN = "https://maven.legacyfabric.net"
+    private const val REAL_LITELOADER = "https://dl.liteloader.com"
     private const val REAL_QUILT_META = "https://meta.quiltmc.org"
     private const val REAL_QUILT_MAVEN = "https://maven.quiltmc.org"
     private const val REAL_FORGE_MAVEN = "https://maven.minecraftforge.net"
@@ -122,6 +125,9 @@ object Endpoints {
         "https://maven.fabricmc.net",
         "https://maven.quiltmc.org",
         "https://meta.fabricmc.net",
+        "https://meta.legacyfabric.net",
+        "https://maven.legacyfabric.net",
+        "https://dl.liteloader.com",
         "https://meta.quiltmc.org",
         "https://api.modrinth.com",
         "https://api.curseforge.com",
@@ -215,6 +221,15 @@ object Endpoints {
     fun fabricMeta(): String = use(REAL_FABRIC_META)
 
     fun fabricMaven(): String = use(REAL_FABRIC_MAVEN)
+
+    /** Legacy Fabric 的元数据根：1.13.2 及更老的游戏版本用的 Fabric 分家线。 */
+    fun legacyFabricMeta(): String = use(REAL_LEGACY_FABRIC_META)
+
+    /** Legacy Fabric 自家 maven；它的 intermediary 与少数老 lwjgl 落在这里。 */
+    fun legacyFabricMaven(): String = use(REAL_LEGACY_FABRIC_MAVEN)
+
+    /** LiteLoader 的文件主机；元数据与 jar 都从这一个域名发。 */
+    fun liteLoader(): String = use(REAL_LITELOADER)
 
     fun quiltMeta(): String = use(REAL_QUILT_META)
 

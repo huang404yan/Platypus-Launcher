@@ -44,6 +44,10 @@ data class ModpackRemoteVersion(
                 LoaderKind.NEOFORGE -> "NeoForge"
                 LoaderKind.FABRIC -> "Fabric"
                 LoaderKind.QUILT -> "Quilt"
+                // Legacy Fabric 与 LiteLoader 都写全名：短名 "Fabric" 会被读成主线，
+                // 而这两者的包与主线 Fabric 的包互相不通用。
+                LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
+                LoaderKind.LITELOADER -> "LiteLoader"
                 LoaderKind.OPTIFINE -> "OptiFine"
                 LoaderKind.OTHER -> ""
             }

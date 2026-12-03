@@ -764,6 +764,10 @@ internal fun loaderLabel(kind: LoaderKind?): String = when (kind) {
     LoaderKind.FORGE -> "Forge"
     LoaderKind.QUILT -> "Quilt"
     LoaderKind.NEOFORGE -> "NeoForge"
+    LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
+    // LiteLoader 的模组不走 Modrinth 的加载器筛选（那边没有这个 facet），
+    // 但实例标签上还得说清它是哪种加载器，所以只补名字、不补搜索条件。
+    LoaderKind.LITELOADER -> "LiteLoader"
     else -> "不限"
 }
 

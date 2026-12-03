@@ -13,15 +13,15 @@ package io.github.huang404yan.platypus.core.engine.theme
  * 挑不到合适的不是缺第十套，而是第一套不合口味。再多就成了调色盘：让人纠结十分钟
  * 然后随便选一个，还拖慢所有页面的验收（每套都要过一遍对比度与截图走查）。
  *
- * [AUTO] 不是其中一套颜色，是「还没选过」：按版本号决定用哪套 —— 孵化版走
- * 亮一点的蓝橙（一眼能和正式版区分开），正式版走护眼的深色。用户一旦手动
- * 选过，就记进设置文件，下次不再看版本号。
+ * [AUTO] 不是其中一套颜色，是「还没选过」：跟着系统的深浅色走 —— 系统是深色就用
+ * 深色那套「自然原色」，系统是浅色就用浅色那套「特工蓝橙」。用户一旦手动选过，
+ * 就记进设置文件，从此不再看系统。
  *
  * 色值以 ARGB 打包成 [Long]，这样这一层不依赖 Compose 或 Android 的任何图形库，
  * 桌面端与安卓端各自映射到自己的 ColorScheme 即可。
  */
 enum class LauncherTheme(val id: String, val label: String) {
-    AUTO("auto", "跟随版本"),
+    AUTO("auto", "跟随系统"),
     NATURAL("natural", "自然原色"),
     PERRY("perry", "特工蓝橙"),
     MOSS("moss", "苔原绿"),
@@ -31,11 +31,14 @@ enum class LauncherTheme(val id: String, val label: String) {
     /**
      * 把 [AUTO] 解析成具体的一套。
      *
-     * 只有 [AUTO] 会用到 [isPreview]；显式选过的几套原样返回 —— 用户在
-     * 孵化版里选了「自然原色」，就该一直是自然原色，不能因为版本号是 preview 又跳回去。
+     * 只有 [AUTO] 会用到 [isSystemDark]（系统当前的深浅色）；显式选过的几套原样返回 ——
+     * 用户选了「自然原色」，就该一直是自然原色，不能在系统切成浅色时又跳去别的。
+     *
+     * 深浅各钉一套：深色走「自然原色」，浅色走「特工蓝橙」。不按版本分，是因为同一个
+     * 包里两种人都有 —— 白天用的人要浅色，晚上用的人要深色，这不该由版本号替他们决定。
      */
-    fun resolve(isPreview: Boolean): LauncherTheme = when (this) {
-        AUTO -> if (isPreview) PERRY else NATURAL
+    fun resolve(isSystemDark: Boolean): LauncherTheme = when (this) {
+        AUTO -> if (isSystemDark) NATURAL else PERRY
         NATURAL, PERRY, MOSS, GLACIER -> this
     }
 
@@ -45,7 +48,7 @@ enum class LauncherTheme(val id: String, val label: String) {
      * 放在这里而不是两端各写一份：桌面与安卓的设置页各自有一张配色卡，
      * 两份文案早就漂开了（桌面多一句「夜里不刺眼」）。一个字段一句话，改一处两端都对。
      *
-     * [effective] 是 [AUTO] 解析后的那一套，只有「跟随版本」用得到；它要回答的是「现在到底在用哪一套」。
+     * [effective] 是 [AUTO] 解析后的那一套，只有「跟随系统」用得到；它要回答的是「现在到底在用哪一套」。
      */
     fun noteOf(effective: LauncherTheme): String = when (this) {
         AUTO -> "现在用的是「" + effective.label + "」"
@@ -62,7 +65,8 @@ enum class LauncherTheme(val id: String, val label: String) {
             MOSS -> true
             PERRY -> false
             GLACIER -> false
-            // AUTO 走到这里说明没先 resolve，按正式版默认值给个安全的答案。
+            // AUTO 走到这里说明没先 resolve。这里没有系统深浅色的信息，只能给个安全答案：
+            // 浅色打底（M3 的浅色 scheme 对未覆盖角色更保守），实际绘制一律先 resolve。
             AUTO -> false
         }
 }
@@ -71,7 +75,7 @@ enum class LauncherTheme(val id: String, val label: String) {
  * 从设置文件里的字符串还原枚举。
  *
  * 认不出来的一律当 [LauncherTheme.AUTO]：字段可能是手改的、也可能来自以后版本
- * 里已经不存在的主题名，退到「按版本自动」总比让整个程序起不来好。
+ * 里已经不存在的主题名，退到「跟随系统」总比让整个程序起不来好。
  */
 fun launcherThemeOf(raw: String): LauncherTheme {
     val id = raw.trim().lowercase()

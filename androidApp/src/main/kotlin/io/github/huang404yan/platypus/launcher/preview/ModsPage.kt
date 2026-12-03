@@ -880,6 +880,8 @@ private fun loaderLabel(kind: LoaderKind): String = when (kind) {
     LoaderKind.FORGE -> "Forge"
     LoaderKind.QUILT -> "Quilt"
     LoaderKind.NEOFORGE -> "NeoForge"
+    LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
+    LoaderKind.LITELOADER -> "LiteLoader"
     else -> "不限"
 }
 

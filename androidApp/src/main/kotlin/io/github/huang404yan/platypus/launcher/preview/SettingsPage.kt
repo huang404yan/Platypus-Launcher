@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.launcher.preview
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.instance.GameRootCopier
 import io.github.huang404yan.platypus.core.engine.instance.GameDirs
@@ -232,19 +232,15 @@ internal fun SettingsPage(
 
         SettingCard(
             "配色",
-            "两套。「跟随版本」按你现在装的是正式版还是孵化版自动挑："
-                + "孵化版走亮一点的蓝橙，正式版走护眼的深色。手动选过就记住，不再看版本号。"
+            "「跟随系统」按你系统的深浅色挑：系统是深色走护眼的深色，系统是浅色走亮一点的蓝橙。"
+                + "手动选过就记住，不再看系统。"
                 + "点一下立刻生效，不用再点下面的「保存」。",
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LauncherTheme.entries.forEach { option ->
                     ThemeRow(
                         option = option,
-                        effective = if (option == LauncherTheme.AUTO) {
-                            theme.resolve(Brand.isPreview)
-                        } else {
-                            option.resolve(Brand.isPreview)
-                        },
+                        effective = option.resolve(isSystemInDarkTheme()),
                         selected = option == theme,
                         onClick = { pickTheme(option) },
                     )
