@@ -1243,7 +1243,7 @@ fun SettingsPage(
             else -> {
                 LaunchTab(
                     backend = backend,
-                    onNotice = { notice = it; noticeIsError = true },
+                    onNotice = { text, isError -> notice = text; noticeIsError = isError },
                     gameRoot = gameRoot,
                     onGameRootChange = { gameRoot = it },
                     memoryText = memoryText,
@@ -1307,8 +1307,8 @@ fun SettingsPage(
 @Composable
 private fun LaunchTab(
     backend: LauncherBackend?,
-    /** 这一页的临时提示：选目录失败时把它写回上层那行 notice。 */
-    onNotice: (String) -> Unit,
+    /** 这一页的临时提示：把文字与「是不是错误」一起写回上层那行 notice。 */
+    onNotice: (text: String, isError: Boolean) -> Unit,
     gameRoot: String,
     onGameRootChange: (String) -> Unit,
     memoryText: String,
@@ -1343,13 +1343,26 @@ private fun LaunchTab(
                 )
                 OutlinedButton(
                     onClick = {
-                        pickDirectory(backend?.filePickers, "选择游戏目录", gameRoot, onFailure = onNotice)
+                        pickDirectory(backend?.filePickers, "选择游戏目录", gameRoot, onFailure = { onNotice(it, true) })
                             ?.let { onGameRootChange(it.text) }
                     },
                     enabled = loaded,
                 ) { Text("选择…") }
             }
         }
+
+        // 换盘单独一张卡：它不是「改个默认值」，而是一次几十 G 的文件搬运，
+        // 放在同一个卡里会让人以为填完路径再点保存就搬完了。
+        GameRootRelocationCard(
+            backend = backend,
+            currentRoot = gameRoot,
+            onRelocated = { newRoot ->
+                // 搬迁自己已经把设置写过了（见 rewriteAfterRelocation），这里只更新界面上的那一格。
+                onGameRootChange(newRoot)
+            },
+            onNotice = onNotice,
+            enabled = loaded,
+        )
 
         SettingCard(
             "默认内存",

@@ -376,6 +376,36 @@ object LocalFiles {
 
     fun lengthOrZero(path: FsPath): Long = runCatching { File(path.text).length() }.getOrDefault(0L)
 
+    /**
+     * 这个位置还能写多少字节；读不出来时返 -1（不是 0 —— 0 是「真的满了」）。
+     *
+     * 用于搬家前的空间预检：目标盘装不下时先说一句，比复制到一半失败好。
+     * 目标目录还不存在时沿父目录往上找，找到第一个存在的为止 —— 那才是同一块盘。
+     */
+    fun usableSpaceAt(path: FsPath): Long {
+        var file = File(path.text)
+        // 最多往上找十层：正常目录不会深到找不到任何一个存在的祖先。
+        var guard = 0
+        while (!file.exists() && guard < 10) {
+            file = file.parentFile ?: return -1L
+            guard++
+        }
+        if (!file.exists()) return -1L
+        return runCatching { file.usableSpace }.getOrDefault(-1L)
+    }
+
+    /** 这个位置所在的卷有多少空间；读不出来返 -1。与 [usableSpaceAt] 同一套向上找的逻辑。 */
+    fun totalSpaceAt(path: FsPath): Long {
+        var file = File(path.text)
+        var guard = 0
+        while (!file.exists() && guard < 10) {
+            file = file.parentFile ?: return -1L
+            guard++
+        }
+        if (!file.exists()) return -1L
+        return runCatching { file.totalSpace }.getOrDefault(-1L)
+    }
+
     fun lastModifiedOrZero(path: FsPath): Long =
         runCatching { File(path.text).lastModified() }.getOrDefault(0L)
 
