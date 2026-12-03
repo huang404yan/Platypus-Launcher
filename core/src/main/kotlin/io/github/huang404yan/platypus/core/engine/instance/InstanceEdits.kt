@@ -18,8 +18,15 @@ sealed interface InstanceEditResult {
      * @param instance 合并好输入的实例（registered 恒为 true：写进登记文件就是登记）
      * @param memoryWasClamped 用户填的内存在合法范围外、被改过；界面该说明一句，
      *   否则用户填 999999 看到「已保存」会以为自己填的生效了
+     * @param lockedRefused 这一版上了锁、用户的改动**没有生效**；[instance] 仍是原来那份。
+     *   和 [Invalid] 的区别：输入本身没错，只是这一版不让改，界面该说「先解锁」而不是
+     *   「重填一下」。单列一个标记而不是直接返回失败，是为了调用方能拿到原实例继续渲染。
      */
-    data class Ok(val instance: Instance, val memoryWasClamped: Boolean) : InstanceEditResult
+    data class Ok(
+        val instance: Instance,
+        val memoryWasClamped: Boolean,
+        val lockedRefused: Boolean = false,
+    ) : InstanceEditResult
 
     /** 输入不合法，[message] 是可以直接显示的整句。 */
     data class Invalid(val message: String) : InstanceEditResult
@@ -29,6 +36,9 @@ object InstanceEdits {
 
     /** 「内存要填整数，单位 MB。」——三个调用点共用同一句话，免得说法不一致。 */
     const val BAD_MEMORY_MESSAGE = "内存要填整数，单位 MB。"
+
+    /** 实例上了锁时的提示，桌面与安卓共用：说清楚「不是填错了」，而是要去解锁。 */
+    const val LOCKED_MESSAGE = "这一版被锁上了，先解锁再改设置。"
 
     /**
      * 参数输入框是「一行一个」。空行与首尾空格丢掉：
@@ -48,6 +58,8 @@ object InstanceEdits {
      *
      * 只改这几项，其余字段（id / directory / loader / createdAt…）原样保留——
      * 详情页只负责改设置，不负责搬家。
+     *
+     * 实例上了锁（[Instance.locked]）就一项都不改，原样返回并置 [InstanceEditResult.Ok.lockedRefused]。
      *
      * @param isolated 版本隔离开关的新值；传 null 表示这次不改它（调用方没提供开关时
      *   必须传 null —— 传 false 会把每一个没渲染开关的端上的隔离悄悄关掉）
@@ -69,6 +81,15 @@ object InstanceEdits {
         gameArgsText: String? = null,
         note: String? = null,
     ): InstanceEditResult {
+        // 锁着就先拦：输入合法性不必再报，这一版根本不让改。
+        // 放在最前面而不是最后「改完再丢掉」，是为了不让调用方白跑一遍保存。
+        if (instance.locked) {
+            return InstanceEditResult.Ok(
+                instance = instance,
+                memoryWasClamped = false,
+                lockedRefused = true,
+            )
+        }
         val parsed = memoryText.trim().toIntOrNull()
             ?: return InstanceEditResult.Invalid(BAD_MEMORY_MESSAGE)
         val clamped = Instance.clampMemoryMb(parsed)

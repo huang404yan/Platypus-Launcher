@@ -102,6 +102,19 @@ data class Instance(
      * 默认空串是为了不改老数据的意思：老实例一律算没写过备注，界面上不占那一行。
      */
     val note: String = "",
+    /**
+     * 用户把这一版锁上了（防误删、防误改）。
+     *
+     * 锁只管两件事：删除被拒绝（[InstanceDeleter.DeletionRefusal.LOCKED]），设置保存被拒绝
+     * （[InstanceEdits.fromInput]）。启动、复制、打开目录照旧 —— 锁的意思是「别弄坏它」，
+     * 不是「别用它」。
+     *
+     * 和 [pinned]、[group]、[note] 一样只落在 `instances.json`，不往版本目录写文件：
+     * 那个目录常常是别的启动器（甚至压缩包）带来的，往里塞我们自己的配置属于污染。
+     *
+     * 默认 false 是为了不改老数据的意思：老实例一律算没锁，行为与从前一致。
+     */
+    val locked: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_MEMORY_MB = 2048

@@ -270,6 +270,11 @@ internal fun InstanceDetailScreen(
             }
             is InstanceEditResult.Ok -> edited
         }
+        // 锁着的实例 fromInput 会原样返回并置 lockedRefused：这一版不让改，不是填错了。
+        if (result.lockedRefused) {
+            notice = InstanceEdits.LOCKED_MESSAGE
+            return
+        }
         // 填的数等于「跟随默认」时的生效值 → 继续跟随；填成别的数就脱离。
         // 与桌面详情页、启动页同一条口径，三处不能各判一套。
         val following = instance.memoryFollowsDefault &&

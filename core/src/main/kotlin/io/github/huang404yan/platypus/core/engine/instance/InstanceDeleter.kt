@@ -26,6 +26,9 @@ enum class DeletionRefusal {
 
     /** instances.json 里还有另一条记录指着同一个目录，删了会连累那个实例。 */
     SHARED_BY_INSTANCES,
+
+    /** 用户自己把这一版锁上了（[Instance.locked]），界面上的删除按钮该是灰的，别给「还要删吗」。 */
+    LOCKED,
 }
 
 /**
@@ -148,7 +151,20 @@ object InstanceDeleter {
 
         val dir = canonical(raw)
 
-        // ② 目录不存在
+        // ② 用户锁上了。这一步只读登记、不看磁盘：锁的语义是「我说了别删」，
+        //    目录现状如何是后面几步的事，先把它拦住，用户才不会在确认框里点到最后才发现删不了。
+        val records = knownInstances ?: JsonInstanceRepository(indexFile).snapshot()
+        if (records.firstOrNull { it.id == id }?.locked == true) {
+            return DeletionPlan(
+                gameRoot = gameRoot,
+                instanceId = id,
+                versionDir = dir,
+                refusal = DeletionRefusal.LOCKED,
+                refusalReason = "这一版被锁上了，先把锁解开再删。",
+            )
+        }
+
+        // ③ 目录不存在
         if (!LocalFiles.isDirectory(dir)) {
             return DeletionPlan(
                 gameRoot = gameRoot,
@@ -159,9 +175,9 @@ object InstanceDeleter {
             )
         }
 
-        // ③ 多实例共用：instances.json 里还有别的记录指着同一目录。
+        // ④ 多实例共用：instances.json 里还有别的记录指着同一目录。
         //    用 instanceKey 的同一套归一化（反斜杠/大小写）比较，避免 Windows 上 A:/x 与 a:\x 被当成两处。
-        val others = sharedRecords(indexFile, id, dir, knownInstances)
+        val others = sharedRecords(records, id, dir)
 
         val files = measure(dir)
         val savesDir = dir.child("saves")
@@ -337,16 +353,15 @@ object InstanceDeleter {
     /**
      * 除自己之外、目录与 [dir] 相同的记录。
      *
-     * [knownInstances] 非空时直接用内存里的那份，不读盘：界面手上已经有 list() 的结果，
-     * 而 inspect 是同步函数，调不了 suspend 的 list()。冒烟与单测则传 indexFile 走读盘。
+     * [all] 是调用方给的那一份完整登记（界面手上已经有 list() 的结果，而 inspect 是
+     * 同步函数、调不了 suspend 的 list()）。调用方没给时由 inspect 自己从 indexFile 读一次，
+     * 锁判断与共用判断用同一份，不会出现「两次读盘之间被人改了」的错位。
      */
     private fun sharedRecords(
-        indexFile: FsPath,
+        all: List<Instance>,
         instanceId: String,
         dir: FsPath,
-        knownInstances: List<Instance>?,
     ): List<String> {
-        val all = knownInstances ?: JsonInstanceRepository(indexFile).snapshot()
         return all.filter { it.id != instanceId }
             .filter { samePath(LocalFiles.parsePath(it.directory), dir) }
             .map { it.name.ifBlank { it.id } + "（" + it.id + "）" }

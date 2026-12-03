@@ -427,6 +427,35 @@ fun InstancePage(
     }
 
     /**
+     * 锁上 / 解锁。
+     *
+     * 和收藏同一个形状：改一个字段、存一次、重扫。锁只管删除与改设置，
+     * 所以这里不需要弹确认框 —— 锁上本身不会动磁盘，解锁也不会。
+     */
+    fun toggleLock(instance: Instance) {
+        if (backend == null) {
+            editNotice = "后端未装配：没法保存锁定状态。"
+            return
+        }
+        val updated = instance.copy(locked = !instance.locked, registered = true)
+        scope.launch {
+            val error = withContext(Dispatchers.IO) {
+                runCatching { backend.instances.save(updated) }.exceptionOrNull()
+            }
+            if (error != null) {
+                editNotice = "锁定状态没存上：" + describe(error)
+                return@launch
+            }
+            editNotice = if (updated.locked) {
+                "已锁上 " + updated.name + "，删除与改设置都会被拦下。"
+            } else {
+                "已解锁 " + updated.name + "。"
+            }
+            rescan()
+        }
+    }
+
+    /**
      * 写一条实例的备注。
      *
      * 与 saveGroup 同一套做法（改一个字段、存一次、重扫），因为两者都只动 instances.json
@@ -1112,6 +1141,7 @@ fun InstancePage(
                                 effectiveMemoryMb = Instance.effectiveMemoryMb(instance, defaultMemoryMb),
                                 onMemoryChange = { picked -> saveMemoryMb(instance, picked) },
                                 onTogglePin = { togglePin(instance) },
+                                onToggleLock = { toggleLock(instance) },
                                 onGroup = { groupTarget = instance },
                                 onRegister = { register(instance) },
                                 onLaunch = { onLaunch(instance) },
@@ -1634,6 +1664,8 @@ private fun InstanceCard(
     onOpenDir: () -> Unit,
     /** 点那颗星：收藏 / 取消收藏，收藏后排在列表最前面。 */
     onTogglePin: () -> Unit,
+    /** 点那把锁：锁上 / 解锁。锁着时删除与改设置都会被拦下。 */
+    onToggleLock: () -> Unit,
     /** 「分组」：弹对话框改组名（空串 = 不分组）。 */
     onGroup: () -> Unit,
     enabled: Boolean,
@@ -1738,6 +1770,10 @@ private fun InstanceCard(
                 // 加载器徽标在下（那是这台机器的事实，不是用户的选择）。
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     PinMark(pinned = instance.pinned, enabled = enabled, onClick = onTogglePin)
+                    // 锁排在星下面：星是「我想一直看到它」，锁是「别弄坏它」，
+                    // 两个都是态度而不是事实，但与星相比锁更常用「先看一眼」—— 这两格固定高度，
+                    // 上下顺序只影响扫视，不影响功能。
+                    LockMark(locked = instance.locked, enabled = enabled, onClick = onToggleLock)
                     LoaderBadge(instance.loader)
                 }
             }

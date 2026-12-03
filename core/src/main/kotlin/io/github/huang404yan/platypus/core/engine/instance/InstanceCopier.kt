@@ -168,6 +168,8 @@ object InstanceCopier {
             createdAt = 0,
             lastPlayedAt = 0,
             pinned = false,
+            // 锁不跟过去：复制品是一件新东西，用户没有对它上过锁。
+            locked = false,
             // 备注跟着清零：它是写给原来那一份的（「试 TACZ 的，崩了就删」），
             // 复制品没有那段历史。留着的话两张卡上顶着同一句话，用户分不清哪个是哪个。
             note = "",

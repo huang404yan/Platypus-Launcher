@@ -177,6 +177,11 @@ internal fun InstanceDetailPanel(
 
     var notice by remember(instance.directory) { mutableStateOf("") }
     var saving by remember(instance.directory) { mutableStateOf(false) }
+    // 锁定：本页自己改要立刻画出来，保存后由调用方重扫。跟着实例目录重建，
+    // 初值取实例上存的那份 —— 和备注一个道理，不跟着 instance.locked 走是为了
+    // 让「点了没存上」时界面还停在用户看到的样子，而不是悄悄弹回去。
+    var locked by remember(instance.directory) { mutableStateOf(instance.locked) }
+    var togglingLock by remember(instance.directory) { mutableStateOf(false) }
 
     LaunchedEffect(instance.directory) {
         val repository = backend?.settings ?: return@LaunchedEffect
@@ -578,6 +583,37 @@ internal fun InstanceDetailPanel(
         }
     }
 
+    /**
+     * 锁上 / 解锁。
+     *
+     * 只写 instances.json 的 locked 字段，不动磁盘：锁的语义是「别弄坏它」，
+     * 而不是把目录设成只读 —— 那个会让游戏自己也起不来。
+     */
+    fun toggleLock() {
+        if (backend == null) {
+            notice = "后端未装配：改不了锁定状态。"
+            return
+        }
+        val target = !locked
+        togglingLock = true
+        scope.launch {
+            val error = withContext(Dispatchers.IO) {
+                runCatching { backend.instances.save(instance.copy(locked = target)) }.exceptionOrNull()
+            }
+            togglingLock = false
+            if (error != null) {
+                notice = "锁定状态没存上：" + (error.message ?: error.toString())
+                return@launch
+            }
+            locked = target
+            notice = if (target) {
+                "已锁上：这一版不会被误删，保存设置的按钮也会被拦下。"
+            } else {
+                "已解锁。"
+            }
+        }
+    }
+
     fun save() {
         if (backend == null) {
             notice = "后端未装配：改不了实例设置。"
@@ -602,6 +638,12 @@ internal fun InstanceDetailPanel(
                 return
             }
             is InstanceEditResult.Ok -> edited
+        }
+        // 锁着的实例 fromInput 会原样返回并置 lockedRefused：这一版不让改，
+        // 但用户填的数是对的，所以不说「重填」而说「先解锁」。
+        if (result.lockedRefused) {
+            notice = InstanceEdits.LOCKED_MESSAGE
+            return
         }
         // 滑条上的数和「跟随默认」时的生效值一致 → 继续保持跟随；拖到别处才脱离。
         // 与启动页 saveMemory 同一条口径，两边不能各判一套。
@@ -755,6 +797,20 @@ internal fun InstanceDetailPanel(
                 "游戏 " + instance.gameVersion + (instance.loaderVersion?.let { " · 加载器 " + it } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // 锁就摆在标题右边：用户在这里点保存被挡下来时，视线本来就落在这附近，
+            // 提示语说「点右上角的锁」才找得到东西。
+            if (locked) {
+                Text(
+                    "已锁定",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            LockMark(
+                locked = locked,
+                enabled = backend != null && !saving && !togglingLock,
+                onClick = { toggleLock() },
             )
         }
 
