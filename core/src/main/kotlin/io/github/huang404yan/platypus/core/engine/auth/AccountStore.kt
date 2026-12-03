@@ -146,6 +146,8 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
     override suspend fun list(): List<StoredAccount> = mutex.withLock { read() }
 
     override suspend fun save(account: StoredAccount): Outcome<Unit> = mutex.withLock {
+        // 盘上那份若来自更高的格式版本，先拒绝：见 readOnlyGuard 的注释。
+        readOnlyGuard()?.let { return@withLock it }
         if (account.uuid.isBlank()) return@withLock missingField("UUID")
         if (account.refreshToken.isBlank()) return@withLock missingField("刷新令牌")
         val current = read().toMutableList()
@@ -161,6 +163,7 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
 
     /** 要删的那条本来就不在时也算成功：这时候的目的已经达到了。 */
     override suspend fun remove(uuid: String): Outcome<Unit> = mutex.withLock {
+        readOnlyGuard()?.let { return@withLock it }
         val key = MicrosoftAuth.compactUuid(uuid).lowercase()
         val current = read()
         // 只删微软那条：同一个 UUID 还可能对应某个外置服上的账号，那不是同一个人。
@@ -169,18 +172,58 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
     }
 
     override suspend fun removeKey(key: String): Outcome<Unit> = mutex.withLock {
+        readOnlyGuard()?.let { return@withLock it }
         val current = read()
         val kept = current.filterNot { it.key == key }
         if (kept.size == current.size) Outcome.Ok(Unit) else write(kept)
+    }
+
+/**
+     * 盘上那份账号文件是不是比本程序能理解的格式更新；是的话返回该给用户看的原因。
+     *
+     * 为什么要这一层：账号文件是**跨版本共享**的 —— 用户可能同时装着预览版与正式版，
+     * 也可能从朋友那里拷了一份配置。新版本往里加了字段之后，旧版本读的时候
+     * `ignoreUnknownKeys = true` 会把那些字段默默丢掉，再存一次就把它们永久删了。
+     * 对账号来说这不是「少个设置」，是「升级过的那份被降级程序写坏了」。
+     *
+     * 判据只用一条：文件里若写了 `formatVersion` 且大于本程序支持的 [FORMAT_VERSION]，
+     * 就拒绝一切写操作。读仍然照常 —— 让人看见列表、能登录、能进游戏，只是不许存。
+     *
+     * 为什么不判「有没有未知字段」：字段名经常是同一个意思换个写法（比如以后把
+     * `refreshToken` 拆成 `tokens.refresh`），按未知字段判会把完全正常的文件也锁上。
+     * 显式的版本号才是作者**声明过**的契约。
+     */
+    private fun readOnlyGuard(): Outcome<Unit>? {
+        val found = fileFormatVersion()
+        if (found <= FORMAT_VERSION) return null
+        return Outcome.Failed(
+            FailureReason(
+                stage = STAGE_SAVE,
+                message = "这份账号文件的格式版本是 " + found + "，比这个程序认识的 " + FORMAT_VERSION + " 新。",
+                hint = "它是被更新的版本写的。这个程序继续写会丢掉那些新字段，所以只读不写。" +
+                    "要用它登录没问题；要改账号请用写它的那个版本。",
+            ),
+        )
+    }
+
+    /** 从盘上那份文件里读 `formatVersion`；没有这个字段、读不出来、解析不动都当 0。 */
+    private fun fileFormatVersion(): Int {
+        if (!LocalFiles.isFile(indexFile)) return 0
+        val text = (LocalFiles.readText(indexFile) as? Outcome.Ok)?.value.orEmpty()
+        if (text.isBlank()) return 0
+        val root = runCatching { json.parseToJsonElement(text) }.getOrNull() ?: return 0
+        val obj = root as? kotlinx.serialization.json.JsonObject ?: return 0
+        val raw = obj["formatVersion"] ?: return 0
+        return (raw as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: 0
     }
 
     private fun read(): List<StoredAccount> {
         if (!LocalFiles.isFile(indexFile)) return emptyList()
         val text = (LocalFiles.readText(indexFile) as? Outcome.Ok)?.value.orEmpty()
         if (text.isBlank()) return emptyList()
-        val parsed = runCatching {
-            json.decodeFromString(ListSerializer(StoredAccount.serializer()), text)
-        }.getOrElse { return emptyList() }
+        // 两种形状都认：新的是 {formatVersion, accounts}，老的是裸数组。
+        // 不认老的等于让所有老用户第一次升级就看到空列表。
+        val parsed = runCatching { decodeAccounts(text) }.getOrElse { return emptyList() }
         // 密钥不存在时文件里不可能有密文（第一次写盘才生成密钥），直接当明文用。
         val key = LocalSecrets.readKey(keyFile) ?: return parsed
         return parsed.map { it.unsealed(key) }
@@ -208,8 +251,37 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
                 Outcome.Cancelled -> return Outcome.Cancelled
             }
         }
-        val text = json.encodeToString(ListSerializer(StoredAccount.serializer()), sealed)
+        val text = encodeAccounts(sealed)
         return LocalFiles.writeAtomically(indexFile, text.toByteArray(Charsets.UTF_8))
+    }
+
+/**
+     * 把账号表写成带版本号的形状：`{ "formatVersion": 2, "accounts": [...] }`。
+     *
+     * 为什么从裸数组改成对象：只有对象才能塞一个**作者声明过的**版本号，而只读保护
+     * 靠的就是它（见 [readOnlyGuard]）。裸数组想加版本只能往每条记录里塞一个字段，
+     * 那会让每条记录都为「文件的格式」背一个与它自己无关的数。
+     */
+    private fun encodeAccounts(accounts: List<StoredAccount>): String {
+        val array = json.encodeToJsonElement(ListSerializer(StoredAccount.serializer()), accounts)
+        val root = kotlinx.serialization.json.buildJsonObject {
+            put("formatVersion", kotlinx.serialization.json.JsonPrimitive(FORMAT_VERSION))
+            put("accounts", array)
+        }
+        return json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), root)
+    }
+
+    /** 读两种形状：新的是 `{formatVersion, accounts}`，老的是裸数组。 */
+    private fun decodeAccounts(text: String): List<StoredAccount> {
+        val root = json.parseToJsonElement(text)
+        val array = when (root) {
+            is kotlinx.serialization.json.JsonArray -> root
+            is kotlinx.serialization.json.JsonObject -> {
+                root["accounts"] ?: return emptyList()
+            }
+            else -> return emptyList()
+        }
+        return json.decodeFromJsonElement(ListSerializer(StoredAccount.serializer()), array)
     }
 
     private fun missingField(field: String): Outcome<Unit> = Outcome.Failed(
@@ -223,6 +295,17 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
     companion object {
         /** 失败原因里的「卡在哪一步」。这一句会直接显示给用户。 */
         private const val STAGE_SAVE = "保存账号"
+
+        /**
+         * 本程序会写的账号文件格式版本。
+         *
+         * 1 = 老形状（裸数组，没有版本号；读的时候当 1 看）。
+         * 2 = `{formatVersion, accounts}`。
+         *
+         * 加字段不改它；只有**改了形状或改了字段含义**才加一 —— 这个数是给「旧程序
+         * 该不该写」用的，不是给人看变更记录用的。
+         */
+        const val FORMAT_VERSION: Int = 2
 
         /** 默认位置：<gameRoot>/platypus/accounts.json，与实例、服务端索引平级。 */
         fun defaultIndexFile(gameRoot: FsPath): FsPath = ConfigFiles.under(gameRoot).accounts
