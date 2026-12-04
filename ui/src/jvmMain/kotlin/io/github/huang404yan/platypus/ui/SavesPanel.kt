@@ -20,6 +20,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +40,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -56,7 +58,12 @@ import io.github.huang404yan.platypus.core.engine.saves.Saves
 import io.github.huang404yan.platypus.core.engine.saves.SavesAutoBackup
 import io.github.huang404yan.platypus.core.engine.saves.SavesSnapshot
 import io.github.huang404yan.platypus.core.engine.saves.WorldBackup
+import io.github.huang404yan.platypus.core.engine.saves.WorldEdit
 import io.github.huang404yan.platypus.core.engine.saves.WorldEntry
+import io.github.huang404yan.platypus.core.engine.saves.WorldSettings
+import io.github.huang404yan.platypus.core.engine.saves.difficultyText
+import io.github.huang404yan.platypus.core.engine.saves.gameTypeText
+import io.github.huang404yan.platypus.core.engine.saves.worldSettingsSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -104,6 +111,7 @@ internal fun SavesPanel(
 
     var pendingDelete by remember { mutableStateOf<WorldEntry?>(null) }
     var pendingRestore by remember { mutableStateOf<WorldBackup?>(null) }
+    var pendingEdit by remember { mutableStateOf<WorldEntry?>(null) }
     // 自动备份策略：null 表示还没读到（后端没注入设置仓库时也用默认值）。
     var policy by remember { mutableStateOf<AutoBackupPolicy?>(null) }
 
@@ -251,6 +259,7 @@ internal fun SavesPanel(
                             world = world,
                             busy = busyText.isNotBlank(),
                             onBackup = { backupWorld(world) },
+                            onEdit = { pendingEdit = world },
                             onDelete = { pendingDelete = world },
                         )
                     }
@@ -380,6 +389,43 @@ internal fun SavesPanel(
         )
     }
 
+    val editing = pendingEdit
+    if (editing != null) {
+        WorldEditDialog(
+            world = editing,
+            onDismiss = { pendingEdit = null },
+            onConfirm = { settings ->
+                pendingEdit = null
+                runAction("正在改「" + editing.displayName + "」的设置") {
+                    when (val done = WorldEdit.write(editing.dir, settings)) {
+                        is Outcome.Failed -> done
+                        Outcome.Cancelled -> Outcome.Cancelled
+                        // 写完立刻读回来一遍再说「改好了」：读得回来才算数，
+                        // 顺带把读回的值拼进提示，让人一眼看到现在是什么样。
+                        is Outcome.Ok -> {
+                            val after = WorldEdit.read(editing.dir)
+                            if (after == null) {
+                                Outcome.Failed(
+                                    FailureReason(
+                                        stage = WorldEdit.STAGE_WRITE,
+                                        message = "写进去了，但读不回来：" + editing.dir.child("level.dat").text,
+                                        hint = "动手之前那一份在 " + WorldEdit.backupOf(editing.dir).file.name +
+                                            "，把它改回 level.dat 就能恢复。",
+                                    ),
+                                )
+                            } else {
+                                Outcome.Ok(
+                                    "改好了，下次进游戏生效。现在是「" + worldSettingsSummary(after) + "」，" +
+                                        "动手之前那一份留在 " + WorldEdit.backupOf(editing.dir).file.name + "。",
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+        )
+    }
+
     val restoring = pendingRestore
     if (restoring != null) {
         RestoreDialog(
@@ -392,6 +438,131 @@ internal fun SavesPanel(
             },
         )
     }
+}
+
+/**
+ * 改一个世界的设置：名字、游戏模式、难度、硬核、允许命令。
+ *
+ * 为什么先读一遍再画表单，而不是直接用 [WorldEntry.info]：这几项里只有难度不在
+ * `LevelDat.Info` 上，两处取值一混就会出现「列表里写着创造、对话框里默认选着生存」。
+ * 读不出来（坏档）时这里只说明一句，世界行那颗按钮本身也点不动。
+ *
+ * 不提供改种子：写进去对已经生成过的区块没有任何影响，摆在界面上只会让人以为能换地形。
+ */
+@Composable
+private fun WorldEditDialog(
+    world: WorldEntry,
+    onDismiss: () -> Unit,
+    onConfirm: (WorldSettings) -> Unit,
+) {
+    var loaded by remember(world.dir.text) { mutableStateOf<WorldSettings?>(null) }
+    LaunchedEffect(world.dir.text) {
+        loaded = withContext(Dispatchers.IO) { runCatching { WorldEdit.read(world.dir) }.getOrNull() }
+    }
+    val initial = loaded
+    if (initial == null) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("读这个世界的设置…") },
+            text = { Text("正在读 " + world.dir.child("level.dat").text + "。读不出来就改不了 —— 那种情况先让游戏打开一次这个世界。") },
+            confirmButton = { TextButton(onClick = onDismiss) { Text("知道了") } },
+        )
+        return
+    }
+    WorldEditForm(world = world, initial = initial, onDismiss = onDismiss, onConfirm = onConfirm)
+}
+
+@Composable
+private fun WorldEditForm(
+    world: WorldEntry,
+    initial: WorldSettings,
+    onDismiss: () -> Unit,
+    onConfirm: (WorldSettings) -> Unit,
+) {
+    var name by remember(initial) { mutableStateOf(initial.levelName) }
+    var gameType by remember(initial) { mutableStateOf(initial.gameType) }
+    var difficulty by remember(initial) { mutableStateOf(initial.difficulty) }
+    var hardcore by remember(initial) { mutableStateOf(initial.hardcore == true) }
+    var allowCommands by remember(initial) { mutableStateOf(initial.allowCommands == true) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("「" + world.displayName + "」的设置") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("世界名") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    supportingText = {
+                        Text(if (name.isBlank()) "留空就不改这一项。" else "游戏世界列表里显示的就是这个名字。")
+                    },
+                )
+                Text("游戏模式", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WorldSettings.GAME_TYPES.forEach { type ->
+                        FilterChip(
+                            selected = gameType == type,
+                            onClick = { gameType = type },
+                            label = { Text(gameTypeText(type) ?: type.toString()) },
+                        )
+                    }
+                }
+                Text("难度", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WorldSettings.DIFFICULTIES.forEach { level ->
+                        FilterChip(
+                            selected = difficulty == level,
+                            onClick = { difficulty = level },
+                            label = { Text(difficultyText(level) ?: level.toString()) },
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = hardcore, onCheckedChange = { hardcore = it })
+                    Column {
+                        Text("硬核模式", style = MaterialTheme.typography.bodyMedium)
+                        Text("打开后死亡会锁死这个世界，游戏中改不回来。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = allowCommands, onCheckedChange = { allowCommands = it })
+                    Column {
+                        Text("允许作弊", style = MaterialTheme.typography.bodyMedium)
+                        Text("打开后可以用命令，也可以随时在游戏里关掉。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Text(
+                    "种子、生成器、地形类型改不了：那是世界生成时用掉的，改了已经生成过的区块不会重算，" +
+                        "只会让人以为换了一张图。要换地形就在游戏里新建一个世界。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onConfirm(
+                        WorldSettings(
+                            levelName = name,
+                            gameType = gameType,
+                            hardcore = hardcore,
+                            difficulty = difficulty,
+                            allowCommands = allowCommands,
+                        ),
+                    )
+                },
+            ) { Text("保存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
 }
 
 /**
@@ -466,6 +637,7 @@ private fun WorldRow(
     world: WorldEntry,
     busy: Boolean,
     onBackup: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Row(
@@ -501,6 +673,7 @@ private fun WorldRow(
             )
         }
         TextButton(onClick = onBackup, enabled = !busy) { Text("备份") }
+        TextButton(onClick = onEdit, enabled = !busy && !world.broken) { Text("设置…") }
         TextButton(onClick = onDelete, enabled = !busy) { Text("删除") }
     }
 }
