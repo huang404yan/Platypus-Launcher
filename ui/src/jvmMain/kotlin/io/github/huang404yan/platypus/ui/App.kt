@@ -253,6 +253,10 @@ fun App(
         // 切页会把启动页整个销毁，地址跟着丢，回去就变成停在主菜单。
         var quickPlay by remember { mutableStateOf("") }
 
+        // 存档页点「进这个世界」时把目录名交给启动页。理由同 quickPlay：
+        // 切页会销毁启动页，选择留不住，回去就变成停在主菜单。
+        var quickPlayWorld by remember { mutableStateOf("") }
+
         // 每页选中了哪个二级项。存在这里而不是页面里：页面切走就被销毁了，
         // 记在页面里的话，去下载页看一眼再回来，设置页会跳回第一个 tab。
         val subSelection = remember { mutableStateMapOf<String, String>() }
@@ -501,6 +505,7 @@ fun App(
                             initialGameRoot = initialGameRoot,
                             focusKey = focusKey,
                             quickPlayServer = quickPlay,
+                            quickPlayWorld = quickPlayWorld,
                             onOpenSelect = { overlay = Overlay.InstanceSelect },
                             onOpenSetup = { instance -> openSetup(instance) },
                             onOpenAccountPage = {
@@ -693,6 +698,17 @@ fun App(
                                         closeOverlay()
                                     },
                                     uiMode = uiMode,
+                                    // 存档页点「进这个世界」：与联机页「直接进」同一个入口，
+                                    // 记下目录名、切到启动页、关掉覆盖层。
+                                    onLaunchWorld = { world ->
+                                        quickPlayWorld = world
+                                        // 进世界与直连服务器是两条互斥的路，别把上一个选择留着 ——
+                                        // 留着的话 core 会按「存档优先」只进存档，用户会以为直连失效了。
+                                        quickPlay = ""
+                                        overlayInstance?.let { focusKey = instanceKey(it) }
+                                        page = Page.LAUNCH
+                                        closeOverlay()
+                                    },
                                 )
                             }
                         }

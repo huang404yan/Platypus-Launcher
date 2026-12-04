@@ -464,4 +464,53 @@ class LaunchArgumentsTest {
         // 拆不开就不能拼 --server，否则会把游戏指到一个不存在的主机
         assertTrue(LaunchArguments.serverArgs("host:abc").isEmpty())
     }
+    // ---- 单人存档 quickPlay：只有值还不够，还要有 feature ----
+
+    @Test
+    fun `singleplayer 占位符按上下文填，默认是空串`() {
+        assertEquals("", LaunchArguments.placeholders(quickPlayVersion, context(), "cp")["quickPlaySingleplayer"])
+        assertEquals(
+            "my world",
+            LaunchArguments.placeholders(quickPlayVersion, context().copy(quickPlaySingleplayer = "my world"), "cp")[
+                "quickPlaySingleplayer",
+            ],
+        )
+    }
+
+    @Test
+    fun `存档目录名只挡空值、点与路径分隔符`() {
+        assertEquals("world", LaunchArguments.singleplayerArgName("world"))
+        // 存档名里的空格与中文是常态，必须原样带过去（游戏拿它当 saves/ 下的目录名）
+        assertEquals("我的 世界", LaunchArguments.singleplayerArgName("  我的 世界  "))
+        assertEquals("a.b", LaunchArguments.singleplayerArgName("a.b"))
+        assertEquals(null, LaunchArguments.singleplayerArgName(""))
+        assertEquals(null, LaunchArguments.singleplayerArgName("   "))
+        assertEquals(null, LaunchArguments.singleplayerArgName("."))
+        assertEquals(null, LaunchArguments.singleplayerArgName(".."))
+        assertEquals(null, LaunchArguments.singleplayerArgName("a/b"))
+        assertEquals(null, LaunchArguments.singleplayerArgName("a\\b"))
+    }
+
+    @Test
+    fun `认不出单人 quickPlay 的版本文件返回 false`() {
+        assertTrue(LaunchArguments.supportsQuickPlaySingleplayer(quickPlaySinglePlayerVersion))
+        // 只有多人那条的版本文件不能算认单人
+        assertFalse(LaunchArguments.supportsQuickPlaySingleplayer(quickPlayVersion))
+        assertFalse(LaunchArguments.supportsQuickPlaySingleplayer(legacyVersion))
+    }
+
+    private val quickPlaySinglePlayerVersion = version(
+        """
+        {
+          "id": "1.20.1",
+          "mainClass": "net.minecraft.client.main.Main",
+          "arguments": {
+            "game": [
+              { "rules": [{ "action": "allow", "features": { "is_quick_play_singleplayer": true } }],
+                "value": ["--quickPlaySingleplayer", "@D@{quickPlaySingleplayer}"] }
+            ]
+          }
+        }
+        """.trimIndent(),
+    )
 }

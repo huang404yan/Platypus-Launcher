@@ -20,6 +20,14 @@ data class LaunchRequest(
      */
     val quickPlayServer: String = "",
     /**
+     * 进去直接开哪个单人存档，填 `saves/` 下那一层的目录名；空串 = 停在主菜单。
+     *
+     * 只有 1.20 及以后才认得（`--quickPlaySingleplayer`），更早的版本没有对应参数，
+     * 由 [LaunchPlanner] 记一条 note 说明这次没生效，而不是装作成功。
+     * 与 [quickPlayServer] 同时给时以单人存档为准（两个都开的话游戏进哪儿说不准）。
+     */
+    val quickPlayWorld: String = "",
+    /**
      * 这次进游戏用哪个语言，写进 options.txt 的 `lang:` 那一行。
      *
      * 空串 = 设置里的「跟随系统」：由 [GameLanguage.resolve] 映射成本机系统语言再写。

@@ -141,6 +141,13 @@ internal fun InstanceDetailPanel(
      * 也有一行按钮，两档都能点到，只是不占一个常驻的导航项。
      */
     uiMode: UiMode = UiMode.DEFAULT,
+    /**
+     * 存档页点「启动进这个世界」时叫一声，参数是 saves 目录下一层的目录名。
+     *
+     * 详情页自己不会启动游戏（它连 Java 与身份都不看），所以只把选择交给上层，
+     * 由 App 记下来并切到启动页 —— 这条链路与联机页「直接进」共用同一个入口。
+     */
+    onLaunchWorld: (String) -> Unit = {},
 ) {
     var details by remember(instance.directory) { mutableStateOf<InstanceDetails?>(null) }
     var loading by remember(instance.directory) { mutableStateOf(true) }
@@ -696,7 +703,12 @@ internal fun InstanceDetailPanel(
     }
 
     if (browsingSaves) {
-        SavesPanel(instance = instance, backend = backend, onBack = { browsingSaves = false })
+        SavesPanel(
+            instance = instance,
+            backend = backend,
+            onBack = { browsingSaves = false },
+            onLaunchWorld = onLaunchWorld,
+        )
         return
     }
 

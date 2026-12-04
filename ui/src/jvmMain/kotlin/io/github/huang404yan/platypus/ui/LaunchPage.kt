@@ -129,6 +129,13 @@ fun LaunchPage(
     /** 从联机页点「直接进」时带过来的服务器地址；非空就启动后直达那个世界。 */
     quickPlayServer: String = "",
     /**
+     * 从存档页点「启动进这个世界」带过来的存档目录名。
+     *
+     * 与 [quickPlayServer] 同时有值时以这一项为准（见 [LaunchPlanner.plan]）：
+     * 用户是看着某个世界点的启动，那才是他要的东西。
+     */
+    quickPlayWorld: String = "",
+    /**
      * 打开「版本选择」副页面（照 PCL 的 PageLaunchLeft 里那个「版本选择」按钮）。
      *
      * 实例列表已经不在这一页上了 —— 它挪去了 App 层的副页面，因为「这一版怎么启动」
@@ -268,20 +275,27 @@ fun LaunchPage(
     // 联机页点「直接进」带过来的地址。用户清掉（或换实例）就回到普通启动。
     var quickTarget by remember { mutableStateOf(quickPlayServer.trim()) }
     LaunchedEffect(quickPlayServer) { quickTarget = quickPlayServer.trim() }
+    // 存档页点「启动进这个世界」带过来的目录名。用户清掉（或换实例）就回到普通启动。
+    var quickWorld by remember { mutableStateOf(quickPlayWorld.trim()) }
+    LaunchedEffect(quickPlayWorld) { quickWorld = quickPlayWorld.trim() }
     // 这个版本的版本文件认不认 --quickPlayMultiplayer（1.20 起才有）。
     // 先问清楚再给按钮，比让用户点完发现停在主菜单强。
     var quickSupported by remember { mutableStateOf(true) }
+    // 同理：这个版本的版本文件认不认 --quickPlaySingleplayer。
+    var worldSupported by remember { mutableStateOf(true) }
     LaunchedEffect(selected?.directory) {
         val instance = selected ?: return@LaunchedEffect
         // 读版本 json 要碰磁盘（几百 KB 的 json 在机械盘上不是瞬时的），
         // 放在组合线程里会让「切实例」这一下卡一帧。
-        quickSupported = withContext(Dispatchers.IO) {
+        // 两个开关读的是同一个文件，合并成一次读取：分成两个 LaunchedEffect 会各读一遍。
+        val version = withContext(Dispatchers.IO) {
             runCatching {
                 val json = File(File(instance.directory), File(instance.directory).name + ".json")
-                if (!json.isFile) return@runCatching true
-                LaunchArguments.supportsQuickPlay(parseVersionJson(json.readText()))
-            }.getOrDefault(true)
+                if (!json.isFile) null else parseVersionJson(json.readText())
+            }.getOrNull()
         }
+        quickSupported = version == null || runCatching { LaunchArguments.supportsQuickPlay(version) }.getOrDefault(true)
+        worldSupported = version == null || runCatching { LaunchArguments.supportsQuickPlaySingleplayer(version) }.getOrDefault(true)
     }
 
     /** 扫描目录 + 读登记，登记的排在前面。 */
@@ -639,6 +653,7 @@ fun LaunchPage(
                     session = session,
                     jvmArgs = extraJvmArgs,
                     quickPlayServer = quickTarget,
+                    quickPlayWorld = quickWorld,
                     gameLanguage = gameLanguage,
                 )
                 // 事件回调来自 IO 线程，可能同时有别的实例在跑：只有「当前归属这一版」的事件
@@ -1138,6 +1153,34 @@ fun LaunchPage(
                     "这个版本的版本文件里没有 --quickPlayMultiplayer（1.20 起才有），" +
                         "启动时会改用 --server/--port 直连，效果一样（同样跳过主菜单）。",
                 )
+            }
+
+            // 存档页点「启动进这个世界」带过来的选择。只在这一行说明它现在生效，
+            // 给一个清空的口子 —— 否则下次点启动还会闷头进那个世界。
+            if (quickWorld.isNotBlank()) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        "这次启动会直接进存档「" + quickWorld + "」（目录名）。",
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedButton(onClick = { quickWorld = "" }, enabled = !busy) { Text("不进了") }
+                }
+                if (!worldSupported) {
+                    SectionHint(
+                        "这个版本的版本文件里没有 --quickPlaySingleplayer（1.20 起才有），" +
+                            "进去会停在主菜单；世界本身不受影响。",
+                    )
+                }
+                if (quickTarget.isNotBlank()) {
+                    // 两个都给的时候 core 按「存档优先」只进存档（见 LaunchPlanner.plan）。
+                    // 界面上说清楚，否则用户会以为直连那栏坏了。
+                    SectionHint("上面填了直连地址，这次以存档为准 —— 两个一起给游戏不知道听谁的。")
+                }
             }
 
             StatusLine(phase = phase, stageText = stageText, menuReached = menuReached)

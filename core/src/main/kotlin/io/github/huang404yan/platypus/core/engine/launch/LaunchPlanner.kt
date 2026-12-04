@@ -30,6 +30,8 @@ data class LaunchPlan(
     val nativeArchives: List<NativeArchive> = emptyList(),
     /** 解析过程中值得让用户看见的话（缺父版本、直连降级之类）。 */
     val notes: List<String> = emptyList(),
+    /** 这次要直接开的存档目录名；没打算直接开就是空串。 */
+    val quickPlayWorld: String = "",
 ) {
     /** 客户端 jar：classpath 里那一份，找不到时为 null。 */
     val clientJar: FsPath? get() = resolved.clientJar
@@ -67,9 +69,31 @@ object LaunchPlanner {
         notes += resolved.warnings
 
         val version = resolved.version
-        val context = buildContext(request, layout, version, resolved.clientJar, launcherName, launcherVersion, os, arch, notes)
+        // 单人存档优先：两个都给了只认存档。让游戏「既进存档又连服务器」是没法预测的行为，
+        // 与其赌一个不如明确取其一，并把这件事说给用户听。
+        val quickWorld = LaunchArguments.singleplayerArgName(request.quickPlayWorld)
+        val serverAddress = if (quickWorld == null) request.quickPlayServer.trim() else ""
+        if (quickWorld != null) {
+            if (request.quickPlayServer.isNotBlank()) notes += worldOverServerNote()
+            // 这个版本认不认「进去直接开存档」：不认就得在界面上说清，否则用户点完停在主菜单
+            // 会以为是自己没选中世界。
+            if (!LaunchArguments.supportsQuickPlaySingleplayer(version)) notes += worldUnsupportedNote(version.id)
+        }
+        val context = buildContext(
+            request = request,
+            layout = layout,
+            version = version,
+            resolvedJar = resolved.clientJar,
+            launcherName = launcherName,
+            launcherVersion = launcherVersion,
+            os = os,
+            arch = arch,
+            notes = notes,
+            quickWorld = quickWorld,
+            serverAddress = serverAddress,
+        )
         // 降级要说一声：用户点的是「直接进」，命令行里却没有 quickPlay，不解释会以为没生效。
-        if (LaunchArguments.directConnectMode(version, request.quickPlayServer) == DirectConnectMode.SERVER_ARG) {
+        if (LaunchArguments.directConnectMode(version, serverAddress) == DirectConnectMode.SERVER_ARG) {
             notes += degradeNote(version.id)
         }
         return LaunchPlan(
@@ -79,12 +103,22 @@ object LaunchPlanner {
             command = LaunchArguments.build(version, context),
             nativeArchives = LaunchArguments.nativeArchives(version, context),
             notes = notes,
+            quickPlayWorld = quickWorld.orEmpty(),
         )
     }
 
     /** 「这个版本没有 quickPlay，改用 --server/--port 直连」。两端用同一句话。 */
     fun degradeNote(versionId: String): String =
         "这个版本（" + versionId + "）的版本文件里没有 --quickPlayMultiplayer，改用 --server/--port 直连。"
+
+    /** 「这个版本做不到进游戏直接开存档」。两端用同一句话。 */
+    fun worldUnsupportedNote(versionId: String): String =
+        "这个版本（" + versionId + "）没有 --quickPlaySingleplayer，进去会停在主菜单；" +
+            "想要直接进存档，得 1.20 及以后。"
+
+    /** 「存档与服务器同时指定时，只认存档」。 */
+    fun worldOverServerNote(): String =
+        "同时选了存档和服务器，这次只进存档 —— 两个一起给游戏会无所适从。"
 
     /**
      * 把实际要执行的命令行写到 `logs/platypus-launch-<版本>.txt`。
@@ -117,11 +151,22 @@ object LaunchPlanner {
         os: OsFamily,
         arch: String,
         notes: MutableList<String>,
+        /** 已经过 [LaunchArguments.singleplayerArgName] 换片的存档目录名；null = 不直接开存档。 */
+        quickWorld: String?,
+        /** 已经按「存档优先」决定过的服务器地址；存档不为 null 时这里是空串。 */
+        serverAddress: String,
     ): LaunchContext {
         // 「直接连接」：1.20+ 走版本 json 里的 quickPlay（要同时打开 feature 开关），
         // 1.19 及更早没有那条规则，由 LaunchArguments 改拼 --server/--port，这里不用区别对待。
-        val address = request.quickPlayServer.trim()
+        val address = serverAddress
         val direct = LaunchArguments.directConnectMode(version, address)
+        // 两条 quickPlay 各有自己的 feature 名：只开「多人」那条不会让「单人」那条出现，反之亦然。
+        // 两边同时给的时候上面已经只留了存档，所以这里不会互相干扰。
+        val features = when {
+            quickWorld != null -> LaunchArguments.quickPlaySingleplayerFeatures()
+            direct == DirectConnectMode.QUICK_PLAY -> LaunchArguments.quickPlayFeatures()
+            else -> emptyMap()
+        }
         val placeholder = LaunchContext(
             gameDir = layout.gameDir,
             assetsDir = layout.assetsDir,
@@ -131,8 +176,9 @@ object LaunchPlanner {
             session = request.session,
             versionName = layout.versionDir.name,
             memoryMb = request.instance.memoryMb,
-            features = if (direct == DirectConnectMode.QUICK_PLAY) LaunchArguments.quickPlayFeatures() else emptyMap(),
+            features = features,
             quickPlayMultiplayer = address,
+            quickPlaySingleplayer = quickWorld.orEmpty(),
             os = os,
             arch = arch,
             launcherName = launcherName,

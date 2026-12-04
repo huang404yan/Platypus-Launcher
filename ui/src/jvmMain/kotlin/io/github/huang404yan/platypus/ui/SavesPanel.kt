@@ -91,6 +91,13 @@ internal fun SavesPanel(
     instance: Instance,
     backend: LauncherBackend? = null,
     onBack: () -> Unit,
+    /**
+     * 点某个世界的「进这个世界」时叫一声，参数是世界在 saves 目录下的**目录名**。
+     *
+     * 传目录名而不是世界名：游戏只认目录名（--quickPlaySingleplayer 收的就是它），
+     * 世界名可以重名、可以随便改，拿它当参数会在两个同名世界之间挑错。
+     */
+    onLaunchWorld: (String) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val layout = remember(instance.directory) {
@@ -258,6 +265,7 @@ internal fun SavesPanel(
                         WorldRow(
                             world = world,
                             busy = busyText.isNotBlank(),
+                            onLaunch = { onLaunchWorld(world.name) },
                             onBackup = { backupWorld(world) },
                             onEdit = { pendingEdit = world },
                             onDelete = { pendingDelete = world },
@@ -636,6 +644,7 @@ private fun RestoreDialog(
 private fun WorldRow(
     world: WorldEntry,
     busy: Boolean,
+    onLaunch: () -> Unit,
     onBackup: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -672,6 +681,7 @@ private fun WorldRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        TextButton(onClick = onLaunch, enabled = !busy && !world.broken) { Text("进这个世界") }
         TextButton(onClick = onBackup, enabled = !busy) { Text("备份") }
         TextButton(onClick = onEdit, enabled = !busy && !world.broken) { Text("设置…") }
         TextButton(onClick = onDelete, enabled = !busy) { Text("删除") }

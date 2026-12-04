@@ -13,6 +13,7 @@ import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -259,5 +260,80 @@ class LaunchPlannerTest {
         val missing = root.child("not-a-version-dir")
         LocalFiles.makeDirs(missing)
         assertNull(runCatching { LaunchPlanner.plan(request(instance(missing))) }.getOrNull())
+    }
+    // ---- 进游戏直接开某个存档（1.20+ 的 --quickPlaySingleplayer）----
+
+    /** 带 `--quickPlaySingleplayer` 的 1.20 版本文件，规则形态照官方多人那条写。 */
+    private val worldQuickPlayJson = """
+        {
+          "id": "1.20.1",
+          "mainClass": "net.minecraft.client.main.Main",
+          "assets": "5",
+          "libraries": [],
+          "arguments": {
+            "game": [
+              { "rules": [{ "action": "allow", "features": { "is_quick_play_singleplayer": true } }],
+                "value": ["--quickPlaySingleplayer", "@D@{quickPlaySingleplayer}"] },
+              "--username", "@D@{auth_player_name}"
+            ]
+          }
+        }
+    """.replace("@D@", "$")
+
+    private fun worldRequest(instance: Instance, world: String, quickPlay: String = "") = LaunchRequest(
+        instance = instance,
+        java = io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime(path = "/jdk/bin/java", majorVersion = 17),
+        session = session(),
+        quickPlayServer = quickPlay,
+        quickPlayWorld = world,
+    )
+
+    @Test
+    fun `选中存档时命令行带上 --quickPlaySingleplayer 与目录名`() {
+        val dir = versionDir("1.20.1", worldQuickPlayJson)
+        val plan = LaunchPlanner.plan(worldRequest(instance(dir), "我的世界 1.20"), os = OsFamily.WINDOWS, arch = "amd64")
+        val game = plan.command.gameArgs
+        val at = game.indexOf("--quickPlaySingleplayer")
+        assertTrue(at >= 0, game.toString())
+        // 值必须紧跟在键后面：拆开的话游戏会把目录名当成另一个开关
+        assertEquals("我的世界 1.20", game[at + 1], game.toString())
+        assertEquals("我的世界 1.20", plan.quickPlayWorld)
+        assertTrue(plan.context.features.containsKey("is_quick_play_singleplayer"), plan.context.features.toString())
+    }
+
+    @Test
+    fun `没选存档时一条 quickPlaySingleplayer 都不出现`() {
+        val dir = versionDir("1.20.1", worldQuickPlayJson)
+        val plan = LaunchPlanner.plan(request(instance(dir)), os = OsFamily.WINDOWS, arch = "amd64")
+        assertFalse(plan.command.gameArgs.contains("--quickPlaySingleplayer"), plan.command.gameArgs.toString())
+        assertTrue(plan.context.features.isEmpty(), plan.context.features.toString())
+        assertEquals("", plan.quickPlayWorld)
+    }
+
+    @Test
+    fun `老版本选存档会说明这次没生效`() {
+        val dir = versionDir("1.16.5", vanillaJson.replace("1.20.1", "1.16.5"))
+        val plan = LaunchPlanner.plan(worldRequest(instance(dir), "world"), os = OsFamily.WINDOWS, arch = "amd64")
+        // 参数没进命令行，就不能让界面以为进去了
+        assertFalse(plan.command.gameArgs.contains("--quickPlaySingleplayer"), plan.command.gameArgs.toString())
+        assertTrue(plan.notes.any { it.contains("--quickPlaySingleplayer") }, plan.notes.toString())
+        // 但「用户选了哪个」要如实回填，界面才能把那一行标成已选
+        assertEquals("world", plan.quickPlayWorld)
+    }
+
+    @Test
+    fun `存档与服务器同时选时只进存档并说一声`() {
+        val dir = versionDir("1.20.1", worldQuickPlayJson)
+        val plan = LaunchPlanner.plan(
+            worldRequest(instance(dir), "world", quickPlay = "1.2.3.4:25565"),
+            os = OsFamily.WINDOWS,
+            arch = "amd64",
+        )
+        val game = plan.command.gameArgs
+        assertTrue(game.contains("--quickPlaySingleplayer"), game.toString())
+        // 两个都给的话游戏行为说不准，这里明确只留存档那条
+        assertFalse(game.contains("--quickPlayMultiplayer"), game.toString())
+        assertFalse(game.contains("--server"), game.toString())
+        assertTrue(plan.notes.any { it.contains("只进存档") }, plan.notes.toString())
     }
 }

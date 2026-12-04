@@ -44,6 +44,15 @@ data class LaunchContext(
      * 拼进命令行——version json 里那条规则带 features 条件，两处必须同时给。
      */
     val quickPlayMultiplayer: String = "",
+    /**
+     * 进游戏直接开哪个单人存档，填的是 `saves/` 下那一层的目录名。
+     *
+     * 空串 = 不指定，正常落到主菜单。注意这里要的是**目录名**而不是界面上显示的
+     * 世界名（`level.dat` 里的 `LevelName`）—— 两者可以不一样，游戏只认目录。
+     * 只有 [features] 里打开 [QUICK_PLAY_SINGLEPLAYER_FEATURE] 时才会被拼进命令行，
+     * 与多人那条是同一个道理：[supportsQuickPlaySingleplayer] 为真才值得填。
+     */
+    val quickPlaySingleplayer: String = "",
     val os: OsFamily = OsFamily.current(),
     val arch: String = OsFamily.currentArch(),
     val launcherName: String = "Platypus Launcher",
@@ -107,6 +116,50 @@ object LaunchArguments {
 
     /** 直接连接时要打开的整套特性开关。 */
     fun quickPlayFeatures(): Map<String, Boolean> = mapOf(QUICK_PLAY_MULTIPLAYER_FEATURE to true)
+
+    /** 「直接开某个单人存档」那条规则依赖的特性名，形态与多人那条一样。 */
+    const val QUICK_PLAY_SINGLEPLAYER_FEATURE = "is_quick_play_singleplayer"
+
+    /** 直接开存档时要打开的整套特性开关。 */
+    fun quickPlaySingleplayerFeatures(): Map<String, Boolean> =
+        mapOf(QUICK_PLAY_SINGLEPLAYER_FEATURE to true)
+
+    /**
+     * 这个版本 json 认不认 `--quickPlaySingleplayer`。
+     *
+     * 与 [supportsQuickPlay] 同一个门槛：1.20 起才有这条规则。更早的版本没有
+     * 「进去直接开某个存档」的原版参数（当初的 `--server/--port` 也没有单人版对应物），
+     * 只能如实告诉用户这个版本做不到，别让他点了按钮却停在主菜单。
+     */
+    fun supportsQuickPlaySingleplayer(version: VersionJson): Boolean {
+        val needle = PLACEHOLDER_OPEN + "quickPlaySingleplayer" + PLACEHOLDER_CLOSE
+        return version.arguments?.game.orEmpty().any { element ->
+            when (element) {
+                is JsonPrimitive -> element.isString && element.content.contains(needle)
+                is JsonObject -> when (val value = element["value"]) {
+                    is JsonPrimitive -> value.content.contains(needle)
+                    is JsonArray -> value.any { (it as? JsonPrimitive)?.content?.contains(needle) == true }
+                    else -> false
+                }
+                else -> false
+            }
+        }
+    }
+
+    /**
+     * 世界目录名 → 能放进参数里的那一段；不能放就返回 null。
+     *
+     * 只做两件校验：去掉首尾空白（存档目录名两端不会有空白，有就是录入时带进来的），
+     * 以及拒绝带路径分隔符的（那不是一个 `saves/` 下的名字，而是路径）。
+     * 名字里的空格、中文、`.` 都照原样保留 —— 游戏拿它当目录名去开。
+     */
+    fun singleplayerArgName(worldDirName: String): String? {
+        val text = worldDirName.trim()
+        if (text.isEmpty()) return null
+        if (text == "." || text == "..") return null
+        if (text.contains('/') || text.contains('\\')) return null
+        return text
+    }
 
     /**
      * 这个版本 json 认不认 `--quickPlayMultiplayer`。
@@ -342,7 +395,7 @@ object LaunchArguments {
         put("resolution_width", "854")
         put("resolution_height", "480")
         put("quickPlayPath", "")
-        put("quickPlaySingleplayer", "")
+        put("quickPlaySingleplayer", context.quickPlaySingleplayer)
         put("quickPlayMultiplayer", context.quickPlayMultiplayer)
         put("quickPlayRealms", "")
     }
