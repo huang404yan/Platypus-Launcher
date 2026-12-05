@@ -172,4 +172,342 @@ enum class UiText {
 
     /** 百宝箱 · 清理结果：一个文件都没删成时的兜底句。 */
     TOOLBOX_CLEAN_NOTHING,
+
+    /** 设置页：页面标题。与导航里的「设置」是两个键 —— 那边是栏目名，这边是页头。 */
+    SETTINGS_TITLE,
+    /** 设置页：桌面端没注入设置存储时那一条。 */
+    SETTINGS_NO_BACKEND,
+    /** 设置页：后端有存储实现但这一格是空的时候那一条。 */
+    SETTINGS_NO_STORE,
+    /** 设置页：页头下面那句「改动存成一份 JSON」。 */
+    SETTINGS_INTRO,
+    /** 设置页：默认内存填的不是整数。 */
+    SETTINGS_INT_MEMORY,
+    /** 设置页：备份间隔填的不是整数。 */
+    SETTINGS_INT_HOURS,
+    /** 设置页：保留份数填的不是整数。 */
+    SETTINGS_INT_KEEP,
+    /** 设置页：保存成功的第一句，后面可能接几句「被夹到允许区间」。 */
+    SETTINGS_SAVED,
+    /** 设置页：写盘失败时的前缀，后面接原因。 */
+    SETTINGS_SAVE_FAILED,
+    /** 设置页：换到离线身份之后的提示。 */
+    SETTINGS_OFFLINE_SWITCHED,
+    /** 设置页：换到某个在线账号之后的提示。 */
+    SETTINGS_ACCOUNT_ACTIVE,
+    /** 设置页：账号选择写盘失败的前缀。 */
+    SETTINGS_FAIL_ACCOUNT,
+    /** 设置页：Client ID 写盘失败的前缀。 */
+    SETTINGS_FAIL_CLIENT_ID,
+    /** 设置页：配色写盘失败的前缀。 */
+    SETTINGS_FAIL_THEME,
+    /** 设置页：界面模式写盘失败的前缀。 */
+    SETTINGS_FAIL_UI_MODE,
+    /** 设置页：界面语言写盘失败的前缀。 */
+    SETTINGS_FAIL_LANGUAGE,
+    /** 设置页：界面缩放写盘失败的前缀。 */
+    SETTINGS_FAIL_UI_SCALE,
+    /** 设置页：下载连接数写盘失败的前缀。 */
+    SETTINGS_FAIL_CONNECTIONS,
+    /** 设置页：长任务并发数写盘失败的前缀。 */
+    SETTINGS_FAIL_PARALLEL,
+    /** 设置页：托盘开关写盘失败的前缀。 */
+    SETTINGS_FAIL_TRAY,
+    /** 设置页：打开托盘之后的提示，说清怎么才能真退出。 */
+    SETTINGS_TRAY_ON_NOTICE,
+    /** 设置页：关掉托盘之后的提示。 */
+    SETTINGS_TRAY_OFF_NOTICE,
+    /** 设置页：点了「填回默认值」之后的提示。 */
+    SETTINGS_RESET_FILLED,
+    /** 设置页：导出设置的文件对话框标题。 */
+    SETTINGS_EXPORT_TITLE,
+    /** 设置页：导出失败的前缀。 */
+    SETTINGS_EXPORT_FAILED,
+    /** 设置页：导出被取消。 */
+    SETTINGS_EXPORT_CANCELLED,
+    /** 设置页：选设置文件的对话框标题。 */
+    SETTINGS_IMPORT_TITLE,
+    /** 设置页：导入失败的前缀。 */
+    SETTINGS_IMPORT_FAILED,
+    /** 设置页：导入被取消。 */
+    SETTINGS_IMPORT_CANCELLED,
+    /** 设置页：CurseForge 的 Key 清空之后的提示。 */
+    SETTINGS_CURSE_CLEARED,
+    /** 设置页：服务地址格式不对。 */
+    SETTINGS_SERVER_BAD,
+    /** 设置页：服务地址清空之后的提示。 */
+    SETTINGS_SERVER_CLEARED,
+    /** 设置页：服务地址写盘失败的前缀。 */
+    SETTINGS_FAIL_SERVER,
+    /** 设置页：下载源写盘失败的前缀。 */
+    SETTINGS_FAIL_SOURCE,
+    /** 设置页：底部那排保存按钮。 */
+    SETTINGS_SAVE,
+    /** 设置页：底部那排「填回默认值」按钮。 */
+    SETTINGS_RESET,
+
+    /** 设置 · 启动：游戏目录那张卡的标题。 */
+    SETTINGS_LAUNCH_ROOT_TITLE,
+    /** 设置 · 启动：游戏目录那张卡的说明。 */
+    SETTINGS_LAUNCH_ROOT_HINT,
+    /** 设置 · 启动：游戏目录输入框的标签。 */
+    SETTINGS_LAUNCH_ROOT_LABEL,
+    /** 设置 · 启动：游戏目录输入框的占位例子。 */
+    SETTINGS_LAUNCH_ROOT_PLACEHOLDER,
+    /** 设置 · 启动：选目录对话框的标题。 */
+    SETTINGS_LAUNCH_ROOT_PICK_TITLE,
+    /** 设置 · 启动：旁边那个「选择…」按钮。 */
+    SETTINGS_LAUNCH_PICK,
+    /** 设置 · 启动：默认内存那张卡的标题。 */
+    SETTINGS_LAUNCH_MEMORY_TITLE,
+    /** 设置 · 启动：默认内存那张卡的说明。 */
+    SETTINGS_LAUNCH_MEMORY_HINT,
+    /** 设置 · 启动：自动内存开关那一行的标题。 */
+    SETTINGS_LAUNCH_MEMORY_AUTO,
+    /** 设置 · 启动：自动模式下滑条下面那段说明。 */
+    SETTINGS_LAUNCH_MEMORY_AUTO_HINT,
+    /** 设置 · 启动：新建实例默认隔离那张卡的标题。 */
+    SETTINGS_LAUNCH_ISOLATION_TITLE,
+    /** 设置 · 启动：新建实例默认隔离那张卡的说明。 */
+    SETTINGS_LAUNCH_ISOLATION_HINT,
+    /** 设置 · 启动：隔离开关那一行的标题。 */
+    SETTINGS_LAUNCH_ISOLATION_ON,
+    /** 设置 · 启动：开着隔离时那行小字。 */
+    SETTINGS_LAUNCH_ISOLATION_ON_NOTE,
+    /** 设置 · 启动：关掉隔离时那行小字。 */
+    SETTINGS_LAUNCH_ISOLATION_OFF_NOTE,
+    /** 设置 · 启动：游戏语言那张卡的标题。 */
+    SETTINGS_LAUNCH_LANGUAGE_TITLE,
+    /** 设置 · 启动：游戏语言选项里「跟随系统语言」那一格。 */
+    SETTINGS_LAUNCH_LANGUAGE_FOLLOW,
+    /** 设置 · 启动：游戏语言那张卡的说明。 */
+    SETTINGS_LAUNCH_LANGUAGE_HINT,
+
+    /** 设置 · 下载：服务地址那张卡的标题。 */
+    SETTINGS_DL_SERVER_TITLE,
+    /** 设置 · 下载：服务地址那张卡的说明。 */
+    SETTINGS_DL_SERVER_HINT,
+    /** 设置 · 下载：服务地址输入框的标签。 */
+    SETTINGS_DL_SERVER_LABEL,
+    /** 设置 · 下载：服务地址输入框的占位例子。 */
+    SETTINGS_DL_SERVER_PLACEHOLDER,
+    /** 设置 · 下载：保存服务地址的按钮。 */
+    SETTINGS_DL_SERVER_SAVE,
+    /** 设置 · 下载：清空服务地址的按钮。 */
+    SETTINGS_DL_SERVER_CLEAR,
+    /** 设置 · 下载：镜像布局的约定说明。 */
+    SETTINGS_DL_SERVER_CONVENTION,
+    /** 设置 · 下载：还没填地址时的红字说明。 */
+    SETTINGS_DL_SERVER_MISSING,
+    /** 设置 · 下载：下载源那张卡的标题。 */
+    SETTINGS_DL_SOURCE_TITLE,
+    /** 设置 · 下载：下载源那张卡的说明。 */
+    SETTINGS_DL_SOURCE_HINT,
+    /** 设置 · 下载：测速那张卡的标题。 */
+    SETTINGS_DL_PROBE_TITLE,
+    /** 设置 · 下载：测速那张卡的说明。 */
+    SETTINGS_DL_PROBE_HINT,
+    /** 设置 · 下载：开始测速的按钮。 */
+    SETTINGS_DL_PROBE_START,
+    /** 设置 · 下载：测速进行中按钮上的字。 */
+    SETTINGS_DL_PROBE_RUNNING,
+    /** 设置 · 下载：刚测完那行的提示。 */
+    SETTINGS_DL_PROBE_EPHEMERAL,
+    /** 设置 · 下载：没有可测地址时的红字。 */
+    SETTINGS_DL_PROBE_NO_CANDIDATE,
+    /** 设置 · 下载：两条都没测成时的红字。 */
+    SETTINGS_DL_PROBE_BOTH_FAILED,
+    /** 设置 · 下载：照建议改的按钮。 */
+    SETTINGS_DL_PROBE_APPLY,
+    /** 设置 · 下载：建议那条已经是当前选中时按钮上的字。 */
+    SETTINGS_DL_PROBE_ALREADY,
+    /** 设置 · 下载：测速卡底部那段说明。 */
+    SETTINGS_DL_PROBE_FOOTNOTE,
+    /** 设置 · 下载：同时下几个文件那张卡的标题。 */
+    SETTINGS_DL_CONN_TITLE,
+    /** 设置 · 下载：连接数自动档那行小字。 */
+    SETTINGS_DL_CONN_AUTO_HINT,
+    /** 设置 · 下载：连接数卡底部说明（分段不开放）。 */
+    SETTINGS_DL_CONN_SCOPE,
+    /** 设置 · 下载：长任务并发那张卡的标题。 */
+    SETTINGS_DL_PAR_TITLE,
+    /** 设置 · 下载：长任务卡底部说明。 */
+    SETTINGS_DL_PAR_SCOPE,
+    /** 设置 · 下载：镜像说明那张卡的标题。 */
+    SETTINGS_DL_MIRROR_TITLE,
+    /** 设置 · 下载：镜像说明那张卡的说明。 */
+    SETTINGS_DL_MIRROR_HINT,
+    /** 设置 · 下载：空壳包里的镜像说明。 */
+    SETTINGS_DL_MIRROR_SHELL,
+    /** 设置 · 下载：完整包里的镜像说明。 */
+    SETTINGS_DL_MIRROR_FULL,
+    /** 设置 · 下载：CurseForge Key 那张卡的标题。 */
+    SETTINGS_DL_CURSE_TITLE,
+    /** 设置 · 下载：CurseForge Key 那张卡的说明。 */
+    SETTINGS_DL_CURSE_HINT,
+    /** 设置 · 下载：Key 输入框的标签。 */
+    SETTINGS_DL_CURSE_LABEL,
+    /** 设置 · 下载：Key 输入框的占位。 */
+    SETTINGS_DL_CURSE_PLACEHOLDER,
+    /** 设置 · 下载：保存 Key 的按钮。 */
+    SETTINGS_DL_CURSE_SAVE,
+    /** 设置 · 下载：为什么不内置一个 Key 的说明。 */
+    SETTINGS_DL_CURSE_WHY,
+    /** 设置 · 下载：测速结果里最快那条的标记。 */
+    SETTINGS_PROBE_FASTEST,
+    /** 设置 · 下载：测速结果的主机名收敛成「国内镜像」。 */
+    SETTINGS_PROBE_MIRROR,
+    /** 设置 · 下载：地址解析不出主机时的标签。 */
+    SETTINGS_PROBE_HOME,
+    /** 设置 · 下载：Mojang 官方源的标签。 */
+    SETTINGS_PROBE_OFFICIAL,
+    /** 设置 · 存档：自动备份那张卡的标题。 */
+    SETTINGS_SAVES_TITLE,
+    /** 设置 · 存档：自动备份那张卡的说明。 */
+    SETTINGS_SAVES_HINT,
+    /** 设置 · 存档：开关那一行的标题。 */
+    SETTINGS_SAVES_ON,
+    /** 设置 · 存档：关掉自动备份后的说明。 */
+    SETTINGS_SAVES_OFF_NOTE,
+    /** 设置 · 存档：间隔输入框的标签。 */
+    SETTINGS_SAVES_INTERVAL_LABEL,
+    /** 设置 · 存档：保留份数输入框的标签。 */
+    SETTINGS_SAVES_KEEP_LABEL,
+    /** 设置 · 存档：什么时机备的那张卡的标题。 */
+    SETTINGS_SAVES_WHEN_TITLE,
+    /** 设置 · 存档：什么时机备的那张卡的说明。 */
+    SETTINGS_SAVES_WHEN_HINT,
+    /** 设置 · 存档：五条里的「时机」。 */
+    SETTINGS_SAVES_WHEN_TIME,
+    /** 设置 · 存档：五条里的时机说明。 */
+    SETTINGS_SAVES_WHEN_TIME_NOTE,
+    /** 设置 · 存档：五条里的「判据」。 */
+    SETTINGS_SAVES_WHEN_RULE,
+    /** 设置 · 存档：五条里的判据说明。 */
+    SETTINGS_SAVES_WHEN_RULE_NOTE,
+    /** 设置 · 存档：五条里的「跳过」。 */
+    SETTINGS_SAVES_WHEN_SKIP,
+    /** 设置 · 存档：五条里的跳过说明。 */
+    SETTINGS_SAVES_WHEN_SKIP_NOTE,
+    /** 设置 · 存档：五条里的「失败」。 */
+    SETTINGS_SAVES_WHEN_FAIL,
+    /** 设置 · 存档：五条里的失败说明。 */
+    SETTINGS_SAVES_WHEN_FAIL_NOTE,
+    /** 设置 · 存档：五条里的「还原」。 */
+    SETTINGS_SAVES_WHEN_RESTORE,
+    /** 设置 · 存档：五条里的还原说明。 */
+    SETTINGS_SAVES_WHEN_RESTORE_NOTE,
+    /** 设置 · 存档：还没做的那张卡的标题。 */
+    SETTINGS_SAVES_TODO_TITLE,
+    /** 设置 · 存档：还没做的那张卡的说明。 */
+    SETTINGS_SAVES_TODO_HINT,
+    /** 设置 · 存档：三条里的「定时」。 */
+    SETTINGS_SAVES_TODO_TIMER,
+    /** 设置 · 存档：三条里的定时说明。 */
+    SETTINGS_SAVES_TODO_TIMER_NOTE,
+    /** 设置 · 存档：三条里的「云备份」。 */
+    SETTINGS_SAVES_TODO_CLOUD,
+    /** 设置 · 存档：三条里的云备份说明。 */
+    SETTINGS_SAVES_TODO_CLOUD_NOTE,
+    /** 设置 · 存档：三条里的「整目录」。 */
+    SETTINGS_SAVES_TODO_WHOLE,
+    /** 设置 · 存档：三条里的整目录说明。 */
+    SETTINGS_SAVES_TODO_WHOLE_NOTE,
+    /** 设置 · 界面：配色那张卡的标题。 */
+    SETTINGS_UI_THEME_TITLE,
+    /** 设置 · 界面：配色那张卡的说明。 */
+    SETTINGS_UI_THEME_HINT,
+    /** 设置 · 界面：标题栏跟着换深浅的说明。 */
+    SETTINGS_UI_THEME_TITLEBAR,
+    /** 设置 · 界面：界面模式那张卡的标题。 */
+    SETTINGS_UI_MODE_TITLE,
+    /** 设置 · 界面：界面模式那张卡的说明。 */
+    SETTINGS_UI_MODE_HINT,
+
+    /** 完整模式下每个二级项都平铺出来。 */
+    SETTINGS_UI_MODE_FULL_NOTE,
+
+    /** 简洁模式收起不常用的二级项。 */
+    SETTINGS_UI_MODE_SIMPLE_NOTE,
+    /** 设置 · 界面：界面缩放那张卡的标题。 */
+    SETTINGS_UI_SCALE_TITLE,
+    /** 设置 · 界面：界面缩放那张卡的说明。 */
+    SETTINGS_UI_SCALE_HINT,
+    /** 设置 · 界面：缩放回到 100% 的按钮。 */
+    SETTINGS_UI_SCALE_RESET,
+    /** 设置 · 界面：缩放只改大小不改布局的那半句。 */
+    SETTINGS_UI_SCALE_SCOPE,
+    /** 设置 · 界面：动效那张卡的标题。 */
+    SETTINGS_UI_MOTION_TITLE,
+    /** 设置 · 界面：动效那张卡的说明。 */
+    SETTINGS_UI_MOTION_HINT,
+    /** 设置 · 界面：简洁模式下的动效说明。 */
+    SETTINGS_UI_MOTION_SIMPLE,
+    /** 设置 · 界面：完整模式下的动效说明。 */
+    SETTINGS_UI_MOTION_FULL,
+    /** 设置 · 界面：关窗口行为那张卡的标题。 */
+    SETTINGS_UI_TRAY_TITLE,
+    /** 设置 · 界面：关窗口行为那张卡的说明。 */
+    SETTINGS_UI_TRAY_HINT,
+    /** 设置 · 界面：托盘开关那一行的标题。 */
+    SETTINGS_UI_TRAY_ON,
+    /** 设置 · 界面：托盘开着时的说明。 */
+    SETTINGS_UI_TRAY_ON_NOTE,
+    /** 设置 · 界面：托盘关着时的说明。 */
+    SETTINGS_UI_TRAY_OFF_NOTE,
+    /** 设置 · 界面：快捷键那张卡的标题。 */
+    SETTINGS_UI_KEYS_TITLE,
+    /** 设置 · 界面：快捷键那张卡的说明。 */
+    SETTINGS_UI_KEYS_HINT,
+    /** 设置 · 界面：还没做的那张卡的标题。 */
+    SETTINGS_UI_TODO_TITLE,
+
+    /** 「没做的不摆控件」那句说明：这一页与存档页各有一张。 */
+    SETTINGS_UI_TODO_HINT,
+    /** 设置 · 界面：三条里的「字号」。 */
+    SETTINGS_UI_TODO_FONT,
+    /** 设置 · 界面：三条里的字号说明。 */
+    SETTINGS_UI_TODO_FONT_NOTE,
+    /** 设置 · 界面：三条里的「导航」。 */
+    SETTINGS_UI_TODO_NAV,
+    /** 设置 · 界面：三条里的导航说明。 */
+    SETTINGS_UI_TODO_NAV_NOTE,
+    /** 设置 · 界面：三条里的「翻译范围」。 */
+    SETTINGS_UI_TODO_I18N,
+    /** 设置 · 界面：三条里的翻译范围说明（本批改写）。 */
+    SETTINGS_UI_TODO_I18N_NOTE,
+    /** 设置 · 其他：设置文件那张卡的标题。 */
+    SETTINGS_OTHER_FILE_TITLE,
+    /** 设置 · 其他：设置文件那张卡的说明。 */
+    SETTINGS_OTHER_FILE_HINT,
+    /** 设置 · 其他：没读到设置文件路径。 */
+    SETTINGS_OTHER_NO_PATH,
+    /** 设置 · 其他：这次运行还没保存过。 */
+    SETTINGS_OTHER_NEVER_SAVED,
+    /** 设置 · 其他：换机迁移那张卡的标题。 */
+    SETTINGS_OTHER_MOVE_TITLE,
+    /** 设置 · 其他：换机迁移那张卡的说明。 */
+    SETTINGS_OTHER_MOVE_HINT,
+    /** 设置 · 其他：导出设置的按钮。 */
+    SETTINGS_OTHER_EXPORT,
+    /** 设置 · 其他：导入设置的按钮。 */
+    SETTINGS_OTHER_IMPORT,
+    /** 设置 · 其他：导入导出进行中的提示。 */
+    SETTINGS_OTHER_BUSY,
+    /** 设置 · 其他：恢复默认值那张卡的标题。 */
+    SETTINGS_OTHER_RESET_TITLE,
+    /** 设置 · 其他：恢复默认值那张卡的说明。 */
+    SETTINGS_OTHER_RESET_HINT,
+    /** 设置 · 其他：便携模式那张卡的标题。 */
+    SETTINGS_PORTABLE_TITLE,
+    /** 设置 · 其他：便携模式开着时的说明。 */
+    SETTINGS_PORTABLE_ON_HINT,
+    /** 设置 · 其他：便携模式里数据目录那一行的标签。 */
+    SETTINGS_PORTABLE_DATA_DIR,
+    /** 设置 · 其他：便携模式开着时怎么关掉它。 */
+    SETTINGS_PORTABLE_ON_HOWTO,
+    /** 设置 · 其他：便携模式没开时的说明。 */
+    SETTINGS_PORTABLE_OFF_HINT,
+    /** 设置 · 其他：现在没开便携模式的说明。 */
+    SETTINGS_PORTABLE_OFF_NOW,
 }

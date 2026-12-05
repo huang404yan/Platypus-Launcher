@@ -61,6 +61,8 @@ import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.engine.settings.UiScale
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.engine.theme.paletteOf
@@ -191,11 +193,12 @@ fun SettingsPage(
      */
     onIdentityChanged: () -> Unit = {},
 ) {
+    val strings = LocalUiStrings.current
     if (backend == null) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(strings[UiText.SETTINGS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "后端未装配：设置页需要桌面端注入设置存储实现。",
+                strings[UiText.SETTINGS_NO_BACKEND],
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -206,9 +209,9 @@ fun SettingsPage(
     val repository = backend.settings
     if (repository == null) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(strings[UiText.SETTINGS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "当前后端没有提供设置存储，设置项不可用。",
+                strings[UiText.SETTINGS_NO_STORE],
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -349,19 +352,19 @@ fun SettingsPage(
     fun save() {
         val parsedMemory = memoryText.trim().toIntOrNull()
         if (parsedMemory == null) {
-            notice = "默认内存要填整数，单位 MB。"
+            notice = strings[UiText.SETTINGS_INT_MEMORY]
             noticeIsError = true
             return
         }
         val parsedHours = autoBackupHours.trim().toIntOrNull()
         if (parsedHours == null) {
-            notice = "自动备份的间隔要填整数，单位小时。"
+            notice = strings[UiText.SETTINGS_INT_HOURS]
             noticeIsError = true
             return
         }
         val parsedKeep = autoBackupKeep.trim().toIntOrNull()
         if (parsedKeep == null) {
-            notice = "自动备份的保留份数要填整数。"
+            notice = strings[UiText.SETTINGS_INT_KEEP]
             noticeIsError = true
             return
         }
@@ -417,41 +420,31 @@ fun SettingsPage(
                 InstanceLayouts.defaultIsolated = stored.defaultIsolation
                 savedAt = stored.updatedAt
                 noticeIsError = false
-                notice = buildString {
-                    append("已保存。")
-                    if (clamped != parsedMemory) {
-                        append("默认内存按允许范围（")
-                        append(Instance.MIN_MEMORY_MB)
-                        append("–")
-                        append(Instance.MAX_MEMORY_MB)
-                        append(" MB）改成了 ")
-                        append(clamped)
-                        append(" MB。")
-                    }
-                    if (clampedHours != parsedHours) {
-                        append("备份间隔按允许范围（")
-                        append(AutoBackupPolicy.INTERVAL_RANGE.first)
-                        append("–")
-                        append(AutoBackupPolicy.INTERVAL_RANGE.last)
-                        append(" 小时）改成了 ")
-                        append(clampedHours)
-                        append(" 小时。")
-                    }
-                    if (clampedKeep != parsedKeep) {
-                        append("保留份数按允许范围（")
-                        append(AutoBackupPolicy.KEEP_RANGE.first)
-                        append("–")
-                        append(AutoBackupPolicy.KEEP_RANGE.last)
-                        append("）改成了 ")
-                        append(clampedKeep)
-                        append(" 份。")
-                    }
-                    val problem = usernameProblem(stored.offlineUsername)
-                    if (problem != null) append("注意：").append(problem)
-                }
+                notice = strings.savedNote(
+                    memoryClamped = if (clamped != parsedMemory) {
+                        Triple(Instance.MIN_MEMORY_MB, Instance.MAX_MEMORY_MB, clamped)
+                    } else {
+                        null
+                    },
+                    hoursClamped = if (clampedHours != parsedHours) {
+                        Triple(
+                            AutoBackupPolicy.INTERVAL_RANGE.first,
+                            AutoBackupPolicy.INTERVAL_RANGE.last,
+                            clampedHours,
+                        )
+                    } else {
+                        null
+                    },
+                    keepClamped = if (clampedKeep != parsedKeep) {
+                        Triple(AutoBackupPolicy.KEEP_RANGE.first, AutoBackupPolicy.KEEP_RANGE.last, clampedKeep)
+                    } else {
+                        null
+                    },
+                    problem = usernameProblem(stored.offlineUsername),
+                )
             }.onFailure {
                 noticeIsError = true
-                notice = "保存失败：" + (it.message ?: it.javaClass.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_SAVE_FAILED], (it.message ?: it.javaClass.simpleName))
             }
         }
     }
@@ -495,15 +488,15 @@ fun SettingsPage(
                 // 顶栏不该先变过去再变回来。
                 onIdentityChanged()
                 notice = if (stored.activeAccountUuid.isBlank()) {
-                    "已改用离线模式。"
+                    strings[UiText.SETTINGS_OFFLINE_SWITCHED]
                 } else {
                     // 不能写「正版账号」：这里也可能是外置登录（Yggdrasil）挑的，
                     // 两个在这台机器上的用法完全不同，说错会让人去查为什么进不去正版服。
-                    "启动游戏时会用这个账号。"
+                    strings[UiText.SETTINGS_ACCOUNT_ACTIVE]
                 }
             }.onFailure {
                 noticeIsError = true
-                notice = "账号选择没能存下来：" + (it.message ?: it.javaClass.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_ACCOUNT], (it.message ?: it.javaClass.simpleName))
             }
         }
     }
@@ -550,7 +543,7 @@ fun SettingsPage(
                 // 成功不在这里说话：账号页点完「保存 ID」自己会提示，两处都说会重复。
             }.onFailure {
                 noticeIsError = true
-                notice = "Client ID 没能存下来：" + (it.message ?: it.javaClass.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_CLIENT_ID], (it.message ?: it.javaClass.simpleName))
             }
         }
     }
@@ -593,7 +586,7 @@ fun SettingsPage(
                 // 成功不在这里说话：选中的那一行自己会打勾，界面也已经变过来了。
             }.onFailure {
                 noticeIsError = true
-                notice = "配色没能存下来：" + (it.message ?: it.javaClass.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_THEME], (it.message ?: it.javaClass.simpleName))
             }
         }
     }
@@ -642,7 +635,7 @@ fun SettingsPage(
                 uiModeText = previous.id
                 onUiModeChange(previous)
                 noticeIsError = true
-                notice = "界面模式没能存下来：" + (it.message ?: it.javaClass.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_UI_MODE], (it.message ?: it.javaClass.simpleName))
             }
         }
     }
@@ -694,7 +687,7 @@ fun SettingsPage(
                 languageText = base.launcherLanguage
                 onLauncherLanguageChange(launcherLanguageOf(base.launcherLanguage))
                 noticeIsError = true
-                notice = "界面语言没能存下来：" + (it.message ?: it.javaClass.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_LANGUAGE], (it.message ?: it.javaClass.simpleName))
             }
         }
     }
@@ -746,7 +739,7 @@ fun SettingsPage(
                 scaleText = UiScale.normalize(previous)
                 onUiScaleChange(UiScale.normalize(previous))
                 noticeIsError = true
-                notice = "界面缩放没能存下来：" + (it.message ?: it.javaClass.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_UI_SCALE], (it.message ?: it.javaClass.simpleName))
             }
         }
     }
@@ -797,7 +790,7 @@ fun SettingsPage(
                 downloadConnections = previous
                 DownloadPreference.connections = previous
                 noticeIsError = true
-                notice = "下载连接数没能存下来：" + (it.message ?: it.javaClass.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_CONNECTIONS], (it.message ?: it.javaClass.simpleName))
             }
         }
     }
@@ -827,7 +820,7 @@ fun SettingsPage(
                 parallelTasks = previous
                 TaskCenter.parallelLimit = LauncherSettings.normalizeParallelTasks(previous)
                 noticeIsError = true
-                notice = "长任务并发数没能存下来：" + (it.message ?: it.javaClass.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_PARALLEL], (it.message ?: it.javaClass.simpleName))
             }
         }
     }
@@ -872,15 +865,15 @@ fun SettingsPage(
                 savedAt = stored.updatedAt
                 noticeIsError = false
                 notice = if (picked) {
-                    "以后点「×」会收进通知区，游戏与下载照常跑；想彻底退出就在托盘图标上右键选「退出」。"
+                    strings[UiText.SETTINGS_TRAY_ON_NOTICE]
                 } else {
-                    "以后点「×」就是直接退出，托盘图标已经卸掉。"
+                    strings[UiText.SETTINGS_TRAY_OFF_NOTICE]
                 }
             }.onFailure {
                 trayText = previous
                 onTrayEnabledChange(previous)
                 noticeIsError = true
-                notice = "托盘开关没能存下来：" + (it.message ?: it.javaClass.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_TRAY], (it.message ?: it.javaClass.simpleName))
             }
         }
     }
@@ -900,7 +893,7 @@ fun SettingsPage(
         autoBackupHours = AutoBackupPolicy.DEFAULT.intervalHours.toString()
         autoBackupKeep = AutoBackupPolicy.DEFAULT.keep.toString()
         noticeIsError = false
-        notice = "已填回默认值，点「保存」才生效。"
+        notice = strings[UiText.SETTINGS_RESET_FILLED]
     }
 
     /**
@@ -913,7 +906,7 @@ fun SettingsPage(
     fun exportSettings() {
         val chosen = pickSaveFile(
             pickers = backend.filePickers,
-            title = "导出设置到",
+            title = strings[UiText.SETTINGS_EXPORT_TITLE],
             suggestedName = "platypus-settings.json",
             extension = "json",
             startDir = desktopStartDir(),
@@ -935,11 +928,11 @@ fun SettingsPage(
                 }
                 is Outcome.Failed -> {
                     noticeIsError = true
-                    notice = "没导成：" + describeFailure(done.reason.message, done.reason.hint)
+                    notice = strings.failureLine(strings[UiText.SETTINGS_EXPORT_FAILED], describeFailure(done.reason.message, done.reason.hint))
                 }
                 Outcome.Cancelled -> {
                     noticeIsError = false
-                    notice = "导出被取消了，没有写任何文件。"
+                    notice = strings[UiText.SETTINGS_EXPORT_CANCELLED]
                 }
             }
         }
@@ -958,7 +951,7 @@ fun SettingsPage(
     fun importSettings() {
         val chosen = pickOpenFile(
             pickers = backend.filePickers,
-            title = "选一份设置文件",
+            title = strings[UiText.SETTINGS_IMPORT_TITLE],
             extensions = listOf("json"),
             startDir = desktopStartDir(),
         ) { notice = it; noticeIsError = true } ?: return
@@ -972,12 +965,12 @@ fun SettingsPage(
                 is Outcome.Failed -> {
                     transferBusy = false
                     noticeIsError = true
-                    notice = "没导进来：" + describeFailure(done.reason.message, done.reason.hint)
+                    notice = strings.failureLine(strings[UiText.SETTINGS_IMPORT_FAILED], describeFailure(done.reason.message, done.reason.hint))
                 }
                 Outcome.Cancelled -> {
                     transferBusy = false
                     noticeIsError = false
-                    notice = "导入被取消了，设置没动。"
+                    notice = strings[UiText.SETTINGS_IMPORT_CANCELLED]
                 }
                 is Outcome.Ok -> {
                     val result = done.value
@@ -1006,9 +999,7 @@ fun SettingsPage(
                         // 解析成功、写盘失败：要把这件事和「文件不对」分开说，
                         // 否则用户会拿着一个其实没问题的文件反复重导。
                         noticeIsError = true
-                        notice = "设置读出来了，但没写进去：" +
-                            (it.message ?: it.javaClass.simpleName) +
-                            " 这些改动没有生效，可以稍后再点一次导入。"
+                        notice = strings.importSaveFailed(it.message ?: it.javaClass.simpleName)
                     }
                 }
             }
@@ -1057,13 +1048,13 @@ fun SettingsPage(
                 savedAt = it.updatedAt
                 noticeIsError = false
                 notice = if (cleaned.isBlank()) {
-                    "已清空 CurseForge 的 Key。导出 CurseForge 包时不再查文件归属，文件全部打进包里。"
+                    strings[UiText.SETTINGS_CURSE_CLEARED]
                 } else {
-                    "CurseForge 的 Key 已保存（" + cleaned.take(4) + "…）。导出 CurseForge 包时会用它查文件归属。"
+                    strings.curseKeySaved(cleaned.take(4))
                 }
             }.onFailure {
                 noticeIsError = true
-                notice = "保存失败：" + (it.message ?: it::class.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_SAVE_FAILED], (it.message ?: it::class.simpleName ?: it::class.toString()))
             }
         }
     }
@@ -1078,7 +1069,7 @@ fun SettingsPage(
         val cleaned = Endpoints.normalizeBase(raw)
         if (raw.isNotBlank() && cleaned.isEmpty()) {
             noticeIsError = true
-            notice = "这个地址不认：要写成 http:// 或 https:// 开头的完整地址，例如 https://你的镜像/。"
+            notice = strings[UiText.SETTINGS_SERVER_BAD]
             return
         }
         serverBase = cleaned
@@ -1112,13 +1103,13 @@ fun SettingsPage(
                 savedAt = it.updatedAt
                 noticeIsError = false
                 notice = if (cleaned.isEmpty()) {
-                    "已清空服务地址。下载与搜索都停用，界面照旧能看，只是没有内容。"
+                    strings[UiText.SETTINGS_SERVER_CLEARED]
                 } else {
-                    "服务地址已保存：" + cleaned + "。下载与搜索从这一刻起走它。"
+                    strings.serverBaseSaved(cleaned)
                 }
             }.onFailure {
                 noticeIsError = true
-                notice = "服务地址没能存下来：" + (it.message ?: it::class.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_SERVER], (it.message ?: it::class.simpleName ?: it::class.toString()))
             }
         }
     }
@@ -1155,7 +1146,7 @@ fun SettingsPage(
                 // 成功不在这里说话：选中的那一行自己会打勾。
             }.onFailure {
                 noticeIsError = true
-                notice = "下载源没能存下来：" + (it.message ?: it.javaClass.simpleName)
+                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_SOURCE], (it.message ?: it.javaClass.simpleName))
             }
         }
     }
@@ -1164,9 +1155,9 @@ fun SettingsPage(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings[UiText.SETTINGS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            "这里的改动会存成一份 JSON，下次打开程序还在。某一版要单独设内存，去那张卡片的「版本设置」改。",
+            strings[UiText.SETTINGS_INTRO],
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1269,8 +1260,8 @@ fun SettingsPage(
             subTab != SETTINGS_TAB_DOWNLOAD
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { save() }, enabled = loaded) { Text("保存") }
-                OutlinedButton(onClick = { resetDefaults() }, enabled = loaded) { Text("填回默认值") }
+                Button(onClick = { save() }, enabled = loaded) { Text(strings[UiText.SETTINGS_SAVE]) }
+                OutlinedButton(onClick = { resetDefaults() }, enabled = loaded) { Text(strings[UiText.SETTINGS_RESET]) }
             }
         }
 
@@ -1322,10 +1313,11 @@ private fun LaunchTab(
     onGameLanguageChange: (String) -> Unit,
     loaded: Boolean,
 ) {
+    val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingCard(
-            "默认游戏目录",
-            "启动页与版本选择会用它做初值；下载页也默认往这里装。留空表示每次按系统默认位置猜。",
+            strings[UiText.SETTINGS_LAUNCH_ROOT_TITLE],
+            strings[UiText.SETTINGS_LAUNCH_ROOT_HINT],
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -1336,18 +1328,18 @@ private fun LaunchTab(
                     value = gameRoot,
                     onValueChange = onGameRootChange,
                     modifier = Modifier.weight(1f),
-                    label = { Text("游戏目录（.minecraft）") },
+                    label = { Text(strings[UiText.SETTINGS_LAUNCH_ROOT_LABEL]) },
                     singleLine = true,
                     enabled = loaded,
-                    placeholder = { Text("例如 C:\\Users\\你\\.minecraft") },
+                    placeholder = { Text(strings[UiText.SETTINGS_LAUNCH_ROOT_PLACEHOLDER]) },
                 )
                 OutlinedButton(
                     onClick = {
-                        pickDirectory(backend?.filePickers, "选择游戏目录", gameRoot, onFailure = { onNotice(it, true) })
+                        pickDirectory(backend?.filePickers, strings[UiText.SETTINGS_LAUNCH_ROOT_PICK_TITLE], gameRoot, onFailure = { onNotice(it, true) })
                             ?.let { onGameRootChange(it.text) }
                     },
                     enabled = loaded,
-                ) { Text("选择…") }
+                ) { Text(strings[UiText.SETTINGS_LAUNCH_PICK]) }
             }
         }
 
@@ -1365,10 +1357,8 @@ private fun LaunchTab(
         )
 
         SettingCard(
-            "默认内存",
-            "新建实例时用这个数。标着「跟随默认」的实例也跟着它走 —— 在这里改一次，" +
-                "那些实例一起变；在版本卡片或「版本设置」里把滑条拖到别的数，就改成单独设了。" +
-                "默认按本机物理内存算，不想要就关掉开关自己拖。",
+            strings[UiText.SETTINGS_LAUNCH_MEMORY_TITLE],
+            strings[UiText.SETTINGS_LAUNCH_MEMORY_HINT],
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -1376,14 +1366,17 @@ private fun LaunchTab(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("自动（按物理内存算）", style = MaterialTheme.typography.bodyMedium)
+                    Text(strings[UiText.SETTINGS_LAUNCH_MEMORY_AUTO], style = MaterialTheme.typography.bodyMedium)
                     Text(
                         if (SystemMemory.totalMb > 0) {
-                            "本机物理内存约 " + (SystemMemory.totalMb / 1024) + " GB，自动值 " +
-                                autoMemoryMb + " MB（" + memoryPresetLabel(autoMemoryMb) + "，" +
-                                MemoryDefaults.AUTO_PERCENT + "%）。"
+                            strings.memoryAutoLine(
+                                SystemMemory.totalMb / 1024,
+                                autoMemoryMb,
+                                memoryPresetLabel(autoMemoryMb),
+                                MemoryDefaults.AUTO_PERCENT,
+                            )
                         } else {
-                            "读不到本机物理内存，自动值退回 " + autoMemoryMb + " MB。"
+                            strings.memoryNoTotalLine(autoMemoryMb)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1401,11 +1394,9 @@ private fun LaunchTab(
             )
             Text(
                 if (memoryAuto) {
-                    "自动按物理内存的四成算，按 128 MB 取整、最多到物理内存减 1 GB。" +
-                        "要固定一个数就把上面这个开关关掉，滑条跟着亮起来。"
+                    strings[UiText.SETTINGS_LAUNCH_MEMORY_AUTO_HINT]
                 } else {
-                    "范围 " + Instance.MIN_MEMORY_MB + "–" + Instance.MAX_MEMORY_MB + " MB，按 128 MB 一档；" +
-                        "上限再看本机物理内存收窄（留 1 GB 给系统）。下面那排是常停的几档，点一下就跳过去。"
+                    strings.memoryManualHint(Instance.MIN_MEMORY_MB, Instance.MAX_MEMORY_MB)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1413,10 +1404,8 @@ private fun LaunchTab(
         }
 
         SettingCard(
-            "新建实例默认隔离",
-            "刚装好的版本按这个来：开着，每一版自己一份 mods/、saves/、options.txt；" +
-                "关掉，所有版本共用游戏根目录那一份。单个版本要例外，去它的「版本设置 → 高级 → 版本隔离」" +
-                "把「跟随设置里的默认」关掉再改。",
+            strings[UiText.SETTINGS_LAUNCH_ISOLATION_TITLE],
+            strings[UiText.SETTINGS_LAUNCH_ISOLATION_HINT],
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -1424,12 +1413,12 @@ private fun LaunchTab(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("默认开隔离", style = MaterialTheme.typography.bodyMedium)
+                    Text(strings[UiText.SETTINGS_LAUNCH_ISOLATION_ON], style = MaterialTheme.typography.bodyMedium)
                     Text(
                         if (defaultIsolation) {
-                            "新装的实例默认各管各的。已经装好的不受影响 —— 它们记着自己的值。"
+                            strings[UiText.SETTINGS_LAUNCH_ISOLATION_ON_NOTE]
                         } else {
-                            "新装的实例默认共用游戏根目录。整体包（mods/ 平铺在根目录）用这种更省事。"
+                            strings[UiText.SETTINGS_LAUNCH_ISOLATION_OFF_NOTE]
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1444,21 +1433,20 @@ private fun LaunchTab(
         }
 
         SettingCard(
-            "游戏语言",
-            "每次进游戏前都写一次 " + GameOptions.LANG_KEY + ": 那一行 —— 文件是实例目录里的 " +
-                "options.txt，不隔离的实例就在游戏根目录。游戏本来就支持这些语言，" +
-                "只是没人愿意每次重装完再点一遍。",
+            strings[UiText.SETTINGS_LAUNCH_LANGUAGE_TITLE],
+            strings[UiText.SETTINGS_LAUNCH_LANGUAGE_HINT],
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     // 启动器自己只有中文界面，没有「跟随启动器语言」这回事 —— 这一格能跟随的
                     // 只有操作系统的语言，所以文案得说清楚，否则用户会以为跟着界面走。
                     if (gameLanguage.isBlank()) {
-                        "现在跟随系统语言：这台电脑会写成 " + GameLanguage.systemDefault() +
-                            "（" + GameLanguage.labelOf(GameLanguage.systemDefault()) + "）。" +
-                            "改这条只在进游戏那一刻生效，游戏里自己再改一次以你改的为准。"
+                        strings.gameLanguageFollowLine(
+                            GameLanguage.systemDefault(),
+                            GameLanguage.labelOf(GameLanguage.systemDefault()),
+                        )
                     } else {
-                        "现在固定用 " + gameLanguage + "（" + GameLanguage.labelOf(gameLanguage) + "）。"
+                        strings.gameLanguageFixedLine(gameLanguage, GameLanguage.labelOf(gameLanguage))
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1468,7 +1456,7 @@ private fun LaunchTab(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val options = listOf(GameLanguage.Choice("", "跟随系统语言")) + GameLanguage.CHOICES
+                    val options = listOf(GameLanguage.Choice("", strings[UiText.SETTINGS_LAUNCH_LANGUAGE_FOLLOW])) + GameLanguage.CHOICES
                     options.forEach { choice ->
                         val picked = choice.id == gameLanguage
                         if (picked) {
@@ -1511,6 +1499,7 @@ private fun DownloadTab(
     parallelTasks: Int,
     onPickParallelTasks: (Int) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     // 测速结果只活在这一页里：它是「这会儿哪条快」的现场快照，
     // 存进设置文件下次打开还挂着昨天的数字，比不显示更误导。
     var probing by remember { mutableStateOf(false) }
@@ -1524,8 +1513,8 @@ private fun DownloadTab(
         // 空壳包才显示这一格：完整版的地址在包里写死，用户没有可填的东西。
         if (Endpoints.shell) {
             SettingCard(
-                "服务地址",
-                "这个包不带下载与搜索服务。填一个镜像根地址，版本清单、加载器、模组搜索都从它拼。",
+                strings[UiText.SETTINGS_DL_SERVER_TITLE],
+                strings[UiText.SETTINGS_DL_SERVER_HINT],
             ) {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -1536,26 +1525,24 @@ private fun DownloadTab(
                         value = serverBase,
                         onValueChange = onServerBaseChange,
                         modifier = Modifier.weight(1f),
-                        label = { Text("镜像根地址") },
+                        label = { Text(strings[UiText.SETTINGS_DL_SERVER_LABEL]) },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                        placeholder = { Text("例如 https://你的镜像/") },
+                        placeholder = { Text(strings[UiText.SETTINGS_DL_SERVER_PLACEHOLDER]) },
                     )
-                    Button(onClick = { onSaveServerBase(serverBase) }) { Text("保存地址") }
+                    Button(onClick = { onSaveServerBase(serverBase) }) { Text(strings[UiText.SETTINGS_DL_SERVER_SAVE]) }
                     if (serverBase.isNotBlank()) {
-                        OutlinedButton(onClick = { onSaveServerBase("") }) { Text("清掉") }
+                        OutlinedButton(onClick = { onSaveServerBase("") }) { Text(strings[UiText.SETTINGS_DL_SERVER_CLEAR]) }
                     }
                 }
                 Text(
-                    "约定：这个根替代所有官方主机，路径照抄 BMCLAPI 的布局。填 https://mirror.example.com，" +
-                        "版本清单就取 /mc/game/version_manifest_v2.json，资源文件取 /<前两位>/<sha1>。" +
-                        "也就是说填的人要自备一个能代理这些上游站的镜像，不填就什么都下载不了。",
+                    strings[UiText.SETTINGS_DL_SERVER_CONVENTION],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (!serviceReady) {
                     Text(
-                        "现在还没填，所以下载页与模组搜索都是空的 —— 这不是坏了。",
+                        strings[UiText.SETTINGS_DL_SERVER_MISSING],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -1563,8 +1550,8 @@ private fun DownloadTab(
             }
         }
         SettingCard(
-            "下载源",
-            "影响所有下载：游戏本体、模组、整合包、Java、服务端。改完立刻生效，下次下载就按新顺序走。",
+            strings[UiText.SETTINGS_DL_SOURCE_TITLE],
+            strings[UiText.SETTINGS_DL_SOURCE_HINT],
         ) {
             DownloadSource.entries.forEach { option ->
                 DownloadSourceRow(
@@ -1575,10 +1562,8 @@ private fun DownloadTab(
             }
         }
         SettingCard(
-            "测一下哪条源快",
-            "在这台机器、这个时段各取一小段版本清单，看哪条真的快。" +
-                "镜像不是永远快：实测过同一台机器上它从 8 秒掉到 200 毫秒，" +
-                "这段时间里「优先国内镜像」反而是拖累。只读 256 KB，不会真去下游戏。",
+            strings[UiText.SETTINGS_DL_PROBE_TITLE],
+            strings[UiText.SETTINGS_DL_PROBE_HINT],
         ) {
             val candidates = remember(serverBase) {
                 if (Endpoints.shell) {
@@ -1617,10 +1602,10 @@ private fun DownloadTab(
                         }
                     },
                     enabled = !probing && candidates.isNotEmpty(),
-                ) { Text(if (probing) "正在测…" else "开始测速") }
+                ) { Text(if (probing) strings[UiText.SETTINGS_DL_PROBE_RUNNING] else strings[UiText.SETTINGS_DL_PROBE_START]) }
                 if (probeResults.isNotEmpty()) {
                     Text(
-                        "刚刚测的，关掉这一页就没了。",
+                        strings[UiText.SETTINGS_DL_PROBE_EPHEMERAL],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1628,7 +1613,7 @@ private fun DownloadTab(
             }
             if (candidates.isEmpty()) {
                 Text(
-                    "这个包没带现成的下载地址，先把上面那个服务地址填上，再来测。",
+                    strings[UiText.SETTINGS_DL_PROBE_NO_CANDIDATE],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -1647,33 +1632,31 @@ private fun DownloadTab(
                 val suggestion = SourceProbe.suggestedSource(probeResults)
                 if (suggestion == null) {
                     Text(
-                        "两条都没测成。可能是这会儿网络不通，也可能镜像暂时对这台机器限速了 —— 隔一会儿再试一次。",
+                        strings[UiText.SETTINGS_DL_PROBE_BOTH_FAILED],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
                 } else {
                     val alreadyPicked = suggestion == current
                     Text(
-                        "按这次的结果，建议用「" + suggestion.label + "」。",
+                        strings.probeSuggestion(suggestion.label),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     OutlinedButton(onClick = { onPick(suggestion) }, enabled = !alreadyPicked) {
-                        Text(if (alreadyPicked) "现在就是这个" else "照这个改")
+                        Text(if (alreadyPicked) strings[UiText.SETTINGS_DL_PROBE_ALREADY] else strings[UiText.SETTINGS_DL_PROBE_APPLY])
                     }
                 }
             }
             Text(
-                "测出来的数只代表刚才那一下：镜像会按 IP 限速，" +
-                    "不同时段能差十倍。真要判断，隔一会儿再测一次看看是不是同一个结论。",
+                strings[UiText.SETTINGS_DL_PROBE_FOOTNOTE],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         SettingCard(
-            "同时下几个文件",
-            "一次装多少个文件并发下。调大能压满带宽，但开过头会让镜像把这一批请求当抓取限流 —— " +
-                "反而比默认还慢，所以上限只到 " + DownloadPreference.MAX_CONNECTIONS + "。",
+            strings[UiText.SETTINGS_DL_CONN_TITLE],
+            strings.connectionsHint(DownloadPreference.MAX_CONNECTIONS),
         ) {
             val auto = connections <= 0
             val effective = if (auto) DownloadPreference.DEFAULT_CONNECTIONS else connections
@@ -1683,9 +1666,12 @@ private fun DownloadTab(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("自动（" + DownloadPreference.DEFAULT_CONNECTIONS + " 条）", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "跟着代码里那套默认走。单独调过之后想退回，把上面开关打开就行。",
+                        strings.connectionsAutoTitle(DownloadPreference.DEFAULT_CONNECTIONS),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        strings[UiText.SETTINGS_DL_CONN_AUTO_HINT],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1701,8 +1687,7 @@ private fun DownloadTab(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                if (auto) "现在是自动：" + DownloadPreference.DEFAULT_CONNECTIONS + " 条。"
-                else "现在是 " + connections + " 条。",
+                strings.connectionsNowLine(auto, DownloadPreference.DEFAULT_CONNECTIONS, connections),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -1720,24 +1705,17 @@ private fun DownloadTab(
                 }
             }
             Text(
-                "这一项只管「同时下几个文件」。单个文件内部的分段不开放调整：" +
-                    "实测国内镜像对多段并发很敏感，段数开大反而慢，那个数写在下载器里不让人改。",
+                strings[UiText.SETTINGS_DL_CONN_SCOPE],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         SettingCard(
-            "同时进行几个长任务",
-            "一键安装、整合包导入、服务端安装共用这一个上限。默认 " +
-                LauncherSettings.DEFAULT_PARALLEL_TASKS + " 个：两三个包一起装时能同时跑，" +
-                "再往上开的意义不大 —— 它们读的是同一块盘、走的是同一条网，真正卡住的是那两样。",
+            strings[UiText.SETTINGS_DL_PAR_TITLE],
+            strings.parallelHint(LauncherSettings.DEFAULT_PARALLEL_TASKS),
         ) {
             Text(
-                if (parallelTasks <= LauncherSettings.MIN_PARALLEL_TASKS) {
-                    "现在是 1 个：第二个会被挡住，提示「等它结束再试」。"
-                } else {
-                    "现在是 " + parallelTasks + " 个：多出来的那件会立刻被挡住并说明原因，不会排队等着。"
-                },
+                strings.parallelNowLine(parallelTasks),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -1755,36 +1733,30 @@ private fun DownloadTab(
                 }
             }
             Text(
-                "更高不开放：这三件事都要解压大量小文件，同时开太多反而互相抢盘。" +
-                    "真需要同时装很多个，先装完一个再点下一个，中间不用等它跑完。",
+                strings[UiText.SETTINGS_DL_PAR_SCOPE],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         SettingCard(
-            "镜像到底是什么",
-            "镜像不是另一份内容，是同一批文件的另一台服务器。下载器按文件名与 sha1 校验，" +
-                "镜像给的东西对不上就会被判失败并退回官方源，不会装上一个坏文件。",
+            strings[UiText.SETTINGS_DL_MIRROR_TITLE],
+            strings[UiText.SETTINGS_DL_MIRROR_HINT],
         ) {
             Text(
                 if (Endpoints.shell) {
                     // 空壳包里不能点名任何现成镜像：那一份是别人的机器，随包发出去等于让所有
                     // 下载者共用别人的带宽与配额 —— 正是这一版要断掉的事。这里只说「填进去的那个」。
-                    "游戏本体、libraries、assets 都走上面填的那个根。模组与整合包本来就是从 " +
-                        "Modrinth / CurseForge 直接下，这一项对它们没有影响。"
+                    strings[UiText.SETTINGS_DL_MIRROR_SHELL]
                 } else {
-                    "游戏本体、libraries、assets 都走上面选的那条源。" +
-                        "模组与整合包本来就是从 Modrinth / CurseForge 直接下，没有国内镜像可用，" +
-                        "这一项对它们没有影响。"
+                    strings[UiText.SETTINGS_DL_MIRROR_FULL]
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         SettingCard(
-            "CurseForge API Key（可选）",
-            "只在导出 CurseForge 格式的整合包时用到：靠它把包里的文件对上「哪个项目的哪个文件」，" +
-                "写进 manifest.json 的 files 列表。不填也能导出，只是那份列表空着。",
+            strings[UiText.SETTINGS_DL_CURSE_TITLE],
+            strings[UiText.SETTINGS_DL_CURSE_HINT],
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -1795,14 +1767,14 @@ private fun DownloadTab(
                     value = curseKey,
                     onValueChange = onCurseKeyChange,
                     modifier = Modifier.weight(1f),
-                    label = { Text("API Key") },
+                    label = { Text(strings[UiText.SETTINGS_DL_CURSE_LABEL]) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    placeholder = { Text("粘贴 CurseForge 后台给你的那串字符") },
+                    placeholder = { Text(strings[UiText.SETTINGS_DL_CURSE_PLACEHOLDER]) },
                 )
-                Button(onClick = { onSaveCurseKey(curseKey) }) { Text("保存 Key") }
+                Button(onClick = { onSaveCurseKey(curseKey) }) { Text(strings[UiText.SETTINGS_DL_CURSE_SAVE]) }
                 if (curseKey.isNotBlank()) {
-                    OutlinedButton(onClick = { onSaveCurseKey("") }) { Text("清掉") }
+                    OutlinedButton(onClick = { onSaveCurseKey("") }) { Text(strings[UiText.SETTINGS_DL_SERVER_CLEAR]) }
                 }
             }
             val problem = io.github.huang404yan.platypus.core.engine.mods.CurseForgeLookup.apiKeyProblem(curseKey)
@@ -1814,9 +1786,7 @@ private fun DownloadTab(
                 )
             }
             Text(
-                "为什么不内置一个：这个 Key 会随源码一起公开，轻则被刷爆额度，重则整个应用被封。" +
-                    "去 CurseForge 开发者后台（docs.curseforge.com 里的「Get an API key」）免费申请一个，填一次就行。" +
-                    "它只存在本机的设置文件里，不进安装包、不进仓库。",
+                strings[UiText.SETTINGS_DL_CURSE_WHY],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1832,6 +1802,7 @@ private fun DownloadTab(
  */
 @Composable
 private fun ProbeRow(result: ProbeResult, isBest: Boolean) {
+    val strings = LocalUiStrings.current
     val tint = when {
         !result.ok -> MaterialTheme.colorScheme.error
         isBest -> MaterialTheme.colorScheme.primary
@@ -1843,27 +1814,27 @@ private fun ProbeRow(result: ProbeResult, isBest: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            probeHostLabel(result.url),
+            probeHostLabel(result.url, strings),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (isBest) FontWeight.SemiBold else FontWeight.Normal,
             modifier = Modifier.weight(1f),
         )
         if (isBest) {
-            Text("最快", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text(strings[UiText.SETTINGS_PROBE_FASTEST], style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
         Text(SourceProbe.describe(result), style = MaterialTheme.typography.bodySmall, color = tint)
     }
 }
 
 /** 把地址收敛成「国内镜像 / 官方源 / 主机名」三档之一。 */
-internal fun probeHostLabel(url: String): String {
-    if (DownloadSources.isMirror(url)) return "国内镜像"
+internal fun probeHostLabel(url: String, strings: UiStrings = UiStringsZhCn): String {
+    if (DownloadSources.isMirror(url)) return strings[UiText.SETTINGS_PROBE_MIRROR]
     // 解析失败（空串、没写 scheme）时不抛：这一行是给人看结果的，
     // 不该因为地址长得怪就把整张测速卡带崩。
     val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty()
-    if (host.isBlank()) return "官网"
+    if (host.isBlank()) return strings[UiText.SETTINGS_PROBE_HOME]
     // 同样卡边界：evilmojang.com 也是以 mojang.com 结尾，但它不是 Mojang 的域名。
-    return if (host == "mojang.com" || host.endsWith(".mojang.com")) "官方源" else host
+    return if (host == "mojang.com" || host.endsWith(".mojang.com")) strings[UiText.SETTINGS_PROBE_OFFICIAL] else host
 }
 
 @Composable
@@ -1922,11 +1893,11 @@ private fun SavesTab(
     keepText: String,
     onKeepChange: (String) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingCard(
-            "自动备份存档",
-            "每次游戏正常退出后，把该备份的世界打成一个 zip 放进 platypus/saves-backup。"
-                + "改完点下面的「保存」才生效。",
+            strings[UiText.SETTINGS_SAVES_TITLE],
+            strings[UiText.SETTINGS_SAVES_HINT],
         ) {
             Row(
                 Modifier.fillMaxWidth().clickable { onEnabledChange(!enabled) }.padding(vertical = 4.dp),
@@ -1935,9 +1906,9 @@ private fun SavesTab(
             ) {
                 Checkbox(checked = enabled, onCheckedChange = onEnabledChange)
                 Column(Modifier.weight(1f)) {
-                    Text("开", style = MaterialTheme.typography.titleSmall)
+                    Text(strings[UiText.SETTINGS_SAVES_ON], style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "关掉之后一份都不会自动备；手动备份（实例详情 → 存档与备份）不受影响。",
+                        strings[UiText.SETTINGS_SAVES_OFF_NOTE],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1951,15 +1922,17 @@ private fun SavesTab(
                 OutlinedTextField(
                     value = hoursText,
                     onValueChange = { onHoursChange(it.filter { ch -> ch.isDigit() }.take(3)) },
-                    label = { Text("间隔（小时）") },
+                    label = { Text(strings[UiText.SETTINGS_SAVES_INTERVAL_LABEL]) },
                     singleLine = true,
                     enabled = enabled,
                     modifier = Modifier.width(150.dp),
                 )
                 Text(
-                    AutoBackupPolicy.INTERVAL_RANGE.first.toString() + "–" +
-                        AutoBackupPolicy.INTERVAL_RANGE.last + " 小时。默认 " +
-                        AutoBackupPolicy.DEFAULT_INTERVAL_HOURS + " 小时：一天玩一次的人第二天就会有一份新的。",
+                    strings.savesIntervalHint(
+                        AutoBackupPolicy.INTERVAL_RANGE.first,
+                        AutoBackupPolicy.INTERVAL_RANGE.last,
+                        AutoBackupPolicy.DEFAULT_INTERVAL_HOURS,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -1973,34 +1946,33 @@ private fun SavesTab(
                 OutlinedTextField(
                     value = keepText,
                     onValueChange = { onKeepChange(it.filter { ch -> ch.isDigit() }.take(2)) },
-                    label = { Text("每个世界留几份") },
+                    label = { Text(strings[UiText.SETTINGS_SAVES_KEEP_LABEL]) },
                     singleLine = true,
                     enabled = enabled,
                     modifier = Modifier.width(150.dp),
                 )
                 Text(
-                    "按世界分别算，不是所有世界一共几张。超出时从最旧的那份开始删，" +
-                        "最新那份永远留着。默认 " + AutoBackupPolicy.DEFAULT_KEEP + " 份。",
+                    strings.savesKeepHint(AutoBackupPolicy.DEFAULT_KEEP),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
             }
         }
-        SettingCard("什么时候备、备哪些", "这几条是刻意这么定的，不是漏了。") {
+        SettingCard(strings[UiText.SETTINGS_SAVES_WHEN_TITLE], strings[UiText.SETTINGS_SAVES_WHEN_HINT]) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                InfoLine("时机", "游戏正常退出之后；崩在启动阶段没进世界的那种不算，那时存档没变")
-                InfoLine("判据", "按每个世界各自的「上次备份时间」算，不是全局一次 —— 新开的世界第一次就备")
-                InfoLine("跳过", "目录里读不出 level.dat 的、文件数为 0 的（空目录）")
-                InfoLine("失败", "某个世界备份失败只影响它自己，其余照备；失败时不会删它的旧备份")
-                InfoLine("还原", "实例详情 →「存档与备份」里能看到并还原自动备份出来的 zip")
+                InfoLine(strings[UiText.SETTINGS_SAVES_WHEN_TIME], strings[UiText.SETTINGS_SAVES_WHEN_TIME_NOTE])
+                InfoLine(strings[UiText.SETTINGS_SAVES_WHEN_RULE], strings[UiText.SETTINGS_SAVES_WHEN_RULE_NOTE])
+                InfoLine(strings[UiText.SETTINGS_SAVES_WHEN_SKIP], strings[UiText.SETTINGS_SAVES_WHEN_SKIP_NOTE])
+                InfoLine(strings[UiText.SETTINGS_SAVES_WHEN_FAIL], strings[UiText.SETTINGS_SAVES_WHEN_FAIL_NOTE])
+                InfoLine(strings[UiText.SETTINGS_SAVES_WHEN_RESTORE], strings[UiText.SETTINGS_SAVES_WHEN_RESTORE_NOTE])
             }
         }
-        SettingCard("还没做的", "没做的不摆控件。") {
+        SettingCard(strings[UiText.SETTINGS_SAVES_TODO_TITLE], strings[UiText.SETTINGS_SAVES_TODO_HINT]) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                InfoLine("定时", "只有「退出游戏后」这一个触发点，没有后台定时器 —— 启动器关着的时候不该在背后动文件")
-                InfoLine("云备份", "只备到本机 platypus/saves-backup，没有上传")
-                InfoLine("整目录", "一个世界一个 zip，不能把整个 saves/ 一次打包")
+                InfoLine(strings[UiText.SETTINGS_SAVES_TODO_TIMER], strings[UiText.SETTINGS_SAVES_TODO_TIMER_NOTE])
+                InfoLine(strings[UiText.SETTINGS_SAVES_TODO_CLOUD], strings[UiText.SETTINGS_SAVES_TODO_CLOUD_NOTE])
+                InfoLine(strings[UiText.SETTINGS_SAVES_TODO_WHOLE], strings[UiText.SETTINGS_SAVES_TODO_WHOLE_NOTE])
             }
         }
     }
@@ -2033,15 +2005,13 @@ private fun InterfaceTab(
     onPickUiScale: (Int) -> Unit,
     onPickTrayEnabled: (Boolean) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     // 系统当前深浅色：只用来给「跟随系统」那一行显示它现在落在哪一套。
     val systemDark = isSystemInDarkTheme()
-    val effective = theme.resolve(systemDark)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingCard(
-            "配色",
-            "「跟随系统」按你系统的深浅色挑：系统是深色走护眼的深色，系统是浅色走亮一点的蓝橙。"
-                + "手动选过就记住你的选择，不再看系统。"
-                + "改完立刻生效并记下来，这一页没有「保存」按钮。",
+            strings[UiText.SETTINGS_UI_THEME_TITLE],
+            strings[UiText.SETTINGS_UI_THEME_HINT],
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LauncherTheme.entries.forEach { option ->
@@ -2057,18 +2027,15 @@ private fun InterfaceTab(
                 // 用户切到深色后发现顶部也变深，才知道这是设计好的，而不是碰巧。
                 // 用 tertiary 色让它和普通说明文字区分开，不至于被当成又一段描述扫过去。
                 Text(
-                    "窗口标题栏跟着当前这套配色换深浅：深色配色配深色标题栏，"
-                        + "浅色配色配浅色，切完立刻跟上。",
+                    strings[UiText.SETTINGS_UI_THEME_TITLEBAR],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary,
                 )
             }
         }
         SettingCard(
-            "界面模式",
-            "两档看的是一份东西，只是收起来多少不一样。简洁模式把不常用的二级项收进「更多」，"
-                + "启动页与版本设置页里也少几块；切回完整模式原样都在，盘上的实例、存档、模组一个字节不动。"
-                + "改完立刻生效并记下来，这一页同样没有「保存」按钮。",
+            strings[UiText.SETTINGS_UI_MODE_TITLE],
+            strings[UiText.SETTINGS_UI_MODE_HINT],
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 UiMode.entries.forEach { option ->
@@ -2114,10 +2081,8 @@ private fun InterfaceTab(
         // 上面的额外倍数，100% 就等于完全听系统的 —— 再给一格「跟随系统」等于把
         // 「100%」换个说法，反而让人以为选 100% 会关掉系统缩放。
         SettingCard(
-            "界面缩放",
-            "把整个启动器按比例放大或缩小，小屏幕看不清、大屏幕嫌空都能调。"
-                + "系统自己的缩放不受影响，这一格是叠在它上面的：选 100% 就等于完全听系统的。"
-                + "改完立刻生效并记下来，这一页没有「保存」按钮。",
+            strings[UiText.SETTINGS_UI_SCALE_TITLE],
+            strings[UiText.SETTINGS_UI_SCALE_HINT],
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
@@ -2162,7 +2127,7 @@ private fun InterfaceTab(
                     )
                     if (!UiScale.isDefault(uiScalePercent)) {
                         TextButton(onClick = { onPickUiScale(UiScale.DEFAULT_PERCENT) }) {
-                            Text("恢复 100%")
+                            Text(strings[UiText.SETTINGS_UI_SCALE_RESET])
                         }
                     }
                     Text(
@@ -2172,7 +2137,7 @@ private fun InterfaceTab(
                     )
                 }
                 Text(
-                    uiScaleNote(uiScalePercent) + "只改大小，不改布局：简洁模式收起来的那些东西不会因为放大就露出来。",
+                    uiScaleNote(uiScalePercent) + strings[UiText.SETTINGS_UI_SCALE_SCOPE],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -2182,26 +2147,22 @@ private fun InterfaceTab(
         // 「减少一些动画选项」）。现在动效只由上面那格界面模式决定：简洁档不留过渡、
         // 完整档留。留一段只读的说明，是为了让找这个开关的人知道它去哪了。
         SettingCard(
-            "动效",
-            "动效跟着上面那档模式走：简洁模式不留过渡（它同时当性能档用），" +
-                "完整模式保留换页、副页面入栈那点过渡。原来那格「少动一点」已经去掉 —— " +
-                "两个开关叠在一起，勾哪个都看不出差别，还容易以为没生效。改完立刻生效并记下来。",
+            strings[UiText.SETTINGS_UI_MOTION_TITLE],
+            strings[UiText.SETTINGS_UI_MOTION_HINT],
         ) {
             Text(
                 if (uiMode == UiMode.SIMPLE) {
-                    "当前：简洁模式，界面切换与提示直接到位，不跑过渡动画。"
+                    strings[UiText.SETTINGS_UI_MOTION_SIMPLE]
                 } else {
-                    "当前：完整模式，换页与副页面入栈带一点过渡。"
+                    strings[UiText.SETTINGS_UI_MOTION_FULL]
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         SettingCard(
-            "关窗口时",
-            "默认是「关了就是关了」：点右上角的 ×，进程结束，下载与游戏一并停下。"
-                + "勾上这一格才会装上通知区那个图标，× 变成收起 —— 适合挂机下载或者把游戏留在后台的人。"
-                + "开关本身也立刻落盘，关掉时托盘图标会当场卸掉，不留一个看不见的进程。",
+            strings[UiText.SETTINGS_UI_TRAY_TITLE],
+            strings[UiText.SETTINGS_UI_TRAY_HINT],
         ) {
             Row(
                 Modifier.fillMaxWidth().clickable { onPickTrayEnabled(!trayEnabled) },
@@ -2209,12 +2170,12 @@ private fun InterfaceTab(
             ) {
                 Checkbox(checked = trayEnabled, onCheckedChange = { onPickTrayEnabled(it) })
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("收进通知区", style = MaterialTheme.typography.bodyMedium)
+                    Text(strings[UiText.SETTINGS_UI_TRAY_ON], style = MaterialTheme.typography.bodyMedium)
                     Text(
                         if (trayEnabled) {
-                            "已打开：× 只是把窗口收起来。要连进程一起退，在通知区图标上右键选「退出」。"
+                            strings[UiText.SETTINGS_UI_TRAY_ON_NOTE]
                         } else {
-                            "已关闭：× 直接退出，不在通知区留图标。"
+                            strings[UiText.SETTINGS_UI_TRAY_OFF_NOTE]
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2223,20 +2184,19 @@ private fun InterfaceTab(
             }
         }
         SettingCard(
-            "键盘",
-            "不管焦点停在哪，这些组合键都直接生效。表格是从顶栏那五项生成的，"
-                + "以后加页面会自动多一行，不会出现「这里还写着旧顺序」的情况。",
+            strings[UiText.SETTINGS_UI_KEYS_TITLE],
+            strings[UiText.SETTINGS_UI_KEYS_HINT],
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // 这张表要按当前界面语言生成，所以取的是函数结果而不是一个常量。
                 shortcutHints(LocalUiStrings.current).forEach { hint -> InfoLine(hint.combo, hint.what) }
             }
         }
-        SettingCard("还没做的", "没做的不摆控件。") {
+        SettingCard(strings[UiText.SETTINGS_UI_TODO_TITLE], strings[UiText.SETTINGS_UI_TODO_HINT]) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                InfoLine("字号", "Material 3 默认五档，未提供整体缩放")
-                InfoLine("导航", "左侧一级栏 + 选中项的二级项；二级项的选中状态随页面切换保留到本次运行结束")
-                InfoLine("翻译范围", "现在只有导航、模式名与这张表是双语的；其余页面的正文仍是中文，一批一批往后搬")
+                InfoLine(strings[UiText.SETTINGS_UI_TODO_FONT], strings[UiText.SETTINGS_UI_TODO_FONT_NOTE])
+                InfoLine(strings[UiText.SETTINGS_UI_TODO_NAV], strings[UiText.SETTINGS_UI_TODO_NAV_NOTE])
+                InfoLine(strings[UiText.SETTINGS_UI_TODO_I18N], strings[UiText.SETTINGS_UI_TODO_I18N_NOTE])
             }
         }
     }
@@ -2341,7 +2301,7 @@ private fun UiModeRow(option: UiMode, selected: Boolean, onClick: () -> Unit) {
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 )
                 Text(
-                    uiModeNoteOf(option),
+                    uiModeNoteOf(option, LocalUiStrings.current),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -2358,9 +2318,9 @@ private fun UiModeRow(option: UiMode, selected: Boolean, onClick: () -> Unit) {
 }
 
 /** 每档模式底下那行小字。设置页与首次选择卡共用一份，免得两处写得不一样。 */
-internal fun uiModeNoteOf(option: UiMode): String = when (option) {
-    UiMode.FULL -> "二级项全平铺；启动页能改目录、Java、内存；版本设置里有「高级」与「导出」"
-    UiMode.SIMPLE -> "不常用的二级项收进「更多」；启动页只留身份、版本、启动；导出收成总览一行"
+internal fun uiModeNoteOf(option: UiMode, strings: UiStrings = UiStringsZhCn): String = when (option) {
+    UiMode.FULL -> strings[UiText.SETTINGS_UI_MODE_FULL_NOTE]
+    UiMode.SIMPLE -> strings[UiText.SETTINGS_UI_MODE_SIMPLE_NOTE]
 }
 
 /**
@@ -2435,44 +2395,46 @@ private fun OtherTab(
     onExport: () -> Unit,
     onImport: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PortableCard(portableDataDir = portableDataDir, launcherDir = launcherDir)
-        SettingCard("设置文件", "纯 JSON，可以直接用编辑器改；改坏了删掉它就会回到默认值。") {
+        SettingCard(strings[UiText.SETTINGS_OTHER_FILE_TITLE], strings[UiText.SETTINGS_OTHER_FILE_HINT]) {
             Text(
-                if (loadedFrom.isBlank()) "还没读到路径（可能是后端把设置存在别处）。" else loadedFrom,
+                if (loadedFrom.isBlank()) strings[UiText.SETTINGS_OTHER_NO_PATH] else loadedFrom,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 if (savedAt > 0L) {
-                    "上次保存：" + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
-                        .format(java.util.Date(savedAt))
+                    strings.lastSavedAt(
+                        java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
+                            .format(java.util.Date(savedAt)),
+                    )
                 } else {
-                    "这次运行还没保存过。"
+                    strings[UiText.SETTINGS_OTHER_NEVER_SAVED]
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         SettingCard(
-            "换机迁移",
-            "把这一份设置导成一个 JSON 文件带到别的机器上，或者从别人给的 JSON 里把偏好导过来。" +
-                "导的是盘上那一份，这一页还没点保存的改动不跟走；账号、应用 ID、CurseForge Key 不在文件里。",
+            strings[UiText.SETTINGS_OTHER_MOVE_TITLE],
+            strings[UiText.SETTINGS_OTHER_MOVE_HINT],
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onExport, enabled = loaded && !transferBusy) { Text("导出设置…") }
-                OutlinedButton(onClick = onImport, enabled = loaded && !transferBusy) { Text("导入设置…") }
+                OutlinedButton(onClick = onExport, enabled = loaded && !transferBusy) { Text(strings[UiText.SETTINGS_OTHER_EXPORT]) }
+                OutlinedButton(onClick = onImport, enabled = loaded && !transferBusy) { Text(strings[UiText.SETTINGS_OTHER_IMPORT]) }
             }
             if (transferBusy) {
                 Text(
-                    "正在读写文件…",
+                    strings[UiText.SETTINGS_OTHER_BUSY],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        SettingCard("恢复默认值", "只是把输入框填回默认，要点「保存」才写进文件。") {
-            OutlinedButton(onClick = onResetDefaults, enabled = loaded) { Text("填回默认值") }
+        SettingCard(strings[UiText.SETTINGS_OTHER_RESET_TITLE], strings[UiText.SETTINGS_OTHER_RESET_HINT]) {
+            OutlinedButton(onClick = onResetDefaults, enabled = loaded) { Text(strings[UiText.SETTINGS_RESET]) }
         }
     }
 }
@@ -2485,16 +2447,15 @@ private fun OtherTab(
  */
 @Composable
 private fun PortableCard(portableDataDir: FsPath?, launcherDir: FsPath?) {
+    val strings = LocalUiStrings.current
     if (portableDataDir != null) {
         SettingCard(
-            "便携模式",
-            "这一份启动器不往系统用户目录写东西：设置、账号、实例清单都在下面这个目录里，" +
-                "跟着启动器文件夹一起搬走或删掉。",
+            strings[UiText.SETTINGS_PORTABLE_TITLE],
+            strings[UiText.SETTINGS_PORTABLE_ON_HINT],
         ) {
-            InfoLine("数据目录", portableDataDir.text)
+            InfoLine(strings[UiText.SETTINGS_PORTABLE_DATA_DIR], portableDataDir.text)
             Text(
-                "想换回常规位置：关掉程序，删掉启动器目录里的 portable.txt（或取消环境变量 " +
-                    "PLATYPUS_PORTABLE）再打开。已经写在这份目录里的东西不会自己搬回去。",
+                strings[UiText.SETTINGS_PORTABLE_ON_HOWTO],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -2502,19 +2463,16 @@ private fun PortableCard(portableDataDir: FsPath?, launcherDir: FsPath?) {
         return
     }
     SettingCard(
-        "便携模式",
-        "把启动器和它的数据装在一个文件夹里，不往 %APPDATA% 写东西，拷到 U 盘就能带走。",
+        strings[UiText.SETTINGS_PORTABLE_TITLE],
+        strings[UiText.SETTINGS_PORTABLE_OFF_HINT],
     ) {
         Text(
-            "现在没用便携模式：设置、账号、实例清单放在游戏目录下的 platypus/ 里。",
+            strings[UiText.SETTINGS_PORTABLE_OFF_NOW],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            "想开：在启动器目录" +
-                (launcherDir?.let { "（" + it.text + "）" } ?: "") +
-                "里新建一个空的 portable.txt，重开程序。之后设置、账号、实例清单会写到那下面的 data/ 里 —— " +
-                "已经写在别处的不搬，所以先用便携模式跑一次确认没问题，再考虑清理旧位置。",
+            strings.portableOffHowto(launcherDir?.text.orEmpty()),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

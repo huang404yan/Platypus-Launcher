@@ -1373,17 +1373,23 @@ val checkServerConsoleSplit = tasks.register("checkServerConsoleSplit") {
 // 这是一条「只增不减」的清单：哪天想删里头的条目，先回答「那页会退回中文吗」。
 val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ToolboxPage.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/SettingsPage.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
 val scopedKeyPrefixes = listOf(
     Triple("TOOLBOX_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("SETTINGS_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
 // TOOLBOX_CLEAN_NOTHING 就是这种 —— 清理结果一句话里「一个都没删」那条分支是它，
 // 单独要求 ui 里出现一次等于逼人在页面上多写一句没人看的话。
-val keysUsedInsideStrings = setOf("TOOLBOX_CLEAN_NOTHING")
+val keysUsedInsideStrings = setOf(
+    "TOOLBOX_CLEAN_NOTHING",
+    // 「已保存。」只在 strings.savedNote(...) 的开头出现，页面上没有单独一行。
+    "SETTINGS_SAVED",
+)
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {
     group = "verification"

@@ -120,7 +120,7 @@ internal fun UiModeChooserGate(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    uiModeNoteOf(mode),
+                                    uiModeNoteOf(mode, strings),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
