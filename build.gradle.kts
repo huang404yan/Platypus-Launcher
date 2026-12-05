@@ -1380,6 +1380,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/HelpPage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/LinkPage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/InstalledModsSection.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/SavesPanel.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1391,6 +1392,7 @@ val scopedKeyPrefixes = listOf(
     Triple("LAUNCH_", "ui", "src/jvmMain/**/*.kt"),
     Triple("LINK_", "ui", "src/jvmMain/**/*.kt"),
     Triple("MOD_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("SAVES_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1422,6 +1424,9 @@ val keysUsedInsideStrings = setOf(
     "LINK_LAN_ADDR",
     // 模组区这一个只被 modConflictPresentLine(...) 借去拼「双方都声明了」。
     "MOD_CONFLICT_MUTUAL",
+    // 存档页这两个只被 savesEditUnreadable(...) / savesSettingsSummary(...) 借去拼句子。
+    "SAVES_WRITE_UNREADABLE",
+    "SAVES_GAME_TYPE_UNKNOWN",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {

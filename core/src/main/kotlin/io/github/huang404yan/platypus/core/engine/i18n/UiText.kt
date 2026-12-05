@@ -1370,4 +1370,94 @@ enum class UiText {
     MOD_ADOPT_FAILED,
     /** 实例详情 · 模组区 · 批量里某一条失败时的兜底词。 */
     MOD_ONE_FAILED,
+
+    // ---- 实例详情 · 存档与备份 · 固定句（docs/73 H3 第十批）----
+    /** 存档页 · 页头标题。 */
+    SAVES_TITLE,
+    /** 存档页 · 返回实例详情。 */
+    SAVES_BACK_TO_DETAIL,
+    /** 存档页 · 打开备份目录那颗按钮。 */
+    SAVES_OPEN_BACKUP_DIR,
+    /** 存档页 · 备份目录已经交给系统。 */
+    SAVES_BACKUP_DIR_OPENED,
+    /** 存档页 · 导入存档包的按钮。 */
+    SAVES_IMPORT_PACK,
+    /** 存档页 · 选 zip 那个对话框的标题。 */
+    SAVES_IMPORT_PICKER_TITLE,
+    /** 存档页 · 正在读存档目录（占位句与无障碍标签共用，不带省略号）。 */
+    SAVES_READING_DIR,
+    /** 存档页 · 存档目录那张卡的标题。 */
+    SAVES_SECTION_DIR,
+    /** 存档页 · 世界列表那张卡的标题。 */
+    SAVES_SECTION_WORLDS,
+    /** 存档页 · 自动备份那张卡的标题。 */
+    SAVES_SECTION_AUTOBACKUP,
+    /** 存档页 · 备份列表那张卡的标题。 */
+    SAVES_SECTION_BACKUPS,
+    /** 存档页 · 这个实例还没有存档目录。 */
+    SAVES_EMPTY_NO_DIR,
+    /** 存档页 · 存档目录里一个世界都没有。 */
+    SAVES_EMPTY_NO_WORLDS,
+    /** 存档页 · 自动备份关着时的整段说明。 */
+    SAVES_AUTOBACKUP_OFF,
+    /** 存档页 · 间隔与份数去设置页改。 */
+    SAVES_AUTOBACKUP_SETTINGS_NOTE,
+    /** 存档页 · 一个备份都还没有。 */
+    SAVES_NO_BACKUPS,
+    /** 存档页 · 删世界的确认标题。 */
+    SAVES_DELETE_TITLE,
+    /** 存档页 · 删除前先自动备份。 */
+    SAVES_DELETE_BACKUP,
+    /** 存档页 · 世界行上的备份按钮。 */
+    SAVES_BACKUP_BUTTON,
+    /** 存档页 · 世界行上的设置按钮。 */
+    SAVES_SETTINGS_BUTTON,
+    /** 存档页 · 进这个世界。 */
+    SAVES_LAUNCH_WORLD,
+    /** 存档页 · 备份行上的还原按钮。 */
+    SAVES_RESTORE_MORE,
+    /** 存档页 · 还原对话框的确认按钮。 */
+    SAVES_RESTORE,
+    /** 存档页 · 世界名这一栏。 */
+    SAVES_FIELD_NAME,
+    /** 存档页 · 世界名留空的含义。 */
+    SAVES_NAME_BLANK_HINT,
+    /** 存档页 · 世界名会显示在哪。 */
+    SAVES_NAME_SET_HINT,
+    /** 存档页 · 游戏模式这一栏。 */
+    SAVES_FIELD_GAMETYPE,
+    /** 存档页 · 难度这一栏。 */
+    SAVES_FIELD_DIFFICULTY,
+    /** 存档页 · 硬核模式那个勾。 */
+    SAVES_HARDCORE_TITLE,
+    /** 存档页 · 打开硬核的后果。 */
+    SAVES_HARDCORE_NOTE,
+    /** 存档页 · 允许作弊那个勾。 */
+    SAVES_CHEATS_TITLE,
+    /** 存档页 · 打开允许作弊的后果。 */
+    SAVES_CHEATS_NOTE,
+    /** 存档页 · 种子、生成器、地形类型为什么改不了。 */
+    SAVES_SEED_NOTE,
+    /** 存档页 · 还原成哪个名字。 */
+    SAVES_RESTORE_NAME_LABEL,
+    /** 存档页 · 名字就是目录名时的说明。 */
+    SAVES_RESTORE_NAME_SAME,
+    /** 存档页 · 不勾覆盖会怎样。 */
+    SAVES_RESTORE_OVERWRITE_WARN,
+    /** 存档页 · 正在读世界的设置。 */
+    SAVES_EDIT_READING_TITLE,
+    /** 存档页 · level.dat 读不出来时的兜底词。 */
+    SAVES_UNKNOWN_META,
+    /** 存档页 · 从来没有记录过。 */
+    SAVES_NO_RECORD,
+    /** 存档页 · 世界行上的硬核标记。 */
+    SAVES_HARDCORE,
+    /** 存档页 · 游戏模式那一项读不出来。 */
+    SAVES_GAME_TYPE_UNKNOWN,
+    /** 存档页 · 兜底的失败前缀。 */
+    SAVES_ACTION_FAILED,
+    /** 存档页 · 用户取消之后那句话。 */
+    SAVES_ACTION_CANCELLED,
+    /** 存档页 · 写进去了但读不回来。 */
+    SAVES_WRITE_UNREADABLE,
 }

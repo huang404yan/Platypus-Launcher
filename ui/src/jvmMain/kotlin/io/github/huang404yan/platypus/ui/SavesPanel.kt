@@ -61,9 +61,9 @@ import io.github.huang404yan.platypus.core.engine.saves.WorldBackup
 import io.github.huang404yan.platypus.core.engine.saves.WorldEdit
 import io.github.huang404yan.platypus.core.engine.saves.WorldEntry
 import io.github.huang404yan.platypus.core.engine.saves.WorldSettings
-import io.github.huang404yan.platypus.core.engine.saves.difficultyText
-import io.github.huang404yan.platypus.core.engine.saves.gameTypeText
-import io.github.huang404yan.platypus.core.engine.saves.worldSettingsSummary
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -102,6 +102,7 @@ internal fun SavesPanel(
      */
     onLaunchWorld: (String) -> Unit = {},
 ) {
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     val layout = remember(instance.directory) {
         runCatching { InstanceLayouts.of(instance) }.getOrNull()
@@ -166,12 +167,12 @@ internal fun SavesPanel(
         scope.launch {
             try {
                 val done = withContext(Dispatchers.IO) { block() }
-                speak(savesActionText(done), error = done is Outcome.Failed)
+                speak(savesActionText(done, strings), error = done is Outcome.Failed)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // 兜底：core 那四个动作不抛，但 reload() 之类的外围代码仍可能抛。
-                speak(e.message ?: ("操作失败：" + e.javaClass.simpleName), error = true)
+                speak(e.message ?: strings.failureLine(strings[UiText.SAVES_ACTION_FAILED], e.javaClass.simpleName), error = true)
             } finally {
                 busyText = ""
                 reload()
@@ -179,34 +180,34 @@ internal fun SavesPanel(
         }
     }
 
-    fun backupWorld(world: WorldEntry) = runAction("正在备份 " + world.displayName) {
+    fun backupWorld(world: WorldEntry) = runAction(strings.savesBusyBackup(world.displayName)) {
         Saves.backup(world, gameRootPath).map { made ->
-            "备份好了：" + made.zip.name + "（" + sizeTextOf(made.sizeBytes) + "）。"
+            strings.savesBackupDone(made.zip.name, sizeTextOf(made.sizeBytes))
         }
     }
 
-    fun deleteWorld(world: WorldEntry) = runAction("正在备份并删除 " + world.displayName) {
+    fun deleteWorld(world: WorldEntry) = runAction(strings.savesBusyDelete(world.displayName)) {
         Saves.delete(world, gameRootPath).map { made ->
-            "已删除「" + world.displayName + "」。删之前留了一份备份：" + made.zip.name + "，要反悔就在下面的备份列表里还原。"
+            strings.savesDeleteDone(world.displayName, made.zip.name)
         }
     }
 
-    fun restoreBackup(backup: WorldBackup, name: String, overwrite: Boolean) = runAction("正在还原 " + backup.name) {
+    fun restoreBackup(backup: WorldBackup, name: String, overwrite: Boolean) = runAction(strings.savesBusyRestore(backup.name)) {
         Saves.restore(backup.zip, gameDirPath, name = name, overwrite = overwrite).map { result ->
-            "还原好了：" + result.name + "（" + result.files + " 个文件）。"
+            strings.savesRestoreDone(result.name, result.files)
         }
     }
 
     fun importBackup() {
         val chosen = pickOpenFile(
             pickers = backend?.filePickers,
-            title = "选一个世界 zip 导进来",
+            title = strings[UiText.SAVES_IMPORT_PICKER_TITLE],
             extensions = listOf("zip"),
             startDir = desktopStartDir(),
         ) { notice = it; noticeIsError = true } ?: return
-        runAction("正在导入 " + chosen.childName()) {
+        runAction(strings.savesBusyImport(chosen.childName())) {
             Saves.importZip(chosen, gameDirPath).map { result ->
-                "导入好了：" + result.name + "（" + result.files + " 个文件）。"
+                strings.savesImportDone(result.name, result.files)
             }
         }
     }
@@ -216,56 +217,55 @@ internal fun SavesPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← 返回详情") }
+            TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
             Spacer(Modifier.width(8.dp))
-            Text("存档", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(strings[UiText.SAVES_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         }
         Text(
-            "这里的读写目标是 " + gameDir.text + (if (layout?.gameDir != layout?.gameRoot) "（这个实例开着版本隔离）" else "（与同目录其他版本共用）") +
-                "。删世界会先备份，备份在原目录的 platypus/saves-backup 里。",
+            strings.savesScopeLine(gameDir.text, layout?.gameDir != layout?.gameRoot),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        SavesCard("存档目录") {
+        SavesCard(strings[UiText.SAVES_SECTION_DIR]) {
             Text(
                 Saves.savesDir(gameDirPath).text,
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, Saves.savesDir(gameDirPath)), "已打开存档目录。") }) { Text("打开存档目录") }
-                OutlinedButton(onClick = { importBackup() }, enabled = busyText.isBlank()) { Text("导入存档包…") }
-                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, Saves.backupDir(gameRootPath)), "已打开备份目录。") }) { Text("打开备份目录") }
+                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, Saves.savesDir(gameDirPath)), strings[UiText.DETAIL_SAVES_DIR_OPENED]) }) { Text(strings[UiText.DETAIL_OPEN_SAVES_DIR]) }
+                OutlinedButton(onClick = { importBackup() }, enabled = busyText.isBlank()) { Text(strings[UiText.SAVES_IMPORT_PACK]) }
+                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, Saves.backupDir(gameRootPath)), strings[UiText.SAVES_BACKUP_DIR_OPENED]) }) { Text(strings[UiText.SAVES_OPEN_BACKUP_DIR]) }
             }
         }
 
-        SavesCard("世界") {
+        SavesCard(strings[UiText.SAVES_SECTION_WORLDS]) {
             val snapshotValue = snapshot
             when {
                 loading && snapshotValue == null -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(
                         Modifier
                             .size(16.dp)
-                            .semantics { contentDescription = AccessibleNames.progress("正在读存档目录") },
+                            .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SAVES_READING_DIR]) },
                         strokeWidth = 2.dp,
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("正在读存档目录…", style = MaterialTheme.typography.bodySmall)
+                    Text(strings[UiText.SAVES_READING_DIR] + "…", style = MaterialTheme.typography.bodySmall)
                 }
                 snapshotValue == null || !snapshotValue.exists -> Text(
-                    "这个实例还没有存档目录。进一次游戏、新建一个世界，这里就会有了。",
+                    strings[UiText.SAVES_EMPTY_NO_DIR],
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 snapshotValue.worlds.isEmpty() -> Text(
-                    "存档目录是空的。",
+                    strings[UiText.SAVES_EMPTY_NO_WORLDS],
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 else -> {
                     Text(
-                        snapshotValue.worlds.size.toString() + " 个世界，共 " + sizeTextOf(snapshotValue.totalBytes) + "。",
+                        strings.savesWorldsSummary(snapshotValue.worlds.size, sizeTextOf(snapshotValue.totalBytes)),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                     )
@@ -292,18 +292,16 @@ internal fun SavesPanel(
 
         val currentPolicy = policy
         if (currentPolicy != null) {
-            SavesCard("自动备份") {
+            SavesCard(strings[UiText.SAVES_SECTION_AUTOBACKUP]) {
                 if (!currentPolicy.enabled) {
                     Text(
-                        "自动备份是关着的。每次游戏正常退出后不会自动备份，上面那些备份都是手动做的。" +
-                            "要打开就去「设置 → 存档」。",
+                        strings[UiText.SAVES_AUTOBACKUP_OFF],
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
                     Text(
-                        "每次游戏正常退出后自动备份。每 " + currentPolicy.intervalHours + " 小时最多一份，" +
-                            "每个世界留最新的 " + currentPolicy.keep + " 份，超出时从最旧的开始删。",
+                        strings.savesAutoBackupOn(currentPolicy.intervalHours, currentPolicy.keep),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     val latest = SavesAutoBackup.lastBackupByWorld(backups)
@@ -312,8 +310,7 @@ internal fun SavesPanel(
                         shown.forEach { world ->
                             val last = latest[world.name]
                             Text(
-                                "「" + world.displayName + "」· " +
-                                    (if (last == null) "还没备份过，下次退出就会备" else "上次 " + formatTime(last.createdAt)),
+                                strings.savesWorldBackupLine(world.displayName, last?.let { formatTime(it.createdAt, strings) }),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontFamily = FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -321,7 +318,7 @@ internal fun SavesPanel(
                         }
                     }
                     Text(
-                        "间隔与份数在「设置 → 存档」里改。",
+                        strings[UiText.SAVES_AUTOBACKUP_SETTINGS_NOTE],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -329,16 +326,16 @@ internal fun SavesPanel(
             }
         }
 
-        SavesCard("备份") {
+        SavesCard(strings[UiText.SAVES_SECTION_BACKUPS]) {
             if (backups.isEmpty()) {
                 Text(
-                    "还没有备份。备份是一个独立的 zip，删了世界也能从它还原回来。",
+                    strings[UiText.SAVES_NO_BACKUPS],
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 Text(
-                    backups.size.toString() + " 份备份，都在 " + Saves.backupDir(gameRootPath).text,
+                    strings.savesBackupSummary(backups.size, Saves.backupDir(gameRootPath).text),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -351,7 +348,7 @@ internal fun SavesPanel(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(backup.name, style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                formatTime(backup.createdAt) + " · " + sizeTextOf(backup.sizeBytes) + " · " + backup.zip.name,
+                                formatTime(backup.createdAt, strings) + " · " + sizeTextOf(backup.sizeBytes) + " · " + backup.zip.name,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontFamily = FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -360,7 +357,7 @@ internal fun SavesPanel(
                         TextButton(
                             onClick = { pendingRestore = backup },
                             enabled = busyText.isBlank(),
-                        ) { Text("还原…") }
+                        ) { Text(strings[UiText.SAVES_RESTORE_MORE]) }
                     }
                 }
             }
@@ -391,21 +388,18 @@ internal fun SavesPanel(
     if (doomed != null) {
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("删除这个存档？") },
+            title = { Text(strings[UiText.SAVES_DELETE_TITLE]) },
             text = {
-                Text(
-                    "「" + doomed.displayName + "」会被删掉。删之前会自动备份一份到 platypus/saves-backup，" +
-                        "要反悔就在备份列表里还原回来。备份（" + sizeTextOf(doomed.sizeBytes) + "）会占一份空间。",
-                )
+                Text(strings.savesDeleteBody(doomed.displayName, sizeTextOf(doomed.sizeBytes)))
             },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
                     deleteWorld(doomed)
-                }) { Text("备份并删除") }
+                }) { Text(strings[UiText.SAVES_DELETE_BACKUP]) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+                TextButton(onClick = { pendingDelete = null }) { Text(strings[UiText.INSTANCE_CANCEL]) }
             },
         )
     }
@@ -417,7 +411,7 @@ internal fun SavesPanel(
             onDismiss = { pendingEdit = null },
             onConfirm = { settings ->
                 pendingEdit = null
-                runAction("正在改「" + editing.displayName + "」的设置") {
+                runAction(strings.savesEditingBusy(editing.displayName)) {
                     when (val done = WorldEdit.write(editing.dir, settings)) {
                         is Outcome.Failed -> done
                         Outcome.Cancelled -> Outcome.Cancelled
@@ -429,15 +423,21 @@ internal fun SavesPanel(
                                 Outcome.Failed(
                                     FailureReason(
                                         stage = WorldEdit.STAGE_WRITE,
-                                        message = "写进去了，但读不回来：" + editing.dir.child("level.dat").text,
-                                        hint = "动手之前那一份在 " + WorldEdit.backupOf(editing.dir).file.name +
-                                            "，把它改回 level.dat 就能恢复。",
+                                        message = strings.savesEditUnreadable(editing.dir.child("level.dat").text),
+                                        hint = strings.savesEditRestoreHint(WorldEdit.backupOf(editing.dir).file.name),
                                     ),
                                 )
                             } else {
                                 Outcome.Ok(
-                                    "改好了，下次进游戏生效。现在是「" + worldSettingsSummary(after) + "」，" +
-                                        "动手之前那一份留在 " + WorldEdit.backupOf(editing.dir).file.name + "。",
+                                    strings.savesEditDone(
+                                        strings.savesSettingsSummary(
+                                            after.levelName,
+                                            after.gameType,
+                                            after.difficulty,
+                                            after.hardcore == true,
+                                        ),
+                                        WorldEdit.backupOf(editing.dir).file.name,
+                                    ),
                                 )
                             }
                         }
@@ -476,6 +476,7 @@ private fun WorldEditDialog(
     onDismiss: () -> Unit,
     onConfirm: (WorldSettings) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     var loaded by remember(world.dir.text) { mutableStateOf<WorldSettings?>(null) }
     LaunchedEffect(world.dir.text) {
         loaded = withContext(Dispatchers.IO) { runCatching { WorldEdit.read(world.dir) }.getOrNull() }
@@ -484,9 +485,9 @@ private fun WorldEditDialog(
     if (initial == null) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("读这个世界的设置…") },
-            text = { Text("正在读 " + world.dir.child("level.dat").text + "。读不出来就改不了 —— 那种情况先让游戏打开一次这个世界。") },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("知道了") } },
+            title = { Text(strings[UiText.SAVES_EDIT_READING_TITLE]) },
+            text = { Text(strings.savesReadingFile(world.dir.child("level.dat").text)) },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(strings[UiText.MOD_KNOW]) } },
         )
         return
     }
@@ -500,6 +501,7 @@ private fun WorldEditForm(
     onDismiss: () -> Unit,
     onConfirm: (WorldSettings) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     var name by remember(initial) { mutableStateOf(initial.levelName) }
     var gameType by remember(initial) { mutableStateOf(initial.gameType) }
     var difficulty by remember(initial) { mutableStateOf(initial.difficulty) }
@@ -507,7 +509,7 @@ private fun WorldEditForm(
     var allowCommands by remember(initial) { mutableStateOf(initial.allowCommands == true) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("「" + world.displayName + "」的设置") },
+        title = { Text(strings.savesEditTitle(world.displayName)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -516,50 +518,49 @@ private fun WorldEditForm(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("世界名") },
+                    label = { Text(strings[UiText.SAVES_FIELD_NAME]) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     supportingText = {
-                        Text(if (name.isBlank()) "留空就不改这一项。" else "游戏世界列表里显示的就是这个名字。")
+                        Text(if (name.isBlank()) strings[UiText.SAVES_NAME_BLANK_HINT] else strings[UiText.SAVES_NAME_SET_HINT])
                     },
                 )
-                Text("游戏模式", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(strings[UiText.SAVES_FIELD_GAMETYPE], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     WorldSettings.GAME_TYPES.forEach { type ->
                         FilterChip(
                             selected = gameType == type,
                             onClick = { gameType = type },
-                            label = { Text(gameTypeText(type) ?: type.toString()) },
+                            label = { Text(strings.savesGameTypeLabel(type) ?: type.toString()) },
                         )
                     }
                 }
-                Text("难度", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(strings[UiText.SAVES_FIELD_DIFFICULTY], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     WorldSettings.DIFFICULTIES.forEach { level ->
                         FilterChip(
                             selected = difficulty == level,
                             onClick = { difficulty = level },
-                            label = { Text(difficultyText(level) ?: level.toString()) },
+                            label = { Text(strings.savesDifficultyLabel(level) ?: level.toString()) },
                         )
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = hardcore, onCheckedChange = { hardcore = it })
                     Column {
-                        Text("硬核模式", style = MaterialTheme.typography.bodyMedium)
-                        Text("打开后死亡会锁死这个世界，游戏中改不回来。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(strings[UiText.SAVES_HARDCORE_TITLE], style = MaterialTheme.typography.bodyMedium)
+                        Text(strings[UiText.SAVES_HARDCORE_NOTE], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = allowCommands, onCheckedChange = { allowCommands = it })
                     Column {
-                        Text("允许作弊", style = MaterialTheme.typography.bodyMedium)
-                        Text("打开后可以用命令，也可以随时在游戏里关掉。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(strings[UiText.SAVES_CHEATS_TITLE], style = MaterialTheme.typography.bodyMedium)
+                        Text(strings[UiText.SAVES_CHEATS_NOTE], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Text(
-                    "种子、生成器、地形类型改不了：那是世界生成时用掉的，改了已经生成过的区块不会重算，" +
-                        "只会让人以为换了一张图。要换地形就在游戏里新建一个世界。",
+                    strings[UiText.SAVES_SEED_NOTE],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary,
                 )
@@ -578,10 +579,10 @@ private fun WorldEditForm(
                         ),
                     )
                 },
-            ) { Text("保存") }
+            ) { Text(strings[UiText.DETAIL_SAVE]) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(strings[UiText.INSTANCE_CANCEL]) }
         },
     )
 }
@@ -599,41 +600,42 @@ private fun RestoreDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, overwrite: Boolean) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     var name by remember(backup.zip.text) { mutableStateOf(backup.name) }
     var overwrite by remember(backup.zip.text) { mutableStateOf(false) }
     val cleaned = Saves.safeFileName(name)
     val exists = Saves.exists(gameDir, cleaned)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("还原 " + backup.name) },
+        title = { Text(strings.savesRestoreTitle(backup.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    formatTime(backup.createdAt) + " 的备份，共 " + sizeTextOf(backup.sizeBytes) + "。",
+                    strings.savesRestoreBody(formatTime(backup.createdAt, strings), sizeTextOf(backup.sizeBytes)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("还原成哪个名字") },
+                    label = { Text(strings[UiText.SAVES_RESTORE_NAME_LABEL]) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     supportingText = {
-                        Text(if (cleaned == name) "就是存档目录里的世界文件夹名。" else "非法字符会换成下划线，实际用「" + cleaned + "」。")
+                        Text(if (cleaned == name) strings[UiText.SAVES_RESTORE_NAME_SAME] else strings.savesRestoreCleanedName(cleaned))
                     },
                 )
                 if (exists) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = overwrite, onCheckedChange = { overwrite = it })
                         Text(
-                            "已经有一个叫「" + cleaned + "」的世界，覆盖它",
+                            strings.savesRestoreOverwrite(cleaned),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     if (!overwrite) {
                         Text(
-                            "不勾的话这一步会失败并提示你换个名字 —— 那个世界里可能有别的进度。",
+                            strings[UiText.SAVES_RESTORE_OVERWRITE_WARN],
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.tertiary,
                         )
@@ -645,10 +647,10 @@ private fun RestoreDialog(
             TextButton(
                 onClick = { onConfirm(cleaned, overwrite) },
                 enabled = cleaned.isNotBlank() && (!exists || overwrite),
-            ) { Text("还原") }
+            ) { Text(strings[UiText.SAVES_RESTORE]) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(strings[UiText.INSTANCE_CANCEL]) }
         },
     )
 }
@@ -662,6 +664,7 @@ private fun WorldRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -674,7 +677,7 @@ private fun WorldRow(
                 if (world.broken) {
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "读不出元数据",
+                        strings[UiText.SAVES_UNKNOWN_META],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -684,20 +687,20 @@ private fun WorldRow(
                 listOfNotNull(
                     world.name,
                     sizeTextOf(world.sizeBytes),
-                    world.fileCount.toString() + " 个文件",
-                    world.info?.let { gameModeLabel(it.gameType) },
-                    world.info?.takeIf { it.hardcore }?.let { "硬核" },
+                    strings.savesFileCount(world.fileCount),
+                    world.info?.gameType?.let { strings.savesGameTypeLabel(it) },
+                    world.info?.takeIf { it.hardcore }?.let { strings[UiText.SAVES_HARDCORE] },
                     world.info?.versionName?.takeIf { it.isNotBlank() },
-                    "上次玩：" + formatTime(world.info?.lastPlayed ?: world.lastModified),
+                    strings.savesLastPlayed(formatTime(world.info?.lastPlayed ?: world.lastModified, strings)),
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onClick = onLaunch, enabled = !busy && !world.broken) { Text("进这个世界") }
-        TextButton(onClick = onBackup, enabled = !busy) { Text("备份") }
-        TextButton(onClick = onEdit, enabled = !busy && !world.broken) { Text("设置…") }
-        TextButton(onClick = onDelete, enabled = !busy) { Text("删除") }
+        TextButton(onClick = onLaunch, enabled = !busy && !world.broken) { Text(strings[UiText.SAVES_LAUNCH_WORLD]) }
+        TextButton(onClick = onBackup, enabled = !busy) { Text(strings[UiText.SAVES_BACKUP_BUTTON]) }
+        TextButton(onClick = onEdit, enabled = !busy && !world.broken) { Text(strings[UiText.SAVES_SETTINGS_BUTTON]) }
+        TextButton(onClick = onDelete, enabled = !busy) { Text(strings[UiText.DETAIL_DELETE]) }
     }
 }
 
@@ -730,16 +733,8 @@ private fun WorldIcon(world: WorldEntry) {
     }
 }
 
-private fun gameModeLabel(gameType: Int?): String? = when (gameType) {
-    0 -> "生存"
-    1 -> "创造"
-    2 -> "冒险"
-    3 -> "旁观"
-    else -> null
-}
-
-private fun formatTime(millis: Long): String {
-    if (millis <= 0L) return "没有记录"
+private fun formatTime(millis: Long, strings: UiStrings): String {
+    if (millis <= 0L) return strings[UiText.SAVES_NO_RECORD]
     return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
 }
 
@@ -772,8 +767,8 @@ private fun SavesCard(title: String, content: @Composable () -> Unit) {
  * 抽出来是为了能被单测直接盯住：这三个分支以前散在 `try/catch` 里，取消和失败
  * 都会走 catch 变成同一句红字，而那段逻辑没有任何测试能触到。
  */
-internal fun savesActionText(done: Outcome<String>): String = when (done) {
+internal fun savesActionText(done: Outcome<String>, strings: UiStrings = UiStringsZhCn): String = when (done) {
     is Outcome.Ok -> done.value
     is Outcome.Failed -> describeFailure(done.reason.message, done.reason.hint)
-    Outcome.Cancelled -> "操作被取消了，列表已刷新。"
+    Outcome.Cancelled -> strings[UiText.SAVES_ACTION_CANCELLED]
 }

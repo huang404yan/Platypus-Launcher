@@ -331,4 +331,45 @@ class UiStringsTest {
         assertTrue(en.deleteFileLine(1, "1.0 KB").startsWith("1 file"), "单个文件没有用单数")
         assertTrue(en.deleteFileLine(2, "1.0 KB").startsWith("2 files"), "两个文件没有用复数")
     }
+
+    @Test
+    fun 存档页的数量说法跟着单复数走() {
+        val en = UiStringsEnUs
+        assertEquals("1 world, 1.2 MB in total.", en.savesWorldsSummary(1, "1.2 MB"), "一个世界没有用单数")
+        assertEquals("3 worlds, 8.0 MB in total.", en.savesWorldsSummary(3, "8.0 MB"), "三个世界没有用复数")
+        assertEquals("1 backup, all in C:/game/platypus/saves-backup", en.savesBackupSummary(1, "C:/game/platypus/saves-backup"), "一份备份没有用单数")
+        assertEquals("2 backups, all in C:/game", en.savesBackupSummary(2, "C:/game"), "两份备份没有用复数")
+        assertEquals("Restored: World (1 file).", en.savesRestoreDone("World", 1), "还原一个文件没有用单数")
+        assertEquals("Restored: World (12 files).", en.savesRestoreDone("World", 12), "还原十二个文件没有用复数")
+        assertEquals("Imported: World (1 file).", en.savesImportDone("World", 1), "导入一个文件没有用单数")
+        assertEquals("1 file", en.savesFileCount(1), "单个文件没有用单数")
+        assertEquals("2 files", en.savesFileCount(2), "两个文件没有用复数")
+
+        // 带参句子两种语言都得把世界名、路径、大小原样带进去，不许漏。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            val scope = strings.savesScopeLine("C:/game/saves", isolated = true)
+            assertTrue(scope.contains("C:/game/saves"), id + " 的 savesScopeLine 丢了路径：" + scope)
+            val delete = strings.savesDeleteBody("Old World", "3.4 MB")
+            assertTrue(delete.contains("Old World") && delete.contains("3.4 MB"), id + " 的 savesDeleteBody 丢了名字或大小：" + delete)
+            val restore = strings.savesRestoreBody("2026-12-05 16:00", "2.0 MB")
+            assertTrue(restore.contains("2026-12-05 16:00") && restore.contains("2.0 MB"), id + " 的 savesRestoreBody 丢了时间或大小：" + restore)
+            val unreadable = strings.savesEditUnreadable("C:/game/saves/world/level.dat")
+            assertTrue(unreadable.endsWith("C:/game/saves/world/level.dat"), id + " 的 savesEditUnreadable 没接上路径：" + unreadable)
+            // 上一句接在「写进去了，但读不回来：」后面，英文要空一格、中文不用。
+            assertEquals(
+                strings[UiText.SAVES_WRITE_UNREADABLE] + (if (language == LauncherLanguage.ZH_CN) "" else " ") + "x.dat",
+                strings.savesEditUnreadable("x.dat"),
+                id + " 的 savesEditUnreadable 分隔不对",
+            )
+            // 设置摘要里的游戏模式名也得跟着语言走，不许漏成电话号码。
+            val summary = strings.savesSettingsSummary("Old World", 1, 3, hardcore = true)
+            assertTrue(summary.contains("Old World"), id + " 的 savesSettingsSummary 丢了世界名：" + summary)
+            assertTrue(
+                summary.contains(strings.savesGameTypeLabel(1)!!) && summary.contains(strings.savesDifficultyLabel(3)!!),
+                id + " 的 savesSettingsSummary 丢了模式名或难度名：" + summary,
+            )
+        }
+    }
 }

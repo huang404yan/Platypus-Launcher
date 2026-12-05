@@ -599,6 +599,93 @@ interface UiStrings {
     /** 冲突卡片的「展开全部 / 只看前几条」。 */
     fun modConflictToggle(expanded: Boolean, limit: Int, total: Int): String
 
+    /** 存档页副标题：这一页读写的目录在哪、备份落在哪。 */
+    fun savesScopeLine(dir: String, isolated: Boolean): String
+
+    /** 世界清单的汇总：几个世界、共多少。 */
+    fun savesWorldsSummary(count: Int, size: String): String
+
+    /** 自动备份开着时的说明：多久一份、每个世界留几份。 */
+    fun savesAutoBackupOn(intervalHours: Int, keep: Int): String
+
+    /** 自动备份卡片里某个世界那一行。 */
+    fun savesWorldBackupLine(name: String, last: String?): String
+
+    /** 备份列表的汇总：几份、都在哪个目录。 */
+    fun savesBackupSummary(count: Int, dir: String): String
+
+    /** 删除确认里说明会删掉什么、备份占多少空间。 */
+    fun savesDeleteBody(name: String, size: String): String
+
+    /** 改设置时的忙碌提示。 */
+    fun savesEditingBusy(name: String): String
+
+    /** 改设置失败：写进去了但读不回来。 */
+    fun savesEditUnreadable(path: String): String
+
+    /** 改设置失败时指出动手之前那一份在哪。 */
+    fun savesEditRestoreHint(backupName: String): String
+
+    /** 改设置成功的收尾句。 */
+    fun savesEditDone(summary: String, backupName: String): String
+
+    /** 世界行上「几个文件」。 */
+    fun savesFileCount(count: Int): String
+
+    /** 世界行上「上次玩」。 */
+    fun savesLastPlayed(time: String): String
+
+    /** 世界设置对话框的标题。 */
+    fun savesEditTitle(name: String): String
+
+    /** 读 level.dat 时的说明。 */
+    fun savesReadingFile(path: String): String
+
+    /** 还原对话框的标题。 */
+    fun savesRestoreTitle(name: String): String
+
+    /** 还原对话框的说明：哪一次的备份、多大。 */
+    fun savesRestoreBody(time: String, size: String): String
+
+    /** 还原名被清洗过时的一句。 */
+    fun savesRestoreCleanedName(cleaned: String): String
+
+    /** 还原时覆盖已有世界的勾选项。 */
+    fun savesRestoreOverwrite(cleaned: String): String
+
+    /** 备份好了。 */
+    fun savesBackupDone(zipName: String, size: String): String
+
+    /** 删掉了并留了备份。 */
+    fun savesDeleteDone(name: String, zipName: String): String
+
+    /** 还原好了。 */
+    fun savesRestoreDone(name: String, files: Int): String
+
+    /** 导入好了。 */
+    fun savesImportDone(name: String, files: Int): String
+
+    /** 忙碌提示：正在备份。 */
+    fun savesBusyBackup(name: String): String
+
+    /** 忙碌提示：正在备份并删除。 */
+    fun savesBusyDelete(name: String): String
+
+    /** 忙碌提示：正在还原。 */
+    fun savesBusyRestore(name: String): String
+
+    /** 忙碌提示：正在导入。 */
+    fun savesBusyImport(name: String): String
+
+    /** 游戏模式名；越界返回 null（不猜）。 */
+    fun savesGameTypeLabel(gameType: Int): String?
+
+    /** 难度名；越界返回 null（不猜）。 */
+    fun savesDifficultyLabel(difficulty: Int): String?
+
+    /** 世界设置的一句话摘要。 */
+    fun savesSettingsSummary(name: String, gameType: Int, difficulty: Int?, hardcore: Boolean): String
+
     /**
      * 一句话里并列几项时的分隔符。
      *
@@ -1387,6 +1474,55 @@ object UiStringsZhCn : UiStrings {
         UiText.MOD_OLD_NOT_DISABLED -> "旧版没停用："
         UiText.MOD_ADOPT_FAILED -> "搬模组失败："
         UiText.MOD_ONE_FAILED -> "失败"
+
+        // ---- 实例详情 · 存档与备份（docs/73 H3 第十批）----
+        UiText.SAVES_TITLE -> "存档"
+        UiText.SAVES_BACK_TO_DETAIL -> "← 返回详情"
+        UiText.SAVES_OPEN_BACKUP_DIR -> "打开备份目录"
+        UiText.SAVES_BACKUP_DIR_OPENED -> "已打开备份目录。"
+        UiText.SAVES_IMPORT_PACK -> "导入存档包…"
+        UiText.SAVES_IMPORT_PICKER_TITLE -> "选一个世界 zip 导进来"
+        UiText.SAVES_READING_DIR -> "正在读存档目录"
+        UiText.SAVES_SECTION_DIR -> "存档目录"
+        UiText.SAVES_SECTION_WORLDS -> "世界"
+        UiText.SAVES_SECTION_AUTOBACKUP -> "自动备份"
+        UiText.SAVES_SECTION_BACKUPS -> "备份"
+        UiText.SAVES_EMPTY_NO_DIR -> "这个实例还没有存档目录。进一次游戏、新建一个世界，这里就会有了。"
+        UiText.SAVES_EMPTY_NO_WORLDS -> "存档目录是空的。"
+        UiText.SAVES_AUTOBACKUP_OFF ->
+            "自动备份是关着的。每次游戏正常退出后不会自动备份，上面那些备份都是手动做的。要打开就去「设置 → 存档」。"
+        UiText.SAVES_AUTOBACKUP_SETTINGS_NOTE -> "间隔与份数在「设置 → 存档」里改。"
+        UiText.SAVES_NO_BACKUPS -> "还没有备份。备份是一个独立的 zip，删了世界也能从它还原回来。"
+        UiText.SAVES_DELETE_TITLE -> "删除这个存档？"
+        UiText.SAVES_DELETE_BACKUP -> "备份并删除"
+        UiText.SAVES_BACKUP_BUTTON -> "备份"
+        UiText.SAVES_SETTINGS_BUTTON -> "设置…"
+        UiText.SAVES_LAUNCH_WORLD -> "进这个世界"
+        UiText.SAVES_RESTORE_MORE -> "还原…"
+        UiText.SAVES_RESTORE -> "还原"
+        UiText.SAVES_FIELD_NAME -> "世界名"
+        UiText.SAVES_NAME_BLANK_HINT -> "留空就不改这一项。"
+        UiText.SAVES_NAME_SET_HINT -> "游戏世界列表里显示的就是这个名字。"
+        UiText.SAVES_FIELD_GAMETYPE -> "游戏模式"
+        UiText.SAVES_FIELD_DIFFICULTY -> "难度"
+        UiText.SAVES_HARDCORE_TITLE -> "硬核模式"
+        UiText.SAVES_HARDCORE_NOTE -> "打开后死亡会锁死这个世界，游戏中改不回来。"
+        UiText.SAVES_CHEATS_TITLE -> "允许作弊"
+        UiText.SAVES_CHEATS_NOTE -> "打开后可以用命令，也可以随时在游戏里关掉。"
+        UiText.SAVES_SEED_NOTE ->
+            "种子、生成器、地形类型改不了：那是世界生成时用掉的，改了已经生成过的区块不会重算，" +
+                "只会让人以为换了一张图。要换地形就在游戏里新建一个世界。"
+        UiText.SAVES_RESTORE_NAME_LABEL -> "还原成哪个名字"
+        UiText.SAVES_RESTORE_NAME_SAME -> "就是存档目录里的世界文件夹名。"
+        UiText.SAVES_RESTORE_OVERWRITE_WARN -> "不勾的话这一步会失败并提示你换个名字 —— 那个世界里可能有别的进度。"
+        UiText.SAVES_EDIT_READING_TITLE -> "读这个世界的设置…"
+        UiText.SAVES_UNKNOWN_META -> "读不出元数据"
+        UiText.SAVES_NO_RECORD -> "没有记录"
+        UiText.SAVES_HARDCORE -> "硬核"
+        UiText.SAVES_GAME_TYPE_UNKNOWN -> "游戏模式未知"
+        UiText.SAVES_ACTION_FAILED -> "操作失败："
+        UiText.SAVES_ACTION_CANCELLED -> "操作被取消了，列表已刷新。"
+        UiText.SAVES_WRITE_UNREADABLE -> "写进去了，但读不回来："
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -2000,6 +2136,111 @@ object UiStringsZhCn : UiStrings {
 
     override fun modConflictToggle(expanded: Boolean, limit: Int, total: Int): String =
         if (expanded) "只看前 " + limit + " 条" else "展开全部 " + total + " 条"
+
+    override fun savesScopeLine(dir: String, isolated: Boolean): String =
+        "这里的读写目标是 " + dir +
+            (if (isolated) "（这个实例开着版本隔离）" else "（与同目录其他版本共用）") +
+            "。删世界会先备份，备份在原目录的 platypus/saves-backup 里。"
+
+    override fun savesWorldsSummary(count: Int, size: String): String =
+        count.toString() + " 个世界，共 " + size + "。"
+
+    override fun savesAutoBackupOn(intervalHours: Int, keep: Int): String =
+        "每次游戏正常退出后自动备份。每 " + intervalHours + " 小时最多一份，" +
+            "每个世界留最新的 " + keep + " 份，超出时从最旧的开始删。"
+
+    override fun savesWorldBackupLine(name: String, last: String?): String =
+        "「" + name + "」· " + (if (last == null) "还没备份过，下次退出就会备" else "上次 " + last)
+
+    override fun savesBackupSummary(count: Int, dir: String): String =
+        count.toString() + " 份备份，都在 " + dir
+
+    override fun savesDeleteBody(name: String, size: String): String =
+        "「" + name + "」会被删掉。删之前会自动备份一份到 platypus/saves-backup，" +
+            "要反悔就在备份列表里还原回来。备份（" + size + "）会占一份空间。"
+
+    override fun savesEditingBusy(name: String): String = "正在改「" + name + "」的设置"
+
+    override fun savesEditUnreadable(path: String): String =
+        this[UiText.SAVES_WRITE_UNREADABLE] + path
+
+    override fun savesEditRestoreHint(backupName: String): String =
+        "动手之前那一份在 " + backupName + "，把它改回 level.dat 就能恢复。"
+
+    override fun savesEditDone(summary: String, backupName: String): String =
+        "改好了，下次进游戏生效。现在是「" + summary + "」，" +
+            "动手之前那一份留在 " + backupName + "。"
+
+    override fun savesFileCount(count: Int): String = count.toString() + " 个文件"
+
+    override fun savesLastPlayed(time: String): String = "上次玩：" + time
+
+    override fun savesEditTitle(name: String): String = "「" + name + "」的设置"
+
+    override fun savesReadingFile(path: String): String =
+        "正在读 " + path + "。读不出来就改不了 —— 那种情况先让游戏打开一次这个世界。"
+
+    override fun savesRestoreTitle(name: String): String = "还原 " + name
+
+    override fun savesRestoreBody(time: String, size: String): String =
+        time + " 的备份，共 " + size + "。"
+
+    override fun savesRestoreCleanedName(cleaned: String): String =
+        "非法字符会换成下划线，实际用「" + cleaned + "」。"
+
+    override fun savesRestoreOverwrite(cleaned: String): String =
+        "已经有一个叫「" + cleaned + "」的世界，覆盖它"
+
+    override fun savesBackupDone(zipName: String, size: String): String =
+        "备份好了：" + zipName + "（" + size + "）。"
+
+    override fun savesDeleteDone(name: String, zipName: String): String =
+        "已删除「" + name + "」。删之前留了一份备份：" + zipName +
+            "，要反悔就在下面的备份列表里还原。"
+
+    override fun savesRestoreDone(name: String, files: Int): String =
+        "还原好了：" + name + "（" + files + " 个文件）。"
+
+    override fun savesImportDone(name: String, files: Int): String =
+        "导入好了：" + name + "（" + files + " 个文件）。"
+
+    override fun savesBusyBackup(name: String): String = "正在备份 " + name
+
+    override fun savesBusyDelete(name: String): String = "正在备份并删除 " + name
+
+    override fun savesBusyRestore(name: String): String = "正在还原 " + name
+
+    override fun savesBusyImport(name: String): String = "正在导入 " + name
+
+    override fun savesGameTypeLabel(gameType: Int): String? = when (gameType) {
+        0 -> "生存"
+        1 -> "创造"
+        2 -> "冒险"
+        3 -> "旁观"
+        else -> null
+    }
+
+    override fun savesDifficultyLabel(difficulty: Int): String? = when (difficulty) {
+        0 -> "和平"
+        1 -> "简单"
+        2 -> "普通"
+        3 -> "困难"
+        else -> null
+    }
+
+    override fun savesSettingsSummary(
+        name: String,
+        gameType: Int,
+        difficulty: Int?,
+        hardcore: Boolean,
+    ): String {
+        val parts = ArrayList<String>()
+        name.takeIf { it.isNotBlank() }?.let { parts += it }
+        parts += savesGameTypeLabel(gameType) ?: this[UiText.SAVES_GAME_TYPE_UNKNOWN]
+        difficulty?.let { value -> savesDifficultyLabel(value)?.let { parts += it } }
+        if (hardcore) parts += this[UiText.SAVES_HARDCORE]
+        return parts.joinToString(" · ")
+    }
 
     override fun listSeparator(): String = "；"
 
@@ -2788,6 +3029,57 @@ object UiStringsEnUs : UiStrings {
         UiText.MOD_OLD_NOT_DISABLED -> "The old version was not disabled:"
         UiText.MOD_ADOPT_FAILED -> "Copying the mods failed:"
         UiText.MOD_ONE_FAILED -> "failed"
+
+        // ---- Instance detail · saves and backups (docs/73 H3, batch 10) ----
+        UiText.SAVES_TITLE -> "Saves"
+        UiText.SAVES_BACK_TO_DETAIL -> "← Back to details"
+        UiText.SAVES_OPEN_BACKUP_DIR -> "Open backups folder"
+        UiText.SAVES_BACKUP_DIR_OPENED -> "Opened the backups folder."
+        UiText.SAVES_IMPORT_PACK -> "Import a save archive…"
+        UiText.SAVES_IMPORT_PICKER_TITLE -> "Pick a world zip to import"
+        UiText.SAVES_READING_DIR -> "Reading the saves folder"
+        UiText.SAVES_SECTION_DIR -> "Saves folder"
+        UiText.SAVES_SECTION_WORLDS -> "Worlds"
+        UiText.SAVES_SECTION_AUTOBACKUP -> "Auto backup"
+        UiText.SAVES_SECTION_BACKUPS -> "Backups"
+        UiText.SAVES_EMPTY_NO_DIR -> "This instance has no saves folder yet. Start the game once and create a world, and it will show up here."
+        UiText.SAVES_EMPTY_NO_WORLDS -> "The saves folder is empty."
+        UiText.SAVES_AUTOBACKUP_OFF ->
+            "Auto backup is off. Nothing is copied after a normal exit; the backups above were all made by hand. " +
+                "Turn it on under Settings → Saves."
+        UiText.SAVES_AUTOBACKUP_SETTINGS_NOTE -> "Interval and how many to keep are set under Settings → Saves."
+        UiText.SAVES_NO_BACKUPS -> "No backups yet. A backup is a standalone zip, so a world can be restored from it even after deleting the world."
+        UiText.SAVES_DELETE_TITLE -> "Delete this save?"
+        UiText.SAVES_DELETE_BACKUP -> "Back up, then delete"
+        UiText.SAVES_BACKUP_BUTTON -> "Back up"
+        UiText.SAVES_SETTINGS_BUTTON -> "Settings…"
+        UiText.SAVES_LAUNCH_WORLD -> "Play this world"
+        UiText.SAVES_RESTORE_MORE -> "Restore…"
+        UiText.SAVES_RESTORE -> "Restore"
+        UiText.SAVES_FIELD_NAME -> "World name"
+        UiText.SAVES_NAME_BLANK_HINT -> "Leave it empty to keep this field unchanged."
+        UiText.SAVES_NAME_SET_HINT -> "This is the name shown in the game's world list."
+        UiText.SAVES_FIELD_GAMETYPE -> "Game mode"
+        UiText.SAVES_FIELD_DIFFICULTY -> "Difficulty"
+        UiText.SAVES_HARDCORE_TITLE -> "Hardcore"
+        UiText.SAVES_HARDCORE_NOTE -> "Once on, dying locks the world for good; it cannot be turned off from inside the game."
+        UiText.SAVES_CHEATS_TITLE -> "Allow cheats"
+        UiText.SAVES_CHEATS_NOTE -> "When on, commands work, and it can still be switched off in the game at any time."
+        UiText.SAVES_SEED_NOTE ->
+            "Seed, generator and terrain type cannot be changed: they were used up when the world was generated. " +
+                "Changing them does not recompute chunks that already exist, it only makes the map look swapped. " +
+                "To change the terrain, create a new world in the game."
+        UiText.SAVES_RESTORE_NAME_LABEL -> "Restore under which name"
+        UiText.SAVES_RESTORE_NAME_SAME -> "This is the world folder name inside the saves folder."
+        UiText.SAVES_RESTORE_OVERWRITE_WARN -> "If this stays unchecked the step fails and asks for another name — that world may hold other progress."
+        UiText.SAVES_EDIT_READING_TITLE -> "Reading this world's settings…"
+        UiText.SAVES_UNKNOWN_META -> "Cannot read the metadata"
+        UiText.SAVES_NO_RECORD -> "No record"
+        UiText.SAVES_HARDCORE -> "Hardcore"
+        UiText.SAVES_GAME_TYPE_UNKNOWN -> "Game mode unknown"
+        UiText.SAVES_ACTION_FAILED -> "Action failed:"
+        UiText.SAVES_ACTION_CANCELLED -> "The action was cancelled and the list was refreshed."
+        UiText.SAVES_WRITE_UNREADABLE -> "Written, but cannot be read back:"
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -3291,6 +3583,111 @@ object UiStringsEnUs : UiStrings {
     override fun modConflictToggle(expanded: Boolean, limit: Int, total: Int): String =
         if (expanded) "Show first " + limit + " only" else "Show all " + total
 
+    override fun savesScopeLine(dir: String, isolated: Boolean): String =
+        "This page reads and writes " + dir +
+            (if (isolated) " (this instance keeps its own game folder)" else " (shared with the other versions in the same folder)") +
+            ". Deleting a world backs it up first, into platypus/saves-backup inside the original folder."
+
+    override fun savesWorldsSummary(count: Int, size: String): String =
+        countOf(count, "world") + ", " + size + " in total."
+
+    override fun savesAutoBackupOn(intervalHours: Int, keep: Int): String =
+        "Auto backup runs after every normal exit. At most one per " + countOf(intervalHours, "hour") +
+            ", the newest " + countOf(keep, "copy") + " per world, and the oldest goes first once the cap is reached."
+
+    override fun savesWorldBackupLine(name: String, last: String?): String =
+        "“" + name + "” · " + (if (last == null) "never backed up, the next exit will do it" else "last " + last)
+
+    override fun savesBackupSummary(count: Int, dir: String): String =
+        countOf(count, "backup") + ", all in " + dir
+
+    override fun savesDeleteBody(name: String, size: String): String =
+        "“" + name + "” will be deleted. A copy is backed up to platypus/saves-backup first, " +
+            "and can be restored from the backup list afterwards. The backup (" + size + ") takes up space."
+
+    override fun savesEditingBusy(name: String): String = "Updating the settings of “" + name + "”"
+
+    override fun savesEditUnreadable(path: String): String =
+        this[UiText.SAVES_WRITE_UNREADABLE] + " " + path
+
+    override fun savesEditRestoreHint(backupName: String): String =
+        "The copy from before the change is " + backupName + "; put it back as level.dat to recover."
+
+    override fun savesEditDone(summary: String, backupName: String): String =
+        "Done, it takes effect the next time the game starts. Now “" + summary + "”, " +
+            "and the copy from before the change stays at " + backupName + "."
+
+    override fun savesFileCount(count: Int): String = countOf(count, "file")
+
+    override fun savesLastPlayed(time: String): String = "Last played: " + time
+
+    override fun savesEditTitle(name: String): String = "Settings of “" + name + "”"
+
+    override fun savesReadingFile(path: String): String =
+        "Reading " + path + ". Without it nothing can be changed — if that happens, open the world in the game once first."
+
+    override fun savesRestoreTitle(name: String): String = "Restore " + name
+
+    override fun savesRestoreBody(time: String, size: String): String =
+        "The backup from " + time + ", " + size + " in total."
+
+    override fun savesRestoreCleanedName(cleaned: String): String =
+        "Characters that are not allowed become underscores, so it will be “" + cleaned + "”."
+
+    override fun savesRestoreOverwrite(cleaned: String): String =
+        "A world named “" + cleaned + "” already exists — overwrite it"
+
+    override fun savesBackupDone(zipName: String, size: String): String =
+        "Backed up: " + zipName + " (" + size + ")."
+
+    override fun savesDeleteDone(name: String, zipName: String): String =
+        "Deleted “" + name + "”. A backup was kept first: " + zipName +
+            ", restore it from the backup list below if you change your mind."
+
+    override fun savesRestoreDone(name: String, files: Int): String =
+        "Restored: " + name + " (" + countOf(files, "file") + ")."
+
+    override fun savesImportDone(name: String, files: Int): String =
+        "Imported: " + name + " (" + countOf(files, "file") + ")."
+
+    override fun savesBusyBackup(name: String): String = "Backing up " + name
+
+    override fun savesBusyDelete(name: String): String = "Backing up and deleting " + name
+
+    override fun savesBusyRestore(name: String): String = "Restoring " + name
+
+    override fun savesBusyImport(name: String): String = "Importing " + name
+
+    override fun savesGameTypeLabel(gameType: Int): String? = when (gameType) {
+        0 -> "Survival"
+        1 -> "Creative"
+        2 -> "Adventure"
+        3 -> "Spectator"
+        else -> null
+    }
+
+    override fun savesDifficultyLabel(difficulty: Int): String? = when (difficulty) {
+        0 -> "Peaceful"
+        1 -> "Easy"
+        2 -> "Normal"
+        3 -> "Hard"
+        else -> null
+    }
+
+    override fun savesSettingsSummary(
+        name: String,
+        gameType: Int,
+        difficulty: Int?,
+        hardcore: Boolean,
+    ): String {
+        val parts = ArrayList<String>()
+        name.takeIf { it.isNotBlank() }?.let { parts += it }
+        parts += savesGameTypeLabel(gameType) ?: this[UiText.SAVES_GAME_TYPE_UNKNOWN]
+        difficulty?.let { value -> savesDifficultyLabel(value)?.let { parts += it } }
+        if (hardcore) parts += this[UiText.SAVES_HARDCORE]
+        return parts.joinToString(" · ")
+    }
+
     override fun listSeparator(): String = "; "
 
     // ---- 实例详情页（docs/73 H3 第四批）----
@@ -3457,6 +3854,10 @@ object UiStringsEnUs : UiStrings {
         "selected mod" -> "selected mods"
         "conflict" -> "conflicts"
         "other project" -> "other projects"
+        "world" -> "worlds"
+        "hour" -> "hours"
+        "copy" -> "copies"
+        "backup" -> "backups"
         else -> noun + "s"
     }
 }
