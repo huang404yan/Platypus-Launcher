@@ -59,6 +59,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +89,7 @@ import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.engine.settings.UiScale
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 import io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf
 import java.io.File
 
@@ -985,6 +988,7 @@ private fun TopBar(
             Row(
                 Modifier
                     .clickable { brandOpen = !brandOpen }
+                    .semantics { contentDescription = AccessibleNames.brandToggle(brandOpen) }
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1063,7 +1067,8 @@ private fun TopBar(
             if (runningCount > 0 || runningTaskCount > 0) {
                 Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
                 RunningPill(
-                    count = if (runningCount > 0) runningCount else runningTaskCount,
+                    runningGames = runningCount,
+                    runningTasks = runningTaskCount,
                     compact = compact,
                     onClick = onOpenRunning,
                 )
@@ -1092,6 +1097,7 @@ private fun TopBar(
                 Box(
                     Modifier
                         .clickable(onClick = onOpenSearch)
+                        .semantics { contentDescription = AccessibleNames.SEARCH }
                         .padding(horizontal = 6.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1107,6 +1113,7 @@ private fun TopBar(
             Box(
                 Modifier
                     .clickable { showLabels = !showLabels }
+                    .semantics { contentDescription = AccessibleNames.labelToggle(showLabels) }
                     .padding(horizontal = 6.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1123,6 +1130,7 @@ private fun TopBar(
             Box(
                 Modifier
                     .clickable { versionOpen = !versionOpen }
+                    .semantics { contentDescription = AccessibleNames.versionToggle(versionOpen) }
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1177,7 +1185,10 @@ private fun TopTab(
         modifier
             .padding(horizontal = 2.dp)
             .background(tabBackground, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            // 文字藏起来之后这一项只剩一个自绘图形，屏幕阅读器拿到的是一片空白 ——
+            // 念页名，与界面上写的那两个字一致。
+            .semantics { contentDescription = AccessibleNames.pageTab(strings.pageName(page)) },
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -1230,6 +1241,8 @@ private fun IdentityPill(text: String, detail: String, compact: Boolean, onClick
             Modifier
                 .background(background, RoundedCornerShape(10.dp))
                 .clickable(onClick = onClick)
+                // 悬停里那句补充说明（外置登录挂在哪个服）读屏拿不到，并进标签里。
+                .semantics { contentDescription = AccessibleNames.identityPill(text, detail) }
                 .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1280,16 +1293,28 @@ private fun IdentityPill(text: String, detail: String, compact: Boolean, onClick
 }
 
 @Composable
-private fun RunningPill(count: Int, compact: Boolean, onClick: () -> Unit) {
+private fun RunningPill(
+    runningGames: Int,
+    runningTasks: Int,
+    compact: Boolean,
+    onClick: () -> Unit,
+) {
     val accent = MaterialTheme.colorScheme.primary
     val background by motionColorAsState(
         targetValue = accent.copy(alpha = 0.14f),
         label = "runningPillBg",
     )
+    // 界面上只有一个数字，旁边一个三角表示「游戏」。看得见的人能推断出这个数说的是什么，
+    // 读屏听到「1」等于没听 —— 所以屏幕上那个数照旧，标签里把主语补全，口径也在这里分开：
+    // 有游戏说游戏，只有任务才说任务。胶囊本来只在有东西跑的时候才画（调用点判过），
+    // 但暂停 / 结束的瞬间两类都可能同时归零，那时屏幕上不写数，标签也跟着空着。
+    val count = if (runningGames > 0) runningGames else runningTasks
+    val spoken = AccessibleNames.runningPill(runningGames, runningTasks)
     Row(
         Modifier
             .background(background, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
+            .semantics { if (spoken.isNotBlank()) contentDescription = spoken }
             .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1304,13 +1329,15 @@ private fun RunningPill(count: Int, compact: Boolean, onClick: () -> Unit) {
             }
             drawPath(tri, accent)
         }
-        Text(
-            count.toString(),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = accent,
-            maxLines = 1,
-        )
+        if (count > 0) {
+            Text(
+                count.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = accent,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -1616,9 +1643,13 @@ private fun SubColumn(
                         if (sub.refreshable) {
                             // 用「↻」字符而不是 material-icons：ui 模块没有 icons 依赖，
                             // 为一个按钮引一整个图标库不划算。
+                            // 左列十几行，每行右边都是一模一样的「↻」：标签必须带上是哪一项，
+                            // 否则屏幕上十个刷新按钮，屏幕阅读器里就是十个「刷新」。
                             IconButton(
                                 onClick = { onRefreshSub(sub.id) },
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .semantics { contentDescription = AccessibleNames.refreshSub(strings.subName(sub)) },
                             ) {
                                 Text(
                                     "↻",

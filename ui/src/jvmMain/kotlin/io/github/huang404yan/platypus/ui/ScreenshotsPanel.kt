@@ -52,6 +52,9 @@ import io.github.huang404yan.platypus.core.platform.fs.toFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /** 缩略图多大：16:9，和游戏截图同一个比例，不裁掉画面边缘。 */
 private val THUMB_WIDTH = 132.dp
@@ -126,7 +129,12 @@ internal fun ScreenshotsPanel(
         val current = snapshot
         when {
             loading && current == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    Modifier
+                        .size(16.dp)
+                        .semantics { contentDescription = AccessibleNames.progress("正在读截图目录") },
+                    strokeWidth = 2.dp,
+                )
                 Spacer(Modifier.width(8.dp))
                 Text("正在读截图目录…", style = MaterialTheme.typography.bodySmall)
             }

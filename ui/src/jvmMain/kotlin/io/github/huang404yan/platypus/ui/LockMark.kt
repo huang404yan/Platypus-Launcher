@@ -16,8 +16,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 「锁上 / 没锁」那把锁。
@@ -70,7 +74,14 @@ internal fun LockMark(
         Canvas(
             Modifier
                 .size(size)
-                .clickable(enabled = enabled, onClick = onClick),
+                .clickable(enabled = enabled, onClick = onClick)
+                // 悬停提示读屏拿不到，锁又是详情页上唯一说明「为什么改不动」的东西，
+                // 得把状态和「点一下会怎样」都念出来。不可点时标记为不可用，
+                // 免得读屏念「点一下解锁」而实际上点不动。
+                .semantics {
+                    contentDescription = AccessibleNames.lockMark(locked)
+                    if (!enabled) disabled()
+                },
         ) {
             drawLock(color = color, locked = locked)
         }

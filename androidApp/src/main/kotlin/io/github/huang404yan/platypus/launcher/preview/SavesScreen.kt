@@ -70,6 +70,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import io.github.huang404yan.platypus.core.platform.fs.toFile
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 存档（手机）。
@@ -305,7 +308,12 @@ internal fun SavesScreen(
             val current = snapshot
             when {
                 loading && current == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(
+                        Modifier
+                            .size(16.dp)
+                            .semantics { contentDescription = AccessibleNames.progress("正在读存档目录") },
+                        strokeWidth = 2.dp,
+                    )
                     Text("  正在读存档目录…", style = MaterialTheme.typography.bodySmall)
                 }
                 current == null || !current.exists -> Text(
@@ -449,7 +457,12 @@ internal fun SavesScreen(
 
         if (busyText.isNotBlank()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    Modifier
+                        .size(16.dp)
+                        .semantics { contentDescription = AccessibleNames.progress(busyText) },
+                    strokeWidth = 2.dp,
+                )
                 Text("  " + busyText + "…", style = MaterialTheme.typography.bodySmall)
             }
         }

@@ -72,6 +72,9 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 一个实例的存档页：列世界、备份、还原、删、导入。
@@ -241,7 +244,12 @@ internal fun SavesPanel(
             val snapshotValue = snapshot
             when {
                 loading && snapshotValue == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(
+                        Modifier
+                            .size(16.dp)
+                            .semantics { contentDescription = AccessibleNames.progress("正在读存档目录") },
+                        strokeWidth = 2.dp,
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text("正在读存档目录…", style = MaterialTheme.typography.bodySmall)
                 }
@@ -360,7 +368,12 @@ internal fun SavesPanel(
 
         if (busyText.isNotBlank()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    Modifier
+                        .size(16.dp)
+                        .semantics { contentDescription = AccessibleNames.progress(busyText) },
+                    strokeWidth = 2.dp,
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(busyText + "…", style = MaterialTheme.typography.bodySmall)
             }

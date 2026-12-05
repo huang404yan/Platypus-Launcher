@@ -42,6 +42,9 @@ import io.github.huang404yan.platypus.core.engine.nbt.ServerListFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 多人服务器列表（`servers.dat`）的编辑页。
@@ -122,7 +125,12 @@ internal fun ServerListPanel(
         ServerListCard("服务器") {
             if (loading) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(
+                        Modifier
+                            .size(16.dp)
+                            .semantics { contentDescription = AccessibleNames.progress("正在读 servers.dat") },
+                        strokeWidth = 2.dp,
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text("正在读 servers.dat…", style = MaterialTheme.typography.bodySmall)
                 }

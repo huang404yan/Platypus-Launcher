@@ -1124,6 +1124,74 @@ val checkServerConsoleSplit = tasks.register("checkServerConsoleSplit") {
         logger.lifecycle("[console] 检查通过：服务端控制台界面文件只剩 Composable")
     }
 }
+// ---- 可点图形与进度条要有名字（docs/73 H12，2026-12-05）----
+//
+// 起因：全仓 6 组图形是 Canvas 手画的（顶栏五个一级项的图标、运行中三角、锁定与收藏星），
+// 屏幕上没有字给读屏念，读屏走过去就是一句空白；26 条进度条也一样，进度不是文字。
+//
+// 这条只盯「一眼看不出在说什么」的两类：
+//   一、IconButton —— 里面通常只是一个图形。
+//   二、ProgressIndicator（含 Linear 与 Circular）—— 进度本身不承载文字。
+// 不查 Canvas：Canvas 只负责画，不承载语义，名字挂在外面那个可点容器上
+// （App.kt 顶栏每一项都是这么做的）。逐个要求 Canvas 带名字，会把纯装饰的插图
+// 也算成缺名字，那种检查第一次跑就红一片，最后只能靠白名单糊住。
+//
+// 判据是「同一个控件上找得到 contentDescription」，不是「文件里出现过这几个字」——
+// 所以窗口只往后看 12 行，遇见下一个控件就停，避免后面的标签把前面的漏报救掉。
+val checkAccessibleNames = tasks.register("checkAccessibleNames") {
+    group = "verification"
+    description = "可点的图形控件与进度条必须有无障碍名字，读屏不能读到空白"
+
+    val scanned = listOf("ui", "app-desktop", "androidApp")
+    inputs.files(scanned.map { fileTree(it) { include("src/**/*.kt") } })
+
+    doLast {
+        val targets = listOf("IconButton(", "ProgressIndicator(")
+        val nameMarker = "contentDescription"
+        val window = 12
+        val problems = mutableListOf<String>()
+        for (module in scanned) {
+            val root = file(module)
+            if (!root.isDirectory) continue
+            root.walkTopDown()
+                .filter {
+                    it.isFile && it.name.endsWith(".kt") &&
+                        !it.invariantSeparatorsPath.contains("/src/test/") &&
+                        !it.invariantSeparatorsPath.contains("/src/jvmTest/")
+                }
+                .forEach { source ->
+                    val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                    val lines = source.readLines()
+                    lines.forEachIndexed { index, line ->
+                        val trimmed = line.trim()
+                        if (trimmed.startsWith("//") || trimmed.startsWith("*")) return@forEachIndexed
+                        if (targets.none { trimmed.contains(it) }) return@forEachIndexed
+                        var named = false
+                        val last = minOf(index + window, lines.size - 1)
+                        for (j in index..last) {
+                            val peek = lines[j].trim()
+                            if (j > index && targets.any { peek.contains(it) }) break
+                            if (peek.contains(nameMarker)) {
+                                named = true
+                                break
+                            }
+                        }
+                        if (!named) problems += rel + ":" + (index + 1) + "  " + trimmed
+                    }
+                }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "有 " + problems.size + " 处可点图形或进度条没有无障碍名字：\n" + problems.joinToString("\n") +
+                    "\n\n读屏软件对这些控件只会念一个控件类型，用户不知道点下去会发生什么。" +
+                    "名字写在控件的 modifier 上：Modifier.semantics { contentDescription = AccessibleNames.xxx(...) }。" +
+                    "文案统一放在 core/engine/ui/AccessibleNames.kt，两端共用、能被 core 的测试盯住。",
+            )
+        }
+        logger.lifecycle("[a11y] 检查通过：可点图形与进度条都念得出自己是什么")
+    }
+}
+
 // 这里曾经有过一条 onlyIf：命令行任务名以 check / Check 结尾时整条跳过。
 // 那时的理由是「端上还有 21 处没搬完（docs/71 §六的 E1–E5）」，不想让全量判据天天红。
 //
@@ -1147,6 +1215,7 @@ subprojects {
             checkPlatformAccess,
             checkSystemShellAccess,
             checkFilePickerAccess,
+            checkAccessibleNames,
             checkServerConsoleSplit,
             checkDonateLinks,
             checkNoticeCredits,

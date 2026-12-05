@@ -57,6 +57,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 把一个实例导出成整合包。
@@ -292,7 +295,13 @@ internal fun ExportPanel(
             val snapshot = preview
             when {
                 scanning -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.height(16.dp).width(16.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(
+                        Modifier
+                            .height(16.dp)
+                            .width(16.dp)
+                            .semantics { contentDescription = AccessibleNames.progress("正在数文件") },
+                        strokeWidth = 2.dp,
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text("正在数文件…", style = MaterialTheme.typography.bodySmall)
                 }
@@ -344,7 +353,13 @@ internal fun ExportPanel(
             }
             if (exporting) {
                 Spacer(Modifier.width(12.dp))
-                CircularProgressIndicator(Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    Modifier
+                        .height(18.dp)
+                        .width(18.dp)
+                        .semantics { contentDescription = AccessibleNames.progress("正在导出文件") },
+                    strokeWidth = 2.dp,
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     progress?.let { it.step + "（" + it.done + "/" + it.total + "）" } ?: "准备中…",

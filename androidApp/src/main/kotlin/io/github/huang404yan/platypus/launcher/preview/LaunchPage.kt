@@ -79,6 +79,9 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.settings.defaultSettingsFileOf
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 启动页（手机）。
@@ -636,7 +639,12 @@ internal fun LaunchPage() {
 
                 val show = graphicsState.progress
                 if (show != null) {
-                    LinearProgressIndicator(progress = { show.fraction }, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        progress = { show.fraction },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = AccessibleNames.progress("正在装图形库") },
+                    )
                 }
                 if (graphicsState.message.isNotBlank()) {
                     Text(

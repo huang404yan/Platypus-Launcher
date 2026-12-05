@@ -27,6 +27,9 @@ import io.github.huang404yan.platypus.core.engine.instance.GameRootRelocation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 数据目录换盘那张卡。
@@ -178,7 +181,12 @@ internal fun GameRootRelocationCard(
                 enabled = enabled && !busy && plan?.ok == true,
             ) { Text("开始搬迁") }
             if (busy) {
-                CircularProgressIndicator(Modifier.width(18.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    Modifier
+                        .width(18.dp)
+                        .semantics { contentDescription = AccessibleNames.progress("正在搬游戏目录") },
+                    strokeWidth = 2.dp,
+                )
             }
         }
 

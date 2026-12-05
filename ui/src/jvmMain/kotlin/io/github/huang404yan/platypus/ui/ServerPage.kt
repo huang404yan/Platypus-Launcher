@@ -70,6 +70,9 @@ import io.github.huang404yan.platypus.core.engine.server.ServerConsoleState
 import io.github.huang404yan.platypus.core.engine.server.ServerBackup
 import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
 import io.github.huang404yan.platypus.core.engine.server.ServerSchedule
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 服务端下载的三个阶段。
@@ -946,7 +949,10 @@ private fun ServerStatusBanner(
             if (phase is ServerPhase.Running && progress != null && progress.total > 0) {
                 LinearProgressIndicator(
                     progress = { progress.fraction },
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .semantics { contentDescription = AccessibleNames.progress("正在启动服务端") },
                 )
             }
         }

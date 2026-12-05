@@ -57,6 +57,9 @@ import java.util.Date
 import java.util.Locale
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.platform.fs.toFile
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 账号页（手机）。
@@ -464,7 +467,11 @@ internal fun AccountPage() {
                 if (code == null) {
                     Text("正在向微软要短码…", style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = AccessibleNames.progress("正在向微软要短码") },
+                    )
                 } else {
                     Text("在浏览器里输入这串码：", style = MaterialTheme.typography.bodyMedium)
                     SelectionContainer {

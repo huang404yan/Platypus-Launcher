@@ -104,6 +104,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 启动页：选实例 → 选 Java → 起进程 → 看日志。内存不在这里调（在「设置 → 启动」里定默认值），
@@ -1570,7 +1573,9 @@ private fun LaunchOverlay(
                 }
                 LinearProgressIndicator(
                     progress = { fraction.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = AccessibleNames.progress("正在启动游戏") },
                 )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(

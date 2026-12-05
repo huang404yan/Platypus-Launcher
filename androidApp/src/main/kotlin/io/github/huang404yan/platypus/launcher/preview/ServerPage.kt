@@ -56,6 +56,9 @@ import java.net.URL
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.name
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 服务端页（手机）。
@@ -365,7 +368,11 @@ internal fun ServerPage() {
 
         if (loadingManifest) {
             item {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = AccessibleNames.progress("正在读取版本清单") },
+                )
                 Text("读取版本清单…", style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -530,7 +537,10 @@ private fun ServerStatusCard(
             if (running && progress != null && progress.total > 0L) {
                 LinearProgressIndicator(
                     progress = { progress.fraction },
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .semantics { contentDescription = AccessibleNames.progress("正在启动服务端") },
                 )
             }
         }

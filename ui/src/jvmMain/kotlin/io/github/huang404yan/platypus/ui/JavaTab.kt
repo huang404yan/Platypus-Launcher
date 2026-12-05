@@ -45,6 +45,9 @@ import io.github.huang404yan.platypus.core.engine.runtime.ManagedJava
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 「设置 → Java」：让用户自己挑一份 Java 下回来。
@@ -191,7 +194,15 @@ internal fun JavaTab(
                 )
             }
             if (installing.isNotBlank()) {
-                LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    progress = { progress.coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics {
+                            // 旁边那行写着「正在下载 Java 17（42%）」，读屏念数字前得先说清是什么。
+                            contentDescription = AccessibleNames.progress("正在下载 Java " + installingMajor)
+                        },
+                )
                 Text(
                     "正在下载 Java " + installingMajor + "（" + (progress * 100).toInt() + "%）",
                     style = MaterialTheme.typography.bodySmall,

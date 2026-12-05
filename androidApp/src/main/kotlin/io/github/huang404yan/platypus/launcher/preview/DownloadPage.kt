@@ -71,6 +71,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 下载页：拉 Mojang 版本清单 → 选版本 → 规划文件 → 真实下载到游戏目录。
@@ -247,7 +250,11 @@ internal fun DownloadPage() {
             }
             when (val state = catalog) {
                 CatalogState.Loading -> {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = AccessibleNames.progress("正在读取版本清单") },
+                    )
                     Text("读取版本清单…", style = MaterialTheme.typography.bodySmall)
                 }
                 is CatalogState.Failed -> {
@@ -501,14 +508,20 @@ private fun PhaseView(phase: Phase) {
     when (phase) {
         Phase.Idle -> Unit
         is Phase.Preparing -> {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
+            LinearProgressIndicator(
+                Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = AccessibleNames.progress("正在准备安装") },
+            )
             Text(phase.stage, style = MaterialTheme.typography.bodySmall)
         }
         is Phase.Downloading -> {
             val progress = phase.progress
             LinearProgressIndicator(
                 progress = { progress.fraction },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = AccessibleNames.progress("正在下载游戏文件") },
             )
             Text(
                 "文件 ${progress.completedFiles}/${progress.totalFiles} · " +
@@ -550,9 +563,18 @@ private fun PhaseView(phase: Phase) {
         }
         is Phase.Loader -> {
             if (phase.fraction != null) {
-                LinearProgressIndicator(progress = { phase.fraction }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    progress = { phase.fraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = AccessibleNames.progress("正在装 " + phase.label) },
+                )
             } else {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = AccessibleNames.progress("正在装 " + phase.label) },
+                )
             }
             Text(
                 "装 " + phase.label + "：" + phase.detail,

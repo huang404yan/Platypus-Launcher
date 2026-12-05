@@ -52,6 +52,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import io.github.huang404yan.platypus.core.engine.settings.defaultSettingsFileOf
 import io.github.huang404yan.platypus.core.contract.fs.child
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 第一次打开时的那一页引导。
@@ -250,7 +253,12 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                 }
             }
             javaState.progress?.let { p ->
-                LinearProgressIndicator(progress = { p.fraction }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    progress = { p.fraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = AccessibleNames.progress("正在装 Java") },
+                )
             }
             if (javaState.message.isNotBlank()) {
                 Text(
@@ -322,7 +330,12 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                 }
             }
             gfxState.progress?.let { p ->
-                LinearProgressIndicator(progress = { p.fraction }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    progress = { p.fraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = AccessibleNames.progress("正在装图形库") },
+                )
             }
             if (gfxState.message.isNotBlank()) {
                 Text(

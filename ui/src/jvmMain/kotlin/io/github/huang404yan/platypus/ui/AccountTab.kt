@@ -60,6 +60,9 @@ import kotlinx.coroutines.withContext
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.parent
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 账号页：微软正版登录。
@@ -512,7 +515,11 @@ internal fun AccountTab(
                 val code = grant
                 if (code == null) {
                     Text("正在向微软要短码…", style = MaterialTheme.typography.bodyMedium)
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = AccessibleNames.progress("正在向微软要短码") },
+                    )
                 } else {
                     Text("在浏览器里输入这串码", style = MaterialTheme.typography.labelLarge)
                     Text(

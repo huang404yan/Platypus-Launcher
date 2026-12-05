@@ -64,6 +64,9 @@ import java.util.Locale
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 诊断页：把「我这边到底能不能跑」变成用户自己能看见、能复制的文字。
@@ -127,7 +130,11 @@ internal fun DiagnosticPage() {
         }
 
         if (running) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
+            LinearProgressIndicator(
+                Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = AccessibleNames.progress("正在自检") },
+            )
         }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {

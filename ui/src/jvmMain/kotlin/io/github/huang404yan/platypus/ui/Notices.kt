@@ -13,6 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -20,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 一条「事情办完了」的提示。
@@ -125,7 +130,16 @@ private fun NoticeCard(notice: LauncherNotice, onOpen: (LauncherNotice) -> Unit)
         onOpen(notice)
     }
     Surface(
-        modifier = Modifier.padding(top = 8.dp).widthIn(max = 360.dp),
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .widthIn(max = 360.dp)
+            // 这张卡只活六秒，眼睛正在别处的人只能靠读屏知道事情办完了。
+            // liveRegion = Polite：不打断当前正在念的内容，排到后面念。
+            // 标题与正文并成一句给读屏 —— 两句之间光标会停顿，听起来像两条不同的提示。
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = AccessibleNames.noticeSpeech(notice.title, notice.body)
+            },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,

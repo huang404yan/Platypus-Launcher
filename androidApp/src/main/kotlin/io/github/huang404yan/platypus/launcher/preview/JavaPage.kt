@@ -52,6 +52,9 @@ import kotlinx.coroutines.withContext
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * Java 页（手机）。
@@ -224,7 +227,9 @@ internal fun JavaPage() {
         state.progress?.let { p ->
             LinearProgressIndicator(
                 progress = { p.fraction },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = AccessibleNames.progress("正在下载 Java") },
             )
         }
         if (state.message.isNotBlank()) {
