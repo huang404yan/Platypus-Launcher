@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.JunkCleanOutcome
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -51,5 +53,22 @@ class ToolboxDescribeTest {
         val text = describeClean(outcome(deleted = 1, freed = 5L * 1024 * 1024, failed = 0))
         assertTrue(text.contains("MB"), text)
         assertTrue(!text.contains("bytes"), text)
+    }
+
+    @Test
+    fun `默认就是中文那句，调用点不传也不会变成洋文`() {
+        // 默认参数是中文：页面里传 UiStrings，单测与别处不传都得还是中文，
+        // 否则以后谁漏传一个参数，用户的界面就悄悄变成英文。
+        assertEquals(UiStringsZhCn.cleanResult(3, "1.0 KB", 0), describeClean(outcome(3, 1_024, 0)))
+    }
+
+    @Test
+    fun `换一份文案就换一种语言，数字与体积还在`() {
+        val text = describeClean(outcome(deleted = 9, freed = 1_536, failed = 2), UiStringsEnUs)
+        assertTrue(text.contains("9"), text)
+        assertTrue(text.contains("1.5 KB"), text)
+        assertTrue(text.contains("2"), text)
+        assertTrue(!text.contains("已清理"), text)
+        assertTrue(text.startsWith("Cleared"), text)
     }
 }

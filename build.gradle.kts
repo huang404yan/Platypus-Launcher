@@ -1354,6 +1354,128 @@ val checkServerConsoleSplit = tasks.register("checkServerConsoleSplit") {
         logger.lifecycle("[console] 检查通过：服务端控制台界面文件只剩 Composable")
     }
 }
+// ---- 界面文案必须走 i18n（docs/73 H3，2026-12-05）----
+//
+// 国际化（docs/73 H3）不是一次性把所有中文搬完，而是「一页一页搬，搬过的页不许退回去」。
+// 现在的形态天然会退：写页面时顺手敲一句中文，编译通过、界面正常，只有英文用户看不见字，
+// 而这种错没人会去测 —— 所以拿一条机器检查把它挡住。
+//
+// 三件事，各自对应一种真实的退步方式：
+//   一、已搬过的文件里出现中文字符串字面量 —— 新加的句子没走键，一半英文一半中文。
+//   二、已搬过的文件里找不到 LocalUiStrings.current —— 中文是被删掉了，不是被翻译了：
+//      编译过、英文界面正常、中文界面空一片，比第一种更难发现。
+//   三、声明了 TOOLBOX_ 前缀的键却没人引用 —— 键加进去忘了接上（或接了又改回字面量），
+//      两种语言都翻好却谁也看不见。
+//
+// 注释里的中文一律放行：KDoc 是给维护者看的，本来就不该翻译。
+//
+// 新搬一页就往 migratedPages 里加一行、往 scopedKeys 里加一条前缀。
+// 这是一条「只增不减」的清单：哪天想删里头的条目，先回答「那页会退回中文吗」。
+val migratedUiPages = listOf(
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ToolboxPage.kt",
+)
+
+// 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
+val scopedKeyPrefixes = listOf(
+    Triple("TOOLBOX_", "ui", "src/jvmMain/**/*.kt"),
+)
+
+// 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
+// TOOLBOX_CLEAN_NOTHING 就是这种 —— 清理结果一句话里「一个都没删」那条分支是它，
+// 单独要求 ui 里出现一次等于逼人在页面上多写一句没人看的话。
+val keysUsedInsideStrings = setOf("TOOLBOX_CLEAN_NOTHING")
+
+val checkUiTextMigration = tasks.register("checkUiTextMigration") {
+    group = "verification"
+    description = "搬过 i18n 的页面不许退回中文字面量，声明了的键必须被引用"
+
+    inputs.files(
+        fileTree("ui") { include("src/**/*.kt") },
+        fileTree("androidApp") { include("src/**/*.kt") },
+        file("core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/i18n/UiText.kt"),
+    )
+
+    doLast {
+        val problems = mutableListOf<String>()
+
+        // 中文字符（含 CJK 标点常用的全角区段，够抓界面句子了；注释已在上一步剥掉）
+        val cjk = Regex("[\u4e00-\u9fff]")
+        val stringLiteral = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"")
+
+        /** 把注释剥掉，保留行号：返回每行的有效代码部分。 */
+        fun codeLines(source: File): List<String> {
+            var inBlock = false
+            return source.readLines().map { raw ->
+                val out = StringBuilder()
+                var i = 0
+                while (i < raw.length) {
+                    if (inBlock) {
+                        val end = raw.indexOf("*/", i)
+                        if (end < 0) { i = raw.length } else { inBlock = false; i = end + 2 }
+                        continue
+                    }
+                    if (raw.startsWith("/*", i)) { inBlock = true; i += 2; continue }
+                    if (raw.startsWith("//", i)) break
+                    out.append(raw[i])
+                    i++
+                }
+                out.toString()
+            }
+        }
+
+        migratedUiPages.forEach { rel ->
+            val source = file(rel)
+            if (!source.isFile) {
+                problems += rel + "  清单里的文件不存在（挪了位置就同步改 migratedPages）"
+                return@forEach
+            }
+            val lines = codeLines(source)
+            lines.forEachIndexed { index, code ->
+                stringLiteral.findAll(code).forEach { match ->
+                    if (cjk.containsMatchIn(match.value)) {
+                        problems += rel + ":" + (index + 1) + "  " + match.value.trim()
+                    }
+                }
+            }
+            val whole = source.readText()
+            if (!whole.contains("LocalUiStrings.current")) {
+                problems += rel + "  这一页接了 i18n 却没用 LocalUiStrings.current（文案是不是被删掉了？）"
+            }
+        }
+
+        val uiTextSource = file("core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/i18n/UiText.kt")
+        val declared = Regex("(?m)^\\s+([A-Z][A-Z0-9_]*),\\s*$")
+            .findAll(uiTextSource.readText())
+            .map { it.groupValues[1] }
+            .toList()
+
+        scopedKeyPrefixes.forEach { (prefix, module, pattern) ->
+            val corpus = fileTree(module) {
+                include(pattern)
+                exclude("**/test/**")
+                exclude("**/jvmTest/**")
+            }.files.joinToString("\n") { it.readText() }
+            declared.filter { it.startsWith(prefix) && it !in keysUsedInsideStrings }.forEach { key ->
+                if (!corpus.contains("UiText." + key)) {
+                    problems += module + "/" + pattern + "  键 " + key + " 声明了却没人用（接了再改回字面量？）"
+                }
+            }
+        }
+
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "有 " + problems.size + " 处界面文案没走 i18n：\n" + problems.joinToString("\n") +
+                    "\n\n页面文案一律写成 strings[UiText.XXX] 或 strings.xxx(...)；" +
+                    "带数字的句子加到 UiStrings 接口上当方法（量词与语序交给各语言实现）。" +
+                    "注释里的中文不算违规。",
+            )
+        }
+        logger.lifecycle(
+            "[i18n] 检查通过：" + migratedUiPages.size + " 页已全部走键，声明的键都被引用",
+        )
+    }
+}
+
 // ---- 可点图形与进度条要有名字（docs/73 H12，2026-12-05）----
 //
 // 起因：全仓 6 组图形是 Canvas 手画的（顶栏五个一级项的图标、运行中三角、锁定与收藏星），
@@ -1445,6 +1567,7 @@ subprojects {
             checkPlatformAccess,
             checkSystemShellAccess,
             checkFilePickerAccess,
+            checkUiTextMigration,
             checkAccessibleNames,
             checkServerConsoleSplit,
             checkDonateLinks,

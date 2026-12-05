@@ -58,6 +58,40 @@ class UiStringsTest {
             UiText.LANGUAGE_TITLE,
             UiText.LANGUAGE_FOLLOW_SYSTEM,
             UiText.SHORTCUT_CLOSE_TOP,
+            // 百宝箱：整页都是给用户看的话，两套里没有一句该长一样。
+            UiText.TOOLBOX_TITLE,
+            UiText.TOOLBOX_INTRO,
+            UiText.TOOLBOX_JUNK_TITLE,
+            UiText.TOOLBOX_JUNK_HINT,
+            UiText.TOOLBOX_JUNK_NO_INSTANCE,
+            UiText.TOOLBOX_JUNK_SCANNING,
+            UiText.TOOLBOX_JUNK_NOT_SCANNED,
+            UiText.TOOLBOX_JUNK_EMPTY,
+            UiText.TOOLBOX_JUNK_SCANNING_SHORT,
+            UiText.TOOLBOX_JUNK_RESCAN,
+            UiText.TOOLBOX_JUNK_CLEANING,
+            UiText.TOOLBOX_JUNK_CLEAN,
+            UiText.TOOLBOX_JUNK_KEEP_NOTE,
+            UiText.TOOLBOX_JUNK_CANCELLED,
+            UiText.TOOLBOX_JUNK_TARGET_MISSING,
+            UiText.TOOLBOX_JUNK_TARGET_EMPTY,
+            UiText.TOOLBOX_SPACE_TITLE,
+            UiText.TOOLBOX_SPACE_HINT,
+            UiText.TOOLBOX_SPACE_ANALYZING,
+            UiText.TOOLBOX_SPACE_NOT_ANALYZED,
+            UiText.TOOLBOX_SPACE_EMPTY,
+            UiText.TOOLBOX_SPACE_ANALYZING_SHORT,
+            UiText.TOOLBOX_SPACE_REANALYZE,
+            UiText.TOOLBOX_SPACE_FOOTNOTE,
+            UiText.TOOLBOX_CONFIRM_TITLE,
+            UiText.TOOLBOX_CONFIRM_BODY,
+            UiText.TOOLBOX_CONFIRM_DELETE,
+            UiText.TOOLBOX_CONFIRM_CANCEL,
+            UiText.TOOLBOX_PICKER_LABEL,
+            UiText.TOOLBOX_PICKER_PLACEHOLDER,
+            UiText.TOOLBOX_LAYOUT_ISOLATED,
+            UiText.TOOLBOX_LAYOUT_SHARED,
+            UiText.TOOLBOX_CLEAN_NOTHING,
         )
         mustDiffer.forEach { key ->
             assertTrue(zh[key] != en[key], key.name + " 两种语言写成了一样的字：" + zh[key])
@@ -75,5 +109,51 @@ class UiStringsTest {
             assertTrue(sentence.contains(page), language.id + " 的 goTo 没带进页面名：" + sentence)
             assertTrue(sentence.length > page.length, language.id + " 的 goTo 只有页面名")
         }
+    }
+
+    @Test
+    fun 百宝箱带数字的句子两种语言都把数字带进去了() {
+        // 这几句在界面上的形态是「12 个文件 · 3.2 MB」与「12 files · 3.2 MB total」。
+        // 断言的是「数字没丢」和「单位没翻译」，不是具体措辞 —— 改文案不该红。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+
+            val line = strings.junkLine(12, "3.2 MB", truncated = false)
+            assertTrue(line.contains("12"), language.id + " 的 junkLine 丢了文件数：" + line)
+            assertTrue(line.contains("3.2 MB"), language.id + " 的 junkLine 丢了体积：" + line)
+            assertTrue(!line.contains("超过上限") && !line.contains("over the cap"), "没截断却说了截断：" + line)
+            assertTrue(
+                strings.junkLine(12, "3.2 MB", truncated = true) != line,
+                language.id + " 的 junkLine 在截断与不截断时说的一样",
+            )
+
+            val summary = strings.junkSummary(12, "3.2 MB", truncated = false)
+            assertTrue(summary.contains("12") && summary.contains("3.2 MB"), language.id + " 的 junkSummary：" + summary)
+
+            val space = strings.spaceSummary("3.2 MB", truncated = false)
+            assertTrue(space.contains("3.2 MB"), language.id + " 的 spaceSummary 丢了体积：" + space)
+
+            val hidden = strings.spaceHidden(3)
+            assertTrue(hidden.contains("3"), language.id + " 的 spaceHidden 丢了条目数：" + hidden)
+
+            val body = strings.confirmBody(12, "3.2 MB")
+            assertTrue(body.contains("12") && body.contains("3.2 MB"), language.id + " 的 confirmBody：" + body)
+
+            val root = strings.rootPath("C:/game")
+            assertTrue(root.contains("C:/game"), language.id + " 的 rootPath 丢了路径：" + root)
+        }
+    }
+
+    @Test
+    fun 英文的清理结果按单复数变() {
+        // 中文永远说「1 个文件」，英文得说「1 file」。这条钉的是实现里真的做了单复数，
+        // 而不是把 "files" 硬拼上去。
+        val en = UiStringsEnUs
+        assertTrue(en.cleanResult(1, "2.0 KB", 0).contains("1 file "), "单个文件没有用单数")
+        assertTrue(en.cleanResult(2, "2.0 KB", 0).contains("2 files"), "两个文件没有用复数")
+        assertTrue(en.cleanResult(2, "2.0 KB", 1).contains("1 file was"), "一个没删成时单数与 was 不对")
+        assertTrue(en.cleanResult(2, "2.0 KB", 2).contains("2 files were"), "两个没删成时复数与 were 不对")
+        // 一个都没删成时说的是「没什么可清的」，两种语言都得是那句短话。
+        assertEquals(en[UiText.TOOLBOX_CLEAN_NOTHING], en.cleanResult(0, "0 B", 3))
     }
 }
