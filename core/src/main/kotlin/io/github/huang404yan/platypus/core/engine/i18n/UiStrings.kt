@@ -118,6 +118,146 @@ interface UiStrings {
     /** 设置 · 其他：便携模式关着时怎么打开，顺带把启动器目录念出来。 */
     fun portableOffHowto(launcherDir: String): String
 
+// ---- 实例详情页（docs/73 H3 第四批）----
+    //
+    // 这一页的句子几乎都带路径、数量或体积，所以方法多、键少：能整句说死的进键，
+    // 中间要塞变量的进方法。数字的格式化仍归调用方（formatBytes 只有一份）。
+
+    /** 实例详情 · 标题下那行「游戏 1.20.1 · 加载器 Forge 47.2.0」，没有加载器就只报版本。 */
+    fun gameLine(version: String, loader: String?): String
+
+    /** 实例详情 · 关掉隔离后把实例目录里的东西合并到游戏根目录，三种结果各一句。 */
+    fun mergePartial(copied: Int, skipped: Int, failed: Int): String
+
+    /** 实例详情 · 合并完成，但砸掉了几个同名文件。 */
+    fun mergeDoneSkipped(copied: Int, skipped: Int): String
+
+    /** 实例详情 · 合并完成，一个都没砸。 */
+    fun mergeDone(copied: Int, toDir: String): String
+
+    /** 实例详情 · 资源包 / 光影启用与停用之后那一句。 */
+    fun packToggled(fileName: String, enabled: Boolean): String
+
+    /** 实例详情 · 删掉一个包之后那一句。 */
+    fun deletedFile(fileName: String): String
+
+    /** 实例详情 · 那个文件本来就不在了。 */
+    fun fileAlreadyGone(fileName: String): String
+
+    /** 实例详情 · 文件删光了但登记没摘掉：前半句是删除结果，后半句是登记报错。 */
+    fun deleteRegistryFailed(summary: String, detail: String): String
+
+    /** 实例详情 · 开始补齐问题文件。 */
+    fun repairStarted(problemFiles: Int): String
+
+    /** 实例详情 · 补齐进度：「已补 3/10 个 · 1.2 MB / 5.0 MB」。 */
+    fun repairProgress(done: Int, total: Int, doneSize: String, totalSize: String): String
+
+    /** 实例详情 · 补齐结束但有失败：中间那句来自下载器，末尾保证会再核对一遍。 */
+    fun repairDoneWithFailures(detail: String): String
+
+    /** 实例详情 · 打包整个实例的进度。 */
+    fun backupProgress(done: Int, total: Int): String
+
+    /** 实例详情 · 内存被夹回允许区间之后那一句。 */
+    fun memoryClampedLine(minMb: Int, maxMb: Int, memoryMb: Int): String
+
+    /** 实例详情 · 关掉隔离之后说明数据现在读写在哪儿。 */
+    fun isolationClosedLine(gameRoot: String): String
+
+    /** 实例详情 · 打开隔离之后说明数据现在读写在哪儿。 */
+    fun isolationOpenedLine(directory: String): String
+
+    /** 实例详情 · 跟随默认内存的实例保存之后。 */
+    fun followingDefaultLine(memoryMb: Int): String
+
+    /** 实例详情 · 回列表时那句「已保存 … 的设置」，后面可能跟一句内存被夹的补充。 */
+    fun savedNotice(name: String, aside: String?): String
+
+    /** 实例详情 · 回列表那句补充：内存超出范围被改成了多少。 */
+    fun memoryClampedAside(minMb: Int, maxMb: Int, memoryMb: Int): String
+
+    /** 实例详情 · 删单个文件的确认框正文。 */
+    fun deleteFileBody(fileName: String): String
+
+    /** 实例详情 · 删实例确认框里「12 个文件，3.2 MB」。 */
+    fun fileCountLine(count: Int, size: String): String
+
+    /** 实例详情 · 删实例确认框里存档那一行，勾了连存档一起删就换成另一种说法。 */
+    fun savesInDeleteLine(count: Int, size: String, deleteToo: Boolean): String
+
+    /** 实例详情 · 删实例确认框里「先改名再删、失败改回原名」那段。 */
+    fun deleteRenameNote(versionDirName: String): String
+
+    /** 实例详情 · 资源包 / 光影列表的标题行：「资源包 · 3 个」。 */
+    fun packListHeader(title: String, count: Int): String
+
+    /** 实例详情 · 这类包一个都没有时那句，带上类别名与目录名。 */
+    fun packEmptyHint(label: String, dirName: String): String
+
+    /** 实例详情 · 一个包的元信息行：体积、pack_format、点一下会怎样。 */
+    fun packMetaLine(size: String, packFormat: Int?, enabled: Boolean): String
+
+    /** 实例详情 · 「已装资源包」那一行的值。 */
+    fun installedCount(count: Int): String
+
+    /** 实例详情 · 「库条目」那一行的值。 */
+    fun libraryCount(count: Int): String
+
+    /** 实例详情 · Java 列表里的一个候选，正好是版本要求的那个会单独标一句。 */
+    fun javaRuntimeButton(major: Int, vendor: String?, exact: Boolean, path: String): String
+
+    /** 实例详情 · 本机探测到几个 Java。 */
+    fun runtimesFound(count: Int): String
+
+    /** 实例详情 · 没有正好是要求版本那个 Java 时，解释为什么不用更高的顶替。 */
+    fun noExactJava(required: Int): String
+
+    /** 实例详情 · 「需要的 Java」那一行的值，清单里没写就说明是按规则推断的。 */
+    fun requiredJavaLine(major: Int?, component: String?, inferred: Int): String
+
+    /** 实例详情 · 备注卡的说明，带上限字数。 */
+    fun noteHint(maxChars: Int): String
+
+    /** 实例详情 · 输入框里还有首尾空白或超长时那句提醒。 */
+    fun noteTrimHint(maxChars: Int): String
+
+    /** 实例详情 · client jar 在，顺带报体积。 */
+    fun clientJarPresent(size: String): String
+
+    /** 实例详情 · 完整性检查的进度。 */
+    fun integrityChecking(done: Int, total: Int): String
+
+    /** 实例详情 · 问题文件太多只列了前几个。 */
+    fun moreProblems(count: Int): String
+
+    /** 实例详情 · 补齐按钮上写要补几个文件。 */
+    fun repairButton(problemFiles: Int): String
+
+    /** 实例详情 · 「占了多少地方」那张卡的合计。 */
+    fun diskTotal(size: String): String
+
+    /** 实例详情 · 一个目录占了多少：不存在就明说，存在就报文件数与体积。 */
+    fun dirUsageLine(exists: Boolean, fileCount: Int, size: String): String
+
+    /** 实例详情 · 隔离开关当前是开还是关。 */
+    fun isolationStateLine(on: Boolean): String
+
+    /** 实例详情 · 关着隔离时说明游戏读写的是游戏根目录下那一份。 */
+    fun isolationSharedNote(gameRoot: String): String
+
+    /** 实例详情 · 「存档与模组在」那一行后面缀的共用说明；开着隔离时没有。 */
+    fun sharedSuffix(isolated: Boolean): String
+
+    /** 实例详情 · 跟随设置里的默认隔离那一段。 */
+    fun followDefaultLine(defaultIsolation: Boolean): String
+
+    /** 实例详情 · 关掉隔离时实例目录里还有哪些东西会失联。 */
+    fun pendingDirsLine(dirs: List<String>): String
+
+    /** 实例详情 · 删整个实例那张卡的说明，开头要把版本目录念出来。 */
+    fun deleteInstanceNote(versionDir: String): String
+
     /** 设置 · 失败提示：前缀与具体原因拼接，中文冒号后直接接，英文要补一个空格。 */
     fun failureLine(prefix: String, detail: String): String
 }
@@ -454,6 +594,134 @@ object UiStringsZhCn : UiStrings {
             "PLATYPUS_PORTABLE）再打开。已经写在这份目录里的东西不会自己搬回去。"
         UiText.SETTINGS_PORTABLE_OFF_HINT -> "把启动器和它的数据装在一个文件夹里，不往 %APPDATA% 写东西，拷到 U 盘就能带走。"
         UiText.SETTINGS_PORTABLE_OFF_NOW -> "现在没用便携模式：设置、账号、实例清单放在游戏目录下的 platypus/ 里。"
+
+        // ---- 实例详情页（docs/73 H3 第四批）----
+        UiText.DETAIL_SECTION_OVERALL -> "总览"
+        UiText.DETAIL_SECTION_LAUNCH -> "启动与 Java"
+        UiText.DETAIL_SECTION_MODS -> "Mod"
+        UiText.DETAIL_SECTION_PACKS -> "资源包与光影"
+        UiText.DETAIL_SAVES_AND_BACKUPS -> "存档与备份"
+        UiText.DETAIL_SECTION_ADV -> "高级"
+        UiText.DETAIL_SECTION_EXPORT -> "导出整合包"
+        UiText.DETAIL_UNKNOWN_REASON -> "未知原因"
+        UiText.DETAIL_MERGE_FAILED -> "合并失败："
+        UiText.DETAIL_RENAME_FAILED -> "改名失败："
+        UiText.DETAIL_RENAME_CANCELLED -> "改名被取消。"
+        UiText.DETAIL_MERGE_EMPTY -> "实例目录里没有需要合并的东西。"
+        UiText.DETAIL_DELETE_FAILED -> "删除失败："
+        UiText.DETAIL_DELETE_CANCELLED -> "删除被取消。"
+        UiText.DETAIL_NO_BACKEND_DELETE -> "后端未装配：删不了实例。"
+        UiText.DETAIL_CHECK_FAILED -> "检查失败："
+        UiText.DETAIL_REPAIR_FAILED -> "补齐失败："
+        UiText.DETAIL_REPAIR_DONE_VERIFYING -> "补完了，正在复核…"
+        UiText.DETAIL_NO_BACKEND_NOTE -> "后端未装配：改不了备注。"
+        UiText.DETAIL_NOTE_UNCHANGED -> "备注没有变化。"
+        UiText.DETAIL_NOTE_SAVE_FAILED -> "备注没存上："
+        UiText.DETAIL_BACKUP_PICK_TITLE -> "备份到"
+        UiText.DETAIL_BACKUP_PACKING -> "正在打包…"
+        UiText.DETAIL_BACKUP_FAILED -> "没备份成："
+        UiText.DETAIL_BACKUP_CANCELLED -> "备份被取消了，没有写出完整的包。"
+        UiText.DETAIL_NO_BACKEND_LOCK -> "后端未装配：改不了锁定状态。"
+        UiText.DETAIL_LOCK_SAVE_FAILED -> "锁定状态没存上："
+        UiText.DETAIL_LOCKED_ON -> "已锁上：这一版不会被误删，保存设置的按钮也会被拦下。"
+        UiText.DETAIL_UNLOCKED -> "已解锁。"
+        UiText.DETAIL_NO_BACKEND_SAVE -> "后端未装配：改不了实例设置。"
+        UiText.DETAIL_SAVE_FAILED -> "保存失败："
+        UiText.DETAIL_DELETE_FILE_TITLE -> "删掉这个文件？"
+        UiText.DETAIL_DELETE_CONFIRM -> "删掉"
+        UiText.DETAIL_CANCEL -> "算了"
+        UiText.DETAIL_DELETE_INSTANCE_TITLE -> "删除这个实例？"
+        UiText.DETAIL_DELETE_INSTANCE -> "删除这个实例"
+        UiText.DETAIL_DELETING -> "删除中…"
+        UiText.DETAIL_DELETE -> "删除"
+        UiText.DETAIL_SAVES_TOO -> "连存档一起删（不可恢复）"
+        UiText.DETAIL_HAS_MODS -> "目录里有 mods/。"
+        UiText.DETAIL_BACK_TO_LAUNCH -> "← 返回启动页"
+        UiText.DETAIL_LOCKED_BADGE -> "已锁定"
+        UiText.DETAIL_LOADING -> "正在读实例目录…"
+        UiText.DETAIL_RESOURCEPACK_DIR -> "资源包目录"
+        UiText.DETAIL_RESOURCEPACKS_INSTALLED -> "已装资源包"
+        UiText.DETAIL_SHADER_DIR -> "光影目录"
+        UiText.DETAIL_SHADERS_INSTALLED -> "已装光影"
+        UiText.DETAIL_PACKS_HINT -> "点一行就是启用 / 停用（改文件名成 .zip.disabled，文件还在原地）。先后顺序要在游戏的「选项 → 资源包」里调，启动器改不了那个顺序。"
+        UiText.DETAIL_PACK_DIR_OPENED -> "已打开资源包目录。"
+        UiText.DETAIL_OPEN_PACK_DIR -> "打开资源包目录"
+        UiText.DETAIL_SHADER_DIR_OPENED -> "已打开光影目录。"
+        UiText.DETAIL_OPEN_SHADER_DIR -> "打开光影目录"
+        UiText.DETAIL_GO_DOWNLOAD_SHADERS -> "去下载光影"
+        UiText.DETAIL_RESOURCEPACKS -> "资源包"
+        UiText.DETAIL_SHADERS -> "光影"
+        UiText.DETAIL_MEMORY_TITLE -> "内存与启动参数"
+        UiText.DETAIL_MEMORY_HINT -> "内存这个数直接进 -Xmx：点「保存」写进实例，启动页左栏也是同一个数，两边改都算数。"
+        UiText.DETAIL_JVM_ARGS_LABEL -> "额外 JVM 参数（一行一个，如 -XX:+UseG1GC）"
+        UiText.DETAIL_JVM_ARGS_HINT -> "交给 java 本身，影响内存、GC、编码这类。不知道填什么就留空。"
+        UiText.DETAIL_GAME_ARGS_LABEL -> "额外游戏参数（一行一个，如 --width 1280）"
+        UiText.DETAIL_GAME_ARGS_HINT -> "交给游戏本体，影响窗口、画质这类（--width / --height / --fullscreen）。放到 JVM 那一栏不会生效，会直接启动失败。"
+        UiText.DETAIL_ISOLATION -> "版本隔离"
+        UiText.DETAIL_WHERE_TITLE -> "这个实例在哪"
+        UiText.DETAIL_VERSION_DIR -> "版本目录"
+        UiText.DETAIL_GAME_ROOT -> "游戏根目录"
+        UiText.DETAIL_SAVES_MODS_AT -> "存档与模组在"
+        UiText.DETAIL_INSTANCE_DIR_OPENED -> "已打开实例目录。"
+        UiText.DETAIL_OPEN_INSTANCE_DIR -> "打开实例目录"
+        UiText.DETAIL_SAVES_DIR_OPENED -> "已打开存档目录。"
+        UiText.DETAIL_OPEN_SAVES_DIR -> "打开存档目录"
+        UiText.DETAIL_SHARED_DIR -> "共享目录"
+        UiText.DETAIL_SHARED_DIR_NOTE -> "libraries/ 与 assets/ 由所有实例共用（放不下第二份）。"
+        UiText.DETAIL_SERVERS -> "多人服务器…"
+        UiText.DETAIL_SCREENSHOTS -> "截图…"
+        UiText.DETAIL_BACKUP_INSTANCE -> "备份整个实例…"
+        UiText.DETAIL_NOTE_TITLE -> "备注"
+        UiText.DETAIL_NOTE_INPUT_LABEL -> "备注（留空就是清掉）"
+        UiText.DETAIL_SAVE_NOTE -> "保存备注"
+        UiText.DETAIL_SAVING -> "保存中…"
+        UiText.DETAIL_REVERT -> "还原"
+        UiText.DETAIL_VERSION_FILES -> "版本文件"
+        UiText.DETAIL_VERSION_JSON -> "版本 json"
+        UiText.DETAIL_PRESENT -> "有"
+        UiText.DETAIL_VERSION_JSON_MISSING -> "缺（这个实例起不来）"
+        UiText.DETAIL_CLIENT_JAR_MISSING -> "缺（启动会报缺少客户端 jar）"
+        UiText.DETAIL_INHERITS_FROM -> "继承自"
+        UiText.DETAIL_LIBRARY_COUNT -> "库条目"
+        UiText.DETAIL_REQUIRED_JAVA -> "需要的 Java"
+        UiText.DETAIL_INTEGRITY_TITLE -> "检查文件完整性"
+        UiText.DETAIL_INTEGRITY_HINT -> "按版本清单（含父版本）对一遍：client jar、资源索引、库、资源对象。只读本地，不联网；缺的坏的可以只补那几个，不用整份重下。"
+        UiText.DETAIL_CHECK_SHA1 -> "检查（逐个算 sha1）"
+        UiText.DETAIL_CHECK_FAST -> "快速检查（只比大小）"
+        UiText.DETAIL_READING_MANIFEST -> "正在读版本清单…"
+        UiText.DETAIL_MANIFEST_ENTRIES -> "清单条目"
+        UiText.DETAIL_VERDICT -> "结论"
+        UiText.DETAIL_MISSING_FILES -> "缺的文件"
+        UiText.DETAIL_BROKEN_FILES -> "对不上的文件"
+        UiText.DETAIL_TO_REPAIR -> "要补多少"
+        UiText.DETAIL_STATE_MISSING -> "缺"
+        UiText.DETAIL_STATE_BROKEN -> "坏"
+        UiText.DETAIL_SIZE_ONLY_WARNING -> "这次只比了大小，同样大小的坏文件发现不了；想查细一点用「检查（逐个算 sha1）」。"
+        UiText.DETAIL_CLEAR_RESULT -> "清掉结果"
+        UiText.DETAIL_DISK_USAGE_TITLE -> "占了多少地方"
+        UiText.DETAIL_ATTENTION -> "注意"
+        UiText.DETAIL_SAVE -> "保存"
+        UiText.DETAIL_JAVA_CURRENT -> "当前设置"
+        UiText.DETAIL_JAVA_AUTO -> "没设，启动时按版本要求自动找"
+        UiText.DETAIL_JAVA_RECOMMENDED -> "推荐"
+        UiText.DETAIL_JAVA_PATH_LABEL -> "Java 可执行文件路径（留空 = 自动找）"
+        UiText.DETAIL_JAVA_NONE_FOUND -> "本机没探测到 Java。去「设置 → 启动」那张卡里点「下载 Java」。"
+        UiText.DETAIL_ISOLATION_FOLLOW -> "跟随设置里的默认"
+        UiText.DETAIL_AFTER_SAVE -> "改完要点下面的「保存」才生效，下次启动游戏才用新目录。"
+        UiText.DETAIL_MERGING -> "正在合并…"
+        UiText.DETAIL_MERGE_TO_ROOT -> "复制到游戏根目录"
+        UiText.DETAIL_MERGE_NOTE -> "复制而不是移动：原件留在实例目录里，想开回隔离随时能开。同名文件不会覆盖。"
+        UiText.DETAIL_NONE -> "没有"
+        UiText.DETAIL_NOTE_CLEARED -> "备注已清掉。"
+        UiText.DETAIL_NOTE_SAVED -> "备注已保存。"
+        UiText.DETAIL_COUNTING_DIR -> "正在统计目录…"
+        UiText.DETAIL_ISOLATION_ON -> "开：这个实例自己一份存档、模组、配置"
+        UiText.DETAIL_ISOLATION_OFF -> "关：与同目录下的其他版本共用一份"
+        UiText.DETAIL_ISOLATION_ON_HINT -> "装模组、存档、改配置都只影响这一个实例。整合包把 mods/ 平铺在游戏根目录时，要关掉才看得见那些模组。"
+        UiText.DETAIL_ISOLATION_NO_TOGGLE -> "这个目录不是 versions/<id> 的形状，开不开隔离都落在同一处，所以不给开关。"
+        UiText.DETAIL_SHARED_NOTE -> "（与同目录其他版本共用）"
+        UiText.DETAIL_REPAIRING -> "正在补齐…"
+        UiText.DETAIL_DATAPACKS -> "数据包"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -566,6 +834,144 @@ object UiStringsZhCn : UiStrings {
         "想开：在启动器目录" + (if (launcherDir.isBlank()) "" else "（" + launcherDir + "）") +
             "里新建一个空的 portable.txt，重开程序。之后设置、账号、实例清单会写到那下面的 data/ 里 —— " +
             "已经写在别处的不搬，所以先用便携模式跑一次确认没问题，再考虑清理旧位置。"
+
+    // ---- 实例详情页（docs/73 H3 第四批）----
+
+    override fun gameLine(version: String, loader: String?): String =
+        "游戏 " + version + (loader?.let { " · 加载器 " + it } ?: "")
+
+    override fun mergePartial(copied: Int, skipped: Int, failed: Int): String =
+        "合并了一部分：复制 " + copied + " 个，跳过 " + skipped + " 个（同名），失败 " + failed +
+            " 个。失败的写进了日志以外的清单，可以手动把实例目录里那些文件拷过去。"
+
+    override fun mergeDoneSkipped(copied: Int, skipped: Int): String =
+        "合并完成：复制 " + copied + " 个，跳过 " + skipped + " 个同名文件（游戏根目录里已经有的没覆盖）。"
+
+    override fun mergeDone(copied: Int, toDir: String): String =
+        "合并完成：复制了 " + copied + " 个文件到 " + toDir + "。"
+
+    override fun packToggled(fileName: String, enabled: Boolean): String =
+        (if (enabled) "已启用 " else "已停用 ") + fileName
+
+    override fun deletedFile(fileName: String): String = "已删除 " + fileName
+
+    override fun fileAlreadyGone(fileName: String): String = "文件本来就不在了：" + fileName
+
+    override fun deleteRegistryFailed(summary: String, detail: String): String =
+        summary + " 但移除登记失败：" + detail
+
+    override fun repairStarted(problemFiles: Int): String = "正在补齐 " + problemFiles + " 个文件…"
+
+    override fun repairProgress(done: Int, total: Int, doneSize: String, totalSize: String): String =
+        "已补 " + done + "/" + total + " 个 · " + doneSize + " / " + totalSize
+
+    override fun repairDoneWithFailures(detail: String): String =
+        "补完了，但" + detail + "\n下面会自动再核对一遍。"
+
+    override fun backupProgress(done: Int, total: Int): String =
+        "正在打包：" + done + " / " + total + " 个文件"
+
+    override fun memoryClampedLine(minMb: Int, maxMb: Int, memoryMb: Int): String =
+        "已按允许范围（" + minMb + "–" + maxMb + " MB）改成 " + memoryMb + " MB。"
+
+    override fun isolationClosedLine(gameRoot: String): String =
+        "已关掉版本隔离：存档、模组、配置现在读写 " + gameRoot + " 下那一份（和同目录其他版本共用）。"
+
+    override fun isolationOpenedLine(directory: String): String =
+        "已打开版本隔离：存档、模组、配置读写 " + directory + " 下那一份。"
+
+    override fun followingDefaultLine(memoryMb: Int): String =
+        "已保存：这一版跟随设置里的默认内存（" + memoryMb + " MB）。"
+
+    override fun savedNotice(name: String, aside: String?): String =
+        "已保存 " + name + " 的设置。" + (aside ?: "")
+
+    override fun memoryClampedAside(minMb: Int, maxMb: Int, memoryMb: Int): String =
+        "内存超出允许范围（" + minMb + "–" + maxMb + " MB），已改成 " + memoryMb + " MB。"
+
+    override fun deleteFileBody(fileName: String): String =
+        "会直接从磁盘删掉 " + fileName + "，不进回收站。" +
+            "只是暂时不想用的话，点那一行改成停用更稳 —— 停用是改文件名，随时能改回来。"
+
+    override fun fileCountLine(count: Int, size: String): String = count.toString() + " 个文件，" + size
+
+    override fun savesInDeleteLine(count: Int, size: String, deleteToo: Boolean): String =
+        "存档 " + count + " 个文件，" + size +
+            if (deleteToo) "，会一起删掉。" else "，会搬到 platypus/saves-backup/ 保留。"
+
+    override fun deleteRenameNote(versionDirName: String): String =
+        "文件会先改名为 " + versionDirName + ".deleting-<时间戳> 再逐个删除；" +
+            "中途失败会自动改回原名。删完这条登记也一并从列表里移除。"
+
+    override fun packListHeader(title: String, count: Int): String = title + " · " + count + " 个"
+
+    override fun packEmptyHint(label: String, dirName: String): String =
+        "还没有" + label + "。放进 " + dirName + "/ 就生效。"
+
+    override fun packMetaLine(size: String, packFormat: Int?, enabled: Boolean): String =
+        size + (packFormat?.let { " · pack_format " + it } ?: "") +
+            " · " + if (enabled) "已启用，点这条可停用" else "已停用，点这条可启用"
+
+    override fun installedCount(count: Int): String = count.toString() + " 个"
+
+    override fun libraryCount(count: Int): String = count.toString() + " 个"
+
+    override fun javaRuntimeButton(major: Int, vendor: String?, exact: Boolean, path: String): String =
+        "Java " + major + (vendor?.let { " · " + it } ?: "") +
+            (if (exact) "  ← 这个版本要求的" else "") + "   " + path
+
+    override fun runtimesFound(count: Int): String = "本机探测到 " + count + " 个，点一下填进上面的框："
+
+    override fun noExactJava(required: Int): String =
+        "没有正好是 Java " + required + " 的也不会拿更高版本顶替：1.16.5 这类版本在 Java 16+ 上会直接崩，" +
+            "悄悄换一份比明确报错更难查。"
+
+    override fun requiredJavaLine(major: Int?, component: String?, inferred: Int): String =
+        (major?.let { "Java " + it } ?: "版本 json 没写，按规则推断 Java " + inferred) +
+            (component?.let { "（" + it + "）" } ?: "")
+
+    override fun noteHint(maxChars: Int): String =
+        "写给自己看的，比如「试 TACZ 的，崩了就删」。只存在 instances.json 里，" +
+            "不往版本目录写文件，也会被实例页的搜索框搜到。最多 " + maxChars + " 个字。"
+
+    override fun noteTrimHint(maxChars: Int): String =
+        "保存时会去掉首尾空白，超过 " + maxChars + " 字的部分会被截掉。"
+
+    override fun clientJarPresent(size: String): String = "有，" + size
+
+    override fun integrityChecking(done: Int, total: Int): String =
+        if (total > 0) "正在检查 " + done + "/" + total + " 个文件…" else get(UiText.DETAIL_READING_MANIFEST)
+
+    override fun moreProblems(count: Int): String = "还有 " + count + " 个没列出来。"
+
+    override fun repairButton(problemFiles: Int): String = "补齐这 " + problemFiles + " 个文件"
+
+    override fun diskTotal(size: String): String =
+        "合计 " + size + "（只算上面这些目录，不含共享的 libraries/ 与 assets/）"
+
+    override fun dirUsageLine(exists: Boolean, fileCount: Int, size: String): String =
+        if (!exists) get(UiText.DETAIL_NONE) else fileCount.toString() + " 个文件 · " + size
+
+    override fun isolationStateLine(on: Boolean): String =
+        get(if (on) UiText.DETAIL_ISOLATION_ON else UiText.DETAIL_ISOLATION_OFF)
+
+    override fun isolationSharedNote(gameRoot: String): String =
+        "游戏读写 " + gameRoot + " 下的 mods/、saves/、options.txt。别的版本改了配置、换了模组，这边也会跟着变。"
+
+    override fun sharedSuffix(isolated: Boolean): String =
+        if (isolated) "" else get(UiText.DETAIL_SHARED_NOTE)
+
+    override fun followDefaultLine(defaultIsolation: Boolean): String =
+        "设置里现在是「" + (if (defaultIsolation) "默认开隔离" else "默认不隔离") + "」。" +
+            "勾着这一项，这一版就跟着那个走，上面那个开关跟着变灰；要把这版单独定下来，先把它关掉。"
+
+    override fun pendingDirsLine(dirs: List<String>): String =
+        "这个实例目录里还有 " + dirs.joinToString("、") + "，关掉隔离后游戏就读不到它们了（它会去游戏根目录找）。"
+
+    override fun deleteInstanceNote(versionDir: String): String =
+        "把 " + versionDir + " 整个删掉，并移除这条登记。" +
+            "存档默认保留（搬到 platypus/saves-backup/），也可以勾成一起删。" +
+            "删了不进回收站，下载不回来的只有存档与你自己放的模组。"
 
     override fun failureLine(prefix: String, detail: String): String = prefix + detail
 }
@@ -907,6 +1313,134 @@ object UiStringsEnUs : UiStrings {
             "PLATYPUS_PORTABLE environment variable) and start it again. Whatever is already written here does not move back by itself."
         UiText.SETTINGS_PORTABLE_OFF_HINT -> "Keeps the launcher and its data in one folder, writes nothing to %APPDATA%, and travels on a USB stick."
         UiText.SETTINGS_PORTABLE_OFF_NOW -> "Portable mode is off: settings, accounts and the instance list sit in platypus/ under the game folder."
+
+        // ---- 实例详情页（docs/73 H3 第四批）----
+        UiText.DETAIL_SECTION_OVERALL -> "Overview"
+        UiText.DETAIL_SECTION_LAUNCH -> "Launch & Java"
+        UiText.DETAIL_SECTION_MODS -> "Mods"
+        UiText.DETAIL_SECTION_PACKS -> "Resource & shader packs"
+        UiText.DETAIL_SAVES_AND_BACKUPS -> "Saves & backups"
+        UiText.DETAIL_SECTION_ADV -> "Advanced"
+        UiText.DETAIL_SECTION_EXPORT -> "Export modpack"
+        UiText.DETAIL_UNKNOWN_REASON -> "unknown reason"
+        UiText.DETAIL_MERGE_FAILED -> "Could not merge:"
+        UiText.DETAIL_RENAME_FAILED -> "Could not rename:"
+        UiText.DETAIL_RENAME_CANCELLED -> "The rename was cancelled."
+        UiText.DETAIL_MERGE_EMPTY -> "There is nothing in the instance folder to merge."
+        UiText.DETAIL_DELETE_FAILED -> "Could not delete:"
+        UiText.DETAIL_DELETE_CANCELLED -> "The delete was cancelled."
+        UiText.DETAIL_NO_BACKEND_DELETE -> "The backend is not wired up, so the instance cannot be deleted."
+        UiText.DETAIL_CHECK_FAILED -> "Check failed:"
+        UiText.DETAIL_REPAIR_FAILED -> "Repair failed:"
+        UiText.DETAIL_REPAIR_DONE_VERIFYING -> "Repair finished, verifying again…"
+        UiText.DETAIL_NO_BACKEND_NOTE -> "The backend is not wired up, so the note cannot be edited."
+        UiText.DETAIL_NOTE_UNCHANGED -> "The note is unchanged."
+        UiText.DETAIL_NOTE_SAVE_FAILED -> "Could not save the note:"
+        UiText.DETAIL_BACKUP_PICK_TITLE -> "Back up to"
+        UiText.DETAIL_BACKUP_PACKING -> "Packing…"
+        UiText.DETAIL_BACKUP_FAILED -> "Backup failed:"
+        UiText.DETAIL_BACKUP_CANCELLED -> "The backup was cancelled and no complete archive was written."
+        UiText.DETAIL_NO_BACKEND_LOCK -> "The backend is not wired up, so the lock cannot be changed."
+        UiText.DETAIL_LOCK_SAVE_FAILED -> "Could not save the lock state:"
+        UiText.DETAIL_LOCKED_ON -> "Locked: this instance can no longer be deleted by accident, and saving settings is refused."
+        UiText.DETAIL_UNLOCKED -> "Unlocked."
+        UiText.DETAIL_NO_BACKEND_SAVE -> "The backend is not wired up, so the instance settings cannot be changed."
+        UiText.DETAIL_SAVE_FAILED -> "Could not save:"
+        UiText.DETAIL_DELETE_FILE_TITLE -> "Delete this file?"
+        UiText.DETAIL_DELETE_CONFIRM -> "Delete"
+        UiText.DETAIL_CANCEL -> "Cancel"
+        UiText.DETAIL_DELETE_INSTANCE_TITLE -> "Delete this instance?"
+        UiText.DETAIL_DELETE_INSTANCE -> "Delete this instance"
+        UiText.DETAIL_DELETING -> "Deleting…"
+        UiText.DETAIL_DELETE -> "Delete"
+        UiText.DETAIL_SAVES_TOO -> "Delete saves too (cannot be undone)"
+        UiText.DETAIL_HAS_MODS -> "The folder has mods/ in it."
+        UiText.DETAIL_BACK_TO_LAUNCH -> "← Back to Launch"
+        UiText.DETAIL_LOCKED_BADGE -> "Locked"
+        UiText.DETAIL_LOADING -> "Reading the instance folder…"
+        UiText.DETAIL_RESOURCEPACK_DIR -> "Resource pack folder"
+        UiText.DETAIL_RESOURCEPACKS_INSTALLED -> "Resource packs installed"
+        UiText.DETAIL_SHADER_DIR -> "Shader pack folder"
+        UiText.DETAIL_SHADERS_INSTALLED -> "Shader packs installed"
+        UiText.DETAIL_PACKS_HINT -> "Clicking a row toggles it (the file is renamed to .zip.disabled and stays where it is). The order is set in Options → Resource Packs inside the game; the launcher cannot change it."
+        UiText.DETAIL_PACK_DIR_OPENED -> "Opened the resource pack folder."
+        UiText.DETAIL_OPEN_PACK_DIR -> "Open resource pack folder"
+        UiText.DETAIL_SHADER_DIR_OPENED -> "Opened the shader pack folder."
+        UiText.DETAIL_OPEN_SHADER_DIR -> "Open shader pack folder"
+        UiText.DETAIL_GO_DOWNLOAD_SHADERS -> "Download shader packs"
+        UiText.DETAIL_RESOURCEPACKS -> "Resource packs"
+        UiText.DETAIL_SHADERS -> "Shader packs"
+        UiText.DETAIL_MEMORY_TITLE -> "Memory & launch arguments"
+        UiText.DETAIL_MEMORY_HINT -> "This number goes straight into -Xmx: Save writes it to the instance, and the Launch page shows the same number, so changing either one counts."
+        UiText.DETAIL_JVM_ARGS_LABEL -> "Extra JVM arguments (one per line, e.g. -XX:+UseG1GC)"
+        UiText.DETAIL_JVM_ARGS_HINT -> "Handed to java itself; it covers memory, GC, encoding and the like. Leave it empty if you are unsure."
+        UiText.DETAIL_GAME_ARGS_LABEL -> "Extra game arguments (one per line, e.g. --width 1280)"
+        UiText.DETAIL_GAME_ARGS_HINT -> "Handed to the game itself; these cover the window and rendering (--width / --height / --fullscreen). Putting them in the JVM box silently does nothing and the game fails to start."
+        UiText.DETAIL_ISOLATION -> "Version isolation"
+        UiText.DETAIL_WHERE_TITLE -> "Where this instance lives"
+        UiText.DETAIL_VERSION_DIR -> "Version folder"
+        UiText.DETAIL_GAME_ROOT -> "Game root"
+        UiText.DETAIL_SAVES_MODS_AT -> "Saves and mods in"
+        UiText.DETAIL_INSTANCE_DIR_OPENED -> "Opened the instance folder."
+        UiText.DETAIL_OPEN_INSTANCE_DIR -> "Open instance folder"
+        UiText.DETAIL_SAVES_DIR_OPENED -> "Opened the saves folder."
+        UiText.DETAIL_OPEN_SAVES_DIR -> "Open saves folder"
+        UiText.DETAIL_SHARED_DIR -> "Shared folder"
+        UiText.DETAIL_SHARED_DIR_NOTE -> "libraries/ and assets/ are shared by every instance; a second copy would not fit anyway."
+        UiText.DETAIL_SERVERS -> "Servers…"
+        UiText.DETAIL_SCREENSHOTS -> "Screenshots…"
+        UiText.DETAIL_BACKUP_INSTANCE -> "Back up the whole instance…"
+        UiText.DETAIL_NOTE_TITLE -> "Note"
+        UiText.DETAIL_NOTE_INPUT_LABEL -> "Note (empty it to clear)"
+        UiText.DETAIL_SAVE_NOTE -> "Save note"
+        UiText.DETAIL_SAVING -> "Saving…"
+        UiText.DETAIL_REVERT -> "Revert"
+        UiText.DETAIL_VERSION_FILES -> "Version files"
+        UiText.DETAIL_VERSION_JSON -> "Version json"
+        UiText.DETAIL_PRESENT -> "Present"
+        UiText.DETAIL_VERSION_JSON_MISSING -> "Missing (this instance cannot start)"
+        UiText.DETAIL_CLIENT_JAR_MISSING -> "Missing (launching will report a missing client jar)"
+        UiText.DETAIL_INHERITS_FROM -> "Inherits from"
+        UiText.DETAIL_LIBRARY_COUNT -> "Library entries"
+        UiText.DETAIL_REQUIRED_JAVA -> "Java required"
+        UiText.DETAIL_INTEGRITY_TITLE -> "Check file integrity"
+        UiText.DETAIL_INTEGRITY_HINT -> "Compares the instance against the version manifest (parents included): client jar, asset indexes, libraries and asset objects. Local reads only, no network; missing or broken files can be repaired individually instead of downloading everything again."
+        UiText.DETAIL_CHECK_SHA1 -> "Check (hash every file)"
+        UiText.DETAIL_CHECK_FAST -> "Quick check (size only)"
+        UiText.DETAIL_READING_MANIFEST -> "Reading the version manifest…"
+        UiText.DETAIL_MANIFEST_ENTRIES -> "Manifest entries"
+        UiText.DETAIL_VERDICT -> "Verdict"
+        UiText.DETAIL_MISSING_FILES -> "Missing files"
+        UiText.DETAIL_BROKEN_FILES -> "Mismatched files"
+        UiText.DETAIL_TO_REPAIR -> "To repair"
+        UiText.DETAIL_STATE_MISSING -> "Missing"
+        UiText.DETAIL_STATE_BROKEN -> "Broken"
+        UiText.DETAIL_SIZE_ONLY_WARNING -> "This pass only compared sizes, so a broken file of the same size slips through; use Check (hash every file) for a closer look."
+        UiText.DETAIL_CLEAR_RESULT -> "Clear result"
+        UiText.DETAIL_DISK_USAGE_TITLE -> "Disk usage"
+        UiText.DETAIL_ATTENTION -> "Heads up"
+        UiText.DETAIL_SAVE -> "Save"
+        UiText.DETAIL_JAVA_CURRENT -> "Current setting"
+        UiText.DETAIL_JAVA_AUTO -> "Not set; picked automatically from the version requirement at launch"
+        UiText.DETAIL_JAVA_RECOMMENDED -> "Recommended"
+        UiText.DETAIL_JAVA_PATH_LABEL -> "Path to the Java executable (empty = find it automatically)"
+        UiText.DETAIL_JAVA_NONE_FOUND -> "No Java was found on this machine. Use Download Java on the Settings → Launch card."
+        UiText.DETAIL_ISOLATION_FOLLOW -> "Follow the default in Settings"
+        UiText.DETAIL_AFTER_SAVE -> "Press Save below to apply this; the next launch uses the new folder."
+        UiText.DETAIL_MERGING -> "Merging…"
+        UiText.DETAIL_MERGE_TO_ROOT -> "Copy to the game root"
+        UiText.DETAIL_MERGE_NOTE -> "Copied, not moved: the originals stay in the instance folder so isolation can be turned back on at any time. Files with the same name are not overwritten."
+        UiText.DETAIL_NONE -> "None"
+        UiText.DETAIL_NOTE_CLEARED -> "The note was cleared."
+        UiText.DETAIL_NOTE_SAVED -> "The note was saved."
+        UiText.DETAIL_COUNTING_DIR -> "Counting the folder…"
+        UiText.DETAIL_ISOLATION_ON -> "On: this instance has its own saves, mods and config"
+        UiText.DETAIL_ISOLATION_OFF -> "Off: shared with the other versions in the same folder"
+        UiText.DETAIL_ISOLATION_ON_HINT -> "Mods, saves and config only affect this one instance. When a modpack drops its mods/ straight into the game root, this has to be off for those mods to show up."
+        UiText.DETAIL_ISOLATION_NO_TOGGLE -> "This folder is not shaped like versions/<id>, so isolation makes no difference here and there is no switch."
+        UiText.DETAIL_SHARED_NOTE -> "(shared with the other versions in this folder)"
+        UiText.DETAIL_REPAIRING -> "Repairing…"
+        UiText.DETAIL_DATAPACKS -> "Datapacks"
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -1028,6 +1562,158 @@ object UiStringsEnUs : UiStrings {
             "whatever already lives elsewhere is not moved, so try portable mode for a run before cleaning up the old spot."
 
     override fun failureLine(prefix: String, detail: String): String = prefix + " " + detail
+
+    // ---- 实例详情页（docs/73 H3 第四批）----
+
+    override fun gameLine(version: String, loader: String?): String =
+        "Minecraft " + version + (loader?.let { " · Loader " + it } ?: "")
+
+    override fun mergePartial(copied: Int, skipped: Int, failed: Int): String =
+        "Merged part of it: copied " + countOf(copied, "file") + ", skipped " + skipped +
+            " with the same name, " + countOf(failed, "file") + " failed. The failures went to a list " +
+            "outside the log; you can copy those files over from the instance folder by hand."
+
+    override fun mergeDoneSkipped(copied: Int, skipped: Int): String =
+        "Merged: copied " + countOf(copied, "file") + " and skipped " + skipped +
+            " with the same name (whatever the game root already had was left alone)."
+
+    override fun mergeDone(copied: Int, toDir: String): String =
+        "Merged: copied " + countOf(copied, "file") + " to " + toDir + "."
+
+    override fun packToggled(fileName: String, enabled: Boolean): String =
+        (if (enabled) "Enabled " else "Disabled ") + fileName
+
+    override fun deletedFile(fileName: String): String = "Deleted " + fileName
+
+    override fun fileAlreadyGone(fileName: String): String = "The file was already gone: " + fileName
+
+    override fun deleteRegistryFailed(summary: String, detail: String): String =
+        summary + " But removing the registration failed: " + detail
+
+    override fun repairStarted(problemFiles: Int): String =
+        "Repairing " + countOf(problemFiles, "file") + "…"
+
+    override fun repairProgress(done: Int, total: Int, doneSize: String, totalSize: String): String =
+        "Repaired " + done + "/" + total + " · " + doneSize + " / " + totalSize
+
+    override fun repairDoneWithFailures(detail: String): String =
+        "The repair finished, but " + detail + "\nIt will be verified again automatically below."
+
+    override fun backupProgress(done: Int, total: Int): String =
+        "Packing: " + done + " / " + total
+
+    override fun memoryClampedLine(minMb: Int, maxMb: Int, memoryMb: Int): String =
+        "Set to " + memoryMb + " MB, the closest value the allowed range (" + minMb + "–" + maxMb + " MB) permits."
+
+    override fun isolationClosedLine(gameRoot: String): String =
+        "Version isolation is off: saves, mods and config now read and write the copy under " + gameRoot +
+            " (shared with the other versions in the same folder)."
+
+    override fun isolationOpenedLine(directory: String): String =
+        "Version isolation is on: saves, mods and config read and write the copy under " + directory + "."
+
+    override fun followingDefaultLine(memoryMb: Int): String =
+        "Saved: this instance follows the default memory in Settings (" + memoryMb + " MB)."
+
+    override fun savedNotice(name: String, aside: String?): String =
+        "Saved the settings for " + name + "." + (aside?.let { " " + it } ?: "")
+
+    override fun memoryClampedAside(minMb: Int, maxMb: Int, memoryMb: Int): String =
+        "The memory was outside the allowed range (" + minMb + "–" + maxMb +
+            " MB) and was set to " + memoryMb + " MB."
+
+    override fun deleteFileBody(fileName: String): String =
+        "This deletes " + fileName + " straight off the disk, with no trip to the recycle bin. " +
+            "If you only want it out of the way for now, turning the row off is safer — that just renames the file and can be undone."
+
+    override fun fileCountLine(count: Int, size: String): String =
+        countOf(count, "file") + ", " + size
+
+    override fun savesInDeleteLine(count: Int, size: String, deleteToo: Boolean): String =
+        "Saves: " + countOf(count, "file") + ", " + size +
+            if (deleteToo) ", deleted along with it." else ", moved to platypus/saves-backup/ and kept."
+
+    override fun deleteRenameNote(versionDirName: String): String =
+        "The folder is first renamed to " + versionDirName + ".deleting-<timestamp> and then removed file by file; " +
+            "any failure along the way renames it back. Once it is gone, this entry is dropped from the list too."
+
+    override fun packListHeader(title: String, count: Int): String =
+        title + " · " + countOf(count, "file")
+
+    override fun packEmptyHint(label: String, dirName: String): String =
+        "No " + label + " yet. Drop one into " + dirName + "/ and it takes effect."
+
+    override fun packMetaLine(size: String, packFormat: Int?, enabled: Boolean): String =
+        size + (packFormat?.let { " · pack_format " + it } ?: "") +
+            " · " + if (enabled) "enabled, click to disable" else "disabled, click to enable"
+
+    override fun installedCount(count: Int): String = countOf(count, "file")
+
+    override fun libraryCount(count: Int): String = countOf(count, "file")
+
+    override fun javaRuntimeButton(major: Int, vendor: String?, exact: Boolean, path: String): String =
+        "Java " + major + (vendor?.let { " · " + it } ?: "") +
+            (if (exact) "  ← required by this version" else "") + "   " + path
+
+    override fun runtimesFound(count: Int): String =
+        "Found " + countOf(count, "Java runtime") + " on this machine; click one to fill the box above:"
+
+    override fun noExactJava(required: Int): String =
+        "There is no Java " + required + " either, and a newer one is never substituted: versions like 1.16.5 " +
+            "crash outright on Java 16+, and a silent swap is harder to track down than a clear error."
+
+    override fun requiredJavaLine(major: Int?, component: String?, inferred: Int): String =
+        (major?.let { "Java " + it } ?: "Not in the version json; inferred as Java " + inferred) +
+            (component?.let { " (" + it + ")" } ?: "")
+
+    override fun noteHint(maxChars: Int): String =
+        "Just for you, e.g. \u201Ctrying TACZ, delete it if it crashes\u201D. It lives in instances.json only, " +
+            "writes nothing into the version folder, and the search box on the instance list finds it. " +
+            "Up to " + maxChars + " characters."
+
+    override fun noteTrimHint(maxChars: Int): String =
+        "Saving trims the leading and trailing spaces and cuts anything past " + maxChars + " characters."
+
+    override fun clientJarPresent(size: String): String = "Present, " + size
+
+    override fun integrityChecking(done: Int, total: Int): String =
+        if (total > 0) "Checking " + done + "/" + total + "…" else get(UiText.DETAIL_READING_MANIFEST)
+
+    override fun moreProblems(count: Int): String =
+        countOf(count, "file") + " more are not listed."
+
+    override fun repairButton(problemFiles: Int): String = "Repair " + countOf(problemFiles, "file")
+
+    override fun diskTotal(size: String): String =
+        size + " total (the folders above only; the shared libraries/ and assets/ are not counted)"
+
+    override fun dirUsageLine(exists: Boolean, fileCount: Int, size: String): String =
+        if (!exists) get(UiText.DETAIL_NONE) else countOf(fileCount, "file") + " · " + size
+
+    override fun isolationStateLine(on: Boolean): String =
+        get(if (on) UiText.DETAIL_ISOLATION_ON else UiText.DETAIL_ISOLATION_OFF)
+
+    override fun isolationSharedNote(gameRoot: String): String =
+        "The game reads and writes mods/, saves/ and options.txt under " + gameRoot +
+            ". Change the config or the mods in another version and this one changes with it."
+
+    override fun sharedSuffix(isolated: Boolean): String =
+        if (isolated) "" else " " + get(UiText.DETAIL_SHARED_NOTE)
+
+    override fun followDefaultLine(defaultIsolation: Boolean): String =
+        "Settings currently say \u201C" + (if (defaultIsolation) "isolate by default" else "do not isolate by default") +
+            "\u201D. With this ticked, this version follows that and the switch above greys out; " +
+            "to pin this version down, turn this off first."
+
+    override fun pendingDirsLine(dirs: List<String>): String =
+        "The instance folder still holds " + dirs.joinToString(", ") +
+            ", and the game will not see them once isolation is off (it looks in the game root instead)."
+
+    override fun deleteInstanceNote(versionDir: String): String =
+        "Deletes " + versionDir + " entirely and removes this entry. " +
+            "Saves are kept by default (moved to platypus/saves-backup/), and you can tick them for deletion too. " +
+            "Nothing goes to the recycle bin; the parts you cannot download again are the saves and the mods you added."
+
 
 
     /** 「1 file」「12 files」—— 单复数只在这里处理一次。 */

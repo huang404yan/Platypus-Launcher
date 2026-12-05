@@ -510,4 +510,262 @@ enum class UiText {
     SETTINGS_PORTABLE_OFF_HINT,
     /** 设置 · 其他：现在没开便携模式的说明。 */
     SETTINGS_PORTABLE_OFF_NOW,
+
+    // ---- 实例详情页（docs/73 H3 第四批，2026-12-05）----
+    /** 实例详情 · 左栏第一节：总览。 */
+    DETAIL_SECTION_OVERALL,
+    /** 实例详情 · 左栏：启动与 Java。 */
+    DETAIL_SECTION_LAUNCH,
+    /** 实例详情 · 左栏：Mod。专有名词，两种语言写法相同。 */
+    DETAIL_SECTION_MODS,
+    /** 实例详情 · 左栏：资源包与光影。 */
+    DETAIL_SECTION_PACKS,
+    /** 实例详情 · 左栏：存档与备份；总览里也是同一个按钮。 */
+    DETAIL_SAVES_AND_BACKUPS,
+    /** 实例详情 · 左栏：高级。 */
+    DETAIL_SECTION_ADV,
+    /** 实例详情 · 左栏：导出整合包；总览里也是同一个按钮。 */
+    DETAIL_SECTION_EXPORT,
+    /** 实例详情 · 失败原因缺失时的兜底。 */
+    DETAIL_UNKNOWN_REASON,
+    /** 实例详情 · 「合并失败：」前缀。 */
+    DETAIL_MERGE_FAILED,
+    /** 实例详情 · 「改名失败：」前缀。 */
+    DETAIL_RENAME_FAILED,
+    /** 实例详情 · 启停被取消。 */
+    DETAIL_RENAME_CANCELLED,
+    /** 实例详情 · 合并结果：一件都不用搬。 */
+    DETAIL_MERGE_EMPTY,
+    /** 实例详情 · 「删除失败：」前缀。 */
+    DETAIL_DELETE_FAILED,
+    /** 实例详情 · 删除被取消。 */
+    DETAIL_DELETE_CANCELLED,
+    /** 实例详情 · 没有后端时删实例。 */
+    DETAIL_NO_BACKEND_DELETE,
+    /** 实例详情 · 「检查失败：」前缀。 */
+    DETAIL_CHECK_FAILED,
+    /** 实例详情 · 「补齐失败：」前缀。 */
+    DETAIL_REPAIR_FAILED,
+    /** 实例详情 · 补齐完正在复核。 */
+    DETAIL_REPAIR_DONE_VERIFYING,
+    /** 实例详情 · 没有后端时改备注。 */
+    DETAIL_NO_BACKEND_NOTE,
+    /** 实例详情 · 备注没改。 */
+    DETAIL_NOTE_UNCHANGED,
+    /** 实例详情 · 「备注没存上：」前缀。 */
+    DETAIL_NOTE_SAVE_FAILED,
+    /** 实例详情 · 选择备份文件存哪。 */
+    DETAIL_BACKUP_PICK_TITLE,
+    /** 实例详情 · 正在打包整个实例。 */
+    DETAIL_BACKUP_PACKING,
+    /** 实例详情 · 「没备份成：」前缀。 */
+    DETAIL_BACKUP_FAILED,
+    /** 实例详情 · 备份被取消。 */
+    DETAIL_BACKUP_CANCELLED,
+    /** 实例详情 · 没有后端时改锁。 */
+    DETAIL_NO_BACKEND_LOCK,
+    /** 实例详情 · 「锁定状态没存上：」前缀。 */
+    DETAIL_LOCK_SAVE_FAILED,
+    /** 实例详情 · 锁上之后的说明。 */
+    DETAIL_LOCKED_ON,
+    /** 实例详情 · 解锁之后。 */
+    DETAIL_UNLOCKED,
+    /** 实例详情 · 没有后端时存设置。 */
+    DETAIL_NO_BACKEND_SAVE,
+    /** 实例详情 · 「保存失败：」前缀。 */
+    DETAIL_SAVE_FAILED,
+    /** 实例详情 · 删单个文件的确认框标题。 */
+    DETAIL_DELETE_FILE_TITLE,
+    /** 实例详情 · 确认框里确认删文件。 */
+    DETAIL_DELETE_CONFIRM,
+    /** 实例详情 · 确认框里放弃。 */
+    DETAIL_CANCEL,
+    /** 实例详情 · 删整个实例的确认框标题。 */
+    DETAIL_DELETE_INSTANCE_TITLE,
+    /** 实例详情 · 删实例那张卡的标题与按钮。 */
+    DETAIL_DELETE_INSTANCE,
+    /** 实例详情 · 删除进行中。 */
+    DETAIL_DELETING,
+    /** 实例详情 · 确认框里确认删实例。 */
+    DETAIL_DELETE,
+    /** 实例详情 · 连存档一起删的勾选项。 */
+    DETAIL_SAVES_TOO,
+    /** 实例详情 · 目录里有 mods/ 的提醒。 */
+    DETAIL_HAS_MODS,
+    /** 实例详情 · 回到启动页。 */
+    DETAIL_BACK_TO_LAUNCH,
+    /** 实例详情 · 标题右侧的锁定标记。 */
+    DETAIL_LOCKED_BADGE,
+    /** 实例详情 · 正在读实例目录。 */
+    DETAIL_LOADING,
+    /** 实例详情 · 资源包目录那一行。 */
+    DETAIL_RESOURCEPACK_DIR,
+    /** 实例详情 · 已装资源包那一行。 */
+    DETAIL_RESOURCEPACKS_INSTALLED,
+    /** 实例详情 · 光影目录那一行。 */
+    DETAIL_SHADER_DIR,
+    /** 实例详情 · 已装光影那一行。 */
+    DETAIL_SHADERS_INSTALLED,
+    /** 实例详情 · 资源包与光影怎么启停的说明。 */
+    DETAIL_PACKS_HINT,
+    /** 实例详情 · 打开资源包目录之后。 */
+    DETAIL_PACK_DIR_OPENED,
+    /** 实例详情 · 打开资源包目录的按钮。 */
+    DETAIL_OPEN_PACK_DIR,
+    /** 实例详情 · 打开光影目录之后。 */
+    DETAIL_SHADER_DIR_OPENED,
+    /** 实例详情 · 打开光影目录的按钮。 */
+    DETAIL_OPEN_SHADER_DIR,
+    /** 实例详情 · 跳去下载光影。 */
+    DETAIL_GO_DOWNLOAD_SHADERS,
+    /** 实例详情 · 资源包列表标题；也当这一类包的类别名用。 */
+    DETAIL_RESOURCEPACKS,
+    /** 实例详情 · 光影列表标题；也当这一类包的类别名用。 */
+    DETAIL_SHADERS,
+    /** 实例详情 · 内存与启动参数那张卡。 */
+    DETAIL_MEMORY_TITLE,
+    /** 实例详情 · 内存这个数与启动页同一个数的说明。 */
+    DETAIL_MEMORY_HINT,
+    /** 实例详情 · JVM 参数输入框的标签。 */
+    DETAIL_JVM_ARGS_LABEL,
+    /** 实例详情 · JVM 参数交到哪、影响什么。 */
+    DETAIL_JVM_ARGS_HINT,
+    /** 实例详情 · 游戏参数输入框的标签。 */
+    DETAIL_GAME_ARGS_LABEL,
+    /** 实例详情 · 游戏参数放错栏会怎样。 */
+    DETAIL_GAME_ARGS_HINT,
+    /** 实例详情 · 版本隔离那张卡。 */
+    DETAIL_ISOLATION,
+    /** 实例详情 · 这个实例在哪那张卡。 */
+    DETAIL_WHERE_TITLE,
+    /** 实例详情 · 版本目录那一行。 */
+    DETAIL_VERSION_DIR,
+    /** 实例详情 · 游戏根目录那一行。 */
+    DETAIL_GAME_ROOT,
+    /** 实例详情 · 存档与模组在哪那一行。 */
+    DETAIL_SAVES_MODS_AT,
+    /** 实例详情 · 打开实例目录之后。 */
+    DETAIL_INSTANCE_DIR_OPENED,
+    /** 实例详情 · 打开实例目录的按钮。 */
+    DETAIL_OPEN_INSTANCE_DIR,
+    /** 实例详情 · 打开存档目录之后。 */
+    DETAIL_SAVES_DIR_OPENED,
+    /** 实例详情 · 打开存档目录的按钮。 */
+    DETAIL_OPEN_SAVES_DIR,
+    /** 实例详情 · 共享目录那一行。 */
+    DETAIL_SHARED_DIR,
+    /** 实例详情 · 共享目录那一行说的是什么。 */
+    DETAIL_SHARED_DIR_NOTE,
+    /** 实例详情 · 多人服务器子页的入口。 */
+    DETAIL_SERVERS,
+    /** 实例详情 · 截图子页的入口。 */
+    DETAIL_SCREENSHOTS,
+    /** 实例详情 · 备份整个实例。 */
+    DETAIL_BACKUP_INSTANCE,
+    /** 实例详情 · 备注那张卡。 */
+    DETAIL_NOTE_TITLE,
+    /** 实例详情 · 备注输入框的标签。 */
+    DETAIL_NOTE_INPUT_LABEL,
+    /** 实例详情 · 保存备注的按钮。 */
+    DETAIL_SAVE_NOTE,
+    /** 实例详情 · 保存进行中。 */
+    DETAIL_SAVING,
+    /** 实例详情 · 把备注草稿还原成盘上那份。 */
+    DETAIL_REVERT,
+    /** 实例详情 · 版本文件那张卡。 */
+    DETAIL_VERSION_FILES,
+    /** 实例详情 · 版本 json 那一行。 */
+    DETAIL_VERSION_JSON,
+    /** 实例详情 · 文件在。 */
+    DETAIL_PRESENT,
+    /** 实例详情 · 版本 json 缺了。 */
+    DETAIL_VERSION_JSON_MISSING,
+    /** 实例详情 · client jar 缺了。 */
+    DETAIL_CLIENT_JAR_MISSING,
+    /** 实例详情 · 继承自那一行。 */
+    DETAIL_INHERITS_FROM,
+    /** 实例详情 · 库条目那一行。 */
+    DETAIL_LIBRARY_COUNT,
+    /** 实例详情 · 需要的 Java 那一行。 */
+    DETAIL_REQUIRED_JAVA,
+    /** 实例详情 · 检查文件完整性那张卡。 */
+    DETAIL_INTEGRITY_TITLE,
+    /** 实例详情 · 完整性检查查什么、不联网。 */
+    DETAIL_INTEGRITY_HINT,
+    /** 实例详情 · 逐个算 sha1 的检查按钮。 */
+    DETAIL_CHECK_SHA1,
+    /** 实例详情 · 只比大小的检查按钮。 */
+    DETAIL_CHECK_FAST,
+    /** 实例详情 · 正在读版本清单。 */
+    DETAIL_READING_MANIFEST,
+    /** 实例详情 · 清单条目那一行。 */
+    DETAIL_MANIFEST_ENTRIES,
+    /** 实例详情 · 结论那一行。 */
+    DETAIL_VERDICT,
+    /** 实例详情 · 缺的文件那一行。 */
+    DETAIL_MISSING_FILES,
+    /** 实例详情 · 对不上的文件那一行。 */
+    DETAIL_BROKEN_FILES,
+    /** 实例详情 · 要补多少那一行。 */
+    DETAIL_TO_REPAIR,
+    /** 实例详情 · 问题文件的状态：缺。 */
+    DETAIL_STATE_MISSING,
+    /** 实例详情 · 问题文件的状态：坏。 */
+    DETAIL_STATE_BROKEN,
+    /** 实例详情 · 只比大小时的局限。 */
+    DETAIL_SIZE_ONLY_WARNING,
+    /** 实例详情 · 清掉检查结果。 */
+    DETAIL_CLEAR_RESULT,
+    /** 实例详情 · 占了多少地方那张卡。 */
+    DETAIL_DISK_USAGE_TITLE,
+    /** 实例详情 · 注意那张卡。 */
+    DETAIL_ATTENTION,
+    /** 实例详情 · 保存按钮。 */
+    DETAIL_SAVE,
+    /** 实例详情 · 当前 Java 设置那一行。 */
+    DETAIL_JAVA_CURRENT,
+    /** 实例详情 · 没设 Java 时的说明。 */
+    DETAIL_JAVA_AUTO,
+    /** 实例详情 · 推荐那一行。 */
+    DETAIL_JAVA_RECOMMENDED,
+    /** 实例详情 · Java 路径输入框的标签。 */
+    DETAIL_JAVA_PATH_LABEL,
+    /** 实例详情 · 本机一个 Java 都没探测到。 */
+    DETAIL_JAVA_NONE_FOUND,
+    /** 实例详情 · 跟随设置里的默认隔离。 */
+    DETAIL_ISOLATION_FOLLOW,
+    /** 实例详情 · 改完要保存才生效的提醒。 */
+    DETAIL_AFTER_SAVE,
+    /** 实例详情 · 正在合并。 */
+    DETAIL_MERGING,
+    /** 实例详情 · 复制到游戏根目录的按钮。 */
+    DETAIL_MERGE_TO_ROOT,
+    /** 实例详情 · 复制而不是移动的说明。 */
+    DETAIL_MERGE_NOTE,
+    /** 实例详情 · 目录不存在。 */
+    DETAIL_NONE,
+
+    // ---- 实例详情页（续）----
+    /** 实例详情 · 备注被清空了。 */
+    DETAIL_NOTE_CLEARED,
+    /** 实例详情 · 备注存好了。 */
+    DETAIL_NOTE_SAVED,
+    /** 实例详情 · 删实例前正在数文件。 */
+    DETAIL_COUNTING_DIR,
+    /** 实例详情 · 隔离开关当前是开。 */
+    DETAIL_ISOLATION_ON,
+    /** 实例详情 · 隔离开关当前是关。 */
+    DETAIL_ISOLATION_OFF,
+    /** 实例详情 · 开着隔离意味着什么。 */
+    DETAIL_ISOLATION_ON_HINT,
+    /** 实例详情 · 目录不是标准形状时不给开关。 */
+    DETAIL_ISOLATION_NO_TOGGLE,
+    /** 实例详情 · 存档与模组跟着别的版本共用时的后缀。 */
+    DETAIL_SHARED_NOTE,
+
+    /** 实例详情 · 补齐正在进行时按钮上的那三个字（没有数字）。 */
+    DETAIL_REPAIRING,
+
+    /** 实例详情 · 数据包这一类包的名字（列表标题与空态提示用）。 */
+    DETAIL_DATAPACKS,
 }

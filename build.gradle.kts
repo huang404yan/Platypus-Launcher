@@ -1374,12 +1374,14 @@ val checkServerConsoleSplit = tasks.register("checkServerConsoleSplit") {
 val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ToolboxPage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/SettingsPage.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/InstanceDetailPanel.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
 val scopedKeyPrefixes = listOf(
     Triple("TOOLBOX_", "ui", "src/jvmMain/**/*.kt"),
     Triple("SETTINGS_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("DETAIL_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1389,6 +1391,12 @@ val keysUsedInsideStrings = setOf(
     "TOOLBOX_CLEAN_NOTHING",
     // 「已保存。」只在 strings.savedNote(...) 的开头出现，页面上没有单独一行。
     "SETTINGS_SAVED",
+    // 下面五个只被实例详情页用到的 UiStrings 方法借去拼句子，页面本身不写 UiText.<键>。
+    "DETAIL_READING_MANIFEST",
+    "DETAIL_NONE",
+    "DETAIL_ISOLATION_OFF",
+    "DETAIL_SHARED_NOTE",
+    "DETAIL_DATAPACKS",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {

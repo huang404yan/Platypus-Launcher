@@ -107,7 +107,7 @@ object UiPolicy {
      * 简洁模式藏「高级」与「导出」：前者是给排查问题的人用的，后者是一次性动作、
      * 放在总览底部一行就够（[showsExportEntry]）。
      */
-    fun setupSections(mode: UiMode): List<Pair<String, String>> = when (mode) {
+    fun setupSections(mode: UiMode): List<Pair<String, UiText>> = when (mode) {
         UiMode.FULL -> SETUP_SECTIONS
         UiMode.SIMPLE -> SETUP_SECTIONS.filter {
             it.first != SETUP_ADV && it.first != SETUP_EXPORT

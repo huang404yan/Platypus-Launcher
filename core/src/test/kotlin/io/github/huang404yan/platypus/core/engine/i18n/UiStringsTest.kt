@@ -145,6 +145,63 @@ class UiStringsTest {
     }
 
     @Test
+    fun 实例详情带数字的句子两种语言都把数字带进去了() {
+        // 这一页的句子大半带一个数或一条路径（合并了几个文件、清单有几条、占了多大）。
+        // 断言的是「数没丢、路径没丢」，不钉具体措辞 —— 改文案不该红。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+
+            val game = strings.gameLine("1.20.1", "Fabric 0.15")
+            assertTrue(game.contains("1.20.1") && game.contains("Fabric 0.15"), language.id + " 的 gameLine：" + game)
+            // 没装加载器时不该多出一截「加载器 null」。
+            assertTrue(!strings.gameLine("1.20.1", null).contains("null"), language.id + " 的 gameLine 带进了 null")
+
+            val merge = strings.mergeDone(3, "C:/game")
+            assertTrue(merge.contains("3") && merge.contains("C:/game"), language.id + " 的 mergeDone：" + merge)
+            val partial = strings.mergePartial(2, 1, 4)
+            assertTrue(
+                partial.contains("2") && partial.contains("1") && partial.contains("4"),
+                language.id + " 的 mergePartial 丢了其中一个数：" + partial,
+            )
+
+            val files = strings.fileCountLine(5, "3.2 MB")
+            assertTrue(files.contains("5") && files.contains("3.2 MB"), language.id + " 的 fileCountLine：" + files)
+
+            val progress = strings.repairProgress(3, 10, "1.2 MB", "5.0 MB")
+            assertTrue(
+                progress.contains("3") && progress.contains("10") &&
+                    progress.contains("1.2 MB") && progress.contains("5.0 MB"),
+                language.id + " 的 repairProgress：" + progress,
+            )
+
+            val header = strings.packListHeader(strings[UiText.DETAIL_RESOURCEPACKS], 4)
+            assertTrue(header.contains("4"), language.id + " 的 packListHeader 丢了条目数：" + header)
+
+            val missing = strings.dirUsageLine(exists = false, fileCount = 0, size = "0 B")
+            assertEquals(strings[UiText.DETAIL_NONE], missing, language.id + " 的空目录没走「没有」那条")
+            val used = strings.dirUsageLine(exists = true, fileCount = 5, size = "3.2 MB")
+            assertTrue(used.contains("5") && used.contains("3.2 MB"), language.id + " 的 dirUsageLine：" + used)
+
+            val dirs = strings.pendingDirsLine(listOf("mods", "saves"))
+            assertTrue(dirs.contains("mods") && dirs.contains("saves"), language.id + " 的 pendingDirsLine：" + dirs)
+
+            // 共用说明只在关着隔离时有；开着隔离时不能凭空多一句。
+            assertEquals("", strings.sharedSuffix(isolated = true), language.id + " 的 sharedSuffix 开着隔离还说话")
+            assertTrue(strings.sharedSuffix(isolated = false).isNotBlank(), language.id + " 的 sharedSuffix 是空的")
+        }
+    }
+
+    @Test
+    fun 实例详情的英文按单复数变() {
+        // 中文永远说「1 个」，英文得说「1 file」。这条钉的是实现里真做了单复数。
+        val en = UiStringsEnUs
+        assertEquals("1 file", en.installedCount(1), "单个文件没有用单数")
+        assertEquals("2 files", en.installedCount(2), "两个文件没有用复数")
+        assertTrue(en.moreProblems(1).startsWith("1 file "), "还有一条时没有用单数：" + en.moreProblems(1))
+        assertTrue(en.repairButton(2).contains("2 files"), "要补两个时没有用复数：" + en.repairButton(2))
+    }
+
+    @Test
     fun 英文的清理结果按单复数变() {
         // 中文永远说「1 个文件」，英文得说「1 file」。这条钉的是实现里真的做了单复数，
         // 而不是把 "files" 硬拼上去。

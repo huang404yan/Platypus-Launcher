@@ -43,6 +43,9 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.DeletionPlan
 import io.github.huang404yan.platypus.core.engine.instance.DirUsage
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -98,16 +101,23 @@ internal const val SETUP_SAVES = "saves"
 internal const val SETUP_ADV = "adv"
 internal const val SETUP_EXPORT = "export"
 
-/** 左栏顺序即展示顺序。 */
+/**
+ * 左栏顺序即展示顺序。第二列是文案键而不是字面文字：同一份顺序要能用两种语言显示，
+ * 键留在这里，翻成哪个语言由 [setupSectionsOf] 决定。
+ */
 internal val SETUP_SECTIONS = listOf(
-    SETUP_OVERALL to "总览",
-    SETUP_LAUNCH to "启动与 Java",
-    SETUP_MODS to "Mod",
-    SETUP_PACKS to "资源包与光影",
-    SETUP_SAVES to "存档与备份",
-    SETUP_ADV to "高级",
-    SETUP_EXPORT to "导出整合包",
+    SETUP_OVERALL to UiText.DETAIL_SECTION_OVERALL,
+    SETUP_LAUNCH to UiText.DETAIL_SECTION_LAUNCH,
+    SETUP_MODS to UiText.DETAIL_SECTION_MODS,
+    SETUP_PACKS to UiText.DETAIL_SECTION_PACKS,
+    SETUP_SAVES to UiText.DETAIL_SAVES_AND_BACKUPS,
+    SETUP_ADV to UiText.DETAIL_SECTION_ADV,
+    SETUP_EXPORT to UiText.DETAIL_SECTION_EXPORT,
 )
+
+/** 这一页左栏最终画出来的那几节：先按界面模式过滤（见 [UiPolicy.setupSections]），再把键换成文字。 */
+internal fun setupSectionsOf(mode: UiMode, strings: UiStrings = UiStringsZhCn): List<Pair<String, String>> =
+    UiPolicy.setupSections(mode).map { (id, key) -> id to strings[key] }
 
 /** 详情页里「要删的东西属于哪一类」。和 pendingDelete 一起用，只在这个文件里有意义（模组的删除已搬进 InstalledModsSection）。 */
 private const val KIND_RESOURCE_PACK = "resourcepack"
@@ -149,6 +159,9 @@ internal fun InstanceDetailPanel(
      */
     onLaunchWorld: (String) -> Unit = {},
 ) {
+    // 这一页的文案全在这里取一次：局部函数（协程里写 notice）也要用，所以放在最前面。
+    val strings = LocalUiStrings.current
+
     var details by remember(instance.directory) { mutableStateOf<InstanceDetails?>(null) }
     var loading by remember(instance.directory) { mutableStateOf(true) }
     var runtimes by remember(instance.directory) { mutableStateOf<List<JavaRuntime>>(emptyList()) }
@@ -220,7 +233,7 @@ internal fun InstanceDetailPanel(
     // 左栏当前分区。默认「总览」：用户从启动页点「版本设置」进来，先要看的是「这是个什么版本」。
     var section by remember(instance.directory) { mutableStateOf(SETUP_OVERALL) }
     // 这一页左列能出现哪些节，由界面模式决定。
-    val sections = UiPolicy.setupSections(uiMode)
+    val sections = setupSectionsOf(uiMode, strings)
     // 停在简洁模式看不见的那一节上会是一片空白：换模式时若当前节被收走，退回总览。
     LaunchedEffect(uiMode) {
         if (sections.none { it.first == section }) section = SETUP_OVERALL
@@ -315,7 +328,10 @@ internal fun InstanceDetailPanel(
             merging = false
             val merged = result.getOrNull()
             if (merged == null) {
-                notice = "合并失败：" + (result.exceptionOrNull()?.message ?: "未知原因")
+                notice = strings.failureLine(
+                    strings[UiText.DETAIL_MERGE_FAILED],
+                    result.exceptionOrNull()?.message ?: strings[UiText.DETAIL_UNKNOWN_REASON],
+                )
                 return@launch
             }
             // 合并完再算一次：这时列表应当空了，按钮也就该消失了。
@@ -325,13 +341,10 @@ internal fun InstanceDetailPanel(
                 }.getOrDefault(emptyList())
             }
             notice = when {
-                merged.total == 0 -> "实例目录里没有需要合并的东西。"
-                merged.failed > 0 -> "合并了一部分：复制 " + merged.copied + " 个，跳过 " +
-                    merged.skipped + " 个（同名），失败 " + merged.failed + " 个。失败的写进了日志以外的清单，" +
-                    "可以手动把实例目录里那些文件拷过去。"
-                merged.skipped > 0 -> "合并完成：复制 " + merged.copied + " 个，跳过 " + merged.skipped +
-                    " 个同名文件（游戏根目录里已经有的没覆盖）。"
-                else -> "合并完成：复制了 " + merged.copied + " 个文件到 " + merged.toDir.text + "。"
+                merged.total == 0 -> strings[UiText.DETAIL_MERGE_EMPTY]
+                merged.failed > 0 -> strings.mergePartial(merged.copied, merged.skipped, merged.failed)
+                merged.skipped > 0 -> strings.mergeDoneSkipped(merged.copied, merged.skipped)
+                else -> strings.mergeDone(merged.copied, merged.toDir.text)
             }
         }
     }
@@ -345,9 +358,9 @@ internal fun InstanceDetailPanel(
                 PackFileOps.setEnabled(PackScanner.dirOf(kind, baseDir), entry.fileName, enabled)
             }
             notice = when (done) {
-                is Outcome.Ok -> (if (enabled) "已启用 " else "已停用 ") + entry.fileName
-                is Outcome.Failed -> "改名失败：" + done.reason.message
-                Outcome.Cancelled -> "改名被取消。"
+                is Outcome.Ok -> strings.packToggled(entry.fileName, enabled)
+                is Outcome.Failed -> strings.failureLine(strings[UiText.DETAIL_RENAME_FAILED], done.reason.message)
+                Outcome.Cancelled -> strings[UiText.DETAIL_RENAME_CANCELLED]
             }
             rescanContent(baseDir)
         }
@@ -370,9 +383,9 @@ internal fun InstanceDetailPanel(
                 }
             }
             notice = when (done) {
-                is Outcome.Ok -> if (done.value) "已删除 " + fileName else "文件本来就不在了：" + fileName
-                is Outcome.Failed -> "删除失败：" + done.reason.message
-                Outcome.Cancelled -> "删除被取消。"
+                is Outcome.Ok -> if (done.value) strings.deletedFile(fileName) else strings.fileAlreadyGone(fileName)
+                is Outcome.Failed -> strings.failureLine(strings[UiText.DETAIL_DELETE_FAILED], done.reason.message)
+                Outcome.Cancelled -> strings[UiText.DETAIL_DELETE_CANCELLED]
             }
             rescanContent(baseDir)
         }
@@ -407,7 +420,7 @@ internal fun InstanceDetailPanel(
     fun confirmDeleteInstance() {
         val plan = instancePlan ?: return
         if (backend == null) {
-            notice = "后端未装配：删不了实例。"
+            notice = strings[UiText.DETAIL_NO_BACKEND_DELETE]
             instancePlan = null
             return
         }
@@ -434,7 +447,7 @@ internal fun InstanceDetailPanel(
             deletingInstance = false
             instancePlan = null
             if (error != null) {
-                notice = outcome.summary + " 但移除登记失败：" + (error.message ?: error.toString())
+                notice = strings.deleteRegistryFailed(outcome.summary, error.message ?: error.toString())
                 return@launch
             }
             onNotice(outcome.summary)
@@ -465,7 +478,12 @@ internal fun InstanceDetailPanel(
                 }.getOrElse { error ->
                     IntegrityReport(
                         versionId = instance.gameVersion,
-                        warnings = listOf("检查失败：" + (error.message ?: error.toString())),
+                        warnings = listOf(
+                            strings.failureLine(
+                                strings[UiText.DETAIL_CHECK_FAILED],
+                                error.message ?: error.toString(),
+                            ),
+                        ),
                     )
                 }
             }
@@ -484,30 +502,37 @@ internal fun InstanceDetailPanel(
         val report = integrity ?: return
         if (repairing || integrityChecking) return
         repairing = true
-        repairText = "正在补齐 " + report.problemFiles + " 个文件…"
+        repairText = strings.repairStarted(report.problemFiles)
         scope.launch {
             val verifyHashes = report.hashesChecked
             val outcome = withContext(Dispatchers.IO) {
                 runCatching {
                     InstanceIntegrity.repair(report) { progress ->
-                        repairText = "已补 " + progress.completedFiles + "/" + progress.totalFiles + " 个 · " +
-                            formatBytes(progress.completedBytes) + " / " + formatBytes(progress.totalBytes)
+                        repairText = strings.repairProgress(
+                            progress.completedFiles,
+                            progress.totalFiles,
+                            formatBytes(progress.completedBytes),
+                            formatBytes(progress.totalBytes),
+                        )
                     }
                 }
             }
             val failure = outcome.exceptionOrNull()
             repairing = false
             if (failure != null) {
-                repairText = "补齐失败：" + (failure.message ?: failure.toString())
+                repairText = strings.failureLine(
+                    strings[UiText.DETAIL_REPAIR_FAILED],
+                    failure.message ?: failure.toString(),
+                )
                 return@launch
             }
             val result = outcome.getOrNull()
             repairText = if (result == null || result.ok) {
-                "补完了，正在复核…"
+                strings[UiText.DETAIL_REPAIR_DONE_VERIFYING]
             } else {
                 // 之前这里一口咬定「网络或镜像的问题」，把 sha1 不符、磁盘写不进也归到网络头上；
                 // 现在按下载器标的性质说，并把每个失败文件的名字和原因逐行列出来。
-                "补完了，但" + DownloadFailureText.describe(result.failures) + "\n下面会自动再核对一遍。"
+                strings.repairDoneWithFailures(DownloadFailureText.describe(result.failures))
             }
             val again = withContext(Dispatchers.IO) {
                 runCatching {
@@ -529,14 +554,14 @@ internal fun InstanceDetailPanel(
      */
     fun saveNote() {
         if (backend == null) {
-            notice = "后端未装配：改不了备注。"
+            notice = strings[UiText.DETAIL_NO_BACKEND_NOTE]
             return
         }
         val updated = withNote(instance, noteText)
         if (updated.note == instance.note) {
             // 没变就不写盘：写一次会把这条实例的修改时间刷一遍。
             noteText = updated.note
-            notice = "备注没有变化。"
+            notice = strings[UiText.DETAIL_NOTE_UNCHANGED]
             return
         }
         savingNote = true
@@ -546,13 +571,13 @@ internal fun InstanceDetailPanel(
             }
             savingNote = false
             if (error != null) {
-                notice = "备注没存上：" + (error.message ?: error.toString())
+                notice = strings.failureLine(strings[UiText.DETAIL_NOTE_SAVE_FAILED], error.message ?: error.toString())
                 return@launch
             }
             // 存的是截断后的那份：用户写了 300 字只留前 200，输入框要跟着变，
             // 否则他看到的还是 300 字，下次再存又「没变化」。
             noteText = updated.note
-            notice = if (updated.note.isEmpty()) "备注已清掉。" else "备注已保存。"
+            notice = if (updated.note.isEmpty()) strings[UiText.DETAIL_NOTE_CLEARED] else strings[UiText.DETAIL_NOTE_SAVED]
         }
     }
 
@@ -565,7 +590,7 @@ internal fun InstanceDetailPanel(
     fun backupInstance() {
         val chosen = pickSaveFile(
             pickers = backend?.filePickers,
-            title = "备份到",
+            title = strings[UiText.DETAIL_BACKUP_PICK_TITLE],
             suggestedName = InstanceArchive.suggestedNameOf(instance),
             extension = "zip",
             startDir = desktopStartDir(),
@@ -573,21 +598,24 @@ internal fun InstanceDetailPanel(
         // 用户能在对话框里改名改后缀，这里按他的选择补齐。
         val suffix = ".zip"
         val target = if (chosen.text.endsWith(suffix, ignoreCase = true)) chosen else parsePath(chosen.text + suffix)
-        notice = "正在打包…"
+        notice = strings[UiText.DETAIL_BACKUP_PACKING]
         scope.launch {
             val done = withContext(Dispatchers.IO) {
                 InstanceArchive.backup(
                     instance = instance,
                     target = target,
                     onProgress = { doneFiles, total ->
-                        notice = "正在打包：" + doneFiles + " / " + total + " 个文件"
+                        notice = strings.backupProgress(doneFiles, total)
                     },
                 )
             }
             notice = when (done) {
                 is Outcome.Ok -> backupResultText(done.value)
-                is Outcome.Failed -> "没备份成：" + describeFailure(done.reason.message, done.reason.hint)
-                Outcome.Cancelled -> "备份被取消了，没有写出完整的包。"
+                is Outcome.Failed -> strings.failureLine(
+                    strings[UiText.DETAIL_BACKUP_FAILED],
+                    describeFailure(done.reason.message, done.reason.hint),
+                )
+                Outcome.Cancelled -> strings[UiText.DETAIL_BACKUP_CANCELLED]
             }
         }
     }
@@ -600,7 +628,7 @@ internal fun InstanceDetailPanel(
      */
     fun toggleLock() {
         if (backend == null) {
-            notice = "后端未装配：改不了锁定状态。"
+            notice = strings[UiText.DETAIL_NO_BACKEND_LOCK]
             return
         }
         val target = !locked
@@ -611,21 +639,17 @@ internal fun InstanceDetailPanel(
             }
             togglingLock = false
             if (error != null) {
-                notice = "锁定状态没存上：" + (error.message ?: error.toString())
+                notice = strings.failureLine(strings[UiText.DETAIL_LOCK_SAVE_FAILED], error.message ?: error.toString())
                 return@launch
             }
             locked = target
-            notice = if (target) {
-                "已锁上：这一版不会被误删，保存设置的按钮也会被拦下。"
-            } else {
-                "已解锁。"
-            }
+            notice = if (target) strings[UiText.DETAIL_LOCKED_ON] else strings[UiText.DETAIL_UNLOCKED]
         }
     }
 
     fun save() {
         if (backend == null) {
-            notice = "后端未装配：改不了实例设置。"
+            notice = strings[UiText.DETAIL_NO_BACKEND_SAVE]
             return
         }
         // 输入合并规则在 core 的 InstanceEdits 里，安卓详情页用的是同一个函数：
@@ -667,32 +691,34 @@ internal fun InstanceDetailPanel(
             }
             saving = false
             if (error != null) {
-                notice = "保存失败：" + (error.message ?: error.toString())
+                notice = strings.failureLine(strings[UiText.DETAIL_SAVE_FAILED], error.message ?: error.toString())
                 return@launch
             }
             notice = when {
                 // 说清楚「你填的数没生效，是这个范围钳制的结果」，否则用户以为填的生效了
                 result.memoryWasClamped ->
-                    "已按允许范围（" + Instance.MIN_MEMORY_MB + "–" + Instance.MAX_MEMORY_MB + " MB）改成 " + memoryMb + " MB。"
+                    strings.memoryClampedLine(Instance.MIN_MEMORY_MB, Instance.MAX_MEMORY_MB, memoryMb)
                 // 关了隔离要明说存档挪到哪去了，否则用户回游戏发现「存档没了」
                 canToggleIsolation && updated.isolated != instance.isolated && !updated.isolated ->
-                    "已关掉版本隔离：存档、模组、配置现在读写 " + details?.gameRoot?.text + " 下那一份（和同目录其他版本共用）。"
+                    strings.isolationClosedLine(details?.gameRoot?.text.orEmpty())
                 canToggleIsolation && updated.isolated != instance.isolated ->
-                    "已打开版本隔离：存档、模组、配置读写 " + updated.directory + " 下那一份。"
+                    strings.isolationOpenedLine(updated.directory)
                 following ->
-                    "已保存：这一版跟随设置里的默认内存（" + memoryMb + " MB）。"
+                    strings.followingDefaultLine(memoryMb)
                 else -> InstanceEdits.savedMessage(result)
             }
             // 保存成功后调用方会立刻把详情页关掉（InstancePage 的 onNotice 里 detailKey = null），
             // 上面那句 notice 用户根本来不及看见 —— 真机点过一次：填 99999 保存，界面直接跳回列表，
             // 只看到 32768，不知道是自己填错还是被启动器截断了。所以回列表那句必须带同样的信息。
             onNotice(
-                "已保存 " + instance.name + " 的设置。" +
+                strings.savedNotice(
+                    instance.name,
                     if (result.memoryWasClamped) {
-                        "内存超出允许范围（" + Instance.MIN_MEMORY_MB + "–" + Instance.MAX_MEMORY_MB + " MB），已改成 " + memoryMb + " MB。"
+                        strings.memoryClampedAside(Instance.MIN_MEMORY_MB, Instance.MAX_MEMORY_MB, memoryMb)
                     } else {
-                        ""
-                    }
+                        null
+                    },
+                ),
             )
         }
     }
@@ -727,21 +753,16 @@ internal fun InstanceDetailPanel(
     pendingDelete?.let { (kind, fileName) ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("删掉这个文件？") },
-            text = {
-                Text(
-                    "会直接从磁盘删掉 " + fileName + "，不进回收站。" +
-                        "只是暂时不想用的话，点那一行改成停用更稳 —— 停用是改文件名，随时能改回来。",
-                )
-            },
+            title = { Text(strings[UiText.DETAIL_DELETE_FILE_TITLE]) },
+            text = { Text(strings.deleteFileBody(fileName)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
                     deleteContent(kind, fileName)
-                }) { Text("删掉") }
+                }) { Text(strings[UiText.DETAIL_DELETE_CONFIRM]) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("算了") }
+                TextButton(onClick = { pendingDelete = null }) { Text(strings[UiText.DETAIL_CANCEL]) }
             },
         )
     }
@@ -751,7 +772,7 @@ internal fun InstanceDetailPanel(
     instancePlan?.let { plan ->
         AlertDialog(
             onDismissRequest = { if (!deletingInstance) instancePlan = null },
-            title = { Text("删除这个实例？") },
+            title = { Text(strings[UiText.DETAIL_DELETE_INSTANCE_TITLE]) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(instance.name.ifBlank { instance.id }, fontWeight = FontWeight.SemiBold)
@@ -763,11 +784,14 @@ internal fun InstanceDetailPanel(
                     if (!plan.deletable) {
                         Text(plan.refusalReason, color = MaterialTheme.colorScheme.error)
                     } else {
-                        Text(plan.fileCount.toString() + " 个文件，" + formatBytes(plan.totalBytes))
+                        Text(strings.fileCountLine(plan.fileCount, formatBytes(plan.totalBytes)))
                         if (plan.hasSaves) {
                             Text(
-                                "存档 " + plan.savesFileCount + " 个文件，" + formatBytes(plan.savesBytes) +
-                                    if (instanceSavesToo) "，会一起删掉。" else "，会搬到 platypus/saves-backup/ 保留。",
+                                strings.savesInDeleteLine(
+                                    plan.savesFileCount,
+                                    formatBytes(plan.savesBytes),
+                                    instanceSavesToo,
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -777,15 +801,14 @@ internal fun InstanceDetailPanel(
                                     onCheckedChange = { instanceSavesToo = it },
                                     enabled = !deletingInstance,
                                 )
-                                Text("连存档一起删（不可恢复）")
+                                Text(strings[UiText.DETAIL_SAVES_TOO])
                             }
                         }
                         if (plan.hasMods) {
-                            Text("目录里有 mods/。", style = MaterialTheme.typography.bodySmall)
+                            Text(strings[UiText.DETAIL_HAS_MODS], style = MaterialTheme.typography.bodySmall)
                         }
                         Text(
-                            "文件会先改名为 " + plan.versionDir.name + ".deleting-<时间戳> 再逐个删除；" +
-                                "中途失败会自动改回原名。删完这条登记也一并从列表里移除。",
+                            strings.deleteRenameNote(plan.versionDir.name),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -796,10 +819,12 @@ internal fun InstanceDetailPanel(
                 TextButton(
                     onClick = { confirmDeleteInstance() },
                     enabled = plan.deletable && !deletingInstance,
-                ) { Text(if (deletingInstance) "删除中…" else "删除") }
+                ) { Text(if (deletingInstance) strings[UiText.DETAIL_DELETING] else strings[UiText.DETAIL_DELETE]) }
             },
             dismissButton = {
-                TextButton(onClick = { instancePlan = null }, enabled = !deletingInstance) { Text("算了") }
+                TextButton(onClick = { instancePlan = null }, enabled = !deletingInstance) {
+                    Text(strings[UiText.DETAIL_CANCEL])
+                }
             },
         )
     }
@@ -810,10 +835,10 @@ internal fun InstanceDetailPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TextButton(onClick = onBack) { Text("← 返回启动页") }
+            TextButton(onClick = onBack) { Text(strings[UiText.DETAIL_BACK_TO_LAUNCH]) }
             Text(instance.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "游戏 " + instance.gameVersion + (instance.loaderVersion?.let { " · 加载器 " + it } ?: ""),
+                strings.gameLine(instance.gameVersion, instance.loaderVersion),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -821,7 +846,7 @@ internal fun InstanceDetailPanel(
             // 提示语说「点右上角的锁」才找得到东西。
             if (locked) {
                 Text(
-                    "已锁定",
+                    strings[UiText.DETAIL_LOCKED_BADGE],
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -835,7 +860,9 @@ internal fun InstanceDetailPanel(
 
         val d = details
         if (loading || d == null) {
-            Card { Text("正在读实例目录…", Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium) }
+            Card {
+                Text(strings[UiText.DETAIL_LOADING], Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
+            }
             return@Column
         }
 
@@ -863,29 +890,45 @@ internal fun InstanceDetailPanel(
                         )
                     }
                     SETUP_PACKS -> {
-                        DetailCard("资源包与光影") {
-                            DetailLine("资源包目录", d.gameDir.child("resourcepacks").text)
+                        DetailCard(strings[UiText.DETAIL_SECTION_PACKS]) {
+                            DetailLine(strings[UiText.DETAIL_RESOURCEPACK_DIR], d.gameDir.child("resourcepacks").text)
                             DetailLine(
-                                "已装资源包",
-                                ((packScan?.packs?.size ?: 0) + (packScan?.disabled?.size ?: 0)).toString() + " 个",
+                                strings[UiText.DETAIL_RESOURCEPACKS_INSTALLED],
+                                strings.installedCount(
+                                    (packScan?.packs?.size ?: 0) + (packScan?.disabled?.size ?: 0),
+                                ),
                             )
-                            DetailLine("光影目录", d.gameDir.child("shaderpacks").text)
+                            DetailLine(strings[UiText.DETAIL_SHADER_DIR], d.gameDir.child("shaderpacks").text)
                             DetailLine(
-                                "已装光影",
-                                ((shaderScan?.packs?.size ?: 0) + (shaderScan?.disabled?.size ?: 0)).toString() + " 个",
+                                strings[UiText.DETAIL_SHADERS_INSTALLED],
+                                strings.installedCount(
+                                    (shaderScan?.packs?.size ?: 0) + (shaderScan?.disabled?.size ?: 0),
+                                ),
                             )
                             Text(
-                                "点一行就是启用 / 停用（改文件名成 .zip.disabled，文件还在原地）。先后顺序要在游戏的「选项 → 资源包」里调，启动器改不了那个顺序。",
+                                strings[UiText.DETAIL_PACKS_HINT],
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.gameDir.child("resourcepacks")), "已打开资源包目录。") }) { Text("打开资源包目录") }
-                                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.gameDir.child("shaderpacks")), "已打开光影目录。") }) { Text("打开光影目录") }
-                                OutlinedButton(onClick = { onOpenDownload(DOWNLOAD_TAB_SHADERS) }) { Text("去下载光影") }
+                                OutlinedButton(onClick = {
+                                    notice = shellNotice(
+                                        openFolder(backend?.systemShell, d.gameDir.child("resourcepacks")),
+                                        strings[UiText.DETAIL_PACK_DIR_OPENED],
+                                    )
+                                }) { Text(strings[UiText.DETAIL_OPEN_PACK_DIR]) }
+                                OutlinedButton(onClick = {
+                                    notice = shellNotice(
+                                        openFolder(backend?.systemShell, d.gameDir.child("shaderpacks")),
+                                        strings[UiText.DETAIL_SHADER_DIR_OPENED],
+                                    )
+                                }) { Text(strings[UiText.DETAIL_OPEN_SHADER_DIR]) }
+                                OutlinedButton(onClick = { onOpenDownload(DOWNLOAD_TAB_SHADERS) }) {
+                                    Text(strings[UiText.DETAIL_GO_DOWNLOAD_SHADERS])
+                                }
                             }
                             PackContentSection(
-                                title = "资源包",
+                                title = strings[UiText.DETAIL_RESOURCEPACKS],
                                 scan = packScan,
                                 kind = PackKind.RESOURCE_PACK,
                                 enabled = !saving,
@@ -893,7 +936,7 @@ internal fun InstanceDetailPanel(
                                 onDelete = { entry -> pendingDelete = KIND_RESOURCE_PACK to entry.fileName },
                             )
                             PackContentSection(
-                                title = "光影",
+                                title = strings[UiText.DETAIL_SHADERS],
                                 scan = shaderScan,
                                 kind = PackKind.SHADER,
                                 enabled = !saving,
@@ -903,14 +946,14 @@ internal fun InstanceDetailPanel(
                         }
                     }
                     SETUP_LAUNCH -> {
-                        DetailCard("内存与启动参数") {
+                        DetailCard(strings[UiText.DETAIL_MEMORY_TITLE]) {
                             MemorySlider(
                                 valueMb = memoryMb,
                                 onChange = { memoryMb = it },
                                 enabled = !saving,
                             )
                             Text(
-                                "内存这个数直接进 -Xmx：点「保存」写进实例，启动页左栏也是同一个数，两边改都算数。",
+                                strings[UiText.DETAIL_MEMORY_HINT],
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -918,11 +961,11 @@ internal fun InstanceDetailPanel(
                                 value = jvmArgsText,
                                 onValueChange = { jvmArgsText = it },
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text("额外 JVM 参数（一行一个，如 -XX:+UseG1GC）") },
+                                label = { Text(strings[UiText.DETAIL_JVM_ARGS_LABEL]) },
                                 minLines = 3,
                             )
                             Text(
-                                "交给 java 本身，影响内存、GC、编码这类。不知道填什么就留空。",
+                                strings[UiText.DETAIL_JVM_ARGS_HINT],
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -930,12 +973,11 @@ internal fun InstanceDetailPanel(
                                 value = gameArgsText,
                                 onValueChange = { gameArgsText = it },
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text("额外游戏参数（一行一个，如 --width 1280）") },
+                                label = { Text(strings[UiText.DETAIL_GAME_ARGS_LABEL]) },
                                 minLines = 3,
                             )
                             Text(
-                                "交给游戏本体，影响窗口、画质这类（--width / --height / --fullscreen）。" +
-                                    "放到 JVM 那一栏不会生效，会直接启动失败。",
+                                strings[UiText.DETAIL_GAME_ARGS_HINT],
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -948,7 +990,7 @@ internal fun InstanceDetailPanel(
                         )
                     }
                     SETUP_ADV -> {
-                        DetailCard("版本隔离") {
+                        DetailCard(strings[UiText.DETAIL_ISOLATION]) {
                             IsolationBody(
                                 isolated = isolated,
                                 onIsolatedChange = { isolated = it },
@@ -970,25 +1012,33 @@ internal fun InstanceDetailPanel(
                                 onMerge = { mergeToRoot() },
                             )
                         }
-                        DetailCard("这个实例在哪") {
-                            DetailLine("版本目录", d.versionDir.text)
-                            DetailLine("游戏根目录", d.gameRoot.text)
+                        DetailCard(strings[UiText.DETAIL_WHERE_TITLE]) {
+                            DetailLine(strings[UiText.DETAIL_VERSION_DIR], d.versionDir.text)
+                            DetailLine(strings[UiText.DETAIL_GAME_ROOT], d.gameRoot.text)
                             DetailLine(
-                                "存档与模组在",
-                                d.gameDir.text + if (d.isolated) "" else "（与同目录其他版本共用）",
+                                strings[UiText.DETAIL_SAVES_MODS_AT],
+                                d.gameDir.text + strings.sharedSuffix(d.isolated),
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.versionDir), "已打开实例目录。") }) { Text("打开实例目录") }
-                                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.gameDir), "已打开存档目录。") }) { Text("打开存档目录") }
+                                OutlinedButton(onClick = {
+                                    notice = shellNotice(
+                                        openFolder(backend?.systemShell, d.versionDir),
+                                        strings[UiText.DETAIL_INSTANCE_DIR_OPENED],
+                                    )
+                                }) { Text(strings[UiText.DETAIL_OPEN_INSTANCE_DIR]) }
+                                OutlinedButton(onClick = {
+                                    notice = shellNotice(
+                                        openFolder(backend?.systemShell, d.gameDir),
+                                        strings[UiText.DETAIL_SAVES_DIR_OPENED],
+                                    )
+                                }) { Text(strings[UiText.DETAIL_OPEN_SAVES_DIR]) }
                             }
                         }
                         // 删实例放在「高级」最下面：它和「版本隔离」一样是对整个版本目录动手，
                         // 但不可逆，所以摆到最后一块，和上面那些开关拉开距离。
-                        DetailCard("删除这个实例") {
+                        DetailCard(strings[UiText.DETAIL_DELETE_INSTANCE]) {
                             Text(
-                                "把 " + d.versionDir.text + " 整个删掉，并移除这条登记。" +
-                                    "存档默认保留（搬到 platypus/saves-backup/），也可以勾成一起删。" +
-                                    "删了不进回收站，下载不回来的只有存档与你自己放的模组。",
+                                strings.deleteInstanceNote(d.versionDir.text),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -999,7 +1049,15 @@ internal fun InstanceDetailPanel(
                                     containerColor = MaterialTheme.colorScheme.errorContainer,
                                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
                                 ),
-                            ) { Text(if (deletingInstance) "正在统计目录…" else "删除这个实例") }
+                            ) {
+                                Text(
+                                    if (deletingInstance) {
+                                        strings[UiText.DETAIL_COUNTING_DIR]
+                                    } else {
+                                        strings[UiText.DETAIL_DELETE_INSTANCE]
+                                    },
+                                )
+                            }
                             NoticeFade(notice) { shown ->
                                 Text(
                                     shown,
@@ -1010,29 +1068,50 @@ internal fun InstanceDetailPanel(
                         }
                     }
                     else -> {
-                        DetailCard("这个实例在哪") {
-                            DetailLine("版本目录", d.versionDir.text)
-                            DetailLine("游戏根目录", d.gameRoot.text)
+                        DetailCard(strings[UiText.DETAIL_WHERE_TITLE]) {
+                            DetailLine(strings[UiText.DETAIL_VERSION_DIR], d.versionDir.text)
+                            DetailLine(strings[UiText.DETAIL_GAME_ROOT], d.gameRoot.text)
                             DetailLine(
-                                "存档与模组在",
-                                d.gameDir.text + if (d.isolated) "" else "（与同目录其他版本共用）",
+                                strings[UiText.DETAIL_SAVES_MODS_AT],
+                                d.gameDir.text + strings.sharedSuffix(d.isolated),
                             )
-                            DetailLine("共享目录", "libraries/ 与 assets/ 由所有实例共用（放不下第二份）。")
+                            DetailLine(
+                                strings[UiText.DETAIL_SHARED_DIR],
+                                strings[UiText.DETAIL_SHARED_DIR_NOTE],
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.versionDir), "已打开实例目录。") }) { Text("打开实例目录") }
-                                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, d.gameDir), "已打开存档目录。") }) { Text("打开存档目录") }
-                                OutlinedButton(onClick = { browsingSaves = true }) { Text("存档与备份") }
+                                OutlinedButton(onClick = {
+                                    notice = shellNotice(
+                                        openFolder(backend?.systemShell, d.versionDir),
+                                        strings[UiText.DETAIL_INSTANCE_DIR_OPENED],
+                                    )
+                                }) { Text(strings[UiText.DETAIL_OPEN_INSTANCE_DIR]) }
+                                OutlinedButton(onClick = {
+                                    notice = shellNotice(
+                                        openFolder(backend?.systemShell, d.gameDir),
+                                        strings[UiText.DETAIL_SAVES_DIR_OPENED],
+                                    )
+                                }) { Text(strings[UiText.DETAIL_OPEN_SAVES_DIR]) }
+                                OutlinedButton(onClick = { browsingSaves = true }) {
+                                    Text(strings[UiText.DETAIL_SAVES_AND_BACKUPS])
+                                }
                                 // 多人列表与存档并列：两者都是「这个版本的游戏数据」，用户找它们时
                                 // 想的是同一件事，不该一个在总览、一个藏在别处。
-                                OutlinedButton(onClick = { browsingServers = true }) { Text("多人服务器…") }
+                                OutlinedButton(onClick = { browsingServers = true }) {
+                                    Text(strings[UiText.DETAIL_SERVERS])
+                                }
                                 // 截图与存档并列：都是「这个版本的游戏数据」，用户找它们时想的是同一件事。
-                                OutlinedButton(onClick = { browsingScreenshots = true }) { Text("截图…") }
+                                OutlinedButton(onClick = { browsingScreenshots = true }) {
+                                    Text(strings[UiText.DETAIL_SCREENSHOTS])
+                                }
                                 // 简洁模式左列没有「导出整合包」这一节，这个按钮就是那条路 ——
                                 // 两档都得留着，否则导出在简洁模式里等于消失。
-                                OutlinedButton(onClick = { exporting = true }) { Text("导出整合包") }
+                                OutlinedButton(onClick = { exporting = true }) {
+                                    Text(strings[UiText.DETAIL_SECTION_EXPORT])
+                                }
                                 // 备份与导出并列摆：用户分不清两者时，两句按钮名至少能点开看看。
                                 OutlinedButton(onClick = { backupInstance() }, enabled = !saving) {
-                                    Text("备份整个实例…")
+                                    Text(strings[UiText.DETAIL_BACKUP_INSTANCE])
                                 }
                             }
                         }
@@ -1051,10 +1130,9 @@ internal fun InstanceDetailPanel(
                         }
                         // 备注卡放总览第一块之后：「这个实例在哪」是定位，「这个实例是什么」
                         // 是用户自己写的那句话 —— 过半年回来看，后者比路径有用得多。
-                        DetailCard("备注") {
+                        DetailCard(strings[UiText.DETAIL_NOTE_TITLE]) {
                             Text(
-                                "写给自己看的，比如「试 TACZ 的，崩了就删」。只存在 instances.json 里，" +
-                                    "不往版本目录写文件，也会被实例页的搜索框搜到。最多 " + MAX_NOTE_LENGTH + " 个字。",
+                                strings.noteHint(MAX_NOTE_LENGTH),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1062,53 +1140,71 @@ internal fun InstanceDetailPanel(
                                 value = noteText,
                                 onValueChange = { if (it.length <= MAX_NOTE_LENGTH * 2) noteText = it },
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text("备注（留空就是清掉）") },
+                                label = { Text(strings[UiText.DETAIL_NOTE_INPUT_LABEL]) },
                                 minLines = 3,
                                 enabled = !savingNote,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedButton(onClick = { saveNote() }, enabled = !savingNote) {
-                                    Text(if (savingNote) "保存中…" else "保存备注")
+                                    Text(
+                                        if (savingNote) {
+                                            strings[UiText.DETAIL_SAVING]
+                                        } else {
+                                            strings[UiText.DETAIL_SAVE_NOTE]
+                                        },
+                                    )
                                 }
                                 // 输入框里是草稿、盘上是原文：改到一半不想改了，这里能退回去。
                                 if (noteText != instance.note) {
                                     OutlinedButton(
                                         onClick = { noteText = instance.note },
                                         enabled = !savingNote,
-                                    ) { Text("还原") }
+                                    ) { Text(strings[UiText.DETAIL_REVERT]) }
                                 }
                             }
                             if (normalizeNote(noteText) != noteText) {
                                 Text(
-                                    "保存时会去掉首尾空白，超过 " + MAX_NOTE_LENGTH + " 字的部分会被截掉。",
+                                    strings.noteTrimHint(MAX_NOTE_LENGTH),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
-                        DetailCard("版本文件") {
-                            DetailLine("版本 json", if (d.versionJsonExists) "有" else "缺（这个实例起不来）")
+                        DetailCard(strings[UiText.DETAIL_VERSION_FILES]) {
+                            DetailLine(
+                                strings[UiText.DETAIL_VERSION_JSON],
+                                if (d.versionJsonExists) {
+                                    strings[UiText.DETAIL_PRESENT]
+                                } else {
+                                    strings[UiText.DETAIL_VERSION_JSON_MISSING]
+                                },
+                            )
                             DetailLine(
                                 "client jar",
-                                if (d.clientJarExists) "有，" + formatBytes(d.clientJarBytes) else "缺（启动会报缺少客户端 jar）",
+                                if (d.clientJarExists) {
+                                    strings.clientJarPresent(formatBytes(d.clientJarBytes))
+                                } else {
+                                    strings[UiText.DETAIL_CLIENT_JAR_MISSING]
+                                },
                             )
                             if (d.mainClass.isNotBlank()) DetailLine("mainClass", d.mainClass)
-                            d.inheritsFrom?.let { DetailLine("继承自", it) }
-                            DetailLine("库条目", d.libraryCount.toString() + " 个")
+                            d.inheritsFrom?.let { DetailLine(strings[UiText.DETAIL_INHERITS_FROM], it) }
+                            DetailLine(strings[UiText.DETAIL_LIBRARY_COUNT], strings.libraryCount(d.libraryCount))
                             DetailLine(
-                                "需要的 Java",
-                                (d.requiredJavaMajor?.let { "Java " + it } ?: "版本 json 没写，按规则推断 Java " +
-                                    GameJavaRules.requiredMajor(instance.gameVersion)) +
-                                    (d.javaComponent?.let { "（" + it + "）" } ?: ""),
+                                strings[UiText.DETAIL_REQUIRED_JAVA],
+                                strings.requiredJavaLine(
+                                    d.requiredJavaMajor,
+                                    d.javaComponent,
+                                    GameJavaRules.requiredMajor(instance.gameVersion),
+                                ),
                             )
                         }
                         // 「版本文件」只说有没有 json 与 client jar；真正启动不了往往是某个库或
                         // assets 里的一个文件坏了，这一块才查得出来。放在「占了多少地方」之前：
                         // 先看能不能跑，再看占多大。
-                        DetailCard("检查文件完整性") {
+                        DetailCard(strings[UiText.DETAIL_INTEGRITY_TITLE]) {
                             Text(
-                                "按版本清单（含父版本）对一遍：client jar、资源索引、库、资源对象。" +
-                                    "只读本地，不联网；缺的坏的可以只补那几个，不用整份重下。",
+                                strings[UiText.DETAIL_INTEGRITY_HINT],
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1117,41 +1213,57 @@ internal fun InstanceDetailPanel(
                                     OutlinedButton(
                                         onClick = { checkIntegrity(verifyHashes = true) },
                                         enabled = !repairing,
-                                    ) { Text("检查（逐个算 sha1）") }
+                                    ) { Text(strings[UiText.DETAIL_CHECK_SHA1]) }
                                     OutlinedButton(
                                         onClick = { checkIntegrity(verifyHashes = false) },
                                         enabled = !repairing,
-                                    ) { Text("快速检查（只比大小）") }
+                                    ) { Text(strings[UiText.DETAIL_CHECK_FAST]) }
                                 }
                             }
                             if (integrityChecking) {
                                 val (done, total) = integrityProgress
                                 Text(
-                                    if (total > 0) "正在检查 " + done + "/" + total + " 个文件…" else "正在读版本清单…",
+                                    strings.integrityChecking(done, total),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             integrity?.let { report ->
-                                DetailLine("清单条目", report.totalFiles.toString() + " 个文件")
-                                DetailLine("结论", report.summary)
+                                DetailLine(
+                                    strings[UiText.DETAIL_MANIFEST_ENTRIES],
+                                    strings.installedCount(report.totalFiles),
+                                )
+                                DetailLine(strings[UiText.DETAIL_VERDICT], report.summary)
                                 if (!report.healthy) {
-                                    DetailLine("缺的文件", report.missing.size.toString() + " 个")
-                                    DetailLine("对不上的文件", report.broken.size.toString() + " 个")
+                                    DetailLine(
+                                        strings[UiText.DETAIL_MISSING_FILES],
+                                        strings.installedCount(report.missing.size),
+                                    )
+                                    DetailLine(
+                                        strings[UiText.DETAIL_BROKEN_FILES],
+                                        strings.installedCount(report.broken.size),
+                                    )
                                     if (report.missingBytes > 0L) {
-                                        DetailLine("要补多少", formatBytes(report.missingBytes))
+                                        DetailLine(
+                                            strings[UiText.DETAIL_TO_REPAIR],
+                                            formatBytes(report.missingBytes),
+                                        )
                                     }
                                     // 只列前几个：几百条的时候全列出来会把页面撑爆，
                                     // 而用户真正要的是「点补齐」。
                                     report.problems.take(5).forEach { file ->
                                         DetailLine(
-                                            if (file.state == IntegrityState.MISSING) "缺" else "坏",
+                                            if (file.state == IntegrityState.MISSING) {
+                                                strings[UiText.DETAIL_STATE_MISSING]
+                                            } else {
+                                                strings[UiText.DETAIL_STATE_BROKEN]
+                                            },
                                             file.target.text,
                                         )
                                     }
                                     if (report.problems.size > 5) {
                                         Text(
-                                            "还有 " + (report.problems.size - 5) + " 个没列出来。",
+                                            strings.moreProblems(report.problems.size - 5),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -1159,7 +1271,7 @@ internal fun InstanceDetailPanel(
                                 }
                                 if (!report.hashesChecked) {
                                     Text(
-                                        "这次只比了大小，同样大小的坏文件发现不了；想查细一点用「检查（逐个算 sha1）」。",
+                                        strings[UiText.DETAIL_SIZE_ONLY_WARNING],
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -1176,7 +1288,15 @@ internal fun InstanceDetailPanel(
                                         Button(
                                             onClick = { repairIntegrity() },
                                             enabled = !repairing && !integrityChecking,
-                                        ) { Text(if (repairing) "正在补齐…" else "补齐这 " + report.problemFiles + " 个文件") }
+                                        ) {
+                                            Text(
+                                                if (repairing) {
+                                                    strings[UiText.DETAIL_REPAIRING]
+                                                } else {
+                                                    strings.repairButton(report.problemFiles)
+                                                },
+                                            )
+                                        }
                                     }
                                     OutlinedButton(
                                         onClick = {
@@ -1184,7 +1304,7 @@ internal fun InstanceDetailPanel(
                                             repairText = ""
                                         },
                                         enabled = !repairing && !integrityChecking,
-                                    ) { Text("清掉结果") }
+                                    ) { Text(strings[UiText.DETAIL_CLEAR_RESULT]) }
                                 }
                                 if (repairText.isNotBlank()) {
                                     Text(
@@ -1195,16 +1315,16 @@ internal fun InstanceDetailPanel(
                                 }
                             }
                         }
-                        DetailCard("占了多少地方") {
+                        DetailCard(strings[UiText.DETAIL_DISK_USAGE_TITLE]) {
                             d.dirs.forEach { DirLine(it) }
                             Text(
-                                "合计 " + formatBytes(d.totalBytes) + "（只算上面这些目录，不含共享的 libraries/ 与 assets/）",
+                                strings.diskTotal(formatBytes(d.totalBytes)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         if (d.warnings.isNotEmpty()) {
-                            DetailCard("注意") {
+                            DetailCard(strings[UiText.DETAIL_ATTENTION]) {
                                 d.warnings.forEach {
                                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                                 }
@@ -1219,7 +1339,9 @@ internal fun InstanceDetailPanel(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Button(onClick = { save() }, enabled = !saving) { Text(if (saving) "保存中…" else "保存") }
+                        Button(onClick = { save() }, enabled = !saving) {
+                            Text(if (saving) strings[UiText.DETAIL_SAVING] else strings[UiText.DETAIL_SAVE])
+                        }
                         NoticeFade(notice) { shown ->
                             Text(
                                 shown,
@@ -1272,15 +1394,16 @@ private fun PackContentSection(
     onToggle: (PackEntry, Boolean) -> Unit,
     onDelete: (PackEntry) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     val all = scan?.let { it.packs + it.disabled }.orEmpty()
     Text(
-        title + " · " + all.size + " 个",
+        strings.packListHeader(title, all.size),
         style = MaterialTheme.typography.labelLarge,
         modifier = Modifier.padding(top = 4.dp),
     )
     if (all.isEmpty()) {
         Text(
-            "还没有" + kind.label + "。放进 " + kind.dirName + "/ 就生效。",
+            strings.packEmptyHint(title, kind.dirName),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1308,9 +1431,7 @@ private fun PackContentSection(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(entry.title, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                         Text(
-                            formatBytes(entry.sizeBytes) +
-                                (entry.packFormat?.let { " · pack_format " + it } ?: "") +
-                                " · " + if (entry.enabled) "已启用，点这条可停用" else "已停用，点这条可启用",
+                            strings.packMetaLine(formatBytes(entry.sizeBytes), entry.packFormat, entry.enabled),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -1320,7 +1441,7 @@ private fun PackContentSection(
                         }
                     }
                     TextButton(onClick = { onDelete(entry) }, enabled = enabled) {
-                        Text("删除", style = MaterialTheme.typography.labelSmall)
+                        Text(strings[UiText.DETAIL_DELETE], style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -1340,25 +1461,26 @@ private fun JavaCard(
 ) {
     // 推荐结论与启动页共用一份判断（[JavaRecommender]），否则同一台机器上两个页面会各说一套。
     val recommendation = JavaRecommender.recommend(required, runtimes)
+    val strings = LocalUiStrings.current
     DetailCard("Java") {
-        DetailLine("当前设置", javaPath.ifBlank { "没设，启动时按版本要求自动找" })
-        DetailLine("推荐", JavaRecommender.describe(recommendation))
+        DetailLine(strings[UiText.DETAIL_JAVA_CURRENT], javaPath.ifBlank { strings[UiText.DETAIL_JAVA_AUTO] })
+        DetailLine(strings[UiText.DETAIL_JAVA_RECOMMENDED], JavaRecommender.describe(recommendation))
         OutlinedTextField(
             value = javaPath,
             onValueChange = onJavaPathChange,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Java 可执行文件路径（留空 = 自动找）") },
+            label = { Text(strings[UiText.DETAIL_JAVA_PATH_LABEL]) },
             singleLine = true,
         )
         if (runtimes.isEmpty()) {
             Text(
-                "本机没探测到 Java。去「设置 → 启动」那张卡里点「下载 Java」。",
+                strings[UiText.DETAIL_JAVA_NONE_FOUND],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
             Text(
-                "本机探测到 " + runtimes.size + " 个，点一下填进上面的框：",
+                strings.runtimesFound(runtimes.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1367,10 +1489,12 @@ private fun JavaCard(
                     val exact = runtime.majorVersion == required
                     OutlinedButton(onClick = { onJavaPathChange(runtime.path) }, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            "Java " + runtime.majorVersion +
-                                (runtime.vendor?.takeIf { it.isNotBlank() }?.let { " · " + it } ?: "") +
-                                (if (exact) "  ← 这个版本要求的" else "") +
-                                "   " + runtime.path,
+                            strings.javaRuntimeButton(
+                                runtime.majorVersion,
+                                runtime.vendor?.takeIf { it.isNotBlank() },
+                                exact,
+                                runtime.path,
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                         )
@@ -1381,8 +1505,7 @@ private fun JavaCard(
                 Text(
                     // 上面那条「推荐」已经说了本机有没有；这里只补一句最容易被误解的事：
                     // 为什么不拿更高的那份顶上。
-                    "没有正好是 Java " + required + " 的也不会拿更高版本顶替：1.16.5 这类版本在 Java 16+ 上会直接崩，" +
-                        "悄悄换一份比明确报错更难查。",
+                    strings.noExactJava(required),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1408,6 +1531,7 @@ private fun IsolationBody(
 ) {
     // 这一页显示的是「生效值」：跟随默认时看全局那一个，否则看实例自己存的。
     val effective = if (followsDefault) defaultIsolation else isolated
+    val strings = LocalUiStrings.current
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1415,18 +1539,18 @@ private fun IsolationBody(
     ) {
         Column(Modifier.fillMaxWidth(0.78f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                if (effective) "开：这个实例自己一份存档、模组、配置" else "关：与同目录下的其他版本共用一份",
+                strings.isolationStateLine(effective),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
                 if (canToggleIsolation) {
                     if (effective) {
-                        "装模组、存档、改配置都只影响这一个实例。整合包把 mods/ 平铺在游戏根目录时，要关掉才看得见那些模组。"
+                        strings[UiText.DETAIL_ISOLATION_ON_HINT]
                     } else {
-                        "游戏读写 " + gameRootPath + " 下的 mods/、saves/、options.txt。别的版本改了配置、换了模组，这边也会跟着变。"
+                        strings.isolationSharedNote(gameRootPath)
                     }
                 } else {
-                    "这个目录不是 versions/<id> 的形状，开不开隔离都落在同一处，所以不给开关。"
+                    strings[UiText.DETAIL_ISOLATION_NO_TOGGLE]
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1446,10 +1570,9 @@ private fun IsolationBody(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.fillMaxWidth(0.78f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("跟随设置里的默认", style = MaterialTheme.typography.bodyMedium)
+            Text(strings[UiText.DETAIL_ISOLATION_FOLLOW], style = MaterialTheme.typography.bodyMedium)
             Text(
-                "设置里现在是「" + (if (defaultIsolation) "默认开隔离" else "默认不隔离") + "」。" +
-                    "勾着这一项，这一版就跟着那个走，上面那个开关跟着变灰；要把这版单独定下来，先把它关掉。",
+                strings.followDefaultLine(defaultIsolation),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1462,14 +1585,14 @@ private fun IsolationBody(
     }
     if (changed) {
         Text(
-            "改完要点下面的「保存」才生效，下次启动游戏才用新目录。",
+            strings[UiText.DETAIL_AFTER_SAVE],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary,
         )
     }
     if (!effective && pendingDirs.isNotEmpty()) {
         Text(
-            "这个实例目录里还有 " + pendingDirs.joinToString("、") + "，关掉隔离后游戏就读不到它们了（它会去游戏根目录找）。",
+            strings.pendingDirsLine(pendingDirs),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
@@ -1479,10 +1602,10 @@ private fun IsolationBody(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedButton(onClick = onMerge, enabled = !merging && !saving) {
-                Text(if (merging) "正在合并…" else "复制到游戏根目录")
+                Text(if (merging) strings[UiText.DETAIL_MERGING] else strings[UiText.DETAIL_MERGE_TO_ROOT])
             }
             Text(
-                "复制而不是移动：原件留在实例目录里，想开回隔离随时能开。同名文件不会覆盖。",
+                strings[UiText.DETAIL_MERGE_NOTE],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1514,6 +1637,7 @@ private fun DetailLine(label: String, value: String) {
 
 @Composable
 private fun DirLine(usage: DirUsage) {
+    val strings = LocalUiStrings.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             usage.label,
@@ -1522,11 +1646,7 @@ private fun DirLine(usage: DirUsage) {
             modifier = Modifier.fillMaxWidth(0.18f),
         )
         Text(
-            if (!usage.exists) {
-                "没有"
-            } else {
-                usage.fileCount.toString() + " 个文件 · " + formatBytes(usage.bytes)
-            },
+            strings.dirUsageLine(usage.exists, usage.fileCount, formatBytes(usage.bytes)),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.fillMaxWidth(),
         )
