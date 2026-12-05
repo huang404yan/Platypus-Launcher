@@ -1130,4 +1130,6 @@ enum class UiText {
     LAUNCH_EMPTY_ROOT_ELSEWHERE,
     /** 启动页 · Java 行尾：这份是启动器自己下的。 */
     LAUNCH_JAVA_MANAGED,
+    /** 帮助页 · 标题下面那句「每一章只讲这件事该点哪里」。 */
+    HELP_INTRO,
 }

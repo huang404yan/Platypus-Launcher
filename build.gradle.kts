@@ -1377,6 +1377,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/InstanceDetailPanel.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/InstancePage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/LaunchPage.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/HelpPage.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。

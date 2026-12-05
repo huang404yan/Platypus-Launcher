@@ -470,6 +470,16 @@ interface UiStrings {
     /** 启动页 · 左栏那一行「游戏 1.20.1 · Fabric 0.15」。 */
     fun leftVersionLine(gameVersion: String, loaderName: String, loaderVersion: String?): String
 
+    // ---- 帮助页（docs/73 H3 第七批）----
+
+    /**
+     * 帮助页整本手册。
+     *
+     * 之所以整本一次取，是因为它是一份连续文档：翻页时不该有逐章取的开销，界面也只需要
+     * 知道章节 id 与排版。种语言各给一份，章节数与节数可以不一样。
+     */
+    fun helpChapters(): List<HelpChapterText>
+
 }
 
 /** 简体中文。 */
@@ -1110,6 +1120,7 @@ object UiStringsZhCn : UiStrings {
         UiText.LAUNCH_EMPTY_ROOT_IN_PLACE -> "目录在下面的「游戏目录与 Java」里改。"
         UiText.LAUNCH_EMPTY_ROOT_ELSEWHERE -> "目录在「设置 → 启动 → 游戏目录」里改。"
         UiText.LAUNCH_JAVA_MANAGED -> "启动器托管"
+        UiText.HELP_INTRO -> "每一章只讲「这件事该点哪里」。想知道为什么这么设计，去看源码里的注释（那是写给改代码的人看的）。"
         UiText.DETAIL_DATAPACKS -> "数据包"
     }
 
@@ -1595,6 +1606,10 @@ object UiStringsZhCn : UiStrings {
 
     override fun leftVersionLine(gameVersion: String, loaderName: String, loaderVersion: String?): String =
         "游戏 " + gameVersion + " · " + loaderName + (loaderVersion?.let { " " + it } ?: "")
+
+    // ---- 帮助页（docs/73 H3 第七批）----
+
+    override fun helpChapters(): List<HelpChapterText> = helpChaptersZhCn()
 
 }
 
@@ -2241,6 +2256,7 @@ object UiStringsEnUs : UiStrings {
         UiText.LAUNCH_EMPTY_ROOT_IN_PLACE -> "the folder can be changed in “Game folder and Java” below."
         UiText.LAUNCH_EMPTY_ROOT_ELSEWHERE -> "the folder can be changed in Settings → Launch → Game folder."
         UiText.LAUNCH_JAVA_MANAGED -> "Managed by the launcher"
+        UiText.HELP_INTRO -> "Every chapter only says where to click. For why it is built this way, read the comments in the source — those are written for people changing the code."
         UiText.DETAIL_DATAPACKS -> "Datapacks"
     }
 
@@ -2598,6 +2614,10 @@ object UiStringsEnUs : UiStrings {
 
     override fun leftVersionLine(gameVersion: String, loaderName: String, loaderVersion: String?): String =
         "Minecraft " + gameVersion + " · " + loaderName + (loaderVersion?.let { " " + it } ?: "")
+
+    // ---- 帮助页（docs/73 H3 第七批）----
+
+    override fun helpChapters(): List<HelpChapterText> = helpChaptersEnUs()
 
     // ---- 实例详情页（docs/73 H3 第四批）----
 
