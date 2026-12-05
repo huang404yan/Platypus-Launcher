@@ -57,6 +57,9 @@ object Endpoints {
     private const val REAL_MOHIST = "https://api.mohistmc.com"
     private const val REAL_GITHUB_API = "https://api.github.com"
 
+    /** 官方启动器内容站（新闻 json 与新闻配图都在这台主机上）。 */
+    private const val REAL_LAUNCHER_CONTENT = "https://launchercontent.mojang.com"
+
     // 整合包来源。这几个主机跟启动游戏没关系，只有「从平台上挑一个整合包」时才用得上；
     // 但空壳包同样可能被要求不出网，所以照样走 use()。
     private const val REAL_FTB_API = "https://api.feed-the-beast.com"
@@ -114,6 +117,7 @@ object Endpoints {
      */
     private val REWRITE_HOSTS = listOf(
         "https://launchermeta.mojang.com",
+        "https://launchercontent.mojang.com",
         "https://piston-meta.mojang.com",
         "https://piston-data.mojang.com",
         "https://launcher.mojang.com",
@@ -259,6 +263,9 @@ object Endpoints {
     fun mohist(): String = use(REAL_MOHIST)
 
     fun gitHubApi(): String = use(REAL_GITHUB_API)
+
+    /** 官方启动器内容站的根：新闻 json 与新闻配图都在它下面。 */
+    fun launcherContent(): String = use(REAL_LAUNCHER_CONTENT)
 
     /** Feed The Beast 的清单接口。 */
     fun ftbApi(): String = use(REAL_FTB_API)

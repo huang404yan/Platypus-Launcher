@@ -106,10 +106,12 @@ val PAGE_SUB_TABS: Map<Page, List<SubTab>> = mapOf(
         SubTab(SETTINGS_TAB_UI, UiText.SUB_SETTINGS_UI),
         SubTab(SETTINGS_TAB_OTHER, UiText.SUB_SETTINGS_OTHER),
     ),
-    // 「更多」四项：帮助在最前（遇到问题第一站），关于与诊断在后，
+    // 「更多」五项：帮助在最前（遇到问题第一站），关于与诊断在后，
     // 百宝箱压在最后 —— 它是「平时想不起来、想起来才去翻」的工具页，不该占前排。
+    // 新闻紧挨帮助：两者都是「出事了才来看」的内容，但新闻是会变的、帮助是不变的。
     Page.MORE to listOf(
         SubTab(MORE_TAB_HELP, UiText.SUB_HELP),
+        SubTab(MORE_TAB_NEWS, UiText.SUB_NEWS, refreshable = true),
         SubTab(MORE_TAB_ABOUT, UiText.SUB_ABOUT),
         SubTab(MORE_TAB_DIAG, UiText.SUB_DIAG),
         SubTab(MORE_TAB_TOOLBOX, UiText.SUB_TOOLBOX),
@@ -127,6 +129,9 @@ const val DOWNLOAD_TAB_SERVER = "server"
 
 /** 「更多」下的四个二级项 id。 */
 const val MORE_TAB_HELP = "help"
+
+/** 「更多」下的新闻二级项 id。内容来自远端，所以标了可刷新。 */
+const val MORE_TAB_NEWS = "news"
 const val MORE_TAB_ABOUT = "about"
 const val MORE_TAB_DIAG = "diag"
 

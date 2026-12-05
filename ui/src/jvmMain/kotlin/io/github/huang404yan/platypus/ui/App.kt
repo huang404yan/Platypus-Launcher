@@ -497,9 +497,13 @@ fun App(
                         label = "page",
                     ) { shown ->
                     val sub = subTabOf(shown)
-                    // tick 只在「下载」页与「设置」页有意义（两处都有需要重读的清单）；
-                    // 别的页面忽略它，免得切页时误触发。
-                    val tick = if (shown == Page.DOWNLOAD || shown == Page.SETTINGS) refreshTick else 0
+                    // tick 只在「下载」「设置」「更多」三页有意义：前两页要重读本机清单，
+                    // 更多页的新闻要重拉远端；别的页面忽略它，免得切页时误触发。
+                    val tick = if (shown == Page.DOWNLOAD || shown == Page.SETTINGS || shown == Page.MORE) {
+                        refreshTick
+                    } else {
+                        0
+                    }
                     // 启动页另有一路信号：副页面关掉（overlayTick）时重扫登记表。
                     // 只在那时加一，不跟左列「刷新」按钮混用 —— 那个是给下载页重拉网络列表的。
                     when (shown) {
@@ -596,6 +600,7 @@ fun App(
                             onIdentityChanged = { identityTick++ },
                         ) }
                         Page.MORE -> SubContent(sub) { shownSub -> when (shownSub) {
+                            MORE_TAB_NEWS -> NewsPage(backend = backend, refreshTick = tick)
                             MORE_TAB_ABOUT -> AboutPage(backend = backend)
                             MORE_TAB_DIAG -> DiagnosticPage(backend = backend, initialGameRoot = initialGameRoot)
                             MORE_TAB_TOOLBOX -> ToolboxPage(backend = backend, initialGameRoot = initialGameRoot)

@@ -112,13 +112,22 @@ class NavigationTest {
     }
 
     @Test
-    fun `更多下面是帮助关于与诊断和百宝箱`() {
+    fun `更多下面是帮助新闻关于与诊断和百宝箱`() {
         val subs = PAGE_SUB_TABS.getValue(Page.MORE)
         assertEquals(
-            listOf(MORE_TAB_HELP, MORE_TAB_ABOUT, MORE_TAB_DIAG, MORE_TAB_TOOLBOX),
+            listOf(MORE_TAB_HELP, MORE_TAB_NEWS, MORE_TAB_ABOUT, MORE_TAB_DIAG, MORE_TAB_TOOLBOX),
             subs.map { it.id },
         )
-        assertEquals(listOf("帮助", "关于与鸣谢", "诊断", "百宝箱"), subs.map { UiStringsZhCn.subName(it) })
+        assertEquals(
+            listOf("帮助", "新闻", "关于与鸣谢", "诊断", "百宝箱"),
+            subs.map { UiStringsZhCn.subName(it) },
+        )
+    }
+
+    @Test
+    fun `新闻要能刷新`() {
+        val sub = PAGE_SUB_TABS.getValue(Page.MORE).first { it.id == MORE_TAB_NEWS }
+        assertTrue(sub.refreshable)
     }
 
     @Test

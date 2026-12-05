@@ -56,6 +56,8 @@ enum class UiText {
 
     /** 更多页二级：帮助。 */
     SUB_HELP,
+    /** 更多页二级：新闻。 */
+    SUB_NEWS,
     /** 更多页二级：关于与鸣谢。 */
     SUB_ABOUT,
     /** 更多页二级：诊断。 */

@@ -47,6 +47,7 @@ object UiStringsZhCn : UiStrings {
         UiText.SUB_SETTINGS_OTHER -> "其他"
 
         UiText.SUB_HELP -> "帮助"
+        UiText.SUB_NEWS -> "新闻"
         UiText.SUB_ABOUT -> "关于与鸣谢"
         UiText.SUB_DIAG -> "诊断"
         UiText.SUB_TOOLBOX -> "百宝箱"
@@ -98,6 +99,7 @@ object UiStringsEnUs : UiStrings {
         UiText.SUB_SETTINGS_OTHER -> "Other"
 
         UiText.SUB_HELP -> "Help"
+        UiText.SUB_NEWS -> "News"
         UiText.SUB_ABOUT -> "About"
         UiText.SUB_DIAG -> "Diagnostics"
         UiText.SUB_TOOLBOX -> "Toolbox"
