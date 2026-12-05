@@ -42,6 +42,9 @@ import io.github.huang404yan.platypus.core.engine.install.ServerEntry
 import io.github.huang404yan.platypus.core.engine.lan.LanDiscovery
 import io.github.huang404yan.platypus.core.engine.lan.LocalAddresses
 import io.github.huang404yan.platypus.core.engine.lan.LocalBinding
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -79,6 +82,7 @@ fun LinkPage(
     backend: LauncherBackend? = null,
     onPlay: (String) -> Unit = {},
 ) {
+    val strings = LocalUiStrings.current
     var tab by remember { mutableStateOf(LINK_TAB_LOCAL) }
     var notice by remember { mutableStateOf(" ") }
 
@@ -97,23 +101,23 @@ fun LinkPage(
     val scope = rememberCoroutineScope()
 
     fun copy(text: String, label: String) {
-        notice = shellNotice(copyText(backend?.systemShell, text), "已复制「" + label + "」：" + text)
+        notice = shellNotice(copyText(backend?.systemShell, text), strings.linkCopyLine(label, text))
     }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("联机", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings[UiText.PAGE_LINK], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            "同一个局域网里不用来这一页 —— 游戏里「对局域网开放」就够了。这里管的是「不在一个网里也能一起玩」，还有自己开的服务器。",
+            strings[UiText.LINK_INTRO],
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LinkTabChip("本地联机", tab == LINK_TAB_LOCAL) { tab = LINK_TAB_LOCAL }
-            LinkTabChip("服务器", tab == LINK_TAB_SERVER) { tab = LINK_TAB_SERVER }
+            LinkTabChip(strings[UiText.LINK_TAB_LOCAL], tab == LINK_TAB_LOCAL) { tab = LINK_TAB_LOCAL }
+            LinkTabChip(strings[UiText.LINK_TAB_SERVER], tab == LINK_TAB_SERVER) { tab = LINK_TAB_SERVER }
         }
 
         NoticeFade(notice) { shown ->
@@ -125,11 +129,12 @@ fun LinkPage(
             // 排在第一位是因为点进这一页的人，九成就是为它来的。
             TerracottaSection(gameRoot = initialGameRoot, backend = backend) { text -> notice = text }
 
-            LinkCard(title = "跨网直连（公网 IP + 端口映射）", badge = "不用装东西") {
+            LinkCard(
+                title = strings[UiText.LINK_CROSS_TITLE],
+                badge = strings[UiText.LINK_CROSS_BADGE],
+            ) {
                 Text(
-                    "不用装陶瓦的两条路：对方有公网 IPv6 时直接给他「[IPv6]:端口」；" +
-                        "只有公网 IPv4 时，得先在自家路由器上把这个端口映射到本机，再把「公网IP:端口」给他。" +
-                        "两条都要游戏先「对局域网开放」，端口填聊天栏里那串数字。",
+                    strings[UiText.LINK_CROSS_INTRO],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -140,15 +145,15 @@ fun LinkPage(
                             portText = input.filter { it.isDigit() }.take(5)
                             portError = " "
                         },
-                        label = { Text("端口") },
+                        label = { Text(strings[UiText.LINK_PORT_LABEL]) },
                         singleLine = true,
                         modifier = Modifier.width(150.dp),
                     )
                     Spacer(Modifier.width(12.dp))
-                    OutlinedButton(onClick = { addressNonce++ }) { Text("重新读取网卡") }
+                    OutlinedButton(onClick = { addressNonce++ }) { Text(strings[UiText.LINK_PORT_RELOAD]) }
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        "游戏里「对局域网开放」后聊天栏写的那串数字。",
+                        strings[UiText.LINK_PORT_NOTE],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -168,55 +173,49 @@ fun LinkPage(
                 // 做端口映射时要填「内网地址」，直接把它摆出来，省得用户自己去 ipconfig 里翻。
                 val lanAddresses = addresses.filter { it.kind == LocalBinding.Kind.LAN }
                 when {
-                    port == null -> LinkHint("端口要填 1–65535 的数字。", error = true)
+                    port == null -> LinkHint(strings[UiText.LINK_PORT_INVALID], error = true)
                     publicV6.isEmpty() && publicV4.isEmpty() -> Text(
-                        "这台机器读不到公网地址：没有公网 IPv6，网卡上也没有公网 IPv4" +
-                            "（家用宽带通常就是这样，本机只有一个 192.168.x.x）。" +
-                            "先把局域网这条路走通，跨网络就用上面的陶瓦。",
+                        strings[UiText.LINK_NO_PUBLIC_ADDR],
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     else -> {
                         if (publicV6.isNotEmpty()) {
-                            LinkHint("公网 IPv6｜对方也有 IPv6 时，把下面这条发过去就能进，不用动路由器。")
+                            LinkHint(strings[UiText.LINK_IPV6_HINT])
                             for (binding in publicV6) {
                                 LocalAddressRow(
                                     binding = binding,
                                     port = port,
-                                    onCopy = { copy(binding.withPort(port), "公网 IPv6 地址") },
+                                    onCopy = { copy(binding.withPort(port), strings[UiText.LINK_IPV6_ADDR]) },
                                 )
                             }
                         }
                         if (publicV4.isNotEmpty()) {
                             LinkHint(
-                                "公网 IPv4｜先在路由器上把这个端口映射到本机" +
-                                    "（路由器后台找「端口转发 / 虚拟服务器」，外部端口与本机端口都填 " + port +
-                                    "，内网地址填 " +
-                                    (lanAddresses.firstOrNull()?.host ?: "本机在局域网里的那个地址") +
-                                    "），映射完再把下面这条发过去。",
+                                strings.linkIpv4MappingHint(
+                                    port = port,
+                                    lanHost = lanAddresses.firstOrNull()?.host
+                                        ?: strings[UiText.LINK_LAN_FALLBACK_HOST],
+                                ),
                             )
                             for (binding in publicV4) {
                                 LocalAddressRow(
                                     binding = binding,
                                     port = port,
-                                    onCopy = { copy(binding.withPort(port), "公网 IPv4 地址") },
+                                    onCopy = { copy(binding.withPort(port), strings[UiText.LINK_IPV4_ADDR]) },
                                 )
                             }
                         }
                         if (carrierNat.isNotEmpty()) {
-                            LinkHint(
-                                "检测到运营商级 NAT 地址（100.64.x.x）：路由器上映射了也对不上外网，" +
-                                    "要么找运营商要公网 IP，要么用上面的陶瓦。",
-                                error = true,
-                            )
+                            LinkHint(strings[UiText.LINK_CARRIER_NAT], error = true)
                         }
                     }
                 }
             }
 
-            LinkCard(title = "本地程序联机", badge = "拉起一个程序") {
+            LinkCard(title = strings[UiText.LINK_PROGRAM_TITLE], badge = strings[UiText.LINK_PROGRAM_BADGE]) {
                 Text(
-                    "这张卡的用途是「手上还有一个别的客户端，想和这边一起开」。这里只做最直接的部分：记住那个 exe，点一下就起来。",
+                    strings[UiText.LINK_PROGRAM_INTRO],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -229,25 +228,30 @@ fun LinkPage(
                         value = programPath,
                         onValueChange = { programPath = it; programNotice = " " },
                         modifier = Modifier.weight(1f),
-                        label = { Text("程序路径（.exe）") },
+                        label = { Text(strings[UiText.LINK_PROGRAM_LABEL]) },
                         singleLine = true,
                     )
                     OutlinedButton(onClick = {
-                        pickOpenFile(backend?.filePickers, "选要联机启动的程序", listOf("exe")) { programNotice = it }
-                            ?.let { programPath = it.text }
-                    }) { Text("选择…") }
-                    OutlinedButton(onClick = { programPath = " "; programNotice = " " }) { Text("重置") }
+                        pickOpenFile(
+                            backend?.filePickers,
+                            strings[UiText.LINK_PROGRAM_PICK],
+                            listOf("exe"),
+                        ) { programNotice = it }?.let { programPath = it.text }
+                    }) { Text(strings[UiText.INSTANCE_PICK]) }
+                    OutlinedButton(onClick = { programPath = " "; programNotice = " " }) {
+                        Text(strings[UiText.LINK_PROGRAM_RESET])
+                    }
                 }
                 Button(
                     onClick = {
                         val file = File(programPath.trim())
                         val host = programHost
                         if (host == null) {
-                            programNotice = "后端没装配，起不了外部程序。"
+                            programNotice = strings[UiText.LINK_PROGRAM_NO_BACKEND]
                         } else if (!file.isFile) {
-                            programNotice = "这个路径下没有文件，先用「选择…」挑一个。"
+                            programNotice = strings[UiText.LINK_PROGRAM_NOT_FILE]
                         } else {
-                            programNotice = "正在启动…"
+                            programNotice = strings[UiText.LINK_PROGRAM_STARTING]
                             scope.launch {
                                 // 拉起就不管了：不读它的输出，也不需要它退出。
                                 // discardOutput 是必须的 —— 接了管道又没人读，输出一多子进程就会卡在写上。
@@ -259,31 +263,30 @@ fun LinkPage(
                                     ),
                                 )
                                 programNotice = when (started) {
-                                    is Outcome.Ok -> "已启动：" + file.name
-                                    is Outcome.Failed -> "起不来：" + started.reason.message
-                                    Outcome.Cancelled -> "启动被取消了。"
+                                    is Outcome.Ok -> strings.linkProgramStarted(file.name)
+                                    is Outcome.Failed -> strings.linkProgramFailed(started.reason.message)
+                                    Outcome.Cancelled -> strings[UiText.LINK_PROGRAM_CANCELLED]
                                 }
                             }
                         }
                     },
                     enabled = programPath.isNotBlank() && programHost != null,
-                ) { Text("启动这个程序") }
+                ) { Text(strings[UiText.LINK_PROGRAM_START]) }
                 if (programNotice.isNotBlank()) LinkHint(programNotice)
             }
 
-            LinkCard(title = "手动填地址") {
+            LinkCard(title = strings[UiText.LINK_MANUAL_TITLE]) {
                 Text(
-                    "知道对方地址（比如他在群里发的 xxx.xxx:25565）就直接填，点「直接进」会用官方的直接连接参数把游戏拉起来，跳过主菜单。",
+                    strings[UiText.LINK_MANUAL_INTRO],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                ManualJoinRow(onCopy = { copy(it, "直连地址") }, onPlay = onPlay)
+                ManualJoinRow(onCopy = { copy(it, strings[UiText.LINK_DIRECT_ADDR]) }, onPlay = onPlay)
             }
 
-            LinkCard(title = "「直接进」是怎么做到的") {
+            LinkCard(title = strings[UiText.LINK_QUICKPLAY_TITLE]) {
                 Text(
-                    "用的是游戏自带的 --quickPlayMultiplayer（1.20 起才有）或者老式的 --server / --port，都是官方参数。" +
-                        "不自己实现协议栈：绕过游戏连进去会丢皮肤、丢会话，和大部分模组不兼容。",
+                    strings[UiText.LINK_QUICKPLAY_INTRO],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -311,6 +314,7 @@ private fun ServerColumn(
     onNotice: (String) -> Unit,
     onJoin: (String) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     val console = ServerRuntime.state.collectAsState().value
     var entries by remember { mutableStateOf<List<ServerEntry>>(emptyList()) }
@@ -323,13 +327,16 @@ private fun ServerColumn(
     suspend fun reload() {
         val repo = backend?.servers
         if (repo == null) {
-            error = "后端没装配，读不到服务端登记。"
+            error = strings[UiText.LINK_SERVER_NO_BACKEND]
             return
         }
         error = " "
         entries = runCatching { withContext(Dispatchers.IO) { repo.list() } }
             .getOrElse {
-                error = "读服务端登记失败：" + (it.message ?: it.javaClass.simpleName)
+                error = strings.failureLine(
+                    strings[UiText.LINK_SERVER_READ_FAILED],
+                    it.message ?: it.javaClass.simpleName,
+                )
                 emptyList()
             }
     }
@@ -354,15 +361,15 @@ private fun ServerColumn(
         return
     }
 
-    LinkCard(title = "我开的服务器", badge = entries.size.toString() + " 个") {
+    LinkCard(title = strings[UiText.LINK_MY_SERVERS], badge = strings.linkServerCountLine(entries.size)) {
         Text(
-            "这里只管开与关。「下载 → 服务端」那一栏负责装。",
+            strings[UiText.LINK_MY_SERVERS_NOTE],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (error.isNotBlank()) LinkHint(error, error = true)
         if (entries.isEmpty()) {
-            LinkHint("还没有登记过的服务端。去「下载 → 服务端」装一个。")
+            LinkHint(strings[UiText.LINK_SERVER_EMPTY])
         } else {
             entries.forEach { entry ->
                 ServerRow(
@@ -372,22 +379,34 @@ private fun ServerColumn(
                     onStart = { ServerRuntime.start(entry.directory, backend?.processes) },
                     onStop = { ServerRuntime.stop() },
                     onConfig = { configDir = entry.directory },
-                    onOpenDir = { onNotice(shellNotice(openFolder(backend?.systemShell, parsePath(entry.directory)), "已打开 " + entry.directory)) },
+                    onOpenDir = {
+                        onNotice(
+                            shellNotice(
+                                openFolder(backend?.systemShell, parsePath(entry.directory)),
+                                strings.openedLine(entry.directory),
+                            ),
+                        )
+                    },
                     armedRemoveKey = armedRemoveKey,
                     onArmedRemoveChange = { armedRemoveKey = it },
                     onForget = {
                         val repo = backend?.servers
                         if (repo == null) {
-                            onNotice("后端没装配，删不了登记。")
+                            onNotice(strings[UiText.LINK_FORGET_NO_BACKEND])
                         } else {
                             scope.launch {
                                 val failure = runCatching {
                                     withContext(Dispatchers.IO) { repo.remove(entry.id) }
                                 }.exceptionOrNull()
                                 if (failure != null) {
-                                    onNotice("从登记里去掉失败：" + (failure.message ?: failure.javaClass.simpleName))
+                                    onNotice(
+                                        strings.failureLine(
+                                            strings[UiText.LINK_FORGET_FAILED],
+                                            failure.message ?: failure.javaClass.simpleName,
+                                        ),
+                                    )
                                 } else {
-                                    onNotice("已从登记里去掉「" + entry.title + "」，磁盘上的文件一个没动。")
+                                    onNotice(strings.linkForgotServer(entry.title))
                                     reload()
                                 }
                             }
@@ -398,18 +417,21 @@ private fun ServerColumn(
         }
         if (console.running) {
             Text(
-                "正在跑：" + console.dir,
+                strings.linkRunningDir(console.dir),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
             )
         }
         if (entries.isNotEmpty()) {
-            OutlinedButton(onClick = { scope.launch { reload() } }) { Text("刷新列表") }
+            OutlinedButton(onClick = { scope.launch { reload() } }) { Text(strings[UiText.LINK_REFRESH_LIST]) }
         }
     }
 
     if (console.running || console.lines.isNotEmpty()) {
-        LinkCard(title = "控制台", badge = if (console.running) "运行中" else "已停止") {
+        LinkCard(
+            title = strings[UiText.LINK_CONSOLE],
+            badge = if (console.running) strings[UiText.LINK_RUNNING] else strings[UiText.LINK_STOPPED],
+        ) {
             Surface(
                 Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 220.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -419,7 +441,7 @@ private fun ServerColumn(
                     val tail = console.lines.takeLast(12)
                     if (tail.isEmpty()) {
                         Text(
-                            "刚起来，还没有输出。",
+                            strings[UiText.LINK_CONSOLE_EMPTY],
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -443,7 +465,7 @@ private fun ServerColumn(
                     value = commandText,
                     onValueChange = { commandText = it },
                     modifier = Modifier.weight(1f),
-                    label = { Text("命令（例如 list、op 名字）") },
+                    label = { Text(strings[UiText.LINK_COMMAND_LABEL]) },
                     singleLine = true,
                     enabled = console.running,
                 )
@@ -458,7 +480,7 @@ private fun ServerColumn(
                         }
                     },
                     enabled = console.running && commandText.isNotBlank(),
-                ) { Text("发送") }
+                ) { Text(strings[UiText.LINK_SEND]) }
             }
         }
     }
@@ -467,19 +489,18 @@ private fun ServerColumn(
         OnlineCard(console = console)
     }
 
-    LinkCard(title = "进别人的服务器") {
+    LinkCard(title = strings[UiText.LINK_JOIN_OTHERS]) {
         Text(
-            "填对方给你的地址。点「直接进」会用官方参数把游戏拉起来。",
+            strings[UiText.LINK_JOIN_OTHERS_NOTE],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ManualJoinRow(onCopy = { onNotice("已复制「直连地址」：" + it) }, onPlay = onJoin)
+        ManualJoinRow(onCopy = { onNotice(strings.linkCopyLine(strings[UiText.LINK_DIRECT_ADDR], it)) }, onPlay = onJoin)
     }
 
-    LinkCard(title = "用 start.bat 自己开的服不会出现在上面") {
+    LinkCard(title = strings[UiText.LINK_STARTBAT_TITLE]) {
         Text(
-            "这里只认通过本启动器起的进程：命令能直进它的标准输入，输出能读到。" +
-                "自己用脚本开的服要接管，得靠 RCON 连进去 —— 那件事还没做。",
+            strings[UiText.LINK_STARTBAT_NOTE],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -500,6 +521,7 @@ private fun ServerRow(
     onArmedRemoveChange: (String?) -> Unit,
     onForget: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -515,7 +537,7 @@ private fun ServerRow(
                     )
                 }
                 Text(
-                    if (running) "运行中" else "已停止",
+                    if (running) strings[UiText.LINK_RUNNING] else strings[UiText.LINK_STOPPED],
                     style = MaterialTheme.typography.labelMedium,
                     color = if (running) {
                         MaterialTheme.colorScheme.primary
@@ -526,19 +548,19 @@ private fun ServerRow(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (running) {
-                    Button(onClick = onStop) { Text("关服") }
+                    Button(onClick = onStop) { Text(strings[UiText.LINK_STOP_SERVER]) }
                 } else {
-                    Button(onClick = onStart, enabled = !busy) { Text("开服") }
+                    Button(onClick = onStart, enabled = !busy) { Text(strings[UiText.LINK_START_SERVER]) }
                 }
-                OutlinedButton(onClick = onConfig, enabled = !busy) { Text("配置") }
-                OutlinedButton(onClick = onOpenDir) { Text("目录") }
+                OutlinedButton(onClick = onConfig, enabled = !busy) { Text(strings[UiText.LINK_CONFIG]) }
+                OutlinedButton(onClick = onOpenDir) { Text(strings[UiText.LINK_DIR]) }
                 // 服务端正在跑时这条置灰（下面要拦的正是「以为把服也关了」），
                 // 点一下先变「确认移除？」，再点才真从登记里去掉（ConfirmArm）。
                 ArmedTextRemoveButton(
                     targetKey = entry.id,
                     armedKey = armedRemoveKey,
                     onArmedChange = onArmedRemoveChange,
-                    plainLabel = "从列表去掉",
+                    plainLabel = strings[UiText.LINK_FROM_LIST],
                     enabled = !running,
                     onClick = onForget,
                 )
@@ -550,13 +572,14 @@ private fun ServerRow(
 /** 「手填地址 → 直接进」两栏都要用，抽出来免得写两遍。 */
 @Composable
 private fun ManualJoinRow(onCopy: (String) -> Unit, onPlay: (String) -> Unit) {
+    val strings = LocalUiStrings.current
     var text by remember { mutableStateOf(" ") }
     var problem by remember { mutableStateOf(" ") }
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = text,
             onValueChange = { text = it; problem = " " },
-            label = { Text("地址（如 mc.example.com:25565）") },
+            label = { Text(strings[UiText.LINK_ADDR_LABEL]) },
             singleLine = true,
             modifier = Modifier.weight(1f),
             isError = problem.isNotBlank(),
@@ -564,18 +587,22 @@ private fun ManualJoinRow(onCopy: (String) -> Unit, onPlay: (String) -> Unit) {
         Spacer(Modifier.width(10.dp))
         OutlinedButton(onClick = {
             val parsed = LanDiscovery.parseAddress(text)
-            if (parsed == null) problem = "看不懂这个地址，要么填 IP，要么填 IP:端口。" else onCopy(parsed.text)
-        }) { Text("解析并复制") }
+            if (parsed == null) {
+                problem = strings[UiText.LINK_ADDR_INVALID]
+            } else {
+                onCopy(parsed.text)
+            }
+        }) { Text(strings[UiText.LINK_ADDR_RESOLVE]) }
         Spacer(Modifier.width(8.dp))
         Button(onClick = {
             val parsed = LanDiscovery.parseAddress(text)
             if (parsed == null) {
-                problem = "看不懂这个地址，要么填 IP，要么填 IP:端口。"
+                problem = strings[UiText.LINK_ADDR_INVALID]
             } else {
                 problem = " "
                 onPlay(parsed.text)
             }
-        }) { Text("直接进") }
+        }) { Text(strings[UiText.LINK_ADDR_PLAY]) }
     }
     if (problem.isNotBlank()) LinkHint(problem, error = true)
 }
@@ -630,6 +657,7 @@ private fun LinkTabChip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun LocalAddressRow(binding: LocalBinding, port: Int, onCopy: () -> Unit) {
+    val strings = LocalUiStrings.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -644,17 +672,16 @@ private fun LocalAddressRow(binding: LocalBinding, port: Int, onCopy: () -> Unit
                 // 副行说清这条地址是干什么用的。以前这里只会写「公网 IPv6」，补了公网 IPv4
                 // 之后就会把一条 IPv4 说成 IPv6，所以改成按类型分开说。
                 when (binding.kind) {
-                    LocalBinding.Kind.LAN -> "局域网地址" +
-                        (if (binding.interfaceName.isNotBlank()) "（网卡 " + binding.interfaceName + "）" else "")
-                    LocalBinding.Kind.IPV6 -> "公网 IPv6，对方也有 IPv6 时可以直接连"
-                    else -> "公网 IPv4，做完端口映射后对方才能连进来"
+                    LocalBinding.Kind.LAN -> strings.linkLanSubtitle(binding.interfaceName)
+                    LocalBinding.Kind.IPV6 -> strings[UiText.LINK_IPV6_ROW]
+                    else -> strings[UiText.LINK_IPV4_ROW]
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Spacer(Modifier.width(12.dp))
-        OutlinedButton(onClick = onCopy) { Text("复制地址") }
+        OutlinedButton(onClick = onCopy) { Text(strings[UiText.LINK_COPY_ADDR]) }
     }
 }
 
@@ -683,6 +710,7 @@ internal fun sameDir(a: String, b: String): Boolean = runCatching {
  */
 @Composable
 private fun OnlineCard(console: ServerConsoleState) {
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     var players by remember(console.dir) { mutableStateOf<List<String>>(emptyList()) }
     var max by remember(console.dir) { mutableStateOf<Int?>(null) }
@@ -706,24 +734,24 @@ private fun OnlineCard(console: ServerConsoleState) {
                     true
                 }
                 OnlineParse.Empty -> {
-                    note = "服务端没给回执，没问出来。过一秒再点一次。"
+                    note = strings[UiText.LINK_PLAYERS_EMPTY_REPLY]
                     false
                 }
                 is OnlineParse.Unknown -> {
-                    note = "看不懂服务端的回执，原样贴在这里：" + parsed.reply
+                    note = strings.linkUnknownReply(parsed.reply)
                     false
                 }
             }
             CommandSend.Stdin -> {
-                note = "这条走的是标准输入，没有回执 —— 去下面的控制台里看 list 的输出。"
+                note = strings[UiText.LINK_PLAYERS_STDIN]
                 false
             }
             CommandSend.NotRunning -> {
-                note = "服务端已经不在跑了。"
+                note = strings[UiText.LINK_PLAYERS_NOT_RUNNING]
                 false
             }
             is CommandSend.Failed -> {
-                note = "没问出来：" + result.reason
+                note = strings.linkAskFailed(result.reason)
                 false
             }
         }
@@ -732,7 +760,7 @@ private fun OnlineCard(console: ServerConsoleState) {
     suspend fun kick(name: String) {
         val command = ServerOnline.kickCommand(name)
         if (command == null) {
-            note = "「" + name + "」不是一个合法的用户名，没发出去。"
+            note = strings.linkBadUsername(name)
             return
         }
         busy = true
@@ -741,30 +769,33 @@ private fun OnlineCard(console: ServerConsoleState) {
         // 踢完立刻重问一次：踢没踢掉、还剩谁，看回执而不是猜。
         // 顺序不能反 —— refresh() 会改写 note，先写再看，成功与否都把「踢了谁」这句留下。
         val refreshed = runCatching { refresh() }.getOrDefault(false)
-        val notice = kickNotice(name, result)
-        note = if (refreshed) notice else notice + "（顺带没问出最新的名单）"
+        val notice = kickNotice(name, result, strings)
+        note = if (refreshed) notice else strings.linkRosterNote(notice)
     }
 
-    LinkCard(title = "在线玩家", badge = if (asked) players.size.toString() + " 人" else "") {
+    LinkCard(
+        title = strings[UiText.LINK_PLAYERS],
+        badge = if (asked) strings.linkPlayerCountLine(players.size) else "",
+    ) {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !busy) {
-                Text(if (asked) "刷新" else "看谁在线")
+                Text(if (asked) strings[UiText.LINK_REFRESH] else strings[UiText.LINK_CHECK_ONLINE])
             }
             if (asked) {
                 val shown = OnlinePlayers(players, max)
                 Text(
-                    shown.capacity(),
+                    shown.capacity(strings),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         if (asked && players.isEmpty()) {
-            LinkHint("现在没人在线。")
+            LinkHint(strings[UiText.LINK_NOBODY_ONLINE])
         }
         players.forEach { name ->
             Row(
@@ -776,13 +807,13 @@ private fun OnlineCard(console: ServerConsoleState) {
                 // 两下确认在别处用的是「点两次」；这里踢人不可撤销但代价小（对方能重连），
                 // 所以只给一个明确的按钮，不搞二次确认。
                 TextButton(onClick = { scope.launch { kick(name) } }, enabled = !busy) {
-                    Text("踢下线")
+                    Text(strings[UiText.LINK_KICK])
                 }
             }
         }
         if (note.isNotBlank()) LinkHint(note, error = true)
         Text(
-            "只能踢自己开的服务端。陶瓦联机的房间里没有成员表，别人的服务器也不给你这个权限。",
+            strings[UiText.LINK_KICK_NOTE],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -796,9 +827,13 @@ private fun OnlineCard(console: ServerConsoleState) {
  * 走标准输入时必须说清楚「发是发出去了，但没回执，不能确定踢掉」——
  * 服务端不确认，用户以为踢了、其实没踢，下一局还会看见那个人。
  */
-internal fun kickNotice(name: String, result: CommandSend): String = when (result) {
-    is CommandSend.Rcon -> "已踢掉 " + name + "，他会被断开连接。"
-    CommandSend.Stdin -> "已把 kick " + name + " 发进标准输入，但服务端不回执，踢没踢掉要去控制台看。"
-    CommandSend.NotRunning -> "服务端已经不在跑了，" + name + " 不用踢。"
-    is CommandSend.Failed -> "没踢成（" + result.reason + "），他和服务端的连接还是通的。"
+internal fun kickNotice(
+    name: String,
+    result: CommandSend,
+    strings: UiStrings = UiStringsZhCn,
+): String = when (result) {
+    is CommandSend.Rcon -> strings.linkKicked(name)
+    CommandSend.Stdin -> strings.linkKickViaStdin(name)
+    CommandSend.NotRunning -> strings.linkKickNotRunning(name)
+    is CommandSend.Failed -> strings.linkKickFailed(result.reason)
 }

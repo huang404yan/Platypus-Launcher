@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
 import io.github.huang404yan.platypus.core.engine.server.CommandSend
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,5 +55,20 @@ class ServerKickNoticeTest {
         )
         assertEquals(4, all.toSet().size, all.toString())
         assertTrue(all.none { it.isBlank() })
+    }
+
+    @Test
+    fun `换英文也是四种说法，而且一个中文字都不剩`() {
+        val all = listOf(
+            kickNotice("Steve", CommandSend.Rcon(""), UiStringsEnUs),
+            kickNotice("Steve", CommandSend.Stdin, UiStringsEnUs),
+            kickNotice("Steve", CommandSend.NotRunning, UiStringsEnUs),
+            kickNotice("Steve", CommandSend.Failed("stream closed"), UiStringsEnUs),
+        )
+        assertEquals(4, all.toSet().size, all.toString())
+        // 失败那句说的是「连接还通着」，不带名字（和中文那份一致）
+        assertTrue(all.take(3).all { it.contains("Steve") }, all.toString())
+        assertTrue(all[3].contains("stream closed"), all.toString())
+        assertTrue(all.none { it.contains("已踢掉") || it.contains("不在跑") }, all.toString())
     }
 }

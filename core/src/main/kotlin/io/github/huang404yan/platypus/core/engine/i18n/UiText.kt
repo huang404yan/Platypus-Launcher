@@ -1132,4 +1132,150 @@ enum class UiText {
     LAUNCH_JAVA_MANAGED,
     /** 帮助页 · 标题下面那句「每一章只讲这件事该点哪里」。 */
     HELP_INTRO,
+
+    // ---- 联机页（docs/73 H3 第八批）----
+    /** 联机页 · 标题下面那句「这一页管什么」。 */
+    LINK_INTRO,
+    /** 联机页 · 写「本地联机」还是「服务器」。 */
+    LINK_TAB_LOCAL,
+    /** 联机页 · 两颗芯片的左与右。 */
+    LINK_TAB_SERVER,
+    /** 联机页 · 跨网直连那张卡的标题。 */
+    LINK_CROSS_TITLE,
+    /** 联机页 · 跨网直连那张卡的角标：不用装东西。 */
+    LINK_CROSS_BADGE,
+    /** 联机页 · 跨网直连的两条路（IPv6 与端口映射各一条）。 */
+    LINK_CROSS_INTRO,
+    /** 联机页 · 端口输入框的标签。 */
+    LINK_PORT_LABEL,
+    /** 联机页 · 重新扫网卡的按钮。 */
+    LINK_PORT_RELOAD,
+    /** 联机页 · 端口填哪个数字。 */
+    LINK_PORT_NOTE,
+    /** 联机页 · 端口填得不在范围内。 */
+    LINK_PORT_INVALID,
+    /** 联机页 · 这台机器上没有公网地址可发。 */
+    LINK_NO_PUBLIC_ADDR,
+    /** 联机页 · 公网 IPv6 那段提示。 */
+    LINK_IPV6_HINT,
+    /** 联机页 · 复制提示里对 IPv6 那条地址的叫法。 */
+    LINK_IPV6_ADDR,
+    /** 联机页 · 复制提示里对 IPv4 那条地址的叫法。 */
+    LINK_IPV4_ADDR,
+    /** 联机页 · 复制提示里对「直连地址」那个输入框的叫法。 */
+    LINK_DIRECT_ADDR,
+    /** 联机页 · 找不到内网地址时，提示里先说这一句。 */
+    LINK_LAN_FALLBACK_HOST,
+    /** 联机页 · 认出 100.64 开头那条是运营商级 NAT。 */
+    LINK_CARRIER_NAT,
+    /** 联机页 · 本地程序联机那张卡的标题。 */
+    LINK_PROGRAM_TITLE,
+    /** 联机页 · 本地程序联机那张卡的角标：拉起一个程序。 */
+    LINK_PROGRAM_BADGE,
+    /** 联机页 · 本地程序联机那张卡在讲什么。 */
+    LINK_PROGRAM_INTRO,
+    /** 联机页 · 程序路径输入框的标签。 */
+    LINK_PROGRAM_LABEL,
+    /** 联机页 · 挑程序那个文件选择框的标题。 */
+    LINK_PROGRAM_PICK,
+    /** 联机页 · 把程序路径清空的按钮。 */
+    LINK_PROGRAM_RESET,
+    /** 联机页 · 后端没装配，起不了外部程序。 */
+    LINK_PROGRAM_NO_BACKEND,
+    /** 联机页 · 填的路径下没有那个文件。 */
+    LINK_PROGRAM_NOT_FILE,
+    /** 联机页 · 正在拉起那个程序。 */
+    LINK_PROGRAM_STARTING,
+    /** 联机页 · 起程序那个按钮。 */
+    LINK_PROGRAM_START,
+    /** 联机页 · 程序启动被取消了。 */
+    LINK_PROGRAM_CANCELLED,
+    /** 联机页 · 手动填地址那张卡的标题。 */
+    LINK_MANUAL_TITLE,
+    /** 联机页 · 手动填地址那张卡在讲什么。 */
+    LINK_MANUAL_INTRO,
+    /** 联机页 · 地址输入框的标签，带示例。 */
+    LINK_ADDR_LABEL,
+    /** 联机页 · 地址填得既不认 IP 也不认 IP:端口。 */
+    LINK_ADDR_INVALID,
+    /** 联机页 · 解析并复制那个按钮。 */
+    LINK_ADDR_RESOLVE,
+    /** 联机页 · 直接进那个按钮。 */
+    LINK_ADDR_PLAY,
+    /** 联机页 · 讲「直接进」靠什么实现的那张卡。 */
+    LINK_QUICKPLAY_TITLE,
+    /** 联机页 · 用的都是游戏自带参数，不自造协议。 */
+    LINK_QUICKPLAY_INTRO,
+    /** 联机页 · 后端没装配，读不到服务端登记。 */
+    LINK_SERVER_NO_BACKEND,
+    /** 联机页 · 读服务端登记失败的前缀。 */
+    LINK_SERVER_READ_FAILED,
+    /** 联机页 · 自己开的那几台服务器那张卡。 */
+    LINK_MY_SERVERS,
+    /** 联机页 · 这一页只管开关，装在哪一页。 */
+    LINK_MY_SERVERS_NOTE,
+    /** 联机页 · 一台服务端都没登记过。 */
+    LINK_SERVER_EMPTY,
+    /** 联机页 · 刷新服务端列表。 */
+    LINK_REFRESH_LIST,
+    /** 联机页 · 控制台那张卡。 */
+    LINK_CONSOLE,
+    /** 联机页 · 服务端在跑。 */
+    LINK_RUNNING,
+    /** 联机页 · 服务端没在跑。 */
+    LINK_STOPPED,
+    /** 联机页 · 起来了但还没有任何输出。 */
+    LINK_CONSOLE_EMPTY,
+    /** 联机页 · 控制台命令输入框的标签。 */
+    LINK_COMMAND_LABEL,
+    /** 联机页 · 发命令那个按钮。 */
+    LINK_SEND,
+    /** 联机页 · 进别人的服务器那张卡。 */
+    LINK_JOIN_OTHERS,
+    /** 联机页 · 填对方给的地址就能进。 */
+    LINK_JOIN_OTHERS_NOTE,
+    /** 联机页 · 讲自己拿脚本开的服认不出来的那张卡。 */
+    LINK_STARTBAT_TITLE,
+    /** 联机页 · 只认本启动器起的进程，接管要 RCON。 */
+    LINK_STARTBAT_NOTE,
+    /** 联机页 · 后端没装配，删不了登记。 */
+    LINK_FORGET_NO_BACKEND,
+    /** 联机页 · 从登记里去掉失败的前缀。 */
+    LINK_FORGET_FAILED,
+    /** 联机页 · 服务端在跑时那个按钮。 */
+    LINK_STOP_SERVER,
+    /** 联机页 · 服务端没在跑时那个按钮。 */
+    LINK_START_SERVER,
+    /** 联机页 · 打开服务端配置那个按钮。 */
+    LINK_CONFIG,
+    /** 联机页 · 打开服务端目录那个按钮。 */
+    LINK_DIR,
+    /** 联机页 · 把一台服务端从列表里去掉的按钮。 */
+    LINK_FROM_LIST,
+    /** 联机页 · 在线玩家那张卡。 */
+    LINK_PLAYERS,
+    /** 联机页 · 还没问过时的按钮：看谁在线。 */
+    LINK_CHECK_ONLINE,
+    /** 联机页 · 问过一次之后的按钮：刷新。 */
+    LINK_REFRESH,
+    /** 联机页 · 问过了，确实一个人都没有。 */
+    LINK_NOBODY_ONLINE,
+    /** 联机页 · 把一个人踢下线。 */
+    LINK_KICK,
+    /** 联机页 · 为什么只能踢自己开的服。 */
+    LINK_KICK_NOTE,
+    /** 联机页 · 服务端没给回执，没问出来。 */
+    LINK_PLAYERS_EMPTY_REPLY,
+    /** 联机页 · 这条命令走的是标准输入，没有回执。 */
+    LINK_PLAYERS_STDIN,
+    /** 联机页 · 问名单时服务端已经停了。 */
+    LINK_PLAYERS_NOT_RUNNING,
+    /** 联机页 · 这条地址是局域网里的。 */
+    LINK_LAN_ADDR,
+    /** 联机页 · 这条地址是公网 IPv6，对方也有就能连。 */
+    LINK_IPV6_ROW,
+    /** 联机页 · 这条地址是公网 IPv4，映射完才连得进来。 */
+    LINK_IPV4_ROW,
+    /** 联机页 · 复制这一条地址的按钮。 */
+    LINK_COPY_ADDR,
 }

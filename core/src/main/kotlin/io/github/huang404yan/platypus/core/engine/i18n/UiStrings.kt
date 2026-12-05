@@ -480,6 +480,44 @@ interface UiStrings {
      */
     fun helpChapters(): List<HelpChapterText>
 
+    // ---- 联机页（docs/73 H3 第八批）----
+    /** 联机页 · 复制提示：中文用「」，英文用引号，冒号也各不相同。 */
+    fun linkCopyLine(label: String, text: String): String
+    /** 联机页 · 「我开的服务器」角标：几台。 */
+    fun linkServerCountLine(count: Int): String
+    /** 联机页 · 「在线玩家」角标：几个人。 */
+    fun linkPlayerCountLine(count: Int): String
+    /** 联机页 · 名单那一行：知道上限就写成 2 / 20。 */
+    fun linkPlayersCapacityLine(online: Int, max: Int?): String
+    /** 联机页 · 外部程序起来了。 */
+    fun linkProgramStarted(name: String): String
+    /** 联机页 · 外部程序没起来。 */
+    fun linkProgramFailed(reason: String): String
+    /** 联机页 · 从登记里去掉了一台（磁盘上的文件没动）。 */
+    fun linkForgotServer(title: String): String
+    /** 联机页 · 现在跑的是哪个目录。 */
+    fun linkRunningDir(dir: String): String
+    /** 联机页 · 公网 IPv4 那段：端口与内网地址都要用户去路由器里填。 */
+    fun linkIpv4MappingHint(port: Int, lanHost: String): String
+    /** 联机页 · 局域网那一条地址的副行，能带上网卡名。 */
+    fun linkLanSubtitle(interfaceName: String): String
+    /** 联机页 · 服务端回执看不懂，原样贴出来。 */
+    fun linkUnknownReply(reply: String): String
+    /** 联机页 · 问名单没问出来。 */
+    fun linkAskFailed(reason: String): String
+    /** 联机页 · 回执里那个名字不是合法用户名，命令没发。 */
+    fun linkBadUsername(name: String): String
+    /** 联机页 · 踢完那句后面补一句：名单没重问出来。 */
+    fun linkRosterNote(note: String): String
+    /** 联机页 · 踢掉了。 */
+    fun linkKicked(name: String): String
+    /** 联机页 · 走标准输入发的，服务端不回执。 */
+    fun linkKickViaStdin(name: String): String
+    /** 联机页 · 服务端没在跑，不用踢。 */
+    fun linkKickNotRunning(name: String): String
+    /** 联机页 · 没踢成，连接还通着。 */
+    fun linkKickFailed(reason: String): String
+
 }
 
 /** 简体中文。 */
@@ -1121,6 +1159,98 @@ object UiStringsZhCn : UiStrings {
         UiText.LAUNCH_EMPTY_ROOT_ELSEWHERE -> "目录在「设置 → 启动 → 游戏目录」里改。"
         UiText.LAUNCH_JAVA_MANAGED -> "启动器托管"
         UiText.HELP_INTRO -> "每一章只讲「这件事该点哪里」。想知道为什么这么设计，去看源码里的注释（那是写给改代码的人看的）。"
+
+        // ---- 联机页（docs/73 H3 第八批）----
+        UiText.LINK_INTRO ->
+            "同一个局域网里不用来这一页 —— 游戏里「对局域网开放」就够了。" +
+                "这里管的是「不在一个网里也能一起玩」，还有自己开的服务器。"
+        UiText.LINK_TAB_LOCAL -> "本地联机"
+        UiText.LINK_TAB_SERVER -> "服务器"
+        UiText.LINK_CROSS_TITLE -> "跨网直连（公网 IP + 端口映射）"
+        UiText.LINK_CROSS_BADGE -> "不用装东西"
+        UiText.LINK_CROSS_INTRO ->
+            "不用装陶瓦的两条路：对方有公网 IPv6 时直接给他「[IPv6]:端口」；" +
+                "只有公网 IPv4 时，得先在自家路由器上把这个端口映射到本机，再把「公网IP:端口」给他。" +
+                "两条都要游戏先「对局域网开放」，端口填聊天栏里那串数字。"
+        UiText.LINK_PORT_LABEL -> "端口"
+        UiText.LINK_PORT_RELOAD -> "重新读取网卡"
+        UiText.LINK_PORT_NOTE -> "游戏里「对局域网开放」后聊天栏写的那串数字。"
+        UiText.LINK_PORT_INVALID -> "端口要填 1–65535 的数字。"
+        UiText.LINK_NO_PUBLIC_ADDR ->
+            "这台机器读不到公网地址：没有公网 IPv6，网卡上也没有公网 IPv4" +
+                "（家用宽带通常就是这样，本机只有一个 192.168.x.x）。" +
+                "先把局域网这条路走通，跨网络就用上面的陶瓦。"
+        UiText.LINK_IPV6_HINT -> "公网 IPv6｜对方也有 IPv6 时，把下面这条发过去就能进，不用动路由器。"
+        UiText.LINK_IPV6_ADDR -> "公网 IPv6 地址"
+        UiText.LINK_IPV4_ADDR -> "公网 IPv4 地址"
+        UiText.LINK_DIRECT_ADDR -> "直连地址"
+        UiText.LINK_LAN_FALLBACK_HOST -> "本机在局域网里的那个地址"
+        UiText.LINK_CARRIER_NAT ->
+            "检测到运营商级 NAT 地址（100.64.x.x）：路由器上映射了也对不上外网，" +
+                "要么找运营商要公网 IP，要么用上面的陶瓦。"
+        UiText.LINK_PROGRAM_TITLE -> "本地程序联机"
+        UiText.LINK_PROGRAM_BADGE -> "拉起一个程序"
+        UiText.LINK_PROGRAM_INTRO ->
+            "这张卡的用途是「手上还有一个别的客户端，想和这边一起开」。" +
+                "这里只做最直接的部分：记住那个 exe，点一下就起来。"
+        UiText.LINK_PROGRAM_LABEL -> "程序路径（.exe）"
+        UiText.LINK_PROGRAM_PICK -> "选要联机启动的程序"
+        UiText.LINK_PROGRAM_RESET -> "重置"
+        UiText.LINK_PROGRAM_NO_BACKEND -> "后端没装配，起不了外部程序。"
+        UiText.LINK_PROGRAM_NOT_FILE -> "这个路径下没有文件，先用「选择…」挑一个。"
+        UiText.LINK_PROGRAM_STARTING -> "正在启动…"
+        UiText.LINK_PROGRAM_START -> "启动这个程序"
+        UiText.LINK_PROGRAM_CANCELLED -> "启动被取消了。"
+        UiText.LINK_MANUAL_TITLE -> "手动填地址"
+        UiText.LINK_MANUAL_INTRO ->
+            "知道对方地址（比如他在群里发的 xxx.xxx:25565）就直接填，" +
+                "点「直接进」会用官方的直接连接参数把游戏拉起来，跳过主菜单。"
+        UiText.LINK_ADDR_LABEL -> "地址（如 mc.example.com:25565）"
+        UiText.LINK_ADDR_INVALID -> "看不懂这个地址，要么填 IP，要么填 IP:端口。"
+        UiText.LINK_ADDR_RESOLVE -> "解析并复制"
+        UiText.LINK_ADDR_PLAY -> "直接进"
+        UiText.LINK_QUICKPLAY_TITLE -> "「直接进」是怎么做到的"
+        UiText.LINK_QUICKPLAY_INTRO ->
+            "用的是游戏自带的 --quickPlayMultiplayer（1.20 起才有）或者老式的 --server / --port，都是官方参数。" +
+                "不自己实现协议栈：绕过游戏连进去会丢皮肤、丢会话，和大部分模组不兼容。"
+        UiText.LINK_SERVER_NO_BACKEND -> "后端没装配，读不到服务端登记。"
+        UiText.LINK_SERVER_READ_FAILED -> "读服务端登记失败："
+        UiText.LINK_MY_SERVERS -> "我开的服务器"
+        UiText.LINK_MY_SERVERS_NOTE -> "这里只管开与关。「下载 → 服务端」那一栏负责装。"
+        UiText.LINK_SERVER_EMPTY -> "还没有登记过的服务端。去「下载 → 服务端」装一个。"
+        UiText.LINK_REFRESH_LIST -> "刷新列表"
+        UiText.LINK_CONSOLE -> "控制台"
+        UiText.LINK_RUNNING -> "运行中"
+        UiText.LINK_STOPPED -> "已停止"
+        UiText.LINK_CONSOLE_EMPTY -> "刚起来，还没有输出。"
+        UiText.LINK_COMMAND_LABEL -> "命令（例如 list、op 名字）"
+        UiText.LINK_SEND -> "发送"
+        UiText.LINK_JOIN_OTHERS -> "进别人的服务器"
+        UiText.LINK_JOIN_OTHERS_NOTE -> "填对方给你的地址。点「直接进」会用官方参数把游戏拉起来。"
+        UiText.LINK_STARTBAT_TITLE -> "用 start.bat 自己开的服不会出现在上面"
+        UiText.LINK_STARTBAT_NOTE ->
+            "这里只认通过本启动器起的进程：命令能直进它的标准输入，输出能读到。" +
+                "自己用脚本开的服要接管，得靠 RCON 连进去 —— 那件事还没做。"
+        UiText.LINK_FORGET_NO_BACKEND -> "后端没装配，删不了登记。"
+        UiText.LINK_FORGET_FAILED -> "从登记里去掉失败："
+        UiText.LINK_START_SERVER -> "开服"
+        UiText.LINK_STOP_SERVER -> "关服"
+        UiText.LINK_CONFIG -> "配置"
+        UiText.LINK_DIR -> "目录"
+        UiText.LINK_FROM_LIST -> "从列表去掉"
+        UiText.LINK_PLAYERS -> "在线玩家"
+        UiText.LINK_CHECK_ONLINE -> "看谁在线"
+        UiText.LINK_REFRESH -> "刷新"
+        UiText.LINK_NOBODY_ONLINE -> "现在没人在线。"
+        UiText.LINK_KICK -> "踢下线"
+        UiText.LINK_KICK_NOTE -> "只能踢自己开的服务端。陶瓦联机的房间里没有成员表，别人的服务器也不给你这个权限。"
+        UiText.LINK_PLAYERS_EMPTY_REPLY -> "服务端没给回执，没问出来。过一秒再点一次。"
+        UiText.LINK_PLAYERS_STDIN -> "这条走的是标准输入，没有回执 —— 去下面的控制台里看 list 的输出。"
+        UiText.LINK_PLAYERS_NOT_RUNNING -> "服务端已经不在跑了。"
+        UiText.LINK_LAN_ADDR -> "局域网地址"
+        UiText.LINK_IPV6_ROW -> "公网 IPv6，对方也有 IPv6 时可以直接连"
+        UiText.LINK_IPV4_ROW -> "公网 IPv4，做完端口映射后对方才能连进来"
+        UiText.LINK_COPY_ADDR -> "复制地址"
         UiText.DETAIL_DATAPACKS -> "数据包"
     }
 
@@ -1610,6 +1740,56 @@ object UiStringsZhCn : UiStrings {
     // ---- 帮助页（docs/73 H3 第七批）----
 
     override fun helpChapters(): List<HelpChapterText> = helpChaptersZhCn()
+
+    // ---- 联机页（docs/73 H3 第八批）----
+
+    override fun linkCopyLine(label: String, text: String): String =
+        "已复制「" + label + "」：" + text
+
+    override fun linkServerCountLine(count: Int): String = count.toString() + " 个"
+
+    override fun linkPlayerCountLine(count: Int): String = count.toString() + " 人"
+
+    override fun linkPlayersCapacityLine(online: Int, max: Int?): String =
+        if (max == null) online.toString() + " 人在线" else online.toString() + " / " + max + " 人在线"
+
+    override fun linkProgramStarted(name: String): String = "已启动：" + name
+
+    override fun linkProgramFailed(reason: String): String = "起不来：" + reason
+
+    override fun linkForgotServer(title: String): String =
+        "已从登记里去掉「" + title + "」，磁盘上的文件一个没动。"
+
+    override fun linkRunningDir(dir: String): String = "正在跑：" + dir
+
+    override fun linkIpv4MappingHint(port: Int, lanHost: String): String = buildString {
+        append("公网 IPv4｜先在路由器上把这个端口映射到本机")
+        append("（路由器后台找「端口转发 / 虚拟服务器」，外部端口与本机端口都填 ")
+        append(port)
+        append("，内网地址填 ")
+        append(lanHost)
+        append("），映射完再把下面这条发过去。")
+    }
+
+    override fun linkLanSubtitle(interfaceName: String): String =
+        if (interfaceName.isBlank()) this[UiText.LINK_LAN_ADDR] else "局域网地址（网卡 " + interfaceName + "）"
+
+    override fun linkUnknownReply(reply: String): String = "看不懂服务端的回执，原样贴在这里：" + reply
+
+    override fun linkAskFailed(reason: String): String = "没问出来：" + reason
+
+    override fun linkBadUsername(name: String): String = "「" + name + "」不是一个合法的用户名，没发出去。"
+
+    override fun linkRosterNote(note: String): String = note + "（顺带没问出最新的名单）"
+
+    override fun linkKicked(name: String): String = "已踢掉 " + name + "，他会被断开连接。"
+
+    override fun linkKickViaStdin(name: String): String =
+        "已把 kick " + name + " 发进标准输入，但服务端不回执，踢没踢掉要去控制台看。"
+
+    override fun linkKickNotRunning(name: String): String = "服务端已经不在跑了，" + name + " 不用踢。"
+
+    override fun linkKickFailed(reason: String): String = "没踢成（" + reason + "），他和服务端的连接还是通的。"
 
 }
 
@@ -2257,6 +2437,98 @@ object UiStringsEnUs : UiStrings {
         UiText.LAUNCH_EMPTY_ROOT_ELSEWHERE -> "the folder can be changed in Settings → Launch → Game folder."
         UiText.LAUNCH_JAVA_MANAGED -> "Managed by the launcher"
         UiText.HELP_INTRO -> "Every chapter only says where to click. For why it is built this way, read the comments in the source — those are written for people changing the code."
+
+        // ---- 联机页（docs/73 H3 第八批）----
+        UiText.LINK_INTRO ->
+            "You do not need this page on the same LAN — the game’s own “Open to LAN” is enough there. " +
+                "This page is for playing together across networks, and for the servers you run yourself."
+        UiText.LINK_TAB_LOCAL -> "LAN"
+        UiText.LINK_TAB_SERVER -> "Servers"
+        UiText.LINK_CROSS_TITLE -> "Across networks (public IP + port forwarding)"
+        UiText.LINK_CROSS_BADGE -> "Nothing to install"
+        UiText.LINK_CROSS_INTRO ->
+            "Two routes that need no Terracotta: if the other side has a public IPv6, just send them “[IPv6]:port”; " +
+                "with only a public IPv4 you first map that port to this machine on your router, then send “public IP:port”. " +
+                "Both start with “Open to LAN” in the game, using the port the chat line prints."
+        UiText.LINK_PORT_LABEL -> "Port"
+        UiText.LINK_PORT_RELOAD -> "Scan adapters again"
+        UiText.LINK_PORT_NOTE -> "The number the chat line shows after “Open to LAN” in the game."
+        UiText.LINK_PORT_INVALID -> "The port must be a number from 1 to 65535."
+        UiText.LINK_NO_PUBLIC_ADDR ->
+            "No public address could be read on this machine: no public IPv6, and no public IPv4 on any adapter " +
+                "(home broadband is usually like that, with only a 192.168.x.x here). " +
+                "Get the LAN route working first; use Terracotta above for anything across networks."
+        UiText.LINK_IPV6_HINT -> "Public IPv6 · if the other side has IPv6 too, send the address below and they are in, with no router changes."
+        UiText.LINK_IPV6_ADDR -> "Public IPv6 address"
+        UiText.LINK_IPV4_ADDR -> "Public IPv4 address"
+        UiText.LINK_DIRECT_ADDR -> "Direct address"
+        UiText.LINK_LAN_FALLBACK_HOST -> "this machine’s address on the LAN"
+        UiText.LINK_CARRIER_NAT ->
+            "Carrier-grade NAT detected (100.64.x.x): forwarding the port on the router still will not line up with the internet. " +
+                "Ask your provider for a public IP, or use Terracotta above."
+        UiText.LINK_PROGRAM_TITLE -> "Launch another client"
+        UiText.LINK_PROGRAM_BADGE -> "Starts a program"
+        UiText.LINK_PROGRAM_INTRO ->
+            "This card is for “I have another client at hand and want to start it alongside this one”. " +
+                "It only does the direct part: remember that exe, start it in one click."
+        UiText.LINK_PROGRAM_LABEL -> "Program path (.exe)"
+        UiText.LINK_PROGRAM_PICK -> "Pick the program to launch"
+        UiText.LINK_PROGRAM_RESET -> "Reset"
+        UiText.LINK_PROGRAM_NO_BACKEND -> "The backend is not wired up, so no external program can be started."
+        UiText.LINK_PROGRAM_NOT_FILE -> "There is no file at this path; pick one with “Choose…” first."
+        UiText.LINK_PROGRAM_STARTING -> "Starting…"
+        UiText.LINK_PROGRAM_START -> "Start this program"
+        UiText.LINK_PROGRAM_CANCELLED -> "The start was cancelled."
+        UiText.LINK_MANUAL_TITLE -> "Type an address"
+        UiText.LINK_MANUAL_INTRO ->
+            "If the other side gave you an address (say xxx.xxx:25565 in a group chat), just type it: " +
+                "“Join now” starts the game with the official direct-connect arguments and skips the main menu."
+        UiText.LINK_ADDR_LABEL -> "Address (e.g. mc.example.com:25565)"
+        UiText.LINK_ADDR_INVALID -> "That address makes no sense; type an IP, or IP:port."
+        UiText.LINK_ADDR_RESOLVE -> "Parse and copy"
+        UiText.LINK_ADDR_PLAY -> "Join now"
+        UiText.LINK_QUICKPLAY_TITLE -> "How “Join now” works"
+        UiText.LINK_QUICKPLAY_INTRO ->
+            "It uses the game’s own --quickPlayMultiplayer (1.20 and later) or the older --server / --port — all official arguments. " +
+                "No protocol stack of our own: connecting around the game loses skins and sessions, and breaks with most mods."
+        UiText.LINK_SERVER_NO_BACKEND -> "The backend is not wired up, so the server list cannot be read."
+        UiText.LINK_SERVER_READ_FAILED -> "Could not read the server list:"
+        UiText.LINK_MY_SERVERS -> "Servers I run"
+        UiText.LINK_MY_SERVERS_NOTE -> "This page only starts and stops them; Download → Server installs them."
+        UiText.LINK_SERVER_EMPTY -> "No server registered yet. Install one under Download → Server."
+        UiText.LINK_REFRESH_LIST -> "Refresh list"
+        UiText.LINK_CONSOLE -> "Console"
+        UiText.LINK_RUNNING -> "Running"
+        UiText.LINK_STOPPED -> "Stopped"
+        UiText.LINK_CONSOLE_EMPTY -> "Just started, nothing printed yet."
+        UiText.LINK_COMMAND_LABEL -> "Command (for example list, or a player name for op)"
+        UiText.LINK_SEND -> "Send"
+        UiText.LINK_JOIN_OTHERS -> "Join someone else’s server"
+        UiText.LINK_JOIN_OTHERS_NOTE -> "Type the address they gave you. “Join now” starts the game with the official arguments."
+        UiText.LINK_STARTBAT_TITLE -> "A server you start from start.bat will not show up above"
+        UiText.LINK_STARTBAT_NOTE ->
+            "Only processes started by this launcher are listed: commands go straight into their standard input and their output can be read. " +
+                "Taking over a server you started from a script needs RCON — that is not built yet."
+        UiText.LINK_FORGET_NO_BACKEND -> "The backend is not wired up, so the entry cannot be removed."
+        UiText.LINK_FORGET_FAILED -> "Could not remove it from the list:"
+        UiText.LINK_START_SERVER -> "Start"
+        UiText.LINK_STOP_SERVER -> "Stop"
+        UiText.LINK_CONFIG -> "Settings"
+        UiText.LINK_DIR -> "Folder"
+        UiText.LINK_FROM_LIST -> "Remove from list"
+        UiText.LINK_PLAYERS -> "Players online"
+        UiText.LINK_CHECK_ONLINE -> "Who is online"
+        UiText.LINK_REFRESH -> "Refresh"
+        UiText.LINK_NOBODY_ONLINE -> "Nobody is online right now."
+        UiText.LINK_KICK -> "Kick"
+        UiText.LINK_KICK_NOTE -> "Only a server you run yourself can do this. Terracotta rooms have no member list, and other people’s servers will not give you that permission."
+        UiText.LINK_PLAYERS_EMPTY_REPLY -> "The server sent no reply, so nothing came back. Try again in a second."
+        UiText.LINK_PLAYERS_STDIN -> "This went in over standard input, so there is no reply — check the console below for the output of list."
+        UiText.LINK_PLAYERS_NOT_RUNNING -> "The server is no longer running."
+        UiText.LINK_LAN_ADDR -> "LAN address"
+        UiText.LINK_IPV6_ROW -> "Public IPv6; anyone with IPv6 can connect straight away"
+        UiText.LINK_IPV4_ROW -> "Public IPv4; others can only connect after the port is mapped"
+        UiText.LINK_COPY_ADDR -> "Copy address"
         UiText.DETAIL_DATAPACKS -> "Datapacks"
     }
 
@@ -2618,6 +2890,65 @@ object UiStringsEnUs : UiStrings {
     // ---- 帮助页（docs/73 H3 第七批）----
 
     override fun helpChapters(): List<HelpChapterText> = helpChaptersEnUs()
+
+    // ---- 联机页（docs/73 H3 第八批）----
+
+    override fun linkCopyLine(label: String, text: String): String =
+        "Copied “" + label + "”: " + text
+
+    override fun linkServerCountLine(count: Int): String = countOf(count, "server")
+
+    override fun linkPlayerCountLine(count: Int): String = countOf(count, "player")
+
+    override fun linkPlayersCapacityLine(online: Int, max: Int?): String =
+        if (max == null) countOf(online, "player") + " online" else online.toString() + " / " + max + " online"
+
+    override fun linkProgramStarted(name: String): String = "Started: " + name
+
+    override fun linkProgramFailed(reason: String): String = "Could not start: " + reason
+
+    override fun linkForgotServer(title: String): String =
+        "Removed “" + title + "” from the list. The files on disk were left alone."
+
+    override fun linkRunningDir(dir: String): String = "Running: " + dir
+
+    override fun linkIpv4MappingHint(port: Int, lanHost: String): String = buildString {
+        append("Public IPv4 · map this port to this machine on the router first")
+        append(" (look for “port forwarding” or “virtual server”, set both the external and the local port to ")
+        append(port)
+        append(", and the local address to ")
+        append(lanHost)
+        append("). Then send the address below.")
+    }
+
+    override fun linkLanSubtitle(interfaceName: String): String =
+        if (interfaceName.isBlank()) {
+            this[UiText.LINK_LAN_ADDR]
+        } else {
+            "LAN address (adapter " + interfaceName + ")"
+        }
+
+    override fun linkUnknownReply(reply: String): String =
+        "Could not read the server reply; pasted as it came: " + reply
+
+    override fun linkAskFailed(reason: String): String = "Could not ask: " + reason
+
+    override fun linkBadUsername(name: String): String =
+        "“" + name + "” is not a valid username, so nothing was sent."
+
+    override fun linkRosterNote(note: String): String =
+        note + " (the fresh roster could not be fetched either)"
+
+    override fun linkKicked(name: String): String = "Kicked " + name + "; the connection is dropped."
+
+    override fun linkKickViaStdin(name: String): String =
+        "Sent “kick " + name + "” to standard input, but the server does not answer, so check the console to see whether it went through."
+
+    override fun linkKickNotRunning(name: String): String =
+        "The server is no longer running, so " + name + " does not need a kick."
+
+    override fun linkKickFailed(reason: String): String =
+        "Kick failed (" + reason + "); the connection is still up."
 
     // ---- 实例详情页（docs/73 H3 第四批）----
 

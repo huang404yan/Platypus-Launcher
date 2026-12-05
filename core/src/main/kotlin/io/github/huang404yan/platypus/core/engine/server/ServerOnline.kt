@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.server
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+
 /**
  * 服务端 `list` 命令的回执解析，以及由它派生的踢人命令。
  *
@@ -18,9 +21,14 @@ data class OnlinePlayers(
 ) {
     val online: Int get() = names.size
 
-    /** 给界面看的一行：知道上限就写成「2 / 20 人在线」。 */
-    fun capacity(): String =
-        if (max == null) online.toString() + " 人在线" else online.toString() + " / " + max + " 人在线"
+    /**
+     * 给界面看的一行：知道上限就写成「2 / 20 人在线」。
+     *
+     * 句子本身归 [UiStrings]（英文要换单复数），这里只转手。
+     * 默认参数保住只关心数字的老调用点与测试。
+     */
+    fun capacity(strings: UiStrings = UiStringsZhCn): String =
+        strings.linkPlayersCapacityLine(online, max)
 }
 
 /** [ServerOnline.parseList] 的三种结局。 */

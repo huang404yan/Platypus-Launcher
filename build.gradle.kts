@@ -1378,6 +1378,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/InstancePage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/LaunchPage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/HelpPage.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/LinkPage.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1387,6 +1388,7 @@ val scopedKeyPrefixes = listOf(
     Triple("DETAIL_", "ui", "src/jvmMain/**/*.kt"),
     Triple("INSTANCE_", "ui", "src/jvmMain/**/*.kt"),
     Triple("LAUNCH_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("LINK_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1414,6 +1416,8 @@ val keysUsedInsideStrings = setOf(
     "LAUNCH_FAIL_AUTH_SETUP",
     "LAUNCH_BACKUP_FAILED",
     "LAUNCH_BACKUP_DONE",
+    // 联机页这一个只被 linkLanSubtitle(...) 借去拼「局域网地址（网卡 X）」。
+    "LINK_LAN_ADDR",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {
