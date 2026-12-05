@@ -300,6 +300,28 @@ class UiStringsTest {
     }
 
     @Test
+    fun 模组区的数量说法跟着单复数走() {
+        val en = UiStringsEnUs
+        assertTrue(en.modCountLine(1, 1, 0).contains("1 mod installed"), "一个模组没有用单数：" + en.modCountLine(1, 1, 0))
+        assertTrue(en.modCountLine(3, 2, 1).contains("3 mods installed"), "三个模组没有用复数：" + en.modCountLine(3, 2, 1))
+        assertTrue(en.modDisabledHeader(1).contains("1 mod disabled"), "停用分组没用单数：" + en.modDisabledHeader(1))
+        assertTrue(en.modDisabledHeader(2).contains("2 mods disabled"), "停用分组没用复数：" + en.modDisabledHeader(2))
+        assertTrue(en.modUpdateSelected(1).contains("1 selected mod"), "选中一个没用单数：" + en.modUpdateSelected(1))
+        assertTrue(en.modUpdateSelected(2).contains("2 selected mods"), "选中两个没用复数：" + en.modUpdateSelected(2))
+        assertTrue(en.modAdoptSummary(1, 0, 0).contains("Copied 1 mod "), "搬一个没用单数：" + en.modAdoptSummary(1, 0, 0))
+        assertTrue(en.modConflictTitle(1).contains("1 conflict"), "一条冲突没用单数：" + en.modConflictTitle(1))
+        assertTrue(en.modConflictTitle(2).contains("2 conflicts"), "两条冲突没用复数：" + en.modConflictTitle(2))
+
+        // 一个都没失败时不该多出一句「0 个失败」。
+        assertTrue(!en.modBatchDone(3, 0).contains("failed"), "批量更新全成功却提了失败：" + en.modBatchDone(3, 0))
+        assertTrue(en.modBatchDone(3, 1).contains("1 mod failed"), "批量更新失败数没说清楚：" + en.modBatchDone(3, 1))
+
+        // 并列项的分隔符是语言自己的：中文全角分号，英文半角加分号空格。
+        assertEquals("；", UiStringsZhCn.listSeparator(), "中文并列分隔符不对")
+        assertEquals("; ", en.listSeparator(), "英文并列分隔符不对")
+    }
+
+    @Test
     fun 实例页的英文按单复数变() {
         val en = UiStringsEnUs
         assertEquals("1 instance", en.sectionCount(1), "单个实例没有用单数")

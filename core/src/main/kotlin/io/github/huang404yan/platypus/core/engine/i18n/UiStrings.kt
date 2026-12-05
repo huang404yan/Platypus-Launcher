@@ -518,6 +518,95 @@ interface UiStrings {
     /** 联机页 · 没踢成，连接还通着。 */
     fun linkKickFailed(reason: String): String
 
+    // ---- 实例详情 · 已装模组（docs/73 H3 第九批）----
+    // 这一块全是「数量 + 对象」的句子：中文量词不变，英文要单复数，所以做成方法而不是键。
+
+    /** 把共享 mods/ 里的模组搬进这个实例时的汇总。 */
+    fun modAdoptSummary(copied: Int, skipped: Int, failed: Int): String
+
+    /** 「已装 N 个（启用 A · 停用 B）」。 */
+    fun modCountLine(total: Int, enabled: Int, disabled: Int): String
+
+    /** 多选模式下顶部的「已选 N 个」。 */
+    fun modPickedLine(count: Int): String
+
+    /** 「更新选中 N 个」。 */
+    fun modUpdateSelected(count: Int): String
+
+    /** 停用分组的标题。 */
+    fun modDisabledHeader(count: Int): String
+
+    /** 启用分组的标题（只有存在停用项时才显示）。 */
+    fun modEnabledHeader(count: Int): String
+
+    /** 共享目录里还剩几个隔离前装的模组。 */
+    fun modLegacyCount(count: Int): String
+
+    /** 那些模组在哪儿、这个实例看不见它们。 */
+    fun modLegacyDir(dir: String): String
+
+    /** 检查更新跑完后的「查了 N 个，可更新 M 个」。 */
+    fun modUpdateCountDone(found: Int, outdated: Int): String
+
+    /** 单条条目的更新状态：已经是最新。 */
+    fun modUpToDate(version: String): String
+
+    /** 单条条目的更新状态：有新版本。 */
+    fun modHasNew(version: String): String
+
+    /** 单条条目的按钮：更新到某个版本。 */
+    fun modUpdateTo(version: String): String
+
+    /** 旧版换名停用成功后的说明。 */
+    fun modOldDisabled(renamedName: String): String
+
+    /** 「已更新到 V：文件名。」后面的停用说明直接接在句末。 */
+    fun modUpdated(version: String, fileName: String, disableNote: String): String
+
+    /** 批量更新里某一条失败时记的一行。 */
+    fun modBatchItemFailed(fileName: String, reason: String): String
+
+    /** 批量更新跑完的汇总。 */
+    fun modBatchDone(done: Int, failedCount: Int): String
+
+    /** 查冲突跑完：有已经装着的冲突。 */
+    fun modConflictFound(present: Int): String
+
+    /** 查冲突跑完：一个冲突都没有。 */
+    fun modConflictScanned(scanned: Int, recognized: Int): String
+
+    /** 冲突卡片标题里带数量那句。 */
+    fun modConflictTitle(present: Int): String
+
+    /** 一条「两个都装着」的冲突：谁和谁。 */
+    fun modConflictPresentLine(sourceTitle: String, otherLabel: String, mutual: Boolean): String
+
+    /** 那条冲突落在哪两个文件上。 */
+    fun modConflictFilesLine(sourceFile: String, otherFile: String?): String
+
+    /** 「作者提到但没装的还有 N 个」那段的标题。 */
+    fun modConflictPotentialHeader(count: Int): String
+
+    /** 一条「作者提到但没装」的冲突。 */
+    fun modConflictPotentialLine(sourceTitle: String, otherLabel: String): String
+
+    /** 有几个文件读不了、都是谁。 */
+    fun modConflictUnreadable(count: Int, fileNames: String): String
+
+    /** 有几个文件 Modrinth 不认识。 */
+    fun modConflictUnrecognized(count: Int): String
+
+    /** 冲突卡片的「展开全部 / 只看前几条」。 */
+    fun modConflictToggle(expanded: Boolean, limit: Int, total: Int): String
+
+    /**
+     * 一句话里并列几项时的分隔符。
+     *
+     * 中文用全角分号，英文用分号加空格；写死在页面上会让英文里多出一个全角符号。
+     */
+    fun listSeparator(): String
+
+
 }
 
 /** 简体中文。 */
@@ -1252,6 +1341,52 @@ object UiStringsZhCn : UiStrings {
         UiText.LINK_IPV4_ROW -> "公网 IPv4，做完端口映射后对方才能连进来"
         UiText.LINK_COPY_ADDR -> "复制地址"
         UiText.DETAIL_DATAPACKS -> "数据包"
+
+        // ---- 实例详情 · 已装模组（docs/73 H3 第九批）----
+        UiText.MOD_SCANNING -> "正在扫描 mods 目录…"
+        UiText.MOD_NOT_SCANNED_YET -> "还没有读到 mods 目录。"
+        UiText.MOD_NO_MODS_DIR -> "还没有 mods/，装第一个模组时会自动建。"
+        UiText.MOD_UPDATE_CHECKING -> "检查中…"
+        UiText.MOD_CHECK_UPDATES -> "检查更新"
+        UiText.MOD_EXIT_PICK -> "退出多选"
+        UiText.MOD_PICK_UPDATES -> "多选更新"
+        UiText.MOD_PICK_ALL -> "全选可更新"
+        UiText.MOD_UNPICK_ALL -> "取消全选"
+        UiText.MOD_UPDATING -> "更新中…"
+        UiText.MOD_CONFLICT_CHECKING -> "查冲突…"
+        UiText.MOD_CHECK_CONFLICTS -> "查冲突"
+        UiText.MOD_GO_DOWNLOAD -> "去下载 Mod"
+        UiText.MOD_RESCAN -> "重新扫描"
+        UiText.MOD_UPDATE_FAILED -> "检查更新失败："
+        UiText.MOD_CONFLICT_FAILED -> "查冲突失败："
+        UiText.MOD_NOTHING_PICKED -> "没有勾上可更新的模组。"
+        UiText.MOD_BATCH_FAILED -> "批量更新失败："
+        UiText.MOD_BATCH_LIST_FAILED -> "这些没更新成功："
+        UiText.MOD_EMPTY_HINT -> "这个实例还没有模组。去「下载 → Mod」搜一个装进来，或者点上面的「重新扫描」。"
+        UiText.MOD_ALL_DISABLED_HINT -> "这个实例的模组全部停用了。点上面分组里的条目或「启用」就能恢复。"
+        UiText.MOD_LEGACY_NOTE -> "搬过去是复制：不覆盖同名文件，共享目录原件不删。"
+        UiText.MOD_ADOPT -> "搬进这个实例"
+        UiText.MOD_PICKED_IN_QUEUE -> "已选入更新队列"
+        UiText.MOD_PICK_TO_QUEUE -> "点这条选入更新队列"
+        UiText.MOD_UNKNOWN_ON_MODRINTH -> "Modrinth 不认识这个文件"
+        UiText.MOD_NO_COMPATIBLE -> "没有适配当前版本的更新"
+        UiText.MOD_COLLAPSE -> "收起"
+        UiText.MOD_EXPAND -> "展开"
+        UiText.MOD_DISABLED_EXPLAIN -> "停用 = 文件名改成 .jar.disabled，游戏不会加载它。点条目或右边的「启用」就能恢复。"
+        UiText.MOD_CONFLICT_SOURCE -> "来源是模组作者在 Modrinth 上写的「不兼容」声明，不是启动器猜的。功能重复的模组也会这么标，两个都装着不一定崩 —— 但作者这么说，出问题先从这里排查。"
+        UiText.MOD_CONFLICT_NONE_TITLE -> "作者声明的模组冲突（没有两个都装着的）"
+        UiText.MOD_CONFLICT_MUTUAL -> "（双方都声明了）"
+        UiText.MOD_KNOW -> "知道了"
+        UiText.MOD_NEW_VERSION -> "新版"
+        UiText.MOD_INSTALL_FAILED -> "没装成："
+        UiText.MOD_INSTALL_CANCELLED -> "安装已取消"
+        UiText.MOD_NO_GAME_VERSION -> "这个实例没记游戏版本，不知道给哪个版本查更新，会把别的版本的包当成「最新」。"
+        UiText.MOD_NOTHING_TO_CHECK -> "没有可检查的 .jar（停用的模组不算）。"
+        UiText.MOD_CONFLICT_NOTHING -> "mods/ 里没有启用的 .jar，没什么可查的。"
+        UiText.MOD_CONFLICT_POTENTIAL_ONLY -> "两个都装着的不兼容没发现；另有作者提到但没装的，列在卡片里。"
+        UiText.MOD_OLD_NOT_DISABLED -> "旧版没停用："
+        UiText.MOD_ADOPT_FAILED -> "搬模组失败："
+        UiText.MOD_ONE_FAILED -> "失败"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -1790,6 +1925,83 @@ object UiStringsZhCn : UiStrings {
     override fun linkKickNotRunning(name: String): String = "服务端已经不在跑了，" + name + " 不用踢。"
 
     override fun linkKickFailed(reason: String): String = "没踢成（" + reason + "），他和服务端的连接还是通的。"
+
+    // ---- 实例详情 · 已装模组（docs/73 H3 第九批）----
+
+    override fun modAdoptSummary(copied: Int, skipped: Int, failed: Int): String = buildString {
+        append("从共享 mods/ 搬进这个实例 ").append(copied).append(" 个")
+        if (skipped > 0) append("；").append(skipped).append(" 个同名跳过（不覆盖已有文件）")
+        if (failed > 0) append("；").append(failed).append(" 个失败")
+        append("。共享目录里的原件没删。")
+    }
+
+    override fun modCountLine(total: Int, enabled: Int, disabled: Int): String =
+        "已装 " + total + " 个（启用 " + enabled + " · 停用 " + disabled + "）"
+
+    override fun modPickedLine(count: Int): String =
+        "已选 " + count + " 个（只认带可更新版本的条目）"
+
+    override fun modUpdateSelected(count: Int): String = "更新选中 " + count + " 个"
+
+    override fun modDisabledHeader(count: Int): String = "已停用 " + count + " 个"
+
+    override fun modEnabledHeader(count: Int): String = "已启用 " + count + " 个"
+
+    override fun modLegacyCount(count: Int): String = "共享 mods/ 里还有 " + count + " 个模组（隔离前装的）"
+
+    override fun modLegacyDir(dir: String): String = "在 " + dir + "。这个实例现在看不到它们。"
+
+    override fun modUpdateCountDone(found: Int, outdated: Int): String =
+        "查了 " + found + " 个，可更新 " + outdated + " 个。"
+
+    override fun modUpToDate(version: String): String = "已是最新 " + version
+
+    override fun modHasNew(version: String): String = "有新版本 " + version
+
+    override fun modUpdateTo(version: String): String = "更新到 " + version
+
+    override fun modOldDisabled(renamedName: String): String =
+        "旧版已停用（改名成 " + renamedName + "），想回退就删掉新版再启用它。"
+
+    override fun modUpdated(version: String, fileName: String, disableNote: String): String =
+        "已更新到 " + version + "：" + fileName + "。" + disableNote
+
+    override fun modBatchItemFailed(fileName: String, reason: String): String =
+        fileName + "（" + reason + "）"
+
+    override fun modBatchDone(done: Int, failedCount: Int): String =
+        "批量更新完成：" + done + " 个装好" + if (failedCount == 0) "。" else "，" + failedCount + " 个失败。"
+
+    override fun modConflictFound(present: Int): String =
+        "查出 " + present + " 条已经装着的冲突，见下面的卡片。"
+
+    override fun modConflictScanned(scanned: Int, recognized: Int): String =
+        "查了 " + scanned + " 个文件（认得出 " + recognized + " 个），没发现冲突。"
+
+    override fun modConflictTitle(present: Int): String = "模组冲突 · " + present + " 条已经装着"
+
+    override fun modConflictPresentLine(sourceTitle: String, otherLabel: String, mutual: Boolean): String =
+        "· " + sourceTitle + "  ↔  " + otherLabel + if (mutual) this[UiText.MOD_CONFLICT_MUTUAL] else ""
+
+    override fun modConflictFilesLine(sourceFile: String, otherFile: String?): String =
+        "　都装在这个实例里：" + sourceFile + (otherFile?.let { " 与 " + it } ?: "")
+
+    override fun modConflictPotentialHeader(count: Int): String =
+        "作者提到但不兼容的还有 " + count + " 个项目（没装，别去装就行）："
+
+    override fun modConflictPotentialLine(sourceTitle: String, otherLabel: String): String =
+        "· " + sourceTitle + "  ✕  " + otherLabel
+
+    override fun modConflictUnreadable(count: Int, fileNames: String): String =
+        count.toString() + " 个文件读不了，没参与比对：" + fileNames
+
+    override fun modConflictUnrecognized(count: Int): String =
+        "另有 " + count + " 个文件 Modrinth 不认识（自己改过、或不是从 Modrinth 下的），查不到它们的声明。"
+
+    override fun modConflictToggle(expanded: Boolean, limit: Int, total: Int): String =
+        if (expanded) "只看前 " + limit + " 条" else "展开全部 " + total + " 条"
+
+    override fun listSeparator(): String = "；"
 
 }
 
@@ -2530,6 +2742,52 @@ object UiStringsEnUs : UiStrings {
         UiText.LINK_IPV4_ROW -> "Public IPv4; others can only connect after the port is mapped"
         UiText.LINK_COPY_ADDR -> "Copy address"
         UiText.DETAIL_DATAPACKS -> "Datapacks"
+
+        // ---- 已装模组（docs/73 H3 第九批）----
+        UiText.MOD_SCANNING -> "Scanning the mods folder…"
+        UiText.MOD_NOT_SCANNED_YET -> "The mods folder has not been read yet."
+        UiText.MOD_NO_MODS_DIR -> "There is no mods/ yet; it appears with the first mod you install."
+        UiText.MOD_UPDATE_CHECKING -> "Checking…"
+        UiText.MOD_CHECK_UPDATES -> "Check for updates"
+        UiText.MOD_EXIT_PICK -> "Leave multi-select"
+        UiText.MOD_PICK_UPDATES -> "Update several"
+        UiText.MOD_PICK_ALL -> "Select all updatable"
+        UiText.MOD_UNPICK_ALL -> "Clear selection"
+        UiText.MOD_UPDATING -> "Updating…"
+        UiText.MOD_CONFLICT_CHECKING -> "Checking conflicts…"
+        UiText.MOD_CHECK_CONFLICTS -> "Check conflicts"
+        UiText.MOD_GO_DOWNLOAD -> "Get mods"
+        UiText.MOD_RESCAN -> "Scan again"
+        UiText.MOD_UPDATE_FAILED -> "Update check failed:"
+        UiText.MOD_CONFLICT_FAILED -> "Conflict check failed:"
+        UiText.MOD_NOTHING_PICKED -> "No updatable mod is selected."
+        UiText.MOD_BATCH_FAILED -> "Batch update failed:"
+        UiText.MOD_BATCH_LIST_FAILED -> "These were not updated:"
+        UiText.MOD_EMPTY_HINT -> "This instance has no mods yet. Get one from Download → Mods, or press Scan again above."
+        UiText.MOD_ALL_DISABLED_HINT -> "Every mod in this instance is disabled. Click an entry in the group above, or press Enable, to bring them back."
+        UiText.MOD_LEGACY_NOTE -> "Copying, not moving: existing files are kept and nothing in the shared folder is deleted."
+        UiText.MOD_ADOPT -> "Copy them in"
+        UiText.MOD_PICKED_IN_QUEUE -> "Queued for update"
+        UiText.MOD_PICK_TO_QUEUE -> "Click to queue this one"
+        UiText.MOD_UNKNOWN_ON_MODRINTH -> "Modrinth does not know this file"
+        UiText.MOD_NO_COMPATIBLE -> "No update for this game version"
+        UiText.MOD_COLLAPSE -> "Collapse"
+        UiText.MOD_EXPAND -> "Expand"
+        UiText.MOD_DISABLED_EXPLAIN -> "Disabled means the file is renamed to .jar.disabled, so the game never loads it. Click the entry or press Enable on the right to restore it."
+        UiText.MOD_CONFLICT_SOURCE -> "This comes from the incompatible declaration the authors wrote on Modrinth, not from a guess by the launcher. Mods that do the same thing are often marked this way and may run fine together — but since the authors say so, look here first when something breaks."
+        UiText.MOD_CONFLICT_NONE_TITLE -> "Conflicts declared by the authors (none installed together)"
+        UiText.MOD_CONFLICT_MUTUAL -> "(both sides declare it)"
+        UiText.MOD_KNOW -> "Got it"
+        UiText.MOD_NEW_VERSION -> "the new version"
+        UiText.MOD_INSTALL_FAILED -> "Install failed:"
+        UiText.MOD_INSTALL_CANCELLED -> "Install cancelled"
+        UiText.MOD_NO_GAME_VERSION -> "This instance has no game version recorded, so there is no way to tell which version to ask about; packages for other versions would be reported as the newest."
+        UiText.MOD_NOTHING_TO_CHECK -> "No .jar to check (disabled mods do not count)."
+        UiText.MOD_CONFLICT_NOTHING -> "There is no enabled .jar in mods/, so there is nothing to check."
+        UiText.MOD_CONFLICT_POTENTIAL_ONLY -> "No incompatible pair is installed together; the ones the authors mention but you have not installed are listed in the card."
+        UiText.MOD_OLD_NOT_DISABLED -> "The old version was not disabled:"
+        UiText.MOD_ADOPT_FAILED -> "Copying the mods failed:"
+        UiText.MOD_ONE_FAILED -> "failed"
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -2950,6 +3208,91 @@ object UiStringsEnUs : UiStrings {
     override fun linkKickFailed(reason: String): String =
         "Kick failed (" + reason + "); the connection is still up."
 
+    // ---- 已装模组（docs/73 H3 第九批）----
+
+    override fun modAdoptSummary(copied: Int, skipped: Int, failed: Int): String = buildString {
+        append("Copied ").append(countOf(copied, "mod")).append(" from the shared mods/ into this instance")
+        if (skipped > 0) {
+            append("; skipped ").append(skipped).append(" with the same name (existing files are not overwritten)")
+        }
+        if (failed > 0) append("; ").append(countOf(failed, "mod")).append(" failed")
+        append(". Nothing in the shared folder was deleted.")
+    }
+
+    override fun modCountLine(total: Int, enabled: Int, disabled: Int): String =
+        countOf(total, "mod") + " installed (" + enabled + " enabled · " + disabled + " disabled)"
+
+    override fun modPickedLine(count: Int): String =
+        countOf(count, "mod") + " selected (only entries with a newer version count)"
+
+    override fun modUpdateSelected(count: Int): String = "Update " + countOf(count, "selected mod")
+
+    override fun modDisabledHeader(count: Int): String = countOf(count, "mod") + " disabled"
+
+    override fun modEnabledHeader(count: Int): String = countOf(count, "mod") + " enabled"
+
+    override fun modLegacyCount(count: Int): String =
+        countOf(count, "mod") + " left over in the shared mods/ (installed before isolation)"
+
+    override fun modLegacyDir(dir: String): String =
+        "They sit in " + dir + ". This instance cannot see them."
+
+    override fun modUpdateCountDone(found: Int, outdated: Int): String =
+        "Checked " + countOf(found, "mod") + "; " + outdated + " can be updated."
+
+    override fun modUpToDate(version: String): String = "Up to date, " + version
+
+    override fun modHasNew(version: String): String = "Newer version " + version
+
+    override fun modUpdateTo(version: String): String = "Update to " + version
+
+    override fun modOldDisabled(renamedName: String): String =
+        "The old version was disabled (renamed to " + renamedName +
+            "); to roll back, delete the new one and enable it again."
+
+    override fun modUpdated(version: String, fileName: String, disableNote: String): String =
+        "Updated to " + version + ": " + fileName + ". " + disableNote
+
+    override fun modBatchItemFailed(fileName: String, reason: String): String =
+        fileName + " (" + reason + ")"
+
+    override fun modBatchDone(done: Int, failedCount: Int): String =
+        "Batch update finished: " + countOf(done, "mod") + " installed" +
+            if (failedCount == 0) "." else "; " + countOf(failedCount, "mod") + " failed."
+
+    override fun modConflictFound(present: Int): String =
+        "Found " + countOf(present, "conflict") + " already installed together; see the card below."
+
+    override fun modConflictScanned(scanned: Int, recognized: Int): String =
+        "Scanned " + countOf(scanned, "file") + " (" + recognized + " recognized), no conflicts found."
+
+    override fun modConflictTitle(present: Int): String =
+        "Mod conflicts · " + countOf(present, "conflict") + " already installed"
+
+    override fun modConflictPresentLine(sourceTitle: String, otherLabel: String, mutual: Boolean): String =
+        "· " + sourceTitle + "  ↔  " + otherLabel + if (mutual) " " + this[UiText.MOD_CONFLICT_MUTUAL] else ""
+
+    override fun modConflictFilesLine(sourceFile: String, otherFile: String?): String =
+        "  Both are installed in this instance: " + sourceFile + (otherFile?.let { " and " + it } ?: "")
+
+    override fun modConflictPotentialHeader(count: Int): String =
+        countOf(count, "other project") + " named by their authors but not installed (just do not install them):"
+
+    override fun modConflictPotentialLine(sourceTitle: String, otherLabel: String): String =
+        "· " + sourceTitle + "  ✕  " + otherLabel
+
+    override fun modConflictUnreadable(count: Int, fileNames: String): String =
+        countOf(count, "file") + " could not be read and was left out: " + fileNames
+
+    override fun modConflictUnrecognized(count: Int): String =
+        "Another " + countOf(count, "file") + " is unknown to Modrinth (edited locally, or not from Modrinth), " +
+            "so its declarations cannot be read."
+
+    override fun modConflictToggle(expanded: Boolean, limit: Int, total: Int): String =
+        if (expanded) "Show first " + limit + " only" else "Show all " + total
+
+    override fun listSeparator(): String = "; "
+
     // ---- 实例详情页（docs/73 H3 第四批）----
 
     override fun gameLine(version: String, loader: String?): String =
@@ -3110,6 +3453,10 @@ object UiStringsEnUs : UiStrings {
     private fun pluralOf(noun: String): String = when (noun) {
         "file" -> "files"
         "smaller item" -> "smaller items"
+        "mod" -> "mods"
+        "selected mod" -> "selected mods"
+        "conflict" -> "conflicts"
+        "other project" -> "other projects"
         else -> noun + "s"
     }
 }

@@ -1278,4 +1278,96 @@ enum class UiText {
     LINK_IPV4_ROW,
     /** 联机页 · 复制这一条地址的按钮。 */
     LINK_COPY_ADDR,
+
+    // ---- 实例详情 · 已装模组（docs/73 H3 第九批）----
+    /** 实例详情 · 模组区 · 正在读 mods 目录。 */
+    MOD_SCANNING,
+    /** 实例详情 · 模组区 · 还没读到目录。 */
+    MOD_NOT_SCANNED_YET,
+    /** 实例详情 · 模组区 · 还没有 mods/ 目录。 */
+    MOD_NO_MODS_DIR,
+    /** 实例详情 · 模组区 · 检查更新进行中。 */
+    MOD_UPDATE_CHECKING,
+    /** 实例详情 · 模组区 · 检查更新按钮。 */
+    MOD_CHECK_UPDATES,
+    /** 实例详情 · 模组区 · 退出多选。 */
+    MOD_EXIT_PICK,
+    /** 实例详情 · 模组区 · 进入多选更新。 */
+    MOD_PICK_UPDATES,
+    /** 实例详情 · 模组区 · 全选可更新的。 */
+    MOD_PICK_ALL,
+    /** 实例详情 · 模组区 · 取消全选。 */
+    MOD_UNPICK_ALL,
+    /** 实例详情 · 模组区 · 更新进行中。 */
+    MOD_UPDATING,
+    /** 实例详情 · 模组区 · 查冲突进行中。 */
+    MOD_CONFLICT_CHECKING,
+    /** 实例详情 · 模组区 · 查冲突按钮。 */
+    MOD_CHECK_CONFLICTS,
+    /** 实例详情 · 模组区 · 去下载页装模组。 */
+    MOD_GO_DOWNLOAD,
+    /** 实例详情 · 模组区 · 重新扫描。 */
+    MOD_RESCAN,
+    /** 实例详情 · 模组区 · 检查更新失败的前缀。 */
+    MOD_UPDATE_FAILED,
+    /** 实例详情 · 模组区 · 查冲突失败的前缀。 */
+    MOD_CONFLICT_FAILED,
+    /** 实例详情 · 模组区 · 一个都没勾就点了更新。 */
+    MOD_NOTHING_PICKED,
+    /** 实例详情 · 模组区 · 整批更新失败的前缀。 */
+    MOD_BATCH_FAILED,
+    /** 实例详情 · 模组区 · 批量里失败项清单的前缀。 */
+    MOD_BATCH_LIST_FAILED,
+    /** 实例详情 · 模组区 · 这个实例一个模组都没有。 */
+    MOD_EMPTY_HINT,
+    /** 实例详情 · 模组区 · 有模组但全部停用了。 */
+    MOD_ALL_DISABLED_HINT,
+    /** 实例详情 · 模组区 · 把共享目录里的模组搬进来是复制。 */
+    MOD_LEGACY_NOTE,
+    /** 实例详情 · 模组区 · 搬进这个实例。 */
+    MOD_ADOPT,
+    /** 实例详情 · 模组区 · 这一条已经选进更新队列。 */
+    MOD_PICKED_IN_QUEUE,
+    /** 实例详情 · 模组区 · 点这一条选进更新队列。 */
+    MOD_PICK_TO_QUEUE,
+    /** 实例详情 · 模组区 · Modrinth 不认识这个文件。 */
+    MOD_UNKNOWN_ON_MODRINTH,
+    /** 实例详情 · 模组区 · 没有适配当前版本的更新。 */
+    MOD_NO_COMPATIBLE,
+    /** 实例详情 · 模组区 · 收起已停用分组。 */
+    MOD_COLLAPSE,
+    /** 实例详情 · 模组区 · 展开已停用分组。 */
+    MOD_EXPAND,
+    /** 实例详情 · 模组区 · 停用是怎么实现的。 */
+    MOD_DISABLED_EXPLAIN,
+    /** 实例详情 · 模组区 · 冲突结论是哪来的。 */
+    MOD_CONFLICT_SOURCE,
+    /** 实例详情 · 模组区 · 有声明冲突但两个都没装。 */
+    MOD_CONFLICT_NONE_TITLE,
+    /** 实例详情 · 模组区 · 双方都声明了不兼容。 */
+    MOD_CONFLICT_MUTUAL,
+    /** 实例详情 · 模组区 · 知道了，关掉冲突卡片。 */
+    MOD_KNOW,
+    /** 实例详情 · 模组区 · 查不到具体版本号时的兜底叫法。 */
+    MOD_NEW_VERSION,
+    /** 实例详情 · 模组区 · 装一份文件没成的前缀。 */
+    MOD_INSTALL_FAILED,
+    /** 实例详情 · 模组区 · 装到一半被取消。 */
+    MOD_INSTALL_CANCELLED,
+
+    // ---- 实例详情 · 已装模组 · 固定句（docs/73 H3 第九批）----
+    /** 实例详情 · 模组区 · 这个实例没记游戏版本，查不了更新。 */
+    MOD_NO_GAME_VERSION,
+    /** 实例详情 · 模组区 · 没有可检查的 .jar。 */
+    MOD_NOTHING_TO_CHECK,
+    /** 实例详情 · 模组区 · mods/ 里没有启用的 .jar，没得查。 */
+    MOD_CONFLICT_NOTHING,
+    /** 实例详情 · 模组区 · 没发现两个都装着的不兼容。 */
+    MOD_CONFLICT_POTENTIAL_ONLY,
+    /** 实例详情 · 模组区 · 旧版没能停用的前缀。 */
+    MOD_OLD_NOT_DISABLED,
+    /** 实例详情 · 模组区 · 搬模组失败的前缀。 */
+    MOD_ADOPT_FAILED,
+    /** 实例详情 · 模组区 · 批量里某一条失败时的兜底词。 */
+    MOD_ONE_FAILED,
 }

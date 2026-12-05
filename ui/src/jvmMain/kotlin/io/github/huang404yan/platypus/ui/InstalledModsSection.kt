@@ -26,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.component.ComponentInventories
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.contract.GameDir
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.mod.InstalledModFile
@@ -71,6 +74,7 @@ internal fun InstalledModsSection(
     onOpenDownload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     /** 装单份文件走的流程（只装、不查版本：更新这条路上版本早定好了）。 */
     val flow = remember { ModInstallFlow() }
@@ -123,21 +127,12 @@ internal fun InstalledModsSection(
         adoptNotice = ""
         val result: LegacyAdoptResult? = withContext(Dispatchers.IO) {
             runCatching { InstanceMods.adoptLegacy(instance) }.getOrElse { e ->
-                adoptNotice = "搬模组失败：" + (e.message ?: e.toString())
+                adoptNotice = strings.failureLine(strings[UiText.MOD_ADOPT_FAILED], e.message ?: e.toString())
                 null
             }
         }
         if (result != null) {
-            adoptNotice = buildString {
-                append("从共享 mods/ 搬进这个实例 ").append(result.copied.size).append(" 个")
-                if (result.skipped.isNotEmpty()) {
-                    append("；").append(result.skipped.size).append(" 个同名跳过（不覆盖已有文件）")
-                }
-                if (result.failed.isNotEmpty()) {
-                    append("；").append(result.failed.size).append(" 个失败")
-                }
-                append("。共享目录里的原件没删。")
-            }
+            adoptNotice = strings.modAdoptSummary(result.copied.size, result.skipped.size, result.failed.size)
             rescan()
         }
     }
@@ -155,7 +150,7 @@ internal fun InstalledModsSection(
             ModFileOps.setEnabled(ModScanner.modsDir(baseDir), entry.fileName, enabled)
         }) {
             is Outcome.Ok -> {
-                opNotice = (if (enabled) "已启用 " else "已停用 ") + done.value.name
+                opNotice = strings.packToggled(done.value.name, enabled)
                 // 停用/启用会换文件名，旧的选择与更新记录都对不上了，重新扫一遍最省事
                 rescan()
             }
@@ -171,7 +166,7 @@ internal fun InstalledModsSection(
             ModFileOps.delete(ModScanner.modsDir(baseDir), entry.fileName)
         }) {
             is Outcome.Ok -> {
-                opNotice = if (done.value) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
+                opNotice = if (done.value) strings.deletedFile(entry.fileName) else strings.fileAlreadyGone(entry.fileName)
                 updates = updates.filterNot { it.fileName == entry.fileName }
                 rescan()
             }
@@ -183,7 +178,7 @@ internal fun InstalledModsSection(
     /** 检查更新：全部模组一批问 Modrinth，按四类结论回填。 */
     suspend fun checkUpdates() {
         if (gameVersion.isBlank()) {
-            updateError = "这个实例没记游戏版本，不知道给哪个版本查更新，会把别的版本的包当成「最新」。"
+            updateError = strings[UiText.MOD_NO_GAME_VERSION]
             return
         }
         checkingUpdates = true
@@ -200,9 +195,9 @@ internal fun InstalledModsSection(
             updates = found
             val outdated = found.count { it.status == ModUpdateStatus.OUTDATED }
             updateProgress = if (found.isEmpty()) {
-                "没有可检查的 .jar（停用的模组不算）。"
+                strings[UiText.MOD_NOTHING_TO_CHECK]
             } else {
-                "查了 " + found.size + " 个，可更新 " + outdated + " 个。"
+                strings.modUpdateCountDone(found.size, outdated)
             }
         } catch (e: CancellationException) {
             throw e
@@ -231,11 +226,10 @@ internal fun InstalledModsSection(
             }
             conflictReport = report
             conflictProgress = when {
-                report.scanned == 0 -> "mods/ 里没有启用的 .jar，没什么可查的。"
-                report.presentConflicts.isNotEmpty() ->
-                    "查出 " + report.presentConflicts.size + " 条已经装着的冲突，见下面的卡片。"
-                report.conflicts.isNotEmpty() -> "两个都装着的不兼容没发现；另有作者提到但没装的，列在卡片里。"
-                else -> "查了 " + report.scanned + " 个文件（认得出 " + report.recognized + " 个），没发现冲突。"
+                report.scanned == 0 -> strings[UiText.MOD_CONFLICT_NOTHING]
+                report.presentConflicts.isNotEmpty() -> strings.modConflictFound(report.presentConflicts.size)
+                report.conflicts.isNotEmpty() -> strings[UiText.MOD_CONFLICT_POTENTIAL_ONLY]
+                else -> strings.modConflictScanned(report.scanned, report.recognized)
             }
         } catch (e: CancellationException) {
             throw e
@@ -257,7 +251,7 @@ internal fun InstalledModsSection(
         opError = ""
         try {
             val installed = withContext(Dispatchers.IO) {
-                installOne(flow, baseDir, latest)
+                installOne(flow, baseDir, latest, strings)
             }
             val modsDir = ModScanner.modsDir(baseDir)
             val disableNote = withContext(Dispatchers.IO) {
@@ -266,13 +260,13 @@ internal fun InstalledModsSection(
                     ""
                 } else {
                     when (val renamed = ModFileOps.setEnabled(modsDir, result.fileName, false)) {
-                        is Outcome.Ok -> "旧版已停用（改名成 " + renamed.value.name + "），想回退就删掉新版再启用它。"
-                        is Outcome.Failed -> "旧版没停用：" + renamed.reason.message
+                        is Outcome.Ok -> strings.modOldDisabled(renamed.value.name)
+                        is Outcome.Failed -> strings.failureLine(strings[UiText.MOD_OLD_NOT_DISABLED], renamed.reason.message)
                         Outcome.Cancelled -> ""
                     }
                 }
             }
-            opNotice = "已更新到 " + installed.version + "：" + installed.fileName + "。" + disableNote
+            opNotice = strings.modUpdated(installed.version, installed.fileName, disableNote)
             updates = updates.map {
                 if (it.fileName == result.fileName) {
                     it.copy(lookup = it.lookup, latest = latest)
@@ -284,7 +278,7 @@ internal fun InstalledModsSection(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            opError = "更新失败：" + (e.message ?: e.toString())
+            opError = strings.failureLine(strings[UiText.MOD_UPDATE_FAILED], e.message ?: e.toString())
         } finally {
             updatingFile = ""
         }
@@ -298,7 +292,7 @@ internal fun InstalledModsSection(
      */
     suspend fun updateMany(targets: List<ModUpdateResult>) {
         if (targets.isEmpty()) {
-            opError = "没有勾上可更新的模组。"
+            opError = strings[UiText.MOD_NOTHING_PICKED]
             return
         }
         updatingFile = "*"
@@ -313,7 +307,7 @@ internal fun InstalledModsSection(
                 val slug = result.project?.slug ?: result.lookup?.projectId ?: continue
                 val outcome = withContext(Dispatchers.IO) {
                     runCatching {
-                        val installed = installOne(flow, baseDir, latest)
+                        val installed = installOne(flow, baseDir, latest, strings)
                         // 新文件名与旧文件同名时它本来就是同一个包，不需要停用旧版
                         if (installed.fileName != result.fileName) {
                             // 停不掉旧版不该让这次更新算失败：新版已经装好了
@@ -322,16 +316,24 @@ internal fun InstalledModsSection(
                         installed
                     }
                 }
-                if (outcome.isSuccess) done++ else failed += result.fileName + "（" + (outcome.exceptionOrNull()?.message ?: "失败") + "）"
+                if (outcome.isSuccess) {
+                    done++
+                } else {
+                    failed += strings.modBatchItemFailed(
+                        result.fileName,
+                        outcome.exceptionOrNull()?.message ?: strings[UiText.MOD_ONE_FAILED],
+                    )
+                }
             }
-            opNotice = "批量更新完成：" + done + " 个装好" +
-                if (failed.isEmpty()) "。" else "，" + failed.size + " 个失败。"
-            if (failed.isNotEmpty()) opError = "这些没更新成功：" + failed.joinToString("；")
+            opNotice = strings.modBatchDone(done, failed.size)
+            if (failed.isNotEmpty()) {
+                opError = strings[UiText.MOD_BATCH_LIST_FAILED] + " " + failed.joinToString(strings.listSeparator())
+            }
             checkUpdates()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            opError = "批量更新失败：" + (e.message ?: e.toString())
+            opError = strings.failureLine(strings[UiText.MOD_BATCH_FAILED], e.message ?: e.toString())
         } finally {
             updatingFile = ""
         }
@@ -348,19 +350,21 @@ internal fun InstalledModsSection(
         ) {
             Text(
                 when {
-                    snapshot == null -> if (scanning) "正在扫描 mods 目录…" else "还没有读到 mods 目录。"
-                    snapshot!!.scan.exists -> {
-                        "已装 " + snapshot!!.scan.totalCount + " 个（启用 " + snapshot!!.scan.mods.size +
-                            " · 停用 " + snapshot!!.scan.disabled.size + "）"
-                    }
-                    else -> "还没有 mods/，装第一个模组时会自动建。"
+                    snapshot == null ->
+                        strings[if (scanning) UiText.MOD_SCANNING else UiText.MOD_NOT_SCANNED_YET]
+                    snapshot!!.scan.exists -> strings.modCountLine(
+                        snapshot!!.scan.totalCount,
+                        snapshot!!.scan.mods.size,
+                        snapshot!!.scan.disabled.size,
+                    )
+                    else -> strings[UiText.MOD_NO_MODS_DIR]
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
             OutlinedButton(onClick = { scope.launch { checkUpdates() } }, enabled = !checkingUpdates && snapshot != null) {
-                Text(if (checkingUpdates) "检查中…" else "检查更新")
+                Text(strings[if (checkingUpdates) UiText.MOD_UPDATE_CHECKING else UiText.MOD_CHECK_UPDATES])
             }
             // 多选更新只在真查出可更新的东西时出现：平时这一行已经四个按钮，再多一个就是纯噪音。
             if (outdatedCount > 0) {
@@ -371,14 +375,14 @@ internal fun InstalledModsSection(
                     },
                     enabled = updatingFile.isBlank(),
                 ) {
-                    Text(if (pickMode) "退出多选" else "多选更新")
+                    Text(strings[if (pickMode) UiText.MOD_EXIT_PICK else UiText.MOD_PICK_UPDATES])
                 }
             }
             OutlinedButton(onClick = { scope.launch { checkConflicts() } }, enabled = !checkingConflicts && snapshot != null) {
-                Text(if (checkingConflicts) "查冲突…" else "查冲突")
+                Text(strings[if (checkingConflicts) UiText.MOD_CONFLICT_CHECKING else UiText.MOD_CHECK_CONFLICTS])
             }
-            OutlinedButton(onClick = onOpenDownload) { Text("去下载 Mod") }
-            OutlinedButton(onClick = { scope.launch { rescan() } }) { Text("重新扫描") }
+            OutlinedButton(onClick = onOpenDownload) { Text(strings[UiText.MOD_GO_DOWNLOAD]) }
+            OutlinedButton(onClick = { scope.launch { rescan() } }) { Text(strings[UiText.MOD_RESCAN]) }
         }
         if (pickMode) {
             Row(
@@ -387,7 +391,7 @@ internal fun InstalledModsSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "已选 " + pickedFiles.size + " 个（只认带可更新版本的条目）",
+                    strings.modPickedLine(pickedFiles.size),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -402,13 +406,17 @@ internal fun InstalledModsSection(
                     },
                     enabled = updatingFile.isBlank(),
                 ) {
-                    Text(if (pickedFiles.containsAll(outdated.map { it.fileName })) "取消全选" else "全选可更新")
+                    Text(
+                        strings[if (pickedFiles.containsAll(outdated.map { it.fileName })) UiText.MOD_UNPICK_ALL else UiText.MOD_PICK_ALL],
+                    )
                 }
                 Button(
                     onClick = { scope.launch { updateMany(outdated.filter { it.fileName in pickedFiles }) } },
                     enabled = pickedFiles.isNotEmpty() && updatingFile.isBlank(),
                 ) {
-                    Text(if (updatingFile == "*") "更新中…" else "更新选中 " + pickedFiles.size + " 个")
+                    Text(
+                        if (updatingFile == "*") strings[UiText.MOD_UPDATING] else strings.modUpdateSelected(pickedFiles.size),
+                    )
                 }
             }
         }
@@ -425,10 +433,17 @@ internal fun InstalledModsSection(
         if (opNotice.isNotBlank()) ModHint(opNotice)
         if (opError.isNotBlank()) ModHint(opError, error = true)
         if (updateProgress.isNotBlank() || updateError.isNotBlank()) {
-            ModHint(if (updateError.isNotBlank()) "检查更新失败：" + updateError else updateProgress, error = updateError.isNotBlank())
+            ModHint(
+                if (updateError.isNotBlank()) {
+                    strings.failureLine(strings[UiText.MOD_UPDATE_FAILED], updateError)
+                } else {
+                    updateProgress
+                },
+                error = updateError.isNotBlank(),
+            )
         }
         if (conflictError.isNotBlank()) {
-            ModHint("查冲突失败：" + conflictError, error = true)
+            ModHint(strings.failureLine(strings[UiText.MOD_CONFLICT_FAILED], conflictError), error = true)
         } else if (conflictProgress.isNotBlank()) {
             ModHint(conflictProgress)
         }
@@ -457,8 +472,8 @@ internal fun InstalledModsSection(
         if (enabledMods.isEmpty() && disabledMods.isEmpty()) {
             ModHint(
                 when {
-                    snapshot == null -> "正在扫描 mods 目录…"
-                    else -> "这个实例还没有模组。去「下载 → Mod」搜一个装进来，或者点上面的「重新扫描」。"
+                    snapshot == null -> strings[UiText.MOD_SCANNING]
+                    else -> strings[UiText.MOD_EMPTY_HINT]
                 },
             )
         } else {
@@ -483,7 +498,7 @@ internal fun InstalledModsSection(
             if (enabledMods.isNotEmpty()) {
                 if (disabledMods.isNotEmpty()) {
                     Text(
-                        "已启用 " + enabledMods.size + " 个",
+                        strings.modEnabledHeader(enabledMods.size),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -501,7 +516,7 @@ internal fun InstalledModsSection(
                     onUpdate = { result -> scope.launch { updateOne(result) } },
                 )
             } else {
-                ModHint("这个实例的模组全部停用了。点上面分组里的条目或「启用」就能恢复。")
+                ModHint(strings[UiText.MOD_ALL_DISABLED_HINT])
             }
         }
     }
@@ -510,15 +525,16 @@ internal fun InstalledModsSection(
 /** 共享 mods/ 里还有隔离前留下的模组时，提示一行并给一个「搬进这个实例」。 */
 @Composable
 private fun LegacyModsRow(snapshot: InstanceModsSnapshot, onAdopt: () -> Unit) {
+    val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                "共享 mods/ 里还有 " + snapshot.legacyCount + " 个模组（隔离前装的）",
+                strings.modLegacyCount(snapshot.legacyCount),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "在 " + snapshot.legacyModsDir.text + "。这个实例现在看不到它们。",
+                strings.modLegacyDir(snapshot.legacyModsDir.text),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -528,12 +544,12 @@ private fun LegacyModsRow(snapshot: InstanceModsSnapshot, onAdopt: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "搬过去是复制：不覆盖同名文件，共享目录原件不删。",
+                    strings[UiText.MOD_LEGACY_NOTE],
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                OutlinedButton(onClick = onAdopt) { Text("搬进这个实例") }
+                OutlinedButton(onClick = onAdopt) { Text(strings[UiText.MOD_ADOPT]) }
             }
         }
     }
@@ -560,6 +576,7 @@ private fun ModList(
     onDelete: (ModEntry) -> Unit,
     onUpdate: (ModUpdateResult) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         entries.forEach { entry ->
             val update = updateByFile[entry.fileName]
@@ -591,27 +608,33 @@ private fun ModList(
                     }
                 },
                 hint = when {
-                    pickMode && entry.fileName in pickedFiles -> "已选入更新队列"
-                    pickMode -> "点这条选入更新队列"
+                    pickMode && entry.fileName in pickedFiles -> strings[UiText.MOD_PICKED_IN_QUEUE]
+                    pickMode -> strings[UiText.MOD_PICK_TO_QUEUE]
                     else -> null
                 },
                 extraDetail = listOfNotNull(
                     entry.loader?.let { loaderLabel(it) },
                     update?.let {
                         when (it.status) {
-                            ModUpdateStatus.UP_TO_DATE -> "已是最新 " + it.currentVersion
-                            ModUpdateStatus.NOT_ON_MODRINTH -> "Modrinth 不认识这个文件"
-                            ModUpdateStatus.NO_COMPATIBLE_VERSION -> "没有适配当前版本的更新"
+                            ModUpdateStatus.UP_TO_DATE -> strings.modUpToDate(it.currentVersion)
+                            ModUpdateStatus.NOT_ON_MODRINTH -> strings[UiText.MOD_UNKNOWN_ON_MODRINTH]
+                            ModUpdateStatus.NO_COMPATIBLE_VERSION -> strings[UiText.MOD_NO_COMPATIBLE]
                             else -> null
                         }
                     },
                     update?.takeIf { it.status == ModUpdateStatus.OUTDATED }
-                        ?.let { "有新版本 " + (it.latestVersion ?: "") },
+                        ?.let { strings.modHasNew(it.latestVersion ?: "") },
                 ),
                 trailing = {
                     if (update != null && update.status == ModUpdateStatus.OUTDATED) {
                         OutlinedButton(onClick = { onUpdate(update) }, enabled = !busy) {
-                            Text(if (updating) "更新中…" else "更新到 " + (update.latestVersion ?: "新版"))
+                            Text(
+                                if (updating) {
+                                    strings[UiText.MOD_UPDATING]
+                                } else {
+                                    strings.modUpdateTo(update.latestVersion ?: strings[UiText.MOD_NEW_VERSION])
+                                },
+                            )
                         }
                     }
                 },
@@ -640,6 +663,7 @@ private fun DisabledModsGroup(
     onDelete: (ModEntry) -> Unit,
     onUpdate: (ModUpdateResult) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     var expanded by remember { mutableStateOf(true) }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -649,15 +673,17 @@ private fun DisabledModsGroup(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "已停用 " + entries.size + " 个",
+                    strings.modDisabledHeader(entries.size),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "收起" else "展开") }
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(strings[if (expanded) UiText.MOD_COLLAPSE else UiText.MOD_EXPAND])
+                }
             }
             Text(
-                "停用 = 文件名改成 .jar.disabled，游戏不会加载它。点条目或右边的「启用」就能恢复。",
+                strings[UiText.MOD_DISABLED_EXPLAIN],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -696,6 +722,7 @@ private fun ConflictCard(
     onToggleExpanded: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     val present = report.presentConflicts
     val potential = report.potentialConflicts
     // 默认只列前 5 条：一屏塞十几个选项没人看，展开才给全部
@@ -706,26 +733,28 @@ private fun ConflictCard(
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                if (present.isEmpty()) "作者声明的模组冲突（没有两个都装着的）" else "模组冲突 · " + present.size + " 条已经装着",
+                if (present.isEmpty()) {
+                    strings[UiText.MOD_CONFLICT_NONE_TITLE]
+                } else {
+                    strings.modConflictTitle(present.size)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
                 color = if (present.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
             Text(
-                "来源是模组作者在 Modrinth 上写的「不兼容」声明，不是启动器猜的。功能重复的模组也会这么标，两个都装着不一定崩 —— 但作者这么说，出问题先从这里排查。",
+                strings[UiText.MOD_CONFLICT_SOURCE],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             visible(present).forEach { conflict ->
                 Text(
-                    "· " + conflict.sourceTitle + "  ↔  " + conflict.otherLabel +
-                        if (conflict.mutual) "（双方都声明了）" else "",
+                    strings.modConflictPresentLine(conflict.sourceTitle, conflict.otherLabel, conflict.mutual),
                     style = MaterialTheme.typography.labelSmall,
                 )
                 Text(
-                    "　都装在这个实例里：" + conflict.sourceFile +
-                        (conflict.otherFile?.let { " 与 " + it } ?: ""),
+                    strings.modConflictFilesLine(conflict.sourceFile, conflict.otherFile),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -733,14 +762,14 @@ private fun ConflictCard(
 
             if (potential.isNotEmpty()) {
                 Text(
-                    "作者提到但不兼容的还有 " + potential.size + " 个项目（没装，别去装就行）：",
+                    strings.modConflictPotentialHeader(potential.size),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 visible(potential).forEach { conflict ->
                     Text(
-                        "· " + conflict.sourceTitle + "  ✕  " + conflict.otherLabel,
+                        strings.modConflictPotentialLine(conflict.sourceTitle, conflict.otherLabel),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -749,14 +778,17 @@ private fun ConflictCard(
 
             if (report.failures.isNotEmpty()) {
                 Text(
-                    report.failures.size.toString() + " 个文件读不了，没参与比对：" + report.failures.take(3).joinToString("；"),
+                    strings.modConflictUnreadable(
+                        report.failures.size,
+                        report.failures.take(3).joinToString(strings.listSeparator()),
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
             if (report.recognized < report.scanned) {
                 Text(
-                    "另有 " + (report.scanned - report.recognized) + " 个文件 Modrinth 不认识（自己改过、或不是从 Modrinth 下的），查不到它们的声明。",
+                    strings.modConflictUnrecognized(report.scanned - report.recognized),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -765,11 +797,11 @@ private fun ConflictCard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (report.conflicts.size > limit) {
                     TextButton(onClick = onToggleExpanded) {
-                        Text(if (expanded) "只看前 " + limit + " 条" else "展开全部 " + report.conflicts.size + " 条")
+                        Text(strings.modConflictToggle(expanded, limit, report.conflicts.size))
                     }
                 }
                 Text("", modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text("知道了") }
+                TextButton(onClick = onDismiss) { Text(strings[UiText.MOD_KNOW]) }
             }
         }
     }
@@ -784,11 +816,16 @@ private fun ConflictCard(
  * 失败转成异常：两个调用点都在 `runCatching` 里按「成功/失败」两条路分账，旧写法就是抛，
  * 换掉会把批量更新里「第几个失败」的统计改掉。
  */
-private suspend fun installOne(flow: ModInstallFlow, baseDir: FsPath, file: ModVersionFile): InstalledModFile {
+private suspend fun installOne(
+    flow: ModInstallFlow,
+    baseDir: FsPath,
+    file: ModVersionFile,
+    strings: UiStrings = UiStringsZhCn,
+): InstalledModFile {
     return when (val done = flow.installFile(GameDir(baseDir.text), file)) {
         is Outcome.Ok -> done.value.present.firstOrNull()
-            ?: throw IOException("没装成：" + file.fileName)
+            ?: throw IOException(strings[UiText.MOD_INSTALL_FAILED] + file.fileName)
         is Outcome.Failed -> throw IOException(done.reason.message)
-        Outcome.Cancelled -> throw CancellationException("安装已取消")
+        Outcome.Cancelled -> throw CancellationException(strings[UiText.MOD_INSTALL_CANCELLED])
     }
 }
