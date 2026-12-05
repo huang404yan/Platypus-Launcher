@@ -66,6 +66,7 @@ import io.github.huang404yan.platypus.core.engine.install.ForgeInstaller
 import io.github.huang404yan.platypus.core.engine.install.InstallStep
 import io.github.huang404yan.platypus.core.engine.install.LegacyFabricInstaller
 import io.github.huang404yan.platypus.core.engine.install.LoaderChoice
+import io.github.huang404yan.platypus.core.engine.install.LoaderPreflight
 import io.github.huang404yan.platypus.core.engine.install.NeoForgeInstaller
 import io.github.huang404yan.platypus.core.engine.install.QuiltInstaller
 import io.github.huang404yan.platypus.core.engine.install.StepProgress
@@ -652,6 +653,14 @@ fun DownloadsPage(
             installQuilt -> LoaderChoice.Quilt(quiltVersion)
             installLegacyFabric -> LoaderChoice.LegacyFabric(legacyFabricVersion)
             else -> LoaderChoice.Vanilla
+        }
+        // 加载器认不认这个游戏版本，在这里先说一遍：安装链路里也拦了同一件事，但那边
+        // 已经切到进度页、打了一层红勾才说，用户会以为「点下去就出错了」。这里说完直接返回，
+        // 什么都不动。认不出版本（手填了怪字符串）时返回 null，交给安装链路处理。
+        val blocked = LoaderPreflight.of(choice, id)
+        if (blocked != null) {
+            OneClickRunner.hint(blocked.title + "。" + blocked.reason + " " + blocked.advice)
+            return
         }
         // 跑在 OneClickRunner 的进程级作用域里：切页不会打断，回来还能看到进度。
         OneClickRunner.start(
