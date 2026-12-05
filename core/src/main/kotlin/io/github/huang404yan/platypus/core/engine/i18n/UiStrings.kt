@@ -260,6 +260,148 @@ interface UiStrings {
 
     /** 设置 · 失败提示：前缀与具体原因拼接，中文冒号后直接接，英文要补一个空格。 */
     fun failureLine(prefix: String, detail: String): String
+
+    /** 实例页 · 游戏目录切过去了，提示去点「全部登记」。 */
+    fun switchedRoot(path: String): String
+
+    /** 实例页 · 登记好了一条。 */
+    fun registeredOne(name: String): String
+
+    /** 实例页 · 登记好了，但这台机器缺那个主版本的 Java。 */
+    fun registeredOneNeedsJava(name: String, requiredMajor: String): String
+
+    /** 实例页 · 一次登记了好几条。 */
+    fun registeredCount(count: Int): String
+
+    /** 实例页 · 批量登记里有几条没成，只报第一条原因。 */
+    fun registeredPartial(ok: Int, failed: Int, firstError: String): String
+
+    /** 实例页 · 内存存好了。 */
+    fun memorySaved(mb: Int): String
+
+    /** 实例页 · 内存存好了，而且这个值就是设置里的默认值，所以继续跟随。 */
+    fun memorySavedFollowing(mb: Int): String
+
+    /** 实例页 · 收藏了一条。 */
+    fun pinned(name: String): String
+
+    /** 实例页 · 取消收藏了一条。 */
+    fun unpinned(name: String): String
+
+    /** 实例页 · 锁上了一条。 */
+    fun locked(name: String): String
+
+    /** 实例页 · 解锁了一条。 */
+    fun unlocked(name: String): String
+
+    /** 实例页 · 备注被清空了。 */
+    fun noteCleared(name: String): String
+
+    /** 实例页 · 备注存好了，要把原文念出来给用户确认。 */
+    fun noteSaved(note: String): String
+
+    /** 实例页 · 把一条实例移出了分组。 */
+    fun movedOutOfGroup(name: String): String
+
+    /** 实例页 · 把一条实例放进某个组。 */
+    fun putInGroup(name: String, group: String): String
+
+    /** 实例页 · 把勾选的几条一起移出分组。 */
+    fun batchMovedOut(count: Int): String
+
+    /** 实例页 · 把勾选的几条一起放进某个组。 */
+    fun batchPutIn(count: Int, group: String): String
+
+    /** 实例页 · 批量写盘有几条没成，说清成了几条。 */
+    fun batchPartial(failed: Int, firstError: String, saved: Int): String
+
+    /** 实例页 · 要给整组改名，可那个组里一条实例都没有。 */
+    fun groupHasNothing(from: String): String
+
+    /** 实例页 · 整组解散，成员回到未分组。 */
+    fun groupDissolved(from: String, count: Int): String
+
+    /** 实例页 · 整组改名的结果。 */
+    fun groupRenamed(from: String, to: String, count: Int): String
+
+    /** 实例页 · 移除登记成功，说明文件还在。 */
+    fun registrationRemoved(name: String): String
+
+    /** 实例页 · 文件已经落地但索引没写进去，两件事要分开说。 */
+    fun filesKeptNotRegistered(detail: String): String
+
+    /** 实例页 · 存档没删，搬到哪儿了。 */
+    fun savesKeptAt(path: String): String
+
+    /** 实例页 · 新建完成，报实例名与耗时。 */
+    fun createdInstance(name: String, seconds: Long): String
+
+    /** 实例页 · 本地已有这份版本，没联网重下，直接登记。 */
+    fun adoptedLocal(versionId: String): String
+
+    /** 实例页 · 建好之后页面顶部那条提示。 */
+    fun builtHint(name: String, mb: Int): String
+
+    /** 实例页 · 已经分了组的概况：几条、几组、组名。 */
+    fun groupSummary(grouped: Int, groups: Int, names: String): String
+
+    /** 实例页 · 列表标题上那行计数：眼前几条、共几条、登记几条、只扫到几条。 */
+    fun instanceCountLine(filtered: Boolean, shown: Int, total: Int, registered: Int, scannedOnly: Int, warnings: Int): String
+
+    /** 实例页 · 批量登记按钮：搜索词生效时说的是眼前这批。 */
+    fun registerAllButton(filtered: Boolean, count: Int): String
+
+    /** 实例页 · 打开版本目录失败时补的路径说明。 */
+    fun dirMissingLine(directory: String): String
+
+    /** 实例页 · 分段标题旁边的条数。 */
+    fun sectionCount(count: Int): String
+
+    /** 实例页 · 删除确认框：多少个文件、多大。 */
+    fun deleteFileLine(count: Int, size: String): String
+
+    /** 实例页 · 删除确认框：存档几个文件多大，以及留还是删。 */
+    fun deleteSavesLine(count: Int, size: String, deleteToo: Boolean): String
+
+    /** 实例页 · 新建卡片顶上那句装到哪儿。 */
+    fun newCardTarget(gameDir: String): String
+
+    /** 实例页 · 新建进度行：阶段 · 细节 · 百分比。 */
+    fun installProgressLine(step: String, detail: String, percent: Int?): String
+
+    /** 实例页 · 新建卡在某个阶段。 */
+    fun installStuckLine(step: String, message: String): String
+
+    /** 实例页 · 新建完成，报 Java 是这次下的还是本机已有。 */
+    fun installDoneLine(name: String, javaMajor: Int, freshDownload: Boolean): String
+
+    /** 实例页 · 版本清单没读下来，但手填仍然可用。 */
+    fun manifestFailedLine(detail: String): String
+
+    /** 实例页 · 版本清单有几个版本。 */
+    fun manifestCountLine(count: Int): String
+
+    /** 实例页 · 手填的版本号不在清单里。 */
+    fun manifestUnknownLine(id: String): String
+
+    /** 实例卡片 · 游戏版本，有加载器就缀上。 */
+    fun cardVersionLine(gameVersion: String, loaderVersion: String?): String
+
+    /** 实例卡片 · 内存数值那一行，含是否跟随默认、是否已登记。 */
+    fun cardMemoryLine(mb: Int, followsDefault: Boolean, registered: Boolean): String
+
+    /** 实例卡片 · 分组那一行。 */
+    fun cardGroupLine(group: String): String
+
+    /** 实例卡片 · 备注那一行，没写过时提示去写。 */
+    fun cardNoteLine(note: String): String
+
+    /** 实例卡片 · Java 路径那一行。 */
+    fun cardJavaLine(path: String): String
+
+    /** 实例卡片 · 上次玩的时间那一行。 */
+    fun cardLastPlayedLine(text: String): String
+
 }
 
 /** 简体中文。 */
@@ -721,6 +863,93 @@ object UiStringsZhCn : UiStrings {
         UiText.DETAIL_ISOLATION_NO_TOGGLE -> "这个目录不是 versions/<id> 的形状，开不开隔离都落在同一处，所以不给开关。"
         UiText.DETAIL_SHARED_NOTE -> "（与同目录其他版本共用）"
         UiText.DETAIL_REPAIRING -> "正在补齐…"
+        UiText.INSTANCE_BACK -> "← 返回"
+        UiText.INSTANCE_TITLE -> "版本选择"
+        UiText.INSTANCE_INTRO -> "挑一个版本回启动页。扫描目录里已有的版本，或新建一个（下载 → 补 Java → 登记）；扫描只读，登记的实例才能改内存。"
+        UiText.INSTANCE_ROOT_LABEL -> "游戏目录（.minecraft）"
+        UiText.INSTANCE_PICK_ROOT_TITLE -> "选择游戏目录"
+        UiText.INSTANCE_PICK -> "选择…"
+        UiText.INSTANCE_SCAN -> "扫描"
+        UiText.INSTANCE_FORM_CLOSE -> "收起新建"
+        UiText.INSTANCE_FORM_OPEN -> "新建实例"
+        UiText.INSTANCE_IMPORT -> "从别的启动器导入…"
+        UiText.INSTANCE_PICK_BACKUP -> "选一份实例备份"
+        UiText.INSTANCE_RESTORING -> "还原中…"
+        UiText.INSTANCE_RESTORE -> "还原实例…"
+        UiText.INSTANCE_SEARCH_LABEL -> "搜版本（名字、版本号、加载器、目录，用空格分词）"
+        UiText.INSTANCE_SEARCH_CLEAR -> "清空"
+        UiText.INSTANCE_GROUP_FLAT -> "不分段"
+        UiText.INSTANCE_GROUP_SECTIONED -> "按组摆"
+        UiText.INSTANCE_GROUP_EMPTY_HINT -> "还没有分组。卡片上的「分组」可以给实例归个类，之后这里能按组摆。"
+        UiText.INSTANCE_GROUP_BATCH -> "批量分组…"
+        UiText.INSTANCE_REGISTER_ALL -> "全部登记"
+        UiText.INSTANCE_REGISTER_ALL_FILTERED -> "把搜到的全登记"
+        UiText.INSTANCE_REGISTER_ALL_HINT -> "登记之后才能改内存与 Java，也会记住这一条。"
+        UiText.INSTANCE_SECTION_UNGROUPED -> "未分组"
+        UiText.INSTANCE_RENAME -> "改名…"
+        UiText.INSTANCE_GROUP_NO_CHANGE -> "勾选的实例本来就分在这一组，没有改动。"
+        UiText.INSTANCE_ERR_NO_REGISTRY -> "后端未装配：没法写实例登记。"
+        UiText.INSTANCE_ERR_NO_PIN -> "后端未装配：没法保存收藏。"
+        UiText.INSTANCE_ERR_NO_LOCK -> "后端未装配：没法保存锁定状态。"
+        UiText.INSTANCE_ERR_NO_NOTE -> "后端未装配：没法保存备注。"
+        UiText.INSTANCE_ERR_NO_GROUP -> "后端未装配：没法保存分组。"
+        UiText.INSTANCE_ERR_NO_REMOVE -> "后端未装配：没法移除实例登记。"
+        UiText.INSTANCE_ERR_NO_RESTORE -> "后端未装配：还原实例需要桌面端注入实例存储实现。"
+        UiText.INSTANCE_ERR_NO_CREATE -> "后端未装配：新建实例需要桌面端注入 Java 与实例存储实现。"
+        UiText.INSTANCE_FAIL_REGISTER -> "登记失败："
+        UiText.INSTANCE_FAIL_SAVE -> "保存失败："
+        UiText.INSTANCE_FAIL_PIN -> "收藏没存上："
+        UiText.INSTANCE_FAIL_LOCK -> "锁定状态没存上："
+        UiText.INSTANCE_FAIL_NOTE -> "备注没存上："
+        UiText.INSTANCE_FAIL_GROUP -> "分组没存上："
+        UiText.INSTANCE_FAIL_REMOVE -> "移除登记失败："
+        UiText.INSTANCE_FAIL_RESTORE -> "没还原成："
+        UiText.INSTANCE_FAIL_COPY -> "没复制成："
+        UiText.INSTANCE_RESTORE_CANCELLED -> "还原被取消了，没有解出任何东西。"
+        UiText.INSTANCE_COPY_CANCELLED -> "复制被取消了，已经拷过去的那份留在 versions/ 下，可以手动删掉。"
+        UiText.INSTANCE_NEED_ROOT_FOR_DELETE -> "先在上面填游戏目录，才知道要删的是哪个路径。"
+        UiText.INSTANCE_NEED_ROOT_FOR_CREATE -> "先填一个游戏目录，比如 D:/mc-test。"
+        UiText.INSTANCE_NEED_VERSION -> "先填一个版本号，比如 1.20.1。"
+        UiText.INSTANCE_CREATE_CANCELLED -> "已取消，已经下好的文件会跳过。"
+        UiText.INSTANCE_STEP_PREPARING -> "准备中…"
+        UiText.INSTANCE_DELETE_TITLE -> "删除实例文件？"
+        UiText.INSTANCE_DELETE_SAVES_TOO -> "连存档一起删（不可恢复）"
+        UiText.INSTANCE_DELETE_MODS -> "目录里有 mods/。"
+        UiText.INSTANCE_DELETE_DELETING -> "删除中…"
+        UiText.INSTANCE_DELETE_CONFIRM -> "删除"
+        UiText.INSTANCE_CANCEL -> "取消"
+        UiText.INSTANCE_NEW_TITLE -> "新建实例"
+        UiText.INSTANCE_NEW_NEED_DIR -> "先在上面填游戏目录。"
+        UiText.INSTANCE_NEW_NAME_LABEL -> "实例名（留空就用版本号）"
+        UiText.INSTANCE_NEW_HINT -> "会下载原版客户端、库与资源，按需补 Java 运行时，最后登记成实例。本地已有该版本时不会重下。"
+        UiText.INSTANCE_NEW_BUSY -> "正在创建…"
+        UiText.INSTANCE_NEW_CREATE -> "创建"
+        UiText.INSTANCE_NEW_FOLD -> "收起"
+        UiText.INSTANCE_VERSION_LABEL -> "版本号（点下面的按钮选，或自己填）"
+        UiText.INSTANCE_VERSION_LOADING -> "读取中…"
+        UiText.INSTANCE_VERSION_RELOAD -> "刷新清单"
+        UiText.INSTANCE_VERSION_READING -> "正在读版本清单…"
+        UiText.INSTANCE_VERSION_EMPTY -> "版本清单是空的。上面照样能手填版本号。"
+        UiText.INSTANCE_CARD_LAUNCH -> "去启动"
+        UiText.INSTANCE_CARD_DETAILS -> "详情"
+        UiText.INSTANCE_CARD_COPY -> "复制…"
+        UiText.INSTANCE_CARD_DELETE -> "删除文件…"
+        UiText.INSTANCE_CARD_GROUP -> "分组"
+        UiText.INSTANCE_CARD_REGROUP -> "改组"
+        UiText.INSTANCE_CARD_REMOVE -> "移除登记"
+        UiText.INSTANCE_CARD_REGISTER -> "登记成实例"
+        UiText.INSTANCE_CARD_ADD_NOTE -> "加备注"
+        UiText.INSTANCE_UNKNOWN_ERROR -> "未知错误"
+        UiText.INSTANCE_LOADER_VANILLA -> "原版"
+        UiText.INSTANCE_LOADER_OTHER -> "其他"
+        UiText.INSTANCE_STEP_IDLE -> "准备中"
+        UiText.INSTANCE_STEP_PLANNING -> "解析版本元数据"
+        UiText.INSTANCE_STEP_DOWNLOADING -> "下载游戏文件"
+        UiText.INSTANCE_STEP_JAVA_CHECK -> "检查 Java 运行时"
+        UiText.INSTANCE_STEP_JAVA_INSTALL -> "下载 Java 运行时"
+        UiText.INSTANCE_STEP_LOADER -> "安装 Fabric 加载器"
+        UiText.INSTANCE_STEP_REGISTERING -> "登记实例"
+        UiText.INSTANCE_STEP_DONE -> "完成"
         UiText.DETAIL_DATAPACKS -> "数据包"
     }
 
@@ -857,9 +1086,6 @@ object UiStringsZhCn : UiStrings {
 
     override fun fileAlreadyGone(fileName: String): String = "文件本来就不在了：" + fileName
 
-    override fun deleteRegistryFailed(summary: String, detail: String): String =
-        summary + " 但移除登记失败：" + detail
-
     override fun repairStarted(problemFiles: Int): String = "正在补齐 " + problemFiles + " 个文件…"
 
     override fun repairProgress(done: Int, total: Int, doneSize: String, totalSize: String): String =
@@ -972,6 +1198,152 @@ object UiStringsZhCn : UiStrings {
         "把 " + versionDir + " 整个删掉，并移除这条登记。" +
             "存档默认保留（搬到 platypus/saves-backup/），也可以勾成一起删。" +
             "删了不进回收站，下载不回来的只有存档与你自己放的模组。"
+
+
+    override fun switchedRoot(path: String): String =
+        "已切到 " + path + "。扫到的实例点「全部登记」收进来。"
+
+    override fun registeredOne(name: String): String =
+        "已登记 " + name + "。"
+
+    override fun registeredOneNeedsJava(name: String, requiredMajor: String): String =
+        "已登记 " + name + "。本机没有 Java " + requiredMajor + "，去「启动」页点「自动补 Java」现下一个。"
+
+    override fun registeredCount(count: Int): String =
+        "已登记 " + count + " 个实例。"
+
+    override fun registeredPartial(ok: Int, failed: Int, firstError: String): String =
+        "登记了 " + ok + " 个，" + failed + " 个没成：" + firstError
+
+    override fun memorySaved(mb: Int): String =
+        "已保存：" + mb + " MB。"
+
+    override fun memorySavedFollowing(mb: Int): String =
+        "已保存：" + mb + " MB（跟随设置里的默认内存）。"
+
+    override fun pinned(name: String): String =
+        "已收藏 " + name + "，它会排在列表最前面。"
+
+    override fun unpinned(name: String): String =
+        "已取消收藏 " + name + "。"
+
+    override fun locked(name: String): String =
+        "已锁上 " + name + "，删除与改设置都会被拦下。"
+
+    override fun unlocked(name: String): String =
+        "已解锁 " + name + "。"
+
+    override fun noteCleared(name: String): String =
+        "已清掉 " + name + " 的备注。"
+
+    override fun noteSaved(note: String): String =
+        "备注已存：" + note
+
+    override fun movedOutOfGroup(name: String): String =
+        "已把 " + name + " 移出分组。"
+
+    override fun putInGroup(name: String, group: String): String =
+        "已把 " + name + " 放进「" + group + "」。"
+
+    override fun batchMovedOut(count: Int): String =
+        "已把 " + count + " 个实例移出分组。"
+
+    override fun batchPutIn(count: Int, group: String): String =
+        "已把 " + count + " 个实例放进「" + group + "」。"
+
+    override fun batchPartial(failed: Int, firstError: String, saved: Int): String =
+        "有 " + failed + " 个没存上（" + firstError + "），其余 " + saved + " 个已保存。"
+
+    override fun groupHasNothing(from: String): String =
+        "「" + from + "」里没有要改的实例。"
+
+    override fun groupDissolved(from: String, count: Int): String =
+        "已解散「" + from + "」，" + count + " 个实例回到未分组。"
+
+    override fun groupRenamed(from: String, to: String, count: Int): String =
+        "已把「" + from + "」改名为「" + to + "」，共 " + count + " 个实例。"
+
+    override fun registrationRemoved(name: String): String =
+        "已移除 " + name + " 的登记。文件没删，随时可以再登记回来。"
+
+    override fun filesKeptNotRegistered(detail: String): String =
+        " 文件都在，但没登记上：" + detail
+
+    override fun deleteRegistryFailed(summary: String, detail: String): String =
+        summary + " 但移除登记失败：" + detail
+
+    override fun savesKeptAt(path: String): String =
+        " 存档保留在 " + path
+
+    override fun createdInstance(name: String, seconds: Long): String =
+        "已建好实例 " + name + "，用时 " + seconds + " 秒。"
+
+    override fun adoptedLocal(versionId: String): String =
+        "本地已经有 " + versionId + "，没有联网下载，直接登记成实例。"
+
+    override fun builtHint(name: String, mb: Int): String =
+        "已建好：" + name + "（" + mb + " MB）"
+
+    override fun groupSummary(grouped: Int, groups: Int, names: String): String =
+        "已分组 " + grouped + " 个实例，共 " + groups + " 组：" + names + "。"
+
+    override fun instanceCountLine(filtered: Boolean, shown: Int, total: Int, registered: Int, scannedOnly: Int, warnings: Int): String =
+        (if (filtered) "搜到 " else "找到 ") + shown + " 个实例（共 " + total + " 个，已登记 " + registered + " · 仅扫描到 " + scannedOnly + "）" + if (warnings == 0) "" else "，" + warnings + " 条提示"
+
+    override fun registerAllButton(filtered: Boolean, count: Int): String =
+        (if (filtered) get(UiText.INSTANCE_REGISTER_ALL_FILTERED) else get(UiText.INSTANCE_REGISTER_ALL)) +
+            "（" + count + " 个）"
+
+    override fun dirMissingLine(directory: String): String =
+        " 版本目录在 " + directory
+
+    override fun sectionCount(count: Int): String =
+        count.toString() + " 个"
+
+    override fun deleteFileLine(count: Int, size: String): String =
+        count.toString() + " 个文件，" + size
+
+    override fun deleteSavesLine(count: Int, size: String, deleteToo: Boolean): String =
+        "存档 " + count + " 个文件，" + size + if (deleteToo) "，会一起删掉。" else "，会搬到 platypus/saves-backup/ 保留。"
+
+    override fun newCardTarget(gameDir: String): String =
+        if (gameDir.isBlank()) get(UiText.INSTANCE_NEW_NEED_DIR) else "装到 " + gameDir
+
+    override fun installProgressLine(step: String, detail: String, percent: Int?): String =
+        step + (if (detail.isBlank()) "" else " · " + detail) + (if (percent == null) "" else " · " + percent + "%")
+
+    override fun installStuckLine(step: String, message: String): String =
+        "卡在「" + step + "」：" + message
+
+    override fun installDoneLine(name: String, javaMajor: Int, freshDownload: Boolean): String =
+        "完成：" + name + "，Java " + javaMajor + (if (freshDownload) "（这次新下的）" else "（本机已有）")
+
+    override fun manifestFailedLine(detail: String): String =
+        "版本清单没读下来：" + detail + "。上面照样能手填版本号。"
+
+    override fun manifestCountLine(count: Int): String =
+        count.toString() + " 个版本，新的在前（横着划）："
+
+    override fun manifestUnknownLine(id: String): String =
+        "「" + id + "」不在清单里：会照着这个号去装或登记，号写错了要到下载那一边才会报错。"
+
+    override fun cardVersionLine(gameVersion: String, loaderVersion: String?): String =
+        "游戏 " + gameVersion + (loaderVersion?.let { " · 加载器 " + it } ?: "")
+
+    override fun cardMemoryLine(mb: Int, followsDefault: Boolean, registered: Boolean): String =
+        mb.toString() + " MB" + (if (followsDefault) " · 跟随默认" else "") + (if (registered) " · 已登记" else " · 仅扫描到")
+
+    override fun cardGroupLine(group: String): String =
+        "组 " + group
+
+    override fun cardNoteLine(note: String): String =
+        if (note.isBlank()) this[UiText.INSTANCE_CARD_ADD_NOTE] else "备注 " + note
+
+    override fun cardJavaLine(path: String): String =
+        "Java：" + path
+
+    override fun cardLastPlayedLine(text: String): String =
+        "上次玩 " + text
 
     override fun failureLine(prefix: String, detail: String): String = prefix + detail
 }
@@ -1440,6 +1812,93 @@ object UiStringsEnUs : UiStrings {
         UiText.DETAIL_ISOLATION_NO_TOGGLE -> "This folder is not shaped like versions/<id>, so isolation makes no difference here and there is no switch."
         UiText.DETAIL_SHARED_NOTE -> "(shared with the other versions in this folder)"
         UiText.DETAIL_REPAIRING -> "Repairing…"
+        UiText.INSTANCE_BACK -> "← Back"
+        UiText.INSTANCE_TITLE -> "Versions"
+        UiText.INSTANCE_INTRO -> "Pick a version to take back to the launch page. Scan the versions already in the folder, or create one (download → add Java → register); scanning only reads, and only registered instances can have their memory changed."
+        UiText.INSTANCE_ROOT_LABEL -> "Game folder (.minecraft)"
+        UiText.INSTANCE_PICK_ROOT_TITLE -> "Choose the game folder"
+        UiText.INSTANCE_PICK -> "Choose…"
+        UiText.INSTANCE_SCAN -> "Scan"
+        UiText.INSTANCE_FORM_CLOSE -> "Hide the form"
+        UiText.INSTANCE_FORM_OPEN -> "New instance"
+        UiText.INSTANCE_IMPORT -> "Import from another launcher…"
+        UiText.INSTANCE_PICK_BACKUP -> "Pick an instance backup"
+        UiText.INSTANCE_RESTORING -> "Restoring…"
+        UiText.INSTANCE_RESTORE -> "Restore an instance…"
+        UiText.INSTANCE_SEARCH_LABEL -> "Search versions (name, version, loader, folder; separate words with spaces)"
+        UiText.INSTANCE_SEARCH_CLEAR -> "Clear"
+        UiText.INSTANCE_GROUP_FLAT -> "One list"
+        UiText.INSTANCE_GROUP_SECTIONED -> "Grouped"
+        UiText.INSTANCE_GROUP_EMPTY_HINT -> "Nothing is grouped yet. The Group button on a card sorts an instance into a group, and then this list can be laid out by group."
+        UiText.INSTANCE_GROUP_BATCH -> "Group several…"
+        UiText.INSTANCE_REGISTER_ALL -> "Register all"
+        UiText.INSTANCE_REGISTER_ALL_FILTERED -> "Register what was found"
+        UiText.INSTANCE_REGISTER_ALL_HINT -> "Registering is what lets you change memory and Java, and it is what makes this entry stick."
+        UiText.INSTANCE_SECTION_UNGROUPED -> "Ungrouped"
+        UiText.INSTANCE_RENAME -> "Rename…"
+        UiText.INSTANCE_GROUP_NO_CHANGE -> "The ticked instances are already in this group, so nothing changed."
+        UiText.INSTANCE_ERR_NO_REGISTRY -> "Backend not wired up: there is no way to write the instance registry."
+        UiText.INSTANCE_ERR_NO_PIN -> "Backend not wired up: there is no way to save favourites."
+        UiText.INSTANCE_ERR_NO_LOCK -> "Backend not wired up: there is no way to save the lock."
+        UiText.INSTANCE_ERR_NO_NOTE -> "Backend not wired up: there is no way to save notes."
+        UiText.INSTANCE_ERR_NO_GROUP -> "Backend not wired up: there is no way to save groups."
+        UiText.INSTANCE_ERR_NO_REMOVE -> "Backend not wired up: there is no way to remove an instance entry."
+        UiText.INSTANCE_ERR_NO_RESTORE -> "Backend not wired up: restoring needs the desktop side to provide an instance store."
+        UiText.INSTANCE_ERR_NO_CREATE -> "Backend not wired up: creating needs the desktop side to provide Java and an instance store."
+        UiText.INSTANCE_FAIL_REGISTER -> "Could not register:"
+        UiText.INSTANCE_FAIL_SAVE -> "Could not save:"
+        UiText.INSTANCE_FAIL_PIN -> "Could not save the favourite:"
+        UiText.INSTANCE_FAIL_LOCK -> "Could not save the lock:"
+        UiText.INSTANCE_FAIL_NOTE -> "Could not save the note:"
+        UiText.INSTANCE_FAIL_GROUP -> "Could not save the group:"
+        UiText.INSTANCE_FAIL_REMOVE -> "Could not remove the entry:"
+        UiText.INSTANCE_FAIL_RESTORE -> "Could not restore:"
+        UiText.INSTANCE_FAIL_COPY -> "Could not copy:"
+        UiText.INSTANCE_RESTORE_CANCELLED -> "The restore was cancelled and nothing was unpacked."
+        UiText.INSTANCE_COPY_CANCELLED -> "The copy was cancelled; the part already copied is left under versions/ and you can delete it by hand."
+        UiText.INSTANCE_NEED_ROOT_FOR_DELETE -> "Fill in the game folder above first, so it is clear which path would be deleted."
+        UiText.INSTANCE_NEED_ROOT_FOR_CREATE -> "Fill in a game folder first, such as D:/mc-test."
+        UiText.INSTANCE_NEED_VERSION -> "Fill in a version first, such as 1.20.1."
+        UiText.INSTANCE_CREATE_CANCELLED -> "Cancelled; files that were already downloaded will be skipped next time."
+        UiText.INSTANCE_STEP_PREPARING -> "Getting ready…"
+        UiText.INSTANCE_DELETE_TITLE -> "Delete the instance files?"
+        UiText.INSTANCE_DELETE_SAVES_TOO -> "Delete the saves too (cannot be undone)"
+        UiText.INSTANCE_DELETE_MODS -> "The folder contains mods/."
+        UiText.INSTANCE_DELETE_DELETING -> "Deleting…"
+        UiText.INSTANCE_DELETE_CONFIRM -> "Delete"
+        UiText.INSTANCE_CANCEL -> "Cancel"
+        UiText.INSTANCE_NEW_TITLE -> "New instance"
+        UiText.INSTANCE_NEW_NEED_DIR -> "Fill in the game folder above first."
+        UiText.INSTANCE_NEW_NAME_LABEL -> "Instance name (blank uses the version)"
+        UiText.INSTANCE_NEW_HINT -> "Downloads the vanilla client, libraries and assets, adds a Java runtime if one is needed, and registers the result as an instance. If the version is already on disk it is not downloaded again."
+        UiText.INSTANCE_NEW_BUSY -> "Creating…"
+        UiText.INSTANCE_NEW_CREATE -> "Create"
+        UiText.INSTANCE_NEW_FOLD -> "Hide"
+        UiText.INSTANCE_VERSION_LABEL -> "Version (pick a button below, or type your own)"
+        UiText.INSTANCE_VERSION_LOADING -> "Reading…"
+        UiText.INSTANCE_VERSION_RELOAD -> "Reload the list"
+        UiText.INSTANCE_VERSION_READING -> "Reading the version list…"
+        UiText.INSTANCE_VERSION_EMPTY -> "The version list is empty. You can still type a version above."
+        UiText.INSTANCE_CARD_LAUNCH -> "Launch"
+        UiText.INSTANCE_CARD_DETAILS -> "Details"
+        UiText.INSTANCE_CARD_COPY -> "Copy…"
+        UiText.INSTANCE_CARD_DELETE -> "Delete files…"
+        UiText.INSTANCE_CARD_GROUP -> "Group"
+        UiText.INSTANCE_CARD_REGROUP -> "Regroup"
+        UiText.INSTANCE_CARD_REMOVE -> "Remove entry"
+        UiText.INSTANCE_CARD_REGISTER -> "Register as instance"
+        UiText.INSTANCE_CARD_ADD_NOTE -> "Add a note"
+        UiText.INSTANCE_UNKNOWN_ERROR -> "Unknown error"
+        UiText.INSTANCE_LOADER_VANILLA -> "Vanilla"
+        UiText.INSTANCE_LOADER_OTHER -> "Other"
+        UiText.INSTANCE_STEP_IDLE -> "Getting ready"
+        UiText.INSTANCE_STEP_PLANNING -> "Reading the version metadata"
+        UiText.INSTANCE_STEP_DOWNLOADING -> "Downloading game files"
+        UiText.INSTANCE_STEP_JAVA_CHECK -> "Checking the Java runtime"
+        UiText.INSTANCE_STEP_JAVA_INSTALL -> "Downloading a Java runtime"
+        UiText.INSTANCE_STEP_LOADER -> "Installing the Fabric loader"
+        UiText.INSTANCE_STEP_REGISTERING -> "Registering the instance"
+        UiText.INSTANCE_STEP_DONE -> "Done"
         UiText.DETAIL_DATAPACKS -> "Datapacks"
     }
 
@@ -1560,6 +2019,149 @@ object UiStringsEnUs : UiStrings {
             (if (launcherDir.isBlank()) "" else " (" + launcherDir + ")") +
             " and start the launcher again. Settings, accounts and the instance list then go into data/ under it — " +
             "whatever already lives elsewhere is not moved, so try portable mode for a run before cleaning up the old spot."
+
+
+    override fun switchedRoot(path: String): String =
+        "Switched to " + path + ". Hit \"Register all\" to pull in what was found."
+
+    override fun registeredOne(name: String): String =
+        name + " is registered."
+
+    override fun registeredOneNeedsJava(name: String, requiredMajor: String): String =
+        name + " is registered, but Java " + requiredMajor + " is missing here. Open Launch and hit \"Get Java\" to fetch one."
+
+    override fun registeredCount(count: Int): String =
+        countOf(count, "instance") + " registered."
+
+    override fun registeredPartial(ok: Int, failed: Int, firstError: String): String =
+        countOf(ok, "instance") + " registered, " + failed + " did not make it: " + firstError
+
+    override fun memorySaved(mb: Int): String =
+        "Saved: " + mb + " MB."
+
+    override fun memorySavedFollowing(mb: Int): String =
+        "Saved: " + mb + " MB (follows the default from settings)."
+
+    override fun pinned(name: String): String =
+        name + " is pinned and sits at the top of the list."
+
+    override fun unpinned(name: String): String =
+        name + " is no longer pinned."
+
+    override fun locked(name: String): String =
+        name + " is locked. Deleting and settings changes are blocked."
+
+    override fun unlocked(name: String): String =
+        name + " is unlocked."
+
+    override fun noteCleared(name: String): String =
+        "Cleared the note on " + name + "."
+
+    override fun noteSaved(note: String): String =
+        "Note saved: " + note
+
+    override fun movedOutOfGroup(name: String): String =
+        name + " was taken out of its group."
+
+    override fun putInGroup(name: String, group: String): String =
+        name + " was moved into \"" + group + "\"."
+
+    override fun batchMovedOut(count: Int): String =
+        countOf(count, "instance") + " taken out of their groups."
+
+    override fun batchPutIn(count: Int, group: String): String =
+        countOf(count, "instance") + " moved into \"" + group + "\"."
+
+    override fun batchPartial(failed: Int, firstError: String, saved: Int): String =
+        failed.toString() + " could not be saved (" + firstError + "); the other " + saved + " are stored."
+
+    override fun groupHasNothing(from: String): String =
+        "Nothing in \"" + from + "\" needs renaming."
+
+    override fun groupDissolved(from: String, count: Int): String =
+        "\"" + from + "\" is gone; " + countOf(count, "instance") + " went back to ungrouped."
+
+    override fun groupRenamed(from: String, to: String, count: Int): String =
+        "Renamed \"" + from + "\" to \"" + to + "\", " + countOf(count, "instance") + "."
+
+    override fun registrationRemoved(name: String): String =
+        name + " is no longer registered. The files stayed put and can be registered again any time."
+
+    override fun filesKeptNotRegistered(detail: String): String =
+        " The files are in place but were not registered: " + detail
+
+    override fun savesKeptAt(path: String): String =
+        " Saves kept at " + path
+
+    override fun createdInstance(name: String, seconds: Long): String =
+        "Created " + name + " in " + seconds + " s."
+
+    override fun adoptedLocal(versionId: String): String =
+        versionId + " was already on disk, so nothing was downloaded; it is registered as an instance."
+
+    override fun builtHint(name: String, mb: Int): String =
+        "Ready: " + name + " (" + mb + " MB)"
+
+    override fun groupSummary(grouped: Int, groups: Int, names: String): String =
+        grouped.toString() + " of them are grouped into " + countOf(groups, "group") + ": " + names + "."
+
+    override fun instanceCountLine(filtered: Boolean, shown: Int, total: Int, registered: Int, scannedOnly: Int, warnings: Int): String =
+        (if (filtered) "Found " else "Showing ") + shown + " of " + total + " instances (registered " + registered + " · scanned only " + scannedOnly + ")" + if (warnings == 0) "" else ", " + warnings + " hints"
+
+    override fun registerAllButton(filtered: Boolean, count: Int): String =
+        (if (filtered) get(UiText.INSTANCE_REGISTER_ALL_FILTERED) else get(UiText.INSTANCE_REGISTER_ALL)) +
+            " (" + count + ")"
+
+    override fun dirMissingLine(directory: String): String =
+        " Version folder: " + directory
+
+    override fun sectionCount(count: Int): String =
+        countOf(count, "instance")
+
+    override fun deleteFileLine(count: Int, size: String): String =
+        countOf(count, "file") + ", " + size
+
+    override fun deleteSavesLine(count: Int, size: String, deleteToo: Boolean): String =
+        countOf(count, "file") + " of saves, " + size + if (deleteToo) ", deleted as well." else ", moved to platypus/saves-backup/ and kept."
+
+    override fun newCardTarget(gameDir: String): String =
+        if (gameDir.isBlank()) get(UiText.INSTANCE_NEW_NEED_DIR) else "Installs into " + gameDir
+
+    override fun installProgressLine(step: String, detail: String, percent: Int?): String =
+        step + (if (detail.isBlank()) "" else " · " + detail) + (if (percent == null) "" else " · " + percent + "%")
+
+    override fun installStuckLine(step: String, message: String): String =
+        "Stuck at \"" + step + "\": " + message
+
+    override fun installDoneLine(name: String, javaMajor: Int, freshDownload: Boolean): String =
+        "Done: " + name + ", Java " + javaMajor + (if (freshDownload) " (downloaded just now)" else " (already here)")
+
+    override fun manifestFailedLine(detail: String): String =
+        "Could not read the version list: " + detail + ". You can still type a version by hand."
+
+    override fun manifestCountLine(count: Int): String =
+        countOf(count, "version") + ", newest first (scroll sideways):"
+
+    override fun manifestUnknownLine(id: String): String =
+        "\"" + id + "\" is not in the list: it will be installed or registered as typed, and a typo only shows up later on the download side."
+
+    override fun cardVersionLine(gameVersion: String, loaderVersion: String?): String =
+        "Game " + gameVersion + (loaderVersion?.let { " · loader " + it } ?: "")
+
+    override fun cardMemoryLine(mb: Int, followsDefault: Boolean, registered: Boolean): String =
+        mb.toString() + " MB" + (if (followsDefault) " · follows default" else "") + (if (registered) " · registered" else " · scanned only")
+
+    override fun cardGroupLine(group: String): String =
+        "Group " + group
+
+    override fun cardNoteLine(note: String): String =
+        if (note.isBlank()) this[UiText.INSTANCE_CARD_ADD_NOTE] else "Note: " + note
+
+    override fun cardJavaLine(path: String): String =
+        "Java: " + path
+
+    override fun cardLastPlayedLine(text: String): String =
+        "Last played " + text
 
     override fun failureLine(prefix: String, detail: String): String = prefix + " " + detail
 

@@ -86,6 +86,9 @@ import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.findExactMajor
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.install.InstallOutcome
 import io.github.huang404yan.platypus.core.engine.install.InstallStep
 import io.github.huang404yan.platypus.core.engine.install.OneClickInstaller
@@ -211,6 +214,7 @@ fun InstancePage(
     /** 正在写备注的实例（null = 没开对话框）。 */
     var noteTarget by remember { mutableStateOf<Instance?>(null) }
 
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
 
     /**
@@ -271,14 +275,14 @@ fun InstancePage(
     fun useRoot(path: FsPath) {
         importOpen = false
         rootText = path.text
-        editNotice = "已切到 " + path.text + "。扫到的实例点「全部登记」收进来。"
+        editNotice = strings.switchedRoot(path.text)
         scope.launch { rescan() }
     }
 
     /** 把「仅扫描到」的实例登记下来：内存用默认值，Java 找主版本精确匹配的那个。 */
     fun register(instance: Instance) {
         if (backend == null) {
-            message = "后端未装配：没法写实例登记。"
+            message = strings[UiText.INSTANCE_ERR_NO_REGISTRY]
             return
         }
         scope.launch {
@@ -293,15 +297,13 @@ fun InstancePage(
                 runCatching { backend.instances.save(toSave) }.exceptionOrNull()
             }
             if (error != null) {
-                message = "登记失败：" + describe(error)
+                message = strings.failureLine(strings[UiText.INSTANCE_FAIL_REGISTER], describe(error))
                 return@launch
             }
             message = if (javaPath == null) {
-                val required = GameJavaRules.requiredMajor(instance.gameVersion)
-                "已登记 " + instance.name + "。本机没有 Java " + required +
-                    "，去「启动」页点「自动补 Java」现下一个。"
+                strings.registeredOneNeedsJava(instance.name, GameJavaRules.requiredMajor(instance.gameVersion).toString())
             } else {
-                "已登记 " + instance.name + "。"
+                strings.registeredOne(instance.name)
             }
             rescan()
         }
@@ -319,7 +321,7 @@ fun InstancePage(
      */
     fun registerAll(candidates: List<Instance>) {
         if (backend == null) {
-            message = "后端未装配：没法写实例登记。"
+            message = strings[UiText.INSTANCE_ERR_NO_REGISTRY]
             return
         }
         val pending = candidates.filter { !it.registered }
@@ -350,9 +352,9 @@ fun InstancePage(
                 }
             }
             message = if (failed == 0) {
-                "已登记 " + ok + " 个实例。"
+                strings.registeredCount(ok)
             } else {
-                "登记了 " + ok + " 个，" + failed + " 个没成：" + firstError
+                strings.registeredPartial(ok, failed, firstError)
             }
             rescan()
         }
@@ -366,7 +368,7 @@ fun InstancePage(
      */
     fun saveMemoryMb(instance: Instance, memoryMb: Int) {
         if (backend == null) {
-            editNotice = "后端未装配：没法写实例登记。"
+            editNotice = strings[UiText.INSTANCE_ERR_NO_REGISTRY]
             return
         }
         val clamped = Instance.clampMemoryMb(memoryMb)
@@ -384,13 +386,13 @@ fun InstancePage(
                 runCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
-                editNotice = "保存失败：" + describe(error)
+                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_SAVE], describe(error))
                 return@launch
             }
             editNotice = if (following) {
-                "已保存：" + clamped + " MB（跟随设置里的默认内存）。"
+                strings.memorySavedFollowing(clamped)
             } else {
-                "已保存：" + clamped + " MB。"
+                strings.memorySaved(clamped)
             }
             rescan()
         }
@@ -406,7 +408,7 @@ fun InstancePage(
      */
     fun togglePin(instance: Instance) {
         if (backend == null) {
-            editNotice = "后端未装配：没法保存收藏。"
+            editNotice = strings[UiText.INSTANCE_ERR_NO_PIN]
             return
         }
         val updated = instance.copy(pinned = !instance.pinned, registered = true)
@@ -415,13 +417,13 @@ fun InstancePage(
                 runCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
-                editNotice = "收藏没存上：" + describe(error)
+                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_PIN], describe(error))
                 return@launch
             }
             editNotice = if (updated.pinned) {
-                "已收藏 " + updated.name + "，它会排在列表最前面。"
+                strings.pinned(updated.name)
             } else {
-                "已取消收藏 " + updated.name + "。"
+                strings.unpinned(updated.name)
             }
             rescan()
         }
@@ -435,7 +437,7 @@ fun InstancePage(
      */
     fun toggleLock(instance: Instance) {
         if (backend == null) {
-            editNotice = "后端未装配：没法保存锁定状态。"
+            editNotice = strings[UiText.INSTANCE_ERR_NO_LOCK]
             return
         }
         val updated = instance.copy(locked = !instance.locked, registered = true)
@@ -444,13 +446,13 @@ fun InstancePage(
                 runCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
-                editNotice = "锁定状态没存上：" + describe(error)
+                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_LOCK], describe(error))
                 return@launch
             }
             editNotice = if (updated.locked) {
-                "已锁上 " + updated.name + "，删除与改设置都会被拦下。"
+                strings.locked(updated.name)
             } else {
-                "已解锁 " + updated.name + "。"
+                strings.unlocked(updated.name)
             }
             rescan()
         }
@@ -467,7 +469,7 @@ fun InstancePage(
      */
     fun saveNote(instance: Instance, note: String) {
         if (backend == null) {
-            editNotice = "后端未装配：没法保存备注。"
+            editNotice = strings[UiText.INSTANCE_ERR_NO_NOTE]
             return
         }
         val updated = withNote(instance, note)
@@ -478,13 +480,13 @@ fun InstancePage(
                 runCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
-                editNotice = "备注没存上：" + describe(error)
+                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_NOTE], describe(error))
                 return@launch
             }
             editNotice = if (updated.note.isEmpty()) {
-                "已清掉 " + updated.name + " 的备注。"
+                strings.noteCleared(updated.name)
             } else {
-                "备注已存：" + updated.note
+                strings.noteSaved(updated.note)
             }
             rescan()
         }
@@ -498,7 +500,7 @@ fun InstancePage(
      */
     fun saveGroup(instance: Instance, group: String) {
         if (backend == null) {
-            editNotice = "后端未装配：没法保存分组。"
+            editNotice = strings[UiText.INSTANCE_ERR_NO_GROUP]
             return
         }
         val updated = withGroup(instance, group)
@@ -512,16 +514,16 @@ fun InstancePage(
             }
             groupTarget = null
             if (error != null) {
-                editNotice = "分组没存上：" + describe(error)
+                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_GROUP], describe(error))
                 return@launch
             }
             // 分了组就把分段摆打开：用户刚给一条实例归了类，接着想看的是「几组都在哪儿」，
             // 而不是「我分完了但列表还是原来那一整片」。
             groupBySection = updated.group.isNotEmpty() || groupBySection
             editNotice = if (updated.group.isEmpty()) {
-                "已把 " + updated.name + " 移出分组。"
+                strings.movedOutOfGroup(updated.name)
             } else {
-                "已把 " + updated.name + " 放进「" + updated.group + "」。"
+                strings.putInGroup(updated.name, updated.group)
             }
             rescan()
         }
@@ -535,7 +537,7 @@ fun InstancePage(
      */
     fun saveBatchGroup(ids: Set<String>, group: String) {
         if (backend == null) {
-            editNotice = "后端未装配：没法保存分组。"
+            editNotice = strings[UiText.INSTANCE_ERR_NO_GROUP]
             return
         }
         val all = mergeInstances(registered, result?.instances.orEmpty(), result?.libraryVersions.orEmpty())
@@ -543,7 +545,7 @@ fun InstancePage(
         batchGroupOpen = false
         if (targets.isEmpty()) {
             // 勾的那几条本来就在这个组里。什么都不写，省得把修改时间刷一遍。
-            editNotice = "勾选的实例本来就分在这一组，没有改动。"
+            editNotice = strings[UiText.INSTANCE_GROUP_NO_CHANGE]
             return
         }
         scope.launch {
@@ -561,13 +563,12 @@ fun InstancePage(
             if (group.isNotEmpty()) groupBySection = true
             editNotice = if (failed == 0) {
                 if (group.isEmpty()) {
-                    "已把 " + targets.size + " 个实例移出分组。"
+                    strings.batchMovedOut(targets.size)
                 } else {
-                    "已把 " + targets.size + " 个实例放进「" + group + "」。"
+                    strings.batchPutIn(targets.size, group)
                 }
             } else {
-                "有 " + failed + " 个没存上（" + firstError + "），其余 " +
-                    (targets.size - failed) + " 个已保存。"
+                strings.batchPartial(failed, firstError, targets.size - failed)
             }
             rescan()
         }
@@ -576,14 +577,14 @@ fun InstancePage(
     /** 整组改名；新名字留空 = 整组解散。改成一个已有的组名就是合并，两条走同一条路。 */
     fun saveGroupRename(from: String, to: String) {
         if (backend == null) {
-            editNotice = "后端未装配：没法保存分组。"
+            editNotice = strings[UiText.INSTANCE_ERR_NO_GROUP]
             return
         }
         val all = mergeInstances(registered, result?.instances.orEmpty(), result?.libraryVersions.orEmpty())
         val targets = renameGroup(all, from, to)
         renameGroupTarget = null
         if (targets.isEmpty()) {
-            editNotice = "「" + from + "」里没有要改的实例。"
+            editNotice = strings.groupHasNothing(from)
             return
         }
         scope.launch {
@@ -600,10 +601,9 @@ fun InstancePage(
             }
             if (to.isNotEmpty()) groupBySection = true
             editNotice = when {
-                failed > 0 -> "有 " + failed + " 个没存上（" + firstError + "），其余 " +
-                    (targets.size - failed) + " 个已保存。"
-                to.isEmpty() -> "已解散「" + from + "」，" + targets.size + " 个实例回到未分组。"
-                else -> "已把「" + from + "」改名为「" + to + "」，共 " + targets.size + " 个实例。"
+                failed > 0 -> strings.batchPartial(failed, firstError, targets.size - failed)
+                to.isEmpty() -> strings.groupDissolved(from, targets.size)
+                else -> strings.groupRenamed(from, to, targets.size)
             }
             rescan()
         }
@@ -611,7 +611,7 @@ fun InstancePage(
 
     fun removeRegistration(instance: Instance) {
         if (backend == null) {
-            message = "后端未装配：没法移除实例登记。"
+            message = strings[UiText.INSTANCE_ERR_NO_REMOVE]
             return
         }
         scope.launch {
@@ -619,10 +619,10 @@ fun InstancePage(
                 runCatching { backend.instances.remove(instance.id) }.exceptionOrNull()
             }
             if (error != null) {
-                message = "移除登记失败：" + describe(error)
+                message = strings.failureLine(strings[UiText.INSTANCE_FAIL_REMOVE], describe(error))
                 return@launch
             }
-            message = "已移除 " + instance.name + " 的登记。文件没删，随时可以再登记回来。"
+            message = strings.registrationRemoved(instance.name)
             rescan()
         }
     }
@@ -637,13 +637,13 @@ fun InstancePage(
     fun restoreInstance() {
         val backendRef = backend
         if (backendRef == null) {
-            message = "后端未装配：还原实例需要桌面端注入实例存储实现。"
+            message = strings[UiText.INSTANCE_ERR_NO_RESTORE]
             return
         }
         val root = parsePath(rootText.trim())
         val chosen = pickOpenFile(
             pickers = backend.filePickers,
-            title = "选一份实例备份",
+            title = strings[UiText.INSTANCE_PICK_BACKUP],
             extensions = listOf("zip"),
             startDir = desktopStartDir(),
         ) { editNotice = it } ?: return
@@ -657,12 +657,15 @@ fun InstancePage(
                         runCatching { backendRef.instances.save(made.instance) }.exceptionOrNull()
                     }
                     message = restoreResultText(made) +
-                        if (error == null) "" else " 文件都在，但没登记上：" + describe(error)
+                        if (error == null) "" else strings.filesKeptNotRegistered(describe(error))
                     rescan()
                 }
-                is Outcome.Failed -> message = "没还原成：" +
-                    describeFailure(done.reason.message, done.reason.hint)
-                Outcome.Cancelled -> message = "还原被取消了，没有解出任何东西。"
+                is Outcome.Failed -> message =
+                    strings.failureLine(
+                        strings[UiText.INSTANCE_FAIL_RESTORE],
+                        describeFailure(done.reason.message, done.reason.hint),
+                    )
+                Outcome.Cancelled -> message = strings[UiText.INSTANCE_RESTORE_CANCELLED]
             }
             restoring = false
         }
@@ -700,15 +703,18 @@ fun InstancePage(
                         val error = withContext(Dispatchers.IO) {
                             runCatching { repo.instances.save(made.instance) }.exceptionOrNull()
                         }
-                        if (error == null) "" else " 文件都在，但没登记上：" + describe(error)
+                        if (error == null) "" else strings.filesKeptNotRegistered(describe(error))
                     }.orEmpty()
                     message = copyResultText(made) + registered
                     // 复制出来的目录名带 _2 这类后缀，扫一次列表才看得见它。
                     rescan()
                 }
-                is Outcome.Failed -> message = "没复制成：" +
-                    describeFailure(done.reason.message, done.reason.hint)
-                Outcome.Cancelled -> message = "复制被取消了，已经拷过去的那份留在 versions/ 下，可以手动删掉。"
+                is Outcome.Failed -> message =
+                    strings.failureLine(
+                        strings[UiText.INSTANCE_FAIL_COPY],
+                        describeFailure(done.reason.message, done.reason.hint),
+                    )
+                Outcome.Cancelled -> message = strings[UiText.INSTANCE_COPY_CANCELLED]
             }
         }
     }
@@ -717,7 +723,7 @@ fun InstancePage(
     fun prepareDelete(instance: Instance) {
         val dirText = rootText.trim()
         if (dirText.isEmpty()) {
-            message = "先在上面填游戏目录，才知道要删的是哪个路径。"
+            message = strings[UiText.INSTANCE_NEED_ROOT_FOR_DELETE]
             return
         }
         val gameRoot = parsePath(dirText)
@@ -771,7 +777,7 @@ fun InstancePage(
                     runCatching { backendRef.instances.remove(instance.id) }.exceptionOrNull()
                 }
                 if (error != null) {
-                    message = outcome.summary + " 但移除登记失败：" + describe(error)
+                    message = strings.deleteRegistryFailed(outcome.summary, describe(error))
                     dismissDelete()
                     rescan()
                     return@launch
@@ -779,7 +785,7 @@ fun InstancePage(
             }
             message = outcome.summary +
                 if (outcome.savesKept && outcome.savesMovedTo != null) {
-                    " 存档保留在 " + outcome.savesMovedTo!!.text
+                    strings.savesKeptAt(outcome.savesMovedTo!!.text)
                 } else {
                     ""
                 }
@@ -790,24 +796,24 @@ fun InstancePage(
 
     fun createInstance(versionId: String, name: String, memoryMbInput: Int) {
         if (backend == null) {
-            message = "后端未装配：新建实例需要桌面端注入 Java 与实例存储实现。"
+            message = strings[UiText.INSTANCE_ERR_NO_CREATE]
             return
         }
         val dirText = rootText.trim()
         if (dirText.isEmpty()) {
-            message = "先填一个游戏目录，比如 D:/mc-test。"
+            message = strings[UiText.INSTANCE_NEED_ROOT_FOR_CREATE]
             return
         }
         val id = versionId.trim()
         if (id.isEmpty()) {
-            message = "先填一个版本号，比如 1.20.1。"
+            message = strings[UiText.INSTANCE_NEED_VERSION]
             return
         }
         val memoryMb = Instance.clampMemoryMb(memoryMbInput)
         val dir = parsePath(dirText)
         val displayName = name.trim().ifBlank { id }
 
-        phase = NewPhase.Running(InstallStep.PLANNING, "准备中…", 0L, 0L)
+        phase = NewPhase.Running(InstallStep.PLANNING, strings[UiText.INSTANCE_STEP_PREPARING], 0L, 0L)
         message = ""
 
         scope.launch {
@@ -841,7 +847,7 @@ fun InstancePage(
                             elapsedMs = 0L,
                         ),
                     )
-                    message = "本地已经有 " + adopted.id + "，没有联网下载，直接登记成实例。"
+                    message = strings.adoptedLocal(adopted.id)
                     showForm = false
                     rescan()
                     return@launch
@@ -867,7 +873,7 @@ fun InstancePage(
                         val outcome = done.value
                         phase = NewPhase.Done(outcome)
                         showForm = false
-                        message = "已建好实例 " + outcome.instance.name + "，用时 " + (outcome.elapsedMs / 1000L) + " 秒。"
+                        message = strings.createdInstance(outcome.instance.name, outcome.elapsedMs / 1000L)
                         rescan()
                     }
 
@@ -884,7 +890,7 @@ fun InstancePage(
                     // 取消不是失败：表单留着，用户可以再点一次。
                     Outcome.Cancelled -> {
                         phase = NewPhase.Idle
-                        message = "已取消，已经下好的文件会跳过。"
+                        message = strings[UiText.INSTANCE_CREATE_CANCELLED]
                     }
                 }
             } catch (e: CancellationException) {
@@ -938,11 +944,11 @@ fun InstancePage(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            OutlinedButton(onClick = onBack, enabled = !busy) { Text("← 返回") }
-            Text("版本选择", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            OutlinedButton(onClick = onBack, enabled = !busy) { Text(strings[UiText.INSTANCE_BACK]) }
+            Text(strings[UiText.INSTANCE_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         }
         Text(
-            "挑一个版本回启动页。扫描目录里已有的版本，或新建一个（下载 → 补 Java → 登记）；扫描只读，登记的实例才能改内存。",
+            strings[UiText.INSTANCE_INTRO],
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -956,21 +962,21 @@ fun InstancePage(
                 value = rootText,
                 onValueChange = { rootText = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("游戏目录（.minecraft）") },
+                label = { Text(strings[UiText.INSTANCE_ROOT_LABEL]) },
                 singleLine = true,
                 enabled = !busy,
             )
             OutlinedButton(
                 onClick = {
-                    pickDirectory(backend?.filePickers, "选择游戏目录", rootText) { editNotice = it }
+                    pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText) { editNotice = it }
                         ?.let {
                             rootText = it.text
                             scope.launch { rescan() }
                         }
                 },
                 enabled = !busy,
-            ) { Text("选择…") }
-            Button(onClick = { scope.launch { rescan() } }, enabled = !busy) { Text("扫描") }
+            ) { Text(strings[UiText.INSTANCE_PICK]) }
+            Button(onClick = { scope.launch { rescan() } }, enabled = !busy) { Text(strings[UiText.INSTANCE_SCAN]) }
             Button(
                 onClick = {
                     showForm = !showForm
@@ -978,17 +984,17 @@ fun InstancePage(
                 },
                 enabled = !busy && backend != null,
             ) {
-                Text(if (showForm) "收起新建" else "新建实例")
+                Text(if (showForm) strings[UiText.INSTANCE_FORM_CLOSE] else strings[UiText.INSTANCE_FORM_OPEN])
             }
             // 从 HMCL、Prism 换过来的人最卡的就是这一步：游戏文件明明在盘上，
             // 却得自己去文件管理器翻出 .minecraft 再手打一遍路径。
             OutlinedButton(onClick = { scanForeignRoots() }, enabled = !busy) {
-                Text("从别的启动器导入…")
+                Text(strings[UiText.INSTANCE_IMPORT])
             }
             // 还原是「把一个 zip 变回一个实例」：入口必须在列表页，因为还原之前列表里
             // 还没有这条实例，用户没有别的地方可点。
             OutlinedButton(onClick = { restoreInstance() }, enabled = !busy && !restoring && backend != null) {
-                Text(if (restoring) "还原中…" else "还原实例…")
+                Text(if (restoring) strings[UiText.INSTANCE_RESTORING] else strings[UiText.INSTANCE_RESTORE])
             }
         }
 
@@ -1007,7 +1013,7 @@ fun InstancePage(
             )
         } else if (phase is NewPhase.Done) {
             val done = phase as NewPhase.Done
-            Hint("已建好：" + done.outcome.instance.name + "（" + done.outcome.instance.memoryMb + " MB）")
+            Hint(strings.builtHint(done.outcome.instance.name, done.outcome.instance.memoryMb))
         }
 
         if (message.isNotBlank()) Hint(message)
@@ -1020,11 +1026,11 @@ fun InstancePage(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("搜版本（名字、版本号、加载器、目录，用空格分词）") },
+                label = { Text(strings[UiText.INSTANCE_SEARCH_LABEL]) },
                 singleLine = true,
                 trailingIcon = {
                     if (query.isNotEmpty()) {
-                        TextButton(onClick = { query = "" }) { Text("清空") }
+                        TextButton(onClick = { query = "" }) { Text(strings[UiText.INSTANCE_SEARCH_CLEAR]) }
                     }
                 },
             )
@@ -1038,14 +1044,13 @@ fun InstancePage(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 TextButton(onClick = { groupBySection = !groupBySection }) {
-                    Text(if (groupBySection) "不分段" else "按组摆")
+                    Text(if (groupBySection) strings[UiText.INSTANCE_GROUP_FLAT] else strings[UiText.INSTANCE_GROUP_SECTIONED])
                 }
                 Text(
                     if (groupedCount == 0) {
-                        "还没有分组。卡片上的「分组」可以给实例归个类，之后这里能按组摆。"
+                        strings[UiText.INSTANCE_GROUP_EMPTY_HINT]
                     } else {
-                        "已分组 " + groupedCount + " 个实例，共 " + knownGroups.size + " 组：" +
-                            knownGroups.joinToString("、") + "。"
+                        strings.groupSummary(groupedCount, knownGroups.size, knownGroups.joinToString("、"))
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1056,7 +1061,7 @@ fun InstancePage(
                     onClick = { batchGroupOpen = true },
                     enabled = !busy && !deleting && allInstances.isNotEmpty(),
                 ) {
-                    Text("批量分组…")
+                    Text(strings[UiText.INSTANCE_GROUP_BATCH])
                 }
             }
         }
@@ -1078,7 +1083,7 @@ fun InstancePage(
                                 when (action) {
                                     EmptyGuide.Action.SCAN -> scope.launch { rescan() }
                                     EmptyGuide.Action.PICK_DIR -> {
-                                        pickDirectory(backend?.filePickers, "选择游戏目录", rootText) { editNotice = it }
+                                        pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText) { editNotice = it }
                                             ?.let {
                                                 rootText = it.text
                                                 scope.launch { rescan() }
@@ -1101,9 +1106,14 @@ fun InstancePage(
                 else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val warningCount = current?.warnings.orEmpty().size
                     Text(
-                        (if (query.isBlank()) "找到 " else "搜到 ") + merged.size + " 个实例（共 " + allInstances.size +
-                            " 个，已登记 " + registered.size + " · 仅扫描到 " + scannedOnly + "）" +
-                            if (warningCount == 0) "" else "，" + warningCount + " 条提示",
+                        strings.instanceCountLine(
+                            filtered = query.isNotBlank(),
+                            shown = merged.size,
+                            total = allInstances.size,
+                            registered = registered.size,
+                            scannedOnly = scannedOnly,
+                            warnings = warningCount,
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -1117,10 +1127,10 @@ fun InstancePage(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             OutlinedButton(onClick = { registerAll(merged) }, enabled = !busy && backend != null) {
-                                Text((if (query.isBlank()) "全部登记" else "把搜到的全登记") + "（" + scannedOnly + " 个）")
+                                Text(strings.registerAllButton(query.isNotBlank(), scannedOnly))
                             }
                             Text(
-                                "登记之后才能改内存与 Java，也会记住这一条。",
+                                strings[UiText.INSTANCE_REGISTER_ALL_HINT],
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1160,7 +1170,7 @@ fun InstancePage(
                                         // 失败原因由实现给（目录不在了 / 这台机器没文件管理器），
                                         // 这里只补一句路径，让用户还能自己找过去。
                                         editNotice = shellFailure(done).orEmpty() +
-                                            " 版本目录在 " + instance.directory
+                                            strings.dirMissingLine(instance.directory)
                                     }
                                 },
                                 enabled = !busy && !deleting,
@@ -1186,7 +1196,7 @@ fun InstancePage(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(
-                                        if (section.ungrouped) "未分组" else section.name,
+                                        if (section.ungrouped) strings[UiText.INSTANCE_SECTION_UNGROUPED] else section.name,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (section.ungrouped) {
@@ -1196,7 +1206,7 @@ fun InstancePage(
                                         },
                                     )
                                     Text(
-                                        section.instances.size.toString() + " 个",
+                                        strings.sectionCount(section.instances.size),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -1205,7 +1215,7 @@ fun InstancePage(
                                     // 未分组那一段不给 —— 它不是用户建的组，没有名字可改。
                                     if (!section.ungrouped) {
                                         TextButton(onClick = { renameGroupTarget = section.name }) {
-                                            Text("改名…")
+                                            Text(strings[UiText.INSTANCE_RENAME])
                                         }
                                     }
                                 }
@@ -1331,9 +1341,10 @@ private fun DeleteConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     AlertDialog(
         onDismissRequest = { if (!deleting) onDismiss() },
-        title = { Text("删除实例文件？") },
+        title = { Text(strings[UiText.INSTANCE_DELETE_TITLE]) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(instance.name.ifBlank { instance.id }, fontWeight = FontWeight.SemiBold)
@@ -1346,11 +1357,14 @@ private fun DeleteConfirmDialog(
                     // 拒绝理由直接照抄 core 的文案：这里是「为什么不能删」的唯一出口，不再改写一遍。
                     Text(plan.refusalReason, color = MaterialTheme.colorScheme.error)
                 } else {
-                    Text(plan.fileCount.toString() + " 个文件，" + formatBytes(plan.totalBytes))
+                    Text(strings.deleteFileLine(plan.fileCount, formatBytes(plan.totalBytes)))
                     if (plan.hasSaves) {
                         Text(
-                            "存档 " + plan.savesFileCount + " 个文件，" + formatBytes(plan.savesBytes) +
-                                if (savesToo) "，会一起删掉。" else "，会搬到 platypus/saves-backup/ 保留。",
+                            strings.deleteSavesLine(
+                                plan.savesFileCount,
+                                formatBytes(plan.savesBytes),
+                                savesToo,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1360,15 +1374,14 @@ private fun DeleteConfirmDialog(
                                 onCheckedChange = { onSavesTooChange(it) },
                                 enabled = !deleting,
                             )
-                            Text("连存档一起删（不可恢复）")
+                            Text(strings[UiText.INSTANCE_DELETE_SAVES_TOO])
                         }
                     }
                     if (plan.hasMods) {
-                        Text("目录里有 mods/。", style = MaterialTheme.typography.bodySmall)
+                        Text(strings[UiText.INSTANCE_DELETE_MODS], style = MaterialTheme.typography.bodySmall)
                     }
                     Text(
-                        "文件会先改名为 " + plan.versionDir.name + ".deleting-<时间戳> 再逐个删除；" +
-                            "中途失败会自动改回原名。",
+                        strings.deleteRenameNote(plan.versionDir.name),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1377,11 +1390,11 @@ private fun DeleteConfirmDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm, enabled = plan.deletable && !deleting) {
-                Text(if (deleting) "删除中…" else "删除")
+                Text(if (deleting) strings[UiText.INSTANCE_DELETE_DELETING] else strings[UiText.INSTANCE_DELETE_CONFIRM])
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !deleting) { Text("取消") }
+            TextButton(onClick = onDismiss, enabled = !deleting) { Text(strings[UiText.INSTANCE_CANCEL]) }
         },
     )
 }
@@ -1399,6 +1412,7 @@ private fun NewInstanceCard(
     onCancel: () -> Unit,
     onSubmit: (versionId: String, name: String, memoryMb: Int) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     var versionText by remember { mutableStateOf("") }
     var nameText by remember { mutableStateOf("") }
     var memoryMb by remember(defaultMemoryMb) { mutableStateOf(Instance.clampMemoryMb(defaultMemoryMb)) }
@@ -1442,9 +1456,9 @@ private fun NewInstanceCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("新建实例", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(strings[UiText.INSTANCE_NEW_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                if (gameDir.isBlank()) "先在上面填游戏目录。" else "装到 " + gameDir,
+                strings.newCardTarget(gameDir),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1471,7 +1485,7 @@ private fun NewInstanceCard(
                 value = nameText,
                 onValueChange = { nameText = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("实例名（留空就用版本号）") },
+                label = { Text(strings[UiText.INSTANCE_NEW_NAME_LABEL]) },
                 singleLine = true,
                 enabled = !busy,
             )
@@ -1483,7 +1497,7 @@ private fun NewInstanceCard(
                 showHint = false,
             )
             Text(
-                "会下载原版客户端、库与资源，按需补 Java 运行时，最后登记成实例。本地已有该版本时不会重下。",
+                strings[UiText.INSTANCE_NEW_HINT],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1504,15 +1518,17 @@ private fun NewInstanceCard(
                 }
 
                 is NewPhase.Failed -> Text(
-                    "卡在「" + describeStep(phase.step) + "」：" + phase.message,
+                    strings.installStuckLine(describeStep(phase.step, strings), phase.message),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
 
                 is NewPhase.Done -> Text(
-                    "完成：" + phase.outcome.instance.name +
-                        "，Java " + phase.outcome.java.majorVersion +
-                        (if (phase.outcome.javaInstalled) "（这次新下的）" else "（本机已有）"),
+                    strings.installDoneLine(
+                        phase.outcome.instance.name,
+                        phase.outcome.java.majorVersion,
+                        phase.outcome.javaInstalled,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
 
@@ -1524,10 +1540,10 @@ private fun NewInstanceCard(
                     onClick = { onSubmit(versionText, nameText, memoryMb) },
                     enabled = !busy && gameDir.isNotBlank() && versionText.isNotBlank(),
                 ) {
-                    Text(if (busy) "正在创建…" else "创建")
+                    Text(if (busy) strings[UiText.INSTANCE_NEW_BUSY] else strings[UiText.INSTANCE_NEW_CREATE])
                 }
                 if (busy) {
-                    OutlinedButton(onClick = onCancel) { Text("收起") }
+                    OutlinedButton(onClick = onCancel) { Text(strings[UiText.INSTANCE_NEW_FOLD]) }
                 }
             }
         }
@@ -1554,6 +1570,7 @@ private fun VersionPicker(
     onReload: () -> Unit,
     onPick: (String) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     // 默认只看正式版；想装快照或远古版就把开关勾上。
     var scope by remember { mutableStateOf(VersionScope()) }
     val versions: List<ManifestVersion> = manifest?.scope(scope).orEmpty()
@@ -1572,37 +1589,37 @@ private fun VersionPicker(
                 value = selected,
                 onValueChange = onPick,
                 modifier = Modifier.weight(1f),
-                label = { Text("版本号（点下面的按钮选，或自己填）") },
+                label = { Text(strings[UiText.INSTANCE_VERSION_LABEL]) },
                 singleLine = true,
                 enabled = enabled,
             )
             OutlinedButton(onClick = onReload, enabled = enabled && !loading) {
-                Text(if (loading) "读取中…" else "刷新清单")
+                Text(if (loading) strings[UiText.INSTANCE_VERSION_LOADING] else strings[UiText.INSTANCE_VERSION_RELOAD])
             }
         }
 
         when {
             loading && versions.isEmpty() -> Text(
-                "正在读版本清单…",
+                strings[UiText.INSTANCE_VERSION_READING],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             versions.isEmpty() && loadError.isNotBlank() -> Text(
-                "版本清单没读下来：" + loadError + "。上面照样能手填版本号。",
+                strings.manifestFailedLine(loadError),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
 
             versions.isEmpty() -> Text(
-                "版本清单是空的。上面照样能手填版本号。",
+                strings[UiText.INSTANCE_VERSION_EMPTY],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             else -> {
                 Text(
-                    versions.size.toString() + " 个版本，新的在前（横着划）：",
+                    strings.manifestCountLine(versions.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1637,7 +1654,7 @@ private fun VersionPicker(
 
         if (!known && picked.isNotBlank()) {
             Text(
-                "「" + picked + "」不在清单里：会照着这个号去装或登记，号写错了要到下载那一边才会报错。",
+                strings.manifestUnknownLine(picked),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1688,6 +1705,7 @@ private fun InstanceCard(
     onGroup: () -> Unit,
     enabled: Boolean,
 ) {
+    val strings = LocalUiStrings.current
     Card(
         modifier.width(336.dp).height(340.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -1707,8 +1725,7 @@ private fun InstanceCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "游戏 " + instance.gameVersion +
-                            (instance.loaderVersion?.let { " · 加载器 " + it } ?: ""),
+                        strings.cardVersionLine(instance.gameVersion, instance.loaderVersion),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1728,9 +1745,11 @@ private fun InstanceCard(
                             .clickable(enabled = enabled, onClick = onOpenDir),
                     )
                     Text(
-                        effectiveMemoryMb.toString() + " MB" +
-                            (if (instance.memoryFollowsDefault) " · 跟随默认" else "") +
-                            if (instance.registered) " · 已登记" else " · 仅扫描到",
+                        strings.cardMemoryLine(
+                            effectiveMemoryMb,
+                            instance.memoryFollowsDefault,
+                            instance.registered,
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1738,7 +1757,7 @@ private fun InstanceCard(
                     // 用户会以为这是另一个版本。没分组就不写这行，和「上次玩」同一个取舍。
                     if (instance.group.isNotBlank()) {
                         Text(
-                            "组 " + instance.group,
+                            strings.cardGroupLine(instance.group),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
@@ -1749,7 +1768,11 @@ private fun InstanceCard(
                     // 不加成第七个按钮 —— 卡片宽 336dp，动作行已经要折三行，再加一颗会把正文挤没。
                     // 点这一行直接改，和上面目录那行「点一下开文件夹」是同一套省地方的手法。
                     Text(
-                        if (instance.note.isBlank()) "加备注" else "备注 " + notePreview(instance.note),
+                        if (instance.note.isBlank()) {
+                            strings[UiText.INSTANCE_CARD_ADD_NOTE]
+                        } else {
+                            strings.cardNoteLine(notePreview(instance.note))
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (instance.note.isBlank()) {
                             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -1765,7 +1788,7 @@ private fun InstanceCard(
                     val java = instance.javaPath
                     if (!java.isNullOrBlank()) {
                         Text(
-                            "Java：" + java,
+                            strings.cardJavaLine(java),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -1776,7 +1799,7 @@ private fun InstanceCard(
                     // 从没启动过的实例也挂一句「还没启动过」只是白白挤掉别的信息。
                     if (instance.lastPlayedAt > 0L) {
                         Text(
-                            "上次玩 " + lastPlayedText(instance.lastPlayedAt),
+                            strings.cardLastPlayedLine(lastPlayedText(instance.lastPlayedAt)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -1803,17 +1826,17 @@ private fun InstanceCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Button(onClick = onLaunch, enabled = enabled) { Text("去启动") }
-                OutlinedButton(onClick = onDetails, enabled = enabled) { Text("详情") }
+                Button(onClick = onLaunch, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_LAUNCH]) }
+                OutlinedButton(onClick = onDetails, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_DETAILS]) }
                 // 复制对「已登记」和「仅扫描到」都开放：照着磁盘上那个版本目录复制，
                 // 与这条登记在不在无关（复制完新的一份会自动登记进来）。
-                OutlinedButton(onClick = onCopy, enabled = enabled) { Text("复制…") }
+                OutlinedButton(onClick = onCopy, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_COPY]) }
                 // 删除文件对「已登记」和「仅扫描到」都开放：用户清理磁盘时不关心当初是谁登记的。
-                OutlinedButton(onClick = onDelete, enabled = enabled) { Text("删除文件…") }
+                OutlinedButton(onClick = onDelete, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_DELETE]) }
                 // 「分组」对「已登记」和「仅扫描到」都开放：给扫描到的实例分组时
                 // 顺手把它登记下来（见 core 的 withGroup），所以不需要先登记。
                 OutlinedButton(onClick = onGroup, enabled = enabled) {
-                    Text(if (instance.group.isBlank()) "分组" else "改组")
+                    Text(if (instance.group.isBlank()) strings[UiText.INSTANCE_CARD_GROUP] else strings[UiText.INSTANCE_CARD_REGROUP])
                 }
                 if (instance.registered) {
                     // 「移除登记」只删 instances.json 里那条，文件全在；但点错了当场看不出来
@@ -1823,12 +1846,12 @@ private fun InstanceCard(
                         targetKey = instanceKey(instance),
                         armedKey = armedRemoveKey,
                         onArmedChange = onArmedRemoveChange,
-                        plainLabel = "移除登记",
+                        plainLabel = strings[UiText.INSTANCE_CARD_REMOVE],
                         enabled = enabled,
                         onClick = onRemove,
                     )
                 } else {
-                    OutlinedButton(onClick = onRegister, enabled = enabled) { Text("登记成实例") }
+                    OutlinedButton(onClick = onRegister, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_REGISTER]) }
                 }
             }
 
@@ -1855,19 +1878,19 @@ private suspend fun detectJavaPathFor(backend: LauncherBackend, gameVersion: Str
         runtimes.findExactMajor(required)?.path
     }
 
-private fun describeStep(step: InstallStep): String = when (step) {
-    InstallStep.IDLE -> "准备中"
-    InstallStep.PLANNING -> "解析版本元数据"
-    InstallStep.DOWNLOADING -> "下载游戏文件"
-    InstallStep.JAVA_CHECK -> "检查 Java 运行时"
-    InstallStep.JAVA_INSTALL -> "下载 Java 运行时"
-    InstallStep.LOADER_INSTALL -> "安装 Fabric 加载器"
-    InstallStep.REGISTERING -> "登记实例"
-    InstallStep.DONE -> "完成"
+private fun describeStep(step: InstallStep, strings: UiStrings = UiStringsZhCn): String = when (step) {
+    InstallStep.IDLE -> strings[UiText.INSTANCE_STEP_IDLE]
+    InstallStep.PLANNING -> strings[UiText.INSTANCE_STEP_PLANNING]
+    InstallStep.DOWNLOADING -> strings[UiText.INSTANCE_STEP_DOWNLOADING]
+    InstallStep.JAVA_CHECK -> strings[UiText.INSTANCE_STEP_JAVA_CHECK]
+    InstallStep.JAVA_INSTALL -> strings[UiText.INSTANCE_STEP_JAVA_INSTALL]
+    InstallStep.LOADER_INSTALL -> strings[UiText.INSTANCE_STEP_LOADER]
+    InstallStep.REGISTERING -> strings[UiText.INSTANCE_STEP_REGISTERING]
+    InstallStep.DONE -> strings[UiText.INSTANCE_STEP_DONE]
 }
 
-private fun describe(error: Throwable): String =
-    error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: "未知错误")
+private fun describe(error: Throwable, strings: UiStrings = UiStringsZhCn): String =
+    error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: strings[UiText.INSTANCE_UNKNOWN_ERROR])
 
 @Composable
 private fun ProgressBar(fraction: Float) {
@@ -1891,8 +1914,9 @@ private fun ProgressBar(fraction: Float) {
 
 @Composable
 private fun LoaderBadge(loader: LoaderKind) {
+    val strings = LocalUiStrings.current
     val (label, color) = when (loader) {
-        LoaderKind.VANILLA -> "原版" to MaterialTheme.colorScheme.secondaryContainer
+        LoaderKind.VANILLA -> strings[UiText.INSTANCE_LOADER_VANILLA] to MaterialTheme.colorScheme.secondaryContainer
         LoaderKind.FORGE -> "Forge" to MaterialTheme.colorScheme.tertiaryContainer
         LoaderKind.NEOFORGE -> "NeoForge" to MaterialTheme.colorScheme.tertiaryContainer
         LoaderKind.FABRIC -> "Fabric" to MaterialTheme.colorScheme.primaryContainer
@@ -1900,7 +1924,7 @@ private fun LoaderBadge(loader: LoaderKind) {
         LoaderKind.LEGACY_FABRIC -> "Legacy Fabric" to MaterialTheme.colorScheme.primaryContainer
         LoaderKind.LITELOADER -> "LiteLoader" to MaterialTheme.colorScheme.secondaryContainer
         LoaderKind.OPTIFINE -> "OptiFine" to MaterialTheme.colorScheme.secondaryContainer
-        LoaderKind.OTHER -> "其他" to MaterialTheme.colorScheme.surfaceVariant
+        LoaderKind.OTHER -> strings[UiText.INSTANCE_LOADER_OTHER] to MaterialTheme.colorScheme.surfaceVariant
     }
     Surface(color = color, shape = RoundedCornerShape(6.dp)) {
         Text(

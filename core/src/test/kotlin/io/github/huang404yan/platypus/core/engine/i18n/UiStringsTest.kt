@@ -213,4 +213,100 @@ class UiStringsTest {
         // 一个都没删成时说的是「没什么可清的」，两种语言都得是那句短话。
         assertEquals(en[UiText.TOOLBOX_CLEAN_NOTHING], en.cleanResult(0, "0 B", 3))
     }
+@Test
+    fun 实例页带数字的句子两种语言都把数字带进去了() {
+        // 实例页的半句话都夹着数、路径或名字，拼漏一处就会变成「已登记 … 个实例」。
+        // 断言数没丢、分支没串（登记全部 vs 只登记搜到的、跟随默认 vs 手填），不钉措辞。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+
+            val one = strings.registeredOne("1.20.1 生存")
+            assertTrue(one.contains("1.20.1 生存"), language.id + " 的 registeredOne 丢了实例名：" + one)
+            val noJava = strings.registeredOneNeedsJava("1.20.1", "21")
+            assertTrue(noJava.contains("1.20.1") && noJava.contains("21"), language.id + " 的 registeredOneNeedsJava：" + noJava)
+
+            val count = strings.registeredCount(3)
+            assertTrue(count.contains("3"), language.id + " 的 registeredCount 丢了数量：" + count)
+            val partial = strings.registeredPartial(3, 2, "磁盘满了")
+            assertTrue(
+                partial.contains("3") && partial.contains("2") && partial.contains("磁盘满了"),
+                language.id + " 的 registeredPartial 丢了其中一个数或原因：" + partial,
+            )
+
+            assertEquals(
+                strings[UiText.INSTANCE_REGISTER_ALL],
+                strings.registerAllButton(filtered = false, count = 4).substringBefore("（").substringBefore(" ("),
+                language.id + " 的 registerAllButton 没走「全部登记」那条",
+            )
+            assertEquals(
+                strings[UiText.INSTANCE_REGISTER_ALL_FILTERED],
+                strings.registerAllButton(filtered = true, count = 4).substringBefore("（").substringBefore(" ("),
+                language.id + " 的 registerAllButton 没走「只登记搜到的」那条",
+            )
+
+            val counts = strings.instanceCountLine(false, 4, 9, 5, 4, 2)
+            assertTrue(
+                counts.contains("4") && counts.contains("9") && counts.contains("5") && counts.contains("2"),
+                language.id + " 的 instanceCountLine 丢了其中一个数：" + counts,
+            )
+            // 没有提示时不该多出一个「0 条提示」。
+            assertTrue(
+                !strings.instanceCountLine(false, 4, 9, 5, 4, 0).contains("0"),
+                language.id + " 的 instanceCountLine 在没提示时多说了话",
+            )
+
+            val built = strings.builtHint("1.20.1", 4096)
+            assertTrue(built.contains("1.20.1") && built.contains("4096"), language.id + " 的 builtHint：" + built)
+            val created = strings.createdInstance("1.20.1", 42L)
+            assertTrue(created.contains("1.20.1") && created.contains("42"), language.id + " 的 createdInstance：" + created)
+
+            val memory = strings.cardMemoryLine(2048, followsDefault = true, registered = false)
+            assertTrue(memory.contains("2048"), language.id + " 的 cardMemoryLine 丢了内存：" + memory)
+            assertTrue(
+                strings.cardMemoryLine(2048, followsDefault = true, registered = true) !=
+                    strings.cardMemoryLine(2048, followsDefault = false, registered = true),
+                language.id + " 的 cardMemoryLine 没区分「跟随默认」",
+            )
+            assertTrue(
+                strings.cardMemoryLine(2048, followsDefault = true, registered = true) !=
+                    strings.cardMemoryLine(2048, followsDefault = true, registered = false),
+                language.id + " 的 cardMemoryLine 没区分「已登记」",
+            )
+
+            val files = strings.deleteFileLine(12, "3.2 MB")
+            assertTrue(files.contains("12") && files.contains("3.2 MB"), language.id + " 的 deleteFileLine：" + files)
+            assertTrue(
+                strings.deleteSavesLine(3, "1.0 MB", deleteToo = true) !=
+                    strings.deleteSavesLine(3, "1.0 MB", deleteToo = false),
+                language.id + " 的 deleteSavesLine 两种选择说成了一样的话",
+            )
+
+            val version = strings.cardVersionLine("1.20.1", "Fabric 0.15")
+            assertTrue(version.contains("1.20.1") && version.contains("Fabric 0.15"), language.id + " 的 cardVersionLine：" + version)
+            assertTrue(!strings.cardVersionLine("1.20.1", null).contains("null"), language.id + " 的 cardVersionLine 带进了 null")
+
+            val progress = strings.installProgressLine("下载游戏文件", "mods", 45)
+            assertTrue(progress.contains("下载游戏文件") && progress.contains("mods") && progress.contains("45"), language.id + " 的 installProgressLine：" + progress)
+            assertTrue(!strings.installProgressLine("下载游戏文件", "", null).contains("null"), language.id + " 的 installProgressLine 带进了 null")
+
+            // 还原/复制后登记失败那句必须带前导空格：它接在上一句后面。
+            assertTrue(
+                strings.filesKeptNotRegistered("磁盘满了").startsWith(" "),
+                language.id + " 的 filesKeptNotRegistered 没有前导空格",
+            )
+            assertTrue(strings.dirMissingLine("C:/game").startsWith(" "), language.id + " 的 dirMissingLine 没有前导空格")
+            assertTrue(strings.savesKeptAt("C:/game/saves").startsWith(" "), language.id + " 的 savesKeptAt 没有前导空格")
+        }
+    }
+
+    @Test
+    fun 实例页的英文按单复数变() {
+        val en = UiStringsEnUs
+        assertEquals("1 instance", en.sectionCount(1), "单个实例没有用单数")
+        assertEquals("2 instances", en.sectionCount(2), "两个实例没有用复数")
+        assertTrue(en.manifestCountLine(1).startsWith("1 version"), "一个版本没有用单数：" + en.manifestCountLine(1))
+        assertTrue(en.manifestCountLine(2).startsWith("2 versions"), "两个版本没有用复数：" + en.manifestCountLine(2))
+        assertTrue(en.deleteFileLine(1, "1.0 KB").startsWith("1 file"), "单个文件没有用单数")
+        assertTrue(en.deleteFileLine(2, "1.0 KB").startsWith("2 files"), "两个文件没有用复数")
+    }
 }

@@ -768,4 +768,180 @@ enum class UiText {
 
     /** 实例详情 · 数据包这一类包的名字（列表标题与空态提示用）。 */
     DETAIL_DATAPACKS,
+
+    // ---- 实例页（docs/73 H3 第五批，2026-12-05）----
+    /** 实例页 · 返回上一页的按钮。 */
+    INSTANCE_BACK,
+    /** 实例页 · 整页标题（PCL 的「版本选择」）。 */
+    INSTANCE_TITLE,
+    /** 实例页 · 标题下面那段说明：扫描与新建各是干什么的。 */
+    INSTANCE_INTRO,
+    /** 实例页 · 游戏目录输入框的标签。 */
+    INSTANCE_ROOT_LABEL,
+    /** 实例页 · 选目录对话框的标题。 */
+    INSTANCE_PICK_ROOT_TITLE,
+    /** 实例页 · 选目录的按钮。 */
+    INSTANCE_PICK,
+    /** 实例页 · 重扫目录的按钮。 */
+    INSTANCE_SCAN,
+    /** 实例页 · 收起新建表单的按钮。 */
+    INSTANCE_FORM_CLOSE,
+    /** 实例页 · 打开新建表单的按钮。 */
+    INSTANCE_FORM_OPEN,
+    /** 实例页 · 从别的启动器找游戏目录。 */
+    INSTANCE_IMPORT,
+    /** 实例页 · 还原实例时选 zip 备份的对话框标题。 */
+    INSTANCE_PICK_BACKUP,
+    /** 实例页 · 还原进行中的按钮。 */
+    INSTANCE_RESTORING,
+    /** 实例页 · 从 zip 还原实例的按钮。 */
+    INSTANCE_RESTORE,
+    /** 实例页 · 搜索框的标签，写明能搜哪几个字段。 */
+    INSTANCE_SEARCH_LABEL,
+    /** 实例页 · 清空搜索词。 */
+    INSTANCE_SEARCH_CLEAR,
+    /** 实例页 · 关掉分段、铺成一片。 */
+    INSTANCE_GROUP_FLAT,
+    /** 实例页 · 按组分段摆。 */
+    INSTANCE_GROUP_SECTIONED,
+    /** 实例页 · 一条都没分组时那段说明。 */
+    INSTANCE_GROUP_EMPTY_HINT,
+    /** 实例页 · 批量给几条实例分组的按钮。 */
+    INSTANCE_GROUP_BATCH,
+    /** 实例页 · 把扫到的全登记。 */
+    INSTANCE_REGISTER_ALL,
+    /** 实例页 · 搜索词生效时，只登记眼前这批。 */
+    INSTANCE_REGISTER_ALL_FILTERED,
+    /** 实例页 · 登记之后能做什么。 */
+    INSTANCE_REGISTER_ALL_HINT,
+    /** 实例页 · 分段里「没归过类」那一段的标题。 */
+    INSTANCE_SECTION_UNGROUPED,
+    /** 实例页 · 整组改名的按钮。 */
+    INSTANCE_RENAME,
+    /** 实例页 · 勾选的实例本来就在那个组里。 */
+    INSTANCE_GROUP_NO_CHANGE,
+    /** 实例页 · 后端没装配，写不了实例登记。 */
+    INSTANCE_ERR_NO_REGISTRY,
+    /** 实例页 · 后端没装配，存不了收藏。 */
+    INSTANCE_ERR_NO_PIN,
+    /** 实例页 · 后端没装配，存不了锁定状态。 */
+    INSTANCE_ERR_NO_LOCK,
+    /** 实例页 · 后端没装配，存不了备注。 */
+    INSTANCE_ERR_NO_NOTE,
+    /** 实例页 · 后端没装配，存不了分组。 */
+    INSTANCE_ERR_NO_GROUP,
+    /** 实例页 · 后端没装配，移除不了登记。 */
+    INSTANCE_ERR_NO_REMOVE,
+    /** 实例页 · 后端没装配，还原不了实例。 */
+    INSTANCE_ERR_NO_RESTORE,
+    /** 实例页 · 后端没装配，建不了实例。 */
+    INSTANCE_ERR_NO_CREATE,
+    /** 实例页 · 登记失败的前缀。 */
+    INSTANCE_FAIL_REGISTER,
+    /** 实例页 · 存内存设置失败的前缀。 */
+    INSTANCE_FAIL_SAVE,
+    /** 实例页 · 收藏没存上的前缀。 */
+    INSTANCE_FAIL_PIN,
+    /** 实例页 · 锁定状态没存上的前缀。 */
+    INSTANCE_FAIL_LOCK,
+    /** 实例页 · 备注没存上的前缀。 */
+    INSTANCE_FAIL_NOTE,
+    /** 实例页 · 分组没存上的前缀。 */
+    INSTANCE_FAIL_GROUP,
+    /** 实例页 · 移除登记失败的前缀。 */
+    INSTANCE_FAIL_REMOVE,
+    /** 实例页 · 还原失败的前缀。 */
+    INSTANCE_FAIL_RESTORE,
+    /** 实例页 · 复制失败的前缀。 */
+    INSTANCE_FAIL_COPY,
+    /** 实例页 · 还原被取消了。 */
+    INSTANCE_RESTORE_CANCELLED,
+    /** 实例页 · 复制被取消了，说明已经拷过去的那份还在。 */
+    INSTANCE_COPY_CANCELLED,
+    /** 实例页 · 没填游戏目录就想删文件。 */
+    INSTANCE_NEED_ROOT_FOR_DELETE,
+    /** 实例页 · 没填游戏目录就想新建实例。 */
+    INSTANCE_NEED_ROOT_FOR_CREATE,
+    /** 实例页 · 没填版本号就想新建实例。 */
+    INSTANCE_NEED_VERSION,
+    /** 实例页 · 新建被取消了，说明已下好的文件会留着。 */
+    INSTANCE_CREATE_CANCELLED,
+    /** 实例页 · 新建刚起步、还没进任何阶段时的进度行。 */
+    INSTANCE_STEP_PREPARING,
+    /** 实例页 · 删除确认框的标题。 */
+    INSTANCE_DELETE_TITLE,
+    /** 实例页 · 删除确认框里「连存档一起删」的勾选项。 */
+    INSTANCE_DELETE_SAVES_TOO,
+    /** 实例页 · 删除确认框里提醒目录里有 mods/。 */
+    INSTANCE_DELETE_MODS,
+    /** 实例页 · 删除进行中的按钮。 */
+    INSTANCE_DELETE_DELETING,
+    /** 实例页 · 删除确认框的确认按钮。 */
+    INSTANCE_DELETE_CONFIRM,
+    /** 实例页 · 对话框的取消按钮。 */
+    INSTANCE_CANCEL,
+    /** 实例页 · 新建卡片的小标题。 */
+    INSTANCE_NEW_TITLE,
+    /** 实例页 · 新建卡片上还没填游戏目录。 */
+    INSTANCE_NEW_NEED_DIR,
+    /** 实例页 · 实例名输入框的标签。 */
+    INSTANCE_NEW_NAME_LABEL,
+    /** 实例页 · 新建卡片说明会做什么。 */
+    INSTANCE_NEW_HINT,
+    /** 实例页 · 创建进行中的按钮。 */
+    INSTANCE_NEW_BUSY,
+    /** 实例页 · 开始创建的按钮。 */
+    INSTANCE_NEW_CREATE,
+    /** 实例页 · 创建进行中时收起表单的按钮。 */
+    INSTANCE_NEW_FOLD,
+    /** 实例页 · 版本号输入框的标签。 */
+    INSTANCE_VERSION_LABEL,
+    /** 实例页 · 清单读取中的按钮。 */
+    INSTANCE_VERSION_LOADING,
+    /** 实例页 · 重读版本清单的按钮。 */
+    INSTANCE_VERSION_RELOAD,
+    /** 实例页 · 正在读清单，一行灰字。 */
+    INSTANCE_VERSION_READING,
+    /** 实例页 · 清单是空的，仍可手填。 */
+    INSTANCE_VERSION_EMPTY,
+    /** 实例卡片 · 去启动。 */
+    INSTANCE_CARD_LAUNCH,
+    /** 实例卡片 · 进实例详情。 */
+    INSTANCE_CARD_DETAILS,
+    /** 实例卡片 · 复制成另一份。 */
+    INSTANCE_CARD_COPY,
+    /** 实例卡片 · 删除磁盘上的文件。 */
+    INSTANCE_CARD_DELETE,
+    /** 实例卡片 · 还没分组时的按钮。 */
+    INSTANCE_CARD_GROUP,
+    /** 实例卡片 · 已经有分组、要换一个。 */
+    INSTANCE_CARD_REGROUP,
+    /** 实例卡片 · 只移除登记、不删文件。 */
+    INSTANCE_CARD_REMOVE,
+    /** 实例卡片 · 把扫到的那条登记下来。 */
+    INSTANCE_CARD_REGISTER,
+    /** 实例卡片 · 还没写过备注时那一行。 */
+    INSTANCE_CARD_ADD_NOTE,
+    /** 实例页 · 异常没有可读信息时的兜底。 */
+    INSTANCE_UNKNOWN_ERROR,
+    /** 实例卡片 · 加载器徽标：没有加载器。 */
+    INSTANCE_LOADER_VANILLA,
+    /** 实例卡片 · 加载器徽标：认不出来的那种。 */
+    INSTANCE_LOADER_OTHER,
+    /** 实例页 · 安装阶段：还没开始。 */
+    INSTANCE_STEP_IDLE,
+    /** 实例页 · 安装阶段：解析版本元数据。 */
+    INSTANCE_STEP_PLANNING,
+    /** 实例页 · 安装阶段：下载游戏文件。 */
+    INSTANCE_STEP_DOWNLOADING,
+    /** 实例页 · 安装阶段：检查 Java。 */
+    INSTANCE_STEP_JAVA_CHECK,
+    /** 实例页 · 安装阶段：下载 Java 运行时。 */
+    INSTANCE_STEP_JAVA_INSTALL,
+    /** 实例页 · 安装阶段：装加载器。 */
+    INSTANCE_STEP_LOADER,
+    /** 实例页 · 安装阶段：登记实例。 */
+    INSTANCE_STEP_REGISTERING,
+    /** 实例页 · 安装阶段：完成。 */
+    INSTANCE_STEP_DONE,
 }
