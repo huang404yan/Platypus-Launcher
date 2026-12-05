@@ -944,4 +944,190 @@ enum class UiText {
     INSTANCE_STEP_REGISTERING,
     /** 实例页 · 安装阶段：完成。 */
     INSTANCE_STEP_DONE,
+
+    // ---- 启动页（docs/73 H3 第六批，2026-12-05）----
+    /** 启动页 · 后端没装配。 */
+    LAUNCH_ERR_NO_BACKEND,
+    /** 启动页 · 标题下面那段说明：卡片与身份各在哪。 */
+    LAUNCH_INTRO,
+    /** 启动页 · 去版本选择副页面。 */
+    LAUNCH_MANAGE,
+    /** 启动页 · 展开「游戏目录与 Java」这一块。 */
+    LAUNCH_ADV_EXPAND,
+    /** 启动页 · 收起「游戏目录与 Java」这一块。 */
+    LAUNCH_ADV_COLLAPSE,
+    /** 启动页 · Java 运行时那一行的小标题。 */
+    LAUNCH_JAVA_TITLE,
+    /** 启动页 · 正在补 Java 的按钮。 */
+    LAUNCH_JAVA_INSTALLING,
+    /** 启动页 · 正在探测 Java 的按钮。 */
+    LAUNCH_JAVA_DETECTING,
+    /** 启动页 · 重新探测 Java 的按钮。 */
+    LAUNCH_JAVA_REDETECT,
+    /** 启动页 · 还没探测过 Java。 */
+    LAUNCH_JAVA_NOT_DETECTED,
+    /** 启动页 · 正在探测本机 Java。 */
+    LAUNCH_JAVA_DETECTING_HINT,
+    /** 启动页 · 探测 Java 失败的前缀。 */
+    LAUNCH_FAIL_JAVA_DETECT,
+    /** 启动页 · 补 Java 失败的前缀。 */
+    LAUNCH_FAIL_JAVA_INSTALL,
+    /** 启动页 · 一个 Java 都没找到。 */
+    LAUNCH_JAVA_NONE,
+    /** 启动页 · 直连服务器输入框的标签。 */
+    LAUNCH_QUICK_SERVER_LABEL,
+    /** 启动页 · 直连服务器没填时的说明。 */
+    LAUNCH_QUICK_SERVER_HINT,
+    /** 启动页 · 直连服务器填了之后的说明。 */
+    LAUNCH_QUICK_SERVER_SET,
+    /** 启动页 · 这一版不支持 --quickPlayMultiplayer 的退路说明。 */
+    LAUNCH_QUICK_SERVER_FALLBACK,
+    /** 启动页 · 取消「直接进这个存档」。 */
+    LAUNCH_QUICK_WORLD_CLEAR,
+    /** 启动页 · 这一版不支持 --quickPlaySingleplayer。 */
+    LAUNCH_QUICK_WORLD_UNSUPPORTED,
+    /** 启动页 · 存档与直连都给时以存档为准。 */
+    LAUNCH_QUICK_WORLD_WINS,
+    /** 启动页 · 筛过之后那批日志的名称。 */
+    LAUNCH_LOG_FILTERED,
+    /** 启动页 · 全量日志的名称。 */
+    LAUNCH_LOG_ALL,
+    /** 启动页 · 复制日志。 */
+    LAUNCH_COPY,
+    /** 启动页 · 导出日志到文件。 */
+    LAUNCH_EXPORT,
+    /** 启动页 · 打开崩溃报告目录。 */
+    LAUNCH_OPEN_CRASH_DIR,
+    /** 启动页 · 没选中实例，导不出去。 */
+    LAUNCH_EXPORT_NO_INSTANCE,
+    /** 启动页 · 日志是空的，没东西可导。 */
+    LAUNCH_EXPORT_EMPTY,
+    /** 启动页 · 建导出目录失败的前缀。 */
+    LAUNCH_FAIL_MKDIR,
+    /** 启动页 · 导出失败的前缀。 */
+    LAUNCH_FAIL_EXPORT,
+    /** 启动页 · 没选中实例，定位不到崩溃报告目录。 */
+    LAUNCH_CRASH_NO_INSTANCE,
+    /** 启动页 · 读崩溃报告失败的前缀。 */
+    LAUNCH_FAIL_READ,
+    /** 启动页 · 把崩溃报告全文收起来。 */
+    LAUNCH_CRASH_COLLAPSE,
+    /** 启动页 · 摊开崩溃报告全文。 */
+    LAUNCH_CRASH_EXPAND,
+    /** 启动页 · 复制整份崩溃报告。 */
+    LAUNCH_CRASH_COPY_ALL,
+    /** 启动页 · 复制全文时那份东西的名字。 */
+    LAUNCH_CRASH_REPORT_FULL,
+    /** 启动页 · 打开崩溃报告所在目录。 */
+    LAUNCH_OPEN_DIR,
+    /** 启动页 · 启动浮层的标题。 */
+    LAUNCH_STARTING_GAME,
+    /** 启动页 · 浮层里「当前步骤」那一格。 */
+    LAUNCH_CURRENT_STEP,
+    /** 启动页 · 浮层里「启动进度」那一格。 */
+    LAUNCH_PROGRESS,
+    /** 启动页 · 浮层上取消启动的按钮。 */
+    LAUNCH_CANCEL,
+    /** 启动页 · 状态行：还没启动。 */
+    LAUNCH_STATUS_IDLE,
+    /** 启动页 · 启动失败的前缀。 */
+    LAUNCH_FAIL_LAUNCH,
+    /** 启动页 · 左栏还没有选版本。 */
+    LAUNCH_NOT_SELECTED,
+    /** 启动页 · 还没选版本时左栏那句指路。 */
+    LAUNCH_NOT_SELECTED_HINT,
+    /** 启动页 · 离线用户名输入框的标签。 */
+    LAUNCH_OFFLINE_NAME,
+    /** 启动页 · 离线用户名会被记住。 */
+    LAUNCH_OFFLINE_NAME_HINT,
+    /** 启动页 · 这一版正在跑时主按钮上的字。 */
+    LAUNCH_BTN_RUNNING,
+    /** 启动页 · 正在拉起进程时主按钮上的字。 */
+    LAUNCH_BTN_STARTING,
+    /** 启动页 · 主按钮：启动游戏。 */
+    LAUNCH_BTN_LAUNCH,
+    /** 启动页 · 左栏的结束按钮。 */
+    LAUNCH_BTN_STOP,
+    /** 启动页 · 起来的过程中那颗灰按钮。 */
+    LAUNCH_BTN_STARTING_WAIT,
+    /** 启动页 · 卡片上的「运行中」标记。 */
+    LAUNCH_TAG_RUNNING,
+    /** 启动页 · 卡片上的「当前」标记。 */
+    LAUNCH_TAG_CURRENT,
+    /** 启动页 · 卡片在跑时那行说明。 */
+    LAUNCH_TILE_RUNNING_HINT,
+    /** 启动页 · 卡片上的结束按钮。 */
+    LAUNCH_STOP_GAME,
+    /** 启动页 · 卡片上的版本设置按钮。 */
+    LAUNCH_VERSION_SETTINGS,
+    /** 启动页 · 身份图示：正版账号。 */
+    LAUNCH_ID_MS_TITLE,
+    /** 启动页 · 身份图示：正版账号的说明。 */
+    LAUNCH_ID_MS_DETAIL,
+    /** 启动页 · 身份图示：外置登录。 */
+    LAUNCH_ID_AUTH_TITLE,
+    /** 启动页 · 身份图示：外置登录的说明。 */
+    LAUNCH_ID_AUTH_DETAIL,
+    /** 启动页 · 身份图示：离线模式。 */
+    LAUNCH_ID_OFFLINE_TITLE,
+    /** 启动页 · 身份图示：离线模式的说明。 */
+    LAUNCH_ID_OFFLINE_DETAIL,
+    /** 启动页 · 身份三格：正版。 */
+    LAUNCH_ID_TAB_MS,
+    /** 启动页 · 身份三格：离线。 */
+    LAUNCH_ID_TAB_OFFLINE,
+    /** 启动页 · 身份三格：第三方。 */
+    LAUNCH_ID_TAB_AUTH,
+    /** 启动页 · 一个外置账号都没有。 */
+    LAUNCH_ID_EMPTY_AUTH,
+    /** 启动页 · 一个微软账号都没有。 */
+    LAUNCH_ID_EMPTY_MS,
+    /** 启动页 · 账号行下面的小字：外置登录。 */
+    LAUNCH_ID_KIND_AUTH,
+    /** 启动页 · 账号行下面的小字：微软账号。 */
+    LAUNCH_ID_KIND_MS,
+    /** 启动页 · 去加一个外置登录。 */
+    LAUNCH_ID_ADD_AUTH,
+    /** 启动页 · 去管理账号。 */
+    LAUNCH_ID_MANAGE,
+    /** 启动页 · 账号行：这就是当前那个。 */
+    LAUNCH_ID_PICKED,
+    /** 启动页 · 账号行：点一下换成它。 */
+    LAUNCH_ID_PICK,
+    /** 启动页 · 主按钮为什么是灰的：还没选版本。 */
+    LAUNCH_BLOCK_NO_SELECTION,
+    /** 启动页 · 阶段文字：正在验证正版账号。 */
+    LAUNCH_STAGE_VERIFY_MS,
+    /** 启动页 · 阶段文字：正在验证外置登录。 */
+    LAUNCH_STAGE_VERIFY_AUTH,
+    /** 启动页 · 阶段文字：正在准备外置登录。 */
+    LAUNCH_STAGE_PREPARE_AUTH,
+    /** 启动页 · 阶段文字：进程起来了。 */
+    LAUNCH_STAGE_STARTED,
+    /** 启动页 · 阶段文字：正在停。 */
+    LAUNCH_STAGE_STOPPING,
+    /** 启动页 · 阶段文字：取消已经开始。 */
+    LAUNCH_STAGE_CANCELLING,
+    /** 启动页 · 正版账号验证失败的前缀。 */
+    LAUNCH_FAIL_AUTH_MS,
+    /** 启动页 · 外置登录验证失败的前缀。 */
+    LAUNCH_FAIL_AUTH_EXTERNAL,
+    /** 启动页 · 外置登录准备失败的前缀。 */
+    LAUNCH_FAIL_AUTH_SETUP,
+    /** 启动页 · 外置登录失败后该去哪。 */
+    LAUNCH_AUTH_SETUP_RETRY,
+    /** 启动页 · 自动备份没做成的前缀。 */
+    LAUNCH_BACKUP_FAILED,
+    /** 启动页 · 自动备份做成了的前缀。 */
+    LAUNCH_BACKUP_DONE,
+    /** 启动页 · 右列版本区的小标题（没扫到的时候只写这两个字）。 */
+    LAUNCH_TITLE_VERSION,
+    /** 启动页 · 目录里没扫到版本，前半句。 */
+    LAUNCH_EMPTY_ROOT_HEAD,
+    /** 启动页 · 没扫到版本，目录在这一页的折叠块里改。 */
+    LAUNCH_EMPTY_ROOT_IN_PLACE,
+    /** 启动页 · 没扫到版本，目录在设置页里改。 */
+    LAUNCH_EMPTY_ROOT_ELSEWHERE,
+    /** 启动页 · Java 行尾：这份是启动器自己下的。 */
+    LAUNCH_JAVA_MANAGED,
 }

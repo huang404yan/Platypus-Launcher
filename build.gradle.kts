@@ -1376,6 +1376,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/SettingsPage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/InstanceDetailPanel.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/InstancePage.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/LaunchPage.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1384,6 +1385,7 @@ val scopedKeyPrefixes = listOf(
     Triple("SETTINGS_", "ui", "src/jvmMain/**/*.kt"),
     Triple("DETAIL_", "ui", "src/jvmMain/**/*.kt"),
     Triple("INSTANCE_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("LAUNCH_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1403,6 +1405,14 @@ val keysUsedInsideStrings = setOf(
     "INSTANCE_REGISTER_ALL",
     "INSTANCE_REGISTER_ALL_FILTERED",
     "INSTANCE_NEW_NEED_DIR",
+    // 启动页这五个只被 emptyRootHintLine(...) / javaRowTitle(...) / authSetupFailedLine(...) 借去拼句子。
+    "LAUNCH_EMPTY_ROOT_HEAD",
+    "LAUNCH_EMPTY_ROOT_IN_PLACE",
+    "LAUNCH_EMPTY_ROOT_ELSEWHERE",
+    "LAUNCH_JAVA_MANAGED",
+    "LAUNCH_FAIL_AUTH_SETUP",
+    "LAUNCH_BACKUP_FAILED",
+    "LAUNCH_BACKUP_DONE",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {

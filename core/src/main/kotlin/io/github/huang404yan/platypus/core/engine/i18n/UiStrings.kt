@@ -402,6 +402,74 @@ interface UiStrings {
     /** 实例卡片 · 上次玩的时间那一行。 */
     fun cardLastPlayedLine(text: String): String
 
+    // ---- 启动页（docs/73 H3 第六批）----
+    /** 启动页 · 主按钮是灰的，因为还没选好 Java。 */
+    fun launchNeedsJava(major: Int): String
+    /** 启动页 · 静默准备 Java 时的阶段文字。 */
+    fun javaPrepareLine(major: Int): String
+    /** 启动页 · 正在下载 Java。 */
+    fun javaDownloadLine(major: Int): String
+    /** 启动页 · 准备开始下载 Java。 */
+    fun javaDownloadPrepareLine(major: Int): String
+    /** 启动页 · 这一版要哪个 Java。 */
+    fun javaRequiredLine(major: Int): String
+    /** 启动页 · 「自动补 Java N」按钮。 */
+    fun javaInstallButton(major: Int): String
+    /** 启动页 · 本机正好缺这一份 Java，说明点什么会下。 */
+    fun javaMissingExactLine(major: Int): String
+    /** 启动页 · 挑选还没跑完，先别报缺 Java。 */
+    fun javaPreparingLine(major: Int): String
+    /** 启动页 · 补 Java 的进度行。 */
+    fun javaProgressLine(detail: String, percent: Int): String
+    /** 启动页 · 自动备份没做成。 */
+    fun autoBackupFailed(detail: String): String
+    /** 启动页 · 自动备份做成了。 */
+    fun autoBackupDone(detail: String): String
+    /** 启动页 · 账号验证失败：服务器说什么 + 所以该做什么。 */
+    fun authFailedLine(prefix: String, detail: String, advice: String): String
+    /** 启动页 · 外置登录准备失败，后面跟一句该去哪重登。 */
+    fun authSetupFailedLine(detail: String, retry: String): String
+    /** 启动页 · 右列小标题「版本 · N 个」。 */
+    fun versionCountLine(count: Int): String
+    /** 启动页 · 目录里一条版本都没扫到。 */
+    fun emptyRootHintLine(inPlace: Boolean): String
+    /** 启动页 · 这次启动会直接进哪个存档。 */
+    fun quickWorldLine(name: String): String
+    /** 启动页 · 没有可复制的内容。 */
+    fun copyEmptyLine(label: String): String
+    /** 启动页 · 复制好了，带上字符数。 */
+    fun copiedLine(label: String, chars: Int): String
+    /** 启动页 · 目录打开好了。 */
+    fun openedLine(where: String): String
+    /** 启动页 · 崩溃报告过长时末尾那句「已截断」。 */
+    fun truncatedNote(): String
+    /** 启动页 · 崩溃卡片的标题。 */
+    fun crashTitle(file: String): String
+    /** 启动页 · 崩溃卡片里那句结论。 */
+    fun crashAdviceLine(advice: String): String
+    /** 启动页 · 状态行：正在起。 */
+    fun statusStartingLine(stage: String): String
+    /** 启动页 · 状态行：跑起来了，带 PID。 */
+    fun statusRunningLine(pid: Long): String
+    /** 启动页 · 状态行：退出了，带退出码与是否到过主菜单。 */
+    fun statusExitedLine(code: Int, reachedMenu: Boolean, diagnosis: String?): String
+    /** 启动页 · 卡片副标题：加载器 · 内存 · 是否跟随默认。 */
+    fun cardLoaderLine(loaderLabel: String, mb: Int, followsDefault: Boolean): String
+    /** 启动页 · 这个版本没读到要哪个 Java。 */
+    fun javaMajorUnknownHint(inPlace: Boolean): String
+    /** 启动页 · 本机一个 Java 都没有，说明去哪补。 */
+    fun javaNoRuntimeHint(inPlace: Boolean): String
+    /** 启动页 · 把 JavaRecommender 的结论接一句「点哪里补」。 */
+    fun javaAdviceHint(advice: String, inPlace: Boolean): String
+    /** 启动页 · 这一轮里不止一个版本在跑。 */
+    fun runningTotalHint(count: Int): String
+    /** 启动页 · 正在起新版、旧版还在跑。 */
+    fun alsoRunningHint(count: Int): String
+    /** 启动页 · Java 行的标题：主版本 · 发行方 · 是否托管。 */
+    fun javaRowTitle(major: Int, vendor: String?, managed: Boolean): String
+    /** 启动页 · 左栏那一行「游戏 1.20.1 · Fabric 0.15」。 */
+    fun leftVersionLine(gameVersion: String, loaderName: String, loaderVersion: String?): String
+
 }
 
 /** 简体中文。 */
@@ -950,6 +1018,98 @@ object UiStringsZhCn : UiStrings {
         UiText.INSTANCE_STEP_LOADER -> "安装 Fabric 加载器"
         UiText.INSTANCE_STEP_REGISTERING -> "登记实例"
         UiText.INSTANCE_STEP_DONE -> "完成"
+        UiText.LAUNCH_ERR_NO_BACKEND -> "后端未装配：启动页需要桌面端注入 Java 探测与游戏运行实现。"
+        UiText.LAUNCH_INTRO -> "点一张卡就是选定它；身份在左边那一排 —— 正版 / 离线 / 第三方，不用进二级菜单找。"
+        UiText.LAUNCH_MANAGE -> "管理版本…"
+        UiText.LAUNCH_ADV_EXPAND -> "游戏目录与 Java（点开改）"
+        UiText.LAUNCH_ADV_COLLAPSE -> "收起游戏目录与 Java"
+        UiText.LAUNCH_JAVA_TITLE -> "Java 运行时"
+        UiText.LAUNCH_JAVA_INSTALLING -> "补 Java 中…"
+        UiText.LAUNCH_JAVA_DETECTING -> "探测中…"
+        UiText.LAUNCH_JAVA_REDETECT -> "重新探测"
+        UiText.LAUNCH_JAVA_NOT_DETECTED -> "还没有探测。"
+        UiText.LAUNCH_JAVA_DETECTING_HINT -> "正在探测本机 Java…"
+        UiText.LAUNCH_FAIL_JAVA_DETECT -> "探测 Java 失败："
+        UiText.LAUNCH_FAIL_JAVA_INSTALL -> "补 Java 失败："
+        UiText.LAUNCH_JAVA_NONE -> "没有找到任何 Java。可以点上面的「自动补 Java」现下一个。"
+        UiText.LAUNCH_QUICK_SERVER_LABEL -> "直连服务器（留空 = 停在主菜单）"
+        UiText.LAUNCH_QUICK_SERVER_HINT -> "填 192.168.1.10:54321 这种地址，启动后直接进那个世界。"
+        UiText.LAUNCH_QUICK_SERVER_SET -> "启动后跳过主菜单，直连这个地址。"
+        UiText.LAUNCH_QUICK_SERVER_FALLBACK -> "这个版本的版本文件里没有 --quickPlayMultiplayer（1.20 起才有），启动时会改用 --server/--port 直连，效果一样（同样跳过主菜单）。"
+        UiText.LAUNCH_QUICK_WORLD_CLEAR -> "不进了"
+        UiText.LAUNCH_QUICK_WORLD_UNSUPPORTED -> "这个版本的版本文件里没有 --quickPlaySingleplayer（1.20 起才有），进去会停在主菜单；世界本身不受影响。"
+        UiText.LAUNCH_QUICK_WORLD_WINS -> "上面填了直连地址，这次以存档为准 —— 两个一起给游戏不知道听谁的。"
+        UiText.LAUNCH_LOG_FILTERED -> "筛出的日志"
+        UiText.LAUNCH_LOG_ALL -> "日志"
+        UiText.LAUNCH_COPY -> "复制"
+        UiText.LAUNCH_EXPORT -> "导出"
+        UiText.LAUNCH_OPEN_CRASH_DIR -> "打开崩溃报告目录"
+        UiText.LAUNCH_EXPORT_NO_INSTANCE -> "没有选中实例，无法确定导出位置。"
+        UiText.LAUNCH_EXPORT_EMPTY -> "日志是空的，没有可导出的内容。"
+        UiText.LAUNCH_FAIL_MKDIR -> "建不了目录："
+        UiText.LAUNCH_FAIL_EXPORT -> "导出失败："
+        UiText.LAUNCH_CRASH_NO_INSTANCE -> "没有选中实例，无法定位崩溃报告目录。"
+        UiText.LAUNCH_FAIL_READ -> "读取失败："
+        UiText.LAUNCH_CRASH_COLLAPSE -> "收起全文"
+        UiText.LAUNCH_CRASH_EXPAND -> "查看全文"
+        UiText.LAUNCH_CRASH_COPY_ALL -> "复制全文"
+        UiText.LAUNCH_CRASH_REPORT_FULL -> "崩溃报告全文"
+        UiText.LAUNCH_OPEN_DIR -> "打开目录"
+        UiText.LAUNCH_STARTING_GAME -> "正在启动游戏"
+        UiText.LAUNCH_CURRENT_STEP -> "当前步骤"
+        UiText.LAUNCH_PROGRESS -> "启动进度"
+        UiText.LAUNCH_CANCEL -> "取消启动"
+        UiText.LAUNCH_STATUS_IDLE -> "未启动"
+        UiText.LAUNCH_FAIL_LAUNCH -> "启动失败："
+        UiText.LAUNCH_NOT_SELECTED -> "还没选版本"
+        UiText.LAUNCH_NOT_SELECTED_HINT -> "右边点一张版本卡片挑一个，或者点「管理版本…」去装新的。"
+        UiText.LAUNCH_OFFLINE_NAME -> "离线用户名"
+        UiText.LAUNCH_OFFLINE_NAME_HINT -> "点「启动」会记住这个名字。"
+        UiText.LAUNCH_BTN_RUNNING -> "这个版本正在运行"
+        UiText.LAUNCH_BTN_STARTING -> "启动中…"
+        UiText.LAUNCH_BTN_LAUNCH -> "启动游戏"
+        UiText.LAUNCH_BTN_STOP -> "结束这个版本的游戏"
+        UiText.LAUNCH_BTN_STARTING_WAIT -> "正在启动…"
+        UiText.LAUNCH_TAG_RUNNING -> "运行中"
+        UiText.LAUNCH_TAG_CURRENT -> "当前"
+        UiText.LAUNCH_TILE_RUNNING_HINT -> "正在运行。点「结束游戏」会让它正常退出并存盘。"
+        UiText.LAUNCH_STOP_GAME -> "结束游戏"
+        UiText.LAUNCH_VERSION_SETTINGS -> "版本设置"
+        UiText.LAUNCH_ID_MS_TITLE -> "正版账号"
+        UiText.LAUNCH_ID_MS_DETAIL -> "微软账号登录，uuid 与皮肤都是官方的，能进正版服。"
+        UiText.LAUNCH_ID_AUTH_TITLE -> "外置登录"
+        UiText.LAUNCH_ID_AUTH_DETAIL -> "皮肤站账号（Authlib-Injector），LittleSkin 这类服认它。"
+        UiText.LAUNCH_ID_OFFLINE_TITLE -> "离线模式"
+        UiText.LAUNCH_ID_OFFLINE_DETAIL -> "不联网、名字随便起；别人看到的是默认皮肤。"
+        UiText.LAUNCH_ID_TAB_MS -> "正版"
+        UiText.LAUNCH_ID_TAB_OFFLINE -> "离线"
+        UiText.LAUNCH_ID_TAB_AUTH -> "第三方"
+        UiText.LAUNCH_ID_EMPTY_AUTH -> "还没有外置登录的账号。去「设置 → 账号」填一个认证服务器。"
+        UiText.LAUNCH_ID_EMPTY_MS -> "还没有登录过微软账号。去「设置 → 账号」加一个。"
+        UiText.LAUNCH_ID_KIND_AUTH -> "外置登录"
+        UiText.LAUNCH_ID_KIND_MS -> "微软账号"
+        UiText.LAUNCH_ID_ADD_AUTH -> "添加外置登录 →"
+        UiText.LAUNCH_ID_MANAGE -> "管理账号 →"
+        UiText.LAUNCH_ID_PICKED -> "已选"
+        UiText.LAUNCH_ID_PICK -> "选这个"
+        UiText.LAUNCH_BLOCK_NO_SELECTION -> "还没选版本。在右边点一张版本卡片。"
+        UiText.LAUNCH_STAGE_VERIFY_MS -> "正在验证正版账号"
+        UiText.LAUNCH_STAGE_VERIFY_AUTH -> "正在验证外置登录账号"
+        UiText.LAUNCH_STAGE_PREPARE_AUTH -> "正在准备外置登录"
+        UiText.LAUNCH_STAGE_STARTED -> "已启动"
+        UiText.LAUNCH_STAGE_STOPPING -> "正在停止"
+        UiText.LAUNCH_STAGE_CANCELLING -> "正在取消"
+        UiText.LAUNCH_FAIL_AUTH_MS -> "正版账号验证失败："
+        UiText.LAUNCH_FAIL_AUTH_EXTERNAL -> "外置登录验证失败："
+        UiText.LAUNCH_FAIL_AUTH_SETUP -> "外置登录准备失败："
+        UiText.LAUNCH_AUTH_SETUP_RETRY -> "去「设置 → 账号」重新登录一次。"
+        UiText.LAUNCH_BACKUP_FAILED -> "自动备份没做成"
+        UiText.LAUNCH_BACKUP_DONE -> "已自动备份存档"
+        UiText.LAUNCH_TITLE_VERSION -> "版本"
+        UiText.LAUNCH_EMPTY_ROOT_HEAD -> "这个目录里没扫到版本。点右上角「管理版本…」去下载、或者换个目录 ——"
+        UiText.LAUNCH_EMPTY_ROOT_IN_PLACE -> "目录在下面的「游戏目录与 Java」里改。"
+        UiText.LAUNCH_EMPTY_ROOT_ELSEWHERE -> "目录在「设置 → 启动 → 游戏目录」里改。"
+        UiText.LAUNCH_JAVA_MANAGED -> "启动器托管"
         UiText.DETAIL_DATAPACKS -> "数据包"
     }
 
@@ -1346,6 +1506,96 @@ object UiStringsZhCn : UiStrings {
         "上次玩 " + text
 
     override fun failureLine(prefix: String, detail: String): String = prefix + detail
+
+    // ---- 启动页（docs/73 H3 第六批）----
+
+    override fun launchNeedsJava(major: Int): String =
+        "还没选 Java：本机没有 Java " + major + "，先点「自动补 Java " + major + "」，或在列表里选一个。"
+
+    override fun javaPrepareLine(major: Int): String = "本机还没有 Java，正在自动准备 Java " + major
+
+    override fun javaDownloadLine(major: Int): String = "正在下载 Java " + major
+
+    override fun javaDownloadPrepareLine(major: Int): String = "准备下载 Java " + major
+
+    override fun javaRequiredLine(major: Int): String = "游戏需要 Java " + major
+
+    override fun javaInstallButton(major: Int): String = "自动补 Java " + major
+
+    override fun javaMissingExactLine(major: Int): String =
+        "本机没有 Java " + major + "。点「自动补 Java " + major +
+            "」会从 Mojang 下一份到启动器自己的 java/ 里。"
+
+    override fun javaPreparingLine(major: Int): String = "正在准备 Java " + major + "…"
+
+    override fun javaProgressLine(detail: String, percent: Int): String = detail + "（" + percent + "%）"
+
+    override fun autoBackupFailed(detail: String): String = get(UiText.LAUNCH_BACKUP_FAILED) + "：" + detail
+
+    override fun autoBackupDone(detail: String): String = get(UiText.LAUNCH_BACKUP_DONE) + "：" + detail
+
+    override fun authFailedLine(prefix: String, detail: String, advice: String): String =
+        prefix + detail + " " + advice
+
+    override fun authSetupFailedLine(detail: String, retry: String): String =
+        get(UiText.LAUNCH_FAIL_AUTH_SETUP) + detail + " " + retry
+
+    override fun versionCountLine(count: Int): String = get(UiText.LAUNCH_TITLE_VERSION) + " · " + count + " 个"
+
+    override fun emptyRootHintLine(inPlace: Boolean): String =
+        get(UiText.LAUNCH_EMPTY_ROOT_HEAD) + " " +
+            (if (inPlace) get(UiText.LAUNCH_EMPTY_ROOT_IN_PLACE) else get(UiText.LAUNCH_EMPTY_ROOT_ELSEWHERE))
+
+    override fun quickWorldLine(name: String): String = "这次启动会直接进存档「" + name + "」（目录名）。"
+
+    override fun copyEmptyLine(label: String): String = label + "是空的，没有可复制的内容。"
+
+    override fun copiedLine(label: String, chars: Int): String = "已复制" + label + "（" + chars + " 字符）"
+
+    override fun openedLine(where: String): String = "已打开 " + where
+
+    override fun truncatedNote(): String = "\n…（已截断，全文见文件本身）"
+
+    override fun crashTitle(file: String): String = "崩溃报告 · " + file
+
+    override fun crashAdviceLine(advice: String): String = "所以：" + advice
+
+    override fun statusStartingLine(stage: String): String = "启动中：" + stage
+
+    override fun statusRunningLine(pid: Long): String = "运行中 · PID " + pid
+
+    override fun statusExitedLine(code: Int, reachedMenu: Boolean, diagnosis: String?): String = buildString {
+        append("已退出，退出码 ").append(code)
+        if (reachedMenu) append(" · 日志里出现过主菜单信号") else append(" · 未见主菜单信号")
+        diagnosis?.let { append(" · ").append(it) }
+    }
+
+    override fun cardLoaderLine(loaderLabel: String, mb: Int, followsDefault: Boolean): String =
+        loaderLabel + " · " + mb + " MB" + if (followsDefault) " · 跟随默认" else ""
+
+    override fun javaMajorUnknownHint(inPlace: Boolean): String =
+        "这个版本没读到要哪个 Java。" +
+            if (inPlace) "展开下面「游戏目录与 Java」手选一个。" else "去「版本设置 → 启动与 Java」手选一个。"
+
+    override fun javaNoRuntimeHint(inPlace: Boolean): String =
+        "本机一个 Java 都没有。" +
+            if (inPlace) "点下面「游戏目录与 Java（点开改）」，里面能一键补 Java。" else "去「版本设置 → 启动与 Java」，里面能一键补 Java。"
+
+    override fun javaAdviceHint(advice: String, inPlace: Boolean): String =
+        advice + if (inPlace) "点下面「游戏目录与 Java（点开改）」，里面能一键补。" else "去「版本设置 → 启动与 Java」，里面能一键补。"
+
+    override fun runningTotalHint(count: Int): String =
+        "这一轮里一共 " + count + " 个版本在跑。右边卡片上标着「运行中」的那些，点进去也能单独结束。"
+
+    override fun alsoRunningHint(count: Int): String =
+        "另外还有 " + count + " 个版本在跑，可以从右边卡片上单独结束。"
+
+    override fun javaRowTitle(major: Int, vendor: String?, managed: Boolean): String =
+        "Java " + major + (vendor?.let { " · " + it } ?: "") + if (managed) " · " + get(UiText.LAUNCH_JAVA_MANAGED) else ""
+
+    override fun leftVersionLine(gameVersion: String, loaderName: String, loaderVersion: String?): String =
+        "游戏 " + gameVersion + " · " + loaderName + (loaderVersion?.let { " " + it } ?: "")
+
 }
 
 /** English. */
@@ -1899,6 +2149,98 @@ object UiStringsEnUs : UiStrings {
         UiText.INSTANCE_STEP_LOADER -> "Installing the Fabric loader"
         UiText.INSTANCE_STEP_REGISTERING -> "Registering the instance"
         UiText.INSTANCE_STEP_DONE -> "Done"
+        UiText.LAUNCH_ERR_NO_BACKEND -> "The desktop backend is not wired up: the launch page needs Java detection and a game runtime."
+        UiText.LAUNCH_INTRO -> "Click a card to pick that version. Your identity is the column on the left — official, offline or third-party, no submenu to dig through."
+        UiText.LAUNCH_MANAGE -> "Manage versions…"
+        UiText.LAUNCH_ADV_EXPAND -> "Game folder and Java (click to edit)"
+        UiText.LAUNCH_ADV_COLLAPSE -> "Collapse game folder and Java"
+        UiText.LAUNCH_JAVA_TITLE -> "Java runtime"
+        UiText.LAUNCH_JAVA_INSTALLING -> "Installing Java…"
+        UiText.LAUNCH_JAVA_DETECTING -> "Detecting…"
+        UiText.LAUNCH_JAVA_REDETECT -> "Detect again"
+        UiText.LAUNCH_JAVA_NOT_DETECTED -> "Not detected yet."
+        UiText.LAUNCH_JAVA_DETECTING_HINT -> "Looking for Java on this machine…"
+        UiText.LAUNCH_FAIL_JAVA_DETECT -> "Could not detect Java:"
+        UiText.LAUNCH_FAIL_JAVA_INSTALL -> "Could not install Java:"
+        UiText.LAUNCH_JAVA_NONE -> "No Java found. Use “Install Java” above to fetch one now."
+        UiText.LAUNCH_QUICK_SERVER_LABEL -> "Direct connect (empty = stay on the main menu)"
+        UiText.LAUNCH_QUICK_SERVER_HINT -> "Fill in something like 192.168.1.10:54321 to join that world right after launch."
+        UiText.LAUNCH_QUICK_SERVER_SET -> "Skips the main menu and connects straight to this address."
+        UiText.LAUNCH_QUICK_SERVER_FALLBACK -> "This version's file has no --quickPlayMultiplayer (only from 1.20), so the launcher falls back to --server/--port. Same result: the main menu is skipped."
+        UiText.LAUNCH_QUICK_WORLD_CLEAR -> "Not this time"
+        UiText.LAUNCH_QUICK_WORLD_UNSUPPORTED -> "This version's file has no --quickPlaySingleplayer (only from 1.20), so the game stops at the main menu. The world itself is untouched."
+        UiText.LAUNCH_QUICK_WORLD_WINS -> "A direct-connect address is filled in above; this launch goes to the save instead — giving the game both would leave it guessing."
+        UiText.LAUNCH_LOG_FILTERED -> "Filtered log"
+        UiText.LAUNCH_LOG_ALL -> "Log"
+        UiText.LAUNCH_COPY -> "Copy"
+        UiText.LAUNCH_EXPORT -> "Export"
+        UiText.LAUNCH_OPEN_CRASH_DIR -> "Open crash report folder"
+        UiText.LAUNCH_EXPORT_NO_INSTANCE -> "No instance selected, so there is nowhere to export to."
+        UiText.LAUNCH_EXPORT_EMPTY -> "The log is empty, nothing to export."
+        UiText.LAUNCH_FAIL_MKDIR -> "Could not create the folder:"
+        UiText.LAUNCH_FAIL_EXPORT -> "Export failed:"
+        UiText.LAUNCH_CRASH_NO_INSTANCE -> "No instance selected, so the crash report folder cannot be located."
+        UiText.LAUNCH_FAIL_READ -> "Read failed:"
+        UiText.LAUNCH_CRASH_COLLAPSE -> "Collapse"
+        UiText.LAUNCH_CRASH_EXPAND -> "Show all"
+        UiText.LAUNCH_CRASH_COPY_ALL -> "Copy all"
+        UiText.LAUNCH_CRASH_REPORT_FULL -> "Full crash report"
+        UiText.LAUNCH_OPEN_DIR -> "Open folder"
+        UiText.LAUNCH_STARTING_GAME -> "Starting the game"
+        UiText.LAUNCH_CURRENT_STEP -> "Current step"
+        UiText.LAUNCH_PROGRESS -> "Progress"
+        UiText.LAUNCH_CANCEL -> "Cancel launch"
+        UiText.LAUNCH_STATUS_IDLE -> "Not started"
+        UiText.LAUNCH_FAIL_LAUNCH -> "Launch failed:"
+        UiText.LAUNCH_NOT_SELECTED -> "No version picked"
+        UiText.LAUNCH_NOT_SELECTED_HINT -> "Click a version card on the right, or open “Manage versions…” to install one."
+        UiText.LAUNCH_OFFLINE_NAME -> "Offline username"
+        UiText.LAUNCH_OFFLINE_NAME_HINT -> "The launcher remembers this name when you press Launch."
+        UiText.LAUNCH_BTN_RUNNING -> "This version is running"
+        UiText.LAUNCH_BTN_STARTING -> "Starting…"
+        UiText.LAUNCH_BTN_LAUNCH -> "Launch game"
+        UiText.LAUNCH_BTN_STOP -> "Stop this version"
+        UiText.LAUNCH_BTN_STARTING_WAIT -> "Starting…"
+        UiText.LAUNCH_TAG_RUNNING -> "Running"
+        UiText.LAUNCH_TAG_CURRENT -> "Current"
+        UiText.LAUNCH_TILE_RUNNING_HINT -> "Running. “Stop game” lets it exit cleanly and save."
+        UiText.LAUNCH_STOP_GAME -> "Stop game"
+        UiText.LAUNCH_VERSION_SETTINGS -> "Version settings"
+        UiText.LAUNCH_ID_MS_TITLE -> "Official account"
+        UiText.LAUNCH_ID_MS_DETAIL -> "Signed in with a Microsoft account: the UUID and skin are official, so official servers accept it."
+        UiText.LAUNCH_ID_AUTH_TITLE -> "External login"
+        UiText.LAUNCH_ID_AUTH_DETAIL -> "A skin-site account (Authlib-Injector); servers like LittleSkin accept it."
+        UiText.LAUNCH_ID_OFFLINE_TITLE -> "Offline mode"
+        UiText.LAUNCH_ID_OFFLINE_DETAIL -> "No network, any name you like; everyone else sees the default skin."
+        UiText.LAUNCH_ID_TAB_MS -> "Official"
+        UiText.LAUNCH_ID_TAB_OFFLINE -> "Offline"
+        UiText.LAUNCH_ID_TAB_AUTH -> "Third-party"
+        UiText.LAUNCH_ID_EMPTY_AUTH -> "No external accounts yet. Add an authentication server in Settings → Account."
+        UiText.LAUNCH_ID_EMPTY_MS -> "No Microsoft account has been signed in. Add one in Settings → Account."
+        UiText.LAUNCH_ID_KIND_AUTH -> "External login"
+        UiText.LAUNCH_ID_KIND_MS -> "Microsoft account"
+        UiText.LAUNCH_ID_ADD_AUTH -> "Add external login →"
+        UiText.LAUNCH_ID_MANAGE -> "Manage accounts →"
+        UiText.LAUNCH_ID_PICKED -> "Selected"
+        UiText.LAUNCH_ID_PICK -> "Pick this"
+        UiText.LAUNCH_BLOCK_NO_SELECTION -> "No version picked yet. Click a version card on the right."
+        UiText.LAUNCH_STAGE_VERIFY_MS -> "Verifying the official account"
+        UiText.LAUNCH_STAGE_VERIFY_AUTH -> "Verifying the external account"
+        UiText.LAUNCH_STAGE_PREPARE_AUTH -> "Preparing the external login"
+        UiText.LAUNCH_STAGE_STARTED -> "Started"
+        UiText.LAUNCH_STAGE_STOPPING -> "Stopping"
+        UiText.LAUNCH_STAGE_CANCELLING -> "Cancelling"
+        UiText.LAUNCH_FAIL_AUTH_MS -> "Official account check failed:"
+        UiText.LAUNCH_FAIL_AUTH_EXTERNAL -> "External login check failed:"
+        UiText.LAUNCH_FAIL_AUTH_SETUP -> "Could not prepare the external login:"
+        UiText.LAUNCH_AUTH_SETUP_RETRY -> "Sign in again in Settings → Account."
+        UiText.LAUNCH_BACKUP_FAILED -> "Automatic backup could not run"
+        UiText.LAUNCH_BACKUP_DONE -> "Saves backed up automatically"
+        UiText.LAUNCH_TITLE_VERSION -> "Versions"
+        UiText.LAUNCH_EMPTY_ROOT_HEAD -> "No versions found in this folder. Use “Manage versions…” at the top right to download one, or point the folder somewhere else —"
+        UiText.LAUNCH_EMPTY_ROOT_IN_PLACE -> "the folder can be changed in “Game folder and Java” below."
+        UiText.LAUNCH_EMPTY_ROOT_ELSEWHERE -> "the folder can be changed in Settings → Launch → Game folder."
+        UiText.LAUNCH_JAVA_MANAGED -> "Managed by the launcher"
         UiText.DETAIL_DATAPACKS -> "Datapacks"
     }
 
@@ -2164,6 +2506,98 @@ object UiStringsEnUs : UiStrings {
         "Last played " + text
 
     override fun failureLine(prefix: String, detail: String): String = prefix + " " + detail
+
+    // ---- 启动页（docs/73 H3 第六批）----
+
+    override fun launchNeedsJava(major: Int): String =
+        "No Java picked yet: this machine has no Java " + major + ". Press “Install Java " + major + "” first, or pick one in the list."
+
+    override fun javaPrepareLine(major: Int): String = "No Java on this machine yet, preparing Java " + major + " automatically"
+
+    override fun javaDownloadLine(major: Int): String = "Downloading Java " + major
+
+    override fun javaDownloadPrepareLine(major: Int): String = "Getting Java " + major + " ready to download"
+
+    override fun javaRequiredLine(major: Int): String = "This game needs Java " + major
+
+    override fun javaInstallButton(major: Int): String = "Install Java " + major
+
+    override fun javaMissingExactLine(major: Int): String =
+        "This machine has no Java " + major + ". “Install Java " + major +
+            "” fetches one from Mojang into the launcher's own java/ folder."
+
+    override fun javaPreparingLine(major: Int): String = "Preparing Java " + major + "…"
+
+    override fun javaProgressLine(detail: String, percent: Int): String = detail + " (" + percent + "%)"
+
+    override fun autoBackupFailed(detail: String): String = get(UiText.LAUNCH_BACKUP_FAILED) + ": " + detail
+
+    override fun autoBackupDone(detail: String): String = get(UiText.LAUNCH_BACKUP_DONE) + ": " + detail
+
+    override fun authFailedLine(prefix: String, detail: String, advice: String): String =
+        prefix + " " + detail + " " + advice
+
+    override fun authSetupFailedLine(detail: String, retry: String): String =
+        get(UiText.LAUNCH_FAIL_AUTH_SETUP) + " " + detail + " " + retry
+
+    override fun versionCountLine(count: Int): String =
+        countOf(count, "version") + " in this folder"
+
+    override fun emptyRootHintLine(inPlace: Boolean): String =
+        get(UiText.LAUNCH_EMPTY_ROOT_HEAD) + " " +
+            (if (inPlace) get(UiText.LAUNCH_EMPTY_ROOT_IN_PLACE) else get(UiText.LAUNCH_EMPTY_ROOT_ELSEWHERE))
+
+    override fun quickWorldLine(name: String): String =
+        "This launch goes straight into the save “" + name + "” (folder name)."
+
+    override fun copyEmptyLine(label: String): String = label + " is empty, there is nothing to copy."
+
+    override fun copiedLine(label: String, chars: Int): String =
+        "Copied " + label + " (" + countOf(chars, "character") + ")"
+
+    override fun openedLine(where: String): String = "Opened " + where
+
+    override fun truncatedNote(): String = "\n… (truncated, the file itself has the rest)"
+
+    override fun crashTitle(file: String): String = "Crash report · " + file
+
+    override fun crashAdviceLine(advice: String): String = "What to do: " + advice
+
+    override fun statusStartingLine(stage: String): String = "Starting: " + stage
+
+    override fun statusRunningLine(pid: Long): String = "Running · PID " + pid
+
+    override fun statusExitedLine(code: Int, reachedMenu: Boolean, diagnosis: String?): String = buildString {
+        append("Exited with code ").append(code)
+        if (reachedMenu) append(" · the log shows the main menu was reached") else append(" · no main menu signal in the log")
+        diagnosis?.let { append(" · ").append(it) }
+    }
+
+    override fun cardLoaderLine(loaderLabel: String, mb: Int, followsDefault: Boolean): String =
+        loaderLabel + " · " + mb + " MB" + if (followsDefault) " · follows the default" else ""
+
+    override fun javaMajorUnknownHint(inPlace: Boolean): String =
+        "This version does not say which Java it needs." +
+            if (inPlace) " Expand “Game folder and Java” below and pick one." else " Pick one in Version settings → Launch and Java."
+
+    override fun javaNoRuntimeHint(inPlace: Boolean): String =
+        "There is no Java on this machine at all." +
+            if (inPlace) " “Game folder and Java” below can fetch one in a click." else " Version settings → Launch and Java can fetch one in a click."
+
+    override fun javaAdviceHint(advice: String, inPlace: Boolean): String =
+        advice + if (inPlace) " “Game folder and Java” below can fetch one." else " Version settings → Launch and Java can fetch one."
+
+    override fun runningTotalHint(count: Int): String =
+        countOf(count, "version") + " running right now. The cards marked “Running” on the right can be stopped one by one."
+
+    override fun alsoRunningHint(count: Int): String =
+        countOf(count, "other version") + " still running; stop them from the cards on the right."
+
+    override fun javaRowTitle(major: Int, vendor: String?, managed: Boolean): String =
+        "Java " + major + (vendor?.let { " · " + it } ?: "") + if (managed) " · " + get(UiText.LAUNCH_JAVA_MANAGED) else ""
+
+    override fun leftVersionLine(gameVersion: String, loaderName: String, loaderVersion: String?): String =
+        "Minecraft " + gameVersion + " · " + loaderName + (loaderVersion?.let { " " + it } ?: "")
 
     // ---- 实例详情页（docs/73 H3 第四批）----
 

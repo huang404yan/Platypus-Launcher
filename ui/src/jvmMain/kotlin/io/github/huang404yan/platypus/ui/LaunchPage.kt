@@ -107,6 +107,9 @@ import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
  * 启动页：选实例 → 选 Java → 起进程 → 看日志。内存不在这里调（在「设置 → 启动」里定默认值），
@@ -190,11 +193,16 @@ fun LaunchPage(
      */
     onIdentityChanged: () -> Unit = {},
 ) {
+    val strings = LocalUiStrings.current
     if (backend == null) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("启动", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "后端未装配：启动页需要桌面端注入 Java 探测与游戏运行实现。",
+                strings[UiText.PAGE_LAUNCH],
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                strings[UiText.LAUNCH_ERR_NO_BACKEND],
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -359,14 +367,14 @@ fun LaunchPage(
      */
     fun installJavaSilently(major: Int) {
         if (javaPhase is JavaPhase.Installing) return
-        javaPhase = JavaPhase.Installing(0f, "本机还没有 Java，正在自动准备 Java " + major)
+        javaPhase = JavaPhase.Installing(0f, strings.javaPrepareLine(major))
         scope.launch {
             // 静默装：结果不接。这条路径的语义是「装成了就当没发生，没装成也回到原样」，
             // 两种终态要做的动作一样（重新探一遍），区别只体现在列表里有没有那一份。
             // 失败也不置错误态 —— 界面上「没有找到任何 Java」那句话还在，
             // 用户还能点「自动补 Java N」看原始说法。
             backend.javaRuntimes.ensureRuntime(major, null) { fraction ->
-                javaPhase = JavaPhase.Installing(fraction, "正在下载 Java " + major)
+                javaPhase = JavaPhase.Installing(fraction, strings.javaDownloadLine(major))
             }
             val refreshed = runCatching { backend.javaRuntimes.detect(useCache = false) }
                 .getOrDefault(emptyList())
@@ -402,10 +410,10 @@ fun LaunchPage(
         val instance = selected ?: return
         val major = GameJavaRules.requiredMajor(instance.gameVersion)
         if (javaPhase is JavaPhase.Installing) return
-        javaPhase = JavaPhase.Installing(0f, "准备下载 Java " + major)
+        javaPhase = JavaPhase.Installing(0f, strings.javaDownloadPrepareLine(major))
         scope.launch {
             when (val result = backend.javaRuntimes.ensureRuntime(major, javaComponentOf(instance)) { fraction ->
-                javaPhase = JavaPhase.Installing(fraction, "正在下载 Java " + major)
+                javaPhase = JavaPhase.Installing(fraction, strings.javaDownloadLine(major))
             }) {
                 is Outcome.Ok -> {
                     // 刚下完，必须看盘上新状态，不能拿缓存里的旧列表把这一份盖掉。
@@ -492,7 +500,7 @@ fun LaunchPage(
                 runCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
-                notice = "收藏没存上：" + (error.message ?: error.javaClass.simpleName)
+                notice = strings.failureLine(strings[UiText.INSTANCE_FAIL_PIN], error.message ?: error.javaClass.simpleName)
             }
             rescan()
         }
@@ -515,11 +523,11 @@ fun LaunchPage(
             )
             if (result.hasWork) {
                 val text = result.summary()
-                if (result.backedUp.isEmpty()) "自动备份没做成：$text" else "已自动备份存档：$text"
+                if (result.backedUp.isEmpty()) strings.autoBackupFailed(text) else strings.autoBackupDone(text)
             } else {
                 ""
             }
-        }.getOrElse { "自动备份没做成：" + (it.message ?: it.javaClass.simpleName) }
+        }.getOrElse { strings.autoBackupFailed(it.message ?: it.javaClass.simpleName) }
     }
 
     /**
@@ -536,9 +544,7 @@ fun LaunchPage(
             // 按钮正常情况下是禁用的，但内存保存失败或并发改动仍可能走到这里：
             // 不能静默什么都不做，否则用户只会觉得「点了没反应」。
             val needMajor = GameJavaRules.requiredMajor(instance.gameVersion)
-            phase = LaunchPhase.Failed(
-                "还没选 Java：本机没有 Java " + needMajor + "，先点「自动补 Java " + needMajor + "」，或在列表里选一个。",
-            )
+            phase = LaunchPhase.Failed(strings.launchNeedsJava(needMajor))
             return
         }
         // 名字改过就顺手记住，下次打开还是这个名字；没改就不重复写盘。
@@ -607,7 +613,7 @@ fun LaunchPage(
                 val external = account != null && account.isYggdrasil
                 val auth = if (external) yggdrasil ?: backend.auth else backend.auth
                 val session = if (account != null && auth != null) {
-                    stageText = if (external) "正在验证外置登录账号" else "正在验证正版账号"
+                    stageText = if (external) strings[UiText.LAUNCH_STAGE_VERIFY_AUTH] else strings[UiText.LAUNCH_STAGE_VERIFY_MS]
                     stageFraction = 0f
                     try {
                         withContext(Dispatchers.IO) { auth.sessionFor(account) }
@@ -620,9 +626,15 @@ fun LaunchPage(
                         // 这里只负责把「服务器说什么」和「所以该做什么」拼成一句。
                         val problem = AccountFailure.classify(e)
                         phase = LaunchPhase.Failed(
-                            (if (external) "外置登录验证失败：" else "正版账号验证失败：") +
-                                (e.message ?: e.javaClass.simpleName) +
-                                " " + AccountFailure.advise(problem),
+                            strings.authFailedLine(
+                                if (external) {
+                                    strings[UiText.LAUNCH_FAIL_AUTH_EXTERNAL]
+                                } else {
+                                    strings[UiText.LAUNCH_FAIL_AUTH_MS]
+                                },
+                                e.message ?: e.javaClass.simpleName,
+                                AccountFailure.advise(problem),
+                            ),
                         )
                         stageText = ""
                         return@launch
@@ -632,7 +644,7 @@ fun LaunchPage(
                 }
                 // 令牌拿到之后再挂 agent：反过来的话，密码过期也要先下完 jar 才告诉用户。
                 val extraJvmArgs = if (account != null && external && yggdrasil != null) {
-                    stageText = "正在准备外置登录"
+                    stageText = strings[UiText.LAUNCH_STAGE_PREPARE_AUTH]
                     try {
                         withContext(Dispatchers.IO) {
                             yggdrasil.launchArgs(account) { text -> stageText = text }
@@ -641,8 +653,10 @@ fun LaunchPage(
                         throw e
                     } catch (e: Exception) {
                         phase = LaunchPhase.Failed(
-                            "外置登录准备失败：" + (e.message ?: e.javaClass.simpleName) +
-                                " 去「设置 → 账号」重新登录一次。",
+                            strings.authSetupFailedLine(
+                                e.message ?: e.javaClass.simpleName,
+                                strings[UiText.LAUNCH_AUTH_SETUP_RETRY],
+                            ),
                         )
                         stageText = ""
                         return@launch
@@ -675,7 +689,7 @@ fun LaunchPage(
                         }
                         is LaunchEvent.Started -> {
                             if (ownsUi) {
-                                stageText = "已启动"
+                                stageText = strings[UiText.LAUNCH_STAGE_STARTED]
                                 stageFraction = 1f
                                 phase = LaunchPhase.Running(event.pid)
                             }
@@ -789,7 +803,7 @@ fun LaunchPage(
             }
             return
         }
-        if (logOwnerKey == targetKey) stageText = "正在停止"
+        if (logOwnerKey == targetKey) stageText = strings[UiText.LAUNCH_STAGE_STOPPING]
         scope.launch {
             runCatching { entry.handle.stop() }
             // 进程可能自己先退了（Exited 里已经摘过），这里再摘一次是无害的幂等操作。
@@ -924,7 +938,7 @@ fun LaunchPage(
             canLaunch = selected != null && selectedJava != null && selectedRunning == null,
             // 「按钮是灰的，为什么」——以前只在折叠块里才看得到缺 Java，用户以为是要先填 clientId。
             blockedHint = when {
-                selected == null -> "还没选版本。在右边点一张版本卡片。"
+                selected == null -> strings[UiText.LAUNCH_BLOCK_NO_SELECTION]
                 // 已经跑起来的那一版不再重复说明缺什么：此刻按钮灰的原因是「它在跑」，
                 // 再讲一遍 Java 或应用 ID 会把人引到错的方向。要结束就点下面的按钮。
                 selectedRunning != null -> ""
@@ -933,25 +947,14 @@ fun LaunchPage(
                 javaPhase is JavaPhase.Detecting || javaPhase is JavaPhase.Idle -> ""
                 // 简洁模式没有下面那一块，改口指去「版本设置」—— 那里同样能补 Java，
                 // 只是要先进去，所以单独写一套文案而不是让用户去找一个不存在的按钮。
-                requiredMajor == null -> if (showsDirAndJava) {
-                    "这个版本没读到要哪个 Java。展开下面「游戏目录与 Java」手选一个。"
-                } else {
-                    "这个版本没读到要哪个 Java。去「版本设置 → 启动与 Java」手选一个。"
-                }
-                (javaPhase as? JavaPhase.Done)?.runtimes?.isEmpty() == true -> if (showsDirAndJava) {
-                    "本机一个 Java 都没有。点下面「游戏目录与 Java（点开改）」，里面能一键补 Java。"
-                } else {
-                    "本机一个 Java 都没有。去「版本设置 → 启动与 Java」，里面能一键补 Java。"
-                }
+                requiredMajor == null -> strings.javaMajorUnknownHint(showsDirAndJava)
+                (javaPhase as? JavaPhase.Done)?.runtimes?.isEmpty() == true ->
+                    strings.javaNoRuntimeHint(showsDirAndJava)
                 // 推荐已经说「本机有」，但挑选那一步还没跑（换实例后的同一帧）：
                 // 这时说「缺 Java」是误报，等一下就好。
-                recommendation.ready -> "正在准备 Java " + requiredMajor + "…"
+                recommendation.ready -> strings.javaPreparingLine(requiredMajor)
                 // 说法统一由 JavaRecommender 给：它知道本机到底是没有、还是官方清单也没有这一版。
-                else -> JavaRecommender.describe(recommendation) + if (showsDirAndJava) {
-                    "点下面「游戏目录与 Java（点开改）」，里面能一键补。"
-                } else {
-                    "去「版本设置 → 启动与 Java」，里面能一键补。"
-                }
+                else -> strings.javaAdviceHint(JavaRecommender.describe(recommendation), showsDirAndJava)
             },
             onLaunch = { launchGame() },
             onStop = { stopGame() },
@@ -960,9 +963,13 @@ fun LaunchPage(
             Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("启动", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "点一张卡就是选定它；身份在左边那一排 —— 正版 / 离线 / 第三方，不用进二级菜单找。",
+                strings[UiText.PAGE_LAUNCH],
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                strings[UiText.LAUNCH_INTRO],
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -972,22 +979,15 @@ fun LaunchPage(
             // 现在主区回答「盘上有哪些版本、今天玩哪一个」，点一张卡就选定它。
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (merged.isEmpty()) "版本" else "版本 · " + merged.size + " 个",
+                    if (merged.isEmpty()) strings[UiText.LAUNCH_TITLE_VERSION] else strings.versionCountLine(merged.size),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = onOpenSelect, enabled = !busy) { Text("管理版本…") }
+                OutlinedButton(onClick = onOpenSelect, enabled = !busy) { Text(strings[UiText.LAUNCH_MANAGE]) }
             }
             if (merged.isEmpty()) {
-                SectionHint(
-                    "这个目录里没扫到版本。点右上角「管理版本…」去下载、或者换个目录 —— " +
-                        if (showsDirAndJava) {
-                            "目录在下面的「游戏目录与 Java」里改。"
-                        } else {
-                            "目录在「设置 → 启动 → 游戏目录」里改。"
-                        },
-                )
+                SectionHint(strings.emptyRootHintLine(showsDirAndJava))
             } else {
                 FlowRow(
                     Modifier.fillMaxWidth(),
@@ -1021,7 +1021,13 @@ fun LaunchPage(
             // 折叠不是删除 —— 换目录、补 Java 仍然在这一页，只是要点一下才展开。
             if (showsDirAndJava) {
                 TextButton(onClick = { showAdvanced = !showAdvanced }, enabled = !busy) {
-                    Text(if (showAdvanced) "收起游戏目录与 Java" else "游戏目录与 Java（点开改）")
+                    Text(
+                        if (showAdvanced) {
+                            strings[UiText.LAUNCH_ADV_COLLAPSE]
+                        } else {
+                            strings[UiText.LAUNCH_ADV_EXPAND]
+                        },
+                    )
                 }
             }
             if (showsDirAndJava && showAdvanced) {
@@ -1039,21 +1045,23 @@ fun LaunchPage(
                         value = rootText,
                         onValueChange = { rootText = it },
                         modifier = Modifier.weight(1f),
-                        label = { Text("游戏目录（.minecraft）") },
+                        label = { Text(strings[UiText.INSTANCE_ROOT_LABEL]) },
                         singleLine = true,
                         enabled = !busy,
                     )
                     OutlinedButton(
                         onClick = {
-                            pickDirectory(backend?.filePickers, "选择游戏目录", rootText) { notice = it }
+                            pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText) { notice = it }
                                 ?.let {
                                     rootText = it.text
                                     scope.launch { rescan() }
                                 }
                         },
                         enabled = !busy,
-                    ) { Text("选择…") }
-                    Button(onClick = { scope.launch { rescan() } }, enabled = !busy) { Text("扫描") }
+                    ) { Text(strings[UiText.INSTANCE_PICK]) }
+                    Button(onClick = { scope.launch { rescan() } }, enabled = !busy) {
+                        Text(strings[UiText.INSTANCE_SCAN])
+                    }
                 }
                 // Java 运行时
                 Row(
@@ -1061,11 +1069,15 @@ fun LaunchPage(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Java 运行时", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        strings[UiText.LAUNCH_JAVA_TITLE],
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                     Spacer(Modifier.weight(1f))
                     if (requiredMajor != null) {
                         Text(
-                            "游戏需要 Java " + requiredMajor,
+                            strings.javaRequiredLine(requiredMajor),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1073,36 +1085,54 @@ fun LaunchPage(
                     val installing = javaPhase as? JavaPhase.Installing
                     if (requiredMajor != null && exactJava == null && javaPhase is JavaPhase.Done && !busy) {
                         Button(onClick = { installJava() }, enabled = installing == null) {
-                            Text(if (installing != null) "补 Java 中…" else "自动补 Java " + requiredMajor)
+                            Text(
+                                if (installing != null) {
+                                    strings[UiText.LAUNCH_JAVA_INSTALLING]
+                                } else {
+                                    strings.javaInstallButton(requiredMajor)
+                                },
+                            )
                         }
                     }
                     OutlinedButton(
                         onClick = { detectJava() },
                         enabled = javaPhase !is JavaPhase.Detecting && installing == null && !busy,
                     ) {
-                        Text(if (javaPhase is JavaPhase.Detecting) "探测中…" else "重新探测")
+                        Text(
+                            if (javaPhase is JavaPhase.Detecting) {
+                                strings[UiText.LAUNCH_JAVA_DETECTING]
+                            } else {
+                                strings[UiText.LAUNCH_JAVA_REDETECT]
+                            },
+                        )
                     }
                 }
 
                 when (val current = javaPhase) {
-                    is JavaPhase.Idle -> SectionHint("还没有探测。")
-                    is JavaPhase.Detecting -> SectionHint("正在探测本机 Java…")
+                    is JavaPhase.Idle -> SectionHint(strings[UiText.LAUNCH_JAVA_NOT_DETECTED])
+                    is JavaPhase.Detecting -> SectionHint(strings[UiText.LAUNCH_JAVA_DETECTING_HINT])
                     is JavaPhase.Installing -> SectionHint(
-                        current.detail + "（" + (current.fraction * 100f).toInt() + "%）",
+                        strings.javaProgressLine(current.detail, (current.fraction * 100f).toInt()),
                     )
                     is JavaPhase.Failed -> SectionHint(
-                        (if (current.duringInstall) "补 Java 失败：" else "探测 Java 失败：") + current.message,
+                        strings.failureLine(
+                            strings[
+                                if (current.duringInstall) {
+                                    UiText.LAUNCH_FAIL_JAVA_INSTALL
+                                } else {
+                                    UiText.LAUNCH_FAIL_JAVA_DETECT
+                                }
+                            ],
+                            current.message,
+                        ),
                         error = true,
                     )
                     is JavaPhase.Done -> {
                         if (current.runtimes.isEmpty()) {
-                            SectionHint("没有找到任何 Java。可以点上面的「自动补 Java」现下一个。", error = true)
+                            SectionHint(strings[UiText.LAUNCH_JAVA_NONE], error = true)
                         } else {
                             if (requiredMajor != null && current.runtimes.findExactMajor(requiredMajor) == null) {
-                                SectionHint(
-                                    "本机没有 Java " + requiredMajor + "。点「自动补 Java " + requiredMajor + "」会从 Mojang 下一份到启动器自己的 java/ 里。",
-                                    error = true,
-                                )
+                                SectionHint(strings.javaMissingExactLine(requiredMajor), error = true)
                             }
                             LazyColumn(
                                 Modifier.fillMaxWidth().heightIn(max = 110.dp),
@@ -1134,28 +1164,27 @@ fun LaunchPage(
                     value = quickTarget,
                     onValueChange = { quickTarget = it.trim() },
                     modifier = Modifier.weight(1f),
-                    label = { Text("直连服务器（留空 = 停在主菜单）") },
+                    label = { Text(strings[UiText.LAUNCH_QUICK_SERVER_LABEL]) },
                     singleLine = true,
                     enabled = !busy,
                     supportingText = {
                         Text(
                             if (quickTarget.isBlank()) {
-                                "填 192.168.1.10:54321 这种地址，启动后直接进那个世界。"
+                                strings[UiText.LAUNCH_QUICK_SERVER_HINT]
                             } else {
-                                "启动后跳过主菜单，直连这个地址。"
+                                strings[UiText.LAUNCH_QUICK_SERVER_SET]
                             },
                         )
                     },
                 )
                 if (quickTarget.isNotBlank()) {
-                    OutlinedButton(onClick = { quickTarget = "" }, enabled = !busy) { Text("清空") }
+                    OutlinedButton(onClick = { quickTarget = "" }, enabled = !busy) {
+                        Text(strings[UiText.INSTANCE_SEARCH_CLEAR])
+                    }
                 }
             }
             if (quickTarget.isNotBlank() && !quickSupported) {
-                SectionHint(
-                    "这个版本的版本文件里没有 --quickPlayMultiplayer（1.20 起才有），" +
-                        "启动时会改用 --server/--port 直连，效果一样（同样跳过主菜单）。",
-                )
+                SectionHint(strings[UiText.LAUNCH_QUICK_SERVER_FALLBACK])
             }
 
             // 存档页点「启动进这个世界」带过来的选择。只在这一行说明它现在生效，
@@ -1167,22 +1196,21 @@ fun LaunchPage(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        "这次启动会直接进存档「" + quickWorld + "」（目录名）。",
+                        strings.quickWorldLine(quickWorld),
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    OutlinedButton(onClick = { quickWorld = "" }, enabled = !busy) { Text("不进了") }
+                    OutlinedButton(onClick = { quickWorld = "" }, enabled = !busy) {
+                        Text(strings[UiText.LAUNCH_QUICK_WORLD_CLEAR])
+                    }
                 }
                 if (!worldSupported) {
-                    SectionHint(
-                        "这个版本的版本文件里没有 --quickPlaySingleplayer（1.20 起才有），" +
-                            "进去会停在主菜单；世界本身不受影响。",
-                    )
+                    SectionHint(strings[UiText.LAUNCH_QUICK_WORLD_UNSUPPORTED])
                 }
                 if (quickTarget.isNotBlank()) {
                     // 两个都给的时候 core 按「存档优先」只进存档（见 LaunchPlanner.plan）。
                     // 界面上说清楚，否则用户会以为直连那栏坏了。
-                    SectionHint("上面填了直连地址，这次以存档为准 —— 两个一起给游戏不知道听谁的。")
+                    SectionHint(strings[UiText.LAUNCH_QUICK_WORLD_WINS])
                 }
             }
 
@@ -1194,7 +1222,7 @@ fun LaunchPage(
                 Text(
                     autoBackupNotice,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (autoBackupNotice.startsWith("自动备份没做成")) {
+                    color = if (autoBackupNotice.startsWith(strings[UiText.LAUNCH_BACKUP_FAILED])) {
                         MaterialTheme.colorScheme.error
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -1234,19 +1262,26 @@ fun LaunchPage(
                     onClick = {
                         // 筛过之后复制的是筛出来的那些行，label 得跟着变 ——
                         // 只说「日志」会让人以为拿到的是全量。
-                        val label = if (logQuery.isActive) "筛出的日志" else "日志"
-                        notice = copyToClipboard(backend?.systemShell, visibleLogs.joinToString("\n"), label)
+                        val label = strings[
+                            if (logQuery.isActive) UiText.LAUNCH_LOG_FILTERED else UiText.LAUNCH_LOG_ALL
+                        ]
+                        notice = copyToClipboard(
+                            backend?.systemShell,
+                            visibleLogs.joinToString("\n"),
+                            label,
+                            strings,
+                        )
                     },
                     enabled = visibleLogs.isNotEmpty(),
-                ) { Text("复制") }
+                ) { Text(strings[UiText.LAUNCH_COPY]) }
                 TextButton(
                     onClick = { notice = exportLogs(selected?.let { File(it.directory) }, visibleLogs, logQuery) },
                     enabled = visibleLogs.isNotEmpty() && selected != null,
-                ) { Text("导出") }
+                ) { Text(strings[UiText.LAUNCH_EXPORT]) }
                 TextButton(
                     onClick = { notice = openCrashDir(backend?.systemShell, selected?.let { parsePath(it.directory) }) },
                     enabled = selected != null,
-                ) { Text("打开崩溃报告目录") }
+                ) { Text(strings[UiText.LAUNCH_OPEN_CRASH_DIR]) }
             }
             NoticeFade(notice) { shown ->
                 Text(
@@ -1304,7 +1339,7 @@ fun LaunchPage(
                 fraction = stageFraction,
                 onCancel = {
                     launchCancelRequested = true
-                    stageText = "正在取消"
+                    stageText = strings[UiText.LAUNCH_STAGE_CANCELLING]
                 },
             )
         }
@@ -1323,9 +1358,14 @@ private const val DEFAULT_JAVA_MAJOR = 17
 private const val CRASH_MTIME_SLACK_MS = 5_000L
 
 /** 复制到剪贴板；失败不抛，返回一行提示。空串就地说明，不去打扰系统剪贴板。 */
-private fun copyToClipboard(shell: SystemShell?, text: String, label: String): String {
-    if (text.isBlank()) return label + "是空的，没有可复制的内容。"
-    return shellNotice(copyText(shell, text), "已复制" + label + "（" + text.length + " 字符）")
+private fun copyToClipboard(
+    shell: SystemShell?,
+    text: String,
+    label: String,
+    strings: UiStrings = UiStringsZhCn,
+): String {
+    if (text.isBlank()) return strings.copyEmptyLine(label)
+    return shellNotice(copyText(shell, text), strings.copiedLine(label, text.length))
 }
 
 /**
@@ -1334,36 +1374,47 @@ private fun copyToClipboard(shell: SystemShell?, text: String, label: String): S
  * [query] 只用来在提示里说清「导出的是筛出来的那部分」——筛过之后导出的**不是全量**，
  * 不说清楚的话，用户拿这份日志去问人，对方看到的东西比现场少一截。
  */
-private fun exportLogs(instanceDir: File?, logs: List<String>, query: LogFilter.Query = LogFilter.Query()): String {
-    if (instanceDir == null) return "没有选中实例，无法确定导出位置。"
-    if (logs.isEmpty()) return "日志是空的，没有可导出的内容。"
+private fun exportLogs(
+    instanceDir: File?,
+    logs: List<String>,
+    query: LogFilter.Query = LogFilter.Query(),
+    strings: UiStrings = UiStringsZhCn,
+): String {
+    if (instanceDir == null) return strings[UiText.LAUNCH_EXPORT_NO_INSTANCE]
+    if (logs.isEmpty()) return strings[UiText.LAUNCH_EXPORT_EMPTY]
     val dir = File(instanceDir, "logs")
-    if (!dir.exists() && !dir.mkdirs()) return "建不了目录：" + dir.absolutePath
+    if (!dir.exists() && !dir.mkdirs()) {
+        return strings.failureLine(strings[UiText.LAUNCH_FAIL_MKDIR], dir.absolutePath)
+    }
     val name = "platypus-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".log"
     val target = File(dir, name)
     return runCatching {
         target.writeText(logs.joinToString("\n"), Charsets.UTF_8)
         logExportNote(query, logs.size, target.absolutePath)
-    }.getOrElse { "导出失败：" + (it.message ?: it.javaClass.simpleName) }
+    }.getOrElse { strings.failureLine(strings[UiText.LAUNCH_FAIL_EXPORT], it.message ?: it.javaClass.simpleName) }
 }
 
 /** 打开实例目录下的 crash-reports/；目录不存在时先不创建，直接提示。 */
-private fun openCrashDir(shell: SystemShell?, instanceDir: FsPath?): String {
-    if (instanceDir == null) return "没有选中实例，无法定位崩溃报告目录。"
+private fun openCrashDir(
+    shell: SystemShell?,
+    instanceDir: FsPath?,
+    strings: UiStrings = UiStringsZhCn,
+): String {
+    if (instanceDir == null) return strings[UiText.LAUNCH_CRASH_NO_INSTANCE]
     // 不先探目录在不在：探存在性要平台层，界面没有那个能力；而 openFolder 失败时
     // 本来就会带一句原因回来，比在这里猜更准（没崩过就是这个原因）。
     val dir = CrashReports.dirOf(instanceDir)
-    return shellNotice(openFolder(shell, dir), "已打开 " + dir.text)
+    return shellNotice(openFolder(shell, dir), strings.openedLine(dir.text))
 }
 
 /**
  * 报告文件读出来给「复制全文 / 查看全文」用；读失败返回一句说明，不抛。
  * 只取前 256 KB —— 卡死循环的 mod 能把 crash-report 写到几十 MB，界面里逐行铺开会直接卡住。
  */
-private fun File.readTextSafe(): String = runCatching {
+private fun File.readTextSafe(strings: UiStrings = UiStringsZhCn): String = runCatching {
     val text = readText(Charsets.UTF_8)
-    if (text.length > 256 * 1024) text.take(256 * 1024) + "\n…（已截断，全文见文件本身）" else text
-}.getOrElse { "读取失败：" + (it.message ?: it.javaClass.simpleName) }
+    if (text.length > 256 * 1024) text.take(256 * 1024) + strings.truncatedNote() else text
+}.getOrElse { strings.failureLine(strings[UiText.LAUNCH_FAIL_READ], it.message ?: it.javaClass.simpleName) }
 
 private fun formatStamp(millis: Long): String =
     LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(millis), java.time.ZoneId.systemDefault())
@@ -1436,6 +1487,7 @@ private fun CrashCard(
     shell: SystemShell?,
     onNotice: (String) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     var expanded by remember(crash.file.text) { mutableStateOf(false) }
     // 报告全文只读一次：展开时读盘，之后重组、滚动都用这份缓存。
     // 原来写在 items(...) 的参数里，每重组一次就重新读一遍 256 KB。
@@ -1451,7 +1503,7 @@ private fun CrashCard(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                "崩溃报告 · " + crash.fileName,
+                strings.crashTitle(crash.fileName),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onErrorContainer,
@@ -1477,7 +1529,7 @@ private fun CrashCard(
                     shape = RoundedCornerShape(6.dp),
                 ) {
                     Text(
-                        "所以：" + crash.advice,
+                        strings.crashAdviceLine(crash.advice),
                         Modifier.padding(8.dp),
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -1493,15 +1545,32 @@ private fun CrashCard(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { expanded = !expanded }) {
-                    Text(if (expanded) "收起全文" else "查看全文")
+                    Text(
+                        if (expanded) {
+                            strings[UiText.LAUNCH_CRASH_COLLAPSE]
+                        } else {
+                            strings[UiText.LAUNCH_CRASH_EXPAND]
+                        },
+                    )
                 }
-                TextButton(onClick = { onNotice(copyToClipboard(shell, CrashReports.readText(crash.file), "崩溃报告全文")) }) {
-                    Text("复制全文")
+                TextButton(
+                    onClick = {
+                        onNotice(
+                            copyToClipboard(
+                                shell,
+                                CrashReports.readText(crash.file),
+                                strings[UiText.LAUNCH_CRASH_REPORT_FULL],
+                                strings,
+                            ),
+                        )
+                    },
+                ) {
+                    Text(strings[UiText.LAUNCH_CRASH_COPY_ALL])
                 }
                 TextButton(
                     enabled = instanceDir != null,
-                    onClick = { onNotice(openCrashDir(shell, instanceDir)) },
-                ) { Text("打开目录") }
+                    onClick = { onNotice(openCrashDir(shell, instanceDir, strings)) },
+                ) { Text(strings[UiText.LAUNCH_OPEN_DIR]) }
             }
             if (expanded) {
                 Surface(
@@ -1542,6 +1611,7 @@ private fun LaunchOverlay(
     fraction: Float,
     onCancel: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     // 遮罩挡住下面的按钮：这期间再点一次「启动」没有意义，PCL 也是把 IsHitTestVisible 关掉的。
     Box(
         Modifier.fillMaxSize()
@@ -1560,7 +1630,7 @@ private fun LaunchOverlay(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    "正在启动游戏",
+                    strings[UiText.LAUNCH_STARTING_GAME],
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -1575,24 +1645,26 @@ private fun LaunchOverlay(
                     progress = { fraction.coerceIn(0f, 1f) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = AccessibleNames.progress("正在启动游戏") },
+                        .semantics {
+                            contentDescription = AccessibleNames.progress(strings[UiText.LAUNCH_STARTING_GAME])
+                        },
                 )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "当前步骤",
+                        strings[UiText.LAUNCH_CURRENT_STEP],
                         Modifier.width(72.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        stageText.ifBlank { "准备中" },
+                        stageText.ifBlank { strings[UiText.INSTANCE_STEP_IDLE] },
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "启动进度",
+                        strings[UiText.LAUNCH_PROGRESS],
                         Modifier.width(72.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1603,7 +1675,7 @@ private fun LaunchOverlay(
                     )
                 }
                 OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-                    Text("取消启动")
+                    Text(strings[UiText.LAUNCH_CANCEL])
                 }
             }
         }
@@ -1612,16 +1684,22 @@ private fun LaunchOverlay(
 
 @Composable
 private fun StatusLine(phase: LaunchPhase, stageText: String, menuReached: Boolean) {
+    val strings = LocalUiStrings.current
     val (text, color) = when (phase) {
-        is LaunchPhase.Idle -> "未启动" to MaterialTheme.colorScheme.onSurfaceVariant
-        is LaunchPhase.Starting -> "启动中：" + stageText to MaterialTheme.colorScheme.onSurfaceVariant
-        is LaunchPhase.Running -> "运行中 · PID " + phase.pid to MaterialTheme.colorScheme.primary
-        is LaunchPhase.Exited -> buildString {
-            append("已退出，退出码 ").append(phase.code)
-            if (phase.reachedMenu || menuReached) append(" · 日志里出现过主菜单信号") else append(" · 未见主菜单信号")
-            phase.diagnosis?.let { append(" · ").append(it) }
-        } to if (phase.code == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
-        is LaunchPhase.Failed -> "启动失败：" + phase.message to MaterialTheme.colorScheme.error
+        is LaunchPhase.Idle ->
+            strings[UiText.LAUNCH_STATUS_IDLE] to MaterialTheme.colorScheme.onSurfaceVariant
+        is LaunchPhase.Starting ->
+            strings.statusStartingLine(stageText) to MaterialTheme.colorScheme.onSurfaceVariant
+        is LaunchPhase.Running ->
+            strings.statusRunningLine(phase.pid) to MaterialTheme.colorScheme.primary
+        is LaunchPhase.Exited -> strings.statusExitedLine(
+            phase.code,
+            phase.reachedMenu || menuReached,
+            phase.diagnosis,
+        ) to if (phase.code == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+        is LaunchPhase.Failed ->
+            strings.failureLine(strings[UiText.LAUNCH_FAIL_LAUNCH], phase.message) to
+                MaterialTheme.colorScheme.error
     }
     Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
 }
@@ -1664,6 +1742,7 @@ private fun LaunchSidePanel(
     onLaunch: () -> Unit,
     onStop: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     val compact = LocalWindowInfo.current.containerSize.width < 1100
     Surface(
         Modifier.width(if (compact) 248.dp else 300.dp).fillMaxHeight(),
@@ -1684,17 +1763,20 @@ private fun LaunchSidePanel(
                 // 当前玩的是哪一版：这一栏不再列全部实例（那是「版本选择」副页面的事），
                 // 只显示手上这一个，点「版本选择」才展开整张清单。
                 Text(
-                    if (selected == null) "还没选版本" else selected.name,
+                    if (selected == null) strings[UiText.LAUNCH_NOT_SELECTED] else selected.name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                 )
                 Text(
                     if (selected == null) {
-                        "右边点一张版本卡片挑一个，或者点「管理版本…」去装新的。"
+                        strings[UiText.LAUNCH_NOT_SELECTED_HINT]
                     } else {
-                        "游戏 " + selected.gameVersion + " · " + selected.loader.name +
-                            (selected.loaderVersion?.takeIf { it.isNotBlank() }?.let { " " + it } ?: "")
+                        strings.leftVersionLine(
+                            selected.gameVersion,
+                            selected.loader.name,
+                            selected.loaderVersion?.takeIf { it.isNotBlank() },
+                        )
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1734,10 +1816,10 @@ private fun LaunchSidePanel(
                     value = username,
                     onValueChange = onUsernameChange,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("离线用户名") },
+                    label = { Text(strings[UiText.LAUNCH_OFFLINE_NAME]) },
                     singleLine = true,
                     enabled = !busy,
-                    supportingText = { Text("点「启动」会记住这个名字。") },
+                    supportingText = { Text(strings[UiText.LAUNCH_OFFLINE_NAME_HINT]) },
                 )
             }
             if (!canLaunch && blockedHint.isNotBlank() && !busy) {
@@ -1753,9 +1835,9 @@ private fun LaunchSidePanel(
                 // 用户会以为是自己没满足什么条件，而真正的原因恰恰相反。
                 Text(
                     when {
-                        running -> "这个版本正在运行"
-                        busy -> "启动中…"
-                        else -> "启动游戏"
+                        running -> strings[UiText.LAUNCH_BTN_RUNNING]
+                        busy -> strings[UiText.LAUNCH_BTN_STARTING]
+                        else -> strings[UiText.LAUNCH_BTN_LAUNCH]
                     },
                     style = MaterialTheme.typography.titleMedium,
                 )
@@ -1764,19 +1846,19 @@ private fun LaunchSidePanel(
             // 明确出口：否则用户看着「启动游戏」亮着，点了会被挡回来，却不知道为什么。
             if (running) {
                 OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) {
-                    Text("结束这个版本的游戏")
+                    Text(strings[UiText.LAUNCH_BTN_STOP])
                 }
                 if (runningCount > 1) {
-                    SectionHint("这一轮里一共 " + runningCount + " 个版本在跑。右边卡片上标着「运行中」的那些，点进去也能单独结束。")
+                    SectionHint(strings.runningTotalHint(runningCount))
                 }
             } else if (busy) {
                 OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth(), enabled = false) {
-                    Text("正在启动…")
+                    Text(strings[UiText.LAUNCH_BTN_STARTING_WAIT])
                 }
                 // 正在起新版、旧版还在跑：这时候最容易被忽略的就是那几份进程，
                 // 一句提示比让用户自己去找卡片上的标记省事。
                 if (runningCount > 0) {
-                    SectionHint("另外还有 " + runningCount + " 个版本在跑，可以从右边卡片上单独结束。")
+                    SectionHint(strings.alsoRunningHint(runningCount))
                 }
             } else if (stageText.isNotBlank()) {
                 SectionHint(stageText)
@@ -1821,6 +1903,7 @@ private fun InstanceTile(
     /** 点卡片头部那颗星：收藏 / 取消收藏。收藏后本页也会把它排到最前（见 instanceOrder）。 */
     onTogglePin: () -> Unit = {},
 ) {
+    val strings = LocalUiStrings.current
     Surface(
         Modifier
             .width(336.dp)
@@ -1857,7 +1940,7 @@ private fun InstanceTile(
                     // 用户切回来第一件事往往是「我的游戏还在不在」。
                     if (running) {
                         Text(
-                            "运行中",
+                            strings[UiText.LAUNCH_TAG_RUNNING],
                             Modifier
                                 .background(
                                     MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
@@ -1871,7 +1954,7 @@ private fun InstanceTile(
                     }
                     if (selected) {
                         Text(
-                            "当前",
+                            strings[UiText.LAUNCH_TAG_CURRENT],
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1882,13 +1965,11 @@ private fun InstanceTile(
                     PinMark(pinned = instance.pinned, enabled = enabled, onClick = onTogglePin)
                 }
                 Text(
-                    buildString {
-                        append(instance.loaderLabel())
-                        append(" · ")
-                        append(effectiveMemoryMb)
-                        append(" MB")
-                        if (instance.memoryFollowsDefault) append(" · 跟随默认")
-                    },
+                    strings.cardLoaderLine(
+                        instance.loaderLabel(strings),
+                        effectiveMemoryMb,
+                        instance.memoryFollowsDefault,
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1905,7 +1986,7 @@ private fun InstanceTile(
                 // 每张卡都挂一句「还没启动过」只是噪声，用户需要知道的是哪些是最近玩的。
                 if (instance.lastPlayedAt > 0L) {
                     Text(
-                        "上次玩 " + lastPlayedText(instance.lastPlayedAt),
+                        strings.cardLastPlayedLine(lastPlayedText(instance.lastPlayedAt)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1923,7 +2004,7 @@ private fun InstanceTile(
             // 一行提示、换实心红按钮、把文字从「结束」写成「结束游戏」。
             if (running) {
                 Text(
-                    "正在运行。点「结束游戏」会让它正常退出并存盘。",
+                    strings[UiText.LAUNCH_TILE_RUNNING_HINT],
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 2,
@@ -1941,7 +2022,7 @@ private fun InstanceTile(
                             contentColor = MaterialTheme.colorScheme.onError,
                         ),
                     ) {
-                        Text("结束游戏", style = MaterialTheme.typography.labelMedium)
+                        Text(strings[UiText.LAUNCH_STOP_GAME], style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 OutlinedButton(
@@ -1949,7 +2030,7 @@ private fun InstanceTile(
                     modifier = Modifier.weight(1f),
                     enabled = enabled,
                 ) {
-                    Text("版本设置", style = MaterialTheme.typography.labelSmall)
+                    Text(strings[UiText.LAUNCH_VERSION_SETTINGS], style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -1959,8 +2040,10 @@ private fun InstanceTile(
 /** 加载器徽标（原版 / Fabric / Forge / NeoForge / Quilt / OptiFine）。 */
 @Composable
 private fun LoaderTag(loader: io.github.huang404yan.platypus.core.engine.instance.LoaderKind) {
+    val strings = LocalUiStrings.current
     val label = when (loader) {
-        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.VANILLA -> "原版"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.VANILLA ->
+            strings[UiText.INSTANCE_LOADER_VANILLA]
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.FABRIC -> "Fabric"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.FORGE -> "Forge"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.NEOFORGE -> "NeoForge"
@@ -1968,7 +2051,8 @@ private fun LoaderTag(loader: io.github.huang404yan.platypus.core.engine.instanc
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.LITELOADER -> "LiteLoader"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OPTIFINE -> "OptiFine"
-        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OTHER -> "其他"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OTHER ->
+            strings[UiText.INSTANCE_LOADER_OTHER]
     }
     Text(
         label,
@@ -1984,9 +2068,10 @@ private fun LoaderTag(loader: io.github.huang404yan.platypus.core.engine.instanc
 }
 
 /** 「Fabric 0.20.1」这种一行说明；原版就只有「原版」。 */
-private fun Instance.loaderLabel(): String {
+private fun Instance.loaderLabel(strings: UiStrings = UiStringsZhCn): String {
     val tag = when (loader) {
-        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.VANILLA -> "原版"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.VANILLA ->
+            strings[UiText.INSTANCE_LOADER_VANILLA]
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.FABRIC -> "Fabric"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.FORGE -> "Forge"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.NEOFORGE -> "NeoForge"
@@ -1994,10 +2079,11 @@ private fun Instance.loaderLabel(): String {
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.LITELOADER -> "LiteLoader"
         io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OPTIFINE -> "OptiFine"
-        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OTHER -> "其他"
+        io.github.huang404yan.platypus.core.engine.instance.LoaderKind.OTHER ->
+            strings[UiText.INSTANCE_LOADER_OTHER]
     }
     val version = loaderVersion?.takeIf { it.isNotBlank() }
-    return if (version == null || tag == "原版") tag else tag + " " + version
+    return if (version == null || tag == strings[UiText.INSTANCE_LOADER_VANILLA]) tag else tag + " " + version
 }
 
 /**
@@ -2010,21 +2096,22 @@ private fun Instance.loaderLabel(): String {
  */
 @Composable
 private fun IdentityBadge(tab: String) {
+    val strings = LocalUiStrings.current
     val accent = MaterialTheme.colorScheme.primary
     val title: String
     val detail: String
     when (tab) {
         IDENTITY_MS -> {
-            title = "正版账号"
-            detail = "微软账号登录，uuid 与皮肤都是官方的，能进正版服。"
+            title = strings[UiText.LAUNCH_ID_MS_TITLE]
+            detail = strings[UiText.LAUNCH_ID_MS_DETAIL]
         }
         IDENTITY_AUTH -> {
-            title = "外置登录"
-            detail = "皮肤站账号（Authlib-Injector），LittleSkin 这类服认它。"
+            title = strings[UiText.LAUNCH_ID_AUTH_TITLE]
+            detail = strings[UiText.LAUNCH_ID_AUTH_DETAIL]
         }
         else -> {
-            title = "离线模式"
-            detail = "不联网、名字随便起；别人看到的是默认皮肤。"
+            title = strings[UiText.LAUNCH_ID_OFFLINE_TITLE]
+            detail = strings[UiText.LAUNCH_ID_OFFLINE_DETAIL]
         }
     }
     Column(
@@ -2147,32 +2234,35 @@ private fun IdentityPicker(
     onPick: (StoredAccount?) -> Unit,
     onOpenAccountPage: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     val microsoft = accountList.filter { !it.isYggdrasil }
     val external = accountList.filter { it.isYggdrasil }
     val shown = if (tab == IDENTITY_AUTH) external else microsoft
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            IdentityTypeCell("正版", tab == IDENTITY_MS, enabled) { onTab(IDENTITY_MS) }
-            IdentityTypeCell("离线", tab == IDENTITY_OFFLINE, enabled) {
+            IdentityTypeCell(strings[UiText.LAUNCH_ID_TAB_MS], tab == IDENTITY_MS, enabled) { onTab(IDENTITY_MS) }
+            IdentityTypeCell(strings[UiText.LAUNCH_ID_TAB_OFFLINE], tab == IDENTITY_OFFLINE, enabled) {
                 // 离线这一格是唯一「点了就生效」的：它没有可选的号，名字就是身份。
                 onTab(IDENTITY_OFFLINE)
                 onPick(null)
             }
-            IdentityTypeCell("第三方", tab == IDENTITY_AUTH, enabled) { onTab(IDENTITY_AUTH) }
+            IdentityTypeCell(strings[UiText.LAUNCH_ID_TAB_AUTH], tab == IDENTITY_AUTH, enabled) { onTab(IDENTITY_AUTH) }
         }
         when {
             tab == IDENTITY_OFFLINE -> Unit // 名字的输入框在调用方那边，紧跟着这一块画
             shown.isEmpty() -> SectionHint(
                 if (tab == IDENTITY_AUTH) {
-                    "还没有外置登录的账号。去「设置 → 账号」填一个认证服务器。"
+                    strings[UiText.LAUNCH_ID_EMPTY_AUTH]
                 } else {
-                    "还没有登录过微软账号。去「设置 → 账号」加一个。"
+                    strings[UiText.LAUNCH_ID_EMPTY_MS]
                 },
             )
             else -> shown.forEach { account ->
                 IdentityRow(
                     title = account.name,
-                    detail = if (account.isYggdrasil) "外置登录" else "微软账号",
+                    detail = strings[
+                        if (account.isYggdrasil) UiText.LAUNCH_ID_KIND_AUTH else UiText.LAUNCH_ID_KIND_MS
+                    ],
                     selected = active != null && active.key == account.key,
                     enabled = enabled,
                     onClick = { onPick(account) },
@@ -2180,7 +2270,7 @@ private fun IdentityPicker(
             }
         }
         Text(
-            if (tab == IDENTITY_AUTH) "添加外置登录 →" else "管理账号 →",
+            if (tab == IDENTITY_AUTH) strings[UiText.LAUNCH_ID_ADD_AUTH] else strings[UiText.LAUNCH_ID_MANAGE],
             Modifier
                 .fillMaxWidth()
                 .clickable(enabled = enabled, onClick = onOpenAccountPage)
@@ -2234,6 +2324,7 @@ private fun IdentityRow(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -2257,7 +2348,7 @@ private fun IdentityRow(
             }
         }
         Text(
-            if (selected) "已选" else "选这个",
+            if (selected) strings[UiText.LAUNCH_ID_PICKED] else strings[UiText.LAUNCH_ID_PICK],
             style = MaterialTheme.typography.labelSmall,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -2267,6 +2358,7 @@ private fun IdentityRow(
 
 @Composable
 private fun JavaRow(runtime: JavaRuntime, selected: Boolean, recommended: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val strings = LocalUiStrings.current
     Card(
         Modifier
             .fillMaxWidth()
@@ -2286,8 +2378,7 @@ private fun JavaRow(runtime: JavaRuntime, selected: Boolean, recommended: Boolea
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Java " + runtime.majorVersion + (runtime.vendor?.let { " · " + it } ?: "") +
-                        if (runtime.managed) " · 启动器托管" else "",
+                    strings.javaRowTitle(runtime.majorVersion, runtime.vendor, runtime.managed),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -2303,7 +2394,7 @@ private fun JavaRow(runtime: JavaRuntime, selected: Boolean, recommended: Boolea
                     shape = RoundedCornerShape(6.dp),
                 ) {
                     Text(
-                        "推荐",
+                        strings[UiText.DETAIL_JAVA_RECOMMENDED],
                         Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         style = MaterialTheme.typography.labelSmall,
                     )
