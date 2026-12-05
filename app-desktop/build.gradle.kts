@@ -689,9 +689,15 @@ val legalResourcesDir = layout.buildDirectory.dir("legal-resources/common")
 
 val syncLegalResources = tasks.register<Sync>("syncLegalResources") {
     group = "build"
-    description = "把仓库根的 LICENSE 与 NOTICE 收进 app image 根目录"
+    description = "把 LICENSE / NOTICE 与第三方依赖清单收进 app image 根目录"
     from(rootProject.file("LICENSE"))
     from(rootProject.file("NOTICE"))
+    // 第三方依赖清单由根项目的 checkDependencyLicenses 生成（读每个依赖自己的 pom 得到许可证）。
+    // 跟着包一起发出去，用户与下游分发者才查得到「这个包里到底带了哪些库、各是什么许可」，
+    // 而不是只有一句「见 NOTICE」。任务依赖必须显式挂：不挂的话 Sync 可能在清单生成前就跑，
+    // 拿到的是上一次的旧清单，或者干脆缺文件。
+    dependsOn(rootProject.tasks.named("checkDependencyLicenses"))
+    from(rootProject.layout.buildDirectory.file("platypus/sbom/THIRD-PARTY.txt"))
     into(legalResourcesDir)
 }
 
@@ -705,7 +711,7 @@ tasks.matching { it.name == "createDistributable" }.configureEach {
     doLast {
         val appRoot = layout.buildDirectory.dir("compose/binaries/main/app/" + brand.nameEn).get().asFile
         if (appRoot.isDirectory) {
-            listOf("LICENSE", "NOTICE").forEach { name ->
+            listOf("LICENSE", "NOTICE", "THIRD-PARTY.txt").forEach { name ->
                 val src = legalResourcesDir.get().asFile.resolve(name)
                 if (src.isFile) src.copyTo(appRoot.resolve(name), overwrite = true)
             }

@@ -1,0 +1,29 @@
+# 第三方依赖许可证白名单。
+#
+# 构建时 checkDependencyLicenses 会把四个模块 runtimeClasspath 里的每条依赖的 pom
+# <license><name> 拿来自这张表归一。**不在表里的许可证一律让构建红**，逼着人先想清楚
+# 「这条依赖的许可是什么、能不能随包发」再放行，而不是先合进来以后再说。
+#
+# 格式：每行 SPDX 标识在前，后面用 | 分隔若干个「pom 里可能出现的许可证名字片段」，
+# 匹配时两边都转小写做包含判断。片段要写具体，别写太短（例如填个 "apache" 会把
+# 任何带 apache 字样的东西都放过去）。
+#
+# 为什么允许这些（新增一条时在同一行末尾补一句理由，别只写标识）：
+#   Apache-2.0         —— 允许随二进制分发，只需保留版权与许可声明（NOTICE 已在做）。
+#   0BSD               —— 比 MIT 还宽松，无署名要求，随包发无附加义务。
+#   LGPL-2.1-or-later  —— JNA。LGPL 在动态链接、不修改库本身的前提下可随包分发；
+#                         本项目的用法是调用 Windows 的 DwmSetWindowAttribute，
+#                         没有改 JNA 源码，也未静态链进自己的代码。
+#                         **升级或换掉 JNA 时要重看这一条**：一旦改成静态链接或改了源码，
+#                         就必须按 LGPL 提供可替换的库与修改后的源码。
+#
+# 这一行以下是表。表为空等于「一条依赖都不许有」，不会静默放行。
+
+# pom 里根本没有许可证声明的依赖：按坐标人工判定，一条一行。
+# 为什么要留这张表而不是「没声明就放过」：没声明等于无法判断，静默放过就是把合规判断
+# 藏进构建日志里。写在这里至少留了痕 —— 谁判的、依据是什么、以后复查去哪儿看。
+# 格式：@module <group>:<module>|<SPDX>|<判定依据>
+@module com.google.guava:listenablefuture|Apache-2.0|Guava 的子模块，整个 jar 只有一个 ListenableFuture 空接口（358 字节 .class），由 androidx 传递引入；Google 随 Guava 以 Apache-2.0 发布，pom 缺 <licenses> 段属上游疏漏。升级或换掉 androidx 时重看这一条。
+Apache-2.0|apache license, version 2.0|apache-2.0|the apache software license, version 2.0|asl 2.0
+0BSD|0bsd
+LGPL-2.1-or-later|lgpl-2.1-or-later|gnu lesser general public license, version 2.1

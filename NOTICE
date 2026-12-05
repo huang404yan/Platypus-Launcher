@@ -22,6 +22,10 @@ Copyright 2026 Platypus contributors
   XZ for Java 只用来解 .tar.xz（安卓 JRE 与陶瓦安装包）；JNA 只用来调 Win32 API 画
   Windows 标题栏的深色，两者都随安装包一起分发，各自保留原版权与许可全文。
 
+上面只是直接写在构建脚本里的那几个；全部 175 条传递依赖（含版本号与各自许可证）
+另有一份随包发出的 THIRD-PARTY.txt，跟本文件放在同一个目录下。那份清单由
+`gradlew checkDependencyLicenses` 读每个依赖自己的 pom 生成，发布包里缺它构建就红。
+
 完整清单与版本号见 gradle/libs.versions.toml 与各模块 build.gradle.kts。
 
 == 用到的公开接口、数据格式与社区约定 ==

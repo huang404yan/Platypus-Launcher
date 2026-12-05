@@ -1,4 +1,6 @@
 import org.gradle.api.tasks.compile.JavaCompile
+import org.gradle.maven.MavenModule
+import org.gradle.maven.MavenPomArtifact
 
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
@@ -921,6 +923,234 @@ val checkNoticeCredits = tasks.register("checkNoticeCredits") {
     }
 }
 
+// ---- 依赖许可清单（2026-12-05，docs/73 §I8） ----
+//
+// 随包发出去的每一条第三方库，许可证都得能说清楚是哪一种 —— 这是分发的前提，不是文档装饰。
+// 靠人手维护的清单一定会烂：加一条依赖、升一次版本，清单不跟着动，而没人会发现。
+// 所以做成两件事：
+//   1. 跑一次就在 build/platypus/sbom/ 下生成机器可读的清单（纯文本 + JSON），
+//      出包时复制进 app image 根目录，用户与下游分发者看得到包里的到底是哪些库；
+//   2. 许可证不在 gradle/license-allowlist.txt 里就**让构建红**。
+//
+// 只读 runtimeClasspath：编译期才用得上、不进包的东西（注解处理器之类）不算在内。
+// 许可证取自每个依赖自己的 pom（MavenModule + MavenPomArtifact），不猜、不写死一张表 ——
+// 写死的表会在升级时与现实脱节，而读 pom 至少和依赖本体的声明同源。
+//
+// 采集任务为什么不是「一个任务读四个模块」：Gradle 9 不许一个项目的任务去解析另一个项目的
+// 配置，报 "Resolution of the configuration ':core:runtimeClasspath' was attempted without an
+// exclusive lock. This is unsafe and not allowed."。所以每个模块各注册一个采集任务，
+// 自己解析自己那一份，根任务只读它们写出来的 tsv 做白名单判定与汇总。
+val licenseAllowlistFile = file("gradle/license-allowlist.txt")
+val licenseSbomDir = layout.buildDirectory.dir("platypus/sbom")
+
+val licenseSbomModules = linkedMapOf(
+    ":core" to "runtimeClasspath",
+    ":ui" to "jvmRuntimeClasspath",
+    ":app-desktop" to "runtimeClasspath",
+    ":androidApp" to "releaseRuntimeClasspath",
+)
+
+val licenseSbomTasks = licenseSbomModules.map { (modulePath, configurationName) ->
+    val moduleName = modulePath.removePrefix(":")
+    project(modulePath).tasks.register("sbomForLicenseCheck") {
+        group = "verification"
+        description = "采集本模块随包发出的第三方依赖与许可证（只读 runtimeClasspath）"
+
+        val outputFile = File(licenseSbomDir.get().asFile, moduleName + ".tsv")
+        outputs.file(outputFile)
+
+        doLast {
+            val configuration = project.configurations.findByName(configurationName)
+                ?: throw GradleException(
+                    modulePath + " 下找不到配置 " + configurationName + "：依赖清单会静默漏掉这个模块"
+                )
+            val components = configuration.incoming.resolutionResult.allComponents
+                .filter { it.id is org.gradle.api.artifacts.component.ModuleComponentIdentifier }
+                .map { it.id }
+            val query = project.dependencies.createArtifactResolutionQuery()
+                .forComponents(components)
+                .withArtifacts(MavenModule::class.java, MavenPomArtifact::class.java)
+                .execute()
+
+            val lines = mutableListOf<String>()
+            for (resolved in query.resolvedComponents) {
+                val id = resolved.id as org.gradle.api.artifacts.component.ModuleComponentIdentifier
+                val poms = resolved.getArtifacts(MavenPomArtifact::class.java)
+                    .filterIsInstance<org.gradle.api.artifacts.result.ResolvedArtifactResult>()
+                if (poms.isEmpty()) {
+                    // 没有 pom 的依赖由根任务统一报「无法判断」，这里留一行空许可证让它看得见。
+                    lines += id.group + "\t" + id.module + "\t" + id.version + "\t\t"
+                    continue
+                }
+                val text = poms.first().file.readText()
+                val name = Regex("<license>\\s*<name>([^<]*)</name>")
+                    .find(text)?.groupValues?.get(1)?.trim().orEmpty()
+                val url = Regex("<license>\\s*<url>([^<]*)</url>")
+                    .find(text)?.groupValues?.get(1)?.trim().orEmpty()
+                lines += id.group + "\t" + id.module + "\t" + id.version + "\t" + name + "\t" + url
+            }
+
+            outputFile.parentFile.mkdirs()
+            outputFile.writeText(lines.joinToString("\n"))
+            logger.lifecycle("[sbom] " + modulePath + "：" + lines.size + " 条依赖")
+        }
+    }
+}
+
+val checkDependencyLicenses = tasks.register("checkDependencyLicenses") {
+    group = "verification"
+    description = "第三方依赖的许可证必须在 gradle/license-allowlist.txt 里，并给出可分发清单"
+
+    inputs.file(licenseAllowlistFile)
+    outputs.dir(licenseSbomDir)
+    dependsOn(licenseSbomTasks)
+
+    doLast {
+        if (!licenseAllowlistFile.isFile) {
+            throw GradleException(
+                "缺 gradle/license-allowlist.txt：这张表是「哪些许可证可以随包发」的唯一书面处，" +
+                    "没有它就只能一律拦住。"
+            )
+        }
+
+        // 每行 "SPDX|片段1|片段2"，按 | 切开后除首项外都是匹配片段（转小写做包含判断）。
+        // 另有 "@module group:module|SPDX|判定依据" 形式，用于 pom 里压根没写许可证的依赖：
+        // 那类东西没法按许可证名匹配，只能按坐标人工判定，判定依据必须写在行里。
+        val allLines = licenseAllowlistFile.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+        val rules = allLines
+            .filter { !it.startsWith("@module ") }
+            .map { line ->
+                val parts = line.split("|").map { it.trim() }.filter { it.isNotEmpty() }
+                parts.first() to parts.drop(1)
+            }
+        val byCoordinates = allLines
+            .filter { it.startsWith("@module ") }
+            .associate { line ->
+                val parts = line.removePrefix("@module ").split("|").map { it.trim() }
+                if (parts.size < 2) {
+                    throw GradleException("@module 行至少要三段（坐标|SPDX|依据），这一行只有 " + parts.size + " 段：" + line)
+                }
+                parts[0] to parts[1]
+            }
+        if (rules.isEmpty()) {
+            throw GradleException("gradle/license-allowlist.txt 里一条规则都没有：空表等于一条依赖都不许有。")
+        }
+
+        fun matchLicense(pomName: String, pomUrl: String): String? {
+            val hay = (pomName + " " + pomUrl).lowercase()
+            return rules.firstOrNull { (_, tokens) -> tokens.any { hay.contains(it) } }?.first
+        }
+
+        // 同一个库会被多个模块带进来（xz 四个模块都有），问题按集合去重，
+        // 否则同一条错会原样印四遍，读的人会以为是四个不同的问题。
+        val problems = linkedSetOf<String>()
+        val unlicensed = linkedSetOf<String>()
+        // 同一个库可能被多个模块带进来，按 group:module 去重（版本已由 Gradle 解决冲突收敛）。
+        val rows = sortedMapOf<String, List<String>>()
+        var collected = 0
+
+        for (moduleName in licenseSbomModules.keys.map { it.removePrefix(":") }) {
+            val file = File(licenseSbomDir.get().asFile, moduleName + ".tsv")
+            if (!file.isFile) {
+                problems += "采集结果缺失：" + file.absolutePath + "（" + moduleName + " 的依赖没被列进来）"
+                continue
+            }
+            for (raw in file.readLines()) {
+                if (raw.isBlank()) continue
+                val cells = raw.split("\t")
+                if (cells.size < 5) {
+                    problems += "采集结果这一行格式不对：" + raw
+                    continue
+                }
+                val group = cells[0]
+                val name = cells[1]
+                val version = cells[2]
+                val licenseName = cells[3]
+                val licenseUrl = cells[4]
+                collected += 1
+                val key = group + ":" + name
+                if (licenseName.isEmpty() && licenseUrl.isEmpty()) {
+                    // pom 不给许可证时只能按坐标查人工判定表；查不到才算「无法判断」。
+                    val judged = byCoordinates[key]
+                    if (judged == null) {
+                        unlicensed += key + ":" + version
+                    } else if (!rows.containsKey(key)) {
+                        rows[key] = listOf(group, name, version, judged, "(pom 无声明，见 license-allowlist.txt)")
+                    }
+                    continue
+                }
+                val spdx = matchLicense(licenseName, licenseUrl)
+                if (spdx == null) {
+                    problems += key + ":" + version + " 的许可证是「" +
+                        licenseName.ifEmpty { licenseUrl } + "」，不在 gradle/license-allowlist.txt 里"
+                }
+                if (!rows.containsKey(key)) {
+                    rows[key] = listOf(group, name, version, spdx ?: licenseName.ifEmpty { licenseUrl }, licenseUrl)
+                }
+            }
+        }
+
+        if (collected == 0) {
+            throw GradleException(
+                "一条依赖都没采集到：采集任务没跑，或者模块名配错了。空清单会让检查假通过，所以这里直接拦住。"
+            )
+        }
+
+        // 有 pom 但 pom 里没写许可证，与「许可证不认识」是两回事，分开报，免得混成一条看不懂的错。
+        if (unlicensed.isNotEmpty()) {
+            problems += "这些依赖的 pom 里没有许可证声明，无法判断能不能随包发：" + unlicensed.joinToString("、")
+        }
+
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "依赖许可检查有 " + problems.size + " 处问题：\n" + problems.joinToString("\n") +
+                    "\n\n修法：确认这条依赖的许可证后，在 gradle/license-allowlist.txt 里加一行（含理由）；" +
+                    "若是新引入的依赖，先想清楚它能不能随二进制分发，再决定加不加。"
+            )
+        }
+
+        val dir = licenseSbomDir.get().asFile
+        dir.mkdirs()
+        val text = buildString {
+            appendLine("鸭嘴兽启动器 第三方依赖清单")
+            appendLine("由 gradlew checkDependencyLicenses 生成，不要手改。条目数：" + rows.size)
+            appendLine()
+            appendLine("许可证\t组\t版本\t依赖")
+            for (row in rows.values) {
+                appendLine(row[3] + "\t" + row[0] + "\t" + row[2] + "\t" + row[1])
+            }
+        }
+        File(dir, "THIRD-PARTY.txt").writeText(text)
+
+        fun jsonEscape(v: String): String = v.replace("\\", "\\\\").replace("\"", "\\\"")
+        val json = buildString {
+            appendLine("{")
+            appendLine("  \"formatVersion\": 1,")
+            appendLine("  \"generatedBy\": \"checkDependencyLicenses\",")
+            appendLine("  \"dependencies\": [")
+            val list = rows.values.toList()
+            list.forEachIndexed { index, row ->
+                append(
+                    "    {\"group\": \"" + jsonEscape(row[0]) + "\", \"name\": \"" + jsonEscape(row[1]) +
+                        "\", \"version\": \"" + jsonEscape(row[2]) + "\", \"license\": \"" +
+                        jsonEscape(row[3]) + "\", \"licenseUrl\": \"" + jsonEscape(row[4]) + "\"}"
+                )
+                appendLine(if (index == list.lastIndex) "" else ",")
+            }
+            appendLine("  ]")
+            appendLine("}")
+        }
+        File(dir, "THIRD-PARTY.json").writeText(json)
+
+        logger.lifecycle(
+            "[sbom] " + rows.size + " 条依赖的许可证都在白名单内；清单：" +
+                File(dir, "THIRD-PARTY.txt").absolutePath
+        )
+    }
+}
+
 // ---- 端上不许自己调系统外壳（2026-11-28） ----
 //
 // 「打开文件夹 / 打开文件 / 打开浏览器 / 复制文字」这四件事，动手前在界面上手写了十二份：
@@ -1219,6 +1449,7 @@ subprojects {
             checkServerConsoleSplit,
             checkDonateLinks,
             checkNoticeCredits,
+            checkDependencyLicenses,
         )
     }
 }
@@ -1240,7 +1471,7 @@ val packagingTaskNames = setOf(
 )
 subprojects {
     tasks.matching { it.name in packagingTaskNames }.configureEach {
-        dependsOn(checkDonateLinks, checkNoticeCredits)
+        dependsOn(checkDonateLinks, checkNoticeCredits, checkDependencyLicenses)
     }
 }
 
