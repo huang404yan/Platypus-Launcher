@@ -37,6 +37,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.install.ServerInstallProgress
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.platform.fs.toFile
@@ -102,8 +105,7 @@ internal data class ServerState(
  */
 internal object ServerRunner {
 
-    /** 装服务端时槽位被占的那句话。与一键安装那边保持同一种说法。 */
-    private const val SERVER_BUSY_MESSAGE = "现在还有别的长任务在跑，等它结束再试。"
+    // 槽位被占时那句人话走 UiText.SERVER_BUSY，与一键安装那边保持同一种说法。
 
     private val _state = MutableStateFlow(ServerState())
     val state: StateFlow<ServerState> = _state.asStateFlow()
@@ -118,17 +120,22 @@ internal object ServerRunner {
         memoryMb: Int,
         manifest: VersionManifest?,
         javaPath: String? = null,
+        // ServerRunner 是 object，拿不到 CompositionLocal，所以语言从调用方传进来。
+        strings: UiStrings = UiStringsZhCn,
     ) {
         if (_state.value.phase is ServerPhase.Running) {
-            hint(SERVER_BUSY_MESSAGE)
+            hint(strings[UiText.SERVER_BUSY])
             return
         }
         _state.value = ServerState(
             phase = ServerPhase.Running,
-            message = "正在准备 " + loader.kind.label + " 服务端（" + versionId + "）…",
+            message = strings.serverPreparingLine(loader.kind.label, versionId),
         )
         // 服务端安装占 SERVER 这一个槽位，与一键安装、整合包导入共用同一份并发上限。
-        val opened = TaskCenter.open(TaskCenter.SERVER, title = "开 " + loader.kind.label + " 服务端 " + versionId) {
+        val opened = TaskCenter.open(
+            TaskCenter.SERVER,
+            title = strings.serverTaskTitle(loader.kind.label, versionId),
+        ) {
             try {
                 when (
                     val done = ServerInstaller.install(
@@ -171,7 +178,7 @@ internal object ServerRunner {
                         it.copy(
                             phase = ServerPhase.Idle,
                             progress = null,
-                            message = "已取消。已经下到一半的 server.jar 还在，再点一次会接着下。",
+                            message = strings[UiText.SERVER_CANCELLED],
                         )
                     }
                 }
@@ -181,7 +188,7 @@ internal object ServerRunner {
                     it.copy(
                         phase = ServerPhase.Idle,
                         progress = null,
-                        message = "已取消。已经下到一半的 server.jar 还在，再点一次会接着下。",
+                        message = strings[UiText.SERVER_CANCELLED],
                     )
                 }
                 throw e
@@ -197,7 +204,7 @@ internal object ServerRunner {
         // 拿不到槽位：撤回刚摆出的 Running，否则界面会一直转进度条、取消按钮也停不下来。
         if (!opened) {
             _state.update {
-                it.copy(phase = ServerPhase.Idle, progress = null, message = SERVER_BUSY_MESSAGE)
+                it.copy(phase = ServerPhase.Idle, progress = null, message = strings[UiText.SERVER_BUSY])
             }
         }
     }
@@ -228,6 +235,7 @@ internal object ServerRunner {
  */
 @Composable
 fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null) {
+    val strings = LocalUiStrings.current
     val state = ServerRunner.state.collectAsState().value
     val running = state.phase is ServerPhase.Running
     // 服务端的运行态是另一条流：下载安装是一次性任务，开服是长驻进程，
@@ -264,7 +272,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     suspend fun detectJava() {
         val service = backend?.javaRuntimes
         if (service == null) {
-            javaError = "后端没装配，探测不了 Java。"
+            javaError = strings[UiText.SERVER_NO_BACKEND_JAVA]
             return
         }
         if (loadingJava) return
@@ -281,7 +289,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         } catch (t: CancellationException) {
             throw t
         } catch (t: Throwable) {
-            javaError = t.message ?: (t::class.simpleName ?: "探测 Java 失败")
+            javaError = t.message ?: t::class.simpleName ?: strings[UiText.SERVER_DETECT_JAVA_FAILED]
         } finally {
             loadingJava = false
         }
@@ -322,13 +330,13 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     suspend fun reloadEntries() {
         val repo = backend?.servers
         if (repo == null) {
-            registryError = "后端没装配，服务端登记不可用（这次装完只在本次运行里能用）。"
+            registryError = strings[UiText.SERVER_NO_BACKEND_REGISTRY]
             return
         }
         registryError = ""
         entries = runCatching { withContext(Dispatchers.IO) { repo.list() } }
             .getOrElse {
-                registryError = "读服务端登记失败：" + (it.message ?: it::class.simpleName.orEmpty())
+                registryError = strings.serverRegistryReadFailed(it.message ?: it::class.simpleName.orEmpty())
                 emptyList()
             }
     }
@@ -360,7 +368,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         val entry = serverEntryOf(finished.result, memoryMb = lastMemoryMb, javaPath = javaPath)
         val error = runCatching { withContext(Dispatchers.IO) { repo.save(entry) } }.exceptionOrNull()
         if (error != null) {
-            registryError = "装好了，但写不进服务端登记：" + (error.message ?: error::class.simpleName.orEmpty())
+            registryError = strings.serverRegistrySaveFailed(error.message ?: error::class.simpleName.orEmpty())
             return@LaunchedEffect
         }
         registeredDir = dir
@@ -381,7 +389,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                manifestError = e.message ?: (e::class.simpleName ?: "拉取版本列表失败")
+                manifestError = e.message ?: e::class.simpleName ?: strings[UiText.SERVER_MANIFEST_FAILED]
             }
         }
         loadingManifest = false
@@ -390,24 +398,21 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     fun startDownload() {
         val dir = dirText.trim()
         if (dir.isEmpty()) {
-            ServerRunner.hint("先填一个保存目录，比如 D:/mc-server。")
+            ServerRunner.hint(strings[UiText.SERVER_HINT_NO_DIR])
             return
         }
         val id = versionText.trim()
         if (id.isEmpty()) {
-            ServerRunner.hint("先选一个版本号，比如 1.20.1。")
+            ServerRunner.hint(strings[UiText.SERVER_HINT_NO_VERSION])
             return
         }
         val memory = memoryText.trim().toIntOrNull()?.takeIf { it in 512..32768 }
         if (memory == null) {
-            ServerRunner.hint("内存填 512–32768 之间的整数（单位 MB）。")
+            ServerRunner.hint(strings[UiText.SERVER_HINT_BAD_MEMORY])
             return
         }
         if (kind.needsInstaller && javaPath.isNullOrBlank()) {
-            ServerRunner.hint(
-                "装 " + kind.label + " 服务端要用 Java 跑安装器：先在下面选一个 Java，" +
-                    "本机一个都没探测到的话，去「启动」页点「自动补 Java」。",
-            )
+            ServerRunner.hint(strings.serverNeedsJavaHint(kind.label))
             return
         }
         lastMemoryMb = memory
@@ -418,6 +423,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
             memoryMb = memory,
             manifest = manifest,
             javaPath = javaPath,
+            strings = strings,
         )
     }
 
@@ -453,16 +459,12 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            "服务端",
+            strings[UiText.SERVER_TITLE],
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            "下一个能直接开的服务端，顺手写好 eula.txt 和双击就能开的启动脚本。" +
-                "十一种核心：原版走 Mojang 的 server.jar，Paper / Folia / Velocity / Waterfall " +
-                "走同一个构建站（只是项目不同），Purpur / Leaves / Mohist 各有自己的构建站，" +
-                "Fabric 用 meta 现成的 server jar，Forge 与 NeoForge 跑各自的 installer（要几分钟）。" +
-                "Velocity 与 Waterfall 是代理端：它们没有 eula.txt，版本号也不是游戏版本。",
+            strings[UiText.SERVER_SUBTITLE],
   // 这里不点域名：空壳包里所有上游都会被换成用户自己填的镜像根，写死一个站名只会让人
   // 以为「这个站一定是通的」。具体走哪条路由 Endpoints 决定。
             style = MaterialTheme.typography.bodyMedium,
@@ -476,23 +478,23 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 value = dirText,
                 onValueChange = { dirText = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("保存目录") },
+                label = { Text(strings[UiText.SERVER_DIR_LABEL]) },
                 singleLine = true,
                 enabled = !running,
             )
             OutlinedButton(
                 onClick = {
-                    pickDirectory(backend?.filePickers, "选择服务端目录", dirText) { dirError = it }
+                    pickDirectory(backend?.filePickers, strings[UiText.SERVER_DIR_PICK], dirText) { dirError = it }
                         ?.let { dirText = it.text }
                 },
                 enabled = !running,
-            ) { Text("选择…") }
+            ) { Text(strings[UiText.SERVER_ELLIPSIS]) }
         }
 
         // 加载器：选完版本再选加载器。十一种一排放不下，用 FlowRow 折行；
         // 标题单独一行，免得折行之后第二行从「加载器」两个字下面开始，看着像没对齐。
         Text(
-            "加载器",
+            strings[UiText.SERVER_LOADER_LABEL],
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -517,10 +519,10 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 value = loaderVersion,
                 onValueChange = { loaderVersion = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(kind.label + " 版本") },
+                label = { Text(strings.serverLoaderVersionLabel(kind.label)) },
                 singleLine = true,
                 enabled = !running,
-                supportingText = { Text(loaderHintOf(kind)) },
+                supportingText = { Text(loaderHintOf(kind, strings)) },
             )
         }
 
@@ -546,24 +548,24 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 value = versionText,
                 onValueChange = { versionText = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("版本号") },
+                label = { Text(strings[UiText.SERVER_VERSION_LABEL]) },
                 singleLine = true,
                 enabled = !running,
-                supportingText = { Text(versionHintOf(kind)) },
+                supportingText = { Text(versionHintOf(kind, strings)) },
             )
             OutlinedTextField(
                 value = memoryText,
                 onValueChange = { memoryText = it.filter { ch -> ch.isDigit() }.take(5) },
                 modifier = Modifier.width(120.dp),
-                label = { Text("内存 MB") },
+                label = { Text(strings[UiText.SERVER_MEMORY_LABEL]) },
                 singleLine = true,
                 enabled = !running,
             )
             Button(onClick = { startDownload() }, enabled = !running) {
-                Text(if (running) "下载中…" else "开始下载")
+                Text(if (running) strings[UiText.SERVER_DOWNLOADING] else strings[UiText.SERVER_START_DOWNLOAD])
             }
             if (running) {
-                OutlinedButton(onClick = { ServerRunner.cancel() }) { Text("取消") }
+                OutlinedButton(onClick = { ServerRunner.cancel() }) { Text(strings[UiText.SERVER_CANCEL]) }
             }
         }
 
@@ -576,14 +578,14 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 value = filterText,
                 onValueChange = { filterText = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("在版本列表里过滤") },
+                label = { Text(strings[UiText.SERVER_FILTER_LABEL]) },
                 singleLine = true,
             )
             Text(
                 when {
-                    loadingManifest -> "正在拉取版本列表…"
-                    manifestError != null -> "版本列表拉取失败"
-                    else -> versions.size.toString() + " 个版本"
+                    loadingManifest -> strings[UiText.SERVER_LIST_LOADING]
+                    manifestError != null -> strings[UiText.SERVER_LIST_FAILED]
+                    else -> strings.serverVersionCount(versions.size)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -599,7 +601,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         )
 
         manifestError?.let {
-            ServerHint(it + "（不影响手填版本号：会走 BMCLAPI 的版本接口兜底）", error = true)
+            ServerHint(strings.serverManifestFallback(it), error = true)
         }
         if (manifestNotice.isNotBlank()) ServerHint(manifestNotice)
 
@@ -607,16 +609,12 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
 
         if (kind.isProxy) {
             ServerHint(
-                "上面这份列表是游戏版本，代理端用不上：直接在「版本号」里填代理版本（例如 " +
-                    (if (kind == ServerKind.VELOCITY) "3.4.0" else "1.20") + "）。",
+                strings.serverProxyHint(if (kind == ServerKind.VELOCITY) "3.4.0" else "1.20"),
             )
         }
 
         if (visible.isEmpty() && versions.isNotEmpty() && !loadingManifest) {
-            ServerHint(
-                "没有名字里带「" + filterText.trim() + "」的版本。清空过滤框能看全部 " +
-                    versions.size + " 个；也可以直接在版本号里手填。",
-            )
+            ServerHint(strings.serverFilterEmpty(filterText.trim(), versions.size))
         }
 
         if (visible.isNotEmpty()) {
@@ -663,7 +661,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 onOpen = { entry ->
                     registryNotice = shellNotice(
                         openFolder(backend?.systemShell, parsePath(entry.directory)),
-                        "已打开 " + entry.directory,
+                        strings.serverOpenedPath(entry.directory),
                     )
                 },
                 onStart = { entry ->
@@ -680,16 +678,18 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 onForget = { entry ->
                     val repo = backend?.servers
                     if (repo == null) {
-                        registryNotice = "后端没装配，删不掉登记。"
+                        registryNotice = strings[UiText.SERVER_NO_BACKEND_REMOVE]
                     } else {
                         javaScope.launch {
                             runCatching { withContext(Dispatchers.IO) { repo.remove(entry.id) } }
                                 .onSuccess {
-                                    registryNotice = "已从列表里去掉 " + entry.title + "（目录和文件都还在）。"
+                                    registryNotice = strings.serverForgotten(entry.title)
                                     reloadEntries()
                                 }
                                 .onFailure {
-                                    registryNotice = "删登记失败：" + (it.message ?: it::class.simpleName.orEmpty())
+                                    registryNotice = strings.serverForgetFailed(
+                                        it.message ?: it::class.simpleName.orEmpty(),
+                                    )
                                 }
                         }
                     }
@@ -740,7 +740,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                                     backupNoticeIsError = true
                                 }
                                 Outcome.Cancelled -> {
-                                    backupNotice = "这次备份取消了。"
+                                    backupNotice = strings[UiText.SERVER_BACKUP_CANCELLED]
                                     backupNoticeIsError = false
                                 }
                             }
@@ -754,12 +754,12 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                     // 立刻写回登记：策略要跟着这台服务端一起活，不能只活在本次运行里。
                     val repo = backend?.servers
                     if (repo == null) {
-                        backupNotice = "后端没装配，策略只在本次运行里有效。"
+                        backupNotice = strings[UiText.SERVER_NO_BACKEND_POLICY]
                         backupNoticeIsError = true
                     } else {
                         val entry = entries.firstOrNull { it.directory == scheduleDir }
                         if (entry == null) {
-                            backupNotice = "这台服务端还没登记，策略先记在本次运行里。"
+                            backupNotice = strings[UiText.SERVER_POLICY_UNREGISTERED]
                             backupNoticeIsError = true
                         } else {
                             javaScope.launch {
@@ -767,7 +767,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                                     repo.save(entry.copy(schedule = next))
                                 }
                                 if (saved is Outcome.Failed) {
-                                    backupNotice = "策略没存进去：" + saved.reason.message
+                                    backupNotice = strings.serverPolicySaveFailed(saved.reason.message)
                                     backupNoticeIsError = true
                                 } else {
                                     // 正在跑的话，调度循环读的是 Runtime 里那份，得同步过去。
@@ -828,6 +828,7 @@ private fun JavaPickerRow(
     onPick: (String) -> Unit,
     onRedetect: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             Modifier.fillMaxWidth(),
@@ -835,17 +836,19 @@ private fun JavaPickerRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                if (loading) "正在探测 Java…" else "安装器用的 Java",
+                if (loading) strings[UiText.SERVER_JAVA_DETECTING] else strings[UiText.SERVER_JAVA_LABEL],
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = onRedetect, enabled = enabled && !loading) { Text("重新探测") }
+            OutlinedButton(onClick = onRedetect, enabled = enabled && !loading) {
+                Text(strings[UiText.SERVER_JAVA_REDETECT])
+            }
         }
         if (error.isNotBlank()) {
             ServerHint(error, error = true)
         }
         if (runtimes.isEmpty() && !loading && error.isBlank()) {
-            ServerHint("本机没探测到 Java。去「启动」页点「自动补 Java」，回来再点「重新探测」。")
+            ServerHint(strings[UiText.SERVER_JAVA_NONE])
         }
         if (runtimes.isNotEmpty()) {
             Card(
@@ -890,18 +893,18 @@ private fun JavaPickerRow(
 }
 
 /** 加载器版本输入框下面的说明：留空会发生什么，各加载器不一样。 */
-private fun loaderHintOf(kind: ServerKind): String = when (kind) {
+private fun loaderHintOf(kind: ServerKind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
     ServerKind.VANILLA -> ""
-    ServerKind.PAPER -> "填构建号，例如 196；留空取最新构建。"
-    ServerKind.FABRIC -> "填 loader 版本，例如 0.15.11；留空取最新稳定版。"
-    ServerKind.FORGE -> "填 Forge 版本，例如 47.4.0；留空取推荐版。"
-    ServerKind.NEOFORGE -> "填 NeoForge 版本，例如 21.1.266；留空取适配该游戏版本的版本。"
-    ServerKind.PURPUR -> "填构建号，例如 2062；留空取最新构建。Purpur 的构建号跟 Paper 的不是一套。"
-    ServerKind.LEAVES -> "填构建号，例如 4；留空取最新构建。"
-    ServerKind.FOLIA -> "填构建号，例如 17；留空取最新构建。Folia 的版本线比 Paper 少，老版本可能没有。"
-    ServerKind.MOHIST -> "填构建号，例如 1003；留空取最新构建。"
-    ServerKind.VELOCITY -> "填构建号，例如 566；留空取最新构建。"
-    ServerKind.WATERFALL -> "填构建号，例如 549；留空取最新构建。Waterfall 已停止新功能开发，只修安全问题。"
+    ServerKind.PAPER -> strings[UiText.SERVER_HINT_PAPER]
+    ServerKind.FABRIC -> strings[UiText.SERVER_HINT_FABRIC]
+    ServerKind.FORGE -> strings[UiText.SERVER_HINT_FORGE]
+    ServerKind.NEOFORGE -> strings[UiText.SERVER_HINT_NEOFORGE]
+    ServerKind.PURPUR -> strings[UiText.SERVER_HINT_PURPUR]
+    ServerKind.LEAVES -> strings[UiText.SERVER_HINT_LEAVES]
+    ServerKind.FOLIA -> strings[UiText.SERVER_HINT_FOLIA]
+    ServerKind.MOHIST -> strings[UiText.SERVER_HINT_MOHIST]
+    ServerKind.VELOCITY -> strings[UiText.SERVER_HINT_VELOCITY]
+    ServerKind.WATERFALL -> strings[UiText.SERVER_HINT_WATERFALL]
 }
 
 /**
@@ -910,10 +913,10 @@ private fun loaderHintOf(kind: ServerKind): String = when (kind) {
  * 代理端要单独说：它们的版本号是代理自己的（3.4.0 / 1.20），不是游戏版本，
  * 照「填 1.20.1」的提示去填会查不到任何构建。
  */
-private fun versionHintOf(kind: ServerKind): String = when {
-    kind == ServerKind.VELOCITY -> "填代理版本，例如 3.4.0 或 4.0.0；这不是游戏版本。"
-    kind == ServerKind.WATERFALL -> "填代理版本，例如 1.20 或 1.21；这不是游戏版本。"
-    else -> "手填也行，例如 1.20.1；1.2.5 之前的版本没有服务端 jar。"
+private fun versionHintOf(kind: ServerKind, strings: UiStrings = UiStringsZhCn): String = when {
+    kind == ServerKind.VELOCITY -> strings[UiText.SERVER_VHINT_VELOCITY]
+    kind == ServerKind.WATERFALL -> strings[UiText.SERVER_VHINT_WATERFALL]
+    else -> strings[UiText.SERVER_VHINT_DEFAULT]
 }
 
 /** 顶部状态条：一屏里最靠上的地方说清「现在在干什么」，免得用户以为按钮没反应。 */
@@ -923,6 +926,7 @@ private fun ServerStatusBanner(
     progress: ServerInstallProgress?,
     message: String,
 ) {
+    val strings = LocalUiStrings.current
     if (phase is ServerPhase.Idle && message.isBlank()) return
     val (container, content) = when (phase) {
         is ServerPhase.Failed ->
@@ -934,10 +938,10 @@ private fun ServerStatusBanner(
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(
                 when (phase) {
-                    is ServerPhase.Running -> "正在下载服务端"
-                    is ServerPhase.Failed -> "没有装成"
-                    is ServerPhase.Finished -> "服务端已就绪"
-                    else -> "看看这里"
+                    is ServerPhase.Running -> strings[UiText.SERVER_STATUS_RUNNING]
+                    is ServerPhase.Failed -> strings[UiText.SERVER_STATUS_FAILED]
+                    is ServerPhase.Finished -> strings[UiText.SERVER_STATUS_DONE]
+                    else -> strings[UiText.SERVER_STATUS_IDLE]
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -952,7 +956,7 @@ private fun ServerStatusBanner(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp)
-                        .semantics { contentDescription = AccessibleNames.progress("正在启动服务端") },
+                        .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SERVER_PROGRESS_LABEL]) },
                 )
             }
         }
@@ -1008,6 +1012,7 @@ private fun ServerVersionRow(
  */
 @Composable
 private fun ServerReadyCard(result: ServerInstallResult, shell: SystemShell?) {
+    val strings = LocalUiStrings.current
     var notice by remember { mutableStateOf("") }
     Card(
         Modifier.fillMaxWidth(),
@@ -1020,12 +1025,12 @@ private fun ServerReadyCard(result: ServerInstallResult, shell: SystemShell?) {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "目录：" + result.dir.text,
+                strings.serverDirLine(result.dir.text),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "开服脚本：" + result.startScript.name + "（双击就能开）",
+                strings.serverStartScriptLine(result.startScript.name),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1033,33 +1038,32 @@ private fun ServerReadyCard(result: ServerInstallResult, shell: SystemShell?) {
                 // Forge / NeoForge 的 run 脚本是安装器生成的，内存不在脚本里而在 user_jvm_args.txt，
                 // 说错地方用户会以为改了没生效。
                 Text(
-                    "改内存改 user_jvm_args.txt（安装器生成的 run.bat 会读它），别改 run.bat 本身。",
+                    strings[UiText.SERVER_MEMORY_NOTE],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Text(
-                "eula.txt 已经写成 eula=true，等于替你同意了 Minecraft 最终用户许可协议。" +
-                    "不同意的话把它改成 false，服务端会拒绝启动。",
+                strings[UiText.SERVER_EULA_NOTE],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = {
-                        notice = shellNotice(openFolder(shell, result.dir), "已打开 " + result.dir.text)
+                        notice = shellNotice(openFolder(shell, result.dir), strings.serverOpenedPath(result.dir.text))
                     },
-                ) { Text("打开目录") }
+                ) { Text(strings[UiText.SERVER_OPEN_DIR]) }
                 OutlinedButton(
                     onClick = {
                         // 开服脚本是交给系统关联程序执行的，走 openFile 而不是 openDirectory ——
                         // 两者在系统上是同一个 API，交给谁执行才是用户真正会看到的区别。
                         notice = shellNotice(
                             openFile(shell, result.startScript),
-                            "已打开 " + result.startScript.name,
+                            strings.serverOpenedPath(result.startScript.name),
                         )
                     },
-                ) { Text("看开服脚本") }
+                ) { Text(strings[UiText.SERVER_VIEW_START_SCRIPT]) }
             }
             NoticeFade(notice) { shown ->
                 Text(
@@ -1095,13 +1099,14 @@ private fun ServerRegistryCard(
     onArmedRemoveChange: (String?) -> Unit,
     onForget: (ServerEntry) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                "装过的服务端（" + entries.size + "）",
+                strings.serverRegistryTitle(entries.size),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -1120,25 +1125,25 @@ private fun ServerRegistryCard(
                         )
                     }
                     Text(
-                        "内存 " + entry.memoryMb + " MB",
+                        strings.serverMemoryLine(entry.memoryMb),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedButton(onClick = { onOpen(entry) }) { Text("打开目录") }
-                    OutlinedButton(onClick = { onConfig(entry) }) { Text("配置") }
-                    Button(onClick = { onStart(entry) }) { Text("启动") }
+                    OutlinedButton(onClick = { onOpen(entry) }) { Text(strings[UiText.SERVER_OPEN_DIR]) }
+                    OutlinedButton(onClick = { onConfig(entry) }) { Text(strings[UiText.SERVER_CONFIG]) }
+                    Button(onClick = { onStart(entry) }) { Text(strings[UiText.SERVER_START]) }
                     // 只删登记、不动磁盘，点错了却看不出区别，所以要二次确认（ConfirmArm）。
                     ArmedOutlinedRemoveButton(
                         targetKey = entry.id,
                         armedKey = armedRemoveKey,
                         onArmedChange = onArmedRemoveChange,
-                        plainLabel = "从列表里去掉",
+                        plainLabel = strings[UiText.SERVER_REMOVE],
                         onClick = { onForget(entry) },
                     )
                 }
             }
             Text(
-                "「从列表里去掉」只是不在这里显示，目录和里面的文件一个都不删。",
+                strings[UiText.SERVER_REMOVE_NOTE],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

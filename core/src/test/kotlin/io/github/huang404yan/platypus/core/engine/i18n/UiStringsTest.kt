@@ -399,4 +399,45 @@ class UiStringsTest {
             assertTrue(stuck.contains("步骤名") && stuck.contains("原因"), id + " 的 downloadsFailedLine 丢了步骤或原因：" + stuck)
         }
     }
+
+    @Test
+    fun 服务端页的英文按单复数与语种变() {
+        val en = UiStringsEnUs
+        assertEquals("1 version", en.serverVersionCount(1), "一个版本没有用单数")
+        assertEquals("9 versions", en.serverVersionCount(9), "九个版本没有用复数")
+
+        // 带参句子两种语言都得把入参原样带进去，不许漏。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            val registry = strings.serverRegistryTitle(3)
+            assertTrue(registry.contains("3"), id + " 的 serverRegistryTitle 丢了数量：" + registry)
+            val memory = strings.serverMemoryLine(2048)
+            assertTrue(memory.contains("2048"), id + " 的 serverMemoryLine 丢了内存数：" + memory)
+            val dir = strings.serverDirLine("/tmp/srv")
+            assertTrue(dir.contains("/tmp/srv"), id + " 的 serverDirLine 丢了目录：" + dir)
+            val script = strings.serverStartScriptLine("start.sh")
+            assertTrue(script.contains("start.sh"), id + " 的 serverStartScriptLine 丢了脚本名：" + script)
+            val opening = strings.serverOpenedPath("/tmp/srv")
+            assertTrue(opening.isNotBlank(), id + " 的 serverOpenedPath 空着")
+            val preparing = strings.serverPreparingLine("Paper", "1.20.1")
+            assertTrue(
+                preparing.contains("Paper") && preparing.contains("1.20.1"),
+                id + " 的 serverPreparingLine 丢了加载器名或版本号：" + preparing,
+            )
+            val task = strings.serverTaskTitle("Paper", "1.20.1")
+            assertTrue(
+                task.contains("Paper") && task.contains("1.20.1"),
+                id + " 的 serverTaskTitle 丢了加载器名或版本号：" + task,
+            )
+            val forgot = strings.serverForgotten("我的服")
+            assertTrue(forgot.contains("我的服"), id + " 的 serverForgotten 丢了名字：" + forgot)
+            val failed = strings.serverRegistrySaveFailed("磁盘满了")
+            assertTrue(failed.contains("磁盘满了"), id + " 的 serverRegistrySaveFailed 丢了原因：" + failed)
+            val count = strings.serverVersionCount(7)
+            assertTrue(count.contains("7"), id + " 的 serverVersionCount 丢了数量：" + count)
+            val fallback = strings.serverManifestFallback("超时")
+            assertTrue(fallback.contains("超时"), id + " 的 serverManifestFallback 丢了原始信息：" + fallback)
+        }
+    }
 }

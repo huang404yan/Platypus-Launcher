@@ -1520,4 +1520,120 @@ enum class UiText {
     DOWNLOADS_HINT_NO_VERSION,
     /** 下载页 · 加载器那一行：还没选原版版本。 */
     DOWNLOADS_LOADER_NO_GAME,
+
+    // ---- 服务端页（docs/73 H3 第十二批）----
+    /** 服务端页 · 另一个长任务占着槽位。 */
+    SERVER_BUSY,
+    /** 服务端页 · 用户点了取消（下载器会把半个 jar 留着）。 */
+    SERVER_CANCELLED,
+    /** 服务端页 · 后端没装配，探测不了 Java。 */
+    SERVER_NO_BACKEND_JAVA,
+    /** 服务端页 · 探测 Java 抛了没带 message 的异常。 */
+    SERVER_DETECT_JAVA_FAILED,
+    /** 服务端页 · 后端没装配，服务端登记用不了。 */
+    SERVER_NO_BACKEND_REGISTRY,
+    /** 服务端页 · 拉版本清单抛了没带 message 的异常。 */
+    SERVER_MANIFEST_FAILED,
+    /** 服务端页 · 保存目录空着。 */
+    SERVER_HINT_NO_DIR,
+    /** 服务端页 · 版本号空着。 */
+    SERVER_HINT_NO_VERSION,
+    /** 服务端页 · 内存不是一个合理整数。 */
+    SERVER_HINT_BAD_MEMORY,
+    /** 服务端页 · 大标题。 */
+    SERVER_TITLE,
+    /** 服务端页 · 大标题下面的整段说明。 */
+    SERVER_SUBTITLE,
+    /** 服务端页 · 保存目录输入框的标签。 */
+    SERVER_DIR_LABEL,
+    /** 服务端页 · 选目录按钮上那句标题。 */
+    SERVER_DIR_PICK,
+    /** 服务端页 · 加载器那一排的小标题。 */
+    SERVER_LOADER_LABEL,
+    /** 服务端页 · 版本号输入框的标签。 */
+    SERVER_VERSION_LABEL,
+    /** 服务端页 · 内存输入框的标签。 */
+    SERVER_MEMORY_LABEL,
+    /** 服务端页 · 正在下载时按钮上的字。 */
+    SERVER_DOWNLOADING,
+    /** 服务端页 · 空闲时按钮上的字。 */
+    SERVER_START_DOWNLOAD,
+    /** 服务端页 · 版本列表过滤框的标签。 */
+    SERVER_FILTER_LABEL,
+    /** 服务端页 · 正在拉版本清单。 */
+    SERVER_LIST_LOADING,
+    /** 服务端页 · 版本清单没拉下来。 */
+    SERVER_LIST_FAILED,
+    /** 服务端页 · 后端没装配，删不掉登记。 */
+    SERVER_NO_BACKEND_REMOVE,
+    /** 服务端页 · 备份被取消。 */
+    SERVER_BACKUP_CANCELLED,
+    /** 服务端页 · 后端没装配，策略只在本次运行里有效。 */
+    SERVER_NO_BACKEND_POLICY,
+    /** 服务端页 · 这台还没登记，策略先记在本次运行里。 */
+    SERVER_POLICY_UNREGISTERED,
+    /** 服务端页 · Java 那一行正在探测。 */
+    SERVER_JAVA_DETECTING,
+    /** 服务端页 · Java 那一行的小标题。 */
+    SERVER_JAVA_LABEL,
+    /** 服务端页 · 本机一个 Java 都没探测到。 */
+    SERVER_JAVA_NONE,
+    /** 服务端页 · Paper 构建号的填法。 */
+    SERVER_HINT_PAPER,
+    /** 服务端页 · Fabric loader 版本的填法。 */
+    SERVER_HINT_FABRIC,
+    /** 服务端页 · Forge 版本的填法。 */
+    SERVER_HINT_FORGE,
+    /** 服务端页 · NeoForge 版本的填法。 */
+    SERVER_HINT_NEOFORGE,
+    /** 服务端页 · Purpur 构建号的填法。 */
+    SERVER_HINT_PURPUR,
+    /** 服务端页 · Leaves 构建号的填法。 */
+    SERVER_HINT_LEAVES,
+    /** 服务端页 · Folia 构建号的填法。 */
+    SERVER_HINT_FOLIA,
+    /** 服务端页 · Mohist 构建号的填法。 */
+    SERVER_HINT_MOHIST,
+    /** 服务端页 · Velocity 构建号的填法。 */
+    SERVER_HINT_VELOCITY,
+    /** 服务端页 · Waterfall 构建号的填法。 */
+    SERVER_HINT_WATERFALL,
+    /** 服务端页 · 版本号框在 Velocity 下的说明。 */
+    SERVER_VHINT_VELOCITY,
+    /** 服务端页 · 版本号框在 Waterfall 下的说明。 */
+    SERVER_VHINT_WATERFALL,
+    /** 服务端页 · 版本号框的通用说明。 */
+    SERVER_VHINT_DEFAULT,
+    /** 服务端页 · 顶部状态条：正在下载。 */
+    SERVER_STATUS_RUNNING,
+    /** 服务端页 · 顶部状态条：没装成。 */
+    SERVER_STATUS_FAILED,
+    /** 服务端页 · 顶部状态条：装好了。 */
+    SERVER_STATUS_DONE,
+    /** 服务端页 · 顶部状态条：只有一句话时的小标题。 */
+    SERVER_STATUS_IDLE,
+    /** 服务端页 · 下载进度条的无障碍名字。 */
+    SERVER_PROGRESS_LABEL,
+    /** 服务端页 · Forge/NeoForge 装完之后提示内存该改哪个文件。 */
+    SERVER_MEMORY_NOTE,
+    /** 服务端页 · eula.txt 已经替你写好那两句。 */
+    SERVER_EULA_NOTE,
+    /** 服务端页 · 装完后看开服脚本的按钮。 */
+    SERVER_VIEW_START_SCRIPT,
+    /** 服务端页 · 登记列表里的启动按钮。 */
+    SERVER_START,
+    /** 服务端页 · 取消下载的按钮。 */
+    SERVER_CANCEL,
+    /** 服务端页 · 登记列表里的配置按钮。 */
+    SERVER_CONFIG,
+    /** 服务端页 · 打开目录的按钮。 */
+    SERVER_OPEN_DIR,
+    /** 服务端页 · 登记列表里的去掉按钮。 */
+    SERVER_REMOVE,
+    /** 服务端页 · 去掉按钮旁边那句「不动磁盘」。 */
+    SERVER_REMOVE_NOTE,
+    /** 服务端页 · 选目录按钮右侧的省略号。 */
+    SERVER_ELLIPSIS,
+    /** 服务端页 · 重新探测 Java 的按钮。 */
+    SERVER_JAVA_REDETECT,
 }

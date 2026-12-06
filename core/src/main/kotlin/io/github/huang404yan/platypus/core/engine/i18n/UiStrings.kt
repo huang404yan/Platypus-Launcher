@@ -779,6 +779,66 @@ interface UiStrings {
      *
      * 中文用全角分号，英文用分号加空格；写死在页面上会让英文里多出一个全角符号。
      */
+    // ---- 服务端页（docs/73 H3 第十二批）----
+    //
+    // 服务端的文案有一半在 [ServerRunner] 里生成（那是 object，拿不到 CompositionLocal），
+    // 所以这些方法都带默认参 UiStringsZhCn：页面调用时传当前语言，
+    // 测试与单跑时退回中文。
+
+    /** 「正在准备 Paper 服务端（1.20.1）…」—— 点下按钮到第一步之间的那句话。 */
+    fun serverPreparingLine(kindLabel: String, version: String): String
+
+    /** 任务中心那条标题：「开 Paper 服务端 1.20.1」。 */
+    fun serverTaskTitle(kindLabel: String, version: String): String
+
+    /** 读不出服务端登记。 */
+    fun serverRegistryReadFailed(reason: String): String
+
+    /** 装好了但登记写不进去。 */
+    fun serverRegistrySaveFailed(reason: String): String
+
+    /** Forge / NeoForge 要用 Java 跑安装器，一个 Java 都没选时的那句话。 */
+    fun serverNeedsJavaHint(kindLabel: String): String
+
+    /** 版本列表右上角那个「12 个版本」。 */
+    fun serverVersionCount(count: Int): String
+
+    /** 过滤后一条都不剩。 */
+    fun serverFilterEmpty(filter: String, total: Int): String
+
+    /** 「已打开 D:/mc-server」。 */
+    fun serverOpenedPath(path: String): String
+
+    /** 从登记列表里去掉之后那句说明。 */
+    fun serverForgotten(title: String): String
+
+    /** 删登记失败。 */
+    fun serverForgetFailed(reason: String): String
+
+    /** 备份策略没存进登记。 */
+    fun serverPolicySaveFailed(reason: String): String
+
+    /** 加载器版本输入框的标签：「Paper 版本」。 */
+    fun serverLoaderVersionLabel(kindLabel: String): String
+
+    /** 代理端的版本号不是游戏版本，pick 一个例子说清楚。 */
+    fun serverProxyHint(example: String): String
+
+    /** 版本清单没拉下来时的补充说明。 */
+    fun serverManifestFallback(detail: String): String
+
+    /** 装完那张卡上的目录行。 */
+    fun serverDirLine(path: String): String
+
+    /** 装完那张卡上的开服脚本行。 */
+    fun serverStartScriptLine(name: String): String
+
+    /** 登记列表每一行的内存。 */
+    fun serverMemoryLine(mb: Int): String
+
+    /** 「装过的服务端（3）」。 */
+    fun serverRegistryTitle(count: Int): String
+
     fun listSeparator(): String
 
 
@@ -1639,6 +1699,71 @@ object UiStringsZhCn : UiStrings {
         UiText.DOWNLOADS_HINT_NO_DIR -> "先填一个目标目录，比如 D:/mc-test。"
         UiText.DOWNLOADS_HINT_NO_VERSION -> "先选或手填一个版本号，比如 1.20.1。"
         UiText.DOWNLOADS_LOADER_NO_GAME -> "先选一个原版版本"
+        // ---- 服务端页（docs/73 H3 第十二批）----
+        UiText.SERVER_BUSY -> "现在还有别的长任务在跑，等它结束再试。"
+        UiText.SERVER_CANCELLED -> "已取消。已经下到一半的 server.jar 还在，再点一次会接着下。"
+        UiText.SERVER_NO_BACKEND_JAVA -> "后端没装配，探测不了 Java。"
+        UiText.SERVER_DETECT_JAVA_FAILED -> "探测 Java 失败"
+        UiText.SERVER_NO_BACKEND_REGISTRY -> "后端没装配，服务端登记不可用（这次装完只在本次运行里能用）。"
+        UiText.SERVER_MANIFEST_FAILED -> "拉取版本列表失败"
+        UiText.SERVER_HINT_NO_DIR -> "先填一个保存目录，比如 D:/mc-server。"
+        UiText.SERVER_HINT_NO_VERSION -> "先选一个版本号，比如 1.20.1。"
+        UiText.SERVER_HINT_BAD_MEMORY -> "内存填 512–32768 之间的整数（单位 MB）。"
+        UiText.SERVER_TITLE -> "服务端"
+        UiText.SERVER_SUBTITLE ->
+            "下一个能直接开的服务端，顺手写好 eula.txt 和双击就能开的启动脚本。" +
+            "十一种核心：原版走 Mojang 的 server.jar，Paper / Folia / Velocity / Waterfall " +
+            "走同一个构建站（只是项目不同），Purpur / Leaves / Mohist 各有自己的构建站，" +
+            "Fabric 用 meta 现成的 server jar，Forge 与 NeoForge 跑各自的 installer（要几分钟）。" +
+            "Velocity 与 Waterfall 是代理端：它们没有 eula.txt，版本号也不是游戏版本。"
+        UiText.SERVER_DIR_LABEL -> "保存目录"
+        UiText.SERVER_DIR_PICK -> "选择服务端目录"
+        UiText.SERVER_ELLIPSIS -> "选择…"
+        UiText.SERVER_LOADER_LABEL -> "加载器"
+        UiText.SERVER_VERSION_LABEL -> "版本号"
+        UiText.SERVER_MEMORY_LABEL -> "内存 MB"
+        UiText.SERVER_DOWNLOADING -> "下载中…"
+        UiText.SERVER_START_DOWNLOAD -> "开始下载"
+        UiText.SERVER_FILTER_LABEL -> "在版本列表里过滤"
+        UiText.SERVER_LIST_LOADING -> "正在拉取版本列表…"
+        UiText.SERVER_LIST_FAILED -> "版本列表拉取失败"
+        UiText.SERVER_NO_BACKEND_REMOVE -> "后端没装配，删不掉登记。"
+        UiText.SERVER_BACKUP_CANCELLED -> "这次备份取消了。"
+        UiText.SERVER_NO_BACKEND_POLICY -> "后端没装配，策略只在本次运行里有效。"
+        UiText.SERVER_POLICY_UNREGISTERED -> "这台服务端还没登记，策略先记在本次运行里。"
+        UiText.SERVER_JAVA_DETECTING -> "正在探测 Java…"
+        UiText.SERVER_JAVA_LABEL -> "安装器用的 Java"
+        UiText.SERVER_JAVA_REDETECT -> "重新探测"
+        UiText.SERVER_JAVA_NONE -> "本机没探测到 Java。去「启动」页点「自动补 Java」，回来再点「重新探测」。"
+        UiText.SERVER_HINT_PAPER -> "填构建号，例如 196；留空取最新构建。"
+        UiText.SERVER_HINT_FABRIC -> "填 loader 版本，例如 0.15.11；留空取最新稳定版。"
+        UiText.SERVER_HINT_FORGE -> "填 Forge 版本，例如 47.4.0；留空取推荐版。"
+        UiText.SERVER_HINT_NEOFORGE -> "填 NeoForge 版本，例如 21.1.266；留空取适配该游戏版本的版本。"
+        UiText.SERVER_HINT_PURPUR -> "填构建号，例如 2062；留空取最新构建。Purpur 的构建号跟 Paper 的不是一套。"
+        UiText.SERVER_HINT_LEAVES -> "填构建号，例如 4；留空取最新构建。"
+        UiText.SERVER_HINT_FOLIA -> "填构建号，例如 17；留空取最新构建。Folia 的版本线比 Paper 少，老版本可能没有。"
+        UiText.SERVER_HINT_MOHIST -> "填构建号，例如 1003；留空取最新构建。"
+        UiText.SERVER_HINT_VELOCITY -> "填构建号，例如 566；留空取最新构建。"
+        UiText.SERVER_HINT_WATERFALL -> "填构建号，例如 549；留空取最新构建。Waterfall 已停止新功能开发，只修安全问题。"
+        UiText.SERVER_VHINT_VELOCITY -> "填代理版本，例如 3.4.0 或 4.0.0；这不是游戏版本。"
+        UiText.SERVER_VHINT_WATERFALL -> "填代理版本，例如 1.20 或 1.21；这不是游戏版本。"
+        UiText.SERVER_VHINT_DEFAULT -> "手填也行，例如 1.20.1；1.2.5 之前的版本没有服务端 jar。"
+        UiText.SERVER_STATUS_RUNNING -> "正在下载服务端"
+        UiText.SERVER_STATUS_FAILED -> "没有装成"
+        UiText.SERVER_STATUS_DONE -> "服务端已就绪"
+        UiText.SERVER_STATUS_IDLE -> "看看这里"
+        UiText.SERVER_PROGRESS_LABEL -> "正在启动服务端"
+        UiText.SERVER_MEMORY_NOTE -> "改内存改 user_jvm_args.txt（安装器生成的 run.bat 会读它），别改 run.bat 本身。"
+        UiText.SERVER_EULA_NOTE ->
+            "eula.txt 已经写成 eula=true，等于替你同意了 Minecraft 最终用户许可协议。" +
+            "不同意的话把它改成 false，服务端会拒绝启动。"
+        UiText.SERVER_VIEW_START_SCRIPT -> "看开服脚本"
+        UiText.SERVER_START -> "启动"
+        UiText.SERVER_CANCEL -> "取消"
+        UiText.SERVER_CONFIG -> "配置"
+        UiText.SERVER_OPEN_DIR -> "打开目录"
+        UiText.SERVER_REMOVE -> "从列表里去掉"
+        UiText.SERVER_REMOVE_NOTE -> "「从列表里去掉」只是不在这里显示，目录和里面的文件一个都不删。"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -2430,6 +2555,55 @@ object UiStringsZhCn : UiStrings {
 
     override fun downloadsLoaderError(prefix: String, error: String): String =
         prefix + "：" + error
+
+    // ---- 服务端页（docs/73 H3 第十二批）----
+
+    override fun serverPreparingLine(kindLabel: String, version: String): String =
+        "正在准备 " + kindLabel + " 服务端（" + version + "）…"
+
+    override fun serverTaskTitle(kindLabel: String, version: String): String =
+        "开 " + kindLabel + " 服务端 " + version
+
+    override fun serverRegistryReadFailed(reason: String): String = "读服务端登记失败：" + reason
+
+    override fun serverRegistrySaveFailed(reason: String): String =
+        "装好了，但写不进服务端登记：" + reason
+
+    override fun serverNeedsJavaHint(kindLabel: String): String =
+        "装 " + kindLabel + " 服务端要用 Java 跑安装器：先在下面选一个 Java，" +
+            "本机一个都没探测到的话，去「启动」页点「自动补 Java」。"
+
+    override fun serverVersionCount(count: Int): String = count.toString() + " 个版本"
+
+    override fun serverFilterEmpty(filter: String, total: Int): String =
+        "没有名字里带「" + filter + "」的版本。清空过滤框能看全部 " + total +
+            " 个；也可以直接在版本号里手填。"
+
+    override fun serverOpenedPath(path: String): String = "已打开 " + path
+
+    override fun serverForgotten(title: String): String =
+        "已从列表里去掉 " + title + "（目录和文件都还在）。"
+
+    override fun serverForgetFailed(reason: String): String = "删登记失败：" + reason
+
+    override fun serverPolicySaveFailed(reason: String): String = "策略没存进去：" + reason
+
+    override fun serverLoaderVersionLabel(kindLabel: String): String = kindLabel + " 版本"
+
+    override fun serverProxyHint(example: String): String =
+        "上面这份列表是游戏版本，代理端用不上：直接在「版本号」里填代理版本（例如 " + example + "）。"
+
+    override fun serverManifestFallback(detail: String): String =
+        detail + "（不影响手填版本号：会走 BMCLAPI 的版本接口兜底）"
+
+    override fun serverDirLine(path: String): String = "目录：" + path
+
+    override fun serverStartScriptLine(name: String): String =
+        "开服脚本：" + name + "（双击就能开）"
+
+    override fun serverMemoryLine(mb: Int): String = "内存 " + mb + " MB"
+
+    override fun serverRegistryTitle(count: Int): String = "装过的服务端（" + count + "）"
 
     override fun listSeparator(): String = "；"
 
@@ -3297,6 +3471,71 @@ object UiStringsEnUs : UiStrings {
         UiText.DOWNLOADS_HINT_NO_DIR -> "Fill in a target folder first, e.g. D:/mc-test."
         UiText.DOWNLOADS_HINT_NO_VERSION -> "Pick or type a version first, e.g. 1.20.1."
         UiText.DOWNLOADS_LOADER_NO_GAME -> "Pick a vanilla version first"
+        // ---- 服务端页（docs/73 H3 第十二批）----
+        UiText.SERVER_BUSY -> "Another long task is running; wait for it to finish and try again."
+        UiText.SERVER_CANCELLED -> "Cancelled. The half-downloaded server.jar stays, so pressing the button again picks up where it stopped."
+        UiText.SERVER_NO_BACKEND_JAVA -> "No desktop backend, so Java cannot be detected."
+        UiText.SERVER_DETECT_JAVA_FAILED -> "Java detection failed"
+        UiText.SERVER_NO_BACKEND_REGISTRY -> "No desktop backend, so the server registry is unavailable (this install only lasts for the current run)."
+        UiText.SERVER_MANIFEST_FAILED -> "Could not load the version list"
+        UiText.SERVER_HINT_NO_DIR -> "Fill in a folder to keep the server in first, e.g. D:/mc-server."
+        UiText.SERVER_HINT_NO_VERSION -> "Pick a version first, e.g. 1.20.1."
+        UiText.SERVER_HINT_BAD_MEMORY -> "Memory must be a whole number between 512 and 32768 (in MB)."
+        UiText.SERVER_TITLE -> "Servers"
+        UiText.SERVER_SUBTITLE ->
+            "Set up a server you can start right away; eula.txt and a start script are written for you." +
+            "Eleven cores: vanilla uses Mojang's server.jar, Paper / Folia / Velocity / Waterfall come from the same build site " +
+            "(different projects), Purpur / Leaves / Mohist each have their own build site, " +
+            "Fabric takes the ready-made server jar from meta, and Forge and NeoForge run their own installers (a few minutes each). " +
+            "Velocity and Waterfall are proxies: they have no eula.txt and their version numbers are not game versions."
+        UiText.SERVER_DIR_LABEL -> "Server folder"
+        UiText.SERVER_DIR_PICK -> "Choose a server folder"
+        UiText.SERVER_ELLIPSIS -> "Choose…"
+        UiText.SERVER_LOADER_LABEL -> "Core"
+        UiText.SERVER_VERSION_LABEL -> "Version"
+        UiText.SERVER_MEMORY_LABEL -> "Memory (MB)"
+        UiText.SERVER_DOWNLOADING -> "Downloading…"
+        UiText.SERVER_START_DOWNLOAD -> "Download"
+        UiText.SERVER_FILTER_LABEL -> "Filter the version list"
+        UiText.SERVER_LIST_LOADING -> "Loading the version list…"
+        UiText.SERVER_LIST_FAILED -> "Could not load the version list"
+        UiText.SERVER_NO_BACKEND_REMOVE -> "No desktop backend, so the entry cannot be removed."
+        UiText.SERVER_BACKUP_CANCELLED -> "The backup was cancelled."
+        UiText.SERVER_NO_BACKEND_POLICY -> "No desktop backend, so the policy only lasts for the current run."
+        UiText.SERVER_POLICY_UNREGISTERED -> "This server is not registered yet, so the policy is only kept for the current run."
+        UiText.SERVER_JAVA_DETECTING -> "Detecting Java…"
+        UiText.SERVER_JAVA_LABEL -> "Java for the installer"
+        UiText.SERVER_JAVA_REDETECT -> "Detect again"
+        UiText.SERVER_JAVA_NONE -> "No Java found on this machine. Go to the Launch page, hit “Get Java”, then come back and hit “Detect again”."
+        UiText.SERVER_HINT_PAPER -> "Type a build number such as 196; leave it empty for the latest build."
+        UiText.SERVER_HINT_FABRIC -> "Type a loader version such as 0.15.11; leave it empty for the latest stable one."
+        UiText.SERVER_HINT_FORGE -> "Type a Forge version such as 47.4.0; leave it empty for the recommended build."
+        UiText.SERVER_HINT_NEOFORGE -> "Type a NeoForge version such as 21.1.266; leave it empty for the build that matches this game version."
+        UiText.SERVER_HINT_PURPUR -> "Type a build number such as 2062; leave it empty for the latest build. Purpur's build numbers are not the same as Paper's."
+        UiText.SERVER_HINT_LEAVES -> "Type a build number such as 4; leave it empty for the latest build."
+        UiText.SERVER_HINT_FOLIA -> "Type a build number such as 17; leave it empty for the latest build. Folia has fewer version lines than Paper, so old versions may be missing."
+        UiText.SERVER_HINT_MOHIST -> "Type a build number such as 1003; leave it empty for the latest build."
+        UiText.SERVER_HINT_VELOCITY -> "Type a build number such as 566; leave it empty for the latest build."
+        UiText.SERVER_HINT_WATERFALL -> "Type a build number such as 549; leave it empty for the latest build. Waterfall no longer gets new features, only security fixes."
+        UiText.SERVER_VHINT_VELOCITY -> "Type a proxy version such as 3.4.0 or 4.0.0; this is not a game version."
+        UiText.SERVER_VHINT_WATERFALL -> "Type a proxy version such as 1.20 or 1.21; this is not a game version."
+        UiText.SERVER_VHINT_DEFAULT -> "Typing it by hand works too, e.g. 1.20.1; versions before 1.2.5 have no server jar."
+        UiText.SERVER_STATUS_RUNNING -> "Downloading the server"
+        UiText.SERVER_STATUS_FAILED -> "It did not install"
+        UiText.SERVER_STATUS_DONE -> "The server is ready"
+        UiText.SERVER_STATUS_IDLE -> "Heads-up"
+        UiText.SERVER_PROGRESS_LABEL -> "Starting the server"
+        UiText.SERVER_MEMORY_NOTE -> "To change the memory edit user_jvm_args.txt (the run.bat the installer generates reads it), not run.bat itself."
+        UiText.SERVER_EULA_NOTE ->
+            "eula.txt was written with eula=true, which accepts the Minecraft end user licence agreement on your behalf. " +
+            "Set it to false if you disagree; the server will then refuse to start."
+        UiText.SERVER_VIEW_START_SCRIPT -> "Show the start script"
+        UiText.SERVER_START -> "Start"
+        UiText.SERVER_CANCEL -> "Cancel"
+        UiText.SERVER_CONFIG -> "Settings"
+        UiText.SERVER_OPEN_DIR -> "Open folder"
+        UiText.SERVER_REMOVE -> "Remove from list"
+        UiText.SERVER_REMOVE_NOTE -> "“Remove from list” only hides the entry here; the folder and every file in it stay."
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -3980,6 +4219,58 @@ object UiStringsEnUs : UiStrings {
 
     override fun downloadsLoaderError(prefix: String, error: String): String =
         prefix + ": " + error
+
+    // ---- 服务端页（docs/73 H3 第十二批）----
+
+    override fun serverPreparingLine(kindLabel: String, version: String): String =
+        "Preparing a " + kindLabel + " server (" + version + ")…"
+
+    override fun serverTaskTitle(kindLabel: String, version: String): String =
+        "Start a " + kindLabel + " server " + version
+
+    override fun serverRegistryReadFailed(reason: String): String =
+        "Could not read the server registry: " + reason
+
+    override fun serverRegistrySaveFailed(reason: String): String =
+        "Installed, but could not write it to the server registry: " + reason
+
+    override fun serverNeedsJavaHint(kindLabel: String): String =
+        "Installing a " + kindLabel + " server runs the installer with Java: pick one below first, " +
+            "or go to the Launch page and use “Install Java” if nothing was detected."
+
+    override fun serverVersionCount(count: Int): String = countOf(count, "version")
+
+    override fun serverFilterEmpty(filter: String, total: Int): String =
+        "No version has “" + filter + "” in its name. Clear the filter to see all " +
+            countOf(total, "version") + ", or just type one into Version."
+
+    override fun serverOpenedPath(path: String): String = "Opened " + path
+
+    override fun serverForgotten(title: String): String =
+        "Removed " + title + " from the list (the folder and its files are still there)."
+
+    override fun serverForgetFailed(reason: String): String = "Could not remove the entry: " + reason
+
+    override fun serverPolicySaveFailed(reason: String): String =
+        "The policy was not saved: " + reason
+
+    override fun serverLoaderVersionLabel(kindLabel: String): String = kindLabel + " version"
+
+    override fun serverProxyHint(example: String): String =
+        "The list above is for game versions, which proxy servers do not use: type the proxy " +
+            "version into “Version” instead (for example " + example + ")."
+
+    override fun serverManifestFallback(detail: String): String =
+        detail + " (typing a version by hand still works: it falls back to the BMCLAPI version endpoint)"
+
+    override fun serverDirLine(path: String): String = "Folder: " + path
+
+    override fun serverStartScriptLine(name: String): String =
+        "Start script: " + name + " (double-click it to start)"
+
+    override fun serverMemoryLine(mb: Int): String = "Memory " + mb + " MB"
+
+    override fun serverRegistryTitle(count: Int): String = "Installed servers (" + count + ")"
 
     override fun listSeparator(): String = "; "
 
