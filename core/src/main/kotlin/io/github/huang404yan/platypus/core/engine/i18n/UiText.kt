@@ -1460,4 +1460,64 @@ enum class UiText {
     SAVES_ACTION_CANCELLED,
     /** 存档页 · 写进去了但读不回来。 */
     SAVES_WRITE_UNREADABLE,
+
+    // ---- 下载页 · 一键安装（docs/73 H3 第十一批）----
+    //
+    // 这一页的句子大多是「前缀 + 变量 + 后缀」，英文的量词、语序和括号形状都得换位置，
+    // 所以带变量的走 UiStrings 上的方法，页面只负责递零件。
+
+    /** 下载页 · 页标题。 */
+    DOWNLOADS_TITLE,
+    /** 下载页 · 页标题下面第一句：一键装做什么。 */
+    DOWNLOADS_SUBTITLE_HEAD,
+    /** 下载页 · 页标题下面第二句：校验与续传。 */
+    DOWNLOADS_SUBTITLE_TAIL,
+    /** 下载页 · 「只看稳定版」那个勾。 */
+    DOWNLOADS_ONLY_STABLE,
+    /** 下载页 · 展开着的下拉按钮上写「收起」。 */
+    DOWNLOADS_COLLAPSE,
+    /** 下载页 · 还没选加载器版本时按钮上的字。 */
+    DOWNLOADS_PICK_LOADER,
+    /** 下载页 · 勾了只看稳定版、筛得一个不剩时的按钮文案。 */
+    DOWNLOADS_NEED_STABLE,
+    /** 下载页 · 目标目录输入框的标签。 */
+    DOWNLOADS_DIR_LABEL,
+    /** 下载页 · 选目录那个对话框的标题。 */
+    DOWNLOADS_DIR_PICK,
+    /** 下载页 · 选目录按钮上的字。 */
+    DOWNLOADS_ELLIPSIS,
+    /** 下载页 · 版本号输入框的标签。 */
+    DOWNLOADS_VERSION_LABEL,
+    /** 下载页 · 取消按钮。 */
+    DOWNLOADS_CANCEL,
+    /** 下载页 · 版本过滤框的标签。 */
+    DOWNLOADS_FILTER_LABEL,
+    /** 下载页 · 版本清单还在拉的占位句。 */
+    DOWNLOADS_LIST_LOADING,
+    /** 下载页 · 版本清单没拉下来。 */
+    DOWNLOADS_LIST_FAILED,
+    /** 下载页 · 失败后重来一次的按钮。 */
+    DOWNLOADS_RETRY_STEP,
+    /** 下载页 · 重试按钮旁边那句「不会从头再来」。 */
+    DOWNLOADS_RETRY_NOTE,
+    /** 下载页 · 摘要卡的标题：这一趟卡住了。 */
+    DOWNLOADS_STATUS_STUCK,
+    /** 下载页 · 摘要卡的标题：装完了。 */
+    DOWNLOADS_STATUS_DONE,
+    /** 下载页 · 摘要卡的标题：正在干活。 */
+    DOWNLOADS_STATUS_RUNNING,
+    /** 下载页 · 装完后去启动的按钮。 */
+    DOWNLOADS_GO_LAUNCH,
+    /** 下载页 · 下载源类别：国内镜像。 */
+    DOWNLOADS_SOURCE_MIRROR,
+    /** 下载页 · 下载源类别：官方源。 */
+    DOWNLOADS_SOURCE_OFFICIAL,
+    /** 下载页 · 后端没装配时的提示。 */
+    DOWNLOADS_HINT_BACKEND,
+    /** 下载页 · 目标目录空着时的提示。 */
+    DOWNLOADS_HINT_NO_DIR,
+    /** 下载页 · 版本号空着时的提示。 */
+    DOWNLOADS_HINT_NO_VERSION,
+    /** 下载页 · 加载器那一行：还没选原版版本。 */
+    DOWNLOADS_LOADER_NO_GAME,
 }

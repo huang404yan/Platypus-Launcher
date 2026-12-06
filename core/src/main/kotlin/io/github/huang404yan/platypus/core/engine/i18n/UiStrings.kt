@@ -686,6 +686,94 @@ interface UiStrings {
     /** 世界设置的一句话摘要。 */
     fun savesSettingsSummary(name: String, gameType: Int, difficulty: Int?, hardcore: Boolean): String
 
+
+    // ---- 下载页（docs/73 H3 第十一批）----
+    //
+    // 这一页的句子多半是「前缀 + 变量 + 后缀」拼出来的，英文的语序与量词都得换位置，
+    // 所以带变量的都做成方法：页面只递零件，拼法交回各语言。
+
+    /** 「顺带装 Fabric」这类行标题。 */
+    fun downloadsRowTitle(label: String): String
+
+    /** 加载器那一行：正在查清单。 */
+    fun downloadsLoaderChecking(label: String): String
+
+    /** 加载器那一行：清单拉取失败。 */
+    fun downloadsLoaderFailed(label: String): String
+
+    /** 加载器那一行：这个游戏版本没有可用的它。 */
+    fun downloadsLoaderNone(label: String): String
+
+    /** 加载器那一行：选一个版本吧。 */
+    fun downloadsLoaderPick(label: String): String
+
+    /** 加载器那一行：已经选好了，括号里说有几个可选。 */
+    fun downloadsLoaderPicked(version: String, count: Int): String
+
+    /** Forge 那一行多一句：官方安装器约 3 分钟。 */
+    fun downloadsLoaderPickedForge(version: String, count: Int): String
+
+    /** 「只看稳定版」后面那个计数：稳定几条、共几条。 */
+    fun downloadsStableCount(stable: Int, total: Int): String
+
+    /** 勾了加载器却没选版本时的提醒。 */
+    fun downloadsLoaderNotChosen(label: String): String
+
+    /** 主按钮：[label] 为 null 是装原版，否则是装那个加载器。 */
+    fun downloadsInstallButton(label: String?): String
+
+    /** 版本清单拉到了几条。 */
+    fun downloadsVersionCount(count: Int): String
+
+    /** 下载中多久没收到字节的那一句。 */
+    fun downloadsStallSuffix(seconds: Long): String
+
+    /** 摘要卡正文：正在干什么、进度细节、速度、源、停顿、已用多久。 */
+    fun downloadsRunningLine(
+        step: String,
+        detail: String,
+        speed: String,
+        source: String,
+        stall: String,
+        elapsed: String,
+    ): String
+
+    /** 摘要卡正文：卡在哪一步、原因是什么。 */
+    fun downloadsFailedLine(step: String, detail: String): String
+
+    /** 摘要卡正文：装完了，实例已经能启动。 */
+    fun downloadsFinishedLine(name: String): String
+
+    /** 摘要卡里「装在哪个目录」。 */
+    fun downloadsGameDirLine(path: String): String
+
+    /** 摘要卡里「用的是哪个 Java」。 */
+    fun downloadsJavaLine(path: String): String
+
+    /** 单个文件下载时「已下多少」。 */
+    fun downloadsProgressDone(stepDetail: String, done: String): String
+
+    /** Java 运行时下载那一句。 */
+    fun downloadsJavaRuntimeProgress(percent: String): String
+
+    /** 下拉按钮上已经选好的那个版本号。 */
+    fun downloadsVersionButton(version: String): String
+
+    /** Legacy Fabric 那一行：这个版本没有它，顺带说清它只到哪儿。 */
+    fun downloadsLoaderNoneLegacy(label: String): String
+
+    /** Legacy Fabric 勾了却没选版本时的提醒，末尾补一句版本上限。 */
+    fun downloadsLoaderNotChosenLegacy(label: String): String
+
+    /** 拉清单抛异常时的兜底句。 */
+    fun downloadsLoaderFetchFailed(label: String): String
+
+    /** 版本清单没拉下来时，在原文后面补一句「手填也能装」。 */
+    fun downloadsManifestFallback(detail: String): String
+
+    /** 加载器行上的错误：前缀、冒号、原文。 */
+    fun downloadsLoaderError(prefix: String, error: String): String
+
     /**
      * 一句话里并列几项时的分隔符。
      *
@@ -1523,6 +1611,34 @@ object UiStringsZhCn : UiStrings {
         UiText.SAVES_ACTION_FAILED -> "操作失败："
         UiText.SAVES_ACTION_CANCELLED -> "操作被取消了，列表已刷新。"
         UiText.SAVES_WRITE_UNREADABLE -> "写进去了，但读不回来："
+        // ---- 下载页（docs/73 H3 第十一批）----
+        UiText.DOWNLOADS_TITLE -> "下载"
+        UiText.DOWNLOADS_SUBTITLE_HEAD -> "选一个版本点「一键安装」：下载原版文件、按需补 Java 运行时、登记成实例，完成后直接去启动。"
+        UiText.DOWNLOADS_SUBTITLE_TAIL -> "文件按 sha1 校验，已存在的会跳过，可以中断后再来一次。"
+        UiText.DOWNLOADS_ONLY_STABLE -> "只看稳定版"
+        UiText.DOWNLOADS_COLLAPSE -> "收起版本列表"
+        UiText.DOWNLOADS_PICK_LOADER -> "选 loader 版本"
+        UiText.DOWNLOADS_NEED_STABLE -> "勾上稳定版才有的选"
+        UiText.DOWNLOADS_DIR_LABEL -> "目标目录（会当作 .minecraft 用）"
+        UiText.DOWNLOADS_DIR_PICK -> "选择游戏目录"
+        UiText.DOWNLOADS_ELLIPSIS -> "选择…"
+        UiText.DOWNLOADS_VERSION_LABEL -> "版本号（可手填，如 1.20.1）"
+        UiText.DOWNLOADS_CANCEL -> "取消"
+        UiText.DOWNLOADS_FILTER_LABEL -> "在版本列表里过滤"
+        UiText.DOWNLOADS_LIST_LOADING -> "正在拉取版本列表…"
+        UiText.DOWNLOADS_LIST_FAILED -> "拉取版本列表失败"
+        UiText.DOWNLOADS_RETRY_STEP -> "重试这一步"
+        UiText.DOWNLOADS_RETRY_NOTE -> "已下好的文件会跳过，不会从头再来。"
+        UiText.DOWNLOADS_STATUS_STUCK -> "安装卡住了"
+        UiText.DOWNLOADS_STATUS_DONE -> "装好了"
+        UiText.DOWNLOADS_STATUS_RUNNING -> "正在下载安装"
+        UiText.DOWNLOADS_GO_LAUNCH -> "去启动"
+        UiText.DOWNLOADS_SOURCE_MIRROR -> "镜像"
+        UiText.DOWNLOADS_SOURCE_OFFICIAL -> "官方源"
+        UiText.DOWNLOADS_HINT_BACKEND -> "后端未装配：一键安装需要桌面端注入 Java 与实例存储实现。"
+        UiText.DOWNLOADS_HINT_NO_DIR -> "先填一个目标目录，比如 D:/mc-test。"
+        UiText.DOWNLOADS_HINT_NO_VERSION -> "先选或手填一个版本号，比如 1.20.1。"
+        UiText.DOWNLOADS_LOADER_NO_GAME -> "先选一个原版版本"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -2241,6 +2357,79 @@ object UiStringsZhCn : UiStrings {
         if (hardcore) parts += this[UiText.SAVES_HARDCORE]
         return parts.joinToString(" · ")
     }
+
+    // ---- 下载页（docs/73 H3 第十一批）----
+
+    override fun downloadsRowTitle(label: String): String = "顺带装 " + label
+
+    override fun downloadsLoaderChecking(label: String): String = "正在查 " + label + " 版本…"
+
+    override fun downloadsLoaderFailed(label: String): String = label + " 版本拉取失败"
+
+    override fun downloadsLoaderNone(label: String): String = "这个版本没有可用的 " + label
+
+    override fun downloadsLoaderPick(label: String): String = "选一个 " + label + " 版本"
+
+    override fun downloadsLoaderPicked(version: String, count: Int): String =
+        version + "（" + count + " 个可选）"
+
+    override fun downloadsLoaderPickedForge(version: String, count: Int): String =
+        version + "（" + count + " 个可选 · 官方安装器约 3 分钟）"
+
+    override fun downloadsStableCount(stable: Int, total: Int): String =
+        "（" + stable + " / " + total + "）"
+
+    override fun downloadsLoaderNotChosen(label: String): String =
+        "还没选 " + label + " 版本：等下面的版本列表拉出来，或者取消「装 " + label + "」。"
+
+    override fun downloadsInstallButton(label: String?): String =
+        if (label == null) "一键安装" else "安装 " + label
+
+    override fun downloadsVersionCount(count: Int): String = count.toString() + " 个版本"
+
+    override fun downloadsStallSuffix(seconds: Long): String =
+        " · 已 " + seconds + " 秒没收到数据"
+
+    override fun downloadsRunningLine(
+        step: String,
+        detail: String,
+        speed: String,
+        source: String,
+        stall: String,
+        elapsed: String,
+    ): String = "正在" + step + detail + speed + source + stall + " · 已用 " + elapsed
+
+    override fun downloadsFailedLine(step: String, detail: String): String =
+        "卡在「" + step + "」：" + detail
+
+    override fun downloadsFinishedLine(name: String): String = "安装完成：" + name + " 已就绪"
+
+    override fun downloadsGameDirLine(path: String): String = "游戏目录 " + path
+
+    override fun downloadsJavaLine(path: String): String = "Java：" + path
+
+    override fun downloadsProgressDone(stepDetail: String, done: String): String =
+        stepDetail + " · 已下 " + done
+
+    override fun downloadsJavaRuntimeProgress(percent: String): String =
+        "Java 运行时下载 " + percent
+
+    override fun downloadsVersionButton(version: String): String = "版本 " + version
+
+    override fun downloadsLoaderNoneLegacy(label: String): String =
+        "这个版本没有 " + label + "（它最高支持到 1.13.2）"
+
+    override fun downloadsLoaderNotChosenLegacy(label: String): String =
+        "还没选 " + label + " 版本：等下面的版本列表拉出来，或者取消「装 " + label + "」。" +
+            "这个版本可能根本没有——它最高只支持到 1.13.2。"
+
+    override fun downloadsLoaderFetchFailed(label: String): String = "拉取 " + label + " 版本失败"
+
+    override fun downloadsManifestFallback(detail: String): String =
+        detail + "（不影响手填版本号：会走 BMCLAPI 的版本接口兜底）"
+
+    override fun downloadsLoaderError(prefix: String, error: String): String =
+        prefix + "：" + error
 
     override fun listSeparator(): String = "；"
 
@@ -3080,6 +3269,34 @@ object UiStringsEnUs : UiStrings {
         UiText.SAVES_ACTION_FAILED -> "Action failed:"
         UiText.SAVES_ACTION_CANCELLED -> "The action was cancelled and the list was refreshed."
         UiText.SAVES_WRITE_UNREADABLE -> "Written, but cannot be read back:"
+        // ---- Downloads page (docs/73 H3 batch 11) ----
+        UiText.DOWNLOADS_TITLE -> "Download"
+        UiText.DOWNLOADS_SUBTITLE_HEAD -> "Pick a version and hit \u201CInstall\u201D: it downloads the vanilla files, adds a Java runtime if needed, registers an instance, and you can launch right away."
+        UiText.DOWNLOADS_SUBTITLE_TAIL -> "Files are checked against their sha1; existing ones are skipped, so you can stop and come back later."
+        UiText.DOWNLOADS_ONLY_STABLE -> "Stable only"
+        UiText.DOWNLOADS_COLLAPSE -> "Hide the version list"
+        UiText.DOWNLOADS_PICK_LOADER -> "Pick a loader version"
+        UiText.DOWNLOADS_NEED_STABLE -> "Tick \u201CStable only\u201D to see the options"
+        UiText.DOWNLOADS_DIR_LABEL -> "Target folder (used as .minecraft)"
+        UiText.DOWNLOADS_DIR_PICK -> "Choose game folder"
+        UiText.DOWNLOADS_ELLIPSIS -> "Choose…"
+        UiText.DOWNLOADS_VERSION_LABEL -> "Version (you can type one, e.g. 1.20.1)"
+        UiText.DOWNLOADS_CANCEL -> "Cancel"
+        UiText.DOWNLOADS_FILTER_LABEL -> "Filter the version list"
+        UiText.DOWNLOADS_LIST_LOADING -> "Loading the version list…"
+        UiText.DOWNLOADS_LIST_FAILED -> "Could not load the version list"
+        UiText.DOWNLOADS_RETRY_STEP -> "Retry this step"
+        UiText.DOWNLOADS_RETRY_NOTE -> "Files already downloaded are skipped, so it will not start over."
+        UiText.DOWNLOADS_STATUS_STUCK -> "Install got stuck"
+        UiText.DOWNLOADS_STATUS_DONE -> "Installed"
+        UiText.DOWNLOADS_STATUS_RUNNING -> "Downloading and installing"
+        UiText.DOWNLOADS_GO_LAUNCH -> "Launch"
+        UiText.DOWNLOADS_SOURCE_MIRROR -> "Mirror"
+        UiText.DOWNLOADS_SOURCE_OFFICIAL -> "Official"
+        UiText.DOWNLOADS_HINT_BACKEND -> "No desktop backend: one-click install needs Java and instance storage wired in by the desktop app."
+        UiText.DOWNLOADS_HINT_NO_DIR -> "Fill in a target folder first, e.g. D:/mc-test."
+        UiText.DOWNLOADS_HINT_NO_VERSION -> "Pick or type a version first, e.g. 1.20.1."
+        UiText.DOWNLOADS_LOADER_NO_GAME -> "Pick a vanilla version first"
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -3688,6 +3905,82 @@ object UiStringsEnUs : UiStrings {
         return parts.joinToString(" · ")
     }
 
+    // ---- 下载页（docs/73 H3 第十一批）----
+
+    override fun downloadsRowTitle(label: String): String = "Also install " + label
+
+    override fun downloadsLoaderChecking(label: String): String = "Checking " + label + " versions…"
+
+    override fun downloadsLoaderFailed(label: String): String = "Could not load " + label + " versions"
+
+    override fun downloadsLoaderNone(label: String): String = "No " + label + " for this game version"
+
+    override fun downloadsLoaderPick(label: String): String = "Pick a " + label + " version"
+
+    override fun downloadsLoaderPicked(version: String, count: Int): String =
+        version + " (" + countOf(count, "version") + " available)"
+
+    override fun downloadsLoaderPickedForge(version: String, count: Int): String =
+        version + " (" + countOf(count, "version") + " available · the official installer takes about 3 minutes)"
+
+    override fun downloadsStableCount(stable: Int, total: Int): String =
+        "(" + stable + " / " + total + ")"
+
+    override fun downloadsLoaderNotChosen(label: String): String =
+        "No " + label + " version picked yet: wait for the version list below, " +
+            "or untick \u201CInstall " + label + "\u201D."
+
+    override fun downloadsInstallButton(label: String?): String =
+        if (label == null) "Install" else "Install " + label
+
+    override fun downloadsVersionCount(count: Int): String = countOf(count, "version")
+
+    override fun downloadsStallSuffix(seconds: Long): String =
+        " · no data for " + seconds + " s"
+
+    override fun downloadsRunningLine(
+        step: String,
+        detail: String,
+        speed: String,
+        source: String,
+        stall: String,
+        elapsed: String,
+    ): String = "Installing " + step + detail + speed + source + stall + " · " + elapsed + " elapsed"
+
+    override fun downloadsFailedLine(step: String, detail: String): String =
+        "Stuck at \u201C" + step + "\u201D: " + detail
+
+    override fun downloadsFinishedLine(name: String): String = name + " is ready."
+
+    override fun downloadsGameDirLine(path: String): String = "Game folder " + path
+
+    override fun downloadsJavaLine(path: String): String = "Java: " + path
+
+    override fun downloadsProgressDone(stepDetail: String, done: String): String =
+        stepDetail + " · " + done + " downloaded"
+
+    override fun downloadsJavaRuntimeProgress(percent: String): String =
+        "Java runtime " + percent
+
+    override fun downloadsVersionButton(version: String): String = "Version " + version
+
+    override fun downloadsLoaderNoneLegacy(label: String): String =
+        "No " + label + " for this game version (it only goes up to 1.13.2)"
+
+    override fun downloadsLoaderNotChosenLegacy(label: String): String =
+        "No " + label + " version picked yet: wait for the version list below, " +
+            "or untick \u201CInstall " + label + "\u201D. This version may simply not exist — " +
+            label + " only goes up to 1.13.2."
+
+    override fun downloadsLoaderFetchFailed(label: String): String =
+        "Could not fetch " + label + " versions"
+
+    override fun downloadsManifestFallback(detail: String): String =
+        detail + " (typing a version by hand still works: it falls back to the BMCLAPI version endpoint)"
+
+    override fun downloadsLoaderError(prefix: String, error: String): String =
+        prefix + ": " + error
+
     override fun listSeparator(): String = "; "
 
     // ---- 实例详情页（docs/73 H3 第四批）----
@@ -3858,6 +4151,7 @@ object UiStringsEnUs : UiStrings {
         "hour" -> "hours"
         "copy" -> "copies"
         "backup" -> "backups"
+        "version" -> "versions"
         else -> noun + "s"
     }
 }

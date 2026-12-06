@@ -49,6 +49,9 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.download.DownloadSources
 import io.github.huang404yan.platypus.core.engine.guide.EmptyGuide
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.loader.FabricLoaderVersion
@@ -149,6 +152,7 @@ private fun LoaderPickerRow(
     stableOnly: Boolean = false,
     onStableOnlyChange: ((Boolean) -> Unit)? = null,
 ) {
+    val strings = LocalUiStrings.current
     var expanded by remember { mutableStateOf(false) }
     // 筛之后还剩谁。没开筛选时就是原样，不做无谓的复制。
     val shown = if (stableOnly && hasStableTiers) options.filter { it.stable } else options
@@ -164,11 +168,11 @@ private fun LoaderPickerRow(
                     onCheckedChange = { onStableOnlyChange?.invoke(it) },
                     enabled = enabled,
                 )
-                Text("只看稳定版", style = MaterialTheme.typography.bodySmall)
+                Text(strings[UiText.DOWNLOADS_ONLY_STABLE], style = MaterialTheme.typography.bodySmall)
                 Text(
                     // 给一个数，让用户知道勾上之后还剩几条：一个只是「少了一些」的开关
                     // 等于没开关。
-                    "（" + options.count { it.stable } + " / " + options.size + "）",
+                    strings.downloadsStableCount(options.count { it.stable }, options.size),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -204,12 +208,14 @@ private fun LoaderPickerRow(
             ) {
                 Text(
                     when {
-                        expanded -> "收起版本列表"
-                        options.isEmpty() -> "选 loader 版本"
-                        shown.isEmpty() -> "勾上稳定版才有的选"
+                        expanded -> strings[UiText.DOWNLOADS_COLLAPSE]
+                        options.isEmpty() -> strings[UiText.DOWNLOADS_PICK_LOADER]
+                        shown.isEmpty() -> strings[UiText.DOWNLOADS_NEED_STABLE]
                         // 选中的版本可能被「只看稳定版」筛掉了，按钮上仍然要显示它：
                         // 用户选过的那个才是在装的那个，不能说成「选 loader 版本」。
-                        else -> options.firstOrNull { it.selected }?.let { "版本 " + it.version } ?: "选 loader 版本"
+                        else -> options.firstOrNull { it.selected }?.let {
+                            strings.downloadsVersionButton(it.version)
+                        } ?: strings[UiText.DOWNLOADS_PICK_LOADER]
                     },
                     maxLines = 1,
                 )
@@ -259,7 +265,7 @@ private fun LoaderPickerRow(
         }
 
         if (error != null) {
-            DownloadHint(errorPrefix + "：" + error, error = true)
+            DownloadHint(strings.downloadsLoaderError(errorPrefix, error), error = true)
         }
     }
 }
@@ -279,18 +285,19 @@ private fun FabricRow(
     stableOnly: Boolean,
     onStableOnlyChange: (Boolean) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     LoaderPickerRow(
         enabled = enabled,
         checked = installFabric,
         onCheckedChange = onInstallFabricChange,
-        title = "顺带装 Fabric",
+        title = strings.downloadsRowTitle("Fabric"),
         status = when {
-            gameVersion.isBlank() -> "先选一个原版版本"
-            loading -> "正在查 loader 列表…"
-            error != null -> "loader 列表拉取失败"
-            versions.isEmpty() -> "这个版本没有可用的 Fabric"
-            selected.isBlank() -> "选一个 loader 版本"
-            else -> selected + "（" + versions.size + " 个可选）"
+            gameVersion.isBlank() -> strings[UiText.DOWNLOADS_LOADER_NO_GAME]
+            loading -> strings.downloadsLoaderChecking("Fabric")
+            error != null -> strings.downloadsLoaderFailed("Fabric")
+            versions.isEmpty() -> strings.downloadsLoaderNone("Fabric")
+            selected.isBlank() -> strings.downloadsLoaderPick("Fabric")
+            else -> strings.downloadsLoaderPicked(selected, versions.size)
         },
         options = versions.map {
             LoaderOption(
@@ -327,18 +334,19 @@ private fun ForgeRow(
     loading: Boolean,
     error: String?,
 ) {
+    val strings = LocalUiStrings.current
     LoaderPickerRow(
         enabled = enabled,
         checked = installForge,
         onCheckedChange = onInstallForgeChange,
-        title = "顺带装 Forge",
+        title = strings.downloadsRowTitle("Forge"),
         status = when {
-            gameVersion.isBlank() -> "先选一个原版版本"
-            loading -> "正在查 Forge 版本…"
-            error != null -> "Forge 版本拉取失败"
-            versions.isEmpty() -> "这个版本没有 Forge"
-            selected.isBlank() -> "选一个 Forge 版本"
-            else -> selected + "（" + versions.size + " 个可选 · 官方安装器约 3 分钟）"
+            gameVersion.isBlank() -> strings[UiText.DOWNLOADS_LOADER_NO_GAME]
+            loading -> strings.downloadsLoaderChecking("Forge")
+            error != null -> strings.downloadsLoaderFailed("Forge")
+            versions.isEmpty() -> strings.downloadsLoaderNone("Forge")
+            selected.isBlank() -> strings.downloadsLoaderPick("Forge")
+            else -> strings.downloadsLoaderPickedForge(selected, versions.size)
         },
         options = versions.map {
             LoaderOption(version = it.version, tag = it.label, selected = it.version == selected)
@@ -370,18 +378,19 @@ private fun NeoForgeRow(
     stableOnly: Boolean,
     onStableOnlyChange: (Boolean) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     LoaderPickerRow(
         enabled = enabled,
         checked = installNeoForge,
         onCheckedChange = onInstallNeoForgeChange,
-        title = "顺带装 NeoForge",
+        title = strings.downloadsRowTitle("NeoForge"),
         status = when {
-            gameVersion.isBlank() -> "先选一个原版版本"
-            loading -> "正在查 NeoForge 版本…"
-            error != null -> "NeoForge 版本拉取失败"
-            versions.isEmpty() -> "这个版本没有 NeoForge"
-            selected.isBlank() -> "选一个 NeoForge 版本"
-            else -> selected + "（" + versions.size + " 个可选）"
+            gameVersion.isBlank() -> strings[UiText.DOWNLOADS_LOADER_NO_GAME]
+            loading -> strings.downloadsLoaderChecking("NeoForge")
+            error != null -> strings.downloadsLoaderFailed("NeoForge")
+            versions.isEmpty() -> strings.downloadsLoaderNone("NeoForge")
+            selected.isBlank() -> strings.downloadsLoaderPick("NeoForge")
+            else -> strings.downloadsLoaderPicked(selected, versions.size)
         },
         options = versions.map {
             LoaderOption(
@@ -419,18 +428,19 @@ private fun QuiltRow(
     loading: Boolean,
     error: String?,
 ) {
+    val strings = LocalUiStrings.current
     LoaderPickerRow(
         enabled = enabled,
         checked = installQuilt,
         onCheckedChange = onInstallQuiltChange,
-        title = "顺带装 Quilt",
+        title = strings.downloadsRowTitle("Quilt"),
         status = when {
-            gameVersion.isBlank() -> "先选一个原版版本"
-            loading -> "正在查 Quilt 版本…"
-            error != null -> "Quilt 版本拉取失败"
-            versions.isEmpty() -> "这个版本没有 Quilt"
-            selected.isBlank() -> "选一个 Quilt 版本"
-            else -> selected + "（" + versions.size + " 个可选）"
+            gameVersion.isBlank() -> strings[UiText.DOWNLOADS_LOADER_NO_GAME]
+            loading -> strings.downloadsLoaderChecking("Quilt")
+            error != null -> strings.downloadsLoaderFailed("Quilt")
+            versions.isEmpty() -> strings.downloadsLoaderNone("Quilt")
+            selected.isBlank() -> strings.downloadsLoaderPick("Quilt")
+            else -> strings.downloadsLoaderPicked(selected, versions.size)
         },
         options = versions.map {
             LoaderOption(version = it.version, tag = it.label, selected = it.version == selected)
@@ -462,18 +472,19 @@ private fun LegacyFabricRow(
     loading: Boolean,
     error: String?,
 ) {
+    val strings = LocalUiStrings.current
     LoaderPickerRow(
         enabled = enabled,
         checked = installLegacyFabric,
         onCheckedChange = onInstallLegacyFabricChange,
-        title = "顺带装 Legacy Fabric",
+        title = strings.downloadsRowTitle("Legacy Fabric"),
         status = when {
-            gameVersion.isBlank() -> "先选一个原版版本"
-            loading -> "正在查 Legacy Fabric 版本…"
-            error != null -> "Legacy Fabric 版本拉取失败"
-            versions.isEmpty() -> "这个版本没有 Legacy Fabric（它最高支持到 1.13.2）"
-            selected.isBlank() -> "选一个 Legacy Fabric 版本"
-            else -> selected + "（" + versions.size + " 个可选）"
+            gameVersion.isBlank() -> strings[UiText.DOWNLOADS_LOADER_NO_GAME]
+            loading -> strings.downloadsLoaderChecking("Legacy Fabric")
+            error != null -> strings.downloadsLoaderFailed("Legacy Fabric")
+            versions.isEmpty() -> strings.downloadsLoaderNoneLegacy("Legacy Fabric")
+            selected.isBlank() -> strings.downloadsLoaderPick("Legacy Fabric")
+            else -> strings.downloadsLoaderPicked(selected, versions.size)
         },
         options = versions.map {
             LoaderOption(version = it.version, tag = it.label, selected = it.version == selected)
@@ -497,6 +508,7 @@ fun DownloadsPage(
     refreshTick: Int = 0,
     onInstalled: (Instance) -> Unit = {},
 ) {
+    val strings = LocalUiStrings.current
     var gameDirText by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
     // 设置里指定的默认内存；一键装按它登记新实例，用户装完还能在启动页单独改
     var defaultMemoryMb by remember { mutableStateOf(Instance.DEFAULT_MEMORY_MB) }
@@ -569,7 +581,9 @@ fun DownloadsPage(
     val message = install.message
     // 失败时 phase 里存着原始原因，state.message 也拼了同一句话；而「条件没满足」的提示
     // 只写进 message、不动 phase。下面两处提示靠这一行分辨：同一个话题只说一次。
-    val failureText = (phase as? InstallPhase.Failed)?.let { "卡在「" + it.step.label + "」：" + describeFailure(it.message, it.hint) }
+    val failureText = (phase as? InstallPhase.Failed)?.let {
+        strings.downloadsFailedLine(it.step.label, describeFailure(it.message, it.hint))
+    }
     // 点「一键安装 / 重试这一步」时把页面送回顶部：状态摘要卡在那里，不滚回去就等于没反馈。
     // 必须声明在 startInstall() 之前 —— 局部函数看不到它后面才声明的局部变量。
     val scroll = rememberScrollState()
@@ -589,7 +603,7 @@ fun DownloadsPage(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                manifestError = e.message ?: (e::class.simpleName ?: "拉取版本列表失败")
+                manifestError = e.message ?: (e::class.simpleName ?: strings[UiText.DOWNLOADS_LIST_FAILED])
             }
         }
         loadingManifest = false
@@ -609,40 +623,37 @@ fun DownloadsPage(
         // 后端先取出来：下面每条分支都要用它，也省得编译器在 when 之后还以为它可能为 null。
         val ready = backend
         if (ready == null) {
-            OneClickRunner.hint("后端未装配：一键安装需要桌面端注入 Java 与实例存储实现。")
+            OneClickRunner.hint(strings[UiText.DOWNLOADS_HINT_BACKEND])
             return
         }
         val dirText = gameDirText.trim()
         if (dirText.isEmpty()) {
-            OneClickRunner.hint("先填一个目标目录，比如 D:/mc-test。")
+            OneClickRunner.hint(strings[UiText.DOWNLOADS_HINT_NO_DIR])
             return
         }
         val id = versionText.trim()
         if (id.isEmpty()) {
-            OneClickRunner.hint("先选或手填一个版本号，比如 1.20.1。")
+            OneClickRunner.hint(strings[UiText.DOWNLOADS_HINT_NO_VERSION])
             return
         }
         if (installFabric && loaderVersion.isBlank()) {
-            OneClickRunner.hint("还没选 Fabric 版本：等下面的 loader 列表拉出来，或者取消「装 Fabric」。")
+            OneClickRunner.hint(strings.downloadsLoaderNotChosen("Fabric"))
             return
         }
         if (installForge && forgeVersion.isBlank()) {
-            OneClickRunner.hint("还没选 Forge 版本：等下面的版本列表拉出来，或者取消「装 Forge」。")
+            OneClickRunner.hint(strings.downloadsLoaderNotChosen("Forge"))
             return
         }
         if (installNeoForge && neoforgeVersion.isBlank()) {
-            OneClickRunner.hint("还没选 NeoForge 版本：等下面的版本列表拉出来，或者取消「装 NeoForge」。")
+            OneClickRunner.hint(strings.downloadsLoaderNotChosen("NeoForge"))
             return
         }
         if (installQuilt && quiltVersion.isBlank()) {
-            OneClickRunner.hint("还没选 Quilt 版本：等下面的版本列表拉出来，或者取消「装 Quilt」。")
+            OneClickRunner.hint(strings.downloadsLoaderNotChosen("Quilt"))
             return
         }
         if (installLegacyFabric && legacyFabricVersion.isBlank()) {
-            OneClickRunner.hint(
-                "还没选 Legacy Fabric 版本：等下面的版本列表拉出来，或者取消「装 Legacy Fabric」。" +
-                    "这个版本可能根本没有——它最高只支持到 1.13.2。",
-            )
+            OneClickRunner.hint(strings.downloadsLoaderNotChosenLegacy("Legacy Fabric"))
             return
         }
         val dir = File(dirText)
@@ -696,7 +707,7 @@ fun DownloadsPage(
         } catch (e: Exception) {
             loaderVersions = emptyList()
             loaderVersion = ""
-            loaderError = e.message ?: (e::class.simpleName ?: "拉取 Fabric 版本失败")
+            loaderError = e.message ?: (e::class.simpleName ?: strings.downloadsLoaderFetchFailed("Fabric"))
         } finally {
             // 取消时也要把 loading 收掉，否则界面会一直停在「正在查 loader 列表…」
             loadingLoaders = false
@@ -725,7 +736,7 @@ fun DownloadsPage(
         } catch (e: Exception) {
             quiltVersions = emptyList()
             quiltVersion = ""
-            quiltError = e.message ?: (e::class.simpleName ?: "拉取 Quilt 版本失败")
+            quiltError = e.message ?: (e::class.simpleName ?: strings.downloadsLoaderFetchFailed("Quilt"))
         } finally {
             loadingQuilt = false
         }
@@ -753,7 +764,7 @@ fun DownloadsPage(
         } catch (e: Exception) {
             legacyFabricVersions = emptyList()
             legacyFabricVersion = ""
-            legacyFabricError = e.message ?: (e::class.simpleName ?: "拉取 Legacy Fabric 版本失败")
+            legacyFabricError = e.message ?: (e::class.simpleName ?: strings.downloadsLoaderFetchFailed("Legacy Fabric"))
         } finally {
             loadingLegacyFabric = false
         }
@@ -784,7 +795,7 @@ fun DownloadsPage(
         } catch (e: Exception) {
             forgeVersions = emptyList()
             forgeVersion = ""
-            forgeError = e.message ?: (e::class.simpleName ?: "拉取 Forge 版本失败")
+            forgeError = e.message ?: (e::class.simpleName ?: strings.downloadsLoaderFetchFailed("Forge"))
         } finally {
             loadingForge = false
         }
@@ -813,7 +824,7 @@ fun DownloadsPage(
         } catch (e: Exception) {
             neoforgeVersions = emptyList()
             neoforgeVersion = ""
-            neoforgeError = e.message ?: (e::class.simpleName ?: "拉取 NeoForge 版本失败")
+            neoforgeError = e.message ?: (e::class.simpleName ?: strings.downloadsLoaderFetchFailed("NeoForge"))
         } finally {
             loadingNeoForge = false
         }
@@ -882,10 +893,13 @@ fun DownloadsPage(
         Modifier.fillMaxSize().verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("下载", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            "选一个版本点「一键安装」：下载原版文件、按需补 Java 运行时、登记成实例，完成后直接去启动。" +
-                "文件按 sha1 校验，已存在的会跳过，可以中断后再来一次。",
+            strings[UiText.DOWNLOADS_TITLE],
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            strings[UiText.DOWNLOADS_SUBTITLE_HEAD] + strings[UiText.DOWNLOADS_SUBTITLE_TAIL],
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -913,17 +927,20 @@ fun DownloadsPage(
                 value = gameDirText,
                 onValueChange = { gameDirText = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("目标目录（会当作 .minecraft 用）") },
+                label = { Text(strings[UiText.DOWNLOADS_DIR_LABEL]) },
                 singleLine = true,
                 enabled = !busy,
             )
             OutlinedButton(
                 onClick = {
-                    pickDirectory(backend?.filePickers, "选择游戏目录", gameDirText) { pickNotice = it }
-                        ?.let { gameDirText = it.text }
+                    pickDirectory(
+                        backend?.filePickers,
+                        strings[UiText.DOWNLOADS_DIR_PICK],
+                        gameDirText,
+                    ) { pickNotice = it }?.let { gameDirText = it.text }
                 },
                 enabled = !busy,
-            ) { Text("选择…") }
+            ) { Text(strings[UiText.DOWNLOADS_ELLIPSIS]) }
         }
         if (pickNotice.isNotBlank()) DownloadHint(pickNotice, error = true)
 
@@ -936,7 +953,7 @@ fun DownloadsPage(
                 value = versionText,
                 onValueChange = { versionText = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("版本号（可手填，如 1.20.1）") },
+                label = { Text(strings[UiText.DOWNLOADS_VERSION_LABEL]) },
                 singleLine = true,
                 enabled = !busy,
             )
@@ -944,18 +961,20 @@ fun DownloadsPage(
             // 但按钮文字要能对得上他心里想的那件事。
             Button(onClick = { startInstall() }, enabled = !busy) {
                 Text(
-                    when {
-                        installFabric -> "安装 Fabric"
-                        installForge -> "安装 Forge"
-                        installNeoForge -> "安装 NeoForge"
-                        installQuilt -> "安装 Quilt"
-                        installLegacyFabric -> "安装 Legacy Fabric"
-                        else -> "一键安装"
-                    },
+                    strings.downloadsInstallButton(
+                        when {
+                            installFabric -> "Fabric"
+                            installForge -> "Forge"
+                            installNeoForge -> "NeoForge"
+                            installQuilt -> "Quilt"
+                            installLegacyFabric -> "Legacy Fabric"
+                            else -> null
+                        },
+                    ),
                 )
             }
             if (busy) {
-                OutlinedButton(onClick = { cancelInstall() }) { Text("取消") }
+                OutlinedButton(onClick = { cancelInstall() }) { Text(strings[UiText.DOWNLOADS_CANCEL]) }
             }
         }
 
@@ -1083,14 +1102,14 @@ fun DownloadsPage(
                 value = filterText,
                 onValueChange = { filterText = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("在版本列表里过滤") },
+                label = { Text(strings[UiText.DOWNLOADS_FILTER_LABEL]) },
                 singleLine = true,
             )
             Text(
                 when {
-                    loadingManifest -> "正在拉取版本列表…"
-                    manifestError != null -> "版本列表拉取失败"
-                    else -> versions.size.toString() + " 个版本"
+                    loadingManifest -> strings[UiText.DOWNLOADS_LIST_LOADING]
+                    manifestError != null -> strings[UiText.DOWNLOADS_LIST_FAILED]
+                    else -> strings.downloadsVersionCount(versions.size)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1105,7 +1124,7 @@ fun DownloadsPage(
             enabled = !busy,
         )
 
-        manifestError?.let { DownloadHint(it + "（不影响手填版本号：会走 BMCLAPI 的版本接口兜底）", error = true) }
+        manifestError?.let { DownloadHint(strings.downloadsManifestFallback(it), error = true) }
         if (manifestNotice.isNotBlank()) DownloadHint(manifestNotice)
 
         // 列表空着的时候给一张带按钮的引导卡。原来这里只在「过滤词打错了」时有一句灰字，
@@ -1207,9 +1226,9 @@ fun DownloadsPage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Button(onClick = { startInstall() }) { Text("重试这一步") }
+                Button(onClick = { startInstall() }) { Text(strings[UiText.DOWNLOADS_RETRY_STEP]) }
                 Text(
-                    "已下好的文件会跳过，不会从头再来。",
+                    strings[UiText.DOWNLOADS_RETRY_NOTE],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1249,6 +1268,7 @@ private fun InstallStatusBanner(
     finishedAtMillis: Long = 0L,
     onStart: (Instance) -> Unit = {},
 ) {
+    val strings = LocalUiStrings.current
     if (phase is InstallPhase.Idle) return
     val finished = phase as? InstallPhase.Finished
     // 装完的那一屏分两段：先是进度条走满 100%（连同目录、Java、去启动一起给出来），
@@ -1282,7 +1302,7 @@ private fun InstallStatusBanner(
     val (text, isError) = when (phase) {
         is InstallPhase.Running -> {
             val detail = if (progress != null && progress.detail.isNotBlank()) {
-                " · " + formatProgressDetail(progress)
+                " · " + formatProgressDetail(progress, strings)
             } else {
                 ""
             }
@@ -1295,7 +1315,7 @@ private fun InstallStatusBanner(
             // 不显示这个，用户看到的就只是「速度突然掉下来」，找不到原因。
             val activeUrl = progress?.activeUrl.orEmpty()
             val source = if (downloading && activeUrl.isNotBlank()) {
-                " · " + downloadSourceLabel(activeUrl)
+                " · " + downloadSourceLabel(activeUrl, strings)
             } else {
                 ""
             }
@@ -1308,18 +1328,25 @@ private fun InstallStatusBanner(
                 0L
             }
             val stall = if (idleSeconds >= STALL_WARN_SECONDS) {
-                " · 已 " + idleSeconds + " 秒没收到数据"
+                strings.downloadsStallSuffix(idleSeconds)
             } else {
                 ""
             }
-            ("正在" + currentStep.label + detail + speed + source + stall +
-                " · 已用 " + formatDuration(elapsedMs)) to false
+            strings.downloadsRunningLine(
+                step = currentStep.label,
+                detail = detail,
+                speed = speed,
+                source = source,
+                stall = stall,
+                elapsed = formatDuration(elapsedMs),
+            ) to false
         }
-        is InstallPhase.Failed -> ("卡在「" + phase.step.label + "」：" + describeFailure(phase.message, phase.hint)) to true
+        is InstallPhase.Failed ->
+            strings.downloadsFailedLine(phase.step.label, describeFailure(phase.message, phase.hint)) to true
         is InstallPhase.Finished -> {
             // 摘要那句话（describeOutcome）本来就写在状态里，装完直接拿它当正文，
             // 不再在页面下方另起一行灰字讲同一件事。
-            (message.ifBlank { "安装完成：" + phase.outcome.instance.name + " 已就绪" }) to false
+            (message.ifBlank { strings.downloadsFinishedLine(phase.outcome.instance.name) }) to false
         }
         InstallPhase.Idle -> return
     }
@@ -1363,9 +1390,9 @@ private fun InstallStatusBanner(
             ) {
                 Text(
                     when {
-                        isError -> "安装卡住了"
-                        finished != null -> "装好了"
-                        else -> "正在下载安装"
+                        isError -> strings[UiText.DOWNLOADS_STATUS_STUCK]
+                        finished != null -> strings[UiText.DOWNLOADS_STATUS_DONE]
+                        else -> strings[UiText.DOWNLOADS_STATUS_RUNNING]
                     },
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall,
@@ -1386,7 +1413,9 @@ private fun InstallStatusBanner(
                 }
                 // 收成一行之后仍然要有一个入口 —— 装完这一屏的意义就是「去启动」。
                 if (finished != null && settled) {
-                    Button(onClick = { onStart(finished.outcome.instance) }) { Text("去启动") }
+                    Button(onClick = { onStart(finished.outcome.instance) }) {
+                        Text(strings[UiText.DOWNLOADS_GO_LAUNCH])
+                    }
                 }
             }
             when {
@@ -1410,16 +1439,20 @@ private fun InstallStatusBanner(
             // 收起后这些还在实例详情里，不必一直占着这一屏。
             if (finished != null && !settled) {
                 Text(
-                    "游戏目录 " + File(finished.outcome.instance.directory).parentFile?.parentFile?.path.orEmpty(),
+                    strings.downloadsGameDirLine(
+                        File(finished.outcome.instance.directory).parentFile?.parentFile?.path.orEmpty(),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Text(
-                    "Java：" + finished.outcome.java.path,
+                    strings.downloadsJavaLine(finished.outcome.java.path),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
-                Button(onClick = { onStart(finished.outcome.instance) }) { Text("去启动") }
+                Button(onClick = { onStart(finished.outcome.instance) }) {
+                    Text(strings[UiText.DOWNLOADS_GO_LAUNCH])
+                }
             }
         }
     }
@@ -1471,20 +1504,23 @@ private fun StepList(currentStep: InstallStep, states: Map<InstallStep, StepStat
  * 只报类别与主机名：完整 URL 太长，会把状态摘要挤成两行；用户要分辨的也只是
  * 「还在用国内镜像」还是「已经退到官方源了」。主机名认不出来时就只说类别。
  */
-internal fun downloadSourceLabel(url: String): String {
-    val kind = if (DownloadSources.isMirror(url)) "镜像" else "官方源"
+internal fun downloadSourceLabel(url: String, strings: UiStrings = UiStringsZhCn): String {
+    val kind = strings[
+        if (DownloadSources.isMirror(url)) UiText.DOWNLOADS_SOURCE_MIRROR else UiText.DOWNLOADS_SOURCE_OFFICIAL
+    ]
     val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty()
     return if (host.isBlank()) kind else kind + " " + host
 }
 
-private fun formatProgressDetail(step: StepProgress): String = when (step.step) {
+private fun formatProgressDetail(step: StepProgress, strings: UiStrings = UiStringsZhCn): String = when (step.step) {
     InstallStep.DOWNLOADING -> if (step.totalReliable) {
         step.detail + " · " + formatBytes(step.done) + " / " + formatBytes(step.total)
     } else {
         // 有文件体积未知：不报总量，免得用户算出一个到不了的百分比
-        step.detail + " · 已下 " + formatBytes(step.done)
+        strings.downloadsProgressDone(step.detail, formatBytes(step.done))
     }
-    InstallStep.JAVA_INSTALL -> "Java 运行时下载 " + (step.fraction * 100f).toInt() + "%"
+    InstallStep.JAVA_INSTALL ->
+        strings.downloadsJavaRuntimeProgress((step.fraction * 100f).toInt().toString() + "%")
     else -> step.detail
 }
 

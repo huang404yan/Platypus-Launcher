@@ -372,4 +372,31 @@ class UiStringsTest {
             )
         }
     }
+
+    @Test
+    fun 下载页的英文按单复数变() {
+        val en = UiStringsEnUs
+        assertEquals("1 version", en.downloadsVersionCount(1), "一个版本没有用单数")
+        assertEquals("9 versions", en.downloadsVersionCount(9), "九个版本没有用复数")
+        assertEquals("1.20.1 (1 version available)", en.downloadsLoaderPicked("1.20.1", 1), "一个可选没有用单数")
+        assertEquals("1.20.1 (7 versions available)", en.downloadsLoaderPicked("1.20.1", 7), "七个可选没有用复数")
+
+        // 带参句子两种语言都得把加载器名、版本号、数字原样带进去，不许漏。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            val picked = strings.downloadsLoaderPicked("0.15.0", 3)
+            assertTrue(picked.contains("0.15.0") && picked.contains("3"), id + " 的 downloadsLoaderPicked 丢了版本号或数字：" + picked)
+            val failed = strings.downloadsLoaderFailed("Fabric")
+            assertTrue(failed.contains("Fabric"), id + " 的 downloadsLoaderFailed 丢了加载器名：" + failed)
+            val title = strings.downloadsRowTitle("Quilt")
+            assertTrue(title.contains("Quilt"), id + " 的 downloadsRowTitle 丢了加载器名：" + title)
+            // 安装按钮在没勾加载器时是「一键安装」，勾了就把名字接上去。
+            assertTrue(strings.downloadsInstallButton(null).isNotBlank(), id + " 的一键安装按钮空着")
+            assertTrue(strings.downloadsInstallButton("Forge").contains("Forge"), id + " 的安装按钮丢了加载器名")
+            // 卡住那句话要把步骤名和原因都带上。
+            val stuck = strings.downloadsFailedLine("步骤名", "原因")
+            assertTrue(stuck.contains("步骤名") && stuck.contains("原因"), id + " 的 downloadsFailedLine 丢了步骤或原因：" + stuck)
+        }
+    }
 }
