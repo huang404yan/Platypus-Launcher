@@ -1636,4 +1636,107 @@ enum class UiText {
     SERVER_ELLIPSIS,
     /** 服务端页 · 重新探测 Java 的按钮。 */
     SERVER_JAVA_REDETECT,
+    // ---- 账号页（docs/73 H3 第十三批）----
+    /** 账号页 · 后端没装配，正版登录走不了。 */
+    ACCOUNT_NO_BACKEND_LOGIN,
+    /** 账号页 · 后端没装配，外置登录走不了。 */
+    ACCOUNT_NO_BACKEND_EXTERNAL,
+    /** 账号页 · 这次登录点了取消。 */
+    ACCOUNT_LOGIN_CANCELLED,
+    /** 账号页 · 这次外置登录点了取消。 */
+    ACCOUNT_EXTERNAL_CANCELLED,
+    /** 账号页 · 外置登录要填账号和密码。 */
+    ACCOUNT_EXTERNAL_NEED_FIELDS,
+    /** 账号页 · 外置登录刚开始的那一步。 */
+    ACCOUNT_EXTERNAL_STEP_START,
+    /** 账号页 · 输入框里的 ID 改了却没点保存。 */
+    ACCOUNT_ID_UNSAVED,
+    /** 账号页 · 第一步那张卡的标题。 */
+    ACCOUNT_ID_STEP_TITLE,
+    /** 账号页 · 为什么要自己申请一个应用 ID。 */
+    ACCOUNT_ID_STEP_HINT,
+    /** 账号页 · 申请步骤那段的小标题。 */
+    ACCOUNT_ID_STEPS_TITLE,
+    /** 账号页 · 申请应用 ID 的四步，带换行。 */
+    ACCOUNT_ID_STEPS,
+    /** 账号页 · 已经叫起浏览器了。 */
+    ACCOUNT_PORTAL_OPENED,
+    /** 账号页 · 打开 Azure 门户的按钮。 */
+    ACCOUNT_OPEN_PORTAL,
+    /** 账号页 · 应用 ID 输入框的标签。 */
+    ACCOUNT_CLIENT_ID_LABEL,
+    /** 账号页 · 应用 ID 输入框底下的说明。 */
+    ACCOUNT_CLIENT_ID_HINT,
+    /** 账号页 · 这个框不让复制。 */
+    ACCOUNT_COPY_BLOCKED,
+    /** 账号页 · 按住看明文的按钮。 */
+    ACCOUNT_REVEAL,
+    /** 账号页 · 保存 ID 的按钮。 */
+    ACCOUNT_SAVE_ID,
+    /** 账号页 · 把输入框改回已保存值的按钮。 */
+    ACCOUNT_REVERT,
+    /** 账号页 · ID 存好了。 */
+    ACCOUNT_ID_SAVED,
+    /** 账号页 · 第二步那张卡的标题（孵化版，前面还有第一步）。 */
+    ACCOUNT_LOGIN_TITLE,
+    /** 账号页 · 登录那张卡的标题（正式版，包里自带 ID）。 */
+    ACCOUNT_LOGIN_TITLE_PACKAGED,
+    /** 账号页 · 设备码流程怎么走。 */
+    ACCOUNT_LOGIN_HINT,
+    /** 账号页 · 正在向微软要短码，带省略号。 */
+    ACCOUNT_REQUESTING_CODE,
+    /** 账号页 · 同上，不带省略号，给读屏用。 */
+    ACCOUNT_REQUESTING_CODE_PLAIN,
+    /** 账号页 · 短码小标题。 */
+    ACCOUNT_ENTER_CODE,
+    /** 账号页 · 输完码不用再点任何东西。 */
+    ACCOUNT_CODE_NO_WAIT,
+    /** 账号页 · 取消登录的按钮。 */
+    ACCOUNT_CANCEL_LOGIN,
+    /** 账号页 · 用微软账号登录的按钮。 */
+    ACCOUNT_SIGN_IN,
+    /** 账号页 · 正在读本地已登录的账号。 */
+    ACCOUNT_READING_ACCOUNTS,
+    /** 账号页 · 一个账号都没有时的说明。 */
+    ACCOUNT_NO_ACCOUNTS,
+    /** 账号页 · 外置登录那张卡的标题。 */
+    ACCOUNT_EXTERNAL_TITLE,
+    /** 账号页 · 外置登录是怎么回事。 */
+    ACCOUNT_EXTERNAL_HINT,
+    /** 账号页 · 认证服务器地址输入框的标签。 */
+    ACCOUNT_SERVER_URL_LABEL,
+    /** 账号页 · 地址该怎么填。 */
+    ACCOUNT_SERVER_URL_HINT,
+    /** 账号页 · 账号输入框的标签。 */
+    ACCOUNT_USER_LABEL,
+    /** 账号页 · 密码输入框的标签。 */
+    ACCOUNT_PASSWORD_LABEL,
+    /** 账号页 · 正在登录，带省略号。 */
+    ACCOUNT_SIGNING_IN,
+    /** 账号页 · 登录这个服务器。 */
+    ACCOUNT_SIGN_IN_SERVER,
+    /** 账号页 · 离线模式那张卡的标题。 */
+    ACCOUNT_OFFLINE_TITLE,
+    /** 账号页 · 离线模式怎么玩、哪些服进不去。 */
+    ACCOUNT_OFFLINE_HINT,
+    /** 账号页 · 之前选的账号已经不在列表里。 */
+    ACCOUNT_OFFLINE_STALE,
+    /** 账号页 · 改用离线模式的按钮。 */
+    ACCOUNT_USE_OFFLINE,
+    /** 账号页 · 列表里当前用的那一行。 */
+    ACCOUNT_ACTIVE_BADGE,
+    /** 账号页 · 换成用这一行。 */
+    ACCOUNT_USE_THIS,
+    /** 账号页 · 重新走一遍设备码登录。 */
+    ACCOUNT_RELOGIN,
+    /** 账号页 · 从列表里移除这一行。 */
+    ACCOUNT_REMOVE,
+    /** 账号页 · 外置账号的服务器地址是空的。 */
+    ACCOUNT_ADDRESS_MISSING,
+    /** 账号页 · 这枚令牌验证过持有游戏。 */
+    ACCOUNT_OWNS_GAME,
+    /** 账号页 · 没查到持有游戏的记录。 */
+    ACCOUNT_NOT_OWNS_GAME,
+    /** 账号页 · 没有登录记录。 */
+    ACCOUNT_NO_RECORD,
 }

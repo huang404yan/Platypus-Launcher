@@ -48,6 +48,9 @@ import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAccountAuth
 import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAuth
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.auth.YggdrasilClient
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -97,6 +100,7 @@ internal fun AccountTab(
     onUseOffline: () -> Unit,
     onSaveClientId: (String) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     val repository = backend?.accounts
     val auth = backend?.auth as? MicrosoftAccountAuth
@@ -181,7 +185,7 @@ internal fun AccountTab(
     fun runLogin(relogin: Boolean) {
         if (auth == null) {
             noticeIsError = true
-            notice = "当前后端没有提供登录实现，正版登录不可用。"
+            notice = strings[UiText.ACCOUNT_NO_BACKEND_LOGIN]
             return
         }
         notice = ""
@@ -204,28 +208,25 @@ internal fun AccountTab(
                         }
                         // 刚登录的账号默认就是接下来要用的那个 —— 用户点「登录」的意图就是这个。
                         onUseAccount(stored.uuid)
-                        notice = (if (relogin) "已重新登录：" else "已登录：") + stored.name +
-                            "，接下来启动游戏就用这个账号。"
+                        notice = strings.accountLoginDone(relogin, stored.name)
                         noticeIsError = false
                     }
                     is Outcome.Failed -> {
                         noticeIsError = true
-                        notice = (if (relogin) "重新登录失败：" else "登录失败：") +
-                            describe(done.reason)
+                        notice = strings.accountLoginFailed(relogin, describe(done.reason))
                     }
                     Outcome.Cancelled -> {
-                        notice = "已取消登录。"
+                        notice = strings[UiText.ACCOUNT_LOGIN_CANCELLED]
                         noticeIsError = false
                     }
                 }
             } catch (e: CancellationException) {
-                notice = "已取消登录。"
+                notice = strings[UiText.ACCOUNT_LOGIN_CANCELLED]
                 noticeIsError = false
                 throw e
             } catch (e: Exception) {
                 noticeIsError = true
-                notice = (if (relogin) "重新登录失败：" else "登录失败：") +
-                    (e.message ?: e.javaClass.simpleName)
+                notice = strings.accountLoginFailed(relogin, e.message ?: e.javaClass.simpleName)
             } finally {
                 grant = null
                 remaining = 0
@@ -240,7 +241,7 @@ internal fun AccountTab(
         val service = external
         if (service == null) {
             noticeIsError = true
-            notice = "当前后端没有提供外置登录实现。"
+            notice = strings[UiText.ACCOUNT_NO_BACKEND_EXTERNAL]
             return
         }
         val problem = YggdrasilClient.apiRootProblem(serverText)
@@ -252,13 +253,13 @@ internal fun AccountTab(
         }
         if (externalUser.isBlank() || externalPassword.isBlank()) {
             noticeIsError = true
-            notice = "外置登录要填账号和密码（就是你在那个服务器网站上注册的那一对）。"
+            notice = strings[UiText.ACCOUNT_EXTERNAL_NEED_FIELDS]
             return
         }
         notice = ""
         noticeIsError = false
         externalBusy = true
-        externalStep = "正在登录"
+        externalStep = strings[UiText.ACCOUNT_EXTERNAL_STEP_START]
         loginJob = scope.launch {
             try {
                 when (
@@ -278,24 +279,24 @@ internal fun AccountTab(
                         externalPassword = ""
                         onUseAccount(stored.uuid)
                         noticeIsError = false
-                        notice = "已登录外置服账号：" + stored.name + "，接下来启动游戏就用这个账号。"
+                        notice = strings.accountExternalLoginDone(stored.name)
                     }
                     is Outcome.Failed -> {
                         noticeIsError = true
-                        notice = "外置登录失败：" + describe(done.reason)
+                        notice = strings.accountExternalLoginFailed(describe(done.reason))
                     }
                     Outcome.Cancelled -> {
-                        notice = "已取消外置登录。"
+                        notice = strings[UiText.ACCOUNT_EXTERNAL_CANCELLED]
                         noticeIsError = false
                     }
                 }
             } catch (e: CancellationException) {
-                notice = "已取消外置登录。"
+                notice = strings[UiText.ACCOUNT_EXTERNAL_CANCELLED]
                 noticeIsError = false
                 throw e
             } catch (e: Exception) {
                 noticeIsError = true
-                notice = "外置登录失败：" + (e.message ?: e.javaClass.simpleName)
+                notice = strings.accountExternalLoginFailed(e.message ?: e.javaClass.simpleName)
             } finally {
                 externalBusy = false
                 externalStep = ""
@@ -307,7 +308,7 @@ internal fun AccountTab(
     fun startLogin() {
         if (auth == null) {
             noticeIsError = true
-            notice = "当前后端没有提供登录实现，正版登录不可用。"
+            notice = strings[UiText.ACCOUNT_NO_BACKEND_LOGIN]
             return
         }
         // 包自带 ID 时上面那张「填 ID」的卡根本不显示，也就没有输入框可校验，直接登录。
@@ -326,7 +327,7 @@ internal fun AccountTab(
         // 不拦这一下，用户会以为新 ID 已经生效，然后在微软那边看到用的是旧应用。
         if (MicrosoftAuth.normalizeClientId(idText) != clientId) {
             noticeIsError = true
-            notice = "这个 ID 还没保存。先点上面的「保存 ID」—— 登录与刷新用的都是保存下来的那个。"
+            notice = strings[UiText.ACCOUNT_ID_UNSAVED]
             return
         }
         runLogin(relogin = false)
@@ -343,12 +344,12 @@ internal fun AccountTab(
             }
             if (done is Outcome.Failed) {
                 noticeIsError = true
-                notice = "移除失败：" + describe(done.reason)
+                notice = strings.accountRemoveFailed(describe(done.reason))
                 return@launch
             }
             if (AccountBootstrap.matches(account, activeUuid)) onUseOffline()
             noticeIsError = false
-            notice = "已从列表里移除 " + account.name + "（只删本地令牌，账号本身没事）。"
+            notice = strings.accountRemoved(account.name)
             reload()
         }
     }
@@ -361,30 +362,24 @@ internal fun AccountTab(
     // 内置 ID 在的时候它通常是空的，拿它判会把孵化版的逻辑套到正式版头上。
     val packagedId = ClientIds.builtin()
     if (packagedId.isEmpty()) SettingCard(
-        title = "第一步：填一个自己的应用 ID",
-        hint = "微软不发放通用的客户端 ID，任何「随安装包一起发」的 ID 都等于所有使用者共用一份" +
-            "别人的应用注册，出了限流或被收紧，拿到安装包的人无从处理；仓库公开后谁都能抄走。" +
-            "所以这一版不内置，需要你花三分钟自己申请一个 —— 只填这一次，之后一直用。",
+        title = strings[UiText.ACCOUNT_ID_STEP_TITLE],
+        hint = strings[UiText.ACCOUNT_ID_STEP_HINT],
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "申请步骤（Azure 门户，免费，不需要订阅）：",
+                strings[UiText.ACCOUNT_ID_STEPS_TITLE],
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             // 步骤写成一段一段的，而不是一个长段落：用户是在另一个窗口里照着做。
             Text(
-                "1. 打开 portal.azure.com，用你的微软账号登录（哪个账号都行，跟要玩的游戏账号可以不同）。\n" +
-                    "2. 进「Microsoft Entra ID → 应用注册 → 新注册」，名字随便填，账户类型选" +
-                    "「仅此组织目录中的账户」以外的任意一项都可以，重定向 URI 留空。\n" +
-                    "3. 建好后在「身份验证」里把「允许公共客户端流」打开（选「是」），保存。\n" +
-                    "4. 回到「概述」，把「应用程序(客户端) ID」那一串 36 位复制下来，粘到下面。",
+                strings[UiText.ACCOUNT_ID_STEPS],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { openingPortal = shellNotice(openUrl(backend?.systemShell, PORTAL_URL), "已用默认浏览器打开。") }) {
-                    Text("打开 Azure 门户")
+                OutlinedButton(onClick = { openingPortal = shellNotice(openUrl(backend?.systemShell, PORTAL_URL), strings[UiText.ACCOUNT_PORTAL_OPENED]) }) {
+                    Text(strings[UiText.ACCOUNT_OPEN_PORTAL])
                 }
             }
             if (openingPortal.isNotBlank()) {
@@ -407,7 +402,7 @@ internal fun AccountTab(
                         idSaved = false
                         copyBlocked = false
                     },
-                    label = { Text("应用程序(客户端) ID") },
+                    label = { Text(strings[UiText.ACCOUNT_CLIENT_ID_LABEL]) },
                     placeholder = { Text("00000000-0000-0000-0000-000000000000") },
                     singleLine = true,
                     // 没按住「按住显示」时整串换成圆点，数量与真实长度一致（PasswordVisualTransformation
@@ -433,8 +428,7 @@ internal fun AccountTab(
                         },
                     supportingText = {
                         Text(
-                            idProblem ?: "格式没问题。点「保存 ID」生效，之后登录与刷新都用它。" +
-                                "默认遮成圆点，按住下面的「按住显示」看明文。",
+                            idProblem ?: strings[UiText.ACCOUNT_CLIENT_ID_HINT],
                             style = MaterialTheme.typography.bodySmall,
                             color = if (idProblem != null) {
                                 MaterialTheme.colorScheme.error
@@ -447,7 +441,7 @@ internal fun AccountTab(
             }
             if (copyBlocked) {
                 Text(
-                    "这个框不允许复制，只能粘贴。要看明文请按住「按住显示」。",
+                    strings[UiText.ACCOUNT_COPY_BLOCKED],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -479,7 +473,7 @@ internal fun AccountTab(
                             }
                         }
                     },
-                ) { Text("按住显示") }
+                ) { Text(strings[UiText.ACCOUNT_REVEAL]) }
                 Button(
                     onClick = {
                         onSaveClientId(MicrosoftAuth.normalizeClientId(idText))
@@ -488,13 +482,13 @@ internal fun AccountTab(
                         notice = ""
                     },
                     enabled = idProblem == null && MicrosoftAuth.normalizeClientId(idText) != clientId,
-                ) { Text("保存 ID") }
+                ) { Text(strings[UiText.ACCOUNT_SAVE_ID]) }
                 if (idText != clientId) {
-                    OutlinedButton(onClick = { idText = clientId }) { Text("撤销改动") }
+                    OutlinedButton(onClick = { idText = clientId }) { Text(strings[UiText.ACCOUNT_REVERT]) }
                 }
                 if (idSaved) {
                     Text(
-                        "已保存，现在可以登录了。",
+                        strings[UiText.ACCOUNT_ID_SAVED],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.align(Alignment.CenterVertically),
@@ -505,23 +499,25 @@ internal fun AccountTab(
     }
 
     SettingCard(
-        title = if (packagedId.isNotEmpty()) "登录" else "第二步：登录",
-        hint = "登录走微软官方的设备码流程：点下面的按钮，拿手机或浏览器打开 microsoft.com/link " +
-            "输一串短码，输完这边自动继续。登录成功后本地只留一枚 refresh_token，存在游戏目录下的 " +
-            "platypus/accounts.json 里 —— 那个文件等价于账号密码，别发给别人。",
+        title = if (packagedId.isNotEmpty()) {
+            strings[UiText.ACCOUNT_LOGIN_TITLE_PACKAGED]
+        } else {
+            strings[UiText.ACCOUNT_LOGIN_TITLE]
+        },
+        hint = strings[UiText.ACCOUNT_LOGIN_HINT],
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (loggingIn) {
                 val code = grant
                 if (code == null) {
-                    Text("正在向微软要短码…", style = MaterialTheme.typography.bodyMedium)
+                    Text(strings[UiText.ACCOUNT_REQUESTING_CODE], style = MaterialTheme.typography.bodyMedium)
                     LinearProgressIndicator(
                         Modifier
                             .fillMaxWidth()
-                            .semantics { contentDescription = AccessibleNames.progress("正在向微软要短码") },
+                            .semantics { contentDescription = AccessibleNames.progress(strings[UiText.ACCOUNT_REQUESTING_CODE_PLAIN]) },
                     )
                 } else {
-                    Text("在浏览器里输入这串码", style = MaterialTheme.typography.labelLarge)
+                    Text(strings[UiText.ACCOUNT_ENTER_CODE], style = MaterialTheme.typography.labelLarge)
                     Text(
                         code.userCode,
                         style = MaterialTheme.typography.headlineSmall,
@@ -534,21 +530,21 @@ internal fun AccountTab(
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        if (remaining > 0) "还剩 " + remaining + " 秒，输完不用点任何东西。" else "输完不用点任何东西。",
+                        strings.accountCodeRemaining(remaining),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                OutlinedButton(onClick = { loginJob?.cancel() }) { Text("取消登录") }
+                OutlinedButton(onClick = { loginJob?.cancel() }) { Text(strings[UiText.ACCOUNT_CANCEL_LOGIN]) }
             } else {
-                Button(onClick = { startLogin() }) { Text("用微软账号登录") }
+                Button(onClick = { startLogin() }) { Text(strings[UiText.ACCOUNT_SIGN_IN]) }
             }
 
             if (loading) {
-                Text("正在读已登录的账号…", style = MaterialTheme.typography.bodySmall)
+                Text(strings[UiText.ACCOUNT_READING_ACCOUNTS], style = MaterialTheme.typography.bodySmall)
             } else if (accounts.isEmpty()) {
                 Text(
-                    "还没有登录过任何账号。不登录也能玩：离线模式的用户名在「启动」那一页填。",
+                    strings[UiText.ACCOUNT_NO_ACCOUNTS],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -571,10 +567,8 @@ internal fun AccountTab(
 
     if (external != null) {
         SettingCard(
-            title = "外置登录（自建服 / 第三方认证）",
-            hint = "有些服务器不用微软账号，而是自己的一套认证（Yggdrasil 协议，LittleSkin、" +
-                "自建 authlib 服务端都属于这一类）。这里填那个服务器给的账号密码就行 —— " +
-                "它们不经过微软，也不会从这里漏到别处；本地只留令牌，密码用完就丢。",
+            title = strings[UiText.ACCOUNT_EXTERNAL_TITLE],
+            hint = strings[UiText.ACCOUNT_EXTERNAL_HINT],
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -583,14 +577,13 @@ internal fun AccountTab(
                         serverText = it
                         serverProblem = YggdrasilClient.apiRootProblem(it)
                     },
-                    label = { Text("认证服务器地址") },
+                    label = { Text(strings[UiText.ACCOUNT_SERVER_URL_LABEL]) },
                     placeholder = { Text("https://littleskin.cn/api/yggdrasil") },
                     singleLine = true,
                     isError = serverProblem != null,
                     supportingText = {
                         Text(
-                            serverProblem ?: "服务器主页或教程里会写明这个地址，通常以 /api/yggdrasil 结尾。" +
-                                "填 /authserver 那种带后缀的也能认。",
+                            serverProblem ?: strings[UiText.ACCOUNT_SERVER_URL_HINT],
                             style = MaterialTheme.typography.bodySmall,
                             color = if (serverProblem != null) {
                                 MaterialTheme.colorScheme.error
@@ -605,14 +598,14 @@ internal fun AccountTab(
                     OutlinedTextField(
                         value = externalUser,
                         onValueChange = { externalUser = it },
-                        label = { Text("账号") },
+                        label = { Text(strings[UiText.ACCOUNT_USER_LABEL]) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
                         value = externalPassword,
                         onValueChange = { externalPassword = it },
-                        label = { Text("密码") },
+                        label = { Text(strings[UiText.ACCOUNT_PASSWORD_LABEL]) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation('●'),
                         modifier = Modifier.weight(1f),
@@ -622,10 +615,18 @@ internal fun AccountTab(
                     Button(
                         onClick = { runExternalLogin() },
                         enabled = !externalBusy && !loggingIn,
-                    ) { Text(if (externalBusy) "正在登录…" else "登录这个服务器") }
+                    ) {
+                        Text(
+                            if (externalBusy) {
+                                strings[UiText.ACCOUNT_SIGNING_IN]
+                            } else {
+                                strings[UiText.ACCOUNT_SIGN_IN_SERVER]
+                            },
+                        )
+                    }
                     if (externalBusy) {
                         Text(
-                            externalStep.ifBlank { "正在登录…" },
+                            externalStep.ifBlank { strings[UiText.ACCOUNT_SIGNING_IN] },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -634,9 +635,7 @@ internal fun AccountTab(
                 // 说清「这条链路上我们还多做了什么事」：下载 authlib-injector。
                 // 不写的话用户看到进度条卡在「正在准备」会以为卡死了。
                 Text(
-                    "启动时还要往 JVM 参数里挂一个 authlib-injector（第一次会下几十 KB，" +
-                        "存在 " + external.jarFile().parent?.text.orEmpty() +
-                        " 下面），不挂它游戏拿不到你的身份。",
+                    strings.accountAuthlibNote(external.jarFile().parent?.text.orEmpty()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -645,9 +644,8 @@ internal fun AccountTab(
     }
 
     SettingCard(
-        title = "离线模式",
-        hint = "启动游戏时用「启动」页填的用户名，UUID 由名字算出来。原版服务器要开正版验证就进不去，" +
-            "但单机、局域网、关掉验证的服务器都能玩。",
+        title = strings[UiText.ACCOUNT_OFFLINE_TITLE],
+        hint = strings[UiText.ACCOUNT_OFFLINE_HINT],
     ) {
         // 当前选中的是哪种账号，这里要说准：外置登录也是「有账号」，
         // 笼统写成「正版账号」会让用户在启动页找不到自己为什么进不去正版服。
@@ -655,19 +653,21 @@ internal fun AccountTab(
         val current = accounts.firstOrNull { AccountBootstrap.matches(it, activeUuid) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                "当前：" + if (activeUuid.isNotBlank() && current == null) {
-                    // 设置里记的那个账号已不在名单里（在别处被移除，或账号文件被换过）。
-                    // 这时启动会按离线走，说「离线模式」是对的，但要补一句为什么 ——
-                    // 否则用户会以为自己刚才选的正版号丢了。
-                    "离线模式（之前选的账号已不在列表里）"
-                } else {
-                    IdentityLabel.current(current, offlineName)
-                },
+                strings.accountCurrentLine(
+                    if (activeUuid.isNotBlank() && current == null) {
+                        // 设置里记的那个账号已不在名单里（在别处被移除，或账号文件被换过）。
+                        // 这时启动会按离线走，说「离线模式」是对的，但要补一句为什么 ——
+                        // 否则用户会以为自己刚才选的正版号丢了。
+                        strings[UiText.ACCOUNT_OFFLINE_STALE]
+                    } else {
+                        IdentityLabel.current(current, offlineName)
+                    },
+                ),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.weight(1f))
             if (activeUuid.isNotBlank()) {
-                OutlinedButton(onClick = { onUseOffline() }) { Text("改用离线模式") }
+                OutlinedButton(onClick = { onUseOffline() }) { Text(strings[UiText.ACCOUNT_USE_OFFLINE]) }
             }
         }
     }
@@ -693,6 +693,7 @@ private fun AccountRow(
     onArmedRemoveChange: (String?) -> Unit,
     onForget: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -702,14 +703,14 @@ private fun AccountRow(
             )
             if (active) {
                 Text(
-                    "启动时用这个",
+                    strings[UiText.ACCOUNT_ACTIVE_BADGE],
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
             Spacer(Modifier.weight(1f))
             if (!active) {
-                TextButton(onClick = onUse, enabled = !busy) { Text("用这个") }
+                TextButton(onClick = onUse, enabled = !busy) { Text(strings[UiText.ACCOUNT_USE_THIS]) }
             }
             // 令牌失效（改过密码、微软风控要求重登）时原来只有「移除」一条路：
             // 用户在启动页看到「正版账号验证失败」，却不知道该点哪个。重新登录走同一套
@@ -718,7 +719,7 @@ private fun AccountRow(
             // 外置账号不给这个按钮：它的「重新登录」是重填那个服的账号密码，
             // 走微软的设备码流程只会得到一个跟这行无关的微软账号（实测口径见 docs/51）。
             if (!account.isYggdrasil) {
-                TextButton(onClick = onRelogin, enabled = !busy) { Text("重新登录") }
+                TextButton(onClick = onRelogin, enabled = !busy) { Text(strings[UiText.ACCOUNT_RELOGIN]) }
             }
             // 移除只删本地令牌，账号本身没事；但点错了要重新走一遍设备码登录，
             // 而且列表里那一行当场就没了，容易让人以为账号被注销。二次确认（ConfirmArm）。
@@ -726,7 +727,7 @@ private fun AccountRow(
                 targetKey = account.key,
                 armedKey = armedRemoveKey,
                 onArmedChange = onArmedRemoveChange,
-                plainLabel = "移除",
+                plainLabel = strings[UiText.ACCOUNT_REMOVE],
                 enabled = !busy,
                 onClick = onForget,
             )
@@ -735,9 +736,9 @@ private fun AccountRow(
         // 几个服可能都有叫 Steve 的人。
         Text(
             if (account.isYggdrasil) {
-                "外置登录 · " + account.serverUrl.ifBlank { "（地址缺失）" }
+                strings.accountServerLine(account.serverUrl.ifBlank { strings[UiText.ACCOUNT_ADDRESS_MISSING] })
             } else {
-                "微软账号 · " + account.uuid
+                strings.accountMicrosoftLine(account.uuid)
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -748,11 +749,11 @@ private fun AccountRow(
         // 陈述事实，不写成催用户去验证 —— 界面上本来也没有这个按钮。
         val ownership = when {
             account.isYggdrasil -> ""
-            account.ownsGame -> " · 已验证持有游戏"
-            else -> " · 未验证持有游戏"
+            account.ownsGame -> strings[UiText.ACCOUNT_OWNS_GAME]
+            else -> strings[UiText.ACCOUNT_NOT_OWNS_GAME]
         }
         Text(
-            "上次登录：" + formatLoginTime(account.lastLoginAt) + ownership,
+            strings.accountLastLoginLine(formatLoginTime(account.lastLoginAt, strings), ownership),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -777,8 +778,8 @@ private fun describe(reason: FailureReason): String {
 }
 
 /** 把毫秒时间戳写成「2026-11-14 18:02」；0 表示没记录过。 */
-private fun formatLoginTime(millis: Long): String {
-    if (millis <= 0L) return "没有记录"
+private fun formatLoginTime(millis: Long, strings: UiStrings = UiStringsZhCn): String {
+    if (millis <= 0L) return strings[UiText.ACCOUNT_NO_RECORD]
     val format = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
     return format.format(Date(millis))
 }

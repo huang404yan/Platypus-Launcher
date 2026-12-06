@@ -440,4 +440,57 @@ class UiStringsTest {
             assertTrue(fallback.contains("超时"), id + " 的 serverManifestFallback 丢了原始信息：" + fallback)
         }
     }
+
+    @Test
+    fun 账号页的英文按语序与语种变() {
+        val en = UiStringsEnUs
+        // 倒计时是「前缀 + 秒数 + 后缀」拼出来的，中英语序相反，这里钉住两边都把秒数带出去。
+        val left = en.accountCodeRemaining(12)
+        assertTrue(left.contains("12"), "英文倒计时丢了秒数：" + left)
+        assertTrue(!left.contains("还剩"), "英文倒计时里混进了中文：" + left)
+        // 秒数归零时两边都只说后半句，那句话来自同一个键。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            assertEquals(
+                strings[UiText.ACCOUNT_CODE_NO_WAIT],
+                strings.accountCodeRemaining(0),
+                language.id + " 的倒计时归零后没有退回那句无秒数的话",
+            )
+        }
+
+        // 重新登录与首次登录是两种说法，别让两个分支接到同一句上。
+        assertEquals(2, setOf(en.accountLoginDone(false, "Steve"), en.accountLoginDone(true, "Steve")).size)
+        assertEquals(2, setOf(en.accountLoginFailed(false, "超时"), en.accountLoginFailed(true, "超时")).size)
+
+        // 带参句子两种语言都得把入参原样带进去，不许漏。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            val authlib = strings.accountAuthlibNote("/games/mc/platypus/authlib")
+            assertTrue(authlib.contains("/games/mc/platypus/authlib"), id + " 的 accountAuthlibNote 丢了路径：" + authlib)
+            val done = strings.accountLoginDone(false, "Steve")
+            assertTrue(done.contains("Steve"), id + " 的 accountLoginDone 丢了名字：" + done)
+            val reloginDone = strings.accountLoginDone(true, "Steve")
+            assertTrue(reloginDone.contains("Steve"), id + " 的 accountLoginDone 重新登录分支丢了名字：" + reloginDone)
+            val failed = strings.accountLoginFailed(false, "超时")
+            assertTrue(failed.contains("超时"), id + " 的 accountLoginFailed 丢了原因：" + failed)
+            val externalDone = strings.accountExternalLoginDone("Alex")
+            assertTrue(externalDone.contains("Alex"), id + " 的 accountExternalLoginDone 丢了名字：" + externalDone)
+            val externalFailed = strings.accountExternalLoginFailed("密码错")
+            assertTrue(externalFailed.contains("密码错"), id + " 的 accountExternalLoginFailed 丢了原因：" + externalFailed)
+            val removed = strings.accountRemoved("Steve")
+            assertTrue(removed.contains("Steve"), id + " 的 accountRemoved 丢了名字：" + removed)
+            val removeFailed = strings.accountRemoveFailed("文件被占")
+            assertTrue(removeFailed.contains("文件被占"), id + " 的 accountRemoveFailed 丢了原因：" + removeFailed)
+            val current = strings.accountCurrentLine("离线模式（Dev）")
+            assertTrue(current.contains("离线模式（Dev）"), id + " 的 accountCurrentLine 丢了内容：" + current)
+            val server = strings.accountServerLine("https://littleskin.cn/api/yggdrasil")
+            assertTrue(server.contains("https://littleskin.cn/api/yggdrasil"), id + " 的 accountServerLine 丢了地址：" + server)
+            val microsoft = strings.accountMicrosoftLine("00000000-0000-0000-0000-000000000000")
+            assertTrue(microsoft.contains("00000000-0000-0000-0000-000000000000"), id + " 的 accountMicrosoftLine 丢了 uuid：" + microsoft)
+            val last = strings.accountLastLoginLine("2026-12-06 10:51", strings[UiText.ACCOUNT_OWNS_GAME])
+            assertTrue(last.contains("2026-12-06 10:51"), id + " 的 accountLastLoginLine 丢了时间：" + last)
+            assertTrue(last.contains(strings[UiText.ACCOUNT_OWNS_GAME]), id + " 的 accountLastLoginLine 丢了持有状态：" + last)
+        }
+    }
 }

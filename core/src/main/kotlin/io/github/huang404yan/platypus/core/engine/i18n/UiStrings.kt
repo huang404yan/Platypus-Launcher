@@ -839,8 +839,48 @@ interface UiStrings {
     /** 「装过的服务端（3）」。 */
     fun serverRegistryTitle(count: Int): String
 
-    fun listSeparator(): String
+    // ---- 账号页（docs/73 H3 第十三批）----
 
+    // 账号页的通知与账号行都是「前缀 + 内容 + 后缀」拼出来的，语序中英不同，
+    // 所以下面这些做成方法而不是键：键只放没有插值的整句。
+
+    /** 「还剩 12 秒，输完不用点任何东西。」—— 设备码那行的倒计时；秒数为 0 时只说后半句。 */
+    fun accountCodeRemaining(seconds: Int): String
+
+    /** 「启动时还要往 JVM 参数里挂一个 authlib-injector（……存在 <目录> 下面）……」—— 中途要塞进解压目录。 */
+    fun accountAuthlibNote(path: String): String
+
+    /** 「已登录：<名字>，接下来启动游戏就用这个账号。」—— 重新登录时前半句换一个说法。 */
+    fun accountLoginDone(relogin: Boolean, name: String): String
+
+    /** 「登录失败：<原因>」—— 重新登录时前半句换一个说法。 */
+    fun accountLoginFailed(relogin: Boolean, reason: String): String
+
+    /** 「已登录外置服账号：<名字>，接下来启动游戏就用这个账号。」 */
+    fun accountExternalLoginDone(name: String): String
+
+    /** 「外置登录失败：<原因>」 */
+    fun accountExternalLoginFailed(reason: String): String
+
+    /** 「已从列表里移除 <名字>（只删本地令牌，账号本身没事）。」 */
+    fun accountRemoved(name: String): String
+
+    /** 「移除失败：<原因>」 */
+    fun accountRemoveFailed(reason: String): String
+
+    /** 「当前：离线模式（Dev）」—— 后面那截由 core 的 IdentityLabel 给出。 */
+    fun accountCurrentLine(detail: String): String
+
+    /** 账号行第二行里外置账号的那种：「外置登录 · https://…」。 */
+    fun accountServerLine(address: String): String
+
+    /** 账号行第二行里正版账号的那种：「微软账号 · 0000…」。 */
+    fun accountMicrosoftLine(uuid: String): String
+
+    /** 「上次登录：2026-12-06 10:51 · 已验证持有游戏」—— ownership 可能是空串。 */
+    fun accountLastLoginLine(stamp: String, ownership: String): String
+
+    fun listSeparator(): String
 
 }
 
@@ -1764,6 +1804,58 @@ object UiStringsZhCn : UiStrings {
         UiText.SERVER_OPEN_DIR -> "打开目录"
         UiText.SERVER_REMOVE -> "从列表里去掉"
         UiText.SERVER_REMOVE_NOTE -> "「从列表里去掉」只是不在这里显示，目录和里面的文件一个都不删。"
+        // ---- 账号页（docs/73 H3 第十三批）----
+        UiText.ACCOUNT_NO_BACKEND_LOGIN -> "当前后端没有提供登录实现，正版登录不可用。"
+        UiText.ACCOUNT_NO_BACKEND_EXTERNAL -> "当前后端没有提供外置登录实现。"
+        UiText.ACCOUNT_LOGIN_CANCELLED -> "已取消登录。"
+        UiText.ACCOUNT_EXTERNAL_CANCELLED -> "已取消外置登录。"
+        UiText.ACCOUNT_EXTERNAL_NEED_FIELDS -> "外置登录要填账号和密码（就是你在那个服务器网站上注册的那一对）。"
+        UiText.ACCOUNT_EXTERNAL_STEP_START -> "正在登录"
+        UiText.ACCOUNT_ID_UNSAVED -> "这个 ID 还没保存。先点上面的「保存 ID」—— 登录与刷新用的都是保存下来的那个。"
+        UiText.ACCOUNT_ID_STEP_TITLE -> "第一步：填一个自己的应用 ID"
+        UiText.ACCOUNT_ID_STEP_HINT -> "微软不发放通用的客户端 ID，任何「随安装包一起发」的 ID 都等于所有使用者共用一份别人的应用注册，出了限流或被收紧，拿到安装包的人无从处理；仓库公开后谁都能抄走。所以这一版不内置，需要你花三分钟自己申请一个 —— 只填这一次，之后一直用。"
+        UiText.ACCOUNT_ID_STEPS_TITLE -> "申请步骤（Azure 门户，免费，不需要订阅）："
+        UiText.ACCOUNT_ID_STEPS -> "1. 打开 portal.azure.com，用你的微软账号登录（哪个账号都行，跟要玩的游戏账号可以不同）。\\n2. 进「Microsoft Entra ID → 应用注册 → 新注册」，名字随便填，账户类型选「仅此组织目录中的账户」以外的任意一项都可以，重定向 URI 留空。\\n3. 建好后在「身份验证」里把「允许公共客户端流」打开（选「是」），保存。\\n4. 回到「概述」，把「应用程序(客户端) ID」那一串 36 位复制下来，粘到下面。"
+        UiText.ACCOUNT_PORTAL_OPENED -> "已用默认浏览器打开。"
+        UiText.ACCOUNT_OPEN_PORTAL -> "打开 Azure 门户"
+        UiText.ACCOUNT_CLIENT_ID_LABEL -> "应用程序(客户端) ID"
+        UiText.ACCOUNT_CLIENT_ID_HINT -> "格式没问题。点「保存 ID」生效，之后登录与刷新都用它。默认遮成圆点，按住下面的「按住显示」看明文。"
+        UiText.ACCOUNT_COPY_BLOCKED -> "这个框不允许复制，只能粘贴。要看明文请按住「按住显示」。"
+        UiText.ACCOUNT_REVEAL -> "按住显示"
+        UiText.ACCOUNT_SAVE_ID -> "保存 ID"
+        UiText.ACCOUNT_REVERT -> "撤销改动"
+        UiText.ACCOUNT_ID_SAVED -> "已保存，现在可以登录了。"
+        UiText.ACCOUNT_LOGIN_TITLE -> "第二步：登录"
+        UiText.ACCOUNT_LOGIN_TITLE_PACKAGED -> "登录"
+        UiText.ACCOUNT_LOGIN_HINT -> "登录走微软官方的设备码流程：点下面的按钮，拿手机或浏览器打开 microsoft.com/link 输一串短码，输完这边自动继续。登录成功后本地只留一枚 refresh_token，存在游戏目录下的 platypus/accounts.json 里 —— 那个文件等价于账号密码，别发给别人。"
+        UiText.ACCOUNT_REQUESTING_CODE -> "正在向微软要短码…"
+        UiText.ACCOUNT_REQUESTING_CODE_PLAIN -> "正在向微软要短码"
+        UiText.ACCOUNT_ENTER_CODE -> "在浏览器里输入这串码"
+        UiText.ACCOUNT_CODE_NO_WAIT -> "输完不用点任何东西。"
+        UiText.ACCOUNT_CANCEL_LOGIN -> "取消登录"
+        UiText.ACCOUNT_SIGN_IN -> "用微软账号登录"
+        UiText.ACCOUNT_READING_ACCOUNTS -> "正在读已登录的账号…"
+        UiText.ACCOUNT_NO_ACCOUNTS -> "还没有登录过任何账号。不登录也能玩：离线模式的用户名在「启动」那一页填。"
+        UiText.ACCOUNT_EXTERNAL_TITLE -> "外置登录（自建服 / 第三方认证）"
+        UiText.ACCOUNT_EXTERNAL_HINT -> "有些服务器不用微软账号，而是自己的一套认证（Yggdrasil 协议，LittleSkin、自建 authlib 服务端都属于这一类）。这里填那个服务器给的账号密码就行 —— 它们不经过微软，也不会从这里漏到别处；本地只留令牌，密码用完就丢。"
+        UiText.ACCOUNT_SERVER_URL_LABEL -> "认证服务器地址"
+        UiText.ACCOUNT_SERVER_URL_HINT -> "服务器主页或教程里会写明这个地址，通常以 /api/yggdrasil 结尾。填 /authserver 那种带后缀的也能认。"
+        UiText.ACCOUNT_USER_LABEL -> "账号"
+        UiText.ACCOUNT_PASSWORD_LABEL -> "密码"
+        UiText.ACCOUNT_SIGNING_IN -> "正在登录…"
+        UiText.ACCOUNT_SIGN_IN_SERVER -> "登录这个服务器"
+        UiText.ACCOUNT_OFFLINE_TITLE -> "离线模式"
+        UiText.ACCOUNT_OFFLINE_HINT -> "启动游戏时用「启动」页填的用户名，UUID 由名字算出来。原版服务器要开正版验证就进不去，但单机、局域网、关掉验证的服务器都能玩。"
+        UiText.ACCOUNT_OFFLINE_STALE -> "离线模式（之前选的账号已不在列表里）"
+        UiText.ACCOUNT_USE_OFFLINE -> "改用离线模式"
+        UiText.ACCOUNT_ACTIVE_BADGE -> "启动时用这个"
+        UiText.ACCOUNT_USE_THIS -> "用这个"
+        UiText.ACCOUNT_RELOGIN -> "重新登录"
+        UiText.ACCOUNT_REMOVE -> "移除"
+        UiText.ACCOUNT_ADDRESS_MISSING -> "（地址缺失）"
+        UiText.ACCOUNT_OWNS_GAME -> "已验证持有游戏"
+        UiText.ACCOUNT_NOT_OWNS_GAME -> "未验证持有游戏"
+        UiText.ACCOUNT_NO_RECORD -> "没有记录"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -2604,6 +2696,45 @@ object UiStringsZhCn : UiStrings {
     override fun serverMemoryLine(mb: Int): String = "内存 " + mb + " MB"
 
     override fun serverRegistryTitle(count: Int): String = "装过的服务端（" + count + "）"
+
+    // ---- 账号页（docs/73 H3 第十三批）----
+
+    override fun accountCodeRemaining(seconds: Int): String =
+        if (seconds > 0) "还剩 " + seconds + " 秒，输完不用点任何东西。" else this[UiText.ACCOUNT_CODE_NO_WAIT]
+
+    override fun accountAuthlibNote(path: String): String =
+        "启动时还要往 JVM 参数里挂一个 authlib-injector（第一次会下几十 KB，存在 " + path +
+        " 下面），不挂它游戏拿不到你的身份。"
+
+    override fun accountLoginDone(relogin: Boolean, name: String): String =
+        (if (relogin) "已重新登录：" else "已登录：") + name + "，接下来启动游戏就用这个账号。"
+
+    override fun accountLoginFailed(relogin: Boolean, reason: String): String =
+        (if (relogin) "重新登录失败：" else "登录失败：") + reason
+
+    override fun accountExternalLoginDone(name: String): String =
+        "已登录外置服账号：" + name + "，接下来启动游戏就用这个账号。"
+
+    override fun accountExternalLoginFailed(reason: String): String =
+        "外置登录失败：" + reason
+
+    override fun accountRemoved(name: String): String =
+        "已从列表里移除 " + name + "（只删本地令牌，账号本身没事）。"
+
+    override fun accountRemoveFailed(reason: String): String =
+        "移除失败：" + reason
+
+    override fun accountCurrentLine(detail: String): String =
+        "当前：" + detail
+
+    override fun accountServerLine(address: String): String =
+        "外置登录 · " + address
+
+    override fun accountMicrosoftLine(uuid: String): String =
+        "微软账号 · " + uuid
+
+    override fun accountLastLoginLine(stamp: String, ownership: String): String =
+        "上次登录：" + stamp + (if (ownership.isEmpty()) "" else " · " + ownership)
 
     override fun listSeparator(): String = "；"
 
@@ -3536,6 +3667,58 @@ object UiStringsEnUs : UiStrings {
         UiText.SERVER_OPEN_DIR -> "Open folder"
         UiText.SERVER_REMOVE -> "Remove from list"
         UiText.SERVER_REMOVE_NOTE -> "“Remove from list” only hides the entry here; the folder and every file in it stay."
+        // ---- 账号页（docs/73 H3 第十三批）----
+        UiText.ACCOUNT_NO_BACKEND_LOGIN -> "This backend has no sign-in implementation, so a Microsoft account cannot be used."
+        UiText.ACCOUNT_NO_BACKEND_EXTERNAL -> "This backend has no external sign-in implementation."
+        UiText.ACCOUNT_LOGIN_CANCELLED -> "Sign-in cancelled."
+        UiText.ACCOUNT_EXTERNAL_CANCELLED -> "External sign-in cancelled."
+        UiText.ACCOUNT_EXTERNAL_NEED_FIELDS -> "External sign-in needs both a username and a password (the pair you registered on that server)."
+        UiText.ACCOUNT_EXTERNAL_STEP_START -> "Signing in"
+        UiText.ACCOUNT_ID_UNSAVED -> "This ID is not saved yet. Press “Save ID” above first — sign-in and refresh both use the saved one."
+        UiText.ACCOUNT_ID_STEP_TITLE -> "Step one: bring your own application ID"
+        UiText.ACCOUNT_ID_STEP_HINT -> "Microsoft does not hand out a generic client ID, and any ID shipped inside an installer makes every user share one application registration. Run into a rate limit or a tightened policy and the people holding the installer can do nothing about it; once the repository is public anyone can copy it. So this build ships without one and asks you to spend three minutes applying for your own — fill it in once and it stays."
+        UiText.ACCOUNT_ID_STEPS_TITLE -> "How to apply (Azure portal, free, no subscription needed):"
+        UiText.ACCOUNT_ID_STEPS -> "1. Open portal.azure.com and sign in with any Microsoft account (it can differ from the account you play with).\\n2. Go to “Microsoft Entra ID → App registrations → New registration”, pick any name, choose any account type other than “Accounts in this organizational directory only”, and leave the redirect URI empty.\\n3. Once created, open “Authentication”, turn on “Allow public client flows” (select “Yes”) and save.\\n4. Back on “Overview”, copy the 36-character “Application (client) ID” and paste it below."
+        UiText.ACCOUNT_PORTAL_OPENED -> "Opened in your default browser."
+        UiText.ACCOUNT_OPEN_PORTAL -> "Open the Azure portal"
+        UiText.ACCOUNT_CLIENT_ID_LABEL -> "Application (client) ID"
+        UiText.ACCOUNT_CLIENT_ID_HINT -> "The format looks fine. Press “Save ID” to make it take effect; sign-in and refresh both use it. It is masked by default — hold “Show” below to read it."
+        UiText.ACCOUNT_COPY_BLOCKED -> "This box cannot be copied from, only pasted into. To read it, hold “Show”."
+        UiText.ACCOUNT_REVEAL -> "Hold to show"
+        UiText.ACCOUNT_SAVE_ID -> "Save ID"
+        UiText.ACCOUNT_REVERT -> "Revert"
+        UiText.ACCOUNT_ID_SAVED -> "Saved — you can sign in now."
+        UiText.ACCOUNT_LOGIN_TITLE -> "Step two: sign in"
+        UiText.ACCOUNT_LOGIN_TITLE_PACKAGED -> "Sign in"
+        UiText.ACCOUNT_LOGIN_HINT -> "Sign-in uses Microsoft’s official device code flow: press the button below, open microsoft.com/link on your phone or in a browser, and type the short code — this window continues on its own. Afterwards only one refresh_token stays on disk, in platypus/accounts.json under the game folder — treat that file like a password and do not send it to anyone."
+        UiText.ACCOUNT_REQUESTING_CODE -> "Asking Microsoft for a code…"
+        UiText.ACCOUNT_REQUESTING_CODE_PLAIN -> "Asking Microsoft for a code"
+        UiText.ACCOUNT_ENTER_CODE -> "Type this code in the browser"
+        UiText.ACCOUNT_CODE_NO_WAIT -> "Nothing else to press once it is typed in."
+        UiText.ACCOUNT_CANCEL_LOGIN -> "Cancel sign-in"
+        UiText.ACCOUNT_SIGN_IN -> "Sign in with a Microsoft account"
+        UiText.ACCOUNT_READING_ACCOUNTS -> "Reading the accounts already signed in…"
+        UiText.ACCOUNT_NO_ACCOUNTS -> "No account has been signed in yet. You can play without one: the offline username lives on the “Launch” page."
+        UiText.ACCOUNT_EXTERNAL_TITLE -> "External sign-in (own server / third-party auth)"
+        UiText.ACCOUNT_EXTERNAL_HINT -> "Some servers skip Microsoft accounts and run their own authentication (the Yggdrasil protocol — LittleSkin and self-hosted authlib servers are both in that family). Just fill in the username and password that server gave you — they never pass through Microsoft and do not leak from here; only the token is kept locally, and the password is dropped once used."
+        UiText.ACCOUNT_SERVER_URL_LABEL -> "Auth server address"
+        UiText.ACCOUNT_SERVER_URL_HINT -> "The server page or its tutorial will spell this out; it usually ends with /api/yggdrasil. An address with a suffix such as /authserver works too."
+        UiText.ACCOUNT_USER_LABEL -> "Username"
+        UiText.ACCOUNT_PASSWORD_LABEL -> "Password"
+        UiText.ACCOUNT_SIGNING_IN -> "Signing in…"
+        UiText.ACCOUNT_SIGN_IN_SERVER -> "Sign in to this server"
+        UiText.ACCOUNT_OFFLINE_TITLE -> "Offline mode"
+        UiText.ACCOUNT_OFFLINE_HINT -> "Uses the username from the “Launch” page; the UUID is derived from the name. A vanilla server with online-mode on will refuse it, but single player, LAN worlds and servers with verification off all work."
+        UiText.ACCOUNT_OFFLINE_STALE -> "Offline mode (the account picked earlier is no longer in the list)"
+        UiText.ACCOUNT_USE_OFFLINE -> "Switch to offline mode"
+        UiText.ACCOUNT_ACTIVE_BADGE -> "Used when launching"
+        UiText.ACCOUNT_USE_THIS -> "Use this"
+        UiText.ACCOUNT_RELOGIN -> "Sign in again"
+        UiText.ACCOUNT_REMOVE -> "Remove"
+        UiText.ACCOUNT_ADDRESS_MISSING -> "(address missing)"
+        UiText.ACCOUNT_OWNS_GAME -> "owns the game"
+        UiText.ACCOUNT_NOT_OWNS_GAME -> "game ownership unverified"
+        UiText.ACCOUNT_NO_RECORD -> "no record"
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -4273,6 +4456,48 @@ object UiStringsEnUs : UiStrings {
     override fun serverRegistryTitle(count: Int): String = "Installed servers (" + count + ")"
 
     override fun listSeparator(): String = "; "
+
+    // ---- 账号页（docs/73 H3 第十三批）----
+
+    override fun accountCodeRemaining(seconds: Int): String =
+        if (seconds > 0) seconds.toString() + " seconds left — nothing else to press once it is typed in."
+        else this[UiText.ACCOUNT_CODE_NO_WAIT]
+
+    override fun accountAuthlibNote(path: String): String =
+        "Launching also needs an authlib-injector in the JVM arguments (the first run downloads a few " +
+        "dozen KB into " + path + "); without it the game cannot see who you are."
+
+    override fun accountLoginDone(relogin: Boolean, name: String): String =
+        (if (relogin) "Signed in again: " else "Signed in: ") + name +
+        ". Launching the game will use this account from now on."
+
+    override fun accountLoginFailed(relogin: Boolean, reason: String): String =
+        (if (relogin) "Signing in again failed: " else "Sign-in failed: ") + reason
+
+    override fun accountExternalLoginDone(name: String): String =
+        "Signed in to the external server as " + name +
+        ". Launching the game will use this account from now on."
+
+    override fun accountExternalLoginFailed(reason: String): String =
+        "External sign-in failed: " + reason
+
+    override fun accountRemoved(name: String): String =
+        "Removed " + name + " from the list (only the local token is deleted; the account itself is fine)."
+
+    override fun accountRemoveFailed(reason: String): String =
+        "Remove failed: " + reason
+
+    override fun accountCurrentLine(detail: String): String =
+        "Current: " + detail
+
+    override fun accountServerLine(address: String): String =
+        "External sign-in · " + address
+
+    override fun accountMicrosoftLine(uuid: String): String =
+        "Microsoft account · " + uuid
+
+    override fun accountLastLoginLine(stamp: String, ownership: String): String =
+        "Last sign-in: " + stamp + (if (ownership.isEmpty()) "" else " · " + ownership)
 
     // ---- 实例详情页（docs/73 H3 第四批）----
 
