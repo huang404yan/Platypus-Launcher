@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.core.engine.install
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.loader.FabricMeta
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -55,7 +58,7 @@ enum class CoreSource {
  */
 enum class ServerKind(val label: String) {
     /** Mojang 版本 json 里的 downloads.server。 */
-    VANILLA("原版"),
+    VANILLA("Vanilla"),
 
     /** PaperMC 的 paperclip jar。 */
     PAPER("Paper"),
@@ -135,6 +138,13 @@ enum class ServerKind(val label: String) {
         val major = proxyVersion.trim().substringBefore('.').toIntOrNull() ?: return 17
         return if (major >= 4) 21 else 17
     }
+
+    /**
+     * 给人看的内核名：[label] 是品牌名，原版例外 —— 中文叫「原版」、英文叫 Vanilla，
+     * 所以这一格得跟着界面语言走，不能把 label 直接摆到界面上。
+     */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String =
+        if (this == VANILLA) strings[UiText.INSTANCE_LOADER_VANILLA] else label
 }
 
 /**

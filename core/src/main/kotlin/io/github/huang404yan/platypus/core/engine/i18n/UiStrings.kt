@@ -839,6 +839,33 @@ interface UiStrings {
     /** 「装过的服务端（3）」。 */
     fun serverRegistryTitle(count: Int): String
 
+    // ---- 内核名与安装收尾（docs/73 H3 第十五批）----
+    //
+    // 十一种内核里只有「原版」是中文，其余十个是品牌名；构建号那句「构建 196（STABLE）」
+    // 也只有中文侧有那几个字。这里都收成方法，因为 i18n 包不能反过来依赖 install 包，
+    // 内核名只能由调用方算好传进来。
+
+    /** 「构建 196（STABLE）」—— 构建站列表上那一行。 */
+    fun coreBuildLabel(id: String, channel: String): String
+
+    /** 「这个目录里已经有能用的 Paper 服务端了，没重复下载。」 */
+    fun serverInstallAlreadyPresent(kindLabel: String): String
+
+    /** 「服务端已就绪：server.jar（1.20.1）。」—— 原版没有构建号，单独一句。 */
+    fun serverInstallReadyVanilla(jarName: String, version: String): String
+
+    /** 「Paper 构建 196（STABLE）已就绪（1.20.1）。」—— [buildLabel] 为空时只剩「服务端已就绪」。 */
+    fun serverInstallReady(kindLabel: String, buildLabel: String, version: String): String
+
+    /** Purpur 的上游不给校验值，收尾时要说清楚这一趟没核对。 */
+    fun serverNoteNoChecksum(): String
+
+    /** Mohist 是混合端，第一次开服慢，得提前说一句。 */
+    fun serverNoteMohistHybrid(): String
+
+    /** 「接管了 Paper 1.20.1 196，识别依据：……；原开服脚本已备份为 start.bat.before-platypus」 */
+    fun adoptionSummary(title: String, evidence: String, backup: String, backedUp: Boolean): String
+
     // ---- 账号页（docs/73 H3 第十三批）----
 
     // 账号页的通知与账号行都是「前缀 + 内容 + 后缀」拼出来的，语序中英不同，
@@ -980,6 +1007,12 @@ interface UiStrings {
 
     /** 失败原因跟在模组名后面的那种括号：「Sodium（连不上）」。 */
     fun modsFailReason(title: String, reason: String): String
+
+    /** 版本清单没拉下来、退到本地缓存时那句话；stamp 是存盘时刻，已经格式化好。 */
+    fun manifestCacheHint(stamp: String): String
+
+    /** 同上，但存盘时刻读不出来 —— 只说用了缓存，不编时间。 */
+    fun manifestCacheHintNoTime(): String
 
     fun listSeparator(): String
 
@@ -2840,6 +2873,38 @@ object UiStringsZhCn : UiStrings {
 
     override fun serverRegistryTitle(count: Int): String = "装过的服务端（" + count + "）"
 
+    override fun coreBuildLabel(id: String, channel: String): String =
+        if (channel.isBlank()) "构建 " + id else "构建 " + id + "（" + channel + "）"
+
+    override fun serverInstallAlreadyPresent(kindLabel: String): String =
+        "这个目录里已经有能用的 " + kindLabel + " 服务端了，没重复下载。"
+
+    override fun serverInstallReadyVanilla(jarName: String, version: String): String =
+        "服务端已就绪：" + jarName + "（" + version + "）。"
+
+    override fun serverInstallReady(kindLabel: String, buildLabel: String, version: String): String =
+        if (buildLabel.isBlank()) {
+            kindLabel + " 服务端已就绪（" + version + "）。"
+        } else {
+            kindLabel + " " + buildLabel + " 已就绪（" + version + "）。"
+        }
+
+    override fun serverNoteNoChecksum(): String = "上游没给校验值，这一次没核对文件完整性。"
+
+    override fun serverNoteMohistHybrid(): String = "Mohist 是混合端，第一次开服会比纯服务端慢，它在展开模组。"
+
+    override fun adoptionSummary(title: String, evidence: String, backup: String, backedUp: Boolean): String =
+        buildString {
+            append("接管了 ")
+            append(title)
+            append("，识别依据：")
+            append(evidence)
+            if (backup.isNotEmpty()) {
+                append(if (backedUp) "；原开服脚本已备份为 " else "；原开服脚本的备份已存在：")
+                append(backup)
+            }
+        }
+
     // ---- 账号页（docs/73 H3 第十三批）----
 
     override fun accountCodeRemaining(seconds: Int): String =
@@ -2979,6 +3044,12 @@ object UiStringsZhCn : UiStrings {
 
     override fun modsFailReason(title: String, reason: String): String =
         title + "（" + reason + "）"
+
+    override fun manifestCacheHint(stamp: String): String =
+        "联不上版本服务器，用的是本地缓存的版本列表（更新于 " + stamp + "）。"
+
+    override fun manifestCacheHintNoTime(): String =
+        "联不上版本服务器，用的是本地缓存的版本列表（更新于 上次联网时）。"
 
     override fun listSeparator(): String = "；"
 
@@ -4741,6 +4812,40 @@ object UiStringsEnUs : UiStrings {
 
     override fun serverRegistryTitle(count: Int): String = "Installed servers (" + count + ")"
 
+    override fun coreBuildLabel(id: String, channel: String): String =
+        if (channel.isBlank()) "Build " + id else "Build " + id + " (" + channel + ")"
+
+    override fun serverInstallAlreadyPresent(kindLabel: String): String =
+        "There is already a working " + kindLabel + " server in this directory; nothing was downloaded again."
+
+    override fun serverInstallReadyVanilla(jarName: String, version: String): String =
+        "Server ready: " + jarName + " (" + version + ")."
+
+    override fun serverInstallReady(kindLabel: String, buildLabel: String, version: String): String =
+        if (buildLabel.isBlank()) {
+            kindLabel + " server is ready (" + version + ")."
+        } else {
+            kindLabel + " " + buildLabel + " is ready (" + version + ")."
+        }
+
+    override fun serverNoteNoChecksum(): String =
+        " The upstream published no checksum, so this download was not verified."
+
+    override fun serverNoteMohistHybrid(): String =
+        " Mohist is a hybrid server; the first start is slower than a pure server because it unpacks the mods."
+
+    override fun adoptionSummary(title: String, evidence: String, backup: String, backedUp: Boolean): String =
+        buildString {
+            append("Took over ")
+            append(title)
+            append("; detected from: ")
+            append(evidence)
+            if (backup.isNotEmpty()) {
+                append(if (backedUp) "; the original start script was backed up as " else "; the original start script's backup is already there: ")
+                append(backup)
+            }
+        }
+
     // ---- 模组页（docs/73 H3 第十四批）----
 
     override fun modsScanUnreadable(dir: String): String =
@@ -5038,6 +5143,12 @@ object UiStringsEnUs : UiStrings {
             "Nothing goes to the recycle bin; the parts you cannot download again are the saves and the mods you added."
 
 
+
+    override fun manifestCacheHint(stamp: String): String =
+        "Cannot reach the version server; using the cached version list (saved " + stamp + ")."
+
+    override fun manifestCacheHintNoTime(): String =
+        "Cannot reach the version server; using the cached version list (saved during the last successful connection)."
 
     /** 「1 file」「12 files」—— 单复数只在这里处理一次。 */
     private fun countOf(count: Int, noun: String): String =

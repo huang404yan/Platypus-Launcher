@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.install.ServerKind
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import io.github.huang404yan.platypus.core.engine.install.ServerPorts
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
@@ -254,6 +256,7 @@ class ServerAdoptionTest {
             gameVersion = "1.20.1",
             loaderVersion = "196",
         )
-        assertEquals("Paper 1.20.1 196", d.title)
+        assertEquals("Paper 1.20.1 196", d.titleOf())
+        assertEquals("Paper 1.20.1 196", d.titleOf(UiTexts.of(LauncherLanguage.EN_US)))
     }
 }

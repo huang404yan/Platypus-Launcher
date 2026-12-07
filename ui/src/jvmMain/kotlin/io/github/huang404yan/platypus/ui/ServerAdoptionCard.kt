@@ -49,6 +49,8 @@ internal fun ServerAdoptionCard(
     var found by remember { mutableStateOf<ServerAdoption.Detected?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    /** 这张卡还没整体迁 i18n，先把内核名与收尾那句话跟着界面语言走。 */
+    val strings = LocalUiStrings.current
 
     fun recheck() {
         val text = dirText.trim()
@@ -64,7 +66,7 @@ internal fun ServerAdoptionCard(
             when (result) {
                 is Outcome.Ok -> {
                     found = result.value
-                    onNotice("认出来了：" + result.value.title + "。", false)
+                    onNotice("认出来了：" + result.value.titleOf(strings) + "。", false)
                 }
                 is Outcome.Failed -> {
                     found = null
@@ -105,7 +107,7 @@ internal fun ServerAdoptionCard(
                         onNotice("文件都看过了，但登记没写进去：" + (saved.message ?: saved.javaClass.simpleName), true)
                         return@launch
                     }
-                    onNotice(result.summary(), false)
+                    onNotice(result.summary(strings), false)
                     found = null
                     dirText = ""
                     onAdopted()
@@ -172,7 +174,7 @@ internal fun ServerAdoptionCard(
         if (shown != null) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    shown.title,
+                    shown.titleOf(strings),
                     style = MaterialTheme.typography.bodyMedium,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 1,

@@ -437,23 +437,24 @@ internal object ServerInstallRunner {
                             versionId = versionId,
                             loader = loader,
                             memoryMb = memoryMb,
-                        ) { p: ServerInstallProgress ->
-                            _state.update { it.copy(progress = p, message = p.detail.ifBlank { it.message }) }
-                        }
+                            onProgress = { p: ServerInstallProgress ->
+                                _state.update { it.copy(progress = p, message = p.detail.ifBlank { it.message }) }
+                            },
+                        )
                     }
                 ) {
                     is Outcome.Ok -> {
                         val result = done.value
                         Notices.push(
                             title = "服务端装好了",
-                            body = result.summary,
+                            body = result.summary(),
                             goto = "DOWNLOAD|server",
                         )
                         _state.update {
                             it.copy(
                                 busy = false,
                                 progress = null,
-                                message = result.summary,
+                                message = result.summary(),
                                 failed = false,
                                 doneAt = System.currentTimeMillis(),
                                 result = result,

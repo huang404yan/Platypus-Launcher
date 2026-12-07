@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.core.engine.install
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
@@ -110,15 +112,29 @@ class VersionManifestCacheTest {
 
     @Test
     fun cachedHintMentionsTheTimeAndSaysItIsOffline() {
-        val hint = VersionManifestCache.cachedManifestHint(1_700_000_000_000L)
+        val zh = UiTexts.of(LauncherLanguage.ZH_CN)
+        val hint = VersionManifestCache.cachedManifestHint(1_700_000_000_000L, zh)
         assertTrue(hint.contains("缓存"), hint)
         assertTrue(hint.contains("-"), hint)
     }
 
     @Test
     fun hintWithoutTimestampDoesNotPretendToKnowWhen() {
-        val hint = VersionManifestCache.cachedManifestHint(0L)
+        val hint = VersionManifestCache.cachedManifestHint(0L, UiTexts.of(LauncherLanguage.ZH_CN))
         assertTrue(hint.contains("上次联网时"), hint)
+    }
+
+    @Test
+    fun cachedHintFollowsTheLanguage() {
+        val en = UiTexts.of(LauncherLanguage.EN_US)
+        val withTime = VersionManifestCache.cachedManifestHint(1_700_000_000_000L, en)
+        assertTrue(withTime.startsWith("Cannot reach the version server"), withTime)
+        assertTrue(withTime.contains("-"), withTime)
+        assertTrue(!withTime.contains("联不上"), withTime)
+
+        val noTime = VersionManifestCache.cachedManifestHint(0L, en)
+        assertTrue(noTime.contains("last successful connection"), noTime)
+        assertTrue(!noTime.contains("上次联网时"), noTime)
     }
 
     // ── firstOrFallback ──────────────────────────────────────────────────────

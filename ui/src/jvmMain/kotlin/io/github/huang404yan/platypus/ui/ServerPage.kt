@@ -129,12 +129,12 @@ internal object ServerRunner {
         }
         _state.value = ServerState(
             phase = ServerPhase.Running,
-            message = strings.serverPreparingLine(loader.kind.label, versionId),
+            message = strings.serverPreparingLine(loader.kind.labelOf(strings), versionId),
         )
         // 服务端安装占 SERVER 这一个槽位，与一键安装、整合包导入共用同一份并发上限。
         val opened = TaskCenter.open(
             TaskCenter.SERVER,
-            title = strings.serverTaskTitle(loader.kind.label, versionId),
+            title = strings.serverTaskTitle(loader.kind.labelOf(strings), versionId),
         ) {
             try {
                 when (
@@ -145,14 +145,16 @@ internal object ServerRunner {
                         manifest = manifest,
                         memoryMb = memoryMb,
                         javaPath = javaPath,
-                    ) { step ->
-                        _state.update { current ->
-                            current.copy(
-                                progress = step,
-                                message = if (step.detail.isNotBlank()) step.detail else current.message,
-                            )
-                        }
-                    }
+                        onProgress = { step ->
+                            _state.update { current ->
+                                current.copy(
+                                    progress = step,
+                                    message = if (step.detail.isNotBlank()) step.detail else current.message,
+                                )
+                            }
+                        },
+                        strings = strings,
+                    )
                 ) {
                     is Outcome.Ok -> {
                         val result = done.value
@@ -160,7 +162,7 @@ internal object ServerRunner {
                             it.copy(
                                 phase = ServerPhase.Finished(result),
                                 progress = null,
-                                message = result.summary,
+                                message = result.summary(strings),
                             )
                         }
                     }
@@ -384,7 +386,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 val loaded = VanillaInstaller.loadManifestDetailed(backend?.configFiles?.manifestCache)
                 manifest = loaded.manifest
                 if (loaded.fromCache) {
-                    manifestNotice = VersionManifestCache.cachedManifestHint(loaded.savedAtMillis)
+                    manifestNotice = VersionManifestCache.cachedManifestHint(loaded.savedAtMillis, strings)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -412,7 +414,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
             return
         }
         if (kind.needsInstaller && javaPath.isNullOrBlank()) {
-            ServerRunner.hint(strings.serverNeedsJavaHint(kind.label))
+            ServerRunner.hint(strings.serverNeedsJavaHint(kind.labelOf(strings)))
             return
         }
         lastMemoryMb = memory
@@ -505,7 +507,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         ) {
             ServerKind.entries.forEach { item ->
                 LoaderChip(
-                    label = item.label,
+                    label = item.labelOf(strings),
                     selected = item == kind,
                     enabled = !running,
                     onClick = { kind = item },
@@ -519,7 +521,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 value = loaderVersion,
                 onValueChange = { loaderVersion = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(strings.serverLoaderVersionLabel(kind.label)) },
+                label = { Text(strings.serverLoaderVersionLabel(kind.labelOf(strings))) },
                 singleLine = true,
                 enabled = !running,
                 supportingText = { Text(loaderHintOf(kind, strings)) },
@@ -683,7 +685,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                         javaScope.launch {
                             runCatching { withContext(Dispatchers.IO) { repo.remove(entry.id) } }
                                 .onSuccess {
-                                    registryNotice = strings.serverForgotten(entry.title)
+                                    registryNotice = strings.serverForgotten(entry.titleOf(strings))
                                     reloadEntries()
                                 }
                                 .onFailure {
@@ -1020,7 +1022,7 @@ private fun ServerReadyCard(result: ServerInstallResult, shell: SystemShell?) {
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                result.summary,
+                result.summary(strings),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -1117,7 +1119,7 @@ private fun ServerRegistryCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(entry.title, style = MaterialTheme.typography.bodyMedium)
+                        Text(entry.titleOf(strings), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             entry.directory,
                             style = MaterialTheme.typography.labelSmall,

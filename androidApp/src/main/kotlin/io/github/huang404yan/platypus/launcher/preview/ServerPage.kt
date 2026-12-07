@@ -419,7 +419,7 @@ internal fun ServerPage() {
         if (done != null && !state.failed) {
             item {
                 ServerReadyCard(
-                    summary = done.summary,
+                    summary = done.summary(),
                     dir = done.dir.text,
                     script = done.startScript.name,
                     onCopy = { registryNotice = copyToClipboard(context, it) },
@@ -462,7 +462,7 @@ internal fun ServerPage() {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(entry.title, style = MaterialTheme.typography.bodyMedium)
+                                    Text(entry.titleOf(), style = MaterialTheme.typography.bodyMedium)
                                     Text(
                                         entry.directory,
                                         style = MaterialTheme.typography.labelSmall,
@@ -483,7 +483,7 @@ internal fun ServerPage() {
                                         scope.launch {
                                             when (val done = withContext(Dispatchers.IO) { repoOf().remove(entry.id) }) {
                                                 is Outcome.Ok -> {
-                                                    registryNotice = "已从列表里去掉 " + entry.title + "（目录和文件都还在）。"
+                                                    registryNotice = "已从列表里去掉 " + entry.titleOf() + "（目录和文件都还在）。"
                                                     reloadEntries()
                                                 }
                                                 is Outcome.Failed -> registryNotice = "删登记失败：" + done.reason.message +

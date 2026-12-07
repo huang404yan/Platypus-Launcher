@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.server.ServerSchedule
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.sync.Mutex
@@ -45,10 +47,15 @@ data class ServerEntry(
      */
     val schedule: ServerSchedule.Policy = ServerSchedule.Policy(),
 ) {
-    /** 列表上那一行：「Paper 1.20.1 196」「Forge 1.20.1 47.4.0」。 */
-    val title: String
-        get() = buildString {
-            append(kind.label)
+    /**
+     * 列表上那一行：「Paper 1.20.1 196」「Forge 1.20.1 47.4.0」。
+     *
+     * 是方法不是属性：原版那一格的名字跟着界面语言走（中文「原版」/ 英文 Vanilla），
+     * 而 [ServerEntry] 是存盘数据、不带语言状态，语言只能由调用方传进来。
+     */
+    fun titleOf(strings: UiStrings = UiStringsZhCn): String =
+        buildString {
+            append(kind.labelOf(strings))
             append(' ')
             append(gameVersion)
             if (!loaderVersion.isNullOrBlank()) {

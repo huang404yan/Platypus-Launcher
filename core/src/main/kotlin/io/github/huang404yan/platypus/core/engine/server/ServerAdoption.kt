@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.install.ServerKind
 import io.github.huang404yan.platypus.core.engine.install.ServerPorts
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -44,10 +46,10 @@ object ServerAdoption {
         val script: FsPath? = null,
         val evidence: String = "",
     ) {
-        /** 列表上那一行。 */
-        val title: String
-            get() = buildString {
-                append(kind.label)
+        /** 列表上那一行。同上，名字跟界面语言走，得由调用方传 [UiStrings]。 */
+        fun titleOf(strings: UiStrings = UiStringsZhCn): String =
+            buildString {
+                append(kind.labelOf(strings))
                 if (gameVersion.isNotBlank()) {
                     append(' ')
                     append(gameVersion)
@@ -277,16 +279,12 @@ object ServerAdoption {
         val backedUp: Boolean = false,
     ) {
         /** 给界面看的一句话。 */
-        fun summary(): String = buildString {
-            append("接管了 ")
-            append(detected.title)
-            append("，识别依据：")
-            append(detected.evidence)
-            if (backup != null) {
-                append(if (backedUp) "；原开服脚本已备份为 " else "；原开服脚本的备份已存在：")
-                append(backup.name)
-            }
-        }
+        fun summary(strings: UiStrings = UiStringsZhCn): String = strings.adoptionSummary(
+            title = detected.titleOf(strings),
+            evidence = detected.evidence,
+            backup = backup?.name.orEmpty(),
+            backedUp = backedUp,
+        )
     }
 
     private fun failure(stage: String, message: String, hint: String) =

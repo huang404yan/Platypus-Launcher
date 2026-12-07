@@ -1437,7 +1437,7 @@ private fun NewInstanceCard(
                 val loaded = withContext(Dispatchers.IO) { VanillaInstaller.loadManifestDetailed(manifestCache) }
                 manifest = loaded.manifest
                 if (loaded.fromCache) {
-                    manifestNotice = VersionManifestCache.cachedManifestHint(loaded.savedAtMillis)
+                    manifestNotice = VersionManifestCache.cachedManifestHint(loaded.savedAtMillis, strings)
                 }
             } catch (e: CancellationException) {
                 throw e

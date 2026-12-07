@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
@@ -75,14 +77,18 @@ object ServerInstaller {
         /** 额外说明（例如「Forge 自带 run.bat，改内存就改里面的 -Xmx」）。 */
         val note: String = "",
     ) {
-        /** 给人看的一句话，界面直接拿去显示。 */
-        val summary: String
-            get() = when {
-                note.isNotBlank() -> note
-                alreadyPresent -> "这个目录里已经有能用的 " + kind.label + " 服务端了，没重复下载。"
-                kind == ServerKind.VANILLA -> "服务端已就绪：" + JAR_NAME + "（" + versionId + "）。"
-                else -> kind.label + " 服务端已就绪（" + versionId + "）。"
-            }
+        /**
+         * 给人看的一句话，界面直接拿去显示。
+         *
+         * 之所以是方法不是属性：内核名跟着界面语言走，而 [ServerInstallResult] 不带语言状态，
+         * 跟 [ServerKind.labelOf] 一样由调用方把 [UiStrings] 传进来。
+         */
+        fun summary(strings: UiStrings = UiStringsZhCn): String = when {
+            note.isNotBlank() -> note
+            alreadyPresent -> strings.serverInstallAlreadyPresent(kind.labelOf(strings))
+            kind == ServerKind.VANILLA -> strings.serverInstallReadyVanilla(JAR_NAME, versionId)
+            else -> strings.serverInstallReady(kind.labelOf(strings), "", versionId)
+        }
     }
 
     /**
@@ -108,6 +114,7 @@ object ServerInstaller {
         memoryMb: Int = DEFAULT_MEMORY_MB,
         javaPath: String? = null,
         onProgress: (ServerInstallProgress) -> Unit = {},
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<ServerInstallResult> = withContext(Dispatchers.IO) {
         onProgress(ServerInstallProgress("准备目录", "准备 " + targetDir.text))
         val requested = versionId.trim()
@@ -142,18 +149,21 @@ object ServerInstaller {
                 // 按「东西从哪儿来」分派，不按核心名分派：fill 家族的四个项目共用一条路，
                 // 逐个核心写分支只会得到四份一模一样的代码。
                 when (loader.kind.source) {
-                    CoreSource.MOJANG -> installVanilla(targetDir, requested, manifest, memoryMb, reportProgress)
-                    CoreSource.FABRIC -> installFabric(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress)
-                    CoreSource.FILL ->
-                        installFill(targetDir, requested, loader.kind, loader.loaderVersion, memoryMb, reportProgress)
+                    CoreSource.MOJANG ->
+                        installVanilla(targetDir, requested, manifest, memoryMb, reportProgress, strings)
+                    CoreSource.FABRIC ->
+                        installFabric(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress, strings)
+                    CoreSource.FILL -> installFill(
+                        targetDir, requested, loader.kind, loader.loaderVersion, memoryMb, reportProgress, strings,
+                    )
                     CoreSource.PURPUR ->
-                        installPurpur(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress)
+                        installPurpur(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress, strings)
                     CoreSource.LEAVES ->
-                        installLeaves(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress)
+                        installLeaves(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress, strings)
                     CoreSource.MOHIST ->
-                        installMohist(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress)
+                        installMohist(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress, strings)
                     CoreSource.INSTALLER ->
-                        installWithInstaller(targetDir, requested, loader, memoryMb, javaPath, reportProgress)
+                        installWithInstaller(targetDir, requested, loader, memoryMb, javaPath, reportProgress, strings)
                 },
             )
         } catch (e: CancellationException) {
@@ -198,6 +208,7 @@ object ServerInstaller {
         manifest: VersionManifest?,
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
+        strings: UiStrings,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress("解析版本", "查询 " + requested + " 的版本元数据"))
         val text = VanillaInstaller.loadVersionJson(requested, manifest)
@@ -266,21 +277,22 @@ object ServerInstaller {
         buildText: String?,
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
+        strings: UiStrings,
     ): ServerInstallResult {
         val project = kind.fillProject
             ?: stepFailed(
                 stage = "解析版本",
-                message = kind.label + " 不在 fill 家族里，没有构建站可以查。",
+                message = kind.labelOf(strings) + " 不在 fill 家族里，没有构建站可以查。",
                 hint = "这是分派错了，换一个核心再试。",
             )
-        onProgress(ServerInstallProgress("解析版本", "查询 " + kind.label + " " + gameVersion + " 的构建列表"))
+        onProgress(ServerInstallProgress("解析版本", "查询 " + kind.labelOf(strings) + " " + gameVersion + " 的构建列表"))
         val text = VanillaInstaller.fetchText(listOf(FillMeta.buildsUrl(project, gameVersion)))
         val builds = FillMeta.parseBuilds(text)
         if (builds.isEmpty()) {
             stepFailed(
                 stage = "解析版本",
                 // 不写死域名：空壳包里这个上游会被换成用户自己填的镜像根，点名一个站会把人带偏。
-                message = kind.label + " 没有 " + gameVersion + " 的构建：构建站返回了空列表。",
+                message = kind.labelOf(strings) + " 没有 " + gameVersion + " 的构建：构建站返回了空列表。",
                 hint = if (kind.isProxy) {
                     "代理端的版本号不是游戏版本：Velocity 填 3.4.0 这种，Waterfall 填 1.20 这种。"
                 } else {
@@ -288,7 +300,7 @@ object ServerInstaller {
                 },
             )
         }
-        val build = pickBuild(builds, buildText, kind, gameVersion)
+        val build = pickBuild(builds, buildText, kind, gameVersion, strings)
 
         val jar = targetDir.child(JAR_NAME)
         val usable = LocalFiles.isFile(jar) && matchesSha256(jar, build.sha256)
@@ -311,7 +323,7 @@ object ServerInstaller {
                 LocalFiles.delete(jar)
                 stepFailed(
                     stage = "下载服务端",
-                    message = kind.label + " 服务端 sha256 对不上，坏文件已经删掉了：" + build.url,
+                    message = kind.labelOf(strings) + " 服务端 sha256 对不上，坏文件已经删掉了：" + build.url,
                     hint = "再点一次会重新下载；一直对不上就换一个构建，或者换下载源。",
                 )
             }
@@ -327,7 +339,11 @@ object ServerInstaller {
             alreadyPresent = usable,
             startScriptName = null,
             memoryMb = memoryMb,
-            note = kind.label + " " + build.label + " 已就绪（" + gameVersion + "）。",
+            note = strings.serverInstallReady(
+                kind.labelOf(strings),
+                strings.coreBuildLabel(build.id.toString(), build.channel),
+                gameVersion,
+            ),
             onProgress = onProgress,
         )
     }
@@ -346,6 +362,7 @@ object ServerInstaller {
         buildText: String?,
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
+        strings: UiStrings,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress("解析版本", "查询 Purpur " + gameVersion + " 的构建列表"))
         val text = VanillaInstaller.fetchText(listOf(PurpurMeta.buildsUrl(gameVersion)))
@@ -357,7 +374,7 @@ object ServerInstaller {
                 hint = "换个游戏版本；Purpur 只跟到 Paper 有的版本。",
             )
         }
-        val build = pickBuild(builds, buildText, ServerKind.PURPUR, gameVersion)
+        val build = pickBuild(builds, buildText, ServerKind.PURPUR, gameVersion, strings)
 
         // md5 在构建详情里，列表接口不给。拿不到就当上游没给校验值，不因此拦下整个安装。
         val md5 = try {
@@ -408,8 +425,11 @@ object ServerInstaller {
             alreadyPresent = usable,
             startScriptName = null,
             memoryMb = memoryMb,
-            note = "Purpur " + build.label + " 已就绪（" + gameVersion + "）。" +
-                if (md5.isBlank()) "上游没给校验值，这一次没核对文件完整性。" else "",
+            note = strings.serverInstallReady(
+                "Purpur",
+                strings.coreBuildLabel(build.id.toString(), build.channel),
+                gameVersion,
+            ) + if (md5.isBlank()) strings.serverNoteNoChecksum() else "",
             onProgress = onProgress,
         )
     }
@@ -427,6 +447,7 @@ object ServerInstaller {
         buildText: String?,
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
+        strings: UiStrings,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress("解析版本", "查询 Leaves " + gameVersion + " 的构建列表"))
         val text = VanillaInstaller.fetchText(listOf(LeavesMeta.buildsUrl(gameVersion)))
@@ -438,7 +459,7 @@ object ServerInstaller {
                 hint = "换个游戏版本；Leaves 只跟到它自己发过版的版本。",
             )
         }
-        val build = pickBuild(builds, buildText, ServerKind.LEAVES, gameVersion)
+        val build = pickBuild(builds, buildText, ServerKind.LEAVES, gameVersion, strings)
 
         val jar = targetDir.child(JAR_NAME)
         val usable = LocalFiles.isFile(jar) && matchesSha256(jar, build.sha256)
@@ -476,7 +497,11 @@ object ServerInstaller {
             alreadyPresent = usable,
             startScriptName = null,
             memoryMb = memoryMb,
-            note = "Leaves " + build.label + " 已就绪（" + gameVersion + "）。",
+            note = strings.serverInstallReady(
+                "Leaves",
+                strings.coreBuildLabel(build.id.toString(), build.channel),
+                gameVersion,
+            ),
             onProgress = onProgress,
         )
     }
@@ -494,6 +519,7 @@ object ServerInstaller {
         buildText: String?,
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
+        strings: UiStrings,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress("解析版本", "查询 Mohist " + gameVersion + " 的构建列表"))
         val text = VanillaInstaller.fetchText(listOf(MohistMeta.buildsUrl(gameVersion)))
@@ -505,7 +531,7 @@ object ServerInstaller {
                 hint = "换个游戏版本；Mohist 只跟到它自己发过版的版本。",
             )
         }
-        val build = pickBuild(builds, buildText, ServerKind.MOHIST, gameVersion)
+        val build = pickBuild(builds, buildText, ServerKind.MOHIST, gameVersion, strings)
 
         val jar = targetDir.child(JAR_NAME)
         val usable = LocalFiles.isFile(jar) && matchesSha256(jar, build.sha256)
@@ -543,8 +569,11 @@ object ServerInstaller {
             alreadyPresent = usable,
             startScriptName = null,
             memoryMb = memoryMb,
-            note = "Mohist " + build.label + " 已就绪（" + gameVersion + "）。Mohist 是混合端，" +
-                "第一次开服会比纯服务端慢，它在展开模组。",
+            note = strings.serverInstallReady(
+                "Mohist",
+                strings.coreBuildLabel(build.id.toString(), build.channel),
+                gameVersion,
+            ) + strings.serverNoteMohistHybrid(),
             onProgress = onProgress,
         )
     }
@@ -560,13 +589,14 @@ object ServerInstaller {
         buildText: String?,
         kind: ServerKind,
         gameVersion: String,
+        strings: UiStrings,
     ): CoreBuild {
         val latest = builds.maxByOrNull { it.id } ?: builds.first()
         val wanted = buildText?.trim()?.toIntOrNull() ?: return latest
         return builds.firstOrNull { it.id == wanted }
             ?: stepFailed(
                 stage = "解析版本",
-                message = kind.label + " " + gameVersion + " 没有构建 " + wanted + "，最新是 " + latest.id + "。",
+                message = kind.labelOf(strings) + " " + gameVersion + " 没有构建 " + wanted + "，最新是 " + latest.id + "。",
                 hint = "构建号留空就会用最新的；想指定版本就照着构建站上的号填。",
             )
     }
@@ -589,6 +619,7 @@ object ServerInstaller {
         loaderText: String?,
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
+        strings: UiStrings,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress("解析版本", "查询 Fabric " + gameVersion + " 的 loader 列表"))
         val loaderVersion = if (!loaderText.isNullOrBlank()) {
@@ -652,18 +683,19 @@ object ServerInstaller {
         memoryMb: Int,
         javaPath: String?,
         onProgress: (ServerInstallProgress) -> Unit,
+        strings: UiStrings,
     ): ServerInstallResult {
         val java = javaPath?.trim().orEmpty()
         if (java.isBlank()) {
             stepFailed(
                 stage = "运行安装器",
-                message = "装 " + loader.kind.label + " 服务端要用 Java 跑安装器，还没选 Java。",
+                message = "装 " + loader.kind.labelOf(strings) + " 服务端要用 Java 跑安装器，还没选 Java。",
                 hint = "先选一个 Java，或者点「自动补 Java」。",
             )
         }
         val isForge = loader.kind == ServerKind.FORGE
 
-        onProgress(ServerInstallProgress("解析版本", "查询 " + loader.kind.label + " 版本列表"))
+        onProgress(ServerInstallProgress("解析版本", "查询 " + loader.kind.labelOf(strings) + " 版本列表"))
         val chosen = if (!loader.loaderVersion.isNullOrBlank()) {
             loader.loaderVersion.trim()
         } else if (isForge) {
@@ -704,11 +736,11 @@ object ServerInstaller {
             )
         }
 
-        val logFile = cacheDir.child(loader.kind.label.lowercase() + "-install.log")
+        val logFile = cacheDir.child(loader.kind.name.lowercase() + "-install.log")
         onProgress(
             ServerInstallProgress(
                 "运行安装器",
-                "跑 " + loader.kind.label + " installer（要几分钟，日志：" + logFile.name + "）",
+                "跑 " + loader.kind.labelOf(strings) + " installer（要几分钟，日志：" + logFile.name + "）",
             ),
         )
         // 服务端 installer 一样是一分钟几百行地刷日志，逐行推给界面同样是刷屏。
@@ -736,7 +768,7 @@ object ServerInstaller {
         if (exitCode != 0) {
             stepFailed(
                 stage = "运行安装器",
-                message = loader.kind.label + " 服务端安装器退出码 " + exitCode + "，日志在 " + logFile.text,
+                message = loader.kind.labelOf(strings) + " 服务端安装器退出码 " + exitCode + "，日志在 " + logFile.text,
                 hint = "打开那份日志看第一个报错；多半是 Java 版本不对，或者装到一半网断了。",
             )
         }
@@ -759,7 +791,7 @@ object ServerInstaller {
             if (isWindows) "start.bat" else "start.sh"
         }
         val note = if (LocalFiles.isFile(officialScript)) {
-            loader.kind.label + " " + chosen + " 服务端已就绪（" + gameVersion + "）；开服脚本是安装器生成的 " +
+            loader.kind.labelOf(strings) + " " + chosen + " 已就绪（" + gameVersion + "）；开服脚本是安装器生成的 " +
                 officialScript.name + "."
         } else {
             ""

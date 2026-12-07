@@ -206,15 +206,15 @@ class ServerRepositoryTest {
     fun 标题写成加载器加版本() {
         assertEquals(
             "Paper 1.20.1 196",
-            entry(kind = ServerKind.PAPER, directory = "D:/x").title,
+            entry(kind = ServerKind.PAPER, directory = "D:/x").titleOf(),
         )
         assertEquals(
             "原版 1.20.1",
-            entry(kind = ServerKind.VANILLA, loaderVersion = null, directory = "D:/x").title,
+            entry(kind = ServerKind.VANILLA, loaderVersion = null, directory = "D:/x").titleOf(),
         )
         assertEquals(
             "Forge 1.20.1 47.4.0",
-            entry(kind = ServerKind.FORGE, loaderVersion = "47.4.0", directory = "D:/x").title,
+            entry(kind = ServerKind.FORGE, loaderVersion = "47.4.0", directory = "D:/x").titleOf(),
         )
     }
 

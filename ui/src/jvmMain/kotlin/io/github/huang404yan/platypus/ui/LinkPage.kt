@@ -406,7 +406,7 @@ private fun ServerColumn(
                                         ),
                                     )
                                 } else {
-                                    onNotice(strings.linkForgotServer(entry.title))
+                                    onNotice(strings.linkForgotServer(entry.titleOf(strings)))
                                     reload()
                                 }
                             }
@@ -529,7 +529,7 @@ private fun ServerRow(
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(entry.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(entry.titleOf(strings), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                     Text(
                         entry.directory,
                         style = MaterialTheme.typography.bodySmall,

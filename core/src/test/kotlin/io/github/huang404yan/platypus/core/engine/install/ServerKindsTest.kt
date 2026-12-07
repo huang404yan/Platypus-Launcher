@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.install
 
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -220,9 +222,22 @@ class ServerKindsTest {
     }
 
     @Test
-    fun `每种服务端都有自己的中文名`() {
+    fun `每种服务端都有不重复的显示名`() {
         val labels = ServerKind.entries.map { it.label }
-        assertEquals(labels.size, labels.distinct().size, "中文名不能重复")
+        assertEquals(labels.size, labels.distinct().size, "显示名不能重复")
         assertTrue(labels.all { it.isNotBlank() })
+    }
+
+    @Test
+    fun `原版的显示名跟着界面语言走`() {
+        val zh = UiTexts.of(LauncherLanguage.ZH_CN)
+        val en = UiTexts.of(LauncherLanguage.EN_US)
+        assertEquals("原版", ServerKind.VANILLA.labelOf(zh))
+        assertEquals("Vanilla", ServerKind.VANILLA.labelOf(en))
+        // 品牌名不翻译：换语言只动原版那一格。
+        ServerKind.entries.filter { it != ServerKind.VANILLA }.forEach {
+            assertEquals(it.label, it.labelOf(zh))
+            assertEquals(it.label, it.labelOf(en))
+        }
     }
 }
