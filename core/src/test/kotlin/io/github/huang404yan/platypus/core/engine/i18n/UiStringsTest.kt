@@ -493,4 +493,71 @@ class UiStringsTest {
             assertTrue(last.contains(strings[UiText.ACCOUNT_OWNS_GAME]), id + " 的 accountLastLoginLine 丢了持有状态：" + last)
         }
     }
+
+    @Test
+    fun 模组页的英文按分隔符与语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 并列多个名字时，分隔符本身就是语言的一部分：中文是顿号，英文是逗号加空格。
+        assertEquals("Sodium、JEI", zh.modsNameList(listOf("Sodium", "JEI")))
+        assertEquals("Sodium, JEI", en.modsNameList(listOf("Sodium", "JEI")))
+        // 失败原因跟在模组名后面是括号补充，全角半角也得跟着语言走。
+        assertEquals("Sodium（超时）", zh.modsFailReason("Sodium", "超时"))
+        assertEquals("Sodium (超时)", en.modsFailReason("Sodium", "超时"))
+        // 进度括号同理；比例未知时只说阶段。
+        assertEquals("（下载 42%）", zh.modsProgressDetail("下载", 42))
+        assertEquals("(下载 42%)", en.modsProgressDetail("下载", 42))
+        assertEquals("（下载）", zh.modsProgressDetail("下载", null))
+        assertEquals("(下载)", en.modsProgressDetail("下载", null))
+        assertTrue(!en.modsProgressDetail("下载", 7).contains("（"), "英文进度里混进了全角括号")
+
+        // 带参句子两种语言都得把入参原样带进去，不许漏。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            fun must(name: String, text: String, vararg parts: String) {
+                assertTrue(text.isNotBlank(), id + " 的 " + name + " 是空的")
+                parts.forEach { part ->
+                    assertTrue(text.contains(part), id + " 的 " + name + " 丢了 " + part + "：" + text)
+                }
+            }
+            must("modsScanUnreadable", strings.modsScanUnreadable("/games/mc"), "/games/mc")
+            must("modsDepLookupFailed", strings.modsDepLookupFailed("Sodium", "连不上"), "Sodium", "连不上")
+            must("modsInstallFailed", strings.modsInstallFailed("Sodium", "连不上"), "Sodium", "连不上")
+            must("modsInstallCancelled", strings.modsInstallCancelled("Sodium"), "Sodium")
+            must(
+                "modsInstalledInto",
+                strings.modsInstalledInto("主世界", "Sodium", "0.5.8", "1.2 MB"),
+                "主世界",
+                "Sodium",
+                "0.5.8",
+                "1.2 MB",
+            )
+            must("modsTailRequired", strings.modsTailRequired(3), "3")
+            must("modsTailOptional", strings.modsTailOptional(4), "4")
+            must("modsTailIncompatible", strings.modsTailIncompatible(5), "5")
+            must("modsTailEmbedded", strings.modsTailEmbedded(6), "6")
+            must("modsDepsInstalled", strings.modsDepsInstalled(2, "Sodium、JEI"), "2", "Sodium")
+            must("modsDepsMissing", strings.modsDepsMissing(3, "JEI"), "3", "JEI")
+            must("modsDepsInstallFailed", strings.modsDepsInstallFailed("连不上"), "连不上")
+            must("modsDroppedNonJar", strings.modsDroppedNonJar(3), "3")
+            must("modsCopying", strings.modsCopying("sodium.jar"), "sodium.jar")
+            must("modsLoaderLine", strings.modsLoaderLine("Fabric"), "Fabric")
+            must("modsInstalling", strings.modsInstalling("sodium", "（下载 42%）"), "sodium", "42")
+            must("modsPickInstanceTitle", strings.modsPickInstanceTitle(7), "7")
+            must("modsInstanceChip", strings.modsInstanceChip("主世界", "1.21.4", "Fabric"), "主世界", "1.21.4", "Fabric")
+            must("modsDownloadCount", strings.modsDownloadCount("12.3 万"), "12.3 万")
+            must("modsAuthor", strings.modsAuthor("jellysquid"), "jellysquid")
+            must("modsDepsRequiredTitle", strings.modsDepsRequiredTitle(2), "2")
+            must("modsDepRequiredBy", strings.modsDepRequiredBy("Sodium、JEI"), "Sodium")
+            must("modsOptionalTitle", strings.modsOptionalTitle(3), "3")
+            must("modsDepSuggestedBy", strings.modsDepSuggestedBy("Sodium"), "Sodium")
+            must("modsBlockingTitle", strings.modsBlockingTitle(4), "4")
+            must("modsDepDeclaredBy", strings.modsDepDeclaredBy("Sodium"), "Sodium")
+            must("modsEmbeddedTitle", strings.modsEmbeddedTitle(5), "5")
+            must("modsDepBundledBy", strings.modsDepBundledBy("Sodium"), "Sodium")
+            must("modsSkippedTitle", strings.modsSkippedTitle(6), "6")
+            must("modsDepRequiredByShort", strings.modsDepRequiredByShort("Sodium"), "Sodium")
+        }
+    }
 }

@@ -880,6 +880,107 @@ interface UiStrings {
     /** 「上次登录：2026-12-06 10:51 · 已验证持有游戏」—— ownership 可能是空串。 */
     fun accountLastLoginLine(stamp: String, ownership: String): String
 
+    // ---- 模组页（docs/73 H3 第十四批）----
+
+    /** 读不了游戏目录。 */
+    fun modsScanUnreadable(dir: String): String
+
+    /** 某个模组的前置没查出来，接在已有的提示后面。 */
+    fun modsDepLookupFailed(title: String, reason: String): String
+
+    /** 装一个模组失败。 */
+    fun modsInstallFailed(title: String, reason: String): String
+
+    /** 装一个模组时点了取消。 */
+    fun modsInstallCancelled(title: String): String
+
+    /** 装好了，说清装进了哪个实例、哪个版本、多大。 */
+    fun modsInstalledInto(instance: String, title: String, version: String, size: String): String
+
+    /** 装完还要展开整棵依赖树。 */
+    fun modsTailRequired(count: Int): String
+
+    /** 装完还有可选依赖。 */
+    fun modsTailOptional(count: Int): String
+
+    /** 装完发现作者标了冲突项。 */
+    fun modsTailIncompatible(count: Int): String
+
+    /** 装完发现它自带依赖。 */
+    fun modsTailEmbedded(count: Int): String
+
+    /** 一次装齐之后，装成了几个、分别是哪些。 */
+    fun modsDepsInstalled(count: Int, names: String): String
+
+    /** 一次装齐之后还有几个没成。 */
+    fun modsDepsMissing(count: Int, names: String): String
+
+    /** 整批装前置时抛了异常。 */
+    fun modsDepsInstallFailed(reason: String): String
+
+    /** 拖了一批，其中几个不是 jar。 */
+    fun modsDroppedNonJar(count: Int): String
+
+    /** 正在复制某个本地 jar。 */
+    fun modsCopying(file: String): String
+
+    /** 搜索条件里那行加载器。 */
+    fun modsLoaderLine(name: String): String
+
+    /** 联网安装进行中那行提示。 */
+    fun modsInstalling(slug: String, detail: String): String
+
+    /** 进度括号：知道百分比就带百分比。 */
+    fun modsProgressDetail(stage: String, percent: Int?): String
+
+    /** 实例选择条上面那句。 */
+    fun modsPickInstanceTitle(count: Int): String
+
+    /** 实例选择条上那颗按钮里的字。 */
+    fun modsInstanceChip(name: String, gameVersion: String, loaderName: String): String
+
+    /** 结果卡片上的下载量。 */
+    fun modsDownloadCount(label: String): String
+
+    /** 结果卡片上的作者那行。 */
+    fun modsAuthor(name: String): String
+
+    /** 前置依赖那一段的标题。 */
+    fun modsDepsRequiredTitle(count: Int): String
+
+    /** 某个前置是被谁要来的。 */
+    fun modsDepRequiredBy(names: String): String
+
+    /** 可选依赖那一段的标题。 */
+    fun modsOptionalTitle(count: Int): String
+
+    /** 可选依赖后面接一句是谁建议装的。 */
+    fun modsDepSuggestedBy(name: String): String
+
+    /** 冲突那一段的标题。 */
+    fun modsBlockingTitle(count: Int): String
+
+    /** 冲突项后面接一句是谁声明的。 */
+    fun modsDepDeclaredBy(names: String): String
+
+    /** 已内置那一段的标题。 */
+    fun modsEmbeddedTitle(count: Int): String
+
+    /** 已内置项后面接一句是谁打包的。 */
+    fun modsDepBundledBy(names: String): String
+
+    /** 跳过那一段的标题。 */
+    fun modsSkippedTitle(count: Int): String
+
+    /** 被跳过的那项后面括号里是谁需要它。 */
+    fun modsDepRequiredByShort(name: String): String
+
+    /** 几个名字拼成一句：中文用顿号，英文用逗号。 */
+    fun modsNameList(names: List<String>): String
+
+    /** 失败原因跟在模组名后面的那种括号：「Sodium（连不上）」。 */
+    fun modsFailReason(title: String, reason: String): String
+
     fun listSeparator(): String
 
 }
@@ -1856,6 +1957,48 @@ object UiStringsZhCn : UiStrings {
         UiText.ACCOUNT_OWNS_GAME -> "已验证持有游戏"
         UiText.ACCOUNT_NOT_OWNS_GAME -> "未验证持有游戏"
         UiText.ACCOUNT_NO_RECORD -> "没有记录"
+        // ---- 模组页（docs/73 H3 第十四批）----
+        UiText.MODS_NOT_GAME_DIR -> "这里不是游戏目录（缺少 versions/、libraries/ 或 assets/）"
+        UiText.MODS_SEARCH_NEED_QUERY -> "先输入要搜的模组名（如 sodium、jei）。"
+        UiText.MODS_SEARCH_NEED_INSTANCE -> "先在游戏目录里选一个实例：没有实例就不知道要给哪个版本找模组。"
+        UiText.MODS_SEARCH_NEED_VERSION -> "先填游戏版本（如 1.20.1）。留空会搜到最新版模组，跟你的游戏对不上。"
+        UiText.MODS_DEP_RESOLVING -> "查前置…"
+        UiText.MODS_INSTALL_NEED_INSTANCE -> "先选一个实例：模组装进实例自己的 mods/，没有实例就没有目标目录。"
+        UiText.MODS_INSTALL_NEED_VERSION -> "先填游戏版本，否则装进来的模组跟你的游戏对不上。"
+        UiText.MODS_LOCAL_NEED_INSTANCE -> "先选一个实例：模组只能装进某个实例自己的 mods/。"
+        UiText.MODS_LOCAL_NO_DEPS_HINT -> "它要是有前置，得自己去「版本设置 → Mod」里看冲突提示。"
+        UiText.MODS_LOCAL_CANCELLED -> "已取消。"
+        UiText.MODS_DROP_NOT_JAR -> "拖进来的不是模组：这一页只收 .jar。"
+        UiText.MODS_DROP_HINT -> "松手就放进这个实例的 mods/ —— 同名不同内容的不覆盖，只提示。"
+        UiText.MODS_TITLE -> "模组"
+        UiText.MODS_PAGE_HINT -> "从 Modrinth 搜一个模组，装进选中实例自己的 mods/。已装的清单在「版本设置 → Mod」里。"
+        UiText.MODS_GAME_DIR_LABEL -> "游戏目录（.minecraft）"
+        UiText.MODS_PICK_GAME_DIR -> "选择游戏目录"
+        UiText.MODS_PICK_ELLIPSIS -> "选择…"
+        UiText.MODS_PICK_JAR -> "选一个模组文件"
+        UiText.MODS_INSTALL_FROM_FILE -> "从本地文件安装…"
+        UiText.MODS_COPYING_PLAIN -> "正在复制…"
+        UiText.MODS_SEARCH_LABEL -> "在 Modrinth 搜模组（如 sodium、jei、iris）"
+        UiText.MODS_GAME_VERSION_LABEL -> "游戏版本（必填）"
+        UiText.MODS_SEARCHING -> "搜索中…"
+        UiText.MODS_SEARCH -> "搜索"
+        UiText.MODS_NO_RESULTS -> "没搜到。换个关键词，或放宽版本 / 加载器过滤。"
+        UiText.MODS_SEARCH_IDLE -> "输入名字后点「搜索」。"
+        UiText.MODS_FINDING_INSTANCES -> "正在找实例…"
+        UiText.MODS_NO_INSTANCES -> "没有实例。先去「实例」页新建一个，或者把游戏目录改成装过版本的那个。"
+        UiText.MODS_LOADER_ANY -> "不限"
+        UiText.MODS_INSTALL_TO_MODS -> "装进 mods/"
+        UiText.MODS_TAIL_DONE -> "。"
+        UiText.MODS_DEPS_ALL_DONE -> "前置都装齐了。"
+        UiText.MODS_CONFLICT_PRESENT -> "已经装着，两个得卸掉一个"
+        UiText.MODS_CONFLICT_PLANNED -> "这次也会一起装，作者说别这么配"
+        UiText.MODS_CONFLICT_OTHER -> "作者说别一起用"
+        UiText.MODS_EMBEDDED_DUP -> "，但 mods/ 里还单独躺了一份，两份同名的库会打架"
+        UiText.MODS_EMBEDDED_MARK -> "—— 已经在 jar 里了"
+        UiText.MODS_DEPS_FOOTNOTE -> "不带前置启动会崩，或者进游戏后功能是空的；标了可选的不装不影响启动；「已内置」的那几个是打包在别人 jar 里的，再单独装一份就重复了。"
+        UiText.MODS_DISMISS -> "先不管"
+        UiText.MODS_INSTALLING_BUTTON -> "安装中…"
+        UiText.MODS_INSTALL_ALL -> "一次装齐"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -2735,6 +2878,107 @@ object UiStringsZhCn : UiStrings {
 
     override fun accountLastLoginLine(stamp: String, ownership: String): String =
         "上次登录：" + stamp + (if (ownership.isEmpty()) "" else " · " + ownership)
+
+    // ---- 模组页（docs/73 H3 第十四批）----
+
+    override fun modsScanUnreadable(dir: String): String =
+        "读不了这个目录：" + dir
+
+    override fun modsDepLookupFailed(title: String, reason: String): String =
+        title + " 的前置没查出来：" + reason
+
+    override fun modsInstallFailed(title: String, reason: String): String =
+        "装 " + title + " 失败：" + reason
+
+    override fun modsInstallCancelled(title: String): String =
+        "已取消装 " + title + "。"
+
+    override fun modsInstalledInto(instance: String, title: String, version: String, size: String): String =
+        "已装进 " + instance + "：" + title + " " + version + "（" + size + "）"
+
+    override fun modsTailRequired(count: Int): String =
+        "。它还要 " + count + " 个前置，正在展开整棵依赖树，展开后在下面点「一次装齐」。"
+
+    override fun modsTailOptional(count: Int): String =
+        "。它自己就能跑，作者另外标了 " + count + " 个建议一起装的，已列在下面的卡片里。"
+
+    override fun modsTailIncompatible(count: Int): String =
+        "。作者标了它跟 " + count + " 个模组不能一起用，已列在下面的卡片里。"
+
+    override fun modsTailEmbedded(count: Int): String =
+        "。它自带 " + count + " 个依赖，不用再装，已列在下面的卡片里。"
+
+    override fun modsDepsInstalled(count: Int, names: String): String =
+        "装了 " + count + " 个：" + names + "。"
+
+    override fun modsDepsMissing(count: Int, names: String): String =
+        "还有 " + count + " 个没装上：" + names
+
+    override fun modsDepsInstallFailed(reason: String): String =
+        "装前置失败：" + reason
+
+    override fun modsDroppedNonJar(count: Int): String =
+        "另外 " + count + " 个不是 .jar，没动它们。"
+
+    override fun modsCopying(file: String): String =
+        "正在复制 " + file
+
+    override fun modsLoaderLine(name: String): String =
+        "加载器：" + name
+
+    override fun modsInstalling(slug: String, detail: String): String =
+        "正在装 " + slug + "…" + detail
+
+    override fun modsProgressDetail(stage: String, percent: Int?): String =
+        if (percent == null) "（" + stage + "）" else "（" + stage + " " + percent + "%）"
+
+    override fun modsPickInstanceTitle(count: Int): String =
+        "装在哪个实例里（共 " + count + " 个）："
+
+    override fun modsInstanceChip(name: String, gameVersion: String, loaderName: String): String =
+        name + "  ·  " + gameVersion + "  " + loaderName
+
+    override fun modsDownloadCount(label: String): String =
+        label + " 次下载"
+
+    override fun modsAuthor(name: String): String =
+        "作者 " + name
+
+    override fun modsDepsRequiredTitle(count: Int): String =
+        "前置依赖 · " + count + " 个要保持顺序安装"
+
+    override fun modsDepRequiredBy(names: String): String =
+        "被 " + names + " 需要"
+
+    override fun modsOptionalTitle(count: Int): String =
+        "可选依赖 · " + count + " 个（不装也能启动）："
+
+    override fun modsDepSuggestedBy(name: String): String =
+        " —— " + name + " 建议一起装"
+
+    override fun modsBlockingTitle(count: Int): String =
+        "冲突 · " + count + " 个不能一起用："
+
+    override fun modsDepDeclaredBy(names: String): String =
+        "（" + names + " 声明）"
+
+    override fun modsEmbeddedTitle(count: Int): String =
+        "已内置 · " + count + " 个不用另装："
+
+    override fun modsDepBundledBy(names: String): String =
+        "（" + names + " 自带）"
+
+    override fun modsSkippedTitle(count: Int): String =
+        "跳过 " + count + " 个："
+
+    override fun modsDepRequiredByShort(name: String): String =
+        "（" + name + " 需要）"
+
+    override fun modsNameList(names: List<String>): String =
+        names.joinToString("、")
+
+    override fun modsFailReason(title: String, reason: String): String =
+        title + "（" + reason + "）"
 
     override fun listSeparator(): String = "；"
 
@@ -3719,6 +3963,48 @@ object UiStringsEnUs : UiStrings {
         UiText.ACCOUNT_OWNS_GAME -> "owns the game"
         UiText.ACCOUNT_NOT_OWNS_GAME -> "game ownership unverified"
         UiText.ACCOUNT_NO_RECORD -> "no record"
+        // ---- 模组页（docs/73 H3 第十四批）----
+        UiText.MODS_NOT_GAME_DIR -> "This is not a game folder (versions/, libraries/ or assets/ is missing)."
+        UiText.MODS_SEARCH_NEED_QUERY -> "Type a mod name first (such as sodium or jei)."
+        UiText.MODS_SEARCH_NEED_INSTANCE -> "Pick an instance in the game folder first: without one there is no version to search mods for."
+        UiText.MODS_SEARCH_NEED_VERSION -> "Fill in the game version first (such as 1.20.1). Leaving it empty finds the newest mods, which will not match your game."
+        UiText.MODS_DEP_RESOLVING -> "Checking dependencies…"
+        UiText.MODS_INSTALL_NEED_INSTANCE -> "Pick an instance first: a mod goes into that instance's own mods/ folder, and without one there is nowhere to put it."
+        UiText.MODS_INSTALL_NEED_VERSION -> "Fill in the game version first, otherwise the mod you install will not match your game."
+        UiText.MODS_LOCAL_NEED_INSTANCE -> "Pick an instance first: a mod can only go into an instance's own mods/ folder."
+        UiText.MODS_LOCAL_NO_DEPS_HINT -> "If it has dependencies, check the conflict hints under Version settings → Mod yourself."
+        UiText.MODS_LOCAL_CANCELLED -> "Cancelled."
+        UiText.MODS_DROP_NOT_JAR -> "That is not a mod: this page only takes .jar files."
+        UiText.MODS_DROP_HINT -> "Drop to put it into this instance's mods/ — files with the same name but different content are not overwritten, only reported."
+        UiText.MODS_TITLE -> "Mods"
+        UiText.MODS_PAGE_HINT -> "Search Modrinth for a mod and install it into the selected instance's own mods/ folder. Installed mods are listed under Version settings → Mod."
+        UiText.MODS_GAME_DIR_LABEL -> "Game folder (.minecraft)"
+        UiText.MODS_PICK_GAME_DIR -> "Choose the game folder"
+        UiText.MODS_PICK_ELLIPSIS -> "Choose…"
+        UiText.MODS_PICK_JAR -> "Choose a mod file"
+        UiText.MODS_INSTALL_FROM_FILE -> "Install from a local file…"
+        UiText.MODS_COPYING_PLAIN -> "Copying…"
+        UiText.MODS_SEARCH_LABEL -> "Search Modrinth for mods (such as sodium, jei, iris)"
+        UiText.MODS_GAME_VERSION_LABEL -> "Game version (required)"
+        UiText.MODS_SEARCHING -> "Searching…"
+        UiText.MODS_SEARCH -> "Search"
+        UiText.MODS_NO_RESULTS -> "Nothing found. Try another keyword, or loosen the version / loader filter."
+        UiText.MODS_SEARCH_IDLE -> "Type a name and press Search."
+        UiText.MODS_FINDING_INSTANCES -> "Looking for instances…"
+        UiText.MODS_NO_INSTANCES -> "No instances. Create one on the Instances page first, or point the game folder at the one that already has versions."
+        UiText.MODS_LOADER_ANY -> "Any"
+        UiText.MODS_INSTALL_TO_MODS -> "Install into mods/"
+        UiText.MODS_TAIL_DONE -> "."
+        UiText.MODS_DEPS_ALL_DONE -> "All dependencies are installed."
+        UiText.MODS_CONFLICT_PRESENT -> "already installed — one of the two has to go"
+        UiText.MODS_CONFLICT_PLANNED -> "would be installed together — the author says do not pair them"
+        UiText.MODS_CONFLICT_OTHER -> "the author says do not use them together"
+        UiText.MODS_EMBEDDED_DUP -> ", but a separate copy also sits in mods/ — two libraries with the same name will fight"
+        UiText.MODS_EMBEDDED_MARK -> "— already inside the jar"
+        UiText.MODS_DEPS_FOOTNOTE -> "Starting without a dependency crashes the game, or leaves the feature empty; anything marked optional is safe to skip; the ones marked as bundled live inside someone else's jar, so installing a separate copy duplicates them."
+        UiText.MODS_DISMISS -> "Not for now"
+        UiText.MODS_INSTALLING_BUTTON -> "Installing…"
+        UiText.MODS_INSTALL_ALL -> "Install them all"
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -4454,6 +4740,107 @@ object UiStringsEnUs : UiStrings {
     override fun serverMemoryLine(mb: Int): String = "Memory " + mb + " MB"
 
     override fun serverRegistryTitle(count: Int): String = "Installed servers (" + count + ")"
+
+    // ---- 模组页（docs/73 H3 第十四批）----
+
+    override fun modsScanUnreadable(dir: String): String =
+        "Cannot read this folder: " + dir
+
+    override fun modsDepLookupFailed(title: String, reason: String): String =
+        "Dependencies of " + title + " could not be resolved: " + reason
+
+    override fun modsInstallFailed(title: String, reason: String): String =
+        "Installing " + title + " failed: " + reason
+
+    override fun modsInstallCancelled(title: String): String =
+        "Cancelled installing " + title + "."
+
+    override fun modsInstalledInto(instance: String, title: String, version: String, size: String): String =
+        "Installed into " + instance + ": " + title + " " + version + " (" + size + ")"
+
+    override fun modsTailRequired(count: Int): String =
+        ". It needs " + count + " more dependencies; the whole tree is being expanded — press Install them all below once it is done."
+
+    override fun modsTailOptional(count: Int): String =
+        ". It runs on its own; the author flagged " + count + " more worth installing together, listed in the card below."
+
+    override fun modsTailIncompatible(count: Int): String =
+        ". The author flagged " + count + " mods that cannot be used with it, listed in the card below."
+
+    override fun modsTailEmbedded(count: Int): String =
+        ". It bundles " + count + " dependencies, so nothing else is needed; they are listed in the card below."
+
+    override fun modsDepsInstalled(count: Int, names: String): String =
+        "Installed " + count + ": " + names + "."
+
+    override fun modsDepsMissing(count: Int, names: String): String =
+        "Still missing " + count + ": " + names
+
+    override fun modsDepsInstallFailed(reason: String): String =
+        "Installing dependencies failed: " + reason
+
+    override fun modsDroppedNonJar(count: Int): String =
+        count.toString() + " more were not .jar files and were left alone."
+
+    override fun modsCopying(file: String): String =
+        "Copying " + file
+
+    override fun modsLoaderLine(name: String): String =
+        "Loader: " + name
+
+    override fun modsInstalling(slug: String, detail: String): String =
+        "Installing " + slug + "…" + detail
+
+    override fun modsProgressDetail(stage: String, percent: Int?): String =
+        if (percent == null) "(" + stage + ")" else "(" + stage + " " + percent + "%)"
+
+    override fun modsPickInstanceTitle(count: Int): String =
+        "Install into which instance (" + count + " total):"
+
+    override fun modsInstanceChip(name: String, gameVersion: String, loaderName: String): String =
+        name + "  ·  " + gameVersion + "  " + loaderName
+
+    override fun modsDownloadCount(label: String): String =
+        label + " downloads"
+
+    override fun modsAuthor(name: String): String =
+        "by " + name
+
+    override fun modsDepsRequiredTitle(count: Int): String =
+        "Required dependencies · " + count + ", installed in order"
+
+    override fun modsDepRequiredBy(names: String): String =
+        "required by " + names
+
+    override fun modsOptionalTitle(count: Int): String =
+        "Optional dependencies · " + count + " (not needed to start):"
+
+    override fun modsDepSuggestedBy(name: String): String =
+        " — suggested by " + name
+
+    override fun modsBlockingTitle(count: Int): String =
+        "Conflicts · " + count + " that cannot be used together:"
+
+    override fun modsDepDeclaredBy(names: String): String =
+        " (declared by " + names + ")"
+
+    override fun modsEmbeddedTitle(count: Int): String =
+        "Bundled · " + count + " that need no separate install:"
+
+    override fun modsDepBundledBy(names: String): String =
+        " (bundled by " + names + ")"
+
+    override fun modsSkippedTitle(count: Int): String =
+        "Skipped " + count + ":"
+
+    override fun modsDepRequiredByShort(name: String): String =
+        " (needed by " + name + ")"
+
+    override fun modsNameList(names: List<String>): String =
+        names.joinToString(", ")
+
+    override fun modsFailReason(title: String, reason: String): String =
+        title + " (" + reason + ")"
 
     override fun listSeparator(): String = "; "
 

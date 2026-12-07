@@ -1738,5 +1738,88 @@ enum class UiText {
     /** 账号页 · 没查到持有游戏的记录。 */
     ACCOUNT_NOT_OWNS_GAME,
     /** 账号页 · 没有登录记录。 */
+    // ---- 模组页（docs/73 H3 第十四批）----
+    /** 模组页 · 这个目录不是游戏目录。 */
+    MODS_NOT_GAME_DIR,
+    /** 模组页 · 还没填关键词就点了搜索。 */
+    MODS_SEARCH_NEED_QUERY,
+    /** 模组页 · 没选实例，也不知道该搜哪个游戏版本。 */
+    MODS_SEARCH_NEED_INSTANCE,
+    /** 模组页 · 没填游戏版本就点了搜索。 */
+    MODS_SEARCH_NEED_VERSION,
+    /** 模组页 · 正在展开前置依赖树。 */
+    MODS_DEP_RESOLVING,
+    /** 模组页 · 联网安装时没选实例。 */
+    MODS_INSTALL_NEED_INSTANCE,
+    /** 模组页 · 联网安装时没填游戏版本。 */
+    MODS_INSTALL_NEED_VERSION,
+    /** 模组页 · 从本地文件安装时没选实例。 */
+    MODS_LOCAL_NEED_INSTANCE,
+    /** 模组页 · 本地 jar 查不出前置，提醒去别处看冲突。 */
+    MODS_LOCAL_NO_DEPS_HINT,
+    /** 模组页 · 本地复制点了取消。 */
+    MODS_LOCAL_CANCELLED,
+    /** 模组页 · 拖进来的东西没有一个是 jar。 */
+    MODS_DROP_NOT_JAR,
+    /** 模组页 · 拖拽悬停时那条提示。 */
+    MODS_DROP_HINT,
+    /** 模组页 · 页面标题。 */
+    MODS_TITLE,
+    /** 模组页 · 标题下面那句说明。 */
+    MODS_PAGE_HINT,
+    /** 模组页 · 游戏目录输入框的标签。 */
+    MODS_GAME_DIR_LABEL,
+    /** 模组页 · 选游戏目录那个对话框的标题。 */
+    MODS_PICK_GAME_DIR,
+    /** 模组页 · 选目录按钮。 */
+    MODS_PICK_ELLIPSIS,
+    /** 模组页 · 选一个本地 jar 的对话框标题。 */
+    MODS_PICK_JAR,
+    /** 模组页 · 从本地 jar 安装的按钮。 */
+    MODS_INSTALL_FROM_FILE,
+    /** 模组页 · 还不知道在复制哪个文件时的提示。 */
+    MODS_COPYING_PLAIN,
+    /** 模组页 · 搜索框的标签。 */
+    MODS_SEARCH_LABEL,
+    /** 模组页 · 游戏版本输入框的标签。 */
+    MODS_GAME_VERSION_LABEL,
+    /** 模组页 · 搜索进行中时按钮上的字。 */
+    MODS_SEARCHING,
+    /** 模组页 · 搜索按钮。 */
+    MODS_SEARCH,
+    /** 模组页 · 搜完了但一条都没有。 */
+    MODS_NO_RESULTS,
+    /** 模组页 · 还没搜过。 */
+    MODS_SEARCH_IDLE,
+    /** 模组页 · 实例列表还在扫。 */
+    MODS_FINDING_INSTANCES,
+    /** 模组页 · 一个实例都没扫到。 */
+    MODS_NO_INSTANCES,
+    /** 模组页 · 加载器不限时那个标签，别的加载器是品牌名不走键。 */
+    MODS_LOADER_ANY,
+    /** 模组页 · 结果卡片上那颗安装按钮。 */
+    MODS_INSTALL_TO_MODS,
+    /** 模组页 · 装完的提示后面不需要补充时只接一个句号。 */
+    MODS_TAIL_DONE,
+    /** 模组页 · 前置全装上了。 */
+    MODS_DEPS_ALL_DONE,
+    /** 模组页 · 冲突项：实例里已经装着。 */
+    MODS_CONFLICT_PRESENT,
+    /** 模组页 · 冲突项：本次也会一起装。 */
+    MODS_CONFLICT_PLANNED,
+    /** 模组页 · 冲突项：只是作者声明不能一起用。 */
+    MODS_CONFLICT_OTHER,
+    /** 模组页 · 已内置的那个 mods/ 里还另有一份。 */
+    MODS_EMBEDDED_DUP,
+    /** 模组页 · 已内置那一段里接在名字后面的破折号说明。 */
+    MODS_EMBEDDED_MARK,
+    /** 模组页 · 依赖卡最下面那段总说明。 */
+    MODS_DEPS_FOOTNOTE,
+    /** 模组页 · 依赖卡上「先不管」那颗按钮。 */
+    MODS_DISMISS,
+    /** 模组页 · 正在装依赖时按钮上的字。 */
+    MODS_INSTALLING_BUTTON,
+    /** 模组页 · 一次装齐那颗按钮。 */
+    MODS_INSTALL_ALL,
     ACCOUNT_NO_RECORD,
 }

@@ -42,6 +42,9 @@ import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.mods.DependencyInstallOutcome
 import io.github.huang404yan.platypus.core.engine.mods.DependencyPlan
 import io.github.huang404yan.platypus.core.engine.mods.LocalInstaller
@@ -88,6 +91,7 @@ fun ModsPage(
      */
     focusInstanceKey: String = "",
 ) {
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
 
     // 搜索与安装各一个实例：它们只拼地址、发请求，不持有页面状态，
@@ -159,8 +163,8 @@ fun ModsPage(
             runCatching { backend?.instances?.list() }.getOrNull().orEmpty()
         }
         scanError = when {
-            scanned == null -> "读不了这个目录：" + root.text
-            !scanned.isGameDirectory -> "这里不是游戏目录（缺少 versions/、libraries/ 或 assets/）"
+            scanned == null -> strings.modsScanUnreadable(root.text)
+            !scanned.isGameDirectory -> strings[UiText.MODS_NOT_GAME_DIR]
             else -> ""
         }
         // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
@@ -209,16 +213,16 @@ fun ModsPage(
     suspend fun search() {
         val text = query.trim()
         if (text.isBlank()) {
-            searchError = "先输入要搜的模组名（如 sodium、jei）。"
+            searchError = strings[UiText.MODS_SEARCH_NEED_QUERY]
             return
         }
         if (gameVersion.isBlank()) {
             // 留空会让 Modrinth 的 versions facet 被省略，pickBest 取到最新版模组（例如 mc26.3
             // 的 Sodium）—— 装进去要等启动崩溃才发现。宁可拦住。
             searchError = if (instances.isEmpty()) {
-                "先在游戏目录里选一个实例：没有实例就不知道要给哪个版本找模组。"
+                strings[UiText.MODS_SEARCH_NEED_INSTANCE]
             } else {
-                "先填游戏版本（如 1.20.1）。留空会搜到最新版模组，跟你的游戏对不上。"
+                strings[UiText.MODS_SEARCH_NEED_VERSION]
             }
             return
         }
@@ -265,7 +269,7 @@ fun ModsPage(
         instanceDir: FsPath,
         kind: LoaderKind,
     ) {
-        depStep = "查前置…"
+        depStep = strings[UiText.MODS_DEP_RESOLVING]
         try {
             val plan = withContext(Dispatchers.IO) {
                 val source = ModrinthDependencySource(gameVersion.trim().ifBlank { null }, kind)
@@ -286,7 +290,7 @@ fun ModsPage(
             throw e
         } catch (e: Exception) {
             // 查不出依赖不该把「装好啦」这条提示也吞掉，单独说一句
-            notice = (notice + " ").trim() + rootTitle + " 的前置没查出来：" + (e.message ?: e.toString())
+            notice = (notice + " ").trim() + strings.modsDepLookupFailed(rootTitle, e.message ?: e.toString())
         } finally {
             depStep = ""
         }
@@ -295,11 +299,11 @@ fun ModsPage(
     suspend fun install(project: ModProject) {
         val target = instances.firstOrNull { instanceKey(it) == selectedKey }
         if (target == null) {
-            notice = "先选一个实例：模组装进实例自己的 mods/，没有实例就没有目标目录。"
+            notice = strings[UiText.MODS_INSTALL_NEED_INSTANCE]
             return
         }
         if (gameVersion.isBlank()) {
-            notice = "先填游戏版本，否则装进来的模组跟你的游戏对不上。"
+            notice = strings[UiText.MODS_INSTALL_NEED_VERSION]
             return
         }
         val kind = loader ?: LoaderKind.FABRIC
@@ -317,29 +321,27 @@ fun ModsPage(
                 ) { p: ModInstallProgress -> progress = p }
             }
             when (done) {
-                is Outcome.Failed -> notice = "装 " + project.title + " 失败：" + done.reason.message
-                Outcome.Cancelled -> notice = "已取消装 " + project.title + "。"
+                is Outcome.Failed -> notice = strings.modsInstallFailed(project.title, done.reason.message)
+                Outcome.Cancelled -> notice = strings.modsInstallCancelled(project.title)
                 is Outcome.Ok -> {
                     val outcome = done.value
                     val bytes = outcome.installed?.bytes ?: 0L
-                    notice = "已装进 " + target.name + "：" + project.title + " " +
-                        outcome.chosen.versionNumber +
-                        "（" + formatSizeShort(bytes) + "）" +
-                        when {
-                            outcome.requiredDependencies.isNotEmpty() ->
-                                "。它还要 " + outcome.requiredDependencies.size +
-                                    " 个前置，正在展开整棵依赖树，展开后在下面点「一次装齐」。"
-                            outcome.optionalDependencies.isNotEmpty() ->
-                                "。它自己就能跑，作者另外标了 " + outcome.optionalDependencies.size +
-                                    " 个建议一起装的，已列在下面的卡片里。"
-                            outcome.chosen.incompatibleDependencies.isNotEmpty() ->
-                                "。作者标了它跟 " + outcome.chosen.incompatibleDependencies.size +
-                                    " 个模组不能一起用，已列在下面的卡片里。"
-                            outcome.chosen.embeddedDependencies.isNotEmpty() ->
-                                "。它自带 " + outcome.chosen.embeddedDependencies.size +
-                                    " 个依赖，不用再装，已列在下面的卡片里。"
-                            else -> "。"
-                        }
+                    notice = strings.modsInstalledInto(
+                        target.name,
+                        project.title,
+                        outcome.chosen.versionNumber,
+                        formatSizeShort(bytes),
+                    ) + when {
+                        outcome.requiredDependencies.isNotEmpty() ->
+                            strings.modsTailRequired(outcome.requiredDependencies.size)
+                        outcome.optionalDependencies.isNotEmpty() ->
+                            strings.modsTailOptional(outcome.optionalDependencies.size)
+                        outcome.chosen.incompatibleDependencies.isNotEmpty() ->
+                            strings.modsTailIncompatible(outcome.chosen.incompatibleDependencies.size)
+                        outcome.chosen.embeddedDependencies.isNotEmpty() ->
+                            strings.modsTailEmbedded(outcome.chosen.embeddedDependencies.size)
+                        else -> strings[UiText.MODS_TAIL_DONE]
+                    }
                     // 把整棵前置依赖树展开，卡片就摆在这个页面，用户当场就能装齐。
                     // 只展开直接前置是不够的：前置自己还可能有前置，漏一层进游戏照样崩。
                     solveDependencies(
@@ -353,7 +355,7 @@ fun ModsPage(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            notice = "装 " + project.title + " 失败：" + (e.message ?: e.toString())
+            notice = strings.modsInstallFailed(project.title, e.message ?: e.toString())
         } finally {
             installingSlug = ""
             progress = null
@@ -388,20 +390,30 @@ fun ModsPage(
             val failed = outcome.failed
             notice = buildString {
                 if (done.isNotEmpty()) {
-                    append("装了 ").append(done.size).append(" 个：")
-                        .append(done.joinToString("、") { it.title }).append("。")
+                    append(
+                        strings.modsDepsInstalled(
+                            done.size,
+                            done.joinToString(strings.listSeparator()) { it.title },
+                        ),
+                    )
                 }
                 if (failed.isNotEmpty()) {
                     if (isNotEmpty()) append(" ")
-                    append("还有 ").append(failed.size).append(" 个没装上：")
-                    append(failed.joinToString("；") { it.mod.title + "（" + it.reason + "）" })
+                    append(
+                        strings.modsDepsMissing(
+                            failed.size,
+                            failed.joinToString(strings.listSeparator()) {
+                                it.mod.title + strings.modsFailReason(it.mod.title, it.reason)
+                            },
+                        ),
+                    )
                 }
-                if (failed.isEmpty() && plan.skipped.isEmpty()) append("前置都装齐了。")
+                if (failed.isEmpty() && plan.skipped.isEmpty()) append(strings[UiText.MODS_DEPS_ALL_DONE])
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            notice = "装前置失败：" + (e.message ?: e.toString())
+            notice = strings.modsDepsInstallFailed(e.message ?: e.toString())
         } finally {
             depsInstalling = false
             depStep = ""
@@ -445,7 +457,7 @@ fun ModsPage(
     suspend fun installLocal(paths: List<FsPath>, skippedNote: String = "") {
         if (paths.isEmpty()) return
         val target = instances.firstOrNull { instanceKey(it) == selectedKey } ?: run {
-            notice = "先选一个实例：模组只能装进某个实例自己的 mods/。"
+            notice = strings[UiText.MODS_LOCAL_NEED_INSTANCE]
             return
         }
         val dir = InstanceLayouts.of(target).gameDir
@@ -461,14 +473,14 @@ fun ModsPage(
                     val report = done.value
                     val text = report.summary()
                     notice = if (report.rejected.isEmpty()) {
-                        text + "它要是有前置，得自己去「版本设置 → Mod」里看冲突提示。"
+                        text + strings[UiText.MODS_LOCAL_NO_DEPS_HINT]
                     } else {
                         text
                     } + skippedNote
                     if (report.rejected.isEmpty()) depPlan = null
                 }
-                is Outcome.Failed -> notice = "装 " + head + " 失败：" + done.reason.message
-                Outcome.Cancelled -> notice = "已取消。"
+                is Outcome.Failed -> notice = strings.modsInstallFailed(head, done.reason.message)
+                Outcome.Cancelled -> notice = strings[UiText.MODS_LOCAL_CANCELLED]
             }
         } finally {
             localBusy = false
@@ -497,14 +509,14 @@ fun ModsPage(
                 onFiles = { paths ->
                     val jars = matchingSuffixes(paths, LocalKind.MOD.suffixes)
                     if (jars.isEmpty()) {
-                        notice = "拖进来的不是模组：这一页只收 .jar。"
+                        notice = strings[UiText.MODS_DROP_NOT_JAR]
                     } else {
                         // 拖了一批、其中几个不是 .jar：说清另外几个没被收，别让用户以为全装上了。
                         val skipped = paths.size - jars.size
                         scope.launch {
                             installLocal(
                                 jars,
-                                if (skipped > 0) "另外 " + skipped + " 个不是 .jar，没动它们。" else "",
+                                if (skipped > 0) strings.modsDroppedNonJar(skipped) else "",
                             )
                         }
                     }
@@ -513,11 +525,15 @@ fun ModsPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (dragging) {
-            DropHint("松手就放进这个实例的 mods/ —— 同名不同内容的不覆盖，只提示。")
+            DropHint(strings[UiText.MODS_DROP_HINT])
         }
-        Text("模组", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            "从 Modrinth 搜一个模组，装进选中实例自己的 mods/。已装的清单在「版本设置 → Mod」里。",
+            strings[UiText.MODS_TITLE],
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            strings[UiText.MODS_PAGE_HINT],
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -530,32 +546,38 @@ fun ModsPage(
                 value = rootText,
                 onValueChange = { rootText = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("游戏目录（.minecraft）") },
+                label = { Text(strings[UiText.MODS_GAME_DIR_LABEL]) },
                 singleLine = true,
             )
             OutlinedButton(
                 onClick = {
-                    pickDirectory(backend?.filePickers, "选择游戏目录", rootText) { notice = it }
+                    pickDirectory(backend?.filePickers, strings[UiText.MODS_PICK_GAME_DIR], rootText) { notice = it }
                         ?.let {
                             rootText = it.text
                             scope.launch { rescanInstances(); syncSearchContext() }
                         }
                 },
-            ) { Text("选择…") }
+            ) { Text(strings[UiText.MODS_PICK_ELLIPSIS]) }
             OutlinedButton(
                 onClick = {
                     val picked = pickOpenFile(
                         pickers = backend?.filePickers,
-                        title = "选一个模组文件",
+                        title = strings[UiText.MODS_PICK_JAR],
                         extensions = listOf("jar"),
                     ) { notice = it }
                     if (picked != null) scope.launch { installLocal(listOf(picked)) }
                 },
                 enabled = !localBusy && instances.isNotEmpty(),
-            ) { Text("从本地文件安装…") }
+            ) { Text(strings[UiText.MODS_INSTALL_FROM_FILE]) }
         }
         if (localBusy) {
-            ModHint(if (localCopying.isBlank()) "正在复制…" else "正在复制 " + localCopying)
+            ModHint(
+                if (localCopying.isBlank()) {
+                    strings[UiText.MODS_COPYING_PLAIN]
+                } else {
+                    strings.modsCopying(localCopying)
+                },
+            )
         }
 
         InstancePicker(
@@ -629,6 +651,7 @@ private fun BrowseTab(
     onInstallDeps: () -> Unit,
     onDismissDeps: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier.fillMaxWidth(),
@@ -638,21 +661,27 @@ private fun BrowseTab(
                 value = query,
                 onValueChange = onQueryChange,
                 modifier = Modifier.weight(1f),
-                label = { Text("在 Modrinth 搜模组（如 sodium、jei、iris）") },
+                label = { Text(strings[UiText.MODS_SEARCH_LABEL]) },
                 singleLine = true,
             )
             OutlinedTextField(
                 value = gameVersion,
                 onValueChange = onGameVersionChange,
                 modifier = Modifier.width(180.dp),
-                label = { Text("游戏版本（必填）") },
+                label = { Text(strings[UiText.MODS_GAME_VERSION_LABEL]) },
                 singleLine = true,
             )
             OutlinedButton(onClick = onCycleLoader) {
-                Text("加载器：" + loaderLabel(loader))
+                Text(strings.modsLoaderLine(loaderLabel(loader, strings)))
             }
             Button(onClick = onSearch, enabled = !searching) {
-                Text(if (searching) "搜索中…" else "搜索")
+                Text(
+                    if (searching) {
+                        strings[UiText.MODS_SEARCHING]
+                    } else {
+                        strings[UiText.MODS_SEARCH]
+                    },
+                )
             }
         }
 
@@ -663,7 +692,7 @@ private fun BrowseTab(
         NoticeFade(notice) { shown -> ModHint(shown) }
         if (searchError.isNotBlank()) ModHint("Modrinth：" + searchError, error = true)
         if (installingSlug.isNotBlank()) {
-            ModHint("正在装 " + installingSlug + "…" + progressDetail(progress))
+            ModHint(strings.modsInstalling(installingSlug, progressDetail(progress, strings)))
         }
 
         if (depPlan != null) {
@@ -679,7 +708,13 @@ private fun BrowseTab(
         Card(Modifier.fillMaxWidth().weight(1f)) {
             Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (results.isEmpty()) {
-                    ModHint(if (searched) "没搜到。换个关键词，或放宽版本 / 加载器过滤。" else "输入名字后点「搜索」。")
+                    ModHint(
+                        if (searched) {
+                            strings[UiText.MODS_NO_RESULTS]
+                        } else {
+                            strings[UiText.MODS_SEARCH_IDLE]
+                        },
+                    )
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(results, key = { it.projectId }) { project ->
@@ -709,12 +744,17 @@ private fun InstancePicker(
     loading: Boolean,
     onSelect: (String) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             if (instances.isEmpty()) {
-                if (loading) "正在找实例…" else "没有实例。先去「实例」页新建一个，或者把游戏目录改成装过版本的那个。"
+                if (loading) {
+                    strings[UiText.MODS_FINDING_INSTANCES]
+                } else {
+                    strings[UiText.MODS_NO_INSTANCES]
+                }
             } else {
-                "装在哪个实例里（共 " + instances.size + " 个）："
+                strings.modsPickInstanceTitle(instances.size)
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -729,8 +769,15 @@ private fun InstancePicker(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
-                            instance.name + "  ·  " + instance.gameVersion +
-                                (if (instance.loader == LoaderKind.VANILLA) "  原版" else "  " + loaderLabel(instance.loader)),
+                            strings.modsInstanceChip(
+                                instance.name,
+                                instance.gameVersion,
+                                if (instance.loader == LoaderKind.VANILLA) {
+                                    strings[UiText.INSTANCE_LOADER_VANILLA]
+                                } else {
+                                    loaderLabel(instance.loader, strings)
+                                },
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (active) {
@@ -759,7 +806,7 @@ internal fun loaderOf(kind: LoaderKind): LoaderKind? = when (kind) {
     else -> kind
 }
 
-internal fun loaderLabel(kind: LoaderKind?): String = when (kind) {
+internal fun loaderLabel(kind: LoaderKind?, strings: UiStrings = UiStringsZhCn): String = when (kind) {
     LoaderKind.FABRIC -> "Fabric"
     LoaderKind.FORGE -> "Forge"
     LoaderKind.QUILT -> "Quilt"
@@ -768,11 +815,12 @@ internal fun loaderLabel(kind: LoaderKind?): String = when (kind) {
     // LiteLoader 的模组不走 Modrinth 的加载器筛选（那边没有这个 facet），
     // 但实例标签上还得说清它是哪种加载器，所以只补名字、不补搜索条件。
     LoaderKind.LITELOADER -> "LiteLoader"
-    else -> "不限"
+    else -> strings[UiText.MODS_LOADER_ANY]
 }
 
 @Composable
 private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () -> Unit) {
+    val strings = LocalUiStrings.current
     // 照 Modrinth 网页那种列表：左边一张方图标，右边标题 + 下载量 + 简介 + 装。
     // 有图的条目一眼就能认出是哪个模组，纯文字列表必须逐个读完标题才知道。
     Card {
@@ -786,13 +834,13 @@ private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(project.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Text(
-                        project.downloadsLabel + " 次下载",
+                        strings.modsDownloadCount(project.downloadsLabel),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 project.author?.let {
-                    Text("作者 " + it, style = MaterialTheme.typography.labelSmall)
+                    Text(strings.modsAuthor(it), style = MaterialTheme.typography.labelSmall)
                 }
                 Text(
                     project.description,
@@ -811,7 +859,7 @@ private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () ->
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    Button(onClick = onInstall, enabled = !busy) { Text("装进 mods/") }
+                    Button(onClick = onInstall, enabled = !busy) { Text(strings[UiText.MODS_INSTALL_TO_MODS]) }
                 }
             }
         }
@@ -826,13 +874,10 @@ internal fun ModHint(text: String, error: Boolean = false) {
     )
 }
 
-private fun progressDetail(progress: ModInstallProgress?): String {
+private fun progressDetail(progress: ModInstallProgress?, strings: UiStrings = UiStringsZhCn): String {
     if (progress == null) return ""
-    return if (progress.known) {
-        "（" + progress.stage.label + " " + (progress.fraction * 100).toInt() + "%）"
-    } else {
-        "（" + progress.stage.label + "）"
-    }
+    val percent = if (progress.known) (progress.fraction * 100).toInt() else null
+    return strings.modsProgressDetail(progress.stage.label, percent)
 }
 
 internal fun formatSizeShort(bytes: Long): String = when {
@@ -857,12 +902,13 @@ private fun DependencyPlanCard(
     onInstall: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // 只有可选依赖时不存在「保持顺序」，标题得换，否则会写成「前置依赖 · 0 个」
             if (plan.mods.isNotEmpty()) {
                 Text(
-                    "前置依赖 · " + plan.mods.size + " 个要保持顺序安装",
+                    strings.modsDepsRequiredTitle(plan.mods.size),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -877,7 +923,8 @@ private fun DependencyPlanCard(
                 )
                 if (mod.requiredBy.isNotEmpty()) {
                     Text(
-                        "　".repeat(mod.depth + 1) + "被 " + mod.requiredBy.joinToString("、") + " 需要",
+                        "　".repeat(mod.depth + 1) +
+                            strings.modsDepRequiredBy(strings.modsNameList(mod.requiredBy)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -885,14 +932,14 @@ private fun DependencyPlanCard(
             }
             if (plan.optional.isNotEmpty()) {
                 Text(
-                    "可选依赖 · " + plan.optional.size + " 个（不装也能启动）：",
+                    strings.modsOptionalTitle(plan.optional.size),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 plan.optional.forEach { dep ->
                     Text(
                         "· " + dep.title + " " + dep.file.versionNumber +
-                            if (dep.suggestedBy.isNotBlank()) " —— " + dep.suggestedBy + " 建议一起装" else "",
+                            if (dep.suggestedBy.isNotBlank()) strings.modsDepSuggestedBy(dep.suggestedBy) else "",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -902,18 +949,23 @@ private fun DependencyPlanCard(
             // 进游戏才发现跟另一个模组一起用会崩，或者自己手动补装的那份库跟 jar 里那份打架。
             if (plan.blocking.isNotEmpty()) {
                 Text(
-                    "冲突 · " + plan.blocking.size + " 个不能一起用：",
+                    strings.modsBlockingTitle(plan.blocking.size),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error,
                 )
                 plan.blocking.forEach { dep ->
                     val why = when {
-                        dep.present -> "已经装着，两个得卸掉一个"
-                        dep.planned -> "这次也会一起装，作者说别这么配"
-                        else -> "作者说别一起用"
+                        dep.present -> strings[UiText.MODS_CONFLICT_PRESENT]
+                        dep.planned -> strings[UiText.MODS_CONFLICT_PLANNED]
+                        else -> strings[UiText.MODS_CONFLICT_OTHER]
                     }
-                    val owner = if (dep.declaredBy.isNotEmpty()) "（" + dep.declaredBy.joinToString("、") + " 声明）" else ""
+                    val owner =
+                        if (dep.declaredBy.isNotEmpty()) {
+                            strings.modsDepDeclaredBy(strings.modsNameList(dep.declaredBy))
+                        } else {
+                            ""
+                        }
                     Text(
                         "· " + dep.title + " —— " + why + owner,
                         style = MaterialTheme.typography.labelSmall,
@@ -923,17 +975,22 @@ private fun DependencyPlanCard(
             }
             if (plan.embedded.isNotEmpty()) {
                 Text(
-                    "已内置 · " + plan.embedded.size + " 个不用另装：",
+                    strings.modsEmbeddedTitle(plan.embedded.size),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 plan.embedded.forEach { dep ->
                     // 拼接里凡是接 if 表达式都加括号：Kotlin 的 + 与 if 一起写时
                     // "a" + if (c) "x" else "y" + "z" 会被解析成 "a" + if (c) "x" else ("y" + "z")
-                    val duplicate = if (dep.present) "，但 mods/ 里还单独躺了一份，两份同名的库会打架" else ""
-                    val owner = if (dep.bundledBy.isNotEmpty()) "（" + dep.bundledBy.joinToString("、") + " 自带）" else ""
+                    val duplicate = if (dep.present) strings[UiText.MODS_EMBEDDED_DUP] else ""
+                    val owner =
+                        if (dep.bundledBy.isNotEmpty()) {
+                            strings.modsDepBundledBy(strings.modsNameList(dep.bundledBy))
+                        } else {
+                            ""
+                        }
                     Text(
-                        "· " + dep.title + " —— 已经在 jar 里了" + duplicate + owner,
+                        "· " + dep.title + " " + strings[UiText.MODS_EMBEDDED_MARK] + duplicate + owner,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (dep.present) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -941,14 +998,14 @@ private fun DependencyPlanCard(
             }
             if (plan.skipped.isNotEmpty()) {
                 Text(
-                    "跳过 " + plan.skipped.size + " 个：",
+                    strings.modsSkippedTitle(plan.skipped.size),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 plan.skipped.forEach { dep ->
                     Text(
                         "· " + dep.title + " —— " + dep.reason +
-                            if (dep.requiredBy.isNotBlank()) "（" + dep.requiredBy + " 需要）" else "",
+                            if (dep.requiredBy.isNotBlank()) strings.modsDepRequiredByShort(dep.requiredBy) else "",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -958,8 +1015,7 @@ private fun DependencyPlanCard(
                 Text("· " + warning, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
             Text(
-                "不带前置启动会崩，或者进游戏后功能是空的；标了可选的不装不影响启动；" +
-                    "「已内置」的那几个是打包在别人 jar 里的，再单独装一份就重复了。",
+                strings[UiText.MODS_DEPS_FOOTNOTE],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -968,11 +1024,17 @@ private fun DependencyPlanCard(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("", modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss, enabled = !busy) { Text("先不管") }
+                TextButton(onClick = onDismiss, enabled = !busy) { Text(strings[UiText.MODS_DISMISS]) }
                 // 只有可选依赖时没有「装齐」这回事：留一个灰着的按钮比不留更让人疑惑
                 if (plan.mods.isNotEmpty()) {
                     OutlinedButton(onClick = onInstall, enabled = !busy) {
-                        Text(if (busy) "安装中…" else "一次装齐")
+                        Text(
+                            if (busy) {
+                                strings[UiText.MODS_INSTALLING_BUTTON]
+                            } else {
+                                strings[UiText.MODS_INSTALL_ALL]
+                            },
+                        )
                     }
                 }
             }
