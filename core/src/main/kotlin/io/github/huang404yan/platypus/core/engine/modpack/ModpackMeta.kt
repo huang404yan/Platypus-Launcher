@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.modpack
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -27,7 +30,15 @@ enum class ModpackKind(val label: String) {
     TECHNIC("Technic"),
 
     /** 认不出来（或者认得但本启动器还没实现，例如 Prism 的 `mmc-pack.json`）。 */
-    UNKNOWN("未知格式"),
+    UNKNOWN("Unknown");
+
+    /**
+     * 界面上显示的名字。
+     *
+     * 枚举值本身是数据，不放翻译：只有 [UNKNOWN] 需要说人话，其余都是品牌名。
+     */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String =
+        if (this == UNKNOWN) strings[UiText.MODPACK_KIND_UNKNOWN] else label
 }
 
 /**

@@ -1014,6 +1014,56 @@ interface UiStrings {
     /** 同上，但存盘时刻读不出来 —— 只说用了缓存，不编时间。 */
     fun manifestCacheHintNoTime(): String
 
+    // ---- 整合包页（docs/73 H3 第十六批）----
+
+    /** 一次拖进来好几个包，说清只看第一个。 */
+    fun modpackDropOneOnly(name: String): String
+
+    /** 补文件时的进度。 */
+    fun modpackRepairProgress(done: Int, total: Int, doneSize: String, totalSize: String): String
+
+    /** 补完了，说清补了几个。 */
+    fun modpackRepairDone(count: Int): String
+
+    /** 预览卡上的格式行。 */
+    fun modpackFormatLine(kindLabel: String, gameSummary: String): String
+
+    /** 远程清单卡上的来源行。 */
+    fun modpackSourceLine(kindLabel: String, summary: String): String
+
+    /** 预览卡上要下载多少个文件、多大。 */
+    fun modpackFileCountSize(files: Int, sizeText: String): String
+
+    /** 预览卡上配置层的文件数。 */
+    fun modpackContentFiles(total: Int, detail: String): String
+
+    /** 远程清单卡上要下载的文件数，同名时把包名带出来。 */
+    fun modpackRemoteFileCount(files: Int, title: String): String
+
+    /** 预览卡上覆盖层那一行。 */
+    fun modpackOverrideDirs(dirs: String): String
+
+    /** 导入被取消，说清停在哪一步。 */
+    fun modpackCanceledAt(step: String): String
+
+    /** 装完了，说清装的是哪个实例、齐没齐。 */
+    fun modpackFinishedTitle(name: String, incomplete: Boolean): String
+
+    /** 装完的明细：下了几个、覆盖层写了几个、用时。 */
+    fun modpackFinishedDetail(downloadedFiles: Int, downloadedBytes: String, overrideFiles: Int, contentFiles: Int, modJars: Int, duration: String): String
+
+    /** 结果卡片上的作者与下载量，作者可能没有。 */
+    fun modpackDownloadsLine(author: String, downloads: String): String
+
+    /** 用时不到一分钟。 */
+    fun modpackDurationSeconds(seconds: Long): String
+
+    /** 用时不到一小时。 */
+    fun modpackDurationMinutes(minutes: Long, seconds: Long): String
+
+    /** 用时一小时以上。 */
+    fun modpackDurationHours(hours: Long, minutes: Long): String
+
     fun listSeparator(): String
 
 }
@@ -1990,6 +2040,48 @@ object UiStringsZhCn : UiStrings {
         UiText.ACCOUNT_OWNS_GAME -> "已验证持有游戏"
         UiText.ACCOUNT_NOT_OWNS_GAME -> "未验证持有游戏"
         UiText.ACCOUNT_NO_RECORD -> "没有记录"
+        // ---- 整合包页（docs/73 H3 第十六批）----
+        UiText.MODPACK_DROP_NOT_PACK -> "拖进来的不是整合包：这一页只收 .mrpack 或 .zip。"
+        UiText.MODPACK_DROP_HINT -> "松手就只读解析这个包 —— 先把里面的模组、配置、游戏版本列给你看，再决定装不装。"
+        UiText.MODPACK_TITLE -> "整合包"
+        UiText.MODPACK_PAGE_HINT -> "选一个 .mrpack 或 MCBBS v2 压缩包，直接装成能启动的实例：包里的模组、配置、光影都会解到实例目录里，缺的游戏文件与加载器会一起补。"
+        UiText.MODPACK_GAME_DIR_LABEL -> "游戏目录（.minecraft）"
+        UiText.MODPACK_PICK_GAME_DIR -> "选择游戏目录"
+        UiText.MODPACK_PICK_ELLIPSIS -> "选择…"
+        UiText.MODPACK_TARGET_DIR_FIRST -> "先在上面填一个目标目录，比如 D:/mc-test。"
+        UiText.MODPACK_NEED_BACKEND -> "后端未装配：导入整合包需要桌面端注入 Java 与实例存储实现。"
+        UiText.MODPACK_REPAIR_RUNNING -> "正在补没下齐的文件…"
+        UiText.MODPACK_REPAIR_CANCELLED -> "补文件已取消。"
+        UiText.MODPACK_SEARCH_EMPTY_NARROW -> "没搜到整合包。换个关键词，或者把游戏版本清空再试。"
+        UiText.MODPACK_SEARCH_EMPTY_TECHNIC -> "没找到。Technic 平台上只有几个固定的大包（Tekkit、Hexxit 之类），换关键词也搜不到更多。"
+        UiText.MODPACK_CARD_TITLE -> "导入整合包"
+        UiText.MODPACK_SOURCE_LOCAL -> "本地文件"
+        UiText.MODPACK_PICK_ARCHIVE -> "选择整合包"
+        UiText.MODPACK_PICK_FILE_ELLIPSIS -> "选择文件…"
+        UiText.MODPACK_LOCAL_HINT -> "选一个 .mrpack 或 .zip：会先只读解析给你看一眼，再决定装不装。包里的模组会下到实例的 mods 目录，overrides 按层覆盖。"
+        UiText.MODPACK_NOTE_FTB -> "Feed The Beast 自家平台。搜到的是整个整合包，挑一个装：文件清单由平台直接下发，不再下整包，直接按清单装。"
+        UiText.MODPACK_NOTE_TECHNIC -> "Technic 平台只有几个固定的大包。挑一个装：文件清单由平台直接下发，直接按清单装。"
+        UiText.MODPACK_NOTE_MODRINTH -> "搜到的是整个整合包（含游戏版本、加载器、模组清单）。挑一个装：会自动下最新的 .mrpack 到系统临时目录，再走下面同一条导入流水线。"
+        UiText.MODPACK_READING_ARCHIVE -> "正在读压缩包…"
+        UiText.MODPACK_PREVIEW_NO_DOWNLOAD -> "清单里没有要从网上下载的文件，内容都在配置层里"
+        UiText.MODPACK_SIZE_UNKNOWN -> "体积未知"
+        UiText.MODPACK_SIZE_UNKNOWN_SHORT -> "未知"
+        UiText.MODPACK_CONTENT_EMPTY -> "配置层里一个文件都没有"
+        UiText.MODPACK_ALLOW_OVERWRITE -> "允许覆盖已有存档与设置（默认跳过）"
+        UiText.MODPACK_REMOTE_NO_ARCHIVE -> "这种平台的包不带压缩包：没有配置层要解压，文件全在清单里一起下。"
+        UiText.MODPACK_START_IMPORT -> "开始导入"
+        UiText.MODPACK_CANCEL -> "取消"
+        UiText.MODPACK_REPAIRING -> "正在补…"
+        UiText.MODPACK_REPAIR_BUTTON -> "补齐这几个文件"
+        UiText.MODPACK_REPAIR_HINT -> "只下缺的那几个，已经下好的不会再下一遍。"
+        UiText.MODPACK_GO_LAUNCH -> "去启动"
+        UiText.MODPACK_SEARCH_LABEL -> "搜整合包（如 cobblemon、fabulously optimized；留空看热门）"
+        UiText.MODPACK_GAME_VERSION_LABEL -> "游戏版本"
+        UiText.MODPACK_LOADER_ANY -> "不限加载器"
+        UiText.MODPACK_SEARCHING -> "搜索中…"
+        UiText.MODPACK_SEARCH -> "搜索"
+        UiText.MODPACK_INSTALL_THIS -> "装这个包"
+        UiText.MODPACK_KIND_UNKNOWN -> "未知格式"
         // ---- 模组页（docs/73 H3 第十四批）----
         UiText.MODS_NOT_GAME_DIR -> "这里不是游戏目录（缺少 versions/、libraries/ 或 assets/）"
         UiText.MODS_SEARCH_NEED_QUERY -> "先输入要搜的模组名（如 sodium、jei）。"
@@ -3051,6 +3143,56 @@ object UiStringsZhCn : UiStrings {
     override fun manifestCacheHintNoTime(): String =
         "联不上版本服务器，用的是本地缓存的版本列表（更新于 上次联网时）。"
 
+    // ---- 整合包页（docs/73 H3 第十六批）----
+
+    override fun modpackDropOneOnly(name: String): String =
+        "一次只解析一个：先看 " + name + "，其余的等这个装完再拖。"
+
+    override fun modpackRepairProgress(done: Int, total: Int, doneSize: String, totalSize: String): String =
+        "已补 " + done + " / " + total + " 个（" + doneSize + " / " + totalSize + "）"
+
+    override fun modpackRepairDone(count: Int): String =
+        "补齐了：" + count + " 个文件都落到磁盘上了，去启动就行。"
+
+    override fun modpackFormatLine(kindLabel: String, gameSummary: String): String =
+        "格式 " + kindLabel + " · 游戏 " + gameSummary
+
+    override fun modpackSourceLine(kindLabel: String, summary: String): String =
+        "来源 " + kindLabel + " · 游戏 " + summary
+
+    override fun modpackFileCountSize(files: Int, sizeText: String): String =
+        files.toString() + " 个文件要下载，共 " + sizeText
+
+    override fun modpackContentFiles(total: Int, detail: String): String =
+        "配置层 " + total + " 个文件：" + detail
+
+    override fun modpackRemoteFileCount(files: Int, title: String): String =
+        files.toString() + " 个文件要下载" + (if (title.isEmpty()) "" else "（" + title + "）")
+
+    override fun modpackOverrideDirs(dirs: String): String =
+        "覆盖层：" + dirs
+
+    override fun modpackCanceledAt(step: String): String =
+        "导入已中断（停在「" + step + "」）。已经下好的文件留在实例目录里，但这条导入流程停了：再点「开始导入」会整包重来一遍，并且可能另存一个新实例。"
+
+    override fun modpackFinishedTitle(name: String, incomplete: Boolean): String =
+        (if (incomplete) "导入没装齐：" else "导入完成：") + name
+
+    override fun modpackFinishedDetail(downloadedFiles: Int, downloadedBytes: String, overrideFiles: Int, contentFiles: Int, modJars: Int, duration: String): String =
+        "包内文件 " + downloadedFiles + " 个（" + downloadedBytes + "），overrides 写进去 " + overrideFiles + " 个（包里共 " + contentFiles + " 个，其中模组 jar " + modJars + " 个），用时 " + duration
+
+    override fun modpackDownloadsLine(author: String, downloads: String): String =
+        (if (author.isEmpty()) "" else author + " · ") + downloads + " 次下载"
+
+    override fun modpackDurationSeconds(seconds: Long): String =
+        seconds.toString() + " 秒"
+
+    override fun modpackDurationMinutes(minutes: Long, seconds: Long): String =
+        minutes.toString() + " 分 " + seconds + " 秒"
+
+    override fun modpackDurationHours(hours: Long, minutes: Long): String =
+        hours.toString() + " 小时 " + minutes + " 分"
+
     override fun listSeparator(): String = "；"
 
 }
@@ -4034,6 +4176,48 @@ object UiStringsEnUs : UiStrings {
         UiText.ACCOUNT_OWNS_GAME -> "owns the game"
         UiText.ACCOUNT_NOT_OWNS_GAME -> "game ownership unverified"
         UiText.ACCOUNT_NO_RECORD -> "no record"
+        // ---- 整合包页（docs/73 H3 第十六批）----
+        UiText.MODPACK_DROP_NOT_PACK -> "That is not a modpack: this page only takes .mrpack or .zip files."
+        UiText.MODPACK_DROP_HINT -> "Drop to read the pack without installing — it lists the mods, configs and game version first, then you decide."
+        UiText.MODPACK_TITLE -> "Modpacks"
+        UiText.MODPACK_PAGE_HINT -> "Pick a .mrpack or MCBBS v2 archive and it turns into a launchable instance: the mods, configs and shaders unpack into the instance folder, and any missing game files or loader are brought in as well."
+        UiText.MODPACK_GAME_DIR_LABEL -> "Game folder (.minecraft)"
+        UiText.MODPACK_PICK_GAME_DIR -> "Choose the game folder"
+        UiText.MODPACK_PICK_ELLIPSIS -> "Choose…"
+        UiText.MODPACK_TARGET_DIR_FIRST -> "Fill in a target folder above first, for example D:/mc-test."
+        UiText.MODPACK_NEED_BACKEND -> "Backend not wired up: importing a modpack needs the desktop side to provide Java and the instance store."
+        UiText.MODPACK_REPAIR_RUNNING -> "Filling in the files that did not finish downloading…"
+        UiText.MODPACK_REPAIR_CANCELLED -> "Filling in the missing files was cancelled."
+        UiText.MODPACK_SEARCH_EMPTY_NARROW -> "No modpacks found. Try another keyword, or clear the game version and search again."
+        UiText.MODPACK_SEARCH_EMPTY_TECHNIC -> "Nothing found. Technic only carries a handful of fixed packs (Tekkit, Hexxit and the like), so another keyword will not find more either."
+        UiText.MODPACK_CARD_TITLE -> "Import a modpack"
+        UiText.MODPACK_SOURCE_LOCAL -> "Local file"
+        UiText.MODPACK_PICK_ARCHIVE -> "Choose a modpack"
+        UiText.MODPACK_PICK_FILE_ELLIPSIS -> "Choose a file…"
+        UiText.MODPACK_LOCAL_HINT -> "Pick a .mrpack or .zip: it is read once without installing so you can look first, then you decide. The mods go into the instance mods folder and overrides are applied layer by layer."
+        UiText.MODPACK_NOTE_FTB -> "Feed The Beast runs its own platform. What you find is the whole pack, so pick one: the file list comes straight from the platform and installs from that list, with no archive to download."
+        UiText.MODPACK_NOTE_TECHNIC -> "Technic only carries a handful of fixed packs. Pick one: the file list comes straight from the platform and installs from that list."
+        UiText.MODPACK_NOTE_MODRINTH -> "What you find is the whole pack, game version, loader and mod list included. Pick one: the newest .mrpack is downloaded to the system temp folder and then goes through the same import pipeline below."
+        UiText.MODPACK_READING_ARCHIVE -> "Reading the archive…"
+        UiText.MODPACK_PREVIEW_NO_DOWNLOAD -> "The manifest lists nothing to download; everything sits in the config layer"
+        UiText.MODPACK_SIZE_UNKNOWN -> "unknown size"
+        UiText.MODPACK_SIZE_UNKNOWN_SHORT -> "unknown"
+        UiText.MODPACK_CONTENT_EMPTY -> "The config layer holds no files at all"
+        UiText.MODPACK_ALLOW_OVERWRITE -> "Allow overwriting existing worlds and settings (skipped by default)"
+        UiText.MODPACK_REMOTE_NO_ARCHIVE -> "Packs from this platform come without an archive: there is no config layer to unpack, and every file is downloaded from the list."
+        UiText.MODPACK_START_IMPORT -> "Start the import"
+        UiText.MODPACK_CANCEL -> "Cancel"
+        UiText.MODPACK_REPAIRING -> "Filling in…"
+        UiText.MODPACK_REPAIR_BUTTON -> "Fill in these files"
+        UiText.MODPACK_REPAIR_HINT -> "Only the missing ones are downloaded; anything already on disk is not fetched again."
+        UiText.MODPACK_GO_LAUNCH -> "Go launch it"
+        UiText.MODPACK_SEARCH_LABEL -> "Search modpacks (such as cobblemon, fabulously optimized; leave it empty to see popular ones)"
+        UiText.MODPACK_GAME_VERSION_LABEL -> "Game version"
+        UiText.MODPACK_LOADER_ANY -> "Any loader"
+        UiText.MODPACK_SEARCHING -> "Searching…"
+        UiText.MODPACK_SEARCH -> "Search"
+        UiText.MODPACK_INSTALL_THIS -> "Install this pack"
+        UiText.MODPACK_KIND_UNKNOWN -> "Unknown format"
         // ---- 模组页（docs/73 H3 第十四批）----
         UiText.MODS_NOT_GAME_DIR -> "This is not a game folder (versions/, libraries/ or assets/ is missing)."
         UiText.MODS_SEARCH_NEED_QUERY -> "Type a mod name first (such as sodium or jei)."
@@ -4946,6 +5130,56 @@ object UiStringsEnUs : UiStrings {
 
     override fun modsFailReason(title: String, reason: String): String =
         title + " (" + reason + ")"
+
+    // ---- 整合包页（docs/73 H3 第十六批）----
+
+    override fun modpackDropOneOnly(name: String): String =
+        "One pack at a time: starting with " + name + ", drop the rest once this one is done."
+
+    override fun modpackRepairProgress(done: Int, total: Int, doneSize: String, totalSize: String): String =
+        "Filled in " + done + " / " + total + " (" + doneSize + " / " + totalSize + ")"
+
+    override fun modpackRepairDone(count: Int): String =
+        "All caught up: " + count + " files are on disk now, go launch it."
+
+    override fun modpackFormatLine(kindLabel: String, gameSummary: String): String =
+        "Format " + kindLabel + " · game " + gameSummary
+
+    override fun modpackSourceLine(kindLabel: String, summary: String): String =
+        "Source " + kindLabel + " · game " + summary
+
+    override fun modpackFileCountSize(files: Int, sizeText: String): String =
+        files.toString() + " files to download, " + sizeText + " in total"
+
+    override fun modpackContentFiles(total: Int, detail: String): String =
+        "Config layer, " + total + " files: " + detail
+
+    override fun modpackRemoteFileCount(files: Int, title: String): String =
+        files.toString() + " files to download" + (if (title.isEmpty()) "" else " (" + title + ")")
+
+    override fun modpackOverrideDirs(dirs: String): String =
+        "Override layers: " + dirs
+
+    override fun modpackCanceledAt(step: String): String =
+        "The import stopped at (" + step + "). Files already downloaded stay in the instance folder, but this run is over: pressing Start the import again redoes the whole pack and may create a second instance."
+
+    override fun modpackFinishedTitle(name: String, incomplete: Boolean): String =
+        (if (incomplete) "Import incomplete: " else "Import finished: ") + name
+
+    override fun modpackFinishedDetail(downloadedFiles: Int, downloadedBytes: String, overrideFiles: Int, contentFiles: Int, modJars: Int, duration: String): String =
+        "Downloaded " + downloadedFiles + " files (" + downloadedBytes + "), wrote " + overrideFiles + " overrides (of " + contentFiles + " in the pack, " + modJars + " of them mod jars), took " + duration
+
+    override fun modpackDownloadsLine(author: String, downloads: String): String =
+        (if (author.isEmpty()) "" else author + " · ") + downloads + " downloads"
+
+    override fun modpackDurationSeconds(seconds: Long): String =
+        seconds.toString() + " seconds"
+
+    override fun modpackDurationMinutes(minutes: Long, seconds: Long): String =
+        minutes.toString() + " min " + seconds + " s"
+
+    override fun modpackDurationHours(hours: Long, minutes: Long): String =
+        hours.toString() + " h " + minutes + " min"
 
     override fun listSeparator(): String = "; "
 

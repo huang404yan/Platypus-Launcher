@@ -33,6 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
@@ -81,6 +84,7 @@ internal fun ModpackPage(
     backend: LauncherBackend? = null,
     onImported: (Instance) -> Unit = {},
 ) {
+    val strings = LocalUiStrings.current
     var gameDirText by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
     // 与下载页同一个来源：设置里指定的默认内存，导入后登记实例时用
     var defaultMemoryMb by remember { mutableStateOf(Instance.DEFAULT_MEMORY_MB) }
@@ -121,14 +125,11 @@ internal fun ModpackPage(
                     val packs = matchingSuffixes(paths, ModpackImporter.SUPPORTED_EXTENSIONS)
                     when {
                         packs.isEmpty() ->
-                            ModpackRunner.hint("拖进来的不是整合包：这一页只收 .mrpack 或 .zip。")
+                            ModpackRunner.hint(strings[UiText.MODPACK_DROP_NOT_PACK])
                         else -> {
                             // 一次只能装一个实例：多拖的说清只看第一个，别让用户以为都会装上。
                             if (packs.size > 1) {
-                                ModpackRunner.hint(
-                                    "一次只解析一个：先看 " + packs.first().name +
-                                        "，其余的等这个装完再拖。",
-                                )
+                                ModpackRunner.hint(strings.modpackDropOneOnly(packs.first().name))
                             }
                             ModpackRunner.inspect(packs.first())
                         }
@@ -138,12 +139,15 @@ internal fun ModpackPage(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (dragging) {
-            DropHint("松手就只读解析这个包 —— 先把里面的模组、配置、游戏版本列给你看，再决定装不装。")
+            DropHint(strings[UiText.MODPACK_DROP_HINT])
         }
-        Text("整合包", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            "选一个 .mrpack 或 MCBBS v2 压缩包，直接装成能启动的实例：包里的模组、" +
-                "配置、光影都会解到实例目录里，缺的游戏文件与加载器会一起补。",
+            strings[UiText.MODPACK_TITLE],
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            strings[UiText.MODPACK_PAGE_HINT],
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -157,16 +161,20 @@ internal fun ModpackPage(
                 value = gameDirText,
                 onValueChange = { gameDirText = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("游戏目录（.minecraft）") },
+                label = { Text(strings[UiText.MODPACK_GAME_DIR_LABEL]) },
                 singleLine = true,
             )
             OutlinedButton(
                 onClick = {
-                    pickDirectory(backend?.filePickers, "选择游戏目录", gameDirText) { ModpackRunner.hint(it) }
+                    pickDirectory(
+                        pickers = backend?.filePickers,
+                        title = strings[UiText.MODPACK_PICK_GAME_DIR],
+                        initial = gameDirText,
+                    ) { ModpackRunner.hint(it) }
                         ?.let { gameDirText = it.text }
                 },
                 enabled = !running,
-            ) { Text("选择…") }
+            ) { Text(strings[UiText.MODPACK_PICK_ELLIPSIS]) }
         }
 
         ModpackSection(
@@ -202,6 +210,7 @@ internal fun ModpackSection(
     onImported: (Instance) -> Unit,
     initialGameVersion: String = "",
 ) {
+    val strings = LocalUiStrings.current
     var source by remember { mutableStateOf(ModpackSource.LOCAL) }
     var allowOverwrite by remember { mutableStateOf(false) }
 
@@ -230,6 +239,7 @@ internal fun ModpackSection(
     val preparingDetail = importState.preparingDetail
     val downloadProgress = importState.downloadProgress
     val remoteNotice = importState.remoteNotice
+    val remoteNoticeIsGood = importState.remoteNoticeIsGood
     var searchJob by remember { mutableStateOf<Job?>(null) }
 
     val scope = rememberCoroutineScope()
@@ -251,11 +261,11 @@ internal fun ModpackSection(
     fun startImport(archive: FsPath) {
         val dirText = gameDir.trim()
         if (dirText.isEmpty()) {
-            ModpackRunner.hint("先在上面填一个目标目录，比如 D:/mc-test。")
+            ModpackRunner.hint(strings[UiText.MODPACK_TARGET_DIR_FIRST])
             return
         }
         if (backend == null) {
-            ModpackRunner.hint("后端未装配：导入整合包需要桌面端注入 Java 与实例存储实现。")
+            ModpackRunner.hint(strings[UiText.MODPACK_NEED_BACKEND])
             return
         }
         // 跑在进程级作用域里：切页不会打断，回来进度还在。
@@ -273,11 +283,11 @@ internal fun ModpackSection(
     fun startManifestImport(manifest: ModpackManifest) {
         val dirText = gameDir.trim()
         if (dirText.isEmpty()) {
-            ModpackRunner.hint("先在上面填一个目标目录，比如 D:/mc-test。")
+            ModpackRunner.hint(strings[UiText.MODPACK_TARGET_DIR_FIRST])
             return
         }
         if (backend == null) {
-            ModpackRunner.hint("后端未装配：导入整合包需要桌面端注入 Java 与实例存储实现。")
+            ModpackRunner.hint(strings[UiText.MODPACK_NEED_BACKEND])
             return
         }
         ModpackRunner.startManifestImport(
@@ -301,20 +311,22 @@ internal fun ModpackSection(
         scope.launch {
             repairing = true
             repairError = ""
-            repairNotice = "正在补没下齐的文件…"
+            repairNotice = strings[UiText.MODPACK_REPAIR_RUNNING]
             try {
                 val done = ModpackRepair.repair(outcome.instanceDir, outcome.fileIssues) { snapshot ->
-                    repairNotice = "已补 " + snapshot.completedFiles + " / " + snapshot.totalFiles +
-                        " 个（" + formatSize(snapshot.completedBytes) + " / " +
-                        formatSize(snapshot.totalBytes) + "）"
+                    repairNotice = strings.modpackRepairProgress(
+                        done = snapshot.completedFiles,
+                        total = snapshot.totalFiles,
+                        doneSize = formatSize(snapshot.completedBytes, strings),
+                        totalSize = formatSize(snapshot.totalBytes, strings),
+                    )
                 }
                 when (done) {
                     is Outcome.Ok -> {
                         val result = done.value
                         if (result.ok) {
                             repairedNow = true
-                            repairNotice = "补齐了：" + result.planned +
-                                " 个文件都落到磁盘上了，去启动就行。"
+                            repairNotice = strings.modpackRepairDone(result.planned)
                         } else {
                             repairNotice = ""
                             repairError = ModpackRepair.describe(result)
@@ -324,7 +336,7 @@ internal fun ModpackSection(
                         repairNotice = ""
                         repairError = describeFailure(done.reason.message, done.reason.hint)
                     }
-                    Outcome.Cancelled -> repairNotice = "补文件已取消。"
+                    Outcome.Cancelled -> repairNotice = strings[UiText.MODPACK_REPAIR_CANCELLED]
                 }
             } finally {
                 repairing = false
@@ -369,15 +381,15 @@ internal fun ModpackSection(
                 if (found.isEmpty()) {
                     searchError = if (source == ModpackSource.TECHNIC) {
                         // Technic 只有 9 个包，且平台不提供搜索 —— 说清楚，别让人以为关键词写错了。
-                        "没找到。Technic 平台上只有几个固定的大包（Tekkit、Hexxit 之类），换关键词也搜不到更多。"
+                        strings[UiText.MODPACK_SEARCH_EMPTY_TECHNIC]
                     } else {
-                        "没搜到整合包。换个关键词，或者把游戏版本清空再试。"
+                        strings[UiText.MODPACK_SEARCH_EMPTY_NARROW]
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                searchError = describeImportError(e)
+                searchError = describeImportError(e, strings)
             } finally {
                 searching = false
             }
@@ -386,7 +398,7 @@ internal fun ModpackSection(
 
     fun installRemote(project: ModProject) {
         if (backend == null) {
-            ModpackRunner.hint("后端未装配：装整合包需要桌面端注入 Java 与实例存储实现。")
+            ModpackRunner.hint(strings[UiText.MODPACK_NEED_BACKEND])
             return
         }
         when (source) {
@@ -415,13 +427,13 @@ internal fun ModpackSection(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    "导入整合包",
+                    strings[UiText.MODPACK_CARD_TITLE],
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 listOf(
-                    ModpackSource.LOCAL to "本地文件",
+                    ModpackSource.LOCAL to strings[UiText.MODPACK_SOURCE_LOCAL],
                     ModpackSource.MODRINTH to "Modrinth",
                     ModpackSource.FTB to "FTB",
                     ModpackSource.TECHNIC to "Technic",
@@ -448,18 +460,17 @@ internal fun ModpackSection(
                         onClick = {
                             val picked = pickOpenFile(
                                 pickers = backend?.filePickers,
-                                title = "选择整合包",
+                                title = strings[UiText.MODPACK_PICK_ARCHIVE],
                                 extensions = ModpackImporter.SUPPORTED_EXTENSIONS,
                             ) { error -> ModpackRunner.hint(error) }
                             if (picked != null) inspectArchive(picked)
                         },
                         enabled = enabled && !busy && !loadingPreview,
-                    ) { Text("选择文件…") }
+                    ) { Text(strings[UiText.MODPACK_PICK_FILE_ELLIPSIS]) }
                 }
                 if (archivePath.isBlank()) {
                     Text(
-                        "选一个 .mrpack 或 .zip：会先只读解析给你看一眼，再决定装不装。" +
-                            "包里的模组会下到实例的 mods 目录，overrides 按层覆盖。",
+                        strings[UiText.MODPACK_LOCAL_HINT],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -478,18 +489,16 @@ internal fun ModpackSection(
                     searching = searching,
                     onSearch = { runSearch() },
                     enabled = enabled && !running && preparingSlug.isBlank(),
+                    strings = strings,
                 )
                 Text(
                     when (source) {
                         ModpackSource.FTB ->
-                            "Feed The Beast 自家平台。搜到的是整个整合包，挑一个装：" +
-                                "文件清单由平台直接下发，不再下整包，直接按清单装。"
+                            strings[UiText.MODPACK_NOTE_FTB]
                         ModpackSource.TECHNIC ->
-                            "Technic 平台只有几个固定的大包。挑一个装：文件清单由平台直接下发，" +
-                                "直接按清单装。"
+                            strings[UiText.MODPACK_NOTE_TECHNIC]
                         else ->
-                            "搜到的是整个整合包（含游戏版本、加载器、模组清单）。" +
-                                "挑一个装：会自动下最新的 .mrpack 到系统临时目录，再走下面同一条导入流水线。"
+                            strings[UiText.MODPACK_NOTE_MODRINTH]
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -508,7 +517,7 @@ internal fun ModpackSection(
                     Text(
                         remoteNotice,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (remoteNotice.startsWith("已下载")) {
+                        color = if (remoteNoticeIsGood) {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         } else {
                             MaterialTheme.colorScheme.error
@@ -531,6 +540,7 @@ internal fun ModpackSection(
                                 busySlug = preparingSlug,
                                 enabled = enabled && !running && preparingSlug.isBlank(),
                                 onInstall = { installRemote(project) },
+                                strings = strings,
                             )
                         }
                     }
@@ -546,7 +556,7 @@ internal fun ModpackSection(
             }
 
             if (loadingPreview) {
-                Text("正在读压缩包…", style = MaterialTheme.typography.bodySmall)
+                Text(strings[UiText.MODPACK_READING_ARCHIVE], style = MaterialTheme.typography.bodySmall)
             }
 
             previewError?.let {
@@ -557,30 +567,36 @@ internal fun ModpackSection(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(p.manifest.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "格式 " + p.layout.kind.label + " · 游戏 " + p.manifest.summary,
+                        strings.modpackFormatLine(p.layout.kind.labelOf(strings), p.manifest.summary),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
                         if (p.fileCount == 0) {
                             // MCBBS 包的模组实体全在 overrides/ 里，清单里没有可下载的文件。
                             // 这里不能只说「只有 overrides」——用户看不出里面到底有没有模组。
-                            "清单里没有要从网上下载的文件，内容都在配置层里"
+                            strings[UiText.MODPACK_PREVIEW_NO_DOWNLOAD]
                         } else {
-                            p.fileCount.toString() + " 个文件要下载，共 " +
-                                (if (p.totalDownloadBytes < 0L) "体积未知" else formatSize(p.totalDownloadBytes))
+                            strings.modpackFileCountSize(
+                                files = p.fileCount,
+                                sizeText = if (p.totalDownloadBytes < 0L) {
+                                    strings[UiText.MODPACK_SIZE_UNKNOWN]
+                                } else {
+                                    formatSize(p.totalDownloadBytes, strings)
+                                },
+                            )
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (p.content.isEmpty) {
                         Text(
-                            "配置层里一个文件都没有",
+                            strings[UiText.MODPACK_CONTENT_EMPTY],
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     } else {
                         Text(
-                            "配置层 " + p.content.totalFiles + " 个文件：" + p.content.describe(),
+                            strings.modpackContentFiles(p.content.totalFiles, p.content.describe()),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (p.content.modJars == 0 && p.manifest.kind == ModpackKind.MCBBS_V2) {
                                 MaterialTheme.colorScheme.error
@@ -591,7 +607,7 @@ internal fun ModpackSection(
                     }
                     if (p.manifest.overrideDirs.isNotEmpty()) {
                         Text(
-                            "覆盖层：" + p.manifest.overrideDirs.joinToString(" → "),
+                            strings.modpackOverrideDirs(p.manifest.overrideDirs.joinToString(" → ")),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -610,7 +626,7 @@ internal fun ModpackSection(
                             enabled = !running,
                         )
                         Text(
-                            "允许覆盖已有存档与设置（默认跳过）",
+                            strings[UiText.MODPACK_ALLOW_OVERWRITE],
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -625,23 +641,25 @@ internal fun ModpackSection(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        "来源 " + m.kind.label + " · 游戏 " + m.summary,
+                        strings.modpackSourceLine(m.kind.labelOf(strings), m.summary),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
-                        m.files.size.toString() + " 个文件要下载" +
-                            if (remotePackTitle.isNotBlank() && remotePackTitle != m.name) {
-                                "（" + remotePackTitle + "）"
+                        strings.modpackRemoteFileCount(
+                            files = m.files.size,
+                            title = if (remotePackTitle.isNotBlank() && remotePackTitle != m.name) {
+                                remotePackTitle
                             } else {
                                 ""
                             },
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     // 远程来源没有压缩包，所以「覆盖层」与「配置层」两栏本来就不存在。
                     // 与其显示两个 0 让人以为是坏了，不如明说这一段没有。
                     Text(
-                        "这种平台的包不带压缩包：没有配置层要解压，文件全在清单里一起下。",
+                        strings[UiText.MODPACK_REMOTE_NO_ARCHIVE],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -669,9 +687,11 @@ internal fun ModpackSection(
                     },
                     enabled = enabled && !running && (preview != null || remoteManifest != null) &&
                         preparingSlug.isBlank(),
-                ) { Text("开始导入") }
+                ) { Text(strings[UiText.MODPACK_START_IMPORT]) }
                 if (running) {
-                    OutlinedButton(onClick = { ModpackRunner.cancelImport() }) { Text("取消") }
+                    OutlinedButton(onClick = { ModpackRunner.cancelImport() }) {
+                        Text(strings[UiText.MODPACK_CANCEL])
+                    }
                 }
             }
 
@@ -693,8 +713,7 @@ internal fun ModpackSection(
                 // 而且「这个版本已经装过」还会另存一个实例目录。现在照实说，并把
                 // 「只补缺的那几个」交给下面的补齐按钮（那才是真会续传的那条路）。
                 Text(
-                    "导入已中断（停在「" + canceled.step.label + "」）。已经下好的文件留在实例目录里，" +
-                        "但这条导入流程停了：再点「开始导入」会整包重来一遍，并且可能另存一个新实例。",
+                    strings.modpackCanceledAt(canceled.step.label),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -721,18 +740,20 @@ internal fun ModpackSection(
                 val incomplete = !finished.outcome.complete && !repairedNow
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        (if (incomplete) "导入没装齐：" else "导入完成：") + finished.outcome.instance.name,
+                        strings.modpackFinishedTitle(finished.outcome.instance.name, incomplete),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (incomplete) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        "包内文件 " + finished.outcome.downloadedFiles + " 个（" +
-                            formatSize(finished.outcome.downloadedBytes) + "），overrides 写进去 " +
-                            finished.outcome.overrideFiles + " 个（包里共 " +
-                            finished.outcome.content.totalFiles + " 个，其中模组 jar " +
-                            finished.outcome.content.modJars + " 个），用时 " +
-                            formatDurationMs(finished.outcome.elapsedMs),
+                        strings.modpackFinishedDetail(
+                            downloadedFiles = finished.outcome.downloadedFiles,
+                            downloadedBytes = formatSize(finished.outcome.downloadedBytes, strings),
+                            overrideFiles = finished.outcome.overrideFiles,
+                            contentFiles = finished.outcome.content.totalFiles,
+                            modJars = finished.outcome.content.modJars,
+                            duration = formatDurationMs(finished.outcome.elapsedMs, strings),
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     if (incomplete) {
@@ -748,9 +769,17 @@ internal fun ModpackSection(
                             OutlinedButton(
                                 onClick = { repairMissing(finished.outcome) },
                                 enabled = enabled && !repairing && !running,
-                            ) { Text(if (repairing) "正在补…" else "补齐这几个文件") }
+                            ) {
+                                Text(
+                                    if (repairing) {
+                                        strings[UiText.MODPACK_REPAIRING]
+                                    } else {
+                                        strings[UiText.MODPACK_REPAIR_BUTTON]
+                                    },
+                                )
+                            }
                             Text(
-                                "只下缺的那几个，已经下好的不会再下一遍。",
+                                strings[UiText.MODPACK_REPAIR_HINT],
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -777,7 +806,9 @@ internal fun ModpackSection(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Button(onClick = { onImported(finished.outcome.instance) }) { Text("去启动") }
+                    Button(onClick = { onImported(finished.outcome.instance) }) {
+                        Text(strings[UiText.MODPACK_GO_LAUNCH])
+                    }
                 }
             }
         }
@@ -797,6 +828,7 @@ private fun RemoteSearchRow(
     searching: Boolean,
     onSearch: () -> Unit,
     enabled: Boolean,
+    strings: UiStrings = UiStringsZhCn,
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -808,7 +840,7 @@ private fun RemoteSearchRow(
             onValueChange = onQueryChange,
             modifier = Modifier.weight(2f),
             singleLine = true,
-            label = { Text("搜整合包（如 cobblemon、fabulously optimized；留空看热门）") },
+            label = { Text(strings[UiText.MODPACK_SEARCH_LABEL]) },
             enabled = enabled,
         )
         if (filterable) {
@@ -817,15 +849,27 @@ private fun RemoteSearchRow(
                 onValueChange = onGameVersionChange,
                 modifier = Modifier.weight(0.7f),
                 singleLine = true,
-                label = { Text("游戏版本") },
+                label = { Text(strings[UiText.MODPACK_GAME_VERSION_LABEL]) },
                 enabled = enabled,
             )
             OutlinedButton(onClick = onCycleLoader, enabled = enabled) {
-                Text(if (loader == LoaderKind.VANILLA) "不限加载器" else loaderNameOf(loader))
+                Text(
+                    if (loader == LoaderKind.VANILLA) {
+                        strings[UiText.MODPACK_LOADER_ANY]
+                    } else {
+                        loaderNameOf(loader, strings)
+                    },
+                )
             }
         }
         Button(onClick = onSearch, enabled = enabled && !searching) {
-            Text(if (searching) "搜索中…" else "搜索")
+            Text(
+                if (searching) {
+                    strings[UiText.MODPACK_SEARCHING]
+                } else {
+                    strings[UiText.MODPACK_SEARCH]
+                },
+            )
         }
     }
 }
@@ -856,6 +900,7 @@ private fun RemotePackRow(
     busySlug: String,
     enabled: Boolean,
     onInstall: () -> Unit,
+    strings: UiStrings = UiStringsZhCn,
 ) {
     Card(Modifier.fillMaxWidth()) {
         Row(
@@ -867,7 +912,7 @@ private fun RemotePackRow(
                 Text(project.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 val author = project.author?.takeIf { it.isNotBlank() }
                 Text(
-                    (if (author == null) "" else author + " · ") + project.downloadsLabel + " 次下载",
+                    strings.modpackDownloadsLine(author ?: "", project.downloadsLabel),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -880,9 +925,11 @@ private fun RemotePackRow(
                 }
             }
             if (busySlug == project.slug) {
-                Text("准备中…", style = MaterialTheme.typography.bodySmall)
+                Text(strings[UiText.INSTANCE_STEP_PREPARING], style = MaterialTheme.typography.bodySmall)
             } else {
-                OutlinedButton(onClick = onInstall, enabled = enabled) { Text("装这个包") }
+                OutlinedButton(onClick = onInstall, enabled = enabled) {
+                    Text(strings[UiText.MODPACK_INSTALL_THIS])
+                }
             }
         }
     }
@@ -896,19 +943,20 @@ private fun nextRemoteLoader(current: LoaderKind): LoaderKind = when (current) {
     else -> LoaderKind.FABRIC
 }
 
-private fun loaderNameOf(kind: LoaderKind): String = when (kind) {
+private fun loaderNameOf(kind: LoaderKind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
     LoaderKind.FABRIC -> "Fabric"
     LoaderKind.FORGE -> "Forge"
     LoaderKind.NEOFORGE -> "NeoForge"
     LoaderKind.QUILT -> "Quilt"
     LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
     LoaderKind.LITELOADER -> "LiteLoader"
-    LoaderKind.VANILLA -> "原版"
-    else -> "其他"
+    LoaderKind.VANILLA -> strings[UiText.INSTANCE_LOADER_VANILLA]
+    else -> strings[UiText.INSTANCE_LOADER_OTHER]
 }
 
-private fun describeImportError(error: Throwable): String =
-    error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: "未知错误")
+private fun describeImportError(error: Throwable, strings: UiStrings = UiStringsZhCn): String =
+    error.message?.takeIf { it.isNotBlank() }
+        ?: (error::class.simpleName ?: strings[UiText.INSTANCE_UNKNOWN_ERROR])
 
 @Composable
 private fun ImportProgressBar(fraction: Float) {
@@ -927,8 +975,8 @@ private fun ImportProgressBar(fraction: Float) {
     }
 }
 
-private fun formatSize(bytes: Long): String {
-    if (bytes < 0L) return "未知"
+private fun formatSize(bytes: Long, strings: UiStrings = UiStringsZhCn): String {
+    if (bytes < 0L) return strings[UiText.MODPACK_SIZE_UNKNOWN_SHORT]
     if (bytes < 1024L) return bytes.toString() + " B"
     val units = listOf("KB", "MB", "GB", "TB")
     var value = bytes.toDouble() / 1024.0
@@ -940,11 +988,11 @@ private fun formatSize(bytes: Long): String {
     return String.format(Locale.ROOT, "%.1f %s", value, units[index])
 }
 
-private fun formatDurationMs(millis: Long): String {
+private fun formatDurationMs(millis: Long, strings: UiStrings = UiStringsZhCn): String {
     val seconds = millis / 1000L
     return when {
-        seconds < 60L -> seconds.toString() + " 秒"
-        seconds < 3600L -> (seconds / 60L).toString() + " 分 " + (seconds % 60L) + " 秒"
-        else -> (seconds / 3600L).toString() + " 小时 " + ((seconds % 3600L) / 60L) + " 分"
+        seconds < 60L -> strings.modpackDurationSeconds(seconds)
+        seconds < 3600L -> strings.modpackDurationMinutes(seconds / 60L, seconds % 60L)
+        else -> strings.modpackDurationHours(seconds / 3600L, (seconds % 3600L) / 60L)
     }
 }

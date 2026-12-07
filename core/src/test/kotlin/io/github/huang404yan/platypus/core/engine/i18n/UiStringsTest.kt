@@ -560,4 +560,64 @@ class UiStringsTest {
             must("modsDepRequiredByShort", strings.modsDepRequiredByShort("Sodium"), "Sodium")
         }
     }
+
+    @Test
+    fun 整合包页的英文按句式与语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 时长三段各说各的话：中文用「秒 / 分 / 小时」，英文一律缩写，空格位置也不同。
+        assertEquals("90 秒", zh.modpackDurationSeconds(90))
+        assertEquals("90 seconds", en.modpackDurationSeconds(90))
+        assertEquals("3 分 5 秒", zh.modpackDurationMinutes(3, 5))
+        assertEquals("3 min 5 s", en.modpackDurationMinutes(3, 5))
+        assertEquals("2 小时 7 分", zh.modpackDurationHours(2, 7))
+        assertEquals("2 h 7 min", en.modpackDurationHours(2, 7))
+        // 包名跟在文件数后面是括号补充：中文全角，英文半角且空一格；没有包名时都不留括号。
+        assertEquals("12 个文件要下载（Sodium）", zh.modpackRemoteFileCount(12, "Sodium"))
+        assertEquals("12 files to download (Sodium)", en.modpackRemoteFileCount(12, "Sodium"))
+        assertEquals("12 个文件要下载", zh.modpackRemoteFileCount(12, ""))
+        assertEquals("12 files to download", en.modpackRemoteFileCount(12, ""))
+        // 「装齐没装齐」是同一句话的两个开头，不是两句话。
+        assertEquals("导入完成：主世界", zh.modpackFinishedTitle("主世界", false))
+        assertEquals("导入没装齐：主世界", zh.modpackFinishedTitle("主世界", true))
+        assertEquals("Import finished: 主世界", en.modpackFinishedTitle("主世界", false))
+        assertEquals("Import incomplete: 主世界", en.modpackFinishedTitle("主世界", true))
+
+        // 带参句子两种语言都得把入参原样带进去，不许漏。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            fun must(name: String, text: String, vararg parts: String) {
+                assertTrue(text.isNotBlank(), id + " 的 " + name + " 是空的")
+                parts.forEach { part ->
+                    assertTrue(text.contains(part), id + " 的 " + name + " 丢了 " + part + "：" + text)
+                }
+            }
+            must("modpackDropOneOnly", strings.modpackDropOneOnly("cobblemon.mrpack"), "cobblemon.mrpack")
+            must("modpackRepairProgress", strings.modpackRepairProgress(3, 9, "1.2 MB", "4.8 MB"), "3", "9", "1.2 MB", "4.8 MB")
+            must("modpackRepairDone", strings.modpackRepairDone(4), "4")
+            must("modpackFormatLine", strings.modpackFormatLine("Modrinth（.mrpack）", "1.21.4"), "Modrinth", "1.21.4")
+            must("modpackSourceLine", strings.modpackSourceLine("Technic", "1.12.2"), "Technic", "1.12.2")
+            must("modpackFileCountSize", strings.modpackFileCountSize(17, "42.0 MB"), "17", "42.0 MB")
+            must("modpackContentFiles", strings.modpackContentFiles(12, "mods、config"), "12", "mods、config")
+            must("modpackRemoteFileCount", strings.modpackRemoteFileCount(8, "Sodium"), "8", "Sodium")
+            must("modpackOverrideDirs", strings.modpackOverrideDirs("config、resources"), "config")
+            must("modpackCanceledAt", strings.modpackCanceledAt("下载"), "下载")
+            must("modpackFinishedTitle", strings.modpackFinishedTitle("主世界", true), "主世界")
+            must(
+                "modpackFinishedDetail",
+                strings.modpackFinishedDetail(30, "120.0 MB", 12, 40, 7, strings.modpackDurationMinutes(2, 5)),
+                "30",
+                "120.0 MB",
+                "12",
+                "40",
+                "7",
+            )
+            must("modpackDownloadsLine", strings.modpackDownloadsLine("jellysquid", "12.3 万"), "jellysquid", "12.3 万")
+            must("modpackDownloadsLine", strings.modpackDownloadsLine("", "12.3 万"), "12.3 万")
+            must("modpackDurationSeconds", strings.modpackDurationSeconds(90), "90")
+            must("modpackDurationMinutes", strings.modpackDurationMinutes(3, 5), "3", "5")
+            must("modpackDurationHours", strings.modpackDurationHours(2, 7), "2", "7")
+        }
+    }
 }

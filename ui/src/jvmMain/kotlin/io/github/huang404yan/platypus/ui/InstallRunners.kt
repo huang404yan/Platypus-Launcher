@@ -392,6 +392,13 @@ internal data class ImportState(
     val downloadProgress: ModpackDownloadProgress? = null,
     val remoteNotice: String = "",
     /**
+     * [remoteNotice] 是不是一条好消息（包已经下好了）。
+     *
+     * 页面对它上色时要分好坏：好消息用次要文字色，坏消息用错误色。原来靠
+     * 判断文案前缀来做，文案一走键表就失效了，所以由产生 notice 的地方直接说清楚。
+     */
+    val remoteNoticeIsGood: Boolean = false,
+    /**
      * 从 FTB / Technic 拿到的文件清单，等用户点「开始导入」。
      *
      * 与 [preview] 二选一：那个代表「手上有个压缩包，可以看包里有什么」，这个代表
@@ -803,6 +810,7 @@ internal object ModpackRunner {
                                 remoteNotice = "已下载《" + parsed.manifest.name + "》" + picked.versionNumber +
                                     // 包多大由解析结果带出来（ModpackPreview.archiveBytes），界面不再自己读盘。
                                     "（" + formatBytes(parsed.archiveBytes) + "），下面确认后开始导入。",
+                                remoteNoticeIsGood = true,
                             )
                         }
                     }

@@ -1385,6 +1385,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerPage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/AccountTab.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ModsPage.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ModpackSection.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1401,6 +1402,7 @@ val scopedKeyPrefixes = listOf(
     Triple("SERVER_", "ui", "src/jvmMain/**/*.kt"),
     Triple("ACCOUNT_", "ui", "src/jvmMain/**/*.kt"),
     Triple("MODS_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("MODPACK_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1436,6 +1438,8 @@ val keysUsedInsideStrings = setOf(
     "SAVES_WRITE_UNREADABLE",
     "SAVES_GAME_TYPE_UNKNOWN",
     "ACCOUNT_CODE_NO_WAIT",
+    // 这个键在 core 的 ModpackKind.labelOf(...) 里取用，不在 ui 里。
+    "MODPACK_KIND_UNKNOWN",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {

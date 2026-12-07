@@ -1821,5 +1821,88 @@ enum class UiText {
     MODS_INSTALLING_BUTTON,
     /** 模组页 · 一次装齐那颗按钮。 */
     MODS_INSTALL_ALL,
+    // ---- 整合包页（docs/73 H3 第十六批）----
+    /** 整合包页 · 拖进来的不是整合包。 */
+    MODPACK_DROP_NOT_PACK,
+    /** 整合包页 · 拖拽悬停时那条提示。 */
+    MODPACK_DROP_HINT,
+    /** 整合包页 · 页面标题。 */
+    MODPACK_TITLE,
+    /** 整合包页 · 标题下面那句说明。 */
+    MODPACK_PAGE_HINT,
+    /** 整合包页 · 游戏目录输入框的标签。 */
+    MODPACK_GAME_DIR_LABEL,
+    /** 整合包页 · 选游戏目录那个对话框的标题。 */
+    MODPACK_PICK_GAME_DIR,
+    /** 整合包页 · 选目录按钮。 */
+    MODPACK_PICK_ELLIPSIS,
+    /** 整合包页 · 还没填目标目录就想导入。 */
+    MODPACK_TARGET_DIR_FIRST,
+    /** 整合包页 · 后端没装配就点了导入或安装。 */
+    MODPACK_NEED_BACKEND,
+    /** 整合包页 · 正在补没下齐的文件。 */
+    MODPACK_REPAIR_RUNNING,
+    /** 整合包页 · 补文件的进度被取消。 */
+    MODPACK_REPAIR_CANCELLED,
+    /** 整合包页 · 搜完了但一条都没有（非 Technic）。 */
+    MODPACK_SEARCH_EMPTY_NARROW,
+    /** 整合包页 · Technic 只有固定几个包，搜不到就是没有。 */
+    MODPACK_SEARCH_EMPTY_TECHNIC,
+    /** 整合包页 · 导入卡片的小标题。 */
+    MODPACK_CARD_TITLE,
+    /** 整合包页 · 来源页签里的本地文件。 */
+    MODPACK_SOURCE_LOCAL,
+    /** 整合包页 · 选压缩包那个对话框的标题。 */
+    MODPACK_PICK_ARCHIVE,
+    /** 整合包页 · 选文件按钮。 */
+    MODPACK_PICK_FILE_ELLIPSIS,
+    /** 整合包页 · 本地文件那一栏的说明。 */
+    MODPACK_LOCAL_HINT,
+    /** 整合包页 · FTB 来源那一栏的说明。 */
+    MODPACK_NOTE_FTB,
+    /** 整合包页 · Technic 来源那一栏的说明。 */
+    MODPACK_NOTE_TECHNIC,
+    /** 整合包页 · Modrinth 来源那一栏的说明。 */
+    MODPACK_NOTE_MODRINTH,
+    /** 整合包页 · 正在只读解析压缩包。 */
+    MODPACK_READING_ARCHIVE,
+    /** 整合包页 · 清单里没有可下载文件的包。 */
+    MODPACK_PREVIEW_NO_DOWNLOAD,
+    /** 整合包页 · 下载体积算不出来。 */
+    MODPACK_SIZE_UNKNOWN,
+    /** 整合包页 · 单个文件大小时说的未知。 */
+    MODPACK_SIZE_UNKNOWN_SHORT,
+    /** 整合包页 · 配置层一个文件都没有。 */
+    MODPACK_CONTENT_EMPTY,
+    /** 整合包页 · 允许覆盖已有存档那个勾选。 */
+    MODPACK_ALLOW_OVERWRITE,
+    /** 整合包页 · 远程平台不发压缩包，说明没有配置层。 */
+    MODPACK_REMOTE_NO_ARCHIVE,
+    /** 整合包页 · 开始导入按钮。 */
+    MODPACK_START_IMPORT,
+    /** 整合包页 · 取消按钮。 */
+    MODPACK_CANCEL,
+    /** 整合包页 · 正在补文件中按钮上的字。 */
+    MODPACK_REPAIRING,
+    /** 整合包页 · 补齐按钮。 */
+    MODPACK_REPAIR_BUTTON,
+    /** 整合包页 · 补齐按钮下面那句。 */
+    MODPACK_REPAIR_HINT,
+    /** 整合包页 · 去启动按钮。 */
+    MODPACK_GO_LAUNCH,
+    /** 整合包页 · 搜索框的标签。 */
+    MODPACK_SEARCH_LABEL,
+    /** 整合包页 · 游戏版本输入框的标签。 */
+    MODPACK_GAME_VERSION_LABEL,
+    /** 整合包页 · 加载器不限时那颗按钮。 */
+    MODPACK_LOADER_ANY,
+    /** 整合包页 · 搜索进行中按钮上的字。 */
+    MODPACK_SEARCHING,
+    /** 整合包页 · 搜索按钮。 */
+    MODPACK_SEARCH,
+    /** 整合包页 · 装这个包按钮。 */
+    MODPACK_INSTALL_THIS,
+    /** 整合包页 · 认不出来的整合包格式。 */
+    MODPACK_KIND_UNKNOWN,
     ACCOUNT_NO_RECORD,
 }
