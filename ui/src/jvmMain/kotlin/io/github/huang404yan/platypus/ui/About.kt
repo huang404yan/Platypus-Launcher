@@ -255,6 +255,18 @@ private fun CreditCard(item: Credit, onOpenUrl: (String) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (item.licenseUrl.isNotBlank()) {
+                // 自定义许可的条款全文：光写「按对方许可」读者没法核对，得能点开。
+                TextButton(
+                    onClick = { onOpenUrl(item.licenseUrl) },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                ) {
+                    Text(
+                        "许可条款：" + item.licenseUrl,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
             if (item.url.isNotBlank()) {
                 // 地址本身也印出来：链接会失效，看得见才抄得下来。
                 TextButton(

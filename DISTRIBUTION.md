@@ -89,7 +89,9 @@ HMCL、ATLauncher、Nitrolaunch、MCSManager、MineDeck、Terracotta、mineos-no
 
 ## 五、关于「不抄袭」的说明
 
-这个项目在实现上**没有复制任何 GPL / AGPL 项目的代码**。参考对象里 HMCL、Prism、ATLauncher、FCL、Nitrolaunch 是 GPL-3.0，陶瓦联机服务端是 AGPL-3.0，PCL2 是专有许可 —— 它们的作用是「看同类问题怎么解」，实现按本项目自己的分层重写。
+这个项目在实现上**没有复制任何 GPL / AGPL 项目的代码**。参考对象里 HMCL、Prism、ATLauncher、FCL、Nitrolaunch 是 GPL-3.0，陶瓦联机服务端是 AGPL-3.0，PCL2 是自定义的《PCL 分发有限许可》（非 OSI）—— 它们的作用是「看同类问题怎么解」，实现按本项目自己的分层重写。
+
+PCL 的这份许可分「轻度使用」与「重度使用」两档。本项目属轻度使用（参考少量交互形态、实质功能无重叠），因此只承担署名、不混淆来源这两项义务，不满足重度使用对名称前缀、赞助位、Windows 端功能限制等要求；对应说明与署名位置写在关于页和 `NOTICE` 里，条款原文见 <https://shimo.im/docs/rGrd8pY8xWkt6ryW>。
 
 `NOTICE` 里逐条列了这件事：哪些是「用了代码」（目前为空），哪些只是「设计参考」，哪些是编译进来的第三方库。当前编进安装包的第三方库全部是 Apache-2.0 / 0BSD / LGPL 这类宽松许可，没有一项会传染到本项目的 Apache-2.0。
 

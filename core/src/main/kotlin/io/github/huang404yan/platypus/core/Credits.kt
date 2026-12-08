@@ -10,6 +10,11 @@ data class Credit(
     val name: String,
     val kind: CreditKind,
     val license: String,
+    /**
+     * 许可条款全文的地址。自定义许可（PCL 的《PCL 分发有限许可》）没有固定 URL 可猜，
+     * 必须由条目自己给出，否则「按对方许可使用」这句话对用户就是一句空话。
+     */
+    val licenseUrl: String = "",
     val url: String = "",
     val note: String = "",
     /**
@@ -46,8 +51,10 @@ enum class CreditKind(val label: String) {
  *    并按对方许可补上版权声明与许可全文。**目前这一组是空的**，不是漏写。
  * 3. 只用到协议/格式/在线服务的记 [CreditKind.SPEC] —— 不算代码依赖，但用户有权知道数据从哪来。
  *
- * 为什么不抄 PCL 的中文名数据库：它的源码树里没有 LICENSE 文件，只有个别文件头写了 Apache-2.0，
- * 许可状态不明；把它那份 3 万余行的 WikiEntries.txt 拷进来会给整个项目带来版权风险。
+ * 为什么不抄 PCL 的中文名数据库：PCL 用的是自定义的《PCL 分发有限许可》，不是 OSI 开源许可。
+ * 按它 2026-12 公开的条款，轻度使用（参考少量内容、或实质功能无重叠）只需适当署名 +
+ * 不得混淆来源；「基于其数据库二次开发」不在轻度使用之列，把它那份 3 万余行的
+ * WikiEntries.txt 拷进来会给整个项目带来版权风险。
  * 中文搜索因此改成手写常用词表（core/search/SearchKeywords.kt），做得少但来路清楚。
  */
 object Credits {
@@ -67,15 +74,18 @@ object Credits {
         Credit(
             name = "PCL2（Plain Craft Launcher 2）",
             kind = CreditKind.REFERENCE,
-            license = "专有许可（源码公开但未声明开源许可）",
+            license = "《PCL 分发有限许可》（自定义许可，非 OSI）",
+            licenseUrl = "https://shimo.im/docs/rGrd8pY8xWkt6ryW",
             url = "https://github.com/Hex-Dragon/PCL2",
             donateUrl = "https://meloong.com/afd/a/LTCat",
             note = "下载页左侧栏的分组方式（原版游戏 / 社区资源：Mod、整合包、数据包、资源包、" +
                 "服务器、插件、光影包）、把刷新按钮挂在菜单项而不是内容区、中文名搜索的整体思路、" +
                 "启动页把版本选择与启动按钮放在左栏、Java 下载列表按版本 json 里声明的 component 精确匹配" +
                 "（匹配不上才退回主版本区间）、微软登录七步链路里 XSTS 错误码的对照表与「先查持有记录再拿档案」的顺序，" +
-                "都来自它。没有复制任何源码，也没有使用它内置的" +
-                "中文名数据库（该项目未附带 LICENSE，许可状态不明）。",
+                "都来自它。没有复制任何源码，也没有使用它内置的中文名数据库。" +
+                "它用的是自定义的《PCL 分发有限许可》（不是 OSI 认可的开源许可，" +
+                "条款见 https://shimo.im/docs/rGrd8pY8xWkt6ryW），本项目属于其中「轻度使用」：" +
+                "以下方署名为对价，不与其名称混淆、不暗示与其有关。",
         ),
         Credit(
             name = "HMCL（Hello Minecraft! Launcher）",

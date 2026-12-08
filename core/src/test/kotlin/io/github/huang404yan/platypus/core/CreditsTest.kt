@@ -48,6 +48,17 @@ class CreditsTest {
     }
 
     @Test
+    fun `自定义许可的条目必须给出条款地址`() {
+        // 标准许可（Apache-2.0、MIT…）读者自己查得到；自定义许可不给链接，
+        // 关于页那句「按对方许可使用」就没法核对。
+        val custom = Credits.items.filter { item -> item.license.contains("自定义") }
+        assertTrue(custom.isNotEmpty(), "PCL 用的是自定义许可，这条记录不该消失")
+        for (item in custom) {
+            assertTrue(item.licenseUrl.startsWith("https://"), "${item.name} 的许可条款地址应是 https 链接")
+        }
+    }
+
+    @Test
     fun `分组的顺序就是枚举声明顺序`() {
         val kinds = Credits.items.map { it.kind }.distinct()
         // 允许跳过没有条目的组（现在 CODE 就是空的），但顺序不能乱。
