@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.engine.i18n
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.server.PlayerLookupKind
 import io.github.huang404yan.platypus.core.engine.server.PropertyGroups
 import io.github.huang404yan.platypus.core.engine.server.ServerPlayers
@@ -687,6 +688,65 @@ class UiStringsTest {
             }
             PlayerLookupKind.entries.forEach { kind -> must("PlayerLookupKind." + kind.name, kind.labelOf(strings)) }
             (1..4).forEach { level -> must("levelLabel(" + level + ")", ServerPlayers.levelLabel(level, strings), level.toString()) }
+        }
+    }
+    @Test
+    fun 光影与资源包页的英文按句式与语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 并列分隔符与括号跟着语种走：中文顿号和全角括号，英文逗号加空格和半角括号。
+        assertEquals("已装 Sodium.zip（1.20.1，1.2 MB）", zh.packsInstalled("Sodium.zip", "1.20.1", "1.2 MB"))
+        assertEquals("Installed Sodium.zip (1.20.1, 1.2 MB)", en.packsInstalled("Sodium.zip", "1.20.1", "1.2 MB"))
+        assertEquals("已装 · 3 个", zh.packsInstalledTitleCount(3))
+        assertEquals("Installed · 3", en.packsInstalledTitleCount(3))
+        // 位置的说法整句不一样，不是换个词。
+        assertEquals("已把 Complementary 挪到第 2 位", zh.packsMoved("Complementary", 2))
+        assertEquals("Moved Complementary to position 2", en.packsMoved("Complementary", 2))
+        assertEquals("第 4 位 · 点条目可停用，按住可拖动换位置", zh.packsRowHint(4))
+        assertEquals("Position 4 · click to disable, hold and drag to reorder", en.packsRowHint(4))
+        // 同一个包的三种说法：标签页标题带「包」，单选名不带，示例是平台上的搜索词。
+        assertEquals("光影包", zh[UiText.PACKS_TITLE_SHADER])
+        assertEquals("Shader Packs", en[UiText.PACKS_TITLE_SHADER])
+        assertEquals("光影", zh[UiText.PACKS_KIND_SHADER])
+        assertEquals("shader pack", en[UiText.PACKS_KIND_SHADER])
+        // 「选一个 + 名词」：中文不加空格，英文要加冠词。
+        assertEquals("选一个光影", zh.packsPickFile(zh[UiText.PACKS_KIND_SHADER]))
+        assertEquals("Pick a shader pack", en.packsPickFile(en[UiText.PACKS_KIND_SHADER]))
+
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            fun must(name: String, text: String, vararg parts: String) {
+                assertTrue(text.isNotBlank(), id + " 的 " + name + " 是空的")
+                parts.forEach { part ->
+                    assertTrue(text.contains(part), id + " 的 " + name + " 丢了 " + part + "：" + text)
+                }
+            }
+            must("packsMissing", strings.packsMissing("Sodium.zip"), "Sodium.zip")
+            must("packsMoved", strings.packsMoved("Complementary", 2), "Complementary", "2")
+            must("packsSearchNeedQuery", strings.packsSearchNeedQuery("bsl"), "bsl")
+            must("packsInstalled", strings.packsInstalled("Sodium.zip", "1.20.1", "1.2 MB"), "Sodium.zip", "1.20.1", "1.2 MB")
+            must("packsLocalNeedInstance", strings.packsLocalNeedInstance("shaderpacks"), "shaderpacks")
+            must("packsDropNotZip", strings.packsDropNotZip(strings[UiText.PACKS_KIND_SHADER]), strings[UiText.PACKS_KIND_SHADER], ".zip")
+            must("packsDroppedNonZip", strings.packsDroppedNonZip(3), "3")
+            must("packsDropHint", strings.packsDropHint("shaderpacks"), "shaderpacks")
+            must("packsPickFile", strings.packsPickFile(strings[UiText.PACKS_KIND_SHADER]), strings[UiText.PACKS_KIND_SHADER])
+            must("packsSearchLabel", strings.packsSearchLabel(strings[UiText.PACKS_KIND_SHADER], "bsl"), "bsl")
+            must("packsInstalledTitleCount", strings.packsInstalledTitleCount(4), "4")
+            must("packsNoDir", strings.packsNoDir("resourcepacks"), "resourcepacks")
+            must("packsEmpty", strings.packsEmpty("datapacks"), "datapacks")
+            must("packsRowHint", strings.packsRowHint(2), "2")
+            must("packsInstallTo", strings.packsInstallTo("shaderpacks"), "shaderpacks")
+            // 三个包型各自的名字、标题、说明与示例都得说得出话。
+            PackKind.entries.forEach { kind ->
+                must("PackKind." + kind.name, kind.labelOf(strings))
+            }
+            must("PACKS_TITLE_RESOURCE", strings[UiText.PACKS_TITLE_RESOURCE])
+            must("PACKS_TITLE_DATAPACK", strings[UiText.PACKS_TITLE_DATAPACK])
+            must("PACKS_INTRO_SHADER", strings[UiText.PACKS_INTRO_SHADER], "shaderpacks")
+            must("PACKS_INTRO_RESOURCE", strings[UiText.PACKS_INTRO_RESOURCE], "resourcepacks")
+            must("PACKS_INTRO_DATAPACK", strings[UiText.PACKS_INTRO_DATAPACK], "datapacks")
+            (1..3).forEach { n -> must("packsRowHint(" + n + ")", strings.packsRowHint(n), n.toString()) }
         }
     }
 }

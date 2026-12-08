@@ -1387,6 +1387,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ModsPage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ModpackSection.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerConfigPanel.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/PacksPage.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1407,6 +1408,8 @@ val scopedKeyPrefixes = listOf(
     // PROP_ 与 SERVERPLAYER_ 两族不登记：它们以 UiText 值写进 core 的字段表与 levelLabel，
     // 页面只写 strings[field.label]，从来不出现 UiText.<键>。完整由 UiStringsTest 逐字段保证。
     Triple("SERVERCFG_", "ui", "src/jvmMain/**/*.kt"),
+    // PACKS_KIND_ 三条在 core 的 PackKind.labelOf(...) 里取用，见下；其余 PACKS_ 键都在页面里。
+    Triple("PACKS_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1444,6 +1447,10 @@ val keysUsedInsideStrings = setOf(
     "ACCOUNT_CODE_NO_WAIT",
     // 这个键在 core 的 ModpackKind.labelOf(...) 里取用，不在 ui 里。
     "MODPACK_KIND_UNKNOWN",
+    // 这三个键在 core 的 PackKind.labelOf(...) 里取用，页面只写 kind.labelOf(strings)。
+    "PACKS_KIND_SHADER",
+    "PACKS_KIND_RESOURCE",
+    "PACKS_KIND_DATAPACK",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {

@@ -4,6 +4,9 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -24,13 +27,21 @@ import kotlinx.serialization.json.jsonObject
  */
 enum class PackKind(val dirName: String, val label: String, val projectType: String) {
     /** Iris / OptiFine 的光影，落在 `shaderpacks/`。 */
-    SHADER("shaderpacks", "光影", "shader"),
+    SHADER("shaderpacks", "shader pack", "shader"),
 
     /** 原版资源包，落在 `resourcepacks/`。 */
-    RESOURCE_PACK("resourcepacks", "资源包", "resourcepack"),
+    RESOURCE_PACK("resourcepacks", "resource pack", "resourcepack"),
 
     /** 数据包：改合成表、世界生成、战利品表那类，落在 `datapacks/`。 */
-    DATAPACK("datapacks", "数据包", "datapack"),
+    DATAPACK("datapacks", "data pack", "datapack"),
+    ;
+
+    /** 界面上给人看的名字，跟着界面语言走。 */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        SHADER -> strings[UiText.PACKS_KIND_SHADER]
+        RESOURCE_PACK -> strings[UiText.PACKS_KIND_RESOURCE]
+        DATAPACK -> strings[UiText.PACKS_KIND_DATAPACK]
+    }
 }
 
 /**

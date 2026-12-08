@@ -2246,4 +2246,64 @@ enum class UiText {
 
     /** 服务端配置页 · 管理员撤掉之后，服务端没在跑时的补充说明。 */
     SERVERCFG_NEXT_START,
+
+    /** 光影 / 资源包页 · 没选中实例时的提示。 */
+    PACKS_PICK_INSTANCE_FIRST,
+
+    /** 光影 / 资源包页 · 搜索前没填游戏版本。 */
+    PACKS_SEARCH_NEED_VERSION,
+
+    /** 光影 / 资源包页 · 正在扫描已装清单。 */
+    PACKS_SCANNING,
+
+    /** 光影 / 资源包页 · 搜索没有结果。 */
+    PACKS_NO_RESULTS,
+
+    /** 光影 / 资源包页 · 已装清单标题（还没扫出数量）。 */
+    PACKS_INSTALLED_TITLE,
+
+    /** 资源包页 · 顺序说明。 */
+    PACKS_ORDER_HINT,
+
+    /** 资源包页 · 上移按钮。 */
+    PACKS_MOVE_UP,
+
+    /** 资源包页 · 下移按钮。 */
+    PACKS_MOVE_DOWN,
+
+    /** 包类别名（单数讲法）· 光影。 */
+    PACKS_KIND_SHADER,
+
+    /** 包类别名（单数讲法）· 资源包。 */
+    PACKS_KIND_RESOURCE,
+
+    /** 包类别名（单数讲法）· 数据包。 */
+    PACKS_KIND_DATAPACK,
+
+    /** 光影页标题。 */
+    PACKS_TITLE_SHADER,
+
+    /** 资源包页标题。 */
+    PACKS_TITLE_RESOURCE,
+
+    /** 数据包页标题。 */
+    PACKS_TITLE_DATAPACK,
+
+    /** 光影页说明。 */
+    PACKS_INTRO_SHADER,
+
+    /** 资源包页说明。 */
+    PACKS_INTRO_RESOURCE,
+
+    /** 数据包页说明。 */
+    PACKS_INTRO_DATAPACK,
+
+    /** 光影页搜索框里的示例关键词。 */
+    PACKS_EXAMPLE_SHADER,
+
+    /** 资源包页搜索框里的示例关键词。 */
+    PACKS_EXAMPLE_RESOURCE,
+
+    /** 数据包页搜索框里的示例关键词。 */
+    PACKS_EXAMPLE_DATAPACK,
 }

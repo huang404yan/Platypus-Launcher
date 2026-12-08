@@ -1133,6 +1133,37 @@ interface UiStrings {
 
     /** 服务端配置 · 对话框选的等级与文件里的不一致。 */
     fun serverLevelNotice(chosen: Int, configured: Int): String
+    // ---- 光影与资源包页（docs/73 H3 第十八批）----
+    /** 删除时文件已经不在了。 */
+    fun packsMissing(name: String): String
+    /** 拖动或按钮换位之后的一行结果。 */
+    fun packsMoved(title: String, position: Int): String
+    /** 关键词为空时给出示例。 */
+    fun packsSearchNeedQuery(example: String): String
+    /** 联网装好一个包。 */
+    fun packsInstalled(file: String, version: String, size: String): String
+    /** 本地安装时没选实例。 */
+    fun packsLocalNeedInstance(dirName: String): String
+    /** 拖进来的文件类型不对。 */
+    fun packsDropNotZip(kindLabel: String): String
+    /** 拖进来多个文件时有几个不是 .zip。 */
+    fun packsDroppedNonZip(count: Int): String
+    /** 拖拽中浮在页面上的落点说明。 */
+    fun packsDropHint(dirName: String): String
+    /** 选择本地文件对话框的标题。 */
+    fun packsPickFile(kindLabel: String): String
+    /** 搜索框标签。 */
+    fun packsSearchLabel(kindLabel: String, example: String): String
+    /** 已装清单标题带数量。 */
+    fun packsInstalledTitleCount(count: Int): String
+    /** 实例里还没有对应的包目录。 */
+    fun packsNoDir(dirName: String): String
+    /** 目录存在但是空的。 */
+    fun packsEmpty(dirName: String): String
+    /** 资源包条目上的位置与拖动提示。 */
+    fun packsRowHint(position: Int): String
+    /** 搜索结果里的安装按钮。 */
+    fun packsInstallTo(dirName: String): String
     fun listSeparator(): String
 
 }
@@ -2308,6 +2339,28 @@ object UiStringsZhCn : UiStrings {
         UiText.SERVERCFG_CONFIRM -> "加进去"
         UiText.SERVERCFG_CANCEL -> "取消"
         UiText.SERVERCFG_NEXT_START -> "下次开服就生效。"
+
+    // ---- 光影与资源包页（docs/73 H3 第十八批）----
+        UiText.PACKS_PICK_INSTANCE_FIRST -> "先选一个实例。"
+        UiText.PACKS_SEARCH_NEED_VERSION -> "先填游戏版本（如 1.20.1）。留空会搜到最新版的包，跟你的游戏对不上。"
+        UiText.PACKS_SCANNING -> "扫描中…"
+        UiText.PACKS_NO_RESULTS -> "没搜到。换个关键词，或者确认游戏版本填对了。"
+        UiText.PACKS_INSTALLED_TITLE -> "已装"
+        UiText.PACKS_ORDER_HINT -> "上面的盖住下面的：排得越高优先级越高，最后才生效。这条顺序就是游戏 options.txt 里记的那份，改完下次启动就按这个走。"
+        UiText.PACKS_MOVE_UP -> "上移"
+        UiText.PACKS_MOVE_DOWN -> "下移"
+        UiText.PACKS_KIND_SHADER -> "光影"
+        UiText.PACKS_KIND_RESOURCE -> "资源包"
+        UiText.PACKS_KIND_DATAPACK -> "数据包"
+        UiText.PACKS_TITLE_SHADER -> "光影包"
+        UiText.PACKS_TITLE_RESOURCE -> "资源包"
+        UiText.PACKS_TITLE_DATAPACK -> "数据包"
+        UiText.PACKS_INTRO_SHADER -> "从 Modrinth 搜光影，装进选中实例的 shaderpacks/。要先用 Iris 或 OptiFine 才能加载。"
+        UiText.PACKS_INTRO_RESOURCE -> "从 Modrinth 搜资源包，装进选中实例的 resourcepacks/。"
+        UiText.PACKS_INTRO_DATAPACK -> "从 Modrinth 搜数据包，装进选中实例的 datapacks/，对所有存档生效。已经建好的世界要重新进一次才读取它。"
+        UiText.PACKS_EXAMPLE_SHADER -> "complementary、bsl、photon"
+        UiText.PACKS_EXAMPLE_RESOURCE -> "fresh、faithful、xali"
+        UiText.PACKS_EXAMPLE_DATAPACK -> "terralith、veinminer、tectonic"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -3433,6 +3486,38 @@ object UiStringsZhCn : UiStrings {
         else "注意等级：op 命令当场给的是 server.properties 里的 " + configured +
         " 级；对话框里选的 " + chosen + " 级只写在 ops.json 里，" +
         "要按它来就得把「管理员权限等级」改成 " + chosen + " 再重启。"
+
+    // ---- 光影与资源包页（docs/73 H3 第十八批）----
+    override fun packsMissing(name: String): String =
+        "文件已经不在了：" + name
+    override fun packsMoved(title: String, position: Int): String =
+        "已把 " + title + " 挪到第 " + position + " 位"
+    override fun packsSearchNeedQuery(example: String): String =
+        "先输入关键词，比如 " + example
+    override fun packsInstalled(file: String, version: String, size: String): String =
+        "已装 " + file + "（" + version + "，" + size + "）"
+    override fun packsLocalNeedInstance(dirName: String): String =
+        "先选一个实例：包要放进这个实例自己的 " + dirName + "/。"
+    override fun packsDropNotZip(kindLabel: String): String =
+        "拖进来的不是 " + kindLabel + "：这一页只收 .zip。"
+    override fun packsDroppedNonZip(count: Int): String =
+        "另外 " + count + " 个不是 .zip，没动它们。"
+    override fun packsDropHint(dirName: String): String =
+        "松手就放进这个实例的 " + dirName + "/ —— 同名不同内容的不覆盖，只提示。"
+    override fun packsPickFile(kindLabel: String): String =
+        "选一个" + kindLabel
+    override fun packsSearchLabel(kindLabel: String, example: String): String =
+        "在 Modrinth 搜" + kindLabel + "（如 " + example + "）"
+    override fun packsInstalledTitleCount(count: Int): String =
+        "已装 · " + count + " 个"
+    override fun packsNoDir(dirName: String): String =
+        "这个实例还没有 " + dirName + "/ 目录。从上面搜一个装进来，或者把 .zip 手动放进去。"
+    override fun packsEmpty(dirName: String): String =
+        "空的。从上面搜一个装进来，或者把 .zip 手动放进 " + dirName + "/。"
+    override fun packsRowHint(position: Int): String =
+        "第 " + position + " 位 · 点条目可停用，按住可拖动换位置"
+    override fun packsInstallTo(dirName: String): String =
+        "装进 " + dirName + "/"
 
     override fun listSeparator(): String = "；"
 
@@ -4616,6 +4701,28 @@ object UiStringsEnUs : UiStrings {
         UiText.SERVERCFG_CONFIRM -> "Add"
         UiText.SERVERCFG_CANCEL -> "Cancel"
         UiText.SERVERCFG_NEXT_START -> "It takes effect the next time the server starts."
+
+    // ---- 光影与资源包页（docs/73 H3 第十八批）----
+        UiText.PACKS_PICK_INSTANCE_FIRST -> "Pick an instance first."
+        UiText.PACKS_SEARCH_NEED_VERSION -> "Fill in the game version first (e.g. 1.20.1). Leaving it empty returns the newest packs, which will not match your game."
+        UiText.PACKS_SCANNING -> "Scanning…"
+        UiText.PACKS_NO_RESULTS -> "Nothing found. Try another keyword, or check the game version."
+        UiText.PACKS_INSTALLED_TITLE -> "Installed"
+        UiText.PACKS_ORDER_HINT -> "Top overrides bottom: the higher the position, the higher the priority. This order is the one recorded in options.txt, and the next launch follows it."
+        UiText.PACKS_MOVE_UP -> "Up"
+        UiText.PACKS_MOVE_DOWN -> "Down"
+        UiText.PACKS_KIND_SHADER -> "shader pack"
+        UiText.PACKS_KIND_RESOURCE -> "resource pack"
+        UiText.PACKS_KIND_DATAPACK -> "data pack"
+        UiText.PACKS_TITLE_SHADER -> "Shader Packs"
+        UiText.PACKS_TITLE_RESOURCE -> "Resource Packs"
+        UiText.PACKS_TITLE_DATAPACK -> "Data Packs"
+        UiText.PACKS_INTRO_SHADER -> "Search Modrinth for shaders and install them into the selected instance shaderpacks/. Iris or OptiFine is required to load them."
+        UiText.PACKS_INTRO_RESOURCE -> "Search Modrinth for resource packs and install them into the selected instance resourcepacks/."
+        UiText.PACKS_INTRO_DATAPACK -> "Search Modrinth for data packs and install them into the selected instance datapacks/, where every world sees them. A world that already exists has to be entered once more before it picks the pack up."
+        UiText.PACKS_EXAMPLE_SHADER -> "complementary, bsl, photon"
+        UiText.PACKS_EXAMPLE_RESOURCE -> "fresh, faithful, xali"
+        UiText.PACKS_EXAMPLE_DATAPACK -> "terralith, veinminer, tectonic"
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -5797,6 +5904,38 @@ object UiStringsEnUs : UiStrings {
 
     override fun manifestCacheHintNoTime(): String =
         "Cannot reach the version server; using the cached version list (saved during the last successful connection)."
+
+    // ---- 光影与资源包页（docs/73 H3 第十八批）----
+    override fun packsMissing(name: String): String =
+        "The file is already gone: " + name
+    override fun packsMoved(title: String, position: Int): String =
+        "Moved " + title + " to position " + position
+    override fun packsSearchNeedQuery(example: String): String =
+        "Type a keyword first, such as " + example
+    override fun packsInstalled(file: String, version: String, size: String): String =
+        "Installed " + file + " (" + version + ", " + size + ")"
+    override fun packsLocalNeedInstance(dirName: String): String =
+        "Pick an instance first: packs go into its own " + dirName + "/."
+    override fun packsDropNotZip(kindLabel: String): String =
+        "Not a " + kindLabel + ": this page only takes .zip."
+    override fun packsDroppedNonZip(count: Int): String =
+        "Left " + count + " other file(s) untouched: not .zip."
+    override fun packsDropHint(dirName: String): String =
+        "Drop to copy it into " + dirName + "/. Same name with different content is reported, not overwritten."
+    override fun packsPickFile(kindLabel: String): String =
+        "Pick a " + kindLabel
+    override fun packsSearchLabel(kindLabel: String, example: String): String =
+        "Search Modrinth for a " + kindLabel + " (e.g. " + example + ")"
+    override fun packsInstalledTitleCount(count: Int): String =
+        "Installed · " + count
+    override fun packsNoDir(dirName: String): String =
+        "This instance has no " + dirName + "/ folder yet. Install one from the search above, or copy a .zip in yourself."
+    override fun packsEmpty(dirName: String): String =
+        "Empty. Install one from the search above, or drop a .zip into " + dirName + "/ yourself."
+    override fun packsRowHint(position: Int): String =
+        "Position " + position + " · click to disable, hold and drag to reorder"
+    override fun packsInstallTo(dirName: String): String =
+        "Into " + dirName + "/"
 
     /** 「1 file」「12 files」—— 单复数只在这里处理一次。 */
     private fun countOf(count: Int, noun: String): String =
