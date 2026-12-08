@@ -38,10 +38,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.server.PlayerLookup
 import io.github.huang404yan.platypus.core.engine.server.PlayerLookupKind
 import io.github.huang404yan.platypus.core.engine.server.PropertyField
+import io.github.huang404yan.platypus.core.engine.server.PropertyGroups
 import io.github.huang404yan.platypus.core.engine.server.PropertyKind
 import io.github.huang404yan.platypus.core.engine.server.ServerPlayer
 import io.github.huang404yan.platypus.core.engine.server.RconClient
@@ -78,6 +82,7 @@ internal fun ServerConfigPanel(
     /** 把一条命令发进控制台。服务端没在跑时不会被调用。 */
     onSendCommand: suspend (String) -> CommandSend,
 ) {
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     var view by remember(dir.text) { mutableStateOf<ServerPropertiesView?>(null) }
     var fields by remember(dir.text) { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -111,13 +116,13 @@ internal fun ServerConfigPanel(
 
     // suspend：命令可能走 RCON，回执要等（最长 8 秒）。这里的三处调用都在 scope.launch 里，
     // 等的是那个协程，不是界面线程。
-    suspend fun deliver(command: String): String = commandNotice(command, onSendCommand(command))
+    suspend fun deliver(command: String): String = commandNotice(command, onSendCommand(command), strings)
 
     fun save() {
         val current = view ?: return
         val invalid = problems.filterValues { it.isNotBlank() }
         if (invalid.isNotEmpty()) {
-            speak("有 " + invalid.size + " 项填得不对，先改掉再保存。", error = true)
+            speak(strings.serverConfigInvalid(invalid.size), error = true)
             return
         }
         if (saving) return
@@ -130,15 +135,9 @@ internal fun ServerConfigPanel(
                 }
                 view = written.second
                 dirty = false
-                speak(
-                    if (running) {
-                        "已写入 " + written.first.text + "。服务端还在跑，**重启之后才生效**。"
-                    } else {
-                        "已写入 " + written.first.text + "。"
-                    },
-                )
+                speak(strings.serverConfigSaved(written.first.text, running))
             } catch (e: Exception) {
-                speak("写不进 server.properties：" + (e.message ?: e::class.simpleName.orEmpty()), error = true)
+                speak(strings.serverConfigSaveFailed(e.message ?: e::class.simpleName.orEmpty()), error = true)
             } finally {
                 saving = false
             }
@@ -147,7 +146,7 @@ internal fun ServerConfigPanel(
 
     fun levelNote(level: Int): String {
         val configured = fields["op-permission-level"]?.trim()?.toIntOrNull() ?: 4
-        return levelNotice(level, configured)
+        return levelNotice(level, configured, strings)
     }
 
     fun addPlayer(name: String, toWhitelist: Boolean, level: Int, done: () -> Unit) {
@@ -164,27 +163,26 @@ internal fun ServerConfigPanel(
                     }
                 }
                 reload()
-                val who = lookup.name + "（" + lookup.kind.label + "）"
+                val who = lookup.name + "（" + lookup.kind.labelOf(strings) + "）"
                 val command = if (toWhitelist) "whitelist add " + lookup.name else "op " + lookup.name
                 // 先写文件、再发命令。反过来的话，命令成功而写文件失败，就成了
                 // 「控制台认了、盘上没有」，重启之后人又被挡在门外。
                 speak(
                     if (running) {
-                        "文件里已经加上了 " + who + "。" + deliver(command) +
+                        strings.serverConfigAddedToFile(who) + deliver(command) +
                             (if (toWhitelist) "" else " " + levelNote(level))
                     } else {
-                        "已加上 " + who + "。下次开服就生效。"
+                        strings.serverConfigAddedNextStart(who)
                     },
                 )
                 if (lookup.kind == PlayerLookupKind.ASSUMED_OFFLINE) {
                     speak(
-                        "已加上 " + who + "，但**网络不通，UUID 是按离线规则算的**。" +
-                            "如果这是个正版服，这个人很可能进不来 —— 联网后重加一次。",
+                        strings.serverConfigAssumedOffline(who),
                         error = true,
                     )
                 }
             } catch (e: Exception) {
-                speak("加不上：" + (e.message ?: e::class.simpleName.orEmpty()), error = true)
+                speak(strings.serverConfigAddFailed(e.message ?: e::class.simpleName.orEmpty()), error = true)
             } finally {
                 saving = false
                 done()
@@ -198,15 +196,9 @@ internal fun ServerConfigPanel(
                 withContext(Dispatchers.IO) { ServerPlayers.removeWhitelist(dir, player.key) }
                 reload()
                 val command = "whitelist remove " + player.name
-                speak(
-                    if (running) {
-                        "已从白名单文件里删掉 " + player.name + "。" + deliver(command)
-                    } else {
-                        "已从白名单里删掉 " + player.name + "。"
-                    },
-                )
+                speak(strings.serverConfigWhitelistRemoved(player.name, running) + (if (running) deliver(command) else ""))
             } catch (e: Exception) {
-                speak("删不掉：" + (e.message ?: e::class.simpleName.orEmpty()), error = true)
+                speak(strings.serverConfigWhitelistRemoveFailed(e.message ?: e::class.simpleName.orEmpty()), error = true)
             }
         }
     }
@@ -223,22 +215,22 @@ internal fun ServerConfigPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            OutlinedButton(onClick = onBack) { Text("← 返回服务端") }
+            OutlinedButton(onClick = onBack) { Text(strings[UiText.SERVERCFG_BACK]) }
             Text(
-                "服务端配置",
+                strings[UiText.SERVERCFG_TITLE],
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.weight(1f))
             if (dirty) {
                 Text(
-                    "有未保存的改动",
+                    strings[UiText.SERVERCFG_DIRTY],
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.tertiary,
                 )
             }
             Button(onClick = { save() }, enabled = !saving && dirty) {
-                Text(if (saving) "保存中…" else "保存")
+                Text(if (saving) strings[UiText.SERVERCFG_SAVING] else strings[UiText.SERVERCFG_SAVE])
             }
         }
 
@@ -258,15 +250,13 @@ internal fun ServerConfigPanel(
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "服务端正在跑，这里的改动要重启才生效",
+                        strings[UiText.SERVERCFG_RUNNING_TITLE],
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
                     Text(
-                        "原版服务端启动时把 server.properties 读进内存，之后会自己写回去；" +
-                            "这时候只改磁盘上的文件，它一保存就盖掉了。白名单与管理员也一样 —— " +
-                            "想要立刻生效，把控制台那条命令发一次。",
+                        strings[UiText.SERVERCFG_RUNNING_NOTE],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
@@ -274,22 +264,23 @@ internal fun ServerConfigPanel(
             }
         }
 
-        ConfigCard("服务器设置") {
+        ConfigCard(strings[UiText.SERVERCFG_SECTION_PROPERTIES]) {
             val loaded = view
             if (loaded == null) {
-                Text("正在读 server.properties…", style = MaterialTheme.typography.bodySmall)
+                Text(strings[UiText.SERVERCFG_READING], style = MaterialTheme.typography.bodySmall)
             } else {
                 if (!ServerProperties.exists(dir)) {
                     Text(
-                        "这个目录里还没有 server.properties：现在显示的是原版默认值，保存一次才会写出文件。",
+                        strings[UiText.SERVERCFG_NO_FILE],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 ServerProperties.groupedFields().forEach { (group, groupFields) ->
-                    if (group.isNotBlank()) {
+                    val title = PropertyGroups.labelOf(group, strings)
+                    if (title.isNotBlank()) {
                         Text(
-                            group,
+                            title,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.secondary,
@@ -302,9 +293,10 @@ internal fun ServerConfigPanel(
                             value = fields[field.key] ?: field.default,
                             problem = problems[field.key].orEmpty(),
                             enabled = true,
+                            strings = strings,
                             onChange = { raw ->
                                 fields = fields + (field.key to raw)
-                                problems = problems + (field.key to ServerProperties.problemOf(field, raw).orEmpty())
+                                problems = problems + (field.key to ServerProperties.problemOf(field, raw, strings).orEmpty())
                                 dirty = true
                             },
                         )
@@ -313,42 +305,42 @@ internal fun ServerConfigPanel(
             }
         }
 
-        ConfigCard("白名单（" + whitelist.size + "）") {
+        ConfigCard(strings.serverConfigWhitelistTitle(whitelist.size)) {
             Text(
-                "只有白名单里的人能进 —— 前提是上面「只允许白名单进」开着。",
+                strings[UiText.SERVERCFG_WHITELIST_NOTE],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (whitelist.isEmpty()) {
-                Text("还没有人。", style = MaterialTheme.typography.bodySmall)
+                Text(strings[UiText.SERVERCFG_WHITELIST_EMPTY], style = MaterialTheme.typography.bodySmall)
             } else {
                 whitelist.forEach { player ->
                     PlayerRow(
                         player = player,
-                        trailing = "从白名单删掉",
+                        trailing = strings[UiText.SERVERCFG_WHITELIST_REMOVE],
                         enabled = !saving,
                         onRemove = { removeWhitelist(player) },
                     )
                 }
             }
             OutlinedButton(onClick = { pendingAddWhitelist = true }, enabled = !saving) {
-                Text("加一个白名单")
+                Text(strings[UiText.SERVERCFG_WHITELIST_ADD])
             }
         }
 
-        ConfigCard("管理员（" + ops.size + "）") {
+        ConfigCard(strings.serverConfigOpsTitle(ops.size)) {
             Text(
-                "管理员能执行 /gamemode、/tp、/ban 这些命令。权限等级 4 是最高。",
+                strings[UiText.SERVERCFG_OPS_NOTE],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (ops.isEmpty()) {
-                Text("还没有管理员。", style = MaterialTheme.typography.bodySmall)
+                Text(strings[UiText.SERVERCFG_OPS_EMPTY], style = MaterialTheme.typography.bodySmall)
             } else {
                 ops.forEach { player ->
                     PlayerRow(
                         player = player,
-                        trailing = ServerPlayers.levelLabel(player.level) + " · 撤掉",
+                        trailing = strings.serverConfigOpTrailing(ServerPlayers.levelLabel(player.level, strings)),
                         enabled = !saving,
                         onRemove = {
                             scope.launch {
@@ -357,11 +349,11 @@ internal fun ServerConfigPanel(
                                     reload()
                                     val command = "deop " + player.name
                                     speak(
-                                        "已从 ops.json 里撤掉 " + player.name + " 的管理员。" +
-                                            (if (running) deliver(command) else "下次开服就生效。"),
+                                        strings.serverConfigOpRemoved(player.name) +
+                                            (if (running) deliver(command) else strings[UiText.SERVERCFG_NEXT_START]),
                                     )
                                 } catch (e: Exception) {
-                                    speak("撤不掉：" + (e.message ?: e::class.simpleName.orEmpty()), error = true)
+                                    speak(strings.serverConfigOpRemoveFailed(e.message ?: e::class.simpleName.orEmpty()), error = true)
                                 }
                             }
                         },
@@ -369,7 +361,7 @@ internal fun ServerConfigPanel(
                 }
             }
             OutlinedButton(onClick = { pendingAddOp = true }, enabled = !saving) {
-                Text("加一个管理员")
+                Text(strings[UiText.SERVERCFG_OPS_ADD])
             }
         }
 
@@ -386,8 +378,10 @@ internal fun ServerConfigPanel(
         }
 
         Text(
-            "以上名单存成 " + dir.child(ServerPlayers.WHITELIST_NAME).text + " 与 " +
-                dir.child(ServerPlayers.OPS_NAME).text + "。服务端自己也会写这两个文件。",
+            strings.serverConfigFilesNote(
+                dir.child(ServerPlayers.WHITELIST_NAME).text,
+                dir.child(ServerPlayers.OPS_NAME).text,
+            ),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -395,8 +389,9 @@ internal fun ServerConfigPanel(
 
     if (pendingAddWhitelist) {
         AddPlayerDialog(
-            title = "加一个白名单",
+            title = strings[UiText.SERVERCFG_WHITELIST_ADD],
             allowLevel = false,
+            strings = strings,
             onDismiss = { pendingAddWhitelist = false },
             onConfirm = { name, level ->
                 addPlayer(name, toWhitelist = true, level = level) { pendingAddWhitelist = false }
@@ -406,8 +401,9 @@ internal fun ServerConfigPanel(
 
     if (pendingAddOp) {
         AddPlayerDialog(
-            title = "加一个管理员",
+            title = strings[UiText.SERVERCFG_OPS_ADD],
             allowLevel = true,
+            strings = strings,
             onDismiss = { pendingAddOp = false },
             onConfirm = { name, level ->
                 addPlayer(name, toWhitelist = false, level = level) { pendingAddOp = false }
@@ -424,6 +420,7 @@ private fun PropertyRow(
     problem: String,
     enabled: Boolean,
     onChange: (String) -> Unit,
+    strings: UiStrings = UiStringsZhCn,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         when (field.kind) {
@@ -439,10 +436,11 @@ private fun PropertyRow(
                         enabled = enabled,
                     )
                     Column(Modifier.weight(1f)) {
-                        Text(field.label, style = MaterialTheme.typography.bodyMedium)
-                        if (field.note.isNotBlank()) {
+                        Text(strings[field.label], style = MaterialTheme.typography.bodyMedium)
+                        val note = field.note?.let { strings[it] }.orEmpty()
+                        if (note.isNotBlank()) {
                             Text(
-                                field.note,
+                                note,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -451,13 +449,14 @@ private fun PropertyRow(
                 }
             }
             PropertyKind.CHOICE -> {
-                Text(field.label, style = MaterialTheme.typography.bodyMedium)
+                Text(strings[field.label], style = MaterialTheme.typography.bodyMedium)
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    field.options.forEach { (raw, label) ->
+                    field.options.forEach { (raw, key) ->
+                        val label = strings[key]
                         val selected = ServerProperties.sameChoice(raw, value)
                         if (selected) {
                             Button(onClick = { }, enabled = false) { Text(label) }
@@ -471,8 +470,7 @@ private fun PropertyRow(
                 // 并说明「不动它就是原来那个」：我们不替他改设置，只是没法用按钮表达。
                 if (field.options.none { ServerProperties.sameChoice(it.first, value) }) {
                     Text(
-                        "现在写的是「" + value + "」，不在上面的选项里（多半是老版本或模组写的）。" +
-                            "不改它就不会被动；点上面任何一个都会换成新值。",
+                        strings.serverConfigUnknownOption(value) + strings[UiText.SERVERCFG_UNKNOWN_OPTION_NOTE],
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.tertiary,
                     )
@@ -488,14 +486,15 @@ private fun PropertyRow(
                         value = value,
                         onValueChange = onChange,
                         modifier = Modifier.width(140.dp),
-                        label = { Text(field.label) },
+                        label = { Text(strings[field.label]) },
                         singleLine = true,
                         enabled = enabled,
                         isError = problem.isNotBlank(),
                     )
-                    if (field.note.isNotBlank()) {
+                    val note = field.note?.let { strings[it] }.orEmpty()
+                    if (note.isNotBlank()) {
                         Text(
-                            field.note,
+                            note,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -510,7 +509,7 @@ private fun PropertyRow(
                     value = value,
                     onValueChange = onChange,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(field.label) },
+                    label = { Text(strings[field.label]) },
                     singleLine = true,
                     enabled = enabled,
                     isError = problem.isNotBlank(),
@@ -520,14 +519,14 @@ private fun PropertyRow(
                         VisualTransformation.None
                     },
                     supportingText = {
-                        Text(if (problem.isNotBlank()) problem else field.note)
+                        Text(if (problem.isNotBlank()) problem else field.note?.let { strings[it] }.orEmpty())
                     },
                 )
                 if (masked) {
                     TextButton(
                         onClick = { onChange(RconClient.suggestPassword()) },
                         enabled = enabled,
-                    ) { Text("随机生成一个密码") }
+                    ) { Text(strings[UiText.SERVERCFG_RANDOM_PASSWORD]) }
                 }
             }
         }
@@ -572,6 +571,7 @@ private fun AddPlayerDialog(
     allowLevel: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (name: String, level: Int) -> Unit,
+    strings: UiStrings = UiStringsZhCn,
 ) {
     var name by remember { mutableStateOf("") }
     var level by remember { mutableStateOf(4) }
@@ -583,14 +583,14 @@ private fun AddPlayerDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.trim().take(16) },
-                    label = { Text("玩家的游戏名字") },
+                    label = { Text(strings[UiText.SERVERCFG_PLAYER_NAME]) },
                     singleLine = true,
                     supportingText = {
-                        Text("大小写要与游戏里一致。正版账号会去 Mojang 查 UUID，查不到就按离线规则算。")
+                        Text(strings[UiText.SERVERCFG_PLAYER_NAME_NOTE])
                     },
                 )
                 if (allowLevel) {
-                    Text("权限等级", style = MaterialTheme.typography.bodyMedium)
+                    Text(strings[UiText.SERVERCFG_LEVEL], style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         (4 downTo 1).forEach { item ->
                             val selected = item == level
@@ -602,7 +602,7 @@ private fun AddPlayerDialog(
                         }
                     }
                     Text(
-                        ServerPlayers.levelLabel(level),
+                        ServerPlayers.levelLabel(level, strings),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -613,10 +613,10 @@ private fun AddPlayerDialog(
             Button(
                 onClick = { onConfirm(name.trim(), level) },
                 enabled = name.trim().isNotEmpty(),
-            ) { Text("加进去") }
+            ) { Text(strings[UiText.SERVERCFG_CONFIRM]) }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text("取消") }
+            OutlinedButton(onClick = onDismiss) { Text(strings[UiText.SERVERCFG_CANCEL]) }
         },
     )
 }
@@ -642,12 +642,15 @@ private fun ConfigCard(title: String, content: @Composable () -> Unit) {
  * 一条命令发出去之后的说法。抽成顶层函数是为了能单独测 —— 四种结果四种口径，
  * 说错一种的代价是用户以为「已经生效」，回游戏里发现进不去。
  */
-internal fun commandNotice(command: String, result: CommandSend): String = when (result) {
-    is CommandSend.Rcon -> "已把 " + command + " 发进控制台，当场生效。"
-    CommandSend.Stdin -> "已把 " + command + " 发进控制台的标准输入，回执去服务端那一页看。"
-    CommandSend.NotRunning -> "文件改好了，但服务端进程已经不在了，" + command + " 没发出去，下次开服生效。"
-    is CommandSend.Failed ->
-        "文件改好了，但 " + command + " 没发出去（" + result.reason + "），回上一页手动发一次。"
+internal fun commandNotice(
+    command: String,
+    result: CommandSend,
+    strings: UiStrings = UiStringsZhCn,
+): String = when (result) {
+    is CommandSend.Rcon -> strings.serverNoticeRcon(command)
+    CommandSend.Stdin -> strings.serverNoticeStdin(command)
+    CommandSend.NotRunning -> strings.serverNoticeNotRunning(command)
+    is CommandSend.Failed -> strings.serverNoticeFailed(command, result.reason)
 }
 
 /**
@@ -656,9 +659,8 @@ internal fun commandNotice(command: String, result: CommandSend): String = when 
  * 为什么不干脆把选的那个等级也发过去：原版没有「按等级 op」的命令，`op` 只会按
  * server.properties 的值给。所以两处不一致是必然的，只能把话说清楚。
  */
-internal fun levelNotice(chosen: Int, configured: Int): String {
-    if (chosen <= 0 || chosen == configured) return ""
-    return "注意等级：op 命令当场给的是 server.properties 里的 " + configured +
-        " 级；对话框里选的 " + chosen + " 级只写在 ops.json 里，" +
-        "要按它来就得把「管理员权限等级」改成 " + chosen + " 再重启。"
-}
+internal fun levelNotice(
+    chosen: Int,
+    configured: Int,
+    strings: UiStrings = UiStringsZhCn,
+): String = strings.serverLevelNotice(chosen, configured)

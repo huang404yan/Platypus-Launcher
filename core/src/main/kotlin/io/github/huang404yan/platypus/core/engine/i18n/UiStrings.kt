@@ -1064,6 +1064,75 @@ interface UiStrings {
     /** 用时一小时以上。 */
     fun modpackDurationHours(hours: Long, minutes: Long): String
 
+
+    /** 服务端配置 · 选项项填了不认识的值。 */
+    fun propErrChoice(allowed: List<String>): String
+
+    /** 服务端配置 · 数值项超出范围。 */
+    fun propErrRange(min: Int, max: Int): String
+
+    /** 服务端配置 · 保存前发现还有填错的项。 */
+    fun serverConfigInvalid(count: Int): String
+
+    /** 服务端配置 · 写盘成功。 */
+    fun serverConfigSaved(path: String, running: Boolean): String
+
+    /** 服务端配置 · 写盘失败。 */
+    fun serverConfigSaveFailed(reason: String): String
+
+    /** 服务端配置 · 服务端在跑时把人加进名单。 */
+    fun serverConfigAddedToFile(who: String): String
+
+    /** 服务端配置 · 服务端没在跑时把人加进名单。 */
+    fun serverConfigAddedNextStart(who: String): String
+
+    /** 服务端配置 · 网络不通时按离线规则加人。 */
+    fun serverConfigAssumedOffline(who: String): String
+
+    /** 服务端配置 · 加人失败。 */
+    fun serverConfigAddFailed(reason: String): String
+
+    /** 服务端配置 · 从白名单删掉。 */
+    fun serverConfigWhitelistRemoved(name: String, running: Boolean): String
+
+    /** 服务端配置 · 从白名单删掉失败。 */
+    fun serverConfigWhitelistRemoveFailed(reason: String): String
+
+    /** 服务端配置 · 撤掉管理员。 */
+    fun serverConfigOpRemoved(name: String): String
+
+    /** 服务端配置 · 撤掉管理员失败。 */
+    fun serverConfigOpRemoveFailed(reason: String): String
+
+    /** 服务端配置 · 白名单卡标题带人数。 */
+    fun serverConfigWhitelistTitle(count: Int): String
+
+    /** 服务端配置 · 管理员卡标题带人数。 */
+    fun serverConfigOpsTitle(count: Int): String
+
+    /** 服务端配置 · 管理员行尾的等级与撤掉按钮。 */
+    fun serverConfigOpTrailing(levelLabel: String): String
+
+    /** 服务端配置 · 名单存在哪两个文件里。 */
+    fun serverConfigFilesNote(whitelistPath: String, opsPath: String): String
+
+    /** 服务端配置 · 当前值不在选项里。 */
+    fun serverConfigUnknownOption(value: String): String
+
+    /** 服务端配置 · 命令走 RCON 送达。 */
+    fun serverNoticeRcon(command: String): String
+
+    /** 服务端配置 · 命令走标准输入送达。 */
+    fun serverNoticeStdin(command: String): String
+
+    /** 服务端配置 · 服务端没在跑，命令没发出去。 */
+    fun serverNoticeNotRunning(command: String): String
+
+    /** 服务端配置 · 命令发送失败。 */
+    fun serverNoticeFailed(command: String, reason: String): String
+
+    /** 服务端配置 · 对话框选的等级与文件里的不一致。 */
+    fun serverLevelNotice(chosen: Int, configured: Int): String
     fun listSeparator(): String
 
 }
@@ -2124,6 +2193,121 @@ object UiStringsZhCn : UiStrings {
         UiText.MODS_DISMISS -> "先不管"
         UiText.MODS_INSTALLING_BUTTON -> "安装中…"
         UiText.MODS_INSTALL_ALL -> "一次装齐"
+
+        // ---- 服务端配置页（docs/73 H3 第十七批）----
+        UiText.PROP_GROUP_PLAYERS -> "玩家"
+        UiText.PROP_GROUP_WORLD -> "世界生成"
+        UiText.PROP_GROUP_VISIBILITY -> "谁能看见、能不能进"
+        UiText.PROP_GROUP_PERFORMANCE -> "性能与超时"
+        UiText.PROP_ERR_SWITCH -> "只能填 true 或 false。"
+        UiText.PROP_ERR_INTEGER -> "要填整数。"
+        UiText.PROP_ERR_BLANK -> "不能为空。"
+        UiText.PROP_ERR_WORLD_NAME -> "世界文件夹名不能带 / \\ : * ? \" < > | 这些字符。"
+        UiText.PROP_MOTD_LABEL -> "服务器描述"
+        UiText.PROP_MOTD_NOTE -> "别人在多人列表里看到的那一行。不能换行（换行会变成两个键，这里会替换成空格）。"
+        UiText.PROP_SERVER_PORT_LABEL -> "端口"
+        UiText.PROP_SERVER_PORT_NOTE -> "别人连进来用的端口。改完要确认没人占着它。"
+        UiText.PROP_MAX_PLAYERS_LABEL -> "最多几人"
+        UiText.PROP_PLAYER_IDLE_TIMEOUT_LABEL -> "挂机多久踢下线（分钟）"
+        UiText.PROP_PLAYER_IDLE_TIMEOUT_NOTE -> "0 表示不踢。开着小服又不想让人长期占位置时有用。"
+        UiText.PROP_DIFFICULTY_LABEL -> "难度"
+        UiText.PROP_DIFFICULTY_PEACEFUL -> "和平"
+        UiText.PROP_DIFFICULTY_EASY -> "简单"
+        UiText.PROP_DIFFICULTY_NORMAL -> "普通"
+        UiText.PROP_DIFFICULTY_HARD -> "困难"
+        UiText.PROP_GAMEMODE_LABEL -> "默认游戏模式"
+        UiText.PROP_GAMEMODE_SURVIVAL -> "生存"
+        UiText.PROP_GAMEMODE_CREATIVE -> "创造"
+        UiText.PROP_GAMEMODE_ADVENTURE -> "冒险"
+        UiText.PROP_GAMEMODE_SPECTATOR -> "旁观"
+        UiText.PROP_HARDCORE_LABEL -> "极限模式"
+        UiText.PROP_HARDCORE_NOTE -> "开了之后死了就是旁观，不能复活。"
+        UiText.PROP_PVP_LABEL -> "允许玩家互相伤害"
+        UiText.PROP_ONLINE_MODE_LABEL -> "验证正版"
+        UiText.PROP_ONLINE_MODE_NOTE -> "关掉之后离线启动器也能进，但谁都能用别人的名字进来。"
+        UiText.PROP_WHITE_LIST_LABEL -> "只允许白名单进"
+        UiText.PROP_WHITE_LIST_NOTE -> "开了之后只有下面「白名单」里的人能进。"
+        UiText.PROP_ENFORCE_WHITELIST_LABEL -> "白名单外的踢出去"
+        UiText.PROP_ENFORCE_WHITELIST_NOTE -> "开着服务器时把人从白名单删掉，开了这个他会被立刻踢下线。"
+        UiText.PROP_ALLOW_FLIGHT_LABEL -> "允许飞行"
+        UiText.PROP_ALLOW_FLIGHT_NOTE -> "生存模式能飞会被判作弊踢掉；装了飞行类模组才需要开。"
+        UiText.PROP_ALLOW_NETHER_LABEL -> "允许下界"
+        UiText.PROP_ENABLE_COMMAND_BLOCK_LABEL -> "启用命令方块"
+        UiText.PROP_VIEW_DISTANCE_LABEL -> "视距（区块）"
+        UiText.PROP_VIEW_DISTANCE_NOTE -> "调小能明显减轻服务端和玩家两边的负担。"
+        UiText.PROP_SIMULATION_DISTANCE_LABEL -> "模拟距离（区块）"
+        UiText.PROP_SIMULATION_DISTANCE_NOTE -> "离得太远的区块不再刷怪、不再长作物。"
+        UiText.PROP_SPAWN_PROTECTION_LABEL -> "出生点保护半径"
+        UiText.PROP_SPAWN_PROTECTION_NOTE -> "这个范围内只有管理员能放方块。0 表示不保护。"
+        UiText.PROP_OP_PERMISSION_LEVEL_LABEL -> "管理员权限等级"
+        UiText.PROP_OP_PERMISSION_LEVEL_NOTE -> "4 是最高，能执行所有命令。"
+        UiText.PROP_LEVEL_NAME_LABEL -> "世界文件夹名"
+        UiText.PROP_LEVEL_NAME_NOTE -> "改这里等于换一张地图。名字就是服务端目录下的文件夹名。"
+        UiText.PROP_LEVEL_SEED_LABEL -> "世界种子"
+        UiText.PROP_LEVEL_SEED_NOTE -> "留空就是随机一个。已经有世界的服务器改这里没有任何效果 —— 种子只在生成时用一次。"
+        UiText.PROP_LEVEL_TYPE_LABEL -> "世界类型"
+        UiText.PROP_LEVEL_TYPE_NOTE -> "只在生成新世界时生效。1.19 之前的服务端把它写成 DEFAULT / FLAT 这种大写形式，也认。"
+        UiText.PROP_LEVEL_TYPE_NORMAL -> "默认"
+        UiText.PROP_LEVEL_TYPE_FLAT -> "超平坦"
+        UiText.PROP_LEVEL_TYPE_LARGE_BIOMES -> "巨型生物群系"
+        UiText.PROP_LEVEL_TYPE_AMPLIFIED -> "放大化"
+        UiText.PROP_LEVEL_TYPE_SINGLE_BIOME_SURFACE -> "单一生物群系"
+        UiText.PROP_GENERATE_STRUCTURES_LABEL -> "生成结构"
+        UiText.PROP_GENERATE_STRUCTURES_NOTE -> "关掉之后村庄、神庙、要塞都不会生成。已经在跑的世界改它没用。"
+        UiText.PROP_MAX_WORLD_SIZE_LABEL -> "世界边界半径"
+        UiText.PROP_MAX_WORLD_SIZE_NOTE -> "方块数。默认值就是世界边界的理论上限，调小能把世界圈起来。"
+        UiText.PROP_ENABLE_STATUS_LABEL -> "在多人列表里显示在线状态"
+        UiText.PROP_ENABLE_STATUS_NOTE -> "关掉之后别人的多人列表里这个服务器会显示成「无法连接」，但仍然进得去。"
+        UiText.PROP_HIDE_ONLINE_PLAYERS_LABEL -> "隐藏在线玩家名单"
+        UiText.PROP_HIDE_ONLINE_PLAYERS_NOTE -> "开了之后查询服务器状态的人看不到有谁在线（只能看到人数）。"
+        UiText.PROP_PREVENT_PROXY_CONNECTIONS_LABEL -> "拒绝通过代理连进来"
+        UiText.PROP_PREVENT_PROXY_CONNECTIONS_NOTE -> "开了会挡掉一部分用代理的玩家（包括一些加速器）。不是防作弊，别指望它。"
+        UiText.PROP_RCON_ENABLE_LABEL -> "开启 RCON"
+        UiText.PROP_RCON_ENABLE_NOTE -> "开了之后可以用远程控制台发命令（启动器的服务端控制台会优先走它）。要同时设端口和密码，改完重启生效。"
+        UiText.PROP_RCON_PORT_LABEL -> "RCON 端口"
+        UiText.PROP_RCON_PORT_NOTE -> "只该在局域网/本机用。开在公网上等于把管理员权限挂在网上。"
+        UiText.PROP_RCON_PASSWORD_LABEL -> "RCON 密码"
+        UiText.PROP_RCON_PASSWORD_NOTE -> "留空的话服务端会拒绝所有 RCON 连接（宁可不连，也不要不设密码就开）。"
+        UiText.PROP_NETWORK_COMPRESSION_THRESHOLD_LABEL -> "压缩阈值（字节）"
+        UiText.PROP_NETWORK_COMPRESSION_THRESHOLD_NOTE -> "小于这个大小的包不压缩。-1 是完全不压缩（吃带宽省 CPU）。局域网内调大或关掉会更快。"
+        UiText.PROP_MAX_TICK_TIME_LABEL -> "单次卡顿多久算崩（毫秒）"
+        UiText.PROP_MAX_TICK_TIME_NOTE -> "一次 tick 超过这个时间服务端会自己停掉。-1 表示永不因卡顿退出。"
+        UiText.PROP_ENTITY_BROADCAST_RANGE_LABEL -> "实体同步范围（百分比）"
+        UiText.PROP_ENTITY_BROADCAST_RANGE_NOTE -> "调小能显著减带宽，代价是远处的怪和玩家会突然出现。100 是原版行为。"
+        UiText.PROP_SYNC_CHUNK_WRITES_LABEL -> "区块写入同步落盘"
+        UiText.PROP_SYNC_CHUNK_WRITES_NOTE -> "关掉能快一点，但断电时更容易丢最近的方块改动。宁可慢也别关。"
+        UiText.SERVERPLAYER_KIND_MOJANG -> "正版账号"
+        UiText.SERVERPLAYER_KIND_OFFLINE -> "离线（接口里没这个正版账号）"
+        UiText.SERVERPLAYER_KIND_ASSUMED_OFFLINE -> "网络不通，先按离线规则算"
+        UiText.SERVERPLAYER_LEVEL_1 -> "1 · 能绕过出生点保护"
+        UiText.SERVERPLAYER_LEVEL_2 -> "2 · 能用大部分命令"
+        UiText.SERVERPLAYER_LEVEL_3 -> "3 · 能踢人、封人"
+        UiText.SERVERPLAYER_LEVEL_4 -> "4 · 全部权限"
+        UiText.SERVERCFG_BACK -> "← 返回服务端"
+        UiText.SERVERCFG_TITLE -> "服务端配置"
+        UiText.SERVERCFG_DIRTY -> "有未保存的改动"
+        UiText.SERVERCFG_SAVING -> "保存中…"
+        UiText.SERVERCFG_SAVE -> "保存"
+        UiText.SERVERCFG_RUNNING_TITLE -> "服务端正在跑，这里的改动要重启才生效"
+        UiText.SERVERCFG_RUNNING_NOTE -> "原版服务端启动时把 server.properties 读进内存，之后会自己写回去；这时候只改磁盘上的文件，它一保存就盖掉了。白名单与管理员也一样 —— 想要立刻生效，把控制台那条命令发一次。"
+        UiText.SERVERCFG_SECTION_PROPERTIES -> "服务器设置"
+        UiText.SERVERCFG_READING -> "正在读 server.properties…"
+        UiText.SERVERCFG_NO_FILE -> "这个目录里还没有 server.properties：现在显示的是原版默认值，保存一次才会写出文件。"
+        UiText.SERVERCFG_WHITELIST_NOTE -> "只有白名单里的人能进 —— 前提是上面「只允许白名单进」开着。"
+        UiText.SERVERCFG_WHITELIST_EMPTY -> "还没有人。"
+        UiText.SERVERCFG_WHITELIST_REMOVE -> "从白名单删掉"
+        UiText.SERVERCFG_WHITELIST_ADD -> "加一个白名单"
+        UiText.SERVERCFG_OPS_NOTE -> "管理员能执行 /gamemode、/tp、/ban 这些命令。权限等级 4 是最高。"
+        UiText.SERVERCFG_OPS_EMPTY -> "还没有管理员。"
+        UiText.SERVERCFG_OPS_ADD -> "加一个管理员"
+        UiText.SERVERCFG_UNKNOWN_OPTION_NOTE -> "不改它就不会被动；点上面任何一个都会换成新值。"
+        UiText.SERVERCFG_RANDOM_PASSWORD -> "随机生成一个密码"
+        UiText.SERVERCFG_PLAYER_NAME -> "玩家的游戏名字"
+        UiText.SERVERCFG_PLAYER_NAME_NOTE -> "大小写要与游戏里一致。正版账号会去 Mojang 查 UUID，查不到就按离线规则算。"
+        UiText.SERVERCFG_LEVEL -> "权限等级"
+        UiText.SERVERCFG_CONFIRM -> "加进去"
+        UiText.SERVERCFG_CANCEL -> "取消"
+        UiText.SERVERCFG_NEXT_START -> "下次开服就生效。"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -3193,6 +3377,63 @@ object UiStringsZhCn : UiStrings {
     override fun modpackDurationHours(hours: Long, minutes: Long): String =
         hours.toString() + " 小时 " + minutes + " 分"
 
+
+    // ---- 服务端配置页（docs/73 H3 第十七批）----
+
+    override fun propErrChoice(allowed: List<String>): String = "只能选 " + allowed.joinToString("、") + " 之一。"
+
+    override fun propErrRange(min: Int, max: Int): String = "要在 " + min + " 到 " + max + " 之间。"
+
+    override fun serverConfigInvalid(count: Int): String = "有 " + count + " 项填得不对，先改掉再保存。"
+
+    override fun serverConfigSaved(path: String, running: Boolean): String =
+        if (running) "已写入 " + path + "。服务端还在跑，**重启之后才生效**。"
+        else "已写入 " + path + "。"
+
+    override fun serverConfigSaveFailed(reason: String): String = "写不进 server.properties：" + reason
+
+    override fun serverConfigAddedToFile(who: String): String = "文件里已经加上了 " + who + "。"
+
+    override fun serverConfigAddedNextStart(who: String): String = "已加上 " + who + "。下次开服就生效。"
+
+    override fun serverConfigAssumedOffline(who: String): String =
+        "已加上 " + who + "，但**网络不通，UUID 是按离线规则算的**。" +
+        "如果这是个正版服，这个人很可能进不来 —— 联网后重加一次。"
+
+    override fun serverConfigAddFailed(reason: String): String = "加不上：" + reason
+
+    override fun serverConfigWhitelistRemoved(name: String, running: Boolean): String = if (running) "已从白名单文件里删掉 " + name + "。" else "已从白名单里删掉 " + name + "。"
+
+    override fun serverConfigWhitelistRemoveFailed(reason: String): String = "删不掉：" + reason
+
+    override fun serverConfigOpRemoved(name: String): String = "已从 ops.json 里撤掉 " + name + " 的管理员。"
+
+    override fun serverConfigOpRemoveFailed(reason: String): String = "撤不掉：" + reason
+
+    override fun serverConfigWhitelistTitle(count: Int): String = "白名单（" + count + "）"
+
+    override fun serverConfigOpsTitle(count: Int): String = "管理员（" + count + "）"
+
+    override fun serverConfigOpTrailing(levelLabel: String): String = levelLabel + " · 撤掉"
+
+    override fun serverConfigFilesNote(whitelistPath: String, opsPath: String): String = "以上名单存成 " + whitelistPath + " 与 " + opsPath + "。服务端自己也会写这两个文件。"
+
+    override fun serverConfigUnknownOption(value: String): String = "现在写的是「" + value + "」，不在上面的选项里（多半是老版本或模组写的）。"
+
+    override fun serverNoticeRcon(command: String): String = "已把 " + command + " 发进控制台，当场生效。"
+
+    override fun serverNoticeStdin(command: String): String = "已把 " + command + " 发进控制台的标准输入，回执去服务端那一页看。"
+
+    override fun serverNoticeNotRunning(command: String): String = "文件改好了，但服务端进程已经不在了，" + command + " 没发出去，下次开服生效。"
+
+    override fun serverNoticeFailed(command: String, reason: String): String = "文件改好了，但 " + command + " 没发出去（" + reason + "），回上一页手动发一次。"
+
+    override fun serverLevelNotice(chosen: Int, configured: Int): String =
+        if (chosen <= 0 || chosen == configured) ""
+        else "注意等级：op 命令当场给的是 server.properties 里的 " + configured +
+        " 级；对话框里选的 " + chosen + " 级只写在 ops.json 里，" +
+        "要按它来就得把「管理员权限等级」改成 " + chosen + " 再重启。"
+
     override fun listSeparator(): String = "；"
 
 }
@@ -4260,6 +4501,121 @@ object UiStringsEnUs : UiStrings {
         UiText.MODS_DISMISS -> "Not for now"
         UiText.MODS_INSTALLING_BUTTON -> "Installing…"
         UiText.MODS_INSTALL_ALL -> "Install them all"
+
+        // ---- 服务端配置页（docs/73 H3 第十七批）----
+        UiText.PROP_GROUP_PLAYERS -> "Players"
+        UiText.PROP_GROUP_WORLD -> "World generation"
+        UiText.PROP_GROUP_VISIBILITY -> "Who can see and join"
+        UiText.PROP_GROUP_PERFORMANCE -> "Performance and timeouts"
+        UiText.PROP_ERR_SWITCH -> "Must be true or false."
+        UiText.PROP_ERR_INTEGER -> "Must be an integer."
+        UiText.PROP_ERR_BLANK -> "Cannot be empty."
+        UiText.PROP_ERR_WORLD_NAME -> "The world folder name cannot contain / \\ : * ? \" < > |."
+        UiText.PROP_MOTD_LABEL -> "Server description"
+        UiText.PROP_MOTD_NOTE -> "The line others see in the server list. No line breaks (a break would become a second key, so it is replaced with a space)."
+        UiText.PROP_SERVER_PORT_LABEL -> "Port"
+        UiText.PROP_SERVER_PORT_NOTE -> "The port others connect to. After changing it, make sure nothing else is using it."
+        UiText.PROP_MAX_PLAYERS_LABEL -> "Max players"
+        UiText.PROP_PLAYER_IDLE_TIMEOUT_LABEL -> "Kick idle players after (minutes)"
+        UiText.PROP_PLAYER_IDLE_TIMEOUT_NOTE -> "0 means never kick. Useful on a small server when you do not want seats held forever."
+        UiText.PROP_DIFFICULTY_LABEL -> "Difficulty"
+        UiText.PROP_DIFFICULTY_PEACEFUL -> "Peaceful"
+        UiText.PROP_DIFFICULTY_EASY -> "Easy"
+        UiText.PROP_DIFFICULTY_NORMAL -> "Normal"
+        UiText.PROP_DIFFICULTY_HARD -> "Hard"
+        UiText.PROP_GAMEMODE_LABEL -> "Default game mode"
+        UiText.PROP_GAMEMODE_SURVIVAL -> "Survival"
+        UiText.PROP_GAMEMODE_CREATIVE -> "Creative"
+        UiText.PROP_GAMEMODE_ADVENTURE -> "Adventure"
+        UiText.PROP_GAMEMODE_SPECTATOR -> "Spectator"
+        UiText.PROP_HARDCORE_LABEL -> "Hardcore"
+        UiText.PROP_HARDCORE_NOTE -> "With this on, dying puts you in spectator mode; there is no respawn."
+        UiText.PROP_PVP_LABEL -> "Players can damage each other"
+        UiText.PROP_ONLINE_MODE_LABEL -> "Verify accounts"
+        UiText.PROP_ONLINE_MODE_NOTE -> "With this off, offline launchers can join too, but then anyone can join under another player's name."
+        UiText.PROP_WHITE_LIST_LABEL -> "Whitelist only"
+        UiText.PROP_WHITE_LIST_NOTE -> "With this on, only the people in the whitelist below can join."
+        UiText.PROP_ENFORCE_WHITELIST_LABEL -> "Kick players not on the whitelist"
+        UiText.PROP_ENFORCE_WHITELIST_NOTE -> "With this on, removing someone from the whitelist while the server runs kicks them right away."
+        UiText.PROP_ALLOW_FLIGHT_LABEL -> "Allow flight"
+        UiText.PROP_ALLOW_FLIGHT_NOTE -> "In survival, flying counts as cheating and gets you kicked; only turn this on if you run flight mods."
+        UiText.PROP_ALLOW_NETHER_LABEL -> "Allow the Nether"
+        UiText.PROP_ENABLE_COMMAND_BLOCK_LABEL -> "Enable command blocks"
+        UiText.PROP_VIEW_DISTANCE_LABEL -> "View distance (chunks)"
+        UiText.PROP_VIEW_DISTANCE_NOTE -> "Lowering it clearly reduces load on both the server and the players."
+        UiText.PROP_SIMULATION_DISTANCE_LABEL -> "Simulation distance (chunks)"
+        UiText.PROP_SIMULATION_DISTANCE_NOTE -> "Chunks further out stop spawning mobs and stop growing crops."
+        UiText.PROP_SPAWN_PROTECTION_LABEL -> "Spawn protection radius"
+        UiText.PROP_SPAWN_PROTECTION_NOTE -> "Only operators can place blocks inside this radius. 0 means no protection."
+        UiText.PROP_OP_PERMISSION_LEVEL_LABEL -> "Operator permission level"
+        UiText.PROP_OP_PERMISSION_LEVEL_NOTE -> "4 is the highest and allows every command."
+        UiText.PROP_LEVEL_NAME_LABEL -> "World folder name"
+        UiText.PROP_LEVEL_NAME_NOTE -> "Changing this is changing the map. The name is the folder under the server directory."
+        UiText.PROP_LEVEL_SEED_LABEL -> "World seed"
+        UiText.PROP_LEVEL_SEED_NOTE -> "Leave it empty for a random seed. On a server that already has a world this does nothing; the seed is only used while generating."
+        UiText.PROP_LEVEL_TYPE_LABEL -> "World type"
+        UiText.PROP_LEVEL_TYPE_NOTE -> "Only takes effect when generating a new world. Servers before 1.19 wrote it as DEFAULT / FLAT in caps, which is also accepted."
+        UiText.PROP_LEVEL_TYPE_NORMAL -> "Default"
+        UiText.PROP_LEVEL_TYPE_FLAT -> "Superflat"
+        UiText.PROP_LEVEL_TYPE_LARGE_BIOMES -> "Large biomes"
+        UiText.PROP_LEVEL_TYPE_AMPLIFIED -> "Amplified"
+        UiText.PROP_LEVEL_TYPE_SINGLE_BIOME_SURFACE -> "Single biome"
+        UiText.PROP_GENERATE_STRUCTURES_LABEL -> "Generate structures"
+        UiText.PROP_GENERATE_STRUCTURES_NOTE -> "With this off, villages, temples and strongholds are never generated. Changing it on a world that already exists does nothing."
+        UiText.PROP_MAX_WORLD_SIZE_LABEL -> "World border radius"
+        UiText.PROP_MAX_WORLD_SIZE_NOTE -> "In blocks. The default is the theoretical maximum; lowering it fences the world in."
+        UiText.PROP_ENABLE_STATUS_LABEL -> "Show online status in server lists"
+        UiText.PROP_ENABLE_STATUS_NOTE -> "With this off, the server shows as unreachable in other people's server lists, but you can still join."
+        UiText.PROP_HIDE_ONLINE_PLAYERS_LABEL -> "Hide the online player list"
+        UiText.PROP_HIDE_ONLINE_PLAYERS_NOTE -> "With this on, anyone querying the server sees the player count but not who is online."
+        UiText.PROP_PREVENT_PROXY_CONNECTIONS_LABEL -> "Reject proxy connections"
+        UiText.PROP_PREVENT_PROXY_CONNECTIONS_NOTE -> "This blocks some players behind proxies (including some accelerators). It is not anti-cheat, do not count on it."
+        UiText.PROP_RCON_ENABLE_LABEL -> "Enable RCON"
+        UiText.PROP_RCON_ENABLE_NOTE -> "With this on you can send commands from a remote console (the launcher console prefers it). Set the port and the password too; changes take effect after a restart."
+        UiText.PROP_RCON_PORT_LABEL -> "RCON port"
+        UiText.PROP_RCON_PORT_NOTE -> "Keep it on your LAN or this machine. Exposed to the internet it is admin access hanging on the wire."
+        UiText.PROP_RCON_PASSWORD_LABEL -> "RCON password"
+        UiText.PROP_RCON_PASSWORD_NOTE -> "If left empty the server refuses all RCON connections (better no connection than one without a password)."
+        UiText.PROP_NETWORK_COMPRESSION_THRESHOLD_LABEL -> "Compression threshold (bytes)"
+        UiText.PROP_NETWORK_COMPRESSION_THRESHOLD_NOTE -> "Packets smaller than this are not compressed. -1 disables compression entirely (saves CPU, costs bandwidth). On a LAN, raising it or turning it off is faster."
+        UiText.PROP_MAX_TICK_TIME_LABEL -> "Crash watchdog (ms)"
+        UiText.PROP_MAX_TICK_TIME_NOTE -> "If a single tick takes longer than this the server stops itself. -1 never exits over a stall."
+        UiText.PROP_ENTITY_BROADCAST_RANGE_LABEL -> "Entity broadcast range (%)"
+        UiText.PROP_ENTITY_BROADCAST_RANGE_NOTE -> "Lowering it saves a lot of bandwidth, at the cost of distant mobs and players popping in. 100 is vanilla behavior."
+        UiText.PROP_SYNC_CHUNK_WRITES_LABEL -> "Sync chunk writes to disk"
+        UiText.PROP_SYNC_CHUNK_WRITES_NOTE -> "Turning it off is a bit faster but loses recent block changes more easily on a power cut. Better slow than off."
+        UiText.SERVERPLAYER_KIND_MOJANG -> "Premium account"
+        UiText.SERVERPLAYER_KIND_OFFLINE -> "Offline (no such premium account)"
+        UiText.SERVERPLAYER_KIND_ASSUMED_OFFLINE -> "Offline rule (network unreachable)"
+        UiText.SERVERPLAYER_LEVEL_1 -> "1 · Can bypass spawn protection"
+        UiText.SERVERPLAYER_LEVEL_2 -> "2 · Can use most commands"
+        UiText.SERVERPLAYER_LEVEL_3 -> "3 · Can kick and ban"
+        UiText.SERVERPLAYER_LEVEL_4 -> "4 · Full permissions"
+        UiText.SERVERCFG_BACK -> "← Back to servers"
+        UiText.SERVERCFG_TITLE -> "Server settings"
+        UiText.SERVERCFG_DIRTY -> "Unsaved changes"
+        UiText.SERVERCFG_SAVING -> "Saving…"
+        UiText.SERVERCFG_SAVE -> "Save"
+        UiText.SERVERCFG_RUNNING_TITLE -> "The server is running, so changes here need a restart to take effect"
+        UiText.SERVERCFG_RUNNING_NOTE -> "Vanilla reads server.properties into memory at startup and writes it back itself; editing the file on disk now just gets overwritten on its next save. Same for the whitelist and operators: to take effect right away, send that console command once."
+        UiText.SERVERCFG_SECTION_PROPERTIES -> "Server properties"
+        UiText.SERVERCFG_READING -> "Reading server.properties…"
+        UiText.SERVERCFG_NO_FILE -> "There is no server.properties in this folder yet: these are the vanilla defaults, and the file is only written when you save."
+        UiText.SERVERCFG_WHITELIST_NOTE -> "Only people on the whitelist can join, as long as Whitelist only above is on."
+        UiText.SERVERCFG_WHITELIST_EMPTY -> "Nobody yet."
+        UiText.SERVERCFG_WHITELIST_REMOVE -> "Remove from whitelist"
+        UiText.SERVERCFG_WHITELIST_ADD -> "Add to whitelist"
+        UiText.SERVERCFG_OPS_NOTE -> "Operators can run /gamemode, /tp, /ban and the like. Permission level 4 is the highest."
+        UiText.SERVERCFG_OPS_EMPTY -> "No operators yet."
+        UiText.SERVERCFG_OPS_ADD -> "Add an operator"
+        UiText.SERVERCFG_UNKNOWN_OPTION_NOTE -> "Leave it alone and it stays as is; clicking any option above replaces it."
+        UiText.SERVERCFG_RANDOM_PASSWORD -> "Generate a random password"
+        UiText.SERVERCFG_PLAYER_NAME -> "Player name"
+        UiText.SERVERCFG_PLAYER_NAME_NOTE -> "Case must match the game. For a premium account the UUID is looked up from Mojang; if that fails the offline rule is used."
+        UiText.SERVERCFG_LEVEL -> "Permission level"
+        UiText.SERVERCFG_CONFIRM -> "Add"
+        UiText.SERVERCFG_CANCEL -> "Cancel"
+        UiText.SERVERCFG_NEXT_START -> "It takes effect the next time the server starts."
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -5180,6 +5536,64 @@ object UiStringsEnUs : UiStrings {
 
     override fun modpackDurationHours(hours: Long, minutes: Long): String =
         hours.toString() + " h " + minutes + " min"
+
+
+    // ---- 服务端配置页（docs/73 H3 第十七批）----
+
+    override fun propErrChoice(allowed: List<String>): String = "Must be one of " + allowed.joinToString(", ") + "."
+
+    override fun propErrRange(min: Int, max: Int): String = "Must be between " + min + " and " + max + "."
+
+    override fun serverConfigInvalid(count: Int): String = count.toString() + " fields are still wrong; fix them before saving."
+
+    override fun serverConfigSaved(path: String, running: Boolean): String = if (running) {
+        "Wrote " + path + ". The server is still running, so **this needs a restart to take effect**."
+    } else {
+        "Wrote " + path + "."
+    }
+
+    override fun serverConfigSaveFailed(reason: String): String = "Could not write server.properties: " + reason
+
+    override fun serverConfigAddedToFile(who: String): String = "Added " + who + " to the file."
+
+    override fun serverConfigAddedNextStart(who: String): String = "Added " + who + ". Takes effect the next time the server starts."
+
+    override fun serverConfigAssumedOffline(who: String): String =
+        "Added " + who + ", but **the network is unreachable, so the UUID was computed by the offline rule**." +
+        " If this is a premium server, this player probably cannot join; add them again once you are online."
+
+    override fun serverConfigAddFailed(reason: String): String = "Could not add: " + reason
+
+    override fun serverConfigWhitelistRemoved(name: String, running: Boolean): String = (if (running) "Removed " + name + " from the whitelist file." else "Removed " + name + " from the whitelist.")
+
+    override fun serverConfigWhitelistRemoveFailed(reason: String): String = "Could not remove: " + reason
+
+    override fun serverConfigOpRemoved(name: String): String = "Removed " + name + " from ops.json."
+
+    override fun serverConfigOpRemoveFailed(reason: String): String = "Could not remove: " + reason
+
+    override fun serverConfigWhitelistTitle(count: Int): String = "Whitelist (" + count + ")"
+
+    override fun serverConfigOpsTitle(count: Int): String = "Operators (" + count + ")"
+
+    override fun serverConfigOpTrailing(levelLabel: String): String = levelLabel + " · Remove"
+
+    override fun serverConfigFilesNote(whitelistPath: String, opsPath: String): String = "These lists live in " + whitelistPath + " and " + opsPath + ". The server writes these two files itself as well."
+
+    override fun serverConfigUnknownOption(value: String): String = "The file says \"" + value + "\", which is not one of the options above (usually written by an older version or by a mod)."
+
+    override fun serverNoticeRcon(command: String): String = "Sent " + command + " to the console; it takes effect immediately."
+
+    override fun serverNoticeStdin(command: String): String = "Sent " + command + " to the console standard input; the receipt is on the servers page."
+
+    override fun serverNoticeNotRunning(command: String): String = "The file was written, but the server process is gone, so " + command + " was not sent. It takes effect the next time the server starts."
+
+    override fun serverNoticeFailed(command: String, reason: String): String = "The file was written, but " + command + " was not sent (" + reason + "). Go back a page and send it by hand."
+
+    override fun serverLevelNotice(chosen: Int, configured: Int): String =
+        if (chosen <= 0 || chosen == configured) ""
+        else "Mind the level: the op command grants level " + configured +
+        " from server.properties, while the level " + chosen + " you picked in the dialog only goes into ops.json. To use it, change Operator permission level to " + chosen + " and restart."
 
     override fun listSeparator(): String = "; "
 

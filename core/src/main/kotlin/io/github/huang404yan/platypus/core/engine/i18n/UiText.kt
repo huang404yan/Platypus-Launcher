@@ -1905,4 +1905,345 @@ enum class UiText {
     /** 整合包页 · 认不出来的整合包格式。 */
     MODPACK_KIND_UNKNOWN,
     ACCOUNT_NO_RECORD,
+
+    // ---- 服务端配置页（docs/73 H3 第十七批）----
+
+    /** 服务端配置 · 分组：玩家。 */
+    PROP_GROUP_PLAYERS,
+
+    /** 服务端配置 · 分组：世界生成。 */
+    PROP_GROUP_WORLD,
+
+    /** 服务端配置 · 分组：谁能看见、能不能进。 */
+    PROP_GROUP_VISIBILITY,
+
+    /** 服务端配置 · 分组：性能与超时。 */
+    PROP_GROUP_PERFORMANCE,
+
+    /** 服务端配置 · 开关项填错。 */
+    PROP_ERR_SWITCH,
+
+    /** 服务端配置 · 数字项填错。 */
+    PROP_ERR_INTEGER,
+
+    /** 服务端配置 · 文本项为空。 */
+    PROP_ERR_BLANK,
+
+    /** 服务端配置 · 世界文件夹名带了非法字符。 */
+    PROP_ERR_WORLD_NAME,
+
+    /** 服务端配置 · motd 的名字。 */
+    PROP_MOTD_LABEL,
+
+    /** 服务端配置 · motd 的说明。 */
+    PROP_MOTD_NOTE,
+
+    /** 服务端配置 · server-port 的名字。 */
+    PROP_SERVER_PORT_LABEL,
+
+    /** 服务端配置 · server-port 的说明。 */
+    PROP_SERVER_PORT_NOTE,
+
+    /** 服务端配置 · max-players 的名字。 */
+    PROP_MAX_PLAYERS_LABEL,
+
+    /** 服务端配置 · player-idle-timeout 的名字。 */
+    PROP_PLAYER_IDLE_TIMEOUT_LABEL,
+
+    /** 服务端配置 · player-idle-timeout 的说明。 */
+    PROP_PLAYER_IDLE_TIMEOUT_NOTE,
+
+    /** 服务端配置 · difficulty 的名字。 */
+    PROP_DIFFICULTY_LABEL,
+
+    /** 服务端配置 · difficulty 的选项 peaceful。 */
+    PROP_DIFFICULTY_PEACEFUL,
+
+    /** 服务端配置 · difficulty 的选项 easy。 */
+    PROP_DIFFICULTY_EASY,
+
+    /** 服务端配置 · difficulty 的选项 normal。 */
+    PROP_DIFFICULTY_NORMAL,
+
+    /** 服务端配置 · difficulty 的选项 hard。 */
+    PROP_DIFFICULTY_HARD,
+
+    /** 服务端配置 · gamemode 的名字。 */
+    PROP_GAMEMODE_LABEL,
+
+    /** 服务端配置 · gamemode 的选项 survival。 */
+    PROP_GAMEMODE_SURVIVAL,
+
+    /** 服务端配置 · gamemode 的选项 creative。 */
+    PROP_GAMEMODE_CREATIVE,
+
+    /** 服务端配置 · gamemode 的选项 adventure。 */
+    PROP_GAMEMODE_ADVENTURE,
+
+    /** 服务端配置 · gamemode 的选项 spectator。 */
+    PROP_GAMEMODE_SPECTATOR,
+
+    /** 服务端配置 · hardcore 的名字。 */
+    PROP_HARDCORE_LABEL,
+
+    /** 服务端配置 · hardcore 的说明。 */
+    PROP_HARDCORE_NOTE,
+
+    /** 服务端配置 · pvp 的名字。 */
+    PROP_PVP_LABEL,
+
+    /** 服务端配置 · online-mode 的名字。 */
+    PROP_ONLINE_MODE_LABEL,
+
+    /** 服务端配置 · online-mode 的说明。 */
+    PROP_ONLINE_MODE_NOTE,
+
+    /** 服务端配置 · white-list 的名字。 */
+    PROP_WHITE_LIST_LABEL,
+
+    /** 服务端配置 · white-list 的说明。 */
+    PROP_WHITE_LIST_NOTE,
+
+    /** 服务端配置 · enforce-whitelist 的名字。 */
+    PROP_ENFORCE_WHITELIST_LABEL,
+
+    /** 服务端配置 · enforce-whitelist 的说明。 */
+    PROP_ENFORCE_WHITELIST_NOTE,
+
+    /** 服务端配置 · allow-flight 的名字。 */
+    PROP_ALLOW_FLIGHT_LABEL,
+
+    /** 服务端配置 · allow-flight 的说明。 */
+    PROP_ALLOW_FLIGHT_NOTE,
+
+    /** 服务端配置 · allow-nether 的名字。 */
+    PROP_ALLOW_NETHER_LABEL,
+
+    /** 服务端配置 · enable-command-block 的名字。 */
+    PROP_ENABLE_COMMAND_BLOCK_LABEL,
+
+    /** 服务端配置 · view-distance 的名字。 */
+    PROP_VIEW_DISTANCE_LABEL,
+
+    /** 服务端配置 · view-distance 的说明。 */
+    PROP_VIEW_DISTANCE_NOTE,
+
+    /** 服务端配置 · simulation-distance 的名字。 */
+    PROP_SIMULATION_DISTANCE_LABEL,
+
+    /** 服务端配置 · simulation-distance 的说明。 */
+    PROP_SIMULATION_DISTANCE_NOTE,
+
+    /** 服务端配置 · spawn-protection 的名字。 */
+    PROP_SPAWN_PROTECTION_LABEL,
+
+    /** 服务端配置 · spawn-protection 的说明。 */
+    PROP_SPAWN_PROTECTION_NOTE,
+
+    /** 服务端配置 · op-permission-level 的名字。 */
+    PROP_OP_PERMISSION_LEVEL_LABEL,
+
+    /** 服务端配置 · op-permission-level 的说明。 */
+    PROP_OP_PERMISSION_LEVEL_NOTE,
+
+    /** 服务端配置 · level-name 的名字。 */
+    PROP_LEVEL_NAME_LABEL,
+
+    /** 服务端配置 · level-name 的说明。 */
+    PROP_LEVEL_NAME_NOTE,
+
+    /** 服务端配置 · level-seed 的名字。 */
+    PROP_LEVEL_SEED_LABEL,
+
+    /** 服务端配置 · level-seed 的说明。 */
+    PROP_LEVEL_SEED_NOTE,
+
+    /** 服务端配置 · level-type 的名字。 */
+    PROP_LEVEL_TYPE_LABEL,
+
+    /** 服务端配置 · level-type 的说明。 */
+    PROP_LEVEL_TYPE_NOTE,
+
+    /** 服务端配置 · level-type 的选项 normal。 */
+    PROP_LEVEL_TYPE_NORMAL,
+
+    /** 服务端配置 · level-type 的选项 flat。 */
+    PROP_LEVEL_TYPE_FLAT,
+
+    /** 服务端配置 · level-type 的选项 large_biomes。 */
+    PROP_LEVEL_TYPE_LARGE_BIOMES,
+
+    /** 服务端配置 · level-type 的选项 amplified。 */
+    PROP_LEVEL_TYPE_AMPLIFIED,
+
+    /** 服务端配置 · level-type 的选项 single_biome_surface。 */
+    PROP_LEVEL_TYPE_SINGLE_BIOME_SURFACE,
+
+    /** 服务端配置 · generate-structures 的名字。 */
+    PROP_GENERATE_STRUCTURES_LABEL,
+
+    /** 服务端配置 · generate-structures 的说明。 */
+    PROP_GENERATE_STRUCTURES_NOTE,
+
+    /** 服务端配置 · max-world-size 的名字。 */
+    PROP_MAX_WORLD_SIZE_LABEL,
+
+    /** 服务端配置 · max-world-size 的说明。 */
+    PROP_MAX_WORLD_SIZE_NOTE,
+
+    /** 服务端配置 · enable-status 的名字。 */
+    PROP_ENABLE_STATUS_LABEL,
+
+    /** 服务端配置 · enable-status 的说明。 */
+    PROP_ENABLE_STATUS_NOTE,
+
+    /** 服务端配置 · hide-online-players 的名字。 */
+    PROP_HIDE_ONLINE_PLAYERS_LABEL,
+
+    /** 服务端配置 · hide-online-players 的说明。 */
+    PROP_HIDE_ONLINE_PLAYERS_NOTE,
+
+    /** 服务端配置 · prevent-proxy-connections 的名字。 */
+    PROP_PREVENT_PROXY_CONNECTIONS_LABEL,
+
+    /** 服务端配置 · prevent-proxy-connections 的说明。 */
+    PROP_PREVENT_PROXY_CONNECTIONS_NOTE,
+
+    /** 服务端配置 · enable-rcon 的名字。 */
+    PROP_RCON_ENABLE_LABEL,
+
+    /** 服务端配置 · enable-rcon 的说明。 */
+    PROP_RCON_ENABLE_NOTE,
+
+    /** 服务端配置 · rcon.port 的名字。 */
+    PROP_RCON_PORT_LABEL,
+
+    /** 服务端配置 · rcon.port 的说明。 */
+    PROP_RCON_PORT_NOTE,
+
+    /** 服务端配置 · rcon.password 的名字。 */
+    PROP_RCON_PASSWORD_LABEL,
+
+    /** 服务端配置 · rcon.password 的说明。 */
+    PROP_RCON_PASSWORD_NOTE,
+
+    /** 服务端配置 · network-compression-threshold 的名字。 */
+    PROP_NETWORK_COMPRESSION_THRESHOLD_LABEL,
+
+    /** 服务端配置 · network-compression-threshold 的说明。 */
+    PROP_NETWORK_COMPRESSION_THRESHOLD_NOTE,
+
+    /** 服务端配置 · max-tick-time 的名字。 */
+    PROP_MAX_TICK_TIME_LABEL,
+
+    /** 服务端配置 · max-tick-time 的说明。 */
+    PROP_MAX_TICK_TIME_NOTE,
+
+    /** 服务端配置 · entity-broadcast-range-percentage 的名字。 */
+    PROP_ENTITY_BROADCAST_RANGE_LABEL,
+
+    /** 服务端配置 · entity-broadcast-range-percentage 的说明。 */
+    PROP_ENTITY_BROADCAST_RANGE_NOTE,
+
+    /** 服务端配置 · sync-chunk-writes 的名字。 */
+    PROP_SYNC_CHUNK_WRITES_LABEL,
+
+    /** 服务端配置 · sync-chunk-writes 的说明。 */
+    PROP_SYNC_CHUNK_WRITES_NOTE,
+
+    /** 服务端配置 · 按正版账号查到。 */
+    SERVERPLAYER_KIND_MOJANG,
+
+    /** 服务端配置 · 接口里没有这个正版账号。 */
+    SERVERPLAYER_KIND_OFFLINE,
+
+    /** 服务端配置 · 网络不通，先按离线规则算。 */
+    SERVERPLAYER_KIND_ASSUMED_OFFLINE,
+
+    /** 服务端配置 · 1 级管理员。 */
+    SERVERPLAYER_LEVEL_1,
+
+    /** 服务端配置 · 2 级管理员。 */
+    SERVERPLAYER_LEVEL_2,
+
+    /** 服务端配置 · 3 级管理员。 */
+    SERVERPLAYER_LEVEL_3,
+
+    /** 服务端配置 · 4 级管理员。 */
+    SERVERPLAYER_LEVEL_4,
+
+    /** 服务端配置 · 返回按钮。 */
+    SERVERCFG_BACK,
+
+    /** 服务端配置 · 页面标题。 */
+    SERVERCFG_TITLE,
+
+    /** 服务端配置 · 有未保存改动。 */
+    SERVERCFG_DIRTY,
+
+    /** 服务端配置 · 保存中。 */
+    SERVERCFG_SAVING,
+
+    /** 服务端配置 · 保存按钮。 */
+    SERVERCFG_SAVE,
+
+    /** 服务端配置 · 服务端在跑时的提示标题。 */
+    SERVERCFG_RUNNING_TITLE,
+
+    /** 服务端配置 · 服务端在跑时的解释。 */
+    SERVERCFG_RUNNING_NOTE,
+
+    /** 服务端配置 · 设置卡标题。 */
+    SERVERCFG_SECTION_PROPERTIES,
+
+    /** 服务端配置 · 正在读文件。 */
+    SERVERCFG_READING,
+
+    /** 服务端配置 · 目录里还没有文件。 */
+    SERVERCFG_NO_FILE,
+
+    /** 服务端配置 · 白名单卡说明。 */
+    SERVERCFG_WHITELIST_NOTE,
+
+    /** 服务端配置 · 白名单为空。 */
+    SERVERCFG_WHITELIST_EMPTY,
+
+    /** 服务端配置 · 从白名单删掉按钮。 */
+    SERVERCFG_WHITELIST_REMOVE,
+
+    /** 服务端配置 · 加白名单按钮。 */
+    SERVERCFG_WHITELIST_ADD,
+
+    /** 服务端配置 · 管理员卡说明。 */
+    SERVERCFG_OPS_NOTE,
+
+    /** 服务端配置 · 管理员为空。 */
+    SERVERCFG_OPS_EMPTY,
+
+    /** 服务端配置 · 加管理员按钮。 */
+    SERVERCFG_OPS_ADD,
+
+    /** 服务端配置 · 当前值不在选项里时的第二句。 */
+    SERVERCFG_UNKNOWN_OPTION_NOTE,
+
+    /** 服务端配置 · 随机密码按钮。 */
+    SERVERCFG_RANDOM_PASSWORD,
+
+    /** 服务端配置 · 玩家名字输入框标签。 */
+    SERVERCFG_PLAYER_NAME,
+
+    /** 服务端配置 · 玩家名字输入框说明。 */
+    SERVERCFG_PLAYER_NAME_NOTE,
+
+    /** 服务端配置 · 权限等级标签。 */
+    SERVERCFG_LEVEL,
+
+    /** 服务端配置 · 对话框确认按钮。 */
+    SERVERCFG_CONFIRM,
+
+    /** 服务端配置 · 对话框取消按钮。 */
+    SERVERCFG_CANCEL,
+
+    /** 服务端配置页 · 管理员撤掉之后，服务端没在跑时的补充说明。 */
+    SERVERCFG_NEXT_START,
 }

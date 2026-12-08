@@ -2,6 +2,9 @@ package io.github.huang404yan.platypus.core.engine.server
 
 import io.github.huang404yan.platypus.core.engine.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -42,15 +45,17 @@ data class ServerPlayer(
 }
 
 /** 加的这个人是怎么认出来的 —— 界面要说清楚，否则用户不知道名字会不会踩到别人。 */
-enum class PlayerLookupKind(val label: String) {
+enum class PlayerLookupKind(val key: UiText) {
     /** Mojang 档案接口查到了。 */
-    MOJANG("正版账号"),
+    MOJANG(UiText.SERVERPLAYER_KIND_MOJANG),
 
     /** 接口说没有这个人，按离线规则算。 */
-    OFFLINE("离线（接口里没这个正版账号）"),
+    OFFLINE(UiText.SERVERPLAYER_KIND_OFFLINE),
 
     /** 网络不通，按离线规则算 —— 这一条必须提示，因为正版服里大概率是错的。 */
-    ASSUMED_OFFLINE("网络不通，先按离线规则算"),
+    ASSUMED_OFFLINE(UiText.SERVERPLAYER_KIND_ASSUMED_OFFLINE);
+
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = strings[key]
 }
 
 data class PlayerLookup(val name: String, val uuid: String, val kind: PlayerLookupKind)
@@ -215,10 +220,10 @@ object ServerPlayers {
         c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_'
 
     /** ops.json 里写的权限等级是什么意思。 */
-    fun levelLabel(level: Int): String = when (level.coerceIn(1, 4)) {
-        1 -> "1 · 能绕过出生点保护"
-        2 -> "2 · 能用大部分命令"
-        3 -> "3 · 能踢人、封人"
-        else -> "4 · 全部权限"
+    fun levelLabel(level: Int, strings: UiStrings = UiStringsZhCn): String = when (level.coerceIn(1, 4)) {
+        1 -> strings[UiText.SERVERPLAYER_LEVEL_1]
+        2 -> strings[UiText.SERVERPLAYER_LEVEL_2]
+        3 -> strings[UiText.SERVERPLAYER_LEVEL_3]
+        else -> strings[UiText.SERVERPLAYER_LEVEL_4]
     }
 }

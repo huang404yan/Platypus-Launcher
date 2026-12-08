@@ -3,6 +3,10 @@ package io.github.huang404yan.platypus.core.engine.i18n
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.engine.server.PlayerLookupKind
+import io.github.huang404yan.platypus.core.engine.server.PropertyGroups
+import io.github.huang404yan.platypus.core.engine.server.ServerPlayers
+import io.github.huang404yan.platypus.core.engine.server.ServerProperties
 
 /**
  * 文案表本身的两条底线。
@@ -618,6 +622,71 @@ class UiStringsTest {
             must("modpackDurationSeconds", strings.modpackDurationSeconds(90), "90")
             must("modpackDurationMinutes", strings.modpackDurationMinutes(3, 5), "3", "5")
             must("modpackDurationHours", strings.modpackDurationHours(2, 7), "2", "7")
+        }
+    }
+    @Test
+    fun 服务端配置页的英文按句式与语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 并列分隔符属语言：中文顿号、英文逗号加空格。
+        assertEquals("只能选 和平、简单 之一。", zh.propErrChoice(listOf("和平", "简单")))
+        assertEquals("Must be one of Peaceful, Easy.", en.propErrChoice(listOf("Peaceful", "Easy")))
+        assertEquals("要在 1 到 65535 之间。", zh.propErrRange(1, 65535))
+        assertEquals("Must be between 1 and 65535.", en.propErrRange(1, 65535))
+        // 服务端在跑与没在跑是两句话，不是同一句换个词。
+        assertEquals("已写入 /s/server.properties。", zh.serverConfigSaved("/s/server.properties", false))
+        assertTrue(zh.serverConfigSaved("/s/server.properties", true).contains("重启之后才生效"))
+        assertEquals("Wrote /s/server.properties.", en.serverConfigSaved("/s/server.properties", false))
+        assertTrue(en.serverConfigSaved("/s/server.properties", true).contains("needs a restart"))
+        // 括号与书名号跟着语种走。
+        assertEquals("白名单（3）", zh.serverConfigWhitelistTitle(3))
+        assertEquals("Whitelist (3)", en.serverConfigWhitelistTitle(3))
+        assertEquals("管理员（0）", zh.serverConfigOpsTitle(0))
+        assertEquals("Operators (0)", en.serverConfigOpsTitle(0))
+        assertTrue(zh.serverConfigUnknownOption("FLAT").contains("「FLAT」"))
+        assertTrue(en.serverConfigUnknownOption("FLAT").contains("\"FLAT\""))
+
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            fun must(name: String, text: String, vararg parts: String) {
+                assertTrue(text.isNotBlank(), id + " 的 " + name + " 是空的")
+                parts.forEach { part ->
+                    assertTrue(text.contains(part), id + " 的 " + name + " 丢了 " + part + "：" + text)
+                }
+            }
+            must("serverConfigInvalid", strings.serverConfigInvalid(2), "2")
+            must("serverConfigSaved", strings.serverConfigSaved("/s/p.properties", true), "/s/p.properties")
+            must("serverConfigSaveFailed", strings.serverConfigSaveFailed("denied"), "denied")
+            must("serverConfigAddedToFile", strings.serverConfigAddedToFile("Steve"), "Steve")
+            must("serverConfigAddedNextStart", strings.serverConfigAddedNextStart("Steve"), "Steve")
+            must("serverConfigAssumedOffline", strings.serverConfigAssumedOffline("Steve"), "Steve", "UUID")
+            must("serverConfigAddFailed", strings.serverConfigAddFailed("timeout"), "timeout")
+            must("serverConfigWhitelistRemoved", strings.serverConfigWhitelistRemoved("Steve", true), "Steve")
+            must("serverConfigWhitelistRemoved", strings.serverConfigWhitelistRemoved("Steve", false), "Steve")
+            must("serverConfigWhitelistRemoveFailed", strings.serverConfigWhitelistRemoveFailed("locked"), "locked")
+            must("serverConfigOpRemoved", strings.serverConfigOpRemoved("Steve"), "Steve")
+            must("serverConfigOpRemoveFailed", strings.serverConfigOpRemoveFailed("locked"), "locked")
+            must("serverConfigOpTrailing", strings.serverConfigOpTrailing(strings[UiText.SERVERPLAYER_LEVEL_4]), "4")
+            must("serverConfigFilesNote", strings.serverConfigFilesNote("whitelist.json", "ops.json"), "whitelist.json", "ops.json")
+            must("serverConfigUnknownOption", strings.serverConfigUnknownOption("FLAT"), "FLAT")
+            must("serverNoticeRcon", strings.serverNoticeRcon("op Steve"), "op Steve")
+            must("serverNoticeStdin", strings.serverNoticeStdin("op Steve"), "op Steve")
+            must("serverNoticeNotRunning", strings.serverNoticeNotRunning("op Steve"), "op Steve")
+            must("serverNoticeFailed", strings.serverNoticeFailed("op Steve", "closed"), "op Steve", "closed")
+            must("serverLevelNotice", strings.serverLevelNotice(2, 4), "4", "2")
+            assertEquals("", strings.serverLevelNotice(4, 4), id + " 的 serverLevelNotice 在等级一致时还在说话")
+            // 每一条字段说明、每个选项都得说得出话。
+            ServerProperties.FIELDS.forEach { field ->
+                must("字段 " + field.key + " 的标题", strings[field.label])
+                field.note?.let { must("字段 " + field.key + " 的说明", strings[it]) }
+                field.options.forEach { (raw, key) -> must("字段 " + field.key + " 的选项 " + raw, strings[key]) }
+            }
+            PropertyGroups.ORDER.forEach { group ->
+                if (group.isNotBlank()) must("分组 " + group, PropertyGroups.labelOf(group, strings))
+            }
+            PlayerLookupKind.entries.forEach { kind -> must("PlayerLookupKind." + kind.name, kind.labelOf(strings)) }
+            (1..4).forEach { level -> must("levelLabel(" + level + ")", ServerPlayers.levelLabel(level, strings), level.toString()) }
         }
     }
 }

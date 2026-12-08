@@ -1386,6 +1386,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/AccountTab.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ModsPage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ModpackSection.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerConfigPanel.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1403,6 +1404,9 @@ val scopedKeyPrefixes = listOf(
     Triple("ACCOUNT_", "ui", "src/jvmMain/**/*.kt"),
     Triple("MODS_", "ui", "src/jvmMain/**/*.kt"),
     Triple("MODPACK_", "ui", "src/jvmMain/**/*.kt"),
+    // PROP_ 与 SERVERPLAYER_ 两族不登记：它们以 UiText 值写进 core 的字段表与 levelLabel，
+    // 页面只写 strings[field.label]，从来不出现 UiText.<键>。完整由 UiStringsTest 逐字段保证。
+    Triple("SERVERCFG_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。

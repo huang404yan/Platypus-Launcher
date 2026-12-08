@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -95,6 +97,9 @@ class ServerPropertiesTest {
         val port = ServerProperties.FIELDS.first { it.key == "server-port" }
         assertNull(ServerProperties.problemOf(port, "25565"))
         assertEquals("要填整数。", ServerProperties.problemOf(port, "abc"))
+        // 校验提示跟着界面语言走：同一条错，英文界面下不能还是中文。
+        assertEquals("Must be an integer.", ServerProperties.problemOf(port, "abc", UiStringsEnUs))
+        assertTrue(ServerProperties.problemOf(port, "abc", UiStringsZhCn)!!.contains("整数"))
         assertNotNull(ServerProperties.problemOf(port, "70000"))
         assertNotNull(ServerProperties.problemOf(port, "0"))
     }

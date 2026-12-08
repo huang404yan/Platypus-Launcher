@@ -476,7 +476,7 @@ private fun ServerColumn(
                         commandText = " "
                         scope.launch {
                             val result = ServerRuntime.send(sent)
-                            onNotice(commandNotice(sent, result))
+                            onNotice(commandNotice(sent, result, strings))
                         }
                     },
                     enabled = console.running && commandText.isNotBlank(),

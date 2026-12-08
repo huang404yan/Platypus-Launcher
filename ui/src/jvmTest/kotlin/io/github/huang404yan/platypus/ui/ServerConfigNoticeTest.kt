@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.ui
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.server.CommandSend
 import io.github.huang404yan.platypus.core.engine.server.ServerConsoleState
 import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
@@ -76,5 +78,26 @@ class ServerConfigNoticeTest {
     fun `没选等级时不提醒`() {
         assertEquals("", levelNotice(0, 4))
         assertEquals("", levelNotice(-1, 4))
+    }
+    @Test
+    fun `四种结果的英文说法也是四种`() {
+        val all = listOf(
+            commandNotice("x", CommandSend.Rcon(""), UiStringsEnUs),
+            commandNotice("x", CommandSend.Stdin, UiStringsEnUs),
+            commandNotice("x", CommandSend.NotRunning, UiStringsEnUs),
+            commandNotice("x", CommandSend.Failed("closed"), UiStringsEnUs),
+        )
+        assertEquals(4, all.toSet().size)
+        assertTrue(all.none { it.any { c -> c.code in 0x4e00..0x9fff } })
+        assertTrue(commandNotice("x", CommandSend.Rcon(""), UiStringsEnUs).contains("takes effect immediately"))
+    }
+
+    @Test
+    fun `等级提醒的英文也说两个值`() {
+        assertEquals("", levelNotice(4, 4, UiStringsEnUs))
+        val text = levelNotice(2, 4, UiStringsEnUs)
+        assertTrue(text.contains("level 4"))
+        assertTrue(text.contains("level 2"))
+        assertTrue(levelNotice(2, 4).contains("4 级"))
     }
 }

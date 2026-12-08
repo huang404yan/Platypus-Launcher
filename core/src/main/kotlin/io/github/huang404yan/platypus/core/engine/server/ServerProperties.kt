@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.core.engine.server
 
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -92,25 +95,34 @@ enum class PropertyKind { NUMBER, SWITCH, CHOICE, TEXT }
  */
 object PropertyGroups {
     const val BASIC = ""
-    const val PLAYERS = "玩家"
-    const val WORLD = "世界生成"
-    const val VISIBILITY = "谁能看见、能不能进"
-    const val PERFORMANCE = "性能与超时"
+    const val PLAYERS = "players"
+    const val WORLD = "world"
+    const val VISIBILITY = "visibility"
+    const val PERFORMANCE = "performance"
 
     /** 渲染顺序；[BASIC] 永远在最前。 */
     val ORDER = listOf(BASIC, PLAYERS, WORLD, VISIBILITY, PERFORMANCE)
+
+    /** 分组的标题；[BASIC] 没有标题，返回空串。 */
+    fun labelOf(group: String, strings: UiStrings = UiStringsZhCn): String = when (group) {
+        PLAYERS -> strings[UiText.PROP_GROUP_PLAYERS]
+        WORLD -> strings[UiText.PROP_GROUP_WORLD]
+        VISIBILITY -> strings[UiText.PROP_GROUP_VISIBILITY]
+        PERFORMANCE -> strings[UiText.PROP_GROUP_PERFORMANCE]
+        else -> ""
+    }
 }
 
 data class PropertyField(
     val key: String,
-    val label: String,
+    val label: UiText,
     val kind: PropertyKind,
     val default: String,
-    val note: String = "",
+    val note: UiText? = null,
     /** NUMBER 用；闭区间。 */
     val range: IntRange? = null,
-    /** CHOICE 用：值 → 界面上的字。 */
-    val options: List<Pair<String, String>> = emptyList(),
+    /** CHOICE 用：写进文件的值 → 界面上的字。 */
+    val options: List<Pair<String, UiText>> = emptyList(),
     /** 界面分节用；见 [PropertyGroups]。 */
     val group: String = PropertyGroups.BASIC,
     /**
@@ -185,275 +197,275 @@ object ServerProperties {
     val FIELDS: List<PropertyField> = listOf(
         PropertyField(
             key = "motd",
-            label = "服务器描述",
+            label = UiText.PROP_MOTD_LABEL,
             kind = PropertyKind.TEXT,
             default = "A Minecraft Server",
-            note = "别人在多人列表里看到的那一行。不能换行（换行会变成两个键，这里会替换成空格）。",
+            note = UiText.PROP_MOTD_NOTE,
         ),
         PropertyField(
             key = "server-port",
-            label = "端口",
+            label = UiText.PROP_SERVER_PORT_LABEL,
             kind = PropertyKind.NUMBER,
             default = DEFAULT_PORT.toString(),
             range = 1..65535,
-            note = "别人连进来用的端口。改完要确认没人占着它。",
+            note = UiText.PROP_SERVER_PORT_NOTE,
         ),
         PropertyField(
             key = "max-players",
-            label = "最多几人",
+            label = UiText.PROP_MAX_PLAYERS_LABEL,
             kind = PropertyKind.NUMBER,
             default = "20",
             range = 1..1000,
         ),
         PropertyField(
             key = "player-idle-timeout",
-            label = "挂机多久踢下线（分钟）",
+            label = UiText.PROP_PLAYER_IDLE_TIMEOUT_LABEL,
             kind = PropertyKind.NUMBER,
             default = "0",
             range = 0..1440,
-            note = "0 表示不踢。开着小服又不想让人长期占位置时有用。",
+            note = UiText.PROP_PLAYER_IDLE_TIMEOUT_NOTE,
             group = PropertyGroups.PLAYERS,
         ),
         PropertyField(
             key = "difficulty",
-            label = "难度",
+            label = UiText.PROP_DIFFICULTY_LABEL,
             kind = PropertyKind.CHOICE,
             default = "easy",
             options = listOf(
-                "peaceful" to "和平",
-                "easy" to "简单",
-                "normal" to "普通",
-                "hard" to "困难",
+                "peaceful" to UiText.PROP_DIFFICULTY_PEACEFUL,
+                "easy" to UiText.PROP_DIFFICULTY_EASY,
+                "normal" to UiText.PROP_DIFFICULTY_NORMAL,
+                "hard" to UiText.PROP_DIFFICULTY_HARD,
             ),
         ),
         PropertyField(
             key = "gamemode",
-            label = "默认游戏模式",
+            label = UiText.PROP_GAMEMODE_LABEL,
             kind = PropertyKind.CHOICE,
             default = "survival",
             options = listOf(
-                "survival" to "生存",
-                "creative" to "创造",
-                "adventure" to "冒险",
-                "spectator" to "旁观",
+                "survival" to UiText.PROP_GAMEMODE_SURVIVAL,
+                "creative" to UiText.PROP_GAMEMODE_CREATIVE,
+                "adventure" to UiText.PROP_GAMEMODE_ADVENTURE,
+                "spectator" to UiText.PROP_GAMEMODE_SPECTATOR,
             ),
         ),
         PropertyField(
             key = "hardcore",
-            label = "极限模式",
+            label = UiText.PROP_HARDCORE_LABEL,
             kind = PropertyKind.SWITCH,
             default = "false",
-            note = "开了之后死了就是旁观，不能复活。",
+            note = UiText.PROP_HARDCORE_NOTE,
         ),
         PropertyField(
             key = "pvp",
-            label = "允许玩家互相伤害",
+            label = UiText.PROP_PVP_LABEL,
             kind = PropertyKind.SWITCH,
             default = "true",
         ),
         PropertyField(
             key = "online-mode",
-            label = "验证正版",
+            label = UiText.PROP_ONLINE_MODE_LABEL,
             kind = PropertyKind.SWITCH,
             default = "true",
-            note = "关掉之后离线启动器也能进，但谁都能用别人的名字进来。",
+            note = UiText.PROP_ONLINE_MODE_NOTE,
         ),
         PropertyField(
             key = "white-list",
-            label = "只允许白名单进",
+            label = UiText.PROP_WHITE_LIST_LABEL,
             kind = PropertyKind.SWITCH,
             default = "false",
-            note = "开了之后只有下面「白名单」里的人能进。",
+            note = UiText.PROP_WHITE_LIST_NOTE,
         ),
         PropertyField(
             key = "enforce-whitelist",
-            label = "白名单外的踢出去",
+            label = UiText.PROP_ENFORCE_WHITELIST_LABEL,
             kind = PropertyKind.SWITCH,
             default = "false",
-            note = "开着服务器时把人从白名单删掉，开了这个他会被立刻踢下线。",
+            note = UiText.PROP_ENFORCE_WHITELIST_NOTE,
         ),
         PropertyField(
             key = "allow-flight",
-            label = "允许飞行",
+            label = UiText.PROP_ALLOW_FLIGHT_LABEL,
             kind = PropertyKind.SWITCH,
             default = "false",
-            note = "生存模式能飞会被判作弊踢掉；装了飞行类模组才需要开。",
+            note = UiText.PROP_ALLOW_FLIGHT_NOTE,
         ),
         PropertyField(
             key = "allow-nether",
-            label = "允许下界",
+            label = UiText.PROP_ALLOW_NETHER_LABEL,
             kind = PropertyKind.SWITCH,
             default = "true",
         ),
         PropertyField(
             key = "enable-command-block",
-            label = "启用命令方块",
+            label = UiText.PROP_ENABLE_COMMAND_BLOCK_LABEL,
             kind = PropertyKind.SWITCH,
             default = "false",
         ),
         PropertyField(
             key = "view-distance",
-            label = "视距（区块）",
+            label = UiText.PROP_VIEW_DISTANCE_LABEL,
             kind = PropertyKind.NUMBER,
             default = "10",
             range = 3..32,
-            note = "调小能明显减轻服务端和玩家两边的负担。",
+            note = UiText.PROP_VIEW_DISTANCE_NOTE,
         ),
         PropertyField(
             key = "simulation-distance",
-            label = "模拟距离（区块）",
+            label = UiText.PROP_SIMULATION_DISTANCE_LABEL,
             kind = PropertyKind.NUMBER,
             default = "10",
             range = 3..32,
-            note = "离得太远的区块不再刷怪、不再长作物。",
+            note = UiText.PROP_SIMULATION_DISTANCE_NOTE,
         ),
         PropertyField(
             key = "spawn-protection",
-            label = "出生点保护半径",
+            label = UiText.PROP_SPAWN_PROTECTION_LABEL,
             kind = PropertyKind.NUMBER,
             default = "16",
             range = 0..1000,
-            note = "这个范围内只有管理员能放方块。0 表示不保护。",
+            note = UiText.PROP_SPAWN_PROTECTION_NOTE,
         ),
         PropertyField(
             key = "op-permission-level",
-            label = "管理员权限等级",
+            label = UiText.PROP_OP_PERMISSION_LEVEL_LABEL,
             kind = PropertyKind.NUMBER,
             default = "4",
             range = 1..4,
-            note = "4 是最高，能执行所有命令。",
+            note = UiText.PROP_OP_PERMISSION_LEVEL_NOTE,
         ),
         PropertyField(
             key = "level-name",
-            label = "世界文件夹名",
+            label = UiText.PROP_LEVEL_NAME_LABEL,
             kind = PropertyKind.TEXT,
             default = "world",
-            note = "改这里等于换一张地图。名字就是服务端目录下的文件夹名。",
+            note = UiText.PROP_LEVEL_NAME_NOTE,
         ),
         PropertyField(
             key = "level-seed",
-            label = "世界种子",
+            label = UiText.PROP_LEVEL_SEED_LABEL,
             kind = PropertyKind.TEXT,
             default = "",
             allowEmpty = true,
-            note = "留空就是随机一个。已经有世界的服务器改这里没有任何效果 —— 种子只在生成时用一次。",
+            note = UiText.PROP_LEVEL_SEED_NOTE,
             group = PropertyGroups.WORLD,
         ),
         PropertyField(
             key = "level-type",
-            label = "世界类型",
+            label = UiText.PROP_LEVEL_TYPE_LABEL,
             kind = PropertyKind.CHOICE,
             default = "minecraft:normal",
             options = listOf(
-                "minecraft:normal" to "默认",
-                "minecraft:flat" to "超平坦",
-                "minecraft:large_biomes" to "巨型生物群系",
-                "minecraft:amplified" to "放大化",
-                "minecraft:single_biome_surface" to "单一生物群系",
+                "minecraft:normal" to UiText.PROP_LEVEL_TYPE_NORMAL,
+                "minecraft:flat" to UiText.PROP_LEVEL_TYPE_FLAT,
+                "minecraft:large_biomes" to UiText.PROP_LEVEL_TYPE_LARGE_BIOMES,
+                "minecraft:amplified" to UiText.PROP_LEVEL_TYPE_AMPLIFIED,
+                "minecraft:single_biome_surface" to UiText.PROP_LEVEL_TYPE_SINGLE_BIOME_SURFACE,
             ),
-            note = "只在生成新世界时生效。1.19 之前的服务端把它写成 DEFAULT / FLAT 这种大写形式，也认。",
+            note = UiText.PROP_LEVEL_TYPE_NOTE,
             group = PropertyGroups.WORLD,
         ),
         PropertyField(
             key = "generate-structures",
-            label = "生成结构",
+            label = UiText.PROP_GENERATE_STRUCTURES_LABEL,
             kind = PropertyKind.SWITCH,
             default = "true",
-            note = "关掉之后村庄、神庙、要塞都不会生成。已经在跑的世界改它没用。",
+            note = UiText.PROP_GENERATE_STRUCTURES_NOTE,
             group = PropertyGroups.WORLD,
         ),
         PropertyField(
             key = "max-world-size",
-            label = "世界边界半径",
+            label = UiText.PROP_MAX_WORLD_SIZE_LABEL,
             kind = PropertyKind.NUMBER,
             default = "29999984",
             range = 1..29999984,
-            note = "方块数。默认值就是世界边界的理论上限，调小能把世界圈起来。",
+            note = UiText.PROP_MAX_WORLD_SIZE_NOTE,
             group = PropertyGroups.WORLD,
         ),
         PropertyField(
             key = "enable-status",
-            label = "在多人列表里显示在线状态",
+            label = UiText.PROP_ENABLE_STATUS_LABEL,
             kind = PropertyKind.SWITCH,
             default = "true",
-            note = "关掉之后别人的多人列表里这个服务器会显示成「无法连接」，但仍然进得去。",
+            note = UiText.PROP_ENABLE_STATUS_NOTE,
             group = PropertyGroups.VISIBILITY,
         ),
         PropertyField(
             key = "hide-online-players",
-            label = "隐藏在线玩家名单",
+            label = UiText.PROP_HIDE_ONLINE_PLAYERS_LABEL,
             kind = PropertyKind.SWITCH,
             default = "false",
-            note = "开了之后查询服务器状态的人看不到有谁在线（只能看到人数）。",
+            note = UiText.PROP_HIDE_ONLINE_PLAYERS_NOTE,
             group = PropertyGroups.VISIBILITY,
         ),
         PropertyField(
             key = "prevent-proxy-connections",
-            label = "拒绝通过代理连进来",
+            label = UiText.PROP_PREVENT_PROXY_CONNECTIONS_LABEL,
             kind = PropertyKind.SWITCH,
             default = "false",
-            note = "开了会挡掉一部分用代理的玩家（包括一些加速器）。不是防作弊，别指望它。",
+            note = UiText.PROP_PREVENT_PROXY_CONNECTIONS_NOTE,
             group = PropertyGroups.VISIBILITY,
         ),
         PropertyField(
             key = RconClient.ENABLE_KEY,
-            label = "开启 RCON",
+            label = UiText.PROP_RCON_ENABLE_LABEL,
             kind = PropertyKind.SWITCH,
             default = "false",
-            note = "开了之后可以用远程控制台发命令（启动器的服务端控制台会优先走它）。要同时设端口和密码，改完重启生效。",
+            note = UiText.PROP_RCON_ENABLE_NOTE,
             group = PropertyGroups.VISIBILITY,
         ),
         PropertyField(
             key = RconClient.PORT_KEY,
-            label = "RCON 端口",
+            label = UiText.PROP_RCON_PORT_LABEL,
             kind = PropertyKind.NUMBER,
             default = RconClient.DEFAULT_PORT.toString(),
             range = 1..65535,
-            note = "只该在局域网/本机用。开在公网上等于把管理员权限挂在网上。",
+            note = UiText.PROP_RCON_PORT_NOTE,
             group = PropertyGroups.VISIBILITY,
         ),
         PropertyField(
             key = RconClient.PASSWORD_KEY,
-            label = "RCON 密码",
+            label = UiText.PROP_RCON_PASSWORD_LABEL,
             kind = PropertyKind.TEXT,
             default = "",
             allowEmpty = true,
-            note = "留空的话服务端会拒绝所有 RCON 连接（宁可不连，也不要不设密码就开）。",
+            note = UiText.PROP_RCON_PASSWORD_NOTE,
             group = PropertyGroups.VISIBILITY,
         ),
         PropertyField(
             key = "network-compression-threshold",
-            label = "压缩阈值（字节）",
+            label = UiText.PROP_NETWORK_COMPRESSION_THRESHOLD_LABEL,
             kind = PropertyKind.NUMBER,
             default = "256",
             range = -1..65535,
-            note = "小于这个大小的包不压缩。-1 是完全不压缩（吃带宽省 CPU）。局域网内调大或关掉会更快。",
+            note = UiText.PROP_NETWORK_COMPRESSION_THRESHOLD_NOTE,
             group = PropertyGroups.PERFORMANCE,
         ),
         PropertyField(
             key = "max-tick-time",
-            label = "单次卡顿多久算崩（毫秒）",
+            label = UiText.PROP_MAX_TICK_TIME_LABEL,
             kind = PropertyKind.NUMBER,
             default = "60000",
             range = -1..60000,
-            note = "一次 tick 超过这个时间服务端会自己停掉。-1 表示永不因卡顿退出。",
+            note = UiText.PROP_MAX_TICK_TIME_NOTE,
             group = PropertyGroups.PERFORMANCE,
         ),
         PropertyField(
             key = "entity-broadcast-range-percentage",
-            label = "实体同步范围（百分比）",
+            label = UiText.PROP_ENTITY_BROADCAST_RANGE_LABEL,
             kind = PropertyKind.NUMBER,
             default = "100",
             range = 10..1000,
-            note = "调小能显著减带宽，代价是远处的怪和玩家会突然出现。100 是原版行为。",
+            note = UiText.PROP_ENTITY_BROADCAST_RANGE_NOTE,
             group = PropertyGroups.PERFORMANCE,
         ),
         PropertyField(
             key = "sync-chunk-writes",
-            label = "区块写入同步落盘",
+            label = UiText.PROP_SYNC_CHUNK_WRITES_LABEL,
             kind = PropertyKind.SWITCH,
             default = "true",
-            note = "关掉能快一点，但断电时更容易丢最近的方块改动。宁可慢也别关。",
+            note = UiText.PROP_SYNC_CHUNK_WRITES_NOTE,
             group = PropertyGroups.PERFORMANCE,
         ),
     )
@@ -486,37 +498,35 @@ object ServerProperties {
      * 界面上边输边调它；[ServerPropertiesView.withValue] 不校验（它要能改任意键），
      * 校验放在这一层，是因为「哪些键有什么约束」本身就是界面表单的知识。
      */
-    fun problemOf(field: PropertyField, raw: String): String? {
+    fun problemOf(field: PropertyField, raw: String, strings: UiStrings = UiStringsZhCn): String? {
         val value = raw.trim()
         return when (field.kind) {
             PropertyKind.SWITCH -> if (value.equals("true", true) || value.equals("false", true)) {
                 null
             } else {
-                "只能填 true 或 false。"
+                strings[UiText.PROP_ERR_SWITCH]
             }
             PropertyKind.CHOICE -> {
                 val allowed = field.options.map { it.first }
                 if (allowed.any { sameChoice(it, value) }) null
-                else "只能选 " + allowed.joinToString("、") + " 之一。"
+                else strings.propErrChoice(allowed)
             }
             PropertyKind.NUMBER -> {
                 val number = value.toIntOrNull()
+                val range = field.range
                 when {
-                    number == null -> "要填整数。"
-                    field.range != null && number !in field.range ->
-                        "要在 " + field.range.first + " 到 " + field.range.last + " 之间。"
+                    number == null -> strings[UiText.PROP_ERR_INTEGER]
+                    range != null && number !in range -> strings.propErrRange(range.first, range.last)
                     else -> null
                 }
             }
             PropertyKind.TEXT -> when {
-                value.isEmpty() && field.key != "motd" && !field.allowEmpty -> "不能为空。"
-                field.key == "level-name" && !isSafeWorldName(value) ->
-                    "世界文件夹名不能带 / \\\\ : * ? \" < > | 这些字符。"
+                value.isEmpty() && field.key != "motd" && !field.allowEmpty -> strings[UiText.PROP_ERR_BLANK]
+                field.key == "level-name" && !isSafeWorldName(value) -> strings[UiText.PROP_ERR_WORLD_NAME]
                 else -> null
             }
         }
     }
-
     /**
      * 比较 CHOICE 的取值时用的规范化形式。
      *

@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
@@ -113,9 +115,11 @@ class ServerPlayersTest {
     }
 
     @Test
-    fun `权限等级有中文说明`() {
+    fun `权限等级跟着界面语言说话`() {
         assertTrue(ServerPlayers.levelLabel(4).startsWith("4"))
         assertTrue(ServerPlayers.levelLabel(9).startsWith("4"))
         assertTrue(ServerPlayers.levelLabel(0).startsWith("1"))
+        assertTrue(ServerPlayers.levelLabel(4, UiStringsZhCn).contains("全部权限"))
+        assertEquals("4 · Full permissions", ServerPlayers.levelLabel(4, UiStringsEnUs))
     }
 }
