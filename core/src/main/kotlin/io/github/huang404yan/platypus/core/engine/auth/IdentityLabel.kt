@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.auth
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 
 /**
@@ -12,23 +15,18 @@ import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
  *
  * 只处理「写给人看的字」，不读盘、不判断该用谁 —— 谁是当前的由
  * [AccountBootstrap.active] 决定，这里只负责把结果写准。
+ *
+ * 措辞全走键表：这些字要跟着界面语言变，而 core 的 engine 层不许引用 ui 包
+ * （checkLayerBoundaries 卡的正是这条），所以每个入口都带一个 [UiStrings] 默认参，
+ * 页面把自己的那份传进来。不传则按简中，安卓端与测试走这条。
  */
 object IdentityLabel {
 
-    /** 离线身份的固定说法。名字本身取设置里的离线用户名。 */
-    const val OFFLINE = "离线"
-
-    /** 微软正版账号。 */
-    const val MICROSOFT = "正版"
-
-    /** 外置登录（Yggdrasil / authlib-injector）账号。 */
-    const val YGGDRASIL = "外置"
-
     /** 种类那两个字：离线 / 正版 / 外置。 */
-    fun kind(account: StoredAccount?): String = when {
-        account == null -> OFFLINE
-        account.isYggdrasil -> YGGDRASIL
-        else -> MICROSOFT
+    fun kind(account: StoredAccount?, strings: UiStrings = UiStringsZhCn): String = when {
+        account == null -> strings[UiText.IDENTITY_KIND_OFFLINE]
+        account.isYggdrasil -> strings[UiText.IDENTITY_KIND_YGGDRASIL]
+        else -> strings[UiText.IDENTITY_KIND_MICROSOFT]
     }
 
     /**
@@ -38,8 +36,12 @@ object IdentityLabel {
      * （[AccountBootstrap.resolve] 里同一套兜底）保持一致，否则顶栏说「离线」，
      * 进游戏却是 Dev。
      */
-    fun name(account: StoredAccount?, offlineName: String): String {
-        if (account != null) return account.name.trim().ifBlank { "（名字缺失）" }
+    fun name(
+        account: StoredAccount?,
+        offlineName: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): String {
+        if (account != null) return account.name.trim().ifBlank { strings[UiText.IDENTITY_NAME_MISSING] }
         return offlineName.trim().ifBlank { LauncherSettings.DEFAULT_OFFLINE_USERNAME }
     }
 
@@ -49,18 +51,26 @@ object IdentityLabel {
      * 种类必须写出来。只写名字的话，同一个名字既可能是正版号也可能是离线名，
      * 而这两者进服务器结果完全相反（正版服只认前者）。
      */
-    fun short(account: StoredAccount?, offlineName: String): String =
-        kind(account) + " · " + name(account, offlineName)
+    fun short(
+        account: StoredAccount?,
+        offlineName: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): String = strings.identityShort(kind(account, strings), name(account, offlineName, strings))
 
     /**
      * 账号页那句「当前：…」的右半边，说全种类与名字。
      *
      * 不带「当前：」前缀：那句话的语序由调用方决定，core 只管这一截怎么说。
      */
-    fun current(account: StoredAccount?, offlineName: String): String = when {
-        account == null -> "离线模式（" + name(account, offlineName) + "）"
-        account.isYggdrasil -> "外置登录账号 " + name(account, offlineName) + hostSuffix(account.serverUrl)
-        else -> "正版账号 " + name(account, offlineName)
+    fun current(
+        account: StoredAccount?,
+        offlineName: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): String = when {
+        account == null -> strings.identityCurrentOffline(name(account, offlineName, strings))
+        account.isYggdrasil ->
+            strings.identityCurrentExternal(name(account, offlineName, strings), hostOf(account.serverUrl))
+        else -> strings.identityCurrentMicrosoft(name(account, offlineName, strings))
     }
 
     /**
@@ -68,23 +78,17 @@ object IdentityLabel {
      *
      * 空串表示没有可补的，调用方不要画一个空提示。
      */
-    fun detail(account: StoredAccount?, offlineName: String): String = when {
-        account == null ->
-            "离线模式：启动时用「启动」页填的用户名，UUID 由名字算出来。"
-        account.isYggdrasil -> {
-            val host = hostOf(account.serverUrl)
-            if (host.isEmpty()) "外置登录：认证服务器地址缺失。" else "外置登录：" + host
-        }
+    fun detail(
+        account: StoredAccount?,
+        offlineName: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): String = when {
+        account == null -> strings[UiText.IDENTITY_DETAIL_OFFLINE]
+        account.isYggdrasil -> strings.identityDetailExternal(hostOf(account.serverUrl))
         else -> {
             val tail = account.uuid.trim()
-            if (tail.isEmpty()) "" else "正版账号 UUID " + tail
+            if (tail.isEmpty()) "" else strings.identityDetailMicrosoft(tail)
         }
-    }
-
-    /** 外置登录那截「 @ 服务器」；地址缺失时给空串。 */
-    private fun hostSuffix(serverUrl: String): String {
-        val host = hostOf(serverUrl)
-        return if (host.isEmpty()) "" else "（" + host + "）"
     }
 
     /**

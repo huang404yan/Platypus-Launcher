@@ -418,8 +418,8 @@ fun App(
                 // 顶栏右侧那粒身份：每一页都在，点一下去「设置 → 账号」。
                 // 切换本身仍在启动页那一处（那边有完整的三格选择器），
                 // 这里只负责「随时看得见」和「一键到达」，不重复造第二个选择器。
-                identityText = IdentityLabel.short(activeIdentity, identityOfflineName),
-                identityDetail = IdentityLabel.detail(activeIdentity, identityOfflineName),
+                identityText = IdentityLabel.short(activeIdentity, identityOfflineName, LocalUiStrings.current),
+                identityDetail = IdentityLabel.detail(activeIdentity, identityOfflineName, LocalUiStrings.current),
                 onOpenIdentity = {
                     subSelection[Page.SETTINGS.name] = SETTINGS_TAB_ACCOUNT
                     page = Page.SETTINGS

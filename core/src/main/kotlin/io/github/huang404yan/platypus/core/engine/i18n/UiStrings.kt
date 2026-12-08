@@ -1171,6 +1171,24 @@ interface UiStrings {
     /** 常用词按钮上的写法：两种语言各按自己的习惯并列中文叫法与英文词。 */
     fun searchTermChip(zh: String, en: String): String
 
+    /** 身份短标签：种类 + 分隔号 + 名字。分隔号属语言，不写死在调用点。 */
+    fun identityShort(kind: String, name: String): String
+
+    /** 账号页「当前：…」的离线那一支。 */
+    fun identityCurrentOffline(name: String): String
+
+    /** 账号页「当前：…」的正版那一支。 */
+    fun identityCurrentMicrosoft(name: String): String
+
+    /** 账号页「当前：…」的外置登录那一支；host 为空时不带括号后缀。 */
+    fun identityCurrentExternal(name: String, host: String): String
+
+    /** 外置登录的悬停说明：挂在哪个服；host 为空时用「地址缺失」那句。 */
+    fun identityDetailExternal(host: String): String
+
+    /** 正版账号的悬停说明：UUID 末几位。 */
+    fun identityDetailMicrosoft(uuid: String): String
+
     fun listSeparator(): String
 
 }
@@ -2374,6 +2392,12 @@ object UiStringsZhCn : UiStrings {
         UiText.SEARCH_HINT_FEEDBACK -> "没有你要的？把叫法告诉我们"
         UiText.SEARCH_HINT_POPULAR -> "常用关键词，点一个直接搜："
         UiText.SEARCH_FEEDBACK_OPENED -> "已在浏览器里打开反馈页，把没搜到的叫法写在标题里就行。"
+        UiText.IDENTITY_KIND_OFFLINE -> "离线"
+        UiText.IDENTITY_KIND_MICROSOFT -> "正版"
+        UiText.IDENTITY_KIND_YGGDRASIL -> "外置"
+        UiText.IDENTITY_NAME_MISSING -> "（名字缺失）"
+        UiText.IDENTITY_DETAIL_OFFLINE -> "离线模式：启动时用「启动」页填的用户名，UUID 由名字算出来。"
+        UiText.IDENTITY_DETAIL_EXTERNAL_MISSING -> "外置登录：认证服务器地址缺失。"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -3536,6 +3560,15 @@ object UiStringsZhCn : UiStrings {
         "Modrinth 上已按「" + translated + "」搜过，可能是版本或加载器过滤把它排掉了。换个英文名再搜，或者放宽版本 / 加载器。"
 
     override fun searchTermChip(zh: String, en: String): String = zh + " · " + en
+
+    override fun identityShort(kind: String, name: String): String = kind + " · " + name
+    override fun identityCurrentOffline(name: String): String = "离线模式（" + name + "）"
+    override fun identityCurrentMicrosoft(name: String): String = "正版账号 " + name
+    override fun identityCurrentExternal(name: String, host: String): String =
+        "外置登录账号 " + name + if (host.isEmpty()) "" else "（" + host + "）"
+    override fun identityDetailExternal(host: String): String =
+        if (host.isEmpty()) this[UiText.IDENTITY_DETAIL_EXTERNAL_MISSING] else "外置登录：" + host
+    override fun identityDetailMicrosoft(uuid: String): String = "正版账号 UUID " + uuid
 
     override fun listSeparator(): String = "；"
 
@@ -4747,6 +4780,12 @@ object UiStringsEnUs : UiStrings {
         UiText.SEARCH_HINT_FEEDBACK -> "Missing something? Tell us the name"
         UiText.SEARCH_HINT_POPULAR -> "Common keywords, click one to search:"
         UiText.SEARCH_FEEDBACK_OPENED -> "Opened the feedback page in your browser. Put the missing name in the title."
+        UiText.IDENTITY_KIND_OFFLINE -> "Offline"
+        UiText.IDENTITY_KIND_MICROSOFT -> "Official"
+        UiText.IDENTITY_KIND_YGGDRASIL -> "External"
+        UiText.IDENTITY_NAME_MISSING -> "(name missing)"
+        UiText.IDENTITY_DETAIL_OFFLINE -> "Offline mode: uses the username from the Launch page; the UUID is derived from the name."
+        UiText.IDENTITY_DETAIL_EXTERNAL_MISSING -> "External login: the auth server address is missing."
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -5965,6 +6004,15 @@ object UiStringsEnUs : UiStrings {
         "Already searched Modrinth for “" + translated + "” — the version or loader filter may have ruled it out. Try another English name, or loosen the version / loader."
 
     override fun searchTermChip(zh: String, en: String): String = en + " (" + zh + ")"
+
+    override fun identityShort(kind: String, name: String): String = kind + " · " + name
+    override fun identityCurrentOffline(name: String): String = "Offline mode (" + name + ")"
+    override fun identityCurrentMicrosoft(name: String): String = "Official account " + name
+    override fun identityCurrentExternal(name: String, host: String): String =
+        "External login account " + name + if (host.isEmpty()) "" else " (" + host + ")"
+    override fun identityDetailExternal(host: String): String =
+        if (host.isEmpty()) this[UiText.IDENTITY_DETAIL_EXTERNAL_MISSING] else "External login: " + host
+    override fun identityDetailMicrosoft(uuid: String): String = "Official account UUID " + uuid
 
     /** 「1 file」「12 files」—— 单复数只在这里处理一次。 */
     private fun countOf(count: Int, noun: String): String =

@@ -660,7 +660,7 @@ internal fun AccountTab(
                         // 否则用户会以为自己刚才选的正版号丢了。
                         strings[UiText.ACCOUNT_OFFLINE_STALE]
                     } else {
-                        IdentityLabel.current(current, offlineName)
+                        IdentityLabel.current(current, offlineName, strings)
                     },
                 ),
                 style = MaterialTheme.typography.bodyMedium,

@@ -2324,4 +2324,22 @@ enum class UiText {
 
     /** 反馈页打开后的确认话术。 */
     SEARCH_FEEDBACK_OPENED,
+
+    /** 身份种类那两个字：离线。窄地方拼「离线 · 名字」用。 */
+    IDENTITY_KIND_OFFLINE,
+
+    /** 身份种类那两个字：微软正版账号。 */
+    IDENTITY_KIND_MICROSOFT,
+
+    /** 身份种类那两个字：外置登录（Yggdrasil / authlib-injector）。 */
+    IDENTITY_KIND_YGGDRASIL,
+
+    /** 账号记了但名字是空的，窄标签里总得写点什么。 */
+    IDENTITY_NAME_MISSING,
+
+    /** 离线身份的悬停说明：名字从哪来、UUID 怎么算。 */
+    IDENTITY_DETAIL_OFFLINE,
+
+    /** 外置登录账号没填认证服务器地址时的说明。 */
+    IDENTITY_DETAIL_EXTERNAL_MISSING,
 }
