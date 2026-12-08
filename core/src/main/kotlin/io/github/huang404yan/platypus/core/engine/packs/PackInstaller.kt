@@ -13,6 +13,8 @@ import io.github.huang404yan.platypus.core.engine.mods.ModVersionFile
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthMeta
 import io.github.huang404yan.platypus.core.engine.mods.getOrNull
 import io.github.huang404yan.platypus.core.engine.mods.reasonOrNull
+import io.github.huang404yan.platypus.core.engine.search.SearchKeywords
+import io.github.huang404yan.platypus.core.engine.search.SearchTerm
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -80,6 +82,18 @@ object PackInstaller {
         )
     }
 
+    /**
+     * 包的类型对应词库里的哪一类。
+     *
+     * 只看 [PackKind.projectType]，不另起一张表：那边已经写着 Modrinth 的 project_type
+     * （shader / resourcepack / datapack），词库的 Kind 与它一一对应，多一张表只多一处会漂的值。
+     */
+    private fun searchKindOf(kind: PackKind): SearchTerm.Kind = when (kind) {
+        PackKind.SHADER -> SearchTerm.Kind.SHADER
+        PackKind.RESOURCE_PACK -> SearchTerm.Kind.RESOURCE_PACK
+        PackKind.DATAPACK -> SearchTerm.Kind.DATAPACK
+    }
+
     /** 搜索：按关键词 + 游戏版本过滤，不按加载器过滤（包类没有 fabric/forge 之分）。 */
     suspend fun search(
         query: String,
@@ -90,9 +104,13 @@ object PackInstaller {
         val text = query.trim()
         // 空关键词不是失败：用户还没打完字，结果就是「没有」。
         if (text.isEmpty()) return@withContext Outcome.Ok(emptyList())
+        // 中文查询在发请求前换成英文：Modrinth 收到中文只会返回空列表。
+        // 词库里没有这个叫法（返回 null）就不发 —— 那一趟注定空手而归。
+        val word = SearchKeywords.searchWord(text, searchKindOf(kind))
+            ?: return@withContext Outcome.Ok(emptyList())
         // 传 VANILLA 让 loaderName 返回 null，就不会被加上 categories:fabric 这种错误的 facet
         val url = ModrinthMeta.searchUrl(
-            query = text,
+            query = word,
             gameVersion = gameVersion,
             loader = LoaderKind.VANILLA,
             limit = limit,

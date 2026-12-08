@@ -14,6 +14,8 @@ import io.github.huang404yan.platypus.core.engine.mods.ModVersionFile
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthMeta
 import io.github.huang404yan.platypus.core.engine.mods.getOrNull
 import io.github.huang404yan.platypus.core.engine.mods.reasonOrNull
+import io.github.huang404yan.platypus.core.engine.search.SearchKeywords
+import io.github.huang404yan.platypus.core.engine.search.SearchTerm
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -73,8 +75,16 @@ object ModpackBrowser {
         val text = query.trim()
         // 空关键词也放行：整合包列表本身就是内容（Modrinth 上有一万多个），
         // 用户想「看看有什么」时不该逼他先编一个词。空 query 接口实测返回 19,337 条。
+        // 中文查询在发请求前换成英文；词库里没有这个叫法就不发（发也只会空手而归）。
+        // 空串要单独放行：searchWord 对空串返回 null 的意思是「别发」，这里的含义却是「全都要」。
+        val word = if (text.isEmpty()) {
+            ""
+        } else {
+            SearchKeywords.searchWord(text, SearchTerm.Kind.MODPACK)
+                ?: return@withContext Outcome.Ok(emptyList())
+        }
         val url = ModrinthMeta.searchUrl(
-            query = text,
+            query = word,
             gameVersion = gameVersion,
             loader = loader,
             limit = limit,

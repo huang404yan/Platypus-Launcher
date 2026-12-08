@@ -604,6 +604,7 @@ fun ModsPage(
             modifier = Modifier.fillMaxWidth().weight(1f),
             query = query,
             onQueryChange = { query = it },
+            onFeedback = { openSearchFeedback(backend?.systemShell) { notice = it } },
             gameVersion = gameVersion,
             onGameVersionChange = { gameVersion = it },
             loader = loader,
@@ -632,6 +633,7 @@ private fun BrowseTab(
     modifier: Modifier,
     query: String,
     onQueryChange: (String) -> Unit,
+    onFeedback: () -> Unit,
     gameVersion: String,
     onGameVersionChange: (String) -> Unit,
     loader: LoaderKind?,
@@ -685,9 +687,16 @@ private fun BrowseTab(
             }
         }
 
-        // 中文查询时先解释「为什么搜不到」，再给可点的英文候选：
-        // 直接回一句「没搜到」会让人以为启动器坏了。
-        ChineseSearchHint(query = query, kind = SearchTerm.Kind.MOD, onPick = onQueryChange)
+        // 中文查询在这里不用做任何事：ModrinthSource 发请求前已经换成了英文词，
+        // 用户敲「钠」点搜索就直接拿到结果。这里只在搜空时说明下一步，
+        // 以及搜索框还空着时给几个常用词。
+        ChineseSearchHint(
+            query = query,
+            kind = SearchTerm.Kind.MOD,
+            noResults = searched && results.isEmpty() && searchError.isBlank(),
+            onPick = onQueryChange,
+            onFeedback = onFeedback,
+        )
 
         NoticeFade(notice) { shown -> ModHint(shown) }
         if (searchError.isNotBlank()) ModHint("Modrinth：" + searchError, error = true)

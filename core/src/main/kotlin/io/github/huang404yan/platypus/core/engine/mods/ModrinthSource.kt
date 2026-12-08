@@ -8,6 +8,8 @@ import io.github.huang404yan.platypus.core.contract.mod.ModQuery
 import io.github.huang404yan.platypus.core.contract.mod.ModSource
 import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.search.SearchKeywords
+import io.github.huang404yan.platypus.core.engine.search.SearchTerm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,8 +34,13 @@ class ModrinthSource(
         val text = query.text.trim()
         // 空关键词不发请求：Modrinth 那边会把空 query 当成「全部」，翻十几万条没有意义。
         if (text.isEmpty()) return Outcome.Ok(emptyList())
+        // 中文在这里换掉，而不是等界面提示：Modrinth 收到中文只会安静地返回空列表，
+        // 用户看到的是「转圈之后没搜到」。换成英文再发，中文查询才是一步到位。
+        // 返回 null 说明词库里没有这个叫法 —— 那种查询发出去必定为空，干脆不发。
+        val word = SearchKeywords.searchWord(text, SearchTerm.Kind.MOD)
+            ?: return Outcome.Ok(emptyList())
         val url = ModrinthMeta.searchUrl(
-            query = text,
+            query = word,
             gameVersion = query.gameVersion,
             loader = query.loader,
             limit = query.limit,

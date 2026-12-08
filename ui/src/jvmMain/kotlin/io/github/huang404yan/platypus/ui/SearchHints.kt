@@ -2,47 +2,57 @@ package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.Brand
+import io.github.huang404yan.platypus.core.contract.system.SystemShell
 import io.github.huang404yan.platypus.core.engine.search.SearchKeywords
 import io.github.huang404yan.platypus.core.engine.search.SearchTerm
 
 /**
- * 中文搜索时给的提示与可点候选。
+ * 搜索框下方的辅助内容：没填词时给几个常用词，中文搜空了时说明下一步。
  *
- * 背景：Modrinth 的 `/search?query=` 不认中文，传过去不报错、只是安静地返回空列表。
- * 用户看到的现象是「搜什么都搜不到」，很容易以为启动器坏了。这个组件把三件事讲清楚：
- * 1. 为什么搜不到（[SearchKeywords.modrinthNote]）；
- * 2. 你想搜的那个东西现在该填什么（可点的英文候选，点一下直接填进搜索框）；
- * 3. 还没想好搜什么时，给几个这一类里常用的词。
+ * 中文查询本身不需要在这里翻译 —— [SearchKeywords.searchWord] 已经在发出请求前换成了
+ * 英文，用户敲中文点搜索就直接拿到结果。所以本组件只在两种时刻出现：
  *
- * 英文查询一律不渲染任何东西 —— 那时候用户不需要被教育。
+ * 1. 搜索框是空的：给这一类里常用的词，省得用户对着空框想；
+ * 2. 中文查询搜空了：说明 Modrinth 只认英文，并给一个把叫法报给我们的入口。
+ *
+ * 曾经的设计是「一看到中文就常驻提示 + 可点的英文候选」，那等于把词库该干的活推回给用户：
+ * 不点候选就没有结果。现在只在真的没结果时出现。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChineseSearchHint(
     query: String,
     kind: SearchTerm.Kind,
+    /** 已经搜过一轮、结果确实为空，且不是网络/解析这类失败（那种由页面自己报错）。 */
+    noResults: Boolean,
     onPick: (String) -> Unit,
+    onFeedback: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cjk = SearchKeywords.looksCjk(query)
-    val suggestions = if (cjk) SearchKeywords.translate(query, kind) else emptyList()
-    // 空查询时给热门词：比一句「输入名字后点搜索」更能让人动手
-    val popular = if (query.isBlank()) SearchKeywords.popular(kind) else emptyList()
+    if (query.isBlank()) {
+        PopularWords(kind, onPick, modifier)
+        return
+    }
+    if (!noResults || !SearchKeywords.looksCjk(query)) return
 
-    if (!cjk && popular.isEmpty()) return
+    // 词库里有这条叫法，说明已经按它对应的英文词搜过了还没结果；
+    // 没有则意味着这一串压根没发出去 —— 两种情况的下一步不一样，别写成一句。
+    val translated = SearchKeywords.translate(query, kind, limit = 1).firstOrNull()
 
     Card(
         modifier.fillMaxWidth(),
@@ -52,45 +62,72 @@ internal fun ChineseSearchHint(
             Modifier.fillMaxWidth().padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (cjk) {
-                Text(
-                    "搜不到是因为 Modrinth 不认中文",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    SearchKeywords.modrinthNote,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (suggestions.isEmpty()) {
-                    Text(
-                        "这个词库里还没有对应的英文名。去 Modrinth 网页版搜到之后，把地址栏里的 slug（例如 sodium）填进来。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Text(
+                if (translated == null) "这个词库里还没有中文叫法" else "按英文词搜过了，没有结果",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                if (translated == null) {
+                    SearchKeywords.modrinthNote
                 } else {
-                    Text(
-                        "点一个填进搜索框：",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        suggestions.forEach { en ->
-                            AssistChip(onClick = { onPick(en) }, label = { Text(en) })
-                        }
-                    }
-                }
-            } else {
-                Text(
-                    "常用关键词，点一个直接搜：",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    popular.forEach { term ->
-                        AssistChip(onClick = { onPick(term.en) }, label = { Text(term.zh + " · " + term.en) })
-                    }
+                    "Modrinth 上已按「" + translated + "」搜过，可能是版本或加载器过滤把它排掉了。" +
+                        "换个英文名再搜，或者放宽版本 / 加载器。"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = onFeedback) {
+                Text("没有你要的？把叫法告诉我们")
+            }
+        }
+    }
+}
+
+
+/** 反馈入口：把词库缺的中文叫法报给我们。放在这里而不是各页各拼一次，URL 只写一遍。 */
+internal fun searchFeedbackUrl(): String = Brand.HOMEPAGE + "/issues"
+
+/**
+ * 反馈打开后的确认话术。
+ *
+ * 中文留在这个文件里：这一批还没接 i18n 键表（UiText/UiStrings 正被另一批改动占用），
+ * 三个页面又都在键表检查清单里、不许出现中文字面量，所以话术集中在这里由页面调用。
+ * 接键表时把这两句搬进 UiText 即可，调用点不用动。
+ */
+internal fun searchFeedbackOpened(): String = "已在浏览器里打开反馈页，把没搜到的叫法写在标题里就行。"
+
+/** 打开反馈页并把结果说成一句话。页面拿不到后端时只提示一句，不假装成功。 */
+internal fun openSearchFeedback(shell: SystemShell?, onNotice: (String) -> Unit) {
+    onNotice(shellNotice(openUrl(shell, searchFeedbackUrl()), searchFeedbackOpened()))
+}
+
+/** 还没想好搜什么时给几个起点：比一句「输入名字后点搜索」更能让人动手。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PopularWords(
+    kind: SearchTerm.Kind,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val popular = SearchKeywords.popular(kind)
+    if (popular.isEmpty()) return
+    Card(
+        modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                "常用关键词，点一个直接搜：",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                popular.forEach { term ->
+                    AssistChip(onClick = { onPick(term.en) }, label = { Text(term.zh + " · " + term.en) })
                 }
             }
         }

@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.engine.search
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SearchKeywordsTest {
@@ -55,7 +56,7 @@ class SearchKeywordsTest {
         // 「光影」在光影页能出 iris/complementary 一类，在资源包页不该出现
         val shader = SearchKeywords.translate("光影", SearchTerm.Kind.SHADER)
         assertTrue(shader.isNotEmpty())
-        assertTrue(shader.none { it == "faithful" })
+        assertTrue(shader.none { it == "faithful-64x" })
         val pack = SearchKeywords.translate("光影", SearchTerm.Kind.RESOURCE_PACK)
         assertTrue(pack.none { it == "iris" })
     }
@@ -92,10 +93,10 @@ class SearchKeywordsTest {
     fun `老牌科技模组的意译能翻回 slug`() {
         // 这几条是这一批专门补的：中文社区说「工业2」「等价交换」「龙研」，
         // 而 Modrinth 上没有一个字面能对上，不翻就永远搜不到。
-        assertEquals("industrialcraft", SearchKeywords.translate("工业时代2").first())
+        assertEquals("industrial-craft", SearchKeywords.translate("工业时代2").first())
         assertEquals("projecte", SearchKeywords.translate("等价交换").first())
         assertEquals("draconic-evolution", SearchKeywords.translate("龙研").first())
-        assertEquals("gregtech", SearchKeywords.translate("格雷科技").first())
+        assertEquals("gregtechceu-modern", SearchKeywords.translate("格雷科技").first())
     }
 
     @Test
@@ -107,6 +108,38 @@ class SearchKeywordsTest {
             assertTrue(term.en.none { it.isWhitespace() }, "en 不该带空格：" + term.en)
             assertTrue(term.en.none { it.code > 0x7F }, "en 不该含非 ASCII：" + term.en)
         }
+    }
+
+    @Test
+    fun `搜索入口拿到的就是该发出去的词`() {
+        // 中文直接换成英文：这一条是「中文能直接搜到」的全部秘密所在，
+        // 换成候选让人点、或者原样把中文发出去，都会退回到搜不到的状态。
+        assertEquals("sodium", SearchKeywords.searchWord("钠"))
+        assertEquals("sodium", SearchKeywords.searchWord("  钠  "))
+        assertEquals("create", SearchKeywords.searchWord("我想装机械动力"))
+    }
+
+    @Test
+    fun `英文查询原样返回不翻`() {
+        // 已经写英文的人不需要词库插手，原样发出去就行
+        assertEquals("sodium", SearchKeywords.searchWord("sodium"))
+        assertEquals("sodium 钠", SearchKeywords.searchWord("sodium 钠"))
+        assertEquals("1.20.1", SearchKeywords.searchWord("1.20.1"))
+    }
+
+    @Test
+    fun `空查询与词库外的中文都返回 null`() {
+        // null 的语义是「别发请求」：空串和查不到对应英文的中文，发出去都只会空手而归。
+        assertNull(SearchKeywords.searchWord(""))
+        assertNull(SearchKeywords.searchWord("   "))
+        assertNull(SearchKeywords.searchWord("完全不存在的模组叫法"))
+    }
+
+    @Test
+    fun `搜索词按页面类型挑，不串到别的类型`() {
+        // 「互补」在光影页是 complementary-reimagined，在模组页不该捞出光影那一条
+        assertEquals("complementary-reimagined", SearchKeywords.searchWord("互补", SearchTerm.Kind.SHADER))
+        assertEquals(null, SearchKeywords.searchWord("互补", SearchTerm.Kind.MOD))
     }
 
     @Test

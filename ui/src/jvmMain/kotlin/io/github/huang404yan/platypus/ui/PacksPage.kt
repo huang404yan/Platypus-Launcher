@@ -540,6 +540,7 @@ fun PacksPage(
             kindLabel = kind.labelOf(strings),
             query = query,
             onQueryChange = { query = it },
+            onFeedback = { openSearchFeedback(backend?.systemShell) { notice = it } },
             gameVersion = gameVersion,
             onGameVersionChange = { gameVersion = it },
             searching = searching,
@@ -631,6 +632,7 @@ private fun BrowsePacksTab(
     kindLabel: String,
     query: String,
     onQueryChange: (String) -> Unit,
+    onFeedback: () -> Unit,
     gameVersion: String,
     onGameVersionChange: (String) -> Unit,
     searching: Boolean,
@@ -677,8 +679,8 @@ private fun BrowsePacksTab(
             }
         }
 
-        // 光影/资源包/数据包的中文叫法比模组更常用（「互补」「原味素材」「泰拉瑞斯」），
-        // 中文关键词一律搜不到。
+        // 「互补」「原味素材」这类中文叫法由 PackInstaller 在发请求前换成英文，
+        // 这里不再是「提示 + 让人点候选」，只在真的搜空时说下一步。
         ChineseSearchHint(
             query = query,
             kind = when (kind) {
@@ -686,7 +688,9 @@ private fun BrowsePacksTab(
                 PackKind.RESOURCE_PACK -> SearchTerm.Kind.RESOURCE_PACK
                 PackKind.DATAPACK -> SearchTerm.Kind.DATAPACK
             },
+            noResults = searched && results.isEmpty() && searchError.isBlank(),
             onPick = onQueryChange,
+            onFeedback = onFeedback,
         )
 
         NoticeFade(notice) { shown -> PackHint(shown) }

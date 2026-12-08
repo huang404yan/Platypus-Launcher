@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -59,6 +60,33 @@ class ModrinthSourceTest {
         val ok = assertNotNull(result as? Outcome.Ok<*>, "空关键词该给 Ok")
         assertEquals(emptyList<Any>(), ok.value as List<*>)
         assertTrue(calls.isEmpty(), "空关键词还在发请求：" + calls)
+    }
+
+    @Test
+    fun `中文查询发出去的是英文词，不是原文`() = runBlocking {
+        // 这一条是「中文能直接搜到」的验收点：用户敲「钠」点搜索，请求里必须是 sodium。
+        // 只要这一条还在，界面就不需要「翻译后让人再点一次」的中间态。
+        val result = source { searchBody }.search(ModQuery(text = "钠"))
+        assertNotNull(result as? Outcome.Ok)
+        assertEquals(1, calls.size, "中文查询该发一次请求")
+        assertTrue(calls[0].contains("query=sodium"), "发出去的不是英文词：" + calls[0])
+        assertFalse(calls[0].contains("%E9%92%A0"), "中文被原样编码发出去了：" + calls[0])
+    }
+
+    @Test
+    fun `词库里没有的中文不发请求`() = runBlocking {
+        // 发出去必定是空结果，白等一轮转圈不如立刻说「换个英文名」。
+        val result = source { error("不该发请求") }.search(ModQuery(text = "完全不存在的模组叫法"))
+        val ok = assertNotNull(result as? Outcome.Ok<*>)
+        assertEquals(emptyList<Any>(), ok.value as List<*>)
+        assertTrue(calls.isEmpty(), "词库外的中文还在发请求：" + calls)
+    }
+
+    @Test
+    fun `英文查询原样发出，词库不插手`() = runBlocking {
+        val result = source { searchBody }.search(ModQuery(text = "sodium"))
+        assertNotNull(result as? Outcome.Ok)
+        assertTrue(calls[0].contains("query=sodium"), calls[0])
     }
 
     @Test

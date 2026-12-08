@@ -503,12 +503,21 @@ internal fun ModpackSection(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                // 整合包名以英文为主，但「农夫乐事」这类中文叫法也很常被拿来搜：
-                // 与其让用户对着空列表猜，不如直接说明 Modrinth 只认英文并给候选。
+                // 只有 Modrinth 那条路会在发请求前把中文换成英文（ModpackBrowser 里做的），
+                // FTB / Technic 是本地按包名过滤，中文能不能命中取决于它们自己的包名，
+                // 换词帮不上忙 —— 所以搜空时的提示只给 Modrinth 看。
                 ChineseSearchHint(
                     query = query,
                     kind = SearchTerm.Kind.MODPACK,
+                    // 这里不能只判 searchError.isBlank()：runSearch 把「一个都没搜到」也写进了
+                    // searchError（那句「没搜到整合包…」），盲判会让提示永远不出现。
+                    // 那种情况是空结果而不是失败，得当作 noResults 处理。
+                    noResults = source == ModpackSource.MODRINTH &&
+                        searched &&
+                        results.isEmpty() &&
+                        (searchError.isBlank() || searchError == strings[UiText.MODPACK_SEARCH_EMPTY_NARROW]),
                     onPick = { query = it },
+                    onFeedback = { openSearchFeedback(backend?.systemShell) { ModpackRunner.hint(it) } },
                 )
                 if (searchError.isNotBlank()) {
                     Text(searchError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
