@@ -1388,6 +1388,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ModpackSection.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerConfigPanel.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/PacksPage.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/SearchHints.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1410,6 +1411,7 @@ val scopedKeyPrefixes = listOf(
     Triple("SERVERCFG_", "ui", "src/jvmMain/**/*.kt"),
     // PACKS_KIND_ 三条在 core 的 PackKind.labelOf(...) 里取用，见下；其余 PACKS_ 键都在页面里。
     Triple("PACKS_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("SEARCH_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。

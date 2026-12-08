@@ -749,4 +749,35 @@ class UiStringsTest {
             (1..3).forEach { n -> must("packsRowHint(" + n + ")", strings.packsRowHint(n), n.toString()) }
         }
     }
+
+    @Test
+    fun 搜索提示的英文按句式与语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 候选词的中英拼接：中文「中文 · 英文」，英文「英文 (中文)」。
+        assertEquals("钠 · sodium", zh.searchTermChip("钠", "sodium"))
+        assertEquals("sodium (钠)", en.searchTermChip("钠", "sodium"))
+        // 说明句里得带上译过的英文词，不论哪种语言。
+        assertTrue(zh.searchModrinthTried("sodium").contains("sodium"))
+        assertTrue(en.searchModrinthTried("sodium").contains("sodium"))
+
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            fun must(name: String, text: String, vararg parts: String) {
+                assertTrue(text.isNotBlank(), id + " 的 " + name + " 是空的")
+                parts.forEach { part ->
+                    assertTrue(text.contains(part), id + " 的 " + name + " 丢了 " + part + "：" + text)
+                }
+            }
+            must("searchModrinthTried", strings.searchModrinthTried("sodium"), "sodium")
+            must("searchTermChip", strings.searchTermChip("钠", "sodium"), "sodium", "钠")
+            must("SEARCH_HINT_NO_TERM", strings[UiText.SEARCH_HINT_NO_TERM])
+            must("SEARCH_HINT_TRIED", strings[UiText.SEARCH_HINT_TRIED])
+            must("SEARCH_HINT_MODRINTH_NOTE", strings[UiText.SEARCH_HINT_MODRINTH_NOTE], "Modrinth")
+            must("SEARCH_HINT_FEEDBACK", strings[UiText.SEARCH_HINT_FEEDBACK])
+            must("SEARCH_HINT_POPULAR", strings[UiText.SEARCH_HINT_POPULAR])
+            must("SEARCH_FEEDBACK_OPENED", strings[UiText.SEARCH_FEEDBACK_OPENED])
+        }
+    }
 }

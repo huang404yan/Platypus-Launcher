@@ -517,7 +517,7 @@ internal fun ModpackSection(
                         results.isEmpty() &&
                         (searchError.isBlank() || searchError == strings[UiText.MODPACK_SEARCH_EMPTY_NARROW]),
                     onPick = { query = it },
-                    onFeedback = { openSearchFeedback(backend?.systemShell) { ModpackRunner.hint(it) } },
+                    onFeedback = { openSearchFeedback(shell = backend?.systemShell, strings = strings, onNotice = { ModpackRunner.hint(it) }) },
                 )
                 if (searchError.isNotBlank()) {
                     Text(searchError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

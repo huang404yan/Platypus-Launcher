@@ -18,6 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.search.SearchKeywords
 import io.github.huang404yan.platypus.core.engine.search.SearchTerm
 
@@ -44,6 +47,7 @@ internal fun ChineseSearchHint(
     onFeedback: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalUiStrings.current
     if (query.isBlank()) {
         PopularWords(kind, onPick, modifier)
         return
@@ -63,22 +67,25 @@ internal fun ChineseSearchHint(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                if (translated == null) "这个词库里还没有中文叫法" else "按英文词搜过了，没有结果",
+                if (translated == null) {
+                    strings[UiText.SEARCH_HINT_NO_TERM]
+                } else {
+                    strings[UiText.SEARCH_HINT_TRIED]
+                },
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 if (translated == null) {
-                    SearchKeywords.modrinthNote
+                    strings[UiText.SEARCH_HINT_MODRINTH_NOTE]
                 } else {
-                    "Modrinth 上已按「" + translated + "」搜过，可能是版本或加载器过滤把它排掉了。" +
-                        "换个英文名再搜，或者放宽版本 / 加载器。"
+                    strings.searchModrinthTried(translated)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(onClick = onFeedback) {
-                Text("没有你要的？把叫法告诉我们")
+                Text(strings[UiText.SEARCH_HINT_FEEDBACK])
             }
         }
     }
@@ -88,18 +95,17 @@ internal fun ChineseSearchHint(
 /** 反馈入口：把词库缺的中文叫法报给我们。放在这里而不是各页各拼一次，URL 只写一遍。 */
 internal fun searchFeedbackUrl(): String = Brand.HOMEPAGE + "/issues"
 
-/**
- * 反馈打开后的确认话术。
- *
- * 中文留在这个文件里：这一批还没接 i18n 键表（UiText/UiStrings 正被另一批改动占用），
- * 三个页面又都在键表检查清单里、不许出现中文字面量，所以话术集中在这里由页面调用。
- * 接键表时把这两句搬进 UiText 即可，调用点不用动。
- */
-internal fun searchFeedbackOpened(): String = "已在浏览器里打开反馈页，把没搜到的叫法写在标题里就行。"
+/** 反馈打开后的确认话术。 */
+internal fun searchFeedbackOpened(strings: UiStrings = UiStringsZhCn): String =
+    strings[UiText.SEARCH_FEEDBACK_OPENED]
 
 /** 打开反馈页并把结果说成一句话。页面拿不到后端时只提示一句，不假装成功。 */
-internal fun openSearchFeedback(shell: SystemShell?, onNotice: (String) -> Unit) {
-    onNotice(shellNotice(openUrl(shell, searchFeedbackUrl()), searchFeedbackOpened()))
+internal fun openSearchFeedback(
+    shell: SystemShell?,
+    strings: UiStrings = UiStringsZhCn,
+    onNotice: (String) -> Unit,
+) {
+    onNotice(shellNotice(openUrl(shell, searchFeedbackUrl()), searchFeedbackOpened(strings)))
 }
 
 /** 还没想好搜什么时给几个起点：比一句「输入名字后点搜索」更能让人动手。 */
@@ -110,6 +116,7 @@ private fun PopularWords(
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalUiStrings.current
     val popular = SearchKeywords.popular(kind)
     if (popular.isEmpty()) return
     Card(
@@ -121,13 +128,16 @@ private fun PopularWords(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                "常用关键词，点一个直接搜：",
+                strings[UiText.SEARCH_HINT_POPULAR],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 popular.forEach { term ->
-                    AssistChip(onClick = { onPick(term.en) }, label = { Text(term.zh + " · " + term.en) })
+                    AssistChip(
+                        onClick = { onPick(term.en) },
+                        label = { Text(strings.searchTermChip(term.zh, term.en)) },
+                    )
                 }
             }
         }

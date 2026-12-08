@@ -84,12 +84,6 @@ class SearchKeywordsTest {
     }
 
     @Test
-    fun `提示文案提到 Modrinth 只认英文`() {
-        assertTrue(SearchKeywords.modrinthNote.contains("Modrinth"))
-        assertTrue(SearchKeywords.modrinthNote.contains("英文"))
-    }
-
-    @Test
     fun `老牌科技模组的意译能翻回 slug`() {
         // 这几条是这一批专门补的：中文社区说「工业2」「等价交换」「龙研」，
         // 而 Modrinth 上没有一个字面能对上，不翻就永远搜不到。

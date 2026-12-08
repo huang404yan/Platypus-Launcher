@@ -540,7 +540,7 @@ fun PacksPage(
             kindLabel = kind.labelOf(strings),
             query = query,
             onQueryChange = { query = it },
-            onFeedback = { openSearchFeedback(backend?.systemShell) { notice = it } },
+            onFeedback = { openSearchFeedback(shell = backend?.systemShell, strings = strings, onNotice = { notice = it }) },
             gameVersion = gameVersion,
             onGameVersionChange = { gameVersion = it },
             searching = searching,

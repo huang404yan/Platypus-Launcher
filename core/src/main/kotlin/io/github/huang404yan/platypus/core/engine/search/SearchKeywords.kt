@@ -13,13 +13,13 @@ data class SearchTerm(
 ) {
 
     /** 这个中文叫法属于哪一类内容，用来按当前页面过滤。 */
-    enum class Kind(val label: String) {
-        MOD("模组"),
-        SHADER("光影"),
-        RESOURCE_PACK("资源包"),
-        DATAPACK("数据包"),
-        MODPACK("整合包"),
-        ANY("通用"),
+    enum class Kind {
+        MOD,
+        SHADER,
+        RESOURCE_PACK,
+        DATAPACK,
+        MODPACK,
+        ANY,
     }
 }
 
@@ -37,19 +37,9 @@ data class SearchTerm(
  * 不做「先列一堆英文候选、让用户点一下再搜」的中间态：那一步用户不点就没有结果，
  * 等于把词库该干的活又推回给人。词典只收「中文社区常用的叫法」，不追求全覆盖 ——
  * 覆盖不到时 [searchWord] 返回 null，调用方据此不发请求，界面提示换英文或反馈补词，
- * 那句说明写在 [modrinthNote] 里。
+ * 那句说明在 UiStrings 的 SEARCH_HINT_MODRINTH_NOTE 里。
  */
 object SearchKeywords {
-
-    /**
-     * 中文查询搜不到东西时的那句说明，三处搜索入口共用，避免各写各的。
-     *
-     * 措辞的前提是「词库里没有这个词」：词库有的已经自动翻成英文搜过了，
-     * 还来这一句就只剩两种可能 —— 库里没这个名字，或者这个英文词本身在 Modrinth 上没有。
-     */
-    const val modrinthNote: String =
-        "Modrinth 只认英文名或 slug。词库里没有这个中文叫法，" +
-            "换成英文名再搜，或者去仓库提一条，我们把它加进词库。"
 
     /**
      * 词典。

@@ -2306,4 +2306,22 @@ enum class UiText {
 
     /** 数据包页搜索框里的示例关键词。 */
     PACKS_EXAMPLE_DATAPACK,
+
+    /** 中文搜空了、词库里没有这个叫法时的小标题。 */
+    SEARCH_HINT_NO_TERM,
+
+    /** 中文搜空了、但词库里有这个叫法时的小标题。 */
+    SEARCH_HINT_TRIED,
+
+    /** 词库里没有这个中文叫法时，说明 Modrinth 只认英文。 */
+    SEARCH_HINT_MODRINTH_NOTE,
+
+    /** 「把缺的叫法报给我们」按钮上的字。 */
+    SEARCH_HINT_FEEDBACK,
+
+    /** 搜索框空着时，给常用词的那句引导。 */
+    SEARCH_HINT_POPULAR,
+
+    /** 反馈页打开后的确认话术。 */
+    SEARCH_FEEDBACK_OPENED,
 }

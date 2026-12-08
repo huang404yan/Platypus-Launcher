@@ -1164,6 +1164,13 @@ interface UiStrings {
     fun packsRowHint(position: Int): String
     /** 搜索结果里的安装按钮。 */
     fun packsInstallTo(dirName: String): String
+
+    /** 中文搜空了，但这个叫法词库里有 —— 已经按英文搜过一轮。 */
+    fun searchModrinthTried(translated: String): String
+
+    /** 常用词按钮上的写法：两种语言各按自己的习惯并列中文叫法与英文词。 */
+    fun searchTermChip(zh: String, en: String): String
+
     fun listSeparator(): String
 
 }
@@ -2361,6 +2368,12 @@ object UiStringsZhCn : UiStrings {
         UiText.PACKS_EXAMPLE_SHADER -> "complementary、bsl、photon"
         UiText.PACKS_EXAMPLE_RESOURCE -> "fresh、faithful、xali"
         UiText.PACKS_EXAMPLE_DATAPACK -> "terralith、veinminer、tectonic"
+        UiText.SEARCH_HINT_NO_TERM -> "这个词库里还没有中文叫法"
+        UiText.SEARCH_HINT_TRIED -> "按英文词搜过了，没有结果"
+        UiText.SEARCH_HINT_MODRINTH_NOTE -> "Modrinth 只认英文名或 slug。词库里没有这个中文叫法，换成英文名再搜，或者去仓库提一条，我们把它加进词库。"
+        UiText.SEARCH_HINT_FEEDBACK -> "没有你要的？把叫法告诉我们"
+        UiText.SEARCH_HINT_POPULAR -> "常用关键词，点一个直接搜："
+        UiText.SEARCH_FEEDBACK_OPENED -> "已在浏览器里打开反馈页，把没搜到的叫法写在标题里就行。"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -3518,6 +3531,11 @@ object UiStringsZhCn : UiStrings {
         "第 " + position + " 位 · 点条目可停用，按住可拖动换位置"
     override fun packsInstallTo(dirName: String): String =
         "装进 " + dirName + "/"
+
+    override fun searchModrinthTried(translated: String): String =
+        "Modrinth 上已按「" + translated + "」搜过，可能是版本或加载器过滤把它排掉了。换个英文名再搜，或者放宽版本 / 加载器。"
+
+    override fun searchTermChip(zh: String, en: String): String = zh + " · " + en
 
     override fun listSeparator(): String = "；"
 
@@ -4723,6 +4741,12 @@ object UiStringsEnUs : UiStrings {
         UiText.PACKS_EXAMPLE_SHADER -> "complementary, bsl, photon"
         UiText.PACKS_EXAMPLE_RESOURCE -> "fresh, faithful, xali"
         UiText.PACKS_EXAMPLE_DATAPACK -> "terralith, veinminer, tectonic"
+        UiText.SEARCH_HINT_NO_TERM -> "No Chinese name for this one yet"
+        UiText.SEARCH_HINT_TRIED -> "Searched by the English name, nothing came back"
+        UiText.SEARCH_HINT_MODRINTH_NOTE -> "Modrinth only matches English names and slugs. This Chinese name is not in the word list — try the English name, or open an issue and we will add it."
+        UiText.SEARCH_HINT_FEEDBACK -> "Missing something? Tell us the name"
+        UiText.SEARCH_HINT_POPULAR -> "Common keywords, click one to search:"
+        UiText.SEARCH_FEEDBACK_OPENED -> "Opened the feedback page in your browser. Put the missing name in the title."
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -5936,6 +5960,11 @@ object UiStringsEnUs : UiStrings {
         "Position " + position + " · click to disable, hold and drag to reorder"
     override fun packsInstallTo(dirName: String): String =
         "Into " + dirName + "/"
+
+    override fun searchModrinthTried(translated: String): String =
+        "Already searched Modrinth for “" + translated + "” — the version or loader filter may have ruled it out. Try another English name, or loosen the version / loader."
+
+    override fun searchTermChip(zh: String, en: String): String = en + " (" + zh + ")"
 
     /** 「1 file」「12 files」—— 单复数只在这里处理一次。 */
     private fun countOf(count: Int, noun: String): String =
