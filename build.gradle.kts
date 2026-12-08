@@ -1449,6 +1449,15 @@ val keysUsedInsideStrings = setOf(
     "ACCOUNT_CODE_NO_WAIT",
     // 这个键在 core 的 ModpackKind.labelOf(...) 里取用，不在 ui 里。
     "MODPACK_KIND_UNKNOWN",
+    // 这七个步骤名只在 core 的 InstallStep.labelOf(...) 里取用，页面写 step.labelOf(strings)。
+    // INSTANCE_STEP_IDLE 不在此列：启动页自己还有一处直接写 UiText.INSTANCE_STEP_IDLE。
+    "INSTANCE_STEP_PLANNING",
+    "INSTANCE_STEP_DOWNLOADING",
+    "INSTANCE_STEP_JAVA_CHECK",
+    "INSTANCE_STEP_JAVA_INSTALL",
+    "INSTANCE_STEP_LOADER",
+    "INSTANCE_STEP_REGISTERING",
+    "INSTANCE_STEP_DONE",
     // 这三个键在 core 的 PackKind.labelOf(...) 里取用，页面只写 kind.labelOf(strings)。
     "PACKS_KIND_SHADER",
     "PACKS_KIND_RESOURCE",

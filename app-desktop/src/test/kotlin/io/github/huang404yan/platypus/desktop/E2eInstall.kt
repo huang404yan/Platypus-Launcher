@@ -74,7 +74,7 @@ fun main(args: Array<String>) {
                 onProgress = { p ->
                     if (p.step != lastStep) {
                         lastStep = p.step
-                        say("STEP " + p.step.name + " " + p.step.label)
+                        say("STEP " + p.step.name + " " + p.step.labelOf())
                     }
                     if (p.step == InstallStep.DOWNLOADING || p.step == InstallStep.JAVA_INSTALL) {
                         say("  " + p.step.name + " " + p.detail + " " + (p.fraction * 100).toInt() + "%")

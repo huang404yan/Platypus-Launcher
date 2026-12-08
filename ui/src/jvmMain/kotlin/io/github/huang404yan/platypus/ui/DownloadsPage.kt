@@ -582,7 +582,7 @@ fun DownloadsPage(
     // 失败时 phase 里存着原始原因，state.message 也拼了同一句话；而「条件没满足」的提示
     // 只写进 message、不动 phase。下面两处提示靠这一行分辨：同一个话题只说一次。
     val failureText = (phase as? InstallPhase.Failed)?.let {
-        strings.downloadsFailedLine(it.step.label, describeFailure(it.message, it.hint))
+        strings.downloadsFailedLine(it.step.labelOf(strings), describeFailure(it.message, it.hint))
     }
     // 点「一键安装 / 重试这一步」时把页面送回顶部：状态摘要卡在那里，不滚回去就等于没反馈。
     // 必须声明在 startInstall() 之前 —— 局部函数看不到它后面才声明的局部变量。
@@ -682,6 +682,7 @@ fun DownloadsPage(
             manifest = manifest,
             javaRuntimes = ready.javaRuntimes,
             instances = ready.instances,
+            strings = strings,
         )
     }
 
@@ -1239,7 +1240,7 @@ fun DownloadsPage(
         // 进度条与百分比不在这里重复了 —— 顶部的摘要卡已经画了一份，两处在同一屏里
         // 显示同一个百分比只会让人怀疑哪个才是真的。
         if (currentStep != InstallStep.IDLE) {
-            StepList(currentStep = currentStep, states = stepStates)
+            StepList(currentStep = currentStep, states = stepStates, strings = strings)
         }
 
         // 装完的那一屏只有顶部那张卡 —— 它的收尾里已经带了「去启动」。
@@ -1333,7 +1334,7 @@ private fun InstallStatusBanner(
                 ""
             }
             strings.downloadsRunningLine(
-                step = currentStep.label,
+                step = currentStep.labelOf(strings),
                 detail = detail,
                 speed = speed,
                 source = source,
@@ -1342,7 +1343,7 @@ private fun InstallStatusBanner(
             ) to false
         }
         is InstallPhase.Failed ->
-            strings.downloadsFailedLine(phase.step.label, describeFailure(phase.message, phase.hint)) to true
+            strings.downloadsFailedLine(phase.step.labelOf(strings), describeFailure(phase.message, phase.hint)) to true
         is InstallPhase.Finished -> {
             // 摘要那句话（describeOutcome）本来就写在状态里，装完直接拿它当正文，
             // 不再在页面下方另起一行灰字讲同一件事。
@@ -1464,7 +1465,11 @@ private fun InstallStatusBanner(
  * 本机已有 Java 时也不该冒出一格永远是「·」的「下载 Java 运行时」。
  */
 @Composable
-private fun StepList(currentStep: InstallStep, states: Map<InstallStep, StepState>) {
+private fun StepList(
+    currentStep: InstallStep,
+    states: Map<InstallStep, StepState>,
+    strings: UiStrings = UiStringsZhCn,
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         VISIBLE_STEPS.filter { states.containsKey(it) || it == currentStep }.forEach { step ->
             val state = states[step] ?: StepState.Pending
@@ -1480,7 +1485,7 @@ private fun StepList(currentStep: InstallStep, states: Map<InstallStep, StepStat
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    mark + " " + step.label,
+                    mark + " " + step.labelOf(strings),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = if (step == currentStep) FontWeight.SemiBold else FontWeight.Normal,
                     color = color,

@@ -7,6 +7,9 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
@@ -20,9 +23,9 @@ import io.github.huang404yan.platypus.core.engine.modpack.ModpackManifest
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackMeta
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackOverrides
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackParse
+import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
-import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.zip.ZipFile
@@ -38,24 +41,35 @@ import kotlinx.coroutines.withContext
  * 「解析包」「下包内文件」「解 overrides」三段，混进同一个枚举会让下载页的
  * 步骤列表凭空多出三格永远不会亮的灯。
  */
-enum class ModpackStep(val label: String) {
-    PARSING("解析整合包"),
-    INSTALLING_GAME("安装游戏与加载器"),
-    DOWNLOADING_FILES("下载整合包文件"),
-    VERIFYING("核对包内文件"),
-    EXTRACTING("解压 overrides"),
-    FINISHING("写入实例设置"),
-    DONE("完成"),
+enum class ModpackStep {
+    PARSING,
+    INSTALLING_GAME,
+    DOWNLOADING_FILES,
+    VERIFYING,
+    EXTRACTING,
+    FINISHING,
+    DONE,
     ;
+
+    /** 界面上的步骤名；枚举值要进 [FailureReason.stage]，不跟语言走。 */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        PARSING -> strings[UiText.STEP_MODPACK_PARSING]
+        INSTALLING_GAME -> strings[UiText.STEP_MODPACK_INSTALLING_GAME]
+        DOWNLOADING_FILES -> strings[UiText.STEP_MODPACK_DOWNLOADING_FILES]
+        VERIFYING -> strings[UiText.STEP_MODPACK_VERIFYING]
+        EXTRACTING -> strings[UiText.STEP_MODPACK_EXTRACTING]
+        FINISHING -> strings[UiText.STEP_MODPACK_FINISHING]
+        DONE -> strings[UiText.INSTANCE_STEP_DONE]
+    }
 
     companion object {
         /**
-         * 按界面上的步骤名反查。
+         * 按 [name] 反查。
          *
-         * FailureReason.stage 存的就是 [label]：界面画完失败原因，还要知道在哪一格打红勾。
+         * FailureReason.stage 存的就是 [name]：界面画完失败原因，还要知道在哪一格打红勾。
          * 认不出来返回 null —— 那说明失败发生在更早的一步（比如还没开始解析）。
          */
-        fun fromLabel(label: String): ModpackStep? = entries.firstOrNull { it.label == label }
+        fun fromName(name: String): ModpackStep? = entries.firstOrNull { it.name == name }
     }
 }
 
@@ -171,7 +185,7 @@ object ModpackImporter {
         cause: Throwable? = null,
         hint: String? = null,
     ): Outcome.Failed = Outcome.Failed(
-        FailureReason(stage = step.label, message = message, cause = cause, hint = hint),
+        FailureReason(stage = step.name, message = message, cause = cause, hint = hint),
     )
 
     /**
@@ -183,7 +197,7 @@ object ModpackImporter {
     private class PreviewFailure(val reason: FailureReason) : Exception(reason.message, reason.cause)
 
     private fun parseFailed(message: String, cause: Throwable? = null): PreviewFailure =
-        PreviewFailure(FailureReason(stage = ModpackStep.PARSING.label, message = message, cause = cause))
+        PreviewFailure(FailureReason(stage = ModpackStep.PARSING.name, message = message, cause = cause))
 
     /**
      * 只读解析：认出格式、读出清单，不做任何写入。
@@ -215,6 +229,7 @@ object ModpackImporter {
         instances: InstanceRepository,
         memoryMb: Int = Instance.DEFAULT_MEMORY_MB,
         allowOverwriteUserData: Boolean = false,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (ModpackProgress) -> Unit = {},
     ): Outcome<ModpackImportOutcome> = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
@@ -240,6 +255,7 @@ object ModpackImporter {
             allowOverwriteUserData = allowOverwriteUserData,
             startedAt = startedAt,
             warnings = warnings,
+            strings = strings,
             onProgress = onProgress,
         )
     }
@@ -261,6 +277,7 @@ object ModpackImporter {
         instances: InstanceRepository,
         memoryMb: Int = Instance.DEFAULT_MEMORY_MB,
         content: ModpackContent = ModpackContent(0, 0, emptyList()),
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (ModpackProgress) -> Unit = {},
     ): Outcome<ModpackImportOutcome> = withContext(Dispatchers.IO) {
         importManifest(
@@ -275,6 +292,7 @@ object ModpackImporter {
             allowOverwriteUserData = false,
             startedAt = System.currentTimeMillis(),
             warnings = mutableListOf(),
+            strings = strings,
             onProgress = onProgress,
         )
     }
@@ -298,6 +316,7 @@ object ModpackImporter {
         allowOverwriteUserData: Boolean,
         startedAt: Long,
         warnings: MutableList<String>,
+        strings: UiStrings,
         onProgress: (ModpackProgress) -> Unit,
     ): Outcome<ModpackImportOutcome> {
         warnings += manifest.warnings
@@ -327,9 +346,10 @@ object ModpackImporter {
                 // 同一个（游戏版本, 加载器）已经装过时，另存成一条新实例：
                 // 直接装进老目录会让两个包的 mods/ 与 saves/ 挤在一起（表现为覆盖或「导入完只剩一条」）。
                 duplicateIfExists = true,
+                strings = strings,
             ) { step ->
                 if (step.step == InstallStep.IDLE || step.step == InstallStep.DONE) return@install
-                val detail = if (step.detail.isBlank()) step.step.label else step.step.label + "：" + step.detail
+                val detail = strings.stepDetailLine(step.step.labelOf(strings), step.detail)
                 onProgress(
                     ModpackProgress(
                         ModpackStep.INSTALLING_GAME,
@@ -344,8 +364,10 @@ object ModpackImporter {
             is Outcome.Ok -> done.value
             is Outcome.Failed -> return failed(
                 ModpackStep.INSTALLING_GAME,
-                // reason.stage 与 InstallStep.label 是同一个词，直接给用户看。
-                "安装游戏本体失败（" + done.reason.stage + "）：" + done.reason.message,
+                strings.gameInstallFailedLine(
+                    InstallStep.fromName(done.reason.stage)?.labelOf(strings) ?: done.reason.stage,
+                    done.reason.message,
+                ),
                 done.reason.cause,
                 done.reason.hint,
             )

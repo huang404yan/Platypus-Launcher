@@ -7,6 +7,9 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
@@ -16,19 +19,19 @@ import io.github.huang404yan.platypus.core.engine.loader.ForgeParse
 import io.github.huang404yan.platypus.core.engine.loader.ForgeVersion
 import io.github.huang404yan.platypus.core.engine.loader.parseForgePromotions
 import io.github.huang404yan.platypus.core.engine.loader.parseForgeVersions
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.engine.version.VersionJson
 import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Forge 安装：拉推荐版本 → 下官方 installer → 跑 `--installClient` → 校验产物。
@@ -98,6 +101,7 @@ object ForgeInstaller {
         vanillaVersion: String,
         javaPath: String,
         forgeVersion: String? = null,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (ForgeProgress) -> Unit = {},
     ): Outcome<ForgeInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
@@ -279,11 +283,11 @@ object ForgeInstaller {
         } catch (e: Exception) {
             Outcome.Failed(
                 FailureReason(
-                    stage = step.label,
+                    stage = step.name,
                     message = e.message?.takeIf { it.isNotBlank() }
                         ?: (e::class.simpleName ?: "未知错误"),
                     cause = e,
-                    hint = step.hint,
+                    hint = step.hintOf(strings),
                 ),
             )
         } finally {
@@ -428,15 +432,40 @@ object ForgeInstaller {
 /**
  * 安装步骤；失败时 [ForgeStep.label] 直接进 [FailureReason.stage]，[ForgeStep.hint] 进 hint。
  */
-enum class ForgeStep(val label: String, val hint: String?) {
-    VERSIONS("查询 Forge 版本", "检查网络后重试；Forge 的版本清单在 files.minecraftforge.net。"),
-    INSTALLER("下载 Forge 安装器", "安装器来自 Forge 官方；下载失败多半是网络，重试即可，已下完的部分会跳过。"),
-    PREPARE("准备启动器档案", "看看游戏目录能不能写；launcher_profiles.json 是你自己的档案，已有就不会覆盖。"),
-    RUN("运行 Forge 安装器", "安装器要跑三分钟，日志里能看到卡在哪；超时或退出码非零就重试，或换低一档的 Forge 版本。"),
-    VERIFY("校验安装结果", "安装器说成功但没产出 json，先看日志；磁盘满或杀软拦截都会这样。"),
-    CLIENT_JAR("补齐版本 jar", "缺原版 jar 就先装一遍原版；补齐只是把原版 client jar 复制过来。"),
-}
+enum class ForgeStep {
+    VERSIONS,
+    INSTALLER,
+    PREPARE,
+    RUN,
+    VERIFY,
+    CLIENT_JAR,
+    ;
 
+    /** 界面上的步骤名；枚举值要进日志与 [FailureReason.stage]，不跟语言走。 */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        VERSIONS -> strings[UiText.STEP_FORGE_VERSIONS]
+        INSTALLER -> strings[UiText.STEP_FORGE_INSTALLER]
+        PREPARE -> strings[UiText.STEP_FORGE_PREPARE]
+        RUN -> strings[UiText.STEP_FORGE_RUN]
+        VERIFY -> strings[UiText.STEP_FORGE_VERIFY]
+        CLIENT_JAR -> strings[UiText.STEP_FORGE_CLIENT_JAR]
+    }
+
+    /** 这一步失败时的「下一步该怎么办」；调用方拿不到语言环境就退回简中。 */
+    fun hintOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        VERSIONS -> strings[UiText.STEP_FORGE_VERSIONS_HINT]
+        INSTALLER -> strings[UiText.STEP_FORGE_INSTALLER_HINT]
+        PREPARE -> strings[UiText.STEP_FORGE_PREPARE_HINT]
+        RUN -> strings[UiText.STEP_FORGE_RUN_HINT]
+        VERIFY -> strings[UiText.STEP_FORGE_VERIFY_HINT]
+        CLIENT_JAR -> strings[UiText.STEP_FORGE_CLIENT_JAR_HINT]
+    }
+
+    companion object {
+        /** 按 [name] 反查；[FailureReason.stage] 存的就是它。 */
+        fun fromName(name: String): ForgeStep? = entries.firstOrNull { it.name == name }
+    }
+}
 data class ForgeProgress(
     val step: ForgeStep,
     val detail: String = "",

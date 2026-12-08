@@ -27,6 +27,9 @@ import io.github.huang404yan.platypus.core.engine.modpack.ModpackBrowser
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackDownloadProgress
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,6 +119,7 @@ internal object OneClickRunner {
         manifest: VersionManifest?,
         javaRuntimes: JavaRuntimeService,
         instances: InstanceRepository,
+        strings: UiStrings = UiStringsZhCn,
     ) {
         if (_state.value.phase is InstallPhase.Running) {
             // 以前这里是静默 return：按钮点下去毫无变化，用户只会以为程序死了。
@@ -145,6 +149,7 @@ internal object OneClickRunner {
                     // 老行为把第二次安装的文件盖进 versions/<id>，前一份实例的 mods/
                     // 与存档被悄悄换掉；加载器算出的版本 id 是定死的，不复制就必然撞车。
                     duplicateIfExists = true,
+                    strings = strings,
                 ) { step -> onStep(step, startedAt) }
                 when (done) {
                     is Outcome.Ok -> {
@@ -171,7 +176,7 @@ internal object OneClickRunner {
                         }
                     }
 
-                    is Outcome.Failed -> failAt(done.reason)
+                    is Outcome.Failed -> failAt(done.reason, strings)
 
                     // 取消不弹红字：界面回到「没在跑」，已经下好的文件留着下次接着用。
                     Outcome.Cancelled -> _state.update {
@@ -192,7 +197,7 @@ internal object OneClickRunner {
                         phase = InstallPhase.Failed(step, reason),
                         stepStates = current.stepStates + (step to StepState.Failed(reason)),
                         progress = null,
-                        message = "卡在「" + step.label + "」：" + reason,
+                        message = strings.stepStuckLine(step.labelOf(strings), reason),
                     )
                 }
             }
@@ -229,12 +234,12 @@ internal object OneClickRunner {
     /**
      * 按失败原因把界面切到「卡在哪一步」。
      *
-     * 步骤是从 reason.stage（就是 [InstallStep.label]）反查回来的：界面要的是那一格的红勾，
+     * 步骤是从 reason.stage（就是 [InstallStep.name]）反查回来的：界面要的是那一格的红勾，
      * 不该再拿一句中文去和八个 label 逐个比对。认不出来（外层更早的失败）就退回当前步骤。
      */
-    private fun failAt(reason: FailureReason) {
+    private fun failAt(reason: FailureReason, strings: UiStrings) {
         _state.update { current ->
-            val step = InstallStep.fromLabel(reason.stage)
+            val step = InstallStep.fromName(reason.stage)
                 ?: current.currentStep.takeIf { it != InstallStep.IDLE }
                 ?: InstallStep.PLANNING
             current.copy(
@@ -242,7 +247,7 @@ internal object OneClickRunner {
                 currentStep = step,
                 stepStates = current.stepStates + (step to StepState.Failed(reason.message)),
                 progress = null,
-                message = "卡在「" + step.label + "」：" + describeFailure(reason.message, reason.hint),
+                message = strings.stepStuckLine(step.labelOf(strings), describeFailure(reason.message, reason.hint)),
             )
         }
     }
@@ -466,6 +471,7 @@ internal object ModpackRunner {
         allowOverwrite: Boolean,
         javaRuntimes: JavaRuntimeService,
         instances: InstanceRepository,
+        strings: UiStrings = UiStringsZhCn,
     ) {
         if (_state.value.phase is ImportPhase.Running) {
             hint(IMPORT_BUSY_MESSAGE)
@@ -488,6 +494,7 @@ internal object ModpackRunner {
                         instances = instances,
                         memoryMb = memoryMb,
                         allowOverwriteUserData = allowOverwrite,
+                        strings = strings,
                     ) { step ->
                         _state.update { current ->
                             current.copy(
@@ -499,9 +506,9 @@ internal object ModpackRunner {
                 ) {
                     is Outcome.Ok -> finishOk(done.value)
                     is Outcome.Failed -> {
-                        // stage 存的是步骤名（ModpackStep.label），反查回枚举才能知道在哪一格打红勾。
+                        // stage 存的是步骤名（ModpackStep.name），反查回枚举才能知道在哪一格打红勾。
                         // 认不出来就用进度里最后停住的那一步——比硬塞 PARSING 准。
-                        val step = ModpackStep.fromLabel(done.reason.stage)
+                        val step = ModpackStep.fromName(done.reason.stage)
                             ?: _state.value.progress?.step
                             ?: ModpackStep.PARSING
                         val text = describeFailure(done.reason.message, done.reason.hint)
@@ -645,6 +652,7 @@ internal object ModpackRunner {
         memoryMb: Int,
         javaRuntimes: JavaRuntimeService,
         instances: InstanceRepository,
+        strings: UiStrings = UiStringsZhCn,
     ) {
         if (_state.value.phase is ImportPhase.Running) {
             hint(IMPORT_BUSY_MESSAGE)
@@ -667,6 +675,7 @@ internal object ModpackRunner {
                         // 远程平台没有压缩包，所以「配置层多少个文件」这一栏本来就不存在；
                         // 按空内容传，界面显示 0 个，而不是编一个数出来。
                         content = ModpackContent(0, 0, emptyList()),
+                        strings = strings,
                     ) { step ->
                         _state.update { current ->
                             current.copy(
@@ -678,7 +687,7 @@ internal object ModpackRunner {
                 ) {
                     is Outcome.Ok -> finishOk(done.value)
                     is Outcome.Failed -> {
-                        val step = ModpackStep.fromLabel(done.reason.stage)
+                        val step = ModpackStep.fromName(done.reason.stage)
                             ?: _state.value.progress?.step
                             ?: ModpackStep.PARSING
                         val text = describeFailure(done.reason.message, done.reason.hint)

@@ -182,8 +182,8 @@ class QuiltInstallerTest {
     @Test
     fun `每个步骤都有中文名与下一步建议`() {
         QuiltStep.entries.forEach {
-            assertTrue(it.label.isNotBlank(), it.name + " 没有中文名")
-            assertTrue(it.hint?.isNotBlank() == true, it.name + " 没有下一步建议")
+            assertTrue(it.labelOf().isNotBlank(), it.name + " 没有中文名")
+            assertTrue(it.hintOf().isNotBlank(), it.name + " 没有下一步建议")
         }
     }
 
@@ -191,13 +191,13 @@ class QuiltInstallerTest {
     fun `失败时说清卡在哪一步、下一步做什么`() {
         val failed = Outcome.Failed(
             FailureReason(
-                stage = QuiltStep.PROFILE.label,
+                stage = QuiltStep.PROFILE.name,
                 message = "拉不到 profile",
-                hint = QuiltStep.PROFILE.hint,
+                hint = QuiltStep.PROFILE.hintOf(),
             ),
         )
-        assertEquals(QuiltStep.PROFILE.label, failed.reason.stage)
+        assertEquals(QuiltStep.PROFILE.name, failed.reason.stage)
         assertEquals("拉不到 profile", failed.reason.message)
-        assertEquals(QuiltStep.PROFILE.hint, failed.reason.hint)
+        assertEquals(QuiltStep.PROFILE.hintOf(), failed.reason.hint)
     }
 }

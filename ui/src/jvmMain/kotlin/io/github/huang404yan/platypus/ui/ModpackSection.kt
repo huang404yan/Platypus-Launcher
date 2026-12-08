@@ -276,6 +276,7 @@ internal fun ModpackSection(
             allowOverwrite = allowOverwrite,
             javaRuntimes = backend.javaRuntimes,
             instances = backend.instances,
+            strings = strings,
         )
     }
 
@@ -296,6 +297,7 @@ internal fun ModpackSection(
             memoryMb = defaultMemoryMb,
             javaRuntimes = backend.javaRuntimes,
             instances = backend.instances,
+            strings = strings,
         )
     }
 
@@ -722,7 +724,7 @@ internal fun ModpackSection(
                 // 而且「这个版本已经装过」还会另存一个实例目录。现在照实说，并把
                 // 「只补缺的那几个」交给下面的补齐按钮（那才是真会续传的那条路）。
                 Text(
-                    strings.modpackCanceledAt(canceled.step.label),
+                    strings.modpackCanceledAt(canceled.step.labelOf(strings)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -732,7 +734,7 @@ internal fun ModpackSection(
             if (snapshot != null) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        snapshot.step.label + (if (snapshot.detail.isBlank()) "" else " · " + snapshot.detail),
+                        strings.stepDetailLine(snapshot.step.labelOf(strings), snapshot.detail),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     if (snapshot.total > 0L && snapshot.totalReliable) {

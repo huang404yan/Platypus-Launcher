@@ -8,6 +8,9 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.Downloader
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -57,15 +60,16 @@ object ModpackRepair {
         instanceDir: FsPath,
         issues: List<ModpackFileIssue>,
         downloader: Downloader = HttpDownloader(),
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (DownloadProgress) -> Unit = {},
     ): Outcome<Result> = withContext(Dispatchers.IO) {
         val files = issues.mapNotNull { it.file }
         if (files.isEmpty()) {
             return@withContext Outcome.Failed(
                 FailureReason(
-                    stage = ModpackStep.FINISHING.label,
-                    message = "不知道这几个文件该从哪下，补不了。",
-                    hint = "把整个包重新导入一次可以解决；如果反复出现，多半是包本身缺下载地址。",
+                    stage = ModpackStep.FINISHING.name,
+                    message = strings[UiText.REPAIR_NO_SOURCE],
+                    hint = strings[UiText.REPAIR_NO_SOURCE_HINT],
                 ),
             )
         }
@@ -78,10 +82,10 @@ object ModpackRepair {
         } catch (e: Exception) {
             return@withContext Outcome.Failed(
                 FailureReason(
-                    stage = ModpackStep.DOWNLOADING_FILES.label,
-                    message = "补文件时断了：" + (e.message?.takeIf { it.isNotBlank() } ?: "网络异常"),
+                    stage = ModpackStep.DOWNLOADING_FILES.name,
+                    message = strings.repairNetworkBroken(e.message?.takeIf { it.isNotBlank() } ?: strings[UiText.REPAIR_NETWORK_ERROR]),
                     cause = e,
-                    hint = "检查网络后再补一次即可，已经下好的不会重下。",
+                    hint = strings[UiText.REPAIR_NETWORK_BROKEN_HINT],
                 ),
             )
         }

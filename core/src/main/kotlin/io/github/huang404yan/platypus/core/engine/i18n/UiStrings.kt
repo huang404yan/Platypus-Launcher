@@ -1189,6 +1189,24 @@ interface UiStrings {
     /** 正版账号的悬停说明：UUID 末几位。 */
     fun identityDetailMicrosoft(uuid: String): String
 
+    /** 进度行：步骤名与细节之间那个冒号随语言走。 */
+    fun stepDetailLine(stepLabel: String, detail: String): String
+
+    /** 加载器装失败那一行。 */
+    fun loaderFailedLine(loader: String, stepLabel: String, message: String): String
+
+    /** 整合包里装游戏本体失败那一行。 */
+    fun gameInstallFailedLine(stepLabel: String, message: String): String
+
+    /** 「卡在哪一步」那一句。 */
+    fun stepStuckLine(stepLabel: String, reason: String): String
+
+    fun stepLoaderInstall(loader: String, version: String): String
+
+    fun stepNeoForgeLookup(gameVersion: String): String
+
+    fun repairNetworkBroken(reason: String): String
+
     fun listSeparator(): String
 
 }
@@ -2398,6 +2416,72 @@ object UiStringsZhCn : UiStrings {
         UiText.IDENTITY_NAME_MISSING -> "（名字缺失）"
         UiText.IDENTITY_DETAIL_OFFLINE -> "离线模式：启动时用「启动」页填的用户名，UUID 由名字算出来。"
         UiText.IDENTITY_DETAIL_EXTERNAL_MISSING -> "外置登录：认证服务器地址缺失。"
+        UiText.REPAIR_NO_SOURCE -> "不知道这几个文件该从哪下，补不了。"
+        UiText.REPAIR_NO_SOURCE_HINT -> "把整个包重新导入一次可以解决；如果反复出现，多半是包本身缺下载地址。"
+        UiText.REPAIR_NETWORK_ERROR -> "网络异常"
+        UiText.REPAIR_NETWORK_BROKEN_HINT -> "检查网络后再补一次即可，已经下好的不会重下。"
+        UiText.STEP_MODPACK_PARSING -> "解析整合包"
+        UiText.STEP_MODPACK_INSTALLING_GAME -> "安装游戏与加载器"
+        UiText.STEP_MODPACK_DOWNLOADING_FILES -> "下载整合包文件"
+        UiText.STEP_MODPACK_VERIFYING -> "核对包内文件"
+        UiText.STEP_MODPACK_EXTRACTING -> "解压 overrides"
+        UiText.STEP_MODPACK_FINISHING -> "写入实例设置"
+        UiText.STEP_LOADER_LOOKUP_FABRIC -> "查询 Fabric 最新稳定版"
+        UiText.STEP_LOADER_LOOKUP_FORGE -> "查询 Forge 推荐版本"
+        UiText.STEP_LOADER_LOOKUP_QUILT -> "查询 Quilt 最新稳定版"
+        UiText.STEP_LOADER_LOOKUP_LEGACY_FABRIC -> "查询 Legacy Fabric 最新稳定版"
+        UiText.STEP_FABRIC_LOADER_LIST -> "查询 Fabric 版本"
+        UiText.STEP_FABRIC_LOADER_LIST_HINT -> "检查网络后重试；Fabric 的版本清单在 meta.fabricmc.net。"
+        UiText.STEP_FABRIC_PROFILE -> "拉取 Fabric 配置"
+        UiText.STEP_FABRIC_PROFILE_HINT -> "检查网络后重试；能查到版本却拉不到配置，通常是镜像暂时不可用。"
+        UiText.STEP_FABRIC_WRITE_JSON -> "写入版本 json"
+        UiText.STEP_FABRIC_WRITE_JSON_HINT -> "看看游戏目录能不能写、磁盘是不是满了，然后重试。"
+        UiText.STEP_FABRIC_LIBRARIES -> "下载 Fabric 库"
+        UiText.STEP_FABRIC_LIBRARIES_HINT -> "再点一次会跳过已下完的部分；一直卡在同一个库就换个下载源试试。"
+        UiText.STEP_QUILT_LOADER_LIST -> "查询 Quilt 版本"
+        UiText.STEP_QUILT_LOADER_LIST_HINT -> "检查网络后重试；Quilt 的版本清单在 meta.quiltmc.org。"
+        UiText.STEP_QUILT_PROFILE -> "拉取 Quilt 配置"
+        UiText.STEP_QUILT_PROFILE_HINT -> "检查网络后重试；能查到版本却拉不到配置，通常是镜像暂时不可用。"
+        UiText.STEP_QUILT_WRITE_JSON -> "写入版本 json"
+        UiText.STEP_QUILT_WRITE_JSON_HINT -> "看看游戏目录能不能写、磁盘是不是满了，然后重试。"
+        UiText.STEP_QUILT_LIBRARIES -> "下载 Quilt 库"
+        UiText.STEP_QUILT_LIBRARIES_HINT -> "再点一次会跳过已下完的部分；一直卡在同一个库就换个下载源试试。"
+        UiText.STEP_LEGACY_FABRIC_LOADER_LIST -> "查询 Legacy Fabric 版本"
+        UiText.STEP_LEGACY_FABRIC_LOADER_LIST_HINT -> "检查网络后重试；Legacy Fabric 的版本清单在 meta.legacyfabric.net。"
+        UiText.STEP_LEGACY_FABRIC_PROFILE -> "拉取 Legacy Fabric 配置"
+        UiText.STEP_LEGACY_FABRIC_PROFILE_HINT -> "检查网络后重试；能查到版本却拉不到配置，通常是镜像暂时不可用。"
+        UiText.STEP_LEGACY_FABRIC_WRITE_JSON -> "写入版本 json"
+        UiText.STEP_LEGACY_FABRIC_WRITE_JSON_HINT -> "看看游戏目录能不能写、磁盘是不是满了，然后重试。"
+        UiText.STEP_LEGACY_FABRIC_LIBRARIES -> "下载 Legacy Fabric 库"
+        UiText.STEP_LEGACY_FABRIC_LIBRARIES_HINT -> "再点一次会跳过已下完的部分；一直卡在同一个库就换个下载源试试。"
+        UiText.STEP_FORGE_VERSIONS -> "查询 Forge 版本"
+        UiText.STEP_FORGE_VERSIONS_HINT -> "检查网络后重试；Forge 的版本清单在 files.minecraftforge.net。"
+        UiText.STEP_FORGE_INSTALLER -> "下载 Forge 安装器"
+        UiText.STEP_FORGE_INSTALLER_HINT -> "安装器来自 Forge 官方；下载失败多半是网络，重试即可，已下完的部分会跳过。"
+        UiText.STEP_FORGE_PREPARE -> "准备启动器档案"
+        UiText.STEP_FORGE_PREPARE_HINT -> "看看游戏目录能不能写；launcher_profiles.json 是你自己的档案，已有就不会覆盖。"
+        UiText.STEP_FORGE_RUN -> "运行 Forge 安装器"
+        UiText.STEP_FORGE_RUN_HINT -> "安装器要跑三分钟，日志里能看到卡在哪；超时或退出码非零就重试，或换低一档的 Forge 版本。"
+        UiText.STEP_FORGE_VERIFY -> "校验安装结果"
+        UiText.STEP_FORGE_VERIFY_HINT -> "安装器说成功但没产出 json，先看日志；磁盘满或杀软拦截都会这样。"
+        UiText.STEP_FORGE_CLIENT_JAR -> "补齐版本 jar"
+        UiText.STEP_FORGE_CLIENT_JAR_HINT -> "缺原版 jar 就先装一遍原版；补齐只是把原版 client jar 复制过来。"
+        UiText.STEP_NEOFORGE_VERSIONS -> "查询 NeoForge 版本"
+        UiText.STEP_NEOFORGE_VERSIONS_HINT -> "检查网络后重试；NeoForge 的版本清单在 maven.neoforged.net。"
+        UiText.STEP_NEOFORGE_INSTALLER -> "下载 NeoForge 安装器"
+        UiText.STEP_NEOFORGE_INSTALLER_HINT -> "安装器来自 NeoForge 官方；下载失败多半是网络，重试即可，已下完的部分会跳过。"
+        UiText.STEP_NEOFORGE_VERIFY_TARGET -> "复核目标游戏版本"
+        UiText.STEP_NEOFORGE_VERIFY_TARGET_HINT -> "安装器里写的原版版本与你选的不一致，换一个对得上的 NeoForge 版本再装。"
+        UiText.STEP_NEOFORGE_PREPARE -> "准备启动器档案"
+        UiText.STEP_NEOFORGE_PREPARE_HINT -> "看看游戏目录能不能写；launcher_profiles.json 是你自己的档案，已有就不会覆盖。"
+        UiText.STEP_NEOFORGE_PREPARE_LIBS -> "预铺 NeoForge 依赖库"
+        UiText.STEP_NEOFORGE_PREPARE_LIBS_HINT -> "预铺只是省安装器的等待；失败不致命，重试或让它自己在安装器里下。"
+        UiText.STEP_NEOFORGE_RUN -> "运行 NeoForge 安装器"
+        UiText.STEP_NEOFORGE_RUN_HINT -> "安装器要跑几分钟，日志里能看到卡在哪；超时或退出码非零就重试。"
+        UiText.STEP_NEOFORGE_VERIFY -> "校验安装结果"
+        UiText.STEP_NEOFORGE_VERIFY_HINT -> "安装器说成功但没产出 json，先看日志；磁盘满或杀软拦截都会这样。"
+        UiText.STEP_NEOFORGE_CLIENT_JAR -> "补齐版本 jar"
+        UiText.STEP_NEOFORGE_CLIENT_JAR_HINT -> "缺原版 jar 就先装一遍原版；补齐只是把原版 client jar 复制过来。"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -3569,6 +3653,27 @@ object UiStringsZhCn : UiStrings {
     override fun identityDetailExternal(host: String): String =
         if (host.isEmpty()) this[UiText.IDENTITY_DETAIL_EXTERNAL_MISSING] else "外置登录：" + host
     override fun identityDetailMicrosoft(uuid: String): String = "正版账号 UUID " + uuid
+
+    override fun stepDetailLine(stepLabel: String, detail: String): String =
+        stepLabel + "：" + detail
+
+    override fun loaderFailedLine(loader: String, stepLabel: String, message: String): String =
+        loader + " " + stepLabel + "失败：" + message
+
+    override fun gameInstallFailedLine(stepLabel: String, message: String): String =
+        "安装游戏本体失败（" + stepLabel + "）：" + message
+
+    override fun stepStuckLine(stepLabel: String, reason: String): String =
+        "卡在「" + stepLabel + "」：" + reason
+
+    override fun stepLoaderInstall(loader: String, version: String): String =
+        "安装 " + loader + " " + version
+
+    override fun stepNeoForgeLookup(gameVersion: String): String =
+        "查询 " + gameVersion + " 对应的 NeoForge 版本"
+
+    override fun repairNetworkBroken(reason: String): String =
+        "补文件时断了：" + reason
 
     override fun listSeparator(): String = "；"
 
@@ -4786,6 +4891,72 @@ object UiStringsEnUs : UiStrings {
         UiText.IDENTITY_NAME_MISSING -> "(name missing)"
         UiText.IDENTITY_DETAIL_OFFLINE -> "Offline mode: uses the username from the Launch page; the UUID is derived from the name."
         UiText.IDENTITY_DETAIL_EXTERNAL_MISSING -> "External login: the auth server address is missing."
+        UiText.REPAIR_NO_SOURCE -> "These files have no download address, so they cannot be repaired."
+        UiText.REPAIR_NO_SOURCE_HINT -> "Importing the whole pack again fixes it; if it keeps happening, the pack itself is missing download addresses."
+        UiText.REPAIR_NETWORK_ERROR -> "network error"
+        UiText.REPAIR_NETWORK_BROKEN_HINT -> "Check your network and repair again; files already downloaded will not be fetched twice."
+        UiText.STEP_MODPACK_PARSING -> "Reading the modpack"
+        UiText.STEP_MODPACK_INSTALLING_GAME -> "Installing the game and loader"
+        UiText.STEP_MODPACK_DOWNLOADING_FILES -> "Downloading files in the pack"
+        UiText.STEP_MODPACK_VERIFYING -> "Checking files in the pack"
+        UiText.STEP_MODPACK_EXTRACTING -> "Unpacking overrides"
+        UiText.STEP_MODPACK_FINISHING -> "Saving the instance settings"
+        UiText.STEP_LOADER_LOOKUP_FABRIC -> "Looking up the latest stable Fabric build"
+        UiText.STEP_LOADER_LOOKUP_FORGE -> "Looking up the recommended Forge build"
+        UiText.STEP_LOADER_LOOKUP_QUILT -> "Looking up the latest stable Quilt build"
+        UiText.STEP_LOADER_LOOKUP_LEGACY_FABRIC -> "Looking up the latest stable Legacy Fabric build"
+        UiText.STEP_FABRIC_LOADER_LIST -> "Looking up Fabric versions"
+        UiText.STEP_FABRIC_LOADER_LIST_HINT -> "Check your network and retry; Fabric's version list is at meta.fabricmc.net."
+        UiText.STEP_FABRIC_PROFILE -> "Fetching the Fabric profile"
+        UiText.STEP_FABRIC_PROFILE_HINT -> "Check your network and retry; if versions load but the profile does not, the mirror is usually down."
+        UiText.STEP_FABRIC_WRITE_JSON -> "Writing the version json"
+        UiText.STEP_FABRIC_WRITE_JSON_HINT -> "Check that the game folder is writable and the disk is not full, then retry."
+        UiText.STEP_FABRIC_LIBRARIES -> "Downloading Fabric libraries"
+        UiText.STEP_FABRIC_LIBRARIES_HINT -> "Clicking again skips what is already downloaded; if one library keeps failing, try another download source."
+        UiText.STEP_QUILT_LOADER_LIST -> "Looking up Quilt versions"
+        UiText.STEP_QUILT_LOADER_LIST_HINT -> "Check your network and retry; Quilt's version list is at meta.quiltmc.org."
+        UiText.STEP_QUILT_PROFILE -> "Fetching the Quilt profile"
+        UiText.STEP_QUILT_PROFILE_HINT -> "Check your network and retry; if versions load but the profile does not, the mirror is usually down."
+        UiText.STEP_QUILT_WRITE_JSON -> "Writing the version json"
+        UiText.STEP_QUILT_WRITE_JSON_HINT -> "Check that the game folder is writable and the disk is not full, then retry."
+        UiText.STEP_QUILT_LIBRARIES -> "Downloading Quilt libraries"
+        UiText.STEP_QUILT_LIBRARIES_HINT -> "Clicking again skips what is already downloaded; if one library keeps failing, try another download source."
+        UiText.STEP_LEGACY_FABRIC_LOADER_LIST -> "Looking up Legacy Fabric versions"
+        UiText.STEP_LEGACY_FABRIC_LOADER_LIST_HINT -> "Check your network and retry; Legacy Fabric's version list is at meta.legacyfabric.net."
+        UiText.STEP_LEGACY_FABRIC_PROFILE -> "Fetching the Legacy Fabric profile"
+        UiText.STEP_LEGACY_FABRIC_PROFILE_HINT -> "Check your network and retry; if versions load but the profile does not, the mirror is usually down."
+        UiText.STEP_LEGACY_FABRIC_WRITE_JSON -> "Writing the version json"
+        UiText.STEP_LEGACY_FABRIC_WRITE_JSON_HINT -> "Check that the game folder is writable and the disk is not full, then retry."
+        UiText.STEP_LEGACY_FABRIC_LIBRARIES -> "Downloading Legacy Fabric libraries"
+        UiText.STEP_LEGACY_FABRIC_LIBRARIES_HINT -> "Clicking again skips what is already downloaded; if one library keeps failing, try another download source."
+        UiText.STEP_FORGE_VERSIONS -> "Looking up Forge versions"
+        UiText.STEP_FORGE_VERSIONS_HINT -> "Check your network and retry; Forge's version list is at files.minecraftforge.net."
+        UiText.STEP_FORGE_INSTALLER -> "Downloading the Forge installer"
+        UiText.STEP_FORGE_INSTALLER_HINT -> "The installer comes from Forge itself; a failed download is usually the network, so just retry — finished parts are reused."
+        UiText.STEP_FORGE_PREPARE -> "Preparing the launcher profiles"
+        UiText.STEP_FORGE_PREPARE_HINT -> "Check that the game folder is writable; launcher_profiles.json is your own file and is never overwritten."
+        UiText.STEP_FORGE_RUN -> "Running the Forge installer"
+        UiText.STEP_FORGE_RUN_HINT -> "The installer runs for about three minutes and the log shows where it stalls; on a timeout or non-zero exit, retry or pick an older Forge."
+        UiText.STEP_FORGE_VERIFY -> "Checking the install result"
+        UiText.STEP_FORGE_VERIFY_HINT -> "The installer said success but produced no json; check the log — a full disk or antivirus blocking does this."
+        UiText.STEP_FORGE_CLIENT_JAR -> "Filling in the version jar"
+        UiText.STEP_FORGE_CLIENT_JAR_HINT -> "If the vanilla jar is missing, install vanilla once; filling in only copies the vanilla client jar over."
+        UiText.STEP_NEOFORGE_VERSIONS -> "Looking up NeoForge versions"
+        UiText.STEP_NEOFORGE_VERSIONS_HINT -> "Check your network and retry; NeoForge's version list is at maven.neoforged.net."
+        UiText.STEP_NEOFORGE_INSTALLER -> "Downloading the NeoForge installer"
+        UiText.STEP_NEOFORGE_INSTALLER_HINT -> "The installer comes from NeoForge itself; a failed download is usually the network, so just retry — finished parts are reused."
+        UiText.STEP_NEOFORGE_VERIFY_TARGET -> "Re-checking the target game version"
+        UiText.STEP_NEOFORGE_VERIFY_TARGET_HINT -> "The vanilla version inside the installer does not match the one you picked; choose a NeoForge version that matches."
+        UiText.STEP_NEOFORGE_PREPARE -> "Preparing the launcher profiles"
+        UiText.STEP_NEOFORGE_PREPARE_HINT -> "Check that the game folder is writable; launcher_profiles.json is your own file and is never overwritten."
+        UiText.STEP_NEOFORGE_PREPARE_LIBS -> "Pre-fetching NeoForge libraries"
+        UiText.STEP_NEOFORGE_PREPARE_LIBS_HINT -> "Pre-fetching only saves the installer some waiting; failure is not fatal — retry or let the installer download them."
+        UiText.STEP_NEOFORGE_RUN -> "Running the NeoForge installer"
+        UiText.STEP_NEOFORGE_RUN_HINT -> "The installer runs for a few minutes and the log shows where it stalls; on a timeout or non-zero exit, retry."
+        UiText.STEP_NEOFORGE_VERIFY -> "Checking the install result"
+        UiText.STEP_NEOFORGE_VERIFY_HINT -> "The installer said success but produced no json; check the log — a full disk or antivirus blocking does this."
+        UiText.STEP_NEOFORGE_CLIENT_JAR -> "Filling in the version jar"
+        UiText.STEP_NEOFORGE_CLIENT_JAR_HINT -> "If the vanilla jar is missing, install vanilla once; filling in only copies the vanilla client jar over."
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -5764,6 +5935,27 @@ object UiStringsEnUs : UiStrings {
         if (chosen <= 0 || chosen == configured) ""
         else "Mind the level: the op command grants level " + configured +
         " from server.properties, while the level " + chosen + " you picked in the dialog only goes into ops.json. To use it, change Operator permission level to " + chosen + " and restart."
+
+    override fun stepDetailLine(stepLabel: String, detail: String): String =
+        stepLabel + ": " + detail
+
+    override fun loaderFailedLine(loader: String, stepLabel: String, message: String): String =
+        loader + " failed at " + stepLabel + ": " + message
+
+    override fun gameInstallFailedLine(stepLabel: String, message: String): String =
+        "Installing the game itself failed (" + stepLabel + "): " + message
+
+    override fun stepStuckLine(stepLabel: String, reason: String): String =
+        "Stuck at \"" + stepLabel + "\": " + reason
+
+    override fun stepLoaderInstall(loader: String, version: String): String =
+        "Installing " + loader + " " + version
+
+    override fun stepNeoForgeLookup(gameVersion: String): String =
+        "Looking up NeoForge builds for " + gameVersion
+
+    override fun repairNetworkBroken(reason: String): String =
+        "Repair was interrupted: " + reason
 
     override fun listSeparator(): String = "; "
 

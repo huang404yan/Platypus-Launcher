@@ -11,6 +11,9 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.download.RemoteChecksums
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
@@ -22,18 +25,18 @@ import io.github.huang404yan.platypus.core.engine.loader.FabricMeta
 import io.github.huang404yan.platypus.core.engine.loader.FabricParse
 import io.github.huang404yan.platypus.core.engine.loader.parseFabricLoaderVersions
 import io.github.huang404yan.platypus.core.engine.loader.parseFabricProfile
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
-import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.engine.version.VersionJson
 import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Fabric 安装：拉元数据 → 写版本 json → 规划并下载 libraries。
@@ -72,6 +75,7 @@ object FabricInstaller {
         vanillaVersion: String,
         loaderVersion: String? = null,
         parallelism: Int = HttpDownloader.DEFAULT_PARALLELISM,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (FabricProgress) -> Unit = {},
     ): Outcome<FabricInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
@@ -171,11 +175,11 @@ object FabricInstaller {
         } catch (e: Exception) {
             Outcome.Failed(
                 FailureReason(
-                    stage = step.label,
+                    stage = step.name,
                     message = e.message?.takeIf { it.isNotBlank() }
                         ?: (e::class.simpleName ?: "未知错误"),
                     cause = e,
-                    hint = step.hint,
+                    hint = step.hintOf(strings),
                 ),
             )
         } finally {
@@ -239,13 +243,34 @@ object FabricInstaller {
  * [hint] 是「下一步该怎么办」那一句，只在这一步失败时才有用 —— 把四句写在这里而不是
  * 让调用方按 step 分支拼，是因为它们与步骤是同一条知识：换步骤就得跟着换建议。
  */
-enum class FabricStep(val label: String, val hint: String?) {
-    LOADER_LIST("查询 Fabric 版本", "检查网络后重试；Fabric 的版本清单在 meta.fabricmc.net。"),
-    PROFILE("拉取 Fabric 配置", "检查网络后重试；能查到版本却拉不到配置，通常是镜像暂时不可用。"),
-    WRITE_JSON("写入版本 json", "看看游戏目录能不能写、磁盘是不是满了，然后重试。"),
-    LIBRARIES("下载 Fabric 库", "再点一次会跳过已下完的部分；一直卡在同一个库就换个下载源试试。"),
-}
+enum class FabricStep {
+    LOADER_LIST,
+    PROFILE,
+    WRITE_JSON,
+    LIBRARIES,
+    ;
 
+    /** 界面上的步骤名；枚举值要进日志与 [FailureReason.stage]，不跟语言走。 */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        LOADER_LIST -> strings[UiText.STEP_FABRIC_LOADER_LIST]
+        PROFILE -> strings[UiText.STEP_FABRIC_PROFILE]
+        WRITE_JSON -> strings[UiText.STEP_FABRIC_WRITE_JSON]
+        LIBRARIES -> strings[UiText.STEP_FABRIC_LIBRARIES]
+    }
+
+    /** 这一步失败时的「下一步该怎么办」；调用方拿不到语言环境就退回简中。 */
+    fun hintOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        LOADER_LIST -> strings[UiText.STEP_FABRIC_LOADER_LIST_HINT]
+        PROFILE -> strings[UiText.STEP_FABRIC_PROFILE_HINT]
+        WRITE_JSON -> strings[UiText.STEP_FABRIC_WRITE_JSON_HINT]
+        LIBRARIES -> strings[UiText.STEP_FABRIC_LIBRARIES_HINT]
+    }
+
+    companion object {
+        /** 按 [name] 反查；[FailureReason.stage] 存的就是它。 */
+        fun fromName(name: String): FabricStep? = entries.firstOrNull { it.name == name }
+    }
+}
 data class FabricProgress(
     val step: FabricStep,
     val detail: String = "",

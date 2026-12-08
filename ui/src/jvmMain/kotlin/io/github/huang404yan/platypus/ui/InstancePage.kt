@@ -865,6 +865,7 @@ fun InstancePage(
                         manifest = manifest,
                         memoryMb = memoryMb,
                         instanceName = displayName,
+                        strings = strings,
                     ) { step: StepProgress ->
                         phase = NewPhase.Running(step.step, step.detail, step.done, step.total)
                     }
@@ -878,9 +879,9 @@ fun InstancePage(
                     }
 
                     is Outcome.Failed -> {
-                        // stage 存的就是 InstallStep.label，反查回那一格才能在界面上标红；
+                        // stage 存的就是 InstallStep.name，反查回那一格才能在界面上标红；
                         // 认不出来（外层更早的失败）就退回当前跑的这一步。
-                        val step = InstallStep.fromLabel(done.reason.stage)
+                        val step = InstallStep.fromName(done.reason.stage)
                             ?: (phase as? NewPhase.Running)?.step
                             ?: InstallStep.PLANNING
                         phase = NewPhase.Failed(step, describeFailure(done.reason.message, done.reason.hint))
@@ -1508,7 +1509,7 @@ private fun NewInstanceCard(
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ProgressBar(fraction)
                         Text(
-                            describeStep(phase.step) +
+                            phase.step.labelOf(strings) +
                                 (if (phase.detail.isBlank()) "" else " · " + phase.detail) +
                                 (if (phase.total <= 0L) "" else " · " + (fraction * 100f).toInt() + "%"),
                             style = MaterialTheme.typography.bodySmall,
@@ -1518,7 +1519,7 @@ private fun NewInstanceCard(
                 }
 
                 is NewPhase.Failed -> Text(
-                    strings.installStuckLine(describeStep(phase.step, strings), phase.message),
+                    strings.installStuckLine(phase.step.labelOf(strings), phase.message),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -1877,17 +1878,6 @@ private suspend fun detectJavaPathFor(backend: LauncherBackend, gameVersion: Str
         val runtimes = runCatching { backend.javaRuntimes.detect() }.getOrDefault(emptyList())
         runtimes.findExactMajor(required)?.path
     }
-
-private fun describeStep(step: InstallStep, strings: UiStrings = UiStringsZhCn): String = when (step) {
-    InstallStep.IDLE -> strings[UiText.INSTANCE_STEP_IDLE]
-    InstallStep.PLANNING -> strings[UiText.INSTANCE_STEP_PLANNING]
-    InstallStep.DOWNLOADING -> strings[UiText.INSTANCE_STEP_DOWNLOADING]
-    InstallStep.JAVA_CHECK -> strings[UiText.INSTANCE_STEP_JAVA_CHECK]
-    InstallStep.JAVA_INSTALL -> strings[UiText.INSTANCE_STEP_JAVA_INSTALL]
-    InstallStep.LOADER_INSTALL -> strings[UiText.INSTANCE_STEP_LOADER]
-    InstallStep.REGISTERING -> strings[UiText.INSTANCE_STEP_REGISTERING]
-    InstallStep.DONE -> strings[UiText.INSTANCE_STEP_DONE]
-}
 
 private fun describe(error: Throwable, strings: UiStrings = UiStringsZhCn): String =
     error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: strings[UiText.INSTANCE_UNKNOWN_ERROR])

@@ -48,7 +48,9 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.install.FabricInstaller
+import io.github.huang404yan.platypus.core.engine.install.FabricStep
 import io.github.huang404yan.platypus.core.engine.install.QuiltInstaller
+import io.github.huang404yan.platypus.core.engine.install.QuiltStep
 import io.github.huang404yan.platypus.core.engine.install.VersionJsonWriter
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
@@ -690,6 +692,13 @@ internal object DownloadJobRunner {
      * 成功时不额外登记实例 —— 安卓端实例列表一贯通 [InstanceScanner] 扫盘得出，
      * 加载器的 version json 落在 versions/<id>/ 下，扫出来自然带 loader 标识。
      */
+    /** 失败所在的那一步：枚举里存的是 name，界面要显示当前语言的名字。 */
+    private fun stepLabelOf(kind: LoaderKind, name: String): String = when (kind) {
+        LoaderKind.FABRIC -> FabricStep.fromName(name)?.labelOf() ?: name
+        LoaderKind.QUILT -> QuiltStep.fromName(name)?.labelOf() ?: name
+        else -> name
+    }
+
     private suspend fun installLoader(gameDir: FsPath, vanillaVersion: String, pick: LoaderPick): String? {
         val label = loaderLabelOf(pick.kind)
         val wanted = pick.version.ifBlank { "最新稳定版" }
@@ -705,7 +714,7 @@ internal object DownloadJobRunner {
                         ) { progress ->
                             _phase.value = Phase.Loader(
                                 label = label,
-                                detail = progress.step.label + " · " + progress.detail,
+                                detail = progress.step.labelOf() + " · " + progress.detail,
                                 fraction = if (progress.total > 0L) progress.fraction else null,
                             )
                         }
@@ -714,7 +723,7 @@ internal object DownloadJobRunner {
                         is Outcome.Failed -> {
                             _phase.value = Phase.Failed(
                                 "原版下好了，但 " + label + " 没装上：" +
-                                    done.reason.stage + "失败：" + done.reason.message,
+                                    stepLabelOf(pick.kind, done.reason.stage) + "失败：" + done.reason.message,
                                 listOf(
                                     done.reason.hint
                                         ?: "文件都已经在盘上，再点一次会跳过已下完的部分，只补加载器。",
@@ -734,7 +743,7 @@ internal object DownloadJobRunner {
                         ) { progress ->
                             _phase.value = Phase.Loader(
                                 label = label,
-                                detail = progress.step.label + " · " + progress.detail,
+                                detail = progress.step.labelOf() + " · " + progress.detail,
                                 fraction = if (progress.total > 0L) progress.fraction else null,
                             )
                         }
@@ -743,7 +752,7 @@ internal object DownloadJobRunner {
                         is Outcome.Failed -> {
                             _phase.value = Phase.Failed(
                                 "原版下好了，但 " + label + " 没装上：" +
-                                    done.reason.stage + "失败：" + done.reason.message,
+                                    stepLabelOf(pick.kind, done.reason.stage) + "失败：" + done.reason.message,
                                 listOf(
                                     done.reason.hint
                                         ?: "文件都已经在盘上，再点一次会跳过已下完的部分，只补加载器。",

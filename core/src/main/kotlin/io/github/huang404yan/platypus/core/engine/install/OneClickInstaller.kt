@@ -8,6 +8,9 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceAllocator
@@ -19,40 +22,52 @@ import io.github.huang404yan.platypus.core.engine.loader.ForgeMeta
 import io.github.huang404yan.platypus.core.engine.loader.LegacyFabricMeta
 import io.github.huang404yan.platypus.core.engine.loader.NeoForgeMeta
 import io.github.huang404yan.platypus.core.engine.loader.QuiltMeta
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
-import io.github.huang404yan.platypus.core.platform.fs.toFile
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.engine.runtime.findExactMajor
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** 一键装的分步状态；界面按这个顺序显示每一格的结果。 */
-enum class InstallStep(val label: String) {
-    IDLE("未开始"),
-    PLANNING("解析版本元数据"),
-    DOWNLOADING("下载游戏文件"),
-    JAVA_CHECK("检查 Java 运行时"),
-    JAVA_INSTALL("下载 Java 运行时"),
-    LOADER_INSTALL("安装加载器"),
-    REGISTERING("登记实例"),
-    DONE("完成"),
+enum class InstallStep {
+    IDLE,
+    PLANNING,
+    DOWNLOADING,
+    JAVA_CHECK,
+    JAVA_INSTALL,
+    LOADER_INSTALL,
+    REGISTERING,
+    DONE,
     ;
+
+    /** 界面上的步骤名；枚举值本身要进日志与 [FailureReason.stage]，不跟语言走。 */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        IDLE -> strings[UiText.INSTANCE_STEP_IDLE]
+        PLANNING -> strings[UiText.INSTANCE_STEP_PLANNING]
+        DOWNLOADING -> strings[UiText.INSTANCE_STEP_DOWNLOADING]
+        JAVA_CHECK -> strings[UiText.INSTANCE_STEP_JAVA_CHECK]
+        JAVA_INSTALL -> strings[UiText.INSTANCE_STEP_JAVA_INSTALL]
+        LOADER_INSTALL -> strings[UiText.INSTANCE_STEP_LOADER]
+        REGISTERING -> strings[UiText.INSTANCE_STEP_REGISTERING]
+        DONE -> strings[UiText.INSTANCE_STEP_DONE]
+    }
 
     companion object {
         /**
-         * 按界面上的步骤名反查一步。
+         * 按 [name] 反查一步。
          *
-         * [FailureReason.stage] 存的正是 [label]，界面把失败原因画出来之后还要知道
+         * [FailureReason.stage] 存的是 [name]，界面把失败原因画出来之后还要知道
          * 该在哪一格打红勾，所以这里必须有条反向路。认不出来就返回 null ——
          * 那说明 stage 不是这一步写的（比如外层更早的失败），界面按「没定位到」处理。
          */
-        fun fromLabel(label: String): InstallStep? = entries.firstOrNull { it.label == label }
+        fun fromName(name: String): InstallStep? = entries.firstOrNull { it.name == name }
     }
 }
 
@@ -181,6 +196,7 @@ object OneClickInstaller {
          * 默认 false 保持老调用方（新建实例、一条龙下载）的行为不变。
          */
         duplicateIfExists: Boolean = false,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (StepProgress) -> Unit = {},
     ): Outcome<InstallOutcome> = withContext(Dispatchers.IO) {
         // 装的过程中版本目录会陆续冒出半成品 json（原版一次、加载器一次），
@@ -344,7 +360,7 @@ object OneClickInstaller {
                 onProgress(
                     StepProgress(
                         InstallStep.LOADER_INSTALL,
-                        if (wanted.isEmpty()) "查询 Fabric 最新稳定版" else "安装 Fabric " + wanted,
+                        if (wanted.isEmpty()) strings[UiText.STEP_LOADER_LOOKUP_FABRIC] else strings.stepLoaderInstall("Fabric", wanted),
                     ),
                 )
                 when (
@@ -356,7 +372,7 @@ object OneClickInstaller {
                         onProgress(
                             StepProgress(
                                 InstallStep.LOADER_INSTALL,
-                                p.step.label + if (p.detail.isBlank()) "" else "：" + p.detail,
+                                strings.stepDetailLine(p.step.labelOf(strings), p.detail),
                                 done = p.done,
                                 total = p.total,
                             ),
@@ -366,7 +382,7 @@ object OneClickInstaller {
                     is Outcome.Ok -> fabric = done.value
                     is Outcome.Failed -> return@withContext failed(
                         InstallStep.LOADER_INSTALL,
-                        "Fabric " + done.reason.stage + "失败：" + done.reason.message,
+                        strings.loaderFailedLine("Fabric", FabricStep.fromName(done.reason.stage)?.labelOf(strings) ?: done.reason.stage, done.reason.message),
                         done.reason.cause,
                     )
                     Outcome.Cancelled -> throw CancellationException("装 Fabric 时被取消")
@@ -379,7 +395,7 @@ object OneClickInstaller {
                 onProgress(
                     StepProgress(
                         InstallStep.LOADER_INSTALL,
-                        if (wanted.isEmpty()) "查询 Forge 推荐版本" else "安装 Forge " + wanted,
+                        if (wanted.isEmpty()) strings[UiText.STEP_LOADER_LOOKUP_FORGE] else strings.stepLoaderInstall("Forge", wanted),
                     ),
                 )
                 // 用刚确定下来的那个 java 跑安装器：老版本 Forge（1.16 及以前）只认 Java 8，
@@ -394,7 +410,7 @@ object OneClickInstaller {
                         onProgress(
                             StepProgress(
                                 InstallStep.LOADER_INSTALL,
-                                p.step.label + if (p.detail.isBlank()) "" else "：" + p.detail,
+                                strings.stepDetailLine(p.step.labelOf(strings), p.detail),
                                 done = p.done,
                                 total = p.total,
                                 // 安装器跑起来那段只有行数没有总量：别让界面画一个永远 0% 的实进度条
@@ -406,7 +422,7 @@ object OneClickInstaller {
                     is Outcome.Ok -> forge = done.value
                     is Outcome.Failed -> return@withContext failed(
                         InstallStep.LOADER_INSTALL,
-                        "Forge " + done.reason.stage + "失败：" + done.reason.message,
+                        strings.loaderFailedLine("Forge", ForgeStep.fromName(done.reason.stage)?.labelOf(strings) ?: done.reason.stage, done.reason.message),
                         done.reason.cause,
                     )
                     Outcome.Cancelled -> throw CancellationException("装 Forge 时被取消")
@@ -419,7 +435,7 @@ object OneClickInstaller {
                 onProgress(
                     StepProgress(
                         InstallStep.LOADER_INSTALL,
-                        if (wanted.isEmpty()) "查询 " + plan.gameVersion + " 对应的 NeoForge 版本" else "安装 NeoForge " + wanted,
+                        if (wanted.isEmpty()) strings.stepNeoForgeLookup(plan.gameVersion) else strings.stepLoaderInstall("NeoForge", wanted),
                     ),
                 )
                 // 与 Forge 同理，用这个游戏版本要求的精确主版本来跑安装器。
@@ -434,7 +450,7 @@ object OneClickInstaller {
                         onProgress(
                             StepProgress(
                                 InstallStep.LOADER_INSTALL,
-                                p.step.label + if (p.detail.isBlank()) "" else "：" + p.detail,
+                                strings.stepDetailLine(p.step.labelOf(strings), p.detail),
                                 done = p.done,
                                 total = p.total,
                                 totalReliable = p.total > 0L,
@@ -445,7 +461,7 @@ object OneClickInstaller {
                     is Outcome.Ok -> neoforge = done.value
                     is Outcome.Failed -> return@withContext failed(
                         InstallStep.LOADER_INSTALL,
-                        "NeoForge " + done.reason.stage + "失败：" + done.reason.message,
+                        strings.loaderFailedLine("NeoForge", NeoForgeStep.fromName(done.reason.stage)?.labelOf(strings) ?: done.reason.stage, done.reason.message),
                         done.reason.cause,
                     )
                     Outcome.Cancelled -> throw CancellationException("装 NeoForge 时被取消")
@@ -459,7 +475,7 @@ object OneClickInstaller {
                 onProgress(
                     StepProgress(
                         InstallStep.LOADER_INSTALL,
-                        if (wanted.isEmpty()) "查询 Quilt 最新稳定版" else "安装 Quilt " + wanted,
+                        if (wanted.isEmpty()) strings[UiText.STEP_LOADER_LOOKUP_QUILT] else strings.stepLoaderInstall("Quilt", wanted),
                     ),
                 )
                 // Quilt 与 Fabric 同理，不跑安装器进程：拉 profile json 写完就是叠好了。
@@ -472,7 +488,7 @@ object OneClickInstaller {
                         onProgress(
                             StepProgress(
                                 InstallStep.LOADER_INSTALL,
-                                p.step.label + if (p.detail.isBlank()) "" else "：" + p.detail,
+                                strings.stepDetailLine(p.step.labelOf(strings), p.detail),
                                 done = p.done,
                                 total = p.total,
                                 totalReliable = p.total > 0L,
@@ -483,7 +499,7 @@ object OneClickInstaller {
                     is Outcome.Ok -> quilt = done.value
                     is Outcome.Failed -> return@withContext failed(
                         InstallStep.LOADER_INSTALL,
-                        "Quilt " + done.reason.stage + "失败：" + done.reason.message,
+                        strings.loaderFailedLine("Quilt", QuiltStep.fromName(done.reason.stage)?.labelOf(strings) ?: done.reason.stage, done.reason.message),
                         done.reason.cause,
                     )
                     Outcome.Cancelled -> throw CancellationException("装 Quilt 时被取消")
@@ -497,7 +513,7 @@ object OneClickInstaller {
                 onProgress(
                     StepProgress(
                         InstallStep.LOADER_INSTALL,
-                        if (wanted.isEmpty()) "查询 Legacy Fabric 最新稳定版" else "安装 Legacy Fabric " + wanted,
+                        if (wanted.isEmpty()) strings[UiText.STEP_LOADER_LOOKUP_LEGACY_FABRIC] else strings.stepLoaderInstall("Legacy Fabric", wanted),
                     ),
                 )
                 // 与 Fabric / Quilt 同理，不跑安装器进程：拉 profile json 写完就是叠好了。
@@ -510,7 +526,7 @@ object OneClickInstaller {
                         onProgress(
                             StepProgress(
                                 InstallStep.LOADER_INSTALL,
-                                p.step.label + if (p.detail.isBlank()) "" else "：" + p.detail,
+                                strings.stepDetailLine(p.step.labelOf(strings), p.detail),
                                 done = p.done,
                                 total = p.total,
                                 totalReliable = p.total > 0L,
@@ -521,7 +537,7 @@ object OneClickInstaller {
                     is Outcome.Ok -> legacyFabric = done.value
                     is Outcome.Failed -> return@withContext failed(
                         InstallStep.LOADER_INSTALL,
-                        "Legacy Fabric " + done.reason.stage + "失败：" + done.reason.message,
+                        strings.loaderFailedLine("Legacy Fabric", LegacyFabricStep.fromName(done.reason.stage)?.labelOf(strings) ?: done.reason.stage, done.reason.message),
                         done.reason.cause,
                     )
                     Outcome.Cancelled -> throw CancellationException("装 Legacy Fabric 时被取消")
@@ -668,7 +684,7 @@ object OneClickInstaller {
         cause: Throwable? = null,
         hint: String? = null,
     ): Outcome.Failed = Outcome.Failed(
-        FailureReason(stage = step.label, message = message, cause = cause, hint = hint),
+        FailureReason(stage = step.name, message = message, cause = cause, hint = hint),
     )
 
     private fun describe(error: Throwable): String =

@@ -179,8 +179,8 @@ class LegacyFabricInstallerTest {
     @Test
     fun `每个步骤都有中文名与下一步建议`() {
         LegacyFabricStep.entries.forEach {
-            assertTrue(it.label.isNotBlank(), it.name + " 没有中文名")
-            assertTrue(it.hint?.isNotBlank() == true, it.name + " 没有下一步建议")
+            assertTrue(it.labelOf().isNotBlank(), it.name + " 没有中文名")
+            assertTrue(it.hintOf().isNotBlank(), it.name + " 没有下一步建议")
         }
     }
 
@@ -188,13 +188,13 @@ class LegacyFabricInstallerTest {
     fun `失败时说清卡在哪一步、下一步做什么`() {
         val failed = Outcome.Failed(
             FailureReason(
-                stage = LegacyFabricStep.PROFILE.label,
+                stage = LegacyFabricStep.PROFILE.name,
                 message = "拉不到 profile",
-                hint = LegacyFabricStep.PROFILE.hint,
+                hint = LegacyFabricStep.PROFILE.hintOf(),
             ),
         )
-        assertEquals(LegacyFabricStep.PROFILE.label, failed.reason.stage)
+        assertEquals(LegacyFabricStep.PROFILE.name, failed.reason.stage)
         assertEquals("拉不到 profile", failed.reason.message)
-        assertEquals(LegacyFabricStep.PROFILE.hint, failed.reason.hint)
+        assertEquals(LegacyFabricStep.PROFILE.hintOf(), failed.reason.hint)
     }
 }

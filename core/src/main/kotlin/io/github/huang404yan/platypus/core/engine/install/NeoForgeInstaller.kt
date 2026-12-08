@@ -8,31 +8,34 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.loader.InstallerLibrary
 import io.github.huang404yan.platypus.core.engine.loader.NeoForgeInstallProfile
 import io.github.huang404yan.platypus.core.engine.loader.NeoForgeMeta
-import io.github.huang404yan.platypus.core.engine.loader.InstallerLibrary
 import io.github.huang404yan.platypus.core.engine.loader.NeoForgeParse
 import io.github.huang404yan.platypus.core.engine.loader.NeoForgeVersion
 import io.github.huang404yan.platypus.core.engine.loader.parseNeoForgeMetadata
 import io.github.huang404yan.platypus.core.engine.loader.pickNeoForgeForMinecraft
-import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
-import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
-import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.engine.version.VersionJson
 import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFile
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * NeoForge 安装：解析版本清单 → 下官方 installer → 跑 --installClient → 校验产物 → 补齐版本 jar。
@@ -75,6 +78,7 @@ object NeoForgeInstaller {
         vanillaVersion: String,
         javaPath: String,
         neoforgeVersion: String? = null,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (NeoForgeProgress) -> Unit = {},
     ): Outcome<NeoForgeInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
@@ -276,11 +280,11 @@ object NeoForgeInstaller {
         } catch (e: Exception) {
             Outcome.Failed(
                 FailureReason(
-                    stage = step.label,
+                    stage = step.name,
                     message = e.message?.takeIf { it.isNotBlank() }
                         ?: (e::class.simpleName ?: "未知错误"),
                     cause = e,
-                    hint = step.hint,
+                    hint = step.hintOf(strings),
                 ),
             )
         } finally {
@@ -504,17 +508,46 @@ object NeoForgeInstaller {
 /**
  * 安装步骤；失败时 [NeoForgeStep.label] 直接进 [FailureReason.stage]，[NeoForgeStep.hint] 进 hint。
  */
-enum class NeoForgeStep(val label: String, val hint: String?) {
-    VERSIONS("查询 NeoForge 版本", "检查网络后重试；NeoForge 的版本清单在 maven.neoforged.net。"),
-    INSTALLER("下载 NeoForge 安装器", "安装器来自 NeoForge 官方；下载失败多半是网络，重试即可，已下完的部分会跳过。"),
-    VERIFY_TARGET("复核目标游戏版本", "安装器里写的原版版本与你选的不一致，换一个对得上的 NeoForge 版本再装。"),
-    PREPARE("准备启动器档案", "看看游戏目录能不能写；launcher_profiles.json 是你自己的档案，已有就不会覆盖。"),
-    PREPARE_LIBS("预铺 NeoForge 依赖库", "预铺只是省安装器的等待；失败不致命，重试或让它自己在安装器里下。"),
-    RUN("运行 NeoForge 安装器", "安装器要跑几分钟，日志里能看到卡在哪；超时或退出码非零就重试。"),
-    VERIFY("校验安装结果", "安装器说成功但没产出 json，先看日志；磁盘满或杀软拦截都会这样。"),
-    CLIENT_JAR("补齐版本 jar", "缺原版 jar 就先装一遍原版；补齐只是把原版 client jar 复制过来。"),
-}
+enum class NeoForgeStep {
+    VERSIONS,
+    INSTALLER,
+    VERIFY_TARGET,
+    PREPARE,
+    PREPARE_LIBS,
+    RUN,
+    VERIFY,
+    CLIENT_JAR,
+    ;
 
+    /** 界面上的步骤名；枚举值要进日志与 [FailureReason.stage]，不跟语言走。 */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        VERSIONS -> strings[UiText.STEP_NEOFORGE_VERSIONS]
+        INSTALLER -> strings[UiText.STEP_NEOFORGE_INSTALLER]
+        VERIFY_TARGET -> strings[UiText.STEP_NEOFORGE_VERIFY_TARGET]
+        PREPARE -> strings[UiText.STEP_NEOFORGE_PREPARE]
+        PREPARE_LIBS -> strings[UiText.STEP_NEOFORGE_PREPARE_LIBS]
+        RUN -> strings[UiText.STEP_NEOFORGE_RUN]
+        VERIFY -> strings[UiText.STEP_NEOFORGE_VERIFY]
+        CLIENT_JAR -> strings[UiText.STEP_NEOFORGE_CLIENT_JAR]
+    }
+
+    /** 这一步失败时的「下一步该怎么办」；调用方拿不到语言环境就退回简中。 */
+    fun hintOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        VERSIONS -> strings[UiText.STEP_NEOFORGE_VERSIONS_HINT]
+        INSTALLER -> strings[UiText.STEP_NEOFORGE_INSTALLER_HINT]
+        VERIFY_TARGET -> strings[UiText.STEP_NEOFORGE_VERIFY_TARGET_HINT]
+        PREPARE -> strings[UiText.STEP_NEOFORGE_PREPARE_HINT]
+        PREPARE_LIBS -> strings[UiText.STEP_NEOFORGE_PREPARE_LIBS_HINT]
+        RUN -> strings[UiText.STEP_NEOFORGE_RUN_HINT]
+        VERIFY -> strings[UiText.STEP_NEOFORGE_VERIFY_HINT]
+        CLIENT_JAR -> strings[UiText.STEP_NEOFORGE_CLIENT_JAR_HINT]
+    }
+
+    companion object {
+        /** 按 [name] 反查；[FailureReason.stage] 存的就是它。 */
+        fun fromName(name: String): NeoForgeStep? = entries.firstOrNull { it.name == name }
+    }
+}
 data class NeoForgeProgress(
     val step: NeoForgeStep,
     val detail: String = "",

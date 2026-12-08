@@ -148,7 +148,7 @@ fun main(args: Array<String>) {
                 ) { p ->
                     if (p.step != lastStep) {
                         lastStep = p.step
-                        say("  STEP " + p.step.name + " " + p.step.label)
+                        say("  STEP " + p.step.name + " " + p.step.labelOf())
                     }
                     say("    " + p.step.name + " " + p.detail)
                 }

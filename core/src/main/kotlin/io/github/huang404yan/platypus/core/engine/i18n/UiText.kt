@@ -2342,4 +2342,203 @@ enum class UiText {
 
     /** 外置登录账号没填认证服务器地址时的说明。 */
     IDENTITY_DETAIL_EXTERNAL_MISSING,
+
+    /** 整合包导入 · 步骤：解析整合包。 */
+    /** 整合包补文件 · 失败：不知道该从哪下。 */
+    REPAIR_NO_SOURCE,
+
+    /** 整合包补文件 · 补救建议：重新导入。 */
+    REPAIR_NO_SOURCE_HINT,
+
+    /** 整合包补文件 · 失败：网络断了时的原因兜底。 */
+    REPAIR_NETWORK_ERROR,
+
+    /** 整合包补文件 · 补救建议：检查网络再来一次。 */
+    REPAIR_NETWORK_BROKEN_HINT,
+
+    STEP_MODPACK_PARSING,
+
+    /** 整合包导入 · 步骤：安装游戏与加载器。 */
+    STEP_MODPACK_INSTALLING_GAME,
+
+    /** 整合包导入 · 步骤：下载包内文件。 */
+    STEP_MODPACK_DOWNLOADING_FILES,
+
+    /** 整合包导入 · 步骤：核对包内文件。 */
+    STEP_MODPACK_VERIFYING,
+
+    /** 整合包导入 · 步骤：解压 overrides。 */
+    STEP_MODPACK_EXTRACTING,
+
+    /** 整合包导入 · 步骤：写入实例设置。 */
+    STEP_MODPACK_FINISHING,
+
+    /** 一键装 · 加载器阶段：正在查最新稳定版。 */
+    STEP_LOADER_LOOKUP_FABRIC,
+
+    /** Fabric 安装 · 步骤：查询版本清单。 */
+
+    /** 一键装 · 加载器阶段：正在查推荐版本。 */
+    STEP_LOADER_LOOKUP_FORGE,
+
+    /** 一键装 · 加载器阶段：正在查最新稳定版。 */
+    STEP_LOADER_LOOKUP_QUILT,
+
+    /** 一键装 · 加载器阶段：正在查最新稳定版。 */
+    STEP_LOADER_LOOKUP_LEGACY_FABRIC,
+
+    STEP_FABRIC_LOADER_LIST,
+
+    /** Fabric 安装 · 查版本失败时给下一步。 */
+    STEP_FABRIC_LOADER_LIST_HINT,
+
+    /** Fabric 安装 · 步骤：拉取配置。 */
+    STEP_FABRIC_PROFILE,
+
+    /** Fabric 安装 · 拉配置失败时给下一步。 */
+    STEP_FABRIC_PROFILE_HINT,
+
+    /** Fabric 安装 · 步骤：写版本 json。 */
+    STEP_FABRIC_WRITE_JSON,
+
+    /** Fabric 安装 · 写 json 失败时给下一步。 */
+    STEP_FABRIC_WRITE_JSON_HINT,
+
+    /** Fabric 安装 · 步骤：下载依赖库。 */
+    STEP_FABRIC_LIBRARIES,
+
+    /** Fabric 安装 · 下库失败时给下一步。 */
+    STEP_FABRIC_LIBRARIES_HINT,
+
+    /** Quilt 安装 · 步骤：查询版本清单。 */
+    STEP_QUILT_LOADER_LIST,
+
+    /** Quilt 安装 · 查版本失败时给下一步。 */
+    STEP_QUILT_LOADER_LIST_HINT,
+
+    /** Quilt 安装 · 步骤：拉取配置。 */
+    STEP_QUILT_PROFILE,
+
+    /** Quilt 安装 · 拉配置失败时给下一步。 */
+    STEP_QUILT_PROFILE_HINT,
+
+    /** Quilt 安装 · 步骤：写版本 json。 */
+    STEP_QUILT_WRITE_JSON,
+
+    /** Quilt 安装 · 写 json 失败时给下一步。 */
+    STEP_QUILT_WRITE_JSON_HINT,
+
+    /** Quilt 安装 · 步骤：下载依赖库。 */
+    STEP_QUILT_LIBRARIES,
+
+    /** Quilt 安装 · 下库失败时给下一步。 */
+    STEP_QUILT_LIBRARIES_HINT,
+
+    /** Legacy Fabric 安装 · 步骤：查询版本清单。 */
+    STEP_LEGACY_FABRIC_LOADER_LIST,
+
+    /** Legacy Fabric 安装 · 查版本失败时给下一步。 */
+    STEP_LEGACY_FABRIC_LOADER_LIST_HINT,
+
+    /** Legacy Fabric 安装 · 步骤：拉取配置。 */
+    STEP_LEGACY_FABRIC_PROFILE,
+
+    /** Legacy Fabric 安装 · 拉配置失败时给下一步。 */
+    STEP_LEGACY_FABRIC_PROFILE_HINT,
+
+    /** Legacy Fabric 安装 · 步骤：写版本 json。 */
+    STEP_LEGACY_FABRIC_WRITE_JSON,
+
+    /** Legacy Fabric 安装 · 写 json 失败时给下一步。 */
+    STEP_LEGACY_FABRIC_WRITE_JSON_HINT,
+
+    /** Legacy Fabric 安装 · 步骤：下载依赖库。 */
+    STEP_LEGACY_FABRIC_LIBRARIES,
+
+    /** Legacy Fabric 安装 · 下库失败时给下一步。 */
+    STEP_LEGACY_FABRIC_LIBRARIES_HINT,
+
+    /** Forge 安装 · 步骤：查询版本清单。 */
+    STEP_FORGE_VERSIONS,
+
+    /** Forge 安装 · 查版本失败时给下一步。 */
+    STEP_FORGE_VERSIONS_HINT,
+
+    /** Forge 安装 · 步骤：下载安装器。 */
+    STEP_FORGE_INSTALLER,
+
+    /** Forge 安装 · 下安装器失败时给下一步。 */
+    STEP_FORGE_INSTALLER_HINT,
+
+    /** Forge 安装 · 步骤：准备启动器档案。 */
+    STEP_FORGE_PREPARE,
+
+    /** Forge 安装 · 准备档案失败时给下一步。 */
+    STEP_FORGE_PREPARE_HINT,
+
+    /** Forge 安装 · 步骤：运行安装器。 */
+    STEP_FORGE_RUN,
+
+    /** Forge 安装 · 安装器失败时给下一步。 */
+    STEP_FORGE_RUN_HINT,
+
+    /** Forge 安装 · 步骤：校验安装结果。 */
+    STEP_FORGE_VERIFY,
+
+    /** Forge 安装 · 校验不过时给下一步。 */
+    STEP_FORGE_VERIFY_HINT,
+
+    /** Forge 安装 · 步骤：补齐版本 jar。 */
+    STEP_FORGE_CLIENT_JAR,
+
+    /** Forge 安装 · 补 jar 失败时给下一步。 */
+    STEP_FORGE_CLIENT_JAR_HINT,
+
+    /** NeoForge 安装 · 步骤：查询版本清单。 */
+    STEP_NEOFORGE_VERSIONS,
+
+    /** NeoForge 安装 · 查版本失败时给下一步。 */
+    STEP_NEOFORGE_VERSIONS_HINT,
+
+    /** NeoForge 安装 · 步骤：下载安装器。 */
+    STEP_NEOFORGE_INSTALLER,
+
+    /** NeoForge 安装 · 下安装器失败时给下一步。 */
+    STEP_NEOFORGE_INSTALLER_HINT,
+
+    /** NeoForge 安装 · 步骤：复核目标游戏版本。 */
+    STEP_NEOFORGE_VERIFY_TARGET,
+
+    /** NeoForge 安装 · 版本对不上时给下一步。 */
+    STEP_NEOFORGE_VERIFY_TARGET_HINT,
+
+    /** NeoForge 安装 · 步骤：准备启动器档案。 */
+    STEP_NEOFORGE_PREPARE,
+
+    /** NeoForge 安装 · 准备档案失败时给下一步。 */
+    STEP_NEOFORGE_PREPARE_HINT,
+
+    /** NeoForge 安装 · 步骤：预铺依赖库。 */
+    STEP_NEOFORGE_PREPARE_LIBS,
+
+    /** NeoForge 安装 · 预铺失败时给下一步。 */
+    STEP_NEOFORGE_PREPARE_LIBS_HINT,
+
+    /** NeoForge 安装 · 步骤：运行安装器。 */
+    STEP_NEOFORGE_RUN,
+
+    /** NeoForge 安装 · 安装器失败时给下一步。 */
+    STEP_NEOFORGE_RUN_HINT,
+
+    /** NeoForge 安装 · 步骤：校验安装结果。 */
+    STEP_NEOFORGE_VERIFY,
+
+    /** NeoForge 安装 · 校验不过时给下一步。 */
+    STEP_NEOFORGE_VERIFY_HINT,
+
+    /** NeoForge 安装 · 步骤：补齐版本 jar。 */
+    STEP_NEOFORGE_CLIENT_JAR,
+
+    /** NeoForge 安装 · 补 jar 失败时给下一步。 */
+    STEP_NEOFORGE_CLIENT_JAR_HINT,
 }

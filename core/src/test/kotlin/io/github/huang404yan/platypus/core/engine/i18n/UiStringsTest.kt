@@ -8,6 +8,9 @@ import io.github.huang404yan.platypus.core.engine.server.PlayerLookupKind
 import io.github.huang404yan.platypus.core.engine.server.PropertyGroups
 import io.github.huang404yan.platypus.core.engine.server.ServerPlayers
 import io.github.huang404yan.platypus.core.engine.server.ServerProperties
+import io.github.huang404yan.platypus.core.engine.install.InstallStep
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 
 /**
  * 文案表本身的两条底线。
@@ -779,5 +782,40 @@ class UiStringsTest {
             must("SEARCH_HINT_POPULAR", strings[UiText.SEARCH_HINT_POPULAR])
             must("SEARCH_FEEDBACK_OPENED", strings[UiText.SEARCH_FEEDBACK_OPENED])
         }
+    }
+
+    @Test
+    fun 安装步骤名与失败句子跟着界面语言走() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 枚举值本身不跟语言走：它要进日志与 FailureReason.stage。
+        assertEquals("PLANNING", InstallStep.PLANNING.name)
+        assertEquals(InstallStep.PLANNING, InstallStep.fromName("PLANNING"))
+        assertNull(InstallStep.fromName("解析版本"))
+        // 同一格在两种语言下是两句话，且都不是枚举名。
+        assertNotEquals(InstallStep.PLANNING.labelOf(zh), InstallStep.PLANNING.labelOf(en))
+        assertTrue(!InstallStep.PLANNING.labelOf(en).contains("规划"))
+        assertTrue(!InstallStep.DONE.labelOf(en).contains("完成"))
+
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            fun must(name: String, text: String, vararg parts: String) {
+                assertTrue(text.isNotBlank(), id + " 的 " + name + " 是空的")
+                parts.forEach { part ->
+                    assertTrue(text.contains(part), id + " 的 " + name + " 丢了 " + part + "：" + text)
+                }
+            }
+            must("stepDetailLine", strings.stepDetailLine("下载游戏文件", "2.3 GB / 6.1 GB"), "下载游戏文件", "2.3 GB / 6.1 GB")
+            must("loaderFailedLine", strings.loaderFailedLine("Fabric", "写版本文件", "磁盘满了"), "Fabric", "写版本文件", "磁盘满了")
+            must("gameInstallFailedLine", strings.gameInstallFailedLine("下载游戏文件", "连接超时"), "下载游戏文件", "连接超时")
+            must("stepStuckLine", strings.stepStuckLine("安装 Fabric 加载器", "连接超时"), "安装 Fabric 加载器", "连接超时")
+            must("stepLoaderInstall", strings.stepLoaderInstall("Fabric", "0.16.9"), "Fabric", "0.16.9")
+            must("stepNeoForgeLookup", strings.stepNeoForgeLookup("1.21.1"), "1.21.1", "NeoForge")
+            must("repairNetworkBroken", strings.repairNetworkBroken("连接被重置"), "连接被重置")
+        }
+        // 外语实现的「卡在哪一步」不该留着中文书名号。
+        assertTrue(!en.stepStuckLine("X", "Y").contains("「"))
+        assertTrue(zh.stepStuckLine("X", "Y").contains("「"))
     }
 }

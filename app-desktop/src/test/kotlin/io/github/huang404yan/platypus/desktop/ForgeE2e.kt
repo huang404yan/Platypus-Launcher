@@ -91,7 +91,7 @@ fun main(args: Array<String>) {
                     onProgress = { p ->
                         if (p.step != lastStep) {
                             lastStep = p.step
-                            say("STEP " + p.step.name + " " + p.step.label)
+                            say("STEP " + p.step.name + " " + p.step.labelOf())
                         }
                         val pct = if (p.total > 0) " " + (p.fraction * 100).toInt() + "%" else ""
                         say("  " + p.step.name + " " + p.detail + pct)
