@@ -1204,4 +1204,41 @@ class UiStringsTest {
             assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
         }
     }
+
+    @Test
+    fun 分组对话框的提示按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 分组与批量分组两个对话框的标题都带实例名。
+        assertEquals("给「新实例」分组", zh.groupDialogTitle("新实例"))
+        assertEquals("Group “new instance”", en.groupDialogTitle("new instance"))
+        assertEquals("给「1.20 联机」改名", zh.groupRenameTitle("1.20 联机"))
+        assertEquals("Rename “1.20 multiplayer”", en.groupRenameTitle("1.20 multiplayer"))
+        // 改名说明要报这组有几个，英文单复数要对。
+        assertTrue(zh.groupRenameHint(3).startsWith("这组现在有 3 个实例"))
+        assertTrue(en.groupRenameHint(1).startsWith("1 instance in this group"))
+        assertTrue(en.groupRenameHint(3).startsWith("3 instances in this group"))
+        // 选中计数与表单标题带数字。
+        assertEquals("选了 2 / 5 个", zh.groupSelectedCount(2, 5))
+        assertEquals("2 of 5 selected", en.groupSelectedCount(2, 5))
+        assertEquals("组名（最多 12 个字）", zh.groupNameLabel(12))
+        assertEquals("Group name (up to 12 characters)", en.groupNameLabel(12))
+        assertEquals("组名（最多 12 个字，留空即移出分组）", zh.groupBatchNameLabel(12))
+        assertEquals("新组名（最多 12 个字）", zh.groupRenameNameLabel(12))
+        // 列表里的一行：未分组走既有键，分组的走带参方法。
+        assertEquals("组 1.20 联机", zh.groupEntryLabeled("1.20 联机"))
+        assertEquals("Group 1.20 multiplayer", en.groupEntryLabeled("1.20 multiplayer"))
+        // 整族 12 个键：两种语言都不许空，也不许两边是同一句。
+        val keys = listOf(
+            UiText.GROUP_BATCH_TITLE, UiText.GROUP_BATCH_HINT, UiText.GROUP_DIALOG_HINT,
+            UiText.GROUP_KNOWN_HEADER, UiText.GROUP_SELECT_ALL, UiText.GROUP_CLEAR,
+            UiText.GROUP_ENTRY_LABELED, UiText.GROUP_SAVE, UiText.GROUP_CANCEL,
+            UiText.GROUP_RENAME_TITLE, UiText.GROUP_RENAME_HINT, UiText.GROUP_MERGE_HINT,
+        )
+        keys.forEach { key ->
+            assertTrue(zh[key].isNotBlank(), "zh_cn 的 " + key.name + " 是空的")
+            assertTrue(en[key].isNotBlank(), "en_us 的 " + key.name + " 是空的")
+            assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
+        }
+    }
 }

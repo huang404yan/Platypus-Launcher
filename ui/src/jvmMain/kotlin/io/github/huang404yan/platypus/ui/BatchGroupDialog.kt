@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.MAX_GROUP_NAME_LENGTH
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
@@ -53,14 +54,14 @@ internal fun BatchGroupDialog(
 ) {
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var text by remember { mutableStateOf("") }
+    val strings = LocalUiStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("批量分组") },
+        title = { Text(strings[UiText.GROUP_BATCH_TITLE]) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "勾上要一起归类的实例，填一个组名。组名留空就是把这些移出分组。" +
-                        "分组只影响这一页怎么摆，不动磁盘上的任何文件。",
+                    strings[UiText.GROUP_BATCH_HINT],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -68,12 +69,12 @@ internal fun BatchGroupDialog(
                     value = text,
                     onValueChange = { if (it.length <= MAX_GROUP_NAME_LENGTH * 2) text = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("组名（最多 " + MAX_GROUP_NAME_LENGTH + " 个字，留空即移出分组）") },
+                    label = { Text(strings.groupBatchNameLabel(MAX_GROUP_NAME_LENGTH)) },
                     singleLine = true,
                 )
                 if (knownGroups.isNotEmpty()) {
                     Text(
-                        "已经有的组：",
+                        strings[UiText.GROUP_KNOWN_HEADER],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -94,15 +95,15 @@ internal fun BatchGroupDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        "选了 " + selected.size + " / " + instances.size + " 个",
+                        strings.groupSelectedCount(selected.size, instances.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { selected = instances.map { instanceKey(it) }.toSet() }) {
-                        Text("全选")
+                        Text(strings[UiText.GROUP_SELECT_ALL])
                     }
-                    TextButton(onClick = { selected = emptySet() }) { Text("清空") }
+                    TextButton(onClick = { selected = emptySet() }) { Text(strings[UiText.GROUP_CLEAR]) }
                 }
                 // 列表限高并自己滚：实例多到几十条时，对话框不能被撑到屏幕外，
                 // 否则底下的「保存」按钮点不到。
@@ -131,7 +132,8 @@ internal fun BatchGroupDialog(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    if (instance.group.isBlank()) "未分组" else "组 " + instance.group,
+                                    if (instance.group.isBlank()) strings[UiText.INSTANCE_SECTION_UNGROUPED]
+                                    else strings.groupEntryLabeled(instance.group),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -149,11 +151,11 @@ internal fun BatchGroupDialog(
                 onClick = { onConfirm(selected, normalizeGroupName(text)) },
                 enabled = selected.isNotEmpty(),
             ) {
-                Text("保存")
+                Text(strings[UiText.GROUP_SAVE])
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(strings[UiText.GROUP_CANCEL]) }
         },
     )
 }
@@ -174,14 +176,14 @@ internal fun GroupRenameDialog(
     onConfirm: (String) -> Unit,
 ) {
     var text by remember { mutableStateOf(group) }
+    val strings = LocalUiStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("给「" + group + "」改名") },
+        title = { Text(strings.groupRenameTitle(group)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "这组现在有 " + count + " 个实例，改完一起换名字。留空就是解散这一组" +
-                        "（实例本身不动，只是回到未分组）。",
+                    strings.groupRenameHint(count),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -189,13 +191,13 @@ internal fun GroupRenameDialog(
                     value = text,
                     onValueChange = { if (it.length <= MAX_GROUP_NAME_LENGTH * 2) text = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("新组名（最多 " + MAX_GROUP_NAME_LENGTH + " 个字）") },
+                    label = { Text(strings.groupRenameNameLabel(MAX_GROUP_NAME_LENGTH)) },
                     singleLine = true,
                 )
                 val others = knownGroups.filter { it != group }
                 if (others.isNotEmpty()) {
                     Text(
-                        "改成一个已有的组就是合并：",
+                        strings[UiText.GROUP_MERGE_HINT],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -212,10 +214,10 @@ internal fun GroupRenameDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(normalizeGroupName(text)) }) { Text("保存") }
+            TextButton(onClick = { onConfirm(normalizeGroupName(text)) }) { Text(strings[UiText.GROUP_SAVE]) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(strings[UiText.GROUP_CANCEL]) }
         },
     )
 }

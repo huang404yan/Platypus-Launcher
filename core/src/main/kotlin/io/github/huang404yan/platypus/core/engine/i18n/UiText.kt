@@ -3284,4 +3284,31 @@ enum class UiText {
     SCHED_TASK_BAD_TIME,
     /** 备份与定时卡 · 加一条定时任务的按钮。 */
     SCHED_TASK_ADD,
+
+    // ---- 实例分组对话框（docs/73 H3 第三十一批）----
+
+    /** 批量分组对话框 · 标题。 */
+    GROUP_BATCH_TITLE,
+    /** 分组对话框 · 说明：组名随便起，留空就是不分组。 */
+    GROUP_DIALOG_HINT,
+    /** 批量分组对话框 · 说明：勾选后填组名，空组名等于移出分组。 */
+    GROUP_BATCH_HINT,
+    /** 分组对话框 · 「已经有的组：」小标题。 */
+    GROUP_KNOWN_HEADER,
+    /** 批量分组对话框 · 全选按钮。 */
+    GROUP_SELECT_ALL,
+    /** 批量分组对话框 · 清空按钮。 */
+    GROUP_CLEAR,
+    /** 分组对话框 · 列表里那条实例所属的组名。 */
+    GROUP_ENTRY_LABELED,
+    /** 分组对话框 · 保存按钮。 */
+    GROUP_SAVE,
+    /** 分组对话框 · 取消按钮。 */
+    GROUP_CANCEL,
+    /** 整组改名对话框 · 标题。 */
+    GROUP_RENAME_TITLE,
+    /** 整组改名对话框 · 说明：会一起改几条，留空即解散。 */
+    GROUP_RENAME_HINT,
+    /** 整组改名对话框 · 「改成一个已有的组就是合并：」小标题。 */
+    GROUP_MERGE_HINT,
 }

@@ -1673,6 +1673,32 @@ interface UiStrings {
     /** 备份与定时卡 · 自动重启那行说明：[steps] 是形如 10→30→60 的退避序列，[stopAfter] 是停手阈值（0 表示不限）。 */
     fun schedRestartSummary(steps: String, stopAfter: Int): String
 
+    // ---- 实例分组对话框（docs/73 H3 第三十一批）----
+
+    /** 分组对话框 · 组名输入框的标签，[max] 是组名长度上限。 */
+    fun groupNameLabel(max: Int): String
+
+    /** 批量分组对话框 · 组名输入框的标签（空组名等于移出分组），[max] 是上限。 */
+    fun groupBatchNameLabel(max: Int): String
+
+    /** 整组改名对话框 · 新组名输入框的标签，[max] 是上限。 */
+    fun groupRenameNameLabel(max: Int): String
+
+    /** 分组对话框 · 标题：给 [name] 这条实例分组。 */
+    fun groupDialogTitle(name: String): String
+
+    /** 整组改名对话框 · 标题：给 [group] 这一组改名。 */
+    fun groupRenameTitle(group: String): String
+
+    /** 整组改名对话框 · 说明：这组有 [count] 条实例。 */
+    fun groupRenameHint(count: Int): String
+
+    /** 批量分组对话框 · 已选计数：[selected] / [total]。 */
+    fun groupSelectedCount(selected: Int, total: Int): String
+
+    /** 分组对话框 · 列表里那条实例所属的组名，[group] 是组名。 */
+    fun groupEntryLabeled(group: String): String
+
 }
 
 /** 简体中文。 */
@@ -3235,6 +3261,22 @@ object UiStringsZhCn : UiStrings {
         UiText.SCHED_TASK_BAD_TIME ->
             "这个时刻认不出来，这条不会触发。写成 04:00 这样。"
         UiText.SCHED_TASK_ADD -> "加一条"
+        UiText.GROUP_DIALOG_HINT ->
+            "组名随便起，比如「1.20 联机」「Mod 战斗」。留空就是不分组。" +
+                "分组只影响这一页怎么摆，不动磁盘上的任何文件。"
+        UiText.GROUP_BATCH_TITLE -> "批量分组"
+        UiText.GROUP_BATCH_HINT ->
+            "勾上要一起归类的实例，填一个组名。组名留空就是把这些移出分组。" +
+                "分组只影响这一页怎么摆，不动磁盘上的任何文件。"
+        UiText.GROUP_KNOWN_HEADER -> "已经有的组："
+        UiText.GROUP_SELECT_ALL -> "全选"
+        UiText.GROUP_CLEAR -> "清空"
+        UiText.GROUP_SAVE -> "保存"
+        UiText.GROUP_CANCEL -> "取消"
+        UiText.GROUP_MERGE_HINT -> "改成一个已有的组就是合并："
+        UiText.GROUP_ENTRY_LABELED -> "组"
+        UiText.GROUP_RENAME_TITLE -> "给「"
+        UiText.GROUP_RENAME_HINT -> "改完一起换名字。留空就是解散这一组"
         UiText.APP_CLOSE_HIDE_TO_BODY ->
             "选「收进托盘」，游戏照常在后台跑，双击通知区的图标就能把启动器叫回来。" +
                 "想让它们正常退出，选「结束游戏并退出」——那条会让游戏自己走一遍存盘再关。"
@@ -4901,6 +4943,25 @@ object UiStringsZhCn : UiStrings {
         }
         return "退出码不是 0 就当作崩了，等 " + steps + " 秒再拉起；" + tail + "。"
     }
+
+    override fun groupNameLabel(max: Int): String = "组名（最多 " + max + " 个字）"
+
+    override fun groupBatchNameLabel(max: Int): String = "组名（最多 " + max + " 个字，留空即移出分组）"
+
+    override fun groupRenameNameLabel(max: Int): String = "新组名（最多 " + max + " 个字）"
+
+    override fun groupDialogTitle(name: String): String = "给「" + name + "」分组"
+
+    override fun groupRenameTitle(group: String): String = "给「" + group + "」改名"
+
+    override fun groupRenameHint(count: Int): String =
+        "这组现在有 " + count + " 个实例，改完一起换名字。留空就是解散这一组" +
+            "（实例本身不动，只是回到未分组）。"
+
+    override fun groupSelectedCount(selected: Int, total: Int): String =
+        "选了 " + selected + " / " + total + " 个"
+
+    override fun groupEntryLabeled(group: String): String = "组 " + group
 }
 
 /** English. */
@@ -6488,6 +6549,22 @@ object UiStringsEnUs : UiStrings {
         UiText.SCHED_TASK_BAD_TIME ->
             "This time is not readable, so this entry will never fire. Write it like 04:00."
         UiText.SCHED_TASK_ADD -> "Add one"
+        UiText.GROUP_DIALOG_HINT ->
+            "Name the group whatever you like, such as “1.20 multiplayer” or “modded combat”. " +
+                "An empty name means no group. Grouping only changes how this page is laid out; no file on disk is touched."
+        UiText.GROUP_BATCH_TITLE -> "Group several"
+        UiText.GROUP_BATCH_HINT ->
+            "Tick the instances to group together and type a group name. An empty name removes them " +
+                "from their group. Grouping only changes how this page is laid out; no file on disk is touched."
+        UiText.GROUP_KNOWN_HEADER -> "Existing groups:"
+        UiText.GROUP_SELECT_ALL -> "Select all"
+        UiText.GROUP_CLEAR -> "Clear"
+        UiText.GROUP_SAVE -> "Save"
+        UiText.GROUP_CANCEL -> "Cancel"
+        UiText.GROUP_MERGE_HINT -> "Typing an existing group name merges into it:"
+        UiText.GROUP_ENTRY_LABELED -> "Group"
+        UiText.GROUP_RENAME_TITLE -> "Rename"
+        UiText.GROUP_RENAME_HINT -> "The instances in this group get the new name together."
         UiText.APP_CLOSE_HIDE_TO_BODY ->
             "Pick \u201cHide to tray\u201d and the game keeps running in the background; double-click the tray " +
                 "icon to bring the launcher back. To let it exit cleanly, pick \u201cStop the game and quit\u201d \u2014 " +
@@ -7948,6 +8025,7 @@ object UiStringsEnUs : UiStrings {
         "warning" -> "warnings"
         "thing" -> "things"
         "failed attempt" -> "failed attempts"
+        "instance" -> "instances"
         "address" -> "addresses"
         "hostname" -> "hostnames"
         "passing check" -> "passing checks"
@@ -8266,6 +8344,26 @@ object UiStringsEnUs : UiStrings {
         }
         return "A non-zero exit counts as a crash; wait " + steps + " seconds before retrying; " + tail + "."
     }
+
+    override fun groupNameLabel(max: Int): String = "Group name (up to " + max + " characters)"
+
+    override fun groupBatchNameLabel(max: Int): String =
+        "Group name (up to " + max + " characters; empty removes from the group)"
+
+    override fun groupRenameNameLabel(max: Int): String = "New group name (up to " + max + " characters)"
+
+    override fun groupDialogTitle(name: String): String = "Group “" + name + "”"
+
+    override fun groupRenameTitle(group: String): String = "Rename “" + group + "”"
+
+    override fun groupRenameHint(count: Int): String =
+        countOf(count, "instance") + " in this group get the new name together. An empty name " +
+            "disbands the group (the instances stay where they are, just back under Ungrouped)."
+
+    override fun groupSelectedCount(selected: Int, total: Int): String =
+        selected.toString() + " of " + total + " selected"
+
+    override fun groupEntryLabeled(group: String): String = "Group " + group
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

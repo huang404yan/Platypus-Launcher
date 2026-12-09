@@ -1399,6 +1399,8 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/About.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/App.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerScheduleCard.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/GroupDialog.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/BatchGroupDialog.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1438,6 +1440,7 @@ val scopedKeyPrefixes = listOf(
     Triple("ABOUT_", "ui", "src/jvmMain/**/*.kt"),
     Triple("APP_", "ui", "src/jvmMain/**/*.kt"),
     Triple("SCHED_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("GROUP_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1449,6 +1452,10 @@ val keysUsedInsideStrings = setOf(
     "APP_RUNNING_NONE",
     // 备份与定时卡这一条只在 schedRestartSummary(...) 的「不限次数」分支里取，页面上没有单独一行。
     "SCHED_RESTART_UNLIMITED",
+    // 下面三条只被分组对话框的 groupRenameTitle(...) / groupRenameHint(...) / groupEntryLabeled(...) 借去拼句子。
+    "GROUP_ENTRY_LABELED",
+    "GROUP_RENAME_TITLE",
+    "GROUP_RENAME_HINT",
     // 「已保存。」只在 strings.savedNote(...) 的开头出现，页面上没有单独一行。
     "SETTINGS_SAVED",
     // 下面五个只被实例详情页用到的 UiStrings 方法借去拼句子，页面本身不写 UiText.<键>。
