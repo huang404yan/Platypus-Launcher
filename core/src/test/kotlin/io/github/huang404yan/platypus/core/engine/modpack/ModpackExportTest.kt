@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.engine.modpack
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateChecker
@@ -474,5 +475,35 @@ class ModpackExportTest {
         }.exceptionOrNull()
         val message = (error as? ModpackExportException)?.message.orEmpty()
         assertTrue(message.contains("没有可导出的文件"), message)
+    }
+
+    @Test
+    fun `包内提示与进度步骤名跟着语种走`() = runBlocking {
+        write("mods/sodium.jar")
+        val steps = mutableListOf<String>()
+        val target = root.child("english.zip")
+        val result = ModpackExport.export(
+            instance = instance(LoaderKind.OPTIFINE, null),
+            target = target,
+            options = ModpackExportOptions(),
+            strings = UiStringsEnUs,
+            onProgress = { steps += it.step },
+        )
+        // 进度步骤名在 core 侧就翻好了，页面只管显示。
+        assertTrue(steps.contains("Collecting files"), steps.toString())
+        assertTrue(steps.contains("Writing the archive"), steps.toString())
+        assertTrue(steps.contains("Done"), steps.toString())
+        // 警告也是 core 侧拼好的整句，界面不用再拼。
+        assertTrue(
+            result.warnings.any { it.startsWith("This instance uses OPTIFINE") },
+            result.warnings.toString(),
+        )
+        assertTrue(
+            result.warnings.any { it.startsWith("The instance did not record a OPTIFINE version") },
+            result.warnings.toString(),
+        )
+        // 没填作者时写进包里的默认作者也按语种走。
+        val packmeta = textOf(target, ModpackExport.PACKMETA_NAME).orEmpty()
+        assertTrue(packmeta.contains("Exported with Platypus Launcher"), packmeta)
     }
 }

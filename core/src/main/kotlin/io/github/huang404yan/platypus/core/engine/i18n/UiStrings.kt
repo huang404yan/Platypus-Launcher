@@ -1593,6 +1593,33 @@ interface UiStrings {
     /** 导出整合包 · 覆盖确认框的正文。 */
     fun exportOverwriteBody(path: String): String
 
+    /** 导出整合包 · 读不了某个文件（带原因）。 */
+    fun exportReadFailed(name: String, detail: String): String
+
+    /** 导出整合包 · 读不了某个文件（只有名字）。 */
+    fun exportReadEntryFailed(name: String): String
+
+    /** 导出整合包 · 算摘要时被取消。 */
+    fun exportHashCancelled(name: String): String
+
+    /** 导出整合包 · 这个实例的分类目录里没有可导出的文件。 */
+    fun exportNothingToExport(dirNames: List<String>): String
+
+    /** 导出整合包 · 向某个站点核对文件失败。 */
+    fun exportLookupFailed(service: String, detail: String): String
+
+    /** 导出整合包 · 有多少文件对上了 CurseForge 上的项目。 */
+    fun exportCurseMatched(count: Int): String
+
+    /** 导出整合包 · 这个加载器两种格式都没有标准写法。 */
+    fun exportLoaderUnsupported(loader: String): String
+
+    /** 导出整合包 · 实例没记加载器版本。 */
+    fun exportLoaderVersionMissing(loader: String): String
+
+    /** 导出整合包 · 写不进目标文件。 */
+    fun exportWriteFailed(path: String): String
+
     // ---- 设置 · 数据目录换盘（docs/73 H3 第二十七批）----
 
     /** 设置 · 数据目录换盘：进度条朗读的整句。 */
@@ -3175,6 +3202,21 @@ object UiStringsZhCn : UiStrings {
         UiText.EXPORT_CATEGORY_SHADER_PACKS_NOTE -> "shaderpacks/"
         UiText.EXPORT_CATEGORY_SAVES_LABEL -> "存档"
         UiText.EXPORT_CATEGORY_SAVES_NOTE -> "saves/（默认不勾：里面有别人的世界）"
+
+        UiText.EXPORT_STEP_COLLECT -> "收集文件"
+        UiText.EXPORT_STEP_CHECK_MODRINTH -> "向 Modrinth 核对"
+        UiText.EXPORT_STEP_FINGERPRINT -> "计算文件指纹"
+        UiText.EXPORT_STEP_CHECK_CURSEFORGE -> "向 CurseForge 核对"
+        UiText.EXPORT_STEP_WRITE_ZIP -> "写入压缩包"
+        UiText.EXPORT_STEP_HASH -> "计算文件哈希"
+        UiText.EXPORT_STEP_DONE -> "完成"
+        UiText.EXPORT_NETWORK_DOWN -> "网络不通"
+        UiText.EXPORT_OFFLINE_NOTE -> "没有联网核对，所有文件都打进了 overrides/（包会大一些，但不再依赖下载地址）"
+        UiText.EXPORT_CANCELLED -> "导出时被取消"
+        UiText.EXPORT_DEFAULT_AUTHOR -> "鸭嘴兽启动器导出"
+        UiText.EXPORT_FORMAT_MCBBS_LABEL -> "MCBBS v2（.zip）"
+        UiText.EXPORT_FORMAT_CURSE_LABEL -> "CurseForge（.zip）"
+        UiText.EXPORT_FORMAT_MRPACK_LABEL -> "Modrinth（.mrpack）"
 
         // ---- 设置 · 数据目录换盘（docs/73 H3 第二十七批）----
         UiText.SETTINGS_RELOCATE_TITLE -> "数据目录换盘"
@@ -4866,6 +4908,32 @@ object UiStringsZhCn : UiStrings {
 
     override fun exportOverwriteBody(path: String): String = path + " 已经有了。继续会覆盖它。"
 
+    override fun exportReadFailed(name: String, detail: String): String =
+        "读不了 " + name + "：" + detail
+
+    override fun exportReadEntryFailed(name: String): String = "读不了 " + name
+
+    override fun exportHashCancelled(name: String): String = "算 " + name + " 的摘要时被取消"
+
+    override fun exportNothingToExport(dirNames: List<String>): String =
+        "这个实例的 " + dirNames.joinToString("、") + " 里没有可导出的文件。换一个实例，或者先装点模组。"
+
+    override fun exportLookupFailed(service: String, detail: String): String =
+        "向 " + service + " 核对文件失败（" + detail + "），全部文件都打进包里了"
+
+    override fun exportCurseMatched(count: Int): String =
+        "有 " + count + " 个文件能对上 CurseForge 上的项目，清单里写了它们的 ID；" +
+            "文件实体也在包里的 overrides/ 里，所以不联网也装得上（CurseForge App 会多下一次）。"
+
+    override fun exportLoaderUnsupported(loader: String): String =
+        "这个实例的加载器是 " + loader + "，两种整合包格式都没有它的标准写法：" +
+            "导入方只会装原版，模组大概率跑不起来"
+
+    override fun exportLoaderVersionMissing(loader: String): String =
+        "实例没记加载器版本，" + loader + " 这一项没能写进包里，导入方要自己选一个"
+
+    override fun exportWriteFailed(path: String): String = "写不进这个文件：" + path
+
     // ---- 设置 · 数据目录换盘（docs/73 H3 第二十七批）----
 
     override fun relocateMovingSpeech(): String = "正在搬游戏目录，进行中"
@@ -6445,6 +6513,23 @@ object UiStringsEnUs : UiStrings {
         UiText.EXPORT_CATEGORY_SHADER_PACKS_NOTE -> "shaderpacks/"
         UiText.EXPORT_CATEGORY_SAVES_LABEL -> "Saves"
         UiText.EXPORT_CATEGORY_SAVES_NOTE -> "saves/ (off by default: other people's worlds live there)"
+
+        UiText.EXPORT_STEP_COLLECT -> "Collecting files"
+        UiText.EXPORT_STEP_CHECK_MODRINTH -> "Checking with Modrinth"
+        UiText.EXPORT_STEP_FINGERPRINT -> "Fingerprinting files"
+        UiText.EXPORT_STEP_CHECK_CURSEFORGE -> "Checking with CurseForge"
+        UiText.EXPORT_STEP_WRITE_ZIP -> "Writing the archive"
+        UiText.EXPORT_STEP_HASH -> "Hashing files"
+        UiText.EXPORT_STEP_DONE -> "Done"
+        UiText.EXPORT_NETWORK_DOWN -> "network unreachable"
+        UiText.EXPORT_OFFLINE_NOTE ->
+            "Nothing was checked online; every file went into overrides/ " +
+                "(the pack is bigger, but it no longer depends on download URLs)"
+        UiText.EXPORT_CANCELLED -> "Export cancelled"
+        UiText.EXPORT_DEFAULT_AUTHOR -> "Exported with Platypus Launcher"
+        UiText.EXPORT_FORMAT_MCBBS_LABEL -> "MCBBS v2 (.zip)"
+        UiText.EXPORT_FORMAT_CURSE_LABEL -> "CurseForge (.zip)"
+        UiText.EXPORT_FORMAT_MRPACK_LABEL -> "Modrinth (.mrpack)"
 
         // ---- 设置 · 数据目录换盘（docs/73 H3 第二十七批）----
         UiText.SETTINGS_RELOCATE_TITLE -> "Move the game folder to another drive"
@@ -8260,6 +8345,42 @@ object UiStringsEnUs : UiStrings {
             ", " + sizeText + " in total."
 
     override fun exportOverwriteBody(path: String): String = path + " already exists. Continuing overwrites it."
+
+    override fun exportReadFailed(name: String, detail: String): String =
+        "Cannot read " + name + ": " + detail
+
+    override fun exportReadEntryFailed(name: String): String = "Cannot read " + name
+
+    override fun exportHashCancelled(name: String): String = "Cancelled while hashing " + name
+
+    override fun exportNothingToExport(dirNames: List<String>): String =
+        "There is nothing to export in " + dirNames.joinToString(", ") + " of this instance. " +
+            "Pick another instance, or install a few mods first."
+
+    override fun exportLookupFailed(service: String, detail: String): String =
+        "Could not check files against " + service + " (" + detail + "); " +
+            "every file was packed into the archive instead."
+
+    override fun exportCurseMatched(count: Int): String =
+        if (count == 1) {
+            "One file matches a project on CurseForge and its ID is in the manifest; " +
+                "the file itself is in overrides/ too, so the pack installs without a network " +
+                "(the CurseForge App will download it once more)."
+        } else {
+            countOf(count, "file") + " match projects on CurseForge and their IDs are in the manifest; " +
+                "the files themselves are in overrides/ too, so the pack installs without a network " +
+                "(the CurseForge App will download them once more)."
+        }
+
+    override fun exportLoaderUnsupported(loader: String): String =
+        "This instance uses " + loader + ", which neither pack format has a standard way to describe: " +
+            "the importing side will install vanilla only, and the mods most likely will not run"
+
+    override fun exportLoaderVersionMissing(loader: String): String =
+        "The instance did not record a " + loader + " version, so this field could not be written " +
+            "into the pack; the importing side has to pick one"
+
+    override fun exportWriteFailed(path: String): String = "Cannot write " + path
 
     // ---- 设置 · 数据目录换盘（docs/73 H3 第二十七批）----
 

@@ -1241,4 +1241,55 @@ class UiStringsTest {
             assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
         }
     }
+
+    @Test
+    fun 导出整合包的包内提示按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 读不了某个文件：中文用全角冒号接原因，英文用半角冒号。
+        assertEquals("读不了 sodium.jar：没有权限", zh.exportReadFailed("sodium.jar", "没有权限"))
+        assertEquals("Cannot read sodium.jar: permission denied", en.exportReadFailed("sodium.jar", "permission denied"))
+        assertEquals("读不了 sodium.jar", zh.exportReadEntryFailed("sodium.jar"))
+        assertEquals("Cannot read sodium.jar", en.exportReadEntryFailed("sodium.jar"))
+        assertEquals("算 sodium.jar 的摘要时被取消", zh.exportHashCancelled("sodium.jar"))
+        assertEquals("Cancelled while hashing sodium.jar", en.exportHashCancelled("sodium.jar"))
+        // 没东西可导出：中文顿号、英文逗号列目录名。
+        assertEquals(
+            "这个实例的 mods、config 里没有可导出的文件。换一个实例，或者先装点模组。",
+            zh.exportNothingToExport(listOf("mods", "config")),
+        )
+        assertTrue(en.exportNothingToExport(listOf("mods", "config")).startsWith("There is nothing to export in mods, config"))
+        // 核对失败：站点名是品牌名不翻，原因跟在括号里。
+        assertTrue(zh.exportLookupFailed("Modrinth", "网络不通").startsWith("向 Modrinth 核对文件失败（网络不通）"))
+        assertTrue(en.exportLookupFailed("Modrinth", "network unreachable").startsWith("Could not check files against Modrinth"))
+        // 对上 CurseForge 的文件数：英文单复数要对。
+        assertTrue(zh.exportCurseMatched(3).startsWith("有 3 个文件能对上 CurseForge"))
+        assertTrue(en.exportCurseMatched(1).startsWith("One file matches"))
+        assertTrue(en.exportCurseMatched(3).startsWith("3 files match"))
+        // 加载器两种格式都没有标准写法。
+        assertTrue(zh.exportLoaderUnsupported("OPTIFINE").startsWith("这个实例的加载器是 OPTIFINE"))
+        assertTrue(en.exportLoaderUnsupported("OPTIFINE").startsWith("This instance uses OPTIFINE"))
+        // 没记加载器版本：中文把加载器名插在句中，英文插在 a 后面。
+        assertEquals("实例没记加载器版本，FORGE 这一项没能写进包里，导入方要自己选一个", zh.exportLoaderVersionMissing("FORGE"))
+        assertTrue(en.exportLoaderVersionMissing("FORGE").startsWith("The instance did not record a FORGE version"))
+        // 写不进文件。
+        assertEquals("写不进这个文件：/tmp/a.zip", zh.exportWriteFailed("/tmp/a.zip"))
+        assertEquals("Cannot write /tmp/a.zip", en.exportWriteFailed("/tmp/a.zip"))
+        // 整族 14 个键：两种语言都不许空，也不许两边是同一句。
+        val keys = listOf(
+            UiText.EXPORT_STEP_COLLECT, UiText.EXPORT_STEP_CHECK_MODRINTH,
+            UiText.EXPORT_STEP_FINGERPRINT, UiText.EXPORT_STEP_CHECK_CURSEFORGE,
+            UiText.EXPORT_STEP_WRITE_ZIP, UiText.EXPORT_STEP_HASH, UiText.EXPORT_STEP_DONE,
+            UiText.EXPORT_NETWORK_DOWN, UiText.EXPORT_OFFLINE_NOTE, UiText.EXPORT_CANCELLED,
+            UiText.EXPORT_DEFAULT_AUTHOR, UiText.EXPORT_FORMAT_MCBBS_LABEL,
+            UiText.EXPORT_FORMAT_CURSE_LABEL, UiText.EXPORT_FORMAT_MRPACK_LABEL,
+        )
+        keys.forEach { key ->
+            assertTrue(zh[key].isNotBlank(), "zh_cn 的 " + key.name + " 是空的")
+            assertTrue(en[key].isNotBlank(), "en_us 的 " + key.name + " 是空的")
+            assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
+            assertEquals(zh[key], zh[key].trim(), key.name + " 在 zh_cn 下带了首尾空白")
+            assertEquals(en[key], en[key].trim(), key.name + " 在 en_us 下带了首尾空白")
+        }
+    }
 }

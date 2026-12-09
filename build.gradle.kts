@@ -1456,6 +1456,21 @@ val keysUsedInsideStrings = setOf(
     "GROUP_ENTRY_LABELED",
     "GROUP_RENAME_TITLE",
     "GROUP_RENAME_HINT",
+    // 导出整合包这 14 条只在 core 的 ModpackExport 里拼包内提示与进度步骤名，界面不直接写这些键。
+    "EXPORT_STEP_COLLECT",
+    "EXPORT_STEP_CHECK_MODRINTH",
+    "EXPORT_STEP_FINGERPRINT",
+    "EXPORT_STEP_CHECK_CURSEFORGE",
+    "EXPORT_STEP_WRITE_ZIP",
+    "EXPORT_STEP_HASH",
+    "EXPORT_STEP_DONE",
+    "EXPORT_NETWORK_DOWN",
+    "EXPORT_OFFLINE_NOTE",
+    "EXPORT_CANCELLED",
+    "EXPORT_DEFAULT_AUTHOR",
+    "EXPORT_FORMAT_MCBBS_LABEL",
+    "EXPORT_FORMAT_CURSE_LABEL",
+    "EXPORT_FORMAT_MRPACK_LABEL",
     // 「已保存。」只在 strings.savedNote(...) 的开头出现，页面上没有单独一行。
     "SETTINGS_SAVED",
     // 下面五个只被实例详情页用到的 UiStrings 方法借去拼句子，页面本身不写 UiText.<键>。

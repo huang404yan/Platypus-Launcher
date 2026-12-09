@@ -146,6 +146,7 @@ internal fun ExportPanel(
                         } else {
                             null
                         },
+                        strings = strings,
                     ) { p -> progress = p }
                 }
                 result = exported
@@ -214,7 +215,7 @@ internal fun ExportPanel(
                         enabled = !exporting,
                     )
                     Column(Modifier.padding(start = 4.dp)) {
-                        Text(option.label, style = MaterialTheme.typography.bodyMedium)
+                        Text(option.labelOf(strings), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             formatNoteOf(option, strings),
                             style = MaterialTheme.typography.bodySmall,

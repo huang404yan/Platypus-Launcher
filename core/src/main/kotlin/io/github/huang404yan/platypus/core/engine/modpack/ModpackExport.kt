@@ -37,9 +37,9 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /** 导出成整合包时能选的格式。 */
-enum class ModpackExportFormat(val label: String, val extension: String) {
+enum class ModpackExportFormat(val extension: String) {
     /** MCBBS v2：文件实体全放 overrides/，元数据是 mcbbs.packmeta + manifest.json。 */
-    MCBBS("MCBBS v2（.zip）", "zip"),
+    MCBBS("zip"),
 
     /**
      * CurseForge：只写 manifest.json + overrides/。
@@ -51,10 +51,20 @@ enum class ModpackExportFormat(val label: String, val extension: String) {
      * 顺序上排在 [MRPACK] 之前：界面直接遍历 entries 出选项，两种「文件全带」的 zip
      * 挨着放比隔一个更说得通。
      */
-    CURSE("CurseForge（.zip）", "zip"),
+    CURSE("zip"),
 
     /** Modrinth：能认出来的文件只留下载地址，认不出的才打进 overrides/。 */
-    MRPACK("Modrinth（.mrpack）", "mrpack"),
+    MRPACK("mrpack");
+
+    /** 界面上的名字。 */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String {
+        val key = when (this) {
+            MCBBS -> UiText.EXPORT_FORMAT_MCBBS_LABEL
+            CURSE -> UiText.EXPORT_FORMAT_CURSE_LABEL
+            MRPACK -> UiText.EXPORT_FORMAT_MRPACK_LABEL
+        }
+        return strings[key]
+    }
 }
 
 /** 导出时能勾的目录。顺序就是写进压缩包的顺序（只是确定性，不影响正确性）。 */
@@ -248,14 +258,15 @@ object ModpackExport {
     }
 
     /** 算一个文件的 sha512（十六进制小写）。 */
-    fun sha512Of(file: FsPath): String = when (val hashed = LocalFiles.digest(file, "SHA-512")) {
-        is Outcome.Ok -> hashed.value
-        is Outcome.Failed -> throw IOException(
-            "读不了 " + file.name + "：" + hashed.reason.message,
-            hashed.reason.cause,
-        )
-        is Outcome.Cancelled -> throw IOException("算 " + file.name + " 的摘要时被取消")
-    }
+    fun sha512Of(file: FsPath, strings: UiStrings = UiStringsZhCn): String =
+        when (val hashed = LocalFiles.digest(file, "SHA-512")) {
+            is Outcome.Ok -> hashed.value
+            is Outcome.Failed -> throw IOException(
+                strings.exportReadFailed(file.name, hashed.reason.message),
+                hashed.reason.cause,
+            )
+            is Outcome.Cancelled -> throw IOException(strings.exportHashCancelled(file.name))
+        }
 
     /** 导出成压缩包。会先写临时文件，成功才改名 —— 中途失败不留下半个包。 */
     suspend fun export(
@@ -264,29 +275,32 @@ object ModpackExport {
         options: ModpackExportOptions,
         hostedLookup: HostedLookup? = null,
         curseLookup: CurseLookup? = null,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (ModpackExportProgress) -> Unit = {},
     ): ModpackExportResult = withContext(Dispatchers.IO) {
         val resolved = options.copy(name = options.name.trim().ifBlank { instance.name })
         val layout = InstanceLayouts.of(instance)
         val warnings = mutableListOf<String>()
 
-        onProgress(ModpackExportProgress("收集文件"))
+        onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_COLLECT]))
         val entries = collect(layout.gameDir, resolved)
         if (entries.isEmpty()) {
             throw ModpackExportException(
-                "这个实例的 " + resolved.categories.joinToString("、") { it.label() } +
-                    " 里没有可导出的文件。换一个实例，或者先装点模组。",
+                strings.exportNothingToExport(resolved.categories.map { it.label(strings) }),
             )
         }
 
         val hosted = mutableListOf<ModpackHostedEntry>()
         val packaged = mutableListOf<ModpackExportEntry>()
         if (resolved.format == ModpackExportFormat.MRPACK && hostedLookup != null) {
-            val hashed = hashEntries(entries, onProgress)
-            onProgress(ModpackExportProgress("向 Modrinth 核对", 0, 0))
+            val hashed = hashEntries(entries, strings, onProgress)
+            onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_CHECK_MODRINTH], 0, 0))
             val urlsBySha1 = runCatching { hostedLookup.lookup(hashed.map { it.second }) }
                 .getOrElse { error ->
-                    warnings += "向 Modrinth 核对文件失败（" + (error.message ?: "网络不通") + "），全部文件都打进包里了"
+                    warnings += strings.exportLookupFailed(
+                        "Modrinth",
+                        error.message ?: strings[UiText.EXPORT_NETWORK_DOWN],
+                    )
                     emptyMap()
                 }
             for ((entry, sha1, sha512) in hashed) {
@@ -299,7 +313,7 @@ object ModpackExport {
             }
         } else {
             if (resolved.format == ModpackExportFormat.MRPACK) {
-                warnings += "没有联网核对，所有文件都打进了 overrides/（包会大一些，但不再依赖下载地址）"
+                warnings += strings[UiText.EXPORT_OFFLINE_NOTE]
             }
             packaged += entries
         }
@@ -316,17 +330,22 @@ object ModpackExport {
         // 换来的是这个包在任何启动器上都能离线装。warnings 里会如实说这一点。
         val curseFiles = mutableListOf<ModpackCurseFile>()
         if (resolved.format == ModpackExportFormat.CURSE && curseLookup != null) {
-            onProgress(ModpackExportProgress("计算文件指纹", 0, packaged.size))
+            onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_FINGERPRINT], 0, packaged.size))
             val byPath = linkedMapOf<String, Long>()
             packaged.forEachIndexed { index, entry ->
                 runCatching { CurseForgeFingerprint.of(entry.file) }
                     .onSuccess { byPath[entry.path] = it }
-                if (index % 20 == 0) onProgress(ModpackExportProgress("计算文件指纹", index, packaged.size))
+                if (index % 20 == 0) {
+                    onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_FINGERPRINT], index, packaged.size))
+                }
             }
-            onProgress(ModpackExportProgress("向 CurseForge 核对", 0, 0))
+            onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_CHECK_CURSEFORGE], 0, 0))
             val ids = runCatching { curseLookup.lookup(byPath.values.toList()) }
                 .getOrElse { error ->
-                    warnings += "向 CurseForge 核对文件失败（" + (error.message ?: "网络不通") + "），全部文件都打进包里了"
+                    warnings += strings.exportLookupFailed(
+                        "CurseForge",
+                        error.message ?: strings[UiText.EXPORT_NETWORK_DOWN],
+                    )
                     emptyMap()
                 }
             for ((_, fingerprint) in byPath) {
@@ -334,31 +353,29 @@ object ModpackExport {
                 curseFiles += ModpackCurseFile(fingerprint, pair.first, pair.second)
             }
             if (curseFiles.isNotEmpty()) {
-                warnings += "有 " + curseFiles.size + " 个文件能对上 CurseForge 上的项目，清单里写了它们的 ID；" +
-                    "文件实体也在包里的 overrides/ 里，所以不联网也装得上（CurseForge App 会多下一次）。"
+                warnings += strings.exportCurseMatched(curseFiles.size)
             }
         }
 
         val loader = instance.loader
         val loaderVersion = instance.loaderVersion
         if (loader == LoaderKind.OPTIFINE || loader == LoaderKind.OTHER) {
-            warnings += "这个实例的加载器是 " + loader.name + "，两种整合包格式都没有它的标准写法：" +
-                "导入方只会装原版，模组大概率跑不起来"
+            warnings += strings.exportLoaderUnsupported(loader.name)
         }
         if (loaderVersion.isNullOrBlank() && loader != LoaderKind.VANILLA) {
-            warnings += "实例没记加载器版本，" + loader.name + " 这一项没能写进包里，导入方要自己选一个"
+            warnings += strings.exportLoaderVersionMissing(loader.name)
         }
 
-        onProgress(ModpackExportProgress("写入压缩包", 0, packaged.size))
+        onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_WRITE_ZIP], 0, packaged.size))
         val parent = target.parent ?: target
         LocalFiles.makeDirs(parent)
         val temp = parent.child(target.name + AtomicFiles.TEMP_SUFFIX)
         LocalFiles.delete(temp)
-        val bytes = writeZip(temp, resolved, instance, hosted, packaged, curseFiles) { done ->
-            onProgress(ModpackExportProgress("写入压缩包", done, packaged.size))
+        val bytes = writeZip(temp, resolved, instance, hosted, packaged, curseFiles, strings) { done ->
+            onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_WRITE_ZIP], done, packaged.size))
         }
-        replaceFile(temp, target)
-        onProgress(ModpackExportProgress("完成", packaged.size, packaged.size))
+        replaceFile(temp, target, strings)
+        onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_DONE], packaged.size, packaged.size))
 
         ModpackExportResult(
             archive = target,
@@ -373,16 +390,19 @@ object ModpackExport {
 
     private suspend fun hashEntries(
         entries: List<ModpackExportEntry>,
+        strings: UiStrings,
         onProgress: (ModpackExportProgress) -> Unit,
     ): List<Triple<ModpackExportEntry, String, String>> {
         val out = mutableListOf<Triple<ModpackExportEntry, String, String>>()
         entries.forEachIndexed { index, entry ->
             val sha1 = ModUpdateChecker.sha1Of(entry.file)
-            val sha512 = sha512Of(entry.file)
+            val sha512 = sha512Of(entry.file, strings)
             out += Triple(entry, sha1, sha512)
-            if (index % 20 == 0) onProgress(ModpackExportProgress("计算文件哈希", index, entries.size))
+            if (index % 20 == 0) {
+                onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_HASH], index, entries.size))
+            }
         }
-        onProgress(ModpackExportProgress("计算文件哈希", entries.size, entries.size))
+        onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_HASH], entries.size, entries.size))
         return out
     }
 
@@ -404,7 +424,7 @@ object ModpackExport {
      * 早先这里是「先删目标，再改名」，删成功而改名失败时，**用户原来那个包也没了**。
      * 现在交给 [AtomicFiles.replace]：目标存在也照成功，失败时原包不动。
      */
-    private fun replaceFile(temp: FsPath, target: FsPath) {
+    private fun replaceFile(temp: FsPath, target: FsPath, strings: UiStrings) {
         when (val done = AtomicFiles.replace(temp.toFile(), target.toFile())) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> {
@@ -413,7 +433,7 @@ object ModpackExport {
             }
             Outcome.Cancelled -> {
                 LocalFiles.delete(temp)
-                throw CancellationException("导出时被取消")
+                throw CancellationException(strings[UiText.EXPORT_CANCELLED])
             }
         }
     }
@@ -425,17 +445,26 @@ object ModpackExport {
         hosted: List<ModpackHostedEntry>,
         packaged: List<ModpackExportEntry>,
         curseFiles: List<ModpackCurseFile>,
+        strings: UiStrings,
         onEntry: (Int) -> Unit,
     ): Long {
         var written = 0L
-        val out = LocalFiles.openOutput(file) ?: throw ModpackExportException("写不进这个文件：" + file.text)
+        val out = LocalFiles.openOutput(file)
+            ?: throw ModpackExportException(strings.exportWriteFailed(file.text))
         ZipOutputStream(out.buffered()).use { zip ->
             when (options.format) {
                 ModpackExportFormat.MRPACK -> {
                     writeText(
                         zip,
                         INDEX_NAME,
-                        indexJson(options, instance.gameVersion, instance.loader, instance.loaderVersion, hosted),
+                        indexJson(
+                            options,
+                            instance.gameVersion,
+                            instance.loader,
+                            instance.loaderVersion,
+                            hosted,
+                            strings,
+                        ),
                     )
                 }
                 ModpackExportFormat.MCBBS -> {
@@ -443,12 +472,24 @@ object ModpackExport {
                     writeText(
                         zip,
                         PACKMETA_NAME,
-                        packmetaJson(options, instance.gameVersion, instance.loader, instance.loaderVersion),
+                        packmetaJson(
+                            options,
+                            instance.gameVersion,
+                            instance.loader,
+                            instance.loaderVersion,
+                            strings,
+                        ),
                     )
                     writeText(
                         zip,
                         MANIFEST_NAME,
-                        curseManifestJson(options, instance.gameVersion, instance.loader, instance.loaderVersion),
+                        curseManifestJson(
+                            options,
+                            instance.gameVersion,
+                            instance.loader,
+                            instance.loaderVersion,
+                            strings = strings,
+                        ),
                     )
                 }
                 ModpackExportFormat.CURSE -> {
@@ -463,6 +504,7 @@ object ModpackExport {
                             instance.loader,
                             instance.loaderVersion,
                             curseFiles,
+                            strings,
                         ),
                     )
                 }
@@ -470,7 +512,7 @@ object ModpackExport {
             packaged.forEachIndexed { index, entry ->
                 zip.putNextEntry(ZipEntry(entry.overridePath))
                 val input = LocalFiles.openInput(entry.file)
-                    ?: throw IOException("读不了 " + entry.file.name)
+                    ?: throw IOException(strings.exportReadEntryFailed(entry.file.name))
                 input.use { written += it.copyTo(zip) }
                 zip.closeEntry()
                 onEntry(index + 1)
@@ -492,6 +534,7 @@ object ModpackExport {
         loader: LoaderKind,
         loaderVersion: String?,
         hosted: List<ModpackHostedEntry>,
+        strings: UiStrings = UiStringsZhCn,
     ): String {
         val root = buildJsonObject {
             put("game", "minecraft")
@@ -529,13 +572,14 @@ object ModpackExport {
         gameVersion: String,
         loader: LoaderKind,
         loaderVersion: String?,
+        strings: UiStrings = UiStringsZhCn,
     ): String {
         val root = buildJsonObject {
             put("manifestType", "minecraftModpack")
             put("manifestVersion", 1)
             put("name", options.name)
             put("version", options.version)
-            put("author", options.author.ifBlank { "鸭嘴兽启动器导出" })
+            put("author", options.author.ifBlank { strings[UiText.EXPORT_DEFAULT_AUTHOR] })
             put("description", options.description)
             put("url", "")
             put("forceUpdate", false)
@@ -583,13 +627,14 @@ object ModpackExport {
         loader: LoaderKind,
         loaderVersion: String?,
         curseFiles: List<ModpackCurseFile> = emptyList(),
+        strings: UiStrings = UiStringsZhCn,
     ): String {
         val root = buildJsonObject {
             put("manifestType", "minecraftModpack")
             put("manifestVersion", 1)
             put("name", options.name)
             put("version", options.version)
-            put("author", options.author.ifBlank { "鸭嘴兽启动器导出" })
+            put("author", options.author.ifBlank { strings[UiText.EXPORT_DEFAULT_AUTHOR] })
             putJsonObject("minecraft") {
                 put("version", gameVersion)
                 putJsonArray("modLoaders") {

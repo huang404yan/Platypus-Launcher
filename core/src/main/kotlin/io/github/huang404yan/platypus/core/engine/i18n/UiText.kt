@@ -3121,6 +3121,36 @@ enum class UiText {
     /** 导出整合包 · 分类说明：存档。 */
     EXPORT_CATEGORY_SAVES_NOTE,
 
+    // ---- 导出整合包 · 包内提示（docs/73 H3 第三十二批）----
+    /** 导出整合包 · 进度步骤名：收集文件。 */
+    EXPORT_STEP_COLLECT,
+    /** 导出整合包 · 进度步骤名：向 Modrinth 核对。 */
+    EXPORT_STEP_CHECK_MODRINTH,
+    /** 导出整合包 · 进度步骤名：计算文件指纹。 */
+    EXPORT_STEP_FINGERPRINT,
+    /** 导出整合包 · 进度步骤名：向 CurseForge 核对。 */
+    EXPORT_STEP_CHECK_CURSEFORGE,
+    /** 导出整合包 · 进度步骤名：写入压缩包。 */
+    EXPORT_STEP_WRITE_ZIP,
+    /** 导出整合包 · 进度步骤名：计算文件哈希。 */
+    EXPORT_STEP_HASH,
+    /** 导出整合包 · 进度步骤名：完成。 */
+    EXPORT_STEP_DONE,
+    /** 导出整合包 · 核对失败时没说原因的那句「网络不通」。 */
+    EXPORT_NETWORK_DOWN,
+    /** 导出整合包 · 没联网核对时说明文件全打进包里了。 */
+    EXPORT_OFFLINE_NOTE,
+    /** 导出整合包 · 取消时的原因。 */
+    EXPORT_CANCELLED,
+    /** 导出整合包 · 没填作者时写进包里的默认作者。 */
+    EXPORT_DEFAULT_AUTHOR,
+    /** 导出整合包 · 格式名：MCBBS v2。 */
+    EXPORT_FORMAT_MCBBS_LABEL,
+    /** 导出整合包 · 格式名：CurseForge。 */
+    EXPORT_FORMAT_CURSE_LABEL,
+    /** 导出整合包 · 格式名：Modrinth。 */
+    EXPORT_FORMAT_MRPACK_LABEL,
+
     // ---- 设置 · 数据目录换盘（docs/73 H3 第二十七批）----
     /** 设置 · 数据目录换盘：卡片标题。 */
     SETTINGS_RELOCATE_TITLE,
