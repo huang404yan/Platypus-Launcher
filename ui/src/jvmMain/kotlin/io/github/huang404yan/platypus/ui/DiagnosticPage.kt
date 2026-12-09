@@ -35,6 +35,9 @@ import io.github.huang404yan.platypus.core.engine.launch.CrashReports
 import io.github.huang404yan.platypus.core.engine.launch.DiagnosticBundle
 import io.github.huang404yan.platypus.core.engine.launch.DiagnosticFacts
 import io.github.huang404yan.platypus.core.engine.diagnosis.NetworkDiagnosis
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.net.HostResolution
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
@@ -57,6 +60,7 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = null) {
+    val strings = LocalUiStrings.current
     var gameRoot by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
     var runtimes by remember { mutableStateOf<List<JavaRuntime>>(emptyList()) }
     var detecting by remember { mutableStateOf(false) }
@@ -93,7 +97,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
                 // 诊断页是「现在到底有什么」的地方，一律现探。
                 service.detect(useCache = false)
             } catch (t: Throwable) {
-                notice = "探测 Java 失败：" + (t.message ?: t.javaClass.simpleName)
+                notice = strings.diagDetectFailed(t.message ?: t.javaClass.simpleName)
                 emptyList()
             }
             detecting = false
@@ -110,7 +114,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
     fun runNetworkDiagnosis() {
         val probe = backend?.networkProbe
         if (probe == null) {
-            notice = "这个界面拿不到网络探测的实现，没法诊断。"
+            notice = strings[UiText.DIAG_NO_PROBE]
             return
         }
         if (netBusy) return
@@ -129,7 +133,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
                     }
                     Outcome.Cancelled -> {
                         netBusy = false
-                        notice = "诊断被取消了。"
+                        notice = strings[UiText.DIAG_CANCELED]
                         return@launch
                     }
                 }
@@ -139,7 +143,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             netBusy = false
             // 原始报错只在这里露一次：判据给的是「哪种坏法」，具体是哪个域名报了什么
             // 由 probe 的失败理由带着，贴到通知里比塞进结论更好找。
-            notice = if (failures.isEmpty()) "网络诊断完成。" else failures.first()
+            notice = if (failures.isEmpty()) strings[UiText.DIAG_NET_DONE] else failures.first()
         }
     }
 
@@ -155,7 +159,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
         val root = parsePath(gameRoot)
         val target = pickSaveFile(
             pickers = backend?.filePickers,
-            title = "把诊断包存到哪",
+            title = strings[UiText.DIAG_SAVE_TITLE],
             suggestedName = DiagnosticBundle.suggestedName(),
             extension = "zip",
             startDir = root.takeIf { root.text.isNotBlank() },
@@ -176,16 +180,16 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
                             settings = stored ?: LauncherSettings(),
                             instance = picked,
                             javaRuntimes = runtimes,
-                            accountLines = accounts.map { it.name + "（" + it.kind + "）" },
-                            diagnosis = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath),
+                            accountLines = accounts.map { strings.diagAccountName(it.name, it.kind) },
+                            diagnosis = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath, strings),
                         ),
                     )
                 }
             }
             bundling = false
             outcome.fold(
-                onSuccess = { result -> notice = "已导出 " + result.entries + " 个文件到 " + result.file.text },
-                onFailure = { notice = "导出失败：" + (it.message ?: it.javaClass.simpleName) },
+                onSuccess = { result -> notice = strings.diagExportDone(result.entries, result.file.text) },
+                onFailure = { notice = strings.diagExportFailed(it.message ?: it.javaClass.simpleName) },
             )
         }
     }
@@ -195,13 +199,13 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
         detectJava()
     }
 
-    val lines = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath) +
-        networkDiagnosisLines(netReport)
+    val lines = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath, strings) +
+        networkDiagnosisLines(netReport, strings)
 
     fun copyAll() {
         notice = shellNotice(
             copyText(backend?.systemShell, lines.joinToString("\n")),
-            "已复制：粘到哪儿都行，聊天窗口、issue 都认这段文字。",
+            strings[UiText.DIAG_COPY_DONE],
         )
     }
 
@@ -209,23 +213,23 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("诊断", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings[UiText.DIAG_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            "这一页只把排查要问的东西摆出来，不改任何东西。要报问题就把下面这段整个复制走。",
+            strings[UiText.DIAG_INTRO],
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { copyAll() }) { Text("复制诊断信息") }
+            Button(onClick = { copyAll() }) { Text(strings[UiText.DIAG_COPY]) }
             OutlinedButton(
                 onClick = { scope.launch { collect(); detectJava() } },
                 enabled = !detecting,
-            ) { Text(if (detecting) "探测中…" else "重新收集") }
+            ) { Text(if (detecting) strings[UiText.DIAG_COLLECTING] else strings[UiText.DIAG_RECOLLECT]) }
             OutlinedButton(
                 onClick = { exportBundle() },
                 enabled = !bundling,
-            ) { Text(if (bundling) "打包中…" else "导出诊断包") }
+            ) { Text(if (bundling) strings[UiText.DIAG_PACKING] else strings[UiText.DIAG_EXPORT]) }
         }
         NoticeFade(notice) { shown ->
             Text(
@@ -235,37 +239,42 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             )
         }
 
-        DiagCard("系统") {
-            DiagLine("启动器", (if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH) + " " + Brand.version)
-            DiagLine("系统", System.getProperty("os.name") + " " + System.getProperty("os.arch"))
-            DiagLine("Java（启动器自己跑在）", System.getProperty("java.version") + " · " + System.getProperty("java.vendor"))
-            DiagLine("用户目录", System.getProperty("user.home").orEmpty())
+        DiagCard(strings[UiText.DIAG_SECTION_SYSTEM]) {
+            DiagLine(strings[UiText.DIAG_LABEL_LAUNCHER], (if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH) + " " + Brand.version)
+            DiagLine(strings[UiText.DIAG_SECTION_SYSTEM], System.getProperty("os.name") + " " + System.getProperty("os.arch"))
+            DiagLine(strings[UiText.DIAG_LABEL_JAVA_SELF], System.getProperty("java.version") + " · " + System.getProperty("java.vendor"))
+            DiagLine(strings[UiText.DIAG_LABEL_USER_HOME], System.getProperty("user.home").orEmpty())
         }
 
-        DiagCard("游戏目录") {
-            DiagLine("根目录", gameRoot)
-            DiagLine("这个目录是游戏目录吗", if (File(gameRoot.trim()).isDirectory) "是" else "不存在")
-            DiagLine("已登记的版本", instances.toString() + " 个")
-            if (settingsPath.isNotBlank()) DiagLine("设置里的默认目录", settingsPath)
+        DiagCard(strings[UiText.DIAG_SECTION_GAME_ROOT]) {
+            DiagLine(strings[UiText.DIAG_LABEL_ROOT], gameRoot)
+            DiagLine(
+                strings[UiText.DIAG_LABEL_IS_GAME_DIR],
+                if (File(gameRoot.trim()).isDirectory) strings[UiText.DIAG_YES] else strings[UiText.DIAG_MISSING],
+            )
+            DiagLine(strings[UiText.DIAG_LABEL_INSTANCES], strings.diagCountValue(instances))
+            if (settingsPath.isNotBlank()) DiagLine(strings[UiText.DIAG_LABEL_SETTINGS_ROOT], settingsPath)
         }
 
-        DiagCard("Java 运行时") {
+        DiagCard(strings[UiText.DIAG_SECTION_JAVA]) {
             if (runtimes.isEmpty()) {
-                DiagLine("结果", if (detecting) "还在探测…" else "一个都没找到")
+                DiagLine(
+                    strings[UiText.DIAG_LABEL_RESULT],
+                    if (detecting) strings[UiText.DIAG_DETECTING] else strings[UiText.DIAG_NONE_FOUND],
+                )
             } else {
                 runtimes.forEach { runtime ->
                     DiagLine(
                         "Java " + runtime.majorVersion,
-                        runtime.path + (runtime.vendor?.let { " · " + it } ?: "") +
-                            (if (runtime.managed) " · 启动器托管" else ""),
+                        strings.diagJavaValue(runtime.path, runtime.vendor.orEmpty(), runtime.managed),
                     )
                 }
             }
         }
 
-        DiagCard("网络") {
-            DiagLine("结论", netReport.headline)
-            if (netReport.findings.isNotEmpty()) DiagLine("计数", networkDiagnosisCounts(netReport))
+        DiagCard(strings[UiText.DIAG_SECTION_NET]) {
+            DiagLine(strings[UiText.DIAG_LABEL_HEADLINE], netReport.headline(strings))
+            if (netReport.findings.isNotEmpty()) DiagLine(strings[UiText.DIAG_LABEL_COUNTS], networkDiagnosisCounts(netReport, strings))
             netReport.findings.forEach { finding ->
                 val tint = when (finding.level) {
                     NetworkDiagnosis.Level.PROBLEM -> MaterialTheme.colorScheme.error
@@ -274,7 +283,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
                 }
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        levelText(finding.level) + " · " + finding.title,
+                        levelText(finding.level, strings) + " · " + finding.title,
                         style = MaterialTheme.typography.bodySmall,
                         color = tint,
                         fontWeight = FontWeight.Medium,
@@ -289,43 +298,43 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             OutlinedButton(
                 onClick = { runNetworkDiagnosis() },
                 enabled = !netBusy && backend?.networkProbe != null,
-            ) { Text(if (netBusy) "诊断中…" else "开始诊断") }
+            ) { Text(if (netBusy) strings[UiText.DIAG_NET_BUSY] else strings[UiText.DIAG_NET_START]) }
             if (backend?.networkProbe == null) {
                 Text(
-                    "这个界面拿不到网络探测的实现，按钮先置灰。",
+                    strings[UiText.DIAG_NET_UNAVAILABLE],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
-        DiagCard("登录的账号") {
+        DiagCard(strings[UiText.DIAG_SECTION_ACCOUNT]) {
             if (accounts.isEmpty()) {
-                DiagLine("结果", "没有登录过账号，启动时用离线身份")
+                DiagLine(strings[UiText.DIAG_LABEL_RESULT], strings[UiText.DIAG_ACCOUNT_NONE])
             } else {
                 accounts.forEach { account ->
                     DiagLine(
-                        account.name + ("（" + account.kind + "）"),
+                        strings.diagAccountName(account.name, account.kind),
                         if (account.isYggdrasil) account.serverUrl else account.uuid,
                     )
                 }
             }
         }
 
-        DiagCard("最近一次崩溃") {
+        DiagCard(strings[UiText.DIAG_SECTION_CRASH]) {
             val found = crash
             if (found == null) {
-                DiagLine("结果", "这个版本目录下没有 crash-reports")
+                DiagLine(strings[UiText.DIAG_LABEL_RESULT], strings[UiText.DIAG_CRASH_NONE])
             } else {
-                DiagLine("文件", found.fileName)
-                DiagLine("大小", formatBytes(found.bytes))
-                if (found.description.isNotBlank()) DiagLine("Description", found.description)
-                if (found.exception.isNotBlank()) DiagLine("第一个异常", found.exception)
-                if (found.advice.isNotBlank()) DiagLine("结论", found.advice)
+                DiagLine(strings[UiText.DIAG_LABEL_FILE], found.fileName)
+                DiagLine(strings[UiText.DIAG_LABEL_SIZE], formatBytes(found.bytes))
+                if (found.description.isNotBlank()) DiagLine(strings[UiText.DIAG_LABEL_DESCRIPTION], found.description)
+                if (found.exception.isNotBlank()) DiagLine(strings[UiText.DIAG_LABEL_FIRST_EXCEPTION], found.exception)
+                if (found.advice.isNotBlank()) DiagLine(strings[UiText.DIAG_LABEL_HEADLINE], found.advice)
             }
         }
 
-        Text("可以粘贴出去的版本", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings[UiText.DIAG_PASTE_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         Card(
             Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -356,38 +365,42 @@ fun diagnosticLines(
     instances: Int,
     crash: CrashReport?,
     settingsPath: String,
+    strings: UiStrings = UiStringsZhCn,
 ): List<String> {
     val out = mutableListOf<String>()
-    out += "启动器：" + (if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH) + " " + Brand.version
-    out += "系统：" + System.getProperty("os.name") + " " + System.getProperty("os.arch")
-    out += "自带的 Java：" + System.getProperty("java.version") + "（" + System.getProperty("java.vendor") + "）"
-    out += "游戏目录：" + gameRoot + if (File(gameRoot.trim()).isDirectory) "（存在）" else "（不存在）"
-    if (settingsPath.isNotBlank()) out += "设置里的默认目录：" + settingsPath
-    out += "已登记的版本：" + instances + " 个"
+    val launcherName = if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH
+    out += strings.diagLauncherLine(launcherName + " " + Brand.version)
+    out += strings.diagSystemLine(System.getProperty("os.name") + " " + System.getProperty("os.arch"))
+    out += strings.diagJavaSelfLine(
+        System.getProperty("java.version"),
+        System.getProperty("java.vendor"),
+    )
+    out += strings.diagGameRootLine(gameRoot, File(gameRoot.trim()).isDirectory)
+    if (settingsPath.isNotBlank()) out += strings.diagSettingsRootLine(settingsPath)
+    out += strings.diagInstancesLine(instances)
     if (runtimes.isEmpty()) {
-        out += "找到的 Java：一个都没有"
+        out += strings.diagJavaNoneLine()
     } else {
         runtimes.forEach { runtime ->
-            out += "找到的 Java：" + runtime.majorVersion + " · " + runtime.path +
-                (runtime.vendor?.let { " · " + it } ?: "") +
-                (if (runtime.managed) " · 启动器托管" else "")
+            out += strings.diagJavaLine(
+                runtime.majorVersion.toString(),
+                strings.diagJavaValue(runtime.path, runtime.vendor.orEmpty(), runtime.managed),
+            )
         }
     }
     if (accounts.isEmpty()) {
-        out += "登录的账号：没有（用的是离线身份）"
+        out += strings.diagAccountNoneLine()
     } else {
         accounts.forEach { account ->
-            out += "登录的账号：" + account.name + "（" + account.kind + "）"
+            out += strings.diagAccountLine(account.name, account.kind)
         }
     }
     if (crash == null) {
-        out += "最近崩溃：没有 crash-reports"
+        out += strings.diagCrashNoneLine()
     } else {
-        out += "最近崩溃：" + crash.fileName +
-            (crash.description.takeIf { it.isNotBlank() }?.let { " · " + it } ?: "") +
-            (crash.exception.takeIf { it.isNotBlank() }?.let { " · " + it } ?: "")
+        out += strings.diagCrashLine(crash.fileName, crash.description, crash.exception)
         // 结论也要贴进去：别人看这段文字，最先想知道的不是异常类名，是「这人试过什么」。
-        if (crash.advice.isNotBlank()) out += "崩溃结论：" + crash.advice
+        if (crash.advice.isNotBlank()) out += strings.diagCrashAdviceLine(crash.advice)
     }
     return out
 }

@@ -1207,6 +1207,108 @@ interface UiStrings {
 
     fun repairNetworkBroken(reason: String): String
 
+
+    // ---- 诊断页与网络诊断文本（docs/73 H3 第四批）----
+
+    /** 诊断文本 · 启动器那一行。 */
+    fun diagLauncherLine(value: String): String
+
+    /** 诊断文本 · 系统那一行。 */
+    fun diagSystemLine(value: String): String
+
+    /** 诊断文本 · 启动器自己跑在的 Java。 */
+    fun diagJavaSelfLine(version: String, vendor: String): String
+
+    /** 诊断文本 · 游戏目录，带存在与否。 */
+    fun diagGameRootLine(path: String, exists: Boolean): String
+
+    /** 诊断文本 · 设置里的默认目录。 */
+    fun diagSettingsRootLine(path: String): String
+
+    /** 诊断文本 · 已登记的版本。 */
+    fun diagInstancesLine(count: Int): String
+
+    /** 只有数量、光秃秃几个版本时用（卡片右边那格）。 */
+    fun diagCountValue(count: Int): String
+
+    /** 诊断文本 · 一个 Java 都没找到。 */
+    fun diagJavaNoneLine(): String
+
+    /** 诊断文本 · 找到的 Java。 */
+    fun diagJavaLine(major: String, value: String): String
+
+    /** Java 行 · 路径加厂商与托管后缀。 */
+    fun diagJavaValue(path: String, vendor: String, managed: Boolean): String
+
+    /** 诊断文本 · 没有登录过账号。 */
+    fun diagAccountNoneLine(): String
+
+    /** 账号名加种类括号。 */
+    fun diagAccountName(name: String, kind: String): String
+
+    /** 诊断文本 · 登录的账号。 */
+    fun diagAccountLine(name: String, kind: String): String
+
+    /** 诊断文本 · 没有 crash-reports。 */
+    fun diagCrashNoneLine(): String
+
+    /** 诊断文本 · 最近一次崩溃。 */
+    fun diagCrashLine(file: String, description: String, exception: String): String
+
+    /** 诊断文本 · 崩溃结论。 */
+    fun diagCrashAdviceLine(advice: String): String
+
+    /** 诊断页 · 探测 Java 失败的通知。 */
+    fun diagDetectFailed(reason: String): String
+
+    /** 诊断页 · 导出成功的通知。 */
+    fun diagExportDone(entries: Int, path: String): String
+
+    /** 诊断页 · 导出失败的通知。 */
+    fun diagExportFailed(reason: String): String
+
+    /** 网络诊断 · 三档计数那一行。 */
+    fun networkCounts(problems: Int, warnings: Int, ok: Int): String
+
+    /** 网络诊断 · 一行话结论。 */
+    fun networkHeadline(tested: Int, problems: Int, warnings: Int): String
+
+    /** 网络诊断文本 · 首行里那段结论。 */
+    fun networkLineLabel(problems: Int, warnings: Int): String
+
+    /** 网络诊断文本 · 首行。 */
+    fun networkLinesHeader(label: String): String
+
+    /** 网络诊断文本 · 一条判据那一行。 */
+    fun networkFindingLine(levelText: String, title: String, detail: String): String
+
+    /** 网络诊断 · 某个域名解析不出来。 */
+    fun networkHostResolveTitle(host: String): String
+
+    /** 网络诊断 · 某个域名解析到几个地址。 */
+    fun networkResolveCountTitle(host: String, count: Int): String
+
+    /** 网络诊断 · 地址列表与耗时。 */
+    fun networkAddressDetail(addresses: List<String>, millis: Long): String
+
+    /** 网络诊断 · 解析偏慢那几个域名。 */
+    fun networkSlowTitle(hosts: List<String>): String
+
+    /** 网络诊断 · 解析偏慢的说明。 */
+    fun networkSlowDetail(seconds: Long): String
+
+    /** 网络诊断 · 走系统代理那条判据。 */
+    fun networkProxySystemTitle(address: String): String
+
+    /** 网络诊断 · 代理信息认不出来时的说明。 */
+    fun networkProxyUnknownDetail(address: String): String
+
+    /** 网络诊断 · 有域名没测到。 */
+    fun networkMissingTitle(count: Int): String
+
+    /** 网络诊断 · 没测到那几个域名的说明。 */
+    fun networkMissingDetail(hosts: List<String>): String
+
     fun listSeparator(): String
 
 }
@@ -2482,6 +2584,72 @@ object UiStringsZhCn : UiStrings {
         UiText.STEP_NEOFORGE_VERIFY_HINT -> "安装器说成功但没产出 json，先看日志；磁盘满或杀软拦截都会这样。"
         UiText.STEP_NEOFORGE_CLIENT_JAR -> "补齐版本 jar"
         UiText.STEP_NEOFORGE_CLIENT_JAR_HINT -> "缺原版 jar 就先装一遍原版；补齐只是把原版 client jar 复制过来。"
+
+    // ---- 诊断页与网络诊断文本（docs/73 H3 第四批）----
+
+        UiText.DIAG_TITLE -> "诊断"
+        UiText.DIAG_INTRO -> "这一页只把排查要问的东西摆出来，不改任何东西。要报问题就把下面这段整个复制走。"
+        UiText.DIAG_COPY -> "复制诊断信息"
+        UiText.DIAG_COLLECTING -> "探测中…"
+        UiText.DIAG_RECOLLECT -> "重新收集"
+        UiText.DIAG_PACKING -> "打包中…"
+        UiText.DIAG_EXPORT -> "导出诊断包"
+        UiText.DIAG_NET_BUSY -> "诊断中…"
+        UiText.DIAG_NET_START -> "开始诊断"
+        UiText.DIAG_NET_UNAVAILABLE -> "这个界面拿不到网络探测的实现，按钮先置灰。"
+        UiText.DIAG_SECTION_SYSTEM -> "系统"
+        UiText.DIAG_SECTION_GAME_ROOT -> "游戏目录"
+        UiText.DIAG_SECTION_JAVA -> "Java 运行时"
+        UiText.DIAG_SECTION_NET -> "网络"
+        UiText.DIAG_SECTION_ACCOUNT -> "登录的账号"
+        UiText.DIAG_SECTION_CRASH -> "最近一次崩溃"
+        UiText.DIAG_PASTE_TITLE -> "可以粘贴出去的版本"
+        UiText.DIAG_LABEL_LAUNCHER -> "启动器"
+        UiText.DIAG_LABEL_JAVA_SELF -> "Java（启动器自己跑在）"
+        UiText.DIAG_LABEL_USER_HOME -> "用户目录"
+        UiText.DIAG_LABEL_ROOT -> "根目录"
+        UiText.DIAG_LABEL_IS_GAME_DIR -> "这个目录是游戏目录吗"
+        UiText.DIAG_YES -> "是"
+        UiText.DIAG_MISSING -> "不存在"
+        UiText.DIAG_LABEL_INSTANCES -> "已登记的版本"
+        UiText.DIAG_LABEL_SETTINGS_ROOT -> "设置里的默认目录"
+        UiText.DIAG_LABEL_RESULT -> "结果"
+        UiText.DIAG_DETECTING -> "还在探测…"
+        UiText.DIAG_NONE_FOUND -> "一个都没找到"
+        UiText.DIAG_LABEL_HEADLINE -> "结论"
+        UiText.DIAG_LABEL_COUNTS -> "计数"
+        UiText.DIAG_LABEL_FILE -> "文件"
+        UiText.DIAG_LABEL_SIZE -> "大小"
+        UiText.DIAG_LABEL_DESCRIPTION -> "Description"
+        UiText.DIAG_LABEL_FIRST_EXCEPTION -> "第一个异常"
+        UiText.DIAG_COPY_DONE -> "已复制：粘到哪儿都行，聊天窗口、issue 都认这段文字。"
+        UiText.DIAG_SAVE_TITLE -> "把诊断包存到哪"
+        UiText.DIAG_NO_PROBE -> "这个界面拿不到网络探测的实现，没法诊断。"
+        UiText.DIAG_CANCELED -> "诊断被取消了。"
+        UiText.DIAG_NET_DONE -> "网络诊断完成。"
+        UiText.DIAG_ACCOUNT_NONE -> "没有登录过账号，启动时用离线身份"
+        UiText.DIAG_CRASH_NONE -> "这个版本目录下没有 crash-reports"
+        UiText.NET_HEADLINE_UNTESTED -> "还没测过，先点一下开始诊断。"
+        UiText.NET_HEADLINE_HEALTHY -> "网络这块没问题。"
+        UiText.NET_FINDING_ALL_FAILED_TITLE -> "所有域名都解析不出来"
+        UiText.NET_FINDING_ALL_FAILED_DETAIL -> "这通常是本机 DNS 或整个网络断了，不是某个网站的问题。先确认能打开网页；能打开网页却全都解析不出来，多半是启动器所在的网络环境与浏览器不同（例如浏览器走代理、这里没走）。"
+        UiText.NET_FINDING_HOST_TOGETHER_DETAIL -> "和其它域名一起失败的，属于同一次网络问题。"
+        UiText.NET_FINDING_HOST_ALONE_DETAIL -> "别的域名能解析、就这个不行：可能是域名写错了，也可能是这个域名被挡了。换一个下载源试试（设置 -> 下载 -> 优先国内镜像）。"
+        UiText.NET_PROXY_DIRECT_TITLE -> "直连，没走系统代理"
+        UiText.NET_PROXY_DIRECT_DETAIL -> "请求直接发出去。如果这台机器其实要靠代理才能上网，这就是下载不动的原因。"
+        UiText.NET_PROXY_SYSTEM_DETAIL -> "代理没起来、或者它不认 Mojang 与镜像的地址时，下载会卡在连接上。确认那个端口上的程序还活着；不需要代理的话，关掉系统代理再试。"
+        UiText.NET_PROXY_UNKNOWN_TITLE -> "代理设置读不出来"
+        UiText.NET_PROXY_UNKNOWN_BLANK_DETAIL -> "系统没给出代理信息。下载会照常尝试直连。"
+        UiText.NET_FINDING_HEALTHY_TITLE -> "网络这块没问题"
+        UiText.NET_FINDING_HEALTHY_DETAIL -> "域名解析得出来，代理设置也正常。"
+        UiText.NET_COUNTS_UNTESTED -> "还没测过。"
+        UiText.NET_COUNTS_NONE -> "没问题。"
+        UiText.NET_LEVEL_PROBLEM -> "问题"
+        UiText.NET_LEVEL_WARN -> "提醒"
+        UiText.NET_LEVEL_OK -> "正常"
+        UiText.NET_LINE_LABEL_OK -> "正常"
+        UiText.NET_LINE_LABEL_WARN -> "有提醒"
+
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -3674,6 +3842,65 @@ object UiStringsZhCn : UiStrings {
 
     override fun repairNetworkBroken(reason: String): String =
         "补文件时断了：" + reason
+
+
+    // ---- 诊断页与网络诊断文本（docs/73 H3 第四批）----
+
+    override fun diagLauncherLine(value: String) = "启动器：" + value
+    override fun diagSystemLine(value: String) = "系统：" + value
+    override fun diagJavaSelfLine(version: String, vendor: String) = "自带的 Java：" + version + "（" + vendor + "）"
+    override fun diagGameRootLine(path: String, exists: Boolean) = "游戏目录：" + path + if (exists) "（存在）" else "（不存在）"
+    override fun diagSettingsRootLine(path: String) = "设置里的默认目录：" + path
+    override fun diagInstancesLine(count: Int) = "已登记的版本：" + count + " 个"
+    override fun diagCountValue(count: Int) = count.toString() + " 个"
+    override fun diagJavaNoneLine() = "找到的 Java：一个都没有"
+    override fun diagJavaLine(major: String, value: String) = "找到的 Java：" + major + " · " + value
+    override fun diagJavaValue(path: String, vendor: String, managed: Boolean) = path + (if (vendor.isEmpty()) "" else " · " + vendor) + (if (managed) " · 启动器托管" else "")
+    override fun diagAccountNoneLine() = "登录的账号：没有（用的是离线身份）"
+    override fun diagAccountName(name: String, kind: String) = name + "（" + kind + "）"
+    override fun diagAccountLine(name: String, kind: String) = "登录的账号：" + diagAccountName(name, kind)
+    override fun diagCrashNoneLine() = "最近崩溃：没有 crash-reports"
+    override fun diagCrashLine(file: String, description: String, exception: String) = "最近崩溃：" + file + (if (description.isEmpty()) "" else " · " + description) + (if (exception.isEmpty()) "" else " · " + exception)
+    override fun diagCrashAdviceLine(advice: String) = "崩溃结论：" + advice
+    override fun diagDetectFailed(reason: String) = "探测 Java 失败：" + reason
+    override fun diagExportDone(entries: Int, path: String) = "已导出 " + entries + " 个文件到 " + path
+    override fun diagExportFailed(reason: String) = "导出失败：" + reason
+    override fun networkLinesHeader(label: String) = "网络：" + label
+    override fun networkFindingLine(levelText: String, title: String, detail: String) = if (detail.isEmpty()) "网络 · " + levelText + " · " + title else "网络 · " + levelText + " · " + title + "（" + detail + "）"
+    override fun networkHostResolveTitle(host: String) = host + " 解析不出来"
+    override fun networkResolveCountTitle(host: String, count: Int) = host + " 解析到 " + count + " 个地址"
+    override fun networkAddressDetail(addresses: List<String>, millis: Long) = addresses.joinToString("、") + "（用了 " + millis + " 毫秒）"
+    override fun networkSlowTitle(hosts: List<String>) = "解析偏慢（" + hosts.joinToString("、") + "）"
+    override fun networkSlowDetail(seconds: Long) = "超过 " + seconds + " 秒。换一个 DNS 通常能好，或者在设置里改用国内镜像绕开这些域名的解析。"
+    override fun networkProxySystemTitle(address: String) = "请求会走系统代理 " + address
+    override fun networkProxyUnknownDetail(address: String) = "系统给的信息认不出来：" + address + "。下载会照常尝试，出问题时从这里查。"
+    override fun networkMissingTitle(count: Int) = "有 " + count + " 个域名没测到"
+    override fun networkMissingDetail(hosts: List<String>) = hosts.joinToString("、") + " 这一次没测成，结论只覆盖测到的那些。"
+
+
+    /** 三档计数，只列非零的那些。 */
+    override fun networkCounts(problems: Int, warnings: Int, ok: Int): String {
+        val parts = mutableListOf<String>()
+        if (problems > 0) parts += this[UiText.NET_LEVEL_PROBLEM] + " " + problems
+        if (warnings > 0) parts += this[UiText.NET_LEVEL_WARN] + " " + warnings
+        if (ok > 0) parts += this[UiText.NET_LEVEL_OK] + " " + ok
+        return if (parts.isEmpty()) this[UiText.NET_COUNTS_NONE] else parts.joinToString(" · ")
+    }
+
+    /** 一行话结论：没测过 / 先解决问题 / 有提醒 / 全都好。 */
+    override fun networkHeadline(tested: Int, problems: Int, warnings: Int): String = when {
+        tested == 0 -> this[UiText.NET_HEADLINE_UNTESTED]
+        problems > 0 -> "有 " + problems + " 个问题要先解决。"
+        warnings > 0 -> "能连上，有 " + warnings + " 处值得看一眼。"
+        else -> this[UiText.NET_HEADLINE_HEALTHY]
+    }
+
+    /** 网络那一行开头的结论词。 */
+    override fun networkLineLabel(problems: Int, warnings: Int): String = when {
+        problems == 0 && warnings == 0 -> this[UiText.NET_LINE_LABEL_OK]
+        problems == 0 -> this[UiText.NET_LINE_LABEL_WARN]
+        else -> "有 " + problems + " 个问题"
+    }
 
     override fun listSeparator(): String = "；"
 
@@ -4957,6 +5184,72 @@ object UiStringsEnUs : UiStrings {
         UiText.STEP_NEOFORGE_VERIFY_HINT -> "The installer said success but produced no json; check the log — a full disk or antivirus blocking does this."
         UiText.STEP_NEOFORGE_CLIENT_JAR -> "Filling in the version jar"
         UiText.STEP_NEOFORGE_CLIENT_JAR_HINT -> "If the vanilla jar is missing, install vanilla once; filling in only copies the vanilla client jar over."
+
+    // ---- 诊断页与网络诊断文本（docs/73 H3 第四批）----
+
+        UiText.DIAG_TITLE -> "Diagnostics"
+        UiText.DIAG_INTRO -> "This page only lays out what a bug report needs; it changes nothing. Copy the whole block below when reporting a problem."
+        UiText.DIAG_COPY -> "Copy diagnostics"
+        UiText.DIAG_COLLECTING -> "Detecting…"
+        UiText.DIAG_RECOLLECT -> "Collect again"
+        UiText.DIAG_PACKING -> "Packing…"
+        UiText.DIAG_EXPORT -> "Export bundle"
+        UiText.DIAG_NET_BUSY -> "Diagnosing…"
+        UiText.DIAG_NET_START -> "Run network check"
+        UiText.DIAG_NET_UNAVAILABLE -> "This screen has no network probe, so the button is greyed out."
+        UiText.DIAG_SECTION_SYSTEM -> "System"
+        UiText.DIAG_SECTION_GAME_ROOT -> "Game folder"
+        UiText.DIAG_SECTION_JAVA -> "Java runtime"
+        UiText.DIAG_SECTION_NET -> "Network"
+        UiText.DIAG_SECTION_ACCOUNT -> "Signed-in accounts"
+        UiText.DIAG_SECTION_CRASH -> "Latest crash"
+        UiText.DIAG_PASTE_TITLE -> "Copyable block"
+        UiText.DIAG_LABEL_LAUNCHER -> "Launcher"
+        UiText.DIAG_LABEL_JAVA_SELF -> "Java (the launcher runs on it)"
+        UiText.DIAG_LABEL_USER_HOME -> "Home folder"
+        UiText.DIAG_LABEL_ROOT -> "Root folder"
+        UiText.DIAG_LABEL_IS_GAME_DIR -> "Is this a game folder?"
+        UiText.DIAG_YES -> "Yes"
+        UiText.DIAG_MISSING -> "Missing"
+        UiText.DIAG_LABEL_INSTANCES -> "Registered versions"
+        UiText.DIAG_LABEL_SETTINGS_ROOT -> "Default folder in settings"
+        UiText.DIAG_LABEL_RESULT -> "Result"
+        UiText.DIAG_DETECTING -> "Still detecting…"
+        UiText.DIAG_NONE_FOUND -> "None found"
+        UiText.DIAG_LABEL_HEADLINE -> "Verdict"
+        UiText.DIAG_LABEL_COUNTS -> "Counts"
+        UiText.DIAG_LABEL_FILE -> "File"
+        UiText.DIAG_LABEL_SIZE -> "Size"
+        UiText.DIAG_LABEL_DESCRIPTION -> "Description"
+        UiText.DIAG_LABEL_FIRST_EXCEPTION -> "First exception"
+        UiText.DIAG_COPY_DONE -> "Copied: paste it anywhere — chat or an issue both work."
+        UiText.DIAG_SAVE_TITLE -> "Where to save the bundle"
+        UiText.DIAG_NO_PROBE -> "This screen has no network probe, so nothing can be diagnosed."
+        UiText.DIAG_CANCELED -> "The check was cancelled."
+        UiText.DIAG_NET_DONE -> "Network check finished."
+        UiText.DIAG_ACCOUNT_NONE -> "No account signed in; the offline identity is used at launch"
+        UiText.DIAG_CRASH_NONE -> "No crash-reports under this version folder"
+        UiText.NET_HEADLINE_UNTESTED -> "Not tested yet - run a check first."
+        UiText.NET_HEADLINE_HEALTHY -> "Network looks fine."
+        UiText.NET_FINDING_ALL_FAILED_TITLE -> "No hostname resolves"
+        UiText.NET_FINDING_ALL_FAILED_DETAIL -> "This usually means local DNS or the whole network is down, not one site. First confirm a page opens in a browser; if it does but nothing resolves here, the launcher probably sits in a different network environment than the browser (the browser may use a proxy while this does not)."
+        UiText.NET_FINDING_HOST_TOGETHER_DETAIL -> "Failed together with the other hostnames, so it is the same network problem."
+        UiText.NET_FINDING_HOST_ALONE_DETAIL -> "Other hostnames resolve but this one does not: the name may be mistyped, or it may be blocked. Try another download source (Settings -> Downloads -> prefer a domestic mirror)."
+        UiText.NET_PROXY_DIRECT_TITLE -> "Direct connection, no system proxy"
+        UiText.NET_PROXY_DIRECT_DETAIL -> "Requests go straight out. If this machine actually needs a proxy to reach the internet, that is why downloads stall."
+        UiText.NET_PROXY_SYSTEM_DETAIL -> "When the proxy is down or does not know Mojang and mirror addresses, downloads hang on connect. Confirm the program on that port is alive; if no proxy is needed, turn the system proxy off and retry."
+        UiText.NET_PROXY_UNKNOWN_TITLE -> "Proxy settings unreadable"
+        UiText.NET_PROXY_UNKNOWN_BLANK_DETAIL -> "The system reported no proxy. Downloads still try a direct connection."
+        UiText.NET_FINDING_HEALTHY_TITLE -> "Network looks fine"
+        UiText.NET_FINDING_HEALTHY_DETAIL -> "Hostnames resolve and the proxy settings are sane."
+        UiText.NET_COUNTS_UNTESTED -> "Not tested yet."
+        UiText.NET_COUNTS_NONE -> "No problems found."
+        UiText.NET_LEVEL_PROBLEM -> "Problem"
+        UiText.NET_LEVEL_WARN -> "Warning"
+        UiText.NET_LEVEL_OK -> "OK"
+        UiText.NET_LINE_LABEL_OK -> "OK"
+        UiText.NET_LINE_LABEL_WARN -> "Has warnings"
+
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -5957,6 +6250,65 @@ object UiStringsEnUs : UiStrings {
     override fun repairNetworkBroken(reason: String): String =
         "Repair was interrupted: " + reason
 
+
+    // ---- 诊断页与网络诊断文本（docs/73 H3 第四批）----
+
+    override fun diagLauncherLine(value: String) = "Launcher: " + value
+    override fun diagSystemLine(value: String) = "System: " + value
+    override fun diagJavaSelfLine(version: String, vendor: String) = "Bundled Java: " + version + " (" + vendor + ")"
+    override fun diagGameRootLine(path: String, exists: Boolean) = "Game folder: " + path + if (exists) " (exists)" else " (missing)"
+    override fun diagSettingsRootLine(path: String) = "Default folder in settings: " + path
+    override fun diagInstancesLine(count: Int) = "Registered versions: " + count
+    override fun diagCountValue(count: Int) = count.toString()
+    override fun diagJavaNoneLine() = "Java runtimes: none found"
+    override fun diagJavaLine(major: String, value: String) = "Java runtimes: " + major + " · " + value
+    override fun diagJavaValue(path: String, vendor: String, managed: Boolean) = path + (if (vendor.isEmpty()) "" else " · " + vendor) + (if (managed) " · managed by the launcher" else "")
+    override fun diagAccountNoneLine() = "Signed-in accounts: none (the offline identity is used)"
+    override fun diagAccountName(name: String, kind: String) = name + " (" + kind + ")"
+    override fun diagAccountLine(name: String, kind: String) = "Signed-in accounts: " + diagAccountName(name, kind)
+    override fun diagCrashNoneLine() = "Latest crash: no crash-reports"
+    override fun diagCrashLine(file: String, description: String, exception: String) = "Latest crash: " + file + (if (description.isEmpty()) "" else " · " + description) + (if (exception.isEmpty()) "" else " · " + exception)
+    override fun diagCrashAdviceLine(advice: String) = "Crash verdict: " + advice
+    override fun diagDetectFailed(reason: String) = "Java detection failed: " + reason
+    override fun diagExportDone(entries: Int, path: String) = "Exported " + countOf(entries, "file") + " to " + path
+    override fun diagExportFailed(reason: String) = "Export failed: " + reason
+    override fun networkLinesHeader(label: String) = "Network: " + label
+    override fun networkFindingLine(levelText: String, title: String, detail: String) = if (detail.isEmpty()) "Network · " + levelText + " · " + title else "Network · " + levelText + " · " + title + " (" + detail + ")"
+    override fun networkHostResolveTitle(host: String) = host + " does not resolve"
+    override fun networkResolveCountTitle(host: String, count: Int) = host + " resolves to " + countOf(count, "address")
+    override fun networkAddressDetail(addresses: List<String>, millis: Long) = addresses.joinToString(", ") + " (" + millis + " ms)"
+    override fun networkSlowTitle(hosts: List<String>) = "Slow resolve (" + hosts.joinToString(", ") + ")"
+    override fun networkSlowDetail(seconds: Long) = "Over " + seconds + " seconds. A different DNS usually helps, or switch to a domestic mirror in settings to skip resolving these hosts."
+    override fun networkProxySystemTitle(address: String) = "Requests go through the system proxy " + address
+    override fun networkProxyUnknownDetail(address: String) = "The system value is not understood: " + address + ". Downloads still try; look here when something fails."
+    override fun networkMissingTitle(count: Int) = countOf(count, "hostname") + " not tested"
+    override fun networkMissingDetail(hosts: List<String>) = hosts.joinToString(", ") + " could not be tested this time, so the verdict only covers the ones that were."
+
+
+    /** 三档计数，只列非零的那些。 */
+    override fun networkCounts(problems: Int, warnings: Int, ok: Int): String {
+        val parts = mutableListOf<String>()
+        if (problems > 0) parts += countOf(problems, "problem")
+        if (warnings > 0) parts += countOf(warnings, "warning")
+        if (ok > 0) parts += countOf(ok, "passing check")
+        return if (parts.isEmpty()) this[UiText.NET_COUNTS_NONE] else parts.joinToString(" · ")
+    }
+
+    /** 一行话结论：没测过 / 先解决问题 / 有提醒 / 全都好。 */
+    override fun networkHeadline(tested: Int, problems: Int, warnings: Int): String = when {
+        tested == 0 -> this[UiText.NET_HEADLINE_UNTESTED]
+        problems > 0 -> countOf(problems, "problem") + " to fix first."
+        warnings > 0 -> countOf(warnings, "thing") + " worth a look, but it connects."
+        else -> this[UiText.NET_HEADLINE_HEALTHY]
+    }
+
+    /** 网络那一行开头的结论词。 */
+    override fun networkLineLabel(problems: Int, warnings: Int): String = when {
+        problems == 0 && warnings == 0 -> this[UiText.NET_LINE_LABEL_OK]
+        problems == 0 -> this[UiText.NET_LINE_LABEL_WARN]
+        else -> countOf(problems, "problem")
+    }
+
     override fun listSeparator(): String = "; "
 
     // ---- 账号页（docs/73 H3 第十三批）----
@@ -6222,6 +6574,12 @@ object UiStringsEnUs : UiStrings {
         "copy" -> "copies"
         "backup" -> "backups"
         "version" -> "versions"
+        "problem" -> "problems"
+        "warning" -> "warnings"
+        "thing" -> "things"
+        "address" -> "addresses"
+        "hostname" -> "hostnames"
+        "passing check" -> "passing checks"
         else -> noun + "s"
     }
 }

@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.engine.diagnosis.NetworkDiagnosis
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
  * 网络诊断卡片标题下面那行计数。
@@ -9,16 +12,13 @@ import io.github.huang404yan.platypus.core.engine.diagnosis.NetworkDiagnosis
  * 一个都还没测时不给「0 · 0 · 0」这种空壳，直接说还没测过 —— 那句话要和
  * [NetworkDiagnosis.Report.headline] 一致，不然卡片上会出现两种说法。
  */
-internal fun networkDiagnosisCounts(report: NetworkDiagnosis.Report): String {
-    if (report.findings.isEmpty()) return "还没测过。"
-    val problems = report.problems.size
-    val warnings = report.warnings.size
+internal fun networkDiagnosisCounts(
+    report: NetworkDiagnosis.Report,
+    strings: UiStrings = UiStringsZhCn,
+): String {
+    if (report.findings.isEmpty()) return strings[UiText.NET_COUNTS_UNTESTED]
     val ok = report.findings.count { it.level == NetworkDiagnosis.Level.OK }
-    val parts = mutableListOf<String>()
-    if (problems > 0) parts += "问题 " + problems
-    if (warnings > 0) parts += "提醒 " + warnings
-    if (ok > 0) parts += "正常 " + ok
-    return if (parts.isEmpty()) "没问题。" else parts.joinToString(" · ")
+    return strings.networkCounts(report.problems.size, report.warnings.size, ok)
 }
 
 /**
@@ -31,23 +31,26 @@ internal fun networkDiagnosisCounts(report: NetworkDiagnosis.Report): String {
  * 没测过时返回空列表而不是一行「还没测」：那段文字是给别人看的，
  * 没测过就不该出现网络这一节。
  */
-internal fun networkDiagnosisLines(report: NetworkDiagnosis.Report): List<String> {
+internal fun networkDiagnosisLines(
+    report: NetworkDiagnosis.Report,
+    strings: UiStrings = UiStringsZhCn,
+): List<String> {
     if (report.findings.isEmpty()) return emptyList()
-    val label = when (report.problems.size) {
-        0 -> if (report.warnings.isEmpty()) "正常" else "有提醒"
-        1 -> "有 1 个问题"
-        else -> "有 " + report.problems.size + " 个问题"
-    }
-    val out = mutableListOf("网络：" + label)
+    val out = mutableListOf(
+        strings.networkLinesHeader(strings.networkLineLabel(report.problems.size, report.warnings.size)),
+    )
     report.findings.forEach { finding ->
-        out += "网络 · " + levelText(finding.level) + " · " + finding.title + "（" + finding.detail + "）"
+        out += strings.networkFindingLine(levelText(finding.level, strings), finding.title, finding.detail)
     }
     return out
 }
 
-/** 三档的中文名。界面与诊断文本共用，避免一处写「问题」一处写「错误」。 */
-internal fun levelText(level: NetworkDiagnosis.Level): String = when (level) {
-    NetworkDiagnosis.Level.PROBLEM -> "问题"
-    NetworkDiagnosis.Level.WARN -> "提醒"
-    NetworkDiagnosis.Level.OK -> "正常"
-}
+/** 三档的名字。界面与诊断文本共用，避免一处写「问题」一处写「错误」。 */
+internal fun levelText(
+    level: NetworkDiagnosis.Level,
+    strings: UiStrings = UiStringsZhCn,
+): String = strings[when (level) {
+    NetworkDiagnosis.Level.PROBLEM -> UiText.NET_LEVEL_PROBLEM
+    NetworkDiagnosis.Level.WARN -> UiText.NET_LEVEL_WARN
+    NetworkDiagnosis.Level.OK -> UiText.NET_LEVEL_OK
+}]

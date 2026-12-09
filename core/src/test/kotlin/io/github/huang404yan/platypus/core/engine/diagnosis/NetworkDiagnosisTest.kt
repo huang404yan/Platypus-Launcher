@@ -21,7 +21,7 @@ class NetworkDiagnosisTest {
         val report = NetworkDiagnosis.inspect(emptyList(), direct())
         assertEquals(0, report.findings.size)
         assertTrue(report.healthy)
-        assertEquals("还没测过，先点一下开始诊断。", report.headline)
+        assertEquals("还没测过，先点一下开始诊断。", report.headline())
     }
 
     @Test
@@ -30,7 +30,7 @@ class NetworkDiagnosisTest {
         assertEquals(2, report.findings.size)
         assertEquals(0, report.problems.size)
         assertEquals(0, report.warnings.size)
-        assertEquals("网络这块没问题。", report.headline)
+        assertEquals("网络这块没问题。", report.headline())
     }
 
     @Test
@@ -140,7 +140,7 @@ class NetworkDiagnosisTest {
             listOf(ok("a.com"), bad("b.com")),
             direct(),
         )
-        assertEquals("有 1 个问题要先解决。", report.headline)
+        assertEquals("有 1 个问题要先解决。", report.headline())
     }
 
     @Test

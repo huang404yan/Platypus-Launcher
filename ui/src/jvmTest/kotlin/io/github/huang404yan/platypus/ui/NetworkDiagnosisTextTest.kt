@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.ui
 import io.github.huang404yan.platypus.core.contract.net.HostResolution
 import io.github.huang404yan.platypus.core.contract.net.ProxyInfo
 import io.github.huang404yan.platypus.core.engine.diagnosis.NetworkDiagnosis
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -74,5 +75,24 @@ class NetworkDiagnosisTextTest {
         assertEquals("问题", levelText(NetworkDiagnosis.Level.PROBLEM))
         assertEquals("提醒", levelText(NetworkDiagnosis.Level.WARN))
         assertEquals("正常", levelText(NetworkDiagnosis.Level.OK))
+    }
+
+    @Test
+    fun englishUsesItsOwnSeparatorsAndPlurals() {
+        val r = report(
+            resolutions = listOf(
+                HostResolution("a.com", listOf("1.2.3.4"), 20L),
+                HostResolution("b.com", emptyList(), 0L),
+                HostResolution("c.com", emptyList(), 0L),
+            ),
+        )
+        assertEquals("2 problems · 2 passing checks", networkDiagnosisCounts(r, UiStringsEnUs))
+        val lines = networkDiagnosisLines(r, UiStringsEnUs)
+        assertEquals("Network: 2 problems", lines.first())
+        assertTrue(lines[1].contains(" · ") , lines[1])
+        assertEquals("Problem", levelText(NetworkDiagnosis.Level.PROBLEM, UiStringsEnUs))
+        assertEquals("OK", levelText(NetworkDiagnosis.Level.OK, UiStringsEnUs))
+        assertEquals("2 passing checks", networkDiagnosisCounts(report(), UiStringsEnUs))
+        assertEquals("Not tested yet.", networkDiagnosisCounts(report(resolutions = emptyList()), UiStringsEnUs))
     }
 }

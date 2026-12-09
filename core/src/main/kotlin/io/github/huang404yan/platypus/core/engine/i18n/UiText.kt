@@ -2541,4 +2541,192 @@ enum class UiText {
 
     /** NeoForge 安装 · 补 jar 失败时给下一步。 */
     STEP_NEOFORGE_CLIENT_JAR_HINT,
+
+    // ---- 诊断页与网络诊断文本（docs/73 H3 第四批）----
+
+    /** 诊断页 · 标题。 */
+    DIAG_TITLE,
+
+    /** 诊断页 · 简介。 */
+    DIAG_INTRO,
+
+    /** 诊断页 · 复制按钮。 */
+    DIAG_COPY,
+
+    /** 诊断页 · 重新收集进行中的按钮文字。 */
+    DIAG_COLLECTING,
+
+    /** 诊断页 · 重新收集按钮。 */
+    DIAG_RECOLLECT,
+
+    /** 诊断页 · 导出进行中的按钮文字。 */
+    DIAG_PACKING,
+
+    /** 诊断页 · 导出诊断包按钮。 */
+    DIAG_EXPORT,
+
+    /** 诊断页 · 网络诊断进行中的按钮文字。 */
+    DIAG_NET_BUSY,
+
+    /** 诊断页 · 开始网络诊断按钮。 */
+    DIAG_NET_START,
+
+    /** 诊断页 · 拿不到网络探测实现时的置灰说明。 */
+    DIAG_NET_UNAVAILABLE,
+
+    /** 诊断页 · 系统卡片标题（也用作系统标签）。 */
+    DIAG_SECTION_SYSTEM,
+
+    /** 诊断页 · 游戏目录卡片标题。 */
+    DIAG_SECTION_GAME_ROOT,
+
+    /** 诊断页 · Java 运行时卡片标题。 */
+    DIAG_SECTION_JAVA,
+
+    /** 诊断页 · 网络卡片标题。 */
+    DIAG_SECTION_NET,
+
+    /** 诊断页 · 登录的账号卡片标题。 */
+    DIAG_SECTION_ACCOUNT,
+
+    /** 诊断页 · 最近一次崩溃卡片标题。 */
+    DIAG_SECTION_CRASH,
+
+    /** 诊断页 · 可粘贴文本区的标题。 */
+    DIAG_PASTE_TITLE,
+
+    /** 诊断页 · 启动器标签。 */
+    DIAG_LABEL_LAUNCHER,
+
+    /** 诊断页 · 启动器自己跑在哪个 Java 上的标签。 */
+    DIAG_LABEL_JAVA_SELF,
+
+    /** 诊断页 · 用户目录标签。 */
+    DIAG_LABEL_USER_HOME,
+
+    /** 诊断页 · 根目录标签。 */
+    DIAG_LABEL_ROOT,
+
+    /** 诊断页 · 这个目录是不是游戏目录的标签。 */
+    DIAG_LABEL_IS_GAME_DIR,
+
+    /** 诊断页 · 是。 */
+    DIAG_YES,
+
+    /** 诊断页 · 不存在。 */
+    DIAG_MISSING,
+
+    /** 诊断页 · 已登记的版本标签。 */
+    DIAG_LABEL_INSTANCES,
+
+    /** 诊断页 · 设置里的默认目录标签。 */
+    DIAG_LABEL_SETTINGS_ROOT,
+
+    /** 诊断页 · 结果标签。 */
+    DIAG_LABEL_RESULT,
+
+    /** 诊断页 · 还在探测。 */
+    DIAG_DETECTING,
+
+    /** 诊断页 · 一个都没找到。 */
+    DIAG_NONE_FOUND,
+
+    /** 诊断页 · 结论标签。 */
+    DIAG_LABEL_HEADLINE,
+
+    /** 诊断页 · 计数标签。 */
+    DIAG_LABEL_COUNTS,
+
+    /** 诊断页 · 文件标签。 */
+    DIAG_LABEL_FILE,
+
+    /** 诊断页 · 大小标签。 */
+    DIAG_LABEL_SIZE,
+
+    /** 诊断页 · 崩溃描述的标签。 */
+    DIAG_LABEL_DESCRIPTION,
+
+    /** 诊断页 · 第一个异常的标签。 */
+    DIAG_LABEL_FIRST_EXCEPTION,
+
+    /** 诊断页 · 复制成功后的通知。 */
+    DIAG_COPY_DONE,
+
+    /** 诊断页 · 保存诊断包的对话框标题。 */
+    DIAG_SAVE_TITLE,
+
+    /** 诊断页 · 拿不到网络探测实现时的通知。 */
+    DIAG_NO_PROBE,
+
+    /** 诊断页 · 诊断被取消的通知。 */
+    DIAG_CANCELED,
+
+    /** 诊断页 · 网络诊断完成的通知。 */
+    DIAG_NET_DONE,
+
+    /** 诊断页 · 没有登录过账号。 */
+    DIAG_ACCOUNT_NONE,
+
+    /** 诊断页 · 这个版本目录下没有 crash-reports。 */
+    DIAG_CRASH_NONE,
+
+    /** 网络诊断 · 还没测过的结论。 */
+    NET_HEADLINE_UNTESTED,
+
+    /** 网络诊断 · 一切正常的结论。 */
+    NET_HEADLINE_HEALTHY,
+
+    /** 网络诊断 · 所有域名都解析不出来。 */
+    NET_FINDING_ALL_FAILED_TITLE,
+
+    /** 网络诊断 · 所有域名都解析不出来时的说明。 */
+    NET_FINDING_ALL_FAILED_DETAIL,
+
+    /** 网络诊断 · 与其它域名一起失败的说明。 */
+    NET_FINDING_HOST_TOGETHER_DETAIL,
+
+    /** 网络诊断 · 只有这一个域名失败的说明。 */
+    NET_FINDING_HOST_ALONE_DETAIL,
+
+    /** 网络诊断 · 直连没走系统代理。 */
+    NET_PROXY_DIRECT_TITLE,
+
+    /** 网络诊断 · 直连时的说明。 */
+    NET_PROXY_DIRECT_DETAIL,
+
+    /** 网络诊断 · 走系统代理时的说明。 */
+    NET_PROXY_SYSTEM_DETAIL,
+
+    /** 网络诊断 · 代理设置读不出来。 */
+    NET_PROXY_UNKNOWN_TITLE,
+
+    /** 网络诊断 · 系统没给代理信息时的说明。 */
+    NET_PROXY_UNKNOWN_BLANK_DETAIL,
+
+    /** 网络诊断 · 一条判据都没有时的正常标题。 */
+    NET_FINDING_HEALTHY_TITLE,
+
+    /** 网络诊断 · 一条判据都没有时的正常说明。 */
+    NET_FINDING_HEALTHY_DETAIL,
+
+    /** 网络诊断 · 计数里还没测过。 */
+    NET_COUNTS_UNTESTED,
+
+    /** 网络诊断 · 计数里没有问题。 */
+    NET_COUNTS_NONE,
+
+    /** 网络诊断 · 三档里的问题。 */
+    NET_LEVEL_PROBLEM,
+
+    /** 网络诊断 · 三档里的提醒。 */
+    NET_LEVEL_WARN,
+
+    /** 网络诊断 · 三档里的正常。 */
+    NET_LEVEL_OK,
+
+    /** 网络诊断 · 文本首行：正常。 */
+    NET_LINE_LABEL_OK,
+
+    /** 网络诊断 · 文本首行：有提醒。 */
+    NET_LINE_LABEL_WARN,
 }

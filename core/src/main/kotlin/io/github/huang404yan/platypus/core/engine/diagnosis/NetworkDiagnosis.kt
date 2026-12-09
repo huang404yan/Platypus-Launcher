@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.diagnosis
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.contract.net.HostResolution
 import io.github.huang404yan.platypus.core.contract.net.ProxyInfo
 
@@ -38,13 +41,8 @@ object NetworkDiagnosis {
         val healthy: Boolean get() = problems.isEmpty()
 
         /** 一行话结论，给卡片标题或诊断文本用。 */
-        val headline: String
-            get() = when {
-                findings.isEmpty() -> "还没测过，先点一下开始诊断。"
-                problems.isNotEmpty() -> "有 " + problems.size + " 个问题要先解决。"
-                warnings.isNotEmpty() -> "能连上，有 " + warnings.size + " 处值得看一眼。"
-                else -> "网络这块没问题。"
-            }
+        fun headline(strings: UiStrings = UiStringsZhCn): String =
+            strings.networkHeadline(findings.size, problems.size, warnings.size)
     }
 
     /**
@@ -58,6 +56,7 @@ object NetworkDiagnosis {
         resolutions: List<HostResolution>,
         proxy: ProxyInfo,
         dnsHosts: List<String> = emptyList(),
+        strings: UiStrings = UiStringsZhCn,
     ): Report {
         val findings = mutableListOf<Finding>()
 
@@ -73,9 +72,8 @@ object NetworkDiagnosis {
         if (failed.isNotEmpty() && resolved.isEmpty() && resolutions.isNotEmpty()) {
             findings += Finding(
                 Level.PROBLEM,
-                "所有域名都解析不出来",
-                "这通常是本机 DNS 或整个网络断了，不是某个网站的问题。先确认能打开网页；" +
-                    "能打开网页却全都解析不出来，多半是启动器所在的网络环境与浏览器不同（例如浏览器走代理、这里没走）。",
+                strings[UiText.NET_FINDING_ALL_FAILED_TITLE],
+                strings[UiText.NET_FINDING_ALL_FAILED_DETAIL],
             )
         }
         for (result in failed) {
@@ -83,24 +81,23 @@ object NetworkDiagnosis {
                 // 全都挂了时上面那条已经说清了，这里只补一句是哪些，不再逐条报问题。
                 findings += Finding(
                     Level.WARN,
-                    result.host + " 解析不出来",
-                    "和其它域名一起失败的，属于同一次网络问题。",
+                    strings.networkHostResolveTitle(result.host),
+                    strings[UiText.NET_FINDING_HOST_TOGETHER_DETAIL],
                 )
                 continue
             }
             findings += Finding(
                 Level.PROBLEM,
-                result.host + " 解析不出来",
-                "别的域名能解析、就这个不行：可能是域名写错了，也可能是这个域名被挡了。" +
-                    "换一个下载源试试（设置 → 下载 → 优先国内镜像）。",
+                strings.networkHostResolveTitle(result.host),
+                strings[UiText.NET_FINDING_HOST_ALONE_DETAIL],
             )
         }
 
         for (result in resolved) {
             findings += Finding(
                 Level.OK,
-                result.host + " 解析到 " + result.addresses.size + " 个地址",
-                result.addresses.joinToString("、") + "（用了 " + result.millis + " 毫秒）",
+                strings.networkResolveCountTitle(result.host, result.addresses.size),
+                strings.networkAddressDetail(result.addresses, result.millis),
             )
         }
 
@@ -109,29 +106,27 @@ object NetworkDiagnosis {
         if (slow.isNotEmpty()) {
             findings += Finding(
                 Level.WARN,
-                "解析偏慢（" + slow.joinToString("、") { it.host } + "）",
-                "超过 " + (SLOW_RESOLVE_MILLIS / 1000) + " 秒。换一个 DNS 通常能好，" +
-                    "或者在设置里改用国内镜像绕开这些域名的解析。",
+                strings.networkSlowTitle(slow.map { it.host }),
+                strings.networkSlowDetail(SLOW_RESOLVE_MILLIS / 1000),
             )
         }
 
         when (proxy.kind) {
             ProxyInfo.Kind.DIRECT -> findings += Finding(
                 Level.OK,
-                "直连，没走系统代理",
-                "请求直接发出去。如果这台机器其实要靠代理才能上网，这就是下载不动的原因。",
+                strings[UiText.NET_PROXY_DIRECT_TITLE],
+                strings[UiText.NET_PROXY_DIRECT_DETAIL],
             )
             ProxyInfo.Kind.HTTP, ProxyInfo.Kind.SOCKS -> findings += Finding(
                 Level.WARN,
-                "请求会走系统代理 " + proxy.address,
-                "代理没起来、或者它不认 Mojang 与镜像的地址时，下载会卡在连接上。" +
-                    "确认那个端口上的程序还活着；不需要代理的话，关掉系统代理再试。",
+                strings.networkProxySystemTitle(proxy.address),
+                strings[UiText.NET_PROXY_SYSTEM_DETAIL],
             )
             ProxyInfo.Kind.UNKNOWN -> findings += Finding(
                 Level.WARN,
-                "代理设置读不出来",
-                if (proxy.address.isBlank()) "系统没给出代理信息。下载会照常尝试直连。"
-                else "系统给的信息认不出来：" + proxy.address + "。下载会照常尝试，出问题时从这里查。",
+                strings[UiText.NET_PROXY_UNKNOWN_TITLE],
+                if (proxy.address.isBlank()) strings[UiText.NET_PROXY_UNKNOWN_BLANK_DETAIL]
+                else strings.networkProxyUnknownDetail(proxy.address),
             )
         }
 
@@ -141,13 +136,17 @@ object NetworkDiagnosis {
         if (missing.isNotEmpty()) {
             findings += Finding(
                 Level.WARN,
-                "有 " + missing.size + " 个域名没测到",
-                missing.joinToString("、") + " 这一次没测成，结论只覆盖测到的那些。",
+                strings.networkMissingTitle(missing.size),
+                strings.networkMissingDetail(missing),
             )
         }
 
         if (findings.isEmpty()) {
-            findings += Finding(Level.OK, "网络这块没问题", "域名解析得出来，代理设置也正常。")
+            findings += Finding(
+                Level.OK,
+                strings[UiText.NET_FINDING_HEALTHY_TITLE],
+                strings[UiText.NET_FINDING_HEALTHY_DETAIL],
+            )
         }
 
         // Level 的 ordinal 越大越严重，倒序排就是「问题在前、正常在后」。

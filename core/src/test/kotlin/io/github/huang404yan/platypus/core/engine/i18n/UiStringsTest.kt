@@ -818,4 +818,78 @@ class UiStringsTest {
         assertTrue(!en.stepStuckLine("X", "Y").contains("「"))
         assertTrue(zh.stepStuckLine("X", "Y").contains("「"))
     }
+
+    @Test
+    fun 诊断页的英文按句式与语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 前缀句的中英冒号不同：中文全角、英文半角加空格。
+        assertEquals("启动器：X 1.0", zh.diagLauncherLine("X 1.0"))
+        assertEquals("Launcher: X 1.0", en.diagLauncherLine("X 1.0"))
+        assertEquals("游戏目录：/a（存在）", zh.diagGameRootLine("/a", true))
+        assertEquals("Game folder: /a (exists)", en.diagGameRootLine("/a", true))
+        assertEquals("Game folder: /a (missing)", en.diagGameRootLine("/a", false))
+        // 并列分隔符属语言：中文顿号、英文逗号加空格；地址多了要数清。
+        assertEquals("1.2.3.4、5.6.7.8（用了 1200 毫秒）", zh.networkAddressDetail(listOf("1.2.3.4", "5.6.7.8"), 1200L))
+        assertEquals("1.2.3.4, 5.6.7.8 (1200 ms)", en.networkAddressDetail(listOf("1.2.3.4", "5.6.7.8"), 1200L))
+        assertEquals("解析偏慢（a.com、b.com）", zh.networkSlowTitle(listOf("a.com", "b.com")))
+        assertEquals("Slow resolve (a.com, b.com)", en.networkSlowTitle(listOf("a.com", "b.com")))
+        // 单复数只在英文侧变：一份实现里数清了，另一份不能照抄。
+        assertEquals("问题 1 · 提醒 1 · 正常 2", zh.networkCounts(1, 1, 2))
+        assertEquals("1 problem · 1 warning · 2 passing checks", en.networkCounts(1, 1, 2))
+        assertEquals("有 1 个问题要先解决。", zh.networkHeadline(3, 1, 0))
+        assertEquals("1 problem to fix first.", en.networkHeadline(3, 1, 0))
+        assertEquals("能连上，有 2 处值得看一眼。", zh.networkHeadline(3, 0, 2))
+        assertEquals("2 things worth a look, but it connects.", en.networkHeadline(3, 0, 2))
+        assertEquals("有 2 个问题", zh.networkLineLabel(2, 0))
+        assertEquals("2 problems", en.networkLineLabel(2, 0))
+        assertEquals("有提醒", zh.networkLineLabel(0, 1))
+        assertEquals("Has warnings", en.networkLineLabel(0, 1))
+        assertEquals("a.com 解析到 2 个地址", zh.networkResolveCountTitle("a.com", 2))
+        assertEquals("a.com resolves to 2 addresses", en.networkResolveCountTitle("a.com", 2))
+        assertEquals("有 3 个域名没测到", zh.networkMissingTitle(3))
+        assertEquals("3 hostnames not tested", en.networkMissingTitle(3))
+        assertEquals("已导出 3 个文件到 /x", zh.diagExportDone(3, "/x"))
+        assertEquals("Exported 3 files to /x", en.diagExportDone(3, "/x"))
+        assertEquals("3 个", zh.diagCountValue(3))
+        assertEquals("3", en.diagCountValue(3))
+        // 括号是细节补充：中文全角、英文半角且空一格；细节为空时不留空括号。
+        assertEquals("网络 · 问题 · 标题（细节）", zh.networkFindingLine("问题", "标题", "细节"))
+        assertEquals("Network · Problem · Title (detail)", en.networkFindingLine("Problem", "Title", "detail"))
+        assertEquals("网络 · 问题 · 标题", zh.networkFindingLine("问题", "标题", ""))
+        // 崩溃那几行：没填的部分不许留个裸分隔符。
+        assertEquals("最近崩溃：a.txt", zh.diagCrashLine("a.txt", "", ""))
+        assertEquals("Latest crash: a.txt", en.diagCrashLine("a.txt", "", ""))
+        assertEquals("/jdk · 启动器托管", zh.diagJavaValue("/jdk", "", true))
+        assertEquals("/jdk · managed by the launcher", en.diagJavaValue("/jdk", "", true))
+        assertEquals("Steve（微软）", zh.diagAccountName("Steve", "微软"))
+        assertEquals("Steve (微软)", en.diagAccountName("Steve", "微软"))
+
+        // 带参句子两种语言都得把入参原样带进去，不许漏。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            fun must(name: String, text: String, vararg parts: String) {
+                assertTrue(text.isNotBlank(), id + " 的 " + name + " 是空的")
+                parts.forEach { part ->
+                    assertTrue(text.contains(part), id + " 的 " + name + " 丢了 " + part + "：" + text)
+                }
+            }
+            must("diagSystemLine", strings.diagSystemLine("Windows 11 amd64"), "Windows 11 amd64")
+            must("diagJavaSelfLine", strings.diagJavaSelfLine("25", "Eclipse"), "25", "Eclipse")
+            must("diagSettingsRootLine", strings.diagSettingsRootLine("/m"), "/m")
+            must("diagInstancesLine", strings.diagInstancesLine(4), "4")
+            must("diagJavaLine", strings.diagJavaLine("25", "/jdk"), "25", "/jdk")
+            must("diagAccountLine", strings.diagAccountLine("Steve", "微软"), "Steve")
+            must("diagCrashAdviceLine", strings.diagCrashAdviceLine("换个 Java"), "换个 Java")
+            must("diagDetectFailed", strings.diagDetectFailed("权限不够"), "权限不够")
+            must("diagExportFailed", strings.diagExportFailed("磁盘满了"), "磁盘满了")
+            must("networkLinesHeader", strings.networkLinesHeader("正常"), "正常")
+            must("networkHostResolveTitle", strings.networkHostResolveTitle("a.com"), "a.com")
+            must("networkSlowDetail", strings.networkSlowDetail(2L), "2")
+            must("networkProxySystemTitle", strings.networkProxySystemTitle("127.0.0.1:7890"), "127.0.0.1:7890")
+            must("networkProxyUnknownDetail", strings.networkProxyUnknownDetail("127.0.0.1:7890"), "127.0.0.1:7890")
+            must("networkMissingDetail", strings.networkMissingDetail(listOf("a.com", "b.com")), "a.com")
+        }
+    }
 }
