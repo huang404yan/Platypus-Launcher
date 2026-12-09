@@ -6,6 +6,9 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.fs.relativeTo
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
@@ -55,12 +58,36 @@ enum class ModpackExportFormat(val label: String, val extension: String) {
 }
 
 /** 导出时能勾的目录。顺序就是写进压缩包的顺序（只是确定性，不影响正确性）。 */
-enum class ModpackExportCategory(val dirName: String, val label: String, val note: String) {
-    MODS("mods", "模组", "mods/ 下的 jar 与配置文件"),
-    CONFIG("config", "配置", "config/ 整个目录"),
-    RESOURCE_PACKS("resourcepacks", "资源包", "resourcepacks/"),
-    SHADER_PACKS("shaderpacks", "光影", "shaderpacks/"),
-    SAVES("saves", "存档", "saves/（默认不勾：里面有别人的世界）"),
+enum class ModpackExportCategory(val dirName: String) {
+    MODS("mods"),
+    CONFIG("config"),
+    RESOURCE_PACKS("resourcepacks"),
+    SHADER_PACKS("shaderpacks"),
+    SAVES("saves");
+
+    /** 界面上的名字。 */
+    fun label(strings: UiStrings = UiStringsZhCn): String {
+        val key = when (this) {
+            MODS -> UiText.EXPORT_CATEGORY_MODS_LABEL
+            CONFIG -> UiText.EXPORT_CATEGORY_CONFIG_LABEL
+            RESOURCE_PACKS -> UiText.EXPORT_CATEGORY_RESOURCE_PACKS_LABEL
+            SHADER_PACKS -> UiText.EXPORT_CATEGORY_SHADER_PACKS_LABEL
+            SAVES -> UiText.EXPORT_CATEGORY_SAVES_LABEL
+        }
+        return strings[key]
+    }
+
+    /** 界面上的说明：这个目录里装的到底是什么。 */
+    fun note(strings: UiStrings = UiStringsZhCn): String {
+        val key = when (this) {
+            MODS -> UiText.EXPORT_CATEGORY_MODS_NOTE
+            CONFIG -> UiText.EXPORT_CATEGORY_CONFIG_NOTE
+            RESOURCE_PACKS -> UiText.EXPORT_CATEGORY_RESOURCE_PACKS_NOTE
+            SHADER_PACKS -> UiText.EXPORT_CATEGORY_SHADER_PACKS_NOTE
+            SAVES -> UiText.EXPORT_CATEGORY_SAVES_NOTE
+        }
+        return strings[key]
+    }
 }
 
 /**
@@ -247,7 +274,7 @@ object ModpackExport {
         val entries = collect(layout.gameDir, resolved)
         if (entries.isEmpty()) {
             throw ModpackExportException(
-                "这个实例的 " + resolved.categories.joinToString("、") { it.label } +
+                "这个实例的 " + resolved.categories.joinToString("、") { it.label() } +
                     " 里没有可导出的文件。换一个实例，或者先装点模组。",
             )
         }

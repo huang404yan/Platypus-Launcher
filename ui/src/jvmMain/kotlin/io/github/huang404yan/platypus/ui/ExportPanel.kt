@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackExport
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackExportCategory
@@ -59,7 +61,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 把一个实例导出成整合包。
@@ -75,6 +76,7 @@ internal fun ExportPanel(
     backend: LauncherBackend? = null,
     onBack: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     val gameDir = remember(instance.directory) {
         parsePath(instance.directory)
@@ -152,7 +154,7 @@ internal fun ExportPanel(
             } catch (e: ModpackExportException) {
                 failure = e.message.orEmpty()
             } catch (e: Exception) {
-                failure = "导出失败：" + (e.message ?: e.javaClass.simpleName)
+                failure = strings.exportFailed(e.message ?: e.javaClass.simpleName)
             } finally {
                 exporting = false
                 progress = null
@@ -166,7 +168,7 @@ internal fun ExportPanel(
         val suggested = safeName + "-" + versionText.trim().ifBlank { "1.0.0" } + "." + format.extension
         val chosen = pickSaveFile(
             pickers = backend?.filePickers,
-            title = "导出整合包到",
+            title = strings[UiText.EXPORT_PICK_TITLE],
             suggestedName = suggested,
             extension = format.extension,
             startDir = desktopStartDir(),
@@ -190,17 +192,17 @@ internal fun ExportPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← 返回详情") }
+            TextButton(onClick = onBack) { Text(strings[UiText.EXPORT_BACK]) }
             Spacer(Modifier.width(8.dp))
-            Text("导出整合包", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(strings[UiText.EXPORT_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         }
         Text(
-            "把 " + instance.name + " 打包成能发给别人的整合包。",
+            strings.exportIntro(instance.name),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        ExportCard("包格式") {
+        ExportCard(strings[UiText.EXPORT_FORMAT_CARD]) {
             ModpackExportFormat.entries.forEach { option ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -214,7 +216,7 @@ internal fun ExportPanel(
                     Column(Modifier.padding(start = 4.dp)) {
                         Text(option.label, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            formatNoteOf(option),
+                            formatNoteOf(option, strings),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -222,13 +224,13 @@ internal fun ExportPanel(
                 }
             }
             Text(
-                "两种格式不能混写：解析方一见到 modrinth.index.json 就按 Modrinth 包读，加载器版本对不上会整个导入失败。",
+                strings[UiText.EXPORT_FORMAT_MIX_HINT],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        ExportCard("打进去什么") {
+        ExportCard(strings[UiText.EXPORT_CATEGORY_CARD]) {
             ModpackExportCategory.entries.forEach { category ->
                 val checked = category in categories
                 Row(
@@ -243,9 +245,9 @@ internal fun ExportPanel(
                         enabled = !exporting,
                     )
                     Column(Modifier.padding(start = 4.dp)) {
-                        Text(category.label, style = MaterialTheme.typography.bodyMedium)
+                        Text(category.label(strings), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            category.note,
+                            category.note(strings),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -254,11 +256,11 @@ internal fun ExportPanel(
             }
         }
 
-        ExportCard("包信息") {
+        ExportCard(strings[UiText.EXPORT_INFO_CARD]) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("整合包名称") },
+                label = { Text(strings[UiText.EXPORT_NAME_LABEL]) },
                 singleLine = true,
                 enabled = !exporting,
                 modifier = Modifier.fillMaxWidth(),
@@ -266,17 +268,17 @@ internal fun ExportPanel(
             OutlinedTextField(
                 value = versionText,
                 onValueChange = { versionText = it },
-                label = { Text("版本号") },
+                label = { Text(strings[UiText.EXPORT_VERSION_LABEL]) },
                 placeholder = { Text("1.0.0") },
                 singleLine = true,
                 enabled = !exporting,
                 modifier = Modifier.fillMaxWidth(),
-                supportingText = { Text("你自己给这版包起的号，跟游戏版本不是一回事。") },
+                supportingText = { Text(strings[UiText.EXPORT_VERSION_HINT]) },
             )
             OutlinedTextField(
                 value = author,
                 onValueChange = { author = it },
-                label = { Text("作者（可留空）") },
+                label = { Text(strings[UiText.EXPORT_AUTHOR_LABEL]) },
                 singleLine = true,
                 enabled = !exporting,
                 modifier = Modifier.fillMaxWidth(),
@@ -284,14 +286,14 @@ internal fun ExportPanel(
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("简介（可留空）") },
+                label = { Text(strings[UiText.EXPORT_DESCRIPTION_LABEL]) },
                 enabled = !exporting,
                 minLines = 2,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
 
-        ExportCard("清单") {
+        ExportCard(strings[UiText.EXPORT_MANIFEST_CARD]) {
             val snapshot = preview
             when {
                 scanning -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -299,27 +301,27 @@ internal fun ExportPanel(
                         Modifier
                             .height(16.dp)
                             .width(16.dp)
-                            .semantics { contentDescription = AccessibleNames.progress("正在数文件") },
+                            .semantics { contentDescription = strings.exportCountingSpeech() },
                         strokeWidth = 2.dp,
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("正在数文件…", style = MaterialTheme.typography.bodySmall)
+                    Text(strings[UiText.EXPORT_COUNTING], style = MaterialTheme.typography.bodySmall)
                 }
                 snapshot == null || snapshot.count == 0 -> Text(
-                    "选中的目录里没有文件。换一下上面的勾选项。",
+                    strings[UiText.EXPORT_EMPTY],
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
                 else -> {
                     Text(
-                        snapshot.count.toString() + " 个文件，共 " + snapshot.sizeText,
+                        strings.exportFileCount(snapshot.count, snapshot.sizeText),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                     )
                     snapshot.perCategory.forEach { (category, count) ->
                         if (count > 0) {
                             Text(
-                                "· " + category.label + "：" + count + " 个",
+                                strings.exportCategoryLine(category.label(strings), count),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -327,14 +329,14 @@ internal fun ExportPanel(
                     }
                     if (snapshot.truncated) {
                         Text(
-                            "文件太多，清单只数了前 " + ModpackExport.MAX_FILES + " 个；导出时也只打这些。",
+                            strings.exportTruncated(ModpackExport.MAX_FILES),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.tertiary,
                         )
                     }
                     if (snapshot.biggest.isNotEmpty()) {
                         Text(
-                            "最大的几个：" + snapshot.biggest.joinToString("、") { it.first + "（" + it.second + "）" },
+                            strings.exportBiggest(snapshot.biggest),
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -349,7 +351,7 @@ internal fun ExportPanel(
                 onClick = { pickTarget() },
                 enabled = !exporting && (preview?.count ?: 0) > 0,
             ) {
-                Text(if (exporting) "正在导出…" else "选择保存位置并导出")
+                Text(if (exporting) strings[UiText.EXPORT_EXPORTING] else strings[UiText.EXPORT_CHOOSE_TARGET])
             }
             if (exporting) {
                 Spacer(Modifier.width(12.dp))
@@ -357,16 +359,16 @@ internal fun ExportPanel(
                     Modifier
                         .height(18.dp)
                         .width(18.dp)
-                        .semantics { contentDescription = AccessibleNames.progress("正在导出文件") },
+                        .semantics { contentDescription = strings.exportWritingSpeech() },
                     strokeWidth = 2.dp,
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    progress?.let { it.step + "（" + it.done + "/" + it.total + "）" } ?: "准备中…",
+                    progress?.let { strings.exportProgressLine(it.step, it.done, it.total) } ?: strings[UiText.EXPORT_PREPARING],
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { job?.cancel() }) { Text("取消") }
+                OutlinedButton(onClick = { job?.cancel() }) { Text(strings[UiText.EXPORT_CANCEL]) }
             }
         }
 
@@ -377,12 +379,10 @@ internal fun ExportPanel(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("导出完成", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(strings[UiText.EXPORT_DONE_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(done.archive.text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     Text(
-                        "打进包里 " + done.packaged + " 个，只留下载地址 " + done.hosted + " 个" +
-                            (if (done.curseFiles > 0) "，清单里写了 " + done.curseFiles + " 个文件的 CurseForge ID" else "") +
-                            "，共 " + sizeTextOf(done.bytes) + "。",
+                        strings.exportResult(done.packaged, done.hosted, done.curseFiles, sizeTextOf(done.bytes)),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     done.warnings.forEach { warning ->
@@ -399,7 +399,7 @@ internal fun ExportPanel(
                                 shellFailure(openFolder(backend?.systemShell, done.archive.parent ?: done.archive))
                                     ?.let { failure = it }
                             },
-                        ) { Text("打开所在文件夹") }
+                        ) { Text(strings[UiText.EXPORT_OPEN_FOLDER]) }
                     }
                 }
             }
@@ -413,16 +413,16 @@ internal fun ExportPanel(
         val target = pendingTarget
         AlertDialog(
             onDismissRequest = { confirmOverwrite = false },
-            title = { Text("文件已经存在") },
-            text = { Text((target?.text ?: "") + " 已经有了。继续会覆盖它。") },
+            title = { Text(strings[UiText.EXPORT_OVERWRITE_TITLE]) },
+            text = { Text(strings.exportOverwriteBody(target?.text ?: "")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmOverwrite = false
                     if (target != null) startExport(target)
-                }) { Text("覆盖") }
+                }) { Text(strings[UiText.EXPORT_OVERWRITE]) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmOverwrite = false }) { Text("取消") }
+                TextButton(onClick = { confirmOverwrite = false }) { Text(strings[UiText.EXPORT_CANCEL]) }
             },
         )
     }
@@ -474,10 +474,10 @@ private fun sizeTextOf(bytes: Long): String = when {
     else -> bytes.toString() + " B"
 }
 
-private fun formatNoteOf(format: ModpackExportFormat): String = when (format) {
-    ModpackExportFormat.MCBBS -> "HMCL、PCL 都认，文件全打在包里，离线也能装。包会比较大。"
-    ModpackExportFormat.MRPACK -> "Modrinth 包。认得出的模组只留下载地址，包小；认不出的仍然打进去。"
-    ModpackExportFormat.CURSE -> "CurseForge 包。只写 manifest.json，模组、配置、资源包全打在包里，离线也能装。体积与 MCBBS 一样大。"
+private fun formatNoteOf(format: ModpackExportFormat, strings: UiStrings): String = when (format) {
+    ModpackExportFormat.MCBBS -> strings[UiText.EXPORT_FORMAT_MCBBS_NOTE]
+    ModpackExportFormat.MRPACK -> strings[UiText.EXPORT_FORMAT_MRPACK_NOTE]
+    ModpackExportFormat.CURSE -> strings[UiText.EXPORT_FORMAT_CURSE_NOTE]
 }
 
 @Composable

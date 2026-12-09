@@ -1558,6 +1558,41 @@ interface UiStrings {
     /** Java 诊断 · 全都好（说明）。 */
     fun javaDiagHealthyDetail(): String
 
+    // ---- 导出整合包页（docs/73 H3 第二十六批）----
+
+    /** 导出整合包 · 导出失败了，[reason] 是异常给的原因。 */
+    fun exportFailed(reason: String): String
+
+    /** 导出整合包 · 页头那句「把 X 打包成能发给别人的整合包」。 */
+    fun exportIntro(name: String): String
+
+    /** 导出整合包 · 数文件时那个转圈的读屏标签（整句，不接后缀）。 */
+    fun exportCountingSpeech(): String
+
+    /** 导出整合包 · 写入时那个转圈的读屏标签（整句，不接后缀）。 */
+    fun exportWritingSpeech(): String
+
+    /** 导出整合包 · 「N 个文件，共 X」。 */
+    fun exportFileCount(count: Int, sizeText: String): String
+
+    /** 导出整合包 · 每个分类一行「· 模组：3 个」。 */
+    fun exportCategoryLine(label: String, count: Int): String
+
+    /** 导出整合包 · 文件太多只数了前 [limit] 个。 */
+    fun exportTruncated(limit: Int): String
+
+    /** 导出整合包 · 「最大的几个」那一行，[entries] 是（路径，体积）。 */
+    fun exportBiggest(entries: List<Pair<String, String>>): String
+
+    /** 导出整合包 · 导出进度那一行「写入压缩包（3/9）」。 */
+    fun exportProgressLine(step: String, done: Int, total: Int): String
+
+    /** 导出整合包 · 导出完成后的明细：打进包里几个、只留下载地址几个、CurseForge ID 几个、共多大。 */
+    fun exportResult(packaged: Int, hosted: Int, curseFiles: Int, sizeText: String): String
+
+    /** 导出整合包 · 覆盖确认框的正文。 */
+    fun exportOverwriteBody(path: String): String
+
 }
 
 /** 简体中文。 */
@@ -2998,6 +3033,42 @@ object UiStringsZhCn : UiStrings {
         UiText.JAVA_ENOUGH -> "够用"
         UiText.JAVA_COUNTS_NONE -> "还没探测到任何 Java。"
         UiText.JAVA_DIAG_CLEAN -> "没发现问题。"
+        UiText.EXPORT_TITLE -> "导出整合包"
+        UiText.EXPORT_BACK -> "← 返回详情"
+        UiText.EXPORT_PICK_TITLE -> "导出整合包到"
+        UiText.EXPORT_FORMAT_CARD -> "包格式"
+        UiText.EXPORT_FORMAT_MIX_HINT -> "两种格式不能混写：解析方一见到 modrinth.index.json 就按 Modrinth 包读，加载器版本对不上会整个导入失败。"
+        UiText.EXPORT_FORMAT_MCBBS_NOTE -> "HMCL、PCL 都认，文件全打在包里，离线也能装。包会比较大。"
+        UiText.EXPORT_FORMAT_MRPACK_NOTE -> "Modrinth 包。认得出的模组只留下载地址，包小；认不出的仍然打进去。"
+        UiText.EXPORT_FORMAT_CURSE_NOTE -> "CurseForge 包。只写 manifest.json，模组、配置、资源包全打在包里，离线也能装。体积与 MCBBS 一样大。"
+        UiText.EXPORT_CATEGORY_CARD -> "打进去什么"
+        UiText.EXPORT_INFO_CARD -> "包信息"
+        UiText.EXPORT_NAME_LABEL -> "整合包名称"
+        UiText.EXPORT_VERSION_LABEL -> "版本号"
+        UiText.EXPORT_VERSION_HINT -> "你自己给这版包起的号，跟游戏版本不是一回事。"
+        UiText.EXPORT_AUTHOR_LABEL -> "作者（可留空）"
+        UiText.EXPORT_DESCRIPTION_LABEL -> "简介（可留空）"
+        UiText.EXPORT_MANIFEST_CARD -> "清单"
+        UiText.EXPORT_COUNTING -> "正在数文件…"
+        UiText.EXPORT_EMPTY -> "选中的目录里没有文件。换一下上面的勾选项。"
+        UiText.EXPORT_EXPORTING -> "正在导出…"
+        UiText.EXPORT_CHOOSE_TARGET -> "选择保存位置并导出"
+        UiText.EXPORT_CANCEL -> "取消"
+        UiText.EXPORT_PREPARING -> "准备中…"
+        UiText.EXPORT_DONE_TITLE -> "导出完成"
+        UiText.EXPORT_OPEN_FOLDER -> "打开所在文件夹"
+        UiText.EXPORT_OVERWRITE_TITLE -> "文件已经存在"
+        UiText.EXPORT_OVERWRITE -> "覆盖"
+        UiText.EXPORT_CATEGORY_MODS_LABEL -> "模组"
+        UiText.EXPORT_CATEGORY_MODS_NOTE -> "mods/ 下的 jar 与配置文件"
+        UiText.EXPORT_CATEGORY_CONFIG_LABEL -> "配置"
+        UiText.EXPORT_CATEGORY_CONFIG_NOTE -> "config/ 整个目录"
+        UiText.EXPORT_CATEGORY_RESOURCE_PACKS_LABEL -> "资源包"
+        UiText.EXPORT_CATEGORY_RESOURCE_PACKS_NOTE -> "resourcepacks/"
+        UiText.EXPORT_CATEGORY_SHADER_PACKS_LABEL -> "光影"
+        UiText.EXPORT_CATEGORY_SHADER_PACKS_NOTE -> "shaderpacks/"
+        UiText.EXPORT_CATEGORY_SAVES_LABEL -> "存档"
+        UiText.EXPORT_CATEGORY_SAVES_NOTE -> "saves/（默认不勾：里面有别人的世界）"
 
     }
 
@@ -4535,6 +4606,38 @@ object UiStringsZhCn : UiStrings {
 
     override fun javaDiagHealthyDetail(): String =
         "位数与路径都对得上。启动时会自动挑主版本正好匹配的那一份。"
+
+    // ---- 导出整合包页（docs/73 H3 第二十六批）----
+
+    override fun exportFailed(reason: String): String = "导出失败：" + reason
+
+    override fun exportIntro(name: String): String = "把 " + name + " 打包成能发给别人的整合包。"
+
+    override fun exportCountingSpeech(): String = "正在数文件，进行中"
+
+    override fun exportWritingSpeech(): String = "正在导出文件，进行中"
+
+    override fun exportFileCount(count: Int, sizeText: String): String =
+        count.toString() + " 个文件，共 " + sizeText
+
+    override fun exportCategoryLine(label: String, count: Int): String =
+        "· " + label + "：" + count + " 个"
+
+    override fun exportTruncated(limit: Int): String =
+        "文件太多，清单只数了前 " + limit + " 个；导出时也只打这些。"
+
+    override fun exportBiggest(entries: List<Pair<String, String>>): String =
+        "最大的几个：" + entries.joinToString("、") { it.first + "（" + it.second + "）" }
+
+    override fun exportProgressLine(step: String, done: Int, total: Int): String =
+        step + "（" + done + "/" + total + "）"
+
+    override fun exportResult(packaged: Int, hosted: Int, curseFiles: Int, sizeText: String): String =
+        "打进包里 " + packaged + " 个，只留下载地址 " + hosted + " 个" +
+            (if (curseFiles > 0) "，清单里写了 " + curseFiles + " 个文件的 CurseForge ID" else "") +
+            "，共 " + sizeText + "。"
+
+    override fun exportOverwriteBody(path: String): String = path + " 已经有了。继续会覆盖它。"
 }
 
 /** English. */
@@ -5982,6 +6085,42 @@ object UiStringsEnUs : UiStrings {
         UiText.JAVA_ENOUGH -> "Good enough"
         UiText.JAVA_COUNTS_NONE -> "No Java detected yet."
         UiText.JAVA_DIAG_CLEAN -> "No problems found."
+        UiText.EXPORT_TITLE -> "Export as modpack"
+        UiText.EXPORT_BACK -> "← Back to details"
+        UiText.EXPORT_PICK_TITLE -> "Export modpack to"
+        UiText.EXPORT_FORMAT_CARD -> "Pack format"
+        UiText.EXPORT_FORMAT_MIX_HINT -> "The two formats cannot be mixed: a reader that sees modrinth.index.json treats the pack as a Modrinth one, and a loader version that does not match fails the whole import."
+        UiText.EXPORT_FORMAT_MCBBS_NOTE -> "HMCL and PCL both read it, and every file ships inside the pack, so it installs offline. The pack ends up fairly large."
+        UiText.EXPORT_FORMAT_MRPACK_NOTE -> "Modrinth pack. Recognised mods keep only a download address, so the pack stays small; unrecognised ones still go inside."
+        UiText.EXPORT_FORMAT_CURSE_NOTE -> "CurseForge pack. Only manifest.json is written; mods, configs and resource packs all ship inside, so it installs offline. Same size as MCBBS."
+        UiText.EXPORT_CATEGORY_CARD -> "What goes in"
+        UiText.EXPORT_INFO_CARD -> "Pack info"
+        UiText.EXPORT_NAME_LABEL -> "Modpack name"
+        UiText.EXPORT_VERSION_LABEL -> "Version"
+        UiText.EXPORT_VERSION_HINT -> "The number you give this pack; it is not the game version."
+        UiText.EXPORT_AUTHOR_LABEL -> "Author (optional)"
+        UiText.EXPORT_DESCRIPTION_LABEL -> "Description (optional)"
+        UiText.EXPORT_MANIFEST_CARD -> "File list"
+        UiText.EXPORT_COUNTING -> "Counting files…"
+        UiText.EXPORT_EMPTY -> "The selected folders hold no files. Change the ticks above."
+        UiText.EXPORT_EXPORTING -> "Exporting…"
+        UiText.EXPORT_CHOOSE_TARGET -> "Choose a location and export"
+        UiText.EXPORT_CANCEL -> "Cancel"
+        UiText.EXPORT_PREPARING -> "Preparing…"
+        UiText.EXPORT_DONE_TITLE -> "Export finished"
+        UiText.EXPORT_OPEN_FOLDER -> "Open containing folder"
+        UiText.EXPORT_OVERWRITE_TITLE -> "File already exists"
+        UiText.EXPORT_OVERWRITE -> "Overwrite"
+        UiText.EXPORT_CATEGORY_MODS_LABEL -> "Mods"
+        UiText.EXPORT_CATEGORY_MODS_NOTE -> "jars and configs under mods/"
+        UiText.EXPORT_CATEGORY_CONFIG_LABEL -> "Config"
+        UiText.EXPORT_CATEGORY_CONFIG_NOTE -> "the whole config/ directory"
+        UiText.EXPORT_CATEGORY_RESOURCE_PACKS_LABEL -> "Resource packs"
+        UiText.EXPORT_CATEGORY_RESOURCE_PACKS_NOTE -> "resourcepacks/"
+        UiText.EXPORT_CATEGORY_SHADER_PACKS_LABEL -> "Shader packs"
+        UiText.EXPORT_CATEGORY_SHADER_PACKS_NOTE -> "shaderpacks/"
+        UiText.EXPORT_CATEGORY_SAVES_LABEL -> "Saves"
+        UiText.EXPORT_CATEGORY_SAVES_NOTE -> "saves/ (off by default: other people's worlds live there)"
 
     }
 
@@ -7620,6 +7759,39 @@ object UiStringsEnUs : UiStrings {
 
     override fun javaDiagHealthyDetail(): String =
         "Bits and paths all check out. Starting picks the one whose major version matches exactly."
+
+    // ---- 导出整合包页（docs/73 H3 第二十六批）----
+
+    override fun exportFailed(reason: String): String = "Export failed: " + reason
+
+    override fun exportIntro(name: String): String =
+        "Package " + name + " into a modpack you can hand to someone else."
+
+    override fun exportCountingSpeech(): String = "Counting files, in progress"
+
+    override fun exportWritingSpeech(): String = "Exporting files, in progress"
+
+    override fun exportFileCount(count: Int, sizeText: String): String =
+        countOf(count, "file") + ", " + sizeText + " in total"
+
+    override fun exportCategoryLine(label: String, count: Int): String =
+        "· " + label + ": " + countOf(count, "file")
+
+    override fun exportTruncated(limit: Int): String =
+        "Too many files: the list counted only the first " + limit + ", and the export packs just those."
+
+    override fun exportBiggest(entries: List<Pair<String, String>>): String =
+        "Biggest few: " + entries.joinToString(", ") { it.first + " (" + it.second + ")" }
+
+    override fun exportProgressLine(step: String, done: Int, total: Int): String =
+        step + " (" + done + "/" + total + ")"
+
+    override fun exportResult(packaged: Int, hosted: Int, curseFiles: Int, sizeText: String): String =
+        "Packaged " + countOf(packaged, "file") + ", kept only a download address for " + countOf(hosted, "file") +
+            (if (curseFiles > 0) ", recorded a CurseForge ID for " + countOf(curseFiles, "file") else "") +
+            ", " + sizeText + " in total."
+
+    override fun exportOverwriteBody(path: String): String = path + " already exists. Continuing overwrites it."
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

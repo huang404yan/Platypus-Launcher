@@ -1392,6 +1392,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/DiagnosticPage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/TerracottaSection.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/JavaTab.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ExportPanel.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1425,6 +1426,7 @@ val scopedKeyPrefixes = listOf(
     Triple("INSTALL_", "ui", "src/jvmMain/**/*.kt"),
     Triple("IMPORT_", "ui", "src/jvmMain/**/*.kt"),
     Triple("JAVA_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("EXPORT_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1521,6 +1523,18 @@ val keysUsedInsideStrings = setOf(
     // 页面上没有单独一行写它们。
     "JAVA_COUNTS_NONE",
     "JAVA_DIAG_CLEAN",
+    // 这十个只被 core 的 ModpackExportCategory.label()/note() 的 when(this) 借去取文案，
+    // 页面写 category.label(strings)，从不出现 UiText.EXPORT_CATEGORY_<分类>。
+    "EXPORT_CATEGORY_MODS_LABEL",
+    "EXPORT_CATEGORY_MODS_NOTE",
+    "EXPORT_CATEGORY_CONFIG_LABEL",
+    "EXPORT_CATEGORY_CONFIG_NOTE",
+    "EXPORT_CATEGORY_RESOURCE_PACKS_LABEL",
+    "EXPORT_CATEGORY_RESOURCE_PACKS_NOTE",
+    "EXPORT_CATEGORY_SHADER_PACKS_LABEL",
+    "EXPORT_CATEGORY_SHADER_PACKS_NOTE",
+    "EXPORT_CATEGORY_SAVES_LABEL",
+    "EXPORT_CATEGORY_SAVES_NOTE",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {

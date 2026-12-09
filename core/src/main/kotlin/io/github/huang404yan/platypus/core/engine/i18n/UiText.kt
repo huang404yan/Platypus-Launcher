@@ -3045,4 +3045,79 @@ enum class UiText {
 
     /** Java 诊断 · 一条问题都没有时那一句。 */
     JAVA_DIAG_CLEAN,
+
+    // ---- 导出整合包页（docs/73 H3 第二十六批）----
+
+    /** 导出整合包 · 页面标题。 */
+    EXPORT_TITLE,
+    /** 导出整合包 · 返回详情按钮。 */
+    EXPORT_BACK,
+    /** 导出整合包 · 选择保存位置对话框的标题。 */
+    EXPORT_PICK_TITLE,
+    /** 导出整合包 · 「包格式」卡片标题。 */
+    EXPORT_FORMAT_CARD,
+    /** 导出整合包 · 两种格式不能混写的提醒。 */
+    EXPORT_FORMAT_MIX_HINT,
+    /** 导出整合包 · MCBBS 格式的说明。 */
+    EXPORT_FORMAT_MCBBS_NOTE,
+    /** 导出整合包 · Modrinth 格式的说明。 */
+    EXPORT_FORMAT_MRPACK_NOTE,
+    /** 导出整合包 · CurseForge 格式的说明。 */
+    EXPORT_FORMAT_CURSE_NOTE,
+    /** 导出整合包 · 「打进去什么」卡片标题。 */
+    EXPORT_CATEGORY_CARD,
+    /** 导出整合包 · 「包信息」卡片标题。 */
+    EXPORT_INFO_CARD,
+    /** 导出整合包 · 整合包名称输入框的标签。 */
+    EXPORT_NAME_LABEL,
+    /** 导出整合包 · 版本号输入框的标签。 */
+    EXPORT_VERSION_LABEL,
+    /** 导出整合包 · 版本号输入框下面的说明。 */
+    EXPORT_VERSION_HINT,
+    /** 导出整合包 · 作者输入框的标签。 */
+    EXPORT_AUTHOR_LABEL,
+    /** 导出整合包 · 简介输入框的标签。 */
+    EXPORT_DESCRIPTION_LABEL,
+    /** 导出整合包 · 「清单」卡片标题。 */
+    EXPORT_MANIFEST_CARD,
+    /** 导出整合包 · 正在数文件。 */
+    EXPORT_COUNTING,
+    /** 导出整合包 · 勾选的目录里一个文件都没有。 */
+    EXPORT_EMPTY,
+    /** 导出整合包 · 正在导出。 */
+    EXPORT_EXPORTING,
+    /** 导出整合包 · 选好保存位置就开导。 */
+    EXPORT_CHOOSE_TARGET,
+    /** 导出整合包 · 取消按钮。 */
+    EXPORT_CANCEL,
+    /** 导出整合包 · 还没开始报进度时那句话。 */
+    EXPORT_PREPARING,
+    /** 导出整合包 · 导出完成（标题）。 */
+    EXPORT_DONE_TITLE,
+    /** 导出整合包 · 打开所在文件夹按钮。 */
+    EXPORT_OPEN_FOLDER,
+    /** 导出整合包 · 覆盖确认框的标题。 */
+    EXPORT_OVERWRITE_TITLE,
+    /** 导出整合包 · 覆盖确认框的确认按钮。 */
+    EXPORT_OVERWRITE,
+    /** 导出整合包 · 分类名：模组。 */
+    EXPORT_CATEGORY_MODS_LABEL,
+    /** 导出整合包 · 分类说明：模组。 */
+    EXPORT_CATEGORY_MODS_NOTE,
+    /** 导出整合包 · 分类名：配置。 */
+    EXPORT_CATEGORY_CONFIG_LABEL,
+    /** 导出整合包 · 分类说明：配置。 */
+    EXPORT_CATEGORY_CONFIG_NOTE,
+    /** 导出整合包 · 分类名：资源包。 */
+    EXPORT_CATEGORY_RESOURCE_PACKS_LABEL,
+    /** 导出整合包 · 分类说明：资源包。 */
+    EXPORT_CATEGORY_RESOURCE_PACKS_NOTE,
+    /** 导出整合包 · 分类名：光影。 */
+    EXPORT_CATEGORY_SHADER_PACKS_LABEL,
+    /** 导出整合包 · 分类说明：光影。 */
+    EXPORT_CATEGORY_SHADER_PACKS_NOTE,
+    /** 导出整合包 · 分类名：存档。 */
+    EXPORT_CATEGORY_SAVES_LABEL,
+    /** 导出整合包 · 分类说明：存档。 */
+    EXPORT_CATEGORY_SAVES_NOTE
 }
