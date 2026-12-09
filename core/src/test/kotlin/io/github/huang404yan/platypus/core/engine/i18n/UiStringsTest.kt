@@ -1018,4 +1018,84 @@ class UiStringsTest {
             must("linkTerracottaStatusRaw", strings.linkTerracottaStatusRaw("brand-new-stage"), "brand-new-stage")
         }
     }
+
+    @Test
+    fun Java页的英文按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 带数字与语序差异的句子各看一条代表：中文「已就绪：路径」、英文「is ready: 路径」。
+        assertEquals("Java 21 已就绪：D:/java/21", zh.javaDownloadDone(21, "D:/java/21"))
+        assertEquals("Java 21 is ready: D:/java/21", en.javaDownloadDone(21, "D:/java/21"))
+        assertEquals("正在下载 Java 17（42%）", zh.javaDownloadProgress(17, 42))
+        assertEquals("Downloading Java 17 (42%)", en.javaDownloadProgress(17, 42))
+        // 中文用「、」串版本名，英文用逗号；超过三个才提剩下的。
+        assertEquals("1.20.1、1.20.2、1.20.4 等 5 个版本", zh.javaNeedNames(listOf("1.20.1", "1.20.2", "1.20.4"), 5))
+        assertEquals("1.20.1, 1.20.2, 1.20.4 and 2 more versions", en.javaNeedNames(listOf("1.20.1", "1.20.2", "1.20.4"), 5))
+        assertEquals("1.20.1、1.20.2", zh.javaNeedNames(listOf("1.20.1", "1.20.2"), 2))
+        // 单复数只有英文要管。
+        assertEquals("1 problem", en.javaCounts(1, 0, 0))
+        assertEquals("2 problems · 1 warning · 3 passing checks", en.javaCounts(2, 1, 3))
+        assertTrue(en.javaDiagnosisHeadline(0, 0, 0).contains("No Java"))
+        assertEquals("1 problem to fix first.", en.javaDiagnosisHeadline(3, 1, 0))
+        // 托管标记在中文里是紧跟路径的全角括号，英文带前导空格接在句子后面。
+        assertEquals("（启动器下载的）", zh.javaManagedMark())
+        assertEquals(" (downloaded by the launcher)", en.javaManagedMark())
+        assertTrue(en.javaRecommendationReady(21, true).endsWith(" (downloaded by the launcher)."))
+        assertFalse(zh.javaRecommendationReady(21, false).contains("启动器下载"))
+        // 带参句子两种语言都得把入参原样带进去，不许漏、不许留空。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            fun must(name: String, text: String, vararg parts: String) {
+                assertTrue(text.isNotBlank(), id + " 的 " + name + " 是空的")
+                parts.forEach { part ->
+                    assertTrue(text.contains(part), id + " 的 " + name + " 丢了 " + part + "：" + text)
+                }
+            }
+            must("javaCatalogFailed", strings.javaCatalogFailed("连不上"), "连不上")
+            must("javaDownloadDone", strings.javaDownloadDone(21, "D:/java/21"), "21", "D:/java/21")
+            must("javaDownloadCancelled", strings.javaDownloadCancelled())
+            must("javaDownloadProgress", strings.javaDownloadProgress(17, 42), "17", "42")
+            must("javaProgressLabel", strings.javaProgressLabel(17), "17")
+            must("javaRedetectFailed", strings.javaRedetectFailed("没权限"), "没权限")
+            must("javaManagedMark", strings.javaManagedMark())
+            must("javaDeleteConfirmBody", strings.javaDeleteConfirmBody())
+            must("javaDeleted", strings.javaDeleted(8, "D:/java/8"), "8", "D:/java/8")
+            must("javaDeleteFailed", strings.javaDeleteFailed(8, "占用中"), "8", "占用中")
+            must("javaNeedNames", strings.javaNeedNames(listOf("1.20.1"), 1), "1.20.1")
+            // 中文说总数「等 9 个版本」、英文说剩下几份「and 6 more versions」，两种说法都对，
+            // 这里只钉「名字带进去了、且比只有一个名字时长」，不锁具体措辞。
+            must("javaNeedNames", strings.javaNeedNames(listOf("1.20.1"), 9), "1.20.1")
+            assertTrue(
+                strings.javaNeedNames(listOf("1.20.1"), 9).length >
+                    strings.javaNeedNames(listOf("1.20.1"), 1).length,
+                id + " 的 javaNeedNames 超过三个时没有补「还有多少」",
+            )
+            must("javaCounts", strings.javaCounts(0, 0, 0))
+            must("javaCounts", strings.javaCounts(2, 1, 3), "2", "1", "3")
+            must("javaDiagnosisHeadline", strings.javaDiagnosisHeadline(0, 0, 0))
+            must("javaDiagnosisHeadline", strings.javaDiagnosisHeadline(4, 2, 0), "2")
+            must("javaDiagnosisHeadline", strings.javaDiagnosisHeadline(4, 0, 1), "1")
+            must("javaRecommendationUnknownNeed", strings.javaRecommendationUnknownNeed())
+            must("javaRecommendationReady", strings.javaRecommendationReady(21, false), "21")
+            must("javaRecommendationReady", strings.javaRecommendationReady(21, true), "21")
+            must("javaRecommendationCanDownload", strings.javaRecommendationCanDownload(21), "21")
+            must("javaRecommendationNotAvailable", strings.javaRecommendationNotAvailable(21, listOf(8, 17)), "21", "8", "17")
+            must("javaRecommendationNotAvailable", strings.javaRecommendationNotAvailable(21, emptyList()), "21")
+            must("javaDiagEmptyTitle", strings.javaDiagEmptyTitle())
+            must("javaDiagEmptyDetail", strings.javaDiagEmptyDetail())
+            must("javaDiagMissingPathTitle", strings.javaDiagMissingPathTitle(17), "17")
+            must("javaDiagMissingPathDetail", strings.javaDiagMissingPathDetail("D:/java/17"), "D:/java/17")
+            must("javaDiagManagedOutsideTitle", strings.javaDiagManagedOutsideTitle(17), "17")
+            must("javaDiagManagedOutsideDetail", strings.javaDiagManagedOutsideDetail("D:/java/17"), "D:/java/17")
+            must("javaDiagBitsTitle", strings.javaDiagBitsTitle(17, 32, 64), "17", "32", "64")
+            must("javaDiagBitsDetail", strings.javaDiagBitsDetail("D:/java/17", 64), "D:/java/17", "64")
+            must("javaDiagMissingMajorTitle", strings.javaDiagMissingMajorTitle(21), "21")
+            must("javaDiagMissingMajorDetail", strings.javaDiagMissingMajorDetail(21), "21")
+            must("javaDiagDuplicateTitle", strings.javaDiagDuplicateTitle(17, 2), "17")
+            must("javaDiagDuplicateDetail", strings.javaDiagDuplicateDetail())
+            must("javaDiagHealthyTitle", strings.javaDiagHealthyTitle(3), "3")
+            must("javaDiagHealthyDetail", strings.javaDiagHealthyDetail())
+        }
+    }
 }

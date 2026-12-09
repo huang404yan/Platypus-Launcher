@@ -2950,4 +2950,99 @@ enum class UiText {
 
     /** 陶瓦卡 · 建房后正在等游戏开局域网。 */
     LINK_TC_WAITING_FOR_LAN,
+
+    // ---- Java 页（docs/73 H3 第二十五批）----
+
+    /** Java 页 · 后端没装配，读不到清单。 */
+    JAVA_NO_BACKEND,
+
+    /** Java 页 · 不知道启动器在哪、也没有游戏目录。 */
+    JAVA_NO_ROOT,
+
+    /** Java 页 · 官方清单一份可下载的都没有。 */
+    JAVA_CATALOG_EMPTY,
+
+    /** Java 页 · 托管运行时那张卡的标题。 */
+    JAVA_RUNTIME_CARD_TITLE,
+
+    /** Java 页 · 托管运行时那张卡的说明。 */
+    JAVA_RUNTIME_CARD_DESC,
+
+    /** Java 页 · 「挑一个版本下回来」那一段。 */
+    JAVA_RUNTIME_CARD_HINT,
+
+    /** Java 页 · 正在读官方清单。 */
+    JAVA_READING_CATALOG,
+
+    /** Java 页 · 各版本要的 Java 那张卡的标题。 */
+    JAVA_NEED_CARD_TITLE,
+
+    /** Java 页 · 各版本要的 Java 那张卡的说明。 */
+    JAVA_NEED_CARD_DESC,
+
+    /** Java 页 · 还没登记过任何版本。 */
+    JAVA_NO_INSTANCES,
+
+    /** Java 页 · 本机已经找到的 Java 那张卡的标题。 */
+    JAVA_DETECTED_CARD_TITLE,
+
+    /** Java 页 · 本机已经找到的 Java 那张卡的说明。 */
+    JAVA_DETECTED_CARD_DESC,
+
+    /** Java 页 · 重新探测按钮。 */
+    JAVA_REDETECT,
+
+    /** Java 页 · 探测进行中。 */
+    JAVA_DETECTING,
+
+    /** Java 页 · 一个都没探测到。 */
+    JAVA_NONE_DETECTED,
+
+    /** Java 页 · 删除按钮。 */
+    JAVA_DELETE,
+
+    /** Java 页 · 删除进行中。 */
+    JAVA_DELETING,
+
+    /** Java 页 · 删除确认框的标题。 */
+    JAVA_DELETE_TITLE,
+
+    /** Java 页 · 删除失败（拿不到具体原因时）。 */
+    JAVA_DELETE_FAILED,
+
+    /** Java 页 · 删除确认框的取消按钮。 */
+    JAVA_DELETE_CANCEL,
+
+    /** Java 页 · 诊断卡标题。 */
+    JAVA_DIAG_CARD_TITLE,
+
+    /** Java 页 · 诊断卡说明。 */
+    JAVA_DIAG_CARD_DESC,
+
+    /** Java 页 · 诊断三档：问题。 */
+    JAVA_LEVEL_PROBLEM,
+
+    /** Java 页 · 诊断三档：提醒。 */
+    JAVA_LEVEL_WARN,
+
+    /** Java 页 · 诊断三档：正常。 */
+    JAVA_LEVEL_OK,
+
+    /** Java 页 · 下载进行中。 */
+    JAVA_DOWNLOADING,
+
+    /** Java 页 · 已装标记。 */
+    JAVA_INSTALLED,
+
+    /** Java 页 · 下载按钮。 */
+    JAVA_DOWNLOAD,
+
+    /** Java 页 · 够用标记。 */
+    JAVA_ENOUGH,
+
+    /** Java 诊断 · 计数为空时那一句。 */
+    JAVA_COUNTS_NONE,
+
+    /** Java 诊断 · 一条问题都没有时那一句。 */
+    JAVA_DIAG_CLEAN,
 }

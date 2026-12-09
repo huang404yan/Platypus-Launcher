@@ -954,7 +954,7 @@ fun LaunchPage(
                 // 这时说「缺 Java」是误报，等一下就好。
                 recommendation.ready -> strings.javaPreparingLine(requiredMajor)
                 // 说法统一由 JavaRecommender 给：它知道本机到底是没有、还是官方清单也没有这一版。
-                else -> strings.javaAdviceHint(JavaRecommender.describe(recommendation), showsDirAndJava)
+                else -> strings.javaAdviceHint(JavaRecommender.describe(recommendation, strings), showsDirAndJava)
             },
             onLaunch = { launchGame() },
             onStop = { stopGame() },

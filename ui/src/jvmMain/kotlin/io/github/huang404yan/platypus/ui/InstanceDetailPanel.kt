@@ -1464,7 +1464,7 @@ private fun JavaCard(
     val strings = LocalUiStrings.current
     DetailCard("Java") {
         DetailLine(strings[UiText.DETAIL_JAVA_CURRENT], javaPath.ifBlank { strings[UiText.DETAIL_JAVA_AUTO] })
-        DetailLine(strings[UiText.DETAIL_JAVA_RECOMMENDED], JavaRecommender.describe(recommendation))
+        DetailLine(strings[UiText.DETAIL_JAVA_RECOMMENDED], JavaRecommender.describe(recommendation, strings))
         OutlinedTextField(
             value = javaPath,
             onValueChange = onJavaPathChange,

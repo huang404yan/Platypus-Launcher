@@ -40,7 +40,7 @@ class JavaDiagnosisTest {
         val report = JavaDiagnosis.inspect(listOf(runtime(21)), exists = always, hostArch = "amd64")
         assertEquals(1, report.findings.size)
         assertEquals(Level.OK, report.findings.first().level)
-        assertEquals("没发现问题。", report.headline)
+        assertEquals("没发现问题。", report.headline())
         assertTrue(report.healthy)
     }
 
@@ -146,7 +146,7 @@ class JavaDiagnosisTest {
             exists = always,
             hostArch = "amd64",
         )
-        assertEquals("有 1 个问题要先解决。", report.headline)
+        assertEquals("有 1 个问题要先解决。", report.headline())
         assertEquals(1, report.warnings.size)
         assertEquals(1, report.problems.size)
     }

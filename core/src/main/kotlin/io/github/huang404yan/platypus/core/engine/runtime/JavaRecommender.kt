@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.runtime
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+
 /**
  * 一次「这个版本该用哪份 Java」的判断结果。
  *
@@ -112,27 +115,23 @@ object JavaRecommender {
      * 所有说法都锚在「这个版本要 Java N」上，不写「当前未配置运行时」这种不知道在说什么的句子；
      * 缺的时候一定带上下一步该点哪儿。
      */
-    fun describe(recommendation: JavaRecommendation): String {
+    fun describe(recommendation: JavaRecommendation, strings: UiStrings = UiStringsZhCn): String {
+        // UNKNOWN_NEED 之外的分支都只在 requiredMajor 有值时才产生（见 recommend），这里先挡一次，
+        // 好让下面各分支拿到非空的 major，不必每处都写 ?: 0。
         val major = recommendation.requiredMajor
+        if (recommendation.verdict == JavaVerdict.UNKNOWN_NEED || major == null) {
+            return strings.javaRecommendationUnknownNeed()
+        }
         return when (recommendation.verdict) {
-            JavaVerdict.UNKNOWN_NEED ->
-                "读不出这个版本要哪个 Java。可以手动挑一份，或者先启动一次看看报错。"
+            JavaVerdict.UNKNOWN_NEED -> strings.javaRecommendationUnknownNeed()
 
             JavaVerdict.READY ->
-                "这个版本要 Java " + major + "，本机已经有" +
-                    (recommendation.runtime?.let { if (it.managed) "（启动器下载的那份）" else "" } ?: "") + "。"
+                strings.javaRecommendationReady(major, recommendation.runtime?.managed == true)
 
-            JavaVerdict.CAN_DOWNLOAD ->
-                "这个版本要 Java " + major + "，本机没有。启动器可以下一份到自己的 java/ 里，" +
-                    "不会动系统里现有的 Java。"
+            JavaVerdict.CAN_DOWNLOAD -> strings.javaRecommendationCanDownload(major)
 
             JavaVerdict.NOT_AVAILABLE ->
-                "这个版本要 Java " + major + "，本机没有，官方清单里也没有这一版。" +
-                    (if (recommendation.installedMajors.isEmpty()) {
-                        "可能是断网，也可能官方没为当前平台提供。"
-                    } else {
-                        "本机现有的是 Java " + recommendation.installedMajors.joinToString("、") + "。"
-                    }) + "自己装一份 Java " + major + "，再回来在列表里选。"
+                strings.javaRecommendationNotAvailable(major, recommendation.installedMajors)
         }
     }
 }

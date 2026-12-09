@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.runtime
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
@@ -47,13 +49,8 @@ object JavaDiagnosis {
         val healthy: Boolean get() = problems.isEmpty()
 
         /** 一行话结论，给卡片标题或诊断文本用。 */
-        val headline: String
-            get() = when {
-                findings.isEmpty() -> "还没探测到任何 Java，先点一下重新探测。"
-                problems.isNotEmpty() -> "有 " + problems.size + " 个问题要先解决。"
-                warnings.isNotEmpty() -> "能用，有 " + warnings.size + " 处值得看一眼。"
-                else -> "没发现问题。"
-            }
+        fun headline(strings: UiStrings = UiStringsZhCn): String =
+            strings.javaDiagnosisHeadline(findings.size, problems.size, warnings.size)
     }
 
     /**
@@ -71,29 +68,27 @@ object JavaDiagnosis {
         runtimeRoots: List<FsPath> = emptyList(),
         hostArch: String = "",
         exists: (String) -> Boolean = { LocalFiles.isFile(LocalFiles.parsePath(it)) },
+        strings: UiStrings = UiStringsZhCn,
     ): Report {
         val findings = mutableListOf<Finding>()
 
         if (runtimes.isEmpty()) {
             findings += Finding(
                 Level.PROBLEM,
-                "一个 Java 都没找到",
-                "启动器可以自己下一份：设置 → Java → 挑一个版本。装在别处的 Java 如果不在 PATH 与 JAVA_HOME 里，探测扫不到，可以在那里手动指过去。",
+                strings.javaDiagEmptyTitle(),
+                strings.javaDiagEmptyDetail(),
             )
         }
 
         val hostBits = if (hostArch.isBlank()) null else JavaProbeParser.bits(null, hostArch)
 
         for (runtime in runtimes) {
-            val label = "Java " + runtime.majorVersion
-
             // 路径指不到文件是最硬的一种坏：探测时它还在，用户之后把 JDK 卸了或挪了目录。
             if (!exists(runtime.path)) {
                 findings += Finding(
                     Level.PROBLEM,
-                    label + " 的路径指不到文件",
-                    runtime.path + " 那里现在没有 java 可执行文件。多半是这份 Java 被卸载或挪走了；" +
-                        "重新探测一次就能把这条清掉。",
+                    strings.javaDiagMissingPathTitle(runtime.majorVersion),
+                    strings.javaDiagMissingPathDetail(runtime.path),
                 )
                 continue
             }
@@ -103,9 +98,8 @@ object JavaDiagnosis {
             if (runtime.managed && runtimeRoots.isNotEmpty() && ManagedJava.homeIn(runtime.path, runtimeRoots) == null) {
                 findings += Finding(
                     Level.WARN,
-                    label + " 标着「启动器托管」，但不在启动器的 java/ 下",
-                    runtime.path + " 不在托管目录里。这通常是老版本留下的记录；" +
-                        "界面上不会给它画删除按钮，删它请自己到目录里删。",
+                    strings.javaDiagManagedOutsideTitle(runtime.majorVersion),
+                    strings.javaDiagManagedOutsideDetail(runtime.path),
                 )
             }
 
@@ -114,9 +108,8 @@ object JavaDiagnosis {
             if (bits != null && hostBits != null && bits != hostBits) {
                 findings += Finding(
                     Level.WARN,
-                    label + " 是 " + bits + " 位的，这台机器是 " + hostBits + " 位",
-                    runtime.path + " 。32 位 Java 在 64 位系统上跑 1.17 之后的版本会直接崩，" +
-                        "而且崩得没有日志。换一份 " + hostBits + " 位的更稳。",
+                    strings.javaDiagBitsTitle(runtime.majorVersion, bits, hostBits),
+                    strings.javaDiagBitsDetail(runtime.path, hostBits),
                 )
             }
         }
@@ -128,9 +121,8 @@ object JavaDiagnosis {
             if (major in owned) continue
             findings += Finding(
                 Level.PROBLEM,
-                "缺少 Java " + major,
-                "已登记的实例里有用到 Java " + major + " 的，本机没有这一版。" +
-                    "可以在设置 → Java 里下回来，启动时也会提示。",
+                strings.javaDiagMissingMajorTitle(major),
+                strings.javaDiagMissingMajorDetail(major),
             )
         }
 
@@ -139,16 +131,16 @@ object JavaDiagnosis {
         for ((major, group) in duplicated.toSortedMap()) {
             findings += Finding(
                 Level.OK,
-                "Java " + major + " 有 " + group.size + " 份",
-                "用不着都留着；启动器会优先用自己下的那份。多出来的可以在设置 → Java 里删掉（托管的才行）。",
+                strings.javaDiagDuplicateTitle(major, group.size),
+                strings.javaDiagDuplicateDetail(),
             )
         }
 
         if (findings.isEmpty()) {
             findings += Finding(
                 Level.OK,
-                "找到 " + runtimes.size + " 份 Java，都能用",
-                "位数与路径都对得上。启动时会自动挑主版本正好匹配的那一份。",
+                strings.javaDiagHealthyTitle(runtimes.size),
+                strings.javaDiagHealthyDetail(),
             )
         }
 

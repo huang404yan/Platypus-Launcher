@@ -1463,6 +1463,101 @@ interface UiStrings {
     /** 状态句：认不出的阶段原样显示。 */
     fun linkTerracottaStatusRaw(stage: String): String
 
+    // ---- Java 页（docs/73 H3 第二十五批）----
+
+    /** Java 页 · 读官方清单失败。 */
+    fun javaCatalogFailed(reason: String): String
+
+    /** Java 页 · 下载完的通知。 */
+    fun javaDownloadDone(major: Int, path: String): String
+
+    /** Java 页 · 下载被取消。 */
+    fun javaDownloadCancelled(): String
+
+    /** Java 页 · 下载进度那一行。 */
+    fun javaDownloadProgress(major: Int, percent: Int): String
+
+    /** Java 页 · 下载进度的读屏标签（整句，不接后缀）。 */
+    fun javaProgressLabel(major: Int): String
+
+    /** Java 页 · 重新探测失败。 */
+    fun javaRedetectFailed(reason: String): String
+
+    /** Java 页 · 托管运行时路径后面的标记。 */
+    fun javaManagedMark(): String
+
+    /** Java 页 · 删除确认框的正文。 */
+    fun javaDeleteConfirmBody(): String
+
+    /** Java 页 · 删掉了的通知。 */
+    fun javaDeleted(major: Int, path: String): String
+
+    /** Java 页 · 删除失败的通知（带原因）。 */
+    fun javaDeleteFailed(major: Int, reason: String): String
+
+    /** Java 页 · 「A、B、C 等 N 个版本」那一行。 */
+    fun javaNeedNames(names: List<String>, total: Int): String
+
+    /** Java 诊断 · 三档计数那一行。 */
+    fun javaCounts(problems: Int, warnings: Int, ok: Int): String
+
+    /** Java 诊断 · 一行话结论。 */
+    fun javaDiagnosisHeadline(tested: Int, problems: Int, warnings: Int): String
+
+    /** Java 建议 · 读不出要哪一版。 */
+    fun javaRecommendationUnknownNeed(): String
+
+    /** Java 建议 · 本机已经有了。 */
+    fun javaRecommendationReady(major: Int, managed: Boolean): String
+
+    /** Java 建议 · 本机没有但能下。 */
+    fun javaRecommendationCanDownload(major: Int): String
+
+    /** Java 建议 · 本机没有、官方也没有。 */
+    fun javaRecommendationNotAvailable(major: Int, installedMajors: List<Int>): String
+
+    /** Java 诊断 · 一份 Java 都没找到（标题）。 */
+    fun javaDiagEmptyTitle(): String
+
+    /** Java 诊断 · 一份 Java 都没找到（说明）。 */
+    fun javaDiagEmptyDetail(): String
+
+    /** Java 诊断 · 路径指不到文件（标题）。 */
+    fun javaDiagMissingPathTitle(major: Int): String
+
+    /** Java 诊断 · 路径指不到文件（说明）。 */
+    fun javaDiagMissingPathDetail(path: String): String
+
+    /** Java 诊断 · 标着托管却不在托管目录（标题）。 */
+    fun javaDiagManagedOutsideTitle(major: Int): String
+
+    /** Java 诊断 · 标着托管却不在托管目录（说明）。 */
+    fun javaDiagManagedOutsideDetail(path: String): String
+
+    /** Java 诊断 · 位数不匹配（标题）。 */
+    fun javaDiagBitsTitle(major: Int, bits: Int, hostBits: Int): String
+
+    /** Java 诊断 · 位数不匹配（说明）。 */
+    fun javaDiagBitsDetail(path: String, hostBits: Int): String
+
+    /** Java 诊断 · 缺某一版（标题）。 */
+    fun javaDiagMissingMajorTitle(major: Int): String
+
+    /** Java 诊断 · 缺某一版（说明）。 */
+    fun javaDiagMissingMajorDetail(major: Int): String
+
+    /** Java 诊断 · 同一版有好几份（标题）。 */
+    fun javaDiagDuplicateTitle(major: Int, count: Int): String
+
+    /** Java 诊断 · 同一版有好几份（说明）。 */
+    fun javaDiagDuplicateDetail(): String
+
+    /** Java 诊断 · 全都好（标题）。 */
+    fun javaDiagHealthyTitle(count: Int): String
+
+    /** Java 诊断 · 全都好（说明）。 */
+    fun javaDiagHealthyDetail(): String
+
 }
 
 /** 简体中文。 */
@@ -2871,6 +2966,38 @@ object UiStringsZhCn : UiStrings {
         UiText.LINK_TC_STATUS_STARTED_NO_ROOM -> "状态：陶瓦已启动，还没有房间 —— 点「创建房间」或「加入房间」开始。"
         UiText.LINK_TC_STATUS_GUEST_OK -> "已连上！进游戏「多人游戏」双击「陶瓦联机大厅」即可。"
         UiText.LINK_TC_WAITING_FOR_LAN -> "已开始等待：请切到游戏，按 Esc →「对局域网开放」→ 点「开始」，房间码随后出现。"
+        UiText.JAVA_NO_BACKEND -> "后端没装配，读不到 Java 清单。"
+        UiText.JAVA_NO_ROOT -> "不知道启动器装在哪儿，也没填游戏目录 —— 托管运行时没地方放。"
+        UiText.JAVA_CATALOG_EMPTY -> "这台机器一份可下载的运行时都没列出来。可能是断网，也可能是当前平台官方没提供。"
+        UiText.JAVA_RUNTIME_CARD_TITLE -> "Java 运行时"
+        UiText.JAVA_RUNTIME_CARD_DESC -> "启动器可以自己下官方运行时，装在启动器自己的 java/ 里（便携版就是解压出来那个文件夹）。"
+        UiText.JAVA_RUNTIME_CARD_HINT -> "挑一个版本下回来；已经装好的那几行会标出来。不用手动找 java.exe。" +
+            "装在别处的 Java（PATH、JAVA_HOME、其它启动器的 runtime）不会显示在这一栏里，但启动时会自动扫到。"
+        UiText.JAVA_READING_CATALOG -> "正在读官方清单…"
+        UiText.JAVA_NEED_CARD_TITLE -> "各版本要的 Java"
+        UiText.JAVA_NEED_CARD_DESC -> "按每个版本要的主版本算了一遍。同一份 Java 能覆盖的归到一行，省得逐个点开看。"
+        UiText.JAVA_NO_INSTANCES -> "还没有登记过版本。先去「启动」页装一个，这里才有东西可算。"
+        UiText.JAVA_DETECTED_CARD_TITLE -> "本机已经找到的 Java"
+        UiText.JAVA_DETECTED_CARD_DESC -> "启动游戏时会从这些里挑；一个都对不上才用上面的托管版本。"
+        UiText.JAVA_REDETECT -> "重新探测"
+        UiText.JAVA_DETECTING -> "探测中…"
+        UiText.JAVA_NONE_DETECTED -> "一个都没探测到。上表下载一份托管运行时之后就会出现在这里。"
+        UiText.JAVA_DELETE -> "删除"
+        UiText.JAVA_DELETING -> "删除中…"
+        UiText.JAVA_DELETE_TITLE -> "删掉这份 Java？"
+        UiText.JAVA_DELETE_FAILED -> "没能删掉这份 Java。可能它不是启动器下的，或者文件正被占用 —— 关掉游戏再试。"
+        UiText.JAVA_DELETE_CANCEL -> "取消"
+        UiText.JAVA_DIAG_CARD_TITLE -> "Java 环境诊断"
+        UiText.JAVA_DIAG_CARD_DESC -> "把上面那份列表按「能不能用」再判一遍：路径还在不在、位数对不对、实例要的那一版有没有。"
+        UiText.JAVA_LEVEL_PROBLEM -> "问题"
+        UiText.JAVA_LEVEL_WARN -> "提醒"
+        UiText.JAVA_LEVEL_OK -> "正常"
+        UiText.JAVA_DOWNLOADING -> "下载中…"
+        UiText.JAVA_INSTALLED -> "已装"
+        UiText.JAVA_DOWNLOAD -> "下载"
+        UiText.JAVA_ENOUGH -> "够用"
+        UiText.JAVA_COUNTS_NONE -> "还没探测到任何 Java。"
+        UiText.JAVA_DIAG_CLEAN -> "没发现问题。"
 
     }
 
@@ -4302,7 +4429,112 @@ object UiStringsZhCn : UiStrings {
 
     override fun linkTerracottaStatusRaw(stage: String): String = "状态：" + stage
 
+    // ---- Java 页（docs/73 H3 第二十五批）----
 
+    override fun javaCatalogFailed(reason: String): String = "读 Java 清单失败：" + reason
+
+    override fun javaDownloadDone(major: Int, path: String): String = "Java " + major + " 已就绪：" + path
+
+    override fun javaDownloadCancelled(): String = "已取消，这次没有下完。"
+
+    override fun javaDownloadProgress(major: Int, percent: Int): String =
+        "正在下载 Java " + major + "（" + percent + "%）"
+
+    override fun javaProgressLabel(major: Int): String = "正在下载 Java " + major + "，进行中"
+
+    override fun javaRedetectFailed(reason: String): String = "重新探测失败：" + reason
+
+    override fun javaManagedMark(): String = "（启动器下载的）"
+
+    override fun javaDeleteConfirmBody(): String =
+        "\n\n会直接删掉整个运行时目录，不进回收站。" +
+            "删完之后这个版本要用的 Java 会重新探测；本机一份都不剩的话，" +
+            "下次启动时启动器会自己下一份 Java 17。"
+
+    override fun javaDeleted(major: Int, path: String): String = "已删掉 Java " + major + "：" + path
+
+    override fun javaDeleteFailed(major: Int, reason: String): String =
+        "删除 Java " + major + " 失败：" + reason
+
+    override fun javaNeedNames(names: List<String>, total: Int): String {
+        val shown = names.take(3).joinToString("、")
+        return if (total > 3) shown + " 等 " + total + " 个版本" else shown
+    }
+
+    override fun javaCounts(problems: Int, warnings: Int, ok: Int): String {
+        val parts = mutableListOf<String>()
+        if (problems > 0) parts += this[UiText.JAVA_LEVEL_PROBLEM] + " " + problems
+        if (warnings > 0) parts += this[UiText.JAVA_LEVEL_WARN] + " " + warnings
+        if (ok > 0) parts += this[UiText.JAVA_LEVEL_OK] + " " + ok
+        return if (parts.isEmpty()) this[UiText.JAVA_COUNTS_NONE] else parts.joinToString(" · ")
+    }
+
+    override fun javaDiagnosisHeadline(tested: Int, problems: Int, warnings: Int): String = when {
+        tested == 0 -> this[UiText.JAVA_COUNTS_NONE]
+        problems > 0 -> "有 " + problems + " 个问题要先解决。"
+        warnings > 0 -> "能用，有 " + warnings + " 处值得看一眼。"
+        else -> this[UiText.JAVA_DIAG_CLEAN]
+    }
+
+    override fun javaRecommendationUnknownNeed(): String =
+        "读不出这个版本要哪个 Java。可以手动挑一份，或者先启动一次看看报错。"
+
+    override fun javaRecommendationReady(major: Int, managed: Boolean): String =
+        "这个版本要 Java " + major + "，本机已经有" + (if (managed) javaManagedMark() else "") + "。"
+
+    override fun javaRecommendationCanDownload(major: Int): String =
+        "这个版本要 Java " + major + "，本机没有。启动器可以下一份到自己的 java/ 里，" +
+            "不会动系统里现有的 Java。"
+
+    override fun javaRecommendationNotAvailable(major: Int, installedMajors: List<Int>): String =
+        "这个版本要 Java " + major + "，本机没有，官方清单里也没有这一版。" +
+            (if (installedMajors.isEmpty()) {
+                "可能是断网，也可能官方没为当前平台提供。"
+            } else {
+                "本机现有的是 Java " + installedMajors.joinToString("、") + "。"
+            }) + "自己装一份 Java " + major + "，再回来在列表里选。"
+
+    override fun javaDiagEmptyTitle(): String = "一个 Java 都没找到"
+
+    override fun javaDiagEmptyDetail(): String =
+        "启动器可以自己下一份：设置 → Java → 挑一个版本。装在别处的 Java 如果不在 PATH 与 JAVA_HOME 里，" +
+            "探测扫不到，可以在那里手动指过去。"
+
+    override fun javaDiagMissingPathTitle(major: Int): String = "Java " + major + " 的路径指不到文件"
+
+    override fun javaDiagMissingPathDetail(path: String): String =
+        path + " 那里现在没有 java 可执行文件。多半是这份 Java 被卸载或挪走了；重新探测一次就能把这条清掉。"
+
+    override fun javaDiagManagedOutsideTitle(major: Int): String =
+        "Java " + major + " 标着「启动器托管」，但不在启动器的 java/ 下"
+
+    override fun javaDiagManagedOutsideDetail(path: String): String =
+        path + " 不在托管目录里。这通常是老版本留下的记录；" +
+            "界面上不会给它画删除按钮，删它请自己到目录里删。"
+
+    override fun javaDiagBitsTitle(major: Int, bits: Int, hostBits: Int): String =
+        "Java " + major + " 是 " + bits + " 位的，这台机器是 " + hostBits + " 位"
+
+    override fun javaDiagBitsDetail(path: String, hostBits: Int): String =
+        path + " 。32 位 Java 在 64 位系统上跑 1.17 之后的版本会直接崩，" +
+            "而且崩得没有日志。换一份 " + hostBits + " 位的更稳。"
+
+    override fun javaDiagMissingMajorTitle(major: Int): String = "缺少 Java " + major
+
+    override fun javaDiagMissingMajorDetail(major: Int): String =
+        "已登记的实例里有用到 Java " + major + " 的，本机没有这一版。" +
+            "可以在设置 → Java 里下回来，启动时也会提示。"
+
+    override fun javaDiagDuplicateTitle(major: Int, count: Int): String =
+        "Java " + major + " 有 " + count + " 份"
+
+    override fun javaDiagDuplicateDetail(): String =
+        "用不着都留着；启动器会优先用自己下的那份。多出来的可以在设置 → Java 里删掉（托管的才行）。"
+
+    override fun javaDiagHealthyTitle(count: Int): String = "找到 " + count + " 份 Java，都能用"
+
+    override fun javaDiagHealthyDetail(): String =
+        "位数与路径都对得上。启动时会自动挑主版本正好匹配的那一份。"
 }
 
 /** English. */
@@ -5718,6 +5950,38 @@ object UiStringsEnUs : UiStrings {
         UiText.LINK_TC_STATUS_STARTED_NO_ROOM -> "Status: Terracotta is running but there is no room yet — click “Create room” or “Join room” to start."
         UiText.LINK_TC_STATUS_GUEST_OK -> "Connected! Open “Multiplayer” in the game and double-click “Terracotta lobby”."
         UiText.LINK_TC_WAITING_FOR_LAN -> "Waiting: switch to the game, press Esc → “Open to LAN” → “Start”; the room code appears shortly after."
+        UiText.JAVA_NO_BACKEND -> "The backend is not wired up, so the Java list cannot be read."
+        UiText.JAVA_NO_ROOT -> "Cannot tell where the launcher lives, and no game folder is set — there is nowhere to put a managed runtime."
+        UiText.JAVA_CATALOG_EMPTY -> "The list has no downloadable runtime for this machine. Either the network is down or the official site offers none for this platform."
+        UiText.JAVA_RUNTIME_CARD_TITLE -> "Java runtimes"
+        UiText.JAVA_RUNTIME_CARD_DESC -> "The launcher can download official runtimes into its own java/ folder (in the portable build, that is the folder you unpacked)."
+        UiText.JAVA_RUNTIME_CARD_HINT -> "Pick a version and download it; rows already installed are marked. You never have to look for java.exe yourself. " +
+            "Java installed elsewhere (PATH, JAVA_HOME, another launcher's runtime) is not listed here, but it is found automatically when starting."
+        UiText.JAVA_READING_CATALOG -> "Reading the official list…"
+        UiText.JAVA_NEED_CARD_TITLE -> "Java needed per version"
+        UiText.JAVA_NEED_CARD_DESC -> "Worked out from the major version each instance needs. Versions one Java can cover share a row, so you do not have to open them one by one."
+        UiText.JAVA_NO_INSTANCES -> "No version registered yet. Install one on the Launch page and there will be something to work out here."
+        UiText.JAVA_DETECTED_CARD_TITLE -> "Java found on this machine"
+        UiText.JAVA_DETECTED_CARD_DESC -> "Starting a game picks from these; the managed versions above are used only when none matches."
+        UiText.JAVA_REDETECT -> "Detect again"
+        UiText.JAVA_DETECTING -> "Detecting…"
+        UiText.JAVA_NONE_DETECTED -> "Nothing detected. A managed runtime downloaded above shows up here."
+        UiText.JAVA_DELETE -> "Delete"
+        UiText.JAVA_DELETING -> "Deleting…"
+        UiText.JAVA_DELETE_TITLE -> "Delete this Java?"
+        UiText.JAVA_DELETE_FAILED -> "Could not delete this Java. It may not be one of the launcher's, or a file is in use — close the game and try again."
+        UiText.JAVA_DELETE_CANCEL -> "Cancel"
+        UiText.JAVA_DIAG_CARD_TITLE -> "Java environment check"
+        UiText.JAVA_DIAG_CARD_DESC -> "Goes through the list above once more asking whether each one works: is the path still there, are the bits right, is the version the instances need present."
+        UiText.JAVA_LEVEL_PROBLEM -> "Problem"
+        UiText.JAVA_LEVEL_WARN -> "Warning"
+        UiText.JAVA_LEVEL_OK -> "OK"
+        UiText.JAVA_DOWNLOADING -> "Downloading…"
+        UiText.JAVA_INSTALLED -> "Installed"
+        UiText.JAVA_DOWNLOAD -> "Download"
+        UiText.JAVA_ENOUGH -> "Good enough"
+        UiText.JAVA_COUNTS_NONE -> "No Java detected yet."
+        UiText.JAVA_DIAG_CLEAN -> "No problems found."
 
     }
 
@@ -7244,7 +7508,118 @@ object UiStringsEnUs : UiStrings {
 
     override fun linkTerracottaStatusRaw(stage: String): String = "Status: " + stage
 
+    // ---- Java page (docs/73 H3 batch 25) ----
 
+    override fun javaCatalogFailed(reason: String): String = "Could not read the Java list: " + reason
+
+    override fun javaDownloadDone(major: Int, path: String): String = "Java " + major + " is ready: " + path
+
+    override fun javaDownloadCancelled(): String = "Cancelled. Nothing was finished downloading."
+
+    override fun javaDownloadProgress(major: Int, percent: Int): String =
+        "Downloading Java " + major + " (" + percent + "%)"
+
+    override fun javaProgressLabel(major: Int): String = "Downloading Java " + major + ", in progress"
+
+    override fun javaRedetectFailed(reason: String): String = "Re-detection failed: " + reason
+
+    override fun javaManagedMark(): String = " (downloaded by the launcher)"
+
+    override fun javaDeleteConfirmBody(): String =
+        "\n\nThe whole runtime directory is deleted directly, not sent to the recycle bin. " +
+            "After that, the Java this version needs is detected again; if none is left, " +
+            "the launcher downloads a Java 17 by itself next time you start."
+
+    override fun javaDeleted(major: Int, path: String): String = "Deleted Java " + major + ": " + path
+
+    override fun javaDeleteFailed(major: Int, reason: String): String =
+        "Could not delete Java " + major + ": " + reason
+
+    override fun javaNeedNames(names: List<String>, total: Int): String {
+        val shown = names.take(3).joinToString(", ")
+        if (total <= 3) return shown
+        val rest = total - 3
+        return shown + " and " + rest + " more " + if (rest == 1) "version" else "versions"
+    }
+
+    override fun javaCounts(problems: Int, warnings: Int, ok: Int): String {
+        val parts = mutableListOf<String>()
+        if (problems > 0) parts += countOf(problems, "problem")
+        if (warnings > 0) parts += countOf(warnings, "warning")
+        if (ok > 0) parts += countOf(ok, "passing check")
+        return if (parts.isEmpty()) this[UiText.JAVA_COUNTS_NONE] else parts.joinToString(" · ")
+    }
+
+    override fun javaDiagnosisHeadline(tested: Int, problems: Int, warnings: Int): String = when {
+        tested == 0 -> this[UiText.JAVA_COUNTS_NONE]
+        problems > 0 -> countOf(problems, "problem") + " to fix first."
+        warnings > 0 -> "It works, but " + countOf(warnings, "thing") + " worth a look."
+        else -> this[UiText.JAVA_DIAG_CLEAN]
+    }
+
+    override fun javaRecommendationUnknownNeed(): String =
+        "Cannot tell which Java this version needs. Pick one by hand, or start it once and read the error."
+
+    override fun javaRecommendationReady(major: Int, managed: Boolean): String =
+        "This version needs Java " + major + ", and this machine already has it" +
+            (if (managed) javaManagedMark() else "") + "."
+
+    override fun javaRecommendationCanDownload(major: Int): String =
+        "This version needs Java " + major + ", which is not on this machine. The launcher can download one " +
+            "into its own java/ folder without touching the Java already installed on the system."
+
+    override fun javaRecommendationNotAvailable(major: Int, installedMajors: List<Int>): String =
+        "This version needs Java " + major + ", which is not on this machine and not in the official list. " +
+            (if (installedMajors.isEmpty()) {
+                "Either the network is down or there is no build for this platform."
+            } else {
+                "What this machine has: " + installedMajors.joinToString(", ") + "."
+            }) + " Install a Java " + major + " yourself, then pick it in the list."
+
+    override fun javaDiagEmptyTitle(): String = "No Java found at all"
+
+    override fun javaDiagEmptyDetail(): String =
+        "The launcher can download one: Settings → Java → pick a version. Java installed elsewhere is not " +
+            "found by detection unless it is on PATH or JAVA_HOME; point to it there instead."
+
+    override fun javaDiagMissingPathTitle(major: Int): String = "The path for Java " + major + " points at nothing"
+
+    override fun javaDiagMissingPathDetail(path: String): String =
+        "There is no java executable at " + path + " any more. That Java was most likely uninstalled or moved; " +
+            "detecting again clears this entry."
+
+    override fun javaDiagManagedOutsideTitle(major: Int): String =
+        "Java " + major + " is marked as launcher-managed but sits outside the launcher java/ folder"
+
+    override fun javaDiagManagedOutsideDetail(path: String): String =
+        path + " is not in a managed folder. That is usually a record left by an older version; " +
+            "no delete button is drawn for it, so remove it from the folder yourself."
+
+    override fun javaDiagBitsTitle(major: Int, bits: Int, hostBits: Int): String =
+        "Java " + major + " is " + bits + "-bit, this machine is " + hostBits + "-bit"
+
+    override fun javaDiagBitsDetail(path: String, hostBits: Int): String =
+        path + " . 32-bit Java on a 64-bit system crashes outright on versions after 1.17, " +
+            "and leaves no log. A " + hostBits + "-bit build is safer."
+
+    override fun javaDiagMissingMajorTitle(major: Int): String = "Java " + major + " is missing"
+
+    override fun javaDiagMissingMajorDetail(major: Int): String =
+        "A registered instance needs Java " + major + ", which is not on this machine. " +
+            "Download it in Settings → Java; starting also prompts for it."
+
+    override fun javaDiagDuplicateTitle(major: Int, count: Int): String =
+        countOf(count, "copy") + " of Java " + major
+
+    override fun javaDiagDuplicateDetail(): String =
+        "You do not need to keep them all; the launcher prefers the one it downloaded. " +
+            "Remove the extras in Settings → Java (managed ones only)."
+
+    override fun javaDiagHealthyTitle(count: Int): String =
+        "Found " + countOf(count, "Java runtime") + ", all usable"
+
+    override fun javaDiagHealthyDetail(): String =
+        "Bits and paths all check out. Starting picks the one whose major version matches exactly."
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

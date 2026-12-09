@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaDiagnosis
@@ -47,7 +49,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 「设置 → Java」：让用户自己挑一份 Java 下回来。
@@ -71,6 +72,7 @@ internal fun JavaTab(
     refreshTick: Int = 0,
     launcherDir: FsPath? = backend?.launcherDir,
 ) {
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
 
     var offers by remember { mutableStateOf<List<JavaRuntimeOffer>>(emptyList()) }
@@ -99,9 +101,9 @@ internal fun JavaTab(
     }
 
     fun rootProblem(): String? {
-        if (backend == null) return "后端没装配，读不到 Java 清单。"
+        if (backend == null) return strings[UiText.JAVA_NO_BACKEND]
         if (launcherDir == null && gameRoot.isBlank()) {
-            return "不知道启动器装在哪儿，也没填游戏目录 —— 托管运行时没地方放。"
+            return strings[UiText.JAVA_NO_ROOT]
         }
         return null
     }
@@ -109,7 +111,7 @@ internal fun JavaTab(
     suspend fun reload() {
         if (backend == null) {
             loading = false
-            catalogError = "后端没装配，读不到 Java 清单。"
+            catalogError = strings[UiText.JAVA_NO_BACKEND]
             return
         }
         loading = true
@@ -129,10 +131,10 @@ internal fun JavaTab(
             detected = local
             instances = owned
             if (list.isEmpty()) {
-                catalogError = "这台机器一份可下载的运行时都没列出来。可能是断网，也可能是当前平台官方没提供。"
+                catalogError = strings[UiText.JAVA_CATALOG_EMPTY]
             }
         }.onFailure {
-            catalogError = "读 Java 清单失败：" + (it.message ?: it.javaClass.simpleName)
+            catalogError = strings.javaCatalogFailed(it.message ?: it.javaClass.simpleName)
         }
     }
 
@@ -156,7 +158,7 @@ internal fun JavaTab(
             installing = ""
             when (result) {
                 is Outcome.Ok -> {
-                    notice = "Java " + offer.majorVersion + " 已就绪：" + result.value.path
+                    notice = strings.javaDownloadDone(offer.majorVersion, result.value.path)
                     noticeIsError = false
                     reload()
                 }
@@ -165,7 +167,7 @@ internal fun JavaTab(
                     noticeIsError = true
                 }
                 Outcome.Cancelled -> {
-                    notice = "已取消，这次没有下完。"
+                    notice = strings.javaDownloadCancelled()
                     noticeIsError = false
                 }
             }
@@ -176,15 +178,14 @@ internal fun JavaTab(
     LaunchedEffect(backend, gameRoot, refreshTick) { reload() }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SettingCard("Java 运行时", "启动器可以自己下官方运行时，装在启动器自己的 java/ 里（便携版就是解压出来那个文件夹）。") {
+        SettingCard(strings[UiText.JAVA_RUNTIME_CARD_TITLE], strings[UiText.JAVA_RUNTIME_CARD_DESC]) {
             Text(
-                "挑一个版本下回来；已经装好的那几行会标出来。不用手动找 java.exe。" +
-                    "装在别处的 Java（PATH、JAVA_HOME、其它启动器的 runtime）不会显示在这一栏里，但启动时会自动扫到。",
+                strings[UiText.JAVA_RUNTIME_CARD_HINT],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (loading) {
-                Text("正在读官方清单…", style = MaterialTheme.typography.bodySmall)
+                Text(strings[UiText.JAVA_READING_CATALOG], style = MaterialTheme.typography.bodySmall)
             }
             if (catalogError.isNotBlank()) {
                 Text(
@@ -200,11 +201,11 @@ internal fun JavaTab(
                         .fillMaxWidth()
                         .semantics {
                             // 旁边那行写着「正在下载 Java 17（42%）」，读屏念数字前得先说清是什么。
-                            contentDescription = AccessibleNames.progress("正在下载 Java " + installingMajor)
+                            contentDescription = strings.javaProgressLabel(installingMajor)
                         },
                 )
                 Text(
-                    "正在下载 Java " + installingMajor + "（" + (progress * 100).toInt() + "%）",
+                    strings.javaDownloadProgress(installingMajor, (progress * 100).toInt()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -214,6 +215,7 @@ internal fun JavaTab(
                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 260.dp).padding(4.dp)) {
                         items(offers, key = { it.component }) { offer ->
                             RuntimeRow(
+                                strings = strings,
                                 offer = offer,
                                 busy = installing.isNotBlank(),
                                 downloading = installing == offer.component,
@@ -226,12 +228,12 @@ internal fun JavaTab(
         }
 
         SettingCard(
-            "各版本要的 Java",
-            "按每个版本要的主版本算了一遍。同一份 Java 能覆盖的归到一行，省得逐个点开看。",
+            strings[UiText.JAVA_NEED_CARD_TITLE],
+            strings[UiText.JAVA_NEED_CARD_DESC],
         ) {
             if (instances.isEmpty()) {
                 Text(
-                    "还没有登记过版本。先去「启动」页装一个，这里才有东西可算。",
+                    strings[UiText.JAVA_NO_INSTANCES],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -246,6 +248,7 @@ internal fun JavaTab(
                     val owned = entry.value
                     val rec = JavaRecommender.recommend(major, detected, offers)
                     JavaNeedRow(
+                        strings = strings,
                         major = major,
                         instances = owned,
                         recommendation = rec,
@@ -256,7 +259,7 @@ internal fun JavaTab(
             }
         }
 
-        SettingCard("本机已经找到的 Java", "启动游戏时会从这些里挑；一个都对不上才用上面的托管版本。") {
+        SettingCard(strings[UiText.JAVA_DETECTED_CARD_TITLE], strings[UiText.JAVA_DETECTED_CARD_DESC]) {
             OutlinedButton(
                 onClick = {
                     if (backend == null) return@OutlinedButton
@@ -268,17 +271,21 @@ internal fun JavaTab(
                         }
                             .onSuccess { detected = it }
                             .onFailure {
-                                notice = "重新探测失败：" + (it.message ?: it.javaClass.simpleName)
+                                notice = strings.javaRedetectFailed(it.message ?: it.javaClass.simpleName)
                                 noticeIsError = true
                             }
                         detecting = false
                     }
                 },
                 enabled = backend != null && !detecting,
-            ) { Text(if (detecting) "探测中…" else "重新探测") }
+            ) {
+                Text(
+                    if (detecting) strings[UiText.JAVA_DETECTING] else strings[UiText.JAVA_REDETECT],
+                )
+            }
             if (detected.isEmpty()) {
                 Text(
-                    "一个都没探测到。上表下载一份托管运行时之后就会出现在这里。",
+                    strings[UiText.JAVA_NONE_DETECTED],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -295,7 +302,7 @@ internal fun JavaTab(
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            runtime.path + if (runtime.managed) "（启动器下载的）" else "",
+                            runtime.path + if (runtime.managed) strings.javaManagedMark() else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
@@ -306,7 +313,15 @@ internal fun JavaTab(
                             TextButton(
                                 onClick = { pendingDelete = runtime },
                                 enabled = deleting.isBlank(),
-                            ) { Text(if (deleting == runtime.path) "删除中…" else "删除") }
+                            ) {
+                                Text(
+                                    if (deleting == runtime.path) {
+                                        strings[UiText.JAVA_DELETING]
+                                    } else {
+                                        strings[UiText.JAVA_DELETE]
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -318,13 +333,11 @@ internal fun JavaTab(
         if (doomed != null) {
             AlertDialog(
                 onDismissRequest = { pendingDelete = null },
-                title = { Text("删掉这份 Java？") },
+                title = { Text(strings[UiText.JAVA_DELETE_TITLE]) },
                 text = {
                     Text(
                         "Java " + doomed.majorVersion + "\n" + doomed.path +
-                            "\n\n会直接删掉整个运行时目录，不进回收站。" +
-                            "删完之后这个版本要用的 Java 会重新探测；本机一份都不剩的话，" +
-                            "下次启动时启动器会自己下一份 Java 17。",
+                            strings.javaDeleteConfirmBody(),
                     )
                 },
                 confirmButton = {
@@ -340,26 +353,30 @@ internal fun JavaTab(
                                 deleting = ""
                                 removed.onSuccess { ok ->
                                     if (ok) {
-                                        notice = "已删掉 Java " + doomed.majorVersion + "：" + doomed.path
+                                        notice = strings.javaDeleted(doomed.majorVersion, doomed.path)
                                         noticeIsError = false
                                         reload()
                                     } else {
                                         // 具体原因在桌面实现里（lastRemoveError），界面拿不到类型，
                                         // 用一条通用说法兜底。
-                                        notice = "没能删掉这份 Java。可能它不是启动器下的，或者文件正被占用 —— 关掉游戏再试。"
+                                        notice = strings[UiText.JAVA_DELETE_FAILED]
                                         noticeIsError = true
                                     }
                                 }.onFailure {
-                                    notice = "删除 Java " + doomed.majorVersion + " 失败：" +
-                                        (it.message ?: it.javaClass.simpleName)
+                                    notice = strings.javaDeleteFailed(
+                                        doomed.majorVersion,
+                                        it.message ?: it.javaClass.simpleName,
+                                    )
                                     noticeIsError = true
                                 }
                             }
                         },
-                    ) { Text("删除") }
+                    ) { Text(strings[UiText.JAVA_DELETE]) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+                    TextButton(onClick = { pendingDelete = null }) {
+                        Text(strings[UiText.JAVA_DELETE_CANCEL])
+                    }
                 },
             )
         }
@@ -372,14 +389,15 @@ internal fun JavaTab(
                 requiredMajors = instances.map { GameJavaRules.requiredMajor(it.gameVersion) }.distinct(),
                 runtimeRoots = runtimeRoots,
                 hostArch = System.getProperty("os.arch").orEmpty(),
+                strings = strings,
             )
         }
         SettingCard(
-            "Java 环境诊断",
-            "把上面那份列表按「能不能用」再判一遍：路径还在不在、位数对不对、实例要的那一版有没有。",
+            strings[UiText.JAVA_DIAG_CARD_TITLE],
+            strings[UiText.JAVA_DIAG_CARD_DESC],
         ) {
             Text(
-                javaDiagnosisCounts(diagnosis) + "　" + diagnosis.headline,
+                javaDiagnosisCounts(diagnosis, strings) + "　" + diagnosis.headline(strings),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -395,9 +413,9 @@ internal fun JavaTab(
                 ) {
                     Text(
                         when (finding.level) {
-                            JavaDiagnosis.Level.PROBLEM -> "问题"
-                            JavaDiagnosis.Level.WARN -> "提醒"
-                            JavaDiagnosis.Level.OK -> "正常"
+                            JavaDiagnosis.Level.PROBLEM -> strings[UiText.JAVA_LEVEL_PROBLEM]
+                            JavaDiagnosis.Level.WARN -> strings[UiText.JAVA_LEVEL_WARN]
+                            JavaDiagnosis.Level.OK -> strings[UiText.JAVA_LEVEL_OK]
                         },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
@@ -435,6 +453,7 @@ internal fun JavaTab(
 /** 表里的一行：Java 主版本 + 官方版本号 + 已装标记或下载按钮。 */
 @Composable
 private fun RuntimeRow(
+    strings: UiStrings,
     offer: JavaRuntimeOffer,
     busy: Boolean,
     downloading: Boolean,
@@ -470,15 +489,15 @@ private fun RuntimeRow(
             }
         }
         if (downloading) {
-            Text("下载中…", style = MaterialTheme.typography.labelSmall)
+            Text(strings[UiText.JAVA_DOWNLOADING], style = MaterialTheme.typography.labelSmall)
         } else if (offer.installed) {
             Text(
-                "已装",
+                strings[UiText.JAVA_INSTALLED],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
         } else {
-            Button(onClick = onDownload, enabled = !busy) { Text("下载") }
+            Button(onClick = onDownload, enabled = !busy) { Text(strings[UiText.JAVA_DOWNLOAD]) }
         }
     }
 }
@@ -494,6 +513,7 @@ private fun RuntimeRow(
  */
 @Composable
 private fun JavaNeedRow(
+    strings: UiStrings,
     major: Int,
     instances: List<Instance>,
     recommendation: JavaRecommendation,
@@ -519,22 +539,25 @@ private fun JavaNeedRow(
             )
             // 名字最多点三个，剩下的折成「等 N 个」：这一行的结论跟具体是哪个版本无关。
             val names = instances.map { it.name.ifBlank { it.id } }
-            val shownNames = names.take(3).joinToString("、")
             Text(
-                if (names.size > 3) shownNames + " 等 " + names.size + " 个版本" else shownNames,
+                strings.javaNeedNames(names, names.size),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                JavaRecommender.describe(recommendation),
+                JavaRecommender.describe(recommendation, strings),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (recommendation.verdict == JavaVerdict.READY) {
-            Text("够用", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text(
+                strings[UiText.JAVA_ENOUGH],
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
         } else if (recommendation.verdict == JavaVerdict.CAN_DOWNLOAD && recommendation.offer != null) {
-            Button(onClick = onDownload, enabled = !busy) { Text("下载") }
+            Button(onClick = onDownload, enabled = !busy) { Text(strings[UiText.JAVA_DOWNLOAD]) }
         }
     }
 }

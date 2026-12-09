@@ -1391,6 +1391,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/SearchHints.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/DiagnosticPage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/TerracottaSection.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/JavaTab.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1423,6 +1424,7 @@ val scopedKeyPrefixes = listOf(
     // 只能走默认参），所以这一页不进 migratedUiPages，但键仍要求在 ui 里出现。
     Triple("INSTALL_", "ui", "src/jvmMain/**/*.kt"),
     Triple("IMPORT_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("JAVA_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1515,6 +1517,10 @@ val keysUsedInsideStrings = setOf(
     "PACKS_KIND_SHADER",
     "PACKS_KIND_RESOURCE",
     "PACKS_KIND_DATAPACK",
+    // 这两个只在 core 的 UiStrings.javaCounts(...) / javaDiagnosisHeadline(...) 里拼句子，
+    // 页面上没有单独一行写它们。
+    "JAVA_COUNTS_NONE",
+    "JAVA_DIAG_CLEAN",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {
