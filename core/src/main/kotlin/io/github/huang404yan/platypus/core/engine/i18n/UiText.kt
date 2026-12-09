@@ -3164,4 +3164,65 @@ enum class UiText {
     SETTINGS_RELOCATE_HINT_CANNOT_CREATE,
     /** 设置 · 数据目录换盘：有文件没复制成功时的提示。 */
     SETTINGS_RELOCATE_HINT_COPY_FAILED,
+
+    // ---- 关于页（docs/73 H3 第二十八批）----
+
+    /** 关于页 · 页头标题。 */
+    ABOUT_TITLE,
+    /** 关于页 · 「版本」这一行的标签。 */
+    ABOUT_VERSION_LABEL,
+    /** 关于页 · 「通道」这一行的标签。 */
+    ABOUT_CHANNEL_LABEL,
+    /** 关于页 · 通道值：空壳的开源版，不带下载与搜索服务地址。 */
+    ABOUT_CHANNEL_SHELL,
+    /** 关于页 · 通道值：孵化版。 */
+    ABOUT_CHANNEL_PREVIEW,
+    /** 关于页 · 通道值：正式版。 */
+    ABOUT_CHANNEL_STABLE,
+    /** 关于页 · 「协议」这一行的标签。 */
+    ABOUT_LICENSE_LABEL,
+    /** 关于页 · 「仓库」这一行的标签。 */
+    ABOUT_REPO_LABEL,
+    /** 关于页 · 免责声明段的标题。 */
+    ABOUT_DISCLAIMER_TITLE,
+    /** 关于页 · 「怎么下载」那张卡的标题。 */
+    ABOUT_DOWNLOAD_TITLE,
+    /** 关于页 · 下载卡第一段：包只放发布页。 */
+    ABOUT_DOWNLOAD_INTRO,
+    /** 关于页 · 下载卡第二段：桌面端两条线各是什么。 */
+    ABOUT_DOWNLOAD_DESKTOP,
+    /** 关于页 · 下载卡第三段：安卓端两条线。 */
+    ABOUT_DOWNLOAD_ANDROID,
+    /** 关于页 · 下载卡上那个按钮。 */
+    ABOUT_OPEN_RELEASES,
+    /** 关于页 · 点了没有地址的链接时的提示。 */
+    ABOUT_NO_URL,
+    /** 关于页 · 致谢段的标题。 */
+    ABOUT_CREDITS_TITLE,
+    /** 关于页 · 打赏段的标题。 */
+    ABOUT_DONATE_TITLE,
+    /** 关于页 · 打赏段的说明：入口都是原作者自己开的。 */
+    ABOUT_DONATE_INTRO,
+    /** 关于页 · 每个打赏条目右边的按钮。 */
+    ABOUT_DONATE_GO,
+    /** 关于页 · 自家打赏卡的标题。 */
+    ABOUT_SELF_TITLE,
+    /** 关于页 · 自家打赏卡的按钮（开户后才有）。 */
+    ABOUT_SELF_DONATE,
+    /** 关于页 · 致谢分组说明：真的用了代码。 */
+    ABOUT_KIND_CODE,
+    /** 关于页 · 致谢分组说明：只读文档自己写。 */
+    ABOUT_KIND_REFERENCE,
+    /** 关于页 · 致谢分组说明：只用格式与协议。 */
+    ABOUT_KIND_SPEC,
+    /** 关于页 · 致谢分组说明：运行时依赖与资产。 */
+    ABOUT_KIND_LIBRARY,
+    /** 致谢分组名：真的把对方实现搬过来了。 */
+    CREDIT_KIND_CODE,
+    /** 致谢分组名：只读文档与源码，代码自己写。 */
+    CREDIT_KIND_REFERENCE,
+    /** 致谢分组名：只用到公开协议与数据格式。 */
+    CREDIT_KIND_SPEC,
+    /** 致谢分组名：运行时依赖与资产。 */
+    CREDIT_KIND_LIBRARY,
 }

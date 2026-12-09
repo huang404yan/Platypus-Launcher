@@ -1333,7 +1333,7 @@ private fun CreditsSection() {
                 val group = Credits.of(kind)
                 if (group.isEmpty()) continue
                 Text(
-                    kind.label + " · " + group.size,
+                    kind.labelOf() + " · " + group.size,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 4.dp),

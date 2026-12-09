@@ -1,5 +1,9 @@
 package io.github.huang404yan.platypus.core
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
+
 /**
  * 一条致谢记录。
  *
@@ -28,18 +32,27 @@ data class Credit(
 )
 
 /** 致谢的四种性质。声明顺序就是界面上的显示顺序。 */
-enum class CreditKind(val label: String) {
+enum class CreditKind {
     /** 真的把对方的实现搬过来了。必须在仓库 NOTICE 与关于页同时标注，并满足对方许可的附加条款。 */
-    CODE("使用了代码"),
+    CODE,
 
     /** 只读文档、issue、源码来理解「怎么解决这个问题」，代码是自己写的。 */
-    REFERENCE("设计参考（未使用代码）"),
+    REFERENCE,
 
     /** 只用到公开协议、数据格式或在线服务，不涉及对方代码。 */
-    SPEC("格式与协议"),
+    SPEC,
 
     /** 运行时依赖：有的编译进安装包，有的由用户触发下载到自己盘上，都在这组。 */
-    LIBRARY("运行时依赖与资产"),
+    LIBRARY,
+    ;
+
+    /** 界面上给人看的名字，跟着界面语言走。 */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        CODE -> strings[UiText.CREDIT_KIND_CODE]
+        REFERENCE -> strings[UiText.CREDIT_KIND_REFERENCE]
+        SPEC -> strings[UiText.CREDIT_KIND_SPEC]
+        LIBRARY -> strings[UiText.CREDIT_KIND_LIBRARY]
+    }
 }
 
 /**

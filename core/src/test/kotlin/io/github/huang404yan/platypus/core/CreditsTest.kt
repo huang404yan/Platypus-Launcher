@@ -25,7 +25,7 @@ class CreditsTest {
     fun `除「使用了代码」外每一类都有内容`() {
         // CODE 允许为空 —— 现在就是空的，那意味着没搬过别人的实现（见下一条用例）。
         for (kind in CreditKind.entries.filter { it != CreditKind.CODE }) {
-            assertTrue(Credits.of(kind).isNotEmpty(), "${kind.label} 这一组不该是空的")
+            assertTrue(Credits.of(kind).isNotEmpty(), "${kind.labelOf()} 这一组不该是空的")
         }
     }
 

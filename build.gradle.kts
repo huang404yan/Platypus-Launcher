@@ -847,8 +847,10 @@ val checkDonateLinks = tasks.register("checkDonateLinks") {
             }
             val src = f.readText()
             // 核的是**调用点**，不是函数名：函数还写着但没人调用，界面照样是空的。
-            if (!src.contains("InfoRowLink(\"仓库\"")) {
-                problems += 端 + "没有把「仓库」那行改成 InfoRowLink：项目地址必须能点开"
+            // 不认字面量「仓库」而认 Brand.HOMEPAGE：那一行搬进键表之后标签由 strings 取，
+            // 写死的标签反而成了「一改文案就红」的绊索；真正要守的是「项目地址是可点的链接」。
+            if (!Regex("InfoRowLink\\([^)]*Brand\\.HOMEPAGE").containsMatchIn(src)) {
+                problems += 端 + "没有把项目地址那行做成 InfoRowLink(Brand.HOMEPAGE)：项目地址必须能点开"
             }
             val donateUses = Regex("DonateSection").findAll(src).count()
             if (donateUses < 2) {
@@ -1394,6 +1396,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/JavaTab.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ExportPanel.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/GameRootRelocationCard.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/About.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1428,6 +1431,9 @@ val scopedKeyPrefixes = listOf(
     Triple("IMPORT_", "ui", "src/jvmMain/**/*.kt"),
     Triple("JAVA_", "ui", "src/jvmMain/**/*.kt"),
     Triple("EXPORT_", "ui", "src/jvmMain/**/*.kt"),
+    // 关于页这一族 25 条在 About.kt 里取。CREDIT_KIND_ 四条（分组标题「使用了代码」这类）
+    // 前缀不叫 ABOUT_，只在 core 的 CreditKind.labelOf 里取，不受前缀约束，由 UiStringsTest 逐键保证。
+    Triple("ABOUT_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。

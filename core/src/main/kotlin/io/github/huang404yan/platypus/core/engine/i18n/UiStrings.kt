@@ -1643,6 +1643,17 @@ interface UiStrings {
     /** 设置 · 数据目录换盘：改服务端登记失败。 */
     fun relocateServerFailed(name: String, detail: String): String
 
+    // ---- 关于页（docs/73 H3 第二十八批）----
+
+    /** 关于页 · 用默认浏览器打开了一个网址，[url] 是那个地址。 */
+    fun aboutOpenedIn(url: String): String
+
+    /** 关于页 · 致谢条目上的「许可条款：」，[url] 是条款全文地址。 */
+    fun aboutLicenseTerms(url: String): String
+
+    /** 关于页 · 致谢分组标题「使用了代码 · 6」，[label] 是分组名、[count] 是条数。 */
+    fun aboutKindGroup(label: String, count: Int): String
+
 }
 
 /** 简体中文。 */
@@ -3149,6 +3160,45 @@ object UiStringsZhCn : UiStrings {
         UiText.SETTINGS_RELOCATE_HINT_RETRY -> "改一下新位置再试。旧目录没有被改动。"
         UiText.SETTINGS_RELOCATE_HINT_CANNOT_CREATE -> "看看这个路径能不能写、盘有没有插好。旧目录没有被改动。"
         UiText.SETTINGS_RELOCATE_HINT_COPY_FAILED -> "旧目录没有被改动。修好权限或换一块盘再试一次。"
+
+        UiText.ABOUT_TITLE -> "关于"
+        UiText.ABOUT_VERSION_LABEL -> "版本"
+        UiText.ABOUT_CHANNEL_LABEL -> "通道"
+        UiText.ABOUT_CHANNEL_SHELL -> "孵化版 · 开源版（空壳，不含下载与搜索服务地址）"
+        UiText.ABOUT_CHANNEL_PREVIEW -> "孵化版（Platypus Preview）"
+        UiText.ABOUT_CHANNEL_STABLE -> "正式版（Platypus Launcher）"
+        UiText.ABOUT_LICENSE_LABEL -> "协议"
+        UiText.ABOUT_REPO_LABEL -> "仓库"
+        UiText.ABOUT_DISCLAIMER_TITLE -> "免责声明"
+        UiText.ABOUT_DOWNLOAD_TITLE -> "怎么下载"
+        UiText.ABOUT_DOWNLOAD_INTRO ->
+            "编译好的包只放在发布页，仓库里只有源码。桌面端（Windows / Linux）与安卓端都在同一页。"
+        UiText.ABOUT_DOWNLOAD_DESKTOP ->
+            "桌面端分两条线。正式版是完整包，内置应用 ID 与服务地址，装完就能联网。" +
+                "孵化版发布出去的那一份是空壳，应用 ID 与下载地址都得自己填；" +
+                "填过一次就一直记住，程序升级不会冲掉。"
+        UiText.ABOUT_DOWNLOAD_ANDROID ->
+            "安卓端以正式版为主，另一条线也是孵化版（也就是开源版），只公开源码、不发安装包，想要就自己编一份。"
+        UiText.ABOUT_OPEN_RELEASES -> "打开发布页"
+        UiText.ABOUT_NO_URL -> "这里没有填地址。"
+        UiText.ABOUT_CREDITS_TITLE -> "开源致谢"
+        UiText.ABOUT_DONATE_TITLE -> "打赏"
+        UiText.ABOUT_DONATE_INTRO ->
+            "以下入口都是各位原作者自己公开的。这个启动器的设计参考了他们的作品，觉得好用请直接支持他们。"
+        UiText.ABOUT_DONATE_GO -> "去支持"
+        UiText.ABOUT_SELF_TITLE -> "本项目"
+        UiText.ABOUT_SELF_DONATE -> "支持鸭嘴兽"
+        UiText.ABOUT_KIND_CODE ->
+            "这些项目的实现被用进了本项目，版权归原作者，按各自的许可使用；本项目的修改同样以 Apache-2.0 发布。"
+        UiText.ABOUT_KIND_REFERENCE ->
+            "只看过它们的文档、issue 与源码来理解问题怎么解，代码是自己重写的；上面这些项目的 GPL 或专有代码没有进入本项目。"
+        UiText.ABOUT_KIND_SPEC -> "用的是公开的接口、数据格式或社区约定，没有链接也没有修改对方的代码。"
+        UiText.ABOUT_KIND_LIBRARY ->
+            "运行时要用的第三方库与资产，各自保留原版权与许可；其中由用户自己触发的下载不进安装包。"
+        UiText.CREDIT_KIND_CODE -> "使用了代码"
+        UiText.CREDIT_KIND_REFERENCE -> "设计参考（未使用代码）"
+        UiText.CREDIT_KIND_SPEC -> "格式与协议"
+        UiText.CREDIT_KIND_LIBRARY -> "运行时依赖与资产"
 
     }
 
@@ -4763,6 +4813,12 @@ object UiStringsZhCn : UiStrings {
 
     override fun relocateServerFailed(name: String, detail: String): String =
         failureLine("改服务端登记失败（" + name + "）：", detail)
+
+    override fun aboutOpenedIn(url: String): String = "已用默认浏览器打开：" + url
+
+    override fun aboutLicenseTerms(url: String): String = "许可条款：" + url
+
+    override fun aboutKindGroup(label: String, count: Int): String = label + " · " + count
 }
 
 /** English. */
@@ -6285,6 +6341,54 @@ object UiStringsEnUs : UiStrings {
             "Check that this path is writable and that the drive is plugged in. The old folder was not touched."
         UiText.SETTINGS_RELOCATE_HINT_COPY_FAILED ->
             "The old folder was not touched. Fix the permissions or try another drive."
+
+        UiText.ABOUT_TITLE -> "About"
+        UiText.ABOUT_VERSION_LABEL -> "Version"
+        UiText.ABOUT_CHANNEL_LABEL -> "Channel"
+        UiText.ABOUT_CHANNEL_SHELL -> "Preview · open source (shell build, no download or search service)"
+        UiText.ABOUT_CHANNEL_PREVIEW -> "Preview (Platypus Preview)"
+        UiText.ABOUT_CHANNEL_STABLE -> "Stable (Platypus Launcher)"
+        UiText.ABOUT_LICENSE_LABEL -> "License"
+        UiText.ABOUT_REPO_LABEL -> "Repository"
+        UiText.ABOUT_DISCLAIMER_TITLE -> "Disclaimer"
+        UiText.ABOUT_DOWNLOAD_TITLE -> "How to download"
+        UiText.ABOUT_DOWNLOAD_INTRO ->
+            "Ready-to-run builds live on the releases page; the repository only holds the source. " +
+                "Desktop (Windows / Linux) and Android are on that same page."
+        UiText.ABOUT_DOWNLOAD_DESKTOP ->
+            "Desktop ships two lines. The stable build is complete: the app ID and the service address " +
+                "are baked in, so it works online right after installing. The preview build that gets " +
+                "published is a shell — you fill in the app ID and the download address yourself, and " +
+                "they are remembered, so upgrading does not wipe them."
+        UiText.ABOUT_DOWNLOAD_ANDROID ->
+            "Android is mainly the stable line; the other line is the preview (that is, the open-source " +
+                "one), which publishes source only and no installer — build it yourself if you want it."
+        UiText.ABOUT_OPEN_RELEASES -> "Open the releases page"
+        UiText.ABOUT_NO_URL -> "There is no address here."
+        UiText.ABOUT_CREDITS_TITLE -> "Open source credits"
+        UiText.ABOUT_DONATE_TITLE -> "Support the authors"
+        UiText.ABOUT_DONATE_INTRO ->
+            "These are the entry points each original author published themselves. This launcher took " +
+                "its design cues from their work — if it serves you well, support them directly."
+        UiText.ABOUT_DONATE_GO -> "Support"
+        UiText.ABOUT_SELF_TITLE -> "This project"
+        UiText.ABOUT_SELF_DONATE -> "Support Platypus"
+        UiText.ABOUT_KIND_CODE ->
+            "Code from these projects was reused here. Copyright stays with the original authors and the " +
+                "code is used under each of their licenses; this project's own changes ship under Apache-2.0."
+        UiText.ABOUT_KIND_REFERENCE ->
+            "Only their docs, issues and source were read, to understand how the problem was solved; the " +
+                "code here was written from scratch. No GPL or proprietary code from these projects was copied in."
+        UiText.ABOUT_KIND_SPEC ->
+            "Only public interfaces, data formats or community conventions are used; no code of theirs is " +
+                "linked or modified."
+        UiText.ABOUT_KIND_LIBRARY ->
+            "Third-party libraries and assets needed at runtime. Each keeps its own copyright and license; " +
+                "assets that the user downloads themselves are not bundled in the installer."
+        UiText.CREDIT_KIND_CODE -> "Code reused"
+        UiText.CREDIT_KIND_REFERENCE -> "Design reference (no code used)"
+        UiText.CREDIT_KIND_SPEC -> "Formats and protocols"
+        UiText.CREDIT_KIND_LIBRARY -> "Runtime dependencies and assets"
 
     }
 
@@ -8003,6 +8107,12 @@ object UiStringsEnUs : UiStrings {
 
     override fun relocateServerFailed(name: String, detail: String): String =
         failureLine("Updating the server record of " + name + " failed:", detail)
+
+    override fun aboutOpenedIn(url: String): String = "Opened in your default browser: " + url
+
+    override fun aboutLicenseTerms(url: String): String = "License terms: " + url
+
+    override fun aboutKindGroup(label: String, count: Int): String = label + " · " + count
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

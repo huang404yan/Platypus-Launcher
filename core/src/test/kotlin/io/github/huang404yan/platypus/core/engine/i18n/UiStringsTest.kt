@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.CreditKind
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.server.PlayerLookupKind
 import io.github.huang404yan.platypus.core.engine.server.PropertyGroups
@@ -1096,6 +1097,41 @@ class UiStringsTest {
             must("javaDiagDuplicateDetail", strings.javaDiagDuplicateDetail())
             must("javaDiagHealthyTitle", strings.javaDiagHealthyTitle(3), "3")
             must("javaDiagHealthyDetail", strings.javaDiagHealthyDetail())
+        }
+    }
+
+    @Test
+    fun 关于页的英文按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 三处带参句子：中文用全角冒号紧跟内容，英文用半角冒号加一个空格。
+        assertEquals("已用默认浏览器打开：https://example.invalid", zh.aboutOpenedIn("https://example.invalid"))
+        assertEquals("Opened in your default browser: https://example.invalid", en.aboutOpenedIn("https://example.invalid"))
+        assertEquals("许可条款：Apache-2.0", zh.aboutLicenseTerms("Apache-2.0"))
+        assertEquals("License terms: Apache-2.0", en.aboutLicenseTerms("Apache-2.0"))
+        // 分组标题是「标签 · 条数」，两种语言共用这个分隔符，标签本身来自 CreditKind.labelOf。
+        assertEquals("设计参考（未使用代码） · 6", zh.aboutKindGroup(zh[UiText.CREDIT_KIND_REFERENCE], 6))
+        assertEquals("Design reference (no code used) · 6", en.aboutKindGroup(en[UiText.CREDIT_KIND_REFERENCE], 6))
+        // 四组标签两种语言都得有话说，且不许四组撞成同一句。
+        assertEquals(4, CreditKind.entries.map { it.labelOf(zh) }.toSet().size, "中文的四组标签有重复")
+        assertEquals(4, CreditKind.entries.map { it.labelOf(en) }.toSet().size, "英文的四组标签有重复")
+        // 整页 29 个键：两种语言都不许空，也不许两边是同一句（漏翻的典型就是复制过去没改）。
+        val keys = listOf(
+            UiText.ABOUT_TITLE, UiText.ABOUT_VERSION_LABEL, UiText.ABOUT_CHANNEL_LABEL,
+            UiText.ABOUT_CHANNEL_SHELL, UiText.ABOUT_CHANNEL_PREVIEW, UiText.ABOUT_CHANNEL_STABLE,
+            UiText.ABOUT_LICENSE_LABEL, UiText.ABOUT_REPO_LABEL, UiText.ABOUT_DISCLAIMER_TITLE,
+            UiText.ABOUT_DOWNLOAD_TITLE, UiText.ABOUT_DOWNLOAD_INTRO, UiText.ABOUT_DOWNLOAD_DESKTOP,
+            UiText.ABOUT_DOWNLOAD_ANDROID, UiText.ABOUT_OPEN_RELEASES, UiText.ABOUT_NO_URL,
+            UiText.ABOUT_CREDITS_TITLE, UiText.ABOUT_DONATE_TITLE, UiText.ABOUT_DONATE_INTRO,
+            UiText.ABOUT_DONATE_GO, UiText.ABOUT_SELF_TITLE, UiText.ABOUT_SELF_DONATE,
+            UiText.ABOUT_KIND_CODE, UiText.ABOUT_KIND_REFERENCE, UiText.ABOUT_KIND_SPEC,
+            UiText.ABOUT_KIND_LIBRARY, UiText.CREDIT_KIND_CODE, UiText.CREDIT_KIND_REFERENCE,
+            UiText.CREDIT_KIND_SPEC, UiText.CREDIT_KIND_LIBRARY,
+        )
+        keys.forEach { key ->
+            assertTrue(zh[key].isNotBlank(), "zh_cn 的 " + key.name + " 是空的")
+            assertTrue(en[key].isNotBlank(), "en_us 的 " + key.name + " 是空的")
+            assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
         }
     }
 }

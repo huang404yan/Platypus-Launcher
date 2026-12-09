@@ -33,6 +33,8 @@ import io.github.huang404yan.platypus.core.CreditKind
 import io.github.huang404yan.platypus.core.Credits
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
  * 关于页。免责声明必须在这里完整出现一次，
@@ -44,13 +46,14 @@ import io.github.huang404yan.platypus.core.contract.system.SystemShell
 @Composable
 fun AboutPage(backend: LauncherBackend? = null) {
     val shell = backend?.systemShell
+    val strings = LocalUiStrings.current
     var notice by remember { mutableStateOf("") }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("关于", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings[UiText.ABOUT_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
 
         Text(
             if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH,
@@ -70,15 +73,15 @@ fun AboutPage(backend: LauncherBackend? = null) {
         Spacer(Modifier.height(4.dp))
         HorizontalDivider()
 
-        InfoRow("版本", Brand.version)
+        InfoRow(strings[UiText.ABOUT_VERSION_LABEL], Brand.version)
         InfoRow(
-            "通道",
+            strings[UiText.ABOUT_CHANNEL_LABEL],
             when {
                 // 空壳包要单独说出来：它看着和完整版一模一样，只有下载页是空的，
                 // 不在这里写明「这个包不带服务地址」，用户只会以为它坏了。
-                Endpoints.shell -> "孵化版 · 开源版（空壳，不含下载与搜索服务地址）"
-                Brand.isPreview -> "孵化版（Platypus Preview）"
-                else -> "正式版（Platypus Launcher）"
+                Endpoints.shell -> strings[UiText.ABOUT_CHANNEL_SHELL]
+                Brand.isPreview -> strings[UiText.ABOUT_CHANNEL_PREVIEW]
+                else -> strings[UiText.ABOUT_CHANNEL_STABLE]
             },
         )
         if (Endpoints.shell) {
@@ -88,31 +91,31 @@ fun AboutPage(backend: LauncherBackend? = null) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        InfoRow("协议", "Apache-2.0")
+        InfoRow(strings[UiText.ABOUT_LICENSE_LABEL], "Apache-2.0")
         // 仓库地址以前只是一段能选中的文字。用户 2026-11-25 要求「关于页贴出项目地址」，
         // 贴在页面上还不够 —— 得能点开，否则还要人手抄一遍。
-        InfoRowLink("仓库", Brand.HOMEPAGE) { notice = openUrlNotice(shell, it) }
+        InfoRowLink(strings[UiText.ABOUT_REPO_LABEL], Brand.HOMEPAGE) { notice = openUrlNotice(shell, it, strings) }
 
         Spacer(Modifier.height(4.dp))
-        DownloadGuide { notice = openUrlNotice(shell, it) }
+        DownloadGuide(strings) { notice = openUrlNotice(shell, it, strings) }
 
         Spacer(Modifier.height(4.dp))
-        UpdateSection { notice = openUrlNotice(shell, it) }
-
-        Spacer(Modifier.height(4.dp))
-        HorizontalDivider()
-
-        CreditsSection { notice = openUrlNotice(shell, it) }
+        UpdateSection { notice = openUrlNotice(shell, it, strings) }
 
         Spacer(Modifier.height(4.dp))
         HorizontalDivider()
 
-        DonateSection { notice = openUrlNotice(shell, it) }
+        CreditsSection(strings) { notice = openUrlNotice(shell, it, strings) }
 
         Spacer(Modifier.height(4.dp))
         HorizontalDivider()
 
-        Text("免责声明", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        DonateSection(strings) { notice = openUrlNotice(shell, it, strings) }
+
+        Spacer(Modifier.height(4.dp))
+        HorizontalDivider()
+
+        Text(strings[UiText.ABOUT_DISCLAIMER_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -149,32 +152,30 @@ fun AboutPage(backend: LauncherBackend? = null) {
  * 安卓的孵化版（开源版）不发产物、只公开源码，所以这里只提一句怎么拿源码，不指向发布页。
  */
 @Composable
-private fun DownloadGuide(onOpenUrl: (String) -> Unit) {
+private fun DownloadGuide(strings: UiStrings, onOpenUrl: (String) -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("怎么下载", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(strings[UiText.ABOUT_DOWNLOAD_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "编译好的包只放在发布页，仓库里只有源码。桌面端（Windows / Linux）与安卓端都在同一页。",
+                strings[UiText.ABOUT_DOWNLOAD_INTRO],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "桌面端分两条线。正式版是完整包，内置应用 ID 与服务地址，装完就能联网。" +
-                    "孵化版发布出去的那一份是空壳，应用 ID 与下载地址都得自己填；" +
-                    "填过一次就一直记住，程序升级不会冲掉。",
+                strings[UiText.ABOUT_DOWNLOAD_DESKTOP],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "安卓端以正式版为主，另一条线也是孵化版（也就是开源版），只公开源码、不发安装包，想要就自己编一份。",
+                strings[UiText.ABOUT_DOWNLOAD_ANDROID],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedButton(onClick = { onOpenUrl(Brand.RELEASES) }) {
-                Text("打开发布页")
+                Text(strings[UiText.ABOUT_OPEN_RELEASES])
             }
         }
     }
@@ -186,9 +187,9 @@ private fun DownloadGuide(onOpenUrl: (String) -> Unit) {
  * 打不开时不再「什么都不做」：地址仍印在按钮上，但用户点了没反应会以为按钮坏了。
  * 现在至少说一句为什么，并把地址再贴一遍。
  */
-private fun openUrlNotice(shell: SystemShell?, url: String): String {
-    if (url.isBlank()) return "这里没有填地址。"
-    return shellNotice(openUrl(shell, url), "已用默认浏览器打开：" + url)
+private fun openUrlNotice(shell: SystemShell?, url: String, strings: UiStrings): String {
+    if (url.isBlank()) return strings[UiText.ABOUT_NO_URL]
+    return shellNotice(openUrl(shell, url), strings.aboutOpenedIn(url))
 }
 
 /**
@@ -196,8 +197,8 @@ private fun openUrlNotice(shell: SystemShell?, url: String): String {
  * 每组都带一句「这一类是什么」，否则用户看到 GPL-3.0 会以为自己装了个 GPL 启动器。
  */
 @Composable
-private fun CreditsSection(onOpenUrl: (String) -> Unit) {
-    Text("开源致谢", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+private fun CreditsSection(strings: UiStrings, onOpenUrl: (String) -> Unit) {
+    Text(strings[UiText.ABOUT_CREDITS_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     Text(
         Credits.INTRO_ZH,
         style = MaterialTheme.typography.bodySmall,
@@ -208,20 +209,27 @@ private fun CreditsSection(onOpenUrl: (String) -> Unit) {
         val group = Credits.of(kind)
         if (group.isEmpty()) continue
         Text(
-            "${kind.label} · ${group.size}",
+            strings.aboutKindGroup(kind.labelOf(strings), group.size),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 4.dp),
         )
         Text(
-            kindExplanation(kind),
+            strings[
+                when (kind) {
+                    CreditKind.CODE -> UiText.ABOUT_KIND_CODE
+                    CreditKind.REFERENCE -> UiText.ABOUT_KIND_REFERENCE
+                    CreditKind.SPEC -> UiText.ABOUT_KIND_SPEC
+                    CreditKind.LIBRARY -> UiText.ABOUT_KIND_LIBRARY
+                },
+            ],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (item in group) {
-                    CreditCard(item, onOpenUrl)
+                    CreditCard(item, strings, onOpenUrl)
                 }
             }
         }
@@ -229,7 +237,7 @@ private fun CreditsSection(onOpenUrl: (String) -> Unit) {
 }
 
 @Composable
-private fun CreditCard(item: Credit, onOpenUrl: (String) -> Unit) {
+private fun CreditCard(item: Credit, strings: UiStrings, onOpenUrl: (String) -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -262,7 +270,7 @@ private fun CreditCard(item: Credit, onOpenUrl: (String) -> Unit) {
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                 ) {
                     Text(
-                        "许可条款：" + item.licenseUrl,
+                        strings.aboutLicenseTerms(item.licenseUrl),
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -295,10 +303,10 @@ private fun CreditCard(item: Credit, onOpenUrl: (String) -> Unit) {
  * 把所有人的链接并排放在一起、标清名字，比藏在一个二级弹窗里诚实。
  */
 @Composable
-private fun DonateSection(onOpenUrl: (String) -> Unit) {
-    Text("打赏", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+private fun DonateSection(strings: UiStrings, onOpenUrl: (String) -> Unit) {
+    Text(strings[UiText.ABOUT_DONATE_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     Text(
-        "以下入口都是各位原作者自己公开的。这个启动器的设计参考了他们的作品，觉得好用请直接支持他们。",
+        strings[UiText.ABOUT_DONATE_INTRO],
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -318,7 +326,7 @@ private fun DonateSection(onOpenUrl: (String) -> Unit) {
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { onOpenUrl(item.donateUrl) }) {
-                        Text("去支持")
+                        Text(strings[UiText.ABOUT_DONATE_GO])
                     }
                 }
             }
@@ -330,7 +338,7 @@ private fun DonateSection(onOpenUrl: (String) -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("本项目", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text(strings[UiText.ABOUT_SELF_TITLE], style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             if (Brand.SELF_DONATE_URL.isBlank()) {
                 // 没开户就直说。留一个灰按钮或者「即将上线」都算骗点击。
                 Text(
@@ -340,7 +348,7 @@ private fun DonateSection(onOpenUrl: (String) -> Unit) {
                 )
             } else {
                 TextButton(onClick = { onOpenUrl(Brand.SELF_DONATE_URL) }) {
-                    Text("支持鸭嘴兽")
+                    Text(strings[UiText.ABOUT_SELF_DONATE])
                 }
             }
         }
@@ -360,14 +368,6 @@ private fun InfoRowLink(label: String, url: String, onOpenUrl: (String) -> Unit)
             Text(url, style = MaterialTheme.typography.bodyMedium)
         }
     }
-}
-
-/** 每一类致谢到底意味着什么 —— 尤其要让用户分清「GPL 代码没进这个项目」。 */
-private fun kindExplanation(kind: CreditKind): String = when (kind) {
-    CreditKind.CODE -> "这些项目的实现被用进了本项目，版权归原作者，按各自的许可使用；本项目的修改同样以 Apache-2.0 发布。"
-    CreditKind.REFERENCE -> "只看过它们的文档、issue 与源码来理解问题怎么解，代码是自己重写的；上面这些项目的 GPL 或专有代码没有进入本项目。"
-    CreditKind.SPEC -> "用的是公开的接口、数据格式或社区约定，没有链接也没有修改对方的代码。"
-    CreditKind.LIBRARY -> "运行时要用的第三方库与资产，各自保留原版权与许可；其中由用户自己触发的下载不进安装包。"
 }
 
 @Composable
