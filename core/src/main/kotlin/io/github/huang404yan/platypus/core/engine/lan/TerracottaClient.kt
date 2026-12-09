@@ -8,6 +8,9 @@ import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
@@ -157,9 +160,9 @@ class TerracottaClient(
      * 下面的 /state/scanning 会重建房间并换码 —— 这件事必须明说，
      * 否则用户以为复用了原码，把旧码发给朋友后对方连不上，而两边都不报错。
      */
-    suspend fun host(roomCode: String = ""): String {
+    suspend fun host(roomCode: String = "", strings: UiStrings = UiStringsZhCn): String {
         val target = ensure()
-        if (target <= 0) return startFailureText()
+        if (target <= 0) return startFailureText(strings)
 
         val before = state(false)
         val oldRoom = if (before.ok && before.stage == TerracottaStages.HOST_OK) before.room else ""
@@ -167,41 +170,40 @@ class TerracottaClient(
         ensureIdle(target)
 
         try {
-            httpGet(target, hostPathOf(roomCode), LONG_TIMEOUT_MS)
+            httpGet(target, hostPathOf(roomCode), LONG_TIMEOUT_MS, strings)
         } catch (e: IOException) {
-            return "启动建房失败：" + (e.message ?: "连不上陶瓦")
+            return strings.linkTerracottaStartHostFailed(e.message ?: strings[UiText.LINK_TC_CANNOT_REACH])
         }
 
         val after = state(false)
         if (oldRoom.isNotBlank() && !oldRoom.equals(after.room, ignoreCase = true)) {
             if (after.room.isBlank()) {
-                return "已接管原有房间，旧码 " + oldRoom + " 已失效，正在生成新的房间码，稍等几秒。"
+                return strings.linkTerracottaTakeoverNewPending(oldRoom)
             }
-            return "已接管原有房间，房间码已更换为 " + after.room + "；旧码 " + oldRoom +
-                " 已失效，请把新码发给朋友。"
+            return strings.linkTerracottaTakeoverNew(after.room, oldRoom)
         }
         if (after.stage == TerracottaStages.HOST_SCANNING) {
-            return "已开始等待：请切到游戏，按 Esc →「对局域网开放」→ 点「开始」，房间码随后出现。"
+            return strings[UiText.LINK_TC_WAITING_FOR_LAN]
         }
-        return "已发出建房请求，当前状态：" + Terracotta.stageText(after.stage)
+        return strings.linkTerracottaHostRequested(Terracotta.stageText(after.stage, strings))
     }
 
     /** 加入房间。房间码不正时直接返回提示，不发请求。 */
-    suspend fun join(rawCode: String): String {
+    suspend fun join(rawCode: String, strings: UiStrings = UiStringsZhCn): String {
         val code = Terracotta.normalizeCode(rawCode)
-        if (code.isBlank()) return Terracotta.codeFormatProblem()
-        if (!Terracotta.checkCode(code)) return Terracotta.codeChecksumProblem()
+        if (code.isBlank()) return Terracotta.codeFormatProblem(strings)
+        if (!Terracotta.checkCode(code)) return Terracotta.codeChecksumProblem(strings)
 
         val target = ensure()
-        if (target <= 0) return startFailureText()
+        if (target <= 0) return startFailureText(strings)
         ensureIdle(target)
 
         try {
-            httpGet(target, guestPathOf(code), LONG_TIMEOUT_MS)
+            httpGet(target, guestPathOf(code), LONG_TIMEOUT_MS, strings)
         } catch (e: IOException) {
-            return "加入失败：" + (e.message ?: "连不上陶瓦")
+            return strings.linkTerracottaJoinFailed(e.message ?: strings[UiText.LINK_TC_CANNOT_REACH])
         }
-        return "正在加入房间 " + code + "，连上后进游戏「多人游戏」双击「陶瓦联机大厅」即可。"
+        return strings.linkTerracottaJoinStarted(code)
     }
 
     /** 复位到空闲（取消建房 / 取消加入）。不启动新进程。 */
@@ -232,8 +234,7 @@ class TerracottaClient(
     }
 
     /** 还没装时的说法。 */
-    fun notInstalledText(): String =
-        "还没装陶瓦联机：点「安装 / 更新陶瓦」自动下载（约 8 MB）。"
+    fun notInstalledText(strings: UiStrings = UiStringsZhCn): String = strings[UiText.LINK_TC_NOT_INSTALLED_START]
 
     /**
      * 起不来时的说法。**要分开「没装」与「装了但起不来」** ——
@@ -241,10 +242,9 @@ class TerracottaClient(
      * 而旧代码不管哪种都回一句「还没装陶瓦联机」，用户于是去点「安装 / 更新」，
      * 重下一遍还是起不来，完全看不出真正的原因。
      */
-    fun startFailureText(): String {
-        if (exe == null) return notInstalledText()
-        return "陶瓦装了，但守护进程没起来（文件在：" + dir.text + "）。" +
-            "先等几秒再点一次；反复失败就把它删掉，再点「安装 / 更新陶瓦」重下一份。"
+    fun startFailureText(strings: UiStrings = UiStringsZhCn): String {
+        if (exe == null) return notInstalledText(strings)
+        return strings.linkTerracottaStartFailed(dir.text)
     }
 
     // ── 内部 ───────────────────────────────────────────────────────────────────
@@ -294,7 +294,12 @@ class TerracottaClient(
      * 发一个 GET，返回正文；非 2xx 抛错。**显式禁用代理**：本地回环走系统代理会被劫持成 502，
      * 而用户开代理是常事（这台机器上的下载器都带代理）。
      */
-    private suspend fun httpGet(target: Int, path: String, timeout: Int): String {
+    private suspend fun httpGet(
+        target: Int,
+        path: String,
+        timeout: Int,
+        strings: UiStrings = UiStringsZhCn,
+    ): String {
         val request = HttpRequest(
             url = "http://127.0.0.1:" + target + path,
             method = HttpMethod.GET,
@@ -307,13 +312,11 @@ class TerracottaClient(
         val response = when (val outcome = http.execute(request)) {
             is Outcome.Ok -> outcome.value
             is Outcome.Failed -> throw IOException(outcome.reason.message)
-            Outcome.Cancelled -> throw CancellationException("陶瓦请求已取消")
+            Outcome.Cancelled -> throw CancellationException(strings[UiText.LINK_TC_REQUEST_CANCELLED])
         }
         if (response.status !in 200..299) {
             val body = response.text
-            throw IOException(
-                "陶瓦返回 " + response.status + (if (body.isBlank()) "" else "：" + body.take(200)),
-            )
+            throw IOException(strings.linkTerracottaHttpError(response.status, body.take(200)))
         }
         return response.text
     }

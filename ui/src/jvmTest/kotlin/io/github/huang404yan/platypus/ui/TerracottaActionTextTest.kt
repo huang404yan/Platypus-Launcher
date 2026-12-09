@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,6 +18,8 @@ import kotlin.test.assertTrue
  */
 class TerracottaActionTextTest {
 
+    private val strings = UiStringsZhCn
+
     private fun failed(message: String, hint: String? = null) =
         Outcome.Failed(FailureReason("安装陶瓦", message, hint = hint)) as Outcome<String>
 
@@ -24,7 +27,7 @@ class TerracottaActionTextTest {
     fun 成功时原样给出调用点那句话() {
         assertEquals(
             "陶瓦装好了（0.5.2）：terracotta.exe。可以点「创建房间」了。",
-            terracottaActionText(Outcome.Ok("陶瓦装好了（0.5.2）：terracotta.exe。可以点「创建房间」了。")),
+            terracottaActionText(Outcome.Ok("陶瓦装好了（0.5.2）：terracotta.exe。可以点「创建房间」了。"), strings),
         )
     }
 
@@ -32,23 +35,23 @@ class TerracottaActionTextTest {
     fun 失败时把原因和下一步拼成一句() {
         assertEquals(
             "下载陶瓦失败：连接被重置。 检查网络后重试。",
-            terracottaActionText(failed("下载陶瓦失败：连接被重置。", "检查网络后重试。")),
+            terracottaActionText(failed("下载陶瓦失败：连接被重置。", "检查网络后重试。"), strings),
         )
     }
 
     @Test
     fun 没有下一步提示时不留一个空壳空格() {
-        assertEquals("这个目录写不进去。", terracottaActionText(failed("这个目录写不进去。")))
+        assertEquals("这个目录写不进去。", terracottaActionText(failed("这个目录写不进去。"), strings))
     }
 
     @Test
     fun 提示是空白也不当成有内容() {
-        assertEquals("这个目录写不进去。", terracottaActionText(failed("这个目录写不进去。", "   ")))
+        assertEquals("这个目录写不进去。", terracottaActionText(failed("这个目录写不进去。", "   "), strings))
     }
 
     @Test
     fun 取消不能说成失败() {
-        val text = terracottaActionText(Outcome.Cancelled)
+        val text = terracottaActionText(Outcome.Cancelled, strings)
         assertEquals("操作被取消了，陶瓦那边没动。", text)
         assertFalse(text.contains("失败"), text)
         assertFalse(text.contains("错误"), text)
@@ -56,8 +59,8 @@ class TerracottaActionTextTest {
 
     @Test
     fun 取消那句话与失败原因不会撞成同一句() {
-        val cancelled = terracottaActionText(Outcome.Cancelled)
-        val failed = terracottaActionText(failed("陶瓦没装成。"))
+        val cancelled = terracottaActionText(Outcome.Cancelled, strings)
+        val failed = terracottaActionText(failed("陶瓦没装成。"), strings)
         assertTrue(cancelled != failed, "取消和失败说成了同一句话：" + cancelled)
     }
 }

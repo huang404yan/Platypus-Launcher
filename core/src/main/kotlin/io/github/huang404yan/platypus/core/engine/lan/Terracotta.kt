@@ -6,6 +6,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -43,16 +46,11 @@ object Terracotta {
     private const val CODE_CHARS: String = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 
     /** 一行日志能认出来的「游戏已经关了」之类，留给界面判对端消失用。 */
-    const val NOTE_HOST_ENDED: String =
-        "房间已结束（游戏可能已关闭或退出了世界）。重新建房会生成新的房间码。"
+    fun noteHostEnded(strings: UiStrings = UiStringsZhCn): String = strings[UiText.LINK_TC_NOTE_HOST_ENDED]
 
     /** 游客侧对端消失：不清房间码，同一个码多半还能重连。 */
-    const val NOTE_GUEST_ENDED: String =
-        "房主已断开（对方可能关掉了游戏或退出了世界）。可以再点一次「加入」重试；若仍失败，请向房主索要新的房间码。"
+    fun noteGuestEnded(strings: UiStrings = UiStringsZhCn): String = strings[UiText.LINK_TC_NOTE_GUEST_ENDED]
 
-    /** 陶瓦要约 27 秒才会自己从 host-ok 掉到 exception，这半分钟里界面先给一句软提示。 */
-    const val NOTE_HOST_GAME_GONE: String =
-        "游戏已关闭，正在等待陶瓦确认（通常 30 秒内）…之后这个房间码会失效。"
 
     /** 陶瓦程序目录。 */
     fun dirOf(gameRoot: FsPath): FsPath = gameRoot.child("platypus").child(DIR_NAME)
@@ -123,12 +121,10 @@ object Terracotta {
     }
 
     /** 房间码格式不对时的说法。 */
-    fun codeFormatProblem(): String =
-        "房间码格式不对：应为 U/XXXX-XXXX-XXXX-XXXX，共 21 个字符。"
+    fun codeFormatProblem(strings: UiStrings = UiStringsZhCn): String = strings[UiText.LINK_TC_CODE_FORMAT]
 
     /** 格式对但校验位不对时的说法。 */
-    fun codeChecksumProblem(): String =
-        "房间码校验位不对，可能抄错了一个字符，请核对后重试。"
+    fun codeChecksumProblem(strings: UiStrings = UiStringsZhCn): String = strings[UiText.LINK_TC_CODE_CHECKSUM]
 
     // ── 状态解析 ───────────────────────────────────────────────────────────────
 
@@ -161,37 +157,37 @@ object Terracotta {
     // ── 文案 ───────────────────────────────────────────────────────────────────
 
     /** 阶段名 -> 一句话。认不出的阶段原样显示（陶瓦升级后可能加新阶段）。 */
-    fun stageText(stage: String): String = when (stage) {
-        TerracottaStages.WAITING -> "空闲"
-        TerracottaStages.HOST_SCANNING -> "正在等待游戏开启局域网"
-        TerracottaStages.HOST_STARTING -> "正在创建房间"
-        TerracottaStages.HOST_OK -> "房间已就绪"
-        TerracottaStages.GUEST_CONNECTING -> "正在连接房间"
-        TerracottaStages.GUEST_STARTING -> "正在打洞连接"
-        TerracottaStages.GUEST_OK -> "已连上"
-        TerracottaStages.EXCEPTION -> "失败"
-        "" -> "未运行"
+    fun stageText(stage: String, strings: UiStrings = UiStringsZhCn): String = when (stage) {
+        TerracottaStages.WAITING -> strings[UiText.LINK_TC_STAGE_WAITING]
+        TerracottaStages.HOST_SCANNING -> strings[UiText.LINK_TC_STAGE_HOST_SCANNING]
+        TerracottaStages.HOST_STARTING -> strings[UiText.LINK_TC_STAGE_HOST_STARTING]
+        TerracottaStages.HOST_OK -> strings[UiText.LINK_TC_STAGE_HOST_OK]
+        TerracottaStages.GUEST_CONNECTING -> strings[UiText.LINK_TC_STAGE_GUEST_CONNECTING]
+        TerracottaStages.GUEST_STARTING -> strings[UiText.LINK_TC_STAGE_GUEST_STARTING]
+        TerracottaStages.GUEST_OK -> strings[UiText.LINK_TC_STAGE_GUEST_OK]
+        TerracottaStages.EXCEPTION -> strings[UiText.LINK_TC_STAGE_EXCEPTION]
+        "" -> strings[UiText.LINK_TC_STAGE_IDLE_NOT_RUNNING]
         else -> stage
     }
 
     /** 打洞难度 -> 一句人话。 */
-    fun difficultyText(difficulty: String): String = when (difficulty) {
-        "EASIEST" -> "网络极佳"
-        "SIMPLE" -> "网络良好"
-        "MEDIUM" -> "网络一般，可能要多等几秒"
-        "TOUGH" -> "网络较差，可能连不上"
-        else -> "正在评估网络"
+    fun difficultyText(difficulty: String, strings: UiStrings = UiStringsZhCn): String = when (difficulty) {
+        "EASIEST" -> strings[UiText.LINK_TC_DIFFICULTY_EASIEST]
+        "SIMPLE" -> strings[UiText.LINK_TC_DIFFICULTY_SIMPLE]
+        "MEDIUM" -> strings[UiText.LINK_TC_DIFFICULTY_MEDIUM]
+        "TOUGH" -> strings[UiText.LINK_TC_DIFFICULTY_TOUGH]
+        else -> strings[UiText.LINK_TC_DIFFICULTY_EVALUATING]
     }
 
     /** exception.type 的 0-5 对照，全部来自陶瓦源码的 ExceptionType 枚举顺序。 */
-    fun exceptionText(type: Int): String = when (type) {
-        0 -> "连不上房主（对方可能已关房或离线，也可能是网络被限制）。"
-        1 -> "房主主动断开了连接。"
-        2 -> "本机的组网组件崩了，重试一次；反复失败就换个联机方式。"
-        3 -> "房主那边的组网组件崩了，让对方重开房间。"
-        4 -> "房主那边的游戏已关闭（退出世界或退了游戏）。"
-        5 -> "房间码或版本对不上，确认双方都用同一个版本。"
-        else -> "未知错误，可看陶瓦的运行日志。"
+    fun exceptionText(type: Int, strings: UiStrings = UiStringsZhCn): String = when (type) {
+        0 -> strings[UiText.LINK_TC_EXCEPTION_PEER_GONE]
+        1 -> strings[UiText.LINK_TC_EXCEPTION_HOST_LEFT]
+        2 -> strings[UiText.LINK_TC_EXCEPTION_LOCAL_CRASH]
+        3 -> strings[UiText.LINK_TC_EXCEPTION_PEER_CRASH]
+        4 -> strings[UiText.LINK_TC_EXCEPTION_HOST_GAME_CLOSED]
+        5 -> strings[UiText.LINK_TC_EXCEPTION_CODE_MISMATCH]
+        else -> strings[UiText.LINK_TC_EXCEPTION_UNKNOWN]
     }
 
     /**
@@ -200,45 +196,39 @@ object Terracotta {
      * [networkAvailable] 只在 host-ok 时用到：本机断开网络时房间还是建好的，
      * 但外人连不上，继续说「已就绪」会误导。
      */
-    fun statusText(state: TerracottaState, networkAvailable: Boolean = true): String {
-        if (!state.ok) return "状态：陶瓦未运行（点「创建房间」或「加入房间」时会自动启动）。"
+    fun statusText(
+        state: TerracottaState,
+        networkAvailable: Boolean = true,
+        strings: UiStrings = UiStringsZhCn,
+    ): String {
+        if (!state.ok) return strings[UiText.LINK_TC_STATUS_NOT_RUNNING]
         return when (state.stage) {
-            TerracottaStages.WAITING -> "状态：空闲，可以创建或加入房间。"
-            TerracottaStages.HOST_SCANNING ->
-                "状态：正在等待游戏开启局域网 —— 请切到游戏按 Esc →「对局域网开放」→「开始」。"
-            TerracottaStages.HOST_STARTING -> "状态：正在创建房间…（房间码 " + state.room + "）"
+            TerracottaStages.WAITING -> strings[UiText.LINK_TC_STATUS_IDLE]
+            TerracottaStages.HOST_SCANNING -> strings[UiText.LINK_TC_STATUS_HOST_SCANNING]
+            TerracottaStages.HOST_STARTING -> strings.linkTerracottaStatusHostStarting(state.room)
             TerracottaStages.HOST_OK -> {
-                val base = "房间已就绪，把房间码发给朋友：" + state.room
-                if (networkAvailable) base
-                else base + "\n（注意：当前网络不可用。本机房间已建好，但其他人现在可能连不上。）"
+                if (networkAvailable) strings.linkTerracottaStatusHostOk(state.room)
+                else strings.linkTerracottaStatusHostOkOffline(state.room)
             }
-            TerracottaStages.GUEST_CONNECTING -> "状态：正在连接房间 " + state.room + "…"
+            TerracottaStages.GUEST_CONNECTING -> strings.linkTerracottaStatusGuestConnecting(state.room)
             TerracottaStages.GUEST_STARTING ->
-                "状态：正在打洞连接…（" + difficultyText(state.difficulty) + "）"
+                strings.linkTerracottaStatusGuestStarting(difficultyText(state.difficulty, strings))
             TerracottaStages.GUEST_OK -> {
-                if (state.url.isBlank()) {
-                    "已连上！进游戏「多人游戏」双击「陶瓦联机大厅」即可。"
-                } else {
-                    "已连上！进游戏「多人游戏」双击「陶瓦联机大厅」。\n" +
-                        "连不上时改用「直接连接」填：" + state.url
-                }
+                if (state.url.isBlank()) strings[UiText.LINK_TC_STATUS_GUEST_OK]
+                else strings.linkTerracottaStatusGuestOkWithUrl(state.url)
             }
             TerracottaStages.EXCEPTION -> {
                 // 守护进程刚被拉起时会先报一个空异常（没有房间码也没有地址），
                 // 那不是失败，只是还没开始。真正的失败一定挂着码或地址。
-                if (state.room.isBlank() && state.url.isBlank()) {
-                    "状态：陶瓦已启动，还没有房间 —— 点「创建房间」或「加入房间」开始。"
-                } else {
-                    "状态：失败 —— " + exceptionText(state.exceptionType)
-                }
+                if (state.room.isBlank() && state.url.isBlank()) strings[UiText.LINK_TC_STATUS_STARTED_NO_ROOM]
+                else strings.linkTerracottaStatusFailed(exceptionText(state.exceptionType, strings))
             }
-            else -> "状态：" + state.stage
+            else -> strings.linkTerracottaStatusRaw(state.stage)
         }
     }
 
     /** 还没装陶瓦时的说法。 */
-    fun notInstalledText(): String =
-        "状态：陶瓦未安装。点「安装 / 更新陶瓦」自动下载（约 8 MB）。"
+    fun notInstalledText(strings: UiStrings = UiStringsZhCn): String = strings[UiText.LINK_TC_NOT_INSTALLED_HINT]
 }
 
 /** 陶瓦的阶段名。全部小写带连字符，与守护进程的 /state 里 state 字段一致。 */

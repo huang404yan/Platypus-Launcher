@@ -2749,4 +2749,205 @@ enum class UiText {
 
     /** 这个平台不给文件清单。 */
     IMPORT_NO_MANIFEST_FOR_SOURCE,
+
+    // ---- 联机页 · 陶瓦卡（docs/73 H3 第二十四批）----
+    //
+    // 这张卡的中文原本散在三处：界面里 40 来条字面量、core 的 Terracotta 对象（阶段名、
+    // 打洞难度、异常 0-5、状态句）、以及 TerracottaClient（建房 / 加入 / 起不来时的回话）。
+    // 搬过来之后 core 那两处都改成收一个 UiStrings，默认 UiStringsZhCn，与 FabricInstaller
+    // 那批的做法一致 —— 调用方不传就还是中文，不会因为漏改一个调用点就变英文。
+    //
+    // 键里只放「没有洞的整句」：带房间码、版本号、路径的那几句语序会变，走 UiStrings 的
+    // linkTerracotta* 方法，各语言自己决定零件放哪；这里只留单词与定型句。
+    /** 陶瓦卡标题。 */
+    LINK_TC_TITLE,
+
+    /** 陶瓦卡 · 还没填游戏目录时的状态位。 */
+    LINK_TC_STATUS_PICK_ROOT,
+
+    /** 陶瓦卡 · 没装时的状态位。 */
+    LINK_TC_STATUS_NOT_INSTALLED,
+
+    /** 陶瓦卡 · 一句话说明这张卡解决什么问题。 */
+    LINK_TC_INTRO,
+
+    /** 陶瓦卡 · 没填游戏目录时的指路。 */
+    LINK_TC_NEED_ROOT,
+
+    /** 陶瓦卡 · 为什么不把陶瓦打进启动器包里。 */
+    LINK_TC_WHY_NOT_BUNDLED,
+
+    /** 陶瓦卡 · 安装 / 更新的按钮。 */
+    LINK_TC_ACTION_INSTALL,
+
+    /** 陶瓦卡 · 没查到新版本时的按钮。 */
+    LINK_TC_ACTION_CHECK_UPDATE,
+
+    /** 陶瓦卡 · 创建房间。 */
+    LINK_TC_ACTION_HOST,
+
+    /** 陶瓦卡 · 复位。 */
+    LINK_TC_ACTION_RESET,
+
+    /** 陶瓦卡 · 关闭陶瓦。 */
+    LINK_TC_ACTION_SHUTDOWN,
+
+    /** 陶瓦卡 · 房间码这几个字。 */
+    LINK_TC_ROOM_CODE,
+
+    /** 陶瓦卡 · 复制房间码。 */
+    LINK_TC_COPY_ROOM_CODE,
+
+    /** 陶瓦卡 · 直连地址这几个字。 */
+    LINK_TC_DIRECT_ADDR,
+
+    /** 陶瓦卡 · 复制直连地址。 */
+    LINK_TC_COPY_DIRECT_ADDR,
+
+    /** 陶瓦卡 · 房主态为什么没有直连地址。 */
+    LINK_TC_HOST_NO_DIRECT,
+
+    /** 陶瓦卡 · 加入房间的输入框标签。 */
+    LINK_TC_JOIN_LABEL,
+
+    /** 陶瓦卡 · 加入房间。 */
+    LINK_TC_ACTION_JOIN,
+
+    /** 陶瓦卡 · 建房与进游戏的两步操作说明。 */
+    LINK_TC_HOWTO,
+
+    /** 陶瓦卡 · 忙：正在安装。 */
+    LINK_TC_BUSY_INSTALL,
+
+    /** 陶瓦卡 · 忙：正在建房。 */
+    LINK_TC_BUSY_HOST,
+
+    /** 陶瓦卡 · 忙：正在复位。 */
+    LINK_TC_BUSY_RESET,
+
+    /** 陶瓦卡 · 忙：正在关闭。 */
+    LINK_TC_BUSY_SHUTDOWN,
+
+    /** 陶瓦卡 · 忙：正在更新。 */
+    LINK_TC_BUSY_UPDATE,
+
+    /** 陶瓦卡 · 忙：正在加入。 */
+    LINK_TC_BUSY_JOIN,
+
+    /** 陶瓦卡 · 复位成功的说法。 */
+    LINK_TC_RESET_DONE,
+
+    /** 陶瓦卡 · 关闭成功的说法。 */
+    LINK_TC_SHUTDOWN_DONE,
+
+    /** 陶瓦卡 · 没装时的状态句。 */
+    LINK_TC_NOT_INSTALLED_HINT,
+
+    /** 陶瓦卡 · 没装就点建房 / 加入时的提示句。 */
+    LINK_TC_NOT_INSTALLED_START,
+
+    /** 陶瓦卡 · 请求被取消。 */
+    LINK_TC_REQUEST_CANCELLED,
+    LINK_TC_CANCELLED,
+    LINK_TC_CANNOT_REACH,
+
+    /** 陶瓦卡 · 版本未知。 */
+    LINK_TC_VERSION_UNKNOWN,
+
+    /** 陶瓦卡 · 「版本：」前缀。 */
+
+    /** 陶瓦卡 · 版本行：两边都不知道。 */
+
+    /** 陶瓦卡 · 阶段：空闲。 */
+    LINK_TC_STAGE_WAITING,
+
+    /** 陶瓦卡 · 阶段：等待游戏开启局域网。 */
+    LINK_TC_STAGE_HOST_SCANNING,
+
+    /** 陶瓦卡 · 阶段：正在创建房间。 */
+    LINK_TC_STAGE_HOST_STARTING,
+
+    /** 陶瓦卡 · 阶段：房间已就绪。 */
+    LINK_TC_STAGE_HOST_OK,
+
+    /** 陶瓦卡 · 阶段：正在连接房间。 */
+    LINK_TC_STAGE_GUEST_CONNECTING,
+
+    /** 陶瓦卡 · 阶段：正在打洞连接。 */
+    LINK_TC_STAGE_GUEST_STARTING,
+
+    /** 陶瓦卡 · 阶段：已连上。 */
+    LINK_TC_STAGE_GUEST_OK,
+
+    /** 陶瓦卡 · 阶段：失败。 */
+    LINK_TC_STAGE_EXCEPTION,
+
+    /** 陶瓦卡 · 阶段：未运行。 */
+    LINK_TC_STAGE_IDLE_NOT_RUNNING,
+
+    /** 陶瓦卡 · 打洞难度：极佳。 */
+    LINK_TC_DIFFICULTY_EASIEST,
+
+    /** 陶瓦卡 · 打洞难度：良好。 */
+    LINK_TC_DIFFICULTY_SIMPLE,
+
+    /** 陶瓦卡 · 打洞难度：一般。 */
+    LINK_TC_DIFFICULTY_MEDIUM,
+
+    /** 陶瓦卡 · 打洞难度：较差。 */
+    LINK_TC_DIFFICULTY_TOUGH,
+
+    /** 陶瓦卡 · 打洞难度：还在评估。 */
+    LINK_TC_DIFFICULTY_EVALUATING,
+
+    /** 陶瓦卡 · 异常 0：连不上房主。 */
+    LINK_TC_EXCEPTION_PEER_GONE,
+
+    /** 陶瓦卡 · 异常 1：房主主动断开。 */
+    LINK_TC_EXCEPTION_HOST_LEFT,
+
+    /** 陶瓦卡 · 异常 2：本机组网组件崩了。 */
+    LINK_TC_EXCEPTION_LOCAL_CRASH,
+
+    /** 陶瓦卡 · 异常 3：对端组网组件崩了。 */
+    LINK_TC_EXCEPTION_PEER_CRASH,
+
+    /** 陶瓦卡 · 异常 4：对端游戏已关闭。 */
+    LINK_TC_EXCEPTION_HOST_GAME_CLOSED,
+
+    /** 陶瓦卡 · 异常 5：房间码或版本对不上。 */
+    LINK_TC_EXCEPTION_CODE_MISMATCH,
+
+    /** 陶瓦卡 · 未知异常。 */
+    LINK_TC_EXCEPTION_UNKNOWN,
+
+    /** 陶瓦卡 · 房间码格式不对。 */
+    LINK_TC_CODE_FORMAT,
+
+    /** 陶瓦卡 · 房间码校验位不对。 */
+    LINK_TC_CODE_CHECKSUM,
+
+    /** 陶瓦卡 · 房主侧房间结束。 */
+    LINK_TC_NOTE_HOST_ENDED,
+
+    /** 陶瓦卡 · 游客侧房主断开。 */
+    LINK_TC_NOTE_GUEST_ENDED,
+
+    /** 陶瓦卡 · 状态句：陶瓦未运行。 */
+    LINK_TC_STATUS_NOT_RUNNING,
+
+    /** 陶瓦卡 · 状态句：空闲。 */
+    LINK_TC_STATUS_IDLE,
+
+    /** 陶瓦卡 · 状态句：等游戏开局域网。 */
+    LINK_TC_STATUS_HOST_SCANNING,
+
+    /** 陶瓦卡 · 状态句：起来了但还没有房间。 */
+    LINK_TC_STATUS_STARTED_NO_ROOM,
+
+    /** 陶瓦卡 · 状态句：已连上，进游戏怎么进。 */
+    LINK_TC_STATUS_GUEST_OK,
+
+    /** 陶瓦卡 · 建房后正在等游戏开局域网。 */
+    LINK_TC_WAITING_FOR_LAN,
 }

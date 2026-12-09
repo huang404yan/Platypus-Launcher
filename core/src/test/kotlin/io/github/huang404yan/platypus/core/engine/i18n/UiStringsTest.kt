@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.engine.i18n
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.server.PlayerLookupKind
@@ -962,6 +963,59 @@ class UiStringsTest {
             must("importDownloading", strings.importDownloading("a.mrpack"), "a.mrpack")
             must("importDownloaded", strings.importDownloaded("包", "1.0", "1.5 MB"), "包", "1.0", "1.5 MB")
             must("importBusyWithOthers", strings.importBusyWithOthers(listOf("装 A")), "装 A")
+        }
+    }
+
+    @Test
+    fun 联机页陶瓦卡的英文按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 房间码、版本号、路径、状态名这些零件顺序在两种语言里不一样，各看一条代表。
+        assertEquals("已复制「房间码」：U/ABCD-EFGH-JKLM-NPQR", zh.linkTerracottaCopied("房间码", "U/ABCD-EFGH-JKLM-NPQR"))
+        assertEquals("Copied “room code”: U/ABCD-EFGH-JKLM-NPQR", en.linkTerracottaCopied("room code", "U/ABCD-EFGH-JKLM-NPQR"))
+        assertEquals("约 8 MB，下到 D:/game", zh.linkTerracottaDownloadSize("8 MB", "D:/game"))
+        assertEquals("About 8 MB, downloaded to D:/game", en.linkTerracottaDownloadSize("8 MB", "D:/game"))
+        assertTrue(zh.linkTerracottaStatusHostOkOffline("U/ABCD").contains("网络不可用"))
+        assertTrue(en.linkTerracottaStatusHostOkOffline("U/ABCD").contains("network is currently unavailable"))
+        assertFalse(zh.linkTerracottaStatusHostOkOffline("U/ABCD").contains("null"))
+        // 带参句子两种语言都得把入参原样带进去，不许漏。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            fun must(name: String, text: String, vararg parts: String) {
+                assertTrue(text.isNotBlank(), id + " 的 " + name + " 是空的")
+                parts.forEach { part ->
+                    assertTrue(text.contains(part), id + " 的 " + name + " 丢了 " + part + "：" + text)
+                }
+            }
+            must("linkTerracottaCopied", strings.linkTerracottaCopied("房间码", "U/ABCD"), "房间码", "U/ABCD")
+            must("linkTerracottaInstalled", strings.linkTerracottaInstalled("0.5.2", "terracotta.exe"), "0.5.2", "terracotta.exe")
+            must("linkTerracottaUpdated", strings.linkTerracottaUpdated("0.5.2", "terracotta.exe"), "0.5.2", "terracotta.exe")
+            must("linkTerracottaDownloadSize", strings.linkTerracottaDownloadSize("8 MB", "D:/game"), "8 MB", "D:/game")
+            must("linkTerracottaUpdateTo", strings.linkTerracottaUpdateTo("0.5.2"), "0.5.2")
+            must("linkTerracottaVersionNoLatest", strings.linkTerracottaVersionNoLatest("0.5.1", "连不上"), "0.5.1", "连不上")
+            must("linkTerracottaVersionNoLatest", strings.linkTerracottaVersionNoLatest("0.5.1", ""), "0.5.1")
+            must("linkTerracottaVersionUnknownNoRecord", strings.linkTerracottaVersionUnknownNoRecord())
+            must("linkTerracottaVersionUnknownWithLatest", strings.linkTerracottaVersionUnknownWithLatest("0.5.2"), "0.5.2")
+            must("linkTerracottaVersionLatest", strings.linkTerracottaVersionLatest("0.5.2"), "0.5.2")
+            must("linkTerracottaVersionDiff", strings.linkTerracottaVersionDiff("0.5.1", "0.5.2"), "0.5.1", "0.5.2")
+            must("linkTerracottaJoinFailed", strings.linkTerracottaJoinFailed("连不上陶瓦"), "连不上陶瓦")
+            must("linkTerracottaStartHostFailed", strings.linkTerracottaStartHostFailed("连不上陶瓦"), "连不上陶瓦")
+            must("linkTerracottaHttpError", strings.linkTerracottaHttpError(500, "boom"), "500", "boom")
+            must("linkTerracottaHttpError", strings.linkTerracottaHttpError(500, ""), "500")
+            must("linkTerracottaTakeoverNewPending", strings.linkTerracottaTakeoverNewPending("U/OLD"), "U/OLD")
+            must("linkTerracottaTakeoverNew", strings.linkTerracottaTakeoverNew("U/NEW", "U/OLD"), "U/NEW", "U/OLD")
+            must("linkTerracottaHostRequested", strings.linkTerracottaHostRequested("房间已就绪"), "房间已就绪")
+            must("linkTerracottaJoinStarted", strings.linkTerracottaJoinStarted("U/ABCD"), "U/ABCD")
+            must("linkTerracottaStartFailed", strings.linkTerracottaStartFailed("D:/game/platypus"), "D:/game/platypus")
+            must("linkTerracottaStatusHostStarting", strings.linkTerracottaStatusHostStarting("U/ABCD"), "U/ABCD")
+            must("linkTerracottaStatusHostOk", strings.linkTerracottaStatusHostOk("U/ABCD"), "U/ABCD")
+            must("linkTerracottaStatusHostOkOffline", strings.linkTerracottaStatusHostOkOffline("U/ABCD"), "U/ABCD")
+            must("linkTerracottaStatusGuestConnecting", strings.linkTerracottaStatusGuestConnecting("U/ABCD"), "U/ABCD")
+            must("linkTerracottaStatusGuestStarting", strings.linkTerracottaStatusGuestStarting("网络良好"), "网络良好")
+            must("linkTerracottaStatusGuestOkWithUrl", strings.linkTerracottaStatusGuestOkWithUrl("127.0.0.1:25565"), "127.0.0.1:25565")
+            must("linkTerracottaStatusFailed", strings.linkTerracottaStatusFailed("房主已断开"), "房主已断开")
+            must("linkTerracottaStatusRaw", strings.linkTerracottaStatusRaw("brand-new-stage"), "brand-new-stage")
         }
     }
 }

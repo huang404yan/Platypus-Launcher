@@ -1390,6 +1390,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/PacksPage.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/SearchHints.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/DiagnosticPage.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/TerracottaSection.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1400,6 +1401,9 @@ val scopedKeyPrefixes = listOf(
     Triple("INSTANCE_", "ui", "src/jvmMain/**/*.kt"),
     Triple("LAUNCH_", "ui", "src/jvmMain/**/*.kt"),
     Triple("LINK_", "ui", "src/jvmMain/**/*.kt"),
+    // 陶瓦卡这一族（66 个键）在 TerracottaSection 与 core 的 Terracotta/TerracottaClient 里取用，
+    // core 那两个文件不在 ui 里，所以只要求 ui 侧出现一次。
+    Triple("LINK_TC_", "ui", "src/jvmMain/**/*.kt"),
     Triple("MOD_", "ui", "src/jvmMain/**/*.kt"),
     Triple("SAVES_", "ui", "src/jvmMain/**/*.kt"),
     Triple("DOWNLOADS_", "ui", "src/jvmMain/**/*.kt"),
@@ -1448,6 +1452,48 @@ val keysUsedInsideStrings = setOf(
     "LAUNCH_BACKUP_DONE",
     // 联机页这一个只被 linkLanSubtitle(...) 借去拼「局域网地址（网卡 X）」。
     "LINK_LAN_ADDR",
+    // 陶瓦卡的这六个只被 UiStrings 的 linkTerracotta* 方法借去拼句子，页面本身不写 UiText.<键>。
+    "LINK_TC_VERSION_UNKNOWN",
+    "LINK_TC_ROOM_CODE",
+    "LINK_TC_DIRECT_ADDR",
+    "LINK_TC_CANNOT_REACH",
+    "LINK_TC_REQUEST_CANCELLED",
+    "LINK_TC_CANCELLED",
+    // 陶瓦卡剩下这 33 个键只在 core 的 Terracotta / TerracottaClient 里取用（阶段名、难度、
+    // 异常类型、状态句都是 core 解析出来的），页面写 strings[UiText.…] 的只有另外那 33 个。
+    "LINK_TC_STAGE_WAITING",
+    "LINK_TC_STAGE_HOST_SCANNING",
+    "LINK_TC_STAGE_HOST_STARTING",
+    "LINK_TC_STAGE_HOST_OK",
+    "LINK_TC_STAGE_GUEST_CONNECTING",
+    "LINK_TC_STAGE_GUEST_STARTING",
+    "LINK_TC_STAGE_GUEST_OK",
+    "LINK_TC_STAGE_EXCEPTION",
+    "LINK_TC_STAGE_IDLE_NOT_RUNNING",
+    "LINK_TC_DIFFICULTY_EASIEST",
+    "LINK_TC_DIFFICULTY_SIMPLE",
+    "LINK_TC_DIFFICULTY_MEDIUM",
+    "LINK_TC_DIFFICULTY_TOUGH",
+    "LINK_TC_DIFFICULTY_EVALUATING",
+    "LINK_TC_EXCEPTION_PEER_GONE",
+    "LINK_TC_EXCEPTION_HOST_LEFT",
+    "LINK_TC_EXCEPTION_LOCAL_CRASH",
+    "LINK_TC_EXCEPTION_PEER_CRASH",
+    "LINK_TC_EXCEPTION_HOST_GAME_CLOSED",
+    "LINK_TC_EXCEPTION_CODE_MISMATCH",
+    "LINK_TC_EXCEPTION_UNKNOWN",
+    "LINK_TC_CODE_FORMAT",
+    "LINK_TC_CODE_CHECKSUM",
+    "LINK_TC_NOTE_HOST_ENDED",
+    "LINK_TC_NOTE_GUEST_ENDED",
+    "LINK_TC_NOT_INSTALLED_HINT",
+    "LINK_TC_NOT_INSTALLED_START",
+    "LINK_TC_STATUS_NOT_RUNNING",
+    "LINK_TC_STATUS_IDLE",
+    "LINK_TC_STATUS_HOST_SCANNING",
+    "LINK_TC_STATUS_STARTED_NO_ROOM",
+    "LINK_TC_STATUS_GUEST_OK",
+    "LINK_TC_WAITING_FOR_LAN",
     // 模组区这一个只被 modConflictPresentLine(...) 借去拼「双方都声明了」。
     "MOD_CONFLICT_MUTUAL",
     // 存档页这两个只被 savesEditUnreadable(...) / savesSettingsSummary(...) 借去拼句子。

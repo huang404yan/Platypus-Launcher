@@ -1377,6 +1377,92 @@ interface UiStrings {
 
     fun listSeparator(): String
 
+    // ---- 联机页 · 陶瓦卡（docs/73 H3 第二十四批）----
+    //
+    // 这里只放「语序会变」的句子：带房间码、版本号、路径的那几句。纯词条（按钮、标签、
+    // 阶段名、异常说明）走 UiText 的 LINK_TC_* 键，由调用点自己取。
+    //
+    // 分界线是「直译还成不成立」：中文「版本：0.4.2，官方最新是 0.5.0。」逐词换成英文
+    // 会变成一串冒号，所以这类整句交给各语言实现，键表只留单词。
+
+    /** 复制成功的提示；[label] 是「房间码」「直连地址」这类名字。 */
+    fun linkTerracottaCopied(label: String, text: String): String
+
+    /** 装好之后的说法；[version] 可能为空（早期装的没写版本记录）。 */
+    fun linkTerracottaInstalled(version: String, fileName: String): String
+
+    /** 更新完之后的说法。 */
+    fun linkTerracottaUpdated(version: String, fileName: String): String
+
+    /** 下载体积与落盘位置；[size] 已经是「8 MB」这种给人看的形式。 */
+    fun linkTerracottaDownloadSize(size: String, dir: String): String
+
+    /** 有新版本时的按钮文字。 */
+    fun linkTerracottaUpdateTo(version: String): String
+
+    /** 版本行：本地有版本，但没查到官方最新；[problem] 为空时不加括号。 */
+    fun linkTerracottaVersionNoLatest(installed: String, problem: String): String
+
+    /** 版本行：本地没有版本记录，官方最新查到了。 */
+    /** 本地这份是早期装的、没有版本记录，官方最新也查不到时的那一行。 */
+    fun linkTerracottaVersionUnknownNoRecord(): String
+
+    fun linkTerracottaVersionUnknownWithLatest(latest: String): String
+
+    /** 版本行：本地与官方一致。 */
+    fun linkTerracottaVersionLatest(version: String): String
+
+    /** 版本行：本地与官方不同。 */
+    fun linkTerracottaVersionDiff(installed: String, latest: String): String
+
+    /** 加入失败；[reason] 是底层给的原文。 */
+    fun linkTerracottaJoinFailed(reason: String): String
+
+    /** 建房失败；[reason] 是底层给的原文。 */
+    fun linkTerracottaStartHostFailed(reason: String): String
+
+    /** 守护进程回了非 2xx；[body] 可能为空。 */
+    fun linkTerracottaHttpError(status: Int, body: String): String
+
+    /** 接管了旧房间，新码还在生成；[oldRoom] 是刚失效的那个。 */
+    fun linkTerracottaTakeoverNewPending(oldRoom: String): String
+
+    /** 接管了旧房间，新码已生成；[oldRoom] 是刚失效的那个。 */
+    fun linkTerracottaTakeoverNew(room: String, oldRoom: String): String
+
+    /** 建房请求已发出，[stage] 是当时的状态名。 */
+    fun linkTerracottaHostRequested(stage: String): String
+
+    /** 加入请求已发出；[code] 是归一化后的房间码。 */
+    fun linkTerracottaJoinStarted(code: String): String
+
+    /** 装了但守护进程没起来；[dir] 是陶瓦所在目录。 */
+    fun linkTerracottaStartFailed(dir: String): String
+
+    /** 状态句：正在创建房间，附带房间码。 */
+    fun linkTerracottaStatusHostStarting(room: String): String
+
+    /** 状态句：房间已就绪。 */
+    fun linkTerracottaStatusHostOk(room: String): String
+
+    /** 状态句：房间已就绪但本机断网。 */
+    fun linkTerracottaStatusHostOkOffline(room: String): String
+
+    /** 状态句：正在连接房间。 */
+    fun linkTerracottaStatusGuestConnecting(room: String): String
+
+    /** 状态句：正在打洞；[difficulty] 已经是翻好的人话。 */
+    fun linkTerracottaStatusGuestStarting(difficulty: String): String
+
+    /** 状态句：已连上，并给出连不上时的直连地址。 */
+    fun linkTerracottaStatusGuestOkWithUrl(url: String): String
+
+    /** 状态句：失败；[exception] 已经是翻好的人话。 */
+    fun linkTerracottaStatusFailed(exception: String): String
+
+    /** 状态句：认不出的阶段原样显示。 */
+    fun linkTerracottaStatusRaw(stage: String): String
+
 }
 
 /** 简体中文。 */
@@ -2721,6 +2807,70 @@ object UiStringsZhCn : UiStrings {
         UiText.IMPORT_CHECKING_VERSIONS -> "查版本…"
         UiText.IMPORT_READING_ARCHIVE -> "读取压缩包…"
         UiText.IMPORT_NO_MANIFEST_FOR_SOURCE -> "这个来源没有文件清单可用。"
+        UiText.LINK_TC_TITLE -> "陶瓦联机（跨网络）"
+        UiText.LINK_TC_STATUS_PICK_ROOT -> "先在上面填游戏目录"
+        UiText.LINK_TC_STATUS_NOT_INSTALLED -> "未安装"
+        UiText.LINK_TC_INTRO -> "不在同一个网络时用它：一台机器建房，把房间码发给朋友，对方填进来就能进。走的是陶瓦自己的中转与打洞，双方都不用改路由器。"
+        UiText.LINK_TC_NEED_ROOT -> "先在上面的「让朋友连到你」那一块把游戏目录填好，陶瓦装在它下面的 platypus 目录里。"
+        UiText.LINK_TC_WHY_NOT_BUNDLED -> "为什么不让启动器直接带着它：陶瓦是 AGPL-3.0，鸭嘴兽是 Apache-2.0 且公开发布产物，把它的二进制打进我们的包里会触发传染条款。所以这里只是替你下载，你自己装一份。"
+        UiText.LINK_TC_ACTION_INSTALL -> "安装 / 更新陶瓦"
+        UiText.LINK_TC_ACTION_CHECK_UPDATE -> "检查更新"
+        UiText.LINK_TC_ACTION_HOST -> "创建房间"
+        UiText.LINK_TC_ACTION_RESET -> "复位"
+        UiText.LINK_TC_ACTION_SHUTDOWN -> "关闭陶瓦"
+        UiText.LINK_TC_ROOM_CODE -> "房间码"
+        UiText.LINK_TC_COPY_ROOM_CODE -> "复制房间码"
+        UiText.LINK_TC_DIRECT_ADDR -> "直连地址"
+        UiText.LINK_TC_COPY_DIRECT_ADDR -> "复制直连地址"
+        UiText.LINK_TC_HOST_NO_DIRECT -> "房主这一侧没有可以发给别人的直连地址 —— 陶瓦给房主的那个地址是游客本机的回环地址，发出去对方也连不上。发给朋友的是上面的房间码。"
+        UiText.LINK_TC_JOIN_LABEL -> "朋友的房间码（U/XXXX-XXXX-XXXX-XXXX）"
+        UiText.LINK_TC_ACTION_JOIN -> "加入房间"
+        UiText.LINK_TC_HOWTO -> "建房那一步要你先在游戏里按 Esc →「对局域网开放」→「开始」，陶瓦才拿得到那个世界。连上之后进游戏「多人游戏」，双击「陶瓦联机大厅」即可。"
+        UiText.LINK_TC_BUSY_INSTALL -> "正在安装陶瓦…"
+        UiText.LINK_TC_BUSY_HOST -> "正在建房…"
+        UiText.LINK_TC_BUSY_RESET -> "正在复位…"
+        UiText.LINK_TC_BUSY_SHUTDOWN -> "正在关闭陶瓦…"
+        UiText.LINK_TC_BUSY_UPDATE -> "正在更新陶瓦…"
+        UiText.LINK_TC_BUSY_JOIN -> "正在加入房间…"
+        UiText.LINK_TC_RESET_DONE -> "已复位，当前房间码作废。"
+        UiText.LINK_TC_SHUTDOWN_DONE -> "已请求关闭陶瓦，房间码作废，游戏里的联机会随之断开。"
+        UiText.LINK_TC_NOT_INSTALLED_HINT -> "状态：陶瓦未安装。点「安装 / 更新陶瓦」自动下载（约 8 MB）。"
+        UiText.LINK_TC_NOT_INSTALLED_START -> "还没装陶瓦联机：点「安装 / 更新陶瓦」自动下载（约 8 MB）。"
+        UiText.LINK_TC_REQUEST_CANCELLED -> "陶瓦请求已取消"
+        UiText.LINK_TC_CANCELLED -> "操作被取消了，陶瓦那边没动。"
+        UiText.LINK_TC_CANNOT_REACH -> "连不上陶瓦"
+        UiText.LINK_TC_VERSION_UNKNOWN -> "版本未知"
+        UiText.LINK_TC_STAGE_WAITING -> "空闲"
+        UiText.LINK_TC_STAGE_HOST_SCANNING -> "正在等待游戏开启局域网"
+        UiText.LINK_TC_STAGE_HOST_STARTING -> "正在创建房间"
+        UiText.LINK_TC_STAGE_HOST_OK -> "房间已就绪"
+        UiText.LINK_TC_STAGE_GUEST_CONNECTING -> "正在连接房间"
+        UiText.LINK_TC_STAGE_GUEST_STARTING -> "正在打洞连接"
+        UiText.LINK_TC_STAGE_GUEST_OK -> "已连上"
+        UiText.LINK_TC_STAGE_EXCEPTION -> "失败"
+        UiText.LINK_TC_STAGE_IDLE_NOT_RUNNING -> "未运行"
+        UiText.LINK_TC_DIFFICULTY_EASIEST -> "网络极佳"
+        UiText.LINK_TC_DIFFICULTY_SIMPLE -> "网络良好"
+        UiText.LINK_TC_DIFFICULTY_MEDIUM -> "网络一般，可能要多等几秒"
+        UiText.LINK_TC_DIFFICULTY_TOUGH -> "网络较差，可能连不上"
+        UiText.LINK_TC_DIFFICULTY_EVALUATING -> "正在评估网络"
+        UiText.LINK_TC_EXCEPTION_PEER_GONE -> "连不上房主（对方可能已关房或离线，也可能是网络被限制）。"
+        UiText.LINK_TC_EXCEPTION_HOST_LEFT -> "房主主动断开了连接。"
+        UiText.LINK_TC_EXCEPTION_LOCAL_CRASH -> "本机的组网组件崩了，重试一次；反复失败就换个联机方式。"
+        UiText.LINK_TC_EXCEPTION_PEER_CRASH -> "房主那边的组网组件崩了，让对方重开房间。"
+        UiText.LINK_TC_EXCEPTION_HOST_GAME_CLOSED -> "房主那边的游戏已关闭（退出世界或退了游戏）。"
+        UiText.LINK_TC_EXCEPTION_CODE_MISMATCH -> "房间码或版本对不上，确认双方都用同一个版本。"
+        UiText.LINK_TC_EXCEPTION_UNKNOWN -> "未知错误，可看陶瓦的运行日志。"
+        UiText.LINK_TC_CODE_FORMAT -> "房间码格式不对：应为 U/XXXX-XXXX-XXXX-XXXX，共 21 个字符。"
+        UiText.LINK_TC_CODE_CHECKSUM -> "房间码校验位不对，可能抄错了一个字符，请核对后重试。"
+        UiText.LINK_TC_NOTE_HOST_ENDED -> "房间已结束（游戏可能已关闭或退出了世界）。重新建房会生成新的房间码。"
+        UiText.LINK_TC_NOTE_GUEST_ENDED -> "房主已断开（对方可能关掉了游戏或退出了世界）。可以再点一次「加入」重试；若仍失败，请向房主索要新的房间码。"
+        UiText.LINK_TC_STATUS_NOT_RUNNING -> "状态：陶瓦未运行（点「创建房间」或「加入房间」时会自动启动）。"
+        UiText.LINK_TC_STATUS_IDLE -> "状态：空闲，可以创建或加入房间。"
+        UiText.LINK_TC_STATUS_HOST_SCANNING -> "状态：正在等待游戏开启局域网 —— 请切到游戏按 Esc →「对局域网开放」→「开始」。"
+        UiText.LINK_TC_STATUS_STARTED_NO_ROOM -> "状态：陶瓦已启动，还没有房间 —— 点「创建房间」或「加入房间」开始。"
+        UiText.LINK_TC_STATUS_GUEST_OK -> "已连上！进游戏「多人游戏」双击「陶瓦联机大厅」即可。"
+        UiText.LINK_TC_WAITING_FOR_LAN -> "已开始等待：请切到游戏，按 Esc →「对局域网开放」→ 点「开始」，房间码随后出现。"
 
     }
 
@@ -4079,6 +4229,80 @@ object UiStringsZhCn : UiStrings {
         return if (titles.isEmpty()) busy else busy + "（现在在跑：" + titles.joinToString("、") + "）"
     }
 
+    // ---- 联机页 · 陶瓦卡（docs/73 H3 第二十四批）----
+
+    /** 复制成功后的回执：要带上复制的标签与内容。 */
+    override fun linkTerracottaCopied(label: String, text: String): String =
+        "已复制「" + label + "」：" + text
+
+    override fun linkTerracottaInstalled(version: String, fileName: String): String =
+        "陶瓦装好了（" + version + "）：" + fileName + "。可以点「创建房间」了。"
+
+    override fun linkTerracottaUpdated(version: String, fileName: String): String =
+        "陶瓦现在是 " + version + "：" + fileName
+
+    override fun linkTerracottaDownloadSize(size: String, dir: String): String =
+        "约 " + size + "，下到 " + dir
+
+    override fun linkTerracottaUpdateTo(version: String): String = "更新到 " + version
+
+    override fun linkTerracottaVersionNoLatest(installed: String, problem: String): String =
+        "版本：" + installed + "。没查到官方最新版" + (if (problem.isBlank()) "" else "（" + problem + "）") + "。"
+
+    override fun linkTerracottaVersionUnknownNoRecord(): String = "版本：未知（这份是早期装的，没有版本记录）"
+
+    override fun linkTerracottaVersionUnknownWithLatest(latest: String): String =
+        "版本：未知（这份是早期装的）。官方最新是 " + latest + "。"
+
+    override fun linkTerracottaVersionLatest(version: String): String = "版本：" + version + "（已是最新）。"
+
+    override fun linkTerracottaVersionDiff(installed: String, latest: String): String =
+        "版本：" + installed + "，官方最新是 " + latest + "。"
+
+    override fun linkTerracottaJoinFailed(reason: String): String = "加入失败：" + reason
+
+    override fun linkTerracottaStartHostFailed(reason: String): String = "启动建房失败：" + reason
+
+    override fun linkTerracottaHttpError(status: Int, body: String): String =
+        "陶瓦返回 " + status + (if (body.isBlank()) "" else "：" + body)
+
+    override fun linkTerracottaTakeoverNewPending(oldRoom: String): String =
+        "已接管原有房间，旧码 " + oldRoom + " 已失效，正在生成新的房间码，稍等几秒。"
+
+    override fun linkTerracottaTakeoverNew(room: String, oldRoom: String): String =
+        "已接管原有房间，房间码已更换为 " + room + "；旧码 " + oldRoom + " 已失效，请把新码发给朋友。"
+
+    override fun linkTerracottaHostRequested(stage: String): String = "已发出建房请求，当前状态：" + stage
+
+    override fun linkTerracottaJoinStarted(code: String): String =
+        "正在加入房间 " + code + "，连上后进游戏「多人游戏」双击「陶瓦联机大厅」即可。"
+
+    override fun linkTerracottaStartFailed(dir: String): String =
+        "陶瓦装了，但守护进程没起来（文件在：" + dir + "）。" +
+            "先等几秒再点一次；反复失败就把它删掉，再点「安装 / 更新陶瓦」重下一份。"
+
+    override fun linkTerracottaStatusHostStarting(room: String): String = "状态：正在创建房间…（房间码 " + room + "）"
+
+    override fun linkTerracottaStatusHostOk(room: String): String = "房间已就绪，把房间码发给朋友：" + room
+
+    override fun linkTerracottaStatusHostOkOffline(room: String): String =
+        "房间已就绪，把房间码发给朋友：" + room +
+            "\n（注意：当前网络不可用。本机房间已建好，但其他人现在可能连不上。）"
+
+    override fun linkTerracottaStatusGuestConnecting(room: String): String = "状态：正在连接房间 " + room + "…"
+
+    override fun linkTerracottaStatusGuestStarting(difficulty: String): String =
+        "状态：正在打洞连接…（" + difficulty + "）"
+
+    override fun linkTerracottaStatusGuestOkWithUrl(url: String): String =
+        "已连上！进游戏「多人游戏」双击「陶瓦联机大厅」。\n" +
+            "连不上时改用「直接连接」填：" + url
+
+    override fun linkTerracottaStatusFailed(exception: String): String = "状态：失败 —— " + exception
+
+    override fun linkTerracottaStatusRaw(stage: String): String = "状态：" + stage
+
+
 }
 
 /** English. */
@@ -5430,6 +5654,70 @@ object UiStringsEnUs : UiStrings {
         UiText.IMPORT_CHECKING_VERSIONS -> "Checking versions..."
         UiText.IMPORT_READING_ARCHIVE -> "Reading the archive..."
         UiText.IMPORT_NO_MANIFEST_FOR_SOURCE -> "This source has no file list to offer."
+        UiText.LINK_TC_TITLE -> "Terracotta link (cross-network)"
+        UiText.LINK_TC_STATUS_PICK_ROOT -> "Pick the game folder above first"
+        UiText.LINK_TC_STATUS_NOT_INSTALLED -> "Not installed"
+        UiText.LINK_TC_INTRO -> "Use it when you are not on the same network: one machine hosts, you send the room code to a friend, and the friend enters it to join. Traffic goes through Terracotta's own relay and hole punching, so neither side has to touch a router."
+        UiText.LINK_TC_NEED_ROOT -> "First fill in the game folder in “Let a friend connect to you” above; Terracotta is installed under the platypus folder there."
+        UiText.LINK_TC_WHY_NOT_BUNDLED -> "Why the launcher does not ship it: Terracotta is AGPL-3.0 while Platypus is Apache-2.0 and publishes binaries, so bundling Terracotta's binary would trigger the copyleft terms. This page only downloads it for you; you install your own copy."
+        UiText.LINK_TC_ACTION_INSTALL -> "Install / update Terracotta"
+        UiText.LINK_TC_ACTION_CHECK_UPDATE -> "Check for updates"
+        UiText.LINK_TC_ACTION_HOST -> "Create room"
+        UiText.LINK_TC_ACTION_RESET -> "Reset"
+        UiText.LINK_TC_ACTION_SHUTDOWN -> "Stop Terracotta"
+        UiText.LINK_TC_ROOM_CODE -> "Room code"
+        UiText.LINK_TC_COPY_ROOM_CODE -> "Copy room code"
+        UiText.LINK_TC_DIRECT_ADDR -> "Direct address"
+        UiText.LINK_TC_COPY_DIRECT_ADDR -> "Copy direct address"
+        UiText.LINK_TC_HOST_NO_DIRECT -> "The host side has no direct address worth sending: the one Terracotta reports for the host is a loopback address on the host machine, so a guest cannot reach it. What you send your friend is the room code above."
+        UiText.LINK_TC_JOIN_LABEL -> "Your friend's room code (U/XXXX-XXXX-XXXX-XXXX)"
+        UiText.LINK_TC_ACTION_JOIN -> "Join room"
+        UiText.LINK_TC_HOWTO -> "Hosting needs you to press Esc → “Open to LAN” → “Start” in the game first; only then does Terracotta get the world. Once connected, open “Multiplayer” in the game and double-click “Terracotta lobby”."
+        UiText.LINK_TC_BUSY_INSTALL -> "Installing Terracotta…"
+        UiText.LINK_TC_BUSY_HOST -> "Creating room…"
+        UiText.LINK_TC_BUSY_RESET -> "Resetting…"
+        UiText.LINK_TC_BUSY_SHUTDOWN -> "Stopping Terracotta…"
+        UiText.LINK_TC_BUSY_UPDATE -> "Updating Terracotta…"
+        UiText.LINK_TC_BUSY_JOIN -> "Joining room…"
+        UiText.LINK_TC_RESET_DONE -> "Reset done; the current room code is no longer valid."
+        UiText.LINK_TC_SHUTDOWN_DONE -> "Terracotta has been asked to shut down; the room code is no longer valid and the in-game link will drop."
+        UiText.LINK_TC_NOT_INSTALLED_HINT -> "Status: Terracotta is not installed. Click “Install / update Terracotta” to download it (about 8 MB)."
+        UiText.LINK_TC_NOT_INSTALLED_START -> "Terracotta is not installed yet: click “Install / update Terracotta” to download it (about 8 MB)."
+        UiText.LINK_TC_REQUEST_CANCELLED -> "Terracotta request cancelled"
+        UiText.LINK_TC_CANCELLED -> "Cancelled; nothing changed on the Terracotta side."
+        UiText.LINK_TC_CANNOT_REACH -> "Cannot reach Terracotta"
+        UiText.LINK_TC_VERSION_UNKNOWN -> "version unknown"
+        UiText.LINK_TC_STAGE_WAITING -> "Idle"
+        UiText.LINK_TC_STAGE_HOST_SCANNING -> "Waiting for the game to open to LAN"
+        UiText.LINK_TC_STAGE_HOST_STARTING -> "Creating the room"
+        UiText.LINK_TC_STAGE_HOST_OK -> "Room ready"
+        UiText.LINK_TC_STAGE_GUEST_CONNECTING -> "Connecting to the room"
+        UiText.LINK_TC_STAGE_GUEST_STARTING -> "Hole punching"
+        UiText.LINK_TC_STAGE_GUEST_OK -> "Connected"
+        UiText.LINK_TC_STAGE_EXCEPTION -> "Failed"
+        UiText.LINK_TC_STAGE_IDLE_NOT_RUNNING -> "Not running"
+        UiText.LINK_TC_DIFFICULTY_EASIEST -> "Network is excellent"
+        UiText.LINK_TC_DIFFICULTY_SIMPLE -> "Network is good"
+        UiText.LINK_TC_DIFFICULTY_MEDIUM -> "Network is average; it may take a few extra seconds"
+        UiText.LINK_TC_DIFFICULTY_TOUGH -> "Network is poor; the connection may fail"
+        UiText.LINK_TC_DIFFICULTY_EVALUATING -> "Assessing the network"
+        UiText.LINK_TC_EXCEPTION_PEER_GONE -> "Cannot reach the host (they may have closed the room or gone offline, or the network is restricted)."
+        UiText.LINK_TC_EXCEPTION_HOST_LEFT -> "The host closed the connection."
+        UiText.LINK_TC_EXCEPTION_LOCAL_CRASH -> "This machine's networking component crashed. Try once more; if it keeps failing, use a different way to play together."
+        UiText.LINK_TC_EXCEPTION_PEER_CRASH -> "The host's networking component crashed. Ask them to reopen the room."
+        UiText.LINK_TC_EXCEPTION_HOST_GAME_CLOSED -> "The game on the host side is closed (they left the world or quit)."
+        UiText.LINK_TC_EXCEPTION_CODE_MISMATCH -> "The room code or version does not match. Make sure both sides run the same version."
+        UiText.LINK_TC_EXCEPTION_UNKNOWN -> "Unknown error. Check Terracotta's log."
+        UiText.LINK_TC_CODE_FORMAT -> "Wrong room code format: expected U/XXXX-XXXX-XXXX-XXXX, 21 characters in total."
+        UiText.LINK_TC_CODE_CHECKSUM -> "The room code checksum does not match; one character may have been mistyped. Check it and try again."
+        UiText.LINK_TC_NOTE_HOST_ENDED -> "The room has ended (the game may have been closed or the world left). Hosting again produces a new room code."
+        UiText.LINK_TC_NOTE_GUEST_ENDED -> "The host disconnected (they may have closed the game or left the world). You can click “Join” once more; if it still fails, ask the host for a new room code."
+        UiText.LINK_TC_STATUS_NOT_RUNNING -> "Status: Terracotta is not running (it starts automatically when you click “Create room” or “Join room”)."
+        UiText.LINK_TC_STATUS_IDLE -> "Status: idle. You can create or join a room."
+        UiText.LINK_TC_STATUS_HOST_SCANNING -> "Status: waiting for the game to open to LAN — switch to the game and press Esc → “Open to LAN” → “Start”."
+        UiText.LINK_TC_STATUS_STARTED_NO_ROOM -> "Status: Terracotta is running but there is no room yet — click “Create room” or “Join room” to start."
+        UiText.LINK_TC_STATUS_GUEST_OK -> "Connected! Open “Multiplayer” in the game and double-click “Terracotta lobby”."
+        UiText.LINK_TC_WAITING_FOR_LAN -> "Waiting: switch to the game, press Esc → “Open to LAN” → “Start”; the room code appears shortly after."
 
     }
 
@@ -6873,6 +7161,90 @@ object UiStringsEnUs : UiStrings {
         "library" -> "libraries"
         else -> noun + "s"
     }
+
+    // ---- 联机页 · 陶瓦卡（docs/73 H3 第二十四批）----
+
+    override fun linkTerracottaCopied(label: String, text: String): String =
+        "Copied \u201c" + label + "\u201d: " + text
+
+    override fun linkTerracottaInstalled(version: String, fileName: String): String =
+        "Terracotta installed (" + version + "): " + fileName + ". You can click \u201cCreate room\u201d now."
+
+    override fun linkTerracottaUpdated(version: String, fileName: String): String =
+        "Terracotta is now " + version + ": " + fileName
+
+    override fun linkTerracottaDownloadSize(size: String, dir: String): String =
+        "About " + size + ", downloaded to " + dir
+
+    override fun linkTerracottaUpdateTo(version: String): String = "Update to " + version
+
+    override fun linkTerracottaVersionNoLatest(installed: String, problem: String): String =
+        "Version: " + installed + ". Could not find the official latest release" +
+            (if (problem.isBlank()) "" else " (" + problem + ")") + "."
+
+    override fun linkTerracottaVersionUnknownNoRecord(): String =
+        "Version: unknown (installed early, no version record)"
+
+    override fun linkTerracottaVersionUnknownWithLatest(latest: String): String =
+        "Version: unknown (installed early). The official latest is " + latest + "."
+
+    override fun linkTerracottaVersionLatest(version: String): String = "Version: " + version + " (already the latest)."
+
+    override fun linkTerracottaVersionDiff(installed: String, latest: String): String =
+        "Version: " + installed + "; the official latest is " + latest + "."
+
+    override fun linkTerracottaJoinFailed(reason: String): String = "Could not join: " + reason
+
+    override fun linkTerracottaStartHostFailed(reason: String): String = "Could not start hosting: " + reason
+
+    override fun linkTerracottaHttpError(status: Int, body: String): String =
+        "Terracotta returned " + status + (if (body.isBlank()) "" else ": " + body)
+
+    override fun linkTerracottaTakeoverNewPending(oldRoom: String): String =
+        "Took over the existing room; the old code " + oldRoom +
+            " is no longer valid. Generating a new room code, one moment."
+
+    override fun linkTerracottaTakeoverNew(room: String, oldRoom: String): String =
+        "Took over the existing room; the room code is now " + room + ". The old code " + oldRoom +
+            " is no longer valid, so send the new one to your friends."
+
+    override fun linkTerracottaHostRequested(stage: String): String = "Hosting requested; current state: " + stage
+
+    override fun linkTerracottaJoinStarted(code: String): String =
+        "Joining room " + code + ". Once connected, open \u201cMultiplayer\u201d in the game and double-click " +
+            "\u201cTerracotta lobby\u201d."
+
+    override fun linkTerracottaStartFailed(dir: String): String =
+        "Terracotta is installed but its daemon did not start (files in: " + dir + "). Wait a few seconds " +
+            "and click again; if it keeps failing, delete it and click \u201cInstall / update Terracotta\u201d " +
+            "to download a fresh copy."
+
+    override fun linkTerracottaStatusHostStarting(room: String): String =
+        "Status: creating the room… (room code " + room + ")"
+
+    override fun linkTerracottaStatusHostOk(room: String): String =
+        "Room ready. Send the room code to your friend: " + room
+
+    override fun linkTerracottaStatusHostOkOffline(room: String): String =
+        "Room ready. Send the room code to your friend: " + room +
+            "\n(Note: the network is currently unavailable. The room is up on this machine, " +
+            "but others may not be able to connect right now.)"
+
+    override fun linkTerracottaStatusGuestConnecting(room: String): String =
+        "Status: connecting to room " + room + "…"
+
+    override fun linkTerracottaStatusGuestStarting(difficulty: String): String =
+        "Status: hole punching… (" + difficulty + ")"
+
+    override fun linkTerracottaStatusGuestOkWithUrl(url: String): String =
+        "Connected! Open \u201cMultiplayer\u201d in the game and double-click \u201cTerracotta lobby\u201d.\n" +
+            "If that fails, use \u201cDirect connect\u201d with: " + url
+
+    override fun linkTerracottaStatusFailed(exception: String): String = "Status: failed — " + exception
+
+    override fun linkTerracottaStatusRaw(stage: String): String = "Status: " + stage
+
+
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

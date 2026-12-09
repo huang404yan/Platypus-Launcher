@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.lan.Terracotta
 import io.github.huang404yan.platypus.core.engine.lan.TerracottaClient
 import io.github.huang404yan.platypus.core.engine.lan.TerracottaInstaller
@@ -71,6 +73,7 @@ internal fun TerracottaSection(
     onNotice: (String) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
+    val strings = LocalUiStrings.current
 
     // 目录跟着游戏根目录走：陶瓦是「这份游戏目录的附属物」，换个目录就该重新装一份。
     val root = remember(gameRoot) {
@@ -94,7 +97,7 @@ internal fun TerracottaSection(
     var overrideText by remember(dir) { mutableStateOf("") }
 
     fun copy(text: String, label: String) {
-        notice = shellNotice(copyText(backend?.systemShell, text), "已复制「" + label + "」：" + text)
+        notice = shellNotice(copyText(backend?.systemShell, text), strings.linkTerracottaCopied(label, text))
     }
 
     // 每秒轮询一次。只在装了之后才轮询：没装的时候轮询什么都拿不到，白花一个协程。
@@ -112,10 +115,10 @@ internal fun TerracottaSection(
                     if (lastStage == TerracottaStages.GUEST_OK) {
                         // 游客侧不清房间码：exception 也可能只是本机网络抖了一下，
                         // 房主的房间还在，同一个码多半还能重连。清掉等于逼用户重新找房主要码。
-                        overrideText = Terracotta.NOTE_GUEST_ENDED
+                        overrideText = Terracotta.noteGuestEnded(strings)
                     } else if (lastStage == TerracottaStages.HOST_OK) {
                         // 房主侧必须清：游戏进程没了，这个码定义上就是死的，留着只会被复制走。
-                        overrideText = Terracotta.NOTE_HOST_ENDED
+                        overrideText = Terracotta.noteHostEnded(strings)
                     }
                 }
                 lastStage = stage
@@ -151,7 +154,7 @@ internal fun TerracottaSection(
         busy = label
         scope.launch {
             try {
-                val text = terracottaActionText(block())
+                val text = terracottaActionText(block(), strings)
                 if (text.isNotBlank()) notice = text
             } catch (e: CancellationException) {
                 throw e
@@ -171,17 +174,17 @@ internal fun TerracottaSection(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "陶瓦联机（跨网络）",
+                    strings[UiText.LINK_TC_TITLE],
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
                     when {
-                        dir == null -> "先在上面填游戏目录"
-                        !installed -> "未安装"
+                        dir == null -> strings[UiText.LINK_TC_STATUS_PICK_ROOT]
+                        !installed -> strings[UiText.LINK_TC_STATUS_NOT_INSTALLED]
                         busy.isNotBlank() -> busy
-                        else -> Terracotta.stageText(state.stage)
+                        else -> Terracotta.stageText(state.stage, strings)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (state.stage == TerracottaStages.EXCEPTION) {
@@ -193,24 +196,23 @@ internal fun TerracottaSection(
             }
 
             Text(
-                "不在同一个网络时用它：一台机器建房，把房间码发给朋友，对方填进来就能进。" +
-                    "走的是陶瓦自己的中转与打洞，双方都不用改路由器。",
+                strings[UiText.LINK_TC_INTRO],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             if (dir == null) {
-                TerracottaHint("先在上面的「让朋友连到你」那一块把游戏目录填好，陶瓦装在它下面的 platypus 目录里。", true)
+                TerracottaHint(strings[UiText.LINK_TC_NEED_ROOT], true)
                 return@Column
             }
 
             // ── 未安装：只给「安装」 ──────────────────────────────────────────
             if (!installed) {
-                TerracottaHint(Terracotta.notInstalledText())
+                TerracottaHint(Terracotta.notInstalledText(strings))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Button(
                         onClick = {
-                            run("正在安装陶瓦…") {
+                            run(strings[UiText.LINK_TC_BUSY_INSTALL]) {
                                 // onProgress 必须写名字：ensure 的最后一个参数是 force（Boolean），
                                 // 尾随 lambda 会绑到 force 上，报「但这里要 Boolean」。
                                 val done = TerracottaInstaller.ensure(
@@ -229,8 +231,10 @@ internal fun TerracottaSection(
                                         installed = true
                                         installedVersion = TerracottaInstaller.readInstalledVersion(dir).orEmpty()
                                         Outcome.Ok(
-                                            "陶瓦装好了（" + installedVersion.ifBlank { "版本未知" } + "）：" +
-                                                done.value.name + "。可以点「创建房间」了。",
+                                            strings.linkTerracottaInstalled(
+                                                installedVersion.ifBlank { strings[UiText.LINK_TC_VERSION_UNKNOWN] },
+                                                done.value.name,
+                                            ),
                                         )
                                     }
                                     is Outcome.Failed -> done
@@ -239,17 +243,16 @@ internal fun TerracottaSection(
                             }
                         },
                         enabled = busy.isBlank(),
-                    ) { Text(if (busy.isNotBlank()) busy else "安装 / 更新陶瓦") }
+                    ) { Text(if (busy.isNotBlank()) busy else strings[UiText.LINK_TC_ACTION_INSTALL]) }
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        "约 8 MB，下到 " + dir.text,
+                        strings.linkTerracottaDownloadSize("8 MB", dir.text),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    "为什么不让启动器直接带着它：陶瓦是 AGPL-3.0，鸭嘴兽是 Apache-2.0 且公开发布产物，" +
-                        "把它的二进制打进我们的包里会触发传染条款。所以这里只是替你下载，你自己装一份。",
+                    strings[UiText.LINK_TC_WHY_NOT_BUNDLED],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -260,7 +263,7 @@ internal fun TerracottaSection(
             val statusText = if (overrideText.isNotBlank()) {
                 overrideText
             } else {
-                Terracotta.statusText(state)
+                Terracotta.statusText(state, strings = strings)
             }
             SelectionContainer {
                 Text(
@@ -278,46 +281,46 @@ internal fun TerracottaSection(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(
                     onClick = {
-                        run("正在建房…") {
-                            withContext(Dispatchers.IO) { client?.host().orEmpty() }.also {
+                        run(strings[UiText.LINK_TC_BUSY_HOST]) {
+                            withContext(Dispatchers.IO) { client?.host(strings = strings).orEmpty() }.also {
                                 state = client?.let { readState(it) } ?: TerracottaState()
                             }
                             Outcome.Ok("")
                         }
                     },
                     enabled = busy.isBlank() && client != null,
-                ) { Text("创建房间") }
+                ) { Text(strings[UiText.LINK_TC_ACTION_HOST]) }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(
                     onClick = {
-                        run("正在复位…") {
+                        run(strings[UiText.LINK_TC_BUSY_RESET]) {
                             withContext(Dispatchers.IO) { client?.reset() }
                             roomInput = ""
                             lastStage = ""
                             overrideText = ""
                             state = TerracottaState()
-                            Outcome.Ok("已复位，当前房间码作废。")
+                            Outcome.Ok(strings[UiText.LINK_TC_RESET_DONE])
                         }
                     },
                     enabled = busy.isBlank() && state.ok,
-                ) { Text("复位") }
+                ) { Text(strings[UiText.LINK_TC_ACTION_RESET]) }
                 Spacer(Modifier.width(8.dp))
                 TextButton(
                     onClick = {
-                        run("正在关闭陶瓦…") {
+                        run(strings[UiText.LINK_TC_BUSY_SHUTDOWN]) {
                             withContext(Dispatchers.IO) { client?.shutdown() }
                             lastStage = ""
                             overrideText = ""
                             state = TerracottaState()
-                            Outcome.Ok("已请求关闭陶瓦，房间码作废，游戏里的联机会随之断开。")
+                            Outcome.Ok(strings[UiText.LINK_TC_SHUTDOWN_DONE])
                         }
                     },
                     enabled = busy.isBlank() && state.ok,
-                ) { Text("关闭陶瓦") }
+                ) { Text(strings[UiText.LINK_TC_ACTION_SHUTDOWN]) }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(
                     onClick = {
-                        run("正在更新陶瓦…") {
+                        run(strings[UiText.LINK_TC_BUSY_UPDATE]) {
                             // 更新前先把正在跑的进程停掉：Windows 上正在执行的 exe 是锁着的，
                             // 直接覆盖会解压失败，报一个「拒绝访问」让人摸不着头脑。
                             withContext(Dispatchers.IO) { client?.shutdown() }
@@ -347,7 +350,10 @@ internal fun TerracottaSection(
                                     latestVersion = fresh.getOrNull()?.version.orEmpty()
                                     latestProblem = fresh.exceptionOrNull()?.message.orEmpty()
                                     Outcome.Ok(
-                                        "陶瓦现在是 " + installedVersion.ifBlank { "版本未知" } + "：" + done.value.name,
+                                        strings.linkTerracottaUpdated(
+                                            installedVersion.ifBlank { strings[UiText.LINK_TC_VERSION_UNKNOWN] },
+                                            done.value.name,
+                                        ),
                                     )
                                 }
                                 is Outcome.Failed -> done
@@ -356,18 +362,26 @@ internal fun TerracottaSection(
                         }
                     },
                     enabled = busy.isBlank(),
-                ) { Text(if (latestVersion.isNotBlank() && latestVersion != installedVersion) "更新到 " + latestVersion else "检查更新") }
+                ) {
+                    Text(
+                        if (latestVersion.isNotBlank() && latestVersion != installedVersion) {
+                            strings.linkTerracottaUpdateTo(latestVersion)
+                        } else {
+                            strings[UiText.LINK_TC_ACTION_CHECK_UPDATE]
+                        },
+                    )
+                }
             }
 
             // 版本一行：本地这份是哪版、官方最新是哪版。查不到就说查不到，不装作没事。
             Text(
                 when {
-                    installedVersion.isBlank() && latestVersion.isBlank() -> "版本：未知（这份是早期装的，没有版本记录）"
-                    latestVersion.isBlank() -> "版本：" + installedVersion + "。没查到官方最新版" +
-                        (if (latestProblem.isNotBlank()) "（" + latestProblem + "）" else "") + "。"
-                    installedVersion.isBlank() -> "版本：未知（这份是早期装的）。官方最新是 " + latestVersion + "。"
-                    installedVersion == latestVersion -> "版本：" + installedVersion + "（已是最新）。"
-                    else -> "版本：" + installedVersion + "，官方最新是 " + latestVersion + "。"
+                    installedVersion.isBlank() && latestVersion.isBlank() ->
+                        strings.linkTerracottaVersionUnknownNoRecord()
+                    latestVersion.isBlank() -> strings.linkTerracottaVersionNoLatest(installedVersion, latestProblem)
+                    installedVersion.isBlank() -> strings.linkTerracottaVersionUnknownWithLatest(latestVersion)
+                    installedVersion == latestVersion -> strings.linkTerracottaVersionLatest(installedVersion)
+                    else -> strings.linkTerracottaVersionDiff(installedVersion, latestVersion)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -377,7 +391,7 @@ internal fun TerracottaSection(
             val room = state.room
             if (state.stage == TerracottaStages.HOST_OK && room.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("房间码", style = MaterialTheme.typography.bodyMedium)
+                    Text(strings[UiText.LINK_TC_ROOM_CODE], style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.width(8.dp))
                     SelectionContainer {
                         Text(
@@ -388,7 +402,9 @@ internal fun TerracottaSection(
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    OutlinedButton(onClick = { copy(room, "房间码") }) { Text("复制房间码") }
+                    OutlinedButton(onClick = { copy(room, strings[UiText.LINK_TC_ROOM_CODE]) }) {
+                        Text(strings[UiText.LINK_TC_COPY_ROOM_CODE])
+                    }
                 }
             }
 
@@ -396,20 +412,21 @@ internal fun TerracottaSection(
             if (!state.isHost && state.stage == TerracottaStages.GUEST_OK) {
                 if (state.url.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("直连地址", style = MaterialTheme.typography.bodyMedium)
+                        Text(strings[UiText.LINK_TC_DIRECT_ADDR], style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.width(8.dp))
                         SelectionContainer {
                             Text(state.url, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
                         }
                         Spacer(Modifier.width(12.dp))
-                        OutlinedButton(onClick = { copy(state.url, "直连地址") }) { Text("复制直连地址") }
+                        OutlinedButton(onClick = { copy(state.url, strings[UiText.LINK_TC_DIRECT_ADDR]) }) {
+                            Text(strings[UiText.LINK_TC_COPY_DIRECT_ADDR])
+                        }
                     }
                 }
             }
             if (state.isHost && state.stage == TerracottaStages.HOST_OK) {
                 Text(
-                    "房主这一侧没有可以发给别人的直连地址 —— 陶瓦给房主的那个地址是游客本机的回环地址，" +
-                        "发出去对方也连不上。发给朋友的是上面的房间码。",
+                    strings[UiText.LINK_TC_HOST_NO_DIRECT],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -422,29 +439,28 @@ internal fun TerracottaSection(
                 OutlinedTextField(
                     value = roomInput,
                     onValueChange = { roomInput = it.take(40) },
-                    label = { Text("朋友的房间码（U/XXXX-XXXX-XXXX-XXXX）") },
+                    label = { Text(strings[UiText.LINK_TC_JOIN_LABEL]) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = {
-                        run("正在加入房间…") {
-                            withContext(Dispatchers.IO) { client?.join(roomInput).orEmpty() }.also {
+                        run(strings[UiText.LINK_TC_BUSY_JOIN]) {
+                            withContext(Dispatchers.IO) { client?.join(roomInput, strings).orEmpty() }.also {
                                 state = client?.let { readState(it) } ?: TerracottaState()
                             }
                             Outcome.Ok("")
                         }
                     },
                     enabled = busy.isBlank() && roomInput.isNotBlank(),
-                ) { Text("加入房间") }
+                ) { Text(strings[UiText.LINK_TC_ACTION_JOIN]) }
             }
 
             NoticeFade(notice) { shown -> TerracottaHint(shown) }
 
             Text(
-                "建房那一步要你先在游戏里按 Esc →「对局域网开放」→「开始」，陶瓦才拿得到那个世界。" +
-                    "连上之后进游戏「多人游戏」，双击「陶瓦联机大厅」即可。",
+                strings[UiText.LINK_TC_HOWTO],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -496,9 +512,9 @@ private fun TerracottaHint(text: String, error: Boolean = false) {
  * `try/catch`，用户点取消和装坏了都会走 catch 变成同一句红字，而那段逻辑没有任何
  * 测试能触到。现在取消说取消、失败说原因加下一步。
  */
-internal fun terracottaActionText(done: Outcome<String>): String = when (done) {
+internal fun terracottaActionText(done: Outcome<String>, strings: UiStrings): String = when (done) {
     is Outcome.Ok -> done.value
     is Outcome.Failed -> describeFailure(done.reason.message, done.reason.hint)
-    Outcome.Cancelled -> "操作被取消了，陶瓦那边没动。"
+    Outcome.Cancelled -> strings[UiText.LINK_TC_CANCELLED]
 }
 
