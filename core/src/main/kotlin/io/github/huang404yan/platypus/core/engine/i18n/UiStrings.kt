@@ -1309,6 +1309,72 @@ interface UiStrings {
     /** 网络诊断 · 没测到那几个域名的说明。 */
     fun networkMissingDetail(hosts: List<String>): String
 
+
+    // ---- 安装与导入运行器（docs/73 H3 第二十三批）----
+
+    /** 一键安装的任务名。 */
+    fun installTaskTitle(versionId: String): String
+
+    /** 刚开始解析版本元数据时的第一句。 */
+    fun installParsingVersion(versionId: String): String
+
+    /** 装完的通知标题。 */
+    fun installDoneTitle(versionId: String): String
+
+    /** 装完的通知正文。 */
+    fun installDoneBody(duration: String): String
+
+    /** 结果页第一句。 */
+    fun installOutcomeHead(versionId: String): String
+
+    /** Fabric / Legacy Fabric 那一段：加载器版本、库个数、可选的下行字节数。 */
+    fun installLoaderLibraries(loader: String, loaderVersion: String, libraries: Int, size: String): String
+
+    /** Forge / NeoForge 那一段：官方安装器的退出码与日志文件。 */
+    fun installLoaderInstaller(loader: String, version: String, exitCode: Int, logName: String): String
+
+    /** 结果页末段：Java 版本、这次是不是新下的、内存，以及总用时。 */
+    fun installOutcomeTail(javaMajor: Int, javaInstalled: Boolean, memoryMb: Int, duration: String): String
+
+    /** 整合包导入的任务名。 */
+    fun importTaskTitle(name: String): String
+
+    /** 这个平台上一个可装的版本都没有。 */
+    fun importNoVersionsOnPlatform(title: String): String
+
+    /** 正在读某个版本的文件清单。 */
+    fun importReadingManifest(name: String): String
+
+    /** 清单到手，等用户确认。 */
+    fun importManifestReady(manifestName: String, versionName: String, files: Int): String
+
+    /** 导入完的通知标题。 */
+    fun importDoneTitle(name: String): String
+
+    /** 导入完的通知正文。 */
+    fun importDoneBody(overrideFiles: Int, duration: String): String
+
+    /** 有文件没下齐时的通知标题。 */
+    fun importMissingTitle(missing: Int, name: String): String
+
+    /** 有文件没下齐时的通知正文。 */
+    fun importMissingBody(missing: Int): String
+
+    /** Modrinth 上没有适配这个版本与加载器的包。 */
+    fun importNoCompatiblePack(title: String, gameVersion: String?, loader: String): String
+
+    /** 挑最新那个之前的说明。 */
+    fun importVersionCount(count: Int): String
+
+    /** 正在下哪个文件。 */
+    fun importDownloading(fileName: String): String
+
+    /** .mrpack 下好，等用户确认。 */
+    fun importDownloaded(manifestName: String, versionNumber: String, size: String): String
+
+    /** 槽位被别的任务占着；[titles] 是正在跑的那几个任务名。 */
+    fun importBusyWithOthers(titles: List<String>): String
+
     fun listSeparator(): String
 
 }
@@ -2649,6 +2715,12 @@ object UiStringsZhCn : UiStrings {
         UiText.NET_LEVEL_OK -> "正常"
         UiText.NET_LINE_LABEL_OK -> "正常"
         UiText.NET_LINE_LABEL_WARN -> "有提醒"
+        UiText.INSTALL_BUSY_HINT -> "现在还有别的长任务在跑，等它结束再试。"
+        UiText.INSTALL_CANCELED_NOTE -> "已取消。已下好的文件不会丢，再点一次会跳过校验通过的部分。"
+        UiText.IMPORT_CANCELED_REASON -> "导入已取消"
+        UiText.IMPORT_CHECKING_VERSIONS -> "查版本…"
+        UiText.IMPORT_READING_ARCHIVE -> "读取压缩包…"
+        UiText.IMPORT_NO_MANIFEST_FOR_SOURCE -> "这个来源没有文件清单可用。"
 
     }
 
@@ -3903,6 +3975,109 @@ object UiStringsZhCn : UiStrings {
     }
 
     override fun listSeparator(): String = "；"
+
+
+    // ---- 安装与导入运行器（docs/73 H3 第二十三批）----
+
+    /** 一键安装的任务名。 */
+    override fun installTaskTitle(versionId: String): String = "安装 " + versionId
+
+    /** 刚开始解析版本元数据时的第一句。 */
+    override fun installParsingVersion(versionId: String): String =
+        "正在解析 " + versionId + " 的版本元数据…"
+
+    /** 装完的通知标题。 */
+    override fun installDoneTitle(versionId: String): String = "装好了：" + versionId
+
+    /** 装完的通知正文。 */
+    override fun installDoneBody(duration: String): String =
+        "用时 " + duration + "。点这里去启动它。"
+
+    /** 结果页第一句。 */
+    override fun installOutcomeHead(versionId: String): String = "已完成：" + versionId
+
+    /** Fabric / Legacy Fabric 那一段：加载器版本、库个数、可选的下行字节数。 */
+    override fun installLoaderLibraries(
+        loader: String,
+        loaderVersion: String,
+        libraries: Int,
+        size: String,
+    ): String {
+        val body = loader + " " + loaderVersion + "，" + libraries + " 个库"
+        return "（" + (if (size.isEmpty()) body else body + "，" + size) + "）"
+    }
+
+    /** Forge / NeoForge 那一段：官方安装器的退出码与日志文件。 */
+    override fun installLoaderInstaller(
+        loader: String,
+        version: String,
+        exitCode: Int,
+        logName: String,
+    ): String =
+        "（" + loader + " " + version + "，官方安装器退出码 " + exitCode + "，日志 " + logName + "）"
+
+    /** 结果页末段：Java 版本、这次是不是新下的、内存，以及总用时。 */
+    override fun installOutcomeTail(
+        javaMajor: Int,
+        javaInstalled: Boolean,
+        memoryMb: Int,
+        duration: String,
+    ): String =
+        "，Java " + javaMajor +
+            (if (javaInstalled) "（这次新下的）" else "（本机已有）") +
+            "，内存 " + memoryMb + " MB（可在启动页改），用时 " + duration
+
+    /** 整合包导入的任务名。 */
+    override fun importTaskTitle(name: String): String = "导入 " + name
+
+    /** 这个平台上一个可装的版本都没有。 */
+    override fun importNoVersionsOnPlatform(title: String): String =
+        "《" + title + "》在平台上没有可装的版本。"
+
+    /** 正在读某个版本的文件清单。 */
+    override fun importReadingManifest(name: String): String =
+        "读取 " + name + " 的文件清单…"
+
+    /** 清单到手，等用户确认。 */
+    override fun importManifestReady(manifestName: String, versionName: String, files: Int): String =
+        "已取到《" + manifestName + "》" + versionName + " 的清单（" + files + " 个文件），下面确认后开始导入。"
+
+    /** 导入完的通知标题。 */
+    override fun importDoneTitle(name: String): String = "整合包装好了：" + name
+
+    /** 导入完的通知正文。 */
+    override fun importDoneBody(overrideFiles: Int, duration: String): String =
+        "写了 " + overrideFiles + " 个包内文件，用时 " + duration + "。点这里去启动它。"
+
+    /** 有文件没下齐时的通知标题。 */
+    override fun importMissingTitle(missing: Int, name: String): String =
+        "整合包装好了，还差 " + missing + " 个文件：" + name
+
+    /** 有文件没下齐时的通知正文。 */
+    override fun importMissingBody(missing: Int): String =
+        "有 " + missing + " 个包内文件没下下来。在整合包页点「补齐这几个文件」只补它们，不用整包重来。"
+
+    /** Modrinth 上没有适配这个版本与加载器的包。 */
+    override fun importNoCompatiblePack(title: String, gameVersion: String?, loader: String): String =
+        "《" + title + "》没有适配" + (if (gameVersion.isNullOrBlank()) "" else " " + gameVersion) +
+            " / " + loader + " 的 .mrpack。换个游戏版本或加载器再试。"
+
+    /** 挑最新那个之前的说明。 */
+    override fun importVersionCount(count: Int): String =
+        "共 " + count + " 个 .mrpack，挑最新的一个…"
+
+    /** 正在下哪个文件。 */
+    override fun importDownloading(fileName: String): String = "下载 " + fileName
+
+    /** .mrpack 下好，等用户确认。 */
+    override fun importDownloaded(manifestName: String, versionNumber: String, size: String): String =
+        "已下载《" + manifestName + "》" + versionNumber + "（" + size + "），下面确认后开始导入。"
+
+    /** 槽位被别的任务占着；[titles] 是正在跑的那几个任务名。 */
+    override fun importBusyWithOthers(titles: List<String>): String {
+        val busy = this[UiText.INSTALL_BUSY_HINT]
+        return if (titles.isEmpty()) busy else busy + "（现在在跑：" + titles.joinToString("、") + "）"
+    }
 
 }
 
@@ -5249,6 +5424,12 @@ object UiStringsEnUs : UiStrings {
         UiText.NET_LEVEL_OK -> "OK"
         UiText.NET_LINE_LABEL_OK -> "OK"
         UiText.NET_LINE_LABEL_WARN -> "Has warnings"
+        UiText.INSTALL_BUSY_HINT -> "Another long task is running; wait for it to finish."
+        UiText.INSTALL_CANCELED_NOTE -> "Canceled. Files already downloaded are kept; starting again skips whatever passed its check."
+        UiText.IMPORT_CANCELED_REASON -> "Import canceled"
+        UiText.IMPORT_CHECKING_VERSIONS -> "Checking versions..."
+        UiText.IMPORT_READING_ARCHIVE -> "Reading the archive..."
+        UiText.IMPORT_NO_MANIFEST_FOR_SOURCE -> "This source has no file list to offer."
 
     }
 
@@ -6311,7 +6492,116 @@ object UiStringsEnUs : UiStrings {
 
     override fun listSeparator(): String = "; "
 
+
+    // ---- 安装与导入运行器（docs/73 H3 第二十三批）----
+
+    /** 一键安装的任务名。 */
+    override fun installTaskTitle(versionId: String): String = "Install " + versionId
+
+    /** 刚开始解析版本元数据时的第一句。 */
+    override fun installParsingVersion(versionId: String): String =
+        "Reading version metadata for " + versionId + "..."
+
+    /** 装完的通知标题。 */
+    override fun installDoneTitle(versionId: String): String = "Installed: " + versionId
+
+    /** 装完的通知正文。 */
+    override fun installDoneBody(duration: String): String =
+        "Took " + duration + ". Click here to launch it."
+
+    /** 结果页第一句。 */
+    override fun installOutcomeHead(versionId: String): String = "Done: " + versionId
+
+    /** Fabric / Legacy Fabric 那一段：加载器版本、库个数、可选的下行字节数。 */
+    override fun installLoaderLibraries(
+        loader: String,
+        loaderVersion: String,
+        libraries: Int,
+        size: String,
+    ): String {
+        val body = loader + " " + loaderVersion + ", " + countOf(libraries, "library")
+        return " (" + (if (size.isEmpty()) body else body + ", " + size) + ")"
+    }
+
+    /** Forge / NeoForge 那一段：官方安装器的退出码与日志文件。 */
+    override fun installLoaderInstaller(
+        loader: String,
+        version: String,
+        exitCode: Int,
+        logName: String,
+    ): String =
+        " (" + loader + " " + version + ", installer exit code " + exitCode + ", log " + logName + ")"
+
+    /** 结果页末段：Java 版本、这次是不是新下的、内存，以及总用时。 */
+    override fun installOutcomeTail(
+        javaMajor: Int,
+        javaInstalled: Boolean,
+        memoryMb: Int,
+        duration: String,
+    ): String =
+        ", Java " + javaMajor +
+            (if (javaInstalled) " (downloaded this time)" else " (already on this machine)") +
+            ", " + memoryMb + " MB of memory (change it on the launch page), " + duration + " elapsed"
+
+    /** 整合包导入的任务名。 */
+    override fun importTaskTitle(name: String): String = "Import " + name
+
+    /** 这个平台上一个可装的版本都没有。 */
+    override fun importNoVersionsOnPlatform(title: String): String =
+        "No installable version of " + title + " on this platform."
+
+    /** 正在读某个版本的文件清单。 */
+    override fun importReadingManifest(name: String): String =
+        "Reading the file list for " + name + "..."
+
+    /** 清单到手，等用户确认。 */
+    override fun importManifestReady(manifestName: String, versionName: String, files: Int): String =
+        "Got the file list for " + manifestName + " " + versionName + " (" + countOf(files, "file") +
+            "). Review it below, then start the import."
+
+    /** 导入完的通知标题。 */
+    override fun importDoneTitle(name: String): String = "Modpack installed: " + name
+
+    /** 导入完的通知正文。 */
+    override fun importDoneBody(overrideFiles: Int, duration: String): String =
+        "Wrote " + countOf(overrideFiles, "file") + " from the pack, took " + duration +
+            ". Click here to launch it."
+
+    /** 有文件没下齐时的通知标题。 */
+    override fun importMissingTitle(missing: Int, name: String): String =
+        "Modpack installed, " + countOf(missing, "file") + " short: " + name
+
+    /** 有文件没下齐时的通知正文。 */
+    override fun importMissingBody(missing: Int): String =
+        countOf(missing, "file") + " from the pack did not download. On the modpack page, use " +
+            "“Fill in the missing files” to fetch just those — no need to redo the whole pack."
+
+    /** Modrinth 上没有适配这个版本与加载器的包。 */
+    override fun importNoCompatiblePack(title: String, gameVersion: String?, loader: String): String =
+        "No .mrpack for " + title + " matches" + (if (gameVersion.isNullOrBlank()) "" else " " + gameVersion) +
+            " / " + loader + ". Try another game version or loader."
+
+    /** 挑最新那个之前的说明。 */
+    override fun importVersionCount(count: Int): String =
+        "Found " + countOf(count, ".mrpack file") + ", picking the newest..."
+
+    /** 正在下哪个文件。 */
+    override fun importDownloading(fileName: String): String = "Downloading " + fileName
+
+    /** .mrpack 下好，等用户确认。 */
+    override fun importDownloaded(manifestName: String, versionNumber: String, size: String): String =
+        "Downloaded " + manifestName + " " + versionNumber + " (" + size +
+            "). Review it below, then start the import."
+
+    /** 槽位被别的任务占着；[titles] 是正在跑的那几个任务名。 */
+    override fun importBusyWithOthers(titles: List<String>): String {
+        val busy = this[UiText.INSTALL_BUSY_HINT]
+        return if (titles.isEmpty()) busy else busy + " (running now: " + titles.joinToString(", ") + ")"
+    }
+
+
     // ---- 账号页（docs/73 H3 第十三批）----
+
 
     override fun accountCodeRemaining(seconds: Int): String =
         if (seconds > 0) seconds.toString() + " seconds left — nothing else to press once it is typed in."
@@ -6580,6 +6870,7 @@ object UiStringsEnUs : UiStrings {
         "address" -> "addresses"
         "hostname" -> "hostnames"
         "passing check" -> "passing checks"
+        "library" -> "libraries"
         else -> noun + "s"
     }
 }

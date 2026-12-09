@@ -2729,4 +2729,24 @@ enum class UiText {
 
     /** 网络诊断 · 文本首行：有提醒。 */
     NET_LINE_LABEL_WARN,
+
+    // ---- 安装与导入运行器（docs/73 H3 第二十三批）----
+
+    /** 安装/导入占着槽位时的那句话。 */
+    INSTALL_BUSY_HINT,
+
+    /** 一键安装被取消后的说明。 */
+    INSTALL_CANCELED_NOTE,
+
+    /** 整合包导入被取消时抛出的原因。 */
+    IMPORT_CANCELED_REASON,
+
+    /** 远程整合包 · 正在查版本。 */
+    IMPORT_CHECKING_VERSIONS,
+
+    /** 远程整合包 · 正在读压缩包。 */
+    IMPORT_READING_ARCHIVE,
+
+    /** 这个平台不给文件清单。 */
+    IMPORT_NO_MANIFEST_FOR_SOURCE,
 }

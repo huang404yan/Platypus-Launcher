@@ -123,17 +123,17 @@ internal object OneClickRunner {
     ) {
         if (_state.value.phase is InstallPhase.Running) {
             // 以前这里是静默 return：按钮点下去毫无变化，用户只会以为程序死了。
-            hint("上一次安装还在跑，先等它结束，或者点「取消」。")
+            hint(strings[UiText.INSTALL_BUSY_HINT])
             return
         }
         meter.reset()
         val startedAt = System.currentTimeMillis()
-        val opened = TaskCenter.open(TaskCenter.ONE_CLICK, title = "安装 " + versionId) {
+        val opened = TaskCenter.open(TaskCenter.ONE_CLICK, title = strings.installTaskTitle(versionId)) {
             // 置状态的顺序与搬迁前一致：先亮成 Running，再往里走。
             _state.value = OneClickState(
                 phase = InstallPhase.Running,
                 currentStep = InstallStep.PLANNING,
-                message = "正在解析 " + versionId + " 的版本元数据…",
+                message = strings.installParsingVersion(versionId),
             )
             try {
                 val done = OneClickInstaller.install(
@@ -158,8 +158,8 @@ internal object OneClickRunner {
                         // 装完的东西用户这会儿可能根本没在看这一页（切页不会打断任务），
                         // 所以在进程级挂一条提示，App 那一层负责画出来。
                         Notices.push(
-                            title = "装好了：" + outcome.versionId,
-                            body = "用时 " + formatDuration(elapsed) + "。点这里去启动它。",
+                            title = strings.installDoneTitle(outcome.versionId),
+                            body = strings.installDoneBody(formatDuration(elapsed, strings)),
                             goto = Page.LAUNCH,
                         )
                         _state.update {
@@ -171,7 +171,7 @@ internal object OneClickRunner {
                                 progress = null,
                                 elapsedMs = elapsed,
                                 finishedAtMillis = System.currentTimeMillis(),
-                                message = describeOutcome(outcome),
+                                message = describeOutcome(outcome, strings),
                             )
                         }
                     }
@@ -190,7 +190,7 @@ internal object OneClickRunner {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val reason = e.message ?: (e::class.simpleName ?: "未知错误")
+                val reason = e.message ?: (e::class.simpleName ?: strings[UiText.INSTANCE_UNKNOWN_ERROR])
                 _state.update { current ->
                     val step = current.currentStep.takeIf { it != InstallStep.IDLE } ?: InstallStep.PLANNING
                     current.copy(
@@ -205,14 +205,14 @@ internal object OneClickRunner {
         if (!opened) {
             // 理论上到不了：同一 id 在跑时 phase 已经是 Running，上面那关就拦住了。
             // 真到了说明状态与槽位对不上，说出来比静默失败强。
-            hint("上一次安装还在跑，先等它结束，或者点「取消」。")
+            hint(strings[UiText.INSTALL_BUSY_HINT])
         }
     }
 
     /**
      * 取消当前任务。已写好的文件留在盘上（下次按 sha1 跳过），只丢掉这次没下完的 .part。
      */
-    fun cancel() {
+    fun cancel(strings: UiStrings = UiStringsZhCn) {
         if (_state.value.phase !is InstallPhase.Running) return
         TaskCenter.cancel(TaskCenter.ONE_CLICK)
         _state.update {
@@ -221,7 +221,7 @@ internal object OneClickRunner {
                 currentStep = InstallStep.IDLE,
                 speedBytesPerSecond = 0L,
                 progress = null,
-                message = "已取消。已下好的文件不会丢，再点一次会跳过校验通过的部分。",
+                message = strings[UiText.INSTALL_CANCELED_NOTE],
             )
         }
     }
@@ -278,72 +278,62 @@ internal object OneClickRunner {
         }
     }
 
-    private fun describeOutcome(outcome: InstallOutcome): String = buildString {
-        append("已完成：")
-        append(outcome.versionId)
+    private fun describeOutcome(outcome: InstallOutcome, strings: UiStrings): String = buildString {
+        append(strings.installOutcomeHead(outcome.versionId))
         outcome.fabric?.let {
-            append("（Fabric ")
-            append(it.loaderVersion)
-            append("，")
-            append(it.libraryFiles)
-            append(" 个库")
-            if (it.downloadedBytes > 0) {
-                append("，")
-                append(formatBytes(it.downloadedBytes))
-            }
-            append("）")
+            append(
+                strings.installLoaderLibraries(
+                    loader = "Fabric",
+                    loaderVersion = it.loaderVersion,
+                    libraries = it.libraryFiles,
+                    size = if (it.downloadedBytes > 0) formatBytes(it.downloadedBytes) else "",
+                ),
+            )
         }
         outcome.forge?.let {
-            append("（Forge ")
-            append(it.forgeVersion)
-            append("，官方安装器退出码 ")
-            append(it.installerExitCode)
-            append("，日志 ")
-            append(it.logFile.name)
-            append("）")
+            append(
+                strings.installLoaderInstaller(
+                    loader = "Forge",
+                    version = it.forgeVersion,
+                    exitCode = it.installerExitCode,
+                    logName = it.logFile.name,
+                ),
+            )
         }
         outcome.neoforge?.let {
-            append("（NeoForge ")
-            append(it.neoforgeVersion)
-            append("，官方安装器退出码 ")
-            append(it.installerExitCode)
-            append("，日志 ")
-            append(it.logFile.name)
-            append("）")
+            append(
+                strings.installLoaderInstaller(
+                    loader = "NeoForge",
+                    version = it.neoforgeVersion,
+                    exitCode = it.installerExitCode,
+                    logName = it.logFile.name,
+                ),
+            )
         }
         // Legacy Fabric 与 Fabric 同形，但库的来源多了 maven.legacyfabric.net 一处，
         // 装完把 loader 版本和库个数一起说清，对不上时一眼能看出差在哪。
         outcome.legacyFabric?.let {
-            append("（Legacy Fabric ")
-            append(it.loaderVersion)
-            append("，")
-            append(it.libraryFiles)
-            append(" 个库")
-            if (it.downloadedBytes > 0) {
-                append("，")
-                append(formatBytes(it.downloadedBytes))
-            }
-            append("）")
+            append(
+                strings.installLoaderLibraries(
+                    loader = "Legacy Fabric",
+                    loaderVersion = it.loaderVersion,
+                    libraries = it.libraryFiles,
+                    size = if (it.downloadedBytes > 0) formatBytes(it.downloadedBytes) else "",
+                ),
+            )
         }
-        append("，Java ")
-        append(outcome.java.majorVersion)
-        append(if (outcome.javaInstalled) "（这次新下的）" else "（本机已有）")
-        append("，内存 ")
-        append(outcome.instance.memoryMb)
-        append(" MB（可在启动页改），用时 ")
-        append(formatDuration(outcome.elapsedMs))
+        append(
+            strings.installOutcomeTail(
+                javaMajor = outcome.java.majorVersion,
+                javaInstalled = outcome.javaInstalled,
+                memoryMb = outcome.instance.memoryMb,
+                duration = formatDuration(outcome.elapsedMs, strings),
+            ),
+        )
     }
 }
 
-/**
- * 把「哪儿错了」和「下一步该怎么办」拼成一句。
- *
- * 下一步那句来自 core 的 [FailureReason.hint]，它知道这次失败的上下文（是网络、是磁盘、还是要换源）；
- * 界面不该自己按 stage 猜。没有 hint 时只显示前半句。
- *
- * 放在顶层而不是 [OneClickRunner] 里：整合包导入（[ModpackImporter]）的失败提示也要用同一句拼法，
- * 不能每个页面再抄一遍。
- */
+
 internal fun describeFailure(message: String, hint: String?): String =
     if (hint.isNullOrBlank()) message else message + " " + hint
 
@@ -415,7 +405,8 @@ internal data class ImportState(
 )
 
 /** 导入槽位被占（或已被别的事占满）时的统一说法。 */
-private const val IMPORT_BUSY_MESSAGE: String = "现在还有别的长任务在跑，等它结束再试。"
+// stage 只用于回查进度格（不落盘、不直接显示），所以用中性标识而不是人话。
+private const val STAGE_READ_MANIFEST: String = "READ_MANIFEST"
 
 internal object ModpackRunner {
 
@@ -429,7 +420,7 @@ internal object ModpackRunner {
     private var prepareJob: TaskJob? = null
 
     /** 只读解析一个本地压缩包，不做任何写盘。 */
-    fun inspect(file: FsPath) {
+    fun inspect(file: FsPath, strings: UiStrings = UiStringsZhCn) {
         inspectJob?.cancel()
         _state.update {
             it.copy(
@@ -455,7 +446,7 @@ internal object ModpackRunner {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(previewError = describeImportError(e)) }
+                _state.update { it.copy(previewError = describeImportError(e, strings)) }
             } finally {
                 // 取消时也要收掉，否则界面永远停在「正在读压缩包…」
                 _state.update { it.copy(loadingPreview = false) }
@@ -474,7 +465,7 @@ internal object ModpackRunner {
         strings: UiStrings = UiStringsZhCn,
     ) {
         if (_state.value.phase is ImportPhase.Running) {
-            hint(IMPORT_BUSY_MESSAGE)
+            hint(strings[UiText.INSTALL_BUSY_HINT])
             return
         }
         inspectJob?.cancel()
@@ -484,7 +475,7 @@ internal object ModpackRunner {
         // 导入占 MODPACK 这一个槽位：与一键安装、服务端安装共用同一份并发上限。
         // 拿不到槽位时说一句人话再撤回 Running —— 老代码在这里是静默 return，
         // 用户点了「开始导入」只看到界面不动。
-        val opened = TaskCenter.open(TaskCenter.MODPACK, title = "导入 " + archive.name) {
+        val opened = TaskCenter.open(TaskCenter.MODPACK, title = strings.importTaskTitle(archive.name)) {
             try {
                 when (
                     val done = ModpackImporter.import(
@@ -504,7 +495,7 @@ internal object ModpackRunner {
                         }
                     }
                 ) {
-                    is Outcome.Ok -> finishOk(done.value)
+                    is Outcome.Ok -> finishOk(done.value, strings)
                     is Outcome.Failed -> {
                         // stage 存的是步骤名（ModpackStep.name），反查回枚举才能知道在哪一格打红勾。
                         // 认不出来就用进度里最后停住的那一步——比硬塞 PARSING 准。
@@ -521,7 +512,7 @@ internal object ModpackRunner {
                         // 但界面得知道「这次导入断了」——留在 Running 会一直转灰条。
                         val step = _state.value.progress?.step ?: ModpackStep.PARSING
                         _state.update { it.copy(phase = ImportPhase.Canceled(step), progress = null, message = "") }
-                        throw CancellationException("导入已取消")
+                        throw CancellationException(strings[UiText.IMPORT_CANCELED_REASON])
                     }
                 }
             } catch (e: CancellationException) {
@@ -531,7 +522,7 @@ internal object ModpackRunner {
                 // 没有步骤信息可用，就落在进度最后停住的那一步，比硬塞 PARSING 准。
                 val step = _state.value.progress?.step ?: ModpackStep.PARSING
                 _state.update {
-                    it.copy(phase = ImportPhase.Failed(step, describeImportError(e)), progress = null)
+                    it.copy(phase = ImportPhase.Failed(step, describeImportError(e, strings)), progress = null)
                 }
             }
         }
@@ -540,7 +531,7 @@ internal object ModpackRunner {
                 it.copy(
                     phase = ImportPhase.Idle,
                     progress = null,
-                    message = busyMessage(),
+                    message = busyMessage(strings),
                 )
             }
         }
@@ -553,12 +544,17 @@ internal object ModpackRunner {
      * 不该知道每个平台的接口长什么样。清单到手后不直接开装 —— 先停下来让用户看一眼
      * 「要下多少个文件、什么游戏版本」，与本地包的预览卡是同一个位置上的确认动作。
      */
-    fun prepareFromPlatform(source: ModpackSource, project: ModProject, versionId: String? = null) {
+    fun prepareFromPlatform(
+        source: ModpackSource,
+        project: ModProject,
+        versionId: String? = null,
+        strings: UiStrings = UiStringsZhCn,
+    ) {
         prepareJob?.cancel()
         _state.update {
             it.copy(
                 preparingSlug = project.slug,
-                preparingDetail = "查版本…",
+                preparingDetail = strings[UiText.IMPORT_CHECKING_VERSIONS],
                 downloadProgress = null,
                 remoteNotice = "",
             )
@@ -577,14 +573,14 @@ internal object ModpackRunner {
                 }
                 if (versions.isEmpty()) {
                     _state.update {
-                        it.copy(remoteNotice = "《" + project.title + "》在平台上没有可装的版本。")
+                        it.copy(remoteNotice = strings.importNoVersionsOnPlatform(project.title))
                     }
                     return@launch
                 }
                 // 没指定版本就取第一个：两个平台都按「新的在前」返回，第一项就是推荐的那个。
                 val picked = versions.firstOrNull { it.id == versionId } ?: versions.first()
-                _state.update { it.copy(preparingDetail = "读取 " + picked.name + " 的文件清单…") }
-                val manifest = when (val fetched = manifestOf(source, project, picked)) {
+                _state.update { it.copy(preparingDetail = strings.importReadingManifest(picked.name)) }
+                val manifest = when (val fetched = manifestOf(source, project, picked, strings)) {
                     is Outcome.Ok -> fetched.value
                     is Outcome.Failed -> {
                         _state.update {
@@ -604,14 +600,13 @@ internal object ModpackRunner {
                         previewError = null,
                         phase = ImportPhase.Idle,
                         message = "",
-                        remoteNotice = "已取到《" + manifest.name + "》" + picked.name +
-                            " 的清单（" + manifest.files.size + " 个文件），下面确认后开始导入。",
+                        remoteNotice = strings.importManifestReady(manifest.name, picked.name, manifest.files.size),
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(downloadProgress = null, remoteNotice = describeImportError(e)) }
+                _state.update { it.copy(downloadProgress = null, remoteNotice = describeImportError(e, strings)) }
             } finally {
                 _state.update { it.copy(preparingSlug = "", preparingDetail = "") }
             }
@@ -632,11 +627,15 @@ internal object ModpackRunner {
         source: ModpackSource,
         project: ModProject,
         version: ModpackRemoteVersion,
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<ModpackManifest> = when (source) {
         ModpackSource.FTB -> FtbModpacks.manifest(project.projectId.ifBlank { project.slug }, version.id)
         ModpackSource.TECHNIC -> TechnicModpacks.manifest(project.slug, version.id)
         ModpackSource.LOCAL, ModpackSource.MODRINTH -> Outcome.Failed(
-            FailureReason(stage = "读取文件清单", message = "这个来源没有文件清单可用。"),
+            FailureReason(
+                stage = STAGE_READ_MANIFEST,
+                message = strings[UiText.IMPORT_NO_MANIFEST_FOR_SOURCE],
+            ),
         )
     }
 
@@ -655,7 +654,7 @@ internal object ModpackRunner {
         strings: UiStrings = UiStringsZhCn,
     ) {
         if (_state.value.phase is ImportPhase.Running) {
-            hint(IMPORT_BUSY_MESSAGE)
+            hint(strings[UiText.INSTALL_BUSY_HINT])
             return
         }
         inspectJob?.cancel()
@@ -663,7 +662,7 @@ internal object ModpackRunner {
         _state.update {
             it.copy(phase = ImportPhase.Running, progress = null, message = "", previewError = null)
         }
-        val opened = TaskCenter.open(TaskCenter.MODPACK, title = "导入 " + manifest.name) {
+        val opened = TaskCenter.open(TaskCenter.MODPACK, title = strings.importTaskTitle(manifest.name)) {
             try {
                 when (
                     val done = ModpackImporter.importFromManifest(
@@ -685,7 +684,7 @@ internal object ModpackRunner {
                         }
                     }
                 ) {
-                    is Outcome.Ok -> finishOk(done.value)
+                    is Outcome.Ok -> finishOk(done.value, strings)
                     is Outcome.Failed -> {
                         val step = ModpackStep.fromName(done.reason.stage)
                             ?: _state.value.progress?.step
@@ -698,7 +697,7 @@ internal object ModpackRunner {
                         _state.update {
                             it.copy(phase = ImportPhase.Canceled(step), progress = null, message = "")
                         }
-                        throw CancellationException("导入已取消")
+                        throw CancellationException(strings[UiText.IMPORT_CANCELED_REASON])
                     }
                 }
             } catch (e: CancellationException) {
@@ -706,13 +705,13 @@ internal object ModpackRunner {
             } catch (e: Exception) {
                 val step = _state.value.progress?.step ?: ModpackStep.PARSING
                 _state.update {
-                    it.copy(phase = ImportPhase.Failed(step, describeImportError(e)), progress = null)
+                    it.copy(phase = ImportPhase.Failed(step, describeImportError(e, strings)), progress = null)
                 }
             }
         }
         if (!opened) {
             _state.update {
-                it.copy(phase = ImportPhase.Idle, progress = null, message = busyMessage())
+                it.copy(phase = ImportPhase.Idle, progress = null, message = busyMessage(strings))
             }
         }
     }
@@ -722,21 +721,20 @@ internal object ModpackRunner {
      *
      * 两条导入入口（压缩包 / 清单）共用，免得一处说「装好了」另一处忘了检查没下齐的文件。
      */
-    private fun finishOk(outcome: ModpackImportOutcome) {
+    private fun finishOk(outcome: ModpackImportOutcome, strings: UiStrings) {
         // 通知是我们主动推给用户的一句话，不能比结果页更乐观：
         // 核下来有文件没落好时，「装好了」会把人骗进一个缺模组的游戏。
         val missing = outcome.fileIssues.size
         if (missing == 0) {
             Notices.push(
-                title = "整合包装好了：" + outcome.instance.name,
-                body = "写了 " + outcome.overrideFiles + " 个包内文件，用时 " + formatDuration(outcome.elapsedMs) +
-                    "。点这里去启动它。",
+                title = strings.importDoneTitle(outcome.instance.name),
+                body = strings.importDoneBody(outcome.overrideFiles, formatDuration(outcome.elapsedMs, strings)),
                 goto = Page.LAUNCH,
             )
         } else {
             Notices.push(
-                title = "整合包装好了，还差 " + missing + " 个文件：" + outcome.instance.name,
-                body = "有 " + missing + " 个包内文件没下下来。在整合包页点「补齐这几个文件」只补它们，不用整包重来。",
+                title = strings.importMissingTitle(missing, outcome.instance.name),
+                body = strings.importMissingBody(missing),
                 // 落在「下载 → 整合包」，不是「下载」页的默认二级项（原版游戏）：
                 // 提示让人去点补齐，就得把整合包页直接摊在他面前。
                 goto = Page.DOWNLOAD,
@@ -749,12 +747,17 @@ internal object ModpackRunner {
     }
 
     /** 从 Modrinth 下一个 .mrpack 到缓存目录，顺手解析成预览（还不动游戏目录）。 */
-    fun downloadRemote(project: ModProject, gameVersion: String?, loader: LoaderKind) {
+    fun downloadRemote(
+        project: ModProject,
+        gameVersion: String?,
+        loader: LoaderKind,
+        strings: UiStrings = UiStringsZhCn,
+    ) {
         prepareJob?.cancel()
         _state.update {
             it.copy(
                 preparingSlug = project.slug,
-                preparingDetail = "查版本…",
+                preparingDetail = strings[UiText.IMPORT_CHECKING_VERSIONS],
                 downloadProgress = null,
                 remoteNotice = "",
             )
@@ -781,19 +784,27 @@ internal object ModpackRunner {
                 if (versions.isEmpty()) {
                     _state.update {
                         it.copy(
-                            remoteNotice = "《" + project.title + "》没有适配" +
-                                (if (gameVersion.isNullOrBlank()) "" else " " + gameVersion) +
-                                " / " + loaderNameOf(loader) + " 的 .mrpack。换个游戏版本或加载器再试。",
+                            remoteNotice = strings.importNoCompatiblePack(
+                                title = project.title,
+                                gameVersion = gameVersion?.takeIf { it.isNotBlank() },
+                                loader = loaderNameOf(loader, strings),
+                            ),
                         )
                     }
                     return@launch
                 }
-                _state.update { it.copy(preparingDetail = "共 " + versions.size + " 个 .mrpack，挑最新的一个…") }
+                _state.update { it.copy(preparingDetail = strings.importVersionCount(versions.size)) }
                 val picked = ModrinthMeta.pickBest(versions) ?: versions.first()
-                _state.update { it.copy(preparingDetail = "下载 " + picked.fileName) }
+                _state.update { it.copy(preparingDetail = strings.importDownloading(picked.fileName)) }
                 val local = when (
                     val fetched = ModpackBrowser.download(picked, ModpackBrowser.defaultCacheDir()) { p ->
-                        _state.update { it.copy(downloadProgress = p, preparingDetail = p.step + " " + p.detail) }
+                        // p.step 是 core 侧的阶段名（不跟语言变），进度这一行按包名说给用户看。
+                        _state.update {
+                            it.copy(
+                                downloadProgress = p,
+                                preparingDetail = strings.importDownloading(p.detail.ifBlank { picked.fileName }),
+                            )
+                        }
                     }
                 ) {
                     is Outcome.Ok -> fetched.value
@@ -805,7 +816,7 @@ internal object ModpackRunner {
                     }
                     Outcome.Cancelled -> return@launch
                 }
-                _state.update { it.copy(downloadProgress = null, preparingDetail = "读取压缩包…") }
+                _state.update { it.copy(downloadProgress = null, preparingDetail = strings[UiText.IMPORT_READING_ARCHIVE]) }
                 when (val done = ModpackImporter.inspect(local)) {
                     is Outcome.Ok -> {
                         val parsed = done.value
@@ -816,9 +827,12 @@ internal object ModpackRunner {
                                 previewError = null,
                                 phase = ImportPhase.Idle,
                                 message = "",
-                                remoteNotice = "已下载《" + parsed.manifest.name + "》" + picked.versionNumber +
-                                    // 包多大由解析结果带出来（ModpackPreview.archiveBytes），界面不再自己读盘。
-                                    "（" + formatBytes(parsed.archiveBytes) + "），下面确认后开始导入。",
+                                // 包多大由解析结果带出来（ModpackPreview.archiveBytes），界面不再自己读盘。
+                                remoteNotice = strings.importDownloaded(
+                                    manifestName = parsed.manifest.name,
+                                    versionNumber = picked.versionNumber,
+                                    size = formatBytes(parsed.archiveBytes),
+                                ),
                                 remoteNoticeIsGood = true,
                             )
                         }
@@ -831,7 +845,7 @@ internal object ModpackRunner {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(downloadProgress = null, remoteNotice = describeImportError(e)) }
+                _state.update { it.copy(downloadProgress = null, remoteNotice = describeImportError(e, strings)) }
             } finally {
                 _state.update { it.copy(preparingSlug = "", preparingDetail = "") }
             }
@@ -855,9 +869,9 @@ internal object ModpackRunner {
      * 分开写而不复用 [hint]：这句要能点名「谁在占着位」，否则用户只知道「不能开」，
      * 不知道该等哪件事 —— 并发开成 3 之后，占位的完全可能是服务端安装。
      */
-    private fun busyMessage(): String {
+    private fun busyMessage(strings: UiStrings = UiStringsZhCn): String {
         val others = TaskCenter.running().filter { it.key != TaskCenter.MODPACK }
-        return if (others.isEmpty()) IMPORT_BUSY_MESSAGE else IMPORT_BUSY_MESSAGE + "（现在在跑：" + others.joinToString("、") { it.title } + "）"
+        return strings.importBusyWithOthers(others.map { it.title })
     }
 
     /** 取消正在准备的远程整合包（下载到一半的那个）。 */
@@ -875,18 +889,18 @@ internal object ModpackRunner {
     }
 }
 
-private fun describeImportError(error: Throwable): String =
-    error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: "未知错误")
+private fun describeImportError(error: Throwable, strings: UiStrings = UiStringsZhCn): String =
+    error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: strings[UiText.INSTANCE_UNKNOWN_ERROR])
 
-private fun loaderNameOf(kind: LoaderKind): String = when (kind) {
+private fun loaderNameOf(kind: LoaderKind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
     LoaderKind.FABRIC -> "Fabric"
     LoaderKind.FORGE -> "Forge"
     LoaderKind.NEOFORGE -> "NeoForge"
     LoaderKind.QUILT -> "Quilt"
     LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
     LoaderKind.LITELOADER -> "LiteLoader"
-    LoaderKind.VANILLA -> "原版"
-    else -> "其他"
+    LoaderKind.VANILLA -> strings[UiText.INSTANCE_LOADER_VANILLA]
+    else -> strings[UiText.INSTANCE_LOADER_OTHER]
 }
 
 /** 用相邻采样点的字节差算瞬时速度；间隔太短就沿用上一次的值。 */
@@ -936,9 +950,13 @@ internal fun formatBytes(bytes: Long): String {
 internal fun formatSpeed(bytesPerSecond: Long): String =
     if (bytesPerSecond <= 0L) "—" else formatBytes(bytesPerSecond) + "/s"
 
-internal fun formatDuration(millis: Long): String {
+internal fun formatDuration(millis: Long, strings: UiStrings = UiStringsZhCn): String {
     val totalSeconds = millis / 1000L
     val minutes = totalSeconds / 60L
     val seconds = totalSeconds % 60L
-    return if (minutes > 0L) minutes.toString() + " 分 " + seconds + " 秒" else seconds.toString() + " 秒"
+    return if (minutes > 0L) {
+        strings.modpackDurationMinutes(minutes, seconds)
+    } else {
+        strings.modpackDurationSeconds(seconds)
+    }
 }

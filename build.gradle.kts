@@ -1415,6 +1415,10 @@ val scopedKeyPrefixes = listOf(
     Triple("SEARCH_", "ui", "src/jvmMain/**/*.kt"),
     // NET_ 族不在此列：那 21 个键都在 core 的 NetworkDiagnosis 与 UiStrings 方法里取用，页面不直接写。
     Triple("DIAG_", "ui", "src/jvmMain/**/*.kt"),
+    // INSTALL_ / IMPORT_ 两族在 InstallRunners.kt 里取用（它是 object，拿不到 LocalUiStrings，
+    // 只能走默认参），所以这一页不进 migratedUiPages，但键仍要求在 ui 里出现。
+    Triple("INSTALL_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("IMPORT_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。

@@ -131,7 +131,7 @@ internal fun ModpackPage(
                             if (packs.size > 1) {
                                 ModpackRunner.hint(strings.modpackDropOneOnly(packs.first().name))
                             }
-                            ModpackRunner.inspect(packs.first())
+                            ModpackRunner.inspect(packs.first(), strings)
                         }
                     }
                 },
@@ -255,7 +255,7 @@ internal fun ModpackSection(
     var repairedNow by remember { mutableStateOf(false) }
 
     fun inspectArchive(file: FsPath) {
-        ModpackRunner.inspect(file)
+        ModpackRunner.inspect(file, strings)
     }
 
     fun startImport(archive: FsPath) {
@@ -408,9 +408,10 @@ internal fun ModpackSection(
                 project = project,
                 gameVersion = remoteVersion.trim().ifBlank { null },
                 loader = remoteLoader,
+                strings = strings,
             )
             // 这两个平台的文件清单由接口直接下发，没有「先下一个包」这一步。
-            ModpackSource.FTB, ModpackSource.TECHNIC -> ModpackRunner.prepareFromPlatform(source, project)
+            ModpackSource.FTB, ModpackSource.TECHNIC -> ModpackRunner.prepareFromPlatform(source, project, strings = strings)
             ModpackSource.LOCAL -> Unit
         }
     }

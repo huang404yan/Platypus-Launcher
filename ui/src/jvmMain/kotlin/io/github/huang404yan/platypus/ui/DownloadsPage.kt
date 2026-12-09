@@ -832,7 +832,7 @@ fun DownloadsPage(
     }
 
     fun cancelInstall() {
-        OneClickRunner.cancel()
+        OneClickRunner.cancel(strings)
     }
 
     LaunchedEffect(versionText) {
@@ -1339,7 +1339,7 @@ private fun InstallStatusBanner(
                 speed = speed,
                 source = source,
                 stall = stall,
-                elapsed = formatDuration(elapsedMs),
+                elapsed = formatDuration(elapsedMs, strings),
             ) to false
         }
         is InstallPhase.Failed ->

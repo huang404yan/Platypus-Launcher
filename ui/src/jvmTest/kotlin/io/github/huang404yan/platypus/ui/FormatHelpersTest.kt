@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -23,14 +25,21 @@ class FormatHelpersTest {
 
     @Test
     fun `用时不到一分钟只报秒`() {
-        assertEquals("0 秒", formatDuration(0))
-        assertEquals("45 秒", formatDuration(45_000))
+        assertEquals("0 秒", formatDuration(0, UiStringsZhCn))
+        assertEquals("45 秒", formatDuration(45_000, UiStringsZhCn))
     }
 
     @Test
     fun `用时超过一分钟报分加秒`() {
-        assertEquals("1 分 5 秒", formatDuration(65_000))
-        assertEquals("3 分 0 秒", formatDuration(180_000))
+        assertEquals("1 分 5 秒", formatDuration(65_000, UiStringsZhCn))
+        assertEquals("3 分 0 秒", formatDuration(180_000, UiStringsZhCn))
+    }
+
+    @Test
+    fun `用时跟着界面语言换单位`() {
+        assertEquals("45 seconds", formatDuration(45_000, UiStringsEnUs))
+        assertEquals("1 min 5 s", formatDuration(65_000, UiStringsEnUs))
+        assertEquals("3 min 0 s", formatDuration(180_000, UiStringsEnUs))
     }
 
     @Test

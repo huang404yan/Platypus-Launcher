@@ -892,4 +892,76 @@ class UiStringsTest {
             must("networkMissingDetail", strings.networkMissingDetail(listOf("a.com", "b.com")), "a.com")
         }
     }
+
+
+    @Test
+    fun 安装与导入运行器的英文按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 括号与并列分隔符是语言细节：中文全角、英文半角加空格。
+        assertEquals("（Fabric 0.15.0，3 个库）", zh.installLoaderLibraries("Fabric", "0.15.0", 3, ""))
+        assertEquals(" (Fabric 0.15.0, 3 libraries)", en.installLoaderLibraries("Fabric", "0.15.0", 3, ""))
+        assertTrue(zh.installLoaderLibraries("Fabric", "0.15.0", 3, "1.5 MB").endsWith("，1.5 MB）"))
+        assertEquals("（Forge 47.4.0，官方安装器退出码 0，日志 a.log）", zh.installLoaderInstaller("Forge", "47.4.0", 0, "a.log"))
+        assertEquals(
+            " (Forge 47.4.0, installer exit code 0, log a.log)",
+            en.installLoaderInstaller("Forge", "47.4.0", 0, "a.log"),
+        )
+        assertTrue(zh.installOutcomeTail(25, true, 4096, "45 秒").contains("（这次新下的）"))
+        assertTrue(zh.installOutcomeTail(25, true, 4096, "45 秒").contains("，内存 4096 MB（可在启动页改），用时 45 秒"))
+        assertTrue(en.installOutcomeTail(25, true, 4096, "45 seconds").contains(", 4096 MB of memory (change it on the launch page), 45 seconds elapsed"))
+        assertTrue(en.installOutcomeTail(25, false, 4096, "45 seconds").contains("(already on this machine)"))
+        // 书名号只在中文侧出现，英文用裸标题。
+        assertEquals("《包》在平台上没有可装的版本。", zh.importNoVersionsOnPlatform("包"))
+        assertEquals("No installable version of 包 on this platform.", en.importNoVersionsOnPlatform("包"))
+        assertEquals("已取到《清单》1.0 的清单（3 个文件），下面确认后开始导入。", zh.importManifestReady("清单", "1.0", 3))
+        assertEquals("Got the file list for 清单 1.0 (3 files). Review it below, then start the import.", en.importManifestReady("清单", "1.0", 3))
+        assertEquals("已下载《包》1.0（1.5 MB），下面确认后开始导入。", zh.importDownloaded("包", "1.0", "1.5 MB"))
+        assertEquals("Downloaded 包 1.0 (1.5 MB). Review it below, then start the import.", en.importDownloaded("包", "1.0", "1.5 MB"))
+        // 占位说明点名谁在跑：中文用顿号，英文用逗号。
+        assertEquals("现在还有别的长任务在跑，等它结束再试。", zh.importBusyWithOthers(emptyList()))
+        assertEquals(
+            "现在还有别的长任务在跑，等它结束再试。（现在在跑：装 A、装 B）",
+            zh.importBusyWithOthers(listOf("装 A", "装 B")),
+        )
+        assertEquals("Another long task is running; wait for it to finish.", en.importBusyWithOthers(emptyList()))
+        assertTrue(en.importBusyWithOthers(listOf("A", "B")).endsWith(" (running now: A, B)"))
+        // 没有适配版本时那句把游戏版本与加载器都带上；两个都没有时不留双空格。
+        assertEquals("《包》没有适配 1.20.1 / Fabric 的 .mrpack。换个游戏版本或加载器再试。", zh.importNoCompatiblePack("包", "1.20.1", "Fabric"))
+        assertEquals("No .mrpack for 包 matches 1.20.1 / Fabric. Try another game version or loader.", en.importNoCompatiblePack("包", "1.20.1", "Fabric"))
+        assertTrue(!zh.importNoCompatiblePack("包", null, "Fabric").contains("  /"))
+        assertTrue(!en.importNoCompatiblePack("包", "", "Fabric").contains("  /"))
+        // 带参句子两种语言都得把入参原样带进去，不许漏。
+        LauncherLanguage.entries.forEach { language ->
+            val strings = UiTexts.of(language)
+            val id = language.id
+            fun must(name: String, text: String, vararg parts: String) {
+                assertTrue(text.isNotBlank(), id + " 的 " + name + " 是空的")
+                parts.forEach { part ->
+                    assertTrue(text.contains(part), id + " 的 " + name + " 丢了 " + part + "：" + text)
+                }
+            }
+            must("installTaskTitle", strings.installTaskTitle("1.20.1"), "1.20.1")
+            must("installParsingVersion", strings.installParsingVersion("1.20.1"), "1.20.1")
+            must("installDoneTitle", strings.installDoneTitle("1.20.1"), "1.20.1")
+            must("installDoneBody", strings.installDoneBody("45 秒"), "45 秒")
+            must("installOutcomeHead", strings.installOutcomeHead("1.20.1"), "1.20.1")
+            must("installLoaderLibraries", strings.installLoaderLibraries("Fabric", "0.15.0", 3, "1.5 MB"), "Fabric", "0.15.0", "3", "1.5 MB")
+            must("installLoaderInstaller", strings.installLoaderInstaller("Forge", "47.4.0", 7, "a.log"), "Forge", "47.4.0", "7", "a.log")
+            must("installOutcomeTail", strings.installOutcomeTail(25, true, 4096, "45 秒"), "25", "4096", "45 秒")
+            must("importTaskTitle", strings.importTaskTitle("包"), "包")
+            must("importNoVersionsOnPlatform", strings.importNoVersionsOnPlatform("包"), "包")
+            must("importReadingManifest", strings.importReadingManifest("1.0"), "1.0")
+            must("importManifestReady", strings.importManifestReady("清单", "1.0", 3), "清单", "1.0", "3")
+            must("importDoneTitle", strings.importDoneTitle("实例"), "实例")
+            must("importDoneBody", strings.importDoneBody(12, "45 秒"), "12", "45 秒")
+            must("importMissingTitle", strings.importMissingTitle(2, "实例"), "2", "实例")
+            must("importMissingBody", strings.importMissingBody(2), "2")
+            must("importNoCompatiblePack", strings.importNoCompatiblePack("包", "1.20.1", "Fabric"), "包", "1.20.1", "Fabric")
+            must("importVersionCount", strings.importVersionCount(3), "3")
+            must("importDownloading", strings.importDownloading("a.mrpack"), "a.mrpack")
+            must("importDownloaded", strings.importDownloaded("包", "1.0", "1.5 MB"), "包", "1.0", "1.5 MB")
+            must("importBusyWithOthers", strings.importBusyWithOthers(listOf("装 A")), "装 A")
+        }
+    }
 }
