@@ -534,7 +534,7 @@ GitHub Release 的说明也从这里取对应小节。
   `AccessibleNames.progress` 本体没动（还有 30 多处调用点，本批只做这一页），Java 页那处进度条朗读改调 `strings.javaProgressLabel(major)` 直接出整句。
   编译 `:core:compileKotlin :ui:compileKotlinJvm :androidApp:compileDebugKotlin` → `exit:0`，没有 `e:`；
   全量 `:core:test :ui:jvmTest :androidApp:testDebugUnitTest` + 16 道 check → `exit:0`，209 套 2453 例 0 失败 0 错误；
-  `[i18n] 检查通过：20 页已全部走键，声明的键都被引用`；界面正文还剩 37 个文件 434 条。
+  `[i18n] 检查通过：20 页已全部走键，声明的键都被引用`；界面正文还剩 36 个文件 464 条。
 - 2026-12-09 联机页陶瓦卡文案迁移实跑：`ui/TerracottaSection.kt` 50 处清零，`core/engine/lan/Terracotta.kt` 与 `TerracottaClient.kt` 里的中文字面量同样归零；
   `LINK_TC_` 64 键管整句与单词，26 个 `linkTerracotta*` 方法管房间码、版本号、目录、阶段名要插进句子中间的；
   `migratedUiPages` 加到 19 页（`TerracottaSection` 自己取 `LocalUiStrings.current`，满足这条判据）；
