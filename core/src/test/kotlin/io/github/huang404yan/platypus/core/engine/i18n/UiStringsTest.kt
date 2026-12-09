@@ -1170,4 +1170,38 @@ class UiStringsTest {
             assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
         }
     }
+
+    @Test
+    fun 服务端备份与定时卡的说明按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 备份那行：没有备份时说清放哪、留几份；有备份时先报份数。
+        assertTrue(zh.schedBackupSummary(0, "platypus-backups", 10).startsWith("还没有备份。"))
+        assertTrue(zh.schedBackupSummary(0, "platypus-backups", 10).contains("默认留 10 份"))
+        assertTrue(zh.schedBackupSummary(3, "platypus-backups", 10).contains("已有 3 份备份"))
+        assertEquals("No backups yet. Kept in platypus-backups inside the server folder, 10 backups by default",
+            en.schedBackupSummary(0, "platypus-backups", 10))
+        // 英文单复数要对：1 份不能写 backups。
+        assertTrue(en.schedBackupSummary(1, "platypus-backups", 10).contains("1 backup so far"))
+        assertTrue(en.schedBackupSummary(1, "platypus-backups", 1).contains("1 backup by default"))
+        // 自动重启那行：停手阈值 0 走「不限次数」分支。
+        assertTrue(zh.schedRestartSummary("10→30→60", 0).contains("不限次数"))
+        assertTrue(zh.schedRestartSummary("10→30→60", 3).contains("连续 3 次没起来就停手"))
+        assertTrue(en.schedRestartSummary("10→30→60", 0).contains("no limit"))
+        assertTrue(en.schedRestartSummary("10→30→60", 3).contains("give up after 3 failed attempts"))
+        assertTrue(en.schedRestartSummary("10→30→60", 1).contains("1 failed attempt"))
+        // 整族 14 个键：两种语言都不许空，也不许两边是同一句。
+        val keys = listOf(
+            UiText.SCHED_CARD_TITLE, UiText.SCHED_BACKUP_TITLE, UiText.SCHED_BACKUP_BUSY,
+            UiText.SCHED_BACKUP_NOW, UiText.SCHED_RESTART_TITLE, UiText.SCHED_RESTART_OFF,
+            UiText.SCHED_RESTART_UNLIMITED, UiText.SCHED_TASKS_TITLE, UiText.SCHED_TASKS_HINT,
+            UiText.SCHED_TASK_AT_LABEL, UiText.SCHED_TASK_COMMAND_LABEL, UiText.SCHED_TASK_DELETE,
+            UiText.SCHED_TASK_BAD_TIME, UiText.SCHED_TASK_ADD,
+        )
+        keys.forEach { key ->
+            assertTrue(zh[key].isNotBlank(), "zh_cn 的 " + key.name + " 是空的")
+            assertTrue(en[key].isNotBlank(), "en_us 的 " + key.name + " 是空的")
+            assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
+        }
+    }
 }

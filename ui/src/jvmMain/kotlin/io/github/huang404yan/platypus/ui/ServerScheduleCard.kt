@@ -25,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.server.ServerBackup
 import io.github.huang404yan.platypus.core.engine.server.ServerSchedule
 
@@ -46,13 +49,14 @@ internal fun ServerScheduleCard(
     onBackupNow: () -> Unit,
     onChange: (ServerSchedule.Policy) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "备份与定时",
+                strings[UiText.SCHED_CARD_TITLE],
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -64,15 +68,15 @@ internal fun ServerScheduleCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("整目录备份", style = MaterialTheme.typography.bodySmall)
+                    Text(strings[UiText.SCHED_BACKUP_TITLE], style = MaterialTheme.typography.bodySmall)
                     Text(
-                        serverBackupSummaryText(existingBackups),
+                        serverBackupSummaryText(existingBackups, strings),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Button(onClick = onBackupNow, enabled = !busy) {
-                    Text(if (busy) "正在备份…" else "立即备份")
+                    Text(strings[if (busy) UiText.SCHED_BACKUP_BUSY else UiText.SCHED_BACKUP_NOW])
                 }
             }
             if (backupNotice.isNotBlank()) {
@@ -100,9 +104,9 @@ internal fun ServerScheduleCard(
                     },
                 )
                 Column(Modifier.weight(1f)) {
-                    Text("崩了自动重启", style = MaterialTheme.typography.bodySmall)
+                    Text(strings[UiText.SCHED_RESTART_TITLE], style = MaterialTheme.typography.bodySmall)
                     Text(
-                        serverAutoRestartText(policy.autoRestart),
+                        serverAutoRestartText(policy.autoRestart, strings),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -110,9 +114,9 @@ internal fun ServerScheduleCard(
             }
 
             // —— 定时任务 ——
-            Text("按点做事", style = MaterialTheme.typography.bodySmall)
+            Text(strings[UiText.SCHED_TASKS_TITLE], style = MaterialTheme.typography.bodySmall)
             Text(
-                "时间写 24 小时制的 04:00。命令留空表示这一刻重启服务端。",
+                strings[UiText.SCHED_TASKS_HINT],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -129,7 +133,7 @@ internal fun ServerScheduleCard(
                             next[index] = task.copy(at = text)
                             onChange(policy.copy(tasks = next))
                         },
-                        label = { Text("时刻") },
+                        label = { Text(strings[UiText.SCHED_TASK_AT_LABEL]) },
                         singleLine = true,
                         isError = task.at.isNotBlank() && !task.valid,
                         modifier = Modifier.width(110.dp),
@@ -141,7 +145,7 @@ internal fun ServerScheduleCard(
                             next[index] = task.copy(command = text)
                             onChange(policy.copy(tasks = next))
                         },
-                        label = { Text("命令（留空 = 重启）") },
+                        label = { Text(strings[UiText.SCHED_TASK_COMMAND_LABEL]) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -151,11 +155,11 @@ internal fun ServerScheduleCard(
                             next.removeAt(index)
                             onChange(policy.copy(tasks = next))
                         },
-                    ) { Text("删") }
+                    ) { Text(strings[UiText.SCHED_TASK_DELETE]) }
                 }
                 if (task.at.isNotBlank() && !task.valid) {
                     Text(
-                        "这个时刻认不出来，这条不会触发。写成 04:00 这样。",
+                        strings[UiText.SCHED_TASK_BAD_TIME],
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -163,25 +167,21 @@ internal fun ServerScheduleCard(
             }
             TextButton(
                 onClick = { onChange(policy.copy(tasks = policy.tasks + ServerSchedule.Task())) },
-            ) { Text("加一条") }
+            ) { Text(strings[UiText.SCHED_TASK_ADD]) }
         }
     }
 }
 
 /** 备份那行说明：几份、放在哪。没有备份时不留空白。 */
-internal fun serverBackupSummaryText(existing: Int): String {
-    val where = "放在服务端目录的 " + ServerBackup.BACKUP_DIR_NAME + " 里，默认留 " + ServerBackup.DEFAULT_KEEP + " 份"
-    return if (existing <= 0) "还没有备份。" + where else "已有 " + existing + " 份备份，" + where
-}
+internal fun serverBackupSummaryText(existing: Int, strings: UiStrings = UiStringsZhCn): String =
+    strings.schedBackupSummary(existing, ServerBackup.BACKUP_DIR_NAME, ServerBackup.DEFAULT_KEEP)
 
 /** 自动重启那行说明。关着时也要说清打开会怎样。 */
-internal fun serverAutoRestartText(config: ServerSchedule.AutoRestart): String {
-    if (!config.enabled) return "默认关。配置写错的服会一直崩，自动重启只会把日志刷满。"
+internal fun serverAutoRestartText(
+    config: ServerSchedule.AutoRestart,
+    strings: UiStrings = UiStringsZhCn,
+): String {
+    if (!config.enabled) return strings[UiText.SCHED_RESTART_OFF]
     val steps = config.delaysSeconds.joinToString("→") { it.toString() }
-    val tail = if (config.stopAfter <= 0) {
-        "不限次数"
-    } else {
-        "连续 " + config.stopAfter + " 次没起来就停手"
-    }
-    return "退出码不是 0 就当作崩了，等 " + steps + " 秒再拉起；" + tail + "。"
+    return strings.schedRestartSummary(steps, config.stopAfter)
 }

@@ -3253,4 +3253,35 @@ enum class UiText {
     APP_RUNNING_LATER,
     /** 顶栏 · 放大镜的悬停说明。 */
     APP_SEARCH_TOOLTIP,
+
+    // ---- 服务端 · 备份与定时卡（docs/73 H3 第三十批）----
+
+    /** 备份与定时卡 · 卡片标题。 */
+    SCHED_CARD_TITLE,
+    /** 备份与定时卡 · 「整目录备份」那一行的标题。 */
+    SCHED_BACKUP_TITLE,
+    /** 备份与定时卡 · 备份进行中时的按钮文字。 */
+    SCHED_BACKUP_BUSY,
+    /** 备份与定时卡 · 空闲时的按钮文字。 */
+    SCHED_BACKUP_NOW,
+    /** 备份与定时卡 · 「崩了自动重启」那一行的标题。 */
+    SCHED_RESTART_TITLE,
+    /** 备份与定时卡 · 自动重启关着时的说明（说清打开之后的风险）。 */
+    SCHED_RESTART_OFF,
+    /** 备份与定时卡 · 自动重启不限次数时的说法。 */
+    SCHED_RESTART_UNLIMITED,
+    /** 备份与定时卡 · 「按点做事」小标题。 */
+    SCHED_TASKS_TITLE,
+    /** 备份与定时卡 · 定时任务的时间格式说明。 */
+    SCHED_TASKS_HINT,
+    /** 备份与定时卡 · 时刻输入框的标签。 */
+    SCHED_TASK_AT_LABEL,
+    /** 备份与定时卡 · 命令输入框的标签。 */
+    SCHED_TASK_COMMAND_LABEL,
+    /** 备份与定时卡 · 删掉一条定时任务的按钮。 */
+    SCHED_TASK_DELETE,
+    /** 备份与定时卡 · 时刻认不出来时的红字。 */
+    SCHED_TASK_BAD_TIME,
+    /** 备份与定时卡 · 加一条定时任务的按钮。 */
+    SCHED_TASK_ADD,
 }

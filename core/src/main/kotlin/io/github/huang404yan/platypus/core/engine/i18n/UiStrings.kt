@@ -1665,6 +1665,14 @@ interface UiStrings {
     /** 主框架 · 长任务那一行，[title] 是任务名、[percent] 是 0–100 的整数进度。 */
     fun appTaskProgress(title: String, percent: Int): String
 
+    // ---- 服务端 · 备份与定时卡（docs/73 H3 第三十批）----
+
+    /** 备份与定时卡 · 备份那行说明：[existing] 是已有份数，[dirName] 是备份目录名，[keep] 是默认保留份数。 */
+    fun schedBackupSummary(existing: Int, dirName: String, keep: Int): String
+
+    /** 备份与定时卡 · 自动重启那行说明：[steps] 是形如 10→30→60 的退避序列，[stopAfter] 是停手阈值（0 表示不限）。 */
+    fun schedRestartSummary(steps: String, stopAfter: Int): String
+
 }
 
 /** 简体中文。 */
@@ -3210,6 +3218,23 @@ object UiStringsZhCn : UiStrings {
         UiText.CREDIT_KIND_REFERENCE -> "设计参考（未使用代码）"
         UiText.CREDIT_KIND_SPEC -> "格式与协议"
         UiText.CREDIT_KIND_LIBRARY -> "运行时依赖与资产"
+        UiText.SCHED_CARD_TITLE -> "备份与定时"
+        UiText.SCHED_BACKUP_TITLE -> "整目录备份"
+        UiText.SCHED_BACKUP_BUSY -> "正在备份…"
+        UiText.SCHED_BACKUP_NOW -> "立即备份"
+        UiText.SCHED_RESTART_TITLE -> "崩了自动重启"
+        UiText.SCHED_RESTART_OFF ->
+            "默认关。配置写错的服会一直崩，自动重启只会把日志刷满。"
+        UiText.SCHED_RESTART_UNLIMITED -> "不限次数"
+        UiText.SCHED_TASKS_TITLE -> "按点做事"
+        UiText.SCHED_TASKS_HINT ->
+            "时间写 24 小时制的 04:00。命令留空表示这一刻重启服务端。"
+        UiText.SCHED_TASK_AT_LABEL -> "时刻"
+        UiText.SCHED_TASK_COMMAND_LABEL -> "命令（留空 = 重启）"
+        UiText.SCHED_TASK_DELETE -> "删"
+        UiText.SCHED_TASK_BAD_TIME ->
+            "这个时刻认不出来，这条不会触发。写成 04:00 这样。"
+        UiText.SCHED_TASK_ADD -> "加一条"
         UiText.APP_CLOSE_HIDE_TO_BODY ->
             "选「收进托盘」，游戏照常在后台跑，双击通知区的图标就能把启动器叫回来。" +
                 "想让它们正常退出，选「结束游戏并退出」——那条会让游戏自己走一遍存盘再关。"
@@ -4862,6 +4887,20 @@ object UiStringsZhCn : UiStrings {
 
     override fun appTaskProgress(title: String, percent: Int): String =
         title + "（" + percent + "%）"
+
+    override fun schedBackupSummary(existing: Int, dirName: String, keep: Int): String {
+        val where = "放在服务端目录的 " + dirName + " 里，默认留 " + keep + " 份"
+        return if (existing <= 0) "还没有备份。" + where else "已有 " + existing + " 份备份，" + where
+    }
+
+    override fun schedRestartSummary(steps: String, stopAfter: Int): String {
+        val tail = if (stopAfter <= 0) {
+            this[UiText.SCHED_RESTART_UNLIMITED]
+        } else {
+            "连续 " + stopAfter + " 次没起来就停手"
+        }
+        return "退出码不是 0 就当作崩了，等 " + steps + " 秒再拉起；" + tail + "。"
+    }
 }
 
 /** English. */
@@ -6432,6 +6471,23 @@ object UiStringsEnUs : UiStrings {
         UiText.CREDIT_KIND_REFERENCE -> "Design reference (no code used)"
         UiText.CREDIT_KIND_SPEC -> "Formats and protocols"
         UiText.CREDIT_KIND_LIBRARY -> "Runtime dependencies and assets"
+        UiText.SCHED_CARD_TITLE -> "Backups and schedule"
+        UiText.SCHED_BACKUP_TITLE -> "Whole-folder backup"
+        UiText.SCHED_BACKUP_BUSY -> "Backing up…"
+        UiText.SCHED_BACKUP_NOW -> "Back up now"
+        UiText.SCHED_RESTART_TITLE -> "Restart after a crash"
+        UiText.SCHED_RESTART_OFF ->
+            "Off by default. A server with a bad config crashes forever, and auto-restart just fills the log."
+        UiText.SCHED_RESTART_UNLIMITED -> "no limit"
+        UiText.SCHED_TASKS_TITLE -> "Run on a schedule"
+        UiText.SCHED_TASKS_HINT ->
+            "Time is 24-hour, like 04:00. Leave the command empty to restart the server at that moment."
+        UiText.SCHED_TASK_AT_LABEL -> "Time"
+        UiText.SCHED_TASK_COMMAND_LABEL -> "Command (empty = restart)"
+        UiText.SCHED_TASK_DELETE -> "Remove"
+        UiText.SCHED_TASK_BAD_TIME ->
+            "This time is not readable, so this entry will never fire. Write it like 04:00."
+        UiText.SCHED_TASK_ADD -> "Add one"
         UiText.APP_CLOSE_HIDE_TO_BODY ->
             "Pick \u201cHide to tray\u201d and the game keeps running in the background; double-click the tray " +
                 "icon to bring the launcher back. To let it exit cleanly, pick \u201cStop the game and quit\u201d \u2014 " +
@@ -7891,6 +7947,7 @@ object UiStringsEnUs : UiStrings {
         "problem" -> "problems"
         "warning" -> "warnings"
         "thing" -> "things"
+        "failed attempt" -> "failed attempts"
         "address" -> "addresses"
         "hostname" -> "hostnames"
         "passing check" -> "passing checks"
@@ -8191,6 +8248,24 @@ object UiStringsEnUs : UiStrings {
 
     override fun appTaskProgress(title: String, percent: Int): String =
         title + " (" + percent + "%)"
+
+    override fun schedBackupSummary(existing: Int, dirName: String, keep: Int): String {
+        val where = "Kept in " + dirName + " inside the server folder, " + countOf(keep, "backup") + " by default"
+        return if (existing <= 0) {
+            "No backups yet. " + where
+        } else {
+            countOf(existing, "backup") + " so far. " + where
+        }
+    }
+
+    override fun schedRestartSummary(steps: String, stopAfter: Int): String {
+        val tail = if (stopAfter <= 0) {
+            this[UiText.SCHED_RESTART_UNLIMITED]
+        } else {
+            "give up after " + countOf(stopAfter, "failed attempt")
+        }
+        return "A non-zero exit counts as a crash; wait " + steps + " seconds before retrying; " + tail + "."
+    }
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */
