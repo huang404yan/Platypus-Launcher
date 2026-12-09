@@ -3,6 +3,9 @@ package io.github.huang404yan.platypus.core.engine.instance
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 
@@ -65,27 +68,27 @@ object GameRootRelocation {
      * 允许目标不存在（那就新建），也允许存在但是空目录；有东西就拦下 —— 「覆盖」等于替用户删了
      * 他另一份数据，而搬家本身就是「我怕丢东西」才会做的操作。
      */
-    fun plan(from: FsPath, to: FsPath): Plan {
+    fun plan(from: FsPath, to: FsPath, strings: UiStrings = UiStringsZhCn): Plan {
         val source = LocalFiles.parsePath(from.text)
         val target = LocalFiles.parsePath(to.text)
         val blockers = mutableListOf<String>()
         if (!LocalFiles.isDirectory(source)) {
-            blockers += "找不到要搬的目录：" + source.text
+            blockers += strings.relocateBlockerNoSource(source.text)
         }
         if (PathCompare.sameAs(source, target)) {
-            blockers += "新旧位置是同一个目录，不用搬。"
+            blockers += strings[UiText.SETTINGS_RELOCATE_BLOCKER_SAME_PATH]
         }
         if (PathCompare.isInside(target, source)) {
-            blockers += "新位置在旧目录里面。复制时会把刚复制出来的东西再复制一遍，换个位置。"
+            blockers += strings[UiText.SETTINGS_RELOCATE_BLOCKER_TARGET_INSIDE_SOURCE]
         }
         if (PathCompare.isInside(source, target)) {
-            blockers += "旧目录在新位置里面。这样搬完之后新位置里会套着旧目录，等于多出一份，换个位置。"
+            blockers += strings[UiText.SETTINGS_RELOCATE_BLOCKER_SOURCE_INSIDE_TARGET]
         }
         if (LocalFiles.exists(target)) {
             if (!LocalFiles.isDirectory(target)) {
-                blockers += "新位置已经有一个同名的文件，不是一个目录。"
+                blockers += strings[UiText.SETTINGS_RELOCATE_BLOCKER_TARGET_IS_FILE]
             } else if (LocalFiles.childrenOrEmpty(target).isNotEmpty()) {
-                blockers += "新位置不是空目录。搬家不覆盖已有内容 —— 请换一个空目录，或者先把里面清空。"
+                blockers += strings[UiText.SETTINGS_RELOCATE_BLOCKER_NOT_EMPTY]
             }
         }
         val measured = if (LocalFiles.isDirectory(source)) {
@@ -98,7 +101,7 @@ object GameRootRelocation {
         val free = if (blockers.isEmpty()) LocalFiles.usableSpaceAt(target) else -1L
         // 留 5% 余量：目录开销、文件系统块大小、以及搬迁期间游戏可能还在写日志。
         if (free >= 0 && bytes > 0 && bytes + bytes / 20 > free) {
-            blockers += "新位置空间不够：要搬 " + mbText(bytes) + "，那边只剩 " + mbText(free) + "。"
+            blockers += strings.relocateBlockerNoSpace(mbText(bytes), mbText(free))
         }
         return Plan(source, target, files, bytes, free, blockers)
     }
@@ -112,19 +115,22 @@ object GameRootRelocation {
     fun relocate(
         from: FsPath,
         to: FsPath,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (Int, Long) -> Unit = { _, _ -> },
     ): Outcome<Result> {
-        val prepared = plan(from, to)
+        val prepared = plan(from, to, strings)
         if (!prepared.ok) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_PLAN,
                     message = prepared.blockers.first(),
                     hint = if (prepared.blockers.size > 1) {
-                        "另外还有 " + (prepared.blockers.size - 1) + " 个问题：" +
-                            prepared.blockers.drop(1).joinToString("；")
+                        strings.relocateMoreProblems(
+                            prepared.blockers.size - 1,
+                            prepared.blockers.drop(1).joinToString(strings.relocateListSeparator()),
+                        )
                     } else {
-                        "改一下新位置再试。旧目录没有被改动。"
+                        strings[UiText.SETTINGS_RELOCATE_HINT_RETRY]
                     },
                 ),
             )
@@ -134,8 +140,8 @@ object GameRootRelocation {
             is Outcome.Failed -> return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_COPY,
-                    message = "建不出新目录：" + made.reason.message,
-                    hint = "看看这个路径能不能写、盘有没有插好。旧目录没有被改动。",
+                    message = strings.relocateCannotCreate(made.reason.message),
+                    hint = strings[UiText.SETTINGS_RELOCATE_HINT_CANNOT_CREATE],
                 ),
             )
             Outcome.Cancelled -> return Outcome.Cancelled
@@ -153,8 +159,8 @@ object GameRootRelocation {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_COPY,
-                    message = "有 " + copied.failures.size + " 个文件没复制成功，最先一个：" + copied.failures.first(),
-                    hint = "旧目录没有被改动。修好权限或换一块盘再试一次。",
+                    message = strings.relocateCopyFailed(copied.failures.size, copied.failures.first()),
+                    hint = strings[UiText.SETTINGS_RELOCATE_HINT_COPY_FAILED],
                 ),
             )
         }

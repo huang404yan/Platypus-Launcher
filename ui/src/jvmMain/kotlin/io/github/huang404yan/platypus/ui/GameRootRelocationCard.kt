@@ -23,13 +23,15 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.GameRootRelocation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
  * 数据目录换盘那张卡。
@@ -54,31 +56,34 @@ internal fun GameRootRelocationCard(
     var busy by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val strings = LocalUiStrings.current
 
     fun recheck() {
         val from = currentRoot.trim()
         val to = targetText.trim()
         if (from.isEmpty()) {
-            onNotice("还没设置游戏目录，没有可搬的东西。", true)
+            onNotice(strings[UiText.SETTINGS_RELOCATE_NO_ROOT], true)
             plan = null
             return
         }
         if (to.isEmpty()) {
-            onNotice("先选一个新位置。", true)
+            onNotice(strings[UiText.SETTINGS_RELOCATE_PICK_FIRST], true)
             plan = null
             return
         }
         scope.launch {
             busy = true
-            progress = "正在清点…"
-            val checked = withContext(Dispatchers.IO) { GameRootRelocation.plan(parsePath(from), parsePath(to)) }
+            progress = strings[UiText.SETTINGS_RELOCATE_SCANNING]
+            val checked = withContext(Dispatchers.IO) {
+                GameRootRelocation.plan(parsePath(from), parsePath(to), strings)
+            }
             plan = checked
             progress = ""
             busy = false
             if (!checked.ok) {
                 onNotice(checked.blockers.first(), true)
             } else {
-                onNotice("可以搬：" + checked.files + " 个文件，" + GameRootRelocation.mbText(checked.bytes) + "。", false)
+                onNotice(strings.relocatePlanOk(checked.files, GameRootRelocation.mbText(checked.bytes)), false)
             }
         }
     }
@@ -89,10 +94,10 @@ internal fun GameRootRelocationCard(
         if (from.isEmpty() || to.isEmpty()) return
         scope.launch {
             busy = true
-            progress = "正在复制…"
+            progress = strings[UiText.SETTINGS_RELOCATE_COPYING]
             val done = withContext(Dispatchers.IO) {
-                GameRootRelocation.relocate(parsePath(from), parsePath(to)) { files, bytes ->
-                    progress = "已复制 " + files + " 个文件（" + GameRootRelocation.mbText(bytes) + "）"
+                GameRootRelocation.relocate(parsePath(from), parsePath(to), strings) { files, bytes ->
+                    progress = strings.relocateCopied(files, GameRootRelocation.mbText(bytes))
                 }
             }
             busy = false
@@ -101,41 +106,33 @@ internal fun GameRootRelocationCard(
                 is Outcome.Ok -> {
                     val result = done.value
                     if (!result.verified) {
-                        onNotice(
-                            "复制完了，但两个目录的文件数对不上。旧目录一个文件都没动，" +
-                                "先去看看新位置缺了什么，或者对着磁盘空间查一查。",
-                            true,
-                        )
+                        onNotice(strings[UiText.SETTINGS_RELOCATE_COUNT_MISMATCH], true)
                         return@launch
                     }
-                    val rewrote = withContext(Dispatchers.IO) { rewriteAfterRelocation(backend, from, to) }
+                    val rewrote = withContext(Dispatchers.IO) {
+                        rewriteAfterRelocation(backend, from, to, strings)
+                    }
                     if (rewrote is Outcome.Failed) {
-                        onNotice(
-                            "文件都复制好了，但改登记时出错：" + rewrote.reason.message +
-                                "。新目录是 " + to + "，可以手动在下面改成它。",
-                            true,
-                        )
+                        onNotice(strings.relocateRewriteFailed(rewrote.reason.message, to), true)
                         return@launch
                     }
                     onRelocated(to)
                     onNotice(
-                        "搬好了：" + result.files + " 个文件（" + GameRootRelocation.mbText(result.bytes) +
-                            "）。旧目录还在原地，确认新的能进游戏之后再自己删 —— 启动器不替你删。",
+                        strings.relocateDone(result.files, GameRootRelocation.mbText(result.bytes)),
                         false,
                     )
                     plan = null
                     targetText = ""
                 }
                 is Outcome.Failed -> onNotice(done.reason.message + " " + done.reason.hint.orEmpty(), true)
-                Outcome.Cancelled -> onNotice("这次搬迁取消了。", false)
+                Outcome.Cancelled -> onNotice(strings[UiText.SETTINGS_RELOCATE_CANCELLED], false)
             }
         }
     }
 
     SettingCard(
-        "数据目录换盘",
-        "把整个游戏目录（版本、存档、模组、库）搬到另一块盘。" +
-            "只复制、不删除：旧目录会原封不动留在那儿，确认新的能进游戏之后你再自己删。",
+        strings[UiText.SETTINGS_RELOCATE_TITLE],
+        strings[UiText.SETTINGS_RELOCATE_SUBTITLE],
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -150,16 +147,16 @@ internal fun GameRootRelocationCard(
                     plan = null
                 },
                 modifier = Modifier.weight(1f),
-                label = { Text("搬到（新目录，必须不存在或为空）") },
+                label = { Text(strings[UiText.SETTINGS_RELOCATE_TARGET_LABEL]) },
                 singleLine = true,
                 enabled = enabled && !busy,
-                placeholder = { Text("例如 E:\\mc") },
+                placeholder = { Text(strings[UiText.SETTINGS_RELOCATE_PLACEHOLDER]) },
             )
             OutlinedButton(
                 onClick = {
                     pickDirectory(
                         backend?.filePickers,
-                        "选择新位置",
+                        strings[UiText.SETTINGS_RELOCATE_PICK_TITLE],
                         targetText,
                         onFailure = { onNotice(it, true) },
                     )?.let {
@@ -168,23 +165,23 @@ internal fun GameRootRelocationCard(
                     }
                 },
                 enabled = enabled && !busy,
-            ) { Text("选择…") }
+            ) { Text(strings[UiText.SETTINGS_LAUNCH_PICK]) }
         }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            OutlinedButton(onClick = { recheck() }, enabled = enabled && !busy) { Text("检查") }
+            OutlinedButton(onClick = { recheck() }, enabled = enabled && !busy) { Text(strings[UiText.SETTINGS_RELOCATE_CHECK]) }
             Button(
                 onClick = { startMove() },
                 enabled = enabled && !busy && plan?.ok == true,
-            ) { Text("开始搬迁") }
+            ) { Text(strings[UiText.SETTINGS_RELOCATE_START]) }
             if (busy) {
                 CircularProgressIndicator(
                     Modifier
                         .width(18.dp)
-                        .semantics { contentDescription = AccessibleNames.progress("正在搬游戏目录") },
+                        .semantics { contentDescription = strings.relocateMovingSpeech() },
                     strokeWidth = 2.dp,
                 )
             }
@@ -202,12 +199,12 @@ internal fun GameRootRelocationCard(
         if (shown != null) {
             if (shown.ok) {
                 val free = if (shown.targetFreeBytes >= 0) {
-                    "；新位置可用 " + GameRootRelocation.mbText(shown.targetFreeBytes)
+                    strings.relocateFreeSuffix(GameRootRelocation.mbText(shown.targetFreeBytes))
                 } else {
                     ""
                 }
                 Text(
-                    "要搬 " + shown.files + " 个文件，共 " + GameRootRelocation.mbText(shown.bytes) + free,
+                    strings.relocatePlanLine(shown.files, GameRootRelocation.mbText(shown.bytes), free),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -235,6 +232,7 @@ internal suspend fun rewriteAfterRelocation(
     backend: LauncherBackend?,
     oldRoot: String,
     newRoot: String,
+    strings: UiStrings = UiStringsZhCn,
 ): Outcome<Unit> {
     val settingsRepo = backend?.settings
     if (settingsRepo != null) {
@@ -249,7 +247,9 @@ internal suspend fun rewriteAfterRelocation(
             return Outcome.Failed(
                 FailureReason(
                     stage = GameRootRelocation.STAGE_COPY,
-                    message = "写设置失败：" + (failure.message ?: failure.javaClass.simpleName),
+                    message = strings.relocateWriteSettingsFailed(
+                        failure.message ?: failure.javaClass.simpleName,
+                    ),
                 ),
             )
         }
@@ -267,8 +267,10 @@ internal suspend fun rewriteAfterRelocation(
                 return Outcome.Failed(
                     FailureReason(
                         stage = GameRootRelocation.STAGE_COPY,
-                        message = "改实例登记失败（" + instance.name + "）：" +
-                            (failure.message ?: failure.javaClass.simpleName),
+                        message = strings.relocateInstanceFailed(
+                            instance.name,
+                            failure.message ?: failure.javaClass.simpleName,
+                        ),
                     ),
                 )
             }
@@ -285,8 +287,10 @@ internal suspend fun rewriteAfterRelocation(
                 return Outcome.Failed(
                     FailureReason(
                         stage = GameRootRelocation.STAGE_COPY,
-                        message = "改服务端登记失败（" + server.name + "）：" +
-                            (failure.message ?: failure.javaClass.simpleName),
+                        message = strings.relocateServerFailed(
+                            server.name,
+                            failure.message ?: failure.javaClass.simpleName,
+                        ),
                     ),
                 )
             }

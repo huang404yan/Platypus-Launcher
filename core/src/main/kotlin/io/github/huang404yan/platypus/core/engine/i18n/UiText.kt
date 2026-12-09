@@ -3119,5 +3119,49 @@ enum class UiText {
     /** 导出整合包 · 分类名：存档。 */
     EXPORT_CATEGORY_SAVES_LABEL,
     /** 导出整合包 · 分类说明：存档。 */
-    EXPORT_CATEGORY_SAVES_NOTE
+    EXPORT_CATEGORY_SAVES_NOTE,
+
+    // ---- 设置 · 数据目录换盘（docs/73 H3 第二十七批）----
+    /** 设置 · 数据目录换盘：卡片标题。 */
+    SETTINGS_RELOCATE_TITLE,
+    /** 设置 · 数据目录换盘：卡片说明（只复制不删除）。 */
+    SETTINGS_RELOCATE_SUBTITLE,
+    /** 设置 · 数据目录换盘：输入框标签。 */
+    SETTINGS_RELOCATE_TARGET_LABEL,
+    /** 设置 · 数据目录换盘：输入框示例。 */
+    SETTINGS_RELOCATE_PLACEHOLDER,
+    /** 设置 · 数据目录换盘：选目录对话框的标题。 */
+    SETTINGS_RELOCATE_PICK_TITLE,
+    /** 设置 · 数据目录换盘：「检查」按钮。 */
+    SETTINGS_RELOCATE_CHECK,
+    /** 设置 · 数据目录换盘：「开始搬迁」按钮。 */
+    SETTINGS_RELOCATE_START,
+    /** 设置 · 数据目录换盘：还没设过游戏目录。 */
+    SETTINGS_RELOCATE_NO_ROOT,
+    /** 设置 · 数据目录换盘：还没填新位置。 */
+    SETTINGS_RELOCATE_PICK_FIRST,
+    /** 设置 · 数据目录换盘：正在清点。 */
+    SETTINGS_RELOCATE_SCANNING,
+    /** 设置 · 数据目录换盘：正在复制。 */
+    SETTINGS_RELOCATE_COPYING,
+    /** 设置 · 数据目录换盘：复制完了但文件数对不上。 */
+    SETTINGS_RELOCATE_COUNT_MISMATCH,
+    /** 设置 · 数据目录换盘：用户取消了。 */
+    SETTINGS_RELOCATE_CANCELLED,
+    /** 设置 · 数据目录换盘：拦下理由 —— 新旧是同一个目录。 */
+    SETTINGS_RELOCATE_BLOCKER_SAME_PATH,
+    /** 设置 · 数据目录换盘：拦下理由 —— 新位置在旧目录里面。 */
+    SETTINGS_RELOCATE_BLOCKER_TARGET_INSIDE_SOURCE,
+    /** 设置 · 数据目录换盘：拦下理由 —— 旧目录在新位置里面。 */
+    SETTINGS_RELOCATE_BLOCKER_SOURCE_INSIDE_TARGET,
+    /** 设置 · 数据目录换盘：拦下理由 —— 新位置同名的是文件。 */
+    SETTINGS_RELOCATE_BLOCKER_TARGET_IS_FILE,
+    /** 设置 · 数据目录换盘：拦下理由 —— 新位置不是空目录。 */
+    SETTINGS_RELOCATE_BLOCKER_NOT_EMPTY,
+    /** 设置 · 数据目录换盘：换个位置再试的提示。 */
+    SETTINGS_RELOCATE_HINT_RETRY,
+    /** 设置 · 数据目录换盘：建不出新目录时的提示。 */
+    SETTINGS_RELOCATE_HINT_CANNOT_CREATE,
+    /** 设置 · 数据目录换盘：有文件没复制成功时的提示。 */
+    SETTINGS_RELOCATE_HINT_COPY_FAILED,
 }

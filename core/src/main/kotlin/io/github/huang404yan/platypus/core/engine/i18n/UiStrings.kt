@@ -1593,6 +1593,56 @@ interface UiStrings {
     /** 导出整合包 · 覆盖确认框的正文。 */
     fun exportOverwriteBody(path: String): String
 
+    // ---- 设置 · 数据目录换盘（docs/73 H3 第二十七批）----
+
+    /** 设置 · 数据目录换盘：进度条朗读的整句。 */
+    fun relocateMovingSpeech(): String
+
+    /** 设置 · 数据目录换盘：清点完能搬。 */
+    fun relocatePlanOk(files: Int, sizeText: String): String
+
+    /** 设置 · 数据目录换盘：复制进度。 */
+    fun relocateCopied(files: Int, sizeText: String): String
+
+    /** 设置 · 数据目录换盘：文件搬完了但改登记失败。 */
+    fun relocateRewriteFailed(reason: String, newRoot: String): String
+
+    /** 设置 · 数据目录换盘：全部搬完。 */
+    fun relocateDone(files: Int, sizeText: String): String
+
+    /** 设置 · 数据目录换盘：检查结果那一行。 */
+    fun relocatePlanLine(files: Int, sizeText: String, freeSuffix: String): String
+
+    /** 设置 · 数据目录换盘：检查结果里「那边还剩多少」那半句，算不出来时为空串。 */
+    fun relocateFreeSuffix(sizeText: String): String
+
+    /** 设置 · 数据目录换盘：拦下理由 —— 找不到源目录。 */
+    fun relocateBlockerNoSource(path: String): String
+
+    /** 设置 · 数据目录换盘：拦下理由 —— 空间不够。 */
+    fun relocateBlockerNoSpace(needText: String, freeText: String): String
+
+    /** 设置 · 数据目录换盘：拦下理由不止一条时，剩下的那些。 */
+    fun relocateMoreProblems(count: Int, joined: String): String
+
+    /** 设置 · 数据目录换盘：把几条理由接成一句时用的分隔符（中文用全角分号）。 */
+    fun relocateListSeparator(): String
+
+    /** 设置 · 数据目录换盘：建不出新目录。 */
+    fun relocateCannotCreate(reason: String): String
+
+    /** 设置 · 数据目录换盘：有文件没复制成功。 */
+    fun relocateCopyFailed(count: Int, first: String): String
+
+    /** 设置 · 数据目录换盘：写设置失败。 */
+    fun relocateWriteSettingsFailed(detail: String): String
+
+    /** 设置 · 数据目录换盘：改实例登记失败。 */
+    fun relocateInstanceFailed(name: String, detail: String): String
+
+    /** 设置 · 数据目录换盘：改服务端登记失败。 */
+    fun relocateServerFailed(name: String, detail: String): String
+
 }
 
 /** 简体中文。 */
@@ -3069,6 +3119,36 @@ object UiStringsZhCn : UiStrings {
         UiText.EXPORT_CATEGORY_SHADER_PACKS_NOTE -> "shaderpacks/"
         UiText.EXPORT_CATEGORY_SAVES_LABEL -> "存档"
         UiText.EXPORT_CATEGORY_SAVES_NOTE -> "saves/（默认不勾：里面有别人的世界）"
+
+        // ---- 设置 · 数据目录换盘（docs/73 H3 第二十七批）----
+        UiText.SETTINGS_RELOCATE_TITLE -> "数据目录换盘"
+        UiText.SETTINGS_RELOCATE_SUBTITLE ->
+            "把整个游戏目录（版本、存档、模组、库）搬到另一块盘。" +
+                "只复制、不删除：旧目录会原封不动留在那儿，确认新的能进游戏之后你再自己删。"
+        UiText.SETTINGS_RELOCATE_TARGET_LABEL -> "搬到（新目录，必须不存在或为空）"
+        UiText.SETTINGS_RELOCATE_PLACEHOLDER -> "例如 E:\\mc"
+        UiText.SETTINGS_RELOCATE_PICK_TITLE -> "选择新位置"
+        UiText.SETTINGS_RELOCATE_CHECK -> "检查"
+        UiText.SETTINGS_RELOCATE_START -> "开始搬迁"
+        UiText.SETTINGS_RELOCATE_NO_ROOT -> "还没设置游戏目录，没有可搬的东西。"
+        UiText.SETTINGS_RELOCATE_PICK_FIRST -> "先选一个新位置。"
+        UiText.SETTINGS_RELOCATE_SCANNING -> "正在清点…"
+        UiText.SETTINGS_RELOCATE_COPYING -> "正在复制…"
+        UiText.SETTINGS_RELOCATE_COUNT_MISMATCH ->
+            "复制完了，但两个目录的文件数对不上。旧目录一个文件都没动，" +
+                "先去看看新位置缺了什么，或者对着磁盘空间查一查。"
+        UiText.SETTINGS_RELOCATE_CANCELLED -> "这次搬迁取消了。"
+        UiText.SETTINGS_RELOCATE_BLOCKER_SAME_PATH -> "新旧位置是同一个目录，不用搬。"
+        UiText.SETTINGS_RELOCATE_BLOCKER_TARGET_INSIDE_SOURCE ->
+            "新位置在旧目录里面。复制时会把刚复制出来的东西再复制一遍，换个位置。"
+        UiText.SETTINGS_RELOCATE_BLOCKER_SOURCE_INSIDE_TARGET ->
+            "旧目录在新位置里面。这样搬完之后新位置里会套着旧目录，等于多出一份，换个位置。"
+        UiText.SETTINGS_RELOCATE_BLOCKER_TARGET_IS_FILE -> "新位置已经有一个同名的文件，不是一个目录。"
+        UiText.SETTINGS_RELOCATE_BLOCKER_NOT_EMPTY ->
+            "新位置不是空目录。搬家不覆盖已有内容 —— 请换一个空目录，或者先把里面清空。"
+        UiText.SETTINGS_RELOCATE_HINT_RETRY -> "改一下新位置再试。旧目录没有被改动。"
+        UiText.SETTINGS_RELOCATE_HINT_CANNOT_CREATE -> "看看这个路径能不能写、盘有没有插好。旧目录没有被改动。"
+        UiText.SETTINGS_RELOCATE_HINT_COPY_FAILED -> "旧目录没有被改动。修好权限或换一块盘再试一次。"
 
     }
 
@@ -4638,6 +4718,51 @@ object UiStringsZhCn : UiStrings {
             "，共 " + sizeText + "。"
 
     override fun exportOverwriteBody(path: String): String = path + " 已经有了。继续会覆盖它。"
+
+    // ---- 设置 · 数据目录换盘（docs/73 H3 第二十七批）----
+
+    override fun relocateMovingSpeech(): String = "正在搬游戏目录，进行中"
+
+    override fun relocatePlanOk(files: Int, sizeText: String): String =
+        "可以搬：" + files + " 个文件，" + sizeText + "。"
+
+    override fun relocateCopied(files: Int, sizeText: String): String =
+        "已复制 " + files + " 个文件（" + sizeText + "）"
+
+    override fun relocateRewriteFailed(reason: String, newRoot: String): String =
+        "文件都复制好了，但改登记时出错：" + reason + "。新目录是 " + newRoot + "，可以手动在下面改成它。"
+
+    override fun relocateDone(files: Int, sizeText: String): String =
+        "搬好了：" + files + " 个文件（" + sizeText + "）。" +
+            "旧目录还在原地，确认新的能进游戏之后再自己删 —— 启动器不替你删。"
+
+    override fun relocatePlanLine(files: Int, sizeText: String, freeSuffix: String): String =
+        "要搬 " + files + " 个文件，共 " + sizeText + freeSuffix
+
+    override fun relocateFreeSuffix(sizeText: String): String = "；新位置可用 " + sizeText
+
+    override fun relocateBlockerNoSource(path: String): String = "找不到要搬的目录：" + path
+
+    override fun relocateBlockerNoSpace(needText: String, freeText: String): String =
+        "新位置空间不够：要搬 " + needText + "，那边只剩 " + freeText + "。"
+
+    override fun relocateMoreProblems(count: Int, joined: String): String =
+        "另外还有 " + count + " 个问题：" + joined
+
+    override fun relocateListSeparator(): String = "；"
+
+    override fun relocateCannotCreate(reason: String): String = "建不出新目录：" + reason
+
+    override fun relocateCopyFailed(count: Int, first: String): String =
+        "有 " + count + " 个文件没复制成功，最先一个：" + first
+
+    override fun relocateWriteSettingsFailed(detail: String): String = failureLine("写设置失败：", detail)
+
+    override fun relocateInstanceFailed(name: String, detail: String): String =
+        failureLine("改实例登记失败（" + name + "）：", detail)
+
+    override fun relocateServerFailed(name: String, detail: String): String =
+        failureLine("改服务端登记失败（" + name + "）：", detail)
 }
 
 /** English. */
@@ -6121,6 +6246,45 @@ object UiStringsEnUs : UiStrings {
         UiText.EXPORT_CATEGORY_SHADER_PACKS_NOTE -> "shaderpacks/"
         UiText.EXPORT_CATEGORY_SAVES_LABEL -> "Saves"
         UiText.EXPORT_CATEGORY_SAVES_NOTE -> "saves/ (off by default: other people's worlds live there)"
+
+        // ---- 设置 · 数据目录换盘（docs/73 H3 第二十七批）----
+        UiText.SETTINGS_RELOCATE_TITLE -> "Move the game folder to another drive"
+        UiText.SETTINGS_RELOCATE_SUBTITLE ->
+            "Moves the whole game folder (versions, saves, mods, libraries) to another drive. " +
+                "Copy only, never delete: the old folder stays exactly where it is, and you delete it yourself " +
+                "once the new one launches the game."
+        UiText.SETTINGS_RELOCATE_TARGET_LABEL -> "Move to (a new folder that is missing or empty)"
+        UiText.SETTINGS_RELOCATE_PLACEHOLDER -> "e.g. E:\\mc"
+        UiText.SETTINGS_RELOCATE_PICK_TITLE -> "Choose the new location"
+        UiText.SETTINGS_RELOCATE_CHECK -> "Check"
+        UiText.SETTINGS_RELOCATE_START -> "Start moving"
+        UiText.SETTINGS_RELOCATE_NO_ROOT -> "No game folder is set yet, so there is nothing to move."
+        UiText.SETTINGS_RELOCATE_PICK_FIRST -> "Pick a new location first."
+        UiText.SETTINGS_RELOCATE_SCANNING -> "Counting files…"
+        UiText.SETTINGS_RELOCATE_COPYING -> "Copying…"
+        UiText.SETTINGS_RELOCATE_COUNT_MISMATCH ->
+            "Copied, but the two folders do not hold the same number of files. " +
+                "The old folder was not touched at all: go look at what the new one is missing, " +
+                "or compare it against the free space on that drive."
+        UiText.SETTINGS_RELOCATE_CANCELLED -> "Move cancelled."
+        UiText.SETTINGS_RELOCATE_BLOCKER_SAME_PATH ->
+            "The old and the new location are the same folder, so there is nothing to move."
+        UiText.SETTINGS_RELOCATE_BLOCKER_TARGET_INSIDE_SOURCE ->
+            "The new location is inside the old folder. Copying would copy what was just copied, " +
+                "over and over. Pick a different location."
+        UiText.SETTINGS_RELOCATE_BLOCKER_SOURCE_INSIDE_TARGET ->
+            "The old folder is inside the new location. After the move the new location would hold " +
+                "the old folder as well, so you would end up with two copies. Pick a different location."
+        UiText.SETTINGS_RELOCATE_BLOCKER_TARGET_IS_FILE ->
+            "The new location already has a file with that name; it is not a folder."
+        UiText.SETTINGS_RELOCATE_BLOCKER_NOT_EMPTY ->
+            "The new location is not empty. Moving never overwrites what is already there: " +
+                "pick an empty folder, or clear that one first."
+        UiText.SETTINGS_RELOCATE_HINT_RETRY -> "Adjust the new location and try again. The old folder was not touched."
+        UiText.SETTINGS_RELOCATE_HINT_CANNOT_CREATE ->
+            "Check that this path is writable and that the drive is plugged in. The old folder was not touched."
+        UiText.SETTINGS_RELOCATE_HINT_COPY_FAILED ->
+            "The old folder was not touched. Fix the permissions or try another drive."
 
     }
 
@@ -7792,6 +7956,53 @@ object UiStringsEnUs : UiStrings {
             ", " + sizeText + " in total."
 
     override fun exportOverwriteBody(path: String): String = path + " already exists. Continuing overwrites it."
+
+    // ---- 设置 · 数据目录换盘（docs/73 H3 第二十七批）----
+
+    override fun relocateMovingSpeech(): String = "Moving the game folder, in progress"
+
+    override fun relocatePlanOk(files: Int, sizeText: String): String =
+        "Ready to move: " + countOf(files, "file") + ", " + sizeText + "."
+
+    override fun relocateCopied(files: Int, sizeText: String): String =
+        "Copied " + countOf(files, "file") + " (" + sizeText + ")"
+
+    override fun relocateRewriteFailed(reason: String, newRoot: String): String =
+        "All files were copied, but updating the records failed: " + reason +
+            ". The new folder is " + newRoot + "; you can point the launcher at it below."
+
+    override fun relocateDone(files: Int, sizeText: String): String =
+        "Moved: " + countOf(files, "file") + " (" + sizeText + "). " +
+            "The old folder is still there; delete it yourself once the new one launches the game — " +
+            "the launcher will not do it for you."
+
+    override fun relocatePlanLine(files: Int, sizeText: String, freeSuffix: String): String =
+        "About to move " + countOf(files, "file") + ", " + sizeText + " in total" + freeSuffix
+
+    override fun relocateFreeSuffix(sizeText: String): String = "; " + sizeText + " free at the new location"
+
+    override fun relocateBlockerNoSource(path: String): String = "The folder to move is not there: " + path
+
+    override fun relocateBlockerNoSpace(needText: String, freeText: String): String =
+        "Not enough room at the new location: this needs " + needText + " and only " + freeText + " is left."
+
+    override fun relocateMoreProblems(count: Int, joined: String): String =
+        "There " + (if (count == 1) "is " else "are ") + countOf(count, "problem") + " more: " + joined
+
+    override fun relocateListSeparator(): String = "; "
+
+    override fun relocateCannotCreate(reason: String): String = "Could not create the new folder: " + reason
+
+    override fun relocateCopyFailed(count: Int, first: String): String =
+        countOf(count, "file") + " could not be copied; the first one: " + first
+
+    override fun relocateWriteSettingsFailed(detail: String): String = failureLine("Saving the settings failed:", detail)
+
+    override fun relocateInstanceFailed(name: String, detail: String): String =
+        failureLine("Updating the instance record of " + name + " failed:", detail)
+
+    override fun relocateServerFailed(name: String, detail: String): String =
+        failureLine("Updating the server record of " + name + " failed:", detail)
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

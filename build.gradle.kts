@@ -1393,6 +1393,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/TerracottaSection.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/JavaTab.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ExportPanel.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/GameRootRelocationCard.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1535,6 +1536,16 @@ val keysUsedInsideStrings = setOf(
     "EXPORT_CATEGORY_SHADER_PACKS_NOTE",
     "EXPORT_CATEGORY_SAVES_LABEL",
     "EXPORT_CATEGORY_SAVES_NOTE",
+    // 这八个只在 core 的 GameRootRelocation.plan()/relocate() 里取用 —— 拦下理由与提示句
+    // 由那里拼好后经 FailureReason.message/hint 交给页面，页面只显示 reason。
+    "SETTINGS_RELOCATE_BLOCKER_SAME_PATH",
+    "SETTINGS_RELOCATE_BLOCKER_TARGET_INSIDE_SOURCE",
+    "SETTINGS_RELOCATE_BLOCKER_SOURCE_INSIDE_TARGET",
+    "SETTINGS_RELOCATE_BLOCKER_TARGET_IS_FILE",
+    "SETTINGS_RELOCATE_BLOCKER_NOT_EMPTY",
+    "SETTINGS_RELOCATE_HINT_RETRY",
+    "SETTINGS_RELOCATE_HINT_CANNOT_CREATE",
+    "SETTINGS_RELOCATE_HINT_COPY_FAILED",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {
