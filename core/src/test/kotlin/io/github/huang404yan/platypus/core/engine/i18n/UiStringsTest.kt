@@ -1134,4 +1134,40 @@ class UiStringsTest {
             assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
         }
     }
+
+    @Test
+    fun 主框架的关窗与运行中提示按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 关窗标题：一个游戏与多个游戏在中文里量词不变，英文单复数要分开。
+        assertEquals("还有一个游戏在跑", zh.appCloseTitle(1))
+        assertEquals("还有 3 个游戏在跑", zh.appCloseTitle(3))
+        assertEquals("A game is still running", en.appCloseTitle(1))
+        assertEquals("3 games are still running", en.appCloseTitle(3))
+        // 运行中卡片的标题四种分支：都在跑、只有长任务、一个游戏、多个游戏。
+        assertEquals("现在没有在跑的东西", zh.appRunningTitle(0, 0))
+        assertEquals("后台还有 2 件事", zh.appRunningTitle(0, 2))
+        assertEquals("有一个游戏在跑", zh.appRunningTitle(1, 0))
+        assertEquals("有 2 个游戏在跑", zh.appRunningTitle(2, 0))
+        assertEquals("Nothing is running right now", en.appRunningTitle(0, 0))
+        assertEquals("2 things running in the background", en.appRunningTitle(0, 2))
+        assertEquals("One game is running", en.appRunningTitle(1, 0))
+        assertEquals("2 games are running", en.appRunningTitle(2, 0))
+        // 长任务那一行：中文用全角括号紧跟，英文用半角括号加空格。
+        assertEquals("安装模组（50%）", zh.appTaskProgress("安装模组", 50))
+        assertEquals("Installing mods (50%)", en.appTaskProgress("Installing mods", 50))
+        // 整族 13 个键：两种语言都不许空，也不许两边是同一句。
+        val keys = listOf(
+            UiText.APP_CLOSE_HIDE_TO_BODY, UiText.APP_CLOSE_NO_TRAY_BODY, UiText.APP_CLOSE_KEEP_OPEN,
+            UiText.APP_CLOSE_HIDE_TO_TRAY, UiText.APP_CLOSE_QUIT_ONLY, UiText.APP_CLOSE_STOP_GAMES,
+            UiText.APP_RUNNING_NONE, UiText.APP_RUNNING_TASKS_HEADER, UiText.APP_RUNNING_CANCEL_HINT,
+            UiText.APP_RUNNING_GO_LAUNCH, UiText.APP_RUNNING_OK, UiText.APP_RUNNING_LATER,
+            UiText.APP_SEARCH_TOOLTIP,
+        )
+        keys.forEach { key ->
+            assertTrue(zh[key].isNotBlank(), "zh_cn 的 " + key.name + " 是空的")
+            assertTrue(en[key].isNotBlank(), "en_us 的 " + key.name + " 是空的")
+            assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
+        }
+    }
 }

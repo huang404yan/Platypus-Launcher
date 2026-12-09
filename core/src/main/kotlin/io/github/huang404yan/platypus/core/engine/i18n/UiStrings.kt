@@ -1654,6 +1654,17 @@ interface UiStrings {
     /** 关于页 · 致谢分组标题「使用了代码 · 6」，[label] 是分组名、[count] 是条数。 */
     fun aboutKindGroup(label: String, count: Int): String
 
+    // ---- 主框架与顶栏（docs/73 H3 第二十九批）----
+
+    /** 主框架 · 关窗询问的标题，[games] 是还在跑的游戏个数。 */
+    fun appCloseTitle(games: Int): String
+
+    /** 主框架 · 运行中卡片的标题：[games] 个游戏、[tasks] 件长任务。 */
+    fun appRunningTitle(games: Int, tasks: Int): String
+
+    /** 主框架 · 长任务那一行，[title] 是任务名、[percent] 是 0–100 的整数进度。 */
+    fun appTaskProgress(title: String, percent: Int): String
+
 }
 
 /** 简体中文。 */
@@ -3199,6 +3210,25 @@ object UiStringsZhCn : UiStrings {
         UiText.CREDIT_KIND_REFERENCE -> "设计参考（未使用代码）"
         UiText.CREDIT_KIND_SPEC -> "格式与协议"
         UiText.CREDIT_KIND_LIBRARY -> "运行时依赖与资产"
+        UiText.APP_CLOSE_HIDE_TO_BODY ->
+            "选「收进托盘」，游戏照常在后台跑，双击通知区的图标就能把启动器叫回来。" +
+                "想让它们正常退出，选「结束游戏并退出」——那条会让游戏自己走一遍存盘再关。"
+        UiText.APP_CLOSE_NO_TRAY_BODY ->
+            "选「只关启动器」，游戏会在后台继续跑，但启动器退出后就不再记得它们 ——" +
+                "下次打开看不到这几条记录，要停只能在任务管理器里找 java。" +
+                "想让它们正常退出，选「结束游戏并退出」：那条会让游戏自己走一遍存盘再关。"
+        UiText.APP_CLOSE_KEEP_OPEN -> "先不关"
+        UiText.APP_CLOSE_HIDE_TO_TRAY -> "收进托盘"
+        UiText.APP_CLOSE_QUIT_ONLY -> "只关启动器"
+        UiText.APP_CLOSE_STOP_GAMES -> "结束游戏并退出"
+        UiText.APP_RUNNING_NONE -> "现在没有在跑的东西"
+        UiText.APP_RUNNING_TASKS_HEADER -> "后台任务"
+        UiText.APP_RUNNING_CANCEL_HINT ->
+            "取消要去对应的页面：装模组在「下载 → 模组」，整合包在「下载 → 整合包」，服务端在「联机」。"
+        UiText.APP_RUNNING_GO_LAUNCH -> "去启动页"
+        UiText.APP_RUNNING_OK -> "知道了"
+        UiText.APP_RUNNING_LATER -> "先不看"
+        UiText.APP_SEARCH_TOOLTIP -> "搜索  ·  Ctrl+F"
 
     }
 
@@ -4819,6 +4849,19 @@ object UiStringsZhCn : UiStrings {
     override fun aboutLicenseTerms(url: String): String = "许可条款：" + url
 
     override fun aboutKindGroup(label: String, count: Int): String = label + " · " + count
+
+    override fun appCloseTitle(games: Int): String =
+        if (games == 1) "还有一个游戏在跑" else "还有 " + games + " 个游戏在跑"
+
+    override fun appRunningTitle(games: Int, tasks: Int): String = when {
+        games == 0 && tasks == 0 -> this[UiText.APP_RUNNING_NONE]
+        games == 0 -> "后台还有 " + tasks + " 件事"
+        games == 1 -> "有一个游戏在跑"
+        else -> "有 " + games + " 个游戏在跑"
+    }
+
+    override fun appTaskProgress(title: String, percent: Int): String =
+        title + "（" + percent + "%）"
 }
 
 /** English. */
@@ -6389,6 +6432,28 @@ object UiStringsEnUs : UiStrings {
         UiText.CREDIT_KIND_REFERENCE -> "Design reference (no code used)"
         UiText.CREDIT_KIND_SPEC -> "Formats and protocols"
         UiText.CREDIT_KIND_LIBRARY -> "Runtime dependencies and assets"
+        UiText.APP_CLOSE_HIDE_TO_BODY ->
+            "Pick \u201cHide to tray\u201d and the game keeps running in the background; double-click the tray " +
+                "icon to bring the launcher back. To let it exit cleanly, pick \u201cStop the game and quit\u201d \u2014 " +
+                "that one sends the game its own shutdown so it can save first."
+        UiText.APP_CLOSE_NO_TRAY_BODY ->
+            "Pick \u201cQuit the launcher only\u201d and the games keep running in the background, but once the " +
+                "launcher exits it no longer knows about them \u2014 you will not see these entries next time, and " +
+                "stopping them means finding java in the task manager. To let them exit cleanly, pick " +
+                "\u201cStop the game and quit\u201d: that one sends the game its own shutdown so it can save first."
+        UiText.APP_CLOSE_KEEP_OPEN -> "Stay here"
+        UiText.APP_CLOSE_HIDE_TO_TRAY -> "Hide to tray"
+        UiText.APP_CLOSE_QUIT_ONLY -> "Quit launcher only"
+        UiText.APP_CLOSE_STOP_GAMES -> "Stop the game and quit"
+        UiText.APP_RUNNING_NONE -> "Nothing is running right now"
+        UiText.APP_RUNNING_TASKS_HEADER -> "Background tasks"
+        UiText.APP_RUNNING_CANCEL_HINT ->
+            "Cancel from the page that started it: mods under \u201cDownload \u2192 Mods\u201d, modpacks under " +
+                "\u201cDownload \u2192 Modpacks\u201d, servers under \u201cMultiplayer\u201d."
+        UiText.APP_RUNNING_GO_LAUNCH -> "Go to Launch"
+        UiText.APP_RUNNING_OK -> "Got it"
+        UiText.APP_RUNNING_LATER -> "Not now"
+        UiText.APP_SEARCH_TOOLTIP -> "Search  \u00b7  Ctrl+F"
 
     }
 
@@ -8113,6 +8178,19 @@ object UiStringsEnUs : UiStrings {
     override fun aboutLicenseTerms(url: String): String = "License terms: " + url
 
     override fun aboutKindGroup(label: String, count: Int): String = label + " · " + count
+
+    override fun appCloseTitle(games: Int): String =
+        if (games == 1) "A game is still running" else countOf(games, "game") + " are still running"
+
+    override fun appRunningTitle(games: Int, tasks: Int): String = when {
+        games == 0 && tasks == 0 -> this[UiText.APP_RUNNING_NONE]
+        games == 0 -> countOf(tasks, "thing") + " running in the background"
+        games == 1 -> "One game is running"
+        else -> countOf(games, "game") + " are running"
+    }
+
+    override fun appTaskProgress(title: String, percent: Int): String =
+        title + " (" + percent + "%)"
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

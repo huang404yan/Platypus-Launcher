@@ -3225,4 +3225,32 @@ enum class UiText {
     CREDIT_KIND_SPEC,
     /** 致谢分组名：运行时依赖与资产。 */
     CREDIT_KIND_LIBRARY,
+    // ---- 主框架与顶栏（docs/73 H3 第二十九批）----
+
+    /** 主框架 · 关窗说明：有托盘时，选「收进托盘」之后会怎样。 */
+    APP_CLOSE_HIDE_TO_BODY,
+    /** 主框架 · 关窗说明：没有托盘时，选「只关启动器」之后会怎样。 */
+    APP_CLOSE_NO_TRAY_BODY,
+    /** 主框架 · 关窗询问：留在原地。 */
+    APP_CLOSE_KEEP_OPEN,
+    /** 主框架 · 关窗询问：收进托盘（有托盘时的那颗按钮）。 */
+    APP_CLOSE_HIDE_TO_TRAY,
+    /** 主框架 · 关窗询问：只关启动器（没有托盘时的同一颗按钮）。 */
+    APP_CLOSE_QUIT_ONLY,
+    /** 主框架 · 关窗询问：结束游戏并退出。 */
+    APP_CLOSE_STOP_GAMES,
+    /** 主框架 · 点运行中胶囊展开的卡：什么都没在跑。 */
+    APP_RUNNING_NONE,
+    /** 主框架 · 运行中卡片：长任务那一段的小标题。 */
+    APP_RUNNING_TASKS_HEADER,
+    /** 主框架 · 运行中卡片：长任务去哪儿取消。 */
+    APP_RUNNING_CANCEL_HINT,
+    /** 主框架 · 运行中卡片：去启动页结束游戏。 */
+    APP_RUNNING_GO_LAUNCH,
+    /** 主框架 · 运行中卡片：只有长任务时的确认按钮。 */
+    APP_RUNNING_OK,
+    /** 主框架 · 运行中卡片：先不看。 */
+    APP_RUNNING_LATER,
+    /** 顶栏 · 放大镜的悬停说明。 */
+    APP_SEARCH_TOOLTIP,
 }

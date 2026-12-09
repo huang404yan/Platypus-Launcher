@@ -75,6 +75,7 @@ import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
@@ -246,6 +247,8 @@ fun App(
                 fontScale = baseDensity.fontScale,
             ),
         ) {
+        val strings = LocalUiStrings.current
+
         // 默认落在「启动」：开启动器的第一件事是「今天玩哪个版本、用谁的身份」。
         var page by remember { mutableStateOf(Page.LAUNCH) }
 
@@ -702,7 +705,7 @@ fun App(
                                     // 删完实例：关掉覆盖层并让底下那页重扫（closeOverlay 里会 overlayTick++），
                                     // 否则列表上还留着一条指向已经不存在的目录。
                                     onDeleted = {
-                                        println("[setup] 实例已删除")
+                                        println("[setup] instance deleted")
                                         closeOverlay()
                                     },
                                     uiMode = uiMode,
@@ -780,7 +783,7 @@ fun App(
             val busyEntries = remember(runningTick, closeAsk) { runningGames.all() }
             AlertDialog(
                 onDismissRequest = { closeAsk = false },
-                title = { Text(if (busyEntries.size == 1) "还有一个游戏在跑" else "还有 " + busyEntries.size + " 个游戏在跑") },
+                title = { Text(strings.appCloseTitle(busyEntries.size)) },
                 text = {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         busyEntries.forEach { entry ->
@@ -792,12 +795,9 @@ fun App(
                         }
                         Text(
                             if (onHideToTray != null) {
-                                "选「收进托盘」，游戏照常在后台跑，双击通知区的图标就能把启动器叫回来。" +
-                                    "想让它们正常退出，选「结束游戏并退出」——那条会让游戏自己走一遍存盘再关。"
+                                strings[UiText.APP_CLOSE_HIDE_TO_BODY]
                             } else {
-                                "选「只关启动器」，游戏会在后台继续跑，但启动器退出后就不再记得它们 ——" +
-                                    "下次打开看不到这几条记录，要停只能在任务管理器里找 java。" +
-                                    "想让它们正常退出，选「结束游戏并退出」：那条会让游戏自己走一遍存盘再关。"
+                                strings[UiText.APP_CLOSE_NO_TRAY_BODY]
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -805,7 +805,7 @@ fun App(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { closeAsk = false }) { Text("先不关") }
+                    TextButton(onClick = { closeAsk = false }) { Text(strings[UiText.APP_CLOSE_KEEP_OPEN]) }
                 },
                 dismissButton = {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -814,7 +814,7 @@ fun App(
                             closeAsk = false
                             // 有托盘就收起来（进程留着，游戏继续），没有就只能是退出。
                             if (hide != null) hide(busyEntries.size) else onCloseConfirmed()
-                        }) { Text(if (hide != null) "收进托盘" else "只关启动器") }
+                        }) { Text(if (hide != null) strings[UiText.APP_CLOSE_HIDE_TO_TRAY] else strings[UiText.APP_CLOSE_QUIT_ONLY]) }
                         TextButton(
                             onClick = {
                                 closeAsk = false
@@ -827,7 +827,7 @@ fun App(
                                 }
                             },
                             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        ) { Text("结束游戏并退出") }
+                        ) { Text(strings[UiText.APP_CLOSE_STOP_GAMES]) }
                     }
                 },
             )
@@ -843,13 +843,7 @@ fun App(
             AlertDialog(
                 onDismissRequest = { runningAsk = false },
                 title = {
-                    Text(
-                        when {
-                            gameEntries.isEmpty() && runningTasks.isEmpty() -> "现在没有在跑的东西"
-                            gameEntries.isEmpty() -> "后台还有 " + runningTasks.size + " 件事"
-                            else -> if (gameEntries.size == 1) "有一个游戏在跑" else "有 " + gameEntries.size + " 个游戏在跑"
-                        }
-                    )
+                    Text(strings.appRunningTitle(gameEntries.size, runningTasks.size))
                 },
                 text = {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -875,7 +869,7 @@ fun App(
                                 Spacer(Modifier.height(2.dp))
                             }
                             Text(
-                                "后台任务",
+                                strings[UiText.APP_RUNNING_TASKS_HEADER],
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -884,7 +878,7 @@ fun App(
                                 val progress = task.progress
                                 Text(
                                     if (progress != null && progress.known) {
-                                        task.title + "（" + (progress.fraction * 100).toInt() + "%）"
+                                        strings.appTaskProgress(task.title, (progress.fraction * 100).toInt())
                                     } else {
                                         task.title
                                     },
@@ -892,7 +886,7 @@ fun App(
                                 )
                             }
                             Text(
-                                "取消要去对应的页面：装模组在「下载 → 模组」，整合包在「下载 → 整合包」，服务端在「联机」。",
+                                strings[UiText.APP_RUNNING_CANCEL_HINT],
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -904,14 +898,14 @@ fun App(
                         TextButton(onClick = {
                             runningAsk = false
                             goToPage(Page.LAUNCH)
-                        }) { Text("去启动页") }
+                        }) { Text(strings[UiText.APP_RUNNING_GO_LAUNCH]) }
                     } else {
-                        TextButton(onClick = { runningAsk = false }) { Text("知道了") }
+                        TextButton(onClick = { runningAsk = false }) { Text(strings[UiText.APP_RUNNING_OK]) }
                     }
                 },
                 dismissButton = {
                     if (gameEntries.isNotEmpty()) {
-                        TextButton(onClick = { runningAsk = false }) { Text("先不看") }
+                        TextButton(onClick = { runningAsk = false }) { Text(strings[UiText.APP_RUNNING_LATER]) }
                     }
                 },
             )
@@ -1090,7 +1084,7 @@ private fun TopBar(
                         tonalElevation = 0.dp,
                     ) {
                         Text(
-                            "搜索  ·  Ctrl+F",
+                            strings[UiText.APP_SEARCH_TOOLTIP],
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.inverseOnSurface,

@@ -1397,6 +1397,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ExportPanel.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/GameRootRelocationCard.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/About.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/App.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1434,6 +1435,7 @@ val scopedKeyPrefixes = listOf(
     // 关于页这一族 25 条在 About.kt 里取。CREDIT_KIND_ 四条（分组标题「使用了代码」这类）
     // 前缀不叫 ABOUT_，只在 core 的 CreditKind.labelOf 里取，不受前缀约束，由 UiStringsTest 逐键保证。
     Triple("ABOUT_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("APP_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1441,6 +1443,8 @@ val scopedKeyPrefixes = listOf(
 // 单独要求 ui 里出现一次等于逼人在页面上多写一句没人看的话。
 val keysUsedInsideStrings = setOf(
     "TOOLBOX_CLEAN_NOTHING",
+    // 主框架这一条只在 appRunningTitle(...) 的「什么都没在跑」分支里取，页面上没有单独一行。
+    "APP_RUNNING_NONE",
     // 「已保存。」只在 strings.savedNote(...) 的开头出现，页面上没有单独一行。
     "SETTINGS_SAVED",
     // 下面五个只被实例详情页用到的 UiStrings 方法借去拼句子，页面本身不写 UiText.<键>。
