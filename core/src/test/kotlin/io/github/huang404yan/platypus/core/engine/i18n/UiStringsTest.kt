@@ -1292,4 +1292,66 @@ class UiStringsTest {
             assertEquals(en[key], en[key].trim(), key.name + " 在 en_us 下带了首尾空白")
         }
     }
+
+    @Test
+    fun 检查更新卡与接管卡与截图页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 失败那一行：有建议就接在原因后面，没有建议只显示原因。
+        assertEquals("网络不通 换一个网络再试", zh.reasonLine("网络不通", "换一个网络再试"))
+        assertEquals("网络不通", zh.reasonLine("网络不通", "  "))
+        assertEquals("network unreachable try another network", en.reasonLine("network unreachable", "try another network"))
+        assertEquals("network unreachable", en.reasonLine("network unreachable", ""))
+        // 检查更新：版本号是数字，中文插在句子里，英文也插在句子里。
+        assertEquals("正在问 GitHub 上有没有比 0.8.0 更新的发布。", zh.updateChecking("0.8.0"))
+        assertEquals("这一版（0.8.0）就是最新的。", zh.updateUpToDate("0.8.0"))
+        assertEquals("新版 0.9.0 已经发布（你现在是 0.8.0）。", zh.updateAvailable("0.9.0", "0.8.0"))
+        assertEquals("0.9.0 has been released (you are on 0.8.0).", en.updateAvailable("0.9.0", "0.8.0"))
+        assertEquals("发布于 2026-12-09", zh.updatePublishedOn("2026-12-09"))
+        assertEquals("Download .msi (12.3 MB)", en.updateDownloadMsi("12.3 MB"))
+        // 发布说明被截断：中文用全角括号，英文单复数要对。
+        assertTrue(zh.updateMoreLines("a\nb", 3).endsWith("（还有 3 行，去发布页看全部）"))
+        assertTrue(en.updateMoreLines("a\nb", 1).contains("1 more line"))
+        assertTrue(en.updateMoreLines("a\nb", 3).contains("3 more lines"))
+        // 接管卡：中文用全角冒号，英文用半角冒号；括号里的说明各自成套。
+        assertEquals("认出来了：Paper。", zh.adoptRecognized("Paper"))
+        assertEquals("Recognised: Paper.", en.adoptRecognized("Paper"))
+        assertEquals("文件都看过了，但登记没写进去：权限不足", zh.adoptSaveFailed("权限不足"))
+        assertEquals("依据：jar 文件名 paper", zh.adoptEvidence("jar 文件名 paper"))
+        assertEquals("原脚本里的内存：4096 MB；端口 25565", zh.adoptMemory(4096, 25565))
+        assertEquals(
+            "开服脚本：start.bat（接管时备份一份，原件不动）",
+            zh.adoptScript("start.bat"),
+        )
+        // 截图页：中文量词在数字后面，英文要单复数。
+        assertEquals("共 3 张，占 1.2 MB", zh.shotsTotal(3, "1.2 MB"))
+        assertTrue(en.shotsTotal(1, "1.2 MB").startsWith("1 screenshot"))
+        assertTrue(en.shotsTotal(3, "1.2 MB").startsWith("3 screenshots"))
+        assertEquals("今天 · 3 张", zh.shotsDayHeader("今天", 3))
+        assertEquals("Today · 1 shot", en.shotsDayHeader("Today", 1))
+        assertEquals("已交给系统打开 2026-12-09_1.png。", zh.shotsOpened("2026-12-09_1.png"))
+        // 整族 40 个键：两种语言都不许空，也不许两边是同一句。
+        val keys = listOf(
+            UiText.UPDATE_TITLE, UiText.UPDATE_STATUS_UP_TO_DATE, UiText.UPDATE_STATUS_CHECKING,
+            UiText.UPDATE_STATUS_AVAILABLE, UiText.UPDATE_STATUS_FAILED, UiText.UPDATE_IDLE,
+            UiText.UPDATE_DOWNLOAD_ZIP, UiText.UPDATE_OPEN_RELEASES, UiText.UPDATE_CHECK_AGAIN,
+            UiText.UPDATE_CHECK_NOW, UiText.UPDATE_SELF_REPLACE_NOTE, UiText.UPDATE_SIZE_UNKNOWN,
+            UiText.ADOPT_NEED_DIR, UiText.ADOPT_CHECK_CANCELLED, UiText.ADOPT_NO_BACKEND,
+            UiText.ADOPT_CANCELLED, UiText.ADOPT_TITLE, UiText.ADOPT_INTRO, UiText.ADOPT_DIR_LABEL,
+            UiText.ADOPT_DIR_PLACEHOLDER, UiText.ADOPT_PICK_DIR, UiText.ADOPT_PICK_BUTTON,
+            UiText.ADOPT_CHECK, UiText.ADOPT_ADOPT,
+            UiText.SHOTS_TITLE, UiText.SHOTS_INTRO, UiText.SHOTS_DIR_TITLE, UiText.SHOTS_DIR_OPENED,
+            UiText.SHOTS_OPEN_DIR, UiText.SHOTS_READING, UiText.SHOTS_READING_ELLIPSIS,
+            UiText.SHOTS_UNREADABLE, UiText.SHOTS_NONE_TITLE, UiText.SHOTS_NONE_BODY,
+            UiText.SHOTS_EMPTY_TITLE, UiText.SHOTS_EMPTY_BODY, UiText.SHOTS_GROUP_HINT,
+            UiText.SHOTS_CANNOT_OPEN, UiText.SHOTS_TODAY, UiText.SHOTS_YESTERDAY,
+        )
+        keys.forEach { key ->
+            assertTrue(zh[key].isNotBlank(), "zh_cn 的 " + key.name + " 是空的")
+            assertTrue(en[key].isNotBlank(), "en_us 的 " + key.name + " 是空的")
+            assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
+            assertEquals(zh[key], zh[key].trim(), key.name + " 在 zh_cn 下带了首尾空白")
+            assertEquals(en[key], en[key].trim(), key.name + " 在 en_us 下带了首尾空白")
+        }
+    }
 }

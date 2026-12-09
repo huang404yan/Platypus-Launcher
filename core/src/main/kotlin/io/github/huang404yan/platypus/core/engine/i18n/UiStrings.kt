@@ -1726,6 +1726,53 @@ interface UiStrings {
     /** 分组对话框 · 列表里那条实例所属的组名，[group] 是组名。 */
     fun groupEntryLabeled(group: String): String
 
+    // ---- 检查更新卡 · 接管已有服务器卡 · 截图页（docs/73 H3 第三十三批）----
+
+    /** 失败那一行：有建议就接在原因后面，没有建议只显示原因。 */
+    fun reasonLine(message: String, hint: String): String
+
+    /** 检查更新卡 · 正在查时那一行，[version] 是当前版本。 */
+    fun updateChecking(version: String): String
+
+    /** 检查更新卡 · 已经是最新时那一行，[version] 是当前版本。 */
+    fun updateUpToDate(version: String): String
+
+    /** 检查更新卡 · 有新版时那一行，[newVersion] 是新版、[currentVersion] 是当前版本。 */
+    fun updateAvailable(newVersion: String, currentVersion: String): String
+
+    /** 检查更新卡 · 新版发布日那一行，[date] 是 yyyy-MM-dd。 */
+    fun updatePublishedOn(date: String): String
+
+    /** 检查更新卡 · 「下载 .msi」按钮，[size] 是已经格式化好的体积。 */
+    fun updateDownloadMsi(size: String): String
+
+    /** 检查更新卡 · 发布说明被截断时补的那一句，[head] 是留下的开头、[count] 是被省掉的行数。 */
+    fun updateMoreLines(head: String, count: Int): String
+
+    /** 接管卡 · 检查成功那句，[title] 是认出来的核心名。 */
+    fun adoptRecognized(title: String): String
+
+    /** 接管卡 · 登记没写进去那句，[detail] 是底层报错。 */
+    fun adoptSaveFailed(detail: String): String
+
+    /** 接管卡 · 「依据」那一行，[evidence] 是识别依据。 */
+    fun adoptEvidence(evidence: String): String
+
+    /** 接管卡 · 原脚本里的内存与端口那一行。 */
+    fun adoptMemory(memoryMb: Int, port: Int): String
+
+    /** 接管卡 · 开服脚本那一行，[scriptName] 是文件名。 */
+    fun adoptScript(scriptName: String): String
+
+    /** 截图页 · 「共几张、占多大」那张卡的标题，[size] 是已经格式化好的体积。 */
+    fun shotsTotal(count: Int, size: String): String
+
+    /** 截图页 · 每一天那张卡的标题，[label] 是今天/昨天/日期，[count] 是这天的张数。 */
+    fun shotsDayHeader(label: String, count: Int): String
+
+    /** 截图页 · 交给系统打开成功的提示，[name] 是文件名。 */
+    fun shotsOpened(name: String): String
+
 }
 
 /** 简体中文。 */
@@ -3338,6 +3385,52 @@ object UiStringsZhCn : UiStrings {
         UiText.APP_RUNNING_OK -> "知道了"
         UiText.APP_RUNNING_LATER -> "先不看"
         UiText.APP_SEARCH_TOOLTIP -> "搜索  ·  Ctrl+F"
+
+        UiText.UPDATE_TITLE -> "更新"
+        UiText.UPDATE_STATUS_UP_TO_DATE -> "已是最新"
+        UiText.UPDATE_STATUS_CHECKING -> "正在检查…"
+        UiText.UPDATE_STATUS_AVAILABLE -> "有新版本"
+        UiText.UPDATE_STATUS_FAILED -> "没查到"
+        UiText.UPDATE_IDLE -> "还没查过。"
+        UiText.UPDATE_DOWNLOAD_ZIP -> "下载 .zip"
+        UiText.UPDATE_OPEN_RELEASES -> "打开发布页"
+        UiText.UPDATE_CHECK_AGAIN -> "再查一次"
+        UiText.UPDATE_CHECK_NOW -> "检查更新"
+        UiText.UPDATE_SELF_REPLACE_NOTE ->
+            "启动器不会自己把自己换掉：下载安装都交给你，装完再打开就是新版。"
+        UiText.UPDATE_SIZE_UNKNOWN -> "大小未知"
+        UiText.ADOPT_NEED_DIR -> "先选一个已有的服务端目录。"
+        UiText.ADOPT_CHECK_CANCELLED -> "这次检查取消了。"
+        UiText.ADOPT_NO_BACKEND -> "后端没装配，接管后无法登记。"
+        UiText.ADOPT_CANCELLED -> "这次接管取消了。"
+        UiText.ADOPT_TITLE -> "接管已有服务器"
+        UiText.ADOPT_INTRO ->
+            "手上已经有一份服务端目录（朋友拷来的、自己以前搭的），直接登记进来，不用重下一遍。" +
+                "只读识别，唯一的写操作是把原开服脚本备份一份 —— 原文件一个字都不动。"
+        UiText.ADOPT_DIR_LABEL -> "服务端目录（含 server.jar 或 start.bat）"
+        UiText.ADOPT_DIR_PLACEHOLDER -> "例如 D:\\mc-server"
+        UiText.ADOPT_PICK_DIR -> "选择服务端目录"
+        UiText.ADOPT_PICK_BUTTON -> "选择…"
+        UiText.ADOPT_CHECK -> "检查"
+        UiText.ADOPT_ADOPT -> "接管"
+        UiText.SHOTS_TITLE -> "截图"
+        UiText.SHOTS_INTRO ->
+            "点一张图用系统自带的看图程序打开。启动器不删截图 —— 要删请在文件管理器里删，" +
+                "那样还能在回收站里找回来。"
+        UiText.SHOTS_DIR_TITLE -> "截图目录"
+        UiText.SHOTS_DIR_OPENED -> "已打开截图目录。"
+        UiText.SHOTS_OPEN_DIR -> "打开截图目录"
+        UiText.SHOTS_READING -> "正在读截图目录"
+        UiText.SHOTS_READING_ELLIPSIS -> "正在读截图目录…"
+        UiText.SHOTS_UNREADABLE -> "读不了截图目录。稍后点「刷新」再试一次。"
+        UiText.SHOTS_NONE_TITLE -> "还没有截图"
+        UiText.SHOTS_NONE_BODY -> "进游戏按 F2 截一张，回来点「刷新」就能看到了。"
+        UiText.SHOTS_EMPTY_TITLE -> "空的"
+        UiText.SHOTS_EMPTY_BODY -> "截图目录在，但里面没有图。"
+        UiText.SHOTS_GROUP_HINT -> "按截图时间分组，最新的在最上面。"
+        UiText.SHOTS_CANNOT_OPEN -> "打不开"
+        UiText.SHOTS_TODAY -> "今天"
+        UiText.SHOTS_YESTERDAY -> "昨天"
 
     }
 
@@ -5030,6 +5123,43 @@ object UiStringsZhCn : UiStrings {
         "选了 " + selected + " / " + total + " 个"
 
     override fun groupEntryLabeled(group: String): String = "组 " + group
+
+    override fun reasonLine(message: String, hint: String): String =
+        if (hint.isBlank()) message else message + " " + hint
+
+    override fun updateChecking(version: String): String =
+        "正在问 GitHub 上有没有比 " + version + " 更新的发布。"
+
+    override fun updateUpToDate(version: String): String = "这一版（" + version + "）就是最新的。"
+
+    override fun updateAvailable(newVersion: String, currentVersion: String): String =
+        "新版 " + newVersion + " 已经发布（你现在是 " + currentVersion + "）。"
+
+    override fun updatePublishedOn(date: String): String = "发布于 " + date
+
+    override fun updateDownloadMsi(size: String): String = "下载 .msi（" + size + "）"
+
+    override fun updateMoreLines(head: String, count: Int): String =
+        head + "\n（还有 " + count + " 行，去发布页看全部）"
+
+    override fun adoptRecognized(title: String): String = "认出来了：" + title + "。"
+
+    override fun adoptSaveFailed(detail: String): String =
+        "文件都看过了，但登记没写进去：" + detail
+
+    override fun adoptEvidence(evidence: String): String = "依据：" + evidence
+
+    override fun adoptMemory(memoryMb: Int, port: Int): String =
+        "原脚本里的内存：" + memoryMb + " MB；端口 " + port
+
+    override fun adoptScript(scriptName: String): String =
+        "开服脚本：" + scriptName + "（接管时备份一份，原件不动）"
+
+    override fun shotsTotal(count: Int, size: String): String = "共 " + count + " 张，占 " + size
+
+    override fun shotsDayHeader(label: String, count: Int): String = label + " · " + count + " 张"
+
+    override fun shotsOpened(name: String): String = "已交给系统打开 " + name + "。"
 }
 
 /** English. */
@@ -6672,6 +6802,56 @@ object UiStringsEnUs : UiStrings {
         UiText.APP_RUNNING_OK -> "Got it"
         UiText.APP_RUNNING_LATER -> "Not now"
         UiText.APP_SEARCH_TOOLTIP -> "Search  \u00b7  Ctrl+F"
+
+        UiText.UPDATE_TITLE -> "Updates"
+        UiText.UPDATE_STATUS_UP_TO_DATE -> "Up to date"
+        UiText.UPDATE_STATUS_CHECKING -> "Checking\u2026"
+        UiText.UPDATE_STATUS_AVAILABLE -> "New version"
+        UiText.UPDATE_STATUS_FAILED -> "Check failed"
+        UiText.UPDATE_IDLE -> "Not checked yet."
+        UiText.UPDATE_DOWNLOAD_ZIP -> "Download .zip"
+        UiText.UPDATE_OPEN_RELEASES -> "Open releases"
+        UiText.UPDATE_CHECK_AGAIN -> "Check again"
+        UiText.UPDATE_CHECK_NOW -> "Check for updates"
+        UiText.UPDATE_SELF_REPLACE_NOTE ->
+            "The launcher never replaces itself: downloading and installing are up to you; " +
+                "reopen it after installing to run the new version."
+        UiText.UPDATE_SIZE_UNKNOWN -> "Size unknown"
+        UiText.ADOPT_NEED_DIR -> "Pick an existing server folder first."
+        UiText.ADOPT_CHECK_CANCELLED -> "The check was cancelled."
+        UiText.ADOPT_NO_BACKEND -> "The backend is not wired up, so adopting cannot be recorded."
+        UiText.ADOPT_CANCELLED -> "Adoption was cancelled."
+        UiText.ADOPT_TITLE -> "Adopt an existing server"
+        UiText.ADOPT_INTRO ->
+            "You already have a server folder (copied from a friend, or one you set up before): " +
+                "register it here instead of downloading it again. Detection is read-only; the only " +
+                "write is a backup copy of the original start script \u2014 the original is not touched."
+        UiText.ADOPT_DIR_LABEL -> "Server folder (contains server.jar or start.bat)"
+        UiText.ADOPT_DIR_PLACEHOLDER -> "e.g. D:\\mc-server"
+        UiText.ADOPT_PICK_DIR -> "Choose a server folder"
+        UiText.ADOPT_PICK_BUTTON -> "Choose\u2026"
+        UiText.ADOPT_CHECK -> "Check"
+        UiText.ADOPT_ADOPT -> "Adopt"
+        UiText.SHOTS_TITLE -> "Screenshots"
+        UiText.SHOTS_INTRO ->
+            "Click one to open it in the system image viewer. The launcher never deletes screenshots " +
+                "\u2014 delete them in your file manager instead, so they can still be restored from the recycle bin."
+        UiText.SHOTS_DIR_TITLE -> "Screenshots folder"
+        UiText.SHOTS_DIR_OPENED -> "Opened the screenshots folder."
+        UiText.SHOTS_OPEN_DIR -> "Open screenshots folder"
+        UiText.SHOTS_READING -> "Reading the screenshots folder"
+        UiText.SHOTS_READING_ELLIPSIS -> "Reading the screenshots folder\u2026"
+        UiText.SHOTS_UNREADABLE ->
+            "Could not read the screenshots folder. Click \u201cRefresh\u201d in a moment to try again."
+        UiText.SHOTS_NONE_TITLE -> "No screenshots yet"
+        UiText.SHOTS_NONE_BODY ->
+            "Press F2 in game to take one, then click \u201cRefresh\u201d here to see it."
+        UiText.SHOTS_EMPTY_TITLE -> "Empty"
+        UiText.SHOTS_EMPTY_BODY -> "The screenshots folder exists but holds no images."
+        UiText.SHOTS_GROUP_HINT -> "Grouped by capture time, newest first."
+        UiText.SHOTS_CANNOT_OPEN -> "Cannot open"
+        UiText.SHOTS_TODAY -> "Today"
+        UiText.SHOTS_YESTERDAY -> "Yesterday"
 
     }
 
@@ -8485,6 +8665,44 @@ object UiStringsEnUs : UiStrings {
         selected.toString() + " of " + total + " selected"
 
     override fun groupEntryLabeled(group: String): String = "Group " + group
+
+    override fun reasonLine(message: String, hint: String): String =
+        if (hint.isBlank()) message else message + " " + hint
+
+    override fun updateChecking(version: String): String =
+        "Asking GitHub whether a release newer than " + version + " exists."
+
+    override fun updateUpToDate(version: String): String = version + " is the latest version."
+
+    override fun updateAvailable(newVersion: String, currentVersion: String): String =
+        newVersion + " has been released (you are on " + currentVersion + ")."
+
+    override fun updatePublishedOn(date: String): String = "Released " + date
+
+    override fun updateDownloadMsi(size: String): String = "Download .msi (" + size + ")"
+
+    override fun updateMoreLines(head: String, count: Int): String =
+        head + "\n(" + countOf(count, "more line") + "; see the release page for all of it)"
+
+    override fun adoptRecognized(title: String): String = "Recognised: " + title + "."
+
+    override fun adoptSaveFailed(detail: String): String =
+        "Everything checked out, but the record could not be written: " + detail
+
+    override fun adoptEvidence(evidence: String): String = "Evidence: " + evidence
+
+    override fun adoptMemory(memoryMb: Int, port: Int): String =
+        "Memory in the original script: " + memoryMb + " MB; port " + port
+
+    override fun adoptScript(scriptName: String): String =
+        "Start script: " + scriptName + " (a backup copy is made on adoption; the original stays untouched)"
+
+    override fun shotsTotal(count: Int, size: String): String =
+        countOf(count, "screenshot") + ", " + size + " in total"
+
+    override fun shotsDayHeader(label: String, count: Int): String = label + " · " + countOf(count, "shot")
+
+    override fun shotsOpened(name: String): String = "Handed " + name + " to the system."
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

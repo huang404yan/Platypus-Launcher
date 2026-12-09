@@ -4,6 +4,9 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.extension
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import java.time.Instant
@@ -124,6 +127,7 @@ object Screenshots {
         shots: List<Screenshot>,
         now: Long,
         zone: ZoneId = ZoneId.systemDefault(),
+        strings: UiStrings = UiStringsZhCn,
     ): List<ScreenshotDay> {
         if (shots.isEmpty()) return emptyList()
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -133,8 +137,8 @@ object Screenshots {
             val stamp = if (shot.lastModified > 0L) shot.lastModified else now
             val date = Instant.ofEpochMilli(stamp).atZone(zone).toLocalDate()
             val label = when (date) {
-                today -> "今天"
-                yesterday -> "昨天"
+                today -> strings[UiText.SHOTS_TODAY]
+                yesterday -> strings[UiText.SHOTS_YESTERDAY]
                 else -> date.format(DAY_FORMAT)
             }
             groups.getOrPut(label) { mutableListOf() } += shot

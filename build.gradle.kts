@@ -1401,6 +1401,9 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerScheduleCard.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/GroupDialog.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/BatchGroupDialog.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/UpdateSection.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerAdoptionCard.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ScreenshotsPanel.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1441,6 +1444,9 @@ val scopedKeyPrefixes = listOf(
     Triple("APP_", "ui", "src/jvmMain/**/*.kt"),
     Triple("SCHED_", "ui", "src/jvmMain/**/*.kt"),
     Triple("GROUP_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("UPDATE_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("ADOPT_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("SHOTS_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1582,6 +1588,8 @@ val keysUsedInsideStrings = setOf(
     "SETTINGS_RELOCATE_HINT_RETRY",
     "SETTINGS_RELOCATE_HINT_CANNOT_CREATE",
     "SETTINGS_RELOCATE_HINT_COPY_FAILED",
+    "SHOTS_TODAY",
+    "SHOTS_YESTERDAY",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {

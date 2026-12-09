@@ -3341,4 +3341,92 @@ enum class UiText {
     GROUP_RENAME_HINT,
     /** 整组改名对话框 · 「改成一个已有的组就是合并：」小标题。 */
     GROUP_MERGE_HINT,
+    // ---- 检查更新卡（docs/73 H3 第三十三批）----
+
+    /** 检查更新卡 · 卡片标题。 */
+    UPDATE_TITLE,
+    /** 检查更新卡 · 状态：已经是最新。 */
+    UPDATE_STATUS_UP_TO_DATE,
+    /** 检查更新卡 · 状态：正在查。 */
+    UPDATE_STATUS_CHECKING,
+    /** 检查更新卡 · 状态：有新版。 */
+    UPDATE_STATUS_AVAILABLE,
+    /** 检查更新卡 · 状态：这次没查到。 */
+    UPDATE_STATUS_FAILED,
+    /** 检查更新卡 · 还没查过时那一行。 */
+    UPDATE_IDLE,
+    /** 检查更新卡 · 「下载 .zip」按钮。 */
+    UPDATE_DOWNLOAD_ZIP,
+    /** 检查更新卡 · 「打开发布页」按钮。 */
+    UPDATE_OPEN_RELEASES,
+    /** 检查更新卡 · 已经有新版时的复查按钮。 */
+    UPDATE_CHECK_AGAIN,
+    /** 检查更新卡 · 平时那个查按钮。 */
+    UPDATE_CHECK_NOW,
+    /** 检查更新卡 · 底部那句「不会自己把自己换掉」。 */
+    UPDATE_SELF_REPLACE_NOTE,
+    /** 检查更新卡 · 体积读不出来时的占位。 */
+    UPDATE_SIZE_UNKNOWN,
+
+    // ---- 接管已有服务器卡（docs/73 H3 第三十三批）----
+
+    /** 接管卡 · 没填目录就点检查时的提示。 */
+    ADOPT_NEED_DIR,
+    /** 接管卡 · 检查被取消时的提示。 */
+    ADOPT_CHECK_CANCELLED,
+    /** 接管卡 · 后端没装配时的提示。 */
+    ADOPT_NO_BACKEND,
+    /** 接管卡 · 接管被取消时的提示。 */
+    ADOPT_CANCELLED,
+    /** 接管卡 · 卡片标题。 */
+    ADOPT_TITLE,
+    /** 接管卡 · 标题下面那段说明。 */
+    ADOPT_INTRO,
+    /** 接管卡 · 目录输入框的标签。 */
+    ADOPT_DIR_LABEL,
+    /** 接管卡 · 目录输入框的占位示例。 */
+    ADOPT_DIR_PLACEHOLDER,
+    /** 接管卡 · 选目录对话框的标题。 */
+    ADOPT_PICK_DIR,
+    /** 接管卡 · 「选择…」按钮。 */
+    ADOPT_PICK_BUTTON,
+    /** 接管卡 · 「检查」按钮。 */
+    ADOPT_CHECK,
+    /** 接管卡 · 「接管」按钮。 */
+    ADOPT_ADOPT,
+
+    // ---- 截图页（docs/73 H3 第三十三批）----
+
+    /** 截图页 · 页头标题。 */
+    SHOTS_TITLE,
+    /** 截图页 · 页头下面那段说明。 */
+    SHOTS_INTRO,
+    /** 截图页 · 「截图目录」那张卡的标题。 */
+    SHOTS_DIR_TITLE,
+    /** 截图页 · 打开目录成功的提示。 */
+    SHOTS_DIR_OPENED,
+    /** 截图页 · 「打开截图目录」按钮。 */
+    SHOTS_OPEN_DIR,
+    /** 截图页 · 正在读目录时的无障碍名。 */
+    SHOTS_READING,
+    /** 截图页 · 正在读目录时那一行。 */
+    SHOTS_READING_ELLIPSIS,
+    /** 截图页 · 目录读不出来时的提示。 */
+    SHOTS_UNREADABLE,
+    /** 截图页 · 还没有截图那张卡的标题。 */
+    SHOTS_NONE_TITLE,
+    /** 截图页 · 还没有截图那张卡的正文。 */
+    SHOTS_NONE_BODY,
+    /** 截图页 · 目录是空的那张卡的标题。 */
+    SHOTS_EMPTY_TITLE,
+    /** 截图页 · 目录是空的那张卡的正文。 */
+    SHOTS_EMPTY_BODY,
+    /** 截图页 · 按截图时间分组那一行说明。 */
+    SHOTS_GROUP_HINT,
+    /** 截图页 · 缩略图读不出来时盖在图上的字。 */
+    SHOTS_CANNOT_OPEN,
+    /** 截图页 · 分组标签：今天。 */
+    SHOTS_TODAY,
+    /** 截图页 · 分组标签：昨天。 */
+    SHOTS_YESTERDAY,
 }

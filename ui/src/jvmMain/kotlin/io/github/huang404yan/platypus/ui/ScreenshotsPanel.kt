@@ -45,6 +45,7 @@ import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.formatBytes
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.screenshots.Screenshot
 import io.github.huang404yan.platypus.core.engine.screenshots.ScreenshotSnapshot
 import io.github.huang404yan.platypus.core.engine.screenshots.Screenshots
@@ -78,6 +79,7 @@ internal fun ScreenshotsPanel(
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val strings = LocalUiStrings.current
     val layout = remember(instance.directory) {
         runCatching { InstanceLayouts.of(instance) }.getOrNull()
     }
@@ -104,25 +106,25 @@ internal fun ScreenshotsPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← 返回详情") }
+            TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
             Spacer(Modifier.width(8.dp))
-            Text("截图", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(strings[UiText.SHOTS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         }
         Text(
-            "点一张图用系统自带的看图程序打开。启动器不删截图 —— 要删请在文件管理器里删，那样还能在回收站里找回来。",
+            strings[UiText.SHOTS_INTRO],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        ScreenshotsCard("截图目录") {
+        ScreenshotsCard(strings[UiText.SHOTS_DIR_TITLE]) {
             Text(dir.text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
                     onClick = {
-                        notice = shellNotice(openFolder(backend?.systemShell, dir), "已打开截图目录。")
+                        notice = shellNotice(openFolder(backend?.systemShell, dir), strings[UiText.SHOTS_DIR_OPENED])
                     },
-                ) { Text("打开截图目录") }
-                OutlinedButton(onClick = { reload() }, enabled = !loading) { Text("刷新") }
+                ) { Text(strings[UiText.SHOTS_OPEN_DIR]) }
+                OutlinedButton(onClick = { reload() }, enabled = !loading) { Text(strings[UiText.LINK_REFRESH]) }
             }
         }
 
@@ -132,42 +134,42 @@ internal fun ScreenshotsPanel(
                 CircularProgressIndicator(
                     Modifier
                         .size(16.dp)
-                        .semantics { contentDescription = AccessibleNames.progress("正在读截图目录") },
+                        .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SHOTS_READING]) },
                     strokeWidth = 2.dp,
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("正在读截图目录…", style = MaterialTheme.typography.bodySmall)
+                Text(strings[UiText.SHOTS_READING_ELLIPSIS], style = MaterialTheme.typography.bodySmall)
             }
             current == null -> Text(
-                "读不了截图目录。稍后点「刷新」再试一次。",
+                strings[UiText.SHOTS_UNREADABLE],
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
-            !current.exists -> ScreenshotsCard("还没有截图") {
+            !current.exists -> ScreenshotsCard(strings[UiText.SHOTS_NONE_TITLE]) {
                 Text(
-                    "进游戏按 F2 截一张，回来点「刷新」就能看到了。",
+                    strings[UiText.SHOTS_NONE_BODY],
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            current.shots.isEmpty() -> ScreenshotsCard("空的") {
+            current.shots.isEmpty() -> ScreenshotsCard(strings[UiText.SHOTS_EMPTY_TITLE]) {
                 Text(
-                    "截图目录在，但里面没有图。",
+                    strings[UiText.SHOTS_EMPTY_BODY],
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             else -> {
-                ScreenshotsCard("共 " + current.shots.size + " 张，占 " + formatBytes(current.totalBytes)) {
+                ScreenshotsCard(strings.shotsTotal(current.shots.size, formatBytes(current.totalBytes))) {
                     Text(
-                        "按截图时间分组，最新的在最上面。",
+                        strings[UiText.SHOTS_GROUP_HINT],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                val days = Screenshots.groupByDay(current.shots, System.currentTimeMillis())
+                val days = Screenshots.groupByDay(current.shots, System.currentTimeMillis(), strings = strings)
                 days.forEach { day ->
-                    ScreenshotsCard(day.label + " · " + day.shots.size + " 张") {
+                    ScreenshotsCard(strings.shotsDayHeader(day.label, day.shots.size)) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -176,7 +178,7 @@ internal fun ScreenshotsPanel(
                                 ScreenshotTile(
                                     shot = shot,
                                     onOpen = {
-                                        notice = shellNotice(openFile(backend?.systemShell, shot.file), "已交给系统打开 " + shot.name + "。")
+                                        notice = shellNotice(openFile(backend?.systemShell, shot.file), strings.shotsOpened(shot.name))
                                     },
                                 )
                             }
@@ -204,6 +206,7 @@ internal fun ScreenshotsPanel(
 private fun ScreenshotTile(shot: Screenshot, onOpen: () -> Unit) {
     // 用修改时间当缓存戳：同一路径换了内容（重截同名文件）也会重新解码。
     val bitmap = rememberIconBitmap(shot.file.toFile(), shot.lastModified)
+    val strings = LocalUiStrings.current
     val shape = RoundedCornerShape(6.dp)
     Column(
         modifier = Modifier
@@ -226,7 +229,7 @@ private fun ScreenshotTile(shot: Screenshot, onOpen: () -> Unit) {
                 )
             } else {
                 Text(
-                    "打不开",
+                    strings[UiText.SHOTS_CANNOT_OPEN],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

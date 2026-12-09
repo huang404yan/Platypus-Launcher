@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.server.ServerAdoption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,13 +50,12 @@ internal fun ServerAdoptionCard(
     var found by remember { mutableStateOf<ServerAdoption.Detected?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    /** 这张卡还没整体迁 i18n，先把内核名与收尾那句话跟着界面语言走。 */
     val strings = LocalUiStrings.current
 
     fun recheck() {
         val text = dirText.trim()
         if (text.isEmpty()) {
-            onNotice("先选一个已有的服务端目录。", true)
+            onNotice(strings[UiText.ADOPT_NEED_DIR], true)
             found = null
             return
         }
@@ -66,13 +66,13 @@ internal fun ServerAdoptionCard(
             when (result) {
                 is Outcome.Ok -> {
                     found = result.value
-                    onNotice("认出来了：" + result.value.titleOf(strings) + "。", false)
+                    onNotice(strings.adoptRecognized(result.value.titleOf(strings)), false)
                 }
                 is Outcome.Failed -> {
                     found = null
-                    onNotice(result.reason.message + " " + result.reason.hint.orEmpty(), true)
+                    onNotice(strings.reasonLine(result.reason.message, result.reason.hint.orEmpty()), true)
                 }
-                Outcome.Cancelled -> onNotice("这次检查取消了。", false)
+                Outcome.Cancelled -> onNotice(strings[UiText.ADOPT_CHECK_CANCELLED], false)
             }
         }
     }
@@ -82,7 +82,7 @@ internal fun ServerAdoptionCard(
         if (text.isEmpty()) return
         val repo = backend?.servers
         if (repo == null) {
-            onNotice("后端没装配，接管后无法登记。", true)
+            onNotice(strings[UiText.ADOPT_NO_BACKEND], true)
             return
         }
         scope.launch {
@@ -104,7 +104,10 @@ internal fun ServerAdoptionCard(
                     )
                     val saved = withContext(Dispatchers.IO) { runCatching { repo.save(entry) }.exceptionOrNull() }
                     if (saved != null) {
-                        onNotice("文件都看过了，但登记没写进去：" + (saved.message ?: saved.javaClass.simpleName), true)
+                        onNotice(
+                            strings.adoptSaveFailed(saved.message ?: saved.javaClass.simpleName),
+                            true,
+                        )
                         return@launch
                     }
                     onNotice(result.summary(strings), false)
@@ -112,8 +115,9 @@ internal fun ServerAdoptionCard(
                     dirText = ""
                     onAdopted()
                 }
-                is Outcome.Failed -> onNotice(done.reason.message + " " + done.reason.hint.orEmpty(), true)
-                Outcome.Cancelled -> onNotice("这次接管取消了。", false)
+                is Outcome.Failed ->
+                    onNotice(strings.reasonLine(done.reason.message, done.reason.hint.orEmpty()), true)
+                Outcome.Cancelled -> onNotice(strings[UiText.ADOPT_CANCELLED], false)
             }
         }
     }
@@ -123,10 +127,9 @@ internal fun ServerAdoptionCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("接管已有服务器", style = MaterialTheme.typography.bodyMedium) 
+            Text(strings[UiText.ADOPT_TITLE], style = MaterialTheme.typography.bodyMedium)
             Text(
-                "手上已经有一份服务端目录（朋友拷来的、自己以前搭的），直接登记进来，不用重下一遍。" +
-                    "只读识别，唯一的写操作是把原开服脚本备份一份 —— 原文件一个字都不动。",
+                strings[UiText.ADOPT_INTRO],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -142,16 +145,16 @@ internal fun ServerAdoptionCard(
                     found = null
                 },
                 modifier = Modifier.weight(1f),
-                label = { Text("服务端目录（含 server.jar 或 start.bat）") },
+                label = { Text(strings[UiText.ADOPT_DIR_LABEL]) },
                 singleLine = true,
                 enabled = enabled && !busy,
-                placeholder = { Text("例如 D:\\mc-server") },
+                placeholder = { Text(strings[UiText.ADOPT_DIR_PLACEHOLDER]) },
             )
             OutlinedButton(
                 onClick = {
                     pickDirectory(
                         backend?.filePickers,
-                        "选择服务端目录",
+                        strings[UiText.ADOPT_PICK_DIR],
                         dirText,
                         onFailure = { onNotice(it, true) },
                     )?.let {
@@ -160,13 +163,13 @@ internal fun ServerAdoptionCard(
                     }
                 },
                 enabled = enabled && !busy,
-            ) { Text("选择…") }
+            ) { Text(strings[UiText.ADOPT_PICK_BUTTON]) }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = { recheck() }, enabled = enabled && !busy) { Text("检查") }
+            OutlinedButton(onClick = { recheck() }, enabled = enabled && !busy) { Text(strings[UiText.ADOPT_CHECK]) }
             Button(onClick = { adopt() }, enabled = enabled && !busy && found != null && dirText.isNotBlank()) {
-                Text("接管")
+                Text(strings[UiText.ADOPT_ADOPT])
             }
         }
 
@@ -180,13 +183,13 @@ internal fun ServerAdoptionCard(
                     maxLines = 1,
                 )
                 Text(
-                    "依据：" + shown.evidence,
+                    strings.adoptEvidence(shown.evidence),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (shown.memoryMb > 0) {
                     Text(
-                        "原脚本里的内存：" + shown.memoryMb + " MB；端口 " + shown.port,
+                        strings.adoptMemory(shown.memoryMb, shown.port),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -194,7 +197,7 @@ internal fun ServerAdoptionCard(
                 val scriptName = shown.script?.name
                 if (scriptName != null) {
                     Text(
-                        "开服脚本：" + scriptName + "（接管时备份一份，原件不动）",
+                        strings.adoptScript(scriptName),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
