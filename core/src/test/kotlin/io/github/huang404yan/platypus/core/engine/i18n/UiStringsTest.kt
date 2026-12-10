@@ -2515,4 +2515,68 @@ class UiStringsTest {
         assertTrue(zh.androidLaunchWriteFailed("x").startsWith(zh.androidLaunchWriteFailedPrefix))
         assertTrue(en.androidLaunchIdentityFailed("s", "x").startsWith("(s) "))
     }
+
+    @Test
+    fun 手机账号页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs = listOf(
+            zh.androidAccountHeaderNote to en.androidAccountHeaderNote,
+            zh.androidAccountCurrentTitle to en.androidAccountCurrentTitle,
+            zh.androidAccountCurrentHint to en.androidAccountCurrentHint,
+            zh.androidAccountGameRootHint to en.androidAccountGameRootHint,
+            zh.androidAccountPathLabel to en.androidAccountPathLabel,
+            zh.androidAccountReload to en.androidAccountReload,
+            zh.androidAccountClientIdTitle to en.androidAccountClientIdTitle,
+            zh.androidAccountPackagedIdHint to en.androidAccountPackagedIdHint,
+            zh.androidAccountIdStepHint to en.androidAccountIdStepHint,
+            zh.androidAccountIdSteps to en.androidAccountIdSteps,
+            zh.androidAccountClientIdLabel to en.androidAccountClientIdLabel,
+            zh.androidAccountRevertSaved to en.androidAccountRevertSaved,
+            zh.androidAccountLoginTitle to en.androidAccountLoginTitle,
+            zh.androidAccountLoginHint to en.androidAccountLoginHint,
+            zh.androidAccountEnterCode to en.androidAccountEnterCode,
+            zh.androidAccountListTitle to en.androidAccountListTitle,
+            zh.androidAccountListHint to en.androidAccountListHint,
+            zh.androidAccountReading to en.androidAccountReading,
+            zh.androidAccountNoAccounts to en.androidAccountNoAccounts,
+            zh.androidAccountExternalHint to en.androidAccountExternalHint,
+            zh.androidAccountServerLabel to en.androidAccountServerLabel,
+            zh.androidAccountUserLabel to en.androidAccountUserLabel,
+            zh.androidAccountFileTitle to en.androidAccountFileTitle,
+            zh.androidAccountSwitchedOffline to en.androidAccountSwitchedOffline,
+            zh.androidAccountSwitchedTo to en.androidAccountSwitchedTo,
+            zh.androidAccountClientIdSaved to en.androidAccountClientIdSaved,
+            zh.androidAccountSwitchFailed("timeout") to en.androidAccountSwitchFailed("timeout"),
+            zh.androidAccountClientIdSaveFailed("timeout") to en.androidAccountClientIdSaveFailed("timeout"),
+            zh.androidAccountPackagedIdNote("abcdef12") to en.androidAccountPackagedIdNote("abcdef12"),
+            zh.androidAccountSavedIdLine("abcdef12") to en.androidAccountSavedIdLine("abcdef12"),
+            zh.androidAccountCodeRemaining(90) to en.androidAccountCodeRemaining(90),
+        )
+
+        pairs.forEach { (z, e) ->
+            assertTrue(z.isNotBlank())
+            assertTrue(e.isNotBlank())
+            assertEquals(z.trim(), z)
+            assertEquals(e.trim(), e)
+            assertNotEquals(z, e)
+        }
+
+        // 参数必须真的进了句子。
+        assertTrue(zh.androidAccountPackagedIdNote("abcdef12").contains("abcdef12"))
+        assertTrue(en.androidAccountPackagedIdNote("abcdef12").contains("abcdef12"))
+        assertTrue(zh.androidAccountSavedIdLine("abcdef12").contains("abcdef12"))
+        assertTrue(en.androidAccountSavedIdLine("abcdef12").contains("abcdef12"))
+        assertTrue(zh.androidAccountCodeRemaining(90).contains("90"))
+        assertTrue(en.androidAccountCodeRemaining(90).contains("90"))
+
+        // 英文单复数：一秒与多秒。
+        assertEquals("1 second left", en.androidAccountCodeRemaining(1))
+        assertEquals("5 seconds left", en.androidAccountCodeRemaining(5))
+
+        // 「第一步」复用桌面键，「第二步」手机上多一句「微软账号」，两边各持一份。
+        assertEquals(zh[UiText.ACCOUNT_ID_STEP_TITLE], "第一步：填一个自己的应用 ID")
+        assertNotEquals(zh[UiText.ACCOUNT_LOGIN_TITLE], zh.androidAccountLoginTitle)
+    }
 }

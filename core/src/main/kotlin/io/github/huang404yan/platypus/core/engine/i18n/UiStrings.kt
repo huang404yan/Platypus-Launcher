@@ -2496,6 +2496,101 @@ interface UiStrings {
     val androidLaunchSelfCheckFailedTitle: String
     fun androidLaunchArgsTitle(count: Int): String
     fun androidLaunchArgsWrittenTo(path: String): String
+
+    // ---- 安卓账号页（docs/73 H3 第八十七批）----
+
+    /** 页头那句：登录之后启动游戏就用这个身份，账号文件与桌面端同一个。 */
+    val androidAccountHeaderNote: String
+
+    /** 第一张卡的名字：「当前身份」。 */
+    val androidAccountCurrentTitle: String
+
+    /** 那张卡下面那句：下一局用的就是这个身份。 */
+    val androidAccountCurrentHint: String
+
+    /** 「游戏目录」卡的说明：账号与设置都在这个目录下的 platypus/ 里。 */
+    val androidAccountGameRootHint: String
+
+    /** 目录输入框的标签。 */
+    val androidAccountPathLabel: String
+
+    /** 「重新读取」按钮。 */
+    val androidAccountReload: String
+
+    /** 「应用 ID」卡的标题（包里自带 ID 时显示的那张）。 */
+    val androidAccountClientIdTitle: String
+
+    /** 包里自带 ID 时那张卡的说明。 */
+    val androidAccountPackagedIdHint: String
+
+    /** 「第一步」那张卡的说明：为什么不内置一个通用 ID。 */
+    val androidAccountIdStepHint: String
+
+    /** 申请步骤那一整段（Azure 门户）。 */
+    val androidAccountIdSteps: String
+
+    /** 应用 ID 输入框的标签。 */
+    val androidAccountClientIdLabel: String
+
+    /** 「填回已保存的」按钮。 */
+    val androidAccountRevertSaved: String
+
+    /** 「第二步」那张卡的标题。 */
+    val androidAccountLoginTitle: String
+
+    /** 设备码流程的说明。 */
+    val androidAccountLoginHint: String
+
+    /** 短码上方那句，带冒号。 */
+    val androidAccountEnterCode: String
+
+    /** 「账号列表」卡的标题。 */
+    val androidAccountListTitle: String
+
+    /** 账号列表的说明：「启动时用这个」与移除各是什么意思。 */
+    val androidAccountListHint: String
+
+    /** 正在读账号时那一行。 */
+    val androidAccountReading: String
+
+    /** 一个账号都没有时的提示（手机上的离线用户名在「设置」页）。 */
+    val androidAccountNoAccounts: String
+
+    /** 「外置登录」卡的说明。 */
+    val androidAccountExternalHint: String
+
+    /** 认证服务器输入框的标签（手机上比桌面短两个字的那个）。 */
+    val androidAccountServerLabel: String
+
+    /** 外置登录的账号输入框标签（比桌面的「账号」多一句提示）。 */
+    val androidAccountUserLabel: String
+
+    /** 页尾那张小卡的标题：「账号文件」。 */
+    val androidAccountFileTitle: String
+
+    /** 「已改用离线模式。」—— 切换账号成功后的一种结果。 */
+    val androidAccountSwitchedOffline: String
+
+    /** 「启动游戏时会用这个账号。」—— 切换账号成功后的另一种结果。 */
+    val androidAccountSwitchedTo: String
+
+    /** 「应用 ID 已保存。」 */
+    val androidAccountClientIdSaved: String
+
+    /** 「切换失败：<原因>」 */
+    fun androidAccountSwitchFailed(reason: String): String
+
+    /** 「保存应用 ID 失败：<原因>」 */
+    fun androidAccountClientIdSaveFailed(reason: String): String
+
+    /** 「用的是这个包自己的应用注册（前 8 位 <前缀>…）。换成自己申请的那个……」 */
+    fun androidAccountPackagedIdNote(prefix: String): String
+
+    /** 「盘上现在是 <前缀>…」 */
+    fun androidAccountSavedIdLine(prefix: String): String
+
+    /** 「还剩 <秒> 秒」—— 设备码倒计时，手机上单独一行。 */
+    fun androidAccountCodeRemaining(seconds: Int): String
     val androidLaunchNativeNote: String
     val androidLaunchSelected: String
     val androidLaunchSelect: String
@@ -6619,6 +6714,88 @@ object UiStringsZhCn : UiStrings {
 
     override fun androidLaunchArgsWrittenTo(path: String): String = "已经写到：" + path
 
+    // ---- 安卓账号页（docs/73 H3 第八十七批）----
+
+    override val androidAccountHeaderNote: String =
+        "登录之后启动游戏就用这个身份。账号存在游戏目录下的 platypus/accounts.json，与桌面端同一个文件。"
+
+    override val androidAccountCurrentTitle: String = "当前身份"
+
+    override val androidAccountCurrentHint: String = "下一局启动游戏时用的就是这个身份。"
+
+    override val androidAccountGameRootHint: String =
+        "账号与设置都放在这个目录下的 platypus/ 里。换了目录等于换了一整套登录状态。"
+
+    override val androidAccountPathLabel: String = "路径"
+
+    override val androidAccountReload: String = "重新读取"
+
+    override val androidAccountClientIdTitle: String = "应用 ID"
+
+    override val androidAccountPackagedIdHint: String =
+        "这个安装包已经自带一个应用 ID，正版登录不需要你填任何东西。"
+
+    override val androidAccountIdStepHint: String =
+        "微软不发放通用的应用 ID。随包发一个等于所有使用者共用别人的注册，被限流或收紧时拿到包的人没法处理，" +
+        "所以这一版不内置 —— 只填这一次，之后一直用。"
+
+    override val androidAccountIdSteps: String =
+        "申请步骤（Azure 门户，免费）：「Microsoft Entra ID」→「应用注册」→「新注册」，重定向 URI 留空；" +
+        "再到「身份验证」里打开「允许公共客户端流」；最后在「概述」里复制 36 位「应用程序（客户端）ID」。"
+
+    override val androidAccountClientIdLabel: String = "应用程序（客户端）ID"
+
+    override val androidAccountRevertSaved: String = "填回已保存的"
+
+    override val androidAccountLoginTitle: String = "第二步：登录微软账号"
+
+    override val androidAccountLoginHint: String =
+        "走微软官方的设备码流程：点下面的按钮，屏幕上会显示一串短码，去浏览器输进去、再确认是你本人就行。" +
+        "登录后本地只留一枚 refresh_token —— 那个文件等价于账号密码，别发给别人。"
+
+    override val androidAccountEnterCode: String = "在浏览器里输入这串码："
+
+    override val androidAccountListTitle: String = "账号列表"
+
+    override val androidAccountListHint: String =
+        "「启动时用这个」是接下来启动游戏的身份。移除只删本地这一条，服务端上的记录不受影响。"
+
+    override val androidAccountReading: String = "正在读账号…"
+
+    override val androidAccountNoAccounts: String =
+        "还没有登录过任何账号。不登录也能玩：离线模式的用户名在「设置」那一页填。"
+
+    override val androidAccountExternalHint: String =
+        "填认证服务器地址与你在那个站注册的账号密码。第一次用会下一份 authlib-injector（约 350 KB），它不随包分发。"
+
+    override val androidAccountServerLabel: String = "认证服务器"
+
+    override val androidAccountUserLabel: String = "账号（邮箱或用户名）"
+
+    override val androidAccountFileTitle: String = "账号文件"
+
+    override val androidAccountSwitchedOffline: String = "已改用离线模式。"
+
+    override val androidAccountSwitchedTo: String = "启动游戏时会用这个账号。"
+
+    override val androidAccountClientIdSaved: String = "应用 ID 已保存。"
+
+    override fun androidAccountSwitchFailed(reason: String): String =
+        "切换失败：" + reason
+
+    override fun androidAccountClientIdSaveFailed(reason: String): String =
+        "保存应用 ID 失败：" + reason
+
+    override fun androidAccountPackagedIdNote(prefix: String): String =
+        "用的是这个包自己的应用注册（前 8 位 " + prefix +
+        "…）。换成自己申请的那个只会让已经存下来的登录凭据对不上 —— 微软把 refresh_token 绑在应用上，换了 ID 一律要重登。"
+
+    override fun androidAccountSavedIdLine(prefix: String): String =
+        "盘上现在是 " + prefix + "…"
+
+    override fun androidAccountCodeRemaining(seconds: Int): String =
+        "还剩 " + seconds + " 秒"
+
     override val androidLaunchNativeNote: String =
         "「启动」走的是 native 层（libplatypus-jvm.so）：dlopen 运行时的 libjvm.so、" +
             "dlsym 拿到 JNI_CreateJavaVM、带着上面那张参数表造一个 JVM、再调游戏主类。" +
@@ -10280,6 +10457,7 @@ object UiStringsEnUs : UiStrings {
         "thing" -> "things"
         "failed attempt" -> "failed attempts"
         "instance" -> "instances"
+        "second" -> "seconds"
         "entry" -> "entries"
         "graphics backend file" -> "graphics backend files"
         "address" -> "addresses"
@@ -11317,6 +11495,97 @@ object UiStringsEnUs : UiStrings {
         "Launch arguments (" + countOf(count, "entry") + ")"
 
     override fun androidLaunchArgsWrittenTo(path: String): String = "Written to: " + path
+
+    // ---- 安卓账号页（docs/73 H3 第八十七批）----
+
+    override val androidAccountHeaderNote: String =
+        "Once signed in, launching the game uses this identity. Accounts live in platypus/accounts.json " +
+        "under the game folder, the same file the desktop app uses."
+
+    override val androidAccountCurrentTitle: String = "Current identity"
+
+    override val androidAccountCurrentHint: String = "The next launch uses this identity."
+
+    override val androidAccountGameRootHint: String =
+        "Accounts and settings live under platypus/ in this folder. Pointing it elsewhere means a " +
+        "whole different set of sign-ins."
+
+    override val androidAccountPathLabel: String = "Path"
+
+    override val androidAccountReload: String = "Read again"
+
+    override val androidAccountClientIdTitle: String = "Application ID"
+
+    override val androidAccountPackagedIdHint: String =
+        "This build already carries an application ID, so official sign-in needs nothing from you."
+
+    override val androidAccountIdStepHint: String =
+        "Microsoft does not hand out a shared application ID. Shipping one would make every user " +
+        "share someone else's registration, and whoever got the build could do nothing once it is " +
+        "rate-limited or locked down — so this build has none. Fill it in once and it stays."
+
+    override val androidAccountIdSteps: String =
+        "How to register (Azure portal, free): open Microsoft Entra ID → App registrations → New " +
+        "registration, leave the redirect URI empty; then under Authentication turn on " +
+        "\"Allow public client flows\"; finally copy the 36-character Application (client) ID from Overview."
+
+    override val androidAccountClientIdLabel: String = "Application (client) ID"
+
+    override val androidAccountRevertSaved: String = "Back to the saved one"
+
+    override val androidAccountLoginTitle: String = "Step 2: sign in to a Microsoft account"
+
+    override val androidAccountLoginHint: String =
+        "This uses Microsoft's device code flow: tap the button below, a short code shows up, type it " +
+        "in a browser and confirm it is you. Afterwards only a refresh token stays on this device — " +
+        "that file is as good as your password, do not hand it to anyone."
+
+    override val androidAccountEnterCode: String = "Type this code in the browser:"
+
+    override val androidAccountListTitle: String = "Accounts"
+
+    override val androidAccountListHint: String =
+        "\"Use this on launch\" is the identity the next launch picks. Removing only drops the local " +
+        "entry; nothing on the server changes."
+
+    override val androidAccountReading: String = "Reading accounts…"
+
+    override val androidAccountNoAccounts: String =
+        "No account has been signed in yet. You can still play: the offline username is set on the " +
+        "Settings page."
+
+    override val androidAccountExternalHint: String =
+        "Fill in the auth server address and the account you registered there. The first use downloads " +
+        "an authlib-injector (about 350 KB); it is not bundled with the app."
+
+    override val androidAccountServerLabel: String = "Auth server"
+
+    override val androidAccountUserLabel: String = "Account (email or username)"
+
+    override val androidAccountFileTitle: String = "Account file"
+
+    override val androidAccountSwitchedOffline: String = "Switched to offline mode."
+
+    override val androidAccountSwitchedTo: String = "Launching the game will use this account."
+
+    override val androidAccountClientIdSaved: String = "Application ID saved."
+
+    override fun androidAccountSwitchFailed(reason: String): String =
+        "Could not switch: " + reason
+
+    override fun androidAccountClientIdSaveFailed(reason: String): String =
+        "Could not save the application ID: " + reason
+
+    override fun androidAccountPackagedIdNote(prefix: String): String =
+        "This uses the build's own app registration (starts with " + prefix +
+        "…). Switching to one you registered only breaks the credentials already stored — Microsoft " +
+        "binds the refresh token to the app, so any ID change means signing in again."
+
+    override fun androidAccountSavedIdLine(prefix: String): String =
+        "On disk right now: " + prefix + "…"
+
+    override fun androidAccountCodeRemaining(seconds: Int): String =
+        countOf(seconds, "second") + " left"
 
     override val androidLaunchNativeNote: String =
         "Launch goes through the native layer (libplatypus-jvm.so): dlopen the runtime's libjvm.so, " +
