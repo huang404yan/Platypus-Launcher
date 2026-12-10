@@ -93,6 +93,8 @@ import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.assignGroup
@@ -630,6 +632,7 @@ private fun SideIdentityPill(text: String, onClick: () -> Unit) {
 @Composable
 private fun InstancePage() {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     var granted by rememberFileAccessState(context)
     var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
@@ -728,7 +731,7 @@ private fun InstancePage() {
         val targets = assignGroup(all.filter { instanceKey(it) in ids }, group)
         batchGroupOpen = false
         if (targets.isEmpty()) {
-            Notices.push("没改动", "勾选的实例本来就分在这一组。")
+            Notices.push(strings.androidInstanceNoticeNoChangeTitle, strings.androidInstanceNoticeUnchangedBody)
             return
         }
         // 先就地改，让列表立刻反映新分组；写盘失败再刷回。
@@ -752,11 +755,15 @@ private fun InstancePage() {
                 }
             }
             Notices.push(
-                if (failed == 0) "分组已保存" else "有 " + failed + " 个没存上",
+                if (failed == 0) {
+                    strings.androidInstanceNoticeGroupSavedTitle
+                } else {
+                    strings.androidInstanceNoticeSaveFailedTitle(failed)
+                },
                 when {
-                    failed > 0 -> "第一个报错：" + firstError + "。其余 " + (targets.size - failed) + " 个已保存。"
-                    group.isEmpty() -> "已把 " + targets.size + " 个实例移出分组。"
-                    else -> "已把 " + targets.size + " 个实例放进「" + group + "」。"
+                    failed > 0 -> strings.androidInstanceNoticePartialBody(firstError, targets.size - failed)
+                    group.isEmpty() -> strings.batchMovedOut(targets.size)
+                    else -> strings.batchPutIn(targets.size, group)
                 },
             )
             scan()
@@ -768,7 +775,7 @@ private fun InstancePage() {
         val targets = renameGroup(result?.instances.orEmpty(), from, to)
         renameGroupTarget = null
         if (targets.isEmpty()) {
-            Notices.push("没改动", "「" + from + "」里没有要改的实例。")
+            Notices.push(strings.androidInstanceNoticeNoChangeTitle, strings.groupHasNothing(from))
             return
         }
         result = result?.let { r ->
@@ -790,11 +797,15 @@ private fun InstancePage() {
                 }
             }
             Notices.push(
-                if (failed == 0) "分组已保存" else "有 " + failed + " 个没存上",
+                if (failed == 0) {
+                    strings.androidInstanceNoticeGroupSavedTitle
+                } else {
+                    strings.androidInstanceNoticeSaveFailedTitle(failed)
+                },
                 when {
-                    failed > 0 -> "第一个报错：" + firstError + "。其余 " + (targets.size - failed) + " 个已保存。"
-                    to.isEmpty() -> "已解散「" + from + "」，" + targets.size + " 个实例回到未分组。"
-                    else -> "已把「" + from + "」改名为「" + to + "」，共 " + targets.size + " 个实例。"
+                    failed > 0 -> strings.androidInstanceNoticePartialBody(firstError, targets.size - failed)
+                    to.isEmpty() -> strings.groupDissolved(from, targets.size)
+                    else -> strings.groupRenamed(from, to, targets.size)
                 },
             )
             scan()
@@ -868,8 +879,8 @@ private fun InstancePage() {
                     r.copy(instances = r.instances.map { if (instanceKey(it) == instanceKey(instance)) instance else it })
                 }
                 Notices.push(
-                    "分组没存上",
-                    "「" + instance.name + "」的分组只在这一页生效，下次扫描会回到原来的样子。",
+                    strings.androidInstanceNoticeGroupFailedTitle,
+                    strings.androidInstanceNoticeGroupNotSavedBody(instance.name),
                 )
             }
             scan()
@@ -905,9 +916,9 @@ private fun InstancePage() {
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("实例", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings[UiText.ANDROID_TAB_INSTANCE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            "扫描手机上的游戏目录，把 versions/ 下的每个版本识别成实例。点一个看详情、改内存。",
+            strings.androidInstanceHeaderNote,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -915,12 +926,12 @@ private fun InstancePage() {
         if (!granted) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("还没有文件访问权限", fontWeight = FontWeight.SemiBold)
+                    Text(strings.androidInstanceNoFileAccessTitle, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Android 11 起要读 /storage/emulated/0 下的目录，必须手动开「所有文件访问权限」。",
+                        strings.androidInstanceNoFileAccessBody,
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    Button(onClick = { openAllFilesSettings(context) }) { Text("去授权") }
+                    Button(onClick = { openAllFilesSettings(context) }) { Text(strings.androidInstanceGrantAction) }
                 }
             }
         }
@@ -934,7 +945,7 @@ private fun InstancePage() {
                 value = root,
                 onValueChange = { root = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("游戏目录") },
+                label = { Text(strings.androidModsGameDirLabel) },
                 singleLine = true,
             )
             Button(
@@ -944,36 +955,36 @@ private fun InstancePage() {
                 },
                 enabled = !scanning,
             ) {
-                Text(if (scanning) "扫描中…" else "扫描")
+                Text(if (scanning) strings[UiText.PACKS_SCANNING] else strings[UiText.INSTANCE_SCAN])
             }
         }
         // 换过启动器的人不知道自己的老目录在哪、叫什么（带点、藏在根下），
         // 让他自己去文件管理器翻是绕远路；这里直接列出常见位置。
         OutlinedButton(onClick = { scanImportTargets() }, enabled = !scanning) {
-            Text("从别的启动器导入…")
+            Text(strings[UiText.INSTANCE_IMPORT])
         }
 
         val current = result
         when {
             current == null -> Text(
-                "填入目录后点「扫描」。",
+                strings.androidInstanceFillDirHint,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             !current.isGameDirectory -> {
-                Text("这个目录不是游戏目录。", color = MaterialTheme.colorScheme.error)
+                Text(strings.androidInstanceNotGameDir, color = MaterialTheme.colorScheme.error)
                 current.warnings.forEach { Warning(it) }
             }
             else -> {
                 Text(
-                    "找到 ${current.instances.size} 个实例",
+                    strings.androidInstanceFound(current.instances.size),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 current.warnings.forEach { Warning(it) }
                 if (current.instances.isEmpty()) {
                     Text(
-                        "没有识别到版本。检查 versions/ 下是否每个版本都有同名 .json。",
+                        strings.androidInstanceNoVersions,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -985,7 +996,7 @@ private fun InstancePage() {
                             onValueChange = { query = it },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            label = { Text("搜实例（名字、版本号、加载器、目录）") },
+                            label = { Text(strings.androidInstanceSearchLabel) },
                         )
                     }
                     val shown = InstanceCatalog.search(current.instances, query)
@@ -1012,11 +1023,10 @@ private fun InstancePage() {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             TextButton(onClick = { groupBySection = !groupBySection }) {
-                                Text(if (groupBySection) "不分段" else "按组摆")
+                                Text(if (groupBySection) strings[UiText.INSTANCE_GROUP_FLAT] else strings[UiText.INSTANCE_GROUP_SECTIONED])
                             }
                             Text(
-                                if (query.isBlank()) "共 " + knownGroups.size + " 个组"
-                                else "共 " + knownGroups.size + " 个组，下面只列搜到的",
+                                strings.androidInstanceGroupCount(knownGroups.size, query.isNotBlank()),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1030,9 +1040,9 @@ private fun InstancePage() {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OutlinedButton(onClick = { batchGroupOpen = true }) { Text("批量分组…") }
+                            OutlinedButton(onClick = { batchGroupOpen = true }) { Text(strings[UiText.INSTANCE_GROUP_BATCH]) }
                             Text(
-                                "一次把好几条归到同一个组",
+                                strings.androidInstanceBatchHint,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1040,7 +1050,7 @@ private fun InstancePage() {
                     }
                     if (shown.isEmpty()) {
                         Text(
-                            "没有一条对得上「" + query + "」。",
+                            strings.androidInstanceNoMatch(query),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1122,25 +1132,26 @@ private fun InstancePage() {
  */
 @Composable
 private fun GroupHeader(name: String, count: Int, onRename: (() -> Unit)? = null) {
+    val strings = LocalUiStrings.current
     Row(
         Modifier.fillMaxWidth().padding(top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            if (name.isEmpty()) "未分组" else name,
+            if (name.isEmpty()) strings[UiText.INSTANCE_SECTION_UNGROUPED] else name,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = if (name.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            count.toString() + " 个",
+            strings.sectionCount(count),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // 改名入口只在具名段上给：未分组不是「一个组」，没名字可改。
         if (onRename != null) {
-            TextButton(onClick = onRename) { Text("改名…") }
+            TextButton(onClick = onRename) { Text(strings[UiText.INSTANCE_RENAME]) }
         }
     }
 }
@@ -1152,6 +1163,7 @@ private fun InstanceCard(
     onTogglePin: () -> Unit,
     onGroup: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Card(
         Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -1164,7 +1176,7 @@ private fun InstanceCard(
             Column(Modifier.weight(1f)) {
                 Text(instance.name, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "游戏 ${instance.gameVersion}" + (instance.loaderVersion?.let { " · 加载器 $it" } ?: ""),
+                    strings.cardVersionLine(instance.gameVersion, instance.loaderVersion),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1177,7 +1189,7 @@ private fun InstanceCard(
                 // 免得每张卡都挂一句「还没启动过」把真正有信息的那几行挤淡。
                 if (instance.lastPlayedAt > 0L) {
                     Text(
-                        "上次玩 " + lastPlayedText(instance.lastPlayedAt),
+                        strings.cardLastPlayedLine(lastPlayedText(instance.lastPlayedAt)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1185,7 +1197,7 @@ private fun InstanceCard(
                 // 组名带「组」字前缀：光秃秃一个词（尤其叫「1.20」这种）会和版本名混成一片。
                 if (instance.group.isNotBlank()) {
                     Text(
-                        "组 " + instance.group,
+                        strings.androidInstanceGroupLine(instance.group),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -1202,7 +1214,7 @@ private fun InstanceCard(
                 // 第二个动作，摆在右边竖列的末尾，手指不会在滑动时误触。
                 TextButton(onClick = onGroup) {
                     Text(
-                        if (instance.group.isBlank()) "分组" else "改组",
+                        if (instance.group.isBlank()) strings[UiText.INSTANCE_CARD_GROUP] else strings[UiText.INSTANCE_CARD_REGROUP],
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -1213,8 +1225,9 @@ private fun InstanceCard(
 
 @Composable
 private fun LoaderBadge(loader: LoaderKind) {
+    val strings = LocalUiStrings.current
     val (label, color) = when (loader) {
-        LoaderKind.VANILLA -> "原版" to MaterialTheme.colorScheme.secondaryContainer
+        LoaderKind.VANILLA -> strings[UiText.INSTANCE_LOADER_VANILLA] to MaterialTheme.colorScheme.secondaryContainer
         LoaderKind.FORGE -> "Forge" to MaterialTheme.colorScheme.tertiaryContainer
         LoaderKind.NEOFORGE -> "NeoForge" to MaterialTheme.colorScheme.tertiaryContainer
         LoaderKind.FABRIC -> "Fabric" to MaterialTheme.colorScheme.primaryContainer
@@ -1222,7 +1235,7 @@ private fun LoaderBadge(loader: LoaderKind) {
         LoaderKind.LEGACY_FABRIC -> "Legacy Fabric" to MaterialTheme.colorScheme.primaryContainer
         LoaderKind.LITELOADER -> "LiteLoader" to MaterialTheme.colorScheme.secondaryContainer
         LoaderKind.OPTIFINE -> "OptiFine" to MaterialTheme.colorScheme.secondaryContainer
-        LoaderKind.OTHER -> "其他" to MaterialTheme.colorScheme.surfaceVariant
+        LoaderKind.OTHER -> strings[UiText.INSTANCE_LOADER_OTHER] to MaterialTheme.colorScheme.surfaceVariant
     }
     Surface(color = color, shape = RoundedCornerShape(6.dp)) {
         Text(label, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
@@ -1239,7 +1252,7 @@ private fun AboutPage() {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("关于", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings[UiText.ABOUT_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
 
         Text(
             if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH,
@@ -1258,10 +1271,13 @@ private fun AboutPage() {
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                InfoRow("版本", Brand.version)
-                InfoRow("通道", if (Brand.isPreview) "孵化版（Platypus Preview）" else "正式版（Platypus Launcher）")
-                InfoRow("协议", "Apache-2.0")
-                InfoRowLink("仓库", Brand.HOMEPAGE)
+                InfoRow(strings[UiText.ABOUT_VERSION_LABEL], Brand.version)
+                InfoRow(
+                    strings[UiText.ABOUT_CHANNEL_LABEL],
+                    if (Brand.isPreview) strings[UiText.ABOUT_CHANNEL_PREVIEW] else strings[UiText.ABOUT_CHANNEL_STABLE],
+                )
+                InfoRow(strings[UiText.ABOUT_LICENSE_LABEL], "Apache-2.0")
+                InfoRowLink(strings[UiText.ABOUT_REPO_LABEL], Brand.HOMEPAGE)
             }
         }
 
@@ -1283,7 +1299,7 @@ private fun AboutPage() {
 
         HorizontalDivider()
 
-        Text("免责声明", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings[UiText.ABOUT_DISCLAIMER_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         Text(
             Brand.DISCLAIMER_ZH,
             style = MaterialTheme.typography.bodySmall,
@@ -1311,26 +1327,24 @@ private fun DownloadGuide() {
     val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("怎么下载", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(strings[UiText.ABOUT_DOWNLOAD_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "桌面的 Windows / Linux 版本与安卓版都放在同一个发布页，仓库里只有源码。",
+                strings.androidAboutDownloadIntro,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "桌面端分两条线。正式版是完整包，内置应用 ID 与服务地址，装完就能联网。" +
-                    "孵化版发布出去的那一份是空壳，应用 ID 与下载地址都得自己填；" +
-                    "填过一次就一直记住，程序升级不会冲掉。",
+                strings[UiText.ABOUT_DOWNLOAD_DESKTOP],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "安卓端以正式版为主，另一条线也是孵化版（也就是开源版），只公开源码、不发安装包，想要就自己编一份。",
+                strings[UiText.ABOUT_DOWNLOAD_ANDROID],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedButton(onClick = { openUrl(context, Brand.RELEASES, strings) }) {
-                Text("打开发布页")
+                Text(strings[UiText.ABOUT_OPEN_RELEASES])
             }
         }
     }
@@ -1343,9 +1357,9 @@ private fun DownloadGuide() {
 @Composable
 private fun CreditsSection() {
     val strings = LocalUiStrings.current
-    Text("开源致谢", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    Text(strings[UiText.ABOUT_CREDITS_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     Text(
-        Credits.INTRO_ZH,
+        strings.aboutCreditsIntro,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -1355,13 +1369,13 @@ private fun CreditsSection() {
                 val group = Credits.of(kind)
                 if (group.isEmpty()) continue
                 Text(
-                    kind.labelOf() + " · " + group.size,
+                    strings.aboutKindGroup(kind.labelOf(strings), group.size),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Text(
-                    creditKindExplanation(kind),
+                    creditKindExplanation(kind, strings),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1416,9 +1430,9 @@ private fun CreditCard(item: Credit) {
 private fun DonateSection() {
     val context = LocalContext.current
     val strings = LocalUiStrings.current
-    Text("打赏", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    Text(strings[UiText.ABOUT_DONATE_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     Text(
-        "以下入口都是各位原作者自己公开的。这个启动器的设计参考了他们的作品，觉得好用请直接支持他们。",
+        strings[UiText.ABOUT_DONATE_INTRO],
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -1436,14 +1450,14 @@ private fun DonateSection() {
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = { openUrl(context, item.donateUrl, strings) }) {
-                    Text("去支持")
+                    Text(strings[UiText.ABOUT_DONATE_GO])
                 }
             }
         }
     }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("本项目", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text(strings[UiText.ABOUT_SELF_TITLE], style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             if (Brand.SELF_DONATE_URL.isBlank()) {
                 Text(
                     Brand.SELF_DONATE_NONE,
@@ -1452,7 +1466,7 @@ private fun DonateSection() {
                 )
             } else {
                 TextButton(onClick = { openUrl(context, Brand.SELF_DONATE_URL, strings) }) {
-                    Text("支持鸭嘴兽")
+                    Text(strings[UiText.ABOUT_SELF_DONATE])
                 }
             }
         }
@@ -1460,11 +1474,11 @@ private fun DonateSection() {
 }
 
 /** 每一类致谢到底意味着什么 —— 尤其要让用户分清「GPL 代码没进这个项目」。 */
-private fun creditKindExplanation(kind: CreditKind): String = when (kind) {
-    CreditKind.CODE -> "这些项目的实现被用进了本项目，版权归原作者，按各自的许可使用。"
-    CreditKind.REFERENCE -> "只看过它们的文档、issue 与源码来理解问题怎么解，代码是自己重写的。"
-    CreditKind.SPEC -> "用的是公开的接口、数据格式或社区约定，没有链接也没有修改对方的代码。"
-    CreditKind.LIBRARY -> "编译进安装包的第三方库，各自保留原版权与许可。"
+private fun creditKindExplanation(kind: CreditKind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
+    CreditKind.CODE -> strings[UiText.ABOUT_KIND_CODE]
+    CreditKind.REFERENCE -> strings[UiText.ABOUT_KIND_REFERENCE]
+    CreditKind.SPEC -> strings[UiText.ABOUT_KIND_SPEC]
+    CreditKind.LIBRARY -> strings[UiText.ABOUT_KIND_LIBRARY]
 }
 
 @Composable

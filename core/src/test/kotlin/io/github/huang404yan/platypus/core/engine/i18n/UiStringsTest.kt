@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import io.github.huang404yan.platypus.core.CreditKind
+import io.github.huang404yan.platypus.core.Credits
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.server.PlayerLookupKind
 import io.github.huang404yan.platypus.core.engine.server.PropertyGroups
@@ -2578,5 +2579,64 @@ class UiStringsTest {
         // 「第一步」复用桌面键，「第二步」手机上多一句「微软账号」，两边各持一份。
         assertEquals(zh[UiText.ACCOUNT_ID_STEP_TITLE], "第一步：填一个自己的应用 ID")
         assertNotEquals(zh[UiText.ACCOUNT_LOGIN_TITLE], zh.androidAccountLoginTitle)
+    }
+    @Test
+    fun 手机实例页与关于页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs = listOf(
+            zh.androidInstanceNoticeNoChangeTitle to en.androidInstanceNoticeNoChangeTitle,
+            zh.androidInstanceNoticeGroupSavedTitle to en.androidInstanceNoticeGroupSavedTitle,
+            zh.androidInstanceNoticeGroupFailedTitle to en.androidInstanceNoticeGroupFailedTitle,
+            zh.androidInstanceNoticeUnchangedBody to en.androidInstanceNoticeUnchangedBody,
+            zh.androidInstanceHeaderNote to en.androidInstanceHeaderNote,
+            zh.androidInstanceNoFileAccessTitle to en.androidInstanceNoFileAccessTitle,
+            zh.androidInstanceNoFileAccessBody to en.androidInstanceNoFileAccessBody,
+            zh.androidInstanceGrantAction to en.androidInstanceGrantAction,
+            zh.androidInstanceFillDirHint to en.androidInstanceFillDirHint,
+            zh.androidInstanceNotGameDir to en.androidInstanceNotGameDir,
+            zh.androidInstanceNoVersions to en.androidInstanceNoVersions,
+            zh.androidInstanceSearchLabel to en.androidInstanceSearchLabel,
+            zh.androidInstanceBatchHint to en.androidInstanceBatchHint,
+            zh.androidAboutDownloadIntro to en.androidAboutDownloadIntro,
+            zh.aboutCreditsIntro to en.aboutCreditsIntro,
+            zh.androidInstanceNoticeSaveFailedTitle(2) to en.androidInstanceNoticeSaveFailedTitle(2),
+            zh.androidInstanceNoticePartialBody("x", 3) to en.androidInstanceNoticePartialBody("x", 3),
+            zh.androidInstanceNoticeGroupNotSavedBody("g") to en.androidInstanceNoticeGroupNotSavedBody("g"),
+            zh.androidInstanceFound(2) to en.androidInstanceFound(2),
+            zh.androidInstanceGroupCount(3, false) to en.androidInstanceGroupCount(3, false),
+            zh.androidInstanceGroupCount(3, true) to en.androidInstanceGroupCount(3, true),
+            zh.androidInstanceNoMatch("q") to en.androidInstanceNoMatch("q"),
+            zh.androidInstanceGroupLine("g") to en.androidInstanceGroupLine("g"),
+        )
+
+        pairs.forEach { (z, e) ->
+            assertTrue(z.isNotBlank())
+            assertTrue(e.isNotBlank())
+            assertEquals(z.trim(), z)
+            assertEquals(e.trim(), e)
+            assertNotEquals(z, e)
+        }
+
+        // 参数必须真的进了句子。
+        assertTrue(zh.androidInstanceNoticePartialBody("boom", 3).contains("boom"))
+        assertTrue(en.androidInstanceNoticePartialBody("boom", 3).contains("boom"))
+        assertTrue(zh.androidInstanceNoMatch("q").contains("q"))
+        assertTrue(en.androidInstanceNoMatch("q").contains("q"))
+        assertTrue(en.androidInstanceNoMatch("q").contains("\"" + "q" + "\""))
+
+        // 英文单复数。
+        assertEquals("Found 1 instance", en.androidInstanceFound(1))
+        assertEquals("Found 2 instances", en.androidInstanceFound(2))
+        assertEquals("1 instance could not be saved", en.androidInstanceNoticeSaveFailedTitle(1))
+        assertEquals("2 instances could not be saved", en.androidInstanceNoticeSaveFailedTitle(2))
+
+        // 过滤与不过滤是两句不同的话。
+        assertNotEquals(en.androidInstanceGroupCount(3, false), en.androidInstanceGroupCount(3, true))
+
+        // 致谢引言按语种取 core 里的原文，不是写死中文。
+        assertEquals(Credits.INTRO_ZH, zh.aboutCreditsIntro)
+        assertEquals(Credits.INTRO_EN, en.aboutCreditsIntro)
     }
 }

@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.i18n
 
 import io.github.huang404yan.platypus.core.Brand
+import io.github.huang404yan.platypus.core.Credits
 
 /**
  * 一种语言的全部界面文案。
@@ -2594,6 +2595,74 @@ interface UiStrings {
     val androidLaunchNativeNote: String
     val androidLaunchSelected: String
     val androidLaunchSelect: String
+
+    // ---- 实例页与关于页（docs/73 H3 第四十九批）----
+
+    /** 浮卡标题：「没改动」。手机用浮卡说话，桌面用一行提示，两者形状不同。 */
+    val androidInstanceNoticeNoChangeTitle: String
+
+    /** 浮卡标题：「分组已保存」。 */
+    val androidInstanceNoticeGroupSavedTitle: String
+
+    /** 浮卡标题：「分组没存上」。 */
+    val androidInstanceNoticeGroupFailedTitle: String
+
+    /** 浮卡正文：「勾选的实例本来就分在这一组。」 */
+    val androidInstanceNoticeUnchangedBody: String
+
+    /** 实例页页头说明：扫哪个目录、扫出来的算什么。 */
+    val androidInstanceHeaderNote: String
+
+    /** 没拿到「所有文件访问权限」时的卡片标题。 */
+    val androidInstanceNoFileAccessTitle: String
+
+    /** 为什么安卓 11 起必须手动授权。 */
+    val androidInstanceNoFileAccessBody: String
+
+    /** 去系统设置授权。 */
+    val androidInstanceGrantAction: String
+
+    /** 还没扫过：先填目录再点扫描。 */
+    val androidInstanceFillDirHint: String
+
+    /** 填的目录里没有 versions/。 */
+    val androidInstanceNotGameDir: String
+
+    /** 认出了目录但没有可用版本。 */
+    val androidInstanceNoVersions: String
+
+    /** 搜索框标签。手机搜的是实例，桌面搜的是版本。 */
+    val androidInstanceSearchLabel: String
+
+    /** 批量分组按钮旁边那句说明。 */
+    val androidInstanceBatchHint: String
+
+    /** 关于页「怎么下载」的第一段。手机先提两端同页，桌面先提仓库只有源码。 */
+    val androidAboutDownloadIntro: String
+
+    /** 开源致谢的开场白。中文与英文各有一份原文，都在 core 的 Credits 里。 */
+    val aboutCreditsIntro: String
+
+    /** 浮卡标题：「有 <count> 个没存上」。 */
+    fun androidInstanceNoticeSaveFailedTitle(count: Int): String
+
+    /** 浮卡正文：「第一个报错：<firstError>。其余 <saved> 个已保存。」 */
+    fun androidInstanceNoticePartialBody(firstError: String, saved: Int): String
+
+    /** 浮卡正文：某条实例的分组没落盘，只在这一页生效。 */
+    fun androidInstanceNoticeGroupNotSavedBody(name: String): String
+
+    /** 「找到 <count> 个实例」。 */
+    fun androidInstanceFound(count: Int): String
+
+    /** 「共 <count> 个组」，搜索词生效时补一句只列搜到的。 */
+    fun androidInstanceGroupCount(count: Int, filtered: Boolean): String
+
+    /** 搜索一条都对不上。 */
+    fun androidInstanceNoMatch(query: String): String
+
+    /** 卡片上的组名，带「组」字前缀免得和版本名混在一起。 */
+    fun androidInstanceGroupLine(group: String): String
 
 
 
@@ -6714,6 +6783,45 @@ object UiStringsZhCn : UiStrings {
 
     override fun androidLaunchArgsWrittenTo(path: String): String = "已经写到：" + path
 
+    // ---- 实例页与关于页（docs/73 H3 第四十九批）----
+
+    override val androidInstanceNoticeNoChangeTitle: String = "没改动"
+    override val androidInstanceNoticeGroupSavedTitle: String = "分组已保存"
+    override val androidInstanceNoticeGroupFailedTitle: String = "分组没存上"
+    override val androidInstanceNoticeUnchangedBody: String = "勾选的实例本来就分在这一组。"
+    override val androidInstanceHeaderNote: String =
+        "扫描手机上的游戏目录，把 versions/ 下的每个版本识别成实例。点一个看详情、改内存。"
+    override val androidInstanceNoFileAccessTitle: String = "还没有文件访问权限"
+    override val androidInstanceNoFileAccessBody: String =
+        "Android 11 起要读 /storage/emulated/0 下的目录，必须手动开「所有文件访问权限」。"
+    override val androidInstanceGrantAction: String = "去授权"
+    override val androidInstanceFillDirHint: String = "填入目录后点「扫描」。"
+    override val androidInstanceNotGameDir: String = "这个目录不是游戏目录。"
+    override val androidInstanceNoVersions: String =
+        "没有识别到版本。检查 versions/ 下是否每个版本都有同名 .json。"
+    override val androidInstanceSearchLabel: String = "搜实例（名字、版本号、加载器、目录）"
+    override val androidInstanceBatchHint: String = "一次把好几条归到同一个组"
+    override val androidAboutDownloadIntro: String =
+        "桌面的 Windows / Linux 版本与安卓版都放在同一个发布页，仓库里只有源码。"
+    override val aboutCreditsIntro: String = Credits.INTRO_ZH
+
+    override fun androidInstanceNoticeSaveFailedTitle(count: Int): String = "有 " + count + " 个没存上"
+
+    override fun androidInstanceNoticePartialBody(firstError: String, saved: Int): String =
+        "第一个报错：" + firstError + "。其余 " + saved + " 个已保存。"
+
+    override fun androidInstanceNoticeGroupNotSavedBody(name: String): String =
+        "「" + name + "」的分组只在这一页生效，下次扫描会回到原来的样子。"
+
+    override fun androidInstanceFound(count: Int): String = "找到 " + count + " 个实例"
+
+    override fun androidInstanceGroupCount(count: Int, filtered: Boolean): String =
+        "共 " + count + " 个组" + if (filtered) "，下面只列搜到的" else ""
+
+    override fun androidInstanceNoMatch(query: String): String = "没有一条对得上「" + query + "」。"
+
+    override fun androidInstanceGroupLine(group: String): String = "组 " + group
+
     // ---- 安卓账号页（docs/73 H3 第八十七批）----
 
     override val androidAccountHeaderNote: String =
@@ -10457,6 +10565,7 @@ object UiStringsEnUs : UiStrings {
         "thing" -> "things"
         "failed attempt" -> "failed attempts"
         "instance" -> "instances"
+        "group" -> "groups"
         "second" -> "seconds"
         "entry" -> "entries"
         "graphics backend file" -> "graphics backend files"
@@ -11495,6 +11604,46 @@ object UiStringsEnUs : UiStrings {
         "Launch arguments (" + countOf(count, "entry") + ")"
 
     override fun androidLaunchArgsWrittenTo(path: String): String = "Written to: " + path
+
+    // ---- 实例页与关于页（docs/73 H3 第四十九批）----
+
+    override val androidInstanceNoticeNoChangeTitle: String = "Nothing changed"
+    override val androidInstanceNoticeGroupSavedTitle: String = "Group saved"
+    override val androidInstanceNoticeGroupFailedTitle: String = "The group was not saved"
+    override val androidInstanceNoticeUnchangedBody: String = "The ticked instances were already in this group."
+    override val androidInstanceHeaderNote: String =
+        "Scans the game folder on this phone and treats every version under versions/ as an instance. Tap one for details or to change its memory."
+    override val androidInstanceNoFileAccessTitle: String = "No file access yet"
+    override val androidInstanceNoFileAccessBody: String =
+        "Reading folders under /storage/emulated/0 needs the \"All files access\" permission on Android 11 and later; it has to be granted by hand."
+    override val androidInstanceGrantAction: String = "Grant it"
+    override val androidInstanceFillDirHint: String = "Fill in the folder, then tap Scan."
+    override val androidInstanceNotGameDir: String = "That folder is not a game folder."
+    override val androidInstanceNoVersions: String =
+        "No version recognised. Check that every version under versions/ has a .json of the same name."
+    override val androidInstanceSearchLabel: String = "Search instances (name, version, loader, folder)"
+    override val androidInstanceBatchHint: String = "Put several of them in one group at once"
+    override val androidAboutDownloadIntro: String =
+        "The desktop Windows / Linux builds and the Android build are all on the same releases page; the repository only holds the source."
+    override val aboutCreditsIntro: String = Credits.INTRO_EN
+
+    override fun androidInstanceNoticeSaveFailedTitle(count: Int): String =
+        countOf(count, "instance") + " could not be saved"
+
+    override fun androidInstanceNoticePartialBody(firstError: String, saved: Int): String =
+        "First error: " + firstError + ". The other " + countOf(saved, "instance") + " are stored."
+
+    override fun androidInstanceNoticeGroupNotSavedBody(name: String): String =
+        "\"" + name + "\" keeps this group on this page only; the next scan puts it back."
+
+    override fun androidInstanceFound(count: Int): String = "Found " + countOf(count, "instance")
+
+    override fun androidInstanceGroupCount(count: Int, filtered: Boolean): String =
+        countOf(count, "group") + " in total" + if (filtered) ", only the matches are listed below" else ""
+
+    override fun androidInstanceNoMatch(query: String): String = "Nothing matches \"" + query + "\"."
+
+    override fun androidInstanceGroupLine(group: String): String = "Group " + group
 
     // ---- 安卓账号页（docs/73 H3 第八十七批）----
 
