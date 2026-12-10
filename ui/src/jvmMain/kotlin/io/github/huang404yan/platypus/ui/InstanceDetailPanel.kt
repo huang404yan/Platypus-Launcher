@@ -675,7 +675,7 @@ internal fun InstanceDetailPanel(
         // 锁着的实例 fromInput 会原样返回并置 lockedRefused：这一版不让改，
         // 但用户填的数是对的，所以不说「重填」而说「先解锁」。
         if (result.lockedRefused) {
-            notice = InstanceEdits.LOCKED_MESSAGE
+            notice = strings.instanceLocked
             return
         }
         // 滑条上的数和「跟随默认」时的生效值一致 → 继续保持跟随；拖到别处才脱离。
@@ -705,7 +705,7 @@ internal fun InstanceDetailPanel(
                     strings.isolationOpenedLine(updated.directory)
                 following ->
                     strings.followingDefaultLine(memoryMb)
-                else -> InstanceEdits.savedMessage(result)
+                else -> InstanceEdits.savedMessage(result, strings)
             }
             // 保存成功后调用方会立刻把详情页关掉（InstancePage 的 onNotice 里 detailKey = null），
             // 上面那句 notice 用户根本来不及看见 —— 真机点过一次：填 99999 保存，界面直接跳回列表，

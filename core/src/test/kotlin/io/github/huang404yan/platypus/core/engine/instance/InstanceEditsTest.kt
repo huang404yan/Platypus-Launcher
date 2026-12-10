@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.instance
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,7 +38,7 @@ class InstanceEditsTest {
     fun `内存不是整数时给一句能直接显示的话，而不是抛异常`() {
         val result = InstanceEdits.fromInput(instance(), "八G", "", "")
         assertTrue(result is InstanceEditResult.Invalid)
-        assertEquals(InstanceEdits.BAD_MEMORY_MESSAGE, result.message)
+        assertEquals(UiStringsZhCn.instanceBadMemory, result.message)
     }
 
     @Test
@@ -202,5 +204,15 @@ class InstanceEditsTest {
             "已保存：2048 MB，1 个游戏参数",
             InstanceEdits.savedMessage(ok(InstanceEdits.fromInput(instance(), "2048", "", "", gameArgsText = "--fullscreen"))),
         )
+    }
+
+    @Test
+    fun `保存提示与报错都跟着语言走`() {
+        val edited = ok(InstanceEdits.fromInput(instance(), "2048", "-Xms1g", "", strings = UiStringsEnUs))
+        assertEquals("Saved: 2048 MB, 1 JVM arg", InstanceEdits.savedMessage(edited, UiStringsEnUs))
+        val bad = InstanceEdits.fromInput(instance(), "eight", "", "", strings = UiStringsEnUs)
+        assertTrue(bad is InstanceEditResult.Invalid)
+        assertEquals(UiStringsEnUs.instanceBadMemory, bad.message)
+        assertTrue(UiStringsZhCn.instanceSavedLine(2048, 0, 0) != UiStringsEnUs.instanceSavedLine(2048, 0, 0))
     }
 }

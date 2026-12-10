@@ -2400,6 +2400,35 @@ interface UiStrings {
     fun androidModsDeleteBody(name: String): String
     fun androidModsDownloadCount(label: String): String
 
+    // ---- 安卓实例详情（docs/73 H3 第四十六批）----
+    val androidDetailSharedDirNote: String
+    val androidDetailCopyInstancePath: String
+    val androidDetailCopyRootPath: String
+    val androidDetailJavaNotSet: String
+    val androidDetailJavaPathLabel: String
+    val androidDetailJavaNoRuntimeNote: String
+    val androidDetailJvmArgsLabel: String
+    val androidDetailMemoryDesktopOnlyNote: String
+    val androidDetailSavesHint: String
+    val androidDetailOpenSaves: String
+    val androidDetailDeleteCardTitle: String
+    val androidDetailDeleteButton: String
+    val androidDetailDeleteTitle: String
+    val androidDetailDeleteSavesToo: String
+    val androidDetailDeleteWarning: String
+    fun androidDetailGameLine(gameVersion: String, loaderVersion: String?, registered: Boolean): String
+    fun androidDetailMemoryMaxLabel(minMb: Int, maxMb: Int): String
+    fun androidDetailMemoryFollowNote(memoryMb: Int): String
+    fun androidDetailDiskTotal(size: String): String
+    fun androidDetailDeleteNote(versionDir: String): String
+    fun androidDetailFileCount(count: Int): String
+
+    // ---- 实例设置话术（桌面与安卓共用，第四十六批从 core 挪过来）----
+    val instanceBadMemory: String
+    val instanceLocked: String
+    fun instanceSavedLine(memoryMb: Int, jvmCount: Int, gameArgCount: Int): String
+
+
     val androidServerInstallCancelled: String
 
 
@@ -6656,6 +6685,78 @@ object UiStringsZhCn : UiStrings {
         "会直接删掉 " + name + "，不进回收站。只是暂时不想用的话，把左边的勾去掉就行。"
 
     override fun androidModsDownloadCount(label: String): String = label + " 次"
+
+    // ---- 安卓实例详情（docs/73 H3 第四十六批）----
+    override val androidDetailSharedDirNote: String =
+        "libraries/ 与 assets/ 由所有实例共用；存档、模组、配置、日志都在版本目录里。"
+
+    override val androidDetailCopyInstancePath: String = "复制实例路径"
+
+    override val androidDetailCopyRootPath: String = "复制根目录"
+
+    override val androidDetailJavaNotSet: String = "没设"
+
+    override val androidDetailJavaPathLabel: String = "Java 路径（留空 = 桌面端自动找）"
+
+    override val androidDetailJavaNoRuntimeNote: String =
+        "手机端还不能启动游戏：应用内起 JVM 与图形转译属于 runtime-android 模块，现在还不存在。" +
+            "这个值先存着，桌面端读到同一份 instances.json 会用它。"
+
+    override val androidDetailJvmArgsLabel: String = "额外 JVM 参数（一行一个）"
+
+    override val androidDetailMemoryDesktopOnlyNote: String =
+        "只在桌面端启动时生效；手机端现在不启动游戏。"
+
+    override val androidDetailSavesHint: String =
+        "每个世界都能单独备份成一个 zip；删世界会先自动备份。自动备份的开关与间隔也在这里。"
+
+    override val androidDetailOpenSaves: String = "打开存档…"
+
+    override val androidDetailDeleteCardTitle: String = "删掉这个实例"
+
+    override val androidDetailDeleteButton: String = "删除这个实例…"
+
+    override val androidDetailDeleteTitle: String = "删除实例文件？"
+
+    override val androidDetailDeleteSavesToo: String = "连存档一起删掉"
+
+    override val androidDetailDeleteWarning: String =
+        "会直接从磁盘删掉，不进回收站。删掉之后要重新下载。"
+
+    override fun androidDetailGameLine(
+        gameVersion: String,
+        loaderVersion: String?,
+        registered: Boolean,
+    ): String =
+        "游戏 " + gameVersion + (loaderVersion?.let { " · 加载器 " + it } ?: "") +
+            (if (registered) " · 已登记" else " · 仅扫描到")
+
+    override fun androidDetailMemoryMaxLabel(minMb: Int, maxMb: Int): String =
+        "最大内存（MB，" + minMb + "–" + maxMb + "）"
+
+    override fun androidDetailMemoryFollowNote(memoryMb: Int): String =
+        "这一版现在跟随设置里的默认内存（" + memoryMb + " MB）。" +
+            "填回这个数、或者干脆不动它，保存后就继续跟随；填成别的数就只对这一版生效。"
+
+    override fun androidDetailDiskTotal(size: String): String =
+        "合计 " + size + "（不含共享的 libraries/ 与 assets/）"
+
+    override fun androidDetailDeleteNote(versionDir: String): String =
+        "会删掉版本目录 " + versionDir + " 里的文件，并把 instances.json 里那条登记一起移除。" +
+            "共享的 libraries/ 与 assets/ 不动。删掉之后只能重新下载。"
+
+    override fun androidDetailFileCount(count: Int): String = count.toString() + " 个文件"
+
+    // ---- 实例设置话术（桌面与安卓共用）----
+    override val instanceBadMemory: String = "内存要填整数，单位 MB。"
+
+    override val instanceLocked: String = "这一版被锁上了，先解锁再改设置。"
+
+    override fun instanceSavedLine(memoryMb: Int, jvmCount: Int, gameArgCount: Int): String =
+        "已保存：" + memoryMb + " MB" +
+            (if (jvmCount > 0) "，" + jvmCount + " 个 JVM 参数" else "") +
+            (if (gameArgCount > 0) "，" + gameArgCount + " 个游戏参数" else "")
+
 
 
 }
@@ -11115,6 +11216,79 @@ object UiStringsEnUs : UiStrings {
         "This deletes " + name + " outright — it does not go to the recycle bin. If you only want it off for now, clear the checkbox on the left."
 
     override fun androidModsDownloadCount(label: String): String = label + " downloads"
+
+    // ---- Android instance detail (docs/73 H3 batch 46) ----
+    override val androidDetailSharedDirNote: String =
+        "libraries/ and assets/ are shared by every instance; saves, mods, configs and logs all live in the version directory."
+
+    override val androidDetailCopyInstancePath: String = "Copy instance path"
+
+    override val androidDetailCopyRootPath: String = "Copy game root"
+
+    override val androidDetailJavaNotSet: String = "not set"
+
+    override val androidDetailJavaPathLabel: String = "Java path (blank = the desktop finds it)"
+
+    override val androidDetailJavaNoRuntimeNote: String =
+        "The phone cannot launch the game yet: running a JVM and translating graphics in-app belongs to the " +
+            "runtime-android module, which does not exist yet. The value is stored, and the desktop reads the " +
+            "same instances.json and uses it."
+
+    override val androidDetailJvmArgsLabel: String = "Extra JVM args (one per line)"
+
+    override val androidDetailMemoryDesktopOnlyNote: String =
+        "Only takes effect when the desktop launches it; the phone does not launch the game yet."
+
+    override val androidDetailSavesHint: String =
+        "Each world can be backed up to its own zip; deleting a world backs it up first. The automatic backup switch and interval live here too."
+
+    override val androidDetailOpenSaves: String = "Open saves…"
+
+    override val androidDetailDeleteCardTitle: String = "Delete this instance"
+
+    override val androidDetailDeleteButton: String = "Delete this instance…"
+
+    override val androidDetailDeleteTitle: String = "Delete the instance files?"
+
+    override val androidDetailDeleteSavesToo: String = "Delete the saves too"
+
+    override val androidDetailDeleteWarning: String =
+        "Deleted straight from the disk, not the recycle bin. Getting it back means downloading it again."
+
+    override fun androidDetailGameLine(
+        gameVersion: String,
+        loaderVersion: String?,
+        registered: Boolean,
+    ): String =
+        "Game " + gameVersion + (loaderVersion?.let { " · Loader " + it } ?: "") +
+            (if (registered) " · registered" else " · scanned only")
+
+    override fun androidDetailMemoryMaxLabel(minMb: Int, maxMb: Int): String =
+        "Max memory (MB, " + minMb + "–" + maxMb + ")"
+
+    override fun androidDetailMemoryFollowNote(memoryMb: Int): String =
+        "This instance follows the default memory from settings (" + memoryMb + " MB). " +
+            "Keep this number, or leave the field alone, and it keeps following; type another number and it applies to this instance only."
+
+    override fun androidDetailDiskTotal(size: String): String =
+        "Total " + size + " (the shared libraries/ and assets/ are not counted)"
+
+    override fun androidDetailDeleteNote(versionDir: String): String =
+        "Deletes the files in " + versionDir + " and removes the entry from instances.json. " +
+            "The shared libraries/ and assets/ are left alone. Once it is gone, downloading again is the only way back."
+
+    override fun androidDetailFileCount(count: Int): String = countOf(count, "file")
+
+    // ---- Instance settings wording (shared by desktop and Android) ----
+    override val instanceBadMemory: String = "Memory has to be a whole number of MB."
+
+    override val instanceLocked: String = "This instance is locked; unlock it before changing settings."
+
+    override fun instanceSavedLine(memoryMb: Int, jvmCount: Int, gameArgCount: Int): String =
+        "Saved: " + memoryMb + " MB" +
+            (if (jvmCount > 0) ", " + countOf(jvmCount, "JVM arg") else "") +
+            (if (gameArgCount > 0) ", " + countOf(gameArgCount, "game arg") else "")
+
 
 
 }

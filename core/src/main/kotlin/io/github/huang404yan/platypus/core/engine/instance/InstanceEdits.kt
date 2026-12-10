@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.instance
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+
 /**
  * 实例设置的「输入框文字 → 可保存的实例」这一步，抽出来放 core。
  *
@@ -33,12 +36,6 @@ sealed interface InstanceEditResult {
 }
 
 object InstanceEdits {
-
-    /** 「内存要填整数，单位 MB。」——三个调用点共用同一句话，免得说法不一致。 */
-    const val BAD_MEMORY_MESSAGE = "内存要填整数，单位 MB。"
-
-    /** 实例上了锁时的提示，桌面与安卓共用：说清楚「不是填错了」，而是要去解锁。 */
-    const val LOCKED_MESSAGE = "这一版被锁上了，先解锁再改设置。"
 
     /**
      * 参数输入框是「一行一个」。空行与首尾空格丢掉：
@@ -80,6 +77,7 @@ object InstanceEdits {
         isolatedFollowsDefault: Boolean? = null,
         gameArgsText: String? = null,
         note: String? = null,
+        strings: UiStrings = UiStringsZhCn,
     ): InstanceEditResult {
         // 锁着就先拦：输入合法性不必再报，这一版根本不让改。
         // 放在最前面而不是最后「改完再丢掉」，是为了不让调用方白跑一遍保存。
@@ -91,7 +89,7 @@ object InstanceEdits {
             )
         }
         val parsed = memoryText.trim().toIntOrNull()
-            ?: return InstanceEditResult.Invalid(BAD_MEMORY_MESSAGE)
+            ?: return InstanceEditResult.Invalid(strings.instanceBadMemory)
         val clamped = Instance.clampMemoryMb(parsed)
         return InstanceEditResult.Ok(
             instance = instance.copy(
@@ -110,12 +108,12 @@ object InstanceEdits {
     }
 
     /** 保存成功后的提示句，两端共用。 */
-    fun savedMessage(result: InstanceEditResult.Ok): String {
-        val instance = result.instance
-        val extra = buildString {
-            if (instance.extraJvmArgs.isNotEmpty()) append("，").append(instance.extraJvmArgs.size).append(" 个 JVM 参数")
-            if (instance.extraGameArgs.isNotEmpty()) append("，").append(instance.extraGameArgs.size).append(" 个游戏参数")
-        }
-        return "已保存：" + instance.memoryMb + " MB" + extra
-    }
+    fun savedMessage(
+        result: InstanceEditResult.Ok,
+        strings: UiStrings = UiStringsZhCn,
+    ): String = strings.instanceSavedLine(
+        result.instance.memoryMb,
+        result.instance.extraJvmArgs.size,
+        result.instance.extraGameArgs.size,
+    )
 }

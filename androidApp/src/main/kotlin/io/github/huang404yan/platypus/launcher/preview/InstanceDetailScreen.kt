@@ -32,6 +32,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.DeletionPlan
 import io.github.huang404yan.platypus.core.engine.instance.DirUsage
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -72,6 +75,7 @@ internal fun InstanceDetailScreen(
     /** 这个实例的版本目录已经被删掉了：调用方要退出详情页并重扫。 */
     onDeleted: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -158,7 +162,9 @@ internal fun InstanceDetailScreen(
                 }.getOrElse { error ->
                     IntegrityReport(
                         versionId = instance.gameVersion,
-                        warnings = listOf("检查失败：" + describe(error)),
+                        warnings = listOf(
+                            strings.failureLine(strings[UiText.DETAIL_CHECK_FAILED], describe(error, strings)),
+                        ),
                     )
                 }
             }
@@ -172,30 +178,34 @@ internal fun InstanceDetailScreen(
         val report = integrity ?: return
         if (repairing || integrityChecking) return
         repairing = true
-        repairText = "正在补齐 " + report.problemFiles + " 个文件…"
+        repairText = strings.repairStarted(report.problemFiles)
         scope.launch {
             val verifyHashes = report.hashesChecked
             val outcome = withContext(Dispatchers.IO) {
                 runCatching {
                     InstanceIntegrity.repair(report) { progress ->
-                        repairText = "已补 " + progress.completedFiles + "/" + progress.totalFiles + " 个 · " +
-                            fmtBytes(progress.completedBytes) + " / " + fmtBytes(progress.totalBytes)
+                        repairText = strings.repairProgress(
+                            progress.completedFiles,
+                            progress.totalFiles,
+                            fmtBytes(progress.completedBytes),
+                            fmtBytes(progress.totalBytes),
+                        )
                     }
                 }
             }
             val failure = outcome.exceptionOrNull()
             repairing = false
             if (failure != null) {
-                repairText = "补齐失败：" + describe(failure)
+                repairText = strings.failureLine(strings[UiText.DETAIL_REPAIR_FAILED], describe(failure, strings))
                 return@launch
             }
             val result = outcome.getOrNull()
             repairText = if (result == null || result.ok) {
-                "补完了，正在复核…"
+                strings[UiText.DETAIL_REPAIR_DONE_VERIFYING]
             } else {
                 // 与桌面同一套说法：文件名、原因、以及「这批失败像什么」都由 core 给，
                 // 界面不再自己拼一句话（以前两端各写一份，都没说清是哪个文件、为什么）。
-                "补完了，但" + DownloadFailureText.describe(result.failures) + "\n下面会自动再核对一遍。"
+                strings.repairDoneWithFailures(DownloadFailureText.describe(result.failures))
             }
             val again = withContext(Dispatchers.IO) {
                 runCatching {
@@ -272,7 +282,7 @@ internal fun InstanceDetailScreen(
         }
         // 锁着的实例 fromInput 会原样返回并置 lockedRefused：这一版不让改，不是填错了。
         if (result.lockedRefused) {
-            notice = InstanceEdits.LOCKED_MESSAGE
+            notice = strings.instanceLocked
             return
         }
         // 填的数等于「跟随默认」时的生效值 → 继续跟随；填成别的数就脱离。
@@ -291,14 +301,17 @@ internal fun InstanceDetailScreen(
             }
             saving = false
             if (error != null) {
-                notice = "保存失败：" + (error.message ?: error.toString())
+                notice = strings.failureLine(strings[UiText.DETAIL_SAVE_FAILED], error.message ?: error.toString())
                 return@launch
             }
             notice = when {
-                result.memoryWasClamped ->
-                    "已按允许范围（" + Instance.MIN_MEMORY_MB + "–" + Instance.MAX_MEMORY_MB + " MB）改成 " + memoryMb + " MB。"
-                following -> "已保存：这一版跟随设置里的默认内存（" + memoryMb + " MB）。"
-                else -> InstanceEdits.savedMessage(result)
+                result.memoryWasClamped -> strings.memoryClampedLine(
+                    Instance.MIN_MEMORY_MB,
+                    Instance.MAX_MEMORY_MB,
+                    memoryMb,
+                )
+                following -> strings.followingDefaultLine(memoryMb)
+                else -> InstanceEdits.savedMessage(result, strings)
             }
             onSaved(updated)
         }
@@ -315,97 +328,120 @@ internal fun InstanceDetailScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onBack) { Text("← 返回") }
+            TextButton(onClick = onBack) { Text(strings[UiText.INSTANCE_BACK]) }
             Text(instance.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
         Text(
-            "游戏 " + instance.gameVersion + (instance.loaderVersion?.let { " · 加载器 " + it } ?: "") +
-                (if (instance.registered) " · 已登记" else " · 仅扫描到"),
+            strings.androidDetailGameLine(
+                instance.gameVersion,
+                instance.loaderVersion,
+                instance.registered,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         val d = details
         if (loading || d == null) {
-            Card { Text("正在读实例目录…", Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium) }
+            Card {
+                Text(
+                    strings[UiText.DETAIL_LOADING],
+                    Modifier.padding(14.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             return@Column
         }
 
-        DetailCard("这个实例在哪") {
-            DetailLine("版本目录", d.versionDir.text)
-            DetailLine("游戏根目录", d.gameRoot.text)
-            DetailLine(
-                "共享目录",
-                "libraries/ 与 assets/ 由所有实例共用；存档、模组、配置、日志都在版本目录里。",
-            )
+        DetailCard(strings[UiText.DETAIL_WHERE_TITLE]) {
+            DetailLine(strings[UiText.DETAIL_VERSION_DIR], d.versionDir.text)
+            DetailLine(strings[UiText.DETAIL_GAME_ROOT], d.gameRoot.text)
+            DetailLine(strings[UiText.DETAIL_SHARED_DIR], strings.androidDetailSharedDirNote)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    onClick = { notice = copyToClipboard(context, d.versionDir.text) },
-                ) { Text("复制实例路径") }
+                    onClick = { notice = copyToClipboard(context, d.versionDir.text, strings) },
+                ) { Text(strings.androidDetailCopyInstancePath) }
                 OutlinedButton(
-                    onClick = { notice = copyToClipboard(context, d.gameRoot.text) },
-                ) { Text("复制根目录") }
+                    onClick = { notice = copyToClipboard(context, d.gameRoot.text, strings) },
+                ) { Text(strings.androidDetailCopyRootPath) }
             }
         }
 
-        DetailCard("版本文件") {
-            DetailLine("版本 json", if (d.versionJsonExists) "有" else "缺（这个实例起不来）")
+        DetailCard(strings[UiText.DETAIL_VERSION_FILES]) {
+            DetailLine(
+                strings[UiText.DETAIL_VERSION_JSON],
+                if (d.versionJsonExists) {
+                    strings[UiText.DETAIL_PRESENT]
+                } else {
+                    strings[UiText.DETAIL_VERSION_JSON_MISSING]
+                },
+            )
             DetailLine(
                 "client jar",
-                if (d.clientJarExists) "有，" + fmtBytes(d.clientJarBytes) else "缺（启动会报缺少客户端 jar）",
+                if (d.clientJarExists) {
+                    strings.clientJarPresent(fmtBytes(d.clientJarBytes))
+                } else {
+                    strings[UiText.DETAIL_CLIENT_JAR_MISSING]
+                },
             )
             if (d.mainClass.isNotBlank()) DetailLine("mainClass", d.mainClass)
-            d.inheritsFrom?.let { DetailLine("继承自", it) }
-            DetailLine("库条目", d.libraryCount.toString() + " 个")
+            d.inheritsFrom?.let { DetailLine(strings[UiText.DETAIL_INHERITS_FROM], it) }
+            DetailLine(strings[UiText.DETAIL_LIBRARY_COUNT], strings.libraryCount(d.libraryCount))
         }
 
         DetailCard("Java") {
-            val required = d.requiredJavaMajor ?: GameJavaRules.requiredMajor(instance.gameVersion)
-            DetailLine("需要的 Java", "Java " + required + (d.javaComponent?.let { "（" + it + "）" } ?: ""))
-            DetailLine("当前设置", javaPath.ifBlank { "没设" })
+            DetailLine(
+                strings[UiText.DETAIL_REQUIRED_JAVA],
+                strings.requiredJavaLine(
+                    d.requiredJavaMajor,
+                    d.javaComponent,
+                    GameJavaRules.requiredMajor(instance.gameVersion),
+                ),
+            )
+            DetailLine(strings[UiText.DETAIL_JAVA_CURRENT], javaPath.ifBlank { strings.androidDetailJavaNotSet })
             OutlinedTextField(
                 value = javaPath,
                 onValueChange = { javaPath = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Java 路径（留空 = 桌面端自动找）") },
+                label = { Text(strings.androidDetailJavaPathLabel) },
                 singleLine = true,
             )
             Text(
-                "手机端还不能启动游戏：应用内起 JVM 与图形转译属于 runtime-android 模块，现在还不存在。" +
-                    "这个值先存着，桌面端读到同一份 instances.json 会用它。",
+                strings.androidDetailJavaNoRuntimeNote,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        DetailCard("内存与启动参数") {
+        DetailCard(strings[UiText.DETAIL_MEMORY_TITLE]) {
             OutlinedTextField(
                 value = memoryText,
                 onValueChange = { memoryText = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("最大内存（MB，" + Instance.MIN_MEMORY_MB + "–" + Instance.MAX_MEMORY_MB + "）") },
+                label = {
+                    Text(strings.androidDetailMemoryMaxLabel(Instance.MIN_MEMORY_MB, Instance.MAX_MEMORY_MB))
+                },
                 singleLine = true,
             )
             OutlinedTextField(
                 value = jvmArgsText,
                 onValueChange = { jvmArgsText = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("额外 JVM 参数（一行一个）") },
+                label = { Text(strings.androidDetailJvmArgsLabel) },
                 minLines = 2,
             )
             OutlinedTextField(
                 value = gameArgsText,
                 onValueChange = { gameArgsText = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("额外游戏参数（一行一个，如 --width 1280）") },
+                label = { Text(strings[UiText.DETAIL_GAME_ARGS_LABEL]) },
                 minLines = 2,
             )
             Text(
                 if (instance.memoryFollowsDefault) {
-                    "这一版现在跟随设置里的默认内存（" + Instance.effectiveMemoryMb(instance, defaultMemoryMb) +
-                        " MB）。填回这个数、或者干脆不动它，保存后就继续跟随；填成别的数就只对这一版生效。"
+                    strings.androidDetailMemoryFollowNote(Instance.effectiveMemoryMb(instance, defaultMemoryMb))
                 } else {
-                    "只在桌面端启动时生效；手机端现在不启动游戏。"
+                    strings.androidDetailMemoryDesktopOnlyNote
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -413,10 +449,9 @@ internal fun InstanceDetailScreen(
         }
 
         // 放在「占了多少地方」之前：先看能不能跑，再看占多大。与桌面端同一个顺序。
-        DetailCard("检查文件完整性") {
+        DetailCard(strings[UiText.DETAIL_INTEGRITY_TITLE]) {
             Text(
-                "按版本清单（含父版本）对一遍：client jar、资源索引、库、资源对象。" +
-                    "只读本地，不联网；缺的坏的可以只补那几个，不用整份重下。",
+                strings[UiText.DETAIL_INTEGRITY_HINT],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -425,41 +460,45 @@ internal fun InstanceDetailScreen(
                     OutlinedButton(
                         onClick = { checkIntegrity(verifyHashes = true) },
                         enabled = !repairing,
-                    ) { Text("检查（逐个算 sha1）") }
+                    ) { Text(strings[UiText.DETAIL_CHECK_SHA1]) }
                     OutlinedButton(
                         onClick = { checkIntegrity(verifyHashes = false) },
                         enabled = !repairing,
-                    ) { Text("快速检查（只比大小）") }
+                    ) { Text(strings[UiText.DETAIL_CHECK_FAST]) }
                 }
             }
             if (integrityChecking) {
                 val (done, total) = integrityProgress
                 Text(
-                    if (total > 0) "正在检查 " + done + "/" + total + " 个文件…" else "正在读版本清单…",
+                    strings.integrityChecking(done, total),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             integrity?.let { report ->
-                DetailLine("清单条目", report.totalFiles.toString() + " 个文件")
-                DetailLine("结论", report.summary)
+                DetailLine(strings[UiText.DETAIL_MANIFEST_ENTRIES], strings.androidDetailFileCount(report.totalFiles))
+                DetailLine(strings[UiText.DETAIL_VERDICT], report.summary)
                 if (!report.healthy) {
-                    DetailLine("缺的文件", report.missing.size.toString() + " 个")
-                    DetailLine("对不上的文件", report.broken.size.toString() + " 个")
+                    DetailLine(strings[UiText.DETAIL_MISSING_FILES], strings.installedCount(report.missing.size))
+                    DetailLine(strings[UiText.DETAIL_BROKEN_FILES], strings.installedCount(report.broken.size))
                     if (report.missingBytes > 0L) {
-                        DetailLine("要补多少", fmtBytes(report.missingBytes))
+                        DetailLine(strings[UiText.DETAIL_TO_REPAIR], fmtBytes(report.missingBytes))
                     }
                     // 只列前几个：几百条的时候全列出来会把页面撑爆，
                     // 而用户真正要的是「点补齐」。
                     report.problems.take(5).forEach { file ->
                         DetailLine(
-                            if (file.state == IntegrityState.MISSING) "缺" else "坏",
+                            if (file.state == IntegrityState.MISSING) {
+                                strings[UiText.DETAIL_STATE_MISSING]
+                            } else {
+                                strings[UiText.DETAIL_STATE_BROKEN]
+                            },
                             file.target.text,
                         )
                     }
                     if (report.problems.size > 5) {
                         Text(
-                            "还有 " + (report.problems.size - 5) + " 个没列出来。",
+                            strings.moreProblems(report.problems.size - 5),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -467,7 +506,7 @@ internal fun InstanceDetailScreen(
                 }
                 if (!report.hashesChecked) {
                     Text(
-                        "这次只比了大小，同样大小的坏文件发现不了；想查细一点用「检查（逐个算 sha1）」。",
+                        strings[UiText.DETAIL_SIZE_ONLY_WARNING],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -480,12 +519,20 @@ internal fun InstanceDetailScreen(
                         Button(
                             onClick = { repairIntegrity() },
                             enabled = !repairing && !integrityChecking,
-                        ) { Text(if (repairing) "正在补齐…" else "补齐这 " + report.problemFiles + " 个文件") }
+                        ) {
+                            Text(
+                                if (repairing) {
+                                    strings[UiText.DETAIL_REPAIRING]
+                                } else {
+                                    strings.repairButton(report.problemFiles)
+                                },
+                            )
+                        }
                     }
                     OutlinedButton(
                         onClick = { integrity = null; repairText = "" },
                         enabled = !repairing && !integrityChecking,
-                    ) { Text("清掉结果") }
+                    ) { Text(strings[UiText.DETAIL_CLEAR_RESULT]) }
                 }
                 if (repairText.isNotBlank()) {
                     Text(
@@ -497,27 +544,27 @@ internal fun InstanceDetailScreen(
             }
         }
 
-        DetailCard("占了多少地方") {
+        DetailCard(strings[UiText.DETAIL_DISK_USAGE_TITLE]) {
             d.dirs.forEach { DirLine(it) }
             Text(
-                "合计 " + fmtBytes(d.totalBytes) + "（不含共享的 libraries/ 与 assets/）",
+                strings.androidDetailDiskTotal(fmtBytes(d.totalBytes)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
         // 存档放在「删掉这个实例」之前：删实例时默认保不保留存档，得先知道自己有没有存档。
-        DetailCard("存档与备份") {
+        DetailCard(strings[UiText.DETAIL_SAVES_AND_BACKUPS]) {
             Text(
-                "每个世界都能单独备份成一个 zip；删世界会先自动备份。自动备份的开关与间隔也在这里。",
+                strings.androidDetailSavesHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = { showSaves = true }) { Text("打开存档…") }
+            OutlinedButton(onClick = { showSaves = true }) { Text(strings.androidDetailOpenSaves) }
         }
 
         if (d.warnings.isNotEmpty()) {
-            DetailCard("注意") {
+            DetailCard(strings[UiText.DETAIL_ATTENTION]) {
                 d.warnings.forEach {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
@@ -526,21 +573,22 @@ internal fun InstanceDetailScreen(
 
         // 删除放在最下面，且不是那个主按钮：这是唯一会真的删掉磁盘文件的地方，
         // 手滑点到的代价比「多滑一屏」大得多。
-        DetailCard("删掉这个实例") {
+        DetailCard(strings.androidDetailDeleteCardTitle) {
             Text(
-                "会删掉版本目录 " + d.versionDir.text + " 里的文件，并把 instances.json 里那条登记一起移除。" +
-                    "共享的 libraries/ 与 assets/ 不动。删掉之后只能重新下载。",
+                strings.androidDetailDeleteNote(d.versionDir.text),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedButton(
                 onClick = { prepareDelete() },
                 enabled = !deleting && !saving,
-            ) { Text(if (deleting) "正在删除…" else "删除这个实例…") }
+            ) { Text(if (deleting) strings[UiText.DETAIL_DELETING] else strings.androidDetailDeleteButton) }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { save() }, enabled = !saving) { Text(if (saving) "保存中…" else "保存") }
+            Button(onClick = { save() }, enabled = !saving) {
+                Text(if (saving) strings[UiText.DETAIL_SAVING] else strings[UiText.DETAIL_SAVE])
+            }
             if (notice.isNotBlank()) {
                 Text(
                     notice,
@@ -554,7 +602,7 @@ internal fun InstanceDetailScreen(
     deletePlan?.let { plan ->
         AlertDialog(
             onDismissRequest = { if (!deleting) deletePlan = null },
-            title = { Text("删除实例文件？") },
+            title = { Text(strings.androidDetailDeleteTitle) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!plan.deletable) {
@@ -562,13 +610,16 @@ internal fun InstanceDetailScreen(
                     } else {
                         Text(plan.versionDir.text, style = MaterialTheme.typography.bodySmall)
                         Text(
-                            plan.fileCount.toString() + " 个文件，" + fmtBytes(plan.totalBytes) + "。",
+                            strings.fileCountLine(plan.fileCount, fmtBytes(plan.totalBytes)),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         if (plan.hasSaves) {
                             Text(
-                                "存档 " + plan.savesFileCount + " 个文件（" + fmtBytes(plan.savesBytes) +
-                                    "）默认保留，会搬到 <游戏目录>/platypus/saves-backup/ 下。",
+                                strings.savesInDeleteLine(
+                                    plan.savesFileCount,
+                                    fmtBytes(plan.savesBytes),
+                                    deleteSavesToo,
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -577,11 +628,11 @@ internal fun InstanceDetailScreen(
                                     onCheckedChange = { deleteSavesToo = it },
                                     enabled = !deleting,
                                 )
-                                Text("连存档一起删掉", style = MaterialTheme.typography.bodySmall)
+                                Text(strings.androidDetailDeleteSavesToo, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         Text(
-                            "会直接从磁盘删掉，不进回收站。删掉之后要重新下载。",
+                            strings.androidDetailDeleteWarning,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -591,12 +642,14 @@ internal fun InstanceDetailScreen(
             confirmButton = {
                 if (plan.deletable) {
                     Button(onClick = { confirmDelete() }, enabled = !deleting) {
-                        Text(if (deleting) "删除中…" else "删除")
+                        Text(if (deleting) strings[UiText.DETAIL_DELETING] else strings[UiText.DETAIL_DELETE])
                     }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { if (!deleting) deletePlan = null }, enabled = !deleting) { Text("算了") }
+                TextButton(onClick = { if (!deleting) deletePlan = null }, enabled = !deleting) {
+                Text(strings[UiText.DETAIL_CANCEL])
+            }
             },
         )
     }
@@ -628,6 +681,7 @@ private fun DetailLine(label: String, value: String) {
 
 @Composable
 private fun DirLine(usage: DirUsage) {
+    val strings = LocalUiStrings.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             usage.label,
@@ -636,7 +690,7 @@ private fun DirLine(usage: DirUsage) {
             modifier = Modifier.width(96.dp),
         )
         Text(
-            if (!usage.exists) "没有" else usage.fileCount.toString() + " 个文件 · " + fmtBytes(usage.bytes),
+            strings.dirUsageLine(usage.exists, usage.fileCount, fmtBytes(usage.bytes)),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.weight(1f),
         )

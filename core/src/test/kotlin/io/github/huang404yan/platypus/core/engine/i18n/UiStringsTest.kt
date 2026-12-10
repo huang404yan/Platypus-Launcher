@@ -2343,4 +2343,65 @@ class UiStringsTest {
         assertNotEquals(desktop.map { it.id }, zh.map { it.id })
         assertNotEquals(desktop.first().title, zh.first().title)
     }
+
+    @Test
+    fun 手机实例详情页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs = listOf(
+            zh.androidDetailSharedDirNote to en.androidDetailSharedDirNote,
+            zh.androidDetailCopyInstancePath to en.androidDetailCopyInstancePath,
+            zh.androidDetailCopyRootPath to en.androidDetailCopyRootPath,
+            zh.androidDetailJavaNotSet to en.androidDetailJavaNotSet,
+            zh.androidDetailJavaPathLabel to en.androidDetailJavaPathLabel,
+            zh.androidDetailJavaNoRuntimeNote to en.androidDetailJavaNoRuntimeNote,
+            zh.androidDetailJvmArgsLabel to en.androidDetailJvmArgsLabel,
+            zh.androidDetailMemoryDesktopOnlyNote to en.androidDetailMemoryDesktopOnlyNote,
+            zh.androidDetailSavesHint to en.androidDetailSavesHint,
+            zh.androidDetailOpenSaves to en.androidDetailOpenSaves,
+            zh.androidDetailDeleteCardTitle to en.androidDetailDeleteCardTitle,
+            zh.androidDetailDeleteButton to en.androidDetailDeleteButton,
+            zh.androidDetailDeleteTitle to en.androidDetailDeleteTitle,
+            zh.androidDetailDeleteSavesToo to en.androidDetailDeleteSavesToo,
+            zh.androidDetailDeleteWarning to en.androidDetailDeleteWarning,
+            zh.androidDetailGameLine("1.20.1", "forge-47.2.0", true) to
+                en.androidDetailGameLine("1.20.1", "forge-47.2.0", true),
+            zh.androidDetailGameLine("1.20.1", null, false) to
+                en.androidDetailGameLine("1.20.1", null, false),
+            zh.androidDetailMemoryMaxLabel(512, 32768) to en.androidDetailMemoryMaxLabel(512, 32768),
+            zh.androidDetailMemoryFollowNote(4096) to en.androidDetailMemoryFollowNote(4096),
+            zh.androidDetailDiskTotal("1.2 GB") to en.androidDetailDiskTotal("1.2 GB"),
+            zh.androidDetailDeleteNote("/sdcard/.minecraft/versions/1.20.1") to
+                en.androidDetailDeleteNote("/sdcard/.minecraft/versions/1.20.1"),
+            zh.androidDetailFileCount(37) to en.androidDetailFileCount(37),
+            zh.instanceBadMemory to en.instanceBadMemory,
+            zh.instanceLocked to en.instanceLocked,
+            zh.instanceSavedLine(2048, 1, 2) to en.instanceSavedLine(2048, 1, 2),
+        )
+
+        pairs.forEach { (z, e) ->
+            assertTrue(z.isNotBlank())
+            assertTrue(e.isNotBlank())
+            assertEquals(z.trim(), z)
+            assertEquals(e.trim(), e)
+            assertNotEquals(z, e)
+        }
+
+        // 参数必须真的进了句子，否则调用点传错也不会被发现。
+        assertTrue(zh.androidDetailMemoryMaxLabel(512, 32768).contains("32768"))
+        assertTrue(en.androidDetailMemoryMaxLabel(512, 32768).contains("32768"))
+        assertTrue(zh.androidDetailGameLine("1.20.1", null, false).contains("1.20.1"))
+        assertTrue(en.androidDetailGameLine("1.20.1", null, false).contains("1.20.1"))
+        assertTrue(zh.instanceSavedLine(2048, 1, 2).contains("2048"))
+        assertTrue(en.instanceSavedLine(2048, 1, 2).contains("2048"))
+
+        // 没填参数时不该留下尾巴。
+        assertTrue(!zh.instanceSavedLine(2048, 0, 0).contains("参数"))
+        assertTrue(!en.instanceSavedLine(2048, 0, 0).contains("arg"))
+
+        // 手机详情页的删除标题与桌面不同句，两边各持一份。
+        assertEquals("删除实例文件？", zh.androidDetailDeleteTitle)
+        assertNotEquals(zh[UiText.DETAIL_DELETE_INSTANCE_TITLE], zh.androidDetailDeleteTitle)
+    }
 }
