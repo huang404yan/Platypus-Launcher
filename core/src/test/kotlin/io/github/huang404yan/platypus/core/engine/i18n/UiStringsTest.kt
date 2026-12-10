@@ -1733,4 +1733,75 @@ class UiStringsTest {
         assertTrue(zh.updateDownloadApk("12.3 MB").contains("12.3 MB"))
         assertTrue(en.updateDownloadApk("12.3 MB").contains("12.3 MB"))
     }
+
+    @Test
+    fun 手机Java页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        assertEquals("删掉 Java 17？", zh.androidJavaRemoveTitle("Java 17"))
+        assertEquals("Delete Java 17?", en.androidJavaRemoveTitle("Java 17"))
+        assertEquals("留着", zh.androidJavaRemoveKeep)
+        assertEquals("Keep it", en.androidJavaRemoveKeep)
+        assertEquals("装在这里：/data/java", zh.androidJavaInstallDir("/data/java"))
+        assertEquals("Installed here: /data/java", en.androidJavaInstallDir("/data/java"))
+        assertEquals("约 40 MB · arm64-v8a", zh.androidJavaSizeLine("40 MB", "arm64-v8a"))
+        assertEquals("About 40 MB · arm64-v8a", en.androidJavaSizeLine("40 MB", "arm64-v8a"))
+        assertEquals("32 位", zh.androidJavaBits(32))
+        assertEquals("32-bit", en.androidJavaBits(32))
+
+        // 架构串跟语种走顿号还是逗号，所以传的是表不是拼好的串。
+        assertTrue(zh.androidJavaUnsupportedAbi(listOf("mips", "riscv64")).contains("mips、riscv64"))
+        assertTrue(en.androidJavaUnsupportedAbi(listOf("mips", "riscv64")).contains("mips, riscv64"))
+
+        // 一行摘要：有架构有位数、缺一个、两个都缺三种形状都要拼得出来。
+        assertEquals("Java 17，aarch64 64 位", zh.androidJavaRuntimeLabel(17, "aarch64", 64))
+        assertEquals("Java 17, aarch64 64-bit", en.androidJavaRuntimeLabel(17, "aarch64", 64))
+        assertEquals("Java 21，arm64", zh.androidJavaRuntimeLabel(21, "arm64", null))
+        assertEquals("Java 8 32-bit", en.androidJavaRuntimeLabel(8, null, 32))
+        assertEquals("Java 8", zh.androidJavaRuntimeLabel(8, null, null))
+
+        val sentences = listOf(
+            zh.androidJavaIntro, zh.androidJavaIntro2,
+            zh.androidJavaDetectedLine(listOf("Java 17", "Java 21")),
+            zh.androidJavaNeedNote,
+            zh.androidJavaUnsupportedAbi(listOf("x86")),
+            zh.androidJavaDownloadingLabel,
+            zh.androidJavaInstallDir("/data/java"),
+            zh.androidJavaRemoveTitle("Java 17"),
+            zh.androidJavaRemoveBody("/data/java/jre17"),
+            zh.androidJavaRemoveConfirm,
+            zh.androidJavaRemoveKeep,
+            zh.androidJavaOwnedLine(listOf("A", "B"), 5),
+            zh.androidJavaSizeLine("40 MB", "x86_64"),
+            zh.androidJavaInstalledAt("/data/java/jre17"),
+            zh.androidJavaBits(64),
+            zh.androidJavaRuntimeLabel(17, "aarch64", 64),
+        )
+        val others = listOf(
+            en.androidJavaIntro, en.androidJavaIntro2,
+            en.androidJavaDetectedLine(listOf("Java 17", "Java 21")),
+            en.androidJavaNeedNote,
+            en.androidJavaUnsupportedAbi(listOf("x86")),
+            en.androidJavaDownloadingLabel,
+            en.androidJavaInstallDir("/data/java"),
+            en.androidJavaRemoveTitle("Java 17"),
+            en.androidJavaRemoveBody("/data/java/jre17"),
+            en.androidJavaRemoveConfirm,
+            en.androidJavaRemoveKeep,
+            en.androidJavaOwnedLine(listOf("A", "B"), 5),
+            en.androidJavaSizeLine("40 MB", "x86_64"),
+            en.androidJavaInstalledAt("/data/java/jre17"),
+            en.androidJavaBits(64),
+            en.androidJavaRuntimeLabel(17, "aarch64", 64),
+        )
+        assertEquals(16, sentences.size)
+        sentences.forEach { assertTrue(it.isNotBlank(), it) }
+        sentences.zip(others).forEach { (a, b) -> assertNotEquals(a, b) }
+
+        // 「等 N 个」只在真的多出来时才出现。
+        assertTrue(zh.androidJavaOwnedLine(listOf("A", "B"), 5).contains("5"))
+        assertEquals("A、B", zh.androidJavaOwnedLine(listOf("A", "B"), 2))
+        assertEquals("A, B", en.androidJavaOwnedLine(listOf("A", "B"), 2))
+    }
 }

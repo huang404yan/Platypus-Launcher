@@ -2057,6 +2057,61 @@ interface UiStrings {
 
     /** 手机端更新卡 · 「下载 .apk」按钮，[size] 是已经格式化好的体积。 */
     fun updateDownloadApk(size: String): String
+    // ---- Java 页（手机端，docs/73 H3 第四十批）----
+    //
+    // 手机这一页跟桌面的 Java 页不是同一棵树：桌面问「本机装了哪些 java.exe」，
+    // 手机是「启动器自己下几份常用 JRE，你挑版本」，没有探测列表、没有诊断卡、
+    // 多一张「架构不支持」的卡。所以固定说法另开一组，只有「各版本要的 Java」
+    // 「够用」「下载」「删除」「取消」「大小未知」这些同一件事的句子借桌面键。
+
+    /** 手机 Java 页 · 顶部第一段说明：为什么是启动器自己下。 */
+    val androidJavaIntro: String
+
+    /** 手机 Java 页 · 顶部第二段说明：认版本靠 release 文件，图形转译在启动页。 */
+    val androidJavaIntro2: String
+
+    /** 手机 Java 页 · 「启动器认出来的：」后面跟一串版本名，[names] 是已经排好的。 */
+    fun androidJavaDetectedLine(names: List<String>): String
+
+    /** 手机 Java 页 · 「各版本要的 Java」那张卡的说明。 */
+    val androidJavaNeedNote: String
+
+    /** 手机 Java 页 · 设备架构不在支持列表里那张卡，[abis] 是本机报上来的架构。 */
+    fun androidJavaUnsupportedAbi(abis: List<String>): String
+
+    /** 手机 Java 页 · 下载进度条给读屏软件念的标签。 */
+    val androidJavaDownloadingLabel: String
+
+    /** 手机 Java 页 · 「装在这里：」后面跟应用私有目录。 */
+    fun androidJavaInstallDir(path: String): String
+
+    /** 手机 Java 页 · 删除确认框的标题，[label] 是「Java 17（17.0.9，aarch64）」这种。 */
+    fun androidJavaRemoveTitle(label: String): String
+
+    /** 手机 Java 页 · 删除确认框的正文，[path] 是那个 jre 目录。 */
+    fun androidJavaRemoveBody(path: String): String
+
+    /** 手机 Java 页 · 删除确认框的确认键。 */
+    val androidJavaRemoveConfirm: String
+
+    /** 手机 Java 页 · 删除确认框的取消键（说的是「先留着」而不是「取消」，因为它确实什么都不做）。 */
+    val androidJavaRemoveKeep: String
+
+    /** 手机 Java 页 · 「哪些实例要这个 Java」，[names] 最多三个，[total] 是总数。 */
+    fun androidJavaOwnedLine(names: List<String>, total: Int): String
+
+    /** 手机 Java 页 · 一行 Java 大版本的副标题「约 40 MB · arm64-v8a」。 */
+    fun androidJavaSizeLine(size: String, abi: String): String
+
+    /** 手机 Java 页 · 「已装：」后面跟装到的目录。 */
+    fun androidJavaInstalledAt(path: String): String
+
+    /** 手机 Java 页 · 位数后缀「32 位」/「32-bit」，[bits] 是 32 或 64。 */
+    fun androidJavaBits(bits: Int): String
+
+    /** 手机 Java 页 · 「Java 17，aarch64 64 位」这种一行摘要，[arch] 与 [bits] 缺就少写一段。 */
+    fun androidJavaRuntimeLabel(major: Int, arch: String?, bits: Int?): String
+
 
 }
 
@@ -5846,6 +5901,57 @@ object UiStringsZhCn : UiStrings {
         "启动器不会自己把自己换掉：下载安装都交给你。"
 
     override fun updateDownloadApk(size: String): String = "下载 .apk（" + size + "）"
+    // ---- Java 页（手机端，docs/73 H3 第四十批）----
+
+    override val androidJavaIntro: String =
+        "手机不能像电脑那样随便找一个 java.exe。这里由启动器自己下几份常用运行时，" +
+            "下好就存在应用私有目录里，删掉应用才会没。"
+
+    override val androidJavaIntro2: String =
+        "下好之后启动页会自己认出它是几版、整不完整。图形转译库在启动页的「图形后端」那里下。"
+
+    override fun androidJavaDetectedLine(names: List<String>): String =
+        "启动器认出来的：" + names.joinToString("、")
+
+    override val androidJavaNeedNote: String =
+        "手机上不用自己去外面找 Java，缺哪个直接在这里下。这里只认主版本完全相等 ——" +
+            "拿更高版本顶替，1.16.5 那一代带 Forge 的会直接崩。"
+
+    override fun androidJavaUnsupportedAbi(abis: List<String>): String =
+        "这台设备的 CPU 架构不在支持列表里（" + abis.joinToString("、") + "）。" +
+            "现在只有 arm64-v8a、armeabi-v7a、x86_64、x86 四种包。"
+
+    override val androidJavaDownloadingLabel: String = "正在下载 Java"
+
+    override fun androidJavaInstallDir(path: String): String = "装在这里：" + path
+
+    override fun androidJavaRemoveTitle(label: String): String = "删掉 " + label + "？"
+
+    override fun androidJavaRemoveBody(path: String): String =
+        "会直接删掉 " + path + "。想再用的话重新下一遍。"
+
+    override val androidJavaRemoveConfirm: String = "删掉"
+
+    override val androidJavaRemoveKeep: String = "留着"
+
+    override fun androidJavaOwnedLine(names: List<String>, total: Int): String {
+        val shown = names.joinToString("、")
+        return if (total > names.size) shown + " 等 " + total + " 个版本" else shown
+    }
+
+    override fun androidJavaSizeLine(size: String, abi: String): String = "约 " + size + " · " + abi
+
+    override fun androidJavaInstalledAt(path: String): String = "已装：" + path
+
+    override fun androidJavaBits(bits: Int): String = bits.toString() + " 位"
+
+    override fun androidJavaRuntimeLabel(major: Int, arch: String?, bits: Int?): String {
+        val out = StringBuilder("Java ").append(major)
+        if (!arch.isNullOrBlank()) out.append("，").append(arch)
+        if (bits != null) out.append(" ").append(androidJavaBits(bits))
+        return out.toString()
+    }
+
 
 }
 
@@ -9815,6 +9921,62 @@ object UiStringsEnUs : UiStrings {
         "The launcher never replaces itself: downloading and installing are up to you."
 
     override fun updateDownloadApk(size: String): String = "Download .apk (" + size + ")"
+    // ---- Java page (Android, docs/73 H3 batch 40) ----
+
+    override val androidJavaIntro: String =
+        "A phone cannot just find a java.exe the way a computer can. The launcher downloads a few " +
+            "common runtimes itself and keeps them in app-private storage, so they only disappear " +
+            "when the app is uninstalled."
+
+    override val androidJavaIntro2: String =
+        "Once installed, the launch page works out which version each one is and whether it is " +
+            "complete. The graphics translation layer is downloaded on the launch page, under " +
+            "\"Graphics backend\"."
+
+    override fun androidJavaDetectedLine(names: List<String>): String =
+        "Found by the launcher: " + names.joinToString(", ")
+
+    override val androidJavaNeedNote: String =
+        "You do not have to hunt for Java outside the app; download whatever is missing right here. " +
+            "Only an exact major version counts — standing in a newer one makes Forge on 1.16.5 " +
+            "generation crash outright."
+
+    override fun androidJavaUnsupportedAbi(abis: List<String>): String =
+        "This device's CPU architecture is not on the supported list (" +
+            abis.joinToString(", ") + "). " +
+            "Only arm64-v8a, armeabi-v7a, x86_64 and x86 packages exist right now."
+
+    override val androidJavaDownloadingLabel: String = "Downloading Java"
+
+    override fun androidJavaInstallDir(path: String): String = "Installed here: " + path
+
+    override fun androidJavaRemoveTitle(label: String): String = "Delete " + label + "?"
+
+    override fun androidJavaRemoveBody(path: String): String =
+        path + " is deleted outright. Download it again if you need it later."
+
+    override val androidJavaRemoveConfirm: String = "Delete"
+
+    override val androidJavaRemoveKeep: String = "Keep it"
+
+    override fun androidJavaOwnedLine(names: List<String>, total: Int): String {
+        val shown = names.joinToString(", ")
+        return if (total > names.size) shown + " and " + (total - names.size) + " more" else shown
+    }
+
+    override fun androidJavaSizeLine(size: String, abi: String): String = "About " + size + " · " + abi
+
+    override fun androidJavaInstalledAt(path: String): String = "Installed: " + path
+
+    override fun androidJavaBits(bits: Int): String = bits.toString() + "-bit"
+
+    override fun androidJavaRuntimeLabel(major: Int, arch: String?, bits: Int?): String {
+        val out = StringBuilder("Java ").append(major)
+        if (!arch.isNullOrBlank()) out.append(", ").append(arch)
+        if (bits != null) out.append(" ").append(androidJavaBits(bits))
+        return out.toString()
+    }
+
 
 }
 

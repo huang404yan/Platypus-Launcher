@@ -30,6 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaInstaller
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaPackage
@@ -79,6 +82,7 @@ import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 @Composable
 internal fun JavaPage() {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
 
     // 装到应用私有目录：Android 10 起共享存储不可执行。
     val javaRoot = remember { context.filesDir.toFsPath().child("java") }
@@ -133,20 +137,19 @@ internal fun JavaPage() {
     ) {
         Text("Java", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            "手机不能像电脑那样随便找一个 java.exe。这里由启动器自己下几份常用运行时，" +
-                "下好就存在应用私有目录里，删掉应用才会没。",
+            strings.androidJavaIntro,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            "下好之后启动页会自己认出它是几版、整不完整。图形转译库在启动页的「图形后端」那里下。",
+            strings.androidJavaIntro2,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.tertiary,
         )
 
         if (detected.isNotEmpty()) {
             Text(
-                "启动器认出来的：" + detected.joinToString("、") { runtimeLabel(it) },
+                strings.androidJavaDetectedLine(detected.map { runtimeLabel(it, strings) }),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -182,13 +185,12 @@ internal fun JavaPage() {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        "各版本要的 Java",
+                        strings[UiText.JAVA_NEED_CARD_TITLE],
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        "手机上不用自己去外面找 Java，缺哪个直接在这里下。这里只认主版本完全相等 ——" +
-                            "拿更高版本顶替，1.16.5 那一代带 Forge 的会直接崩。",
+                        strings.androidJavaNeedNote,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -214,8 +216,7 @@ internal fun JavaPage() {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
             ) {
                 Text(
-                    "这台设备的 CPU 架构不在支持列表里（" + Build.SUPPORTED_ABIS.joinToString("、") +
-                        "）。现在只有 arm64-v8a、armeabi-v7a、x86_64、x86 四种包。",
+                    strings.androidJavaUnsupportedAbi(Build.SUPPORTED_ABIS.toList()),
                     modifier = Modifier.padding(12.dp),
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -229,7 +230,7 @@ internal fun JavaPage() {
                 progress = { p.fraction },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { contentDescription = AccessibleNames.progress("正在下载 Java") },
+                    .semantics { contentDescription = AccessibleNames.progress(strings.androidJavaDownloadingLabel) },
             )
         }
         if (state.message.isNotBlank()) {
@@ -241,12 +242,12 @@ internal fun JavaPage() {
         }
         if (running) {
             OutlinedButton(onClick = { JavaInstallRunner.cancel() }, modifier = Modifier.fillMaxWidth()) {
-                Text("取消")
+                Text(strings[UiText.JAVA_DELETE_CANCEL])
             }
         }
 
         Text(
-            "装在这里：" + javaRoot.text,
+            strings.androidJavaInstallDir(javaRoot.text),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -270,12 +271,9 @@ internal fun JavaPage() {
     if (target != null) {
         AlertDialog(
             onDismissRequest = { removing = null },
-            title = { Text("删掉 " + target.label + "？") },
+            title = { Text(strings.androidJavaRemoveTitle(target.label)) },
             text = {
-                Text(
-                    "会直接删掉 " + AndroidJavaInstaller.homeOf(javaRoot, target).text +
-                        "。想再用的话重新下一遍。",
-                )
+                Text(strings.androidJavaRemoveBody(AndroidJavaInstaller.homeOf(javaRoot, target).text))
             },
             confirmButton = {
                 TextButton(
@@ -284,9 +282,9 @@ internal fun JavaPage() {
                         removing = null
                         reload()
                     },
-                ) { Text("删掉") }
+                ) { Text(strings.androidJavaRemoveConfirm) }
             },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("留着") } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(strings.androidJavaRemoveKeep) } },
         )
     }
 }
@@ -308,6 +306,7 @@ private fun JavaNeedRow(
     busy: Boolean,
     onDownload: (() -> Unit)?,
 ) {
+    val strings = LocalUiStrings.current
     val tint = when (recommendation.verdict) {
         JavaVerdict.READY -> MaterialTheme.colorScheme.primary
         JavaVerdict.CAN_DOWNLOAD -> MaterialTheme.colorScheme.onSurface
@@ -324,21 +323,24 @@ private fun JavaNeedRow(
             )
             when {
                 recommendation.ready -> Text(
-                    "够用",
+                    strings[UiText.JAVA_ENOUGH],
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                onDownload != null -> OutlinedButton(onClick = onDownload, enabled = !busy) { Text("下载") }
+                onDownload != null ->
+                    OutlinedButton(onClick = onDownload, enabled = !busy) { Text(strings[UiText.JAVA_DOWNLOAD]) }
             }
         }
         Text(
-            owned.take(3).joinToString("、") { it.name.ifBlank { it.gameVersion } } +
-                if (owned.size > 3) " 等 " + owned.size + " 个版本" else "",
+            strings.androidJavaOwnedLine(
+                owned.take(3).map { it.name.ifBlank { it.gameVersion } },
+                owned.size,
+            ),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            JavaRecommender.describe(recommendation),
+            JavaRecommender.describe(recommendation, strings),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -353,6 +355,7 @@ private fun JavaOfferRow(
     onDownload: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -365,19 +368,20 @@ private fun JavaOfferRow(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(offer.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "约 " + mbOf(offer.totalBytes) + " · " + offer.abi,
+                        strings.androidJavaSizeLine(mbOf(offer.totalBytes, strings), offer.abi),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 when {
-                    offer.installed -> OutlinedButton(onClick = onRemove, enabled = !busy) { Text("删除") }
-                    else -> Button(onClick = onDownload, enabled = !busy) { Text("下载") }
+                    offer.installed ->
+                        OutlinedButton(onClick = onRemove, enabled = !busy) { Text(strings[UiText.JAVA_DELETE]) }
+                    else -> Button(onClick = onDownload, enabled = !busy) { Text(strings[UiText.JAVA_DOWNLOAD]) }
                 }
             }
             offer.installedPath?.takeIf { it.isNotBlank() }?.let { path ->
                 Text(
-                    "已装：" + path,
+                    strings.androidJavaInstalledAt(path),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -387,24 +391,13 @@ private fun JavaOfferRow(
 }
 
 /** 「Java 17（17.0.9，aarch64）」；release 里没写版本号时就只报主版本。 */
-private fun runtimeLabel(runtime: JavaRuntime): String {
-    val bits = buildString {
-        append("Java ")
-        append(runtime.majorVersion)
-        val arch = runtime.arch
-        if (!arch.isNullOrBlank()) {
-            append("，")
-            append(arch)
-        }
-        runtime.bits?.let {
-            append(" ")
-            append(it)
-            append(" 位")
-        }
-    }
-    return bits
-}
+private fun runtimeLabel(runtime: JavaRuntime, strings: UiStrings = UiStringsZhCn): String =
+    strings.androidJavaRuntimeLabel(runtime.majorVersion, runtime.arch, runtime.bits)
 
 /** 「约 40 MB」，四舍五入到整数兆。 */
-private fun mbOf(bytes: Long): String =
-    if (bytes <= 0L) "未知大小" else ((bytes + 1024L * 1024L - 1) / (1024L * 1024L)).toString() + " MB"
+private fun mbOf(bytes: Long, strings: UiStrings = UiStringsZhCn): String =
+    if (bytes <= 0L) {
+        strings[UiText.UPDATE_SIZE_UNKNOWN]
+    } else {
+        ((bytes + 1024L * 1024L - 1) / (1024L * 1024L)).toString() + " MB"
+    }
