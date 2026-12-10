@@ -1664,5 +1664,46 @@ class UiStringsTest {
         assertEquals("Help", en[UiText.ANDROID_TAB_HELP])
         assertEquals("帮助", zh[UiText.ANDROID_TAB_HELP])
     }
-}
 
+    @Test
+    fun 联机页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        assertEquals("扫描局域网", zh.androidLinkScan)
+        assertEquals("Scan the network", en.androidLinkScan)
+        assertEquals("局域网里的世界", zh.androidLinkWorldsTitle)
+        assertEquals("Worlds on this network", en.androidLinkWorldsTitle)
+        assertEquals("让朋友连到你", zh.androidLinkHostTitle)
+        assertEquals("Let a friend reach you", en.androidLinkHostTitle)
+        assertEquals("同一 Wi-Fi/局域网，朋友直接用这个", zh.androidLinkKindLan)
+        assertEquals("Public IPv6; works across networks when the other side has it too", en.androidLinkKindIpv6)
+
+        val sentences = listOf(            zh.androidLinkIntro, zh.androidLinkScan, zh.androidLinkScanning, zh.androidLinkWorldsTitle,
+            zh.androidLinkIdleHint, zh.androidLinkErrorTitle, zh.androidLinkNoWorld, zh.androidLinkManualTitle,
+            zh.androidLinkManualIntro, zh.androidLinkAddrLabel, zh.androidLinkAddrInvalid, zh.androidLinkHostTitle,
+            zh.androidLinkHostNote, zh.androidLinkPortLabel, zh.androidLinkReload, zh.androidLinkNoAddr,
+            zh.androidLinkKindLan, zh.androidLinkKindIpv6, zh.androidLinkKindOther, zh.androidLinkWhyTitle,
+            zh.androidLinkWhyBody, zh.androidLinkWhyCross,
+            zh.androidLinkScanningHint(5), zh.androidLinkScannedHint("5.0", 3),
+        )
+        val others = listOf(            en.androidLinkIntro, en.androidLinkScan, en.androidLinkScanning, en.androidLinkWorldsTitle,
+            en.androidLinkIdleHint, en.androidLinkErrorTitle, en.androidLinkNoWorld, en.androidLinkManualTitle,
+            en.androidLinkManualIntro, en.androidLinkAddrLabel, en.androidLinkAddrInvalid, en.androidLinkHostTitle,
+            en.androidLinkHostNote, en.androidLinkPortLabel, en.androidLinkReload, en.androidLinkNoAddr,
+            en.androidLinkKindLan, en.androidLinkKindIpv6, en.androidLinkKindOther, en.androidLinkWhyTitle,
+            en.androidLinkWhyBody, en.androidLinkWhyCross,
+            en.androidLinkScanningHint(5), en.androidLinkScannedHint("5.0", 3),
+        )
+        assertEquals(24, sentences.size)
+        sentences.forEach { assertTrue(it.isNotBlank()) }
+        others.forEach { assertTrue(it.isNotBlank()) }
+        sentences.indices.forEach { assertNotEquals(sentences[it], others[it]) }
+
+        // 带参的两句要真的把参数拼进去。
+        assertTrue(zh.androidLinkScanningHint(5).contains("5"))
+        assertTrue(zh.androidLinkScannedHint("5.0", 3).contains("3"))
+        assertTrue(en.androidLinkScannedHint("5.0", 1).contains("1 world"))
+        assertTrue(en.androidLinkScannedHint("5.0", 2).contains("2 worlds"))
+    }
+}

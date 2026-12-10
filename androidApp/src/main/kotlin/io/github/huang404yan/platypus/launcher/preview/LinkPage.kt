@@ -26,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.lan.LanDiscovery
 import io.github.huang404yan.platypus.core.engine.lan.LanScanResult
 import io.github.huang404yan.platypus.core.engine.lan.LanWorld
@@ -51,6 +54,7 @@ import kotlinx.coroutines.launch
 internal fun LinkPage() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val strings = LocalUiStrings.current
 
     var scanning by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<LanScanResult?>(null) }
@@ -84,9 +88,9 @@ internal fun LinkPage() {
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("联机", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text(strings[UiText.ANDROID_TAB_LINK], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "在游戏里对局域网开放后，这里能听到那个世界的地址。连进去仍然在游戏里「多人游戏 → 直接连接」。",
+                    strings.androidLinkIntro,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -96,10 +100,10 @@ internal fun LinkPage() {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = { scan() }, enabled = !scanning) {
-                    Text(if (scanning) "正在听…" else "扫描局域网")
+                    Text(if (scanning) strings.androidLinkScanning else strings.androidLinkScan)
                 }
                 Text(
-                    scanningText(result, scanning),
+                    scanningText(result, scanning, strings),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -111,14 +115,14 @@ internal fun LinkPage() {
         }
 
         item {
-            Text("局域网里的世界", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(strings.androidLinkWorldsTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         }
 
         val current = result
         when {
             current == null -> item {
                 Text(
-                    "点「扫描局域网」开始听，只花 5 秒。",
+                    strings.androidLinkIdleHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -129,15 +133,14 @@ internal fun LinkPage() {
                 val message = current.error ?: ""
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("扫描出了问题", fontWeight = FontWeight.SemiBold)
+                        Text(strings.androidLinkErrorTitle, fontWeight = FontWeight.SemiBold)
                         Text(message, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
             current.worlds.isEmpty() -> item {
                 Text(
-                    "没听到世界。确认房主已经在游戏里「对局域网开放」、两台设备在同一个 Wi-Fi 下，" +
-                        "并且路由器没有开「AP 隔离」（开了隔离，设备之间互相看不见）。",
+                    strings.androidLinkNoWorld,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -148,9 +151,9 @@ internal fun LinkPage() {
         }
 
         item {
-            Text("手动直连", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(strings.androidLinkManualTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "知道房主的内网 IP 但没听到广播时用。不写端口按 25565。",
+                strings.androidLinkManualIntro,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -162,28 +165,27 @@ internal fun LinkPage() {
                     value = manual,
                     onValueChange = { manual = it },
                     modifier = Modifier.weight(1f),
-                    label = { Text("地址（如 192.168.1.5:25565）") },
+                    label = { Text(strings.androidLinkAddrLabel) },
                     singleLine = true,
                 )
                 OutlinedButton(
                     onClick = {
                         val parsed = LanDiscovery.parseAddress(manual)
                         if (parsed == null) {
-                            notice = "地址格式不对：要写成「IP」或「IP:端口」。"
+                            notice = strings.androidLinkAddrInvalid
                         } else {
                             notice = copyToClipboard(context, parsed.text)
                         }
                     },
                     enabled = manual.isNotBlank(),
-                ) { Text("解析并复制") }
+                ) { Text(strings[UiText.LINK_ADDR_RESOLVE]) }
             }
         }
 
         item {
-            Text("让朋友连到你", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(strings.androidLinkHostTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "你在游戏里对局域网开放后，聊天栏会给一个端口。把这里的地址配上那个端口发给朋友，" +
-                    "他粘到游戏「多人游戏 → 直接连接」就能进。",
+                strings.androidLinkHostNote,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -197,21 +199,21 @@ internal fun LinkPage() {
                             value = portText,
                             onValueChange = { input -> portText = input.filter { it.isDigit() }.take(5) },
                             modifier = Modifier.weight(1f),
-                            label = { Text("端口（对局域网开放时聊天栏给的数字）") },
+                            label = { Text(strings.androidLinkPortLabel) },
                             singleLine = true,
                         )
-                        OutlinedButton(onClick = { addressNonce++ }) { Text("重新读取") }
+                        OutlinedButton(onClick = { addressNonce++ }) { Text(strings.androidLinkReload) }
                     }
                     val port = portText.toIntOrNull()?.takeIf { it in 1..65535 }
                     if (port == null) {
                         Text(
-                            "端口要填 1–65535 的数字。",
+                            strings[UiText.LINK_PORT_INVALID],
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     } else if (addresses.isEmpty()) {
                         Text(
-                            "没读到可用的网卡地址。可能只有回环地址（没联网），或者被系统限制读网卡信息。",
+                            strings.androidLinkNoAddr,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -226,13 +228,13 @@ internal fun LinkPage() {
                                 Column(Modifier.weight(1f)) {
                                     Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                     Text(
-                                        kindLabelOf(binding.kind),
+                                        kindLabelOf(binding.kind, strings),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 OutlinedButton(onClick = { notice = copyToClipboard(context, text) }) {
-                                    Text("复制地址")
+                                    Text(strings[UiText.LINK_COPY_ADDR])
                                 }
                             }
                         }
@@ -244,17 +246,14 @@ internal fun LinkPage() {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("为什么不在这里「点一下就进」", fontWeight = FontWeight.SemiBold)
+                    Text(strings.androidLinkWhyTitle, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Minecraft 的多人游戏要走正版校验与会话服务，绕过游戏去连会丢皮肤、丢会话，也是模组不兼容的最常见来源。" +
-                            "所以这里只做「把地址找出来」，真正进世界仍然由游戏自己负责。",
+                        strings.androidLinkWhyBody,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        "跨网络（不在同一 Wi-Fi）：要么双方都有公网 IPv6（上面 [ ] 开头那种地址，通常直接能连），" +
-                            "要么在路由器上把端口转发到房主的机器。UDP 打洞和公网中转服务器这一版没做——" +
-                            "那需要一台常驻服务器，跟「填对地址就能连」是两件事。",
+                        strings.androidLinkWhyCross,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -269,21 +268,26 @@ internal fun LinkPage() {
  *
  * 分类只按地址段判断，不代表真的能连通 —— 文案说的是「能用在哪」，不是「一定能连」。
  */
-private fun kindLabelOf(kind: LocalBinding.Kind): String = when (kind) {
-    LocalBinding.Kind.LAN -> "同一 Wi-Fi/局域网，朋友直接用这个"
-    LocalBinding.Kind.IPV6 -> "公网 IPv6，对方也有 IPv6 时能跨网络连"
-    LocalBinding.Kind.OTHER -> "其它地址，多半要配合端口转发才能连"
+private fun kindLabelOf(kind: LocalBinding.Kind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
+    LocalBinding.Kind.LAN -> strings.androidLinkKindLan
+    LocalBinding.Kind.IPV6 -> strings.androidLinkKindIpv6
+    LocalBinding.Kind.OTHER -> strings.androidLinkKindOther
 }
 
-private fun scanningText(result: LanScanResult?, scanning: Boolean): String {
-    if (scanning) return "听了 " + (LanDiscovery.DEFAULT_LISTEN_MS / 1000) + " 秒左右，稍等。"
+private fun scanningText(
+    result: LanScanResult?,
+    scanning: Boolean,
+    strings: UiStrings = UiStringsZhCn,
+): String {
+    if (scanning) return strings.androidLinkScanningHint((LanDiscovery.DEFAULT_LISTEN_MS / 1000).toInt())
     val current = result ?: return ""
     val seconds = String.format("%.1f", current.durationMs / 1000.0)
-    return "听了 " + seconds + " 秒，找到 " + current.worlds.size + " 个世界。"
+    return strings.androidLinkScannedHint(seconds, current.worlds.size)
 }
 
 @Composable
 private fun WorldCard(world: LanWorld, onCopy: () -> Unit) {
+    val strings = LocalUiStrings.current
     Card {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(world.motd, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -294,7 +298,7 @@ private fun WorldCard(world: LanWorld, onCopy: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                OutlinedButton(onClick = onCopy) { Text("复制地址") }
+                OutlinedButton(onClick = onCopy) { Text(strings[UiText.LINK_COPY_ADDR]) }
             }
         }
     }

@@ -1970,6 +1970,80 @@ interface UiStrings {
     /** 模式选择 · 正文，[defaultMode] 是不选时按哪个模式来。 */
     fun uiModeChooserBody(defaultMode: String): String
 
+    // ---- 联机页（docs/73 H3 第三十八批）----
+
+    /** 联机页 · 顶部那句说明。 */
+    val androidLinkIntro: String
+
+    /** 联机页 · 开始听的那颗按钮。 */
+    val androidLinkScan: String
+
+    /** 联机页 · 正在听时按钮上的字。 */
+    val androidLinkScanning: String
+
+    /** 联机页 · 扫出来的世界那一节的标题。 */
+    val androidLinkWorldsTitle: String
+
+    /** 联机页 · 还没扫过时那句。 */
+    val androidLinkIdleHint: String
+
+    /** 联机页 · 扫描出错那张卡的标题。 */
+    val androidLinkErrorTitle: String
+
+    /** 联机页 · 一个世界都没听到时那句（含 AP 隔离提示）。 */
+    val androidLinkNoWorld: String
+
+    /** 联机页 · 手动填地址那一节的标题。 */
+    val androidLinkManualTitle: String
+
+    /** 联机页 · 手动填地址那一节的说明。 */
+    val androidLinkManualIntro: String
+
+    /** 联机页 · 地址输入框的标签。 */
+    val androidLinkAddrLabel: String
+
+    /** 联机页 · 手填地址格式不对时那句。 */
+    val androidLinkAddrInvalid: String
+
+    /** 联机页 · 让朋友连到你这节的标题。 */
+    val androidLinkHostTitle: String
+
+    /** 联机页 · 让朋友连到你这节的说明。 */
+    val androidLinkHostNote: String
+
+    /** 联机页 · 端口输入框的标签。 */
+    val androidLinkPortLabel: String
+
+    /** 联机页 · 重新读一次网卡地址的按钮。 */
+    val androidLinkReload: String
+
+    /** 联机页 · 读不到网卡地址时那句。 */
+    val androidLinkNoAddr: String
+
+    /** 联机页 · 地址种类说明：局域网。 */
+    val androidLinkKindLan: String
+
+    /** 联机页 · 地址种类说明：公网 IPv6。 */
+    val androidLinkKindIpv6: String
+
+    /** 联机页 · 地址种类说明：其它。 */
+    val androidLinkKindOther: String
+
+    /** 联机页 · 「为什么不在这里点一下就进」那张卡的标题。 */
+    val androidLinkWhyTitle: String
+
+    /** 联机页 · 那张卡的第一段。 */
+    val androidLinkWhyBody: String
+
+    /** 联机页 · 那张卡的第二段（跨网络怎么办）。 */
+    val androidLinkWhyCross: String
+
+    /** 联机页 · 扫描中的那一行，[seconds] 是打算听几秒。 */
+    fun androidLinkScanningHint(seconds: Int): String
+
+    /** 联机页 · 扫描结束那一行，[seconds] 是听了几秒（已格式化成「5 秒」这种），[count] 是找到几个世界。 */
+    fun androidLinkScannedHint(seconds: String, count: Int): String
+
 }
 
 /** 简体中文。 */
@@ -5687,6 +5761,67 @@ object UiStringsZhCn : UiStrings {
     override fun uiModeChooserBody(defaultMode: String): String =
         "两档看的是同一份东西，只是收起来多少不一样。以后想换，" +
             "去「设置 → 界面」点一下就行，不用重装。不选的话按" + defaultMode + "模式来。"
+
+    // ---- 联机页（docs/73 H3 第三十八批）----
+
+    override val androidLinkIntro: String =
+        "在游戏里对局域网开放后，这里能听到那个世界的地址。连进去仍然在游戏里「多人游戏 → 直接连接」。"
+
+    override val androidLinkScan: String = "扫描局域网"
+
+    override val androidLinkScanning: String = "正在听…"
+
+    override val androidLinkWorldsTitle: String = "局域网里的世界"
+
+    override val androidLinkIdleHint: String = "点「扫描局域网」开始听，只花 5 秒。"
+
+    override val androidLinkErrorTitle: String = "扫描出了问题"
+
+    override val androidLinkNoWorld: String =
+        "没听到世界。确认房主已经在游戏里「对局域网开放」、两台设备在同一个 Wi-Fi 下，" +
+            "并且路由器没有开「AP 隔离」（开了隔离，设备之间互相看不见）。"
+
+    override val androidLinkManualTitle: String = "手动直连"
+
+    override val androidLinkManualIntro: String = "知道房主的内网 IP 但没听到广播时用。不写端口按 25565。"
+
+    override val androidLinkAddrLabel: String = "地址（如 192.168.1.5:25565）"
+
+    override val androidLinkAddrInvalid: String = "地址格式不对：要写成「IP」或「IP:端口」。"
+
+    override val androidLinkHostTitle: String = "让朋友连到你"
+
+    override val androidLinkHostNote: String =
+        "你在游戏里对局域网开放后，聊天栏会给一个端口。把这里的地址配上那个端口发给朋友，" +
+            "他粘到游戏「多人游戏 → 直接连接」就能进。"
+
+    override val androidLinkPortLabel: String = "端口（对局域网开放时聊天栏给的数字）"
+
+    override val androidLinkReload: String = "重新读取"
+
+    override val androidLinkNoAddr: String =
+        "没读到可用的网卡地址。可能只有回环地址（没联网），或者被系统限制读网卡信息。"
+
+    override val androidLinkKindLan: String = "同一 Wi-Fi/局域网，朋友直接用这个"
+
+    override val androidLinkKindIpv6: String = "公网 IPv6，对方也有 IPv6 时能跨网络连"
+
+    override val androidLinkKindOther: String = "其它地址，多半要配合端口转发才能连"
+
+    override val androidLinkWhyTitle: String = "为什么不在这里「点一下就进」"
+
+    override val androidLinkWhyBody: String =
+        "进别人世界要正版账号的会话校验，那一步在游戏里做，启动器拿不到也替不了。" +
+            "这里只负责把地址摆出来，你复制、粘到游戏里，少的是在路由器后台翻 IP 那几步。"
+
+    override val androidLinkWhyCross: String =
+        "跨网络要先有公网 IPv6（两台设备都有），或者在路由器上做端口转发；" +
+            "UDP 打洞没做，别指望在两种网络之间自动连上。"
+
+    override fun androidLinkScanningHint(seconds: Int): String = "听了 " + seconds + " 秒左右，稍等。"
+
+    override fun androidLinkScannedHint(seconds: String, count: Int): String =
+        "听了 " + seconds + "，找到 " + count + " 个世界。"
 
 }
 
@@ -9578,6 +9713,72 @@ object UiStringsEnUs : UiStrings {
         "Both modes show the same things, only folded differently. You can switch later under " +
             "Settings → Interface with one click, no reinstall. If you skip, it starts in " +
             defaultMode + " mode."
+
+    // ---- 联机页（docs/73 H3 第三十八批）----
+
+    override val androidLinkIntro: String =
+        "Once the host opens the world to LAN in game, this page hears its address. " +
+            "Joining still happens in game under Multiplayer → Direct Connection."
+
+    override val androidLinkScan: String = "Scan the network"
+
+    override val androidLinkScanning: String = "Listening…"
+
+    override val androidLinkWorldsTitle: String = "Worlds on this network"
+
+    override val androidLinkIdleHint: String = "Tap Scan the network to listen; it takes five seconds."
+
+    override val androidLinkErrorTitle: String = "The scan ran into a problem"
+
+    override val androidLinkNoWorld: String =
+        "No world heard. Make sure the host opened it to LAN in game, both devices are on the " +
+            "same Wi-Fi, and the router is not running AP isolation (with it on, devices cannot see each other)."
+
+    override val androidLinkManualTitle: String = "Connect by address"
+
+    override val androidLinkManualIntro: String =
+        "For when you know the host's LAN address but the broadcast never arrived. No port means 25565."
+
+    override val androidLinkAddrLabel: String = "Address (such as 192.168.1.5:25565)"
+
+    override val androidLinkAddrInvalid: String = "That address is not right: write it as IP or IP:port."
+
+    override val androidLinkHostTitle: String = "Let a friend reach you"
+
+    override val androidLinkHostNote: String =
+        "After you open the world to LAN in game, chat gives you a port. Pair this page's address " +
+            "with that port, send it over, and your friend can paste it into Multiplayer → Direct Connection."
+
+    override val androidLinkPortLabel: String = "Port (the number chat gave you)"
+
+    override val androidLinkReload: String = "Read again"
+
+    override val androidLinkNoAddr: String =
+        "No usable network address. Maybe there is only a loopback address (no network), " +
+            "or the system will not hand out interface details."
+
+    override val androidLinkKindLan: String = "Same Wi-Fi or LAN; friends can use this directly"
+
+    override val androidLinkKindIpv6: String = "Public IPv6; works across networks when the other side has it too"
+
+    override val androidLinkKindOther: String = "Another address; it will usually need port forwarding"
+
+    override val androidLinkWhyTitle: String = "Why this page does not join for you"
+
+    override val androidLinkWhyBody: String =
+        "Joining someone else's world needs a session check against a premium account, and that happens " +
+            "in game; the launcher can neither see nor do it. This page just puts the address in front of you, " +
+            "so what you skip is digging the IP out of the router."
+
+    override val androidLinkWhyCross: String =
+        "Going across networks needs public IPv6 on both sides, or port forwarding on the router. " +
+            "There is no UDP hole punching here, so do not expect two different networks to just connect."
+
+    override fun androidLinkScanningHint(seconds: Int): String =
+        "Listening for about " + seconds + " seconds, hold on."
+
+    override fun androidLinkScannedHint(seconds: String, count: Int): String =
+        "Listened for " + seconds + ", found " + countOf(count, "world") + "."
 
 }
 
