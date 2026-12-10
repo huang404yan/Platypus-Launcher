@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.mods.ModEntry
 import io.github.huang404yan.platypus.core.engine.search.GlobalSearch
@@ -68,7 +69,7 @@ internal fun GlobalSearchDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("搜索") },
+        title = { Text(strings[UiText.SEARCH_DLG_TITLE]) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -76,7 +77,7 @@ internal fun GlobalSearchDialog(
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     singleLine = true,
-                    placeholder = { Text("实例名、模组文件名、页面名…") },
+                    placeholder = { Text(strings[UiText.SEARCH_DLG_PLACEHOLDER]) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     // 回车不做什么特别的事：结果是随打随出的，没有「提交」这一步。
                     // 但仍然吃掉回车，免得它冒到外层把窗口干别的。
@@ -85,10 +86,10 @@ internal fun GlobalSearchDialog(
                 // 三句话各说一件事，任何时候只出一句：
                 // 还没打字 → 怎么用；打完了有结果 → 找到几条；打完了没结果 → 换个词。
                 val statusText = when {
-                    query.isBlank() -> searchEmptyText(query)
-                    hits.isNotEmpty() -> searchResultHeader(hits)
-                    loading -> "正在读实例与模组清单…"
-                    else -> searchEmptyText(query)
+                    query.isBlank() -> searchEmptyText(query, strings)
+                    hits.isNotEmpty() -> searchResultHeader(hits, strings)
+                    loading -> strings[UiText.SEARCH_DLG_LOADING]
+                    else -> searchEmptyText(query, strings)
                 }
                 Text(
                     statusText,
@@ -103,7 +104,7 @@ internal fun GlobalSearchDialog(
                         grouped.forEach { (kind, list) ->
                             item(key = "h:" + kind.name) {
                                 Text(
-                                    kind.label,
+                                    kind.labelOf(strings),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
@@ -119,7 +120,7 @@ internal fun GlobalSearchDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+            TextButton(onClick = onDismiss) { Text(strings[UiText.SEARCH_DLG_CLOSE]) }
         },
     )
 }

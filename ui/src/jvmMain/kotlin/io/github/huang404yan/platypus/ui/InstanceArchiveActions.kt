@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.InstanceArchiveResult
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRestoreResult
 
@@ -11,14 +14,12 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceRestoreResult
  * 有没有文件没进去。最后一件最容易被漏 —— 漏了的文件不会报错，用户要到换机还原之后
  * 才发现少了个模组。
  */
-internal fun backupResultText(result: InstanceArchiveResult): String {
-    val head = "备份好了：" + result.zip.name + "（" + result.files + " 个文件，" +
-        formatBytes(result.bytes) + "）。"
-    val tail = if (result.skipped > 0) {
-        "有 " + result.skipped + " 个文件没进包（路径不规范，或者和包里的元信息重名），自己看一眼。"
-    } else {
-        ""
-    }
+internal fun backupResultText(
+    result: InstanceArchiveResult,
+    strings: UiStrings = UiStringsZhCn,
+): String {
+    val head = strings.archiveBackupDone(result.zip.name, result.files, formatBytes(result.bytes))
+    val tail = if (result.skipped > 0) strings.archiveBackupSkipped(result.skipped) else ""
     return head + tail
 }
 
@@ -29,13 +30,15 @@ internal fun backupResultText(result: InstanceArchiveResult): String {
  * 但启动器还不知道它的内存、Java、隔离设置。这句话必须把「接下来该点登记」说出来，
  * 否则用户会盯着那张卡片找「启动」按钮，以为还原坏了。
  */
-internal fun restoreResultText(result: InstanceRestoreResult): String {
-    val head = "还原好了：" + result.versionId + "（" + result.files + " 个文件，" +
-        formatBytes(result.bytes) + "）。"
+internal fun restoreResultText(
+    result: InstanceRestoreResult,
+    strings: UiStrings = UiStringsZhCn,
+): String {
+    val head = strings.archiveRestoreDone(result.versionId, result.files, formatBytes(result.bytes))
     val tail = if (result.instance.name != result.versionId) {
-        "列表里叫「" + result.instance.name + "」，点「登记」就能改内存、改 Java 设置。"
+        strings.archiveRestoreRenamed(result.instance.name)
     } else {
-        "已经出现在列表里，点「登记」就能改内存、改 Java 设置。"
+        strings[UiText.ARCHIVE_RESTORE_REGISTERED]
     }
     return head + tail
 }

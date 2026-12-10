@@ -1411,6 +1411,16 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/LogFilterBar.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerConsole.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/NewsPage.kt",
+    // 第三十六批：这几个文件原本是「对话框 / 小组件」，以前没进清单；这一批把正文换成键之后一起纳管。
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/NoteDialog.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ImportFromDialog.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/MemorySlider.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/VersionScopeRow.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/LockMark.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/PinMark.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/AutoScrollLogList.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/GlobalSearchDialog.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/UiModeChooser.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1463,6 +1473,19 @@ val scopedKeyPrefixes = listOf(
     Triple("CONSOLE_", "ui", "src/jvmMain/**/*.kt"),
     Triple("NEWS_", "ui", "src/jvmMain/**/*.kt"),
     Triple("ADVICE_", "ui", "src/jvmMain/**/*.kt"),
+    // 第三十六批：备份/还原收尾句、备注对话框、从别的启动器导入、换机迁移、界面缩放、
+    // 系统外壳、文件选择器、内存滑条、全局搜索对话框、首次运行选模式、版本范围、锁定与收藏、日志回到底部。
+    Triple("ARCHIVE_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("SETTINGS_XFER_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("UI_SCALE_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("SHELL_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("PICK_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("MEMORY_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("UI_MODE_CHOOSER_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("VERSION_SCOPE_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("LOCK_MARK_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("PIN_MARK_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("LOG_RETURN_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1616,6 +1639,12 @@ val keysUsedInsideStrings = setOf(
     "COPY_SCOPE_WITH_DATA_DETAIL",
     // 这条只被 UiStrings.copyResultCarried(...) 借去拼「只带了版本文件」。
     "COPY_RESULT_VERSION_ONLY",
+    // 这三条只被 core 的 GlobalSearch.Kind.labelOf(...) 取用，页面写 kind.labelOf(strings)。
+    "SEARCH_KIND_INSTANCE",
+    "SEARCH_KIND_MOD",
+    "SEARCH_KIND_PLACE",
+    // 这条只被 core 的 ForeignGameRoots.Source.labelOf(...) 取用，页面写 source.labelOf(strings)。
+    "IMPORT_FROM_SOURCE_VANILLA",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {

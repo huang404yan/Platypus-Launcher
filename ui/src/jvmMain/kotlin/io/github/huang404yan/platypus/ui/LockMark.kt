@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
@@ -47,6 +48,7 @@ internal fun LockMark(
     size: Dp = 18.dp,
     onClick: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     val active = MaterialTheme.colorScheme.primary
     val idle = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     val color = when {
@@ -62,7 +64,11 @@ internal fun LockMark(
                 tonalElevation = 0.dp,
             ) {
                 Text(
-                    if (locked) "解锁（解锁后才能删除或改设置）" else "锁定（防止误删、误改）",
+                    if (locked) {
+                        strings[UiText.LOCK_MARK_UNLOCK_TIP]
+                    } else {
+                        strings[UiText.LOCK_MARK_LOCK_TIP]
+                    },
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.inverseOnSurface,

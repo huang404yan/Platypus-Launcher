@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 import kotlin.math.PI
 import kotlin.math.cos
@@ -49,6 +50,7 @@ internal fun PinMark(
     size: Dp = 18.dp,
     onClick: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     val active = MaterialTheme.colorScheme.primary
     val idle = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     val color = when {
@@ -64,7 +66,7 @@ internal fun PinMark(
                 tonalElevation = 0.dp,
             ) {
                 Text(
-                    if (pinned) "取消收藏" else "收藏（排到最前面）",
+                    if (pinned) strings[UiText.PIN_MARK_UNPIN_TIP] else strings[UiText.PIN_MARK_PIN_TIP],
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.inverseOnSurface,

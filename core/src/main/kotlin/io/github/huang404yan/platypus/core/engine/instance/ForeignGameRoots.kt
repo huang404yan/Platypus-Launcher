@@ -4,6 +4,9 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.normalized
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
@@ -24,10 +27,23 @@ import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 object ForeignGameRoots {
 
     /** 一个候选目录是从谁那儿来的，只用来在列表里写清楚，不参与任何判断。 */
-    enum class Source(val label: String) {
-        VANILLA("这个系统上常见的 .minecraft"),
-        PRISM("Prism Launcher"),
-        MULTIMC("MultiMC"),
+    enum class Source {
+        VANILLA,
+        PRISM,
+        MULTIMC,
+        ;
+
+        /**
+         * 列表里写清楚这一处是谁的。
+         *
+         * Prism 与 MultiMC 是产品名，两种语言写法一样，不占键位；
+         * 只有官方那一行要翻。
+         */
+        fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+            VANILLA -> strings[UiText.IMPORT_FROM_SOURCE_VANILLA]
+            PRISM -> "Prism Launcher"
+            MULTIMC -> "MultiMC"
+        }
     }
 
     /**

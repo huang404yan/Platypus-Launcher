@@ -204,8 +204,9 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
 
     fun copyAll() {
         notice = shellNotice(
-            copyText(backend?.systemShell, lines.joinToString("\n")),
+            copyText(backend?.systemShell, lines.joinToString("\n"), strings),
             strings[UiText.DIAG_COPY_DONE],
+            strings,
         )
     }
 

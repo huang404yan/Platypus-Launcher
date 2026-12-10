@@ -97,7 +97,7 @@ internal fun TerracottaSection(
     var overrideText by remember(dir) { mutableStateOf("") }
 
     fun copy(text: String, label: String) {
-        notice = shellNotice(copyText(backend?.systemShell, text), strings.linkTerracottaCopied(label, text))
+        notice = shellNotice(copyText(backend?.systemShell, text, strings), strings.linkTerracottaCopied(label, text), strings)
     }
 
     // 每秒轮询一次。只在装了之后才轮询：没装的时候轮询什么都拿不到，白花一个协程。

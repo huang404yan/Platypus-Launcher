@@ -169,8 +169,9 @@ internal fun NewsPage(
                         strings = strings,
                         onOpenLink = { url ->
                             notice = shellNotice(
-                                openUrl(backend?.systemShell, url),
+                                openUrl(backend?.systemShell, url, strings),
                                 strings[UiText.NEWS_OPENED],
+                                strings,
                             )
                         },
                     )

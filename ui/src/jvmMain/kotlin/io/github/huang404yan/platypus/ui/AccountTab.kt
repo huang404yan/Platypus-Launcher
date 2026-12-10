@@ -378,7 +378,7 @@ internal fun AccountTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { openingPortal = shellNotice(openUrl(backend?.systemShell, PORTAL_URL), strings[UiText.ACCOUNT_PORTAL_OPENED]) }) {
+                OutlinedButton(onClick = { openingPortal = shellNotice(openUrl(backend?.systemShell, PORTAL_URL, strings), strings[UiText.ACCOUNT_PORTAL_OPENED], strings) }) {
                     Text(strings[UiText.ACCOUNT_OPEN_PORTAL])
                 }
             }

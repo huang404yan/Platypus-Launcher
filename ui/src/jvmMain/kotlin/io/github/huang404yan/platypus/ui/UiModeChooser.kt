@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.edition.FirstRun
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -92,13 +93,11 @@ internal fun UiModeChooserGate(
         // 点外面、按 Esc 都不算数：给两个档的卡片点一下就选定了，走「随便点一下空白」
         // 那条路只会让人以为自己选过了（2026-11-22 用户口径）。默认档的按钮在下面。
         onDismissRequest = {},
-        title = { Text("先选一下怎么看") },
+        title = { Text(strings[UiText.UI_MODE_CHOOSER_TITLE]) },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "两档看的是同一份东西，只是收起来多少不一样。以后想换，" +
-                        "去「设置 → 界面」点一下就行，不用重装。不选的话按" +
-                        strings.modeName(UiMode.DEFAULT) + "模式来。",
+                    strings.uiModeChooserBody(strings.modeName(UiMode.DEFAULT)),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 UiMode.entries.forEach { mode ->
@@ -126,7 +125,7 @@ internal fun UiModeChooserGate(
                                 )
                             }
                             Text(
-                                "用这个",
+                                strings[UiText.UI_MODE_CHOOSER_USE],
                                 Modifier.width(56.dp),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary,
@@ -139,7 +138,7 @@ internal fun UiModeChooserGate(
         confirmButton = {
             // 主按钮故意留空：两条路都在正文里，按哪个都是选。给一个默认主按钮
             // 反而会让用户以为「不点卡片就不算选」。
-            TextButton(onClick = { pick(UiMode.DEFAULT) }) { Text("以后再说") }
+            TextButton(onClick = { pick(UiMode.DEFAULT) }) { Text(strings[UiText.UI_MODE_CHOOSER_LATER]) }
         },
     )
 }

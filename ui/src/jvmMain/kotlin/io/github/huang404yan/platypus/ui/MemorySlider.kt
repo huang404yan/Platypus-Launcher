@@ -18,6 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import java.util.Locale
 
@@ -70,11 +73,14 @@ private fun formatGb(mb: Int): String = String.format(Locale.ROOT, "%.1f GB", mb
  *
  * 门槛取物理内存的八成：剩下两成留给系统、显存映射与其他程序，再往上就是换页。
  */
-internal fun memoryPressureHint(valueMb: Int, totalMb: Int): String? {
+internal fun memoryPressureHint(
+    valueMb: Int,
+    totalMb: Int,
+    strings: UiStrings = UiStringsZhCn,
+): String? {
     if (totalMb <= 0) return null
     if (valueMb.toLong() * 5L <= totalMb.toLong() * 4L) return null
-    return "本机物理内存约 " + formatGb(totalMb) + "，给游戏 " + formatGb(valueMb) +
-        " 已经超过八成 —— 系统会开始换页，进游戏后大概率卡顿。"
+    return strings.memoryPressureHint(formatGb(valueMb), formatGb(totalMb))
 }
 
 /**
@@ -98,6 +104,7 @@ internal fun MemorySlider(
     showHint: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalUiStrings.current
     val totalMb = SystemMemory.totalMb
     val upperMb = memorySliderUpperMb(totalMb)
     val span = (upperMb - Instance.MIN_MEMORY_MB).coerceAtLeast(1)
@@ -118,11 +125,11 @@ internal fun MemorySlider(
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "内存 " + valueMb + " MB（" + memoryPresetLabel(valueMb) + "）",
+            strings.memorySliderLabel(valueMb, memoryPresetLabel(valueMb)),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
         )
-        memoryPressureHint(valueMb, totalMb)?.let { hint ->
+        memoryPressureHint(valueMb, totalMb, strings)?.let { hint ->
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
         if (!showPresets) return@Column
@@ -151,9 +158,9 @@ internal fun MemorySlider(
         if (showHint) {
             Text(
                 if (totalMb > 0) {
-                    "滑条是连续的，上限按本机物理内存算（" + formatGb(upperMb) + "）；下面这排是常停的几档，点一下就跳过去。"
+                    strings.memorySliderNote(formatGb(upperMb))
                 } else {
-                    "滑条是连续的，下面这排是常停的几档，点一下就跳过去。"
+                    strings[UiText.MEMORY_SLIDER_NOTE]
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

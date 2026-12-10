@@ -1524,5 +1524,100 @@ class UiStringsTest {
             assertEquals(en[key], en[key].trim(), key.name + " 在 en_us 下带了首尾空白")
         }
     }
+
+    @Test
+    fun 备份还原与导入与外壳与搜索的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 备份与还原的收尾句：个数与大小都跟着走，英文走单复数。
+        assertEquals("备份好了：a.zip（1 个文件，2.0 MB）。", zh.archiveBackupDone("a.zip", 1, "2.0 MB"))
+        assertEquals("Backed up a.zip (1 file, 2.0 MB).", en.archiveBackupDone("a.zip", 1, "2.0 MB"))
+        assertEquals("Backed up a.zip (3 files, 2.0 MB).", en.archiveBackupDone("a.zip", 3, "2.0 MB"))
+        assertTrue(zh.archiveBackupSkipped(2).contains("2 个文件"))
+        assertTrue(en.archiveBackupSkipped(1).contains("1 file"))
+        assertTrue(en.archiveBackupSkipped(2).contains("2 files"))
+        assertEquals("还原好了：1.20.1（1 个文件，2.0 MB）。", zh.archiveRestoreDone("1.20.1", 1, "2.0 MB"))
+        assertTrue(en.archiveRestoreDone("1.20.1", 2, "2.0 MB").contains("(2 files, 2.0 MB)"))
+        assertTrue(zh.archiveRestoreRenamed("我的世界").contains("我的世界"))
+        assertTrue(en.archiveRestoreRenamed("My World").contains("My World"))
+        // 备注对话框：标题带实例名，正文把字数上限念出来。
+        assertEquals("给「甲」写备注", zh.noteDialogTitle("甲"))
+        assertEquals("Note for \"Jia\"", en.noteDialogTitle("Jia"))
+        assertTrue(zh.noteDialogBody(200).contains("200"))
+        assertTrue(en.noteDialogBody(200).contains("200"))
+        // 从别的启动器导入：来源名走 labelOf，VANILLA 这一条要跟着语言走。
+        assertEquals("这个系统上常见的 .minecraft", zh[UiText.IMPORT_FROM_SOURCE_VANILLA])
+        assertEquals("the usual .minecraft on this system", en[UiText.IMPORT_FROM_SOURCE_VANILLA])
+        // 换机迁移：导出那句带路径，导入那条要数出个数。
+        assertTrue(zh.settingsExportNote("D:/a.json").contains("D:/a.json"))
+        assertTrue(en.settingsExportNote("D:/a.json").contains("D:/a.json"))
+        assertEquals("导进来了 2 项：A、B。", zh.settingsImportApplied(2, listOf("A", "B")))
+        assertTrue(en.settingsImportApplied(1, listOf("A")).contains("1 item"))
+        assertTrue(en.settingsImportApplied(2, listOf("A", "B")).contains("2 items"))
+        assertTrue(zh.settingsImportSkipped(1, listOf("X")).contains("没导的有 1 项"))
+        // 界面缩放：大、小、一致三种说法都要分得开。
+        assertEquals("与系统一致", zh[UiText.UI_SCALE_SAME])
+        assertEquals("Same as the system", en[UiText.UI_SCALE_SAME])
+        assertEquals("比系统大 15%", zh.uiScaleBigger(15))
+        assertEquals("比系统小 10%", zh.uiScaleSmaller(10))
+        assertTrue(en.uiScaleBigger(15).contains("15%"))
+        assertTrue(zh[UiText.UI_SCALE_NOTE_SAME].contains("系统本来的大小"))
+        assertTrue(en.uiScaleNoteSmaller(10).contains("100%"))
+        // 系统外壳与文件选择器：动作名进句子，缺后端那句两种语言都带动作名。
+        assertEquals("打开文件夹", zh[UiText.SHELL_ACTION_OPEN_DIR])
+        assertEquals("open the folder", en[UiText.SHELL_ACTION_OPEN_DIR])
+        assertTrue(zh.shellUnavailable(zh[UiText.SHELL_ACTION_OPEN_DIR]).contains("打开文件夹"))
+        assertTrue(en.shellUnavailable(en[UiText.SHELL_ACTION_OPEN_DIR]).contains("open the folder"))
+        assertTrue(zh.pickUnavailable(zh[UiText.PICK_ACTION_DIR]).contains("选目录"))
+        assertTrue(en.pickUnavailable(en[UiText.PICK_ACTION_DIR]).contains("pick a folder"))
+        assertEquals("已取消。", zh[UiText.SHELL_CANCELLED])
+        assertEquals("Cancelled.", en[UiText.SHELL_CANCELLED])
+        // 内存滑条：两句话都跟着走，上限那句要把格式化后的内存念出来。
+        assertTrue(zh.memorySliderNote("32.0 GB").contains("32.0 GB"))
+        assertTrue(en.memorySliderNote("32.0 GB").contains("32.0 GB"))
+        assertEquals("内存 2048 MB（2 GB）", zh.memorySliderLabel(2048, "2 GB"))
+        assertTrue(en.memorySliderLabel(2048, "2 GB").contains("2048 MB"))
+        assertTrue(zh.memoryPressureHint("30.0 GB", "32.0 GB").contains("30.0 GB"))
+        assertTrue(en.memoryPressureHint("30.0 GB", "32.0 GB").contains("30.0 GB"))
+        // 全局搜索：分类名、结果头、空态两句。
+        assertEquals("实例", zh[UiText.SEARCH_KIND_INSTANCE])
+        assertEquals("instance", en[UiText.SEARCH_KIND_INSTANCE])
+        assertEquals("一级页 · 设置", zh.searchPlaceTopLevel("设置"))
+        assertEquals("设置 下的二级项", zh.searchPlaceSub("设置"))
+        assertEquals("找到 1 条 · 实例 1", zh.searchResultHeader(1, listOf("实例 1")))
+        assertTrue(en.searchResultHeader(1, listOf("instance 1")).contains("1 result"))
+        assertTrue(en.searchResultHeader(2, listOf("instance 2")).contains("2 results"))
+        assertTrue(zh.searchEmptyMiss("abc").contains("abc"))
+        assertTrue(en.searchEmptyMiss("abc").contains("abc"))
+        // 首次运行选模式：正文要把默认模式名念进去。
+        assertTrue(zh.uiModeChooserBody("完整").contains("完整"))
+        assertTrue(en.uiModeChooserBody("Full").contains("Full"))
+        // 整族 41 个键：两种语言都不许空，也不许两边是同一句。
+        val keys = listOf(
+            UiText.ARCHIVE_RESTORE_REGISTERED,
+            UiText.IMPORT_FROM_TITLE, UiText.IMPORT_FROM_SCANNING, UiText.IMPORT_FROM_NONE_FOUND,
+            UiText.IMPORT_FROM_FOUND_NOTE, UiText.IMPORT_FROM_USE, UiText.IMPORT_FROM_CLOSE,
+            UiText.IMPORT_FROM_SOURCE_VANILLA, UiText.SETTINGS_XFER_NOTHING,
+            UiText.UI_SCALE_SAME, UiText.UI_SCALE_NOTE_SAME,
+            UiText.SHELL_ACTION_OPEN_DIR, UiText.SHELL_ACTION_OPEN_FILE, UiText.SHELL_ACTION_OPEN_URL,
+            UiText.SHELL_ACTION_COPY_TEXT, UiText.SHELL_UNAVAILABLE_HINT, UiText.SHELL_CANCELLED,
+            UiText.PICK_ACTION_DIR, UiText.PICK_ACTION_FILE, UiText.PICK_ACTION_SAVE,
+            UiText.PICK_UNAVAILABLE_HINT, UiText.MEMORY_SLIDER_NOTE,
+            UiText.SEARCH_KIND_INSTANCE, UiText.SEARCH_KIND_MOD, UiText.SEARCH_KIND_PLACE,
+            UiText.SEARCH_DLG_EMPTY_HINT, UiText.SEARCH_DLG_TITLE, UiText.SEARCH_DLG_PLACEHOLDER,
+            UiText.SEARCH_DLG_LOADING, UiText.SEARCH_DLG_CLOSE,
+            UiText.UI_MODE_CHOOSER_TITLE, UiText.UI_MODE_CHOOSER_USE, UiText.UI_MODE_CHOOSER_LATER,
+            UiText.VERSION_SCOPE_LABEL, UiText.VERSION_SCOPE_SNAPSHOT, UiText.VERSION_SCOPE_ANCIENT,
+            UiText.LOCK_MARK_UNLOCK_TIP, UiText.LOCK_MARK_LOCK_TIP,
+            UiText.PIN_MARK_UNPIN_TIP, UiText.PIN_MARK_PIN_TIP, UiText.LOG_RETURN_LATEST,
+        )
+        keys.forEach { key ->
+            assertTrue(zh[key].isNotBlank(), "zh_cn 的 " + key.name + " 是空的")
+            assertTrue(en[key].isNotBlank(), "en_us 的 " + key.name + " 是空的")
+            assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
+            assertEquals(zh[key], zh[key].trim(), key.name + " 在 zh_cn 下带了首尾空白")
+            assertEquals(en[key], en[key].trim(), key.name + " 在 en_us 下带了首尾空白")
+        }
+    }
 }
 

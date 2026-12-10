@@ -185,8 +185,9 @@ internal fun ServerListPanel(
                 OutlinedButton(
                     onClick = {
                         notice = shellNotice(
-                            openFolder(backend?.systemShell, gameDir),
+                            openFolder(backend?.systemShell, gameDir, strings),
                             strings[UiText.SLIST_DIR_OPENED],
+                            strings,
                         )
                     },
                 ) { Text(strings[UiText.SLIST_OPEN_DIR]) }

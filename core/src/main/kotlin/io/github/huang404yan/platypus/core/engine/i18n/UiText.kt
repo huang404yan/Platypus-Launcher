@@ -3601,4 +3601,131 @@ enum class UiText {
 
     /** 报错横幅 · 只认出一个原因时的首行。 */
     ADVICE_HEADLINE_ONE,
+
+    // ---- 实例备份与还原的收尾句（docs/73 H3 第三十六批）----
+
+    /** 还原收尾 · 还原出来的实例已经在列表里，只差登记。 */
+    ARCHIVE_RESTORE_REGISTERED,
+
+    // ---- 备注对话框（docs/73 H3 第三十六批）----
+    // 标题与正文带参，见 UiStrings.noteDialogTitle / noteDialogBody；
+    // 输入框标签借 DETAIL_NOTE_INPUT_LABEL，两个按钮借 GROUP_SAVE / GROUP_CANCEL。
+
+    // ---- 从别的启动器导入（docs/73 H3 第三十六批）----
+
+    /** 导入对话框 · 标题。 */
+    IMPORT_FROM_TITLE,
+    /** 导入对话框 · 还在扫的时候那一行。 */
+    IMPORT_FROM_SCANNING,
+    /** 导入对话框 · 一个目录都没扫到时的说明。 */
+    IMPORT_FROM_NONE_FOUND,
+    /** 导入对话框 · 扫到几处目录时的说明。 */
+    IMPORT_FROM_FOUND_NOTE,
+    /** 导入对话框 · 每一行右边那颗按钮。 */
+    IMPORT_FROM_USE,
+    /** 导入对话框 · 底部那颗按钮。 */
+    IMPORT_FROM_CLOSE,
+    /**
+     * 导入对话框 · 官方 .minecraft 那一行的名字。
+     *
+     * 另外两个来源是 Prism Launcher 与 MultiMC，都是产品名，两种语言写法一样，
+     * 不占键位（见 ForeignGameRoots.Source.labelOf）。
+     */
+    IMPORT_FROM_SOURCE_VANILLA,
+
+    // ---- 换机迁移的两句提示（docs/73 H3 第三十六批）----
+
+    /** 设置迁移 · 文件里只有本机状态、一项都没导。 */
+    SETTINGS_XFER_NOTHING,
+
+    // ---- 界面缩放那两行（docs/73 H3 第三十六批）----
+
+    /** 界面缩放 · 与系统一致。 */
+    UI_SCALE_SAME,
+    /** 界面缩放 · 与系统一致时下面那段说明。 */
+    UI_SCALE_NOTE_SAME,
+
+    // ---- 系统外壳动作失败（docs/73 H3 第三十六批）----
+
+    /** 外壳动作 · 「打开文件夹」。 */
+    SHELL_ACTION_OPEN_DIR,
+    /** 外壳动作 · 「打开文件」。 */
+    SHELL_ACTION_OPEN_FILE,
+    /** 外壳动作 · 「打开浏览器」。 */
+    SHELL_ACTION_OPEN_URL,
+    /** 外壳动作 · 「复制到剪贴板」。 */
+    SHELL_ACTION_COPY_TEXT,
+    /** 外壳动作 · 后端没装配时那句补充。 */
+    SHELL_UNAVAILABLE_HINT,
+    /** 外壳动作 · 用户取消了。 */
+    SHELL_CANCELLED,
+
+    // ---- 文件选择器动作（docs/73 H3 第三十六批）----
+
+    /** 选择器 · 「选目录」。 */
+    PICK_ACTION_DIR,
+    /** 选择器 · 「选文件」。 */
+    PICK_ACTION_FILE,
+    /** 选择器 · 「选保存位置」。 */
+    PICK_ACTION_SAVE,
+    /** 选择器 · 后端没装配时那句补充。 */
+    PICK_UNAVAILABLE_HINT,
+
+    // ---- 内存滑条（docs/73 H3 第三十六批）----
+
+    /** 内存滑条 · 本机内存未知时那句说明。 */
+    MEMORY_SLIDER_NOTE,
+
+    // ---- 全局搜索（docs/73 H3 第三十六批）----
+
+    /** 全局搜索 · 结果分组标题「实例」。 */
+    SEARCH_KIND_INSTANCE,
+    /** 全局搜索 · 结果分组标题「模组」。 */
+    SEARCH_KIND_MOD,
+    /** 全局搜索 · 结果分组标题「页面」。 */
+    SEARCH_KIND_PLACE,
+    /** 全局搜索 · 还没打字时那句提示。 */
+    SEARCH_DLG_EMPTY_HINT,
+    /** 全局搜索 · 对话框标题。 */
+    SEARCH_DLG_TITLE,
+    /** 全局搜索 · 输入框占位文字。 */
+    SEARCH_DLG_PLACEHOLDER,
+    /** 全局搜索 · 还在读清单时那一行。 */
+    SEARCH_DLG_LOADING,
+    /** 全局搜索 · 底部那颗按钮。 */
+    SEARCH_DLG_CLOSE,
+
+    // ---- 首次运行选界面模式（docs/73 H3 第三十六批）----
+
+    /** 模式选择 · 标题。 */
+    UI_MODE_CHOOSER_TITLE,
+    /** 模式选择 · 卡片右边那颗按钮。 */
+    UI_MODE_CHOOSER_USE,
+    /** 模式选择 · 底部那颗按钮。 */
+    UI_MODE_CHOOSER_LATER,
+
+    // ---- 版本范围那排开关（docs/73 H3 第三十六批）----
+
+    /** 版本范围 · 那排开关前面的标签。 */
+    VERSION_SCOPE_LABEL,
+    /** 版本范围 · 把测试版也列出来。 */
+    VERSION_SCOPE_SNAPSHOT,
+    /** 版本范围 · 把远古版本也列出来。 */
+    VERSION_SCOPE_ANCIENT,
+
+    // ---- 锁定与收藏两把标记（docs/73 H3 第三十六批）----
+
+    /** 锁定标记 · 已经锁上，提示点一下会怎样。 */
+    LOCK_MARK_UNLOCK_TIP,
+    /** 锁定标记 · 还没锁，提示点一下会怎样。 */
+    LOCK_MARK_LOCK_TIP,
+    /** 收藏标记 · 已经收藏，提示点一下会怎样。 */
+    PIN_MARK_UNPIN_TIP,
+    /** 收藏标记 · 还没收藏，提示点一下会怎样。 */
+    PIN_MARK_PIN_TIP,
+
+    // ---- 日志区「回到最新」（docs/73 H3 第三十六批）----
+
+    /** 日志区 · 翻上去之后那颗跳回底部的按钮。 */
+    LOG_RETURN_LATEST,
 }

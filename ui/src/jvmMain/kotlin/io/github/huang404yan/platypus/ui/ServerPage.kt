@@ -662,8 +662,9 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 entries = entries,
                 onOpen = { entry ->
                     registryNotice = shellNotice(
-                        openFolder(backend?.systemShell, parsePath(entry.directory)),
+                        openFolder(backend?.systemShell, parsePath(entry.directory), strings),
                         strings.serverOpenedPath(entry.directory),
+                        strings,
                     )
                 },
                 onStart = { entry ->
@@ -1053,7 +1054,7 @@ private fun ServerReadyCard(result: ServerInstallResult, shell: SystemShell?) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = {
-                        notice = shellNotice(openFolder(shell, result.dir), strings.serverOpenedPath(result.dir.text))
+                        notice = shellNotice(openFolder(shell, result.dir, strings), strings.serverOpenedPath(result.dir.text), strings)
                     },
                 ) { Text(strings[UiText.SERVER_OPEN_DIR]) }
                 OutlinedButton(
@@ -1061,8 +1062,9 @@ private fun ServerReadyCard(result: ServerInstallResult, shell: SystemShell?) {
                         // 开服脚本是交给系统关联程序执行的，走 openFile 而不是 openDirectory ——
                         // 两者在系统上是同一个 API，交给谁执行才是用户真正会看到的区别。
                         notice = shellNotice(
-                            openFile(shell, result.startScript),
+                            openFile(shell, result.startScript, strings),
                             strings.serverOpenedPath(result.startScript.name),
+                            strings,
                         )
                     },
                 ) { Text(strings[UiText.SERVER_VIEW_START_SCRIPT]) }

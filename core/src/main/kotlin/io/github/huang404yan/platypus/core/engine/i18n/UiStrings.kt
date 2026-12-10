@@ -1883,6 +1883,93 @@ interface UiStrings {
     /** 查服务器卡 · 查询抛异常时那句，[detail] 是底层报错。 */
     fun serverStatusQueryFailed(detail: String): String
 
+    // ---- 实例备份与还原的收尾句（docs/73 H3 第三十六批）----
+
+    /** 实例备份 · 备份完成那一句，[file] 是包名，[count] 是文件数，[size] 是已格式化的大小。 */
+    fun archiveBackupDone(file: String, count: Int, size: String): String
+
+    /** 实例备份 · 有文件没进包时的补充，[count] 是没进包的个数。 */
+    fun archiveBackupSkipped(count: Int): String
+
+    /** 实例还原 · 还原完成那一句，[version] 是版本号。 */
+    fun archiveRestoreDone(version: String, count: Int, size: String): String
+
+    /** 实例还原 · 还原出来的实例在列表里叫别的名字时的补充，[name] 是列表里的名字。 */
+    fun archiveRestoreRenamed(name: String): String
+
+    // ---- 备注对话框（docs/73 H3 第三十六批）----
+
+    /** 备注对话框 · 标题，[name] 是实例名。 */
+    fun noteDialogTitle(name: String): String
+
+    /** 备注对话框 · 正文，[max] 是字数上限。 */
+    fun noteDialogBody(max: Int): String
+
+    // ---- 换机迁移的提示（docs/73 H3 第三十六批）----
+
+    /** 设置迁移 · 导出完成那一句，[path] 是导出到的路径。 */
+    fun settingsExportNote(path: String): String
+
+    /** 设置迁移 · 导进来了几项，[items] 是项名清单。 */
+    fun settingsImportApplied(count: Int, items: List<String>): String
+
+    /** 设置迁移 · 没导的那几项，[items] 是项名清单。 */
+    fun settingsImportSkipped(count: Int, items: List<String>): String
+
+    // ---- 界面缩放那两行（docs/73 H3 第三十六批）----
+
+    /** 界面缩放 · 比系统大，[delta] 是百分比差。 */
+    fun uiScaleBigger(delta: Int): String
+
+    /** 界面缩放 · 比系统小，[delta] 是百分比差（正数）。 */
+    fun uiScaleSmaller(delta: Int): String
+
+    /** 界面缩放 · 放大之后那段说明，[delta] 是百分比差。 */
+    fun uiScaleNoteBigger(delta: Int): String
+
+    /** 界面缩放 · 缩小之后那段说明，[delta] 是百分比差（正数）。 */
+    fun uiScaleNoteSmaller(delta: Int): String
+
+    // ---- 系统外壳动作失败（docs/73 H3 第三十六批）----
+
+    /** 外壳动作 · 后端没装配那句，[what] 是动作名（见 SHELL_ACTION_*）。 */
+    fun shellUnavailable(what: String): String
+
+    // ---- 文件选择器动作（docs/73 H3 第三十六批）----
+
+    /** 选择器 · 后端没装配那句，[what] 是动作名（见 PICK_ACTION_*）。 */
+    fun pickUnavailable(what: String): String
+
+    // ---- 内存滑条（docs/73 H3 第三十六批）----
+
+    /** 内存滑条 · 滑条下面那行字，[mb] 是兆数，[preset] 是档位缩写（如 4G）。 */
+    fun memorySliderLabel(mb: Int, preset: String): String
+
+    /** 内存滑条 · 给多了的告警，[value] 与 [total] 都是已格式化的大小。 */
+    fun memoryPressureHint(value: String, total: String): String
+
+    /** 内存滑条 · 本机内存探得到时的说明，[upper] 是上限（已格式化）。 */
+    fun memorySliderNote(upper: String): String
+
+    // ---- 全局搜索（docs/73 H3 第三十六批）----
+
+    /** 全局搜索 · 一级页那条结果的说明，[shortcut] 是快捷键。 */
+    fun searchPlaceTopLevel(shortcut: String): String
+
+    /** 全局搜索 · 二级项那条结果的说明，[page] 是所属一级页。 */
+    fun searchPlaceSub(page: String): String
+
+    /** 全局搜索 · 结果头上那句，[count] 是总条数、[parts] 是各分组的「实例 2」这种片段。 */
+    fun searchResultHeader(count: Int, parts: List<String>): String
+
+    /** 全局搜索 · 搜空了那句，[query] 是用户打进去的词。 */
+    fun searchEmptyMiss(query: String): String
+
+    // ---- 首次运行选界面模式（docs/73 H3 第三十六批）----
+
+    /** 模式选择 · 正文，[defaultMode] 是不选时按哪个模式来。 */
+    fun uiModeChooserBody(defaultMode: String): String
+
 }
 
 /** 简体中文。 */
@@ -3630,6 +3717,49 @@ object UiStringsZhCn : UiStrings {
 
         UiText.ADVICE_HEADLINE_ONE -> "服务端起不来，原因基本能确定："
 
+
+        // ---- 第三十六批的键（docs/73 H3 第三十六批）----
+        UiText.ARCHIVE_RESTORE_REGISTERED -> "已经出现在列表里，点「登记」就能改内存、改 Java 设置。"
+        UiText.IMPORT_FROM_TITLE -> "从别的启动器导入"
+        UiText.IMPORT_FROM_SCANNING -> "正在找…"
+        UiText.IMPORT_FROM_NONE_FOUND -> "这台机器上没找到别的启动器目录。可以在上面那行点「选择…」自己指一个。（只认各系统上那几个固定位置：官方的 .minecraft、Prism 与 MultiMC 的实例目录。）"
+        UiText.IMPORT_FROM_FOUND_NOTE -> "扫到这几处游戏目录。选一个就切过去 —— 只读扫描，不动对方的文件；扫到的实例要收进鸭嘴兽，切过去之后点「全部登记」。"
+        UiText.IMPORT_FROM_USE -> "用这个"
+        UiText.IMPORT_FROM_CLOSE -> "关掉"
+        UiText.IMPORT_FROM_SOURCE_VANILLA -> "这个系统上常见的 .minecraft"
+        UiText.SETTINGS_XFER_NOTHING -> "这个文件里只有本机状态那几格，没有能搬过来的设置。"
+        UiText.UI_SCALE_SAME -> "与系统一致"
+        UiText.UI_SCALE_NOTE_SAME -> "现在就是系统本来的大小。这一格只影响启动器自己，不动系统的显示缩放。"
+        UiText.SHELL_ACTION_OPEN_DIR -> "打开文件夹"
+        UiText.SHELL_ACTION_OPEN_FILE -> "打开文件"
+        UiText.SHELL_ACTION_OPEN_URL -> "打开浏览器"
+        UiText.SHELL_ACTION_COPY_TEXT -> "复制到剪贴板"
+        UiText.SHELL_UNAVAILABLE_HINT -> "这是启动器自己的问题，不是你的操作有错；换成安装版再试。"
+        UiText.SHELL_CANCELLED -> "已取消。"
+        UiText.PICK_ACTION_DIR -> "选目录"
+        UiText.PICK_ACTION_FILE -> "选文件"
+        UiText.PICK_ACTION_SAVE -> "选保存位置"
+        UiText.PICK_UNAVAILABLE_HINT -> "这是启动器自己的问题，不是你的操作有错；路径可以直接手动填。"
+        UiText.MEMORY_SLIDER_NOTE -> "滑条是连续的，下面这排是常停的几档，点一下就跳过去。"
+        UiText.SEARCH_KIND_INSTANCE -> "实例"
+        UiText.SEARCH_KIND_MOD -> "模组"
+        UiText.SEARCH_KIND_PLACE -> "页面"
+        UiText.SEARCH_DLG_EMPTY_HINT -> "打一个词试试：实例名、模组文件名，或者「内存」「配色」这类页面名。"
+        UiText.SEARCH_DLG_TITLE -> "搜索"
+        UiText.SEARCH_DLG_PLACEHOLDER -> "实例名、模组文件名、页面名…"
+        UiText.SEARCH_DLG_LOADING -> "正在读实例与模组清单…"
+        UiText.SEARCH_DLG_CLOSE -> "关闭"
+        UiText.UI_MODE_CHOOSER_TITLE -> "先选一下怎么看"
+        UiText.UI_MODE_CHOOSER_USE -> "用这个"
+        UiText.UI_MODE_CHOOSER_LATER -> "以后再说"
+        UiText.VERSION_SCOPE_LABEL -> "范围"
+        UiText.VERSION_SCOPE_SNAPSHOT -> "测试版"
+        UiText.VERSION_SCOPE_ANCIENT -> "远古版本"
+        UiText.LOCK_MARK_UNLOCK_TIP -> "解锁（解锁后才能删除或改设置）"
+        UiText.LOCK_MARK_LOCK_TIP -> "锁定（防止误删、误改）"
+        UiText.PIN_MARK_UNPIN_TIP -> "取消收藏"
+        UiText.PIN_MARK_PIN_TIP -> "收藏（排到最前面）"
+        UiText.LOG_RETURN_LATEST -> "回到最新"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -5456,6 +5586,89 @@ object UiStringsZhCn : UiStrings {
 
     override fun serverStatusQueryFailed(detail: String): String = "查询失败：" + detail
 
+    // ---- 实例备份与还原的收尾句（docs/73 H3 第三十六批）----
+
+    override fun archiveBackupDone(file: String, count: Int, size: String): String =
+        "备份好了：" + file + "（" + count + " 个文件，" + size + "）。"
+
+    override fun archiveBackupSkipped(count: Int): String =
+        "有 " + count + " 个文件没进包（路径不规范，或者和包里的元信息重名），自己看一眼。"
+
+    override fun archiveRestoreDone(version: String, count: Int, size: String): String =
+        "还原好了：" + version + "（" + count + " 个文件，" + size + "）。"
+
+    override fun archiveRestoreRenamed(name: String): String =
+        "列表里叫「" + name + "」，点「登记」就能改内存、改 Java 设置。"
+
+    // ---- 备注对话框（docs/73 H3 第三十六批）----
+
+    override fun noteDialogTitle(name: String): String = "给「" + name + "」写备注"
+
+    override fun noteDialogBody(max: Int): String =
+        "记点什么，比如「试 TACZ 的，崩了就删」「存档在 D 盘那份」。" +
+            "备注只存在启动器自己的 instances.json 里，不往版本目录写文件，" +
+            "也会被搜索框搜到。最多 " + max + " 个字。"
+
+    // ---- 换机迁移的提示（docs/73 H3 第三十六批）----
+
+    override fun settingsExportNote(path: String): String =
+        "设置已导出到 " + path + "。这份文件里没有账号、应用 ID 和 CurseForge Key，换台机器要重新登录。"
+
+    override fun settingsImportApplied(count: Int, items: List<String>): String =
+        "导进来了 " + count + " 项：" + items.joinToString("、") + "。"
+
+    override fun settingsImportSkipped(count: Int, items: List<String>): String =
+        "没导的有 " + count + " 项（" + items.joinToString("、") + "），它们要么是本机状态、要么是凭据。"
+
+    // ---- 界面缩放那两行（docs/73 H3 第三十六批）----
+
+    override fun uiScaleBigger(delta: Int): String = "比系统大 " + delta + "%"
+
+    override fun uiScaleSmaller(delta: Int): String = "比系统小 " + delta + "%"
+
+    override fun uiScaleNoteBigger(delta: Int): String =
+        "比系统本来的大小放大了 " + delta + "%，点「恢复 100%」就回默认。"
+
+    override fun uiScaleNoteSmaller(delta: Int): String =
+        "比系统本来的大小缩小了 " + delta + "%，点「恢复 100%」就回默认。"
+
+    // ---- 系统外壳动作失败（docs/73 H3 第三十六批）----
+
+    override fun shellUnavailable(what: String): String = "后端没装配，没法" + what + "。"
+
+    // ---- 文件选择器动作（docs/73 H3 第三十六批）----
+
+    override fun pickUnavailable(what: String): String = "后端没装配，没法" + what + "。"
+
+    // ---- 内存滑条（docs/73 H3 第三十六批）----
+
+    override fun memorySliderLabel(mb: Int, preset: String): String =
+        "内存 " + mb + " MB（" + preset + "）"
+
+    override fun memoryPressureHint(value: String, total: String): String =
+        "本机物理内存约 " + total + "，给游戏 " + value + " 已经超过八成 —— 系统会开始换页，进游戏后大概率卡顿。"
+
+    override fun memorySliderNote(upper: String): String =
+        "滑条是连续的，上限按本机物理内存算（" + upper + "）；下面这排是常停的几档，点一下就跳过去。"
+
+    // ---- 全局搜索（docs/73 H3 第三十六批）----
+
+    override fun searchPlaceTopLevel(shortcut: String): String = "一级页 · " + shortcut
+
+    override fun searchPlaceSub(page: String): String = page + " 下的二级项"
+
+    override fun searchResultHeader(count: Int, parts: List<String>): String =
+        "找到 " + count + " 条 · " + parts.joinToString(" · ")
+
+    override fun searchEmptyMiss(query: String): String =
+        "没有找到「" + query + "」。试试只打一部分，或者换个说法。"
+
+    // ---- 首次运行选界面模式（docs/73 H3 第三十六批）----
+
+    override fun uiModeChooserBody(defaultMode: String): String =
+        "两档看的是同一份东西，只是收起来多少不一样。以后想换，" +
+            "去「设置 → 界面」点一下就行，不用重装。不选的话按" + defaultMode + "模式来。"
+
 }
 
 /** English. */
@@ -7242,6 +7455,49 @@ object UiStringsEnUs : UiStrings {
 
         UiText.ADVICE_HEADLINE_ONE -> "The server will not start, and the cause is fairly certain:"
 
+
+        // ---- 第三十六批的键（英文）（docs/73 H3 第三十六批）----
+        UiText.ARCHIVE_RESTORE_REGISTERED -> "It is already in the list; press Register to change its memory or Java settings."
+        UiText.IMPORT_FROM_TITLE -> "Import from another launcher"
+        UiText.IMPORT_FROM_SCANNING -> "Looking…"
+        UiText.IMPORT_FROM_NONE_FOUND -> "No other launcher folder on this machine. Use Choose… on the row above to point at one yourself. (Only the fixed spots per system are checked: the official .minecraft, plus the Prism and MultiMC instances folders.)"
+        UiText.IMPORT_FROM_FOUND_NOTE -> "Found these game folders. Pick one to switch over — the scan only reads, it does not touch the other launcher's files; to take the instances it found into Platypus, switch over and press Register all."
+        UiText.IMPORT_FROM_USE -> "Use this"
+        UiText.IMPORT_FROM_CLOSE -> "Close"
+        UiText.IMPORT_FROM_SOURCE_VANILLA -> "the usual .minecraft on this system"
+        UiText.SETTINGS_XFER_NOTHING -> "This file only holds the machine-local boxes; there are no settings that can move over."
+        UiText.UI_SCALE_SAME -> "Same as the system"
+        UiText.UI_SCALE_NOTE_SAME -> "This is the system size as it is. This box only affects the launcher itself; the system display scaling is left alone."
+        UiText.SHELL_ACTION_OPEN_DIR -> "open the folder"
+        UiText.SHELL_ACTION_OPEN_FILE -> "open the file"
+        UiText.SHELL_ACTION_OPEN_URL -> "open the browser"
+        UiText.SHELL_ACTION_COPY_TEXT -> "copy to the clipboard"
+        UiText.SHELL_UNAVAILABLE_HINT -> "This is the launcher's own problem, not a mistake on your side; try the installed build instead."
+        UiText.SHELL_CANCELLED -> "Cancelled."
+        UiText.PICK_ACTION_DIR -> "pick a folder"
+        UiText.PICK_ACTION_FILE -> "pick a file"
+        UiText.PICK_ACTION_SAVE -> "pick where to save"
+        UiText.PICK_UNAVAILABLE_HINT -> "This is the launcher's own problem, not a mistake on your side; you can type the path by hand."
+        UiText.MEMORY_SLIDER_NOTE -> "The slider is continuous; the row below is the stops people usually take, and one click jumps there."
+        UiText.SEARCH_KIND_INSTANCE -> "instance"
+        UiText.SEARCH_KIND_MOD -> "mod"
+        UiText.SEARCH_KIND_PLACE -> "page"
+        UiText.SEARCH_DLG_EMPTY_HINT -> "Type a word: an instance name, a mod file name, or a page name such as Memory or Colours."
+        UiText.SEARCH_DLG_TITLE -> "Search"
+        UiText.SEARCH_DLG_PLACEHOLDER -> "Instance name, mod file name, page name…"
+        UiText.SEARCH_DLG_LOADING -> "Reading the instance and mod list…"
+        UiText.SEARCH_DLG_CLOSE -> "Close"
+        UiText.UI_MODE_CHOOSER_TITLE -> "Pick how it looks first"
+        UiText.UI_MODE_CHOOSER_USE -> "Use this"
+        UiText.UI_MODE_CHOOSER_LATER -> "Later"
+        UiText.VERSION_SCOPE_LABEL -> "Scope"
+        UiText.VERSION_SCOPE_SNAPSHOT -> "Snapshot"
+        UiText.VERSION_SCOPE_ANCIENT -> "Ancient"
+        UiText.LOCK_MARK_UNLOCK_TIP -> "Unlock (only an unlocked instance can be deleted or have its settings changed)"
+        UiText.LOCK_MARK_LOCK_TIP -> "Lock (guards against deleting it or changing it by accident)"
+        UiText.PIN_MARK_UNPIN_TIP -> "Remove from favourites"
+        UiText.PIN_MARK_PIN_TIP -> "Add to favourites (moves it to the top)"
+        UiText.LOG_RETURN_LATEST -> "Back to the latest"
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -9193,6 +9449,98 @@ object UiStringsEnUs : UiStrings {
         address + " · protocol " + protocol + if (hasIcon) " · with icon" else ""
 
     override fun serverStatusQueryFailed(detail: String): String = "Query failed: " + detail
+
+    // ---- 实例备份与还原的收尾句（docs/73 H3 第三十六批）----
+
+    override fun archiveBackupDone(file: String, count: Int, size: String): String =
+        "Backed up " + file + " (" + countOf(count, "file") + ", " + size + ")."
+
+    override fun archiveBackupSkipped(count: Int): String =
+        countOf(count, "file") + " did not make it into the archive " +
+            "(non-standard path, or a name clash with the metadata); worth a look."
+
+    override fun archiveRestoreDone(version: String, count: Int, size: String): String =
+        "Restored " + version + " (" + countOf(count, "file") + ", " + size + ")."
+
+    override fun archiveRestoreRenamed(name: String): String =
+        "It shows up in the list as \"" + name + "\"; click Register to change its memory and Java settings."
+
+    // ---- 备注对话框（docs/73 H3 第三十六批）----
+
+    override fun noteDialogTitle(name: String): String = "Note for \"" + name + "\""
+
+    override fun noteDialogBody(max: Int): String =
+        "Something to remember, like \"trying TACZ, delete it if it crashes\" or " +
+            "\"the D drive copy is the one\". Notes live only in the launcher's own instances.json, " +
+            "nothing is written into the version folder, and the search box can find them. " +
+            "Up to " + max + " characters."
+
+    // ---- 换机迁移的提示（docs/73 H3 第三十六批）----
+
+    override fun settingsExportNote(path: String): String =
+        "Settings exported to " + path + ". The file holds no account, application ID or CurseForge key; " +
+            "you will have to sign in again on another machine."
+
+    override fun settingsImportApplied(count: Int, items: List<String>): String =
+        "Imported " + countOf(count, "item") + ": " + items.joinToString(", ") + "."
+
+    override fun settingsImportSkipped(count: Int, items: List<String>): String =
+        countOf(count, "item") + " skipped (" + items.joinToString(", ") + "); " +
+            "they are either machine-local state or credentials."
+
+    // ---- 界面缩放那两行（docs/73 H3 第三十六批）----
+
+    override fun uiScaleBigger(delta: Int): String = delta.toString() + "% larger than the system"
+
+    override fun uiScaleSmaller(delta: Int): String = delta.toString() + "% smaller than the system"
+
+    override fun uiScaleNoteBigger(delta: Int): String =
+        "That is " + delta + "% larger than the system's own size. Click Reset to 100% to go back."
+
+    override fun uiScaleNoteSmaller(delta: Int): String =
+        "That is " + delta + "% smaller than the system's own size. Click Reset to 100% to go back."
+
+    // ---- 系统外壳动作失败（docs/73 H3 第三十六批）----
+
+    override fun shellUnavailable(what: String): String =
+        "The backend is not wired up, so " + what + " is not possible."
+
+    // ---- 文件选择器动作（docs/73 H3 第三十六批）----
+
+    override fun pickUnavailable(what: String): String =
+        "The backend is not wired up, so " + what + " is not possible."
+
+    // ---- 内存滑条（docs/73 H3 第三十六批）----
+
+    override fun memorySliderLabel(mb: Int, preset: String): String =
+        mb.toString() + " MB (" + preset + ")"
+
+    override fun memoryPressureHint(value: String, total: String): String =
+        "This machine has about " + total + " of physical memory; giving the game " + value +
+            " is over 80% — the system will start paging and the game will likely stutter."
+
+    override fun memorySliderNote(upper: String): String =
+        "The slider is continuous and capped by this machine's physical memory (" + upper + "); " +
+            "the row below is the usual stops, one click to jump there."
+
+    // ---- 全局搜索（docs/73 H3 第三十六批）----
+
+    override fun searchPlaceTopLevel(shortcut: String): String = "top-level page · " + shortcut
+
+    override fun searchPlaceSub(page: String): String = "item under " + page
+
+    override fun searchResultHeader(count: Int, parts: List<String>): String =
+        countOf(count, "result") + " · " + parts.joinToString(" · ")
+
+    override fun searchEmptyMiss(query: String): String =
+        "Nothing found for \"" + query + "\". Try part of the word, or another wording."
+
+    // ---- 首次运行选界面模式（docs/73 H3 第三十六批）----
+
+    override fun uiModeChooserBody(defaultMode: String): String =
+        "Both modes show the same things, only folded differently. You can switch later under " +
+            "Settings → Interface with one click, no reinstall. If you skip, it starts in " +
+            defaultMode + " mode."
 
 }
 

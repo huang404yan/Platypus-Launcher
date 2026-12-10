@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.version.VersionScope
 import io.github.huang404yan.platypus.core.engine.version.VersionType
 
@@ -28,6 +29,7 @@ internal fun VersionScopeRow(
     enabled: Boolean = true,
 ) {
     if (!hasSnapshots && !hasAncient) return
+    val strings = LocalUiStrings.current
 
     Row(
         Modifier.fillMaxWidth(),
@@ -35,7 +37,7 @@ internal fun VersionScopeRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            "范围",
+            strings[UiText.VERSION_SCOPE_LABEL],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -45,7 +47,7 @@ internal fun VersionScopeRow(
                 onCheckedChange = { onChange(scope.copy(snapshots = it)) },
                 enabled = enabled,
             )
-            Text("测试版", style = MaterialTheme.typography.bodySmall)
+            Text(strings[UiText.VERSION_SCOPE_SNAPSHOT], style = MaterialTheme.typography.bodySmall)
         }
         if (hasAncient) {
             Checkbox(
@@ -53,7 +55,7 @@ internal fun VersionScopeRow(
                 onCheckedChange = { onChange(scope.copy(ancient = it)) },
                 enabled = enabled,
             )
-            Text("远古版本", style = MaterialTheme.typography.bodySmall)
+            Text(strings[UiText.VERSION_SCOPE_ANCIENT], style = MaterialTheme.typography.bodySmall)
         }
     }
 }

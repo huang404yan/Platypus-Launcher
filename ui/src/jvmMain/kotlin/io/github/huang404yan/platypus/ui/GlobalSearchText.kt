@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.search.GlobalSearch
 
 /**
@@ -19,12 +21,12 @@ import io.github.huang404yan.platypus.core.engine.search.GlobalSearch
 internal fun searchPlaces(strings: UiStrings): List<GlobalSearch.Place> = buildList {
     Page.entries.forEach { page ->
         val pageName = strings.pageName(page)
-        add(GlobalSearch.Place(pageName, "一级页 · " + pageShortcut(page), placeAnchor(page, null)))
+        add(GlobalSearch.Place(pageName, strings.searchPlaceTopLevel(pageShortcut(page)), placeAnchor(page, null)))
         PAGE_SUB_TABS[page].orEmpty().forEach { sub ->
             add(
                 GlobalSearch.Place(
                     title = strings[sub.textKey],
-                    detail = pageName + " 下的二级项",
+                    detail = strings.searchPlaceSub(pageName),
                     anchor = placeAnchor(page, sub.id),
                 ),
             )
@@ -64,22 +66,25 @@ internal fun searchTargetOf(hit: GlobalSearch.Hit): SearchTarget? {
 }
 
 /** 结果标题行：「找到 3 条 · 实例 2 · 模组 1」；没有结果时返回空串，界面据此不画这一行。 */
-internal fun searchResultHeader(hits: List<GlobalSearch.Hit>): String {
+internal fun searchResultHeader(
+    hits: List<GlobalSearch.Hit>,
+    strings: UiStrings = UiStringsZhCn,
+): String {
     if (hits.isEmpty()) return ""
     val grouped = GlobalSearch.group(hits)
-    val parts = grouped.map { (kind, list) -> kind.label + " " + list.size }
-    return "找到 " + hits.size + " 条 · " + parts.joinToString(" · ")
+    val parts = grouped.map { (kind, list) -> kind.labelOf(strings) + " " + list.size }
+    return strings.searchResultHeader(hits.size, parts)
 }
 
 /**
  * 结果为空时说什么。两种空要分开说：
  * 还没打字是「怎么用」，打了字没找到是「换个词」—— 合成一句会让刚打开的人以为已经搜过了。
  */
-internal fun searchEmptyText(query: String): String {
+internal fun searchEmptyText(query: String, strings: UiStrings = UiStringsZhCn): String {
     if (query.isBlank()) {
-        return "打一个词试试：实例名、模组文件名，或者「内存」「配色」这类页面名。"
+        return strings[UiText.SEARCH_DLG_EMPTY_HINT]
     }
-    return "没有找到「" + query.trim() + "」。试试只打一部分，或者换个说法。"
+    return strings.searchEmptyMiss(query.trim())
 }
 
 /** 一条结果的第二行。空详情不画，免得留一条空白。 */

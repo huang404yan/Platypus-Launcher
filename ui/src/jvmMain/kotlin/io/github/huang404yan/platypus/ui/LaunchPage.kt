@@ -1367,7 +1367,7 @@ private fun copyToClipboard(
     strings: UiStrings = UiStringsZhCn,
 ): String {
     if (text.isBlank()) return strings.copyEmptyLine(label)
-    return shellNotice(copyText(shell, text), strings.copiedLine(label, text.length))
+    return shellNotice(copyText(shell, text, strings), strings.copiedLine(label, text.length), strings)
 }
 
 /**
@@ -1406,7 +1406,7 @@ private fun openCrashDir(
     // 不先探目录在不在：探存在性要平台层，界面没有那个能力；而 openFolder 失败时
     // 本来就会带一句原因回来，比在这里猜更准（没崩过就是这个原因）。
     val dir = CrashReports.dirOf(instanceDir)
-    return shellNotice(openFolder(shell, dir), strings.openedLine(dir.text))
+    return shellNotice(openFolder(shell, dir, strings), strings.openedLine(dir.text), strings)
 }
 
 /**

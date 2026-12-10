@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.ForeignGameRoots
 
 /**
@@ -37,9 +38,10 @@ internal fun ImportFromDialog(
     onDismiss: () -> Unit,
     onPick: (FsPath) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("从别的启动器导入") },
+        title = { Text(strings[UiText.IMPORT_FROM_TITLE]) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
@@ -47,13 +49,11 @@ internal fun ImportFromDialog(
             ) {
                 Text(
                     if (scanning) {
-                        "正在找…"
+                        strings[UiText.IMPORT_FROM_SCANNING]
                     } else if (found.isEmpty()) {
-                        "这台机器上没找到别的启动器目录。可以在上面那行点「选择…」自己指一个。" +
-                            "（只认各系统上那几个固定位置：官方的 .minecraft、Prism 与 MultiMC 的实例目录。）"
+                        strings[UiText.IMPORT_FROM_NONE_FOUND]
                     } else {
-                        "扫到这几处游戏目录。选一个就切过去 —— 只读扫描，不动对方的文件；" +
-                            "扫到的实例要收进鸭嘴兽，切过去之后点「全部登记」。"
+                        strings[UiText.IMPORT_FROM_FOUND_NOTE]
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -66,7 +66,7 @@ internal fun ImportFromDialog(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                item.source.label,
+                                item.source.labelOf(strings),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -79,13 +79,13 @@ internal fun ImportFromDialog(
                                 modifier = Modifier.padding(top = 2.dp),
                             )
                         }
-                        TextButton(onClick = { onPick(item.path) }) { Text("用这个") }
+                        TextButton(onClick = { onPick(item.path) }) { Text(strings[UiText.IMPORT_FROM_USE]) }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关掉") }
+            TextButton(onClick = onDismiss) { Text(strings[UiText.IMPORT_FROM_CLOSE]) }
         },
     )
 }

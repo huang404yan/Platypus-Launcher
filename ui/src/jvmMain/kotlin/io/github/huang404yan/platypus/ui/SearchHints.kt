@@ -105,7 +105,7 @@ internal fun openSearchFeedback(
     strings: UiStrings = UiStringsZhCn,
     onNotice: (String) -> Unit,
 ) {
-    onNotice(shellNotice(openUrl(shell, searchFeedbackUrl()), searchFeedbackOpened(strings)))
+    onNotice(shellNotice(openUrl(shell, searchFeedbackUrl(), strings), searchFeedbackOpened(strings), strings))
 }
 
 /** 还没想好搜什么时给几个起点：比一句「输入名字后点搜索」更能让人动手。 */

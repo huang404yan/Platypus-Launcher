@@ -2,6 +2,9 @@ package io.github.huang404yan.platypus.core.engine.search
 
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.mods.ModEntry
 
 /**
@@ -29,10 +32,23 @@ object GlobalSearch {
      * 枚举顺序就是结果里的分组顺序：实例最常用，模组次之，页面最后 ——
      * 打一个词进去，多数时候想找的是「我那个实例」，而不是「设置页在哪」。
      */
-    enum class Kind(val label: String) {
-        INSTANCE("实例"),
-        MOD("模组"),
-        PLACE("页面"),
+    enum class Kind {
+        INSTANCE,
+        MOD,
+        PLACE,
+        ;
+
+        /**
+         * 分组标题上的字。
+         *
+         * core 里拿不到界面的 CompositionLocal，只能由调用方把文案表递进来；
+         * 默认简体中文是给 core 自己的测试与不关心语言的调用点用的。
+         */
+        fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+            INSTANCE -> strings[UiText.SEARCH_KIND_INSTANCE]
+            MOD -> strings[UiText.SEARCH_KIND_MOD]
+            PLACE -> strings[UiText.SEARCH_KIND_PLACE]
+        }
     }
 
     /**

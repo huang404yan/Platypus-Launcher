@@ -8,6 +8,9 @@ import io.github.huang404yan.platypus.core.contract.system.FilePickers
 import io.github.huang404yan.platypus.core.contract.system.STAGE_PICK_DIRECTORY
 import io.github.huang404yan.platypus.core.contract.system.STAGE_PICK_OPEN_FILE
 import io.github.huang404yan.platypus.core.contract.system.STAGE_PICK_SAVE_FILE
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 
@@ -27,12 +30,12 @@ import java.io.File
  *
  * 只在预览与测试里会走到：生产装配（DesktopServices）一定会给一份。
  */
-private fun noPickers(stage: String, what: String): Outcome<FsPath> =
+private fun noPickers(stage: String, what: String, strings: UiStrings): Outcome<FsPath> =
     Outcome.Failed(
         FailureReason(
             stage = stage,
-            message = "后端没装配，没法" + what + "。",
-            hint = "这是启动器自己的问题，不是你的操作有错；路径可以直接手动填。",
+            message = strings.pickUnavailable(what),
+            hint = strings[UiText.PICK_UNAVAILABLE_HINT],
         ),
     )
 
@@ -71,8 +74,13 @@ internal fun pickDirectory(
     pickers: FilePickers?,
     title: String,
     initial: String? = null,
+    strings: UiStrings = UiStringsZhCn,
     onFailure: (String) -> Unit = {},
-): FsPath? = settle(pickers?.pickDirectory(title, initial) ?: noPickers(STAGE_PICK_DIRECTORY, "选目录"), onFailure)
+): FsPath? = settle(
+    pickers?.pickDirectory(title, initial)
+        ?: noPickers(STAGE_PICK_DIRECTORY, strings[UiText.PICK_ACTION_DIR], strings),
+    onFailure,
+)
 
 /**
  * 让用户挑一个已存在的文件。
@@ -85,9 +93,11 @@ internal fun pickOpenFile(
     title: String,
     extensions: List<String> = emptyList(),
     startDir: FsPath? = null,
+    strings: UiStrings = UiStringsZhCn,
     onFailure: (String) -> Unit = {},
 ): FsPath? = settle(
-    pickers?.pickOpenFile(title, extensions, startDir) ?: noPickers(STAGE_PICK_OPEN_FILE, "选文件"),
+    pickers?.pickOpenFile(title, extensions, startDir)
+        ?: noPickers(STAGE_PICK_OPEN_FILE, strings[UiText.PICK_ACTION_FILE], strings),
     onFailure,
 )
 
@@ -102,10 +112,11 @@ internal fun pickSaveFile(
     suggestedName: String = "",
     extension: String = "",
     startDir: FsPath? = null,
+    strings: UiStrings = UiStringsZhCn,
     onFailure: (String) -> Unit = {},
 ): FsPath? = settle(
     pickers?.pickSaveFile(title, suggestedName, extension, startDir)
-        ?: noPickers(STAGE_PICK_SAVE_FILE, "选保存位置"),
+        ?: noPickers(STAGE_PICK_SAVE_FILE, strings[UiText.PICK_ACTION_SAVE], strings),
     onFailure,
 )
 /**

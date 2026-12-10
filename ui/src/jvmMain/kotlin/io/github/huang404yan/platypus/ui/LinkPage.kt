@@ -101,7 +101,7 @@ fun LinkPage(
     val scope = rememberCoroutineScope()
 
     fun copy(text: String, label: String) {
-        notice = shellNotice(copyText(backend?.systemShell, text), strings.linkCopyLine(label, text))
+        notice = shellNotice(copyText(backend?.systemShell, text, strings), strings.linkCopyLine(label, text), strings)
     }
 
     Column(
@@ -382,8 +382,9 @@ private fun ServerColumn(
                     onOpenDir = {
                         onNotice(
                             shellNotice(
-                                openFolder(backend?.systemShell, parsePath(entry.directory)),
+                                openFolder(backend?.systemShell, parsePath(entry.directory), strings),
                                 strings.openedLine(entry.directory),
+                                strings,
                             ),
                         )
                     },

@@ -610,7 +610,7 @@ internal fun InstanceDetailPanel(
                 )
             }
             notice = when (done) {
-                is Outcome.Ok -> backupResultText(done.value)
+                is Outcome.Ok -> backupResultText(done.value, strings)
                 is Outcome.Failed -> strings.failureLine(
                     strings[UiText.DETAIL_BACKUP_FAILED],
                     describeFailure(done.reason.message, done.reason.hint),
@@ -913,14 +913,16 @@ internal fun InstanceDetailPanel(
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedButton(onClick = {
                                     notice = shellNotice(
-                                        openFolder(backend?.systemShell, d.gameDir.child("resourcepacks")),
+                                        openFolder(backend?.systemShell, d.gameDir.child("resourcepacks"), strings),
                                         strings[UiText.DETAIL_PACK_DIR_OPENED],
+                                        strings,
                                     )
                                 }) { Text(strings[UiText.DETAIL_OPEN_PACK_DIR]) }
                                 OutlinedButton(onClick = {
                                     notice = shellNotice(
-                                        openFolder(backend?.systemShell, d.gameDir.child("shaderpacks")),
+                                        openFolder(backend?.systemShell, d.gameDir.child("shaderpacks"), strings),
                                         strings[UiText.DETAIL_SHADER_DIR_OPENED],
+                                        strings,
                                     )
                                 }) { Text(strings[UiText.DETAIL_OPEN_SHADER_DIR]) }
                                 OutlinedButton(onClick = { onOpenDownload(DOWNLOAD_TAB_SHADERS) }) {
@@ -1022,14 +1024,16 @@ internal fun InstanceDetailPanel(
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedButton(onClick = {
                                     notice = shellNotice(
-                                        openFolder(backend?.systemShell, d.versionDir),
+                                        openFolder(backend?.systemShell, d.versionDir, strings),
                                         strings[UiText.DETAIL_INSTANCE_DIR_OPENED],
+                                        strings,
                                     )
                                 }) { Text(strings[UiText.DETAIL_OPEN_INSTANCE_DIR]) }
                                 OutlinedButton(onClick = {
                                     notice = shellNotice(
-                                        openFolder(backend?.systemShell, d.gameDir),
+                                        openFolder(backend?.systemShell, d.gameDir, strings),
                                         strings[UiText.DETAIL_SAVES_DIR_OPENED],
+                                        strings,
                                     )
                                 }) { Text(strings[UiText.DETAIL_OPEN_SAVES_DIR]) }
                             }
@@ -1082,14 +1086,16 @@ internal fun InstanceDetailPanel(
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedButton(onClick = {
                                     notice = shellNotice(
-                                        openFolder(backend?.systemShell, d.versionDir),
+                                        openFolder(backend?.systemShell, d.versionDir, strings),
                                         strings[UiText.DETAIL_INSTANCE_DIR_OPENED],
+                                        strings,
                                     )
                                 }) { Text(strings[UiText.DETAIL_OPEN_INSTANCE_DIR]) }
                                 OutlinedButton(onClick = {
                                     notice = shellNotice(
-                                        openFolder(backend?.systemShell, d.gameDir),
+                                        openFolder(backend?.systemShell, d.gameDir, strings),
                                         strings[UiText.DETAIL_SAVES_DIR_OPENED],
+                                        strings,
                                     )
                                 }) { Text(strings[UiText.DETAIL_OPEN_SAVES_DIR]) }
                                 OutlinedButton(onClick = { browsingSaves = true }) {

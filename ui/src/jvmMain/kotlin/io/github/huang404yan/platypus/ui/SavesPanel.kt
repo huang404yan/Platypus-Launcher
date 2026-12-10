@@ -234,9 +234,9 @@ internal fun SavesPanel(
                 fontFamily = FontFamily.Monospace,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, Saves.savesDir(gameDirPath)), strings[UiText.DETAIL_SAVES_DIR_OPENED]) }) { Text(strings[UiText.DETAIL_OPEN_SAVES_DIR]) }
+                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, Saves.savesDir(gameDirPath), strings), strings[UiText.DETAIL_SAVES_DIR_OPENED], strings) }) { Text(strings[UiText.DETAIL_OPEN_SAVES_DIR]) }
                 OutlinedButton(onClick = { importBackup() }, enabled = busyText.isBlank()) { Text(strings[UiText.SAVES_IMPORT_PACK]) }
-                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, Saves.backupDir(gameRootPath)), strings[UiText.SAVES_BACKUP_DIR_OPENED]) }) { Text(strings[UiText.SAVES_OPEN_BACKUP_DIR]) }
+                OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, Saves.backupDir(gameRootPath), strings), strings[UiText.SAVES_BACKUP_DIR_OPENED], strings) }) { Text(strings[UiText.SAVES_OPEN_BACKUP_DIR]) }
             }
         }
 

@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.MAX_NOTE_LENGTH
 import io.github.huang404yan.platypus.core.engine.instance.normalizeNote
 
@@ -35,17 +36,16 @@ internal fun NoteDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     // 调用方按实例 key 重建这个对话框，初值只在打开那一下取一次。
     var text by remember { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("给「" + instanceName + "」写备注") },
+        title = { Text(strings.noteDialogTitle(instanceName)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "记点什么，比如「试 TACZ 的，崩了就删」「存档在 D 盘那份」。" +
-                        "备注只存在启动器自己的 instances.json 里，不往版本目录写文件，" +
-                        "也会被搜索框搜到。最多 " + MAX_NOTE_LENGTH + " 个字。",
+                    strings.noteDialogBody(MAX_NOTE_LENGTH),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -53,16 +53,18 @@ internal fun NoteDialog(
                     value = text,
                     onValueChange = { if (it.length <= MAX_NOTE_LENGTH * 2) text = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("备注（留空就是清掉）") },
+                    label = { Text(strings[UiText.DETAIL_NOTE_INPUT_LABEL]) },
                     minLines = 4,
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(normalizeNote(text)) }) { Text("保存") }
+            TextButton(onClick = { onConfirm(normalizeNote(text)) }) {
+                Text(strings[UiText.GROUP_SAVE])
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(strings[UiText.GROUP_CANCEL]) }
         },
     )
 }

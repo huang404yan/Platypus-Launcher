@@ -189,7 +189,7 @@ private fun DownloadGuide(strings: UiStrings, onOpenUrl: (String) -> Unit) {
  */
 private fun openUrlNotice(shell: SystemShell?, url: String, strings: UiStrings): String {
     if (url.isBlank()) return strings[UiText.ABOUT_NO_URL]
-    return shellNotice(openUrl(shell, url), strings.aboutOpenedIn(url))
+    return shellNotice(openUrl(shell, url, strings), strings.aboutOpenedIn(url), strings)
 }
 
 /**

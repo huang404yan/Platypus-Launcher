@@ -924,7 +924,7 @@ fun SettingsPage(
             when (done) {
                 is Outcome.Ok -> {
                     noticeIsError = false
-                    notice = settingsExportText(done.value)
+                    notice = settingsExportText(done.value, strings)
                 }
                 is Outcome.Failed -> {
                     noticeIsError = true
@@ -994,7 +994,7 @@ fun SettingsPage(
                         if (language != launcherLanguage) onLauncherLanguageChange(language)
                         if (stored.trayEnabled != trayEnabled) onTrayEnabledChange(stored.trayEnabled)
                         noticeIsError = false
-                        notice = settingsImportText(result)
+                        notice = settingsImportText(result, strings)
                     }.onFailure {
                         // 解析成功、写盘失败：要把这件事和「文件不对」分开说，
                         // 否则用户会拿着一个其实没问题的文件反复重导。
@@ -2096,7 +2096,7 @@ private fun InterfaceTab(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        uiScaleSummary(uiScalePercent),
+                        uiScaleSummary(uiScalePercent, strings),
 
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2137,7 +2137,7 @@ private fun InterfaceTab(
                     )
                 }
                 Text(
-                    uiScaleNote(uiScalePercent) + strings[UiText.SETTINGS_UI_SCALE_SCOPE],
+                    uiScaleNote(uiScalePercent, strings) + strings[UiText.SETTINGS_UI_SCALE_SCOPE],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -25,6 +25,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
  * 日志列表的跟随判定。
@@ -76,6 +77,7 @@ internal fun AutoScrollLogList(
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     content: LazyListScope.() -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     val listState = rememberLazyListState()
     var following by remember { mutableStateOf(true) }
 
@@ -115,7 +117,7 @@ internal fun AutoScrollLogList(
                 shadowElevation = 2.dp,
             ) {
                 TextButton(onClick = { following = true }) {
-                    Text("回到最新", style = MaterialTheme.typography.labelSmall)
+                    Text(strings[UiText.LOG_RETURN_LATEST], style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

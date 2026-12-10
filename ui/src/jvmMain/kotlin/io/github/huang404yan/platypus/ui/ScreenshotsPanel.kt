@@ -121,7 +121,7 @@ internal fun ScreenshotsPanel(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
                     onClick = {
-                        notice = shellNotice(openFolder(backend?.systemShell, dir), strings[UiText.SHOTS_DIR_OPENED])
+                        notice = shellNotice(openFolder(backend?.systemShell, dir, strings), strings[UiText.SHOTS_DIR_OPENED], strings)
                     },
                 ) { Text(strings[UiText.SHOTS_OPEN_DIR]) }
                 OutlinedButton(onClick = { reload() }, enabled = !loading) { Text(strings[UiText.LINK_REFRESH]) }
@@ -178,7 +178,7 @@ internal fun ScreenshotsPanel(
                                 ScreenshotTile(
                                     shot = shot,
                                     onOpen = {
-                                        notice = shellNotice(openFile(backend?.systemShell, shot.file), strings.shotsOpened(shot.name))
+                                        notice = shellNotice(openFile(backend?.systemShell, shot.file, strings), strings.shotsOpened(shot.name), strings)
                                     },
                                 )
                             }

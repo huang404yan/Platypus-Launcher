@@ -397,7 +397,7 @@ internal fun ExportPanel(
                         TextButton(
                             onClick = {
                                 // 打不开就把原因写进 failure 那一行 —— 那是这块面板本来就有的提示位。
-                                shellFailure(openFolder(backend?.systemShell, done.archive.parent ?: done.archive))
+                                shellFailure(openFolder(backend?.systemShell, done.archive.parent ?: done.archive, strings), strings)
                                     ?.let { failure = it }
                             },
                         ) { Text(strings[UiText.EXPORT_OPEN_FOLDER]) }

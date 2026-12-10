@@ -656,7 +656,7 @@ fun InstancePage(
                     val error = withContext(Dispatchers.IO) {
                         runCatching { backendRef.instances.save(made.instance) }.exceptionOrNull()
                     }
-                    message = restoreResultText(made) +
+                    message = restoreResultText(made, strings) +
                         if (error == null) "" else strings.filesKeptNotRegistered(describe(error))
                     rescan()
                 }
@@ -1170,7 +1170,7 @@ fun InstancePage(
                                     if (done !is Outcome.Ok) {
                                         // 失败原因由实现给（目录不在了 / 这台机器没文件管理器），
                                         // 这里只补一句路径，让用户还能自己找过去。
-                                        editNotice = shellFailure(done).orEmpty() +
+                                        editNotice = shellFailure(done, strings).orEmpty() +
                                             strings.dirMissingLine(instance.directory)
                                     }
                                 },
