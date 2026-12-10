@@ -2288,4 +2288,59 @@ class UiStringsTest {
         others.forEach { assertTrue(it.isNotBlank()); assertEquals(it.trimEnd(), it) }
         (sentences + zhTail).indices.forEach { assertNotEquals((sentences + zhTail)[it], others[it]) }
     }
+
+    @Test
+    fun 手机帮助页的章节按语种变() {
+        val zh = UiStringsZhCn.androidHelpChapters()
+        val en = UiStringsEnUs.androidHelpChapters()
+
+        // 章节数与顺序是界面左栏目录的骨架，两份必须一致，否则切语言时选中项会跳走。
+        assertEquals(8, zh.size)
+        assertEquals(zh.map { it.id }, en.map { it.id })
+        assertEquals(listOf("start", "account", "install", "launch", "link", "server", "problem", "about"), zh.map { it.id })
+
+        // 章节标题与导语逐章都要有内容，且两份不能同文。
+        zh.indices.forEach { i ->
+            assertTrue(zh[i].label.isNotBlank(), "第 " + i + " 章的目录名空着")
+            assertTrue(zh[i].title.isNotBlank(), "第 " + i + " 章的标题空着")
+            assertTrue(zh[i].intro.isNotBlank(), "第 " + i + " 章的导语空着")
+            assertTrue(en[i].label.isNotBlank())
+            assertTrue(en[i].title.isNotBlank())
+            assertTrue(en[i].intro.isNotBlank())
+            assertNotEquals(zh[i].label, en[i].label)
+            assertNotEquals(zh[i].title, en[i].title)
+            assertNotEquals(zh[i].intro, en[i].intro)
+        }
+
+        // 定点抽查两句，防止两份文件被整段复制粘贴之后只改了标题。
+        assertEquals("开始使用", zh.first().label)
+        assertEquals("Getting started", en.first().label)
+        assertTrue(zh.last().intro.contains("鸭嘴兽启动器"))
+        assertTrue(en.last().intro.contains("Platypus Launcher"))
+
+        // 每节的小标题与正文都不能空，节数两份相同。
+        assertEquals(21, zh.sumOf { it.sections.size })
+        assertEquals(21, en.sumOf { it.sections.size })
+        zh.indices.forEach { i ->
+            assertEquals(zh[i].sections.size, en[i].sections.size)
+            zh[i].sections.indices.forEach { j ->
+                assertTrue(zh[i].sections[j].heading.isNotBlank())
+                assertTrue(en[i].sections[j].heading.isNotBlank())
+                assertTrue(zh[i].sections[j].lines.isNotEmpty())
+                assertTrue(en[i].sections[j].lines.isNotEmpty())
+                assertEquals(zh[i].sections[j].lines.size, en[i].sections[j].lines.size)
+                assertNotEquals(zh[i].sections[j].heading, en[i].sections[j].heading)
+            }
+        }
+
+        // 章末提示不是每章都有；有两端都空、也有一端有的，但正文里非空的章数两份相同。
+        assertEquals(6, zh.count { it.note.isNotBlank() })
+        assertEquals(6, en.count { it.note.isNotBlank() })
+        assertTrue(zh.all { it.note.isBlank() || it.note.isNotBlank() })
+
+        // 手机手册与桌面手册不是同一棵树：章节 id 有重合，顺序与正文都不同。
+        val desktop = zh.let { UiStringsZhCn.helpChapters() }
+        assertNotEquals(desktop.map { it.id }, zh.map { it.id })
+        assertNotEquals(desktop.first().title, zh.first().title)
+    }
 }

@@ -482,6 +482,14 @@ interface UiStrings {
      */
     fun helpChapters(): List<HelpChapterText>
 
+    /**
+     * 手机上的手册。
+     *
+     * 与桌面那份不是同一棵树：手机做不到「装 Forge」「开服」「备份存档」，换成了文件权限、
+     * Java 运行时、ABI 过滤与局域网地址。两端各持一份，章节 id 有重合但正文不同。
+     */
+    fun androidHelpChapters(): List<HelpChapterText>
+
     // ---- 联机页（docs/73 H3 第八批）----
     /** 联机页 · 复制提示：中文用「」，英文用引号，冒号也各不相同。 */
     fun linkCopyLine(label: String, text: String): String
@@ -4693,6 +4701,8 @@ object UiStringsZhCn : UiStrings {
 
     override fun helpChapters(): List<HelpChapterText> = helpChaptersZhCn()
 
+    override fun androidHelpChapters(): List<HelpChapterText> = androidHelpChaptersZhCn()
+
     // ---- 联机页（docs/73 H3 第八批）----
 
     override fun linkCopyLine(label: String, text: String): String =
@@ -8855,6 +8865,8 @@ object UiStringsEnUs : UiStrings {
     // ---- 帮助页（docs/73 H3 第七批）----
 
     override fun helpChapters(): List<HelpChapterText> = helpChaptersEnUs()
+
+    override fun androidHelpChapters(): List<HelpChapterText> = androidHelpChaptersEnUs()
 
     // ---- 联机页（docs/73 H3 第八批）----
 
