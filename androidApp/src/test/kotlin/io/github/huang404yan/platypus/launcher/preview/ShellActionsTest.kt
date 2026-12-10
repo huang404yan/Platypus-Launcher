@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.launcher.preview
 
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -59,5 +60,13 @@ class ShellActionsTest {
         assertEquals("打不开。 换个浏览器试试。", describeFailure("打不开。", "换个浏览器试试。"))
         assertEquals("打不开。", describeFailure("打不开。", null))
         assertEquals("打不开。", describeFailure("打不开。", ""))
+    }
+
+    @Test
+    fun 取消那句话跟着语种走() {
+        // 默认参是中文（预览与单测用），真调用点从 LocalUiStrings 传进来。
+        assertEquals("已取消。", shellNotice(Outcome.Cancelled, "已打开。"))
+        assertEquals("Cancelled.", shellNotice(Outcome.Cancelled, "Opened.", UiStringsEnUs))
+        assertEquals("Cancelled.", shellFailure(Outcome.Cancelled, UiStringsEnUs))
     }
 }

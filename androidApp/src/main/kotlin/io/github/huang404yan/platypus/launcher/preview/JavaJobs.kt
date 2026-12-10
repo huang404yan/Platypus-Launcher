@@ -2,6 +2,9 @@ package io.github.huang404yan.platypus.launcher.preview
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaInstaller
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaPackage
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaProgress
@@ -41,11 +44,17 @@ internal object JavaInstallRunner {
 
     private var job: TaskJob? = null
 
-    fun start(javaRoot: FsPath, offer: AndroidJavaPackage) {
+    /**
+     * 开一次下载。
+     *
+     * [strings] 要由调用点给：这里是个 object，拿不到 CompositionLocal，而提示语一旦
+     * 定进 state 就不会再变 —— 默认值只服务预览与测试，界面传错了整段话会停在另一种语言。
+     */
+    fun start(javaRoot: FsPath, offer: AndroidJavaPackage, strings: UiStrings = UiStringsZhCn) {
         if (_state.value.busy) return
         _state.value = JavaInstallState(
             busy = true,
-            message = "正在下载 " + offer.label + "（约 " + mbOf(offer.totalBytes) + "）…",
+            message = strings.androidJavaDownloadStart(offer.label, mbOf(offer.totalBytes, strings)),
         )
         job = AndroidTasks.launch {
             try {
@@ -58,7 +67,7 @@ internal object JavaInstallRunner {
                     it.copy(
                         busy = false,
                         progress = null,
-                        message = offer.label + " 装好了：" + home.text,
+                        message = strings.androidJavaDownloadDone(offer.label, home.text),
                         failed = false,
                         doneAt = System.currentTimeMillis(),
                         donePath = home.text,
@@ -69,7 +78,7 @@ internal object JavaInstallRunner {
                     it.copy(
                         busy = false,
                         progress = null,
-                        message = "已取消。下了一半的文件留在盘上，再点一次会接着下。",
+                        message = strings.androidJavaDownloadCancelled,
                         failed = false,
                         doneAt = System.currentTimeMillis(),
                     )
@@ -80,7 +89,7 @@ internal object JavaInstallRunner {
                     it.copy(
                         busy = false,
                         progress = null,
-                        message = "装 " + offer.label + " 失败：" + (e.message ?: e.toString()),
+                        message = strings.androidJavaDownloadFailed(offer.label, e.message ?: e.toString()),
                         failed = true,
                         doneAt = System.currentTimeMillis(),
                     )
@@ -101,6 +110,10 @@ internal object JavaInstallRunner {
     }
 
     /** 只用来在提示里写「约 40 MB」，四舍五入到整数兆。 */
-    private fun mbOf(bytes: Long): String =
-        if (bytes <= 0L) "未知大小" else ((bytes + 1024L * 1024L - 1) / (1024L * 1024L)).toString() + " MB"
+    private fun mbOf(bytes: Long, strings: UiStrings = UiStringsZhCn): String =
+        if (bytes <= 0L) {
+            strings[UiText.UPDATE_SIZE_UNKNOWN]
+        } else {
+            ((bytes + 1024L * 1024L - 1) / (1024L * 1024L)).toString() + " MB"
+        }
 }

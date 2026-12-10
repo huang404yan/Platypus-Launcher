@@ -203,7 +203,7 @@ internal fun JavaPage() {
                             busy = running,
                             onDownload = offers
                                 .firstOrNull { it.majorVersion == major && !it.installed }
-                                ?.let { pkg -> { JavaInstallRunner.start(javaRoot, pkg) } },
+                                ?.let { pkg -> { JavaInstallRunner.start(javaRoot, pkg, strings) } },
                         )
                     }
                 }
@@ -260,7 +260,7 @@ internal fun JavaPage() {
                 JavaOfferRow(
                     offer = offer,
                     busy = running,
-                    onDownload = { JavaInstallRunner.start(javaRoot, offer) },
+                    onDownload = { JavaInstallRunner.start(javaRoot, offer, strings) },
                     onRemove = { removing = offer },
                 )
             }

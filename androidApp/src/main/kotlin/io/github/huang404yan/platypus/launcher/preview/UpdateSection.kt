@@ -139,7 +139,7 @@ internal fun UpdateSection() {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val apk = release.assetWith("apk")
                         if (apk != null) {
-                            Button(onClick = { openUrl(context, apk.downloadUrl) }) {
+                            Button(onClick = { openUrl(context, apk.downloadUrl, strings) }) {
                                 Text(strings.updateDownloadApk(sizeText(apk.size, strings)))
                             }
                             Text(
@@ -154,7 +154,7 @@ internal fun UpdateSection() {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        OutlinedButton(onClick = { openUrl(context, release.htmlUrl.ifBlank { Brand.HOMEPAGE }) }) {
+                        OutlinedButton(onClick = { openUrl(context, release.htmlUrl.ifBlank { Brand.HOMEPAGE }, strings) }) {
                             Text(strings[UiText.UPDATE_OPEN_RELEASES])
                         }
                     }

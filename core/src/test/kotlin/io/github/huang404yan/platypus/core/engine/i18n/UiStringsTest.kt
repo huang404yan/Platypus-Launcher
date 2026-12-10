@@ -1804,4 +1804,59 @@ class UiStringsTest {
         assertEquals("A、B", zh.androidJavaOwnedLine(listOf("A", "B"), 2))
         assertEquals("A, B", en.androidJavaOwnedLine(listOf("A", "B"), 2))
     }
+
+    @Test
+    fun 安卓系统外壳的失败话术按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        assertEquals("没有网址可打开。", zh.androidShellNoUrl)
+        assertEquals("There is no address to open.", en.androidShellNoUrl)
+        assertEquals("手动复制到浏览器里。", zh.androidShellSchemeHint)
+        assertEquals("这台设备没有剪贴板服务。", zh.androidShellNoClipboard)
+        assertEquals("把路径复制出来，在手机的文件管理器里自己找。", zh.androidShellCopyPathHint)
+
+        // 带参的那几条：参数必须真的拼进去，不能只是「两种语言不一样」。
+        assertTrue(zh.androidShellSchemeBlocked("ftp://x").contains("ftp://x"))
+        assertTrue(en.androidShellSchemeBlocked("ftp://x").contains("ftp://x"))
+        assertTrue(zh.androidShellCopyUrlHint("https://a.b").contains("https://a.b"))
+        assertTrue(en.androidShellBrowserFailed("boom").contains("boom"))
+        assertTrue(zh.androidShellNoFileManager("打开文件夹", "/sdcard/x").contains("打开文件夹"))
+        assertTrue(zh.androidShellNoFileManager("打开文件夹", "/sdcard/x").contains("/sdcard/x"))
+
+        val sentences = listOf(
+            zh.androidShellNoUrl,
+            zh.androidShellSchemeBlocked("u"),
+            zh.androidShellSchemeHint,
+            zh.androidShellNoBrowser,
+            zh.androidShellCopyUrlHint("u"),
+            zh.androidShellBrowserFailed("r"),
+            zh.androidShellNoClipboard,
+            zh.androidShellSelectAndCopyHint,
+            zh.androidShellClipboardFailed,
+            zh.androidShellNoFileManager("w", "p"),
+            zh.androidShellCopyPathHint,
+        )
+        val others = listOf(
+            en.androidShellNoUrl,
+            en.androidShellSchemeBlocked("u"),
+            en.androidShellSchemeHint,
+            en.androidShellNoBrowser,
+            en.androidShellCopyUrlHint("u"),
+            en.androidShellBrowserFailed("r"),
+            en.androidShellNoClipboard,
+            en.androidShellSelectAndCopyHint,
+            en.androidShellClipboardFailed,
+            en.androidShellNoFileManager("w", "p"),
+            en.androidShellCopyPathHint,
+        )
+        assertEquals(11, sentences.size)
+        assertTrue(zh.androidCopiedChars(42).contains("42"))
+        assertTrue(en.androidCopiedChars(42).contains("42"))
+        assertNotEquals(zh.androidCopiedChars(42), en.androidCopiedChars(42))
+        assertEquals(sentences.size, others.size)
+        sentences.forEach { assertTrue(it.isNotBlank()); assertEquals(it.trim(), it) }
+        others.forEach { assertTrue(it.isNotBlank()); assertEquals(it.trim(), it) }
+        sentences.indices.forEach { assertNotEquals(sentences[it], others[it]) }
+    }
 }

@@ -83,6 +83,7 @@ import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 @Composable
 internal fun AccountPage() {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
     var accounts by remember { mutableStateOf<List<StoredAccount>>(emptyList()) }
@@ -409,11 +410,11 @@ internal fun AccountPage() {
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedButton(onClick = {
-                    val done = openUrl(context, PORTAL_URL)
+                    val done = openUrl(context, PORTAL_URL, strings)
                     // 原来这里自己拼一句「这台设备上没有能打开的浏览器」，现在用契约给的那句：
                     // 那不只是同一件事的另一个说法，它还带上「把地址复制到浏览器里」这个下一步。
                     noticeIsError = done is Outcome.Failed
-                    notice = shellNotice(done, "已用浏览器打开。")
+                    notice = shellNotice(done, "已用浏览器打开。", strings)
                 }) { Text("打开 Azure 门户") }
                 OutlinedTextField(
                     value = idText,
@@ -493,7 +494,7 @@ internal fun AccountPage() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
                             // 失败时才有话说：成功就是浏览器起来了，屏幕上已经能看见，不必再印一句。
-                            shellFailure(openUrl(context, code.verificationUri))?.let {
+                            shellFailure(openUrl(context, code.verificationUri), strings)?.let {
                                 noticeIsError = false
                                 notice = it
                             }

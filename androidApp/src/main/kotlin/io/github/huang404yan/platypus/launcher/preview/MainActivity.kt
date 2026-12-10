@@ -1231,6 +1231,7 @@ private fun LoaderBadge(loader: LoaderKind) {
 
 @Composable
 private fun AboutPage() {
+    val strings = LocalUiStrings.current
     // 加了致谢段之后这一页比一屏长，必须能滚 —— 桌面端也一样（那是 ScrollView）。
     Column(
         Modifier
@@ -1307,6 +1308,7 @@ private fun AboutPage() {
 @Composable
 private fun DownloadGuide() {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("怎么下载", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -1327,7 +1329,7 @@ private fun DownloadGuide() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = { openUrl(context, Brand.RELEASES) }) {
+            OutlinedButton(onClick = { openUrl(context, Brand.RELEASES, strings) }) {
                 Text("打开发布页")
             }
         }
@@ -1340,6 +1342,7 @@ private fun DownloadGuide() {
  */
 @Composable
 private fun CreditsSection() {
+    val strings = LocalUiStrings.current
     Text("开源致谢", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     Text(
         Credits.INTRO_ZH,
@@ -1373,6 +1376,7 @@ private fun CreditsSection() {
 @Composable
 private fun CreditCard(item: Credit) {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(
             Modifier.fillMaxWidth().padding(10.dp),
@@ -1394,7 +1398,7 @@ private fun CreditCard(item: Credit) {
             if (item.url.isNotBlank()) {
                 // 地址本身也印出来：链接会失效，看得见才抄得下来。
                 TextButton(
-                    onClick = { openUrl(context, item.url) },
+                    onClick = { openUrl(context, item.url, strings) },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                 ) {
                     Text(item.url, style = MaterialTheme.typography.labelSmall)
@@ -1411,6 +1415,7 @@ private fun CreditCard(item: Credit) {
 @Composable
 private fun DonateSection() {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
     Text("打赏", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     Text(
         "以下入口都是各位原作者自己公开的。这个启动器的设计参考了他们的作品，觉得好用请直接支持他们。",
@@ -1430,7 +1435,7 @@ private fun DonateSection() {
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { openUrl(context, item.donateUrl) }) {
+                TextButton(onClick = { openUrl(context, item.donateUrl, strings) }) {
                     Text("去支持")
                 }
             }
@@ -1446,7 +1451,7 @@ private fun DonateSection() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                TextButton(onClick = { openUrl(context, Brand.SELF_DONATE_URL) }) {
+                TextButton(onClick = { openUrl(context, Brand.SELF_DONATE_URL, strings) }) {
                     Text("支持鸭嘴兽")
                 }
             }
@@ -1478,6 +1483,7 @@ private fun InfoRow(label: String, value: String) {
 @Composable
 private fun InfoRowLink(label: String, url: String) {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth()) {
         Text(
             label,
@@ -1485,7 +1491,7 @@ private fun InfoRowLink(label: String, url: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         TextButton(
-            onClick = { openUrl(context, url) },
+            onClick = { openUrl(context, url, strings) },
             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
         ) {
             Text(url, style = MaterialTheme.typography.bodySmall)

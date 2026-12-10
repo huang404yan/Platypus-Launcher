@@ -2112,6 +2112,61 @@ interface UiStrings {
     /** 手机 Java 页 · 「Java 17，aarch64 64 位」这种一行摘要，[arch] 与 [bits] 缺就少写一段。 */
     fun androidJavaRuntimeLabel(major: Int, arch: String?, bits: Int?): String
 
+    /** 手机 Java 页 · 点了下载、还没开始传时那句，[label] 是「Java 17（arm64-v8a）」，[size] 是「40 MB」。 */
+    fun androidJavaDownloadStart(label: String, size: String): String
+
+    /** 手机 Java 页 · 解包完那句，[label] 同上，[path] 是那个 jre 目录。 */
+    fun androidJavaDownloadDone(label: String, path: String): String
+
+    /** 手机 Java 页 · 用户中途按了取消。 */
+    val androidJavaDownloadCancelled: String
+
+    /** 手机 Java 页 · 装失败，[reason] 是底层抛上来的原文。 */
+    fun androidJavaDownloadFailed(label: String, reason: String): String
+
+    // ---- 安卓系统外壳的失败话术（docs/73 H3 第四十一批）----
+    //
+    // 这些句子以前写在 AndroidSystemShell 里。它是 class 不是 Composable，拿不到
+    // CompositionLocal，所以由 ShellActions 的四个包装往下传（末位默认参只服务预览与测试）。
+    // 桌面的 DesktopSystemShell 有自己一套（桌面能打开文件夹、能打开文件，话说得不一样），
+    // 两边不共用。
+
+    /** 安卓外壳 · 网址是空的。 */
+    val androidShellNoUrl: String
+
+    /** 安卓外壳 · 只放行 http / https，[url] 是那个被拦下的地址。 */
+    fun androidShellSchemeBlocked(url: String): String
+
+    /** 安卓外壳 · 上面那条的下一步。 */
+    val androidShellSchemeHint: String
+
+    /** 安卓外壳 · 设备上没有浏览器。 */
+    val androidShellNoBrowser: String
+
+    /** 安卓外壳 · 「手动把地址复制到浏览器里：」，[url] 是那个地址。 */
+    fun androidShellCopyUrlHint(url: String): String
+
+    /** 安卓外壳 · 调浏览器抛了别的异常，[reason] 是原文。 */
+    fun androidShellBrowserFailed(reason: String): String
+
+    /** 安卓外壳 · 没有剪贴板服务。 */
+    val androidShellNoClipboard: String
+
+    /** 安卓外壳 · 「手动选中那段文字再复制。」 */
+    val androidShellSelectAndCopyHint: String
+
+    /** 安卓外壳 · 往剪贴板写失败。 */
+    val androidShellClipboardFailed: String
+
+    /** 安卓外壳 · 安卓没有文件管理器可调，[what] 是动作名（见 SHELL_ACTION_*），[path] 是那个路径。 */
+    fun androidShellNoFileManager(what: String, path: String): String
+
+    /** 安卓外壳 · 「把路径复制出来，在手机的文件管理器里自己找。」 */
+    val androidShellCopyPathHint: String
+
+    /** 安卓外壳 · 复制成功后那句，[count] 是字符数。 */
+    fun androidCopiedChars(count: Int): String
+
 
 }
 
@@ -5951,6 +6006,45 @@ object UiStringsZhCn : UiStrings {
         if (bits != null) out.append(" ").append(androidJavaBits(bits))
         return out.toString()
     }
+
+    override fun androidJavaDownloadStart(label: String, size: String): String =
+        "正在下载 " + label + "（约 " + size + "）…"
+
+    override fun androidJavaDownloadDone(label: String, path: String): String = label + " 装好了：" + path
+
+    override val androidJavaDownloadCancelled: String =
+        "已取消。下了一半的文件留在盘上，再点一次会接着下。"
+
+    override fun androidJavaDownloadFailed(label: String, reason: String): String =
+        "装 " + label + " 失败：" + reason
+
+    // ---- 安卓系统外壳的失败话术（docs/73 H3 第四十一批）----
+
+    override val androidShellNoUrl: String = "没有网址可打开。"
+
+    override fun androidShellSchemeBlocked(url: String): String = "只自动打开 http / https 的地址：" + url
+
+    override val androidShellSchemeHint: String = "手动复制到浏览器里。"
+
+    override val androidShellNoBrowser: String = "这台设备上没有能打开浏览器的应用。"
+
+    override fun androidShellCopyUrlHint(url: String): String = "手动把地址复制到浏览器里：" + url
+
+    override fun androidShellBrowserFailed(reason: String): String = "这台设备打不开浏览器：" + reason
+
+    override val androidShellNoClipboard: String = "这台设备没有剪贴板服务。"
+
+    override val androidShellSelectAndCopyHint: String = "手动选中那段文字再复制。"
+
+    override val androidShellClipboardFailed: String = "这段文字没能放进剪贴板。"
+
+    override fun androidShellNoFileManager(what: String, path: String): String =
+        "安卓上没有文件管理器可以调，没法" + what + "：" + path
+
+    override val androidShellCopyPathHint: String = "把路径复制出来，在手机的文件管理器里自己找。"
+
+    override fun androidCopiedChars(count: Int): String =
+        "已复制 " + count + " 个字符，粘到聊天窗口发回来就行。"
 
 
 }
@@ -9976,6 +10070,47 @@ object UiStringsEnUs : UiStrings {
         if (bits != null) out.append(" ").append(androidJavaBits(bits))
         return out.toString()
     }
+
+    override fun androidJavaDownloadStart(label: String, size: String): String =
+        "Downloading " + label + " (about " + size + ")…"
+
+    override fun androidJavaDownloadDone(label: String, path: String): String = label + " is installed: " + path
+
+    override val androidJavaDownloadCancelled: String =
+        "Cancelled. The half-downloaded files stay on disk; tapping again picks up from there."
+
+    override fun androidJavaDownloadFailed(label: String, reason: String): String =
+        "Could not install " + label + ": " + reason
+
+    // ---- Android system shell failures (docs/73 H3 batch 41) ----
+
+    override val androidShellNoUrl: String = "There is no address to open."
+
+    override fun androidShellSchemeBlocked(url: String): String =
+        "Only http / https addresses are opened automatically: " + url
+
+    override val androidShellSchemeHint: String = "Copy it into a browser by hand."
+
+    override val androidShellNoBrowser: String = "No app on this device can open a browser."
+
+    override fun androidShellCopyUrlHint(url: String): String = "Copy the address into a browser by hand: " + url
+
+    override fun androidShellBrowserFailed(reason: String): String =
+        "This device cannot open a browser: " + reason
+
+    override val androidShellNoClipboard: String = "This device has no clipboard service."
+
+    override val androidShellSelectAndCopyHint: String = "Select the text and copy it by hand."
+
+    override val androidShellClipboardFailed: String = "The text could not be put on the clipboard."
+
+    override fun androidShellNoFileManager(what: String, path: String): String =
+        "Android has no file manager to hand this to, so it cannot " + what + ": " + path
+
+    override val androidShellCopyPathHint: String = "Copy the path and find it yourself in the phone's file manager."
+
+    override fun androidCopiedChars(count: Int): String =
+        "Copied " + count + " characters; paste it into the chat and send it back."
 
 
 }

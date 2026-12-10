@@ -63,6 +63,8 @@ import java.util.Date
 import java.util.Locale
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -86,6 +88,7 @@ internal data class DiagnosticSection(val title: String, val rows: List<Diagnost
 
 @Composable
 internal fun DiagnosticPage() {
+    val strings = LocalUiStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -118,7 +121,7 @@ internal fun DiagnosticPage() {
                 Text(if (running) "检测中…" else "重新检测")
             }
             OutlinedButton(
-                onClick = { notice = copyToClipboard(context, Diagnostics.toText(sections)) },
+                onClick = { notice = copyToClipboard(context, Diagnostics.toText(sections), strings) },
                 enabled = sections.isNotEmpty(),
             ) {
                 Text("复制诊断信息")
@@ -186,8 +189,15 @@ private fun RowView(row: DiagnosticRow) {
  * 失败时不再假装成功：以前剪贴板被别的程序占着也照样回一句「已复制 N 个字符」，
  * 用户粘出来是空的，还以为是自己点错了。
  */
-internal fun copyToClipboard(context: Context, text: String): String =
-    shellNotice(copyText(context, text), "已复制 " + text.length + " 个字符，粘到聊天窗口发回来就行。")
+internal fun copyToClipboard(
+    context: Context,
+    text: String,
+    strings: UiStrings = UiStringsZhCn,
+): String = shellNotice(
+    copyText(context, text, strings),
+    strings.androidCopiedChars(text.length),
+    strings,
+)
 
 internal fun describe(t: Throwable): String {
     val message = t.message

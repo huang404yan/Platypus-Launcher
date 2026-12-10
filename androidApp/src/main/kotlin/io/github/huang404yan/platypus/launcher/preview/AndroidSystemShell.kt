@@ -14,6 +14,9 @@ import io.github.huang404yan.platypus.core.contract.system.STAGE_OPEN_DIRECTORY
 import io.github.huang404yan.platypus.core.contract.system.STAGE_OPEN_FILE
 import io.github.huang404yan.platypus.core.contract.system.STAGE_OPEN_URL
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
  * 安卓端唯一的「交给系统去做」实现，与桌面端的 [io.github.huang404yan.platypus.desktop.system.DesktopSystemShell]
@@ -33,16 +36,21 @@ import io.github.huang404yan.platypus.core.contract.system.SystemShell
  *
  * 这里不缓存任何东西：不持有 Activity，不持有剪贴板；与桌面那份同理，建一次就能一直用。
  */
-internal class AndroidSystemShell(private val context: Context) : SystemShell {
+internal class AndroidSystemShell(
+    private val context: Context,
+    private val strings: UiStrings = UiStringsZhCn,
+) : SystemShell {
 
-    override fun openDirectory(dir: FsPath): Outcome<Unit> = noFileManager(STAGE_OPEN_DIRECTORY, "打开文件夹", dir)
+    override fun openDirectory(dir: FsPath): Outcome<Unit> =
+        noFileManager(STAGE_OPEN_DIRECTORY, strings[UiText.SHELL_ACTION_OPEN_DIR], dir)
 
-    override fun openFile(path: FsPath): Outcome<Unit> = noFileManager(STAGE_OPEN_FILE, "打开文件", path)
+    override fun openFile(path: FsPath): Outcome<Unit> =
+        noFileManager(STAGE_OPEN_FILE, strings[UiText.SHELL_ACTION_OPEN_FILE], path)
 
     override fun openUrl(url: String): Outcome<Unit> {
         val text = url.trim()
         if (text.isEmpty()) {
-            return Outcome.Failed(FailureReason(STAGE_OPEN_URL, "没有网址可打开。", hint = null))
+            return Outcome.Failed(FailureReason(STAGE_OPEN_URL, strings.androidShellNoUrl, hint = null))
         }
         // 与桌面端同一条规矩：只放行 http / https。这里的网址一半来自远端（更新说明、仓库地址、
         // 下载页），把自定义协议原样丢给系统，等于让一个字符串决定这台手机打开什么。
@@ -51,8 +59,8 @@ internal class AndroidSystemShell(private val context: Context) : SystemShell {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_OPEN_URL,
-                    message = "只自动打开 http / https 的地址：" + text,
-                    hint = "手动复制到浏览器里。",
+                    message = strings.androidShellSchemeBlocked(text),
+                    hint = strings.androidShellSchemeHint,
                 ),
             )
         }
@@ -67,18 +75,18 @@ internal class AndroidSystemShell(private val context: Context) : SystemShell {
             Outcome.Failed(
                 FailureReason(
                     stage = STAGE_OPEN_URL,
-                    message = "这台设备上没有能打开浏览器的应用。",
+                    message = strings.androidShellNoBrowser,
                     cause = e,
-                    hint = "手动把地址复制到浏览器里：" + text,
+                    hint = strings.androidShellCopyUrlHint(text),
                 ),
             )
         } catch (e: Exception) {
             Outcome.Failed(
                 FailureReason(
                     stage = STAGE_OPEN_URL,
-                    message = "这台设备打不开浏览器：" + (e.message ?: e.javaClass.simpleName),
+                    message = strings.androidShellBrowserFailed(e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "手动把地址复制到浏览器里：" + text,
+                    hint = strings.androidShellCopyUrlHint(text),
                 ),
             )
         }
@@ -92,8 +100,8 @@ internal class AndroidSystemShell(private val context: Context) : SystemShell {
         } ?: return Outcome.Failed(
             FailureReason(
                 stage = STAGE_COPY_TEXT,
-                message = "这台设备没有剪贴板服务。",
-                hint = "手动选中那段文字再复制。",
+                message = strings.androidShellNoClipboard,
+                hint = strings.androidShellSelectAndCopyHint,
             ),
         )
         return try {
@@ -104,9 +112,9 @@ internal class AndroidSystemShell(private val context: Context) : SystemShell {
             Outcome.Failed(
                 FailureReason(
                     stage = STAGE_COPY_TEXT,
-                    message = "这段文字没能放进剪贴板。",
+                    message = strings.androidShellClipboardFailed,
                     cause = e,
-                    hint = "手动选中那段文字再复制。",
+                    hint = strings.androidShellSelectAndCopyHint,
                 ),
             )
         }
@@ -122,8 +130,8 @@ internal class AndroidSystemShell(private val context: Context) : SystemShell {
         Outcome.Failed(
             FailureReason(
                 stage = stage,
-                message = "安卓上没有文件管理器可以调，没法" + what + "：" + path.text,
-                hint = "把路径复制出来，在手机的文件管理器里自己找。",
+                message = strings.androidShellNoFileManager(what, path.text),
+                hint = strings.androidShellCopyPathHint,
             ),
         )
 }
