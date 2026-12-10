@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.i18n
 
+import io.github.huang404yan.platypus.core.Brand
+
 /**
  * 一种语言的全部界面文案。
  *
@@ -2243,6 +2245,111 @@ interface UiStrings {
     val androidServerInstallDoneTitle: String
 
     fun androidServerInstallFailed(reason: String): String
+
+    // ---- 诊断页（手机端，docs/73 H3 第四十三批）----
+    // 品牌名不在这里复制一份：中文取 Brand.NAME_ZH / PREVIEW_NAME_ZH，英文取对应的 _EN，
+    // 所以这一族只暴露「按是否孵化版取哪一个」这一个入口，措辞的唯一真源仍在 Brand。
+    fun androidDiagBrandName(preview: Boolean): String
+    fun androidDiagExportHeadline(preview: Boolean): String
+    val androidDiagIntro: String
+    val androidDiagRedetect: String
+    val androidDiagRunning: String
+    val androidDiagProgress: String
+    val androidDiagExportTime: String
+    val androidDiagExportThread: String
+    val androidDiagEmptyMessage: String
+    val androidDiagSectionApp: String
+    val androidDiagSectionSystem: String
+    val androidDiagSectionStorage: String
+    val androidDiagSectionMemory: String
+    val androidDiagSectionNetwork: String
+    val androidDiagSectionGraphics: String
+    val androidDiagSectionLaunch: String
+    val androidDiagSectionGameDirs: String
+    val androidDiagYes: String
+    val androidDiagNo: String
+    val androidDiagGranted: String
+    val androidDiagNotGranted: String
+    val androidDiagEmpty: String
+    val androidDiagNull: String
+    val androidDiagLabelPackageInfo: String
+    val androidDiagPackageInfoNull: String
+    val androidDiagLabelBrand: String
+    val androidDiagLabelChannel: String
+    val androidDiagChannelPreview: String
+    val androidDiagChannelStable: String
+    val androidDiagLabelDataDir: String
+    val androidDiagLabelVendorModel: String
+    val androidDiagLabelDevice: String
+    val androidDiagLabelAndroidVersion: String
+    fun androidDiagAndroidVersionValue(release: String, sdk: Int): String
+    val androidDiagLabelBuild: String
+    val androidDiagLabelKernel: String
+    val androidDiagLabelAbis: String
+    val androidDiagLabelPrimaryAbi: String
+    val androidDiagLabelCpuCores: String
+    val androidDiagLabelLocale: String
+    val androidDiagLabelScreen: String
+    val androidDiagLabelAllFiles: String
+    val androidDiagLabelStorageRoot: String
+    val androidDiagLabelRootExists: String
+    val androidDiagLabelRootReadable: String
+    val androidDiagLabelRootWritable: String
+    val androidDiagLabelTopCount: String
+    val androidDiagListNull: String
+    val androidDiagLabelTopTen: String
+    val androidDiagLabelFreeSpace: String
+    fun androidDiagFreeOfTotal(free: String, total: String): String
+    val androidDiagLabelWriteProbe: String
+    val androidDiagWriteProbeOk: String
+    fun androidDiagWriteProbeMismatch(readBack: String): String
+    val androidDiagLabelTotalMem: String
+    val androidDiagLabelAvailMem: String
+    val androidDiagLabelLowMem: String
+    val androidDiagLowMemYes: String
+    val androidDiagLabelLowMemThreshold: String
+    val androidDiagLabelSystemMem: String
+    val androidDiagLabelHeapMax: String
+    val androidDiagLabelHeapAllocated: String
+    val androidDiagLabelHeapFree: String
+    val androidDiagLabelBigHeap: String
+    val androidDiagLabelManifest: String
+    val androidDiagExpect200: String
+    val androidDiagLabelResources: String
+    val androidDiagExpectResource: String
+    fun androidDiagHttpLine(code: Int, elapsed: Long, bytes: Long, expectation: String): String
+    fun androidDiagGiveUp(elapsed: Long): String
+    val androidDiagLabelEglVersion: String
+    val androidDiagEglNoDisplay: String
+    fun androidDiagEglError(hex: String): String
+    val androidDiagEglNoConfig: String
+    fun androidDiagEglNoContext(hex: String): String
+    val androidDiagLabelKeyExtensions: String
+    val androidDiagNoExtension: String
+    val androidDiagLabelExtensionCount: String
+    val androidDiagLabelGraphicsError: String
+    val androidDiagLabelMainAbi: String
+    fun androidDiagUnknownAbi(supported: String): String
+    val androidDiagLabelSystemVersion: String
+    val androidDiagLabelJni: String
+    val androidDiagJniLoaded: String
+    fun androidDiagJniFailed(reason: String): String
+    val androidDiagLabelWritableNative: String
+    val androidDiagWritableNativeNote: String
+    val androidDiagLabelRuntimes: String
+    val androidDiagNoRuntime: String
+    val androidDiagLabelUsableInstances: String
+    fun androidDiagNoInstance(reason: String): String
+    val androidDiagLabelLaunchPrep: String
+    val androidDiagLaunchMissing: String
+    val androidDiagLabelSelfCheckTarget: String
+    val androidDiagPassed: String
+    val androidDiagLabelArgCount: String
+    val androidDiagLabelSelfCheckError: String
+    val androidDiagLabelVerdict: String
+    val androidDiagLabelDefaultGameRoot: String
+    val androidDiagRootUnreadable: String
+    val androidDiagListSeparator: String
 
     val androidServerInstallCancelled: String
 
@@ -6212,6 +6319,211 @@ object UiStringsZhCn : UiStrings {
 
     override val androidServerInstallCancelled: String =
         "已取消。下了一半的文件留在盘上，再点一次会接着下。"
+
+    // ---- 诊断页（手机端，docs/73 H3 第四十三批）----
+
+    override fun androidDiagBrandName(preview: Boolean): String =
+        if (preview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH
+
+    override fun androidDiagExportHeadline(preview: Boolean): String = androidDiagBrandName(preview) + " · 诊断信息"
+
+    override val androidDiagIntro: String = "这一页就是日志。手机上拿不到 logcat 时，点「复制诊断信息」，把整段文字发回来即可。"
+
+    override val androidDiagRedetect: String = "重新检测"
+
+    override val androidDiagRunning: String = "检测中…"
+
+    override val androidDiagProgress: String = "正在自检"
+
+    override val androidDiagExportTime: String = "导出时间："
+
+    override val androidDiagExportThread: String = "导出线程："
+
+    override val androidDiagEmptyMessage: String = "(message 为空)"
+
+    override val androidDiagSectionApp: String = "应用"
+
+    override val androidDiagSectionSystem: String = "系统"
+
+    override val androidDiagSectionStorage: String = "存储"
+
+    override val androidDiagSectionMemory: String = "内存"
+
+    override val androidDiagSectionNetwork: String = "网络（每次都实测，失败会带异常类名）"
+
+    override val androidDiagSectionGraphics: String = "图形（EGL / GLES）"
+
+    override val androidDiagSectionLaunch: String = "启动准备（安卓）"
+
+    override val androidDiagSectionGameDirs: String = "游戏目录"
+
+    override val androidDiagYes: String = "是"
+
+    override val androidDiagNo: String = "否"
+
+    override val androidDiagGranted: String = "已授予"
+
+    override val androidDiagNotGranted: String = "未授予"
+
+    override val androidDiagEmpty: String = "(空)"
+
+    override val androidDiagNull: String = "(null)"
+
+    override val androidDiagLabelPackageInfo: String = "包信息"
+
+    override val androidDiagPackageInfoNull: String = "PackageManager.getPackageInfo 返回 null"
+
+    override val androidDiagLabelBrand: String = "品牌名"
+
+    override val androidDiagLabelChannel: String = "通道"
+
+    override val androidDiagChannelPreview: String = "孵化版"
+
+    override val androidDiagChannelStable: String = "正式版"
+
+    override val androidDiagLabelDataDir: String = "数据目录"
+
+    override val androidDiagLabelVendorModel: String = "厂商 / 型号"
+
+    override val androidDiagLabelDevice: String = "设备代号"
+
+    override val androidDiagLabelAndroidVersion: String = "Android 版本"
+
+    override fun androidDiagAndroidVersionValue(release: String, sdk: Int): String = release + "（SDK " + sdk + "）"
+
+    override val androidDiagLabelBuild: String = "系统构建"
+
+    override val androidDiagLabelKernel: String = "内核"
+
+    override val androidDiagLabelAbis: String = "支持的 ABI"
+
+    override val androidDiagLabelPrimaryAbi: String = "首选 ABI"
+
+    override val androidDiagLabelCpuCores: String = "CPU 核数"
+
+    override val androidDiagLabelLocale: String = "系统语言"
+
+    override val androidDiagLabelScreen: String = "屏幕"
+
+    override val androidDiagLabelAllFiles: String = "所有文件访问权限"
+
+    override val androidDiagLabelStorageRoot: String = "外部存储根"
+
+    override val androidDiagLabelRootExists: String = "根目录存在"
+
+    override val androidDiagLabelRootReadable: String = "根目录可读"
+
+    override val androidDiagLabelRootWritable: String = "根目录可写"
+
+    override val androidDiagLabelTopCount: String = "顶层条目数"
+
+    override val androidDiagListNull: String = "list() 返回 null：被拒绝或目录不可读"
+
+    override val androidDiagLabelTopTen: String = "顶层前 10 项"
+
+    override val androidDiagLabelFreeSpace: String = "可用空间"
+
+    override fun androidDiagFreeOfTotal(free: String, total: String): String = free + " / 共 " + total
+
+    override val androidDiagLabelWriteProbe: String = "写入探针"
+
+    override val androidDiagWriteProbeOk: String = "成功（建目录 + 写 + 读回一致 + 已清理）"
+
+    override fun androidDiagWriteProbeMismatch(readBack: String): String = "读回内容不一致：" + readBack
+
+    override val androidDiagLabelTotalMem: String = "系统总内存"
+
+    override val androidDiagLabelAvailMem: String = "系统可用内存"
+
+    override val androidDiagLabelLowMem: String = "低内存状态"
+
+    override val androidDiagLowMemYes: String = "是（系统认为内存紧张）"
+
+    override val androidDiagLabelLowMemThreshold: String = "低内存阈值"
+
+    override val androidDiagLabelSystemMem: String = "系统内存"
+
+    override val androidDiagLabelHeapMax: String = "应用堆上限"
+
+    override val androidDiagLabelHeapAllocated: String = "应用堆已分配"
+
+    override val androidDiagLabelHeapFree: String = "应用堆空闲"
+
+    override val androidDiagLabelBigHeap: String = "堆上限是否 >= 1 GB"
+
+    override val androidDiagLabelManifest: String = "版本清单"
+
+    override val androidDiagExpect200: String = "期望 200"
+
+    override val androidDiagLabelResources: String = "资源 CDN"
+
+    override val androidDiagExpectResource: String = "期望 403/404，能回状态码就算通"
+
+    override fun androidDiagHttpLine(code: Int, elapsed: Long, bytes: Long, expectation: String): String =
+        "HTTP " + code + " · " + elapsed + " ms · 读 " + bytes + " B · " + expectation
+
+    override fun androidDiagGiveUp(elapsed: Long): String = "（" + elapsed + " ms 后放弃）"
+
+    override val androidDiagLabelEglVersion: String = "EGL 版本"
+
+    override val androidDiagEglNoDisplay: String = "返回 EGL_NO_DISPLAY"
+
+    override fun androidDiagEglError(hex: String): String = "失败，eglGetError = 0x" + hex
+
+    override val androidDiagEglNoConfig: String = "没有可用的 ES2 + Pbuffer 配置"
+
+    override fun androidDiagEglNoContext(hex: String): String = "ES3 与 ES2 都建不出来，eglGetError = 0x" + hex
+
+    override val androidDiagLabelKeyExtensions: String = "关键扩展命中"
+
+    override val androidDiagNoExtension: String = "（一条都没命中）"
+
+    override val androidDiagLabelExtensionCount: String = "扩展总数"
+
+    override val androidDiagLabelGraphicsError: String = "图形探测异常"
+
+    override val androidDiagLabelMainAbi: String = "主 ABI"
+
+    override fun androidDiagUnknownAbi(supported: String): String = "不认识（已支持：" + supported + "）"
+
+    override val androidDiagLabelSystemVersion: String = "系统版本"
+
+    override val androidDiagLabelJni: String = "JNI 层"
+
+    override val androidDiagJniLoaded: String = "已加载 libplatypus-jvm.so"
+
+    override fun androidDiagJniFailed(reason: String): String = "加载失败：" + reason
+
+    override val androidDiagLabelWritableNative: String = "可写目录加载原生库"
+
+    override val androidDiagWritableNativeNote: String = "Android 10 起禁止 —— 应用内 JVM 的 libjvm.so 就在可写目录里，这一步很可能起不来"
+
+    override val androidDiagLabelRuntimes: String = "可用运行时"
+
+    override val androidDiagNoRuntime: String = "没有（去「Java」页装一个）"
+
+    override val androidDiagLabelUsableInstances: String = "启动页能用的实例"
+
+    override fun androidDiagNoInstance(reason: String): String = "没有（" + reason + "）"
+
+    override val androidDiagLabelLaunchPrep: String = "启动准备"
+
+    override val androidDiagLaunchMissing: String = "上面缺一项，算不出自检 —— 这不代表启动器坏了。"
+
+    override val androidDiagLabelSelfCheckTarget: String = "自检对象"
+
+    override val androidDiagPassed: String = "通过"
+
+    override val androidDiagLabelArgCount: String = "参数表条数"
+
+    override val androidDiagLabelSelfCheckError: String = "自检异常"
+
+    override val androidDiagLabelVerdict: String = "结论"
+
+    override val androidDiagLabelDefaultGameRoot: String = "默认游戏目录"
+    override val androidDiagRootUnreadable: String = "目录读不到"
+
+    override val androidDiagListSeparator: String = "、"
 
 
 }
@@ -10373,6 +10685,218 @@ object UiStringsEnUs : UiStrings {
 
     override val androidServerInstallCancelled: String =
         "Cancelled. The half-downloaded files stay on disk; tapping again picks up from there."
+
+    // ---- 诊断页（手机端，docs/73 H3 第四十三批）----
+
+    override fun androidDiagBrandName(preview: Boolean): String =
+        if (preview) Brand.PREVIEW_NAME_EN else Brand.NAME_EN
+
+    override fun androidDiagExportHeadline(preview: Boolean): String =
+        androidDiagBrandName(preview) + " · diagnostics"
+
+    override val androidDiagIntro: String =
+        "This page is the log. When logcat is out of reach on a phone, tap \"Copy diagnostics\" and send the whole block back."
+
+    override val androidDiagRedetect: String = "Detect again"
+
+    override val androidDiagRunning: String = "Detecting…"
+
+    override val androidDiagProgress: String = "Self-check running"
+
+    override val androidDiagExportTime: String = "Exported at: "
+
+    override val androidDiagExportThread: String = "Exporting thread: "
+
+    override val androidDiagEmptyMessage: String = "(empty message)"
+
+    override val androidDiagSectionApp: String = "App"
+
+    override val androidDiagSectionSystem: String = "System"
+
+    override val androidDiagSectionStorage: String = "Storage"
+
+    override val androidDiagSectionMemory: String = "Memory"
+
+    override val androidDiagSectionNetwork: String =
+        "Network (probed every time; a failure carries the exception class)"
+
+    override val androidDiagSectionGraphics: String = "Graphics (EGL / GLES)"
+
+    override val androidDiagSectionLaunch: String = "Launch preparation (Android)"
+
+    override val androidDiagSectionGameDirs: String = "Game directories"
+
+    override val androidDiagYes: String = "Yes"
+
+    override val androidDiagNo: String = "No"
+
+    override val androidDiagGranted: String = "Granted"
+
+    override val androidDiagNotGranted: String = "Not granted"
+
+    override val androidDiagEmpty: String = "(empty)"
+
+    override val androidDiagNull: String = "(null)"
+
+    override val androidDiagLabelPackageInfo: String = "Package info"
+
+    override val androidDiagPackageInfoNull: String = "PackageManager.getPackageInfo returned null"
+
+    override val androidDiagLabelBrand: String = "Brand"
+
+    override val androidDiagLabelChannel: String = "Channel"
+
+    override val androidDiagChannelPreview: String = "Preview"
+
+    override val androidDiagChannelStable: String = "Stable"
+
+    override val androidDiagLabelDataDir: String = "Data directory"
+
+    override val androidDiagLabelVendorModel: String = "Vendor / model"
+
+    override val androidDiagLabelDevice: String = "Device"
+
+    override val androidDiagLabelAndroidVersion: String = "Android version"
+
+    override fun androidDiagAndroidVersionValue(release: String, sdk: Int): String =
+        release + " (SDK " + sdk + ")"
+
+    override val androidDiagLabelBuild: String = "Build"
+
+    override val androidDiagLabelKernel: String = "Kernel"
+
+    override val androidDiagLabelAbis: String = "Supported ABIs"
+
+    override val androidDiagLabelPrimaryAbi: String = "Primary ABI"
+
+    override val androidDiagLabelCpuCores: String = "CPU cores"
+
+    override val androidDiagLabelLocale: String = "System locale"
+
+    override val androidDiagLabelScreen: String = "Screen"
+
+    override val androidDiagLabelAllFiles: String = "All-files access"
+
+    override val androidDiagLabelStorageRoot: String = "External storage root"
+
+    override val androidDiagLabelRootExists: String = "Root exists"
+
+    override val androidDiagLabelRootReadable: String = "Root readable"
+
+    override val androidDiagLabelRootWritable: String = "Root writable"
+
+    override val androidDiagLabelTopCount: String = "Top-level entries"
+
+    override val androidDiagListNull: String = "list() returned null: denied or unreadable"
+
+    override val androidDiagLabelTopTen: String = "First 10 entries"
+
+    override val androidDiagLabelFreeSpace: String = "Free space"
+
+    override fun androidDiagFreeOfTotal(free: String, total: String): String = free + " / " + total + " total"
+
+    override val androidDiagLabelWriteProbe: String = "Write probe"
+
+    override val androidDiagWriteProbeOk: String = "OK (mkdir + write + read back + cleaned up)"
+
+    override fun androidDiagWriteProbeMismatch(readBack: String): String = "Read back differs: " + readBack
+
+    override val androidDiagLabelTotalMem: String = "Total memory"
+
+    override val androidDiagLabelAvailMem: String = "Available memory"
+
+    override val androidDiagLabelLowMem: String = "Low-memory state"
+
+    override val androidDiagLowMemYes: String = "Yes (the system thinks memory is tight)"
+
+    override val androidDiagLabelLowMemThreshold: String = "Low-memory threshold"
+
+    override val androidDiagLabelSystemMem: String = "System memory"
+
+    override val androidDiagLabelHeapMax: String = "App heap limit"
+
+    override val androidDiagLabelHeapAllocated: String = "App heap allocated"
+
+    override val androidDiagLabelHeapFree: String = "App heap free"
+
+    override val androidDiagLabelBigHeap: String = "Heap limit >= 1 GB"
+
+    override val androidDiagLabelManifest: String = "Version manifest"
+
+    override val androidDiagExpect200: String = "Expect 200"
+
+    override val androidDiagLabelResources: String = "Resource CDN"
+
+    override val androidDiagExpectResource: String = "Expect 403/404; any status code means it is reachable"
+
+    override fun androidDiagHttpLine(code: Int, elapsed: Long, bytes: Long, expectation: String): String =
+        "HTTP " + code + " · " + elapsed + " ms · read " + bytes + " B · " + expectation
+
+    override fun androidDiagGiveUp(elapsed: Long): String = " (gave up after " + elapsed + " ms)"
+
+    override val androidDiagLabelEglVersion: String = "EGL version"
+
+    override val androidDiagEglNoDisplay: String = "returned EGL_NO_DISPLAY"
+
+    override fun androidDiagEglError(hex: String): String = "failed, eglGetError = 0x" + hex
+
+    override val androidDiagEglNoConfig: String = "no ES2 + Pbuffer config available"
+
+    override fun androidDiagEglNoContext(hex: String): String =
+        "neither ES3 nor ES2 could be created, eglGetError = 0x" + hex
+
+    override val androidDiagLabelKeyExtensions: String = "Key extensions present"
+
+    override val androidDiagNoExtension: String = "(none matched)"
+
+    override val androidDiagLabelExtensionCount: String = "Extension count"
+
+    override val androidDiagLabelGraphicsError: String = "Graphics probe error"
+
+    override val androidDiagLabelMainAbi: String = "Primary ABI"
+
+    override fun androidDiagUnknownAbi(supported: String): String = "Unrecognised (supported: " + supported + ")"
+
+    override val androidDiagLabelSystemVersion: String = "System version"
+
+    override val androidDiagLabelJni: String = "JNI layer"
+
+    override val androidDiagJniLoaded: String = "libplatypus-jvm.so loaded"
+
+    override fun androidDiagJniFailed(reason: String): String = "Load failed: " + reason
+
+    override val androidDiagLabelWritableNative: String = "Native libs from a writable directory"
+
+    override val androidDiagWritableNativeNote: String =
+        "Forbidden since Android 10 — the in-app JVM's libjvm.so sits in a writable directory, so this step will likely fail"
+
+    override val androidDiagLabelRuntimes: String = "Available runtimes"
+
+    override val androidDiagNoRuntime: String = "None (install one on the Java page)"
+
+    override val androidDiagLabelUsableInstances: String = "Instances the launch page can use"
+
+    override fun androidDiagNoInstance(reason: String): String = "None (" + reason + ")"
+
+    override val androidDiagLabelLaunchPrep: String = "Launch preparation"
+
+    override val androidDiagLaunchMissing: String =
+        "One of the above is missing, so the self-check cannot run — this does not mean the launcher is broken."
+
+    override val androidDiagLabelSelfCheckTarget: String = "Self-check target"
+
+    override val androidDiagPassed: String = "Passed"
+
+    override val androidDiagLabelArgCount: String = "Command-line entries"
+
+    override val androidDiagLabelSelfCheckError: String = "Self-check error"
+
+    override val androidDiagLabelVerdict: String = "Verdict"
+
+    override val androidDiagLabelDefaultGameRoot: String = "Default game directory"
+    override val androidDiagRootUnreadable: String = "directory unreadable"
+
+    override val androidDiagListSeparator: String = ", "
 
 
 }

@@ -65,6 +65,7 @@ import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -101,7 +102,7 @@ internal fun DiagnosticPage() {
         running = true
         notice = null
         scope.launch {
-            sections = Diagnostics.collect(context)
+            sections = Diagnostics.collect(context, strings)
             running = false
         }
     }
@@ -109,22 +110,22 @@ internal fun DiagnosticPage() {
     LaunchedEffect(Unit) { refresh() }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("诊断", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings[UiText.ANDROID_SUB_DIAG], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            "这一页就是日志。手机上拿不到 logcat 时，点「复制诊断信息」，把整段文字发回来即可。",
+            strings.androidDiagIntro,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { refresh() }, enabled = !running) {
-                Text(if (running) "检测中…" else "重新检测")
+                Text(if (running) strings.androidDiagRunning else strings.androidDiagRedetect)
             }
             OutlinedButton(
-                onClick = { notice = copyToClipboard(context, Diagnostics.toText(sections), strings) },
+                onClick = { notice = copyToClipboard(context, Diagnostics.toText(sections, strings), strings) },
                 enabled = sections.isNotEmpty(),
             ) {
-                Text("复制诊断信息")
+                Text(strings[UiText.DIAG_COPY])
             }
         }
 
@@ -136,7 +137,7 @@ internal fun DiagnosticPage() {
             LinearProgressIndicator(
                 Modifier
                     .fillMaxWidth()
-                    .semantics { contentDescription = AccessibleNames.progress("正在自检") },
+                    .semantics { contentDescription = AccessibleNames.progress(strings.androidDiagProgress) },
             )
         }
 
@@ -199,9 +200,9 @@ internal fun copyToClipboard(
     strings,
 )
 
-internal fun describe(t: Throwable): String {
+internal fun describe(t: Throwable, strings: UiStrings = UiStringsZhCn): String {
     val message = t.message
-    return t::class.java.name + ": " + (if (message.isNullOrBlank()) "(message 为空)" else message)
+    return t::class.java.name + ": " + (if (message.isNullOrBlank()) strings.androidDiagEmptyMessage else message)
 }
 
 private fun describeCurrentThread(): String =
@@ -215,25 +216,25 @@ internal object Diagnostics {
     private const val RESOURCES_PROBE =
         "https://resources.download.minecraft.net/00/0000000000000000000000000000000000000000"
 
-    suspend fun collect(context: Context): List<DiagnosticSection> = withContext(Dispatchers.IO) {
+    suspend fun collect(context: Context, strings: UiStrings = UiStringsZhCn): List<DiagnosticSection> = withContext(Dispatchers.IO) {
         val sections = mutableListOf<DiagnosticSection>()
-        sections += application(context)
-        sections += system(context)
-        sections += storage(context)
-        sections += memory(context)
-        sections += network()
-        sections += graphics()
-        sections += launchPreparation(context)
-        sections += gameDirectories()
+        sections += application(context, strings)
+        sections += system(context, strings)
+        sections += storage(context, strings)
+        sections += memory(context, strings)
+        sections += network(strings)
+        sections += graphics(strings)
+        sections += launchPreparation(context, strings)
+        sections += gameDirectories(strings)
         sections.toList()
     }
 
-    fun toText(sections: List<DiagnosticSection>): String {
+    fun toText(sections: List<DiagnosticSection>, strings: UiStrings = UiStringsZhCn): String {
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         val builder = StringBuilder()
-        builder.append("鸭嘴兽启动器 · 诊断信息").append('\n')
-        builder.append("导出时间：").append(stamp).append('\n')
-        builder.append("导出线程：").append(describeCurrentThread()).append('\n')
+        builder.append(strings.androidDiagExportHeadline(Brand.isPreview)).append('\n')
+        builder.append(strings.androidDiagExportTime).append(stamp).append('\n')
+        builder.append(strings.androidDiagExportThread).append(describeCurrentThread()).append('\n')
         builder.append('\n')
         sections.forEach { section ->
             builder.append('[').append(section.title).append(']').append('\n')
@@ -245,43 +246,43 @@ internal object Diagnostics {
         return builder.toString()
     }
 
-    private fun application(context: Context): DiagnosticSection {
+    private fun application(context: Context, strings: UiStrings): DiagnosticSection {
         val rows = mutableListOf<DiagnosticRow>()
         val packageName = context.packageName
         rows += DiagnosticRow("applicationId", packageName)
         val info = runCatching { context.packageManager.getPackageInfo(packageName, 0) }.getOrNull()
         if (info == null) {
-            rows += DiagnosticRow("包信息", "PackageManager.getPackageInfo 返回 null", false)
+            rows += DiagnosticRow(strings.androidDiagLabelPackageInfo, strings.androidDiagPackageInfoNull, false)
         } else {
-            rows += DiagnosticRow("versionName", info.versionName ?: "(空)")
+            rows += DiagnosticRow("versionName", info.versionName ?: strings.androidDiagEmpty)
             @Suppress("DEPRECATION")
             val versionCode = info.versionCode
             rows += DiagnosticRow("versionCode", versionCode.toString())
         }
-        rows += DiagnosticRow("品牌名", if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH)
+        rows += DiagnosticRow(strings.androidDiagLabelBrand, strings.androidDiagBrandName(Brand.isPreview))
         rows += DiagnosticRow("Brand.version", Brand.version)
-        rows += DiagnosticRow("通道", if (Brand.isPreview) "孵化版" else "正式版")
-        rows += DiagnosticRow("数据目录", runCatching { context.filesDir.absolutePath }.getOrElse { describe(it) })
-        return DiagnosticSection("应用", rows)
+        rows += DiagnosticRow(strings.androidDiagLabelChannel, if (Brand.isPreview) strings.androidDiagChannelPreview else strings.androidDiagChannelStable)
+        rows += DiagnosticRow(strings.androidDiagLabelDataDir, runCatching { context.filesDir.absolutePath }.getOrElse { describe(it, strings) })
+        return DiagnosticSection(strings.androidDiagSectionApp, rows)
     }
 
-    private fun system(context: Context): DiagnosticSection {
+    private fun system(context: Context, strings: UiStrings): DiagnosticSection {
         val rows = mutableListOf<DiagnosticRow>()
-        rows += DiagnosticRow("厂商 / 型号", Build.MANUFACTURER + " " + Build.MODEL)
-        rows += DiagnosticRow("设备代号", Build.DEVICE + " / " + Build.PRODUCT)
-        rows += DiagnosticRow("Android 版本", Build.VERSION.RELEASE + "（SDK " + Build.VERSION.SDK_INT + "）")
-        rows += DiagnosticRow("系统构建", Build.DISPLAY)
-        rows += DiagnosticRow("内核", runCatching { System.getProperty("os.version") ?: "(空)" }.getOrElse { describe(it) })
-        rows += DiagnosticRow("支持的 ABI", Build.SUPPORTED_ABIS.joinToString(", "))
-        rows += DiagnosticRow("首选 ABI", Build.SUPPORTED_ABIS.firstOrNull() ?: "(空)")
-        rows += DiagnosticRow("CPU 核数", Runtime.getRuntime().availableProcessors().toString())
-        rows += DiagnosticRow("系统语言", Locale.getDefault().toString())
+        rows += DiagnosticRow(strings.androidDiagLabelVendorModel, Build.MANUFACTURER + " " + Build.MODEL)
+        rows += DiagnosticRow(strings.androidDiagLabelDevice, Build.DEVICE + " / " + Build.PRODUCT)
+        rows += DiagnosticRow(strings.androidDiagLabelAndroidVersion, strings.androidDiagAndroidVersionValue(Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
+        rows += DiagnosticRow(strings.androidDiagLabelBuild, Build.DISPLAY)
+        rows += DiagnosticRow(strings.androidDiagLabelKernel, runCatching { System.getProperty("os.version") ?: strings.androidDiagEmpty }.getOrElse { describe(it, strings) })
+        rows += DiagnosticRow(strings.androidDiagLabelAbis, Build.SUPPORTED_ABIS.joinToString(", "))
+        rows += DiagnosticRow(strings.androidDiagLabelPrimaryAbi, Build.SUPPORTED_ABIS.firstOrNull() ?: strings.androidDiagEmpty)
+        rows += DiagnosticRow(strings.androidDiagLabelCpuCores, Runtime.getRuntime().availableProcessors().toString())
+        rows += DiagnosticRow(strings.androidDiagLabelLocale, Locale.getDefault().toString())
         val metrics = context.resources.displayMetrics
-        rows += DiagnosticRow("屏幕", metrics.widthPixels.toString() + " x " + metrics.heightPixels + " px / " + metrics.densityDpi + " dpi")
-        return DiagnosticSection("系统", rows)
+        rows += DiagnosticRow(strings.androidDiagLabelScreen, metrics.widthPixels.toString() + " x " + metrics.heightPixels + " px / " + metrics.densityDpi + " dpi")
+        return DiagnosticSection(strings.androidDiagSectionSystem, rows)
     }
 
-    private fun storage(context: Context): DiagnosticSection {
+    private fun storage(context: Context, strings: UiStrings): DiagnosticSection {
         val rows = mutableListOf<DiagnosticRow>()
 
         val managerGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -289,27 +290,27 @@ internal object Diagnostics {
         } else {
             hasFileAccess(context)
         }
-        rows += DiagnosticRow("所有文件访问权限", if (managerGranted) "已授予" else "未授予", managerGranted)
+        rows += DiagnosticRow(strings.androidDiagLabelAllFiles, if (managerGranted) strings.androidDiagGranted else strings.androidDiagNotGranted, managerGranted)
         rows += DiagnosticRow("hasFileAccess()", hasFileAccess(context).toString(), hasFileAccess(context))
 
         val base = File(AndroidServices.storageRoot().text)
-        rows += DiagnosticRow("外部存储根", base.absolutePath)
-        rows += DiagnosticRow("根目录存在", if (base.isDirectory) "是" else "否", base.isDirectory)
-        rows += DiagnosticRow("根目录可读", if (base.canRead()) "是" else "否", base.canRead())
-        rows += DiagnosticRow("根目录可写", if (base.canWrite()) "是" else "否", base.canWrite())
+        rows += DiagnosticRow(strings.androidDiagLabelStorageRoot, base.absolutePath)
+        rows += DiagnosticRow(strings.androidDiagLabelRootExists, if (base.isDirectory) strings.androidDiagYes else strings.androidDiagNo, base.isDirectory)
+        rows += DiagnosticRow(strings.androidDiagLabelRootReadable, if (base.canRead()) strings.androidDiagYes else strings.androidDiagNo, base.canRead())
+        rows += DiagnosticRow(strings.androidDiagLabelRootWritable, if (base.canWrite()) strings.androidDiagYes else strings.androidDiagNo, base.canWrite())
 
         val listing = runCatching { base.list() }.getOrNull()
         if (listing == null) {
-            rows += DiagnosticRow("顶层条目数", "list() 返回 null：被拒绝或目录不可读", false)
+            rows += DiagnosticRow(strings.androidDiagLabelTopCount, strings.androidDiagListNull, false)
         } else {
-            rows += DiagnosticRow("顶层条目数", listing.size.toString(), true)
-            rows += DiagnosticRow("顶层前 10 项", listing.take(10).joinToString(", ").ifBlank { "(空)" })
+            rows += DiagnosticRow(strings.androidDiagLabelTopCount, listing.size.toString(), true)
+            rows += DiagnosticRow(strings.androidDiagLabelTopTen, listing.take(10).joinToString(strings.androidDiagListSeparator).ifBlank { strings.androidDiagEmpty })
         }
 
         rows += DiagnosticRow(
-            "可用空间",
-            runCatching { fmtBytes(base.usableSpace) + " / 共 " + fmtBytes(base.totalSpace) }
-                .getOrElse { describe(it) },
+            strings.androidDiagLabelFreeSpace,
+            runCatching { strings.androidDiagFreeOfTotal(fmtBytes(base.usableSpace), fmtBytes(base.totalSpace)) }
+                .getOrElse { describe(it, strings) },
         )
 
         // 写入探针：真正验证 MANAGE_EXTERNAL_STORAGE 是否生效，而不是只看开关。
@@ -320,50 +321,50 @@ internal object Diagnostics {
             probeFile.writeText("ok")
             val readBack = probeFile.readText()
             if (readBack == "ok") {
-                rows += DiagnosticRow("写入探针", "成功（建目录 + 写 + 读回一致 + 已清理）", true)
+                rows += DiagnosticRow(strings.androidDiagLabelWriteProbe, strings.androidDiagWriteProbeOk, true)
             } else {
-                rows += DiagnosticRow("写入探针", "读回内容不一致：" + readBack, false)
+                rows += DiagnosticRow(strings.androidDiagLabelWriteProbe, strings.androidDiagWriteProbeMismatch(readBack), false)
             }
         } catch (t: Throwable) {
-            rows += DiagnosticRow("写入探针", describe(t), false)
+            rows += DiagnosticRow(strings.androidDiagLabelWriteProbe, describe(t, strings), false)
         } finally {
             runCatching { File(probeDir, "probe.txt").delete() }
             runCatching { probeDir.delete() }
         }
-        return DiagnosticSection("存储", rows)
+        return DiagnosticSection(strings.androidDiagSectionStorage, rows)
     }
 
-    private fun memory(context: Context): DiagnosticSection {
+    private fun memory(context: Context, strings: UiStrings): DiagnosticSection {
         val rows = mutableListOf<DiagnosticRow>()
         try {
             val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             val info = ActivityManager.MemoryInfo()
             manager.getMemoryInfo(info)
-            rows += DiagnosticRow("系统总内存", fmtBytes(info.totalMem))
-            rows += DiagnosticRow("系统可用内存", fmtBytes(info.availMem))
-            rows += DiagnosticRow("低内存状态", if (info.lowMemory) "是（系统认为内存紧张）" else "否", !info.lowMemory)
-            rows += DiagnosticRow("低内存阈值", fmtBytes(info.threshold))
+            rows += DiagnosticRow(strings.androidDiagLabelTotalMem, fmtBytes(info.totalMem))
+            rows += DiagnosticRow(strings.androidDiagLabelAvailMem, fmtBytes(info.availMem))
+            rows += DiagnosticRow(strings.androidDiagLabelLowMem, if (info.lowMemory) strings.androidDiagLowMemYes else strings.androidDiagNo, !info.lowMemory)
+            rows += DiagnosticRow(strings.androidDiagLabelLowMemThreshold, fmtBytes(info.threshold))
         } catch (t: Throwable) {
-            rows += DiagnosticRow("系统内存", describe(t), false)
+            rows += DiagnosticRow(strings.androidDiagLabelSystemMem, describe(t, strings), false)
         }
 
         val runtime = Runtime.getRuntime()
-        rows += DiagnosticRow("应用堆上限", fmtBytes(runtime.maxMemory()))
-        rows += DiagnosticRow("应用堆已分配", fmtBytes(runtime.totalMemory()))
-        rows += DiagnosticRow("应用堆空闲", fmtBytes(runtime.freeMemory()))
+        rows += DiagnosticRow(strings.androidDiagLabelHeapMax, fmtBytes(runtime.maxMemory()))
+        rows += DiagnosticRow(strings.androidDiagLabelHeapAllocated, fmtBytes(runtime.totalMemory()))
+        rows += DiagnosticRow(strings.androidDiagLabelHeapFree, fmtBytes(runtime.freeMemory()))
         val bigHeap = runtime.maxMemory() >= 1024L * 1024 * 1024
-        rows += DiagnosticRow("堆上限是否 >= 1 GB", if (bigHeap) "是" else "否", bigHeap)
-        return DiagnosticSection("内存", rows)
+        rows += DiagnosticRow(strings.androidDiagLabelBigHeap, if (bigHeap) strings.androidDiagYes else strings.androidDiagNo, bigHeap)
+        return DiagnosticSection(strings.androidDiagSectionMemory, rows)
     }
 
-    private fun network(): DiagnosticSection {
+    private fun network(strings: UiStrings): DiagnosticSection {
         val rows = mutableListOf<DiagnosticRow>()
-        rows += httpProbe("版本清单", MANIFEST_PROBE, "期望 200")
-        rows += httpProbe("资源 CDN", RESOURCES_PROBE, "期望 403/404，能回状态码就算通")
-        return DiagnosticSection("网络（每次都实测，失败会带异常类名）", rows)
+        rows += httpProbe(strings.androidDiagLabelManifest, MANIFEST_PROBE, strings.androidDiagExpect200, strings)
+        rows += httpProbe(strings.androidDiagLabelResources, RESOURCES_PROBE, strings.androidDiagExpectResource, strings)
+        return DiagnosticSection(strings.androidDiagSectionNetwork, rows)
     }
 
-    private fun httpProbe(label: String, url: String, expectation: String): DiagnosticRow {
+    private fun httpProbe(label: String, url: String, expectation: String, strings: UiStrings): DiagnosticRow {
         val started = System.nanoTime()
         return try {
             val connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -392,16 +393,16 @@ internal object Diagnostics {
             val elapsed = (System.nanoTime() - started) / 1_000_000
             DiagnosticRow(
                 label,
-                url + "\nHTTP " + code + " · " + elapsed + " ms · 读 " + bytes + " B · " + expectation,
+                url + "\n" + strings.androidDiagHttpLine(code, elapsed, bytes, expectation),
                 code in 200..299 || code in 400..499,
             )
         } catch (t: Throwable) {
             val elapsed = (System.nanoTime() - started) / 1_000_000
-            DiagnosticRow(label, url + "\n" + describe(t) + "（" + elapsed + " ms 后放弃）", false)
+            DiagnosticRow(label, url + "\n" + describe(t, strings) + strings.androidDiagGiveUp(elapsed), false)
         }
     }
 
-    private fun graphics(): DiagnosticSection {
+    private fun graphics(strings: UiStrings): DiagnosticSection {
         val rows = mutableListOf<DiagnosticRow>()
         var display: EGLDisplay? = null
         var surface: EGLSurface? = null
@@ -409,19 +410,19 @@ internal object Diagnostics {
         try {
             display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
             if (display == EGL14.EGL_NO_DISPLAY) {
-                rows += DiagnosticRow("eglGetDisplay", "返回 EGL_NO_DISPLAY", false)
-                return DiagnosticSection("图形（EGL / GLES）", rows)
+                rows += DiagnosticRow("eglGetDisplay", strings.androidDiagEglNoDisplay, false)
+                return DiagnosticSection(strings.androidDiagSectionGraphics, rows)
             }
             val version = IntArray(2)
             if (!EGL14.eglInitialize(display, version, 0, version, 1)) {
                 rows += DiagnosticRow(
                     "eglInitialize",
-                    "失败，eglGetError = 0x" + Integer.toHexString(EGL14.eglGetError()),
+                    strings.androidDiagEglError(Integer.toHexString(EGL14.eglGetError())),
                     false,
                 )
-                return DiagnosticSection("图形（EGL / GLES）", rows)
+                return DiagnosticSection(strings.androidDiagSectionGraphics, rows)
             }
-            rows += DiagnosticRow("EGL 版本", version[0].toString() + "." + version[1])
+            rows += DiagnosticRow(strings.androidDiagLabelEglVersion, version[0].toString() + "." + version[1])
 
             val configAttribs = intArrayOf(
                 EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
@@ -436,8 +437,8 @@ internal object Diagnostics {
             val chosen = EGL14.eglChooseConfig(display, configAttribs, 0, configs, 0, 1, count, 0)
             val config = configs[0]
             if (!chosen || count[0] == 0 || config == null) {
-                rows += DiagnosticRow("eglChooseConfig", "没有可用的 ES2 + Pbuffer 配置", false)
-                return DiagnosticSection("图形（EGL / GLES）", rows)
+                rows += DiagnosticRow("eglChooseConfig", strings.androidDiagEglNoConfig, false)
+                return DiagnosticSection(strings.androidDiagSectionGraphics, rows)
             }
 
             surface = EGL14.eglCreatePbufferSurface(
@@ -447,24 +448,24 @@ internal object Diagnostics {
                 0,
             )
             if (surface == null || surface == EGL14.EGL_NO_SURFACE) {
-                rows += DiagnosticRow("eglCreatePbufferSurface", "失败，eglGetError = 0x" + Integer.toHexString(EGL14.eglGetError()), false)
-                return DiagnosticSection("图形（EGL / GLES）", rows)
+                rows += DiagnosticRow("eglCreatePbufferSurface", strings.androidDiagEglError(Integer.toHexString(EGL14.eglGetError())), false)
+                return DiagnosticSection(strings.androidDiagSectionGraphics, rows)
             }
 
             glContext = createContext(display, config, 3) ?: createContext(display, config, 2)
             if (glContext == null || glContext == EGL14.EGL_NO_CONTEXT) {
-                rows += DiagnosticRow("eglCreateContext", "ES3 与 ES2 都建不出来，eglGetError = 0x" + Integer.toHexString(EGL14.eglGetError()), false)
-                return DiagnosticSection("图形（EGL / GLES）", rows)
+                rows += DiagnosticRow("eglCreateContext", strings.androidDiagEglNoContext(Integer.toHexString(EGL14.eglGetError())), false)
+                return DiagnosticSection(strings.androidDiagSectionGraphics, rows)
             }
             if (!EGL14.eglMakeCurrent(display, surface, surface, glContext)) {
-                rows += DiagnosticRow("eglMakeCurrent", "失败，eglGetError = 0x" + Integer.toHexString(EGL14.eglGetError()), false)
-                return DiagnosticSection("图形（EGL / GLES）", rows)
+                rows += DiagnosticRow("eglMakeCurrent", strings.androidDiagEglError(Integer.toHexString(EGL14.eglGetError())), false)
+                return DiagnosticSection(strings.androidDiagSectionGraphics, rows)
             }
 
-            rows += DiagnosticRow("GL_RENDERER", nullSafe(GLES20.glGetString(GLES20.GL_RENDERER)))
-            rows += DiagnosticRow("GL_VENDOR", nullSafe(GLES20.glGetString(GLES20.GL_VENDOR)))
-            rows += DiagnosticRow("GL_VERSION", nullSafe(GLES20.glGetString(GLES20.GL_VERSION)))
-            rows += DiagnosticRow("GL_SHADING_LANGUAGE_VERSION", nullSafe(GLES20.glGetString(GLES20.GL_SHADING_LANGUAGE_VERSION)))
+            rows += DiagnosticRow("GL_RENDERER", nullSafe(strings, GLES20.glGetString(GLES20.GL_RENDERER)))
+            rows += DiagnosticRow("GL_VENDOR", nullSafe(strings, GLES20.glGetString(GLES20.GL_VENDOR)))
+            rows += DiagnosticRow("GL_VERSION", nullSafe(strings, GLES20.glGetString(GLES20.GL_VERSION)))
+            rows += DiagnosticRow("GL_SHADING_LANGUAGE_VERSION", nullSafe(strings, GLES20.glGetString(GLES20.GL_SHADING_LANGUAGE_VERSION)))
 
             val extensions = GLES20.glGetString(GLES20.GL_EXTENSIONS).orEmpty()
             val interesting = listOf(
@@ -477,10 +478,10 @@ internal object Diagnostics {
                 "GL_EXT_disjoint_timer_query",
             )
             val present = interesting.filter { extensions.contains(it) }
-            rows += DiagnosticRow("关键扩展命中", if (present.isEmpty()) "（一条都没命中）" else present.joinToString(", "))
-            rows += DiagnosticRow("扩展总数", extensions.split(' ').count { it.isNotBlank() }.toString())
+            rows += DiagnosticRow(strings.androidDiagLabelKeyExtensions, if (present.isEmpty()) strings.androidDiagNoExtension else present.joinToString(", "))
+            rows += DiagnosticRow(strings.androidDiagLabelExtensionCount, extensions.split(' ').count { it.isNotBlank() }.toString())
         } catch (t: Throwable) {
-            rows += DiagnosticRow("图形探测异常", describe(t), false)
+            rows += DiagnosticRow(strings.androidDiagLabelGraphicsError, describe(t, strings), false)
         } finally {
             runCatching {
                 if (display != null && display != EGL14.EGL_NO_DISPLAY) {
@@ -491,7 +492,7 @@ internal object Diagnostics {
                 }
             }
         }
-        return DiagnosticSection("图形（EGL / GLES）", rows)
+        return DiagnosticSection(strings.androidDiagSectionGraphics, rows)
     }
 
     private fun createContext(display: EGLDisplay, config: EGLConfig, clientVersion: Int): EGLContext? {
@@ -499,7 +500,7 @@ internal object Diagnostics {
         return EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, attribs, 0)
     }
 
-    private fun nullSafe(value: String?): String = if (value.isNullOrBlank()) "(null)" else value
+    private fun nullSafe(strings: UiStrings, value: String?): String = if (value.isNullOrBlank()) strings.androidDiagNull else value
 
     /**
      * 安卓启动准备占哪几条。
@@ -511,22 +512,22 @@ internal object Diagnostics {
      *
      * 没有实例、没有 Java、没有 ABI 都当成一条说明，不算崩溃 —— 提示页不能自己先崩。
      */
-    private fun launchPreparation(context: Context): DiagnosticSection {
+    private fun launchPreparation(context: Context, strings: UiStrings): DiagnosticSection {
         val rows = mutableListOf<DiagnosticRow>()
         val abi = AndroidJavaCatalog.supportedAbi(Build.SUPPORTED_ABIS?.toList().orEmpty())
-        rows += DiagnosticRow("主 ABI", abi ?: "不认识（已支持：" + AndroidJavaCatalog.ABIS.joinToString("、") + "）", abi != null)
-        rows += DiagnosticRow("系统版本", Build.VERSION.RELEASE.orEmpty() + " / SDK " + Build.VERSION.SDK_INT)
+        rows += DiagnosticRow(strings.androidDiagLabelMainAbi, abi ?: strings.androidDiagUnknownAbi(AndroidJavaCatalog.ABIS.joinToString(strings.androidDiagListSeparator)), abi != null)
+        rows += DiagnosticRow(strings.androidDiagLabelSystemVersion, Build.VERSION.RELEASE.orEmpty() + " / SDK " + Build.VERSION.SDK_INT)
         // JNI 层是编在 APK 里的（libplatypus-jvm.so）。它加载失败时启动按钮点了也是白点，
         // 而失败原因（架构不匹配 / 打包漏了）只有这一行能看出来。
         rows += DiagnosticRow(
-            "JNI 层",
-            if (JvmBridge.available) "已加载 libplatypus-jvm.so" else "加载失败：" + JvmBridge.loadFailure,
+            strings.androidDiagLabelJni,
+            if (JvmBridge.available) strings.androidDiagJniLoaded else strings.androidDiagJniFailed(JvmBridge.loadFailure),
             JvmBridge.available,
         )
         if (Build.VERSION.SDK_INT >= 29) {
             rows += DiagnosticRow(
-                "可写目录加载原生库",
-                "Android 10 起禁止 —— 应用内 JVM 的 libjvm.so 就在可写目录里，这一步很可能起不来",
+                strings.androidDiagLabelWritableNative,
+                strings.androidDiagWritableNativeNote,
                 null,
             )
         }
@@ -535,24 +536,24 @@ internal object Diagnostics {
         val runtimes = runCatching { AndroidJavaRuntimeService(javaRoot, abi).installedRuntimes() }
             .getOrElse { emptyList() }
         rows += DiagnosticRow(
-            "可用运行时",
-            if (runtimes.isEmpty()) "没有（去「Java」页装一个）" else runtimes.joinToString("、") { "Java " + it.majorVersion },
+            strings.androidDiagLabelRuntimes,
+            if (runtimes.isEmpty()) strings.androidDiagNoRuntime else runtimes.joinToString(strings.androidDiagListSeparator) { "Java " + it.majorVersion },
             runtimes.isNotEmpty(),
         )
 
         val root = runCatching { parsePath(AndroidServices.gameRoot().text) }.getOrNull()
         val instances = runCatching { InstanceScanner.scan(root!!).instances }.getOrElse { emptyList() }
         rows += DiagnosticRow(
-            "启动页能用的实例",
-            if (instances.isEmpty()) "没有（" + (root?.text ?: "目录读不到") + "）" else instances.joinToString("、") { it.name },
+            strings.androidDiagLabelUsableInstances,
+            if (instances.isEmpty()) strings.androidDiagNoInstance(root?.text ?: strings.androidDiagRootUnreadable) else instances.joinToString(strings.androidDiagListSeparator) { it.name },
             instances.isNotEmpty(),
         )
 
         val instance = instances.firstOrNull()
         val runtime = runtimes.firstOrNull()
         if (instance == null || runtime == null || abi == null) {
-            rows += DiagnosticRow("启动准备", "上面缺一项，算不出自检 —— 这不代表启动器坏了。", null)
-            return DiagnosticSection("启动准备（安卓）", rows)
+            rows += DiagnosticRow(strings.androidDiagLabelLaunchPrep, strings.androidDiagLaunchMissing, null)
+            return DiagnosticSection(strings.androidDiagSectionLaunch, rows)
         }
 
         val renderer = AndroidRenderer.supportedOn(abi).firstOrNull() ?: AndroidRenderer.DEFAULT
@@ -580,19 +581,19 @@ internal object Diagnostics {
         }
         attempt.fold(
             onSuccess = { prep ->
-                rows += DiagnosticRow("自检对象", instance.name + " · " + instance.gameVersion + " · " + renderer.id)
+                rows += DiagnosticRow(strings.androidDiagLabelSelfCheckTarget, instance.name + " · " + instance.gameVersion + " · " + renderer.id)
                 prep.checks.forEach { check ->
-                    rows += DiagnosticRow(check.label, if (check.ok) "通过" else check.detail, check.ok)
+                    rows += DiagnosticRow(check.label, if (check.ok) strings.androidDiagPassed else check.detail, check.ok)
                 }
-                rows += DiagnosticRow("参数表条数", prep.fullCommand.size.toString(), prep.ready)
-                rows += DiagnosticRow("结论", prep.summary, prep.ready)
+                rows += DiagnosticRow(strings.androidDiagLabelArgCount, prep.fullCommand.size.toString(), prep.ready)
+                rows += DiagnosticRow(strings.androidDiagLabelVerdict, prep.summary, prep.ready)
             },
-            onFailure = { rows += DiagnosticRow("自检异常", describe(it), false) },
+            onFailure = { rows += DiagnosticRow(strings.androidDiagLabelSelfCheckError, describe(it, strings), false) },
         )
-        return DiagnosticSection("启动准备（安卓）", rows)
+        return DiagnosticSection(strings.androidDiagSectionLaunch, rows)
     }
 
-    private fun gameDirectories(): DiagnosticSection {
+    private fun gameDirectories(strings: UiStrings): DiagnosticSection {
         val rows = mutableListOf<DiagnosticRow>()
         // 候选清单在 core 的 GameDirs 里，与「默认游戏目录」用的是同一份：
         // 诊断页看到的顺序就是选目录时的顺序，两边对不上会让人以为规则变了。
@@ -604,8 +605,8 @@ internal object Diagnostics {
                 probe.exists,
             )
         }
-        rows += DiagnosticRow("默认游戏目录", AndroidServices.gameRoot().text)
-        return DiagnosticSection("游戏目录", rows)
+        rows += DiagnosticRow(strings.androidDiagLabelDefaultGameRoot, AndroidServices.gameRoot().text)
+        return DiagnosticSection(strings.androidDiagSectionGameDirs, rows)
     }
 }
 
