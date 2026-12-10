@@ -2707,6 +2707,175 @@ interface UiStrings {
 
     /** 删除确认正文。手机写绝对路径，桌面写 platypus/saves-backup。 */
     fun androidSavesDeleteBody(name: String, dir: String, size: String): String
+    // ---- 手机下载页（docs/73 H3 第五十一批）----
+
+    /** 版本列表上方的过滤框。桌面那行叫「在版本列表里过滤」，手机只有一行宽，短一点。 */
+    val androidDownloadSearchLabel: String
+
+    /** 版本列表下面的勾选框。桌面是「只看稳定版」，手机默认只看正式版，开关方向相反。 */
+    val androidDownloadShowSnapshots: String
+
+    /** 清单还在拉时列表上方那句。 */
+    val androidDownloadReadingManifestText: String
+
+    /** 清单拉不回来时的标题。 */
+    val androidDownloadReadManifestFailed: String
+
+    /** 清单失败时下面那句原因猜测。 */
+    val androidDownloadNetworkHint: String
+
+    /** 右栏第一张卡的标题。桌面那句带「（会当作 .minecraft 用）」，手机屏幕窄，省掉。 */
+    val androidDownloadTargetDir: String
+
+    /** 目录输入框的标签。 */
+    val androidDownloadGameDirLabel: String
+
+    /** 已经有所有文件访问权限时按钮上的字。 */
+    val androidDownloadGranted: String
+
+    /** 还没有权限时按钮上的字。 */
+    val androidDownloadGrantAction: String
+
+    /** 没权限那张红卡的标题。 */
+    val androidDownloadNoFileAccessTitle: String
+
+    /** 没权限那张红卡的正文。 */
+    val androidDownloadNoFileAccessBody: String
+
+    /** 还没选版本时右栏那句。 */
+    val androidDownloadPickVersionHint: String
+
+    /** 选中版本后说明这一版要下什么。 */
+    val androidDownloadNeedsFiles: String
+
+    /** 按钮在任务跑着时的字。 */
+    val androidDownloadInProgress: String
+
+    /** 原版下载按钮的字。 */
+    val androidDownloadVanilla: String
+
+    /** 取消之后那个按钮。 */
+    val androidDownloadClearNotice: String
+
+    /** 加载器那一块的标题。 */
+    val androidDownloadLoaderTitle: String
+
+    /** 加载器那一块右边的说明：为什么只有三种。 */
+    val androidDownloadLoaderNote: String
+
+    /** 选原版时下面那句。 */
+    val androidDownloadVanillaOnlyNote: String
+
+    /** 加载器清单拉回来是空的时下面那句。 */
+    val androidDownloadNoLoaderVersions: String
+
+    /** 加载器版本留空时界面上显示的名字。 */
+    val androidDownloadLatestStable: String
+
+    /** 下载中那句「可以切走」。 */
+    val androidDownloadDownloadHint: String
+
+    /** 取消之后那句回执。 */
+    val androidDownloadCancelled: String
+
+    /** 装完原版、没叠加载器时的说明。 */
+    val androidDownloadDoneVanillaNote: String
+
+    /** 失败信息复制成功后的按钮字。 */
+    val androidDownloadCopied: String
+
+    /** 失败信息复制按钮平时的字。 */
+    val androidDownloadCopyFailedInfo: String
+
+    /** 复制出去那段文字里的「阶段：」行。 */
+    val androidDownloadFailureDumpStage: String
+
+    /** 复制出去那段文字里的「结果：」行首。 */
+    val androidDownloadFailureDumpResult: String
+
+    /** 复制出去那段文字里的「详情：」行首。 */
+    val androidDownloadFailureDumpDetail: String
+
+    /** 开始拉版本 json 时的阶段字。 */
+    val androidDownloadFetchInfo: String
+
+    /** 版本 json 写不进 versions/<id>/ 时的失败标题。 */
+    val androidDownloadVersionJsonNotWritten: String
+
+    /** 开始拉资源索引时的阶段字。 */
+    val androidDownloadAssetIndexDownloading: String
+
+    /** 规划出来一个文件都没有时的失败标题。 */
+    val androidDownloadNoDownloadableFiles: String
+
+    /** 准备阶段的进度条读屏文字。 */
+    val androidDownloadPreparingAccessible: String
+
+    /** 下载阶段的进度条读屏文字。 */
+    val androidDownloadDownloadingAccessible: String
+
+    /** 读清单阶段的进度条读屏文字。 */
+    val androidDownloadReadingManifestAccessible: String
+
+    /** 加载器装失败后那句「再点一次就行」。 */
+    val androidDownloadLoaderRetryHint: String
+
+    /** 「拉 X 版本清单失败：…。装的时候会退回最新稳定版。」 */
+    fun androidDownloadLoaderFetchFailed(label: String, detail: String): String
+
+    /** 「共 N 个版本，显示 M 个」——[shown] 是过滤之后看得见的。 */
+    fun androidDownloadVersionCount(shown: Int, total: Int): String
+
+    /** 加载器横向列表上面那句「共 N 个版本，当前 M」。 */
+    fun androidDownloadLoaderCount(count: Int, current: String): String
+
+    /** 「下载 X + Fabric」。 */
+    fun androidDownloadWithLoader(version: String, label: String): String
+
+    /** 「类型 X · 发布于 Y」。 */
+    fun androidDownloadTypeAndDate(type: String, date: String): String
+
+    /** 「读取 X 版本清单…」。 */
+    fun androidDownloadReadingLoader(label: String): String
+
+    /** 叠加载器时进度条的读屏文字。 */
+    fun androidDownloadLoaderInstallingAccessible(label: String): String
+
+    /** 「文件 3/9 · 1.2 MB / 5.0 MB · 24%」。 */
+    fun androidDownloadProgressLine(
+        files: Int,
+        totalFiles: Int,
+        doneSize: String,
+        totalSize: String,
+        percent: Int,
+    ): String
+
+    /** 「完成：N 个文件，S」。 */
+    fun androidDownloadDone(files: Int, size: String): String
+
+    /** 「已经叠上 X，它的版本目录是原版加一层加载器，「实例」页会自动扫成一条。」 */
+    fun androidDownloadLoaderDone(label: String): String
+
+    /** 叠加载器那一段的「装 X：Y」。 */
+    fun androidDownloadLoaderLine(label: String, detail: String): String
+
+    /** 开始叠加载器时的阶段字「准备安装 X」。 */
+    fun androidDownloadPreparingLoader(name: String): String
+
+    /** 「原版下好了，但 X 没装上：Y失败：Z」。 */
+    fun androidDownloadLoaderFailedBody(label: String, step: String, detail: String): String
+
+    /** 「装 X 时被取消」。 */
+    fun androidDownloadLoaderCancelled(label: String): String
+
+    /** 「资源索引下载失败（x.json）」。 */
+    fun androidDownloadAssetIndexFailed(name: String): String
+
+    /** 「HTTP 404（https://…）」。 */
+    fun androidDownloadHttpError(code: Int, url: String): String
+
+    /** 复制出去那段文字的抬头。品牌名仍取 [io.github.huang404yan.platypus.core.Brand]，不复制进键表。 */
+    fun androidDownloadFailureDumpHeadline(preview: Boolean): String
 
 
 
@@ -6893,6 +7062,147 @@ object UiStringsZhCn : UiStrings {
     override fun androidSavesDeleteBody(name: String, dir: String, size: String): String =
         "「" + name + "」会被删掉。删之前会自动备份一份到 " + dir +
             "，要反悔就在备份列表里还原回来。备份（" + size + "）会占一份空间。"
+
+    // ---- 手机下载页（docs/73 H3 第五十一批）----
+
+    override val androidDownloadSearchLabel: String = "搜索版本"
+
+    override val androidDownloadShowSnapshots: String = "显示测试版"
+
+    override val androidDownloadReadingManifestText: String = "读取版本清单…"
+
+    override val androidDownloadReadManifestFailed: String = "读取版本清单失败"
+
+    override val androidDownloadNetworkHint: String = "检查网络；Mojang 主站在国内可能连不上。"
+
+    override val androidDownloadTargetDir: String = "目标目录"
+
+    override val androidDownloadGameDirLabel: String = "游戏目录"
+
+    override val androidDownloadGranted: String = "已授权"
+
+    override val androidDownloadGrantAction: String = "去授权"
+
+    override val androidDownloadNoFileAccessTitle: String = "还没有文件访问权限"
+
+    override val androidDownloadNoFileAccessBody: String =
+        "下载要往 /storage/emulated/0 写文件，必须先开「所有文件访问权限」。"
+
+    override val androidDownloadPickVersionHint: String = "从左边选一个版本。"
+
+    override val androidDownloadNeedsFiles: String =
+        "要下载：客户端 jar、libraries 里当前平台的库、assets 索引与全部资源对象。"
+
+    override val androidDownloadInProgress: String = "进行中…"
+
+    override val androidDownloadVanilla: String = "下载原版到上面这个目录"
+
+    override val androidDownloadClearNotice: String = "清除提示"
+
+    override val androidDownloadLoaderTitle: String = "加载器"
+
+    override val androidDownloadLoaderNote: String =
+        "原版 / Fabric / Quilt；Forge 与 NeoForge 要跑安装器进程，手机上装不了。"
+
+    override val androidDownloadVanillaOnlyNote: String = "只装原版文件，不加任何加载器。"
+
+    override val androidDownloadNoLoaderVersions: String = "没有可选的版本，装的时候会取最新稳定版。"
+
+    override val androidDownloadLatestStable: String = "最新稳定版"
+
+    override val androidDownloadDownloadHint: String =
+        "下载中可以切到别的页，回来进度还在跑；退出应用会中断，已完成的文件下次会跳过。"
+
+    override val androidDownloadCancelled: String =
+        "已取消。已下载完的文件会保留，下次继续时按 sha1 校验跳过。"
+
+    override val androidDownloadDoneVanillaNote: String =
+        "装的是原版。要加加载器就在上面选 Fabric 或 Quilt 再下一次（已下过的文件会跳过）。"
+
+    override val androidDownloadCopied: String = "已复制"
+
+    override val androidDownloadCopyFailedInfo: String = "复制失败信息"
+
+    override val androidDownloadFailureDumpStage: String = "阶段：下载"
+
+    override val androidDownloadFailureDumpResult: String = "结果："
+
+    override val androidDownloadFailureDumpDetail: String = "详情："
+
+    override val androidDownloadFetchInfo: String = "获取版本信息…"
+
+    override val androidDownloadVersionJsonNotWritten: String = "版本文件没写进去"
+
+    override val androidDownloadAssetIndexDownloading: String = "下载资源索引…"
+
+    override val androidDownloadNoDownloadableFiles: String = "这个版本没有可下载的文件"
+
+    override val androidDownloadPreparingAccessible: String = "正在准备安装"
+
+    override val androidDownloadDownloadingAccessible: String = "正在下载游戏文件"
+
+    override val androidDownloadReadingManifestAccessible: String = "正在读取版本清单"
+
+    override val androidDownloadLoaderRetryHint: String =
+        "文件都已经在盘上，再点一次会跳过已下完的部分，只补加载器。"
+
+    override fun androidDownloadLoaderFetchFailed(label: String, detail: String): String =
+        "拉 " + label + " 版本清单失败：" + detail + "。装的时候会退回最新稳定版。"
+
+    override fun androidDownloadVersionCount(shown: Int, total: Int): String =
+        "共 " + total + " 个版本，显示 " + shown + " 个"
+
+    override fun androidDownloadLoaderCount(count: Int, current: String): String =
+        "共 " + count + " 个版本，当前 " + current
+
+    override fun androidDownloadWithLoader(version: String, label: String): String =
+        "下载 " + version + " + " + label
+
+    override fun androidDownloadTypeAndDate(type: String, date: String): String =
+        "类型 " + type + " · 发布于 " + date
+
+    override fun androidDownloadReadingLoader(label: String): String =
+        "读取 " + label + " 版本清单…"
+
+    override fun androidDownloadLoaderInstallingAccessible(label: String): String =
+        "正在装 " + label
+
+    override fun androidDownloadProgressLine(
+        files: Int,
+        totalFiles: Int,
+        doneSize: String,
+        totalSize: String,
+        percent: Int,
+    ): String = "文件 " + files + "/" + totalFiles + " · " + doneSize + " / " + totalSize + " · " + percent + "%"
+
+    override fun androidDownloadDone(files: Int, size: String): String =
+        "完成：" + files + " 个文件，" + size
+
+    override fun androidDownloadLoaderDone(label: String): String =
+        "已经叠上 " + label + "，它的版本目录是原版加一层加载器，「实例」页会自动扫成一条。"
+
+    override fun androidDownloadLoaderLine(label: String, detail: String): String =
+        "装 " + label + "：" + detail
+
+    override fun androidDownloadPreparingLoader(name: String): String = "准备安装 " + name
+
+    override fun androidDownloadLoaderFailedBody(label: String, step: String, detail: String): String =
+        if (step.isBlank()) {
+            "原版下好了，但 " + label + " 没装上：" + detail
+        } else {
+            "原版下好了，但 " + label + " 没装上：" + step + "失败：" + detail
+        }
+
+    override fun androidDownloadLoaderCancelled(label: String): String =
+        "装 " + label + " 时被取消"
+
+    override fun androidDownloadAssetIndexFailed(name: String): String =
+        "资源索引下载失败（" + name + "）"
+
+    override fun androidDownloadHttpError(code: Int, url: String): String = "HTTP " + code + "（" + url + "）"
+
+    override fun androidDownloadFailureDumpHeadline(preview: Boolean): String =
+        (if (preview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH) + " · 下载失败"
 
     // ---- 安卓账号页（docs/73 H3 第八十七批）----
 
@@ -11747,6 +12057,150 @@ object UiStringsEnUs : UiStrings {
     override fun androidSavesDeleteBody(name: String, dir: String, size: String): String =
         "“" + name + "” will be deleted. A copy is backed up to " + dir +
             " first and can be restored from the backup list afterwards. The backup (" + size + ") takes up space."
+
+    // ---- Phone download page (docs/73 H3 batch 51) ----
+
+    override val androidDownloadSearchLabel: String = "Search versions"
+
+    override val androidDownloadShowSnapshots: String = "Show snapshots"
+
+    override val androidDownloadReadingManifestText: String = "Reading the version list…"
+
+    override val androidDownloadReadManifestFailed: String = "Could not read the version list"
+
+    override val androidDownloadNetworkHint: String =
+        "Check the network; the Mojang endpoints are often unreachable from mainland China."
+
+    override val androidDownloadTargetDir: String = "Target folder"
+
+    override val androidDownloadGameDirLabel: String = "Game folder"
+
+    override val androidDownloadGranted: String = "Granted"
+
+    override val androidDownloadGrantAction: String = "Grant access"
+
+    override val androidDownloadNoFileAccessTitle: String = "No file access yet"
+
+    override val androidDownloadNoFileAccessBody: String =
+        "Downloading writes under /storage/emulated/0, so \"All files access\" has to be turned on first."
+
+    override val androidDownloadPickVersionHint: String = "Pick a version on the left."
+
+    override val androidDownloadNeedsFiles: String =
+        "This downloads the client jar, the libraries for this platform, the asset index and every asset object."
+
+    override val androidDownloadInProgress: String = "Working…"
+
+    override val androidDownloadVanilla: String = "Download vanilla into the folder above"
+
+    override val androidDownloadClearNotice: String = "Clear the notice"
+
+    override val androidDownloadLoaderTitle: String = "Loader"
+
+    override val androidDownloadLoaderNote: String =
+        "Vanilla / Fabric / Quilt. Forge and NeoForge need to run an installer process, which a phone cannot do."
+
+    override val androidDownloadVanillaOnlyNote: String = "Vanilla files only, no loader on top."
+
+    override val androidDownloadNoLoaderVersions: String =
+        "No versions to pick from; the newest stable one is used when installing."
+
+    override val androidDownloadLatestStable: String = "newest stable"
+
+    override val androidDownloadDownloadHint: String =
+        "You can switch to another page while it downloads and the progress keeps running; closing the app stops it, and finished files are skipped next time."
+
+    override val androidDownloadCancelled: String =
+        "Cancelled. Files already downloaded are kept and skipped by sha1 next time."
+
+    override val androidDownloadDoneVanillaNote: String =
+        "That was vanilla. To add a loader, pick Fabric or Quilt above and download again (files already here are skipped)."
+
+    override val androidDownloadCopied: String = "Copied"
+
+    override val androidDownloadCopyFailedInfo: String = "Copy failure details"
+
+    override val androidDownloadFailureDumpStage: String = "Stage: download"
+
+    override val androidDownloadFailureDumpResult: String = "Result: "
+
+    override val androidDownloadFailureDumpDetail: String = "Detail: "
+
+    override val androidDownloadFetchInfo: String = "Fetching version info…"
+
+    override val androidDownloadVersionJsonNotWritten: String = "Could not write the version file"
+
+    override val androidDownloadAssetIndexDownloading: String = "Downloading the asset index…"
+
+    override val androidDownloadNoDownloadableFiles: String = "This version has no downloadable files"
+
+    override val androidDownloadPreparingAccessible: String = "Preparing the install"
+
+    override val androidDownloadDownloadingAccessible: String = "Downloading game files"
+
+    override val androidDownloadReadingManifestAccessible: String = "Reading the version list"
+
+    override val androidDownloadLoaderRetryHint: String =
+        "The files are already on disk; tapping again skips what is done and only adds the loader."
+
+    override fun androidDownloadLoaderFetchFailed(label: String, detail: String): String =
+        "Could not fetch the " + label + " version list: " + detail +
+            ". Installing falls back to the newest stable one."
+
+    override fun androidDownloadVersionCount(shown: Int, total: Int): String =
+        countOf(total, "version") + ", " + shown + " shown"
+
+    override fun androidDownloadLoaderCount(count: Int, current: String): String =
+        countOf(count, "version") + ", currently " + current
+
+    override fun androidDownloadWithLoader(version: String, label: String): String =
+        "Download " + version + " + " + label
+
+    override fun androidDownloadTypeAndDate(type: String, date: String): String =
+        "Type " + type + " · released " + date
+
+    override fun androidDownloadReadingLoader(label: String): String =
+        "Reading the " + label + " version list…"
+
+    override fun androidDownloadLoaderInstallingAccessible(label: String): String =
+        "Installing " + label
+
+    override fun androidDownloadProgressLine(
+        files: Int,
+        totalFiles: Int,
+        doneSize: String,
+        totalSize: String,
+        percent: Int,
+    ): String = "File " + files + "/" + totalFiles + " · " + doneSize + " / " + totalSize + " · " + percent + "%"
+
+    override fun androidDownloadDone(files: Int, size: String): String =
+        "Done: " + countOf(files, "file") + ", " + size
+
+    override fun androidDownloadLoaderDone(label: String): String =
+        "On top of it sits " + label + "; its version folder is vanilla plus one loader layer, and the Instances page picks it up as one entry."
+
+    override fun androidDownloadLoaderLine(label: String, detail: String): String =
+        "Installing " + label + ": " + detail
+
+    override fun androidDownloadPreparingLoader(name: String): String = "Preparing to install " + name
+
+    override fun androidDownloadLoaderFailedBody(label: String, step: String, detail: String): String =
+        if (step.isBlank()) {
+            "Vanilla is down, but " + label + " did not install: " + detail
+        } else {
+            "Vanilla is down, but " + label + " did not install: " + step + " failed: " + detail
+        }
+
+    override fun androidDownloadLoaderCancelled(label: String): String =
+        "Cancelled while installing " + label
+
+    override fun androidDownloadAssetIndexFailed(name: String): String =
+        "Could not download the asset index (" + name + ")"
+
+    override fun androidDownloadHttpError(code: Int, url: String): String = "HTTP " + code + " (" + url + ")"
+
+    override fun androidDownloadFailureDumpHeadline(preview: Boolean): String =
+        (if (preview) Brand.PREVIEW_NAME_EN else Brand.NAME_EN) + " · download failed"
 
     // ---- 安卓账号页（docs/73 H3 第八十七批）----
 

@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.CreditKind
 import io.github.huang404yan.platypus.core.Credits
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
@@ -2700,5 +2701,140 @@ class UiStringsTest {
         assertTrue(en.androidSavesPolicySaved(1, 1).contains("1 copy"))
         assertTrue(en.androidSavesPolicySaved(2, 3).contains("2 hours"))
         assertTrue(en.androidSavesPolicySaved(2, 3).contains("3 copies"))
+    }
+
+    @Test
+    fun 手机下载页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs = listOf(
+            zh.androidDownloadSearchLabel to en.androidDownloadSearchLabel,
+            zh.androidDownloadShowSnapshots to en.androidDownloadShowSnapshots,
+            zh.androidDownloadReadingManifestText to en.androidDownloadReadingManifestText,
+            zh.androidDownloadReadManifestFailed to en.androidDownloadReadManifestFailed,
+            zh.androidDownloadNetworkHint to en.androidDownloadNetworkHint,
+            zh.androidDownloadTargetDir to en.androidDownloadTargetDir,
+            zh.androidDownloadGameDirLabel to en.androidDownloadGameDirLabel,
+            zh.androidDownloadGranted to en.androidDownloadGranted,
+            zh.androidDownloadGrantAction to en.androidDownloadGrantAction,
+            zh.androidDownloadNoFileAccessTitle to en.androidDownloadNoFileAccessTitle,
+            zh.androidDownloadNoFileAccessBody to en.androidDownloadNoFileAccessBody,
+            zh.androidDownloadPickVersionHint to en.androidDownloadPickVersionHint,
+            zh.androidDownloadNeedsFiles to en.androidDownloadNeedsFiles,
+            zh.androidDownloadInProgress to en.androidDownloadInProgress,
+            zh.androidDownloadVanilla to en.androidDownloadVanilla,
+            zh.androidDownloadClearNotice to en.androidDownloadClearNotice,
+            zh.androidDownloadLoaderTitle to en.androidDownloadLoaderTitle,
+            zh.androidDownloadLoaderNote to en.androidDownloadLoaderNote,
+            zh.androidDownloadVanillaOnlyNote to en.androidDownloadVanillaOnlyNote,
+            zh.androidDownloadNoLoaderVersions to en.androidDownloadNoLoaderVersions,
+            zh.androidDownloadLatestStable to en.androidDownloadLatestStable,
+            zh.androidDownloadDownloadHint to en.androidDownloadDownloadHint,
+            zh.androidDownloadCancelled to en.androidDownloadCancelled,
+            zh.androidDownloadDoneVanillaNote to en.androidDownloadDoneVanillaNote,
+            zh.androidDownloadCopied to en.androidDownloadCopied,
+            zh.androidDownloadCopyFailedInfo to en.androidDownloadCopyFailedInfo,
+            zh.androidDownloadFailureDumpStage to en.androidDownloadFailureDumpStage,
+            zh.androidDownloadFetchInfo to en.androidDownloadFetchInfo,
+            zh.androidDownloadVersionJsonNotWritten to en.androidDownloadVersionJsonNotWritten,
+            zh.androidDownloadAssetIndexDownloading to en.androidDownloadAssetIndexDownloading,
+            zh.androidDownloadNoDownloadableFiles to en.androidDownloadNoDownloadableFiles,
+            zh.androidDownloadPreparingAccessible to en.androidDownloadPreparingAccessible,
+            zh.androidDownloadDownloadingAccessible to en.androidDownloadDownloadingAccessible,
+            zh.androidDownloadReadingManifestAccessible to en.androidDownloadReadingManifestAccessible,
+            zh.androidDownloadLoaderRetryHint to en.androidDownloadLoaderRetryHint,
+            zh.androidDownloadLoaderFetchFailed("Fabric", "超时") to
+                en.androidDownloadLoaderFetchFailed("Fabric", "timed out"),
+            zh.androidDownloadVersionCount(12, 300) to en.androidDownloadVersionCount(12, 300),
+            zh.androidDownloadLoaderCount(4, "0.16.14") to en.androidDownloadLoaderCount(4, "0.16.14"),
+            zh.androidDownloadWithLoader("1.21.1", "Fabric") to
+                en.androidDownloadWithLoader("1.21.1", "Fabric"),
+            zh.androidDownloadTypeAndDate("release", "2024-08-08") to
+                en.androidDownloadTypeAndDate("release", "2024-08-08"),
+            zh.androidDownloadReadingLoader("Quilt") to en.androidDownloadReadingLoader("Quilt"),
+            zh.androidDownloadLoaderInstallingAccessible("Fabric 0.16.14") to
+                en.androidDownloadLoaderInstallingAccessible("Fabric 0.16.14"),
+            zh.androidDownloadProgressLine(3, 9, "1.2 MB", "5.0 MB", 24) to
+                en.androidDownloadProgressLine(3, 9, "1.2 MB", "5.0 MB", 24),
+            zh.androidDownloadDone(9, "5.0 MB") to en.androidDownloadDone(9, "5.0 MB"),
+            zh.androidDownloadLoaderDone("Fabric 0.16.14") to en.androidDownloadLoaderDone("Fabric 0.16.14"),
+            zh.androidDownloadLoaderLine("Fabric 0.16.14", "拉 profile") to
+                en.androidDownloadLoaderLine("Fabric 0.16.14", "fetching the profile"),
+            zh.androidDownloadPreparingLoader("最新稳定版") to en.androidDownloadPreparingLoader("the newest stable"),
+            zh.androidDownloadLoaderFailedBody("Fabric", "拉 profile ", "404") to
+                en.androidDownloadLoaderFailedBody("Fabric", "fetching the profile ", "404"),
+            zh.androidDownloadLoaderCancelled("Fabric") to en.androidDownloadLoaderCancelled("Fabric"),
+            zh.androidDownloadAssetIndexFailed("19.json") to en.androidDownloadAssetIndexFailed("19.json"),
+            zh.androidDownloadHttpError(404, "https://example.invalid/a.json") to
+                en.androidDownloadHttpError(404, "https://example.invalid/a.json"),
+            zh.androidDownloadFailureDumpHeadline(false) to en.androidDownloadFailureDumpHeadline(false),
+            zh.androidDownloadFailureDumpHeadline(true) to en.androidDownloadFailureDumpHeadline(true),
+        )
+
+        pairs.forEach { (z, e) ->
+            assertTrue(z.isNotBlank())
+            assertTrue(e.isNotBlank())
+            assertEquals(z.trim(), z)
+            assertEquals(e.trim(), e)
+            assertNotEquals(z, e)
+        }
+
+        // 参数必须真的进了句子。
+        listOf(zh, en).forEach { t ->
+            assertTrue(t.androidDownloadLoaderFetchFailed("Fabric", "boom").contains("Fabric"))
+            assertTrue(t.androidDownloadLoaderFetchFailed("Fabric", "boom").contains("boom"))
+            assertTrue(t.androidDownloadVersionCount(12, 300).contains("12"))
+            assertTrue(t.androidDownloadVersionCount(12, 300).contains("300"))
+            assertTrue(t.androidDownloadLoaderCount(4, "0.16.14").contains("4"))
+            assertTrue(t.androidDownloadLoaderCount(4, "0.16.14").contains("0.16.14"))
+            assertTrue(t.androidDownloadWithLoader("1.21.1", "Fabric").contains("1.21.1"))
+            assertTrue(t.androidDownloadWithLoader("1.21.1", "Fabric").contains("Fabric"))
+            assertTrue(t.androidDownloadTypeAndDate("release", "2024-08-08").contains("release"))
+            assertTrue(t.androidDownloadTypeAndDate("release", "2024-08-08").contains("2024-08-08"))
+            assertTrue(t.androidDownloadReadingLoader("Quilt").contains("Quilt"))
+            assertTrue(t.androidDownloadLoaderInstallingAccessible("Fabric 0.16.14").contains("Fabric 0.16.14"))
+            assertTrue(t.androidDownloadProgressLine(3, 9, "1.2 MB", "5.0 MB", 24).contains("3/9"))
+            assertTrue(t.androidDownloadProgressLine(3, 9, "1.2 MB", "5.0 MB", 24).contains("1.2 MB"))
+            assertTrue(t.androidDownloadProgressLine(3, 9, "1.2 MB", "5.0 MB", 24).contains("5.0 MB"))
+            assertTrue(t.androidDownloadProgressLine(3, 9, "1.2 MB", "5.0 MB", 24).contains("24"))
+            assertTrue(t.androidDownloadDone(9, "5.0 MB").contains("9"))
+            assertTrue(t.androidDownloadDone(9, "5.0 MB").contains("5.0 MB"))
+            assertTrue(t.androidDownloadLoaderDone("Fabric 0.16.14").contains("Fabric 0.16.14"))
+            assertTrue(t.androidDownloadLoaderLine("Fabric", "拉 profile").contains("Fabric"))
+            assertTrue(t.androidDownloadLoaderLine("Fabric", "拉 profile").contains("拉 profile"))
+            assertTrue(t.androidDownloadPreparingLoader("最新稳定版").contains("最新稳定版"))
+            assertTrue(t.androidDownloadLoaderFailedBody("Fabric", "拉 ", "404").contains("Fabric"))
+            assertTrue(t.androidDownloadLoaderFailedBody("Fabric", "拉 ", "404").contains("404"))
+            assertTrue(t.androidDownloadLoaderCancelled("Fabric").contains("Fabric"))
+            assertTrue(t.androidDownloadAssetIndexFailed("19.json").contains("19.json"))
+            assertTrue(t.androidDownloadHttpError(404, "https://a/b.json").contains("404"))
+            assertTrue(t.androidDownloadHttpError(404, "https://a/b.json").contains("https://a/b.json"))
+        }
+
+        // 没有具体哪一步时不能留下一个空槽。
+        listOf(zh, en).forEach { t ->
+            val noStep = t.androidDownloadLoaderFailedBody("Fabric", "", "磁盘满了")
+            assertTrue(noStep.contains("Fabric"))
+            assertTrue(noStep.contains("磁盘满了") || noStep.contains("disk is full"))
+            assertFalse(noStep.contains("：失败：") || noStep.contains(":  failed:"))
+        }
+
+        // 复制出去的「结果：」「详情：」要自带分隔，调用处直接拼内容。
+        assertTrue(en.androidDownloadFailureDumpResult.endsWith(" "))
+        assertTrue(en.androidDownloadFailureDumpDetail.endsWith(" "))
+        assertFalse(zh.androidDownloadFailureDumpResult.contains(" "))
+
+        // 品牌名按预览与否换，不复制进键表。
+        assertTrue(zh.androidDownloadFailureDumpHeadline(false).startsWith(Brand.NAME_ZH))
+        assertTrue(zh.androidDownloadFailureDumpHeadline(true).startsWith(Brand.PREVIEW_NAME_ZH))
+        assertTrue(en.androidDownloadFailureDumpHeadline(false).startsWith(Brand.NAME_EN))
+        assertTrue(en.androidDownloadFailureDumpHeadline(true).startsWith(Brand.PREVIEW_NAME_EN))
+
+        // 英文单复数。
+        assertTrue(en.androidDownloadVersionCount(1, 1).contains("1 version"))
+        assertTrue(en.androidDownloadVersionCount(1, 3).contains("3 versions"))
+        assertTrue(en.androidDownloadDone(1, "2.0 MB").contains("1 file"))
+        assertTrue(en.androidDownloadDone(4, "2.0 MB").contains("4 files"))
     }
 }

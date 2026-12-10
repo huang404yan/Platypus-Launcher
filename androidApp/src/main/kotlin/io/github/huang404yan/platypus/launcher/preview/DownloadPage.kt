@@ -76,6 +76,10 @@ import java.net.URL
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
+import io.github.huang404yan.platypus.core.Brand
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
  * 下载页：拉 Mojang 版本清单 → 选版本 → 规划文件 → 真实下载到游戏目录。
@@ -140,6 +144,7 @@ internal data class LoaderPick(
 @Composable
 internal fun DownloadPage() {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
 
     var granted by rememberFileAccessState(context)
     var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
@@ -163,8 +168,8 @@ internal fun DownloadPage() {
 
     LaunchedEffect(Unit) {
         val loaded = withContext(Dispatchers.IO) {
-            runCatching { CatalogState.Ready(parseVersionManifest(fetchText(MANIFEST_URL))) }
-                .getOrElse { CatalogState.Failed(describe(it)) }
+            runCatching { CatalogState.Ready(parseVersionManifest(fetchText(MANIFEST_URL, strings))) }
+                .getOrElse { CatalogState.Failed(describe(it, strings)) }
         }
         catalog = loaded
     }
@@ -201,9 +206,14 @@ internal fun DownloadPage() {
             loaderVersions = list.map { it.first }
             // 默认落在第一个稳定版；一个 stable 都没有（新版本刚发时常见）就用第一条。
             loaderVersion = (list.firstOrNull { it.second } ?: list.firstOrNull())?.first.orEmpty()
-            if (loaderVersions.isEmpty()) loaderHint = "这个版本没有可用的 " + loaderLabelOf(loaderKind) + "。"
+            if (loaderVersions.isEmpty()) {
+                loaderHint = strings.downloadsLoaderNone(loaderLabelOf(loaderKind, strings)) + "。"
+            }
         }.onFailure {
-            loaderHint = "拉 " + loaderLabelOf(loaderKind) + " 版本清单失败：" + describe(it) + "。装的时候会退回最新稳定版。"
+            loaderHint = strings.androidDownloadLoaderFetchFailed(
+                loaderLabelOf(loaderKind, strings),
+                describe(it, strings),
+            )
         }
     }
 
@@ -216,6 +226,7 @@ internal fun DownloadPage() {
             target = target,
             gameDir = File(root.trim()),
             pick = LoaderPick(loaderKind, loaderVersion.trim()),
+            strings = strings,
         )
     }
 
@@ -227,12 +238,16 @@ internal fun DownloadPage() {
             modifier = Modifier.width(260.dp).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("下载", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                strings[UiText.DOWNLOADS_TITLE],
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
             OutlinedTextField(
                 value = filter,
                 onValueChange = { filter = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("搜索版本") },
+                label = { Text(strings.androidDownloadSearchLabel) },
                 singleLine = true,
             )
             // 手机上不放「远古版本」：能跑它的机器早就不在手机上了，
@@ -247,7 +262,7 @@ internal fun DownloadPage() {
                         onCheckedChange = { versionScope = versionScope.copy(snapshots = it) },
                         enabled = !busy,
                     )
-                    Text("显示测试版", style = MaterialTheme.typography.bodySmall)
+                    Text(strings.androidDownloadShowSnapshots, style = MaterialTheme.typography.bodySmall)
                 }
             }
             when (val state = catalog) {
@@ -255,15 +270,22 @@ internal fun DownloadPage() {
                     LinearProgressIndicator(
                         Modifier
                             .fillMaxWidth()
-                            .semantics { contentDescription = AccessibleNames.progress("正在读取版本清单") },
+                            .semantics {
+                                contentDescription =
+                                    AccessibleNames.progress(strings.androidDownloadReadingManifestAccessible)
+                            },
                     )
-                    Text("读取版本清单…", style = MaterialTheme.typography.bodySmall)
+                    Text(strings.androidDownloadReadingManifestText, style = MaterialTheme.typography.bodySmall)
                 }
                 is CatalogState.Failed -> {
-                    Text("读取版本清单失败", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                    Text(
+                        strings.androidDownloadReadManifestFailed,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                     Text(state.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     Text(
-                        "检查网络；Mojang 主站在国内可能连不上。",
+                        strings.androidDownloadNetworkHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -273,7 +295,7 @@ internal fun DownloadPage() {
                         filter.isBlank() || it.id.contains(filter.trim(), ignoreCase = true)
                     }
                     Text(
-                        "共 ${versions.size} 个版本，显示 ${visible.size} 个",
+                        strings.androidDownloadVersionCount(visible.size, versions.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -297,7 +319,11 @@ internal fun DownloadPage() {
             modifier = Modifier.weight(1f).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("目标目录", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                strings.androidDownloadTargetDir,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -307,7 +333,7 @@ internal fun DownloadPage() {
                     value = root,
                     onValueChange = { root = it },
                     modifier = Modifier.weight(1f),
-                    label = { Text("游戏目录") },
+                    label = { Text(strings.androidDownloadGameDirLabel) },
                     singleLine = true,
                 )
                 Button(
@@ -316,16 +342,16 @@ internal fun DownloadPage() {
                         if (!granted) openAllFilesSettings(context)
                     },
                 ) {
-                    Text(if (granted) "已授权" else "去授权")
+                    Text(if (granted) strings.androidDownloadGranted else strings.androidDownloadGrantAction)
                 }
             }
 
             if (!granted) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("还没有文件访问权限", fontWeight = FontWeight.SemiBold)
+                        Text(strings.androidDownloadNoFileAccessTitle, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "下载要往 /storage/emulated/0 写文件，必须先开「所有文件访问权限」。",
+                            strings.androidDownloadNoFileAccessBody,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -335,7 +361,7 @@ internal fun DownloadPage() {
             val current = chosen
             if (current == null) {
                 Text(
-                    "从左边选一个版本。",
+                    strings.androidDownloadPickVersionHint,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -344,12 +370,12 @@ internal fun DownloadPage() {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(current.id, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "类型 ${current.type} · 发布于 ${current.releaseTime.take(10)}",
+                            strings.androidDownloadTypeAndDate(current.type, current.releaseTime.take(10)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            "要下载：客户端 jar、libraries 里当前平台的库、assets 索引与全部资源对象。",
+                            strings.androidDownloadNeedsFiles,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -369,17 +395,24 @@ internal fun DownloadPage() {
                 Button(onClick = { startDownload() }, enabled = !busy && granted) {
                     Text(
                         when {
-                            busy -> "进行中…"
-                            loaderKind == LoaderKind.VANILLA -> "下载原版到上面这个目录"
-                            else -> "下载 " + chosen.id + " + " + loaderLabelOf(loaderKind)
+                            busy -> strings.androidDownloadInProgress
+                            loaderKind == LoaderKind.VANILLA -> strings.androidDownloadVanilla
+                            else -> strings.androidDownloadWithLoader(
+                                chosen.id,
+                                loaderLabelOf(loaderKind, strings),
+                            )
                         },
                     )
                 }
                 if (busy) {
-                    OutlinedButton(onClick = { DownloadJobRunner.cancel() }) { Text("取消") }
+                    OutlinedButton(onClick = { DownloadJobRunner.cancel() }) {
+                        Text(strings[UiText.DOWNLOADS_CANCEL])
+                    }
                 }
                 if (phase is Phase.Cancelled) {
-                    OutlinedButton(onClick = { DownloadJobRunner.reset() }) { Text("清除提示") }
+                    OutlinedButton(onClick = { DownloadJobRunner.reset() }) {
+                        Text(strings.androidDownloadClearNotice)
+                    }
                 }
             }
 
@@ -405,11 +438,16 @@ private fun LoaderPicker(
     onKind: (LoaderKind) -> Unit,
     onVersion: (String) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("加载器", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "原版 / Fabric / Quilt；Forge 与 NeoForge 要跑安装器进程，手机上装不了。",
+                strings.androidDownloadLoaderTitle,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                strings.androidDownloadLoaderNote,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -418,29 +456,35 @@ private fun LoaderPicker(
             listOf(LoaderKind.VANILLA, LoaderKind.FABRIC, LoaderKind.QUILT).forEach { option ->
                 val picked = option == kind
                 if (picked) {
-                    Button(onClick = {}, enabled = false) { Text(loaderLabelOf(option)) }
+                    Button(onClick = {}, enabled = false) { Text(loaderLabelOf(option, strings)) }
                 } else {
                     OutlinedButton(onClick = { if (enabled) onKind(option) }, enabled = enabled) {
-                        Text(loaderLabelOf(option))
+                        Text(loaderLabelOf(option, strings))
                     }
                 }
             }
         }
         when {
             kind == LoaderKind.VANILLA -> Text(
-                "只装原版文件，不加任何加载器。",
+                strings.androidDownloadVanillaOnlyNote,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            loading -> Text("读取 " + loaderLabelOf(kind) + " 版本清单…", style = MaterialTheme.typography.bodySmall)
+            loading -> Text(
+                strings.androidDownloadReadingLoader(loaderLabelOf(kind, strings)),
+                style = MaterialTheme.typography.bodySmall,
+            )
             versions.isEmpty() -> Text(
-                hint.ifBlank { "没有可选的版本，装的时候会取最新稳定版。" },
+                hint.ifBlank { strings.androidDownloadNoLoaderVersions },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> {
                 Text(
-                    "共 " + versions.size + " 个版本，当前 " + version.ifBlank { "最新稳定版" },
+                    strings.androidDownloadLoaderCount(
+                        versions.size,
+                        version.ifBlank { strings.androidDownloadLatestStable },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -462,10 +506,10 @@ private fun LoaderPicker(
 }
 
 /** 界面上给加载器用的名字。null 与 OTHER 都按原版处理，不在这里制造第四种可能。 */
-private fun loaderLabelOf(kind: LoaderKind): String = when (kind) {
+private fun loaderLabelOf(kind: LoaderKind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
     LoaderKind.FABRIC -> "Fabric"
     LoaderKind.QUILT -> "Quilt"
-    else -> "原版"
+    else -> strings[UiText.INSTANCE_LOADER_VANILLA]
 }
 
 @Composable
@@ -507,13 +551,16 @@ private fun VersionRow(version: ManifestVersion, selected: Boolean, onClick: () 
 
 @Composable
 private fun PhaseView(phase: Phase) {
+    val strings = LocalUiStrings.current
     when (phase) {
         Phase.Idle -> Unit
         is Phase.Preparing -> {
             LinearProgressIndicator(
                 Modifier
                     .fillMaxWidth()
-                    .semantics { contentDescription = AccessibleNames.progress("正在准备安装") },
+                    .semantics {
+                        contentDescription = AccessibleNames.progress(strings.androidDownloadPreparingAccessible)
+                    },
             )
             Text(phase.stage, style = MaterialTheme.typography.bodySmall)
         }
@@ -523,41 +570,46 @@ private fun PhaseView(phase: Phase) {
                 progress = { progress.fraction },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { contentDescription = AccessibleNames.progress("正在下载游戏文件") },
+                    .semantics {
+                        contentDescription = AccessibleNames.progress(strings.androidDownloadDownloadingAccessible)
+                    },
             )
             Text(
-                "文件 ${progress.completedFiles}/${progress.totalFiles} · " +
-                    "${formatBytes(progress.completedBytes)} / ${formatBytes(progress.totalBytes)}" +
-                    " · ${(progress.fraction * 100).toInt()}%",
+                strings.androidDownloadProgressLine(
+                    files = progress.completedFiles,
+                    totalFiles = progress.totalFiles,
+                    doneSize = formatBytes(progress.completedBytes),
+                    totalSize = formatBytes(progress.totalBytes),
+                    percent = (progress.fraction * 100).toInt(),
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                "下载中可以切到别的页，回来进度还在跑；退出应用会中断，已完成的文件下次会跳过。",
+                strings.androidDownloadDownloadHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Phase.Cancelled -> {
             Text(
-                "已取消。已下载完的文件会保留，下次继续时按 sha1 校验跳过。",
+                strings.androidDownloadCancelled,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         is Phase.Done -> {
             Text(
-                "完成：" + phase.files + " 个文件，" + formatBytes(phase.bytes),
+                strings.androidDownloadDone(phase.files, formatBytes(phase.bytes)),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(
                 if (phase.loaderLabel.isBlank()) {
-                    "装的是原版。要加加载器就在上面选 Fabric 或 Quilt 再下一次（已下过的文件会跳过）。"
+                    strings.androidDownloadDoneVanillaNote
                 } else {
-                    "已经叠上 " + phase.loaderLabel + "，它的版本目录是原版加一层加载器，" +
-                        "「实例」页会自动扫成一条。"
+                    strings.androidDownloadLoaderDone(phase.loaderLabel)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -569,17 +621,23 @@ private fun PhaseView(phase: Phase) {
                     progress = { phase.fraction },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = AccessibleNames.progress("正在装 " + phase.label) },
+                        .semantics {
+                            contentDescription =
+                                AccessibleNames.progress(strings.androidDownloadLoaderInstallingAccessible(phase.label))
+                        },
                 )
             } else {
                 LinearProgressIndicator(
                     Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = AccessibleNames.progress("正在装 " + phase.label) },
+                        .semantics {
+                            contentDescription =
+                                AccessibleNames.progress(strings.androidDownloadLoaderInstallingAccessible(phase.label))
+                        },
                 )
             }
             Text(
-                "装 " + phase.label + "：" + phase.detail,
+                strings.androidDownloadLoaderLine(phase.label, phase.detail),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -599,23 +657,23 @@ private fun PhaseView(phase: Phase) {
             OutlinedButton(
                 onClick = {
                     val dump = buildString {
-                        appendLine("鸭嘴兽启动器 · 下载失败")
-                        appendLine("阶段：下载")
-                        appendLine("结果：" + phase.message)
-                        phase.details.forEach { appendLine("详情：" + it) }
+                        appendLine(strings.androidDownloadFailureDumpHeadline(Brand.isPreview))
+                        appendLine(strings.androidDownloadFailureDumpStage)
+                        appendLine(strings.androidDownloadFailureDumpResult + phase.message)
+                        phase.details.forEach { appendLine(strings.androidDownloadFailureDumpDetail + it) }
                     }
-                    copyToClipboard(context, dump)
+                    copyToClipboard(context, dump, strings)
                     copied = true
                 },
             ) {
-                Text(if (copied) "已复制" else "复制失败信息")
+                Text(if (copied) strings.androidDownloadCopied else strings.androidDownloadCopyFailedInfo)
             }
         }
     }
 }
 
 /** 阻塞式 GET，调用方负责放到 IO 线程。 */
-private fun fetchText(url: String): String {
+private fun fetchText(url: String, strings: UiStrings = UiStringsZhCn): String {
     val connection = (URL(url).openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = 15_000
@@ -625,7 +683,7 @@ private fun fetchText(url: String): String {
     }
     return try {
         val code = connection.responseCode
-        if (code !in 200..299) error("HTTP $code（$url）")
+        if (code !in 200..299) error(strings.androidDownloadHttpError(code, url))
         connection.inputStream.bufferedReader().use { it.readText() }
     } finally {
         connection.disconnect()
@@ -658,10 +716,15 @@ internal object DownloadJobRunner {
     private var job: TaskJob? = null
 
     /** 同一时间只跑一个下载任务；正在跑时再点按钮直接忽略。 */
-    fun start(target: ManifestVersion, gameDir: File, pick: LoaderPick = LoaderPick()) {
+    fun start(
+        target: ManifestVersion,
+        gameDir: File,
+        pick: LoaderPick = LoaderPick(),
+        strings: UiStrings = UiStringsZhCn,
+    ) {
         val current = _phase.value
         if (busy(current)) return
-        job = AndroidTasks.launch { run(target, gameDir.toFsPath(), pick) }
+        job = AndroidTasks.launch { run(target, gameDir.toFsPath(), pick, strings) }
     }
 
     private fun busy(current: Phase): Boolean =
@@ -693,16 +756,21 @@ internal object DownloadJobRunner {
      * 加载器的 version json 落在 versions/<id>/ 下，扫出来自然带 loader 标识。
      */
     /** 失败所在的那一步：枚举里存的是 name，界面要显示当前语言的名字。 */
-    private fun stepLabelOf(kind: LoaderKind, name: String): String = when (kind) {
-        LoaderKind.FABRIC -> FabricStep.fromName(name)?.labelOf() ?: name
-        LoaderKind.QUILT -> QuiltStep.fromName(name)?.labelOf() ?: name
+    private fun stepLabelOf(kind: LoaderKind, name: String, strings: UiStrings): String = when (kind) {
+        LoaderKind.FABRIC -> FabricStep.fromName(name)?.labelOf(strings) ?: name
+        LoaderKind.QUILT -> QuiltStep.fromName(name)?.labelOf(strings) ?: name
         else -> name
     }
 
-    private suspend fun installLoader(gameDir: FsPath, vanillaVersion: String, pick: LoaderPick): String? {
-        val label = loaderLabelOf(pick.kind)
-        val wanted = pick.version.ifBlank { "最新稳定版" }
-        _phase.value = Phase.Loader(label, "准备安装 " + wanted, null)
+    private suspend fun installLoader(
+        gameDir: FsPath,
+        vanillaVersion: String,
+        pick: LoaderPick,
+        strings: UiStrings,
+    ): String? {
+        val label = loaderLabelOf(pick.kind, strings)
+        val wanted = pick.version.ifBlank { strings.androidDownloadLatestStable }
+        _phase.value = Phase.Loader(label, strings.androidDownloadPreparingLoader(wanted), null)
         return try {
             when (pick.kind) {
                 LoaderKind.FABRIC -> {
@@ -714,7 +782,7 @@ internal object DownloadJobRunner {
                         ) { progress ->
                             _phase.value = Phase.Loader(
                                 label = label,
-                                detail = progress.step.labelOf() + " · " + progress.detail,
+                                detail = progress.step.labelOf(strings) + " · " + progress.detail,
                                 fraction = if (progress.total > 0L) progress.fraction else null,
                             )
                         }
@@ -722,16 +790,16 @@ internal object DownloadJobRunner {
                         is Outcome.Ok -> label + " " + done.value.loaderVersion
                         is Outcome.Failed -> {
                             _phase.value = Phase.Failed(
-                                "原版下好了，但 " + label + " 没装上：" +
-                                    stepLabelOf(pick.kind, done.reason.stage) + "失败：" + done.reason.message,
-                                listOf(
-                                    done.reason.hint
-                                        ?: "文件都已经在盘上，再点一次会跳过已下完的部分，只补加载器。",
+                                strings.androidDownloadLoaderFailedBody(
+                                    label = label,
+                                    step = stepLabelOf(pick.kind, done.reason.stage, strings),
+                                    detail = done.reason.message,
                                 ),
+                                listOf(done.reason.hint ?: strings.androidDownloadLoaderRetryHint),
                             )
                             return null
                         }
-                        Outcome.Cancelled -> throw CancellationException("装 " + label + " 时被取消")
+                        Outcome.Cancelled -> throw CancellationException(strings.androidDownloadLoaderCancelled(label))
                     }
                 }
                 LoaderKind.QUILT -> {
@@ -743,7 +811,7 @@ internal object DownloadJobRunner {
                         ) { progress ->
                             _phase.value = Phase.Loader(
                                 label = label,
-                                detail = progress.step.labelOf() + " · " + progress.detail,
+                                detail = progress.step.labelOf(strings) + " · " + progress.detail,
                                 fraction = if (progress.total > 0L) progress.fraction else null,
                             )
                         }
@@ -751,16 +819,16 @@ internal object DownloadJobRunner {
                         is Outcome.Ok -> label + " " + done.value.loaderVersion
                         is Outcome.Failed -> {
                             _phase.value = Phase.Failed(
-                                "原版下好了，但 " + label + " 没装上：" +
-                                    stepLabelOf(pick.kind, done.reason.stage) + "失败：" + done.reason.message,
-                                listOf(
-                                    done.reason.hint
-                                        ?: "文件都已经在盘上，再点一次会跳过已下完的部分，只补加载器。",
+                                strings.androidDownloadLoaderFailedBody(
+                                    label = label,
+                                    step = stepLabelOf(pick.kind, done.reason.stage, strings),
+                                    detail = done.reason.message,
                                 ),
+                                listOf(done.reason.hint ?: strings.androidDownloadLoaderRetryHint),
                             )
                             return null
                         }
-                        Outcome.Cancelled -> throw CancellationException("装 " + label + " 时被取消")
+                        Outcome.Cancelled -> throw CancellationException(strings.androidDownloadLoaderCancelled(label))
                     }
                 }
                 else -> ""
@@ -769,17 +837,21 @@ internal object DownloadJobRunner {
             throw e
         } catch (e: Exception) {
             _phase.value = Phase.Failed(
-                "原版下好了，但 " + label + " 没装上：" + describe(e),
-                listOf("文件都已经在盘上，再点一次会跳过已下完的部分，只补加载器。"),
+                strings.androidDownloadLoaderFailedBody(
+                    label = label,
+                    step = stepLabelOf(pick.kind, "", strings),
+                    detail = describe(e, strings),
+                ),
+                listOf(strings.androidDownloadLoaderRetryHint),
             )
             null
         }
     }
 
-    private suspend fun run(target: ManifestVersion, gameDir: FsPath, pick: LoaderPick) {
-        _phase.value = Phase.Preparing("获取版本信息…")
+    private suspend fun run(target: ManifestVersion, gameDir: FsPath, pick: LoaderPick, strings: UiStrings) {
+        _phase.value = Phase.Preparing(strings.androidDownloadFetchInfo)
         try {
-            val versionText = withContext(Dispatchers.IO) { fetchText(target.url) }
+            val versionText = withContext(Dispatchers.IO) { fetchText(target.url, strings) }
             val version = withContext(Dispatchers.IO) { parseVersionJson(versionText) }
 
             // 版本 json 本身也要落到 versions/<id>/<id>.json，
@@ -790,7 +862,7 @@ internal object DownloadJobRunner {
                 }
                 if (written is Outcome.Failed) {
                     _phase.value = Phase.Failed(
-                        "版本文件没写进去",
+                        strings.androidDownloadVersionJsonNotWritten,
                         listOf(written.reason.message).let { lines ->
                             val hint = written.reason.hint
                             if (hint.isNullOrBlank()) lines else lines + hint
@@ -807,11 +879,14 @@ internal object DownloadJobRunner {
             }
 
             val objects = DownloadPlanner.assetIndex(version, gameDir)?.let { index ->
-                _phase.value = Phase.Preparing("下载资源索引…")
+                _phase.value = Phase.Preparing(strings.androidDownloadAssetIndexDownloading)
                 val report = downloader.download(listOf(index))
                 val failure = report.failures.firstOrNull()
                 if (failure != null) {
-                    _phase.value = Phase.Failed("资源索引下载失败（" + fsPathOf(index.target).name + "）", listOf(failure.reason))
+                    _phase.value = Phase.Failed(
+                        strings.androidDownloadAssetIndexFailed(fsPathOf(index.target).name),
+                        listOf(failure.reason),
+                    )
                     return
                 }
                 withContext(Dispatchers.IO) {
@@ -825,7 +900,7 @@ internal object DownloadJobRunner {
                 base
             }
             if (items.isEmpty()) {
-                _phase.value = Phase.Failed("这个版本没有可下载的文件", emptyList())
+                _phase.value = Phase.Failed(strings.androidDownloadNoDownloadableFiles, emptyList())
                 return
             }
 
@@ -852,7 +927,7 @@ internal object DownloadJobRunner {
             val loaderLabel = if (pick.isVanilla || version.id.isBlank()) {
                 ""
             } else {
-                installLoader(gameDir, version.id, pick) ?: return
+                installLoader(gameDir, version.id, pick, strings) ?: return
             }
             _phase.value = Phase.Done(items.size, totalBytes, loaderLabel)
         } catch (e: CancellationException) {
@@ -860,7 +935,7 @@ internal object DownloadJobRunner {
             throw e
         } catch (e: Exception) {
             // 只显示 message 会丢掉类名，用户回报时无从判断是网络、权限还是磁盘。
-            _phase.value = Phase.Failed(describe(e), emptyList())
+            _phase.value = Phase.Failed(describe(e, strings), emptyList())
         } finally {
             job = null
         }
