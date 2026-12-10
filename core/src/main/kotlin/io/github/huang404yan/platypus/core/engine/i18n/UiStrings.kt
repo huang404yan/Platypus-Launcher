@@ -2431,6 +2431,76 @@ interface UiStrings {
 
     val androidServerInstallCancelled: String
 
+    // ---- 安卓启动页（docs/73 H3 第四十七批）----
+    val androidLaunchHeaderNote: String
+    val androidLaunchNoInstancesScanned: String
+    val androidLaunchPickInstanceFirst: String
+    fun androidLaunchNoJavaAbi(supported: List<String>): String
+    val androidLaunchNeedRuntime: String
+    fun androidLaunchIdentityFailed(stage: String, detail: String): String
+    fun androidLaunchSelfCheckError(detail: String): String
+    val androidLaunchSelfCheckFirst: String
+    fun androidLaunchExtracted(count: Int, target: String, warnings: List<String>): String
+    fun androidLaunchExtractFailed(detail: String): String
+    val androidLaunchNothingToExport: String
+    val androidLaunchWriteFailedPrefix: String
+
+    fun androidLaunchWriteFailed(detail: String): String
+    val androidLaunchWriteFailedNoLogDir: String
+    fun androidLaunchArgsExportedTo(path: String): String
+    val androidLaunchSelfCheckNotPassed: String
+    fun androidLaunchLangAlready(lang: String): String
+    fun androidLaunchLangWritten(lang: String): String
+    fun androidLaunchLangFailed(lang: String, file: String): String
+    fun androidLaunchStartThrew(detail: String): String
+    val androidLaunchGameExited: String
+    val androidLaunchNoInputStream: String
+    fun androidLaunchWriteIntoFailed(detail: String): String
+    fun androidLaunchLibraryCopied(target: String, bytes: Long): String
+    fun androidLaunchCopyFailed(detail: String): String
+    fun androidLaunchGfxCopied(count: Int, target: String): String
+    val androidLaunchNoInstancesYet: String
+    fun androidLaunchFoundInstances(count: Int): String
+    val androidLaunchNoSelectableInstance: String
+    fun androidLaunchInstanceLine(loader: String, version: String, requiredJava: Int): String
+    val androidLaunchNoRuntimeInstalled: String
+    val androidLaunchGfxTitle: String
+    fun androidLaunchNoGfxAbi(supported: List<String>, catalog: List<String>): String
+    val androidLaunchGfxUpstreamMissing: String
+    val androidLaunchGfxReady: String
+    fun androidLaunchGfxNeedDownload(size: String): String
+    fun androidLaunchGfxTargetDir(dir: String): String
+    val androidLaunchGfxInstallingAccessible: String
+    val androidLaunchGfxCancel: String
+    fun androidLaunchGfxDownload(size: String): String
+    fun androidLaunchGfxManual(libraryName: String): String
+    fun androidLaunchGfxRemoved(count: Int, dir: String): String
+    val androidLaunchGfxRemove: String
+    val androidLaunchExtractNatives: String
+    val androidLaunchGfxNote: String
+    val androidLaunchIdentityTitle: String
+    val androidLaunchOfflineTitle: String
+    val androidLaunchOfflineDetail: String
+    val androidLaunchMsTitle: String
+    val androidLaunchNoAccounts: String
+    val androidLaunchNoSelfCheckIdentity: String
+    fun androidLaunchUsingIdentity(label: String): String
+    val androidLaunchIdentityChangedNote: String
+    val androidLaunchSelfCheckRunning: String
+    val androidLaunchSelfCheckButton: String
+    val androidLaunchExportArgs: String
+    val androidLaunchGameRunning: String
+    val androidLaunchJniReady: String
+    fun androidLaunchJniMissing(detail: String): String
+    val androidLaunchSelfCheckOk: String
+    val androidLaunchSelfCheckFailedTitle: String
+    fun androidLaunchArgsTitle(count: Int): String
+    fun androidLaunchArgsWrittenTo(path: String): String
+    val androidLaunchNativeNote: String
+    val androidLaunchSelected: String
+    val androidLaunchSelect: String
+
+
 
 }
 
@@ -6400,6 +6470,166 @@ object UiStringsZhCn : UiStrings {
     override val androidServerInstallCancelled: String =
         "已取消。下了一半的文件留在盘上，再点一次会接着下。"
 
+    // ---- 安卓启动页（docs/73 H3 第四十七批）----
+
+    override val androidLaunchHeaderNote: String =
+        "手机上要在应用内起 JVM 再把 OpenGL 转译成 GLES。这一页做到：挑运行时、六条自检、" +
+            "拼出完整的启动参数表，自检全过之后可以试着启动。" +
+            "但 Android 10 起系统禁止从可写目录加载原生库，这一步大概率起不来 —— 起不来不是参数问题。"
+
+    override val androidLaunchNoInstancesScanned: String = "这个目录里没找到实例。先去「下载」页装一个版本。"
+
+    override val androidLaunchPickInstanceFirst: String = "先选一个实例。"
+
+    override fun androidLaunchNoJavaAbi(supported: List<String>): String =
+        "这台机器的架构没有对应的 Java 包（支持的是 " + supported.joinToString("、") + "）。"
+
+    override val androidLaunchNeedRuntime: String = "先到「Java」页装一个运行时，再回来做自检。"
+
+    override fun androidLaunchIdentityFailed(stage: String, detail: String): String =
+        (if (stage.isBlank()) "" else "（" + stage + "）") + "换登录身份失败：" + detail
+
+    override fun androidLaunchSelfCheckError(detail: String): String = "自检本身出错了：" + detail
+
+    override val androidLaunchSelfCheckFirst: String = "先做一次自检。"
+
+    override fun androidLaunchExtracted(count: Int, target: String, warnings: List<String>): String =
+        "解压了 " + count + " 个文件到 " + target +
+            if (warnings.isEmpty()) "" else "；" + warnings.joinToString("；")
+
+    override fun androidLaunchExtractFailed(detail: String): String = "解压失败：" + detail
+
+    override val androidLaunchNothingToExport: String = "自检还没过，没有参数表可导出。"
+
+    override val androidLaunchWriteFailedPrefix: String = "写文件失败："
+
+    override fun androidLaunchWriteFailed(detail: String): String = androidLaunchWriteFailedPrefix + detail
+
+    override val androidLaunchWriteFailedNoLogDir: String = "写文件失败：日志目录写不进去。"
+
+    override fun androidLaunchArgsExportedTo(path: String): String = "参数表已写到 " + path
+
+    override val androidLaunchSelfCheckNotPassed: String = "自检还没过，先把上面标红的几条处理掉。"
+
+    override fun androidLaunchLangAlready(lang: String): String = "游戏语言已经是 " + lang + "。"
+
+    override fun androidLaunchLangWritten(lang: String): String = "游戏语言写成 " + lang + "。"
+
+    override fun androidLaunchLangFailed(lang: String, file: String): String =
+        "没能把游戏语言写成 " + lang + "（" + file + " 可能没有写权限）。"
+
+    override fun androidLaunchStartThrew(detail: String): String = "启动时抛了异常：" + detail
+
+    override val androidLaunchGameExited: String = "游戏进程结束了。"
+
+    override val androidLaunchNoInputStream: String = "读不到这个文件（系统没给出输入流）。"
+
+    override fun androidLaunchWriteIntoFailed(detail: String): String = "写不进去：" + detail
+
+    override fun androidLaunchLibraryCopied(target: String, bytes: Long): String =
+        "已放入 " + target + "（" + bytes + " 字节）"
+
+    override fun androidLaunchCopyFailed(detail: String): String = "复制失败：" + detail
+
+    override fun androidLaunchGfxCopied(count: Int, target: String): String =
+        "从 natives/default 复制了 " + count + " 个图形后端文件到 " + target
+
+    override val androidLaunchNoInstancesYet: String = "还没扫到实例"
+
+    override fun androidLaunchFoundInstances(count: Int): String = "认出 " + count + " 个实例"
+
+    override val androidLaunchNoSelectableInstance: String =
+        "没有可选实例。先去「下载」页装一个版本，或者把上面那个目录改对。"
+
+    override fun androidLaunchInstanceLine(loader: String, version: String, requiredJava: Int): String =
+        loader + " · " + version + " · 需要 Java " + requiredJava
+
+    override val androidLaunchNoRuntimeInstalled: String =
+        "还没有装好的运行时。去「Java」页装一个（版本要对上实例需要的那一档）。"
+
+    override val androidLaunchGfxTitle: String = "图形后端"
+
+    override fun androidLaunchNoGfxAbi(supported: List<String>, catalog: List<String>): String =
+        "这台机器的架构（" + supported.joinToString("、") +
+            "）没有对应的图形后端预编译库。现在只有 " + catalog.joinToString("、") + " 四套。"
+
+    override val androidLaunchGfxUpstreamMissing: String = "上游没有这个后端的预编译库，暂时选不了"
+
+    override val androidLaunchGfxReady: String = "已就绪"
+
+    override fun androidLaunchGfxNeedDownload(size: String): String = "要下载 " + size
+
+    override fun androidLaunchGfxTargetDir(dir: String): String = "放这里：" + dir
+
+    override val androidLaunchGfxInstallingAccessible: String = "正在装图形库"
+
+    override val androidLaunchGfxCancel: String = "取消下载"
+
+    override fun androidLaunchGfxDownload(size: String): String = "下载图形后端（约 " + size + "）"
+
+    override fun androidLaunchGfxManual(libraryName: String): String = "手动放入 " + libraryName
+
+    override fun androidLaunchGfxRemoved(count: Int, dir: String): String =
+        "删掉了 " + count + " 个文件（" + dir + "）"
+
+    override val androidLaunchGfxRemove: String = "删掉这套后端"
+
+    override val androidLaunchExtractNatives: String = "解压原版 natives"
+
+    override val androidLaunchGfxNote: String =
+        "这套 .so 有四十来兆，随包分发等于让所有人替一个人付体积，所以按需下载：" +
+            "选一个后端、点下载，装到上面那个目录里。下过一次就不再下。"
+
+    override val androidLaunchIdentityTitle: String = "登录身份"
+
+    override val androidLaunchOfflineTitle: String = "离线"
+
+    override val androidLaunchOfflineDetail: String = "不用联网，用户名可以随时改"
+
+    override val androidLaunchMsTitle: String = "微软账号"
+
+    override val androidLaunchNoAccounts: String =
+        "还没有登录过任何账号。去「设置 → 账号」加一个，回来这里就能选。"
+
+    override val androidLaunchNoSelfCheckIdentity: String =
+        "还没做自检，下面那句是上次自检时用的身份。"
+
+    override fun androidLaunchUsingIdentity(label: String): String = "这一局用的是 " + label
+
+    override val androidLaunchIdentityChangedNote: String =
+        "换身份之后要重新做一次自检，令牌是自检那一刻换的，不是启动那一刻。"
+
+    override val androidLaunchSelfCheckRunning: String = "正在检查…"
+
+    override val androidLaunchSelfCheckButton: String = "做启动自检"
+
+    override val androidLaunchExportArgs: String = "导出参数表"
+
+    override val androidLaunchGameRunning: String = "游戏运行中…"
+
+    override val androidLaunchJniReady: String = "JNI 层已就位"
+
+    override fun androidLaunchJniMissing(detail: String): String = "这个包没带 JNI 层：" + detail
+
+    override val androidLaunchSelfCheckOk: String = "自检通过"
+
+    override val androidLaunchSelfCheckFailedTitle: String = "自检没过"
+
+    override fun androidLaunchArgsTitle(count: Int): String = "启动参数（" + count + " 条）"
+
+    override fun androidLaunchArgsWrittenTo(path: String): String = "已经写到：" + path
+
+    override val androidLaunchNativeNote: String =
+        "「启动」走的是 native 层（libplatypus-jvm.so）：dlopen 运行时的 libjvm.so、" +
+            "dlsym 拿到 JNI_CreateJavaVM、带着上面那张参数表造一个 JVM、再调游戏主类。" +
+            "这条路被 Android 10 的「不许从可写目录加载原生库」挡着，起不来是常态；" +
+            "图形转译（GL4ES / Zink）也还没接到这一层，即使 JVM 起来了窗口也挂不上去。"
+
+    override val androidLaunchSelected: String = "已选"
+
+    override val androidLaunchSelect: String = "选这个"
+
+
     // ---- 诊断页（手机端，docs/73 H3 第四十三批）----
 
     override fun androidDiagBrandName(preview: Boolean): String =
@@ -10050,6 +10280,8 @@ object UiStringsEnUs : UiStrings {
         "thing" -> "things"
         "failed attempt" -> "failed attempts"
         "instance" -> "instances"
+        "entry" -> "entries"
+        "graphics backend file" -> "graphics backend files"
         "address" -> "addresses"
         "hostname" -> "hostnames"
         "passing check" -> "passing checks"
@@ -10920,6 +11152,183 @@ object UiStringsEnUs : UiStrings {
 
     override val androidServerInstallCancelled: String =
         "Cancelled. The half-downloaded files stay on disk; tapping again picks up from there."
+
+    // ---- 安卓启动页（docs/73 H3 第四十七批）----
+
+    override val androidLaunchHeaderNote: String =
+        "On a phone the JVM has to start inside the app and OpenGL has to be translated to GLES. " +
+            "This page does that much: pick a runtime, run six checks, build the full launch argument " +
+            "list, and try to start once every check passes. Since Android 10 the system forbids " +
+            "loading native libraries from writable folders, so this step will most likely not work — " +
+            "and when it does not, it is not an argument problem."
+
+    override val androidLaunchNoInstancesScanned: String =
+        "No instances found in this folder. Go to Download and install a version first."
+
+    override val androidLaunchPickInstanceFirst: String = "Pick an instance first."
+
+    override fun androidLaunchNoJavaAbi(supported: List<String>): String =
+        "No Java build for this device architecture (supported: " + supported.joinToString(", ") + ")."
+
+    override val androidLaunchNeedRuntime: String =
+        "Install a runtime on the Java page first, then come back to run the checks."
+
+    override fun androidLaunchIdentityFailed(stage: String, detail: String): String =
+        (if (stage.isBlank()) "" else "(" + stage + ") ") + "Could not switch the login: " + detail
+
+    override fun androidLaunchSelfCheckError(detail: String): String = "The check itself failed: " + detail
+
+    override val androidLaunchSelfCheckFirst: String = "Run the checks first."
+
+    override fun androidLaunchExtracted(count: Int, target: String, warnings: List<String>): String =
+        "Extracted " + countOf(count, "file") + " to " + target +
+            if (warnings.isEmpty()) "" else "; " + warnings.joinToString("; ")
+
+    override fun androidLaunchExtractFailed(detail: String): String = "Could not extract: " + detail
+
+    override val androidLaunchNothingToExport: String =
+        "The checks have not passed, so there is no argument list to export."
+
+    override val androidLaunchWriteFailedPrefix: String = "Could not write the file:"
+
+    override fun androidLaunchWriteFailed(detail: String): String =
+        androidLaunchWriteFailedPrefix + " " + detail
+
+    override val androidLaunchWriteFailedNoLogDir: String =
+        "Could not write the file: the log folder is not writable."
+
+    override fun androidLaunchArgsExportedTo(path: String): String = "Argument list written to " + path
+
+    override val androidLaunchSelfCheckNotPassed: String =
+        "The checks have not passed. Clear the red items above first."
+
+    override fun androidLaunchLangAlready(lang: String): String = "The game language is already " + lang + "."
+
+    override fun androidLaunchLangWritten(lang: String): String = "Game language set to " + lang + "."
+
+    override fun androidLaunchLangFailed(lang: String, file: String): String =
+        "Could not set the game language to " + lang + " (" + file + " may not be writable)."
+
+    override fun androidLaunchStartThrew(detail: String): String = "Starting threw an exception: " + detail
+
+    override val androidLaunchGameExited: String = "The game process has exited."
+
+    override val androidLaunchNoInputStream: String =
+        "Could not read this file (the system gave no input stream)."
+
+    override fun androidLaunchWriteIntoFailed(detail: String): String = "Could not write: " + detail
+
+    override fun androidLaunchLibraryCopied(target: String, bytes: Long): String =
+        "Put into " + target + " (" + bytes + " bytes)"
+
+    override fun androidLaunchCopyFailed(detail: String): String = "Could not copy: " + detail
+
+    override fun androidLaunchGfxCopied(count: Int, target: String): String =
+        "Copied " + countOf(count, "graphics backend file") + " from natives/default to " + target
+
+    override val androidLaunchNoInstancesYet: String = "No instances scanned yet"
+
+    override fun androidLaunchFoundInstances(count: Int): String = "Found " + countOf(count, "instance")
+
+    override val androidLaunchNoSelectableInstance: String =
+        "No instance to pick. Install a version on the Download page first, or fix the folder above."
+
+    override fun androidLaunchInstanceLine(loader: String, version: String, requiredJava: Int): String =
+        loader + " · " + version + " · needs Java " + requiredJava
+
+    override val androidLaunchNoRuntimeInstalled: String =
+        "No runtime installed yet. Install one on the Java page (it has to match the level the instance needs)."
+
+    override val androidLaunchGfxTitle: String = "Graphics backend"
+
+    override fun androidLaunchNoGfxAbi(supported: List<String>, catalog: List<String>): String =
+        "This device architecture (" + supported.joinToString(", ") +
+            ") has no prebuilt graphics backend. Only these " + catalog.size +
+            " sets exist right now: " + catalog.joinToString(", ") + "."
+
+    override val androidLaunchGfxUpstreamMissing: String =
+        "Upstream ships no prebuilt library for this backend, so it cannot be picked yet"
+
+    override val androidLaunchGfxReady: String = "Ready"
+
+    override fun androidLaunchGfxNeedDownload(size: String): String = "Download " + size
+
+    override fun androidLaunchGfxTargetDir(dir: String): String = "Goes here: " + dir
+
+    override val androidLaunchGfxInstallingAccessible: String = "Installing the graphics library"
+
+    override val androidLaunchGfxCancel: String = "Cancel download"
+
+    override fun androidLaunchGfxDownload(size: String): String =
+        "Download the graphics backend (about " + size + ")"
+
+    override fun androidLaunchGfxManual(libraryName: String): String = "Add " + libraryName + " manually"
+
+    override fun androidLaunchGfxRemoved(count: Int, dir: String): String =
+        "Removed " + countOf(count, "file") + " (" + dir + ")"
+
+    override val androidLaunchGfxRemove: String = "Remove this backend"
+
+    override val androidLaunchExtractNatives: String = "Extract the original natives"
+
+    override val androidLaunchGfxNote: String =
+        "This .so is about forty megabytes. Shipping it in the package would make everyone pay the " +
+            "size for one person, so it is downloaded on demand: pick a backend, tap download, and it " +
+            "goes into the folder above. Once downloaded it is never fetched again."
+
+    override val androidLaunchIdentityTitle: String = "Login identity"
+
+    override val androidLaunchOfflineTitle: String = "Offline"
+
+    override val androidLaunchOfflineDetail: String =
+        "No network needed; the username can be changed anytime"
+
+    override val androidLaunchMsTitle: String = "Microsoft account"
+
+    override val androidLaunchNoAccounts: String =
+        "No account has been signed in yet. Add one in Settings → Account and it will show up here."
+
+    override val androidLaunchNoSelfCheckIdentity: String =
+        "No checks run yet; the line below is the identity used by the last check."
+
+    override fun androidLaunchUsingIdentity(label: String): String = "This session uses " + label
+
+    override val androidLaunchIdentityChangedNote: String =
+        "After switching identity you have to run the checks again — the token is issued at the " +
+            "moment of the check, not at launch."
+
+    override val androidLaunchSelfCheckRunning: String = "Checking…"
+
+    override val androidLaunchSelfCheckButton: String = "Run the launch check"
+
+    override val androidLaunchExportArgs: String = "Export the argument list"
+
+    override val androidLaunchGameRunning: String = "Game running…"
+
+    override val androidLaunchJniReady: String = "JNI layer ready"
+
+    override fun androidLaunchJniMissing(detail: String): String = "This build ships no JNI layer: " + detail
+
+    override val androidLaunchSelfCheckOk: String = "Checks passed"
+
+    override val androidLaunchSelfCheckFailedTitle: String = "Checks failed"
+
+    override fun androidLaunchArgsTitle(count: Int): String =
+        "Launch arguments (" + countOf(count, "entry") + ")"
+
+    override fun androidLaunchArgsWrittenTo(path: String): String = "Written to: " + path
+
+    override val androidLaunchNativeNote: String =
+        "Launch goes through the native layer (libplatypus-jvm.so): dlopen the runtime's libjvm.so, " +
+            "dlsym to get JNI_CreateJavaVM, build a JVM with the argument list above, then call the " +
+            "game's main class. Android 10's ban on loading native libraries from writable folders " +
+            "blocks this path, so failing is the normal outcome; graphics translation (GL4ES / Zink) " +
+            "is not wired into this layer either, so even a running JVM has no window to draw into."
+
+    override val androidLaunchSelected: String = "Selected"
+
+    override val androidLaunchSelect: String = "Pick this"
+
 
     // ---- 诊断页（手机端，docs/73 H3 第四十三批）----
 

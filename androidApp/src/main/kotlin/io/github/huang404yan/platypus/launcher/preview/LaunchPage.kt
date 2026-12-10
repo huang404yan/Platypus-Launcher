@@ -46,6 +46,9 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsBundle
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsCatalog
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsInstaller
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchArgs
@@ -117,6 +120,7 @@ import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 @Composable
 internal fun LaunchPage() {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     val abi = remember { AndroidJavaCatalog.supportedAbi(Build.SUPPORTED_ABIS?.toList().orEmpty()) }
     val javaRoot = remember { context.filesDir.toFsPath().child("java") }
@@ -171,7 +175,7 @@ internal fun LaunchPage() {
             AndroidGraphicsInstaller.copyTo(target, sharedNativeDir, bundle)
         }
         if (copied > 0) {
-            notice = "从 natives/default 复制了 " + copied + " 个图形后端文件到 " + target.text
+            notice = strings.androidLaunchGfxCopied(copied, target.text)
             gfxCopiedAt = System.currentTimeMillis()
         }
     }
@@ -225,7 +229,7 @@ internal fun LaunchPage() {
             }
             instances = list
             busy = false
-            notice = if (list.isEmpty()) "这个目录里没找到实例。先去「下载」页装一个版本。" else ""
+            notice = if (list.isEmpty()) strings.androidLaunchNoInstancesScanned else ""
             selected = selected?.let { old -> list.firstOrNull { it.directory == old.directory } } ?: list.firstOrNull()
         }
     }
@@ -244,10 +248,13 @@ internal fun LaunchPage() {
     }
 
     fun prepare() {
-        val instance = selected ?: run { notice = "先选一个实例。"; return }
-        val deviceAbi = abi ?: run { notice = "这台机器的架构没有对应的 Java 包（支持的是 " + AndroidJavaCatalog.ABIS.joinToString("、") + "）。"; return }
+        val instance = selected ?: run { notice = strings.androidLaunchPickInstanceFirst; return }
+        val deviceAbi = abi ?: run {
+            notice = strings.androidLaunchNoJavaAbi(AndroidJavaCatalog.ABIS)
+            return
+        }
         val exe = javaExe.trim()
-        if (exe.isBlank()) { notice = "先到「Java」页装一个运行时，再回来做自检。"; return }
+        if (exe.isBlank()) { notice = strings.androidLaunchNeedRuntime; return }
         busy = true
         scope.launch {
             // 换身份可能要联网（微软是刷新令牌、外置服还要下一份 authlib-injector），失败要单独说清
@@ -265,7 +272,7 @@ internal fun LaunchPage() {
             val session = resolved.getOrElse {
                 busy = false
                 prep = null
-                notice = (if (stage.isBlank()) "" else "（" + stage + "）") + "换登录身份失败：" + describe(it)
+                notice = strings.androidLaunchIdentityFailed(stage, describe(it, strings))
                 return@launch
             }
             val result = withContext(Dispatchers.IO) {
@@ -295,26 +302,21 @@ internal fun LaunchPage() {
             busy = false
             result.fold(
                 onSuccess = { prep = it; sessionInfo = session; exported = ""; notice = it.summary },
-                onFailure = { prep = null; notice = "自检本身出错了：" + describe(it) },
+                onFailure = { prep = null; notice = strings.androidLaunchSelfCheckError(describe(it, strings)) },
             )
         }
     }
 
     fun extractNatives() {
-        val plan = prep?.plan ?: run { notice = "先做一次自检。"; return }
+        val plan = prep?.plan ?: run { notice = strings.androidLaunchSelfCheckFirst; return }
         val target = nativeDirOf(selected)
         busy = true
         scope.launch {
             val text = withContext(Dispatchers.IO) {
                 runCatching {
                     val result = NativesExtractor.extract(plan.nativeArchives, target)
-                    val builder = StringBuilder()
-                    builder.append("解压了 ").append(result.extracted).append(" 个文件到 ").append(target.text)
-                    if (result.warnings.isNotEmpty()) {
-                        builder.append('；').append(result.warnings.joinToString("；"))
-                    }
-                    builder.toString()
-                }.getOrElse { "解压失败：" + describe(it) }
+                    strings.androidLaunchExtracted(result.extracted, target.text, result.warnings)
+                }.getOrElse { strings.androidLaunchExtractFailed(describe(it, strings)) }
             }
             busy = false
             notice = text
@@ -322,8 +324,8 @@ internal fun LaunchPage() {
     }
 
     fun exportArgs() {
-        val current = prep ?: run { notice = "先做一次自检。"; return }
-        if (current.fullCommand.isEmpty()) { notice = "自检还没过，没有参数表可导出。"; return }
+        val current = prep ?: run { notice = strings.androidLaunchSelfCheckFirst; return }
+        if (current.fullCommand.isEmpty()) { notice = strings.androidLaunchNothingToExport; return }
         busy = true
         scope.launch {
             val text = withContext(Dispatchers.IO) {
@@ -338,11 +340,11 @@ internal fun LaunchPage() {
                         arguments = current.fullCommand,
                         session = session,
                     )?.text
-                }.getOrElse { "写文件失败：" + describe(it) } ?: "写文件失败：日志目录写不进去。"
+                }.getOrElse { strings.androidLaunchWriteFailed(describe(it, strings)) } ?: strings.androidLaunchWriteFailedNoLogDir
             }
             busy = false
             exported = text
-            notice = if (text.startsWith("写文件失败")) text else "参数表已写到 " + text
+            notice = if (text.startsWith(strings.androidLaunchWriteFailedPrefix)) text else strings.androidLaunchArgsExportedTo(text)
         }
     }
 
@@ -368,12 +370,12 @@ internal fun LaunchPage() {
                 )
                 when {
                     // 有失败就不算成，哪怕别的世界备成了：用户得知道有一个没进备份。
-                    result.failed.isNotEmpty() -> "自动备份没做成：" + result.summary() + "。"
-                    result.hasWork -> "已自动备份存档：" + result.summary() + "。"
+                    result.failed.isNotEmpty() -> strings.autoBackupFailed(result.summary() + "。")
+                    result.hasWork -> strings.autoBackupDone(result.summary() + "。")
                     else -> ""
                 }
             }
-        }.getOrElse { "自动备份没做成：" + (it.message ?: it.javaClass.simpleName) }
+        }.getOrElse { strings.autoBackupFailed(it.message ?: it.javaClass.simpleName) }
     }
 
     /**
@@ -384,8 +386,8 @@ internal fun LaunchPage() {
      * 一句「启动失败」等于什么都没说。
      */
     fun startGame() {
-        val current = prep ?: run { startNotice = "先做一次自检。"; return }
-        if (!current.ready) { startNotice = "自检还没过，先把上面标红的几条处理掉。"; return }
+        val current = prep ?: run { startNotice = strings.androidLaunchSelfCheckFirst; return }
+        if (!current.ready) { startNotice = strings.androidLaunchSelfCheckNotPassed; return }
         starting = true
         startNotice = ""
         scope.launch {
@@ -396,15 +398,15 @@ internal fun LaunchPage() {
             val langNote = withContext(Dispatchers.IO) {
                 val file = GameOptions.fileOf(current.env.gameDir)
                 when (val written = GameOptions.ensureLang(current.env.gameDir, gameLanguage)) {
-                    is GameOptions.LangWrite.Already -> "游戏语言已经是 " + written.lang + "。"
-                    is GameOptions.LangWrite.Written -> "游戏语言写成 " + written.lang + "。"
+                    is GameOptions.LangWrite.Already -> strings.androidLaunchLangAlready(written.lang)
+                    is GameOptions.LangWrite.Written -> strings.androidLaunchLangWritten(written.lang)
                     is GameOptions.LangWrite.Failed ->
-                        "没能把游戏语言写成 " + written.lang + "（" + file.text + " 可能没有写权限）。"
+                        strings.androidLaunchLangFailed(written.lang, file.text)
                 }
             }
             val outcome = withContext(Dispatchers.IO) {
                 runCatching { JvmBridge.start(current) }
-                    .getOrElse { JvmStartResult.Failed("启动时抛了异常：" + describe(it)) }
+                    .getOrElse { JvmStartResult.Failed(strings.androidLaunchStartThrew(describe(it, strings))) }
             }
             // 正常退出才自动备份：进程非零退出、或者 JVM 没起来时，存档可能正处在
             // 写盘的中间状态，这时候打包容易把一个半截的世界钉成「最后一份好备份」。
@@ -419,7 +421,7 @@ internal fun LaunchPage() {
                 append(backupNote)
                 append(
                     when (outcome) {
-                        is JvmStartResult.Ok -> "游戏进程结束了。"
+                        is JvmStartResult.Ok -> strings.androidLaunchGameExited
                         is JvmStartResult.Failed -> outcome.message
                     },
                 )
@@ -439,14 +441,14 @@ internal fun LaunchPage() {
             val text = withContext(Dispatchers.IO) {
                 runCatching {
                     val input = context.contentResolver.openInputStream(uri)
-                        ?: return@runCatching "读不到这个文件（系统没给出输入流）。"
+                        ?: return@runCatching strings.androidLaunchNoInputStream
                     val copied = input.use { source -> AndroidGraphicsInstaller.saveLibrary(target, source) }
                     if (copied is Outcome.Failed) {
-                        return@runCatching "写不进去：" + copied.reason.message
+                        return@runCatching strings.androidLaunchWriteIntoFailed(copied.reason.message)
                     }
                     val bytes = (copied as? Outcome.Ok)?.value ?: 0L
-                    "已放入 " + target.text + "（" + bytes + " 字节）"
-                }.getOrElse { "复制失败：" + describe(it) }
+                    strings.androidLaunchLibraryCopied(target.text, bytes)
+                }.getOrElse { strings.androidLaunchCopyFailed(describe(it, strings)) }
             }
             busy = false
             notice = text
@@ -480,27 +482,25 @@ internal fun LaunchPage() {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("启动", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings[UiText.PAGE_LAUNCH], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            "手机上要在应用内起 JVM 再把 OpenGL 转译成 GLES。这一页做到：挑运行时、六条自检、" +
-                "拼出完整的启动参数表，自检全过之后可以试着启动。" +
-                "但 Android 10 起系统禁止从可写目录加载原生库，这一步大概率起不来 —— 起不来不是参数问题。",
+            strings.androidLaunchHeaderNote,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.tertiary,
         )
 
-        LaunchCard("游戏目录") {
+        LaunchCard(strings.androidModsGameDirLabel) {
             OutlinedTextField(
                 value = root,
                 onValueChange = { root = it },
-                label = { Text("游戏目录") },
+                label = { Text(strings.androidModsGameDirLabel) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { scan() }, enabled = !busy) { Text("重新扫描") }
+                OutlinedButton(onClick = { scan() }, enabled = !busy) { Text(strings[UiText.MOD_RESCAN]) }
                 Text(
-                    if (instances.isEmpty()) "还没扫到实例" else "认出 " + instances.size + " 个实例",
+                    if (instances.isEmpty()) strings.androidLaunchNoInstancesYet else strings.androidLaunchFoundInstances(instances.size),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),
@@ -508,9 +508,9 @@ internal fun LaunchPage() {
             }
         }
 
-        LaunchCard("实例") {
+        LaunchCard(strings[UiText.ANDROID_TAB_INSTANCE]) {
             if (instances.isEmpty()) {
-                LaunchHint("没有可选实例。先去「下载」页装一个版本，或者把上面那个目录改对。")
+                LaunchHint(strings.androidLaunchNoSelectableInstance)
             } else {
                 instances.forEach { instance ->
                     Row(
@@ -532,8 +532,11 @@ internal fun LaunchPage() {
                         Column {
                             Text(instance.name, style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                instance.loader.name + " · " + instance.gameVersion + " · 需要 Java " +
+                                strings.androidLaunchInstanceLine(
+                                    instance.loader.name,
+                                    instance.gameVersion,
                                     GameJavaRules.requiredMajor(instance.gameVersion),
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -543,9 +546,9 @@ internal fun LaunchPage() {
             }
         }
 
-        LaunchCard("Java 运行时") {
+        LaunchCard(strings[UiText.LAUNCH_JAVA_TITLE]) {
             if (runtimes.isEmpty()) {
-                LaunchHint("还没有装好的运行时。去「Java」页装一个（版本要对上实例需要的那一档）。")
+                LaunchHint(strings.androidLaunchNoRuntimeInstalled)
             } else {
                 runtimes.forEach { runtime ->
                     val path = File(File(runtime.path), "bin/java").absolutePath
@@ -578,7 +581,7 @@ internal fun LaunchPage() {
             }
         }
 
-        LaunchCard("图形后端") {
+        LaunchCard(strings.androidLaunchGfxTitle) {
             val gfxAbi = abi.orEmpty()
             val gfxDir = nativeDirOf(selected)
             val gfxBundle = remember(renderer, gfxAbi) { AndroidGraphicsCatalog.bundleOf(renderer, gfxAbi) }
@@ -589,8 +592,7 @@ internal fun LaunchPage() {
             val gfxOptions = remember(gfxAbi) { AndroidGraphicsCatalog.renderersOn(gfxAbi) }
             if (gfxAbi.isBlank()) {
                 LaunchHint(
-                    "这台机器的架构（" + Build.SUPPORTED_ABIS.joinToString("、") +
-                        "）没有对应的图形后端预编译库。现在只有 " + AndroidGraphicsCatalog.ABIS.joinToString("、") + " 四套。",
+                    strings.androidLaunchNoGfxAbi(Build.SUPPORTED_ABIS.toList(), AndroidGraphicsCatalog.ABIS.toList()),
                 )
             } else {
                 gfxOptions.forEach { option ->
@@ -617,10 +619,14 @@ internal fun LaunchPage() {
                             Text(option.label, style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 if (optionBundle == null) {
-                                    "上游没有这个后端的预编译库，暂时选不了"
+                                    strings.androidLaunchGfxUpstreamMissing
                                 } else {
                                     option.note + " · " + (
-                                        if (optionReady) "已就绪" else "要下载 " + megabytes(optionBundle.totalBytes)
+                                        if (optionReady) {
+                                            strings.androidLaunchGfxReady
+                                        } else {
+                                            strings.androidLaunchGfxNeedDownload(megabytes(optionBundle.totalBytes))
+                                        }
                                         )
                                 },
                                 style = MaterialTheme.typography.labelSmall,
@@ -631,7 +637,7 @@ internal fun LaunchPage() {
                 }
 
                 Text(
-                    "放这里：" + gfxDir.text,
+                    strings.androidLaunchGfxTargetDir(gfxDir.text),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontFamily = FontFamily.Monospace,
@@ -643,7 +649,7 @@ internal fun LaunchPage() {
                         progress = { show.fraction },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .semantics { contentDescription = AccessibleNames.progress("正在装图形库") },
+                            .semantics { contentDescription = AccessibleNames.progress(strings.androidLaunchGfxInstallingAccessible) },
                     )
                 }
                 if (graphicsState.message.isNotBlank()) {
@@ -660,42 +666,39 @@ internal fun LaunchPage() {
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (graphicsState.busy) {
-                        OutlinedButton(onClick = { GraphicsInstallRunner.cancel() }) { Text("取消下载") }
+                        OutlinedButton(onClick = { GraphicsInstallRunner.cancel() }) { Text(strings.androidLaunchGfxCancel) }
                     } else if (gfxBundle != null && !gfxReady) {
                         Button(onClick = { GraphicsInstallRunner.start(gfxDir, gfxBundle) }) {
-                            Text("下载图形后端（约 " + megabytes(gfxBundle.totalBytes) + "）")
+                            Text(strings.androidLaunchGfxDownload(megabytes(gfxBundle.totalBytes)))
                         }
                     }
                     OutlinedButton(onClick = { pickLibrary.launch(arrayOf("*/*")) }, enabled = !busy) {
-                        Text("手动放入 " + renderer.libraryName)
+                        Text(strings.androidLaunchGfxManual(renderer.libraryName))
                     }
                 }
                 if (gfxBundle != null && gfxReady && !graphicsState.busy) {
                     OutlinedButton(
                         onClick = {
                             val removed = AndroidGraphicsInstaller.remove(gfxDir, gfxBundle)
-                            notice = "删掉了 " + removed + " 个文件（" + gfxDir.text + "）"
+                            notice = strings.androidLaunchGfxRemoved(removed, gfxDir.text)
                         },
                         enabled = !busy,
-                    ) { Text("删掉这套后端") }
+                    ) { Text(strings.androidLaunchGfxRemove) }
                 }
                 OutlinedButton(onClick = { extractNatives() }, enabled = !busy && prep?.plan != null) {
-                    Text("解压原版 natives")
+                    Text(strings.androidLaunchExtractNatives)
                 }
-                LaunchHint(
-                    "这套 .so 有四十来兆，随包分发等于让所有人替一个人付体积，所以按需下载：" +
-                        "选一个后端、点下载，装到上面那个目录里。下过一次就不再下。",
-                )
+                LaunchHint(strings.androidLaunchGfxNote)
             }
         }
-        LaunchCard("登录身份") {
+        LaunchCard(strings.androidLaunchIdentityTitle) {
             // 身份在启动页选，不放账号页：启动页回答的是「今天用谁、玩哪个版本」，
             // 换身份之后唯一要做的事就是重做自检 —— 两件事在同一屏，少跳一次就少一次用错号。
             // 账号页仍然负责「添一个新身份」（登录、外置服、填应用 ID）。
             val offlineActive = activeUuid.isBlank()
             IdentityRow(
-                title = "离线",
-                detail = "不用联网，用户名可以随时改",
+                title = strings.androidLaunchOfflineTitle,
+                detail = strings.androidLaunchOfflineDetail,
                 selected = offlineActive,
                 enabled = !busy,
                 onClick = { pickIdentity("") },
@@ -703,7 +706,7 @@ internal fun LaunchPage() {
             accounts.forEach { account ->
                 IdentityRow(
                     title = account.name,
-                    detail = if (account.isYggdrasil) "外置登录" else "微软账号",
+                    detail = if (account.isYggdrasil) strings[UiText.LAUNCH_ID_AUTH_TITLE] else strings.androidLaunchMsTitle,
                     selected = AccountBootstrap.matches(account, activeUuid),
                     enabled = !busy,
                     onClick = { pickIdentity(AccountBootstrap.settingValueOf(account)) },
@@ -713,20 +716,20 @@ internal fun LaunchPage() {
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("离线用户名") },
+                    label = { Text(strings[UiText.LAUNCH_OFFLINE_NAME]) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (accounts.isEmpty()) {
-                LaunchHint("还没有登录过任何账号。去「设置 → 账号」加一个，回来这里就能选。")
+                LaunchHint(strings.androidLaunchNoAccounts)
             }
             val who = sessionInfo
             Text(
                 if (who == null) {
-                    "还没做自检，下面那句是上次自检时用的身份。"
+                    strings.androidLaunchNoSelfCheckIdentity
                 } else {
-                    "这一局用的是 " + who.label
+                    strings.androidLaunchUsingIdentity(who.label)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (who != null && !who.isOffline) {
@@ -735,15 +738,15 @@ internal fun LaunchPage() {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
-            LaunchHint("换身份之后要重新做一次自检，令牌是自检那一刻换的，不是启动那一刻。")
+            LaunchHint(strings.androidLaunchIdentityChangedNote)
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { prepare() }, enabled = !busy && selected != null) {
-                Text(if (busy) "正在检查…" else "做启动自检")
+                Text(if (busy) strings.androidLaunchSelfCheckRunning else strings.androidLaunchSelfCheckButton)
             }
             OutlinedButton(onClick = { exportArgs() }, enabled = !busy && prep?.fullCommand?.isNotEmpty() == true) {
-                Text("导出参数表")
+                Text(strings.androidLaunchExportArgs)
             }
         }
 
@@ -752,10 +755,10 @@ internal fun LaunchPage() {
                 onClick = { startGame() },
                 enabled = !busy && !starting && prep?.ready == true,
             ) {
-                Text(if (starting) "游戏运行中…" else "启动")
+                Text(if (starting) strings.androidLaunchGameRunning else strings[UiText.PAGE_LAUNCH])
             }
             Text(
-                if (JvmBridge.available) "JNI 层已就位" else "这个包没带 JNI 层：" + JvmBridge.loadFailure,
+                if (JvmBridge.available) strings.androidLaunchJniReady else strings.androidLaunchJniMissing(JvmBridge.loadFailure),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (JvmBridge.available) {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -766,18 +769,20 @@ internal fun LaunchPage() {
             )
         }
         if (startNotice.isNotBlank()) {
-            LaunchHint(startNotice, error = startNotice != "游戏进程结束了。")
+            LaunchHint(startNotice, error = startNotice != strings.androidLaunchGameExited)
         }
 
         if (notice.isNotBlank()) {
-            val isError = notice.startsWith("自检本身出错") || notice.startsWith("复制失败") ||
-                notice.startsWith("解压失败") || notice.startsWith("写文件失败");
+            val isError = notice.startsWith(strings.androidLaunchSelfCheckError("")) ||
+                notice.startsWith(strings.androidLaunchCopyFailed("")) ||
+                notice.startsWith(strings.androidLaunchExtractFailed("")) ||
+                notice.startsWith(strings.androidLaunchWriteFailedPrefix);
             LaunchHint(notice, error = isError);
         }
 
         val current = prep
         if (current != null) {
-            LaunchCard(if (current.ready) "自检通过" else "自检没过") {
+            LaunchCard(if (current.ready) strings.androidLaunchSelfCheckOk else strings.androidLaunchSelfCheckFailedTitle) {
                 Text(
                     current.summary,
                     style = MaterialTheme.typography.bodyMedium,
@@ -819,7 +824,7 @@ internal fun LaunchPage() {
             }
 
             if (current.fullCommand.isNotEmpty()) {
-                LaunchCard("启动参数（" + current.fullCommand.size + " 条）") {
+                LaunchCard(strings.androidLaunchArgsTitle(current.fullCommand.size)) {
                     SelectionContainer {
                         Text(
                             current.fullCommand.joinToString(System.lineSeparator()),
@@ -827,9 +832,9 @@ internal fun LaunchPage() {
                             fontFamily = FontFamily.Monospace,
                         )
                     }
-                    if (exported.isNotBlank() && !exported.startsWith("写文件失败")) {
+                    if (exported.isNotBlank() && !exported.startsWith(strings.androidLaunchWriteFailedPrefix)) {
                         Text(
-                            "已经写到：" + exported,
+                            strings.androidLaunchArgsWrittenTo(exported),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -839,10 +844,7 @@ internal fun LaunchPage() {
         }
 
         LaunchHint(
-            "「启动」走的是 native 层（libplatypus-jvm.so）：dlopen 运行时的 libjvm.so、" +
-                "dlsym 拿到 JNI_CreateJavaVM、带着上面那张参数表造一个 JVM、再调游戏主类。" +
-                "这条路被 Android 10 的「不许从可写目录加载原生库」挡着，起不来是常态；" +
-                "图形转译（GL4ES / Zink）也还没接到这一层，即使 JVM 起来了窗口也挂不上去。",
+            strings.androidLaunchNativeNote,
         )
     }
 }
@@ -880,8 +882,9 @@ private fun IdentityRow(
         }
         // 用文字而不是 RadioButton：这一行本身可点，RadioButton 会再画一个圆
         // 外加它自己的点击区域，两种选中态容易打架。
+        val strings = LocalUiStrings.current
         Text(
-            text = if (selected) "已选" else "选这个",
+            text = if (selected) strings.androidLaunchSelected else strings.androidLaunchSelect,
             style = MaterialTheme.typography.labelSmall,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )

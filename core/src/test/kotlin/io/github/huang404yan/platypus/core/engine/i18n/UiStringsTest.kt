@@ -2404,4 +2404,115 @@ class UiStringsTest {
         assertEquals("删除实例文件？", zh.androidDetailDeleteTitle)
         assertNotEquals(zh[UiText.DETAIL_DELETE_INSTANCE_TITLE], zh.androidDetailDeleteTitle)
     }
+
+    @Test
+    fun 手机启动页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs = listOf(
+            zh.androidLaunchHeaderNote to en.androidLaunchHeaderNote,
+            zh.androidLaunchNoInstancesScanned to en.androidLaunchNoInstancesScanned,
+            zh.androidLaunchPickInstanceFirst to en.androidLaunchPickInstanceFirst,
+            zh.androidLaunchNoJavaAbi(listOf("arm64-v8a", "armeabi-v7a")) to
+                en.androidLaunchNoJavaAbi(listOf("arm64-v8a", "armeabi-v7a")),
+            zh.androidLaunchNeedRuntime to en.androidLaunchNeedRuntime,
+            zh.androidLaunchIdentityFailed("microsoft", "timeout") to
+                en.androidLaunchIdentityFailed("microsoft", "timeout"),
+            zh.androidLaunchIdentityFailed("", "timeout") to en.androidLaunchIdentityFailed("", "timeout"),
+            zh.androidLaunchSelfCheckError("boom") to en.androidLaunchSelfCheckError("boom"),
+            zh.androidLaunchSelfCheckFirst to en.androidLaunchSelfCheckFirst,
+            zh.androidLaunchExtracted(3, "/sdcard/natives", listOf("a 跳过")) to
+                en.androidLaunchExtracted(3, "/sdcard/natives", listOf("a 跳过")),
+            zh.androidLaunchExtracted(1, "/sdcard/natives", emptyList()) to
+                en.androidLaunchExtracted(1, "/sdcard/natives", emptyList()),
+            zh.androidLaunchExtractFailed("boom") to en.androidLaunchExtractFailed("boom"),
+            zh.androidLaunchNothingToExport to en.androidLaunchNothingToExport,
+            zh.androidLaunchWriteFailedPrefix to en.androidLaunchWriteFailedPrefix,
+            zh.androidLaunchWriteFailed("boom") to en.androidLaunchWriteFailed("boom"),
+            zh.androidLaunchWriteFailedNoLogDir to en.androidLaunchWriteFailedNoLogDir,
+            zh.androidLaunchArgsExportedTo("/sdcard/args.txt") to en.androidLaunchArgsExportedTo("/sdcard/args.txt"),
+            zh.androidLaunchSelfCheckNotPassed to en.androidLaunchSelfCheckNotPassed,
+            zh.androidLaunchLangAlready("zh_cn") to en.androidLaunchLangAlready("zh_cn"),
+            zh.androidLaunchLangWritten("en_us") to en.androidLaunchLangWritten("en_us"),
+            zh.androidLaunchLangFailed("en_us", "/sdcard/options.txt") to
+                en.androidLaunchLangFailed("en_us", "/sdcard/options.txt"),
+            zh.androidLaunchStartThrew("boom") to en.androidLaunchStartThrew("boom"),
+            zh.androidLaunchGameExited to en.androidLaunchGameExited,
+            zh.androidLaunchNoInputStream to en.androidLaunchNoInputStream,
+            zh.androidLaunchWriteIntoFailed("boom") to en.androidLaunchWriteIntoFailed("boom"),
+            zh.androidLaunchLibraryCopied("/sdcard/lib.so", 4096L) to
+                en.androidLaunchLibraryCopied("/sdcard/lib.so", 4096L),
+            zh.androidLaunchCopyFailed("boom") to en.androidLaunchCopyFailed("boom"),
+            zh.androidLaunchGfxCopied(8, "/sdcard/natives") to en.androidLaunchGfxCopied(8, "/sdcard/natives"),
+            zh.androidLaunchNoInstancesYet to en.androidLaunchNoInstancesYet,
+            zh.androidLaunchFoundInstances(2) to en.androidLaunchFoundInstances(2),
+            zh.androidLaunchNoSelectableInstance to en.androidLaunchNoSelectableInstance,
+            zh.androidLaunchInstanceLine("Forge", "1.20.1", 17) to
+                en.androidLaunchInstanceLine("Forge", "1.20.1", 17),
+            zh.androidLaunchNoRuntimeInstalled to en.androidLaunchNoRuntimeInstalled,
+            zh.androidLaunchGfxTitle to en.androidLaunchGfxTitle,
+            zh.androidLaunchNoGfxAbi(listOf("x86_64"), listOf("arm64-v8a", "armeabi-v7a")) to
+                en.androidLaunchNoGfxAbi(listOf("x86_64"), listOf("arm64-v8a", "armeabi-v7a")),
+            zh.androidLaunchGfxUpstreamMissing to en.androidLaunchGfxUpstreamMissing,
+            zh.androidLaunchGfxReady to en.androidLaunchGfxReady,
+            zh.androidLaunchGfxNeedDownload("33 MB") to en.androidLaunchGfxNeedDownload("33 MB"),
+            zh.androidLaunchGfxTargetDir("/sdcard/natives") to en.androidLaunchGfxTargetDir("/sdcard/natives"),
+            zh.androidLaunchGfxInstallingAccessible to en.androidLaunchGfxInstallingAccessible,
+            zh.androidLaunchGfxCancel to en.androidLaunchGfxCancel,
+            zh.androidLaunchGfxDownload("33 MB") to en.androidLaunchGfxDownload("33 MB"),
+            zh.androidLaunchGfxManual("libltw.so") to en.androidLaunchGfxManual("libltw.so"),
+            zh.androidLaunchGfxRemoved(4, "/sdcard/natives") to en.androidLaunchGfxRemoved(4, "/sdcard/natives"),
+            zh.androidLaunchGfxRemove to en.androidLaunchGfxRemove,
+            zh.androidLaunchExtractNatives to en.androidLaunchExtractNatives,
+            zh.androidLaunchGfxNote to en.androidLaunchGfxNote,
+            zh.androidLaunchIdentityTitle to en.androidLaunchIdentityTitle,
+            zh.androidLaunchOfflineTitle to en.androidLaunchOfflineTitle,
+            zh.androidLaunchOfflineDetail to en.androidLaunchOfflineDetail,
+            zh.androidLaunchMsTitle to en.androidLaunchMsTitle,
+            zh.androidLaunchNoAccounts to en.androidLaunchNoAccounts,
+            zh.androidLaunchNoSelfCheckIdentity to en.androidLaunchNoSelfCheckIdentity,
+            zh.androidLaunchUsingIdentity("Steve") to en.androidLaunchUsingIdentity("Steve"),
+            zh.androidLaunchIdentityChangedNote to en.androidLaunchIdentityChangedNote,
+            zh.androidLaunchSelfCheckRunning to en.androidLaunchSelfCheckRunning,
+            zh.androidLaunchSelfCheckButton to en.androidLaunchSelfCheckButton,
+            zh.androidLaunchExportArgs to en.androidLaunchExportArgs,
+            zh.androidLaunchGameRunning to en.androidLaunchGameRunning,
+            zh.androidLaunchJniReady to en.androidLaunchJniReady,
+            zh.androidLaunchJniMissing("no so") to en.androidLaunchJniMissing("no so"),
+            zh.androidLaunchSelfCheckOk to en.androidLaunchSelfCheckOk,
+            zh.androidLaunchSelfCheckFailedTitle to en.androidLaunchSelfCheckFailedTitle,
+            zh.androidLaunchArgsTitle(12) to en.androidLaunchArgsTitle(12),
+            zh.androidLaunchArgsWrittenTo("/sdcard/args.txt") to en.androidLaunchArgsWrittenTo("/sdcard/args.txt"),
+            zh.androidLaunchNativeNote to en.androidLaunchNativeNote,
+            zh.androidLaunchSelected to en.androidLaunchSelected,
+            zh.androidLaunchSelect to en.androidLaunchSelect,
+        )
+
+        pairs.forEach { (z, e) ->
+            assertTrue(z.isNotBlank())
+            assertTrue(e.isNotBlank())
+            assertEquals(z.trim(), z)
+            assertEquals(e.trim(), e)
+            assertNotEquals(z, e)
+        }
+
+        // 英文单复数：一条用单数、多条用复数。
+        assertEquals("Found 1 instance", en.androidLaunchFoundInstances(1))
+        assertEquals("Found 2 instances", en.androidLaunchFoundInstances(2))
+        assertTrue(en.androidLaunchExtracted(1, "/a", emptyList()).startsWith("Extracted 1 file to "))
+        assertTrue(en.androidLaunchExtracted(2, "/a", emptyList()).startsWith("Extracted 2 files to "))
+        assertTrue(!en.androidLaunchExtracted(2, "/a", emptyList()).contains("files to /a;"))
+        assertEquals("Launch arguments (1 entry)", en.androidLaunchArgsTitle(1))
+        assertEquals("Launch arguments (3 entries)", en.androidLaunchArgsTitle(3))
+
+        // 页面拿这几句做 startsWith 判断，值必须真的以它开头。
+        assertTrue(en.androidLaunchCopyFailed("x").startsWith(en.androidLaunchCopyFailed("")))
+        assertTrue(en.androidLaunchExtractFailed("x").startsWith(en.androidLaunchExtractFailed("")))
+        assertTrue(en.androidLaunchSelfCheckError("x").startsWith(en.androidLaunchSelfCheckError("")))
+        assertTrue(zh.androidLaunchCopyFailed("x").startsWith(zh.androidLaunchCopyFailed("")))
+        assertTrue(en.androidLaunchWriteFailed("x").startsWith(en.androidLaunchWriteFailedPrefix))
+        assertTrue(zh.androidLaunchWriteFailed("x").startsWith(zh.androidLaunchWriteFailedPrefix))
+        assertTrue(en.androidLaunchIdentityFailed("s", "x").startsWith("(s) "))
+    }
 }
