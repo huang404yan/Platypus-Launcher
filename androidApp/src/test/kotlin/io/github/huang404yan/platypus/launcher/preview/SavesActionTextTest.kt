@@ -2,6 +2,9 @@ package io.github.huang404yan.platypus.launcher.preview
 
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,9 +47,18 @@ class SavesActionTextTest {
     @Test
     fun 取消不能说成失败() {
         val text = savesActionText(Outcome.Cancelled)
-        assertEquals("操作被取消了，列表已刷新。", text)
+        assertEquals(UiStringsZhCn[UiText.SAVES_ACTION_CANCELLED], text)
         assertFalse(text.contains("失败"), text)
         assertFalse(text.contains("错误"), text)
+    }
+
+    @Test
+    fun 取消那句跟着语种走() {
+        assertEquals("操作被取消了，列表已刷新。", savesActionText(Outcome.Cancelled, UiStringsZhCn))
+        assertEquals(
+            "The action was cancelled and the list was refreshed.",
+            savesActionText(Outcome.Cancelled, UiStringsEnUs),
+        )
     }
 
     @Test

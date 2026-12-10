@@ -2664,6 +2664,50 @@ interface UiStrings {
     /** 卡片上的组名，带「组」字前缀免得和版本名混在一起。 */
     fun androidInstanceGroupLine(group: String): String
 
+    // ---- 安卓存档页（docs/73 H3 第八十九批）----
+
+    /** 导入存档包时的忙碌文案。桌面上带文件名，手机上是固定的那一下。 */
+    val androidSavesBusyImportPack: String
+
+    /** 导入失败时 [io.github.huang404yan.platypus.core.contract.FailureReason] 的 stage。 */
+    val androidSavesImportStage: String
+
+    /** 系统没给出输入流。 */
+    val androidSavesImportNoStream: String
+
+    /** 上一条的下一步。 */
+    val androidSavesImportNoStreamHint: String
+
+    /** 手机上「打开目录」换成复制路径。 */
+    val androidSavesCopySavesPath: String
+
+    /** 备份目录同理。 */
+    val androidSavesCopyBackupPath: String
+
+    /** 导入卡的说明。 */
+    val androidSavesImportHint: String
+
+    /** 自动备份开关旁边的状态字。 */
+    val androidSavesAutoBackupOn: String
+
+    /** 三个值一起存的那个按钮。 */
+    val androidSavesSavePolicy: String
+
+    /** 手机把这三个格留在存档页，桌面在设置里；这句说明它们是一份数据。 */
+    val androidSavesPolicySharedNote: String
+
+    /** 关掉自动备份之后的回执。 */
+    val androidSavesPolicyOff: String
+
+    /** 存下三个值之后的回执。 */
+    fun androidSavesPolicySaved(intervalHours: Int, keep: Int): String
+
+    /** 页头那句「读写目标是 …」。手机多一个「备份在 <绝对路径>」。 */
+    fun androidSavesScopeLine(dir: String, isolated: Boolean, backupDir: String): String
+
+    /** 删除确认正文。手机写绝对路径，桌面写 platypus/saves-backup。 */
+    fun androidSavesDeleteBody(name: String, dir: String, size: String): String
+
 
 
 }
@@ -6821,6 +6865,34 @@ object UiStringsZhCn : UiStrings {
     override fun androidInstanceNoMatch(query: String): String = "没有一条对得上「" + query + "」。"
 
     override fun androidInstanceGroupLine(group: String): String = "组 " + group
+
+    // ---- 安卓存档页（docs/73 H3 第八十九批）----
+
+    override val androidSavesBusyImportPack: String = "正在导入存档包"
+    override val androidSavesImportStage: String = "导入存档包"
+    override val androidSavesImportNoStream: String = "读不到这个文件（系统没给出输入流）。"
+    override val androidSavesImportNoStreamHint: String =
+        "换一个文件再试；如果是从网盘选的，先把文件下载到本机。"
+    override val androidSavesCopySavesPath: String = "复制存档路径"
+    override val androidSavesCopyBackupPath: String = "复制备份路径"
+    override val androidSavesImportHint: String =
+        "导入支持世界 zip（多世界整合包的那种也行），选好之后先复制到临时目录再解开。"
+    override val androidSavesAutoBackupOn: String = "开着"
+    override val androidSavesSavePolicy: String = "保存这两个数"
+    override val androidSavesPolicySharedNote: String = "这三个值与桌面端共用（桌面在「设置 → 存档」）。"
+    override val androidSavesPolicyOff: String = "自动备份已关掉。"
+
+    override fun androidSavesPolicySaved(intervalHours: Int, keep: Int): String =
+        "自动备份设置已保存：每 " + intervalHours + " 小时最多一份，每个世界留 " + keep + " 份。"
+
+    override fun androidSavesScopeLine(dir: String, isolated: Boolean, backupDir: String): String =
+        "读写目标是 " + dir +
+            (if (isolated) "（这一版开着版本隔离）" else "（与同目录其他版本共用）") +
+            "。删世界会先自动备份，备份在 " + backupDir + "。"
+
+    override fun androidSavesDeleteBody(name: String, dir: String, size: String): String =
+        "「" + name + "」会被删掉。删之前会自动备份一份到 " + dir +
+            "，要反悔就在备份列表里还原回来。备份（" + size + "）会占一份空间。"
 
     // ---- 安卓账号页（docs/73 H3 第八十七批）----
 
@@ -11644,6 +11716,37 @@ object UiStringsEnUs : UiStrings {
     override fun androidInstanceNoMatch(query: String): String = "Nothing matches \"" + query + "\"."
 
     override fun androidInstanceGroupLine(group: String): String = "Group " + group
+
+    // ---- 安卓存档页（docs/73 H3 第八十九批）----
+
+    override val androidSavesBusyImportPack: String = "Importing a save archive"
+    override val androidSavesImportStage: String = "Importing a save archive"
+    override val androidSavesImportNoStream: String =
+        "Cannot read this file (the system did not hand over an input stream)."
+    override val androidSavesImportNoStreamHint: String =
+        "Try another file; if it was picked from a cloud drive, download it to this device first."
+    override val androidSavesCopySavesPath: String = "Copy saves path"
+    override val androidSavesCopyBackupPath: String = "Copy backups path"
+    override val androidSavesImportHint: String =
+        "World zips are supported (multi-world modpacks work too). The picked file is copied to a temporary folder before it is unpacked."
+    override val androidSavesAutoBackupOn: String = "On"
+    override val androidSavesSavePolicy: String = "Save these two numbers"
+    override val androidSavesPolicySharedNote: String =
+        "These three values are shared with the desktop app (Settings → Saves there)."
+    override val androidSavesPolicyOff: String = "Auto backup is off."
+
+    override fun androidSavesPolicySaved(intervalHours: Int, keep: Int): String =
+        "Auto backup settings saved: at most one per " + countOf(intervalHours, "hour") + ", " +
+            countOf(keep, "copy") + " kept per world."
+
+    override fun androidSavesScopeLine(dir: String, isolated: Boolean, backupDir: String): String =
+        "Reading and writing " + dir +
+            (if (isolated) " (this instance keeps its own game folder)" else " (shared with the other versions in the same folder)") +
+            ". Deleting a world backs it up first, into " + backupDir + "."
+
+    override fun androidSavesDeleteBody(name: String, dir: String, size: String): String =
+        "“" + name + "” will be deleted. A copy is backed up to " + dir +
+            " first and can be restored from the backup list afterwards. The backup (" + size + ") takes up space."
 
     // ---- 安卓账号页（docs/73 H3 第八十七批）----
 

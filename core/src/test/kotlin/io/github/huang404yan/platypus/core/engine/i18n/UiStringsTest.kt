@@ -2639,4 +2639,66 @@ class UiStringsTest {
         assertEquals(Credits.INTRO_ZH, zh.aboutCreditsIntro)
         assertEquals(Credits.INTRO_EN, en.aboutCreditsIntro)
     }
+
+    @Test
+    fun 手机存档页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs = listOf(
+            zh.androidSavesBusyImportPack to en.androidSavesBusyImportPack,
+            zh.androidSavesImportStage to en.androidSavesImportStage,
+            zh.androidSavesImportNoStream to en.androidSavesImportNoStream,
+            zh.androidSavesImportNoStreamHint to en.androidSavesImportNoStreamHint,
+            zh.androidSavesCopySavesPath to en.androidSavesCopySavesPath,
+            zh.androidSavesCopyBackupPath to en.androidSavesCopyBackupPath,
+            zh.androidSavesImportHint to en.androidSavesImportHint,
+            zh.androidSavesAutoBackupOn to en.androidSavesAutoBackupOn,
+            zh.androidSavesSavePolicy to en.androidSavesSavePolicy,
+            zh.androidSavesPolicySharedNote to en.androidSavesPolicySharedNote,
+            zh.androidSavesPolicyOff to en.androidSavesPolicyOff,
+            zh.androidSavesPolicySaved(6, 3) to en.androidSavesPolicySaved(6, 3),
+            zh.androidSavesScopeLine("/saves", true, "/backup") to
+                en.androidSavesScopeLine("/saves", true, "/backup"),
+            zh.androidSavesScopeLine("/saves", false, "/backup") to
+                en.androidSavesScopeLine("/saves", false, "/backup"),
+            zh.androidSavesDeleteBody("w", "/backup", "1.2 MB") to
+                en.androidSavesDeleteBody("w", "/backup", "1.2 MB"),
+        )
+
+        pairs.forEach { (z, e) ->
+            assertTrue(z.isNotBlank())
+            assertTrue(e.isNotBlank())
+            assertEquals(z.trim(), z)
+            assertEquals(e.trim(), e)
+            assertNotEquals(z, e)
+        }
+
+        // 参数必须真的进了句子。
+        listOf(zh, en).forEach { t ->
+            assertTrue(t.androidSavesPolicySaved(6, 3).contains("6"))
+            assertTrue(t.androidSavesPolicySaved(6, 3).contains("3"))
+            assertTrue(t.androidSavesScopeLine("/saves", true, "/backup").contains("/saves"))
+            assertTrue(t.androidSavesScopeLine("/saves", true, "/backup").contains("/backup"))
+            assertTrue(t.androidSavesDeleteBody("w", "/backup", "1.2 MB").contains("w"))
+            assertTrue(t.androidSavesDeleteBody("w", "/backup", "1.2 MB").contains("/backup"))
+            assertTrue(t.androidSavesDeleteBody("w", "/backup", "1.2 MB").contains("1.2 MB"))
+        }
+
+        // 隔离与否是两句不同的话。
+        assertNotEquals(
+            zh.androidSavesScopeLine("/saves", true, "/backup"),
+            zh.androidSavesScopeLine("/saves", false, "/backup"),
+        )
+        assertNotEquals(
+            en.androidSavesScopeLine("/saves", true, "/backup"),
+            en.androidSavesScopeLine("/saves", false, "/backup"),
+        )
+
+        // 英文单复数。
+        assertTrue(en.androidSavesPolicySaved(1, 1).contains("1 hour"))
+        assertTrue(en.androidSavesPolicySaved(1, 1).contains("1 copy"))
+        assertTrue(en.androidSavesPolicySaved(2, 3).contains("2 hours"))
+        assertTrue(en.androidSavesPolicySaved(2, 3).contains("3 copies"))
+    }
 }
