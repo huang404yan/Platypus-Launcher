@@ -3429,4 +3429,87 @@ enum class UiText {
     SHOTS_TODAY,
     /** 截图页 · 分组标签：昨天。 */
     SHOTS_YESTERDAY,
+
+    // ---- 复制实例对话框 · 多人服务器列表页 · 查服务器卡（docs/73 H3 第三十四批）----
+
+    /** 复制对话框 · 标题。 */
+    COPY_TITLE,
+    /** 复制对话框 · 版本名输入框的标签。 */
+    COPY_ID_LABEL,
+    /** 复制对话框 · 「带什么过去」那一行。 */
+    COPY_SCOPE_TITLE,
+    /** 复制对话框 · 作用域：只复制版本文件。 */
+    COPY_SCOPE_VERSION_ONLY_LABEL,
+    /** 复制对话框 · 作用域说明：只复制版本文件。 */
+    COPY_SCOPE_VERSION_ONLY_DETAIL,
+    /** 复制对话框 · 作用域：连存档一起。 */
+    COPY_SCOPE_WITH_SAVES_LABEL,
+    /** 复制对话框 · 作用域说明：连存档一起。 */
+    COPY_SCOPE_WITH_SAVES_DETAIL,
+    /** 复制对话框 · 作用域：连存档和模组一起。 */
+    COPY_SCOPE_WITH_DATA_LABEL,
+    /** 复制对话框 · 作用域说明：连存档和模组一起。 */
+    COPY_SCOPE_WITH_DATA_DETAIL,
+    /** 复制对话框 · 还没算出字节数时的进度行。 */
+    COPY_PROGRESS_FILES,
+    /** 复制对话框 · 按钮在复制中的字。 */
+    COPY_BUSY,
+    /** 复制对话框 · 确认按钮。 */
+    COPY_CONFIRM,
+    /** 复制结果 · 一个额外目录都没带时的后半句。 */
+    COPY_RESULT_VERSION_ONLY,
+    /** 多人服务器页 · 页头标题。 */
+    SLIST_TITLE,
+    /** 多人服务器页 · 那张卡的标题。 */
+    SLIST_CARD_TITLE,
+    /** 多人服务器页 · 正在读文件时的无障碍名。 */
+    SLIST_READING,
+    /** 多人服务器页 · 正在读文件时那一行。 */
+    SLIST_READING_ELLIPSIS,
+    /** 多人服务器页 · 「添加一条」按钮。 */
+    SLIST_ADD,
+    /** 多人服务器页 · 保存中的字。 */
+    SLIST_SAVING,
+    /** 多人服务器页 · 打开目录成功的提示。 */
+    SLIST_DIR_OPENED,
+    /** 多人服务器页 · 「打开游戏目录」按钮。 */
+    SLIST_OPEN_DIR,
+    /** 多人服务器页 · 有改动没保存那一行。 */
+    SLIST_DIRTY,
+    /** 多人服务器页 · 名字输入框的标签。 */
+    SLIST_NAME_LABEL,
+    /** 多人服务器页 · 地址输入框的标签。 */
+    SLIST_ADDR_LABEL,
+    /** 多人服务器页 · 「删掉」按钮。 */
+    SLIST_DELETE,
+    /** 多人服务器页 · 列表为空时的总结句。 */
+    SLIST_SUMMARY_EMPTY,
+    /** 多人服务器页 · 地址为空的提示。 */
+    SLIST_ADDR_EMPTY,
+    /** 多人服务器页 · 地址读不出主机和端口的提示。 */
+    SLIST_ADDR_BROKEN,
+    /** 多人服务器页 · 取消写盘那句。 */
+    SLIST_NOTICE_CANCELLED,
+    /** 查服务器卡 · 卡片标题。 */
+    SRVSTATUS_TITLE,
+    /** 查服务器卡 · 标题下面那段说明。 */
+    SRVSTATUS_INTRO,
+    /** 查服务器卡 · 地址输入框的标签。 */
+    SRVSTATUS_ADDR_LABEL,
+    /** 查服务器卡 · 查询中的字。 */
+    SRVSTATUS_BUSY,
+    /** 查服务器卡 · 「查询」按钮。 */
+    SRVSTATUS_QUERY,
+    /** 查服务器卡 · 地址填得不对时的提示。 */
+    SRVSTATUS_PARSE_ERROR,
+    /** 查服务器卡 · 后端没装配时的原因。 */
+    SRVSTATUS_NO_IMPL,
+    /** 查服务器卡 · 后端没装配时的建议。 */
+    SRVSTATUS_NO_IMPL_HINT,
+    /** 查服务器卡 · 服务端没报人数时那一句。 */
+    SRVSTATUS_PLAYERS_UNKNOWN,
+    /** 查服务器卡 · 服务端没写 MOTD 时那一句。 */
+    SRVSTATUS_MOTD_EMPTY,
+    /** 查服务器卡 · 取消查询那句。 */
+    SRVSTATUS_CANCELLED,
 }

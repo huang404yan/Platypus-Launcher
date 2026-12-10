@@ -1404,6 +1404,9 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/UpdateSection.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerAdoptionCard.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ScreenshotsPanel.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/CopyInstanceDialog.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerListPanel.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerStatusCard.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1447,6 +1450,10 @@ val scopedKeyPrefixes = listOf(
     Triple("UPDATE_", "ui", "src/jvmMain/**/*.kt"),
     Triple("ADOPT_", "ui", "src/jvmMain/**/*.kt"),
     Triple("SHOTS_", "ui", "src/jvmMain/**/*.kt"),
+    // COPY_SCOPE_* 三条在 core 的 InstanceCopyScope.labelOf/detailOf 里取，页面只调那两个方法。
+    Triple("COPY_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("SLIST_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("SRVSTATUS_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
@@ -1590,6 +1597,16 @@ val keysUsedInsideStrings = setOf(
     "SETTINGS_RELOCATE_HINT_COPY_FAILED",
     "SHOTS_TODAY",
     "SHOTS_YESTERDAY",
+    // 这三条只在 core 的 InstanceCopyScope.labelOf(...) / detailOf(...) 里取用，
+    // 页面写 option.labelOf(strings)，从不出现 UiText.COPY_SCOPE_<作用域>。
+    "COPY_SCOPE_VERSION_ONLY_LABEL",
+    "COPY_SCOPE_VERSION_ONLY_DETAIL",
+    "COPY_SCOPE_WITH_SAVES_LABEL",
+    "COPY_SCOPE_WITH_SAVES_DETAIL",
+    "COPY_SCOPE_WITH_DATA_LABEL",
+    "COPY_SCOPE_WITH_DATA_DETAIL",
+    // 这条只被 UiStrings.copyResultCarried(...) 借去拼「只带了版本文件」。
+    "COPY_RESULT_VERSION_ONLY",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {

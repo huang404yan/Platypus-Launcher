@@ -1354,4 +1354,80 @@ class UiStringsTest {
             assertEquals(en[key], en[key].trim(), key.name + " 在 en_us 下带了首尾空白")
         }
     }
+
+    @Test
+    fun 复制实例与多人服务器与查服务器卡的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 复制对话框：撞名提示把版本名插在句子中间，两种语言各自成句。
+        assertEquals(
+            "撞名不会覆盖：真被占了会自动往后找 1.21.4_3、_4。",
+            zh.copyIdHint("1.21.4"),
+        )
+        assertTrue(en.copyIdHint("1.21.4").contains("1.21.4_2"))
+        // 复制进度与结果：中文量词在数字后面，英文要单复数。
+        assertEquals("正在复制：3 个文件，2 KB", zh.copyProgress(3, "2 KB"))
+        assertEquals("Copying: 3 files, 2 KB", en.copyProgress(3, "2 KB"))
+        assertEquals("Copying: 1 file, 2 KB", en.copyProgress(1, "2 KB"))
+        assertEquals("复制好了：1.21.4_2（3 个文件，2 KB）。", zh.copyResultHead("1.21.4_2", 3, "2 KB"))
+        assertEquals("Copied: 1.21.4_2 (1 file, 2 KB).", en.copyResultHead("1.21.4_2", 1, "2 KB"))
+        // 带没带子目录：空列表说「只带了版本文件」，非空要把目录名用各自的顿号连起来。
+        assertEquals(zh[UiText.COPY_RESULT_VERSION_ONLY], zh.copyResultCarried(emptyList()))
+        assertEquals("带上了 saves、mods。", zh.copyResultCarried(listOf("saves", "mods")))
+        assertEquals("Included saves, mods.", en.copyResultCarried(listOf("saves", "mods")))
+        assertEquals("有 2 个文件没拷成，那个目录可能读不了，自己看一眼。", zh.copyResultFailed(2))
+        assertTrue(en.copyResultFailed(2).contains("2 files"))
+        assertTrue(en.copyResultFailed(1).contains("1 file"))
+        assertEquals("有 5 个文件目标里已经有了，没覆盖。", zh.copyResultSkipped(5))
+        assertTrue(en.copyResultSkipped(5).contains("5 files"))
+        // 多人服务器页：路径与备份名插在句子里，两种语言都不许拼出两个空格。
+        assertEquals(
+            "这里的读写目标是 D:/game/servers.dat。保存前会把原文件复制成 servers.dat.bak，写坏了还能拿回来。",
+            zh.serverListTargetNote("D:/game/servers.dat", "servers.dat.bak"),
+        )
+        assertTrue(en.serverListTargetNote("D:/game/servers.dat", "servers.dat.bak").contains("servers.dat.bak"))
+        // 服务器条数：中文「个」，英文单复数。
+        assertEquals("1 个服务器。", zh.serverListCount(1))
+        assertEquals("3 个服务器。", zh.serverListCount(3))
+        assertEquals("1 server.", en.serverListCount(1))
+        assertEquals("3 servers.", en.serverListCount(3))
+        assertEquals("已保存到 D:/game/servers.dat，下次打开游戏就能在多人列表里看到。", zh.serverListSaved("D:/game/servers.dat"))
+        assertTrue(en.serverListSaved("D:/game/servers.dat").contains("D:/game/servers.dat"))
+        // 查服务器卡：人数、延迟、协议三段的单位跟着语种走。
+        assertEquals("在线 3 / 20", zh.serverStatusPlayers(3, 20))
+        assertEquals("3 / 20 online", en.serverStatusPlayers(3, 20))
+        assertEquals("延迟 42 ms", zh.serverStatusLatency(42L))
+        assertEquals("42 ms latency", en.serverStatusLatency(42L))
+        assertEquals("play.example.com:25565 · 协议 765 · 带图标", zh.serverStatusProtocol("play.example.com:25565", 765, true))
+        assertEquals("play.example.com:25565 · 协议 765", zh.serverStatusProtocol("play.example.com:25565", 765, false))
+        assertEquals("play.example.com:25565 · protocol 765 · with icon", en.serverStatusProtocol("play.example.com:25565", 765, true))
+        assertEquals("查询失败：连不上", zh.serverStatusQueryFailed("连不上"))
+        assertEquals("Query failed: unreachable", en.serverStatusQueryFailed("unreachable"))
+        // 整族 40 个键：两种语言都不许空，也不许两边是同一句。
+        val keys = listOf(
+            UiText.COPY_TITLE, UiText.COPY_ID_LABEL, UiText.COPY_SCOPE_TITLE,
+            UiText.COPY_SCOPE_VERSION_ONLY_LABEL, UiText.COPY_SCOPE_VERSION_ONLY_DETAIL,
+            UiText.COPY_SCOPE_WITH_SAVES_LABEL, UiText.COPY_SCOPE_WITH_SAVES_DETAIL,
+            UiText.COPY_SCOPE_WITH_DATA_LABEL, UiText.COPY_SCOPE_WITH_DATA_DETAIL,
+            UiText.COPY_PROGRESS_FILES, UiText.COPY_BUSY, UiText.COPY_CONFIRM,
+            UiText.COPY_RESULT_VERSION_ONLY,
+            UiText.SLIST_TITLE, UiText.SLIST_CARD_TITLE, UiText.SLIST_READING,
+            UiText.SLIST_READING_ELLIPSIS, UiText.SLIST_ADD, UiText.SLIST_SAVING,
+            UiText.SLIST_DIR_OPENED, UiText.SLIST_OPEN_DIR, UiText.SLIST_DIRTY,
+            UiText.SLIST_NAME_LABEL, UiText.SLIST_ADDR_LABEL, UiText.SLIST_DELETE,
+            UiText.SLIST_SUMMARY_EMPTY, UiText.SLIST_ADDR_EMPTY, UiText.SLIST_ADDR_BROKEN,
+            UiText.SLIST_NOTICE_CANCELLED,
+            UiText.SRVSTATUS_TITLE, UiText.SRVSTATUS_INTRO, UiText.SRVSTATUS_ADDR_LABEL,
+            UiText.SRVSTATUS_BUSY, UiText.SRVSTATUS_QUERY, UiText.SRVSTATUS_PARSE_ERROR,
+            UiText.SRVSTATUS_NO_IMPL, UiText.SRVSTATUS_NO_IMPL_HINT,
+            UiText.SRVSTATUS_PLAYERS_UNKNOWN, UiText.SRVSTATUS_MOTD_EMPTY, UiText.SRVSTATUS_CANCELLED,
+        )
+        keys.forEach { key ->
+            assertTrue(zh[key].isNotBlank(), "zh_cn 的 " + key.name + " 是空的")
+            assertTrue(en[key].isNotBlank(), "en_us 的 " + key.name + " 是空的")
+            assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
+            assertEquals(zh[key], zh[key].trim(), key.name + " 在 zh_cn 下带了首尾空白")
+            assertEquals(en[key], en[key].trim(), key.name + " 在 en_us 下带了首尾空白")
+        }
+    }
 }

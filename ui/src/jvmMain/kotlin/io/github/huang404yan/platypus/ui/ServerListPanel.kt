@@ -35,6 +35,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.nbt.ServerList
 import io.github.huang404yan.platypus.core.engine.nbt.ServerListEntry
@@ -60,6 +62,7 @@ internal fun ServerListPanel(
     backend: LauncherBackend? = null,
     onBack: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     val layout = remember(instance.directory) {
         runCatching { InstanceLayouts.of(instance) }.getOrNull()
@@ -88,7 +91,10 @@ internal fun ServerListPanel(
                 notice = ""
                 noticeIsError = false
             }
-            is Outcome.Failed -> speak(describeFailure(loaded.reason.message, loaded.reason.hint), error = true)
+            is Outcome.Failed -> speak(
+                strings.reasonLine(loaded.reason.message.trim(), loaded.reason.hint?.trim().orEmpty()),
+                error = true,
+            )
             Outcome.Cancelled -> Unit
         }
         dirty = false
@@ -101,7 +107,7 @@ internal fun ServerListPanel(
         scope.launch {
             val done = withContext(Dispatchers.IO) { ServerListFile.write(gameDir, draft) }
             busy = false
-            speak(serverListNotice(done), error = done is Outcome.Failed)
+            speak(serverListNotice(done, strings), error = done is Outcome.Failed)
             if (done is Outcome.Ok) dirty = false
         }
     }
@@ -111,39 +117,48 @@ internal fun ServerListPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← 返回详情") }
+            TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
             Spacer(Modifier.width(8.dp))
-            Text("多人服务器", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                strings[UiText.SLIST_TITLE],
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
         Text(
-            "这里的读写目标是 " + gameDir.child(ServerListFile.FILE_NAME).text +
-                "。保存前会把原文件复制成 " + ServerListFile.BACKUP_NAME + "，写坏了还能拿回来。",
+            strings.serverListTargetNote(
+                gameDir.child(ServerListFile.FILE_NAME).text,
+                ServerListFile.BACKUP_NAME,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        ServerListCard("服务器") {
+        ServerListCard(strings[UiText.SLIST_CARD_TITLE]) {
             if (loading) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(
                         Modifier
                             .size(16.dp)
-                            .semantics { contentDescription = AccessibleNames.progress("正在读 servers.dat") },
+                            .semantics {
+                                contentDescription = AccessibleNames.progress(strings[UiText.SLIST_READING])
+                            },
                         strokeWidth = 2.dp,
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("正在读 servers.dat…", style = MaterialTheme.typography.bodySmall)
+                    Text(strings[UiText.SLIST_READING_ELLIPSIS], style = MaterialTheme.typography.bodySmall)
                 }
                 return@ServerListCard
             }
             Text(
-                serverListSummary(ServerList(draft)),
+                serverListSummary(ServerList(draft), strings),
                 style = MaterialTheme.typography.bodyMedium,
             )
             draft.forEachIndexed { index, entry ->
                 ServerListRow(
                     index = index,
                     entry = entry,
+                    strings = strings,
                     enabled = !busy,
                     onChange = { updated ->
                         draft = draft.toMutableList().also { it[index] = updated }
@@ -162,23 +177,23 @@ internal fun ServerListPanel(
                         dirty = true
                     },
                     enabled = !busy,
-                ) { Text("添加一条") }
+                ) { Text(strings[UiText.SLIST_ADD]) }
                 OutlinedButton(
                     onClick = { save() },
                     enabled = !busy && !loading,
-                ) { Text(if (busy) "正在保存…" else "保存") }
+                ) { Text(if (busy) strings[UiText.SLIST_SAVING] else strings[UiText.DETAIL_SAVE]) }
                 OutlinedButton(
                     onClick = {
                         notice = shellNotice(
                             openFolder(backend?.systemShell, gameDir),
-                            "已打开游戏目录。",
+                            strings[UiText.SLIST_DIR_OPENED],
                         )
                     },
-                ) { Text("打开游戏目录") }
+                ) { Text(strings[UiText.SLIST_OPEN_DIR]) }
             }
             if (dirty) {
                 Text(
-                    "有改动还没保存。",
+                    strings[UiText.SLIST_DIRTY],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary,
                 )
@@ -199,6 +214,7 @@ internal fun ServerListPanel(
 private fun ServerListRow(
     index: Int,
     entry: ServerListEntry,
+    strings: UiStrings,
     enabled: Boolean,
     onChange: (ServerListEntry) -> Unit,
     onRemove: () -> Unit,
@@ -212,7 +228,7 @@ private fun ServerListRow(
                 value = entry.name,
                 onValueChange = { onChange(entry.copy(name = it)) },
                 modifier = Modifier.width(200.dp),
-                label = { Text("名字") },
+                label = { Text(strings[UiText.SLIST_NAME_LABEL]) },
                 singleLine = true,
                 enabled = enabled,
             )
@@ -220,14 +236,14 @@ private fun ServerListRow(
                 value = entry.ip,
                 onValueChange = { onChange(entry.copy(ip = it)) },
                 modifier = Modifier.weight(1f),
-                label = { Text("地址（host 或 host:port）") },
+                label = { Text(strings[UiText.SLIST_ADDR_LABEL]) },
                 singleLine = true,
-                isError = serverListAddressProblem(entry.ip) != null && entry.ip.isNotBlank(),
+                isError = serverListAddressProblem(entry.ip, strings) != null && entry.ip.isNotBlank(),
                 enabled = enabled,
             )
-            TextButton(onClick = onRemove, enabled = enabled) { Text("删掉") }
+            TextButton(onClick = onRemove, enabled = enabled) { Text(strings[UiText.SLIST_DELETE]) }
         }
-        val problem = serverListAddressProblem(entry.ip)
+        val problem = serverListAddressProblem(entry.ip, strings)
         if (entry.ip.isNotBlank() && problem != null) {
             Text(
                 problem,

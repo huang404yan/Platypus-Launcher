@@ -705,7 +705,7 @@ fun InstancePage(
                         }
                         if (error == null) "" else strings.filesKeptNotRegistered(describe(error))
                     }.orEmpty()
-                    message = copyResultText(made) + registered
+                    message = copyResultText(made, strings) + registered
                     // 复制出来的目录名带 _2 这类后缀，扫一次列表才看得见它。
                     rescan()
                 }

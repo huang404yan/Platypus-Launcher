@@ -5,6 +5,9 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
@@ -14,24 +17,30 @@ import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
  * 「mods/、saves/ 这些跟不跟着走」：整合包里装好的一堆模组想开个新档试，就得带 mods；
  * 只想在同一个版本上多开一个干净实例，就什么都别带。
  */
-enum class InstanceCopyScope(val label: String, val detail: String) {
+enum class InstanceCopyScope {
     /** 只带版本壳。新实例的 mods/、saves/ 全是空的。 */
-    VERSION_ONLY(
-        label = "只复制版本文件",
-        detail = "mods/、saves/ 这些都不带，新实例是干净的。",
-    ),
+    VERSION_ONLY,
 
     /** 带版本壳与存档。模组不带 —— 想换个模组组合又不想丢存档时用这个。 */
-    WITH_SAVES(
-        label = "连存档一起",
-        detail = "带上 saves/。模组、配置、资源包不带。",
-    ),
+    WITH_SAVES,
 
     /** 带版本壳与全部游戏数据（存档、模组、配置、资源包、光影）。 */
-    WITH_DATA(
-        label = "连存档和模组一起",
-        detail = "带上 saves/、mods/、config/、resourcepacks/、shaderpacks/。日志与截图不带。",
-    ),
+    WITH_DATA,
+    ;
+
+    /** 界面上给人看的名字，跟着界面语言走。 */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        VERSION_ONLY -> strings[UiText.COPY_SCOPE_VERSION_ONLY_LABEL]
+        WITH_SAVES -> strings[UiText.COPY_SCOPE_WITH_SAVES_LABEL]
+        WITH_DATA -> strings[UiText.COPY_SCOPE_WITH_DATA_LABEL]
+    }
+
+    /** 名字下面那行说明，跟着界面语言走。 */
+    fun detailOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        VERSION_ONLY -> strings[UiText.COPY_SCOPE_VERSION_ONLY_DETAIL]
+        WITH_SAVES -> strings[UiText.COPY_SCOPE_WITH_SAVES_DETAIL]
+        WITH_DATA -> strings[UiText.COPY_SCOPE_WITH_DATA_DETAIL]
+    }
 }
 
 /** 一次复制的结果。 */

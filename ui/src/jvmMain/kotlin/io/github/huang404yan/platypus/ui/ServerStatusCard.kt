@@ -26,6 +26,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.net.DEFAULT_SERVER_PING_PORT
 import io.github.huang404yan.platypus.core.contract.net.ServerPinger
 import io.github.huang404yan.platypus.core.contract.net.ServerStatus
+import io.github.huang404yan.platypus.core.contract.net.STAGE_SERVER_PING
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.server.ServerStatusReader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -45,6 +47,7 @@ internal fun ServerStatusCard(
     pinger: ServerPinger?,
     initialAddress: String = "",
 ) {
+    val strings = LocalUiStrings.current
     var addressText by remember { mutableStateOf(initialAddress) }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<Outcome<ServerStatus>?>(null) }
@@ -55,8 +58,7 @@ internal fun ServerStatusCard(
         if (busy) return
         val target = ServerStatusReader.parseAddress(addressText)
         if (target == null) {
-            parseError = "地址填得不对。写成 play.example.com 或 play.example.com:25566，" +
-                "IPv6 要加方括号，例如 [::1]:25565。"
+            parseError = strings[UiText.SRVSTATUS_PARSE_ERROR]
             return
         }
         parseError = ""
@@ -67,9 +69,9 @@ internal fun ServerStatusCard(
                 result = when (reply) {
                     null -> Outcome.Failed(
                         FailureReason(
-                            stage = "查询服务器状态",
-                            message = "这个界面拿不到服务器查询的实现。",
-                            hint = "桌面端才会装配它；如果这是桌面端，说明后端没接上。",
+                            stage = STAGE_SERVER_PING,
+                            message = strings[UiText.SRVSTATUS_NO_IMPL],
+                            hint = strings[UiText.SRVSTATUS_NO_IMPL_HINT],
                         ),
                     )
                     else -> when (val done = reply) {
@@ -83,8 +85,8 @@ internal fun ServerStatusCard(
             } catch (e: Exception) {
                 result = Outcome.Failed(
                     FailureReason(
-                        stage = "查询服务器状态",
-                        message = "查询失败：" + (e.message ?: e.javaClass.simpleName),
+                        stage = STAGE_SERVER_PING,
+                        message = strings.serverStatusQueryFailed(e.message ?: e.javaClass.simpleName),
                     ),
                 )
             } finally {
@@ -99,13 +101,12 @@ internal fun ServerStatusCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                "查一个服务器",
+                strings[UiText.SRVSTATUS_TITLE],
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "填地址就能看到它在不在、几个人在线、MOTD 写了什么、延迟多少。" +
-                    "这一问走的是游戏自己的状态协议，不问本机 DNS —— 那个在「更多 → 诊断」里。",
+                strings[UiText.SRVSTATUS_INTRO],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -118,13 +119,13 @@ internal fun ServerStatusCard(
                     value = addressText,
                     onValueChange = { addressText = it },
                     modifier = Modifier.weight(1f),
-                    label = { Text("服务器地址") },
+                    label = { Text(strings[UiText.SRVSTATUS_ADDR_LABEL]) },
                     placeholder = { Text("play.example.com:" + DEFAULT_SERVER_PING_PORT) },
                     singleLine = true,
                     enabled = !busy,
                 )
                 OutlinedButton(onClick = { query() }, enabled = !busy) {
-                    Text(if (busy) "查询中…" else "查询")
+                    Text(if (busy) strings[UiText.SRVSTATUS_BUSY] else strings[UiText.SRVSTATUS_QUERY])
                 }
             }
             if (parseError.isNotBlank()) {
@@ -139,29 +140,32 @@ internal fun ServerStatusCard(
                 when (shown) {
                     is Outcome.Ok -> {
                         Text(
-                            serverStatusSummary(shown.value),
+                            serverStatusSummary(shown.value, strings),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            serverStatusMotd(shown.value),
+                            serverStatusMotd(shown.value, strings),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            shown.value.address + " · 协议 " + shown.value.protocol +
-                                if (shown.value.hasIcon) " · 带图标" else "",
+                            strings.serverStatusProtocol(
+                                shown.value.address,
+                                shown.value.protocol,
+                                shown.value.hasIcon,
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     is Outcome.Failed -> Text(
-                        describeFailure(shown.reason.message, shown.reason.hint),
+                        strings.reasonLine(shown.reason.message.trim(), shown.reason.hint?.trim().orEmpty()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
                     Outcome.Cancelled -> Text(
-                        serverStatusText(shown),
+                        serverStatusText(shown, strings),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

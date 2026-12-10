@@ -1773,6 +1773,47 @@ interface UiStrings {
     /** 截图页 · 交给系统打开成功的提示，[name] 是文件名。 */
     fun shotsOpened(name: String): String
 
+    // ---- 复制实例对话框 · 多人服务器列表页 · 查服务器卡（docs/73 H3 第三十四批）----
+
+    /** 复制对话框 · 撞名提示，[baseId] 是剥掉复制后缀的版本名。 */
+    fun copyIdHint(baseId: String): String
+
+    /** 复制对话框 · 带字节数的进度行，[files] 是已经拷了几个、[size] 是已经格式化好的体积。 */
+    fun copyProgress(files: Int, size: String): String
+
+    /** 复制结果 · 开头那句，[versionId] 是新实例、[files] 是文件数、[size] 是格式化好的体积。 */
+    fun copyResultHead(versionId: String, files: Int, size: String): String
+
+    /** 复制结果 · 带了哪几个目录；[extras] 为空时说「只带了版本文件」。 */
+    fun copyResultCarried(extras: List<String>): String
+
+    /** 复制结果 · 有几个文件没拷成，[count] 是数量。 */
+    fun copyResultFailed(count: Int): String
+
+    /** 复制结果 · 有几个文件目标里已经有了，[count] 是数量。 */
+    fun copyResultSkipped(count: Int): String
+
+    /** 多人服务器页 · 「这里的读写目标是」那句，[file] 是 servers.dat 的完整路径、[backup] 是备份文件名。 */
+    fun serverListTargetNote(file: String, backup: String): String
+
+    /** 多人服务器页 · 有 [count] 个服务器时的总结句。 */
+    fun serverListCount(count: Int): String
+
+    /** 多人服务器页 · 写盘成功那句，[path] 是落盘路径。 */
+    fun serverListSaved(path: String): String
+
+    /** 查服务器卡 · 摘要里的在线人数那一段，[online] 与 [max] 是服务端报的数。 */
+    fun serverStatusPlayers(online: Int, max: Int): String
+
+    /** 查服务器卡 · 摘要里的延迟那一段，[millis] 是毫秒。 */
+    fun serverStatusLatency(millis: Long): String
+
+    /** 查服务器卡 · 地址、协议号与有没有图标那一行，[hasIcon] 决定尾巴上带不带「带图标」。 */
+    fun serverStatusProtocol(address: String, protocol: Int, hasIcon: Boolean): String
+
+    /** 查服务器卡 · 查询抛异常时那句，[detail] 是底层报错。 */
+    fun serverStatusQueryFailed(detail: String): String
+
 }
 
 /** 简体中文。 */
@@ -3431,6 +3472,48 @@ object UiStringsZhCn : UiStrings {
         UiText.SHOTS_CANNOT_OPEN -> "打不开"
         UiText.SHOTS_TODAY -> "今天"
         UiText.SHOTS_YESTERDAY -> "昨天"
+
+        // ---- 复制实例对话框 · 多人服务器列表页 · 查服务器卡（docs/73 H3 第三十四批）----
+        UiText.COPY_TITLE -> "复制这个实例？"
+        UiText.COPY_ID_LABEL -> "新实例的版本名（留空自动排号）"
+        UiText.COPY_SCOPE_TITLE -> "带什么过去"
+        UiText.COPY_SCOPE_VERSION_ONLY_LABEL -> "只复制版本文件"
+        UiText.COPY_SCOPE_VERSION_ONLY_DETAIL -> "mods/、saves/ 这些都不带，新实例是干净的。"
+        UiText.COPY_SCOPE_WITH_SAVES_LABEL -> "连存档一起"
+        UiText.COPY_SCOPE_WITH_SAVES_DETAIL -> "带上 saves/。模组、配置、资源包不带。"
+        UiText.COPY_SCOPE_WITH_DATA_LABEL -> "连存档和模组一起"
+        UiText.COPY_SCOPE_WITH_DATA_DETAIL -> "带上 saves/、mods/、config/、resourcepacks/、shaderpacks/。日志与截图不带。"
+        UiText.COPY_PROGRESS_FILES -> "正在复制版本文件…"
+        UiText.COPY_BUSY -> "复制中…"
+        UiText.COPY_CONFIRM -> "复制"
+        UiText.COPY_RESULT_VERSION_ONLY -> "只带了版本文件。"
+        UiText.SLIST_TITLE -> "多人服务器"
+        UiText.SLIST_CARD_TITLE -> "服务器"
+        UiText.SLIST_READING -> "正在读 servers.dat"
+        UiText.SLIST_READING_ELLIPSIS -> "正在读 servers.dat…"
+        UiText.SLIST_ADD -> "添加一条"
+        UiText.SLIST_SAVING -> "正在保存…"
+        UiText.SLIST_DIR_OPENED -> "已打开游戏目录。"
+        UiText.SLIST_OPEN_DIR -> "打开游戏目录"
+        UiText.SLIST_DIRTY -> "有改动还没保存。"
+        UiText.SLIST_NAME_LABEL -> "名字"
+        UiText.SLIST_ADDR_LABEL -> "地址（host 或 host:port）"
+        UiText.SLIST_DELETE -> "删掉"
+        UiText.SLIST_SUMMARY_EMPTY -> "这个版本还没有服务器。下面加一个，下次进游戏就能直接连。"
+        UiText.SLIST_ADDR_EMPTY -> "地址是空的。"
+        UiText.SLIST_ADDR_BROKEN -> "这个地址读不出主机和端口。写 host 或 host:port，IPv6 要加方括号，例如 [::1]:25565。"
+        UiText.SLIST_NOTICE_CANCELLED -> "这次没写，磁盘上那份还是原来的。"
+        UiText.SRVSTATUS_TITLE -> "查一个服务器"
+        UiText.SRVSTATUS_INTRO -> "填地址就能看到它在不在、几个人在线、MOTD 写了什么、延迟多少。这一问走的是游戏自己的状态协议，不问本机 DNS —— 那个在「更多 → 诊断」里。"
+        UiText.SRVSTATUS_ADDR_LABEL -> "服务器地址"
+        UiText.SRVSTATUS_BUSY -> "查询中…"
+        UiText.SRVSTATUS_QUERY -> "查询"
+        UiText.SRVSTATUS_PARSE_ERROR -> "地址填得不对。写成 play.example.com 或 play.example.com:25566，IPv6 要加方括号，例如 [::1]:25565。"
+        UiText.SRVSTATUS_NO_IMPL -> "这个界面拿不到服务器查询的实现。"
+        UiText.SRVSTATUS_NO_IMPL_HINT -> "桌面端才会装配它；如果这是桌面端，说明后端没接上。"
+        UiText.SRVSTATUS_PLAYERS_UNKNOWN -> "人数没报"
+        UiText.SRVSTATUS_MOTD_EMPTY -> "这个服没写 MOTD。"
+        UiText.SRVSTATUS_CANCELLED -> "这次查询取消了，服务器那边没动。"
 
     }
 
@@ -5160,6 +5243,48 @@ object UiStringsZhCn : UiStrings {
     override fun shotsDayHeader(label: String, count: Int): String = label + " · " + count + " 张"
 
     override fun shotsOpened(name: String): String = "已交给系统打开 " + name + "。"
+
+    // ---- 复制实例对话框 · 多人服务器列表页 · 查服务器卡（docs/73 H3 第三十四批）----
+
+    override fun copyIdHint(baseId: String): String =
+        "撞名不会覆盖：真被占了会自动往后找 " + baseId + "_3、_4。"
+
+    override fun copyProgress(files: Int, size: String): String =
+        "正在复制：" + files + " 个文件，" + size
+
+    override fun copyResultHead(versionId: String, files: Int, size: String): String =
+        "复制好了：" + versionId + "（" + files + " 个文件，" + size + "）。"
+
+    override fun copyResultCarried(extras: List<String>): String =
+        if (extras.isEmpty()) {
+            this[UiText.COPY_RESULT_VERSION_ONLY]
+        } else {
+            "带上了 " + extras.joinToString("、") + "。"
+        }
+
+    override fun copyResultFailed(count: Int): String =
+        "有 " + count + " 个文件没拷成，那个目录可能读不了，自己看一眼。"
+
+    override fun copyResultSkipped(count: Int): String =
+        "有 " + count + " 个文件目标里已经有了，没覆盖。"
+
+    override fun serverListTargetNote(file: String, backup: String): String =
+        "这里的读写目标是 " + file + "。保存前会把原文件复制成 " + backup + "，写坏了还能拿回来。"
+
+    override fun serverListCount(count: Int): String = count.toString() + " 个服务器。"
+
+    override fun serverListSaved(path: String): String =
+        "已保存到 " + path + "，下次打开游戏就能在多人列表里看到。"
+
+    override fun serverStatusPlayers(online: Int, max: Int): String = "在线 " + online + " / " + max
+
+    override fun serverStatusLatency(millis: Long): String = "延迟 " + millis + " ms"
+
+    override fun serverStatusProtocol(address: String, protocol: Int, hasIcon: Boolean): String =
+        address + " · 协议 " + protocol + if (hasIcon) " · 带图标" else ""
+
+    override fun serverStatusQueryFailed(detail: String): String = "查询失败：" + detail
+
 }
 
 /** English. */
@@ -6852,6 +6977,48 @@ object UiStringsEnUs : UiStrings {
         UiText.SHOTS_CANNOT_OPEN -> "Cannot open"
         UiText.SHOTS_TODAY -> "Today"
         UiText.SHOTS_YESTERDAY -> "Yesterday"
+
+        // ---- 复制实例对话框 · 多人服务器列表页 · 查服务器卡（docs/73 H3 第三十四批）----
+        UiText.COPY_TITLE -> "Copy this instance?"
+        UiText.COPY_ID_LABEL -> "Version name for the new instance (leave blank to number it)"
+        UiText.COPY_SCOPE_TITLE -> "What to carry over"
+        UiText.COPY_SCOPE_VERSION_ONLY_LABEL -> "Version files only"
+        UiText.COPY_SCOPE_VERSION_ONLY_DETAIL -> "mods/ and saves/ stay behind; the new instance starts clean."
+        UiText.COPY_SCOPE_WITH_SAVES_LABEL -> "Saves too"
+        UiText.COPY_SCOPE_WITH_SAVES_DETAIL -> "saves/ comes along. Mods, config and resource packs do not."
+        UiText.COPY_SCOPE_WITH_DATA_LABEL -> "Saves and mods"
+        UiText.COPY_SCOPE_WITH_DATA_DETAIL -> "saves/, mods/, config/, resourcepacks/ and shaderpacks/ come along. Logs and screenshots do not."
+        UiText.COPY_PROGRESS_FILES -> "Copying version files…"
+        UiText.COPY_BUSY -> "Copying…"
+        UiText.COPY_CONFIRM -> "Copy"
+        UiText.COPY_RESULT_VERSION_ONLY -> "Only version files were carried over."
+        UiText.SLIST_TITLE -> "Multiplayer servers"
+        UiText.SLIST_CARD_TITLE -> "Servers"
+        UiText.SLIST_READING -> "Reading servers.dat"
+        UiText.SLIST_READING_ELLIPSIS -> "Reading servers.dat…"
+        UiText.SLIST_ADD -> "Add one"
+        UiText.SLIST_SAVING -> "Saving…"
+        UiText.SLIST_DIR_OPENED -> "Game folder opened."
+        UiText.SLIST_OPEN_DIR -> "Open game folder"
+        UiText.SLIST_DIRTY -> "There are unsaved changes."
+        UiText.SLIST_NAME_LABEL -> "Name"
+        UiText.SLIST_ADDR_LABEL -> "Address (host or host:port)"
+        UiText.SLIST_DELETE -> "Delete"
+        UiText.SLIST_SUMMARY_EMPTY -> "This version has no servers yet. Add one below and the game can connect to it next time."
+        UiText.SLIST_ADDR_EMPTY -> "The address is empty."
+        UiText.SLIST_ADDR_BROKEN -> "This address does not give a host and port. Write host or host:port; IPv6 needs brackets, for example [::1]:25565."
+        UiText.SLIST_NOTICE_CANCELLED -> "Nothing was written; the file on disk is unchanged."
+        UiText.SRVSTATUS_TITLE -> "Look up a server"
+        UiText.SRVSTATUS_INTRO -> "Type an address to see whether it is up, how many players are on, what the MOTD says and how much latency it has. This uses the game's own status protocol, not local DNS — that lives under More → Diagnostics."
+        UiText.SRVSTATUS_ADDR_LABEL -> "Server address"
+        UiText.SRVSTATUS_BUSY -> "Querying…"
+        UiText.SRVSTATUS_QUERY -> "Query"
+        UiText.SRVSTATUS_PARSE_ERROR -> "That address is not right. Write play.example.com or play.example.com:25566; IPv6 needs brackets, for example [::1]:25565."
+        UiText.SRVSTATUS_NO_IMPL -> "This screen has no server query implementation."
+        UiText.SRVSTATUS_NO_IMPL_HINT -> "Only the desktop build provides it; if this is the desktop build, the backend is not wired up."
+        UiText.SRVSTATUS_PLAYERS_UNKNOWN -> "Player count not reported"
+        UiText.SRVSTATUS_MOTD_EMPTY -> "This server does not set a MOTD."
+        UiText.SRVSTATUS_CANCELLED -> "The query was cancelled; nothing changed on the server."
 
     }
 
@@ -8703,6 +8870,50 @@ object UiStringsEnUs : UiStrings {
     override fun shotsDayHeader(label: String, count: Int): String = label + " · " + countOf(count, "shot")
 
     override fun shotsOpened(name: String): String = "Handed " + name + " to the system."
+
+    // ---- 复制实例对话框 · 多人服务器列表页 · 查服务器卡（docs/73 H3 第三十四批）----
+
+    override fun copyIdHint(baseId: String): String =
+        "An existing name is never overwritten: if " + baseId + "_2 is taken, " +
+            baseId + "_3 and _4 are tried next."
+
+    override fun copyProgress(files: Int, size: String): String =
+        "Copying: " + countOf(files, "file") + ", " + size
+
+    override fun copyResultHead(versionId: String, files: Int, size: String): String =
+        "Copied: " + versionId + " (" + countOf(files, "file") + ", " + size + ")."
+
+    override fun copyResultCarried(extras: List<String>): String =
+        if (extras.isEmpty()) {
+            this[UiText.COPY_RESULT_VERSION_ONLY]
+        } else {
+            "Included " + extras.joinToString(", ") + "."
+        }
+
+    override fun copyResultFailed(count: Int): String =
+        countOf(count, "file") + " could not be copied; that folder may be unreadable, so check it yourself."
+
+    override fun copyResultSkipped(count: Int): String =
+        countOf(count, "file") + " already existed in the target and was left alone."
+
+    override fun serverListTargetNote(file: String, backup: String): String =
+        "This page reads and writes " + file + ". Before saving, the current file is copied to " +
+            backup + ", so a bad write can still be undone."
+
+    override fun serverListCount(count: Int): String = countOf(count, "server") + "."
+
+    override fun serverListSaved(path: String): String =
+        "Saved to " + path + "; the multiplayer list will show it the next time the game opens."
+
+    override fun serverStatusPlayers(online: Int, max: Int): String = online.toString() + " / " + max + " online"
+
+    override fun serverStatusLatency(millis: Long): String = millis.toString() + " ms latency"
+
+    override fun serverStatusProtocol(address: String, protocol: Int, hasIcon: Boolean): String =
+        address + " · protocol " + protocol + if (hasIcon) " · with icon" else ""
+
+    override fun serverStatusQueryFailed(detail: String): String = "Query failed: " + detail
+
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

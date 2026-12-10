@@ -23,6 +23,9 @@ import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceCopyResult
 import io.github.huang404yan.platypus.core.engine.instance.InstanceCopyScope
 import io.github.huang404yan.platypus.core.engine.instance.InstanceDuplicator
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
  * 「复制实例」确认框。
@@ -39,6 +42,7 @@ internal fun CopyInstanceDialog(
     onDismiss: () -> Unit,
     onConfirm: (newId: String, scope: InstanceCopyScope) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     var idText by remember { mutableStateOf("") }
     var scope by remember { mutableStateOf(InstanceCopyScope.VERSION_ONLY) }
     val busy = progress != null
@@ -49,7 +53,7 @@ internal fun CopyInstanceDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("复制这个实例？") },
+        title = { Text(strings[UiText.COPY_TITLE]) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(instance.name.ifBlank { instance.id }, fontWeight = FontWeight.SemiBold)
@@ -62,17 +66,21 @@ internal fun CopyInstanceDialog(
                     value = idText,
                     onValueChange = { idText = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("新实例的版本名（留空自动排号）") },
+                    label = { Text(strings[UiText.COPY_ID_LABEL]) },
                     placeholder = { Text(baseId + "_2") },
                     singleLine = true,
                     enabled = !busy,
                 )
                 Text(
-                    "撞名不会覆盖：真被占了会自动往后找 " + baseId + "_3、_4。",
+                    strings.copyIdHint(baseId),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text("带什么过去", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    strings[UiText.COPY_SCOPE_TITLE],
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 InstanceCopyScope.entries.forEach { option ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -85,9 +93,9 @@ internal fun CopyInstanceDialog(
                             enabled = !busy,
                         )
                         Column {
-                            Text(option.label, style = MaterialTheme.typography.bodyMedium)
+                            Text(option.labelOf(strings), style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                option.detail,
+                                option.detailOf(strings),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -97,9 +105,9 @@ internal fun CopyInstanceDialog(
                 if (progress != null) {
                     Text(
                         if (progress.bytes > 0L) {
-                            "正在复制：" + progress.files + " 个文件，" + formatBytes(progress.bytes)
+                            strings.copyProgress(progress.files, formatBytes(progress.bytes))
                         } else {
-                            "正在复制版本文件…"
+                            strings[UiText.COPY_PROGRESS_FILES]
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
@@ -109,11 +117,11 @@ internal fun CopyInstanceDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(idText, scope) }, enabled = !busy) {
-                Text(if (busy) "复制中…" else "复制")
+                Text(if (busy) strings[UiText.COPY_BUSY] else strings[UiText.COPY_CONFIRM])
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("取消") }
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(strings[UiText.SERVER_CANCEL]) }
         },
     )
 }
@@ -127,22 +135,17 @@ internal data class CopyProgress(val files: Int, val bytes: Long)
  * 单独拿出来是为了能单测：三种作用域各自该不该提「存档 / 模组」、带没带成、有几个没拷成，
  * 全在这一个函数里判，界面只管把它显示出来。
  */
-internal fun copyResultText(result: InstanceCopyResult): String {
-    val head = "复制好了：" + result.versionId + "（" + result.files + " 个文件，" +
-        formatBytes(result.bytes) + "）。"
-    val carried = if (result.extras.isEmpty()) {
-        "只带了版本文件。"
-    } else {
-        "带上了 " + result.extras.joinToString("、") + "。"
-    }
+internal fun copyResultText(result: InstanceCopyResult, strings: UiStrings = UiStringsZhCn): String {
+    val head = strings.copyResultHead(result.versionId, result.files, formatBytes(result.bytes))
+    val carried = strings.copyResultCarried(result.extras)
     // 两句要能同时出现：一次复制里既可能有读不了的文件、也可能有目标里已经存在的，
     // 写成 when 的话后一句会把前一句吞掉，用户只知道一半。
     val tail = buildString {
         if (result.failed > 0) {
-            append("有 ").append(result.failed).append(" 个文件没拷成，那个目录可能读不了，自己看一眼。")
+            append(strings.copyResultFailed(result.failed))
         }
         if (result.skipped > 0) {
-            append("有 ").append(result.skipped).append(" 个文件目标里已经有了，没覆盖。")
+            append(strings.copyResultSkipped(result.skipped))
         }
     }
     return head + carried + tail
