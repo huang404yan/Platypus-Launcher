@@ -50,6 +50,9 @@ import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.mods.InstanceMods
 import io.github.huang404yan.platypus.core.engine.mods.InstanceModsSnapshot
 import io.github.huang404yan.platypus.core.engine.mods.BlockingDependency
@@ -183,8 +186,8 @@ internal fun ModsPage() {
                 .orEmpty()
         }
         error = when {
-            scanned == null -> "读不了这个目录：$path"
-            !scanned.isGameDirectory -> "这个目录不是游戏目录（缺少 versions/、libraries/ 或 assets/）。"
+            scanned == null -> strings.modsScanUnreadable(path)
+            !scanned.isGameDirectory -> strings[UiText.MODS_NOT_GAME_DIR]
             else -> ""
         }
     }
@@ -241,7 +244,7 @@ internal fun ModsPage() {
                 UriFiles.copyToCache(context, uri, "mod-import")
             }
             if (temp == null) {
-                opError = "选不了 " + picked + "：" + copyError
+                opError = strings.androidModsPickFailed(picked, copyError)
                 return
             }
             localCopying = picked
@@ -253,14 +256,14 @@ internal fun ModsPage() {
                     is Outcome.Ok -> {
                         val report = done.value
                         if (report.rejected.isEmpty()) {
-                            opNotice = report.summary() + "它要是有前置，点上面的「检查冲突」看缺什么。"
+                            opNotice = report.summary() + strings.androidModsLocalNoDepsHint
                         } else {
                             opError = report.summary()
                         }
                         rescanMods()
                     }
-                    is Outcome.Failed -> opError = "装 " + picked + " 失败：" + done.reason.message
-                    Outcome.Cancelled -> opError = "已取消。"
+                    is Outcome.Failed -> opError = strings.modsInstallFailed(picked, done.reason.message)
+                    Outcome.Cancelled -> opError = strings[UiText.MODS_LOCAL_CANCELLED]
                 }
             } finally {
                 withContext(Dispatchers.IO) { UriFiles.drop(temp) }
@@ -277,7 +280,7 @@ internal fun ModsPage() {
         if (uri == null) return@rememberLauncherForActivityResult
         val target = latestTarget
         if (target == null) {
-            notice = "先选一个实例：模组只能装进某个实例自己的 mods/。"
+            notice = strings[UiText.MODS_LOCAL_NEED_INSTANCE]
             return@rememberLauncherForActivityResult
         }
         scope.launch { installLocal(uri, target) }
@@ -288,21 +291,12 @@ internal fun ModsPage() {
         notice = ""
         val result = withContext(Dispatchers.IO) {
             runCatching { InstanceMods.adoptLegacy(target) }.getOrElse { e ->
-                notice = "搬模组失败：" + (e.message ?: e.toString())
+                notice = strings[UiText.MOD_ADOPT_FAILED] + (e.message ?: e.toString())
                 null
             }
         }
         if (result != null) {
-            notice = buildString {
-                append("从共享 mods/ 搬进这个实例 ").append(result.copied.size).append(" 个")
-                if (result.skipped.isNotEmpty()) {
-                    append("；").append(result.skipped.size).append(" 个同名跳过（不覆盖已有文件）")
-                }
-                if (result.failed.isNotEmpty()) {
-                    append("；").append(result.failed.size).append(" 个失败")
-                }
-                append("。共享目录里的原件没删。")
-            }
+            notice = strings.modAdoptSummary(result.copied.size, result.skipped.size, result.failed.size)
             rescanMods()
         }
     }
@@ -312,11 +306,11 @@ internal fun ModsPage() {
         error = ""
         notice = ""
         if (text.isBlank()) {
-            error = "先输入要搜的模组名（如 sodium、jei）。"
+            error = strings[UiText.MODS_SEARCH_NEED_QUERY]
             return
         }
         if (gameVersion.isBlank()) {
-            error = "先填游戏版本（如 1.20.1）。留空会搜到最新版模组，跟你的游戏对不上。"
+            error = strings[UiText.MODS_SEARCH_NEED_VERSION]
             return
         }
         searching = true
@@ -352,11 +346,11 @@ internal fun ModsPage() {
     suspend fun install(project: ModProject) {
         val target = current
         if (target == null) {
-            notice = "先选一个实例：模组装进实例自己的 mods/，没有实例就没有目标目录。"
+            notice = strings[UiText.MODS_INSTALL_NEED_INSTANCE]
             return
         }
         if (gameVersion.isBlank()) {
-            notice = "先填游戏版本，否则装进来的模组跟你的游戏对不上。"
+            notice = strings[UiText.MODS_INSTALL_NEED_VERSION]
             return
         }
         notice = ""
@@ -375,7 +369,7 @@ internal fun ModsPage() {
     /** 启用 / 停用：只改文件名，.jar ↔ .jar.disabled。改错了再点一次。 */
     suspend fun toggleEnabled(entry: ModEntry, enabled: Boolean) {
         val target = current ?: run {
-            opError = "先选一个实例。"
+            opError = strings.androidModsPickInstanceFirst
             return
         }
         opNotice = ""
@@ -384,7 +378,7 @@ internal fun ModsPage() {
             ModFileOps.setEnabled(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName, enabled)
         }) {
             is Outcome.Ok -> {
-                opNotice = (if (enabled) "已启用 " else "已停用 ") + done.value.name
+                opNotice = strings.androidModsToggled(done.value.name, enabled)
                 // 改名之后旧的选择与更新记录都对不上，重扫最省事
                 rescanMods()
             }
@@ -396,7 +390,7 @@ internal fun ModsPage() {
     /** 删一个模组。**不进回收站**，所以界面必须二次确认。 */
     suspend fun deleteMod(entry: ModEntry) {
         val target = current ?: run {
-            opError = "先选一个实例。"
+            opError = strings.androidModsPickInstanceFirst
             return
         }
         opNotice = ""
@@ -405,7 +399,11 @@ internal fun ModsPage() {
             ModFileOps.delete(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName)
         }) {
             is Outcome.Ok -> {
-                opNotice = if (done.value) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
+                opNotice = if (done.value) {
+                    strings.androidModsDeleted(entry.fileName)
+                } else {
+                    strings.androidModsFileGone(entry.fileName)
+                }
                 updates = updates.filterNot { it.fileName == entry.fileName }
                 rescanMods()
             }
@@ -417,11 +415,11 @@ internal fun ModsPage() {
     /** 检查更新：本地 jar 的 sha1 一批问 Modrinth，按四类结论回填。 */
     suspend fun checkUpdates() {
         val target = current ?: run {
-            opError = "先选一个实例。"
+            opError = strings.androidModsPickInstanceFirst
             return
         }
         if (gameVersion.isBlank()) {
-            opError = "先填游戏版本：不知道给哪个版本查更新，会把别的版本的包当成「最新」。"
+            opError = strings.androidModsUpdateNeedVersion
             return
         }
         checkingUpdates = true
@@ -438,9 +436,9 @@ internal fun ModsPage() {
             updates = found
             val outdated = found.count { it.status == ModUpdateStatus.OUTDATED }
             opNotice = if (found.isEmpty()) {
-                "没有可检查的 .jar（停用的模组不算）。"
+                strings[UiText.MOD_NOTHING_TO_CHECK]
             } else {
-                "查了 " + found.size + " 个，可更新 " + outdated + " 个。"
+                strings.modUpdateCountDone(found.size, outdated)
             }
         } catch (e: CancellationException) {
             throw e
@@ -459,7 +457,7 @@ internal fun ModsPage() {
      */
     suspend fun checkConflicts() {
         val target = current ?: run {
-            conflictError = "先选一个实例。"
+            conflictError = strings.androidModsPickInstanceFirst
             return
         }
         checkingConflicts = true
@@ -471,11 +469,11 @@ internal fun ModsPage() {
             }
             conflictReport = report
             conflictProgress = when {
-                report.scanned == 0 -> "这个实例没有可查的 .jar。"
+                report.scanned == 0 -> strings.androidModsNoJarsToCheck
                 report.presentConflicts.isNotEmpty() ->
-                    "查出 " + report.presentConflicts.size + " 条已经装着的冲突，见下面的卡片。"
-                report.conflicts.isNotEmpty() -> "两个都装着的不兼容没发现；另有作者提到但没装的，列在卡片里。"
-                else -> "没查到作者声明的不兼容。"
+                    strings.modConflictFound(report.presentConflicts.size)
+                report.conflicts.isNotEmpty() -> strings[UiText.MOD_CONFLICT_POTENTIAL_ONLY]
+                else -> strings.androidModsNoConflicts
             }
         } catch (e: CancellationException) {
             throw e
@@ -498,7 +496,7 @@ internal fun ModsPage() {
         opError = ""
         try {
             val installed = withContext(Dispatchers.IO) {
-                installOne(flow, InstanceLayouts.of(target).gameDir, latest)
+                installOne(flow, InstanceLayouts.of(target).gameDir, latest, strings)
             }
             val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
             val disableNote = withContext(Dispatchers.IO) {
@@ -507,13 +505,13 @@ internal fun ModsPage() {
                     ""
                 } else {
                     when (val renamed = ModFileOps.setEnabled(modsDir, result.fileName, false)) {
-                        is Outcome.Ok -> "旧版已停用（改名成 " + renamed.value.name + "），想回退就删掉新版再启用它。"
-                        is Outcome.Failed -> "旧版没停用：" + renamed.reason.message
+                        is Outcome.Ok -> strings.modOldDisabled(renamed.value.name)
+                        is Outcome.Failed -> strings[UiText.MOD_OLD_NOT_DISABLED] + renamed.reason.message
                         Outcome.Cancelled -> ""
                     }
                 }
             }
-            opNotice = "已更新到 " + installed.version + "：" + installed.fileName + "。" + disableNote
+            opNotice = strings.modUpdated(installed.version, installed.fileName, disableNote)
             updates = updates.map {
                 if (it.fileName == result.fileName) it.copy(lookup = it.lookup, latest = latest) else it
             }
@@ -521,7 +519,7 @@ internal fun ModsPage() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            opError = "更新失败：" + (e.message ?: e.toString())
+            opError = strings.androidModsUpdateFailed(e.message ?: e.toString())
         } finally {
             updatingFile = ""
         }
@@ -549,9 +547,13 @@ internal fun ModsPage() {
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("模组", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "每个实例有自己的 mods/。先选实例，下面是它已装的，再往下从 Modrinth 搜。",
+                    strings[UiText.MODS_TITLE],
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    strings.androidModsPageHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -562,12 +564,12 @@ internal fun ModsPage() {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("还没有文件访问权限", fontWeight = FontWeight.SemiBold)
+                        Text(strings.androidModsNoPermissionTitle, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Android 11 起要读 /storage/emulated/0，必须手动开「所有文件访问权限」。",
+                            strings.androidModsNoPermissionBody,
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        Button(onClick = { openAllFilesSettings(context) }) { Text("去授权") }
+                        Button(onClick = { openAllFilesSettings(context) }) { Text(strings.androidModsGrant) }
                     }
                 }
             }
@@ -579,7 +581,7 @@ internal fun ModsPage() {
                     value = root,
                     onValueChange = { root = it },
                     modifier = Modifier.weight(1f),
-                    label = { Text("游戏目录") },
+                    label = { Text(strings.androidModsGameDirLabel) },
                     singleLine = true,
                 )
                 Button(
@@ -588,15 +590,19 @@ internal fun ModsPage() {
                         scope.launch { rescan() }
                     },
                     enabled = !scanning && root.isNotBlank(),
-                ) { Text(if (scanning) "扫描中…" else "刷新") }
+                ) { Text(if (scanning) strings.androidModsScanning else strings[UiText.NEWS_REFRESH]) }
                 OutlinedButton(
                     onClick = { pickLocalMod.launch(arrayOf("application/java-archive", "application/octet-stream", "*/*")) },
                     enabled = !localBusy && current != null,
-                ) { Text(if (localBusy) "复制中…" else "本地安装") }
+                ) { Text(if (localBusy) strings.androidModsCopying else strings.androidModsLocalInstall) }
             }
             if (localBusy) {
                 Text(
-                    if (localCopying.isBlank()) "正在复制…" else "正在复制 " + localCopying,
+                    if (localCopying.isBlank()) {
+                        strings[UiText.MODS_COPYING_PLAIN]
+                    } else {
+                        strings.modsCopying(localCopying)
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -607,9 +613,13 @@ internal fun ModsPage() {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     if (instances.isEmpty()) {
-                        if (scanning) "正在找实例…" else "没有实例。先去「实例」页看看这个目录下有什么。"
+                        if (scanning) {
+                            strings[UiText.MODS_FINDING_INSTANCES]
+                        } else {
+                            strings.androidModsNoInstances
+                        }
                     } else {
-                        "装在哪个实例里（共 " + instances.size + " 个）："
+                        strings.modsPickInstanceTitle(instances.size)
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -637,7 +647,11 @@ internal fun ModsPage() {
                             ) {
                                 Text(
                                     instance.name + "  ·  " + instance.gameVersion +
-                                        (if (instance.loader == LoaderKind.VANILLA) "  原版" else "  " + loaderLabel(instance.loader)),
+                                        (if (instance.loader == LoaderKind.VANILLA) {
+                                            "  " + strings[UiText.INSTANCE_LOADER_VANILLA]
+                                        } else {
+                                            "  " + loaderLabel(instance.loader, strings)
+                                        }),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (active) {
@@ -659,7 +673,7 @@ internal fun ModsPage() {
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.weight(1f),
-                    label = { Text("搜模组（sodium、jei、iris）") },
+                    label = { Text(strings.androidModsSearchLabel) },
                     singleLine = true,
                 )
                 OutlinedButton(
@@ -671,7 +685,7 @@ internal fun ModsPage() {
                             else -> LoaderKind.FABRIC
                         }
                     },
-                ) { Text(if (loader == null) "不限" else loaderLabel(loader!!)) }
+                ) { Text(if (loader == null) strings[UiText.MODS_LOADER_ANY] else loaderLabel(loader!!, strings)) }
             }
         }
 
@@ -681,14 +695,14 @@ internal fun ModsPage() {
                     value = gameVersion,
                     onValueChange = { gameVersion = it },
                     modifier = Modifier.width(140.dp),
-                    label = { Text("游戏版本") },
+                    label = { Text(strings.androidModsGameVersionLabel) },
                     singleLine = true,
                 )
                 Button(
                     onClick = { scope.launch { search() } },
                     enabled = !searching,
                     modifier = Modifier.weight(1f),
-                ) { Text(if (searching) "搜索中…" else "搜索") }
+                ) { Text(if (searching) strings[UiText.MODS_SEARCHING] else strings[UiText.MODS_SEARCH]) }
             }
         }
 
@@ -698,12 +712,12 @@ internal fun ModsPage() {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "共享 mods/ 里还有 " + snap.legacyCount + " 个模组（隔离前装的）",
+                            strings.modLegacyCount(snap.legacyCount),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            "这个实例现在看不到它们。搬过去是复制：不覆盖同名文件，共享目录原件不删。",
+                            strings.androidModsLegacyNote,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -714,7 +728,7 @@ internal fun ModsPage() {
                         ) {
                             Text(" ", modifier = Modifier.weight(1f))
                             OutlinedButton(onClick = { scope.launch { adoptLegacy() } }, enabled = !scanning) {
-                                Text("搬进这个实例")
+                                Text(strings[UiText.MOD_ADOPT])
                             }
                         }
                     }
@@ -732,13 +746,15 @@ internal fun ModsPage() {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "正在装 " + installState.title.ifBlank { installState.busySlug } + "…" +
-                            progressDetail(installState.progress),
+                        strings.modsInstalling(
+                            installState.title.ifBlank { installState.busySlug },
+                            progressDetail(installState.progress, strings),
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { ModInstallRunner.cancel() }) { Text("取消") }
+                    TextButton(onClick = { ModInstallRunner.cancel() }) { Text(strings[UiText.GROUP_CANCEL]) }
                 }
             }
         }
@@ -786,11 +802,13 @@ internal fun ModsPage() {
             ) {
                 Text(
                     when {
-                        snap == null -> "先选一个实例。"
-                        snap.scan.exists ->
-                            "这个实例已装 " + snap.scan.totalCount + " 个（启用 " + snap.scan.mods.size +
-                                " · 停用 " + snap.scan.disabled.size + "）"
-                        else -> "这个实例还没有 mods/（装第一个时自动建）。"
+                        snap == null -> strings.androidModsPickInstanceFirst
+                        snap.scan.exists -> strings.androidModsInstalledCount(
+                            snap.scan.totalCount,
+                            snap.scan.mods.size,
+                            snap.scan.disabled.size,
+                        )
+                        else -> strings.androidModsNoModsDir
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
@@ -801,12 +819,26 @@ internal fun ModsPage() {
                         onClick = { scope.launch { checkUpdates() } },
                         enabled = !checkingUpdates && !scanning,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    ) { Text(if (checkingUpdates) "检查中…" else "检查更新", style = MaterialTheme.typography.labelSmall) }
+                    ) {
+                        Text(
+                            if (checkingUpdates) strings[UiText.MOD_UPDATE_CHECKING] else strings[UiText.MOD_CHECK_UPDATES],
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
                     OutlinedButton(
                         onClick = { scope.launch { checkConflicts() } },
                         enabled = !checkingConflicts && !scanning,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    ) { Text(if (checkingConflicts) "查冲突…" else "查冲突", style = MaterialTheme.typography.labelSmall) }
+                    ) {
+                        Text(
+                            if (checkingConflicts) {
+                                strings[UiText.MOD_CONFLICT_CHECKING]
+                            } else {
+                                strings[UiText.MOD_CHECK_CONFLICTS]
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
                 }
             }
         }
@@ -828,7 +860,13 @@ internal fun ModsPage() {
         }
 
         if (conflictError.isNotBlank()) {
-            item { Text("查冲突失败：" + conflictError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            item {
+                Text(
+                    strings[UiText.MOD_CONFLICT_FAILED] + conflictError,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         } else if (conflictProgress.isNotBlank()) {
             item { Text(conflictProgress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
@@ -862,7 +900,11 @@ internal fun ModsPage() {
         if (searched) {
             item {
                 Text(
-                    if (results.isEmpty()) "没搜到。换个关键词，或放宽版本 / 加载器过滤。" else "Modrinth 搜索结果",
+                    if (results.isEmpty()) {
+                        strings[UiText.MODS_NO_RESULTS]
+                    } else {
+                        strings.androidModsSearchResultsTitle
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -878,14 +920,14 @@ internal fun ModsPage() {
     }
 }
 
-private fun loaderLabel(kind: LoaderKind): String = when (kind) {
+private fun loaderLabel(kind: LoaderKind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
     LoaderKind.FABRIC -> "Fabric"
     LoaderKind.FORGE -> "Forge"
     LoaderKind.QUILT -> "Quilt"
     LoaderKind.NEOFORGE -> "NeoForge"
     LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
     LoaderKind.LITELOADER -> "LiteLoader"
-    else -> "不限"
+    else -> strings[UiText.MODS_LOADER_ANY]
 }
 
 /** 实例记着的加载器 → 搜索用的加载器。原版实例没有加载器，返回 null 表示不动当前选择。 */
@@ -910,6 +952,7 @@ private fun InstalledModRow(
     onDelete: () -> Unit,
     onUpdate: (ModUpdateResult) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     var confirmDelete by remember { mutableStateOf(false) }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -918,13 +961,13 @@ private fun InstalledModRow(
                 Text(entry.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 if (update != null && update.status == ModUpdateStatus.OUTDATED) {
                     Text(
-                        "有新版本 " + (update.latestVersion ?: ""),
+                        strings.modHasNew(update.latestVersion.orEmpty()),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 Text(
-                    if (entry.enabled) fmtBytes(entry.sizeBytes) else "停用",
+                    if (entry.enabled) fmtBytes(entry.sizeBytes) else strings.androidModsDisabledBadge,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -932,12 +975,18 @@ private fun InstalledModRow(
             Text(
                 buildString {
                     append(entry.fileName)
-                    entry.loader?.let { append(" · ").append(loaderLabel(it)) }
-                    if (!entry.enabled) append(" · 停用中（不会加载）")
+                    entry.loader?.let { append(" · ").append(loaderLabel(it, strings)) }
+                    if (!entry.enabled) append(strings.androidModsDisabledNote)
                     update?.let {
-                        if (it.status == ModUpdateStatus.UP_TO_DATE) append(" · 已是最新 ").append(it.currentVersion)
-                        if (it.status == ModUpdateStatus.NOT_ON_MODRINTH) append(" · Modrinth 不认识这个文件")
-                        if (it.status == ModUpdateStatus.NO_COMPATIBLE_VERSION) append(" · 没有适配当前版本的更新")
+                        if (it.status == ModUpdateStatus.UP_TO_DATE) {
+                            append(" · ").append(strings.modUpToDate(it.currentVersion))
+                        }
+                        if (it.status == ModUpdateStatus.NOT_ON_MODRINTH) {
+                            append(" · ").append(strings[UiText.MOD_UNKNOWN_ON_MODRINTH])
+                        }
+                        if (it.status == ModUpdateStatus.NO_COMPATIBLE_VERSION) {
+                            append(" · ").append(strings[UiText.MOD_NO_COMPATIBLE])
+                        }
                     }
                 },
                 style = MaterialTheme.typography.labelSmall,
@@ -950,21 +999,27 @@ private fun InstalledModRow(
                 Text("", modifier = Modifier.weight(1f))
                 if (update != null && update.status == ModUpdateStatus.OUTDATED) {
                     OutlinedButton(onClick = { onUpdate(update) }, enabled = !busy) {
-                        Text(if (updating) "更新中…" else "更新到 " + (update.latestVersion ?: "新版"))
+                        Text(
+                            if (updating) {
+                                strings[UiText.MOD_UPDATING]
+                            } else {
+                                strings.modUpdateTo(update.latestVersion ?: strings[UiText.MOD_NEW_VERSION])
+                            },
+                        )
                     }
                 }
-                TextButton(onClick = { confirmDelete = true }, enabled = !confirmDelete) { Text("删除") }
+                TextButton(onClick = { confirmDelete = true }, enabled = !confirmDelete) {
+                    Text(strings[UiText.COMP_DELETE])
+                }
             }
         }
     }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("删除这个模组文件？") },
+            title = { Text(strings.androidModsDeleteTitle) },
             text = {
-                Text(
-                    "会直接删掉 " + entry.fileName + "，不进回收站。只是暂时不想用的话，把左边的勾去掉就行。",
-                )
+                Text(strings.androidModsDeleteBody(entry.fileName))
             },
             confirmButton = {
                 TextButton(
@@ -972,10 +1027,10 @@ private fun InstalledModRow(
                         confirmDelete = false
                         onDelete()
                     },
-                ) { Text("删除文件") }
+                ) { Text(strings[UiText.COMP_DELETE_FILE]) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("取消") }
+                TextButton(onClick = { confirmDelete = false }) { Text(strings[UiText.GROUP_CANCEL]) }
             },
         )
     }
@@ -994,15 +1049,16 @@ private fun DependencyCard(
     onInstall: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                "这个模组还要别的东西才能跑",
+                strings.androidModsDepsTitle,
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "作者在 Modrinth 上写明的依赖关系，不是启动器猜的。不带前置启动会崩，或者进游戏后功能是空的。",
+                strings.androidModsDepsIntro,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1010,7 +1066,7 @@ private fun DependencyCard(
             // 与桌面同一套：整棵计划按层列出，depth 0 是用户自己点的那一个
             if (plan.mods.isNotEmpty()) {
                 Text(
-                    "前置依赖 · " + plan.mods.size + " 个（按这个顺序装）：",
+                    strings.androidModsDepsRequiredTitle(plan.mods.size),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -1024,7 +1080,7 @@ private fun DependencyCard(
                     if (mod.requiredBy.isNotEmpty()) {
                         Text(
                             "　".repeat(mod.depth.coerceAtMost(4) + 1) +
-                                "被 " + mod.requiredBy.joinToString("、") + " 需要",
+                                strings.modsDepRequiredBy(strings.modsNameList(mod.requiredBy)),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1034,14 +1090,15 @@ private fun DependencyCard(
 
             if (plan.optional.isNotEmpty()) {
                 Text(
-                    "可选 · " + plan.optional.size + " 个（不装也能开）：",
+                    strings.androidModsOptionalTitle(plan.optional.size),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 plan.optional.forEach { dep: OptionalDependency ->
                     Text(
-                        "· " + dep.title + if (dep.suggestedBy.isNotBlank()) "（" + dep.suggestedBy + " 提到）" else "",
+                        "· " + dep.title +
+                            if (dep.suggestedBy.isNotBlank()) strings.androidModsDepSuggestedBy(dep.suggestedBy) else "",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1050,18 +1107,22 @@ private fun DependencyCard(
 
             if (plan.blocking.isNotEmpty()) {
                 Text(
-                    "冲突 · " + plan.blocking.size + " 个不能一起用：",
+                    strings.modsBlockingTitle(plan.blocking.size),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error,
                 )
                 plan.blocking.forEach { dep: BlockingDependency ->
                     val why = when {
-                        dep.present -> "已经装着，两个得卸掉一个"
-                        dep.planned -> "这次也会一起装，作者说别这么配"
-                        else -> "作者说别一起用"
+                        dep.present -> strings[UiText.MODS_CONFLICT_PRESENT]
+                        dep.planned -> strings[UiText.MODS_CONFLICT_PLANNED]
+                        else -> strings[UiText.MODS_CONFLICT_OTHER]
                     }
-                    val owner = if (dep.declaredBy.isNotEmpty()) "（" + dep.declaredBy.joinToString("、") + " 声明）" else ""
+                    val owner = if (dep.declaredBy.isNotEmpty()) {
+                        strings.modsDepDeclaredBy(strings.modsNameList(dep.declaredBy))
+                    } else {
+                        ""
+                    }
                     Text(
                         "· " + dep.title + " —— " + why + owner,
                         style = MaterialTheme.typography.labelSmall,
@@ -1072,15 +1133,19 @@ private fun DependencyCard(
 
             if (plan.embedded.isNotEmpty()) {
                 Text(
-                    "已内置 · " + plan.embedded.size + " 个不用另装：",
+                    strings.modsEmbeddedTitle(plan.embedded.size),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 plan.embedded.forEach { dep: EmbeddedDependency ->
-                    val duplicate = if (dep.present) "，但 mods/ 里还单独躺了一份，两份同名的库会打架" else ""
-                    val owner = if (dep.bundledBy.isNotEmpty()) "（" + dep.bundledBy.joinToString("、") + " 自带）" else ""
+                    val duplicate = if (dep.present) strings[UiText.MODS_EMBEDDED_DUP] else ""
+                    val owner = if (dep.bundledBy.isNotEmpty()) {
+                        strings.modsDepBundledBy(strings.modsNameList(dep.bundledBy))
+                    } else {
+                        ""
+                    }
                     Text(
-                        "· " + dep.title + " —— 已经在 jar 里了" + duplicate + owner,
+                        "· " + dep.title + " " + strings[UiText.MODS_EMBEDDED_MARK] + duplicate + owner,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (dep.present) {
                             MaterialTheme.colorScheme.error
@@ -1093,7 +1158,7 @@ private fun DependencyCard(
 
             if (plan.skipped.isNotEmpty()) {
                 Text(
-                    "跳过 " + plan.skipped.size + " 个：",
+                    strings.modsSkippedTitle(plan.skipped.size),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1101,7 +1166,11 @@ private fun DependencyCard(
                 plan.skipped.forEach { dep: SkippedDependency ->
                     Text(
                         "· " + dep.title + " —— " + dep.reason +
-                            if (dep.requiredBy.isNotBlank()) "（" + dep.requiredBy + " 需要）" else "",
+                            if (dep.requiredBy.isNotBlank()) {
+                                strings.modsDepRequiredByShort(dep.requiredBy)
+                            } else {
+                                ""
+                            },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1112,18 +1181,18 @@ private fun DependencyCard(
                 Text("· " + warning, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
             Text(
-                "标了可选的不装不影响启动；「已内置」的那几个是打包在别人 jar 里的，再单独装一份就重复了。",
+                strings[UiText.MODS_DEPS_FOOTNOTE],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("", modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss, enabled = !busy) { Text("先不管") }
+                TextButton(onClick = onDismiss, enabled = !busy) { Text(strings[UiText.MODS_DISMISS]) }
                 // 只有可选依赖时没有「装齐」这回事：留一个灰着的按钮比不留更让人疑惑
                 if (plan.mods.isNotEmpty()) {
                     OutlinedButton(onClick = onInstall, enabled = !busy) {
-                        Text(if (busy) "安装中…" else "一次装齐")
+                        Text(if (busy) strings[UiText.MODS_INSTALLING_BUTTON] else strings[UiText.MODS_INSTALL_ALL])
                     }
                 }
             }
@@ -1140,32 +1209,39 @@ private fun DependencyCard(
  */
 @Composable
 private fun ConflictCard(report: ModConflictReport, onDismiss: () -> Unit) {
+    val strings = LocalUiStrings.current
     val present = report.presentConflicts
     val potential = report.potentialConflicts
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                if (present.isEmpty()) "作者声明的模组冲突（没有两个都装着的）" else "模组冲突 · " + present.size + " 条已经装着",
+                if (present.isEmpty()) {
+                    strings[UiText.MOD_CONFLICT_NONE_TITLE]
+                } else {
+                    strings.modConflictTitle(present.size)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
                 color = if (present.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
             Text(
-                "来源是模组作者在 Modrinth 上写的「不兼容」声明，不是启动器猜的。功能重复的模组也会这么标，两个都装着不一定崩 —— 但作者这么说，出问题先从这里排查。",
+                strings[UiText.MOD_CONFLICT_SOURCE],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             present.forEach { conflict: ModConflict ->
                 Text(
-                    "· " + conflict.sourceTitle + "  ↔  " + conflict.otherLabel +
-                        if (conflict.mutual) "（双方都声明了）" else "",
+                    strings.modConflictPresentLine(
+                        conflict.sourceTitle,
+                        conflict.otherLabel,
+                        conflict.mutual,
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                 )
                 Text(
-                    "　都装在这个实例里：" + conflict.sourceFile +
-                        (conflict.otherFile?.let { " 与 " + it } ?: ""),
+                    strings.modConflictFilesLine(conflict.sourceFile, conflict.otherFile),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1173,14 +1249,14 @@ private fun ConflictCard(report: ModConflictReport, onDismiss: () -> Unit) {
 
             if (potential.isNotEmpty()) {
                 Text(
-                    "作者提到但不兼容的还有 " + potential.size + " 个项目（没装，别去装就行）：",
+                    strings.modConflictPotentialHeader(potential.size),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 potential.forEach { conflict: ModConflict ->
                     Text(
-                        "· " + conflict.sourceTitle + "  ✕  " + conflict.otherLabel,
+                        strings.modConflictPotentialLine(conflict.sourceTitle, conflict.otherLabel),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1189,14 +1265,17 @@ private fun ConflictCard(report: ModConflictReport, onDismiss: () -> Unit) {
 
             if (report.failures.isNotEmpty()) {
                 Text(
-                    report.failures.size.toString() + " 个文件读不了，没参与比对：" + report.failures.take(3).joinToString("；"),
+                    strings.modConflictUnreadable(
+                        report.failures.size,
+                        report.failures.take(3).joinToString(strings.listSeparator()),
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
             if (report.recognized < report.scanned) {
                 Text(
-                    "另有 " + (report.scanned - report.recognized) + " 个文件 Modrinth 不认识（自己改过、或不是从 Modrinth 下的），查不到它们的声明。",
+                    strings.modConflictUnrecognized(report.scanned - report.recognized),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1204,7 +1283,7 @@ private fun ConflictCard(report: ModConflictReport, onDismiss: () -> Unit) {
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("", modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text("知道了") }
+                TextButton(onClick = onDismiss) { Text(strings[UiText.MOD_KNOW]) }
             }
         }
     }
@@ -1212,12 +1291,13 @@ private fun ConflictCard(report: ModConflictReport, onDismiss: () -> Unit) {
 
 @Composable
 private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () -> Unit) {
+    val strings = LocalUiStrings.current
     Card {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(project.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Text(
-                    project.downloadsLabel + " 次",
+                    strings.androidModsDownloadCount(project.downloadsLabel),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1235,19 +1315,16 @@ private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () ->
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = onInstall, enabled = !busy) { Text("装进 mods/") }
+                Button(onClick = onInstall, enabled = !busy) { Text(strings[UiText.MODS_INSTALL_TO_MODS]) }
             }
         }
     }
 }
 
-private fun progressDetail(progress: ModInstallProgress?): String {
+private fun progressDetail(progress: ModInstallProgress?, strings: UiStrings = UiStringsZhCn): String {
     if (progress == null) return ""
-    return if (progress.known) {
-        "（" + progress.stage.label + " " + (progress.fraction * 100).toInt() + "%）"
-    } else {
-        "（" + progress.stage.label + "）"
-    }
+    val percent = if (progress.known) (progress.fraction * 100).toInt() else null
+    return strings.modsProgressDetail(progress.stage.label, percent)
 }
 
 /**
@@ -1256,11 +1333,16 @@ private fun progressDetail(progress: ModInstallProgress?): String {
  * 与桌面端 `InstalledModsSection.installOne` 同一套理由：调用点按「成功/失败」两条路分账，
  * 失败统一转成异常，把 [Outcome] 的三态收窄成这里真正要区分的两态。
  */
-private suspend fun installOne(flow: ModInstallFlow, baseDir: FsPath, file: ModVersionFile): InstalledModFile {
+private suspend fun installOne(
+    flow: ModInstallFlow,
+    baseDir: FsPath,
+    file: ModVersionFile,
+    strings: UiStrings = UiStringsZhCn,
+): InstalledModFile {
     return when (val done = flow.installFile(GameDir(baseDir.text), file)) {
         is Outcome.Ok -> done.value.present.firstOrNull()
-            ?: throw java.io.IOException("没装成：" + file.fileName)
+            ?: throw java.io.IOException(strings[UiText.MOD_INSTALL_FAILED] + file.fileName)
         is Outcome.Failed -> throw java.io.IOException(done.reason.message)
-        Outcome.Cancelled -> throw CancellationException("安装已取消")
+        Outcome.Cancelled -> throw CancellationException(strings[UiText.MOD_INSTALL_CANCELLED])
     }
 }

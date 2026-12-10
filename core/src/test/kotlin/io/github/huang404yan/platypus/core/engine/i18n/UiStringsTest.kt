@@ -2188,4 +2188,104 @@ class UiStringsTest {
         others.forEach { assertTrue(it.isNotBlank()); assertEquals(it.trimEnd(), it) }
         sentences.indices.forEach { assertNotEquals(sentences[it], others[it]) }
     }
+
+    @Test
+    fun 手机模组页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        assertEquals("模组", zh[UiText.MODS_TITLE])
+        assertEquals("Mods", en[UiText.MODS_TITLE])
+        assertEquals("不限", zh[UiText.MODS_LOADER_ANY])
+        assertEquals("Any", en[UiText.MODS_LOADER_ANY])
+        assertEquals("a、b", zh.modsNameList(listOf("a", "b")))
+        assertEquals("a, b", en.modsNameList(listOf("a", "b")))
+        assertEquals("这个实例已装 3 个（启用 2 · 停用 1）", zh.androidModsInstalledCount(3, 2, 1))
+        assertEquals("This instance has 3 installed (2 enabled · 1 disabled)", en.androidModsInstalledCount(3, 2, 1))
+        assertEquals("前置依赖 · 2 个（按这个顺序装）：", zh.androidModsDepsRequiredTitle(2))
+        assertEquals("Required · 2 to install in this order:", en.androidModsDepsRequiredTitle(2))
+        assertTrue(zh.androidModsDeleteBody("sodium.jar").contains("sodium.jar"))
+        assertTrue(en.androidModsDeleteBody("sodium.jar").contains("sodium.jar"))
+        assertTrue(zh.androidModsPickFailed("a.jar", "boom").contains("a.jar"))
+        assertTrue(en.androidModsPickFailed("a.jar", "boom").contains("a.jar"))
+        assertEquals("已启用 sodium", zh.androidModsToggled("sodium", true))
+        assertEquals("Disabled sodium", en.androidModsToggled("sodium", false))
+        val sentences = listOf(
+            zh.androidModsPageHint,
+            zh.androidModsNoPermissionTitle,
+            zh.androidModsNoPermissionBody,
+            zh.androidModsGrant,
+            zh.androidModsGameDirLabel,
+            zh.androidModsScanning,
+            zh.androidModsCopying,
+            zh.androidModsLocalInstall,
+            zh.androidModsNoInstances,
+            zh.androidModsSearchLabel,
+            zh.androidModsGameVersionLabel,
+            zh.androidModsSearchResultsTitle,
+            zh.androidModsPickInstanceFirst,
+            zh.androidModsNoModsDir,
+            zh.androidModsNoJarsToCheck,
+            zh.androidModsNoConflicts,
+            zh.androidModsDisabledBadge,
+            zh.androidModsDeleteTitle,
+            zh.androidModsDepsTitle,
+            zh.androidModsDepsIntro,
+            zh.androidModsLocalNoDepsHint,
+            zh.androidModsUpdateNeedVersion,
+            zh.androidModsLegacyNote,
+            zh.androidModsPickFailed("a.jar", "boom"),
+            zh.androidModsToggled("sodium", true),
+            zh.androidModsDeleted("sodium.jar"),
+            zh.androidModsFileGone("sodium.jar"),
+            zh.androidModsUpdateFailed("boom"),
+            zh.androidModsInstalledCount(3, 2, 1),
+            zh.androidModsDepsRequiredTitle(2),
+            zh.androidModsOptionalTitle(2),
+            zh.androidModsDeleteBody("sodium.jar"),
+            zh.androidModsDownloadCount("1.2k"),
+        )
+        val others = listOf(
+            en.androidModsPageHint,
+            en.androidModsNoPermissionTitle,
+            en.androidModsNoPermissionBody,
+            en.androidModsGrant,
+            en.androidModsGameDirLabel,
+            en.androidModsScanning,
+            en.androidModsCopying,
+            en.androidModsLocalInstall,
+            en.androidModsNoInstances,
+            en.androidModsSearchLabel,
+            en.androidModsGameVersionLabel,
+            en.androidModsSearchResultsTitle,
+            en.androidModsPickInstanceFirst,
+            en.androidModsNoModsDir,
+            en.androidModsNoJarsToCheck,
+            en.androidModsNoConflicts,
+            en.androidModsDisabledBadge,
+            en.androidModsDeleteTitle,
+            en.androidModsDepsTitle,
+            en.androidModsDepsIntro,
+            en.androidModsLocalNoDepsHint,
+            en.androidModsUpdateNeedVersion,
+            en.androidModsLegacyNote,
+            en.androidModsPickFailed("a.jar", "boom"),
+            en.androidModsToggled("sodium", true),
+            en.androidModsDeleted("sodium.jar"),
+            en.androidModsFileGone("sodium.jar"),
+            en.androidModsUpdateFailed("boom"),
+            en.androidModsInstalledCount(3, 2, 1),
+            en.androidModsDepsRequiredTitle(2),
+            en.androidModsOptionalTitle(2),
+            en.androidModsDeleteBody("sodium.jar"),
+            en.androidModsDownloadCount("1.2k"),
+            // 英文有以空格开头、直接拼在前一句后面的片段，只查尾随空白。
+            en.androidModsDisabledNote,
+            en.androidModsDepSuggestedBy("iris"),
+        )
+        val zhTail = listOf(zh.androidModsDisabledNote, zh.androidModsDepSuggestedBy("iris"))
+        assertEquals(sentences.size + zhTail.size, others.size)
+        sentences.forEach { assertTrue(it.isNotBlank()); assertEquals(it.trim(), it) }
+        others.forEach { assertTrue(it.isNotBlank()); assertEquals(it.trimEnd(), it) }
+        (sentences + zhTail).indices.forEach { assertNotEquals((sentences + zhTail)[it], others[it]) }
+    }
 }

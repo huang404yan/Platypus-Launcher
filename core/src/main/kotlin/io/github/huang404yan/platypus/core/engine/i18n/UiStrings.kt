@@ -2351,6 +2351,47 @@ interface UiStrings {
     val androidDiagRootUnreadable: String
     val androidDiagListSeparator: String
 
+    // ---- 手机端模组页（docs/73 H3 第四十四批）----
+    //
+    // 这一页与桌面 ui/ModsPage.kt 同源，能共用的句子都走 MOD_* / MODS_* 键；
+    // 只在这里出现的（权限卡、手机窄框标签、「按这个顺序装」的措辞）另开一族。
+
+    val androidModsPageHint: String
+    val androidModsNoPermissionTitle: String
+    val androidModsNoPermissionBody: String
+    val androidModsGrant: String
+    val androidModsGameDirLabel: String
+    val androidModsScanning: String
+    val androidModsCopying: String
+    val androidModsLocalInstall: String
+    val androidModsNoInstances: String
+    val androidModsSearchLabel: String
+    val androidModsGameVersionLabel: String
+    val androidModsSearchResultsTitle: String
+    val androidModsPickInstanceFirst: String
+    val androidModsNoModsDir: String
+    val androidModsNoJarsToCheck: String
+    val androidModsNoConflicts: String
+    val androidModsDisabledBadge: String
+    val androidModsDisabledNote: String
+    val androidModsDeleteTitle: String
+    val androidModsDepsTitle: String
+    val androidModsDepsIntro: String
+    val androidModsLocalNoDepsHint: String
+    val androidModsUpdateNeedVersion: String
+    val androidModsLegacyNote: String
+    fun androidModsPickFailed(picked: String, reason: String): String
+    fun androidModsToggled(name: String, enabled: Boolean): String
+    fun androidModsDeleted(name: String): String
+    fun androidModsFileGone(name: String): String
+    fun androidModsUpdateFailed(reason: String): String
+    fun androidModsInstalledCount(total: Int, enabled: Int, disabled: Int): String
+    fun androidModsDepsRequiredTitle(count: Int): String
+    fun androidModsOptionalTitle(count: Int): String
+    fun androidModsDepSuggestedBy(name: String): String
+    fun androidModsDeleteBody(name: String): String
+    fun androidModsDownloadCount(label: String): String
+
     val androidServerInstallCancelled: String
 
 
@@ -6524,6 +6565,87 @@ object UiStringsZhCn : UiStrings {
     override val androidDiagRootUnreadable: String = "目录读不到"
 
     override val androidDiagListSeparator: String = "、"
+
+    override val androidModsPageHint: String =
+        "每个实例有自己的 mods/。先选实例，下面是它已装的，再往下从 Modrinth 搜。"
+
+    override val androidModsNoPermissionTitle: String = "还没有文件访问权限"
+
+    override val androidModsNoPermissionBody: String =
+        "Android 11 起要读 /storage/emulated/0，必须手动开「所有文件访问权限」。"
+
+    override val androidModsGrant: String = "去授权"
+
+    override val androidModsGameDirLabel: String = "游戏目录"
+
+    override val androidModsScanning: String = "扫描中…"
+
+    override val androidModsCopying: String = "复制中…"
+
+    override val androidModsLocalInstall: String = "本地安装"
+
+    override val androidModsNoInstances: String = "没有实例。先去「实例」页看看这个目录下有什么。"
+
+    override val androidModsSearchLabel: String = "搜模组（sodium、jei、iris）"
+
+    override val androidModsGameVersionLabel: String = "游戏版本"
+
+    override val androidModsSearchResultsTitle: String = "Modrinth 搜索结果"
+
+    override val androidModsPickInstanceFirst: String = "先选一个实例。"
+
+    override val androidModsNoModsDir: String = "这个实例还没有 mods/（装第一个时自动建）。"
+
+    override val androidModsNoJarsToCheck: String = "这个实例没有可查的 .jar。"
+
+    override val androidModsNoConflicts: String = "没查到作者声明的不兼容。"
+
+    override val androidModsDisabledBadge: String = "停用"
+
+    override val androidModsDisabledNote: String = " · 停用中（不会加载）"
+
+    override val androidModsDeleteTitle: String = "删除这个模组文件？"
+
+    override val androidModsDepsTitle: String = "这个模组还要别的东西才能跑"
+
+    override val androidModsDepsIntro: String =
+        "作者在 Modrinth 上写明的依赖关系，不是启动器猜的。不带前置启动会崩，或者进游戏后功能是空的。"
+
+    override val androidModsLocalNoDepsHint: String = "它要是有前置，点上面的「检查冲突」看缺什么。"
+
+    override val androidModsUpdateNeedVersion: String =
+        "先填游戏版本：不知道给哪个版本查更新，会把别的版本的包当成「最新」。"
+
+    override val androidModsLegacyNote: String =
+        "这个实例现在看不到它们。搬过去是复制：不覆盖同名文件，共享目录原件不删。"
+
+    override fun androidModsPickFailed(picked: String, reason: String): String =
+        "选不了 " + picked + "：" + reason
+
+    override fun androidModsToggled(name: String, enabled: Boolean): String =
+        (if (enabled) "已启用 " else "已停用 ") + name
+
+    override fun androidModsDeleted(name: String): String = "已删除 " + name
+
+    override fun androidModsFileGone(name: String): String = "文件本来就不在了：" + name
+
+    override fun androidModsUpdateFailed(reason: String): String = "更新失败：" + reason
+
+    override fun androidModsInstalledCount(total: Int, enabled: Int, disabled: Int): String =
+        "这个实例已装 " + total + " 个（启用 " + enabled + " · 停用 " + disabled + "）"
+
+    override fun androidModsDepsRequiredTitle(count: Int): String =
+        "前置依赖 · " + count + " 个（按这个顺序装）："
+
+    override fun androidModsOptionalTitle(count: Int): String =
+        "可选 · " + count + " 个（不装也能开）："
+
+    override fun androidModsDepSuggestedBy(name: String): String = "（" + name + " 提到）"
+
+    override fun androidModsDeleteBody(name: String): String =
+        "会直接删掉 " + name + "，不进回收站。只是暂时不想用的话，把左边的勾去掉就行。"
+
+    override fun androidModsDownloadCount(label: String): String = label + " 次"
 
 
 }
@@ -10897,6 +11019,90 @@ object UiStringsEnUs : UiStrings {
     override val androidDiagRootUnreadable: String = "directory unreadable"
 
     override val androidDiagListSeparator: String = ", "
+
+    override val androidModsPageHint: String =
+        "Each instance has its own mods/. Pick an instance first: what it already has is below, and the Modrinth search is further down."
+
+    override val androidModsNoPermissionTitle: String = "No file access permission yet"
+
+    override val androidModsNoPermissionBody: String =
+        "Since Android 11, reading /storage/emulated/0 requires turning on \"All files access\" by hand."
+
+    override val androidModsGrant: String = "Grant access"
+
+    override val androidModsGameDirLabel: String = "Game directory"
+
+    override val androidModsScanning: String = "Scanning…"
+
+    override val androidModsCopying: String = "Copying…"
+
+    override val androidModsLocalInstall: String = "Install from file"
+
+    override val androidModsNoInstances: String =
+        "No instances. Check what is in this directory on the Instances page first."
+
+    override val androidModsSearchLabel: String = "Search mods (sodium, jei, iris)"
+
+    override val androidModsGameVersionLabel: String = "Game version"
+
+    override val androidModsSearchResultsTitle: String = "Modrinth search results"
+
+    override val androidModsPickInstanceFirst: String = "Pick an instance first."
+
+    override val androidModsNoModsDir: String =
+        "This instance has no mods/ yet (it is created when the first mod is installed)."
+
+    override val androidModsNoJarsToCheck: String = "This instance has no .jar to check."
+
+    override val androidModsNoConflicts: String = "No author-declared incompatibility found."
+
+    override val androidModsDisabledBadge: String = "Disabled"
+
+    override val androidModsDisabledNote: String = " · disabled (will not load)"
+
+    override val androidModsDeleteTitle: String = "Delete this mod file?"
+
+    override val androidModsDepsTitle: String = "This mod needs other things to run"
+
+    override val androidModsDepsIntro: String =
+        "These dependencies are declared by the author on Modrinth, not guessed by the launcher. Starting without the prerequisites crashes, or the feature is empty in game."
+
+    override val androidModsLocalNoDepsHint: String =
+        "If it has prerequisites, tap Check conflicts above to see what is missing."
+
+    override val androidModsUpdateNeedVersion: String =
+        "Fill in the game version first: without it, packages for other versions would be treated as the latest."
+
+    override val androidModsLegacyNote: String =
+        "This instance cannot see them right now. Moving copies the files: same-name files are not overwritten, and the originals stay in the shared directory."
+
+    override fun androidModsPickFailed(picked: String, reason: String): String =
+        "Could not pick " + picked + ": " + reason
+
+    override fun androidModsToggled(name: String, enabled: Boolean): String =
+        (if (enabled) "Enabled " else "Disabled ") + name
+
+    override fun androidModsDeleted(name: String): String = "Deleted " + name
+
+    override fun androidModsFileGone(name: String): String = "The file was already gone: " + name
+
+    override fun androidModsUpdateFailed(reason: String): String = "Update failed: " + reason
+
+    override fun androidModsInstalledCount(total: Int, enabled: Int, disabled: Int): String =
+        "This instance has " + total + " installed (" + enabled + " enabled · " + disabled + " disabled)"
+
+    override fun androidModsDepsRequiredTitle(count: Int): String =
+        "Required · " + count + " to install in this order:"
+
+    override fun androidModsOptionalTitle(count: Int): String =
+        "Optional · " + count + " (runs without them):"
+
+    override fun androidModsDepSuggestedBy(name: String): String = " (mentioned by " + name + ")"
+
+    override fun androidModsDeleteBody(name: String): String =
+        "This deletes " + name + " outright — it does not go to the recycle bin. If you only want it off for now, clear the checkbox on the left."
+
+    override fun androidModsDownloadCount(label: String): String = label + " downloads"
 
 
 }
