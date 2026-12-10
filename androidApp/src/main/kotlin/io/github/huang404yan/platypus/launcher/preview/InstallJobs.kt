@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.GameDir
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.install.ServerInstallProgress
 import io.github.huang404yan.platypus.core.engine.install.ServerInstaller
 import io.github.huang404yan.platypus.core.engine.install.ServerLoader
@@ -76,6 +78,7 @@ internal object ModInstallRunner {
         title: String,
         gameVersion: String,
         loader: LoaderKind,
+        strings: UiStrings = UiStringsZhCn,
     ) {
         if (_state.value.busy) return
         _state.value = ModInstallState(busySlug = slug, title = title)
@@ -90,12 +93,12 @@ internal object ModInstallRunner {
                     ) { p: ModInstallProgress -> _state.update { it.copy(progress = p) } }
                 }
                 if (done !is Outcome.Ok) {
-                    val why = if (done is Outcome.Failed) done.reason.message else "已取消"
+                    val why = if (done is Outcome.Failed) done.reason.message else strings.androidInstallCancelledWord
                     _state.update {
                         it.copy(
                             busySlug = "",
                             progress = null,
-                            message = "装 " + title + " 失败：" + why,
+                            message = strings.androidInstallFailed(title, why),
                             failed = done is Outcome.Failed,
                             doneAt = System.currentTimeMillis(),
                         )
@@ -122,33 +125,35 @@ internal object ModInstallRunner {
                 // 再往下才是可选与已内置 —— 它们在卡片里，不占这次的通知
                 val extra = when {
                     deps == null -> if (outcome.requiredDependencies.isEmpty()) {
-                        "。"
+                        strings.androidInstallNothingExtra
                     } else {
-                        "。还差 " + outcome.requiredDependencies.size + " 个前置模组，需要自己再装。"
+                        strings.androidInstallNeedRequired(outcome.requiredDependencies.size)
                     }
                     deps.mods.isNotEmpty() ->
-                        "。还差 " + deps.mods.count { it.depth > 0 } + " 个前置，点下面的卡片一次装齐。"
-                    deps.blocking.isNotEmpty() ->
-                        "。作者还标了 " + deps.blocking.size + " 个不能一起用的，已列在下面的卡片里。"
-                    deps.optional.isNotEmpty() ->
-                        "。作者另外标了 " + deps.optional.size + " 个建议一起装的，已列在下面的卡片里。"
-                    deps.embedded.isNotEmpty() ->
-                        "。它自带 " + deps.embedded.size + " 个依赖，不用再装。"
-                    else -> "。"
+                        strings.androidInstallNeedDeps(deps.mods.count { it.depth > 0 })
+                    deps.blocking.isNotEmpty() -> strings.androidInstallBlocking(deps.blocking.size)
+                    deps.optional.isNotEmpty() -> strings.androidInstallOptional(deps.optional.size)
+                    deps.embedded.isNotEmpty() -> strings.androidInstallEmbedded(deps.embedded.size)
+                    else -> strings.androidInstallNothingExtra
                 }
                 // 切到别的页去了的人不会回来看这条 message，所以再浮一张卡。
                 // 点卡去「下载 → 模组」，正好是他刚才点安装的那一栏。
                 Notices.push(
-                    title = "装好了：" + title,
-                    body = "已放进 " + instanceName + "，" + fmtBytes(bytes) + extra,
+                    title = strings.androidInstallDoneTitle(title),
+                    body = strings.androidInstallDoneBody(instanceName, fmtBytes(bytes), extra),
                     goto = "DOWNLOAD|mods",
                 )
                 _state.update {
                     it.copy(
                         busySlug = "",
                         progress = null,
-                        message = "已装进 " + instanceName + "：" + title + " " +
-                            outcome.chosen.versionNumber + "（" + fmtBytes(bytes) + "）" + extra,
+                        message = strings.androidInstallDoneMessage(
+                            instance = instanceName,
+                            title = title,
+                            version = outcome.chosen.versionNumber,
+                            size = fmtBytes(bytes),
+                            extra = extra,
+                        ),
                         failed = false,
                         doneAt = System.currentTimeMillis(),
                         deps = deps,
@@ -160,7 +165,7 @@ internal object ModInstallRunner {
                     it.copy(
                         busySlug = "",
                         progress = null,
-                        message = "已取消安装 " + title + "。已经下完的文件留在盘上，再点一次会跳过校验通过的部分。",
+                        message = strings.androidInstallCancelNote(title),
                         failed = false,
                         doneAt = System.currentTimeMillis(),
                     )
@@ -171,7 +176,7 @@ internal object ModInstallRunner {
                     it.copy(
                         busySlug = "",
                         progress = null,
-                        message = "装 " + title + " 失败：" + (e.message ?: e.toString()),
+                        message = strings.androidInstallFailed(title, e.message ?: e.toString()),
                         failed = true,
                         doneAt = System.currentTimeMillis(),
                     )
@@ -186,10 +191,15 @@ internal object ModInstallRunner {
      * 和 [start] 共用同一个 busy 位：两条路都在往 mods/ 写盘，允许并行只会互相覆盖。
      * 单个失败不中断整棵树 —— 一个前置的版本被作者撤了，不该让其余九个白装。
      */
-    fun startDeps(instanceDir: File, instanceName: String, plan: DependencyPlan) {
+    fun startDeps(
+        instanceDir: File,
+        instanceName: String,
+        plan: DependencyPlan,
+        strings: UiStrings = UiStringsZhCn,
+    ) {
         if (_state.value.busy) return
         if (plan.mods.isEmpty()) return
-        _state.value = _state.value.copy(busySlug = "deps", title = "前置")
+        _state.value = _state.value.copy(busySlug = "deps", title = strings.androidInstallDepsTitle)
         job = AndroidTasks.launch {
             try {
                 val outcome = withContext(Dispatchers.IO) {
@@ -204,18 +214,23 @@ internal object ModInstallRunner {
                 val failed = outcome.failed
                 val text = buildString {
                     if (done.isNotEmpty()) {
-                        append("装了 ").append(done.size).append(" 个：")
-                            .append(done.joinToString("、") { it.title }).append("。")
+                        append(strings.androidInstallDepsInstalled(done.map { it.title }))
                     }
-                    if (failed.isNotEmpty()) {
+                    val failedText = strings.androidInstallDepsFailedList(
+                        failed.map { it.mod.title to it.reason },
+                    )
+                    if (failedText.isNotEmpty()) {
                         if (isNotEmpty()) append(" ")
-                        append("还有 ").append(failed.size).append(" 个没装上：")
-                        append(failed.joinToString("；") { it.mod.title + "（" + it.reason + "）" })
+                        append(failedText)
                     }
-                    if (failed.isEmpty()) append("前置都装齐了。")
+                    if (failed.isEmpty()) append(strings.androidInstallDepsAllDone)
                 }
                 Notices.push(
-                    title = if (failed.isEmpty()) "前置装齐了" else "前置没装全",
+                    title = if (failed.isEmpty()) {
+                        strings.androidInstallDepsDoneTitle
+                    } else {
+                        strings.androidInstallDepsPartialTitle
+                    },
                     body = text,
                     goto = "DOWNLOAD|mods",
                 )
@@ -223,7 +238,7 @@ internal object ModInstallRunner {
                     it.copy(
                         busySlug = "",
                         progress = null,
-                        message = "已装进 " + instanceName + " 的 mods/：" + text,
+                        message = strings.androidInstallDepsMessage(instanceName, text),
                         failed = failed.isNotEmpty(),
                         doneAt = System.currentTimeMillis(),
                         // 装完的那批不再需要提示；有失败的把它们留在卡片里，用户能再点一次
@@ -241,7 +256,7 @@ internal object ModInstallRunner {
                     it.copy(
                         busySlug = "",
                         progress = null,
-                        message = "已取消装前置。已经下完的文件留在盘上，再点一次会跳过校验通过的部分。",
+                        message = strings.androidInstallDepsCancelled,
                         failed = false,
                         doneAt = System.currentTimeMillis(),
                     )
@@ -252,7 +267,7 @@ internal object ModInstallRunner {
                     it.copy(
                         busySlug = "",
                         progress = null,
-                        message = "装前置失败：" + (e.message ?: e.toString()),
+                        message = strings.androidInstallDepsFailed(e.message ?: e.toString()),
                         failed = true,
                         doneAt = System.currentTimeMillis(),
                     )
@@ -306,6 +321,7 @@ internal object PackInstallRunner {
         title: String,
         gameVersion: String?,
         kind: PackKind,
+        strings: UiStrings = UiStringsZhCn,
     ) {
         if (_state.value.busy) return
         _state.value = PackInstallState(busySlug = slug, title = title)
@@ -319,16 +335,23 @@ internal object PackInstallRunner {
                     is Outcome.Ok -> {
                         val result = done.value
                         Notices.push(
-                            title = "装好了：" + result.entry.fileName,
-                            body = "已放进 " + instanceName + "，" + fmtBytes(result.downloadedBytes) + "。",
+                            title = strings.androidInstallDoneTitle(result.entry.fileName),
+                            body = strings.androidPackInstallDoneBody(
+                                instanceName,
+                                fmtBytes(result.downloadedBytes),
+                            ),
                             goto = "DOWNLOAD|packs",
                         )
                         _state.update {
                             it.copy(
                                 busySlug = "",
                                 progress = null,
-                                message = "已装进 " + instanceName + "：" + result.entry.fileName + "（" +
-                                    result.version + "，" + fmtBytes(result.downloadedBytes) + "）",
+                                message = strings.androidPackInstallDoneMessage(
+                                    instance = instanceName,
+                                    file = result.entry.fileName,
+                                    version = result.version,
+                                    size = fmtBytes(result.downloadedBytes),
+                                ),
                                 failed = false,
                                 doneAt = System.currentTimeMillis(),
                             )
@@ -338,7 +361,7 @@ internal object PackInstallRunner {
                         it.copy(
                             busySlug = "",
                             progress = null,
-                            message = "装 " + title + " 失败：" + done.reason.message,
+                            message = strings.androidInstallFailed(title, done.reason.message),
                             failed = true,
                             doneAt = System.currentTimeMillis(),
                         )
@@ -347,7 +370,7 @@ internal object PackInstallRunner {
                         it.copy(
                             busySlug = "",
                             progress = null,
-                            message = "已取消安装 " + title + "。已经下完的文件留在盘上，再点一次会跳过校验通过的部分。",
+                            message = strings.androidInstallCancelNote(title),
                             failed = false,
                             doneAt = System.currentTimeMillis(),
                         )
@@ -358,7 +381,7 @@ internal object PackInstallRunner {
                     it.copy(
                         busySlug = "",
                         progress = null,
-                        message = "已取消安装 " + title + "。已经下完的文件留在盘上，再点一次会跳过校验通过的部分。",
+                        message = strings.androidInstallCancelNote(title),
                         failed = false,
                         doneAt = System.currentTimeMillis(),
                     )
@@ -369,7 +392,7 @@ internal object PackInstallRunner {
                     it.copy(
                         busySlug = "",
                         progress = null,
-                        message = "装 " + title + " 失败：" + (e.message ?: e.toString()),
+                        message = strings.androidInstallFailed(title, e.message ?: e.toString()),
                         failed = true,
                         doneAt = System.currentTimeMillis(),
                     )
@@ -422,11 +445,12 @@ internal object ServerInstallRunner {
         versionId: String,
         loader: ServerLoader,
         memoryMb: Int,
+        strings: UiStrings = UiStringsZhCn,
     ) {
         if (_state.value.busy) return
         _state.value = ServerInstallState(
             busy = true,
-            message = "正在准备 " + loader.kind.label + " 服务端（" + versionId + "）…",
+            message = strings.androidServerInstallPreparing(loader.kind.labelOf(strings), versionId),
         )
         job = AndroidTasks.launch {
             try {
@@ -446,15 +470,15 @@ internal object ServerInstallRunner {
                     is Outcome.Ok -> {
                         val result = done.value
                         Notices.push(
-                            title = "服务端装好了",
-                            body = result.summary(),
+                            title = strings.androidServerInstallDoneTitle,
+                            body = result.summary(strings),
                             goto = "DOWNLOAD|server",
                         )
                         _state.update {
                             it.copy(
                                 busy = false,
                                 progress = null,
-                                message = result.summary(),
+                                message = result.summary(strings),
                                 failed = false,
                                 doneAt = System.currentTimeMillis(),
                                 result = result,
@@ -467,11 +491,13 @@ internal object ServerInstallRunner {
                         it.copy(
                             busy = false,
                             progress = null,
-                            message = "装服务端失败：" + if (hint.isEmpty()) {
-                                done.reason.message
-                            } else {
-                                done.reason.message + " " + hint
-                            },
+                            message = strings.androidServerInstallFailed(
+                                if (hint.isEmpty()) {
+                                    done.reason.message
+                                } else {
+                                    done.reason.message + " " + hint
+                                },
+                            ),
                             failed = true,
                             doneAt = System.currentTimeMillis(),
                         )
@@ -482,7 +508,7 @@ internal object ServerInstallRunner {
                         it.copy(
                             busy = false,
                             progress = null,
-                            message = "已取消。下了一半的文件留在盘上，再点一次会接着下。",
+                            message = strings.androidServerInstallCancelled,
                             failed = false,
                             doneAt = System.currentTimeMillis(),
                         )
@@ -493,7 +519,7 @@ internal object ServerInstallRunner {
                     it.copy(
                         busy = false,
                         progress = null,
-                        message = "已取消。下了一半的文件留在盘上，再点一次会接着下。",
+                        message = strings.androidServerInstallCancelled,
                         failed = false,
                         doneAt = System.currentTimeMillis(),
                     )
@@ -504,7 +530,7 @@ internal object ServerInstallRunner {
                     it.copy(
                         busy = false,
                         progress = null,
-                        message = "装服务端失败：" + (e.message ?: e.toString()),
+                        message = strings.androidServerInstallFailed(e.message ?: e.toString()),
                         failed = true,
                         doneAt = System.currentTimeMillis(),
                     )

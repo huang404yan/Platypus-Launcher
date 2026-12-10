@@ -2167,6 +2167,85 @@ interface UiStrings {
     /** 安卓外壳 · 复制成功后那句，[count] 是字符数。 */
     fun androidCopiedChars(count: Int): String
 
+    // ---- 安装任务提示（手机端，docs/73 H3 第四十二批）----
+    // 这些句子原来写死在 androidApp/InstallJobs.kt 的三个 object 里。三个 object 都拿不到
+    // CompositionLocal，而提示一旦定进 state 就不再变，所以由 start 收一个末位 strings 参数。
+
+    /** 取消但没说在取消什么的时候用，例如 Outcome.Cancelled 那一支。 */
+    val androidInstallCancelledWord: String
+
+    /** 「装 X 失败：why」；why 是上游给的原文，不翻译。 */
+    fun androidInstallFailed(title: String, why: String): String
+
+    /** 装好之后那条提示的标题。 */
+    fun androidInstallDoneTitle(title: String): String
+
+    /** 浮卡正文：「已放进 I，size」再接 extra。 */
+    fun androidInstallDoneBody(instance: String, size: String, extra: String): String
+
+    /** 页内那条 message：「已装进 I：X version（size）」再接 extra。 */
+    fun androidInstallDoneMessage(
+        instance: String,
+        title: String,
+        version: String,
+        size: String,
+        extra: String,
+    ): String
+
+    /** 取消安装那句；title 为空时退化成只说取消。 */
+    fun androidInstallCancelNote(title: String): String
+
+    /** 装完之后那句补充说明的开头；没有可说的就是一个句号。 */
+    val androidInstallNothingExtra: String
+
+    fun androidInstallNeedRequired(count: Int): String
+
+    fun androidInstallNeedDeps(count: Int): String
+
+    fun androidInstallBlocking(count: Int): String
+
+    fun androidInstallOptional(count: Int): String
+
+    fun androidInstallEmbedded(count: Int): String
+
+    /** 批量装前置时那个任务的标题。 */
+    val androidInstallDepsTitle: String
+
+    /** 「装了 N 个：a、b。」 */
+    fun androidInstallDepsInstalled(names: List<String>): String
+
+    /** 「还有 N 个没装上：a（原因）；b（原因）」；列表为空时返回空串。 */
+    fun androidInstallDepsFailedList(items: List<Pair<String, String>>): String
+
+    /** 前置全部装上时补的那一句。 */
+    val androidInstallDepsAllDone: String
+
+    val androidInstallDepsDoneTitle: String
+
+    val androidInstallDepsPartialTitle: String
+
+    /** 「已装进 I 的 mods/：text」 */
+    fun androidInstallDepsMessage(instance: String, text: String): String
+
+    val androidInstallDepsCancelled: String
+
+    fun androidInstallDepsFailed(why: String): String
+
+    /** 光影 / 资源包装好时那条浮卡正文：「已放进 I，size。」 */
+    fun androidPackInstallDoneBody(instance: String, size: String): String
+
+    /** 「已装进 I：file（version，size）」 */
+    fun androidPackInstallDoneMessage(instance: String, file: String, version: String, size: String): String
+
+    /** 「正在准备 X 服务端（version）…」 */
+    fun androidServerInstallPreparing(kind: String, version: String): String
+
+    val androidServerInstallDoneTitle: String
+
+    fun androidServerInstallFailed(reason: String): String
+
+    val androidServerInstallCancelled: String
+
 
 }
 
@@ -6046,6 +6125,94 @@ object UiStringsZhCn : UiStrings {
     override fun androidCopiedChars(count: Int): String =
         "已复制 " + count + " 个字符，粘到聊天窗口发回来就行。"
 
+    // ---- 安装任务提示（手机端，docs/73 H3 第四十二批）----
+
+    override val androidInstallCancelledWord: String = "已取消"
+
+    override fun androidInstallFailed(title: String, why: String): String =
+        "装 " + title + " 失败：" + why
+
+    override fun androidInstallDoneTitle(title: String): String = "装好了：" + title
+
+    override fun androidInstallDoneBody(instance: String, size: String, extra: String): String =
+        "已放进 " + instance + "，" + size + extra
+
+    override fun androidInstallDoneMessage(
+        instance: String,
+        title: String,
+        version: String,
+        size: String,
+        extra: String,
+    ): String = "已装进 " + instance + "：" + title + " " + version +
+        "（" + size + "）" + extra
+
+    override fun androidInstallCancelNote(title: String): String =
+        if (title.isBlank()) {
+            "已取消。已经下完的文件留在盘上，再点一次会跳过校验通过的部分。"
+        } else {
+            "已取消安装 " + title + "。已经下完的文件留在盘上，再点一次会跳过校验通过的部分。"
+        }
+
+    override val androidInstallNothingExtra: String = "。"
+
+    override fun androidInstallNeedRequired(count: Int): String =
+        "。还差 " + count + " 个前置模组，需要自己再装。"
+
+    override fun androidInstallNeedDeps(count: Int): String =
+        "。还差 " + count + " 个前置，点下面的卡片一次装齐。"
+
+    override fun androidInstallBlocking(count: Int): String =
+        "。作者还标了 " + count + " 个不能一起用的，已列在下面的卡片里。"
+
+    override fun androidInstallOptional(count: Int): String =
+        "。作者另外标了 " + count + " 个建议一起装的，已列在下面的卡片里。"
+
+    override fun androidInstallEmbedded(count: Int): String =
+        "。它自带 " + count + " 个依赖，不用再装。"
+
+    override val androidInstallDepsTitle: String = "前置"
+
+    override fun androidInstallDepsInstalled(names: List<String>): String =
+        "装了 " + names.size + " 个：" + names.joinToString("、") + "。"
+
+    override fun androidInstallDepsFailedList(items: List<Pair<String, String>>): String =
+        if (items.isEmpty()) {
+            ""
+        } else {
+            "还有 " + items.size + " 个没装上：" +
+                items.joinToString("；") { it.first + "（" + it.second + "）" }
+        }
+
+    override val androidInstallDepsAllDone: String = "前置都装齐了。"
+
+    override val androidInstallDepsDoneTitle: String = "前置装齐了"
+
+    override val androidInstallDepsPartialTitle: String = "前置没装全"
+
+    override fun androidInstallDepsMessage(instance: String, text: String): String =
+        "已装进 " + instance + " 的 mods/：" + text
+
+    override val androidInstallDepsCancelled: String =
+        "已取消装前置。已经下完的文件留在盘上，再点一次会跳过校验通过的部分。"
+
+    override fun androidInstallDepsFailed(why: String): String = "装前置失败：" + why
+
+    override fun androidPackInstallDoneBody(instance: String, size: String): String =
+        "已放进 " + instance + "，" + size + "。"
+
+    override fun androidPackInstallDoneMessage(instance: String, file: String, version: String, size: String): String =
+        "已装进 " + instance + "：" + file + "（" + version + "，" + size + "）"
+
+    override fun androidServerInstallPreparing(kind: String, version: String): String =
+        "正在准备 " + kind + " 服务端（" + version + "）…"
+
+    override val androidServerInstallDoneTitle: String = "服务端装好了"
+
+    override fun androidServerInstallFailed(reason: String): String = "装服务端失败：" + reason
+
+    override val androidServerInstallCancelled: String =
+        "已取消。下了一半的文件留在盘上，再点一次会接着下。"
+
 
 }
 
@@ -9320,6 +9487,10 @@ object UiStringsEnUs : UiStrings {
         "smaller item" -> "smaller items"
         "mod" -> "mods"
         "selected mod" -> "selected mods"
+        "required mod" -> "required mods"
+        "conflicting mod" -> "conflicting mods"
+        "optional mod" -> "optional mods"
+        "dependency" -> "dependencies"
         "conflict" -> "conflicts"
         "other project" -> "other projects"
         "world" -> "worlds"
@@ -10111,6 +10282,97 @@ object UiStringsEnUs : UiStrings {
 
     override fun androidCopiedChars(count: Int): String =
         "Copied " + count + " characters; paste it into the chat and send it back."
+
+    // ---- 安装任务提示（手机端，docs/73 H3 第四十二批）----
+
+    override val androidInstallCancelledWord: String = "Cancelled"
+
+    override fun androidInstallFailed(title: String, why: String): String =
+        "Could not install " + title + ": " + why
+
+    override fun androidInstallDoneTitle(title: String): String = "Installed: " + title
+
+    override fun androidInstallDoneBody(instance: String, size: String, extra: String): String =
+        "Put into " + instance + ", " + size + extra
+
+    override fun androidInstallDoneMessage(
+        instance: String,
+        title: String,
+        version: String,
+        size: String,
+        extra: String,
+    ): String = "Installed into " + instance + ": " + title + " " + version +
+        " (" + size + ")" + extra
+
+    override fun androidInstallCancelNote(title: String): String =
+        if (title.isBlank()) {
+            "Cancelled. Files already downloaded stay on disk; starting again skips whatever passed its check."
+        } else {
+            "Cancelled installing " + title +
+                ". Files already downloaded stay on disk; starting again skips whatever passed its check."
+        }
+
+    override val androidInstallNothingExtra: String = "."
+
+    override fun androidInstallNeedRequired(count: Int): String =
+        ". " + countOf(count, "required mod") + " still missing; install them yourself."
+
+    override fun androidInstallNeedDeps(count: Int): String =
+        ". " + countOf(count, "dependency") + " still missing; the cards below install them in one go."
+
+    override fun androidInstallBlocking(count: Int): String =
+        ". The author also flagged " + countOf(count, "conflicting mod") +
+            "; they are listed on the cards below."
+
+    override fun androidInstallOptional(count: Int): String =
+        ". The author also suggests " + countOf(count, "optional mod") +
+            "; they are listed on the cards below."
+
+    override fun androidInstallEmbedded(count: Int): String =
+        ". It bundles " + countOf(count, "dependency") + ", so nothing else to install."
+
+    override val androidInstallDepsTitle: String = "Dependencies"
+
+    override fun androidInstallDepsInstalled(names: List<String>): String =
+        "Installed " + countOf(names.size, "mod") + ": " + names.joinToString(", ") + "."
+
+    override fun androidInstallDepsFailedList(items: List<Pair<String, String>>): String =
+        if (items.isEmpty()) {
+            ""
+        } else {
+            countOf(items.size, "mod") + " did not install: " +
+                items.joinToString("; ") { it.first + " (" + it.second + ")" }
+        }
+
+    override val androidInstallDepsAllDone: String = "Every dependency is installed."
+
+    override val androidInstallDepsDoneTitle: String = "Dependencies installed"
+
+    override val androidInstallDepsPartialTitle: String = "Some dependencies missing"
+
+    override fun androidInstallDepsMessage(instance: String, text: String): String =
+        "Installed into " + instance + "'s mods/: " + text
+
+    override val androidInstallDepsCancelled: String =
+        "Cancelled installing dependencies. Files already downloaded stay on disk; starting again skips whatever passed its check."
+
+    override fun androidInstallDepsFailed(why: String): String = "Could not install dependencies: " + why
+
+    override fun androidPackInstallDoneBody(instance: String, size: String): String =
+        "Put into " + instance + ", " + size + "."
+
+    override fun androidPackInstallDoneMessage(instance: String, file: String, version: String, size: String): String =
+        "Installed into " + instance + ": " + file + " (" + version + ", " + size + ")"
+
+    override fun androidServerInstallPreparing(kind: String, version: String): String =
+        "Preparing a " + kind + " server (" + version + ")…"
+
+    override val androidServerInstallDoneTitle: String = "Server installed"
+
+    override fun androidServerInstallFailed(reason: String): String = "Could not install the server: " + reason
+
+    override val androidServerInstallCancelled: String =
+        "Cancelled. The half-downloaded files stay on disk; tapping again picks up from there."
 
 
 }

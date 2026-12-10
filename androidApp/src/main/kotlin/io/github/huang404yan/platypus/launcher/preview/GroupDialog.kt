@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.MAX_GROUP_NAME_LENGTH
 import io.github.huang404yan.platypus.core.engine.instance.normalizeGroupName
 
@@ -42,14 +43,14 @@ internal fun GroupDialog(
     // 调用方按实例的 key 重建这个对话框，初值只在打开那一下算一次：
     // 对话框开着时用户点候选、改字，不该被外部的旧值刷回去。
     var text by remember { mutableStateOf(current) }
+    val strings = LocalUiStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("给「" + instanceName + "」分组") },
+        title = { Text(strings.groupDialogTitle(instanceName)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "组名随便起，比如「1.20 联机」「Mod 战斗」。留空就是不分组。" +
-                        "分组只影响这一页怎么摆，不动磁盘上的任何文件。",
+                    strings[UiText.GROUP_DIALOG_HINT],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -57,12 +58,12 @@ internal fun GroupDialog(
                     value = text,
                     onValueChange = { if (it.length <= MAX_GROUP_NAME_LENGTH * 2) text = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("组名（最多 " + MAX_GROUP_NAME_LENGTH + " 个字）") },
+                    label = { Text(strings.groupNameLabel(MAX_GROUP_NAME_LENGTH)) },
                     singleLine = true,
                 )
                 if (knownGroups.isNotEmpty()) {
                     Text(
-                        "已经有的组：",
+                        strings[UiText.GROUP_KNOWN_HEADER],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -73,10 +74,10 @@ internal fun GroupDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(normalizeGroupName(text)) }) { Text("保存") }
+            TextButton(onClick = { onConfirm(normalizeGroupName(text)) }) { Text(strings[UiText.GROUP_SAVE]) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(strings[UiText.GROUP_CANCEL]) }
         },
     )
 }

@@ -84,6 +84,7 @@ private const val SERVER_USER_AGENT = "PlatypusLauncher/0.1 (+https://github.com
 @Composable
 internal fun ServerPage() {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
 
     var granted by rememberFileAccessState(context)
@@ -191,6 +192,7 @@ internal fun ServerPage() {
             versionId = id,
             loader = ServerLoader(kind = kind, loaderVersion = loaderVersion.trim().ifBlank { null }),
             memoryMb = memory,
+            strings = strings,
         )
     }
 

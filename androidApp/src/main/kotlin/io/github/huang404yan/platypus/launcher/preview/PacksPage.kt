@@ -85,6 +85,7 @@ import io.github.huang404yan.platypus.core.platform.fs.toFile
 @Composable
 internal fun PacksPage() {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
 
     var granted by rememberFileAccessState(context)
@@ -306,6 +307,7 @@ internal fun PacksPage() {
             title = project.title,
             gameVersion = gameVersion.trim().ifBlank { null },
             kind = kind,
+            strings = strings,
         )
     }
 

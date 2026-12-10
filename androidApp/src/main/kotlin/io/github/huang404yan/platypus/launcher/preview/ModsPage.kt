@@ -101,6 +101,7 @@ import io.github.huang404yan.platypus.core.platform.fs.toFile
 @Composable
 internal fun ModsPage() {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     val source = remember { ModrinthSource() }
     val flow = remember { ModInstallFlow() }
@@ -367,6 +368,7 @@ internal fun ModsPage() {
             title = project.title,
             gameVersion = gameVersion.trim(),
             loader = loader ?: LoaderKind.FABRIC,
+            strings = strings,
         )
     }
 
@@ -768,6 +770,7 @@ internal fun ModsPage() {
                             instanceDir = InstanceLayouts.of(target).gameDir.toFile(),
                             instanceName = target.name,
                             plan = deps,
+                            strings = strings,
                         )
                     },
                     onDismiss = { ModInstallRunner.dismissDeps() },

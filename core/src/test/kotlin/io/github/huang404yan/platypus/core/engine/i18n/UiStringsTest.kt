@@ -1859,4 +1859,101 @@ class UiStringsTest {
         others.forEach { assertTrue(it.isNotBlank()); assertEquals(it.trim(), it) }
         sentences.indices.forEach { assertNotEquals(sentences[it], others[it]) }
     }
+    @Test
+    fun 手机安装任务的提示按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        assertEquals("已取消", zh.androidInstallCancelledWord)
+        assertEquals("Cancelled", en.androidInstallCancelledWord)
+        assertEquals("前置", zh.androidInstallDepsTitle)
+        assertEquals("Dependencies", en.androidInstallDepsTitle)
+        assertEquals("服务端装好了", zh.androidServerInstallDoneTitle)
+        assertEquals("Server installed", en.androidServerInstallDoneTitle)
+        assertEquals("装 Sodium 失败：校验没过", zh.androidInstallFailed("Sodium", "校验没过"))
+        assertEquals("Could not install Sodium: check failed", en.androidInstallFailed("Sodium", "check failed"))
+
+        // 空表不该拼出「还有 0 个没装上」。
+        assertEquals("", zh.androidInstallDepsFailedList(emptyList()))
+        assertEquals("", en.androidInstallDepsFailedList(emptyList()))
+        assertTrue(
+            zh.androidInstallDepsFailedList(listOf("a" to "b", "c" to "d"))
+                .contains("a（b）；c（d）"),
+        )
+        assertTrue(
+            en.androidInstallDepsFailedList(listOf("a" to "b"))
+                .contains("a (b)"),
+        )
+
+        // 单复数只在英文侧分：1 个 mod 不加 s。
+        assertTrue(en.androidInstallNeedDeps(1).contains("1 dependency"))
+        assertTrue(en.androidInstallNeedDeps(3).contains("3 dependencies"))
+        assertTrue(en.androidInstallDepsInstalled(listOf("Sodium")).contains("1 mod"))
+        assertTrue(en.androidInstallDepsInstalled(listOf("Sodium", "Iris")).contains("2 mods"))
+
+        val sentences = listOf(
+            zh.androidInstallCancelledWord,
+            zh.androidInstallFailed("t", "w"),
+            zh.androidInstallDoneTitle("t"),
+            zh.androidInstallDoneBody("i", "s", "e"),
+            zh.androidInstallDoneMessage("i", "t", "v", "s", "e"),
+            zh.androidInstallCancelNote("t"),
+            zh.androidInstallCancelNote(""),
+            zh.androidInstallNothingExtra,
+            zh.androidInstallNeedRequired(2),
+            zh.androidInstallNeedDeps(2),
+            zh.androidInstallBlocking(2),
+            zh.androidInstallOptional(2),
+            zh.androidInstallEmbedded(2),
+            zh.androidInstallDepsTitle,
+            zh.androidInstallDepsInstalled(listOf("a", "b")),
+            zh.androidInstallDepsFailedList(listOf("a" to "b")),
+            zh.androidInstallDepsAllDone,
+            zh.androidInstallDepsDoneTitle,
+            zh.androidInstallDepsPartialTitle,
+            zh.androidInstallDepsMessage("i", "x"),
+            zh.androidInstallDepsCancelled,
+            zh.androidInstallDepsFailed("w"),
+            zh.androidPackInstallDoneBody("i", "s"),
+            zh.androidPackInstallDoneMessage("i", "f", "v", "s"),
+            zh.androidServerInstallPreparing("Paper", "1.20.1"),
+            zh.androidServerInstallDoneTitle,
+            zh.androidServerInstallFailed("w"),
+            zh.androidServerInstallCancelled,
+        )
+        val others = listOf(
+            en.androidInstallCancelledWord,
+            en.androidInstallFailed("t", "w"),
+            en.androidInstallDoneTitle("t"),
+            en.androidInstallDoneBody("i", "s", "e"),
+            en.androidInstallDoneMessage("i", "t", "v", "s", "e"),
+            en.androidInstallCancelNote("t"),
+            en.androidInstallCancelNote(""),
+            en.androidInstallNothingExtra,
+            en.androidInstallNeedRequired(2),
+            en.androidInstallNeedDeps(2),
+            en.androidInstallBlocking(2),
+            en.androidInstallOptional(2),
+            en.androidInstallEmbedded(2),
+            en.androidInstallDepsTitle,
+            en.androidInstallDepsInstalled(listOf("a", "b")),
+            en.androidInstallDepsFailedList(listOf("a" to "b")),
+            en.androidInstallDepsAllDone,
+            en.androidInstallDepsDoneTitle,
+            en.androidInstallDepsPartialTitle,
+            en.androidInstallDepsMessage("i", "x"),
+            en.androidInstallDepsCancelled,
+            en.androidInstallDepsFailed("w"),
+            en.androidPackInstallDoneBody("i", "s"),
+            en.androidPackInstallDoneMessage("i", "f", "v", "s"),
+            en.androidServerInstallPreparing("Paper", "1.20.1"),
+            en.androidServerInstallDoneTitle,
+            en.androidServerInstallFailed("w"),
+            en.androidServerInstallCancelled,
+        )
+        assertEquals(sentences.size, others.size)
+        sentences.forEach { assertTrue(it.isNotBlank()); assertEquals(it.trim(), it) }
+        others.forEach { assertTrue(it.isNotBlank()); assertEquals(it.trim(), it) }
+        sentences.indices.forEach { assertNotEquals(sentences[it], others[it]) }
+    }
 }
