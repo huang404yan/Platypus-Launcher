@@ -3512,4 +3512,93 @@ enum class UiText {
     SRVSTATUS_MOTD_EMPTY,
     /** 查服务器卡 · 取消查询那句。 */
     SRVSTATUS_CANCELLED,
+
+    // ---- 日志过滤条 · 日志区标题（docs/73 H3 第三十五批）----
+
+    /** 日志区标题：一行都没有、也没筛时的那两个字。 */
+    LOG_TITLE,
+    /** 日志过滤条 · 级别那一排的「不限」。级别名本身不翻译，只有这一项不是级别。 */
+    LOG_LEVEL_ANY,
+    /** 日志过滤条 · 关键词输入框的标签。 */
+    LOG_KEYWORD_LABEL,
+    /** 日志过滤条 · 有筛选时右上那颗「清空条件」。 */
+    LOG_CLEAR,
+    /** 日志过滤条 · 来源下拉里第一项「全部来源」。 */
+    LOG_SOURCE_ALL_OPTION,
+
+    // ---- 已装组件行 · 已停用分组（docs/73 H3 第三十五批）----
+
+    /** 组件行 · 已启用时那行小字。 */
+    COMP_HINT_ENABLED,
+    /** 组件行 · 已停用时那行小字。 */
+    COMP_HINT_DISABLED,
+    /** 组件行 · 停用按钮。 */
+    COMP_DISABLE,
+    /** 组件行 · 启用按钮。 */
+    COMP_ENABLE,
+    /** 组件行 · 删除按钮。 */
+    COMP_DELETE,
+    /** 组件行 · 删除确认框的正文。 */
+    COMP_DELETE_BODY,
+    /** 组件行 · 删除确认框的确认按钮。 */
+    COMP_DELETE_FILE,
+    /** 组件行 · 删除确认框的取消按钮。 */
+    COMP_CANCEL,
+    /** 已停用分组 · 收起按钮。 */
+    COMP_COLLAPSE,
+    /** 已停用分组 · 展开按钮。 */
+    COMP_EXPAND,
+    /** 已停用分组 · 「停用 = 文件名后面加 .disabled」那段说明。 */
+    COMP_DISABLED_NOTE,
+
+    // ---- 服务端控制台卡（docs/73 H3 第三十五批）----
+
+    /** 控制台卡 · 正在启动。 */
+    CONSOLE_TITLE_STARTING,
+    /** 控制台卡 · 运行中。 */
+    CONSOLE_TITLE_RUNNING,
+    /** 控制台卡 · 已停止。 */
+    CONSOLE_TITLE_STOPPED,
+    /** 控制台卡 · 停止按钮。 */
+    CONSOLE_STOP,
+    /** 控制台卡 · 一行输出都没有时那句。 */
+    CONSOLE_NO_OUTPUT,
+    /** 控制台卡 · 命令输入框的占位文字。 */
+    CONSOLE_INPUT_PLACEHOLDER,
+    /** 控制台卡 · 发送按钮。 */
+    CONSOLE_SEND,
+    /** 控制台卡 · 输入框下面那行常用命令。 */
+    CONSOLE_COMMON_HINTS,
+
+    // ---- 新闻页（docs/73 H3 第三十五批）----
+
+    /** 新闻页 · 页头标题。 */
+    NEWS_TITLE,
+    /** 新闻页 · 刷新按钮。 */
+    NEWS_REFRESH,
+    /** 新闻页 · 标题下面那段说明。 */
+    NEWS_INTRO,
+    /** 新闻页 · 正在拉取时念给屏幕阅读器的那句。 */
+    NEWS_LOADING_ACCESSIBLE,
+    /** 新闻页 · 正在拉取时那一行。 */
+    NEWS_LOADING,
+    /** 新闻页 · 拉不到时那张卡的标题。 */
+    NEWS_FAIL_TITLE,
+    /** 新闻页 · 拉不到时的后半句（与启动游戏无关）。 */
+    NEWS_FAIL_NOTE,
+    /** 新闻页 · 没拿到内容时那句。 */
+    NEWS_FAIL_RETRY,
+    /** 新闻页 · 上游一条都没有时那张卡的标题。 */
+    NEWS_EMPTY_TITLE,
+    /** 新闻页 · 上游一条都没有时那句。 */
+    NEWS_EMPTY_NOTE,
+    /** 新闻页 · 已在浏览器里打开的提示。 */
+    NEWS_OPENED,
+    /** 新闻页 · 「阅读全文」按钮。 */
+    NEWS_READ_MORE,
+
+    // ---- 服务端报错横幅首行（docs/73 H3 第三十五批）----
+
+    /** 报错横幅 · 只认出一个原因时的首行。 */
+    ADVICE_HEADLINE_ONE,
 }

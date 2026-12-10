@@ -1407,6 +1407,10 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/CopyInstanceDialog.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerListPanel.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerStatusCard.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ComponentList.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/LogFilterBar.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerConsole.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/NewsPage.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1454,6 +1458,11 @@ val scopedKeyPrefixes = listOf(
     Triple("COPY_", "ui", "src/jvmMain/**/*.kt"),
     Triple("SLIST_", "ui", "src/jvmMain/**/*.kt"),
     Triple("SRVSTATUS_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("LOG_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("COMP_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("CONSOLE_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("NEWS_", "ui", "src/jvmMain/**/*.kt"),
+    Triple("ADVICE_", "ui", "src/jvmMain/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。

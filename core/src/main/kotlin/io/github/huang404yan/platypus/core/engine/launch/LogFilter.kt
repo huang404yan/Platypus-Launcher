@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.launch
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+
 /**
  * 日志的级别。
 
@@ -84,16 +87,20 @@ object LogFilter {
         /** 一个条件都没设时 [filter] 直接原样返回，连解析都省了。 */
         val isActive: Boolean get() = minLevel != null || source.isNotBlank() || keyword.isNotBlank()
 
-        /** 一句话说清「现在在筛什么」，界面直接拿去显示，不用各写一遍。 */
-        val describe: String
-            get() {
-                val parts = mutableListOf<String>()
-                minLevel?.let { parts += it.tag + " 以上" }
-                if (source.isNotBlank()) parts += "来源 " + source
-                val word = keyword.trim()
-                if (word.isNotEmpty()) parts += "含「" + word + "」"
-                return if (parts.isEmpty()) "没设条件" else parts.joinToString(" · ")
-            }
+        /**
+         * 一句话说清「现在在筛什么」，界面直接拿去显示，不用各写一遍。
+         *
+         * 文案走 [UiStrings]：这句话会出现在标题、空态与导出提示里，三处必须同一种说法。
+         * 默认给中文，是因为 core 里的调用方（测试与日志行处理）拿不到界面层的语言设置。
+         */
+        fun describe(strings: UiStrings = UiStringsZhCn): String {
+            val parts = mutableListOf<String>()
+            minLevel?.let { parts += strings.logDescMinLevel(it.tag) }
+            if (source.isNotBlank()) parts += strings.logDescSource(source)
+            val word = keyword.trim()
+            if (word.isNotEmpty()) parts += strings.logDescKeyword(word)
+            return if (parts.isEmpty()) strings.logDescNone() else parts.joinToString(" · ")
+        }
     }
 
     /**

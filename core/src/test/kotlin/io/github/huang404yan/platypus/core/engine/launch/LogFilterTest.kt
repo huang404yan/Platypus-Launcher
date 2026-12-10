@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.engine.launch
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -157,11 +158,16 @@ class LogFilterTest {
 
     @Test
     fun `条件的说明文字把三项都说出来`() {
-        assertEquals("没设条件", LogFilter.Query().describe)
-        assertEquals("WARN 以上", LogFilter.Query(minLevel = LogLevel.WARN).describe)
+        assertEquals("没设条件", LogFilter.Query().describe())
+        assertEquals("WARN 以上", LogFilter.Query(minLevel = LogLevel.WARN).describe())
         assertEquals(
             "WARN 以上 · 来源 Server · 含「mod」",
-            LogFilter.Query(minLevel = LogLevel.WARN, source = "Server", keyword = " mod ").describe,
+            LogFilter.Query(minLevel = LogLevel.WARN, source = "Server", keyword = " mod ").describe(),
+        )
+        assertEquals(
+            "WARN and above · source Server · contains \"mod\"",
+            LogFilter.Query(minLevel = LogLevel.WARN, source = "Server", keyword = " mod ")
+                .describe(UiStringsEnUs),
         )
     }
 

@@ -1253,7 +1253,7 @@ fun LaunchPage(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    logHeaderText(logQuery, visibleLogs.size, logs.size),
+                    logHeaderText(logQuery, visibleLogs.size, logs.size, strings),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1275,7 +1275,9 @@ fun LaunchPage(
                     enabled = visibleLogs.isNotEmpty(),
                 ) { Text(strings[UiText.LAUNCH_COPY]) }
                 TextButton(
-                    onClick = { notice = exportLogs(selected?.let { File(it.directory) }, visibleLogs, logQuery) },
+                    onClick = {
+                        notice = exportLogs(selected?.let { File(it.directory) }, visibleLogs, logQuery, strings)
+                    },
                     enabled = visibleLogs.isNotEmpty() && selected != null,
                 ) { Text(strings[UiText.LAUNCH_EXPORT]) }
                 TextButton(
@@ -1310,7 +1312,7 @@ fun LaunchPage(
                 if (visibleLogs.isEmpty()) {
                     Column(Modifier.fillMaxSize().padding(12.dp)) {
                         Text(
-                            logEmptyAfterFilterText(logQuery),
+                            logEmptyAfterFilterText(logQuery, strings),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1390,7 +1392,7 @@ private fun exportLogs(
     val target = File(dir, name)
     return runCatching {
         target.writeText(logs.joinToString("\n"), Charsets.UTF_8)
-        logExportNote(query, logs.size, target.absolutePath)
+        logExportNote(query, logs.size, target.absolutePath, strings)
     }.getOrElse { strings.failureLine(strings[UiText.LAUNCH_FAIL_EXPORT], it.message ?: it.javaClass.simpleName) }
 }
 

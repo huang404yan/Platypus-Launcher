@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.server.ServerAdvice
 
 /**
@@ -14,10 +17,13 @@ import io.github.huang404yan.platypus.core.engine.server.ServerAdvice
  *
  * 一个都没认出时返回空串 —— 调用方据此不画横幅，而不是画一个空盒子。
  */
-internal fun serverAdviceHeadline(advices: List<ServerAdvice.Advice>): String = when (advices.size) {
+internal fun serverAdviceHeadline(
+    advices: List<ServerAdvice.Advice>,
+    strings: UiStrings = UiStringsZhCn,
+): String = when (advices.size) {
     0 -> ""
-    1 -> "服务端起不来，原因基本能确定："
-    else -> "服务端起不来，认出了 " + advices.size + " 个原因，按顺序处理："
+    1 -> strings[UiText.ADVICE_HEADLINE_ONE]
+    else -> strings.adviceHeadlineMany(advices.size)
 }
 
 /**
@@ -30,7 +36,10 @@ internal fun serverAdviceLine(advice: ServerAdvice.Advice): String =
     advice.title + " · " + advice.detail + " → " + advice.action
 
 /** 整段横幅文本，一行标题加每条一行；没认出原因时是空列表。 */
-internal fun serverAdviceLines(advices: List<ServerAdvice.Advice>): List<String> {
+internal fun serverAdviceLines(
+    advices: List<ServerAdvice.Advice>,
+    strings: UiStrings = UiStringsZhCn,
+): List<String> {
     if (advices.isEmpty()) return emptyList()
-    return listOf(serverAdviceHeadline(advices)) + advices.map { serverAdviceLine(it) }
+    return listOf(serverAdviceHeadline(advices, strings)) + advices.map { serverAdviceLine(it) }
 }

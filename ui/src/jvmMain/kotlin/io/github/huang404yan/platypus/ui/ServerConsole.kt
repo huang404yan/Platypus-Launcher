@@ -29,10 +29,19 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.server.CommandSend
 import io.github.huang404yan.platypus.core.engine.server.ServerAdvice
 import io.github.huang404yan.platypus.core.engine.server.ServerConsoleState
 import kotlinx.coroutines.launch
+
+/**
+ * 两条命令通道的名字，与 core 的 ServerRuntime 里那两个常量一致。
+ *
+ * 界面不 import core 的私有常量：它俩只是 state.channel 的取值，界面上要判断的只有
+ * 「是不是 RCON」，所以只认这一个，其余一律按标准输入说。
+ */
+private const val RCON_CHANNEL_NAME = "RCON"
 
 /**
  * 控制台卡片：日志、命令输入、停止。
@@ -47,6 +56,7 @@ internal fun ServerConsoleCard(
     onSend: suspend (String) -> Unit,
 ) {
     var input by remember { mutableStateOf("") }
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     Card(Modifier.fillMaxWidth()) {
         Column(
@@ -58,11 +68,13 @@ internal fun ServerConsoleCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    when {
-                        state.starting -> "服务端控制台 · 正在启动"
-                        state.running -> "服务端控制台 · 运行中"
-                        else -> "服务端控制台 · 已停止"
-                    },
+                    strings[
+                        when {
+                            state.starting -> UiText.CONSOLE_TITLE_STARTING
+                            state.running -> UiText.CONSOLE_TITLE_RUNNING
+                            else -> UiText.CONSOLE_TITLE_STOPPED
+                        }
+                    ],
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (state.running) {
@@ -73,14 +85,14 @@ internal fun ServerConsoleCard(
                 )
                 state.exitCode?.let { code ->
                     Text(
-                        "退出码 " + code,
+                        strings.consoleExitCode(code),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Spacer(Modifier.weight(1f))
                 if (state.running) {
-                    Button(onClick = onStop) { Text("停止") }
+                    Button(onClick = onStop) { Text(strings[UiText.CONSOLE_STOP]) }
                 }
             }
             Text(
@@ -92,13 +104,7 @@ internal fun ServerConsoleCard(
                 // 把通道写出来是有用的：走标准输入时命令只有**这个**进程收得到，
                 // 用户拿同一个目录另开一个服、在控制台里发命令却没反应，就是因为这个。
                 Text(
-                    "命令通道：" + state.channel + (
-                        if (state.channel == "标准输入") {
-                            "（只有本启动器起的这个服务端收得到）"
-                        } else {
-                            "（服务端开着 RCON，和谁起的进程无关）"
-                        }
-                    ),
+                    strings.consoleChannel(state.channel != RCON_CHANNEL_NAME),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -115,7 +121,7 @@ internal fun ServerConsoleCard(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            serverAdviceHeadline(advices),
+                            serverAdviceHeadline(advices, strings),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onErrorContainer,
@@ -139,7 +145,7 @@ internal fun ServerConsoleCard(
             ) {
                 if (state.lines.isEmpty()) {
                     Text(
-                        "还没有输出。",
+                        strings[UiText.CONSOLE_NO_OUTPUT],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -176,7 +182,7 @@ internal fun ServerConsoleCard(
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     enabled = state.running,
-                    placeholder = { Text("输入服务端命令，比如 list / say 你好 / op 玩家名") },
+                    placeholder = { Text(strings[UiText.CONSOLE_INPUT_PLACEHOLDER]) },
                 )
                 Button(
                     onClick = {
@@ -186,10 +192,10 @@ internal fun ServerConsoleCard(
                         scope.launch { onSend(command) }
                     },
                     enabled = state.running && input.isNotBlank(),
-                ) { Text("发送") }
+                ) { Text(strings[UiText.CONSOLE_SEND]) }
             }
             Text(
-                "常用：list 看在线玩家 · say 广播 · op <玩家> 给管理员 · stop 关服（与上面的「停止」等价）",
+                strings[UiText.CONSOLE_COMMON_HINTS],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -38,6 +38,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.news.NewsItem
 import io.github.huang404yan.platypus.core.engine.news.NewsLoader
 import io.github.huang404yan.platypus.core.engine.news.NewsSnapshot
@@ -68,6 +70,7 @@ internal fun NewsPage(
     backend: LauncherBackend? = null,
     refreshTick: Int = 0,
 ) {
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     var snapshot by remember { mutableStateOf<NewsSnapshot?>(null) }
     var failure by remember { mutableStateOf("") }
@@ -101,12 +104,18 @@ internal fun NewsPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("新闻", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                strings[UiText.NEWS_TITLE],
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
             Spacer(Modifier.width(12.dp))
-            OutlinedButton(onClick = { reload() }, enabled = !loading) { Text("刷新") }
+            OutlinedButton(onClick = { reload() }, enabled = !loading) {
+                Text(strings[UiText.NEWS_REFRESH])
+            }
         }
         Text(
-            "来自官方的公告，只显示与 Java 版有关的那些。点「阅读全文」会用浏览器打开原文。",
+            strings[UiText.NEWS_INTRO],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -117,30 +126,32 @@ internal fun NewsPage(
                 CircularProgressIndicator(
                     Modifier
                         .size(16.dp)
-                        .semantics { contentDescription = AccessibleNames.progress("正在拉取新闻") },
+                        .semantics {
+                            contentDescription = AccessibleNames.progress(strings[UiText.NEWS_LOADING_ACCESSIBLE])
+                        },
                     strokeWidth = 2.dp,
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("正在拉取新闻…", style = MaterialTheme.typography.bodySmall)
+                Text(strings[UiText.NEWS_LOADING], style = MaterialTheme.typography.bodySmall)
             }
-            current == null && failure.isNotBlank() -> NewsCard("没有拉到新闻") {
+            current == null && failure.isNotBlank() -> NewsCard(strings[UiText.NEWS_FAIL_TITLE]) {
                 Text(failure, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 Text(
-                    "这跟启动游戏没关系，别的功能都不受影响。",
+                    strings[UiText.NEWS_FAIL_NOTE],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            current == null -> NewsCard("没有拉到新闻") {
+            current == null -> NewsCard(strings[UiText.NEWS_FAIL_TITLE]) {
                 Text(
-                    "这次没有拿到内容，点「刷新」再试一次。",
+                    strings[UiText.NEWS_FAIL_RETRY],
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            current.isEmpty -> NewsCard("暂时没有新闻") {
+            current.isEmpty -> NewsCard(strings[UiText.NEWS_EMPTY_TITLE]) {
                 Text(
-                    "内容站上没有跟 Java 版有关的公告。过一段再看。",
+                    strings[UiText.NEWS_EMPTY_NOTE],
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -155,14 +166,18 @@ internal fun NewsPage(
                     NewsItemCard(
                         item = item,
                         thisYear = thisYear,
+                        strings = strings,
                         onOpenLink = { url ->
-                            notice = shellNotice(openUrl(backend?.systemShell, url), "已在浏览器里打开这篇公告。")
+                            notice = shellNotice(
+                                openUrl(backend?.systemShell, url),
+                                strings[UiText.NEWS_OPENED],
+                            )
                         },
                     )
                 }
                 current.warnings.forEach { warning ->
                     Text(
-                        "· " + warning,
+                        strings.newsWarning(warning),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.tertiary,
                     )
@@ -178,7 +193,12 @@ internal fun NewsPage(
 
 /** 一条新闻：配图（有才画）+ 日期 + 标题 + 摘要 + 阅读全文。 */
 @Composable
-private fun NewsItemCard(item: NewsItem, thisYear: Int, onOpenLink: (String) -> Unit) {
+private fun NewsItemCard(
+    item: NewsItem,
+    thisYear: Int,
+    strings: UiStrings,
+    onOpenLink: (String) -> Unit,
+) {
     NewsCard(item.title) {
         if (item.hasImage) {
             val bitmap = rememberNewsImage(item.imageUrl)
@@ -209,7 +229,7 @@ private fun NewsItemCard(item: NewsItem, thisYear: Int, onOpenLink: (String) -> 
             Text(item.summary, style = MaterialTheme.typography.bodyMedium)
         }
         if (item.link.isNotBlank()) {
-            TextButton(onClick = { onOpenLink(item.link) }) { Text("阅读全文") }
+            TextButton(onClick = { onOpenLink(item.link) }) { Text(strings[UiText.NEWS_READ_MORE]) }
         }
     }
 }

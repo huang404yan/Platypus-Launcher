@@ -1430,4 +1430,99 @@ class UiStringsTest {
             assertEquals(en[key], en[key].trim(), key.name + " 在 en_us 下带了首尾空白")
         }
     }
+
+    @Test
+    fun 日志过滤与已装组件与服务端控制台与新闻页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 日志区标题：行数跟在后面，英文走单复数。
+        assertEquals("日志 · 12 行", zh.logHeaderTotal(12))
+        assertEquals("Log · 1 line", en.logHeaderTotal(1))
+        assertEquals("Log · 12 lines", en.logHeaderTotal(12))
+        assertEquals("日志 · 显示 3 / 12 行 · WARN 以上", zh.logHeaderFiltered(3, 12, zh.logDescMinLevel("WARN")))
+        assertTrue(en.logHeaderFiltered(3, 12, "WARN and above").contains("showing 3 of 12 lines"))
+        // 空态两句：没筛时讲的是 stdout/stderr，筛了要把条件念回去。
+        assertEquals("启动后游戏的 stdout/stderr 会实时出现在这里。", zh.logEmptyIdle())
+        assertEquals(
+            "当前条件（含「mod」）下没有匹配的行。把条件放宽一点，或者点「清空条件」。",
+            zh.logEmptyFiltered(zh.logDescKeyword("mod")),
+        )
+        assertTrue(en.logEmptyFiltered("contains \"mod\"").contains("Clear filters"))
+        // 条件描述四种形态，串起来就是标题里那一段。
+        assertEquals("没设条件", zh.logDescNone())
+        assertEquals("no filter set", en.logDescNone())
+        assertEquals("WARN 以上", zh.logDescMinLevel("WARN"))
+        assertEquals("WARN and above", en.logDescMinLevel("WARN"))
+        assertEquals("来源 服务器", zh.logDescSource("服务器"))
+        assertEquals("source Server", en.logDescSource("Server"))
+        assertEquals("含「mod」", zh.logDescKeyword("mod"))
+        assertEquals("contains \"mod\"", en.logDescKeyword("mod"))
+        // 来源按钮：空表示不限来源，非空把来源名接在后面。
+        assertEquals("来源：全部", zh.logSourceButton(""))
+        assertEquals("来源：服务器", zh.logSourceButton("服务器"))
+        assertEquals("Source: all", en.logSourceButton(""))
+        assertEquals("Source: Server", en.logSourceButton("Server"))
+        // 导出提示：带不带筛选是两种句子，行数要单复数。
+        assertEquals("已导出 3 行到 D:/logs/a.log", zh.logExported(3, "D:/logs/a.log"))
+        assertEquals("Exported 1 line to D:/logs/a.log", en.logExported(1, "D:/logs/a.log"))
+        assertEquals(
+            "已导出 3 行到 D:/logs/a.log（只含当前条件：WARN 以上）",
+            zh.logExportedFiltered(3, "D:/logs/a.log", zh.logDescMinLevel("WARN")),
+        )
+        assertTrue(en.logExportedFiltered(3, "D:/logs/a.log", "WARN and above").contains("current filter only"))
+        // 无级别的行也计数，不能因为没级别就不报。
+        assertEquals("无级别 4", zh.logTallyUnknown(4))
+        assertEquals("unlevelled 4", en.logTallyUnknown(4))
+        // 组件删除确认框：文件名插在标题里。
+        assertEquals("删掉 sodium.jar？", zh.compDeleteTitle("sodium.jar"))
+        assertEquals("Delete sodium.jar?", en.compDeleteTitle("sodium.jar"))
+        assertEquals("已停用 3 个", zh.compDisabledCount(3))
+        assertEquals("1 disabled item", en.compDisabledCount(1))
+        assertEquals("3 disabled items", en.compDisabledCount(3))
+        // 控制台：退出码、两条通道说明。
+        assertEquals("退出码 1", zh.consoleExitCode(1))
+        assertEquals("Exit code 1", en.consoleExitCode(1))
+        assertEquals(
+            "命令通道：标准输入（只有本启动器起的这个服务端收得到）",
+            zh.consoleChannel(true),
+        )
+        assertEquals(
+            "命令通道：RCON（服务端开着 RCON，和谁起的进程无关）",
+            zh.consoleChannel(false),
+        )
+        assertTrue(en.consoleChannel(true).contains("stdin"))
+        assertTrue(en.consoleChannel(false).contains("RCON"))
+        // 新闻页警告行：上游给了警告就接在提示后面。
+        assertEquals("· 有 2 条公告解析失败", zh.newsWarning("有 2 条公告解析失败"))
+        assertEquals("· 2 announcements failed to parse", en.newsWarning("2 announcements failed to parse"))
+        // 报错横幅：一个原因与多个原因是两句，多个要把个数念出来。
+        assertEquals("服务端起不来，认出了 3 个原因，按顺序处理：", zh.adviceHeadlineMany(3))
+        assertEquals("The server will not start; 1 cause identified, handle them in order:", en.adviceHeadlineMany(1))
+        assertEquals("The server will not start; 3 causes identified, handle them in order:", en.adviceHeadlineMany(3))
+        // 整族 37 个键：两种语言都不许空，也不许两边是同一句。
+        val keys = listOf(
+            UiText.LOG_TITLE, UiText.LOG_LEVEL_ANY, UiText.LOG_KEYWORD_LABEL,
+            UiText.LOG_CLEAR, UiText.LOG_SOURCE_ALL_OPTION,
+            UiText.COMP_HINT_ENABLED, UiText.COMP_HINT_DISABLED, UiText.COMP_DISABLE,
+            UiText.COMP_ENABLE, UiText.COMP_DELETE, UiText.COMP_DELETE_BODY,
+            UiText.COMP_DELETE_FILE, UiText.COMP_CANCEL, UiText.COMP_COLLAPSE,
+            UiText.COMP_EXPAND, UiText.COMP_DISABLED_NOTE,
+            UiText.CONSOLE_TITLE_STARTING, UiText.CONSOLE_TITLE_RUNNING,
+            UiText.CONSOLE_TITLE_STOPPED, UiText.CONSOLE_STOP, UiText.CONSOLE_NO_OUTPUT,
+            UiText.CONSOLE_INPUT_PLACEHOLDER, UiText.CONSOLE_SEND, UiText.CONSOLE_COMMON_HINTS,
+            UiText.NEWS_TITLE, UiText.NEWS_REFRESH, UiText.NEWS_INTRO,
+            UiText.NEWS_LOADING_ACCESSIBLE, UiText.NEWS_LOADING, UiText.NEWS_FAIL_TITLE,
+            UiText.NEWS_FAIL_NOTE, UiText.NEWS_FAIL_RETRY, UiText.NEWS_EMPTY_TITLE,
+            UiText.NEWS_EMPTY_NOTE, UiText.NEWS_OPENED, UiText.NEWS_READ_MORE,
+            UiText.ADVICE_HEADLINE_ONE,
+        )
+        keys.forEach { key ->
+            assertTrue(zh[key].isNotBlank(), "zh_cn 的 " + key.name + " 是空的")
+            assertTrue(en[key].isNotBlank(), "en_us 的 " + key.name + " 是空的")
+            assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
+            assertEquals(zh[key], zh[key].trim(), key.name + " 在 zh_cn 下带了首尾空白")
+            assertEquals(en[key], en[key].trim(), key.name + " 在 en_us 下带了首尾空白")
+        }
+    }
 }
+

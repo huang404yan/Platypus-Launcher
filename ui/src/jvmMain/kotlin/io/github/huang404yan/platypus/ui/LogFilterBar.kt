@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.launch.LogFilter
 
 /**
@@ -45,6 +46,7 @@ internal fun LogFilterBar(
     tally: LogFilter.Tally,
     onChange: (LogFilter.Query) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -55,12 +57,12 @@ internal fun LogFilterBar(
                 FilterChip(
                     selected = query.minLevel == level,
                     onClick = { onChange(query.copy(minLevel = level)) },
-                    label = { Text(logLevelLabel(level)) },
+                    label = { Text(logLevelLabel(level, strings)) },
                 )
             }
         }
 
-        val counts = logTallyText(tally)
+        val counts = logTallyText(tally, strings)
         if (counts.isNotEmpty()) {
             Text(
                 counts,
@@ -84,13 +86,15 @@ internal fun LogFilterBar(
                 value = query.keyword,
                 onValueChange = { onChange(query.copy(keyword = it)) },
                 singleLine = true,
-                label = { Text("关键词") },
+                label = { Text(strings[UiText.LOG_KEYWORD_LABEL]) },
                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                 // 回车只是收起输入法：这一格是边打边筛的，没有「提交」这个动作。
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             )
             if (query.isActive) {
-                TextButton(onClick = { onChange(LogFilter.Query()) }) { Text("清空条件") }
+                TextButton(onClick = { onChange(LogFilter.Query()) }) {
+                    Text(strings[UiText.LOG_CLEAR])
+                }
             }
         }
     }
@@ -110,13 +114,14 @@ private fun LogSourcePicker(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val strings = LocalUiStrings.current
     Column(modifier) {
         OutlinedButton(
             onClick = { expanded = !expanded },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Text(
-                if (picked.isBlank()) "来源：全部" else "来源：" + picked,
+                strings.logSourceButton(picked),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -144,7 +149,7 @@ private fun LogSourcePicker(
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            if (option.isBlank()) "全部来源" else option,
+                            if (option.isBlank()) strings[UiText.LOG_SOURCE_ALL_OPTION] else option,
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.component.Component
 import io.github.huang404yan.platypus.core.engine.component.ComponentIcons
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
@@ -79,6 +80,7 @@ internal fun ComponentRow(
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
+    val strings = LocalUiStrings.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     // motionFloatAsState 在勾了「少动一点」时直接给目标值，不建动画：
@@ -174,16 +176,20 @@ internal fun ComponentRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        hint ?: if (component.enabled) "已启用 · 点这条可停用" else "已停用 · 点这条可启用",
+                        hint ?: strings[
+                            if (component.enabled) UiText.COMP_HINT_ENABLED else UiText.COMP_HINT_DISABLED
+                        ],
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
                     trailing()
                     TextButton(onClick = { onToggleEnabled(!component.enabled) }, enabled = !busy) {
-                        Text(if (component.enabled) "停用" else "启用")
+                        Text(strings[if (component.enabled) UiText.COMP_DISABLE else UiText.COMP_ENABLE])
                     }
-                    TextButton(onClick = { confirmDelete = true }, enabled = !busy) { Text("删除") }
+                    TextButton(onClick = { confirmDelete = true }, enabled = !busy) {
+                        Text(strings[UiText.COMP_DELETE])
+                    }
                 }
             }
         }
@@ -191,23 +197,18 @@ internal fun ComponentRow(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("删掉 " + component.fileName + "？") },
-            text = {
-                Text(
-                    "会直接删掉这个文件，不进回收站。只是暂时不想用的话，点「停用」就行 —— " +
-                        "停用只是改文件名，游戏不加载它，随时能点回来。",
-                )
-            },
+            title = { Text(strings.compDeleteTitle(component.fileName)) },
+            text = { Text(strings[UiText.COMP_DELETE_BODY]) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         confirmDelete = false
                         onDelete()
                     },
-                ) { Text("删除文件") }
+                ) { Text(strings[UiText.COMP_DELETE_FILE]) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("取消") }
+                TextButton(onClick = { confirmDelete = false }) { Text(strings[UiText.COMP_CANCEL]) }
             },
         )
     }
@@ -280,6 +281,7 @@ internal fun DisabledComponentsGroup(
     onDelete: (Component) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(true) }
+    val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -288,15 +290,17 @@ internal fun DisabledComponentsGroup(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "已停用 " + components.size + " 个",
+                    strings.compDisabledCount(components.size),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "收起" else "展开") }
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(strings[if (expanded) UiText.COMP_COLLAPSE else UiText.COMP_EXPAND])
+                }
             }
             Text(
-                "停用 = 文件名后面加 .disabled，游戏不会加载它。点条目或右边的「启用」就能恢复。",
+                strings[UiText.COMP_DISABLED_NOTE],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

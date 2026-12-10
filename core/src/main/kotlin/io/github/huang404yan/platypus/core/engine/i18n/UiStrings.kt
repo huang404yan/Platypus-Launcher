@@ -1799,6 +1799,75 @@ interface UiStrings {
     /** 多人服务器页 · 有 [count] 个服务器时的总结句。 */
     fun serverListCount(count: Int): String
 
+    // ---- 日志过滤条 · 日志区标题（docs/73 H3 第三十五批）----
+
+    /** 日志区标题：有 [total] 行、没筛时的「日志 · N 行」。 */
+    fun logHeaderTotal(total: Int): String
+
+    /** 日志区标题：筛过之后，[shown] 是显示几行、[total] 是一共几行、[condition] 是条件说明。 */
+    fun logHeaderFiltered(shown: Int, total: Int, condition: String): String
+
+    /** 日志区 · 还没启动、一行输出都没有时那句。 */
+    fun logEmptyIdle(): String
+
+    /** 日志过滤条 · 一个条件都没设时的条件说明。 */
+    fun logDescNone(): String
+
+    /** 日志区 · 筛完一行都不剩时那句，[condition] 是当前条件说明。 */
+    fun logEmptyFiltered(condition: String): String
+
+    /** 日志区 · 导出之后那句，[count] 是行数、[where] 是落盘路径。 */
+    fun logExported(count: Int, where: String): String
+
+    /** 日志区 · 筛过之后导出，[count] 是行数、[where] 是路径、[condition] 是条件说明。 */
+    fun logExportedFiltered(count: Int, where: String, condition: String): String
+
+    /** 日志过滤条 · 条件说明：级别下限，[level] 是级别名（不翻译）。 */
+    fun logDescMinLevel(level: String): String
+
+    /** 日志过滤条 · 条件说明：来源，[source] 是来源名。 */
+    fun logDescSource(source: String): String
+
+    /** 日志过滤条 · 条件说明：关键词，[keyword] 是用户填的词。 */
+    fun logDescKeyword(keyword: String): String
+
+    /** 日志过滤条 · 来源选择收起时那颗按钮，[source] 为空时说「全部」。 */
+    fun logSourceButton(source: String): String
+
+    /** 日志过滤条 · 各档计数里「无级别」那一段，[count] 是行数。 */
+    fun logTallyUnknown(count: Int): String
+
+    // ---- 已装组件行 · 已停用分组（docs/73 H3 第三十五批）----
+
+    /** 组件行 · 删除确认框的标题，[fileName] 是文件名。 */
+    fun compDeleteTitle(fileName: String): String
+
+    /** 已停用分组 · 分组标题，[count] 是个数。 */
+    fun compDisabledCount(count: Int): String
+
+    // ---- 服务端控制台卡（docs/73 H3 第三十五批）----
+
+    /** 控制台卡 · 退出码那一行，[code] 是退出码。 */
+    fun consoleExitCode(code: Int): String
+
+    /**
+     * 控制台卡 · 命令通道那一行。
+     *
+     * [stdin] 为 true 是走进程的标准输入，false 是走 RCON。通道名是给人看的说明，
+     * 不是日志里的原文，所以要跟着语言走 —— core 里那个 "标准输入" 只是状态值。
+     */
+    fun consoleChannel(stdin: Boolean): String
+
+    // ---- 新闻页（docs/73 H3 第三十五批）----
+
+    /** 新闻页 · 上游给的警告行，[warning] 是原文。 */
+    fun newsWarning(warning: String): String
+
+    // ---- 服务端报错横幅首行（docs/73 H3 第三十五批）----
+
+    /** 报错横幅 · 认出 [count] 个原因时的首行。 */
+    fun adviceHeadlineMany(count: Int): String
+
     /** 多人服务器页 · 写盘成功那句，[path] 是落盘路径。 */
     fun serverListSaved(path: String): String
 
@@ -3514,6 +3583,52 @@ object UiStringsZhCn : UiStrings {
         UiText.SRVSTATUS_PLAYERS_UNKNOWN -> "人数没报"
         UiText.SRVSTATUS_MOTD_EMPTY -> "这个服没写 MOTD。"
         UiText.SRVSTATUS_CANCELLED -> "这次查询取消了，服务器那边没动。"
+
+        UiText.LOG_TITLE -> "日志"
+        UiText.LOG_LEVEL_ANY -> "不限"
+        UiText.LOG_KEYWORD_LABEL -> "关键词"
+        UiText.LOG_CLEAR -> "清空条件"
+        UiText.LOG_SOURCE_ALL_OPTION -> "全部来源"
+
+        UiText.COMP_HINT_ENABLED -> "已启用 · 点这条可停用"
+        UiText.COMP_HINT_DISABLED -> "已停用 · 点这条可启用"
+        UiText.COMP_DISABLE -> "停用"
+        UiText.COMP_ENABLE -> "启用"
+        UiText.COMP_DELETE -> "删除"
+        UiText.COMP_DELETE_BODY ->
+            "会直接删掉这个文件，不进回收站。只是暂时不想用的话，点「停用」就行 —— " +
+                "停用只是改文件名，游戏不加载它，随时能点回来。"
+        UiText.COMP_DELETE_FILE -> "删除文件"
+        UiText.COMP_CANCEL -> "取消"
+        UiText.COMP_COLLAPSE -> "收起"
+        UiText.COMP_EXPAND -> "展开"
+        UiText.COMP_DISABLED_NOTE ->
+            "停用 = 文件名后面加 .disabled，游戏不会加载它。点条目或右边的「启用」就能恢复。"
+
+        UiText.CONSOLE_TITLE_STARTING -> "服务端控制台 · 正在启动"
+        UiText.CONSOLE_TITLE_RUNNING -> "服务端控制台 · 运行中"
+        UiText.CONSOLE_TITLE_STOPPED -> "服务端控制台 · 已停止"
+        UiText.CONSOLE_STOP -> "停止"
+        UiText.CONSOLE_NO_OUTPUT -> "还没有输出。"
+        UiText.CONSOLE_INPUT_PLACEHOLDER -> "输入服务端命令，比如 list / say 你好 / op 玩家名"
+        UiText.CONSOLE_SEND -> "发送"
+        UiText.CONSOLE_COMMON_HINTS ->
+            "常用：list 看在线玩家 · say 广播 · op <玩家> 给管理员 · stop 关服（与上面的「停止」等价）"
+
+        UiText.NEWS_TITLE -> "新闻"
+        UiText.NEWS_REFRESH -> "刷新"
+        UiText.NEWS_INTRO -> "来自官方的公告，只显示与 Java 版有关的那些。点「阅读全文」会用浏览器打开原文。"
+        UiText.NEWS_LOADING_ACCESSIBLE -> "正在拉取新闻"
+        UiText.NEWS_LOADING -> "正在拉取新闻…"
+        UiText.NEWS_FAIL_TITLE -> "没有拉到新闻"
+        UiText.NEWS_FAIL_NOTE -> "这跟启动游戏没关系，别的功能都不受影响。"
+        UiText.NEWS_FAIL_RETRY -> "这次没有拿到内容，点「刷新」再试一次。"
+        UiText.NEWS_EMPTY_TITLE -> "暂时没有新闻"
+        UiText.NEWS_EMPTY_NOTE -> "内容站上没有跟 Java 版有关的公告。过一段再看。"
+        UiText.NEWS_OPENED -> "已在浏览器里打开这篇公告。"
+        UiText.NEWS_READ_MORE -> "阅读全文"
+
+        UiText.ADVICE_HEADLINE_ONE -> "服务端起不来，原因基本能确定："
 
     }
 
@@ -5273,6 +5388,62 @@ object UiStringsZhCn : UiStrings {
 
     override fun serverListCount(count: Int): String = count.toString() + " 个服务器。"
 
+    // ---- 日志过滤条 · 日志区标题（docs/73 H3 第三十五批）----
+
+    override fun logHeaderTotal(total: Int): String = this[UiText.LOG_TITLE] + " · " + total + " 行"
+
+    override fun logHeaderFiltered(shown: Int, total: Int, condition: String): String =
+        this[UiText.LOG_TITLE] + " · 显示 " + shown + " / " + total + " 行 · " + condition
+
+    override fun logEmptyIdle(): String = "启动后游戏的 stdout/stderr 会实时出现在这里。"
+
+    override fun logEmptyFiltered(condition: String): String =
+        "当前条件（" + condition + "）下没有匹配的行。把条件放宽一点，或者点「清空条件」。"
+
+    override fun logExported(count: Int, where: String): String = "已导出 " + count + " 行到 " + where
+
+    override fun logExportedFiltered(count: Int, where: String, condition: String): String =
+        "已导出 " + count + " 行到 " + where + "（只含当前条件：" + condition + "）"
+
+    override fun logDescNone(): String = "没设条件"
+
+    override fun logDescMinLevel(level: String): String = level + " 以上"
+
+    override fun logDescSource(source: String): String = "来源 " + source
+
+    override fun logDescKeyword(keyword: String): String = "含「" + keyword + "」"
+
+    override fun logSourceButton(source: String): String =
+        if (source.isBlank()) "来源：全部" else "来源：" + source
+
+    override fun logTallyUnknown(count: Int): String = "无级别 " + count
+
+    // ---- 已装组件行 · 已停用分组（docs/73 H3 第三十五批）----
+
+    override fun compDeleteTitle(fileName: String): String = "删掉 " + fileName + "？"
+
+    override fun compDisabledCount(count: Int): String = "已停用 " + count + " 个"
+
+    // ---- 服务端控制台卡（docs/73 H3 第三十五批）----
+
+    override fun consoleExitCode(code: Int): String = "退出码 " + code
+
+    override fun consoleChannel(stdin: Boolean): String =
+        if (stdin) {
+            "命令通道：标准输入（只有本启动器起的这个服务端收得到）"
+        } else {
+            "命令通道：RCON（服务端开着 RCON，和谁起的进程无关）"
+        }
+
+    // ---- 新闻页（docs/73 H3 第三十五批）----
+
+    override fun newsWarning(warning: String): String = "· " + warning
+
+    // ---- 服务端报错横幅首行（docs/73 H3 第三十五批）----
+
+    override fun adviceHeadlineMany(count: Int): String = "服务端起不来，认出了 " + count + " 个原因，按顺序处理："
+
+
     override fun serverListSaved(path: String): String =
         "已保存到 " + path + "，下次打开游戏就能在多人列表里看到。"
 
@@ -7019,6 +7190,57 @@ object UiStringsEnUs : UiStrings {
         UiText.SRVSTATUS_PLAYERS_UNKNOWN -> "Player count not reported"
         UiText.SRVSTATUS_MOTD_EMPTY -> "This server does not set a MOTD."
         UiText.SRVSTATUS_CANCELLED -> "The query was cancelled; nothing changed on the server."
+
+        UiText.LOG_TITLE -> "Log"
+        UiText.LOG_LEVEL_ANY -> "Any level"
+        UiText.LOG_KEYWORD_LABEL -> "Keyword"
+        UiText.LOG_CLEAR -> "Clear filters"
+        UiText.LOG_SOURCE_ALL_OPTION -> "All sources"
+
+        UiText.COMP_HINT_ENABLED -> "Enabled · click this row to disable it"
+        UiText.COMP_HINT_DISABLED -> "Disabled · click this row to enable it"
+        UiText.COMP_DISABLE -> "Disable"
+        UiText.COMP_ENABLE -> "Enable"
+        UiText.COMP_DELETE -> "Delete"
+        UiText.COMP_DELETE_BODY ->
+            "The file is deleted outright, not moved to the recycle bin. If you only want it out of " +
+                "the way for now, use Disable instead — disabling just renames the file, the game " +
+                "stops loading it, and you can turn it back on at any time."
+        UiText.COMP_DELETE_FILE -> "Delete file"
+        UiText.COMP_CANCEL -> "Cancel"
+        UiText.COMP_COLLAPSE -> "Collapse"
+        UiText.COMP_EXPAND -> "Expand"
+        UiText.COMP_DISABLED_NOTE ->
+            "Disabled means a .disabled suffix is appended to the file name, so the game skips it. " +
+                "Click the row or Enable on the right to bring it back."
+
+        UiText.CONSOLE_TITLE_STARTING -> "Server console · starting"
+        UiText.CONSOLE_TITLE_RUNNING -> "Server console · running"
+        UiText.CONSOLE_TITLE_STOPPED -> "Server console · stopped"
+        UiText.CONSOLE_STOP -> "Stop"
+        UiText.CONSOLE_NO_OUTPUT -> "No output yet."
+        UiText.CONSOLE_INPUT_PLACEHOLDER -> "Type a server command, e.g. list / say hi / op <player>"
+        UiText.CONSOLE_SEND -> "Send"
+        UiText.CONSOLE_COMMON_HINTS ->
+            "Common: list shows who is online · say broadcasts · op <player> grants admin · " +
+                "stop shuts the server down (same as Stop above)"
+
+        UiText.NEWS_TITLE -> "News"
+        UiText.NEWS_REFRESH -> "Refresh"
+        UiText.NEWS_INTRO ->
+            "Official announcements, filtered to the ones about the Java edition. " +
+                "Read more opens the original in your browser."
+        UiText.NEWS_LOADING_ACCESSIBLE -> "Loading news"
+        UiText.NEWS_LOADING -> "Loading news…"
+        UiText.NEWS_FAIL_TITLE -> "Could not load news"
+        UiText.NEWS_FAIL_NOTE -> "This has nothing to do with launching the game; everything else still works."
+        UiText.NEWS_FAIL_RETRY -> "Nothing came back this time. Try Refresh again."
+        UiText.NEWS_EMPTY_TITLE -> "No news right now"
+        UiText.NEWS_EMPTY_NOTE -> "The content site has no announcements about the Java edition. Check back later."
+        UiText.NEWS_OPENED -> "Opened that announcement in your browser."
+        UiText.NEWS_READ_MORE -> "Read more"
+
+        UiText.ADVICE_HEADLINE_ONE -> "The server will not start, and the cause is fairly certain:"
 
     }
 
@@ -8901,6 +9123,64 @@ object UiStringsEnUs : UiStrings {
             backup + ", so a bad write can still be undone."
 
     override fun serverListCount(count: Int): String = countOf(count, "server") + "."
+
+    // ---- 日志过滤条 · 日志区标题（docs/73 H3 第三十五批）----
+
+    override fun logHeaderTotal(total: Int): String = this[UiText.LOG_TITLE] + " · " + countOf(total, "line")
+
+    override fun logHeaderFiltered(shown: Int, total: Int, condition: String): String =
+        this[UiText.LOG_TITLE] + " · showing " + shown + " of " + countOf(total, "line") + " · " + condition
+
+    override fun logEmptyIdle(): String = "The game's stdout/stderr shows up here live once it starts."
+
+    override fun logEmptyFiltered(condition: String): String =
+        "No line matches the current filter (" + condition + "). Loosen it, or click Clear filters."
+
+    override fun logExported(count: Int, where: String): String =
+        "Exported " + countOf(count, "line") + " to " + where
+
+    override fun logExportedFiltered(count: Int, where: String, condition: String): String =
+        "Exported " + countOf(count, "line") + " to " + where + " (current filter only: " + condition + ")"
+
+    override fun logDescNone(): String = "no filter set"
+
+    override fun logDescMinLevel(level: String): String = level + " and above"
+
+    override fun logDescSource(source: String): String = "source " + source
+
+    override fun logDescKeyword(keyword: String): String = "contains \"" + keyword + "\""
+
+    override fun logSourceButton(source: String): String =
+        if (source.isBlank()) "Source: all" else "Source: " + source
+
+    override fun logTallyUnknown(count: Int): String = "unlevelled " + count
+
+    // ---- 已装组件行 · 已停用分组（docs/73 H3 第三十五批）----
+
+    override fun compDeleteTitle(fileName: String): String = "Delete " + fileName + "?"
+
+    override fun compDisabledCount(count: Int): String = countOf(count, "disabled item")
+
+    // ---- 服务端控制台卡（docs/73 H3 第三十五批）----
+
+    override fun consoleExitCode(code: Int): String = "Exit code " + code
+
+    override fun consoleChannel(stdin: Boolean): String =
+        if (stdin) {
+            "Command channel: stdin (only the server this launcher started reads it)"
+        } else {
+            "Command channel: RCON (RCON is on, so who started the process does not matter)"
+        }
+
+    // ---- 新闻页（docs/73 H3 第三十五批）----
+
+    override fun newsWarning(warning: String): String = "· " + warning
+
+    // ---- 服务端报错横幅首行（docs/73 H3 第三十五批）----
+
+    override fun adviceHeadlineMany(count: Int): String =
+        "The server will not start; " + countOf(count, "cause") + " identified, handle them in order:"
+
 
     override fun serverListSaved(path: String): String =
         "Saved to " + path + "; the multiplayer list will show it the next time the game opens."
