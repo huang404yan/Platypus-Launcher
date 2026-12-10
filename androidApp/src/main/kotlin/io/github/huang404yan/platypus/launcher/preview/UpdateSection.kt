@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.update.ReleaseInfo
 import io.github.huang404yan.platypus.core.engine.update.UpdateChecker
 import kotlinx.coroutines.launch
@@ -44,6 +47,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun UpdateSection() {
+    val strings = LocalUiStrings.current
     var state by remember { mutableStateOf<AndroidUpdateUiState>(AndroidUpdateUiState.Idle) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -69,13 +73,14 @@ internal fun UpdateSection() {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("更新", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(strings[UiText.UPDATE_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
                     when (state) {
-                        AndroidUpdateUiState.Idle, AndroidUpdateUiState.UpToDate -> "已是最新"
-                        AndroidUpdateUiState.Checking -> "正在检查…"
-                        is AndroidUpdateUiState.Available -> "有新版本"
-                        is AndroidUpdateUiState.Failed -> "没查到"
+                        AndroidUpdateUiState.Idle, AndroidUpdateUiState.UpToDate ->
+                            strings[UiText.UPDATE_STATUS_UP_TO_DATE]
+                        AndroidUpdateUiState.Checking -> strings[UiText.UPDATE_STATUS_CHECKING]
+                        is AndroidUpdateUiState.Available -> strings[UiText.UPDATE_STATUS_AVAILABLE]
+                        is AndroidUpdateUiState.Failed -> strings[UiText.UPDATE_STATUS_FAILED]
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = when (state) {
@@ -88,19 +93,19 @@ internal fun UpdateSection() {
 
             when (val current = state) {
                 AndroidUpdateUiState.Idle -> Text(
-                    "还没查过。",
+                    strings[UiText.UPDATE_IDLE],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 AndroidUpdateUiState.Checking -> Text(
-                    "正在问 GitHub 上有没有比 " + Brand.version + " 更新的发布。",
+                    strings.updateChecking(Brand.version),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 AndroidUpdateUiState.UpToDate -> Text(
-                    "这一版（" + Brand.version + "）就是最新的。",
+                    strings.updateUpToDate(Brand.version),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -114,19 +119,19 @@ internal fun UpdateSection() {
                 is AndroidUpdateUiState.Available -> {
                     val release = current.release
                     Text(
-                        "新版 " + release.version + " 已经发布（你现在是 " + Brand.version + "）。",
+                        strings.updateAvailable(release.version, Brand.version),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     if (release.publishedAt.isNotBlank()) {
                         Text(
-                            "发布于 " + release.publishedAt.substringBefore('T'),
+                            strings.updatePublishedOn(release.publishedAt.substringBefore('T')),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (release.body.isNotBlank()) {
                         Text(
-                            summarizeRelease(release.body),
+                            summarizeRelease(release.body, strings),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -135,32 +140,38 @@ internal fun UpdateSection() {
                         val apk = release.assetWith("apk")
                         if (apk != null) {
                             Button(onClick = { openUrl(context, apk.downloadUrl) }) {
-                                Text("下载 .apk（" + sizeText(apk.size) + "）")
+                                Text(strings.updateDownloadApk(sizeText(apk.size, strings)))
                             }
                             Text(
-                                "下完点开那个 apk 手装一次，覆盖安装即可。存档与设置都保存在应用数据中，不会被清除。",
+                                strings.androidUpdateInstallNote,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else {
                             Text(
-                                "这一版没挂 apk 安装包，去发布页看看。",
+                                strings.androidUpdateNoApk,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         OutlinedButton(onClick = { openUrl(context, release.htmlUrl.ifBlank { Brand.HOMEPAGE }) }) {
-                            Text("打开发布页")
+                            Text(strings[UiText.UPDATE_OPEN_RELEASES])
                         }
                     }
                 }
             }
 
             TextButton(onClick = { check() }, enabled = state != AndroidUpdateUiState.Checking) {
-                Text(if (state is AndroidUpdateUiState.Available) "再查一次" else "检查更新")
+                Text(
+                    if (state is AndroidUpdateUiState.Available) {
+                        strings[UiText.UPDATE_CHECK_AGAIN]
+                    } else {
+                        strings[UiText.UPDATE_CHECK_NOW]
+                    },
+                )
             }
             Text(
-                "启动器不会自己把自己换掉：下载安装都交给你。",
+                strings.androidUpdateSelfReplaceNote,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -177,10 +188,10 @@ private sealed interface AndroidUpdateUiState {
 }
 
 /** 发布说明通常很长，这里只留开头几行，剩下的去发布页看。 */
-private fun summarizeRelease(body: String): String {
+private fun summarizeRelease(body: String, strings: UiStrings = UiStringsZhCn): String {
     val lines = body.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
     val head = lines.take(6).joinToString("\n")
-    return if (lines.size > 6) head + "\n（还有 " + (lines.size - 6) + " 行，去发布页看全部）" else head
+    return if (lines.size > 6) strings.updateMoreLines(head, lines.size - 6) else head
 }
 
 /** 失败那一行显示什么：原因是一句，建议跟上；没有建议就只显示原因。 */
@@ -190,8 +201,8 @@ private fun describe(reason: FailureReason): String {
     return if (hint.isNotEmpty()) message + " " + hint else message
 }
 
-private fun sizeText(bytes: Long): String = when {
-    bytes <= 0L -> "大小未知"
+private fun sizeText(bytes: Long, strings: UiStrings = UiStringsZhCn): String = when {
+    bytes <= 0L -> strings[UiText.UPDATE_SIZE_UNKNOWN]
     bytes >= 1024L * 1024L * 1024L -> String.format("%.2f GB", bytes / 1024.0 / 1024.0 / 1024.0)
     bytes >= 1024L * 1024L -> String.format("%.1f MB", bytes / 1024.0 / 1024.0)
     bytes >= 1024L -> String.format("%.0f KB", bytes / 1024.0)

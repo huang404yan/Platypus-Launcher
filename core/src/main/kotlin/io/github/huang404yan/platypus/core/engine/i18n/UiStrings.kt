@@ -2044,6 +2044,20 @@ interface UiStrings {
     /** 联机页 · 扫描结束那一行，[seconds] 是听了几秒（已格式化成「5 秒」这种），[count] 是找到几个世界。 */
     fun androidLinkScannedHint(seconds: String, count: Int): String
 
+    // ---- 检查更新卡（手机端，docs/73 H3 第三十九批）----
+
+    /** 手机端更新卡 · 下完 apk 之后怎么装。 */
+    val androidUpdateInstallNote: String
+
+    /** 手机端更新卡 · 这一版没挂 apk 时说什么。 */
+    val androidUpdateNoApk: String
+
+    /** 手机端更新卡 · 底部那句「不会自己把自己换掉」。比桌面短：手机端本来就没有自替换这回事。 */
+    val androidUpdateSelfReplaceNote: String
+
+    /** 手机端更新卡 · 「下载 .apk」按钮，[size] 是已经格式化好的体积。 */
+    fun updateDownloadApk(size: String): String
+
 }
 
 /** 简体中文。 */
@@ -5822,6 +5836,16 @@ object UiStringsZhCn : UiStrings {
 
     override fun androidLinkScannedHint(seconds: String, count: Int): String =
         "听了 " + seconds + "，找到 " + count + " 个世界。"
+
+    override val androidUpdateInstallNote: String =
+        "下完点开那个 apk 手装一次，覆盖安装即可。存档与设置都保存在应用数据中，不会被清除。"
+
+    override val androidUpdateNoApk: String = "这一版没挂 apk 安装包，去发布页看看。"
+
+    override val androidUpdateSelfReplaceNote: String =
+        "启动器不会自己把自己换掉：下载安装都交给你。"
+
+    override fun updateDownloadApk(size: String): String = "下载 .apk（" + size + "）"
 
 }
 
@@ -9779,6 +9803,18 @@ object UiStringsEnUs : UiStrings {
 
     override fun androidLinkScannedHint(seconds: String, count: Int): String =
         "Listened for " + seconds + ", found " + countOf(count, "world") + "."
+
+    override val androidUpdateInstallNote: String =
+        "Tap the downloaded apk to install it once; installing over the old one is enough. " +
+            "Saves and settings live in app data, so nothing is lost."
+
+    override val androidUpdateNoApk: String =
+        "This release has no apk attached; check the release page."
+
+    override val androidUpdateSelfReplaceNote: String =
+        "The launcher never replaces itself: downloading and installing are up to you."
+
+    override fun updateDownloadApk(size: String): String = "Download .apk (" + size + ")"
 
 }
 

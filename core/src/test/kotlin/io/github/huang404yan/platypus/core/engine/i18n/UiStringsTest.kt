@@ -1706,4 +1706,31 @@ class UiStringsTest {
         assertTrue(en.androidLinkScannedHint("5.0", 1).contains("1 world"))
         assertTrue(en.androidLinkScannedHint("5.0", 2).contains("2 worlds"))
     }
+
+
+    @Test
+    fun 手机检查更新卡的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        assertTrue(zh.androidUpdateInstallNote.contains("apk"))
+        assertTrue(en.androidUpdateInstallNote.contains("apk"))
+        assertEquals("这一版没挂 apk 安装包，去发布页看看。", zh.androidUpdateNoApk)
+
+        val sentences = listOf(
+            zh.androidUpdateInstallNote, zh.androidUpdateNoApk, zh.androidUpdateSelfReplaceNote,
+            zh.updateDownloadApk("12.3 MB"),
+        )
+        val others = listOf(
+            en.androidUpdateInstallNote, en.androidUpdateNoApk, en.androidUpdateSelfReplaceNote,
+            en.updateDownloadApk("12.3 MB"),
+        )
+        assertEquals(4, sentences.size)
+        sentences.forEach { assertTrue(it.isNotBlank()) }
+        others.forEach { assertTrue(it.isNotBlank()) }
+        sentences.indices.forEach { assertNotEquals(sentences[it], others[it]) }
+
+        // 体积要真的拼进去。
+        assertTrue(zh.updateDownloadApk("12.3 MB").contains("12.3 MB"))
+        assertTrue(en.updateDownloadApk("12.3 MB").contains("12.3 MB"))
+    }
 }
