@@ -1486,6 +1486,9 @@ val scopedKeyPrefixes = listOf(
     Triple("LOCK_MARK_", "ui", "src/jvmMain/**/*.kt"),
     Triple("PIN_MARK_", "ui", "src/jvmMain/**/*.kt"),
     Triple("LOG_RETURN_", "ui", "src/jvmMain/**/*.kt"),
+    // 第三十七批：手机端侧栏自己的一套导航键。安卓侧的目录结构与桌面不同（src/main 而不是
+    // src/jvmMain），所以模块与 pattern 都要单独写一条，不能复用上面那些 ui 条目。
+    Triple("ANDROID_", "androidApp", "src/main/**/*.kt"),
 )
 
 // 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。

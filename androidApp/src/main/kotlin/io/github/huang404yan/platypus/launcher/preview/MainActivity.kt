@@ -91,6 +91,9 @@ import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
 import io.github.huang404yan.platypus.core.engine.auth.IdentityLabel
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
+import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.assignGroup
 import io.github.huang404yan.platypus.core.engine.instance.normalizeGroupName
@@ -189,14 +192,14 @@ class MainActivity : ComponentActivity() {
  * 「启动」默认落在这一页：它是「今天要玩哪个版本、用谁的身份」这一件事的入口，
  * 桌面上也是这个理由（见 ui/App.kt 的注释）。
  */
-private enum class Tab(val label: String) {
-    LAUNCH("启动"),
-    INSTANCE("实例"),
-    DOWNLOAD("下载"),
-    LINK("联机"),
-    HELP("帮助"),
-    SETTINGS("设置"),
-    ABOUT("关于"),
+private enum class Tab(val textKey: UiText) {
+    LAUNCH(UiText.ANDROID_TAB_LAUNCH),
+    INSTANCE(UiText.ANDROID_TAB_INSTANCE),
+    DOWNLOAD(UiText.ANDROID_TAB_DOWNLOAD),
+    LINK(UiText.ANDROID_TAB_LINK),
+    HELP(UiText.ANDROID_TAB_HELP),
+    SETTINGS(UiText.ANDROID_TAB_SETTINGS),
+    ABOUT(UiText.ANDROID_TAB_ABOUT),
 }
 
 @Composable
@@ -204,14 +207,25 @@ private fun AppRoot(theme: LauncherTheme, onThemeChange: (LauncherTheme) -> Unit
     // 「少动一点」：读一次设置，页面代码不必各写分支，与桌面 ui/Motion.kt 同一套。
     // 读不到时按 false 走 —— 动效是默认状态，读失败就把界面变死板比偶尔多晃一下更让人困惑。
     var reduceMotion by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { reduceMotion = readReduceMotion() }
-    CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+    // 界面语言同理。初值给 systemDefault 而不是 ZH_CN：读盘是挂起调用，
+    // 第一帧还没读到时先按系统语言画，比先闪一帧中文再跳成英文好。
+    var language by remember { mutableStateOf(LauncherLanguage.systemDefault()) }
+    LaunchedEffect(Unit) {
+        reduceMotion = readReduceMotion()
+        language = readLauncherLanguage()
+    }
+    CompositionLocalProvider(
+        LocalReduceMotion provides reduceMotion,
+        LocalUiStrings provides UiTexts.of(language),
+    ) {
         AppShell(
             theme = theme,
             onThemeChange = onThemeChange,
             reduceMotion = reduceMotion,
             // 设置页改完立刻生效：它自己先落盘，再回调这里换值 —— 两边都写一遍会打架。
             onReduceMotionChange = { reduceMotion = it },
+            language = language,
+            onLanguageChange = { language = it },
         )
     }
 }
@@ -228,6 +242,8 @@ private fun AppShell(
     onThemeChange: (LauncherTheme) -> Unit,
     reduceMotion: Boolean,
     onReduceMotionChange: (Boolean) -> Unit,
+    language: LauncherLanguage,
+    onLanguageChange: (LauncherLanguage) -> Unit,
 ) {
     var tab by remember { mutableStateOf(Tab.LAUNCH) }
     // 二级项记在 map 里而不是每个 Tab 一个变量：切走再切回来时还停在上次那一项，
@@ -357,6 +373,8 @@ private fun AppShell(
                                 onThemeChange = onThemeChange,
                                 reduceMotion = reduceMotion,
                                 onReduceMotionChange = onReduceMotionChange,
+                                language = language,
+                                onLanguageChange = onLanguageChange,
                             )
                         }
                     }
@@ -417,20 +435,20 @@ private const val SETTINGS_SUB_DIAGNOSTIC = "diagnostic"
 private const val SETTINGS_SUB_TOOLBOX = "toolbox"
 
 /** 这个 Tab 展开之后要画哪几行；空表示它本身就是一个页面，不再分词。 */
-private val Tab.subItems: List<Pair<String, String>>
+private val Tab.subItems: List<Pair<String, UiText>>
     get() = when (this) {
         Tab.DOWNLOAD -> listOf(
-            DOWNLOAD_SUB_VANILLA to "原版与加载器",
-            DOWNLOAD_SUB_MODS to "模组",
-            DOWNLOAD_SUB_PACKS to "光影资源包",
-            DOWNLOAD_SUB_SERVER to "服务端",
+            DOWNLOAD_SUB_VANILLA to UiText.ANDROID_SUB_VANILLA,
+            DOWNLOAD_SUB_MODS to UiText.ANDROID_SUB_MODS,
+            DOWNLOAD_SUB_PACKS to UiText.ANDROID_SUB_SHADERS,
+            DOWNLOAD_SUB_SERVER to UiText.ANDROID_SUB_SERVER,
         )
         Tab.SETTINGS -> listOf(
-            SETTINGS_SUB_GENERAL to "常规",
-            SETTINGS_SUB_ACCOUNT to "账号",
-            SETTINGS_SUB_JAVA to "Java",
-            SETTINGS_SUB_DIAGNOSTIC to "诊断",
-            SETTINGS_SUB_TOOLBOX to "百宝箱",
+            SETTINGS_SUB_GENERAL to UiText.ANDROID_SUB_GENERAL,
+            SETTINGS_SUB_ACCOUNT to UiText.ANDROID_SUB_ACCOUNT,
+            SETTINGS_SUB_JAVA to UiText.ANDROID_SUB_JAVA,
+            SETTINGS_SUB_DIAGNOSTIC to UiText.ANDROID_SUB_DIAG,
+            SETTINGS_SUB_TOOLBOX to UiText.ANDROID_SUB_TOOLBOX,
         )
         else -> emptyList()
     }
@@ -445,6 +463,7 @@ private fun SideBar(
     identityText: String = "",
     onOpenIdentity: () -> Unit = {},
 ) {
+    val strings = LocalUiStrings.current
     Column(
         modifier = Modifier
             .width(width)
@@ -501,7 +520,7 @@ private fun SideBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = item.label,
+                        text = strings[item.textKey],
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = tint,
@@ -510,7 +529,7 @@ private fun SideBar(
                 // 二级只在选中时展开：七项里只有两项有子项，全展开会让侧栏长出一倍，
                 // 手机横屏那点高度不够；收起时侧栏还是七行，跟用户要的一样清爽。
                 if (selected) {
-                    item.subItems.forEach { (key, label) ->
+                    item.subItems.forEach { (key, textKey) ->
                         val childSelected = key == currentSub
                         val subBg by motionColorAsState(
                             if (childSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else Color.Transparent,
@@ -525,7 +544,7 @@ private fun SideBar(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = label,
+                                text = strings[textKey],
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (childSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (childSelected) {

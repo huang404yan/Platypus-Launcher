@@ -1619,5 +1619,50 @@ class UiStringsTest {
             assertEquals(en[key], en[key].trim(), key.name + " 在 en_us 下带了首尾空白")
         }
     }
+
+    @Test
+    fun 手机侧栏的导航名按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 手机端自己的一套导航键：桌面把「帮助」「关于」收在「更多」下面、「实例」是启动页里的卡，
+        // 两端侧栏不是同一棵树，所以不共用 PAGE_/SUB_。
+        val tabs = listOf(
+            UiText.ANDROID_TAB_LAUNCH, UiText.ANDROID_TAB_INSTANCE, UiText.ANDROID_TAB_DOWNLOAD,
+            UiText.ANDROID_TAB_LINK, UiText.ANDROID_TAB_HELP, UiText.ANDROID_TAB_SETTINGS,
+            UiText.ANDROID_TAB_ABOUT,
+        )
+        assertEquals(7, tabs.size)
+        assertEquals("实例", zh[UiText.ANDROID_TAB_INSTANCE])
+        assertEquals("Instances", en[UiText.ANDROID_TAB_INSTANCE])
+        assertEquals("联机", zh[UiText.ANDROID_TAB_LINK])
+        assertEquals("Multiplayer", en[UiText.ANDROID_TAB_LINK])
+
+        val subs = listOf(
+            UiText.ANDROID_SUB_VANILLA, UiText.ANDROID_SUB_MODS, UiText.ANDROID_SUB_SHADERS,
+            UiText.ANDROID_SUB_SERVER, UiText.ANDROID_SUB_GENERAL, UiText.ANDROID_SUB_ACCOUNT,
+            UiText.ANDROID_SUB_JAVA, UiText.ANDROID_SUB_DIAG, UiText.ANDROID_SUB_TOOLBOX,
+        )
+        assertEquals(9, subs.size)
+        assertEquals("原版与加载器", zh[UiText.ANDROID_SUB_VANILLA])
+        assertEquals("光影资源包", zh[UiText.ANDROID_SUB_SHADERS])
+        assertEquals("Shaders & Resource Packs", en[UiText.ANDROID_SUB_SHADERS])
+        assertEquals("百宝箱", zh[UiText.ANDROID_SUB_TOOLBOX])
+        assertEquals("Toolbox", en[UiText.ANDROID_SUB_TOOLBOX])
+
+        (tabs + subs).forEach { key ->
+            assertTrue(zh[key].isNotBlank(), "zh_cn 的 " + key.name + " 是空的")
+            assertTrue(en[key].isNotBlank(), "en_us 的 " + key.name + " 是空的")
+            assertEquals(zh[key], zh[key].trim(), key.name + " 在 zh_cn 下带了首尾空白")
+            assertEquals(en[key], en[key].trim(), key.name + " 在 en_us 下带了首尾空白")
+            // Java 是专有名词，两种语言本来就该写成同一个词，跳过这一条。
+            if (key != UiText.ANDROID_SUB_JAVA) {
+                assertNotEquals(zh[key], en[key], key.name + " 两种语言是同一句，是不是漏翻了")
+            }
+        }
+        // 两端各自一套：桌面的 PAGE_HELP 与手机的 ANDROID_TAB_HELP 是两条独立的键，
+        // 以后改一端的措辞不该牵动另一端。
+        assertEquals("Help", en[UiText.ANDROID_TAB_HELP])
+        assertEquals("帮助", zh[UiText.ANDROID_TAB_HELP])
+    }
 }
 

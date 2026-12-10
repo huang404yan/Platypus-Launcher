@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.GameRootCopier
 import io.github.huang404yan.platypus.core.engine.instance.GameDirs
 import io.github.huang404yan.platypus.core.engine.instance.GameRoots
@@ -81,8 +83,11 @@ internal fun SettingsPage(
     onThemeChange: (LauncherTheme) -> Unit = {},
     reduceMotion: Boolean = false,
     onReduceMotionChange: (Boolean) -> Unit = {},
+    language: LauncherLanguage = LauncherLanguage.systemDefault(),
+    onLanguageChange: (LauncherLanguage) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
+    val strings = LocalUiStrings.current
 
     var loaded by remember { mutableStateOf(false) }
     var repo by remember { mutableStateOf<SettingsRepository?>(null) }
@@ -217,6 +222,30 @@ internal fun SettingsPage(
         }
     }
 
+    /**
+     * 换界面语言：立刻生效 + 立刻落盘，理由同 [pickTheme]。
+     *
+     * 存的是 [LauncherLanguage.id]；「跟随系统」存空串 —— core 的 LauncherLanguage.of 把空串
+     * 认成「没选过」，下次启动就重新按系统语言挑。这与桌面端存的是同一个值。
+     */
+    fun pickLanguage(picked: LauncherLanguage?) {
+        val stored = picked?.id.orEmpty()
+        onLanguageChange(picked ?: launcherLanguageOf(""))
+        val store = repo ?: return
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { store.edit { it.copy(launcherLanguage = stored) } }
+            }.onSuccess {
+                // 成功不弹提示：整页的字已经换成新语言了，那本身就是反馈。
+                // 与 [pickTheme] 不同 —— 换配色只是换个色调，说一句「已改成 X」有用；
+                // 换语言时再说一句，等于在英文界面里多出一行「Saved.」。
+                base = it
+            }.onFailure {
+                status = strings[UiText.SETTINGS_FAIL_LANGUAGE] + (it.message ?: it.javaClass.simpleName)
+            }
+        }
+    }
+
     LaunchedEffect(Unit) { load() }
 
     Column(
@@ -267,6 +296,34 @@ internal fun SettingsPage(
                     )
                 }
                 Switch(checked = reduceMotion, onCheckedChange = { pickReduceMotion(it) }, enabled = loaded)
+            }
+        }
+
+        // 语言这一卡排在动效之后：它跟配色、动效一样是「一眼就看到效果」的项，
+        // 放在游戏目录、内存那些「配一次就不常来」的前面。
+        SettingCard(
+            strings[UiText.LANGUAGE_TITLE],
+            strings[UiText.LANGUAGE_NOTE],
+        ) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // 「跟随系统」那格的小字写它现在实际落在哪种语言上，否则用户看不出
+                // 眼前这段英文是选的还是跟着系统来的（桌面端同一处也是这么写的）。
+                val system = LauncherLanguage.systemDefault()
+                LanguageRow(
+                    title = strings[UiText.LANGUAGE_FOLLOW_SYSTEM],
+                    note = system.label,
+                    selected = base.launcherLanguage.isBlank(),
+                    onClick = { pickLanguage(null) },
+                )
+                LauncherLanguage.entries.forEach { option ->
+                    LanguageRow(
+                        title = option.label,
+                        // 小字写存进设置的那个值：用户手改文件时能对上号。
+                        note = option.id,
+                        selected = base.launcherLanguage.isNotBlank() && option == language,
+                        onClick = { pickLanguage(option) },
+                    )
+                }
             }
         }
 
@@ -586,6 +643,49 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (selected) {
+                Text("✓", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+/**
+ * 一行语言选项：左边名字（可选一行小字说明），右边选中标记。
+ *
+ * 与 [ThemeRow] 同一副骨架，只少了左边那块双色小样 —— 语言没有颜色可看。
+ */
+@Composable
+private fun LanguageRow(title: String, note: String, selected: Boolean, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surface
+            },
+        ),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                )
+                if (note.isNotBlank()) {
+                    Text(
+                        note,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (selected) {
                 Text("✓", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)

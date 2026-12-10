@@ -1982,6 +1982,25 @@ object UiStringsZhCn : UiStrings {
         UiText.PAGE_SETTINGS -> "设置"
         UiText.PAGE_MORE -> "更多"
 
+        // ---- 手机端侧栏（docs/73 H3 第三十七批）----
+        UiText.ANDROID_TAB_LAUNCH -> "启动"
+        UiText.ANDROID_TAB_INSTANCE -> "实例"
+        UiText.ANDROID_TAB_DOWNLOAD -> "下载"
+        UiText.ANDROID_TAB_LINK -> "联机"
+        UiText.ANDROID_TAB_HELP -> "帮助"
+        UiText.ANDROID_TAB_SETTINGS -> "设置"
+        UiText.ANDROID_TAB_ABOUT -> "关于"
+
+        UiText.ANDROID_SUB_VANILLA -> "原版与加载器"
+        UiText.ANDROID_SUB_MODS -> "模组"
+        UiText.ANDROID_SUB_SHADERS -> "光影资源包"
+        UiText.ANDROID_SUB_SERVER -> "服务端"
+        UiText.ANDROID_SUB_GENERAL -> "常规"
+        UiText.ANDROID_SUB_ACCOUNT -> "账号"
+        UiText.ANDROID_SUB_JAVA -> "Java"
+        UiText.ANDROID_SUB_DIAG -> "诊断"
+        UiText.ANDROID_SUB_TOOLBOX -> "百宝箱"
+
         UiText.SUB_VANILLA -> "原版游戏"
         // 「Mod」不是中文，但它是这个圈子里的通用写法，译成「模组」反而要多想一步。
         UiText.SUB_MODS -> "Mod"
@@ -5680,6 +5699,24 @@ object UiStringsEnUs : UiStrings {
         UiText.PAGE_LINK -> "Multiplayer"
         UiText.PAGE_SETTINGS -> "Settings"
         UiText.PAGE_MORE -> "More"
+
+        UiText.ANDROID_TAB_LAUNCH -> "Launch"
+        UiText.ANDROID_TAB_INSTANCE -> "Instances"
+        UiText.ANDROID_TAB_DOWNLOAD -> "Download"
+        UiText.ANDROID_TAB_LINK -> "Multiplayer"
+        UiText.ANDROID_TAB_HELP -> "Help"
+        UiText.ANDROID_TAB_SETTINGS -> "Settings"
+        UiText.ANDROID_TAB_ABOUT -> "About"
+
+        UiText.ANDROID_SUB_VANILLA -> "Vanilla & Loaders"
+        UiText.ANDROID_SUB_MODS -> "Mods"
+        UiText.ANDROID_SUB_SHADERS -> "Shaders & Resource Packs"
+        UiText.ANDROID_SUB_SERVER -> "Server"
+        UiText.ANDROID_SUB_GENERAL -> "General"
+        UiText.ANDROID_SUB_ACCOUNT -> "Account"
+        UiText.ANDROID_SUB_JAVA -> "Java"
+        UiText.ANDROID_SUB_DIAG -> "Diagnostics"
+        UiText.ANDROID_SUB_TOOLBOX -> "Toolbox"
 
         UiText.SUB_VANILLA -> "Vanilla"
         UiText.SUB_MODS -> "Mods"

@@ -32,6 +32,47 @@ enum class UiText {
     /** 顶部一级：更多。 */
     PAGE_MORE,
 
+    // ---- 手机端侧栏（docs/73 H3 第三十七批）----
+    //
+    // 手机侧栏七项与桌面顶栏五项不是同一套：桌面把「帮助」「关于」收在「更多」下面，
+    // 「实例」是启动页里的一张卡；手机上这三项都是顶层。二级项也不一样（桌面「下载」有
+    // 整合包与数据包，手机只有四项）。所以两端各持一套键，措辞以后各改各的，
+    // 不为了省几个键把两端的导航绑在一起。
+
+    /** 手机侧栏一级：启动。 */
+    ANDROID_TAB_LAUNCH,
+    /** 手机侧栏一级：实例。 */
+    ANDROID_TAB_INSTANCE,
+    /** 手机侧栏一级：下载。 */
+    ANDROID_TAB_DOWNLOAD,
+    /** 手机侧栏一级：联机。 */
+    ANDROID_TAB_LINK,
+    /** 手机侧栏一级：帮助。 */
+    ANDROID_TAB_HELP,
+    /** 手机侧栏一级：设置。 */
+    ANDROID_TAB_SETTINGS,
+    /** 手机侧栏一级：关于。 */
+    ANDROID_TAB_ABOUT,
+
+    /** 手机下载页二级：原版与加载器（桌面把它拆成「原版游戏」一项）。 */
+    ANDROID_SUB_VANILLA,
+    /** 手机下载页二级：模组。 */
+    ANDROID_SUB_MODS,
+    /** 手机下载页二级：光影资源包（桌面拆成「光影包」「资源包」两项）。 */
+    ANDROID_SUB_SHADERS,
+    /** 手机下载页二级：服务端。 */
+    ANDROID_SUB_SERVER,
+    /** 手机设置页二级：常规。 */
+    ANDROID_SUB_GENERAL,
+    /** 手机设置页二级：账号。 */
+    ANDROID_SUB_ACCOUNT,
+    /** 手机设置页二级：Java。专有名词，两种语言写法相同。 */
+    ANDROID_SUB_JAVA,
+    /** 手机设置页二级：诊断。 */
+    ANDROID_SUB_DIAG,
+    /** 手机设置页二级：百宝箱。 */
+    ANDROID_SUB_TOOLBOX,
+
     /** 下载页二级：原版游戏。 */
     SUB_VANILLA,
     /** 下载页二级：Mod。专有名词，两种语言写法相同。 */
