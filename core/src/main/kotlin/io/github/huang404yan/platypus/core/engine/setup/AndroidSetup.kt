@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.setup
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 
 /**
@@ -13,6 +15,9 @@ import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
  * 所以有一页引导，把三件事摆在一起、各自带一个按钮。这一层只放**纯判断**：走没走过、
  * 还差几件、一句话怎么讲。文件在不在、ABI 支不支持，都是界面那边读盘得出的，
  * 这里不碰文件系统，好写单测也好在桌面端复用同一套文案。
+ *
+ * 话术走 [UiStrings]（与 [io.github.huang404yan.platypus.core.engine.edition.FirstRun] 同一个先例）：
+ * 拿不到 CompositionLocal 的地方按末位默认参取中文。
  */
 object AndroidSetup {
 
@@ -51,15 +56,23 @@ object AndroidSetup {
  * 存 id 字符串而不是序号：这一层以后加第四项（比如解压原版 natives）时，
  * 界面里记着的那一份不会错位。
  */
-enum class SetupItem(val id: String, val label: String) {
+enum class SetupItem(val id: String) {
     /** 应用私有目录里的 JRE（见 [io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog]）。 */
-    JAVA("java", "Java 运行时"),
+    JAVA("java"),
 
     /** 下载到实例 natives 目录里的 GL4ES / Zink 那几份 `.so`。 */
-    GRAPHICS("graphics", "图形后端"),
+    GRAPHICS("graphics"),
 
     /** 只是查一次有没有新版；查到也不下载 —— 安卓上装 apk 得用户自己点。 */
-    UPDATE("update", "检查更新"),
+    UPDATE("update"),
+    ;
+
+    /** 界面上那个标题。取不到语种时给中文，只服务单测与预览。 */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        JAVA -> strings.androidGuideItemJava
+        GRAPHICS -> strings.androidGuideItemGraphics
+        UPDATE -> strings.androidGuideItemUpdate
+    }
 }
 
 /**
@@ -84,15 +97,13 @@ data class SetupProgress(
     val doneCount: Int get() = items.count { it in ready }
 
     /** 标题下面那一行。 */
-    val headline: String
-        get() = when {
-            allReady -> "都准备好了，点下面的按钮进去。"
-            doneCount == 0 -> "第一次用，先把三件事办好；下载会自己接着上次没下完的部分继续。"
-            else -> "还有 " + remaining.size + " 件没好：" + remaining.joinToString("、") { it.label } +
-                "。没好的也能先进去，只是那一项在主界面里还会提醒一次。"
-        }
+    fun headline(strings: UiStrings = UiStringsZhCn): String = when {
+        allReady -> strings.androidGuideHeadlineAllReady
+        doneCount == 0 -> strings.androidGuideHeadlineFirstRun
+        else -> strings.androidGuideHeadlineRemaining(remaining.size, remaining.map { it.labelOf(strings) })
+    }
 
     /** 底部主按钮的字；三件没齐时仍然能点，但要让人看清「现在进去会缺东西」。 */
-    val primaryLabel: String get() = if (allReady) "开始使用" else "先进去看看"
+    fun primaryLabel(strings: UiStrings = UiStringsZhCn): String =
+        if (allReady) strings.androidGuideStart else strings.androidGuideSkipIn
 }
-

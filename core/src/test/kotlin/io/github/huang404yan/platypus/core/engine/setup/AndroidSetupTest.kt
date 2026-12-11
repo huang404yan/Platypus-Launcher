@@ -33,8 +33,8 @@ class AndroidSetupTest {
         assertEquals(0, progress.doneCount)
         assertFalse(progress.allReady)
         assertEquals(SetupItem.entries.toList(), progress.remaining)
-        assertEquals("先进去看看", progress.primaryLabel)
-        assertTrue(progress.headline.contains("第一次用"))
+        assertEquals("先进去看看", progress.primaryLabel())
+        assertTrue(progress.headline().contains("第一次用"))
     }
 
     @Test
@@ -43,7 +43,7 @@ class AndroidSetupTest {
         assertEquals(3, progress.doneCount)
         assertTrue(progress.allReady)
         assertEquals(emptyList(), progress.remaining)
-        assertEquals("开始使用", progress.primaryLabel)
+        assertEquals("开始使用", progress.primaryLabel())
     }
 
     @Test
@@ -52,8 +52,8 @@ class AndroidSetupTest {
         assertEquals(2, progress.doneCount)
         assertFalse(progress.allReady)
         assertEquals(listOf(SetupItem.GRAPHICS), progress.remaining)
-        assertTrue(progress.headline.contains("图形后端"))
-        assertEquals("先进去看看", progress.primaryLabel)
+        assertTrue(progress.headline().contains("图形后端"))
+        assertEquals("先进去看看", progress.primaryLabel())
     }
 
     @Test

@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.Brand
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsBundle
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsCatalog
 import io.github.huang404yan.platypus.core.engine.launch.AndroidRenderer
@@ -74,6 +75,7 @@ import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 @Composable
 internal fun FirstRunGuideScreen(onDone: () -> Unit) {
     val context = LocalContext.current
+    val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     val abi = remember { AndroidJavaCatalog.supportedAbi(Build.SUPPORTED_ABIS?.toList().orEmpty()) }
     val javaRoot = remember { context.filesDir.toFsPath().child("java") }
@@ -128,12 +130,12 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                 is Outcome.Ok -> {
                     val r = result.value
                     if (r.hasUpdate) {
-                        "有新版本 " + (r.latest?.version ?: "") + "。装完这几件再去「关于」页下载就行。"
+                        strings.androidGuideUpdateAvailable(r.latest?.version ?: "")
                     } else {
-                        "已经是最新的 " + Brand.version + "。"
+                        strings.androidGuideUpToDate(Brand.version)
                     }
                 }
-                is Outcome.Failed -> "这次没查成：" + result.reason.message + "。不影响用，稍后再查也行。"
+                is Outcome.Failed -> strings.androidGuideCheckFailed(result.reason.message)
                 // 切走页面不算失败，什么都不写
                 Outcome.Cancelled -> ""
             }
@@ -186,20 +188,19 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            "先准备三件事",
+            strings.androidGuideTitle,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            progress.headline,
+            progress.headline(strings),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (abi == null) {
             GuideCard {
                 Text(
-                    "这台设备的 CPU 架构（" + Build.SUPPORTED_ABIS.joinToString("、") +
-                        "）不在支持列表里，Java 与图形后端都没有对应的包。",
+                    strings.androidGuideUnsupportedAbi(Build.SUPPORTED_ABIS.toList()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -209,23 +210,23 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
         // 一、Java 运行时
         GuideStep(
             index = 1,
-            title = SetupItem.JAVA.label,
+            title = SetupItem.JAVA.labelOf(strings),
             ready = javaReady,
         ) {
             Text(
-                "手机不能像电脑那样找一个 java.exe。这里由启动器自己下一份，下好存在应用私有目录里。",
+                strings.androidGuideJavaIntro,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (javaReady) {
                 Text(
-                    "已经装好了，启动页会自己认出它。",
+                    strings.androidGuideJavaReady,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
             } else if (suggestedJava == null) {
                 Text(
-                    "这台设备没有可用的运行时包。",
+                    strings.androidGuideNoJavaPackage,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -241,14 +242,14 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                     ) {
                         Text(
                             if (javaState.busy) {
-                                "正在下载…"
+                                strings.androidGuideDownloading
                             } else {
-                                "下载 " + suggestedJava.label + "（约 " + megabytes(suggestedJava.totalBytes) + "）"
+                                strings.androidGuideDownload(suggestedJava.label, megabytes(suggestedJava.totalBytes))
                             },
                         )
                     }
                     if (javaState.busy) {
-                        TextButton(onClick = { JavaInstallRunner.cancel() }) { Text("取消") }
+                        TextButton(onClick = { JavaInstallRunner.cancel() }) { Text(strings[UiText.GROUP_CANCEL]) }
                     }
                 }
             }
@@ -257,7 +258,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                     progress = { p.fraction },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = AccessibleNames.progress("正在装 Java") },
+                        .semantics { contentDescription = AccessibleNames.progress(strings.androidGuideJavaInstallingAccessible) },
                 )
             }
             if (javaState.message.isNotBlank()) {
@@ -276,12 +277,11 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
         // 二、图形后端
         GuideStep(
             index = 2,
-            title = SetupItem.GRAPHICS.label,
+            title = SetupItem.GRAPHICS.labelOf(strings),
             ready = gfxReady,
         ) {
             Text(
-                "手机上的 OpenGL 要靠一层转译库翻成 GLES，那几份 .so 不随安装包发（四十来兆），" +
-                    "这里按需下一套。",
+                strings.androidGuideGfxIntro,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -297,9 +297,9 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                             Text(
                                 rendererPrefix(option == renderer) + option.label +
                                     if (optionBundle == null) {
-                                        "（上游没有这个架构的包）"
+                                        strings.androidGuideGfxUpstreamMissing
                                     } else {
-                                        "（约 " + megabytes(optionBundle.totalBytes) + "）"
+                                        strings.androidGuideGfxSize(megabytes(optionBundle.totalBytes))
                                     },
                             )
                         }
@@ -318,14 +318,14 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                     ) {
                         Text(
                             when {
-                                gfxState.busy -> "正在下载…"
-                                gfxReady -> "这一套已经装好了"
-                                else -> "下载 " + renderer.label + "（约 " + megabytes(gfxBundle.totalBytes) + "）"
+                                gfxState.busy -> strings.androidGuideDownloading
+                                gfxReady -> strings.androidGuideGfxReady
+                                else -> strings.androidGuideDownload(renderer.label, megabytes(gfxBundle.totalBytes))
                             },
                         )
                     }
                     if (gfxState.busy) {
-                        TextButton(onClick = { GraphicsInstallRunner.cancel() }) { Text("取消") }
+                        TextButton(onClick = { GraphicsInstallRunner.cancel() }) { Text(strings[UiText.GROUP_CANCEL]) }
                     }
                 }
             }
@@ -334,7 +334,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                     progress = { p.fraction },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = AccessibleNames.progress("正在装图形库") },
+                        .semantics { contentDescription = AccessibleNames.progress(strings.androidGuideGfxInstallingAccessible) },
                 )
             }
             if (gfxState.message.isNotBlank()) {
@@ -349,7 +349,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                 )
             }
             Text(
-                "装在这里：" + sharedNativeDir.text,
+                strings.androidGuideGfxInstalledAt(sharedNativeDir.text),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -358,11 +358,11 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
         // 三、检查更新
         GuideStep(
             index = 3,
-            title = SetupItem.UPDATE.label,
+            title = SetupItem.UPDATE.labelOf(strings),
             ready = updateChecked,
         ) {
             Text(
-                "看一眼有没有新版。安卓上装新版要你手动点安装包，所以这里只查不装。",
+                strings.androidGuideUpdateIntro,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -371,12 +371,12 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
             }
             if (checkingUpdate) {
                 Text(
-                    "正在查…",
+                    strings.androidGuideChecking,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                OutlinedButton(onClick = { checkUpdate() }) { Text("再查一次") }
+                OutlinedButton(onClick = { checkUpdate() }) { Text(strings[UiText.UPDATE_CHECK_AGAIN]) }
             }
         }
 
@@ -385,10 +385,10 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
             enabled = !finishing,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(progress.primaryLabel)
+            Text(progress.primaryLabel(strings))
         }
         Text(
-            "没准备的也能先进去：设置里的「Java」、启动页的「图形后端」随时能补，跳过的只是少看一遍这段说明。",
+            strings.androidGuideSkipNote,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -403,6 +403,7 @@ private fun GuideStep(
     ready: Boolean,
     content: @Composable () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     GuideCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -422,7 +423,7 @@ private fun GuideStep(
             )
             if (ready) {
                 Text(
-                    "已就绪",
+                    strings.androidGuideReady,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )

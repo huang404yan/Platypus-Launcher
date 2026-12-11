@@ -3036,6 +3036,96 @@ interface UiStrings {
     /** 删一条登记失败：[hint] 可能为空。 */
     fun androidServerForgetFailed(reason: String, hint: String?): String
 
+    /** 安卓首次引导页：页头那句。 */
+    val androidGuideTitle: String
+
+    /** 三件事里第一件（Java）的标题。 */
+    val androidGuideItemJava: String
+
+    /** 三件事里第二件（图形后端）的标题。 */
+    val androidGuideItemGraphics: String
+
+    /** 三件事里第三件（检查更新）的标题。 */
+    val androidGuideItemUpdate: String
+
+    /** 一件都没准备好时页头下面那行。 */
+    val androidGuideHeadlineFirstRun: String
+
+    /** 三件都好了时页头下面那行。 */
+    val androidGuideHeadlineAllReady: String
+
+    /** 「还有 N 件没好：X。…」[names] 由实现按语种拼分隔符。 */
+    fun androidGuideHeadlineRemaining(count: Int, names: List<String>): String
+
+    /** 底部主按钮：三件都好了。 */
+    val androidGuideStart: String
+
+    /** 底部主按钮：还有没好的，仍能进。 */
+    val androidGuideSkipIn: String
+
+    /** 列表分隔符：中文「、」/ 英文 ", "。 */
+    val androidGuideListSeparator: String
+
+    /** 引导页的 Java 卡说明。 */
+    val androidGuideJavaIntro: String
+
+    /** Java 已经装好了。 */
+    val androidGuideJavaReady: String
+
+    /** 这台设备没有可用的运行时包。 */
+    val androidGuideNoJavaPackage: String
+
+    /** 下载中（Java 与图形库两处共用）。 */
+    val androidGuideDownloading: String
+
+    /** 「下载 X（约 Y）」。 */
+    fun androidGuideDownload(label: String, size: String): String
+
+    /** Java 进度条的读屏名。 */
+    val androidGuideJavaInstallingAccessible: String
+
+    /** 引导页的图形后端卡说明。 */
+    val androidGuideGfxIntro: String
+
+    /** 上游没有这个架构的包（按钮上的括号）。 */
+    val androidGuideGfxUpstreamMissing: String
+
+    /** 按钮上的「（约 Y）」。 */
+    fun androidGuideGfxSize(size: String): String
+
+    /** 这一套已经装好了。 */
+    val androidGuideGfxReady: String
+
+    /** 图形库装在哪。 */
+    fun androidGuideGfxInstalledAt(dir: String): String
+
+    /** 引导页的检查更新卡说明。 */
+    val androidGuideUpdateIntro: String
+
+    /** 正在查更新。 */
+    val androidGuideChecking: String
+
+    /** 查到有新版本。 */
+    fun androidGuideUpdateAvailable(version: String): String
+
+    /** 已经是最新的。 */
+    fun androidGuideUpToDate(version: String): String
+
+    /** 这次没查成。 */
+    fun androidGuideCheckFailed(detail: String): String
+
+    /** 这台设备的 CPU 架构不在支持列表里。 */
+    fun androidGuideUnsupportedAbi(abis: List<String>): String
+
+    /** 底部那句「没准备的也能先进去」。 */
+    val androidGuideSkipNote: String
+
+    /** 一张卡就绪时标题后挂的那个小字。 */
+    val androidGuideReady: String
+
+    /** 图形库进度条的读屏名。 */
+    val androidGuideGfxInstallingAccessible: String
+
 
 
 
@@ -8009,6 +8099,79 @@ object UiStringsZhCn : UiStrings {
 
     override fun androidServerForgetFailed(reason: String, hint: String?): String =
         "删登记失败：" + reason + (if (hint.isNullOrBlank()) "" else "（" + hint + "）")
+
+    override val androidGuideTitle: String = "先准备三件事"
+
+    override val androidGuideItemJava: String = "Java 运行时"
+
+    override val androidGuideItemGraphics: String = "图形后端"
+
+    override val androidGuideItemUpdate: String = "检查更新"
+
+    override val androidGuideHeadlineFirstRun: String =
+        "第一次用，先把三件事办好；下载会自己接着上次没下完的部分继续。"
+
+    override val androidGuideHeadlineAllReady: String = "都准备好了，点下面的按钮进去。"
+
+    override fun androidGuideHeadlineRemaining(count: Int, names: List<String>): String =
+        "还有 " + count + " 件没好：" + names.joinToString(androidGuideListSeparator) +
+            "。没好的也能先进去，只是那一项在主界面里还会提醒一次。"
+
+    override val androidGuideStart: String = "开始使用"
+
+    override val androidGuideSkipIn: String = "先进去看看"
+
+    override val androidGuideListSeparator: String = "、"
+
+    override val androidGuideJavaIntro: String =
+        "手机不能像电脑那样找一个 java.exe。这里由启动器自己下一份，下好存在应用私有目录里。"
+
+    override val androidGuideJavaReady: String = "已经装好了，启动页会自己认出它。"
+
+    override val androidGuideNoJavaPackage: String = "这台设备没有可用的运行时包。"
+
+    override val androidGuideDownloading: String = "正在下载…"
+
+    override fun androidGuideDownload(label: String, size: String): String =
+        "下载 " + label + "（约 " + size + "）"
+
+    override val androidGuideJavaInstallingAccessible: String = "正在装 Java"
+
+    override val androidGuideGfxIntro: String =
+        "手机上的 OpenGL 要靠一层转译库翻成 GLES，那几份 .so 不随安装包发（四十来兆），" +
+            "这里按需下一套。"
+
+    override val androidGuideGfxUpstreamMissing: String = "（上游没有这个架构的包）"
+
+    override fun androidGuideGfxSize(size: String): String = "（约 " + size + "）"
+
+    override val androidGuideGfxReady: String = "这一套已经装好了"
+
+    override fun androidGuideGfxInstalledAt(dir: String): String = "装在这里：" + dir
+
+    override val androidGuideUpdateIntro: String =
+        "看一眼有没有新版。安卓上装新版要你手动点安装包，所以这里只查不装。"
+
+    override val androidGuideChecking: String = "正在查…"
+
+    override fun androidGuideUpdateAvailable(version: String): String =
+        "有新版本 " + version + "。装完这几件再去「关于」页下载就行。"
+
+    override fun androidGuideUpToDate(version: String): String = "已经是最新的 " + version + "。"
+
+    override fun androidGuideCheckFailed(detail: String): String =
+        "这次没查成：" + detail + "。不影响用，稍后再查也行。"
+
+    override fun androidGuideUnsupportedAbi(abis: List<String>): String =
+        "这台设备的 CPU 架构（" + abis.joinToString(androidGuideListSeparator) +
+            "）不在支持列表里，Java 与图形后端都没有对应的包。"
+
+    override val androidGuideSkipNote: String =
+        "没准备的也能先进去：设置里的「Java」、启动页的「图形后端」随时能补，跳过的只是少看一遍这段说明。"
+
+    override val androidGuideReady: String = "已就绪"
+
+    override val androidGuideGfxInstallingAccessible: String = "正在装图形库"
 
 
 
@@ -13231,6 +13394,81 @@ object UiStringsEnUs : UiStrings {
 
     override fun androidServerForgetFailed(reason: String, hint: String?): String =
         "Could not remove the entry: " + reason + (if (hint.isNullOrBlank()) "" else " (" + hint + ")")
+
+    override val androidGuideTitle: String = "Three things to set up first"
+
+    override val androidGuideItemJava: String = "Java runtime"
+
+    override val androidGuideItemGraphics: String = "Graphics backend"
+
+    override val androidGuideItemUpdate: String = "Check for updates"
+
+    override val androidGuideHeadlineFirstRun: String =
+        "First time here: get these three done first. Downloads pick up where they left off."
+
+    override val androidGuideHeadlineAllReady: String = "Everything is ready — tap the button below to go in."
+
+    override fun androidGuideHeadlineRemaining(count: Int, names: List<String>): String =
+        countOf(count, "item") + " still not ready: " + names.joinToString(androidGuideListSeparator) +
+            ". You can still go in; the main screen reminds you once more."
+
+    override val androidGuideStart: String = "Start using"
+
+    override val androidGuideSkipIn: String = "Go in anyway"
+
+    override val androidGuideListSeparator: String = ", "
+
+    override val androidGuideJavaIntro: String =
+        "A phone cannot just find a java.exe the way a computer can. The launcher downloads one " +
+            "itself and keeps it in app-private storage."
+
+    override val androidGuideJavaReady: String = "Already installed; the launch page picks it up on its own."
+
+    override val androidGuideNoJavaPackage: String = "No usable runtime package for this device."
+
+    override val androidGuideDownloading: String = "Downloading…"
+
+    override fun androidGuideDownload(label: String, size: String): String =
+        "Download " + label + " (about " + size + ")"
+
+    override val androidGuideJavaInstallingAccessible: String = "Installing Java"
+
+    override val androidGuideGfxIntro: String =
+        "OpenGL on a phone needs a translation layer to reach GLES. Those .so files are not shipped " +
+            "in the APK (about forty megabytes), so this page downloads a set on demand."
+
+    override val androidGuideGfxUpstreamMissing: String = " (no upstream build for this architecture)"
+
+    override fun androidGuideGfxSize(size: String): String = " (about " + size + ")"
+
+    override val androidGuideGfxReady: String = "This set is already installed"
+
+    override fun androidGuideGfxInstalledAt(dir: String): String = "Installed at: " + dir
+
+    override val androidGuideUpdateIntro: String =
+        "Check whether a new version exists. On Android you install the APK yourself, so this only checks."
+
+    override val androidGuideChecking: String = "Checking…"
+
+    override fun androidGuideUpdateAvailable(version: String): String =
+        "New version " + version + ". Once these three are done, download it from the About page."
+
+    override fun androidGuideUpToDate(version: String): String = "Already the latest (" + version + ")."
+
+    override fun androidGuideCheckFailed(detail: String): String =
+        "This check did not work: " + detail + ". Nothing is blocked; try again later."
+
+    override fun androidGuideUnsupportedAbi(abis: List<String>): String =
+        "This device's CPU architecture (" + abis.joinToString(androidGuideListSeparator) +
+            ") is not on the supported list, so there are no Java or graphics packages for it."
+
+    override val androidGuideSkipNote: String =
+        "You can go in without preparing everything: \"Java\" in settings and \"Graphics backend\" " +
+            "on the launch page can be filled in later. Skipping only means you see this explanation one time fewer."
+
+    override val androidGuideReady: String = "Ready"
+
+    override val androidGuideGfxInstallingAccessible: String = "Installing graphics libraries"
 
 
 

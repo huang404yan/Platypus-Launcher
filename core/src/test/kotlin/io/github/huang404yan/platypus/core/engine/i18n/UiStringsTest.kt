@@ -3155,4 +3155,70 @@ class UiStringsTest {
             en.androidServerRegistrySaveFailed("x", "y"),
         )
     }
+
+    @Test
+    fun 手机引导页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        listOf(
+            zh.androidGuideTitle to en.androidGuideTitle,
+            zh.androidGuideItemJava to en.androidGuideItemJava,
+            zh.androidGuideItemGraphics to en.androidGuideItemGraphics,
+            zh.androidGuideItemUpdate to en.androidGuideItemUpdate,
+            zh.androidGuideHeadlineFirstRun to en.androidGuideHeadlineFirstRun,
+            zh.androidGuideHeadlineAllReady to en.androidGuideHeadlineAllReady,
+            zh.androidGuideStart to en.androidGuideStart,
+            zh.androidGuideSkipIn to en.androidGuideSkipIn,
+            zh.androidGuideListSeparator to en.androidGuideListSeparator,
+            zh.androidGuideJavaIntro to en.androidGuideJavaIntro,
+            zh.androidGuideJavaReady to en.androidGuideJavaReady,
+            zh.androidGuideNoJavaPackage to en.androidGuideNoJavaPackage,
+            zh.androidGuideDownloading to en.androidGuideDownloading,
+            zh.androidGuideJavaInstallingAccessible to en.androidGuideJavaInstallingAccessible,
+            zh.androidGuideGfxIntro to en.androidGuideGfxIntro,
+            zh.androidGuideGfxUpstreamMissing to en.androidGuideGfxUpstreamMissing,
+            zh.androidGuideGfxReady to en.androidGuideGfxReady,
+            zh.androidGuideUpdateIntro to en.androidGuideUpdateIntro,
+            zh.androidGuideChecking to en.androidGuideChecking,
+            zh.androidGuideSkipNote to en.androidGuideSkipNote,
+            zh.androidGuideReady to en.androidGuideReady,
+            zh.androidGuideGfxInstallingAccessible to en.androidGuideGfxInstallingAccessible,
+        ).forEach { (a, b) ->
+            assertTrue(a.isNotBlank())
+            assertTrue(b.isNotBlank())
+            assertNotEquals(a, b)
+        }
+
+        // 带参的句子：调用处给的值要原样回到句子里，分隔符随语种。
+        listOf(zh, en).forEach { t ->
+            assertTrue(t.androidGuideDownload("Java 17", "48 MB").contains("Java 17"))
+            assertTrue(t.androidGuideDownload("Java 17", "48 MB").contains("48 MB"))
+            assertTrue(t.androidGuideGfxSize("42 MB").contains("42 MB"))
+            assertTrue(t.androidGuideGfxInstalledAt("/data/natives").contains("/data/natives"))
+            assertTrue(t.androidGuideUpdateAvailable("0.8.1").contains("0.8.1"))
+            assertTrue(t.androidGuideUpToDate("0.8.0").contains("0.8.0"))
+            assertTrue(t.androidGuideCheckFailed("timeout").contains("timeout"))
+            assertTrue(t.androidGuideUnsupportedAbi(listOf("x86", "x86_64")).contains("x86"))
+            assertTrue(t.androidGuideUnsupportedAbi(listOf("x86", "x86_64")).contains("x86_64"))
+        }
+        assertEquals("下载 Java 17（约 48 MB）", zh.androidGuideDownload("Java 17", "48 MB"))
+        assertEquals("Download Java 17 (about 48 MB)", en.androidGuideDownload("Java 17", "48 MB"))
+
+        // 分隔符：中文「、」、英文 ", "，架构列表按语种拼。
+        assertTrue(zh.androidGuideUnsupportedAbi(listOf("arm64-v8a", "armeabi-v7a")).contains("arm64-v8a、armeabi-v7a"))
+        assertTrue(en.androidGuideUnsupportedAbi(listOf("arm64-v8a", "armeabi-v7a")).contains("arm64-v8a, armeabi-v7a"))
+
+        // 还剩几件：件名由调用处给，分隔符与单复数由实现管。
+        val remainingZh = zh.androidGuideHeadlineRemaining(2, listOf(zh.androidGuideItemGraphics, zh.androidGuideItemUpdate))
+        assertTrue(remainingZh.contains("2"))
+        assertTrue(remainingZh.contains("图形后端、检查更新"))
+        val remainingEn = en.androidGuideHeadlineRemaining(2, listOf("Graphics backend", "Check for updates"))
+        assertTrue(remainingEn.contains("2 items"))
+        assertTrue(remainingEn.contains("Graphics backend, Check for updates"))
+        assertTrue(en.androidGuideHeadlineRemaining(1, listOf("Graphics backend")).contains("1 item "))
+
+        // 「已就绪」与「这一套已经装好了」是两句话，不能合成一个键。
+        assertNotEquals(zh.androidGuideReady, zh.androidGuideGfxReady)
+        assertNotEquals(en.androidGuideReady, en.androidGuideGfxReady)
+    }
 }
