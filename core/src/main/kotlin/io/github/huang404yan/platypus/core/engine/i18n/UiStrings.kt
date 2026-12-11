@@ -2896,6 +2896,107 @@ interface UiStrings {
 
     /** 复制出去那段文字的抬头。品牌名仍取 [io.github.huang404yan.platypus.core.Brand]，不复制进键表。 */
     fun androidDownloadFailureDumpHeadline(preview: Boolean): String
+    // ---- 手机端设置页（docs/73 H3 第五十三批）----
+
+    /** 「存在游戏目录下的 platypus/settings.json，与桌面端同一个文件。」 */
+    val androidSettingsIntro: String
+
+    val androidSettingsBadMemory: String
+
+    /** 存成功那行：路径 + 可选的「（注意：…）」。 */
+    fun androidSettingsSavedTo(path: String, problem: String?): String
+
+    val androidSettingsThemeTitle: String
+
+    val androidSettingsThemeHint: String
+
+    fun androidSettingsThemePicked(label: String): String
+
+    val androidSettingsMotionTitle: String
+
+    val androidSettingsMotionHint: String
+
+    val androidSettingsMotionSwitch: String
+
+    val androidSettingsMotionOn: String
+
+    val androidSettingsMotionOff: String
+
+    val androidSettingsMotionOnNotice: String
+
+    val androidSettingsMotionOffNotice: String
+
+    val androidSettingsMotionSaveFailed: String
+
+    val androidSettingsUsernameTitle: String
+
+    val androidSettingsUsernameHint: String
+
+    val androidSettingsGameRootTitle: String
+
+    val androidSettingsGameRootHint: String
+
+    val androidSettingsRootExists: String
+
+    val androidSettingsRootMissing: String
+
+    /** 「新版默认放在 <path>：…」，路径由调用方给。 */
+    fun androidSettingsRootNewDefault(target: String): String
+
+    fun androidSettingsCopyingTo(name: String): String
+    val androidSettingsCopying: String
+
+
+    fun androidSettingsCopied(done: Int, size: String): String
+
+    fun androidSettingsCopyDone(files: Int, size: String, skipped: Int): String
+
+    fun androidSettingsCopyFailed(failed: Int, head: String): String
+    /** 失败清单之间的分隔符：中文用全角分号，英文用逗号加空格。 */
+    val androidSettingsListSeparator: String
+
+
+    val androidSettingsCopyKeepNote: String
+
+    val androidSettingsMemoryTitle: String
+
+    val androidSettingsMemoryHint: String
+
+    fun androidSettingsMemoryAutoNote(total: String, autoMb: Int, percent: Int): String
+
+    val androidSettingsMemoryAutoValue: String
+
+    val androidSettingsMemoryUnit: String
+
+    /** 自动模式下那行「关掉上面那个开关才能手填。」+ 范围。 */
+    fun androidSettingsMemoryRangeLocked(minMb: Int, maxMb: Int): String
+
+    fun androidSettingsMemoryRange(minMb: Int, maxMb: Int): String
+
+    val androidSettingsIsolationHint: String
+
+    val androidSettingsIsolationOnNote: String
+
+    val androidSettingsIsolationOffNote: String
+
+    val androidSettingsLanguageHint: String
+
+    fun androidSettingsLanguageFollowing(label: String, id: String): String
+
+    fun androidSettingsLanguageFixed(label: String, id: String): String
+
+    fun androidSettingsConnAutoValue(count: Int): String
+
+    val androidSettingsConnAutoHint: String
+
+    fun androidSettingsConnNowAuto(count: Int): String
+
+    fun androidSettingsConnNow(count: Int): String
+
+    fun androidSettingsConnHint(maxConnections: Int): String
+
+    val androidSettingsFileWhere: String
+
 
 
 
@@ -7711,6 +7812,127 @@ object UiStringsZhCn : UiStrings {
         "已保存：" + memoryMb + " MB" +
             (if (jvmCount > 0) "，" + jvmCount + " 个 JVM 参数" else "") +
             (if (gameArgCount > 0) "，" + gameArgCount + " 个游戏参数" else "")
+    // ---- 手机端设置页（docs/73 H3 第五十三批）----
+
+    override val androidSettingsIntro: String =
+        "存在游戏目录下的 platypus/settings.json，与桌面端同一个文件。"
+
+    override val androidSettingsBadMemory: String = "内存要填数字（MB），比如 2048。"
+
+    override fun androidSettingsSavedTo(path: String, problem: String?): String =
+        "已保存到 " + path + (if (problem != null) "（注意：" + problem + "）" else "")
+
+    override val androidSettingsThemeTitle: String = "配色"
+
+    override val androidSettingsThemeHint: String =
+        "「跟随系统」按你系统的深浅色挑：系统是深色走护眼的深色，系统是浅色走亮一点的蓝橙。" +
+            "手动选过就记住，不再看系统。点一下立刻生效，不用再点下面的「保存」。"
+
+    override fun androidSettingsThemePicked(label: String): String = "配色已改成「" + label + "」。"
+
+    override val androidSettingsMotionTitle: String = "动效"
+
+    override val androidSettingsMotionHint: String =
+        "勾上之后，换页、选中这些过渡都瞬间到位，只保留颜色变化，省电也更稳。" +
+            "老机型、开着省电模式、或者单纯看着晃眼，都可以关掉。点一下立刻生效。"
+
+    override val androidSettingsMotionSwitch: String = "少动一点"
+
+    override val androidSettingsMotionOn: String = "过渡已经收起来了。"
+
+    override val androidSettingsMotionOff: String = "现在是正常动效。"
+
+    override val androidSettingsMotionOnNotice: String = "界面上那些过渡都收起来了。"
+
+    override val androidSettingsMotionOffNotice: String = "过渡动画回来了。"
+
+    override val androidSettingsMotionSaveFailed: String = "这个开关没能存下来："
+
+    override val androidSettingsUsernameTitle: String = "离线用户名"
+
+    override val androidSettingsUsernameHint: String =
+        "离线模式进游戏用的名字；3–16 位，字母数字下划线。"
+
+    override val androidSettingsGameRootTitle: String = "游戏目录"
+
+    override val androidSettingsGameRootHint: String =
+        "扫描实例、下载、装模组都指向这里。存档就在这个目录里，卸载启动器不会删它。"
+
+    override val androidSettingsRootExists: String = "目录存在"
+
+    override val androidSettingsRootMissing: String = "目录不存在（第一次下载时会建）"
+
+    override fun androidSettingsRootNewDefault(target: String): String =
+        "新版默认放在 " + target + "：一层看得见的目录，卸载启动器也不动它。" +
+            "现在这个位置换成新版会「多一个文件夹」，旧的不动，想合并可以复制过去。"
+
+    override val androidSettingsCopying: String = "复制中…"
+
+    override fun androidSettingsCopyingTo(name: String): String = "复制到 " + name
+
+    override fun androidSettingsCopied(done: Int, size: String): String =
+        "已复制 " + done + " 个文件 · " + size
+
+    override fun androidSettingsCopyDone(files: Int, size: String, skipped: Int): String =
+        "复制完成：" + files + " 个文件 · " + size +
+            (if (skipped > 0) "，跳过 " + skipped + " 个同名文件" else "")
+
+    override fun androidSettingsCopyFailed(failed: Int, head: String): String =
+        "复制没全成：" + failed + " 个文件失败（" + head + "）"
+
+    override val androidSettingsListSeparator: String = "；"
+
+    override val androidSettingsCopyKeepNote: String = "只复制不删原件，确认新的能进游戏再去删旧的。"
+
+    override val androidSettingsMemoryTitle: String = "新实例拿多少内存"
+
+    override val androidSettingsMemoryHint: String = "之后可以在实例页单独改。"
+
+    override fun androidSettingsMemoryAutoNote(total: String, autoMb: Int, percent: Int): String =
+        "本机物理内存约 " + total + "，自动值 " + autoMb + " MB（" + percent + "%）。"
+
+    override val androidSettingsMemoryAutoValue: String = "自动算出来的值"
+
+    override val androidSettingsMemoryUnit: String = "MB"
+
+    override fun androidSettingsMemoryRangeLocked(minMb: Int, maxMb: Int): String =
+        "关掉上面那个开关才能手填。允许范围 " + minMb + "–" + maxMb + " MB。"
+
+    override fun androidSettingsMemoryRange(minMb: Int, maxMb: Int): String =
+        "允许范围 " + minMb + "–" + maxMb + " MB。"
+
+    override val androidSettingsIsolationHint: String =
+        "刚装好的版本按这个来：开着是各自一个目录（存档、模组都各管各的），关掉是共用游戏根目录。" +
+            "已经单独设过的版本不受影响 —— 去它的「版本设置 → 高级 → 版本隔离」把「跟随设置里的默认」关掉再改。"
+
+    override val androidSettingsIsolationOnNote: String = "新装的版本各用各的目录。"
+
+    override val androidSettingsIsolationOffNote: String = "新装的版本共用游戏根目录。"
+
+    override val androidSettingsLanguageHint: String =
+        "每次进游戏前都写一次 options.txt 的 lang: 那一行。只改这一行，别的键不动。"
+
+    override fun androidSettingsLanguageFollowing(label: String, id: String): String =
+        "现在跟随系统语言：这台手机映射成「" + label + "」（" + id + "）。"
+
+    override fun androidSettingsLanguageFixed(label: String, id: String): String =
+        "现在固定用「" + label + "」（" + id + "）。"
+
+    override fun androidSettingsConnAutoValue(count: Int): String = "自动（" + count + " 条）"
+
+    override val androidSettingsConnAutoHint: String =
+        "跟着代码里那套默认走。单独调过之后想退回，把右边开关打开就行。"
+
+    override fun androidSettingsConnNowAuto(count: Int): String = "现在是自动：" + count + " 条。"
+
+    override fun androidSettingsConnNow(count: Int): String = "现在是 " + count + " 条。"
+
+    override fun androidSettingsConnHint(maxConnections: Int): String =
+        "一次装多少个文件并发下。手机上的网络本来就比电脑差，开太多反而会被镜像当成抓取，" +
+            "比默认还慢，所以上限只到 " + maxConnections + "。"
+
+    override val androidSettingsFileWhere: String = "这个设置文件在哪"
+
 
 
 
@@ -12768,6 +12990,131 @@ object UiStringsEnUs : UiStrings {
         "Saved: " + memoryMb + " MB" +
             (if (jvmCount > 0) ", " + countOf(jvmCount, "JVM arg") else "") +
             (if (gameArgCount > 0) ", " + countOf(gameArgCount, "game arg") else "")
+    // ---- Android settings page (docs/73 H3 batch 53) ----
+
+    override val androidSettingsIntro: String =
+        "Lives in platypus/settings.json inside the game folder — the same file the desktop build reads."
+
+    override val androidSettingsBadMemory: String = "Memory has to be a number of MB, such as 2048."
+
+    override fun androidSettingsSavedTo(path: String, problem: String?): String =
+        "Saved to " + path + (if (problem != null) " (note: " + problem + ")" else "")
+
+    override val androidSettingsThemeTitle: String = "Colour scheme"
+
+    override val androidSettingsThemeHint: String =
+        "Follow the system picks by your light or dark setting: dark gets the dimmed dark scheme, light gets the brighter blue and orange one. " +
+            "A manual pick sticks and the system is ignored from then on. " +
+            "Changes apply the moment you tap, no need to press Save below."
+
+    override fun androidSettingsThemePicked(label: String): String =
+        "Colour scheme switched to " + label + "."
+
+    override val androidSettingsMotionTitle: String = "Motion"
+
+    override val androidSettingsMotionHint: String =
+        "With this on, page changes and selections land instantly with only the colour fading, which saves power and feels steadier. " +
+            "Worth turning off on older phones, with battery saver on, or if the movement bothers you. It applies right away."
+
+    override val androidSettingsMotionSwitch: String = "Less motion"
+
+    override val androidSettingsMotionOn: String = "Transitions are switched off."
+
+    override val androidSettingsMotionOff: String = "Normal motion is on."
+
+    override val androidSettingsMotionOnNotice: String = "Transitions across the interface are switched off."
+
+    override val androidSettingsMotionOffNotice: String = "Transitions are back."
+
+    override val androidSettingsMotionSaveFailed: String = "Could not save this switch:"
+
+    override val androidSettingsUsernameTitle: String = "Offline username"
+
+    override val androidSettingsUsernameHint: String =
+        "The name used when playing offline: 3–16 characters, letters, digits and underscores."
+
+    override val androidSettingsGameRootTitle: String = "Game folder"
+
+    override val androidSettingsGameRootHint: String =
+        "Instance scanning, downloads and mod installs all point here. Saves live in this folder too, and uninstalling the launcher leaves it alone."
+
+    override val androidSettingsRootExists: String = "Folder exists"
+
+    override val androidSettingsRootMissing: String = "Folder missing (it is created on the first download)"
+
+    override fun androidSettingsRootNewDefault(target: String): String =
+        "New versions go to " + target + " by default: a visible folder that uninstalling the launcher will not touch. " +
+            "Switching this location to a new version adds one more folder instead of replacing it; the old one stays put, and you can copy things over to merge them."
+
+    override val androidSettingsCopying: String = "Copying…"
+
+    override fun androidSettingsCopyingTo(name: String): String = "Copy to " + name
+
+    override fun androidSettingsCopied(done: Int, size: String): String =
+        "Copied " + countOf(done, "file") + " · " + size
+
+    override fun androidSettingsCopyDone(files: Int, size: String, skipped: Int): String =
+        "Copy finished: " + countOf(files, "file") + " · " + size +
+            (if (skipped > 0) ", skipped " + countOf(skipped, "file") + " of the same name" else "")
+
+    override fun androidSettingsCopyFailed(failed: Int, head: String): String =
+        "Copy did not fully succeed: " + countOf(failed, "file") + " failed (" + head + ")"
+
+    override val androidSettingsListSeparator: String = "; "
+
+    override val androidSettingsCopyKeepNote: String =
+        "This only copies and never deletes the original — remove the old one once the new copy launches the game."
+
+    override val androidSettingsMemoryTitle: String = "Memory for new instances"
+
+    override val androidSettingsMemoryHint: String = "Each instance can still change it later."
+
+    override fun androidSettingsMemoryAutoNote(total: String, autoMb: Int, percent: Int): String =
+        "This phone has about " + total + " of physical memory, so the automatic value is " + autoMb + " MB (" + percent + "%)."
+
+    override val androidSettingsMemoryAutoValue: String = "Automatic value"
+
+    override val androidSettingsMemoryUnit: String = "MB"
+
+    override fun androidSettingsMemoryRangeLocked(minMb: Int, maxMb: Int): String =
+        "Switch the toggle above off to type a number. Allowed range " + minMb + "–" + maxMb + " MB."
+
+    override fun androidSettingsMemoryRange(minMb: Int, maxMb: Int): String =
+        "Allowed range " + minMb + "–" + maxMb + " MB."
+
+    override val androidSettingsIsolationHint: String =
+        "Applies to freshly installed versions: on means each one gets its own folder for saves and mods, off means they share the game root. " +
+            "Versions that already have their own setting are untouched — open that version's settings, go to Advanced, then Version isolation, " +
+            "turn off Follow the default and change it there."
+
+    override val androidSettingsIsolationOnNote: String = "Newly installed versions keep separate folders."
+
+    override val androidSettingsIsolationOffNote: String = "Newly installed versions share the game root."
+
+    override val androidSettingsLanguageHint: String =
+        "The lang: line of options.txt is written once before every launch. Only that line changes; other keys stay as they are."
+
+    override fun androidSettingsLanguageFollowing(label: String, id: String): String =
+        "Following the system language right now: this phone maps to " + label + " (" + id + ")."
+
+    override fun androidSettingsLanguageFixed(label: String, id: String): String =
+        "Pinned to " + label + " (" + id + ") right now."
+
+    override fun androidSettingsConnAutoValue(count: Int): String = "Automatic (" + count + " at a time)"
+
+    override val androidSettingsConnAutoHint: String =
+        "Follows the default baked into the code. To go back after tuning by hand, switch the toggle on the right on."
+
+    override fun androidSettingsConnNowAuto(count: Int): String = "Automatic right now: " + count + " at a time."
+
+    override fun androidSettingsConnNow(count: Int): String = count.toString() + " at a time right now."
+
+    override fun androidSettingsConnHint(maxConnections: Int): String =
+        "How many files install at the same time. Phone networks are worse than a desktop to begin with, and pushing this too high " +
+            "makes mirrors treat the traffic as scraping, which ends up slower than the default — so the ceiling is " + maxConnections + "."
+
+    override val androidSettingsFileWhere: String = "Where this settings file lives"
+
 
 
 

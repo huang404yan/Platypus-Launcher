@@ -39,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.GameRootCopier
 import io.github.huang404yan.platypus.core.engine.instance.GameDirs
@@ -141,7 +143,7 @@ internal fun SettingsPage(
         // 自动模式下输入框是灰的、值就是算出来的那个，不用再解析它。
         val memory = if (memoryAuto) autoMemoryMb else memoryMb.trim().toIntOrNull()
         if (memory == null) {
-            status = "内存要填数字（MB），比如 2048。"
+            status = strings.androidSettingsBadMemory
             return
         }
         val problem = usernameProblem(username)
@@ -171,12 +173,11 @@ internal fun SettingsPage(
             memoryAuto = saved.defaultMemoryAuto
             memoryMb = MemoryDefaults.resolve(saved.defaultMemoryMb, saved.defaultMemoryAuto, deviceTotalMemoryMb(context))
                 .toString()
-            status = "已保存到 " + repoPath +
-                if (problem != null) "（注意：$problem）" else ""
+            status = strings.androidSettingsSavedTo(repoPath, problem)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            status = "保存失败：" + (e.message ?: e.toString())
+            status = strings[UiText.SETTINGS_SAVE_FAILED] + (e.message ?: e.toString())
         }
     }
 
@@ -194,9 +195,9 @@ internal fun SettingsPage(
                 withContext(Dispatchers.IO) { store.edit { it.copy(theme = picked.id) } }
             }.onSuccess { stored ->
                 base = stored
-                status = "配色已改成「" + picked.label + "」。"
+                status = strings.androidSettingsThemePicked(picked.label)
             }.onFailure {
-                status = "配色没能存下来：" + (it.message ?: it.javaClass.simpleName)
+                status = strings[UiText.SETTINGS_FAIL_THEME] + (it.message ?: it.javaClass.simpleName)
             }
         }
     }
@@ -215,9 +216,9 @@ internal fun SettingsPage(
                 withContext(Dispatchers.IO) { store.edit { it.copy(reduceMotion = want) } }
             }.onSuccess {
                 base = it
-                status = if (want) "界面上那些过渡都收起来了。" else "过渡动画回来了。"
+                status = if (want) strings.androidSettingsMotionOnNotice else strings.androidSettingsMotionOffNotice
             }.onFailure {
-                status = "这个开关没能存下来：" + (it.message ?: it.javaClass.simpleName)
+                status = strings.androidSettingsMotionSaveFailed + (it.message ?: it.javaClass.simpleName)
             }
         }
     }
@@ -252,18 +253,16 @@ internal fun SettingsPage(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings[UiText.SETTINGS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            "存在游戏目录下的 platypus/settings.json，与桌面端同一个文件。",
+            strings.androidSettingsIntro,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         SettingCard(
-            "配色",
-            "「跟随系统」按你系统的深浅色挑：系统是深色走护眼的深色，系统是浅色走亮一点的蓝橙。"
-                + "手动选过就记住，不再看系统。"
-                + "点一下立刻生效，不用再点下面的「保存」。",
+            strings.androidSettingsThemeTitle,
+            strings.androidSettingsThemeHint,
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LauncherTheme.entries.forEach { option ->
@@ -278,9 +277,8 @@ internal fun SettingsPage(
         }
 
         SettingCard(
-            "动效",
-            "勾上之后，换页、选中这些过渡都瞬间到位，只保留颜色变化，省电也更稳。"
-                + "老机型、开着省电模式、或者单纯看着晃眼，都可以关掉。点一下立刻生效。",
+            strings.androidSettingsMotionTitle,
+            strings.androidSettingsMotionHint,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -288,9 +286,9 @@ internal fun SettingsPage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("少动一点", style = MaterialTheme.typography.bodyMedium)
+                    Text(strings.androidSettingsMotionSwitch, style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        if (reduceMotion) "过渡已经收起来了。" else "现在是正常动效。",
+                        if (reduceMotion) strings.androidSettingsMotionOn else strings.androidSettingsMotionOff,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -327,7 +325,7 @@ internal fun SettingsPage(
             }
         }
 
-        SettingCard("离线用户名", "离线模式进游戏用的名字；3–16 位，字母数字下划线。") {
+        SettingCard(strings.androidSettingsUsernameTitle, strings.androidSettingsUsernameHint) {
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it },
@@ -340,7 +338,7 @@ internal fun SettingsPage(
             }
         }
 
-        SettingCard("游戏目录", "扫描实例、下载、装模组都指向这里。存档就在这个目录里，卸载启动器不会删它。") {
+        SettingCard(strings.androidSettingsGameRootTitle, strings.androidSettingsGameRootHint) {
             OutlinedTextField(
                 value = gameRoot,
                 onValueChange = { gameRoot = it },
@@ -352,15 +350,15 @@ internal fun SettingsPage(
             // 得能一眼看出「现在指向的是别人那套」，而不是等进游戏发现模组不对。
             val source = GameRoots.androidSourceOf(AndroidServices.storageRoot(), parsePath(gameRoot))
             Text(
-                (if (exists) "目录存在" else "目录不存在（第一次下载时会建）") + " · " + source.label,
+                (if (exists) strings.androidSettingsRootExists else strings.androidSettingsRootMissing) +
+                    " · " + source.label,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (exists) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
             if (source != GameRoots.AndroidSource.OUR_HOME) {
                 val target = GameRoots.androidDefaultGame(AndroidServices.storageRoot())
                 Text(
-                    "新版默认放在 " + target.text + "：一层看得见的目录，卸载启动器也不动它。" +
-                        "现在这个位置换成新版会「多一个文件夹」，旧的不动，想合并可以复制过去。",
+                    strings.androidSettingsRootNewDefault(target.text),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -373,7 +371,7 @@ internal fun SettingsPage(
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
                                     GameRootCopier.copy(from, target) { done, bytes ->
-                                        note = "已复制 " + done + " 个文件 · " + fmtBytes(bytes)
+                                        note = strings.androidSettingsCopied(done, fmtBytes(bytes))
                                     }
                                 }
                                 moving = false
@@ -381,18 +379,24 @@ internal fun SettingsPage(
                                     // 只填进输入框、不自动保存：写盘是用户点「保存」那一刻的事，
                                     // 复制成功不等于他想换，把决定权留在最后一下。
                                     gameRoot = target.text
-                                    "复制完成：" + result.files + " 个文件 · " + fmtBytes(result.bytes) +
-                                        if (result.skipped > 0) "，跳过 " + result.skipped + " 个同名文件" else ""
+                                    strings.androidSettingsCopyDone(
+                                        result.files,
+                                        fmtBytes(result.bytes),
+                                        result.skipped,
+                                    )
                                 } else {
-                                    val head = result.failures.take(3).joinToString("；")
-                                    "复制没全成：" + result.failures.size + " 个文件失败（" + head + "）"
+                                    val head = result.failures.take(3)
+                                        .joinToString(strings.androidSettingsListSeparator)
+                                    strings.androidSettingsCopyFailed(result.failures.size, head)
                                 }
                             }
                         },
                         enabled = !moving && exists,
-                    ) { Text(if (moving) "复制中…" else "复制到 " + target.name) }
+                    ) {
+                        Text(if (moving) strings.androidSettingsCopying else strings.androidSettingsCopyingTo(target.name))
+                    }
                     Text(
-                        "只复制不删原件，确认新的能进游戏再去删旧的。",
+                        strings.androidSettingsCopyKeepNote,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -403,7 +407,7 @@ internal fun SettingsPage(
             }
         }
 
-        SettingCard("新实例拿多少内存", "之后可以在实例页单独改。") {
+        SettingCard(strings.androidSettingsMemoryTitle, strings.androidSettingsMemoryHint) {
             // 「自动」按这台手机的物理内存算（四成、按 128 MB 取整、上限留 1 GB 给系统），
             // 与桌面端共用 MemoryDefaults，所以同一份 settings.json 两边读出来的数一致。
             Row(
@@ -412,10 +416,13 @@ internal fun SettingsPage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("自动（按物理内存算）", style = MaterialTheme.typography.bodyMedium)
+                    Text(strings[UiText.SETTINGS_LAUNCH_MEMORY_AUTO], style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "本机物理内存约 " + formatGbShort(deviceTotalMemoryMb(context)) +
-                            "，自动值 " + autoMemoryMb + " MB（" + MemoryDefaults.AUTO_PERCENT + "%）。",
+                        strings.androidSettingsMemoryAutoNote(
+                            formatGbShort(deviceTotalMemoryMb(context), strings),
+                            autoMemoryMb,
+                            MemoryDefaults.AUTO_PERCENT,
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -428,14 +435,17 @@ internal fun SettingsPage(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 enabled = loaded && !memoryAuto,
-                label = { Text(if (memoryAuto) "自动算出来的值" else "MB") },
+                label = {
+                    Text(
+                        if (memoryAuto) strings.androidSettingsMemoryAutoValue else strings.androidSettingsMemoryUnit,
+                    )
+                },
             )
             Text(
                 if (memoryAuto) {
-                    "关掉上面那个开关才能手填。允许范围 " + Instance.MIN_MEMORY_MB + "–" +
-                        Instance.MAX_MEMORY_MB + " MB。"
+                    strings.androidSettingsMemoryRangeLocked(Instance.MIN_MEMORY_MB, Instance.MAX_MEMORY_MB)
                 } else {
-                    "允许范围 " + Instance.MIN_MEMORY_MB + "–" + Instance.MAX_MEMORY_MB + " MB。"
+                    strings.androidSettingsMemoryRange(Instance.MIN_MEMORY_MB, Instance.MAX_MEMORY_MB)
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -443,9 +453,8 @@ internal fun SettingsPage(
         }
 
         SettingCard(
-            "新建实例默认隔离",
-            "刚装好的版本按这个来：开着是各自一个目录（存档、模组都各管各的），关掉是共用游戏根目录。"
-                + "已经单独设过的版本不受影响 —— 去它的「版本设置 → 高级 → 版本隔离」把「跟随设置里的默认」关掉再改。",
+            strings[UiText.SETTINGS_LAUNCH_ISOLATION_TITLE],
+            strings.androidSettingsIsolationHint,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -453,9 +462,9 @@ internal fun SettingsPage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("默认开隔离", style = MaterialTheme.typography.bodyMedium)
+                    Text(strings[UiText.SETTINGS_LAUNCH_ISOLATION_ON], style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        if (defaultIsolation) "新装的版本各用各的目录。" else "新装的版本共用游戏根目录。",
+                        if (defaultIsolation) strings.androidSettingsIsolationOnNote else strings.androidSettingsIsolationOffNote,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -465,24 +474,27 @@ internal fun SettingsPage(
         }
 
         SettingCard(
-            "游戏语言",
-            "每次进游戏前都写一次 options.txt 的 lang: 那一行。只改这一行，别的键不动。",
+            strings[UiText.SETTINGS_LAUNCH_LANGUAGE_TITLE],
+            strings.androidSettingsLanguageHint,
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     // 启动器界面只有中文，能跟随的只有系统语言；这么写是为了别让人以为
                     // 「跟随」跟的是启动器界面。
                     if (gameLanguage.isBlank()) {
-                        "现在跟随系统语言：这台手机映射成「" + GameLanguage.labelOf(GameLanguage.systemDefault()) +
-                            "」（" + GameLanguage.systemDefault() + "）。"
+                        strings.androidSettingsLanguageFollowing(
+                            GameLanguage.labelOf(GameLanguage.systemDefault()),
+                            GameLanguage.systemDefault(),
+                        )
                     } else {
-                        "现在固定用「" + GameLanguage.labelOf(gameLanguage) + "」（" + gameLanguage + "）。"
+                        strings.androidSettingsLanguageFixed(GameLanguage.labelOf(gameLanguage), gameLanguage)
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 // 「跟随系统语言」排第一项，后面是固定语言。手机上竖排一行一个，比挤在 FlowRow 里好点。
-                (listOf(GameLanguage.Choice("", "跟随系统语言")) + GameLanguage.CHOICES).forEach { option ->
+                (listOf(GameLanguage.Choice("", strings[UiText.SETTINGS_LAUNCH_LANGUAGE_FOLLOW])) +
+                    GameLanguage.CHOICES).forEach { option ->
                     val selected = option.id == gameLanguage
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable { gameLanguage = option.id },
@@ -513,9 +525,8 @@ internal fun SettingsPage(
             }
         }
         SettingCard(
-            "同时下几个文件",
-            "一次装多少个文件并发下。手机上的网络本来就比电脑差，开太多反而会被镜像当成抓取，"
-                + "比默认还慢，所以上限只到 " + DownloadPreference.MAX_CONNECTIONS + "。",
+            strings[UiText.SETTINGS_DL_CONN_TITLE],
+            strings.androidSettingsConnHint(DownloadPreference.MAX_CONNECTIONS),
         ) {
             val auto = connections <= 0
             val effective = if (auto) DownloadPreference.DEFAULT_CONNECTIONS else connections
@@ -525,9 +536,12 @@ internal fun SettingsPage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("自动（" + DownloadPreference.DEFAULT_CONNECTIONS + " 条）", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "跟着代码里那套默认走。单独调过之后想退回，把右边开关打开就行。",
+                        strings.androidSettingsConnAutoValue(DownloadPreference.DEFAULT_CONNECTIONS),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        strings.androidSettingsConnAutoHint,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -550,8 +564,11 @@ internal fun SettingsPage(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                if (auto) "现在是自动：" + DownloadPreference.DEFAULT_CONNECTIONS + " 条。"
-                else "现在是 " + connections + " 条。",
+                if (auto) {
+                    strings.androidSettingsConnNowAuto(DownloadPreference.DEFAULT_CONNECTIONS)
+                } else {
+                    strings.androidSettingsConnNow(connections)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -565,14 +582,15 @@ internal fun SettingsPage(
                 }
             }
             Text(
-                "这一项只管「同时下几个文件」。单个文件内部的分段不开放调整："
-                    + "实测国内镜像对多段并发很敏感，段数开大反而慢，那个数写在下载器里不让人改。",
+                strings[UiText.SETTINGS_DL_CONN_SCOPE],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { scope.launch { save() } }, enabled = loaded) { Text("保存") }
+            Button(onClick = { scope.launch { save() } }, enabled = loaded) {
+                Text(strings[UiText.SETTINGS_SAVE])
+            }
             OutlinedButton(
                 onClick = {
                     username = LauncherSettings.DEFAULT_OFFLINE_USERNAME
@@ -584,7 +602,7 @@ internal fun SettingsPage(
                     connections = 0
                 },
                 enabled = loaded,
-            ) { Text("填回默认值") }
+            ) { Text(strings[UiText.SETTINGS_RESET]) }
         }
 
         if (status.isNotBlank()) {
@@ -593,7 +611,7 @@ internal fun SettingsPage(
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("这个设置文件在哪", fontWeight = FontWeight.SemiBold)
+                Text(strings.androidSettingsFileWhere, fontWeight = FontWeight.SemiBold)
                 Text(
                     repoPath.ifBlank { defaultSettingsFileOf(gameRoot).text },
                     style = MaterialTheme.typography.bodySmall,
@@ -706,8 +724,8 @@ private fun SettingCard(title: String, hint: String, content: @Composable () -> 
 }
 
 /** 把 MB 写成「16 GB」「7.5 GB」这样的短标签，只在这一页用。 */
-private fun formatGbShort(totalMb: Int): String {
-    if (totalMb <= 0) return "未知"
+private fun formatGbShort(totalMb: Int, strings: UiStrings = UiStringsZhCn): String {
+    if (totalMb <= 0) return strings[UiText.MODPACK_SIZE_UNKNOWN_SHORT]
     val gb = totalMb / 1024.0
     val rounded = Math.round(gb * 10) / 10.0
     return if (rounded == rounded.toLong().toDouble()) {

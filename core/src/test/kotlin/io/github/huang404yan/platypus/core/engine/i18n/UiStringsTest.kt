@@ -2894,4 +2894,109 @@ class UiStringsTest {
         assertFalse(zh.androidPacksSearchError("超时").contains("：："))
         assertFalse(en.androidPacksSearchError("timed out").contains(":  "))
     }
+    @Test
+    fun 手机设置页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs = listOf(
+            zh.androidSettingsIntro to en.androidSettingsIntro,
+            zh.androidSettingsBadMemory to en.androidSettingsBadMemory,
+            zh.androidSettingsThemeTitle to en.androidSettingsThemeTitle,
+            zh.androidSettingsThemeHint to en.androidSettingsThemeHint,
+            zh.androidSettingsMotionTitle to en.androidSettingsMotionTitle,
+            zh.androidSettingsMotionHint to en.androidSettingsMotionHint,
+            zh.androidSettingsMotionSwitch to en.androidSettingsMotionSwitch,
+            zh.androidSettingsMotionOn to en.androidSettingsMotionOn,
+            zh.androidSettingsMotionOff to en.androidSettingsMotionOff,
+            zh.androidSettingsMotionOnNotice to en.androidSettingsMotionOnNotice,
+            zh.androidSettingsMotionOffNotice to en.androidSettingsMotionOffNotice,
+            zh.androidSettingsMotionSaveFailed to en.androidSettingsMotionSaveFailed,
+            zh.androidSettingsUsernameTitle to en.androidSettingsUsernameTitle,
+            zh.androidSettingsUsernameHint to en.androidSettingsUsernameHint,
+            zh.androidSettingsGameRootTitle to en.androidSettingsGameRootTitle,
+            zh.androidSettingsGameRootHint to en.androidSettingsGameRootHint,
+            zh.androidSettingsRootExists to en.androidSettingsRootExists,
+            zh.androidSettingsRootMissing to en.androidSettingsRootMissing,
+            zh.androidSettingsCopying to en.androidSettingsCopying,
+            zh.androidSettingsCopyKeepNote to en.androidSettingsCopyKeepNote,
+            zh.androidSettingsMemoryTitle to en.androidSettingsMemoryTitle,
+            zh.androidSettingsMemoryHint to en.androidSettingsMemoryHint,
+            zh.androidSettingsMemoryAutoValue to en.androidSettingsMemoryAutoValue,
+            zh.androidSettingsIsolationHint to en.androidSettingsIsolationHint,
+            zh.androidSettingsIsolationOnNote to en.androidSettingsIsolationOnNote,
+            zh.androidSettingsIsolationOffNote to en.androidSettingsIsolationOffNote,
+            zh.androidSettingsLanguageHint to en.androidSettingsLanguageHint,
+            zh.androidSettingsConnAutoHint to en.androidSettingsConnAutoHint,
+            zh.androidSettingsFileWhere to en.androidSettingsFileWhere,
+        )
+        pairs.forEach { (z, e) ->
+            assertTrue(z.isNotBlank())
+            assertTrue(e.isNotBlank())
+            assertNotEquals(z, e)
+        }
+
+        // 单位两边都是 MB，不进上面那组「必须不同」。
+        assertEquals("MB", zh.androidSettingsMemoryUnit)
+        assertEquals("MB", en.androidSettingsMemoryUnit)
+
+        // 存成功那行：没毛病时不带括号，有毛病时括号里写原因，两种语种都不留空括号。
+        assertEquals("已保存到 /a/settings.json", zh.androidSettingsSavedTo("/a/settings.json", null))
+        assertEquals("已保存到 /a/settings.json（注意：名字太短）", zh.androidSettingsSavedTo("/a/settings.json", "名字太短"))
+        assertFalse(zh.androidSettingsSavedTo("/a/settings.json", null).contains("注意"))
+        assertFalse(en.androidSettingsSavedTo("/a/settings.json", null).contains("note:"))
+        assertTrue(en.androidSettingsSavedTo("/a/settings.json", "too short").contains("too short"))
+        listOf(zh, en).forEach { t ->
+            assertTrue(t.androidSettingsSavedTo("/a/settings.json", null).contains("/a/settings.json"))
+        }
+
+        // 复制那一组：路径与大小由调用处拼好，语种只管句子；跳过的数量要带单复数。
+        assertTrue(zh.androidSettingsCopyingTo("新目录").contains("新目录"))
+        assertTrue(en.androidSettingsCopyingTo("new").endsWith("new"))
+        assertTrue(zh.androidSettingsCopied(3, "1.2 MB").contains("3"))
+        assertTrue(zh.androidSettingsCopyDone(3, "1.2 MB", 0).endsWith("1.2 MB"))
+        assertFalse(zh.androidSettingsCopyDone(3, "1.2 MB", 0).contains("跳过"))
+        assertTrue(zh.androidSettingsCopyDone(3, "1.2 MB", 2).contains("跳过 2 个同名文件"))
+        assertTrue(en.androidSettingsCopyDone(3, "1.2 MB", 2).contains("2 files"))
+        assertTrue(en.androidSettingsCopyDone(3, "1.2 MB", 1).contains("1 file of the same name"))
+        assertFalse(en.androidSettingsCopyDone(3, "1.2 MB", 1).contains("1 files"))
+
+        // 失败清单的分隔符跟着语种走，别把全角分号带进英文界面。
+        assertEquals("；", zh.androidSettingsListSeparator)
+        assertEquals("; ", en.androidSettingsListSeparator)
+        assertEquals("复制没全成：2 个文件失败（a；b）", zh.androidSettingsCopyFailed(2, "a；b"))
+        assertFalse(en.androidSettingsCopyFailed(2, "a; b").contains("；"))
+
+        // 内存那两行：自动模式下多一句「关掉开关才能手填」，允许范围两端都要出现。
+        assertEquals("允许范围 512–8192 MB。", zh.androidSettingsMemoryRange(512, 8192))
+        assertEquals("关掉上面那个开关才能手填。允许范围 512–8192 MB。", zh.androidSettingsMemoryRangeLocked(512, 8192))
+        listOf(zh, en).forEach { t ->
+            val line = t.androidSettingsMemoryRange(512, 8192)
+            assertTrue(line.contains("512"))
+            assertTrue(line.contains("8192"))
+            assertTrue(line.contains("MB"))
+        }
+        assertTrue(zh.androidSettingsMemoryAutoNote("16 GB", 6144, 40).contains("6144"))
+        assertTrue(zh.androidSettingsMemoryAutoNote("16 GB", 6144, 40).contains("40%"))
+
+        // 游戏语言那两行：代码原样带出来，别翻译成语言名。
+        assertEquals("现在跟随系统语言：这台手机映射成「简体中文」（zh_CN）。", zh.androidSettingsLanguageFollowing("简体中文", "zh_CN"))
+        assertEquals("现在固定用「English」（en_US）。", zh.androidSettingsLanguageFixed("English", "en_US"))
+        listOf(zh, en).forEach { t ->
+            assertTrue(t.androidSettingsLanguageFollowing("简体中文", "zh_CN").contains("zh_CN"))
+            assertTrue(t.androidSettingsLanguageFixed("English", "en_US").contains("en_US"))
+        }
+
+        // 同时下几个文件：自动与非自动是两句话，上限由调用处给。
+        assertTrue(zh.androidSettingsConnAutoValue(4).contains("4"))
+        assertTrue(zh.androidSettingsConnNowAuto(4).contains("4"))
+        assertTrue(zh.androidSettingsConnNow(6).contains("6"))
+        assertNotEquals(zh.androidSettingsConnNowAuto(4), zh.androidSettingsConnNow(4))
+        assertTrue(zh.androidSettingsConnHint(8).contains("8"))
+        assertTrue(en.androidSettingsConnHint(8).contains("8"))
+
+        // 新目录提示与配色提示都要把调用处给的名字原样带回去。
+        assertTrue(zh.androidSettingsRootNewDefault("/storage/x").contains("/storage/x"))
+        assertTrue(zh.androidSettingsThemePicked("深潭青").contains("深潭青"))
+    }
 }
