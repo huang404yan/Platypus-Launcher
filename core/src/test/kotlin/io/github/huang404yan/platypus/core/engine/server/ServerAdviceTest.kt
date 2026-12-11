@@ -154,7 +154,7 @@ class ServerAdviceTest {
         advices.forEach {
             assertTrue(it.detail.isNotBlank(), it.kind.name)
             assertTrue(it.action.isNotBlank(), it.kind.name)
-            assertEquals(it.kind.label, it.title)
+            assertEquals(it.kind.labelOf(), it.title())
         }
     }
 

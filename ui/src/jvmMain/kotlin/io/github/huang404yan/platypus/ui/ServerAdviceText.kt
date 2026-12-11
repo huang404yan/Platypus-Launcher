@@ -32,8 +32,10 @@ internal fun serverAdviceHeadline(
  * 用 ` · ` 而不是换行，是为了让一屏能放下三条；`→` 把「是什么」与「怎么办」分开，
  * 用户扫一眼就知道该读哪半句。
  */
-internal fun serverAdviceLine(advice: ServerAdvice.Advice): String =
-    advice.title + " · " + advice.detail + " → " + advice.action
+internal fun serverAdviceLine(
+    advice: ServerAdvice.Advice,
+    strings: UiStrings = UiStringsZhCn,
+): String = advice.title(strings) + " · " + advice.detail + " → " + advice.action
 
 /** 整段横幅文本，一行标题加每条一行；没认出原因时是空列表。 */
 internal fun serverAdviceLines(
@@ -41,5 +43,5 @@ internal fun serverAdviceLines(
     strings: UiStrings = UiStringsZhCn,
 ): List<String> {
     if (advices.isEmpty()) return emptyList()
-    return listOf(serverAdviceHeadline(advices, strings)) + advices.map { serverAdviceLine(it) }
+    return listOf(serverAdviceHeadline(advices, strings)) + advices.map { serverAdviceLine(it, strings) }
 }

@@ -1077,6 +1077,7 @@ fun InstancePage(
                         total = allInstances.size,
                         shown = merged.size,
                         query = query,
+                        strings = strings,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (guide != null) {

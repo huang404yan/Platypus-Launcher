@@ -3210,6 +3210,24 @@ interface UiStrings {
     /** 其它返回码。 */
     fun androidJvmUnknownCode(code: Int): String
 
+    // ---- 空列表引导卡（docs/73 H3 第五十八批）----
+
+    /** 空列表引导卡 · 搜/滤空了，标题里要把用户打的那个词原样还回去。 */
+    fun guideFilteredTitle(query: String): String
+
+    /** 空列表引导卡 · 实例页：目录里其实有几个版本，只是被搜索词筛掉了。 */
+    fun guideFilteredDetailInstance(total: Int): String
+
+    /** 空列表引导卡 · 下载页：清单里有几个版本，只是被过滤框筛掉了。 */
+    fun guideFilteredDetailDownload(total: Int): String
+
+    /** 空列表引导卡 · 实例页：第一步「清空搜索框，看全部 N 个」。 */
+    fun guideFilteredStepInstance(total: Int): String
+
+    /** 空列表引导卡 · 下载页：第一步「清空过滤框，看全部 N 个」。 */
+    fun guideFilteredStepDownload(total: Int): String
+
+
 
 
 
@@ -3219,6 +3237,77 @@ interface UiStrings {
 object UiStringsZhCn : UiStrings {
 
     override fun get(key: UiText): String = when (key) {
+        UiText.ADVICE_KIND_EULA -> "EULA 没同意"
+        UiText.ADVICE_KIND_PORT_IN_USE -> "端口被占"
+        UiText.ADVICE_KIND_JAVA_VERSION -> "Java 版本不对"
+        UiText.ADVICE_KIND_MISSING_DEPENDENCY -> "缺前置模组"
+        UiText.ADVICE_KIND_CLIENT_MOD_ON_SERVER -> "客户端模组"
+        UiText.ADVICE_KIND_BROKEN_MOD_FILE -> "模组文件坏了"
+        UiText.ADVICE_KIND_LOADER_LIBRARIES -> "加载器库不全"
+        UiText.ADVICE_KIND_MAIN_CLASS -> "核心文件不全"
+        UiText.ADVICE_KIND_WORLD_VERSION -> "世界版本不兼容"
+        UiText.ADVICE_KIND_WORLD_CORRUPT -> "存档读不出来"
+        UiText.ADVICE_KIND_PROPERTIES -> "配置文件写坏了"
+        UiText.ADVICE_KIND_OUT_OF_MEMORY -> "内存不够"
+        UiText.ADVICE_KIND_DISK -> "写不进磁盘"
+        UiText.ADVICE_RULE_EULA_DETAIL -> "服务端第一次启动要你先同意 Mojang 的最终用户许可协议，没同意它就自己退出了。"
+        UiText.ADVICE_RULE_PORT_IN_USE_DETAIL -> "服务端要用的那个端口已经被别的程序听着，它绑不上就退出了。"
+        UiText.ADVICE_RULE_JAVA_VERSION_DETAIL -> "这个服务端要的 Java 版本比现在用的高（或者低），class 文件版本对不上。"
+        UiText.ADVICE_RULE_MISSING_DEPENDENCY_DETAIL -> "加载器在加载模组时发现缺前置或者版本对不上，日志里点名了模组 ID 与它要的那一版。"
+        UiText.ADVICE_RULE_CLIENT_MOD_ON_SERVER_DETAIL -> "mods 里混进了只在客户端运行的模组（小地图、界面增强这类），服务端加载它会直接报错。"
+        UiText.ADVICE_RULE_BROKEN_MOD_FILE_DETAIL -> "mods 目录里有一个 jar 没下载完或者根本不是有效的 jar（常见于下载中断）。"
+        UiText.ADVICE_RULE_LOADER_LIBRARIES_DETAIL -> "Forge / NeoForge 的库文件没装全，加载器自己起不来。"
+        UiText.ADVICE_RULE_MAIN_CLASS_DETAIL -> "服务端核心 jar 不见了或者不完整，Java 找不到入口。"
+        UiText.ADVICE_RULE_WORLD_VERSION_DETAIL -> "存档是这个服务端不认识的新版本写的，降级开服读不动。"
+        UiText.ADVICE_RULE_WORLD_CORRUPT_DETAIL -> "世界目录里的元数据或区块文件读不动了，多半是上次异常退出或磁盘写坏。"
+        UiText.ADVICE_RULE_PROPERTIES_DETAIL -> "server.properties 里有一行写坏了（反斜杠没转义、中文用了非法编码这类），服务端读配置时就崩了。"
+        UiText.ADVICE_RULE_OUT_OF_MEMORY_DETAIL -> "服务端把分配到的内存用完了。刚开服就报多半是分配得太少，跑了几小时才报多半是内存泄漏。"
+        UiText.ADVICE_RULE_DISK_DETAIL -> "服务端往盘上写东西时失败了：盘满、目录只读，或者被杀毒软件锁住。"
+        UiText.ADVICE_RULE_EULA_ACTION -> "打开目录里的 eula.txt，把 eula=false 改成 eula=true 再点启动。"
+        UiText.ADVICE_RULE_PORT_IN_USE_ACTION -> "改 server.properties 里的 server-port 换一个端口；如果原来那个服还开着，先关掉它。"
+        UiText.ADVICE_RULE_JAVA_VERSION_ACTION -> "换一个对应大版本的 Java：1.17 起要 17，1.20.5 起要 21。换完重新点启动。"
+        UiText.ADVICE_RULE_MISSING_DEPENDENCY_ACTION -> "按日志里点名的 ID 把前置补进 mods；两个模组要的版本互相打架时，先只留一个。"
+        UiText.ADVICE_RULE_CLIENT_MOD_ON_SERVER_ACTION -> "把这个模组从服务端的 mods 目录里挪走，它只需要装在客户端。"
+        UiText.ADVICE_RULE_BROKEN_MOD_FILE_ACTION -> "删掉日志里点名的那一个再启动；不知道是哪个就把 mods 里最近加的几个移出去试。"
+        UiText.ADVICE_RULE_LOADER_LIBRARIES_ACTION -> "重跑一次服务端安装（选同一个版本），让安装器把 libraries 补齐。"
+        UiText.ADVICE_RULE_MAIN_CLASS_ACTION -> "看目录里那个 server.jar / paper.jar 还在不在、多大；不在就重装一次。"
+        UiText.ADVICE_RULE_WORLD_VERSION_ACTION -> "换回原来那个版本开一次；或者把 world 目录改名留作备份，让它生成一个新世界。"
+        UiText.ADVICE_RULE_WORLD_CORRUPT_ACTION -> "先把 world 整个复制一份留底，再用备份里那份换回来。"
+        UiText.ADVICE_RULE_PROPERTIES_ACTION -> "把 server.properties 里最近改过的那几行改回去；拿不准就删掉这个文件，让服务端重新生成一份。"
+        UiText.ADVICE_RULE_OUT_OF_MEMORY_ACTION -> "先把内存调大一点重启；如果每次都是跑几小时后才报，把定时重启打开。"
+        UiText.ADVICE_RULE_DISK_ACTION -> "看一眼那个盘还剩多少空间；装杀毒软件的话把服务端目录加进白名单。"
+        UiText.GUIDE_STEP_TYPE_PARTIAL -> "或者只打版本号的一部分，比如 1.20"
+        UiText.GUIDE_ACTION_CLEAR_SEARCH -> "清空搜索"
+        UiText.GUIDE_STEP_TYPE_DIRECTLY -> "或者直接在版本号里手填，照样能装"
+        UiText.GUIDE_ACTION_CLEAR_FILTER -> "清空过滤框"
+        UiText.GUIDE_TITLE_NOT_SCANNED -> "还没扫过这个目录"
+        UiText.GUIDE_DETAIL_NOT_SCANNED -> "启动器不知道这个目录里有哪些版本。扫一遍就知道——扫描只读，不动盘上任何文件。"
+        UiText.GUIDE_STEP_CONFIRM_MINECRAFT -> "确认上面填的是 .minecraft（或它的上一级游戏目录）"
+        UiText.GUIDE_STEP_CLICK_SCAN -> "点「扫描」，下面就会列出所有能识别的版本"
+        UiText.GUIDE_ACTION_SCAN -> "扫描这个目录"
+        UiText.GUIDE_TITLE_NOT_GAME_DIR -> "这个目录不像游戏目录"
+        UiText.GUIDE_DETAIL_NOT_GAME_DIR -> "扫到了一些东西，但 versions/ 下没有能认出来的版本。选错目录是最常见的原因。"
+        UiText.GUIDE_STEP_PICK_AGAIN -> "点「换一个目录…」重新挑，一般选到 .minecraft 这一层"
+        UiText.GUIDE_STEP_IMPORT_FROM_OTHER -> "已经在别的启动器里装过？点「从别的启动器导入…」，让它自己去找"
+        UiText.GUIDE_ACTION_PICK_DIR -> "换一个目录…"
+        UiText.GUIDE_TITLE_NO_VERSIONS -> "这个目录里还没有版本"
+        UiText.GUIDE_DETAIL_NO_VERSIONS -> "versions/ 下每个版本都要有同名 .json，缺了那个文件就不算一个版本。"
+        UiText.GUIDE_STEP_CREATE_INSTANCE -> "点「新建实例」，挑一个版本下下来，Java 缺了会自动补"
+        UiText.GUIDE_STEP_REINSTALL -> "文件其实在盘上？多半是版本 json 丢了，重新装一遍同一版本即可"
+        UiText.GUIDE_ACTION_CREATE -> "新建实例"
+        UiText.GUIDE_TITLE_LOADING -> "正在拉版本清单"
+        UiText.GUIDE_DETAIL_LOADING_FIRST -> "第一次打开要下几 MB 的清单，通常一两秒。清单到手后这里会换成版本列表。"
+        UiText.GUIDE_DETAIL_LOADING -> "清单到手后这里会换成版本列表。"
+        UiText.GUIDE_TITLE_LOAD_FAILED -> "版本清单没拉下来"
+        UiText.GUIDE_DETAIL_LOAD_FAILED -> "官方源不通时会自动退到 BMCLAPI 兜底，两个都不通才会空着。"
+        UiText.GUIDE_STEP_RETRY -> "点「重新拉」再试一次"
+        UiText.GUIDE_STEP_TYPE_VERSION -> "手填版本号也能装（比如 1.20.1），会走 BMCLAPI 的版本接口"
+        UiText.GUIDE_ACTION_RETRY -> "重新拉版本清单"
+        UiText.GUIDE_TITLE_NO_ENTRIES -> "这一档没有版本"
+        UiText.GUIDE_DETAIL_NO_ENTRIES -> "现在只列正式版。快照和远古版要勾上才会出现在这里。"
+        UiText.GUIDE_STEP_SWITCH_CHANNEL -> "换一个档位看看"
+        UiText.GUIDE_STEP_TYPE_VERSION_SHORT -> "或者直接在版本号里手填"
+
         UiText.PAGE_LAUNCH -> "启动"
         UiText.PAGE_DOWNLOAD -> "下载"
         UiText.PAGE_LINK -> "联机"
@@ -8333,6 +8422,20 @@ object UiStringsZhCn : UiStrings {
 
 
 
+    override fun guideFilteredTitle(query: String): String = "没有名字里带「" + query.trim() + "」的版本"
+
+    override fun guideFilteredDetailInstance(total: Int): String =
+        "目录里有 " + total + " 个版本，只是都被搜索词筛掉了。"
+
+    override fun guideFilteredDetailDownload(total: Int): String =
+        "清单里有 " + total + " 个版本，只是都被过滤框筛掉了。"
+
+    override fun guideFilteredStepInstance(total: Int): String = "清空搜索框，看全部 " + total + " 个"
+
+    override fun guideFilteredStepDownload(total: Int): String = "清空过滤框，看全部 " + total + " 个"
+
+
+
 
 }
 
@@ -8340,6 +8443,77 @@ object UiStringsZhCn : UiStrings {
 object UiStringsEnUs : UiStrings {
 
     override fun get(key: UiText): String = when (key) {
+        UiText.ADVICE_KIND_EULA -> "EULA not accepted"
+        UiText.ADVICE_KIND_PORT_IN_USE -> "Port in use"
+        UiText.ADVICE_KIND_JAVA_VERSION -> "Wrong Java version"
+        UiText.ADVICE_KIND_MISSING_DEPENDENCY -> "Missing dependency mod"
+        UiText.ADVICE_KIND_CLIENT_MOD_ON_SERVER -> "Client-only mod"
+        UiText.ADVICE_KIND_BROKEN_MOD_FILE -> "Broken mod file"
+        UiText.ADVICE_KIND_LOADER_LIBRARIES -> "Incomplete loader libraries"
+        UiText.ADVICE_KIND_MAIN_CLASS -> "Incomplete server jar"
+        UiText.ADVICE_KIND_WORLD_VERSION -> "Incompatible world version"
+        UiText.ADVICE_KIND_WORLD_CORRUPT -> "World cannot be read"
+        UiText.ADVICE_KIND_PROPERTIES -> "Broken properties file"
+        UiText.ADVICE_KIND_OUT_OF_MEMORY -> "Not enough memory"
+        UiText.ADVICE_KIND_DISK -> "Cannot write to disk"
+        UiText.ADVICE_RULE_EULA_DETAIL -> "On its first start the server asks you to accept Mojang's end user licence agreement; without that it exits on its own."
+        UiText.ADVICE_RULE_PORT_IN_USE_DETAIL -> "The port the server wants is already listened on by something else, so it could not bind and exited."
+        UiText.ADVICE_RULE_JAVA_VERSION_DETAIL -> "This server wants a newer (or older) Java than the one in use; the class file version does not match."
+        UiText.ADVICE_RULE_MISSING_DEPENDENCY_DETAIL -> "While loading mods the loader found a missing dependency or a version mismatch; the log names the mod ID and the version it wants."
+        UiText.ADVICE_RULE_CLIENT_MOD_ON_SERVER_DETAIL -> "A client-only mod (a minimap, a UI tweak, that sort of thing) ended up in mods; the server errors out as soon as it loads it."
+        UiText.ADVICE_RULE_BROKEN_MOD_FILE_DETAIL -> "One jar in mods is incomplete or not a valid jar at all (a download that was cut off, usually)."
+        UiText.ADVICE_RULE_LOADER_LIBRARIES_DETAIL -> "Forge / NeoForge libraries were not installed completely, so the loader cannot start on its own."
+        UiText.ADVICE_RULE_MAIN_CLASS_DETAIL -> "The server jar is gone or incomplete, so Java cannot find the entry point."
+        UiText.ADVICE_RULE_WORLD_VERSION_DETAIL -> "The world was written by a newer version this server does not know, so it cannot be read when running downgraded."
+        UiText.ADVICE_RULE_WORLD_CORRUPT_DETAIL -> "The metadata or region files in the world folder can no longer be read; usually the last exit was abnormal or the disk wrote badly."
+        UiText.ADVICE_RULE_PROPERTIES_DETAIL -> "One line in server.properties is malformed (an unescaped backslash, non-ASCII in an illegal encoding, that sort of thing), so the server crashes while reading its config."
+        UiText.ADVICE_RULE_OUT_OF_MEMORY_DETAIL -> "The server used up all the memory it was given. Reporting right after start usually means too little was allocated; reporting after hours usually means a leak."
+        UiText.ADVICE_RULE_DISK_DETAIL -> "Writing to disk failed: the disk is full, the folder is read-only, or antivirus locked it."
+        UiText.ADVICE_RULE_EULA_ACTION -> "Open eula.txt in the folder, change eula=false to eula=true, then press Start again."
+        UiText.ADVICE_RULE_PORT_IN_USE_ACTION -> "Change server-port in server.properties to another port; if the old server is still running, stop it first."
+        UiText.ADVICE_RULE_JAVA_VERSION_ACTION -> "Switch to a Java of the right major version: 17 from 1.17 on, 21 from 1.20.5 on. Then press Start again."
+        UiText.ADVICE_RULE_MISSING_DEPENDENCY_ACTION -> "Add the dependency named in the log to mods; when two mods want conflicting versions, keep only one of them for now."
+        UiText.ADVICE_RULE_CLIENT_MOD_ON_SERVER_ACTION -> "Move that mod out of the server's mods folder — it only needs to be on the client."
+        UiText.ADVICE_RULE_BROKEN_MOD_FILE_ACTION -> "Delete the one named in the log and start again; if you cannot tell which, move the mods added most recently out and try."
+        UiText.ADVICE_RULE_LOADER_LIBRARIES_ACTION -> "Run the server install again (same version) and let the installer fill in libraries."
+        UiText.ADVICE_RULE_MAIN_CLASS_ACTION -> "Check whether server.jar / paper.jar is still in the folder and how big it is; if it is gone, install again."
+        UiText.ADVICE_RULE_WORLD_VERSION_ACTION -> "Go back to the original version and start once; or rename the world folder as a backup and let it generate a new world."
+        UiText.ADVICE_RULE_WORLD_CORRUPT_ACTION -> "Copy the whole world once as a safety net, then restore the copy from your backup."
+        UiText.ADVICE_RULE_PROPERTIES_ACTION -> "Revert the lines you changed most recently; if unsure, delete the file and let the server generate a fresh one."
+        UiText.ADVICE_RULE_OUT_OF_MEMORY_ACTION -> "Raise the memory a bit and restart; if it only happens after hours, turn on scheduled restarts."
+        UiText.ADVICE_RULE_DISK_ACTION -> "Check how much space is left on that disk; if antivirus is installed, add the server folder to its allow list."
+        UiText.GUIDE_STEP_TYPE_PARTIAL -> "Or type just part of the version, such as 1.20"
+        UiText.GUIDE_ACTION_CLEAR_SEARCH -> "Clear search"
+        UiText.GUIDE_STEP_TYPE_DIRECTLY -> "Or type the version in yourself; it installs the same way"
+        UiText.GUIDE_ACTION_CLEAR_FILTER -> "Clear filter"
+        UiText.GUIDE_TITLE_NOT_SCANNED -> "This folder has not been scanned yet"
+        UiText.GUIDE_DETAIL_NOT_SCANNED -> "The launcher does not know which versions are in this folder. One scan tells you — the scan only reads, it does not touch any file on disk."
+        UiText.GUIDE_STEP_CONFIRM_MINECRAFT -> "Make sure the row above is .minecraft (or the game folder just above it)"
+        UiText.GUIDE_STEP_CLICK_SCAN -> "Press Scan and every version it recognizes appears below"
+        UiText.GUIDE_ACTION_SCAN -> "Scan this folder"
+        UiText.GUIDE_TITLE_NOT_GAME_DIR -> "This folder does not look like a game folder"
+        UiText.GUIDE_DETAIL_NOT_GAME_DIR -> "Something was scanned, but nothing under versions/ could be recognized. Picking the wrong folder is the usual cause."
+        UiText.GUIDE_STEP_PICK_AGAIN -> "Press Choose another folder… and pick again; .minecraft is usually the right level"
+        UiText.GUIDE_STEP_IMPORT_FROM_OTHER -> "Already installed through another launcher? Press Import from another launcher… and let it look"
+        UiText.GUIDE_ACTION_PICK_DIR -> "Choose another folder…"
+        UiText.GUIDE_TITLE_NO_VERSIONS -> "There are no versions in this folder yet"
+        UiText.GUIDE_DETAIL_NO_VERSIONS -> "Every version under versions/ needs a .json of the same name; without that file it does not count as a version."
+        UiText.GUIDE_STEP_CREATE_INSTANCE -> "Press New instance, pick a version to download, and a missing Java is installed for you"
+        UiText.GUIDE_STEP_REINSTALL -> "Files already on disk? The version json is probably missing; just install the same version again"
+        UiText.GUIDE_ACTION_CREATE -> "New instance"
+        UiText.GUIDE_TITLE_LOADING -> "Fetching the version list"
+        UiText.GUIDE_DETAIL_LOADING_FIRST -> "The first visit downloads a list of a few MB, usually a second or two. Once it arrives, this turns into the version list."
+        UiText.GUIDE_DETAIL_LOADING -> "Once the list arrives, this turns into the version list."
+        UiText.GUIDE_TITLE_LOAD_FAILED -> "The version list could not be fetched"
+        UiText.GUIDE_DETAIL_LOAD_FAILED -> "When the official source is unreachable it falls back to BMCLAPI; only when both fail does this stay empty."
+        UiText.GUIDE_STEP_RETRY -> "Press Fetch again to try once more"
+        UiText.GUIDE_STEP_TYPE_VERSION -> "Typing a version yourself (say 1.20.1) also works; it goes through the BMCLAPI version endpoint"
+        UiText.GUIDE_ACTION_RETRY -> "Fetch the version list again"
+        UiText.GUIDE_TITLE_NO_ENTRIES -> "No versions in this channel"
+        UiText.GUIDE_DETAIL_NO_ENTRIES -> "Only releases are listed right now. Snapshots and old versions appear here once you tick them."
+        UiText.GUIDE_STEP_SWITCH_CHANNEL -> "Try another channel"
+        UiText.GUIDE_STEP_TYPE_VERSION_SHORT -> "Or type the version in yourself"
+
         UiText.PAGE_LAUNCH -> "Launch"
         UiText.PAGE_DOWNLOAD -> "Download"
         UiText.PAGE_LINK -> "Multiplayer"
@@ -13713,6 +13887,23 @@ object UiStringsEnUs : UiStrings {
 
     override fun androidJvmUnknownCode(code: Int): String =
         "The JNI layer returned an unknown error code " + code + "."
+
+
+
+    override fun guideFilteredTitle(query: String): String =
+        "No version with \"" + query.trim() + "\" in its name"
+
+    override fun guideFilteredDetailInstance(total: Int): String =
+        "The folder holds " + countOf(total, "version") + "; the search term filtered them all out."
+
+    override fun guideFilteredDetailDownload(total: Int): String =
+        "The list holds " + countOf(total, "version") + "; the filter box filtered them all out."
+
+    override fun guideFilteredStepInstance(total: Int): String =
+        "Clear the search box to see all " + total
+
+    override fun guideFilteredStepDownload(total: Int): String =
+        "Clear the filter box to see all " + total
 
 
 

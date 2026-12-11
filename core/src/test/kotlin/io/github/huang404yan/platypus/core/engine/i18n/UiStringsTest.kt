@@ -9,6 +9,8 @@ import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.CreditKind
 import io.github.huang404yan.platypus.core.Credits
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
+import io.github.huang404yan.platypus.core.engine.guide.EmptyGuide
+import io.github.huang404yan.platypus.core.engine.server.ServerAdvice
 import io.github.huang404yan.platypus.core.engine.server.PlayerLookupKind
 import io.github.huang404yan.platypus.core.engine.server.PropertyGroups
 import io.github.huang404yan.platypus.core.engine.server.ServerPlayers
@@ -3291,5 +3293,104 @@ class UiStringsTest {
         // 详情拼接：中文「详情：」、英文 "Details: "。
         assertTrue(zh.androidJvmFailedWithDetail("启动结束了。", "sig 11").contains("详情：sig 11"))
         assertTrue(en.androidJvmFailedWithDetail("The launch ended.", "sig 11").contains("Details: sig 11"))
+    }
+
+    @Test
+    fun 服务端报错横幅与空列表引导卡的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        // 十三类短标签：横幅左侧那一列，两语必须不一样，且都不能空着。
+        val kindKeys = listOf(
+            UiText.ADVICE_KIND_EULA,
+            UiText.ADVICE_KIND_PORT_IN_USE,
+            UiText.ADVICE_KIND_JAVA_VERSION,
+            UiText.ADVICE_KIND_MISSING_DEPENDENCY,
+            UiText.ADVICE_KIND_CLIENT_MOD_ON_SERVER,
+            UiText.ADVICE_KIND_BROKEN_MOD_FILE,
+            UiText.ADVICE_KIND_LOADER_LIBRARIES,
+            UiText.ADVICE_KIND_MAIN_CLASS,
+            UiText.ADVICE_KIND_WORLD_VERSION,
+            UiText.ADVICE_KIND_WORLD_CORRUPT,
+            UiText.ADVICE_KIND_PROPERTIES,
+            UiText.ADVICE_KIND_OUT_OF_MEMORY,
+            UiText.ADVICE_KIND_DISK,
+        )
+        assertEquals(ServerAdvice.Kind.entries.size, kindKeys.size)
+        kindKeys.forEach {
+            assertTrue(zh[it].isNotBlank(), it.name)
+            assertTrue(en[it].isNotBlank(), it.name)
+            assertNotEquals(zh[it], en[it], it.name)
+        }
+
+        // 每条规则的「说明」与「下一步」：26 条，同样逐对核。
+        val ruleKeys = listOf(
+            UiText.ADVICE_RULE_EULA_DETAIL, UiText.ADVICE_RULE_EULA_ACTION,
+            UiText.ADVICE_RULE_PORT_IN_USE_DETAIL, UiText.ADVICE_RULE_PORT_IN_USE_ACTION,
+            UiText.ADVICE_RULE_JAVA_VERSION_DETAIL, UiText.ADVICE_RULE_JAVA_VERSION_ACTION,
+            UiText.ADVICE_RULE_MISSING_DEPENDENCY_DETAIL, UiText.ADVICE_RULE_MISSING_DEPENDENCY_ACTION,
+            UiText.ADVICE_RULE_CLIENT_MOD_ON_SERVER_DETAIL, UiText.ADVICE_RULE_CLIENT_MOD_ON_SERVER_ACTION,
+            UiText.ADVICE_RULE_BROKEN_MOD_FILE_DETAIL, UiText.ADVICE_RULE_BROKEN_MOD_FILE_ACTION,
+            UiText.ADVICE_RULE_LOADER_LIBRARIES_DETAIL, UiText.ADVICE_RULE_LOADER_LIBRARIES_ACTION,
+            UiText.ADVICE_RULE_MAIN_CLASS_DETAIL, UiText.ADVICE_RULE_MAIN_CLASS_ACTION,
+            UiText.ADVICE_RULE_WORLD_VERSION_DETAIL, UiText.ADVICE_RULE_WORLD_VERSION_ACTION,
+            UiText.ADVICE_RULE_WORLD_CORRUPT_DETAIL, UiText.ADVICE_RULE_WORLD_CORRUPT_ACTION,
+            UiText.ADVICE_RULE_PROPERTIES_DETAIL, UiText.ADVICE_RULE_PROPERTIES_ACTION,
+            UiText.ADVICE_RULE_OUT_OF_MEMORY_DETAIL, UiText.ADVICE_RULE_OUT_OF_MEMORY_ACTION,
+            UiText.ADVICE_RULE_DISK_DETAIL, UiText.ADVICE_RULE_DISK_ACTION,
+        )
+        ruleKeys.forEach {
+            assertTrue(zh[it].isNotBlank(), it.name)
+            assertTrue(en[it].isNotBlank(), it.name)
+            assertNotEquals(zh[it], en[it], it.name)
+        }
+
+        // 引导卡那 31 条：标题、原因、步骤、按钮各一条。
+        val guideKeys = listOf(
+            UiText.GUIDE_TITLE_NOT_SCANNED, UiText.GUIDE_DETAIL_NOT_SCANNED,
+            UiText.GUIDE_STEP_CONFIRM_MINECRAFT, UiText.GUIDE_STEP_CLICK_SCAN, UiText.GUIDE_ACTION_SCAN,
+            UiText.GUIDE_TITLE_NOT_GAME_DIR, UiText.GUIDE_DETAIL_NOT_GAME_DIR,
+            UiText.GUIDE_STEP_PICK_AGAIN, UiText.GUIDE_STEP_IMPORT_FROM_OTHER, UiText.GUIDE_ACTION_PICK_DIR,
+            UiText.GUIDE_TITLE_NO_VERSIONS, UiText.GUIDE_DETAIL_NO_VERSIONS,
+            UiText.GUIDE_STEP_CREATE_INSTANCE, UiText.GUIDE_STEP_REINSTALL, UiText.GUIDE_ACTION_CREATE,
+            UiText.GUIDE_TITLE_LOADING, UiText.GUIDE_DETAIL_LOADING_FIRST, UiText.GUIDE_DETAIL_LOADING,
+            UiText.GUIDE_TITLE_LOAD_FAILED, UiText.GUIDE_DETAIL_LOAD_FAILED,
+            UiText.GUIDE_STEP_RETRY, UiText.GUIDE_STEP_TYPE_VERSION, UiText.GUIDE_ACTION_RETRY,
+            UiText.GUIDE_TITLE_NO_ENTRIES, UiText.GUIDE_DETAIL_NO_ENTRIES,
+            UiText.GUIDE_STEP_SWITCH_CHANNEL, UiText.GUIDE_STEP_TYPE_VERSION_SHORT,
+            UiText.GUIDE_STEP_TYPE_PARTIAL, UiText.GUIDE_ACTION_CLEAR_SEARCH,
+            UiText.GUIDE_STEP_TYPE_DIRECTLY, UiText.GUIDE_ACTION_CLEAR_FILTER,
+        )
+        assertEquals(31, guideKeys.size)
+        guideKeys.forEach {
+            assertTrue(zh[it].isNotBlank(), it.name)
+            assertTrue(en[it].isNotBlank(), it.name)
+            assertNotEquals(zh[it], en[it], it.name)
+        }
+
+        // 筛空那五句带参：参数要进句，量词按语种。
+        assertTrue(zh.guideFilteredTitle(" 1.7 ").contains("「1.7」"))
+        assertTrue(en.guideFilteredTitle(" 1.7 ").contains("\"1.7\""))
+        assertTrue(zh.guideFilteredDetailInstance(5).contains("5 个版本"))
+        assertTrue(en.guideFilteredDetailInstance(5).contains("5 versions"))
+        assertTrue(zh.guideFilteredDetailDownload(1).contains("1 个版本"))
+        assertTrue(en.guideFilteredDetailDownload(1).contains("1 version"))
+        assertTrue(zh.guideFilteredStepInstance(5).contains("5 个"))
+        assertTrue(en.guideFilteredStepInstance(5).contains("all 5"))
+
+        // 真跑一遍：横幅整行与引导卡整张都跟着 strings 走。
+        val lines = listOf("You need to agree to the EULA")
+        val zhAdvice = ServerAdvice.inspect(lines, strings = zh).single()
+        val enAdvice = ServerAdvice.inspect(lines, strings = en).single()
+        assertEquals("EULA 没同意", zhAdvice.title(zh))
+        assertEquals("EULA not accepted", enAdvice.title(en))
+        assertTrue(zhAdvice.detail.contains("最终用户许可协议"))
+        assertTrue(enAdvice.detail.contains("end user licence agreement"))
+
+        val zhCard = EmptyGuide.forInstance(scanned = false, isGameDirectory = true, total = 0, shown = 0, query = "", strings = zh)!!
+        val enCard = EmptyGuide.forInstance(scanned = false, isGameDirectory = true, total = 0, shown = 0, query = "", strings = en)!!
+        assertEquals(zh[UiText.GUIDE_ACTION_SCAN], zhCard.actionLabel)
+        assertEquals(en[UiText.GUIDE_ACTION_SCAN], enCard.actionLabel)
+        assertEquals(2, enCard.steps.size)
     }
 }

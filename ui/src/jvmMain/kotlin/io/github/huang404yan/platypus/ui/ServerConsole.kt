@@ -111,7 +111,7 @@ internal fun ServerConsoleCard(
             }
             // 认得出的原因直接摆在日志上面：让人贴一屏日志来问，是最费时的支持场景。
             // 一条都认不出时不画横幅 —— 画一个空盒子只会让人以为漏读了什么。
-            val advices = remember(state.lines) { ServerAdvice.inspect(state.lines) }
+            val advices = remember(state.lines, strings) { ServerAdvice.inspect(state.lines, strings = strings) }
             if (advices.isNotEmpty()) {
                 Box(
                     Modifier
@@ -128,7 +128,7 @@ internal fun ServerConsoleCard(
                         )
                         advices.forEach { advice ->
                             Text(
-                                serverAdviceLine(advice),
+                                serverAdviceLine(advice, strings),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                             )

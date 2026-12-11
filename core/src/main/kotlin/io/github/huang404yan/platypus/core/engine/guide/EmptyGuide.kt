@@ -1,5 +1,9 @@
 package io.github.huang404yan.platypus.core.engine.guide
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
+
 /**
  * 列表空着的时候，该说点什么、下一步点哪里。
  *
@@ -59,57 +63,58 @@ object EmptyGuide {
         total: Int,
         shown: Int,
         query: String,
+        strings: UiStrings = UiStringsZhCn,
     ): Card? = when {
         query.isNotBlank() && total > 0 && shown == 0 -> Card(
             where = Where.INSTANCE,
             reason = Reason.FILTERED_OUT,
-            title = "没有名字里带「" + query.trim() + "」的版本",
-            detail = "目录里有 " + total + " 个版本，只是都被搜索词筛掉了。",
+            title = strings.guideFilteredTitle(query),
+            detail = strings.guideFilteredDetailInstance(total),
             steps = listOf(
-                "清空搜索框，看全部 " + total + " 个",
-                "或者只打版本号的一部分，比如 1.20",
+                strings.guideFilteredStepInstance(total),
+                strings[UiText.GUIDE_STEP_TYPE_PARTIAL],
             ),
             action = Action.CLEAR_FILTER,
-            actionLabel = "清空搜索",
+            actionLabel = strings[UiText.GUIDE_ACTION_CLEAR_SEARCH],
         )
 
         !scanned -> Card(
             where = Where.INSTANCE,
             reason = Reason.NOT_SCANNED,
-            title = "还没扫过这个目录",
-            detail = "启动器不知道这个目录里有哪些版本。扫一遍就知道——扫描只读，不动盘上任何文件。",
+            title = strings[UiText.GUIDE_TITLE_NOT_SCANNED],
+            detail = strings[UiText.GUIDE_DETAIL_NOT_SCANNED],
             steps = listOf(
-                "确认上面填的是 .minecraft（或它的上一级游戏目录）",
-                "点「扫描」，下面就会列出所有能识别的版本",
+                strings[UiText.GUIDE_STEP_CONFIRM_MINECRAFT],
+                strings[UiText.GUIDE_STEP_CLICK_SCAN],
             ),
             action = Action.SCAN,
-            actionLabel = "扫描这个目录",
+            actionLabel = strings[UiText.GUIDE_ACTION_SCAN],
         )
 
         !isGameDirectory -> Card(
             where = Where.INSTANCE,
             reason = Reason.NOT_A_GAME_DIR,
-            title = "这个目录不像游戏目录",
-            detail = "扫到了一些东西，但 versions/ 下没有能认出来的版本。选错目录是最常见的原因。",
+            title = strings[UiText.GUIDE_TITLE_NOT_GAME_DIR],
+            detail = strings[UiText.GUIDE_DETAIL_NOT_GAME_DIR],
             steps = listOf(
-                "点「换一个目录…」重新挑，一般选到 .minecraft 这一层",
-                "已经在别的启动器里装过？点「从别的启动器导入…」，让它自己去找",
+                strings[UiText.GUIDE_STEP_PICK_AGAIN],
+                strings[UiText.GUIDE_STEP_IMPORT_FROM_OTHER],
             ),
             action = Action.PICK_DIR,
-            actionLabel = "换一个目录…",
+            actionLabel = strings[UiText.GUIDE_ACTION_PICK_DIR],
         )
 
         total == 0 -> Card(
             where = Where.INSTANCE,
             reason = Reason.NO_VERSIONS,
-            title = "这个目录里还没有版本",
-            detail = "versions/ 下每个版本都要有同名 .json，缺了那个文件就不算一个版本。",
+            title = strings[UiText.GUIDE_TITLE_NO_VERSIONS],
+            detail = strings[UiText.GUIDE_DETAIL_NO_VERSIONS],
             steps = listOf(
-                "点「新建实例」，挑一个版本下下来，Java 缺了会自动补",
-                "文件其实在盘上？多半是版本 json 丢了，重新装一遍同一版本即可",
+                strings[UiText.GUIDE_STEP_CREATE_INSTANCE],
+                strings[UiText.GUIDE_STEP_REINSTALL],
             ),
             action = Action.CREATE,
-            actionLabel = "新建实例",
+            actionLabel = strings[UiText.GUIDE_ACTION_CREATE],
         )
 
         else -> null
@@ -128,18 +133,19 @@ object EmptyGuide {
         total: Int,
         shown: Int,
         filter: String,
+        strings: UiStrings = UiStringsZhCn,
     ): Card? = when {
         filter.isNotBlank() && total > 0 && shown == 0 -> Card(
             where = Where.DOWNLOAD,
             reason = Reason.FILTERED_OUT,
-            title = "没有名字里带「" + filter.trim() + "」的版本",
-            detail = "清单里有 " + total + " 个版本，只是都被过滤框筛掉了。",
+            title = strings.guideFilteredTitle(filter),
+            detail = strings.guideFilteredDetailDownload(total),
             steps = listOf(
-                "清空过滤框，看全部 " + total + " 个",
-                "或者直接在版本号里手填，照样能装",
+                strings.guideFilteredStepDownload(total),
+                strings[UiText.GUIDE_STEP_TYPE_DIRECTLY],
             ),
             action = Action.CLEAR_FILTER,
-            actionLabel = "清空过滤框",
+            actionLabel = strings[UiText.GUIDE_ACTION_CLEAR_FILTER],
         )
 
         total > 0 -> null
@@ -147,8 +153,8 @@ object EmptyGuide {
         !hasManifest && !failed -> Card(
             where = Where.DOWNLOAD,
             reason = Reason.LOADING,
-            title = "正在拉版本清单",
-            detail = "第一次打开要下几 MB 的清单，通常一两秒。清单到手后这里会换成版本列表。",
+            title = strings[UiText.GUIDE_TITLE_LOADING],
+            detail = strings[UiText.GUIDE_DETAIL_LOADING_FIRST],
             steps = emptyList(),
             action = Action.NONE,
             actionLabel = "",
@@ -157,21 +163,21 @@ object EmptyGuide {
         failed -> Card(
             where = Where.DOWNLOAD,
             reason = Reason.LOAD_FAILED,
-            title = "版本清单没拉下来",
-            detail = "官方源不通时会自动退到 BMCLAPI 兜底，两个都不通才会空着。",
+            title = strings[UiText.GUIDE_TITLE_LOAD_FAILED],
+            detail = strings[UiText.GUIDE_DETAIL_LOAD_FAILED],
             steps = listOf(
-                "点「重新拉」再试一次",
-                "手填版本号也能装（比如 1.20.1），会走 BMCLAPI 的版本接口",
+                strings[UiText.GUIDE_STEP_RETRY],
+                strings[UiText.GUIDE_STEP_TYPE_VERSION],
             ),
             action = Action.RETRY,
-            actionLabel = "重新拉版本清单",
+            actionLabel = strings[UiText.GUIDE_ACTION_RETRY],
         )
 
         loading -> Card(
             where = Where.DOWNLOAD,
             reason = Reason.LOADING,
-            title = "正在拉版本清单",
-            detail = "清单到手后这里会换成版本列表。",
+            title = strings[UiText.GUIDE_TITLE_LOADING],
+            detail = strings[UiText.GUIDE_DETAIL_LOADING],
             steps = emptyList(),
             action = Action.NONE,
             actionLabel = "",
@@ -180,11 +186,11 @@ object EmptyGuide {
         else -> Card(
             where = Where.DOWNLOAD,
             reason = Reason.NO_ENTRIES,
-            title = "这一档没有版本",
-            detail = "现在只列正式版。快照和远古版要勾上才会出现在这里。",
+            title = strings[UiText.GUIDE_TITLE_NO_ENTRIES],
+            detail = strings[UiText.GUIDE_DETAIL_NO_ENTRIES],
             steps = listOf(
-                "换一个档位看看",
-                "或者直接在版本号里手填",
+                strings[UiText.GUIDE_STEP_SWITCH_CHANNEL],
+                strings[UiText.GUIDE_STEP_TYPE_VERSION_SHORT],
             ),
             action = Action.NONE,
             actionLabel = "",

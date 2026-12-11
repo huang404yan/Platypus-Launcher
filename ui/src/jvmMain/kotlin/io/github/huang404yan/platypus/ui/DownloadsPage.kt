@@ -1139,6 +1139,7 @@ fun DownloadsPage(
                 total = versions.size,
                 shown = visible.size,
                 filter = filterText,
+                strings = strings,
             )
         } else {
             null

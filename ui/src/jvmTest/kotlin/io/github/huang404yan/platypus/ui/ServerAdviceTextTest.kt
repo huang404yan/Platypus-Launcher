@@ -54,9 +54,9 @@ class ServerAdviceTextTest {
     @Test
     fun kindLabelsAreStableChinese() {
         // 标签是界面上唯一的一处分类名，改了就是改了所有横幅。
-        assertEquals("EULA 没同意", ServerAdvice.Kind.EULA.label)
-        assertEquals("端口被占", ServerAdvice.Kind.PORT_IN_USE.label)
-        assertEquals("缺前置模组", ServerAdvice.Kind.MISSING_DEPENDENCY.label)
-        assertEquals("客户端模组", ServerAdvice.Kind.CLIENT_MOD_ON_SERVER.label)
+        assertEquals("EULA 没同意", ServerAdvice.Kind.EULA.labelOf())
+        assertEquals("端口被占", ServerAdvice.Kind.PORT_IN_USE.labelOf())
+        assertEquals("缺前置模组", ServerAdvice.Kind.MISSING_DEPENDENCY.labelOf())
+        assertEquals("客户端模组", ServerAdvice.Kind.CLIENT_MOD_ON_SERVER.labelOf())
     }
 }

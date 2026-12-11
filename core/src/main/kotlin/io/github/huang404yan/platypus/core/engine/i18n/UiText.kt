@@ -3769,4 +3769,153 @@ enum class UiText {
 
     /** 日志区 · 翻上去之后那颗跳回底部的按钮。 */
     LOG_RETURN_LATEST,
+
+    // ---- 服务端报错横幅的十三类标签（docs/73 H3 第五十八批）----
+
+    /** 报错横幅 · EULA 没同意。 */
+    ADVICE_KIND_EULA,
+    /** 报错横幅 · 端口被占。 */
+    ADVICE_KIND_PORT_IN_USE,
+    /** 报错横幅 · Java 版本不对。 */
+    ADVICE_KIND_JAVA_VERSION,
+    /** 报错横幅 · 缺前置模组。 */
+    ADVICE_KIND_MISSING_DEPENDENCY,
+    /** 报错横幅 · 客户端模组。 */
+    ADVICE_KIND_CLIENT_MOD_ON_SERVER,
+    /** 报错横幅 · 模组文件坏了。 */
+    ADVICE_KIND_BROKEN_MOD_FILE,
+    /** 报错横幅 · 加载器库不全。 */
+    ADVICE_KIND_LOADER_LIBRARIES,
+    /** 报错横幅 · 核心文件不全。 */
+    ADVICE_KIND_MAIN_CLASS,
+    /** 报错横幅 · 世界版本不兼容。 */
+    ADVICE_KIND_WORLD_VERSION,
+    /** 报错横幅 · 存档读不出来。 */
+    ADVICE_KIND_WORLD_CORRUPT,
+    /** 报错横幅 · 配置文件写坏了。 */
+    ADVICE_KIND_PROPERTIES,
+    /** 报错横幅 · 内存不够。 */
+    ADVICE_KIND_OUT_OF_MEMORY,
+    /** 报错横幅 · 写不进磁盘。 */
+    ADVICE_KIND_DISK,
+
+    // ---- 服务端报错横幅的十三条结论与下一步（docs/73 H3 第五十八批）----
+
+    /** 报错横幅 · EULA 那一条「发生了什么」。 */
+    ADVICE_RULE_EULA_DETAIL,
+    /** 报错横幅 · EULA 那一条「下一步做什么」。 */
+    ADVICE_RULE_EULA_ACTION,
+    /** 报错横幅 · PORT_IN_USE 那一条「发生了什么」。 */
+    ADVICE_RULE_PORT_IN_USE_DETAIL,
+    /** 报错横幅 · PORT_IN_USE 那一条「下一步做什么」。 */
+    ADVICE_RULE_PORT_IN_USE_ACTION,
+    /** 报错横幅 · JAVA_VERSION 那一条「发生了什么」。 */
+    ADVICE_RULE_JAVA_VERSION_DETAIL,
+    /** 报错横幅 · JAVA_VERSION 那一条「下一步做什么」。 */
+    ADVICE_RULE_JAVA_VERSION_ACTION,
+    /** 报错横幅 · MISSING_DEPENDENCY 那一条「发生了什么」。 */
+    ADVICE_RULE_MISSING_DEPENDENCY_DETAIL,
+    /** 报错横幅 · MISSING_DEPENDENCY 那一条「下一步做什么」。 */
+    ADVICE_RULE_MISSING_DEPENDENCY_ACTION,
+    /** 报错横幅 · CLIENT_MOD_ON_SERVER 那一条「发生了什么」。 */
+    ADVICE_RULE_CLIENT_MOD_ON_SERVER_DETAIL,
+    /** 报错横幅 · CLIENT_MOD_ON_SERVER 那一条「下一步做什么」。 */
+    ADVICE_RULE_CLIENT_MOD_ON_SERVER_ACTION,
+    /** 报错横幅 · BROKEN_MOD_FILE 那一条「发生了什么」。 */
+    ADVICE_RULE_BROKEN_MOD_FILE_DETAIL,
+    /** 报错横幅 · BROKEN_MOD_FILE 那一条「下一步做什么」。 */
+    ADVICE_RULE_BROKEN_MOD_FILE_ACTION,
+    /** 报错横幅 · LOADER_LIBRARIES 那一条「发生了什么」。 */
+    ADVICE_RULE_LOADER_LIBRARIES_DETAIL,
+    /** 报错横幅 · LOADER_LIBRARIES 那一条「下一步做什么」。 */
+    ADVICE_RULE_LOADER_LIBRARIES_ACTION,
+    /** 报错横幅 · MAIN_CLASS 那一条「发生了什么」。 */
+    ADVICE_RULE_MAIN_CLASS_DETAIL,
+    /** 报错横幅 · MAIN_CLASS 那一条「下一步做什么」。 */
+    ADVICE_RULE_MAIN_CLASS_ACTION,
+    /** 报错横幅 · WORLD_VERSION 那一条「发生了什么」。 */
+    ADVICE_RULE_WORLD_VERSION_DETAIL,
+    /** 报错横幅 · WORLD_VERSION 那一条「下一步做什么」。 */
+    ADVICE_RULE_WORLD_VERSION_ACTION,
+    /** 报错横幅 · WORLD_CORRUPT 那一条「发生了什么」。 */
+    ADVICE_RULE_WORLD_CORRUPT_DETAIL,
+    /** 报错横幅 · WORLD_CORRUPT 那一条「下一步做什么」。 */
+    ADVICE_RULE_WORLD_CORRUPT_ACTION,
+    /** 报错横幅 · PROPERTIES 那一条「发生了什么」。 */
+    ADVICE_RULE_PROPERTIES_DETAIL,
+    /** 报错横幅 · PROPERTIES 那一条「下一步做什么」。 */
+    ADVICE_RULE_PROPERTIES_ACTION,
+    /** 报错横幅 · OUT_OF_MEMORY 那一条「发生了什么」。 */
+    ADVICE_RULE_OUT_OF_MEMORY_DETAIL,
+    /** 报错横幅 · OUT_OF_MEMORY 那一条「下一步做什么」。 */
+    ADVICE_RULE_OUT_OF_MEMORY_ACTION,
+    /** 报错横幅 · DISK 那一条「发生了什么」。 */
+    ADVICE_RULE_DISK_DETAIL,
+    /** 报错横幅 · DISK 那一条「下一步做什么」。 */
+    ADVICE_RULE_DISK_ACTION,
+
+    // ---- 空列表引导卡（docs/73 H3 第五十八批）----
+
+    /** 空列表引导卡 · 或者只打版本号的一部分，比如 1.20 */
+    GUIDE_STEP_TYPE_PARTIAL,
+    /** 空列表引导卡 · 清空搜索 */
+    GUIDE_ACTION_CLEAR_SEARCH,
+    /** 空列表引导卡 · 或者直接在版本号里手填，照样能装 */
+    GUIDE_STEP_TYPE_DIRECTLY,
+    /** 空列表引导卡 · 清空过滤框 */
+    GUIDE_ACTION_CLEAR_FILTER,
+    /** 空列表引导卡 · 还没扫过这个目录 */
+    GUIDE_TITLE_NOT_SCANNED,
+    /** 空列表引导卡 · 启动器不知道这个目录里有哪些版本。扫一遍就知道— */
+    GUIDE_DETAIL_NOT_SCANNED,
+    /** 空列表引导卡 · 确认上面填的是 .minecraft（或它的上一 */
+    GUIDE_STEP_CONFIRM_MINECRAFT,
+    /** 空列表引导卡 · 点「扫描」，下面就会列出所有能识别的版本 */
+    GUIDE_STEP_CLICK_SCAN,
+    /** 空列表引导卡 · 扫描这个目录 */
+    GUIDE_ACTION_SCAN,
+    /** 空列表引导卡 · 这个目录不像游戏目录 */
+    GUIDE_TITLE_NOT_GAME_DIR,
+    /** 空列表引导卡 · 扫到了一些东西，但 versions/ 下没有能 */
+    GUIDE_DETAIL_NOT_GAME_DIR,
+    /** 空列表引导卡 · 点「换一个目录…」重新挑，一般选到 .minec */
+    GUIDE_STEP_PICK_AGAIN,
+    /** 空列表引导卡 · 已经在别的启动器里装过？点「从别的启动器导入…」 */
+    GUIDE_STEP_IMPORT_FROM_OTHER,
+    /** 空列表引导卡 · 换一个目录… */
+    GUIDE_ACTION_PICK_DIR,
+    /** 空列表引导卡 · 这个目录里还没有版本 */
+    GUIDE_TITLE_NO_VERSIONS,
+    /** 空列表引导卡 · versions/ 下每个版本都要有同名 .js */
+    GUIDE_DETAIL_NO_VERSIONS,
+    /** 空列表引导卡 · 点「新建实例」，挑一个版本下下来，Java 缺了 */
+    GUIDE_STEP_CREATE_INSTANCE,
+    /** 空列表引导卡 · 文件其实在盘上？多半是版本 json 丢了，重新 */
+    GUIDE_STEP_REINSTALL,
+    /** 空列表引导卡 · 新建实例 */
+    GUIDE_ACTION_CREATE,
+    /** 空列表引导卡 · 正在拉版本清单 */
+    GUIDE_TITLE_LOADING,
+    /** 空列表引导卡 · 第一次打开要下几 MB 的清单，通常一两秒。清单 */
+    GUIDE_DETAIL_LOADING_FIRST,
+    /** 空列表引导卡 · 清单到手后这里会换成版本列表。 */
+    GUIDE_DETAIL_LOADING,
+    /** 空列表引导卡 · 版本清单没拉下来 */
+    GUIDE_TITLE_LOAD_FAILED,
+    /** 空列表引导卡 · 官方源不通时会自动退到 BMCLAPI 兜底，两 */
+    GUIDE_DETAIL_LOAD_FAILED,
+    /** 空列表引导卡 · 点「重新拉」再试一次 */
+    GUIDE_STEP_RETRY,
+    /** 空列表引导卡 · 手填版本号也能装（比如 1.20.1），会走 B */
+    GUIDE_STEP_TYPE_VERSION,
+    /** 空列表引导卡 · 重新拉版本清单 */
+    GUIDE_ACTION_RETRY,
+    /** 空列表引导卡 · 这一档没有版本 */
+    GUIDE_TITLE_NO_ENTRIES,
+    /** 空列表引导卡 · 现在只列正式版。快照和远古版要勾上才会出现在这里 */
+    GUIDE_DETAIL_NO_ENTRIES,
+    /** 空列表引导卡 · 换一个档位看看 */
+    GUIDE_STEP_SWITCH_CHANNEL,
+    /** 空列表引导卡 · 或者直接在版本号里手填 */
+    GUIDE_STEP_TYPE_VERSION_SHORT,
 }
