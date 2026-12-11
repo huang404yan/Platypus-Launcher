@@ -3842,4 +3842,138 @@ class UiStringsTest {
         assertTrue(en.settingsFailRead("/tmp/a.json", "in use").contains("/tmp/a.json"))
         assertTrue(en.settingsFailRead("/tmp/a.json", "in use").contains("in use"))
     }
+
+    @Test
+    fun `首次启动引导的话术按语种变`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs = listOf(
+            "firstRunIdGap" to (zh.firstRunIdGap to en.firstRunIdGap),
+            "firstRunTitleNotOwned" to (zh.firstRunTitleNotOwned to en.firstRunTitleNotOwned),
+            "firstRunTitleNeedSignIn" to (zh.firstRunTitleNeedSignIn to en.firstRunTitleNeedSignIn),
+            "firstRunBodyNotOwned" to (zh.firstRunBodyNotOwned to en.firstRunBodyNotOwned),
+            "firstRunBodyShell" to (zh.firstRunBodyShell to en.firstRunBodyShell),
+            "firstRunBodyPreview" to (zh.firstRunBodyPreview to en.firstRunBodyPreview),
+            "firstRunPrimaryStart" to (zh.firstRunPrimaryStart to en.firstRunPrimaryStart),
+            "firstRunPrimarySignIn" to (zh.firstRunPrimarySignIn to en.firstRunPrimarySignIn),
+            "firstRunPrimaryOk" to (zh.firstRunPrimaryOk to en.firstRunPrimaryOk),
+            "firstRunSecondaryLater" to (zh.firstRunSecondaryLater to en.firstRunSecondaryLater),
+            "firstRunSecondarySkip" to (zh.firstRunSecondarySkip to en.firstRunSecondarySkip),
+        )
+        for ((name, both) in pairs) {
+            assertTrue(both.first.isNotBlank(), name + " 的中文是空的")
+            assertTrue(both.second.isNotBlank(), name + " 的英文是空的")
+            assertNotEquals(both.first, both.second, name + " 两语一样")
+        }
+
+        // 标题里的产品名跟 Brand 走，不在这里另抄一份。
+        assertEquals("欢迎使用" + Brand.NAME_ZH, zh.firstRunTitleWelcome(preview = false))
+        assertEquals("欢迎使用" + Brand.PREVIEW_NAME_ZH, zh.firstRunTitleWelcome(preview = true))
+        assertEquals("Welcome to " + Brand.NAME_EN, en.firstRunTitleWelcome(preview = false))
+        assertEquals("Welcome to " + Brand.PREVIEW_NAME_EN, en.firstRunTitleWelcome(preview = true))
+
+        // 缺应用 ID 时补的那句要原样接在正文后面。
+        assertTrue(zh.firstRunBodyNeedSignIn(zh.firstRunIdGap).endsWith(zh.firstRunIdGap))
+        assertTrue(en.firstRunBodyNeedSignIn(en.firstRunIdGap).endsWith(en.firstRunIdGap))
+        assertEquals(zh.firstRunBodyFormalPreview(zh.firstRunIdGap), zh.firstRunBodyFormalPreview("") + zh.firstRunIdGap)
+        assertEquals(en.firstRunBodyFormalPreview(en.firstRunIdGap), en.firstRunBodyFormalPreview("") + en.firstRunIdGap)
+        assertFalse(zh.firstRunBodyFormalPreview("").contains(zh.firstRunIdGap))
+
+        // 空壳包讲的是服务地址，正文里不能再冒出「持有记录」那种正版话术。
+        assertTrue(zh.firstRunBodyShell.contains("服务地址"))
+        assertFalse(zh.firstRunBodyShell.contains("持有记录"))
+        assertTrue(en.firstRunBodyShell.contains("service address"))
+        assertFalse(en.firstRunBodyShell.contains("ownership record"))
+    }
+
+    @Test
+    fun `外置登录与账号装配的话术按语种变`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        // 三种会话标签：拼的是同一个人名，两语不能撞车。
+        assertEquals("离线（阿强）", zh.accountOfflineLabel("阿强"))
+        assertEquals("Offline (阿强)", en.accountOfflineLabel("阿强"))
+        assertTrue(zh.accountYggdrasilLabel("阿强").endsWith("阿强"))
+        assertTrue(en.accountYggdrasilLabel("阿强").endsWith("阿强"))
+        assertTrue(zh.accountMicrosoftLabel("阿强").endsWith("阿强"))
+        assertTrue(en.accountMicrosoftLabel("阿强").endsWith("阿强"))
+
+        val pairs = listOf(
+            "yggStageConfirmServer" to (zh.yggStageConfirmServer to en.yggStageConfirmServer),
+            "yggStageLogin" to (zh.yggStageLogin to en.yggStageLogin),
+            "yggStageLoginDone" to (zh.yggStageLoginDone to en.yggStageLoginDone),
+            "yggStageMounted" to (zh.yggStageMounted to en.yggStageMounted),
+            "yggErrNotYggdrasil" to (zh.yggErrNotYggdrasil to en.yggErrNotYggdrasil),
+            "yggErrNoServer" to (zh.yggErrNoServer to en.yggErrNoServer),
+            "yggErrNeedUsername" to (zh.yggErrNeedUsername to en.yggErrNeedUsername),
+            "yggErrNeedPassword" to (zh.yggErrNeedPassword to en.yggErrNeedPassword),
+            "yggEmptyTokenLogin" to (zh.yggEmptyTokenLogin to en.yggEmptyTokenLogin),
+            "yggEmptyTokenRefresh" to (zh.yggEmptyTokenRefresh to en.yggEmptyTokenRefresh),
+            "yggEmptyTokenDefault" to (zh.yggEmptyTokenDefault to en.yggEmptyTokenDefault),
+            "yggErrNoRefreshToken" to (zh.yggErrNoRefreshToken to en.yggErrNoRefreshToken),
+            "yggErrTokenExpired" to (zh.yggErrTokenExpired to en.yggErrTokenExpired),
+            "yggCancelled" to (zh.yggCancelled to en.yggCancelled),
+            "yggErrNoProfile" to (zh.yggErrNoProfile to en.yggErrNoProfile),
+            "yggErrNeedAddress" to (zh.yggErrNeedAddress to en.yggErrNeedAddress),
+            "yggErrNeedScheme" to (zh.yggErrNeedScheme to en.yggErrNeedScheme),
+            "yggActionMetadata" to (zh.yggActionMetadata to en.yggActionMetadata),
+            "yggActionRefresh" to (zh.yggActionRefresh to en.yggActionRefresh),
+            "yggActionValidate" to (zh.yggActionValidate to en.yggActionValidate),
+            "yggActionInvalidate" to (zh.yggActionInvalidate to en.yggActionInvalidate),
+            "yggLoginNoService" to (zh.yggLoginNoService to en.yggLoginNoService),
+            "yggLoginTooFast" to (zh.yggLoginTooFast to en.yggLoginTooFast),
+        )
+        for ((name, both) in pairs) {
+            assertTrue(both.first.isNotBlank(), name + " 的中文是空的")
+            assertTrue(both.second.isNotBlank(), name + " 的英文是空的")
+            assertNotEquals(both.first, both.second, name + " 两语一样")
+        }
+
+        // 服务端自己那句说明是可选的：没有就什么都不加，有就包在括号里。
+        assertEquals("", zh.yggServerDetail(""))
+        assertEquals("", en.yggServerDetail(""))
+        assertTrue(zh.yggServerDetail("密码错").contains("密码错"))
+        assertTrue(en.yggServerDetail("bad password").contains("bad password"))
+
+        // 带参的几句：参数必须原样进句。
+        assertTrue(zh.yggStageLoginTo("小服").contains("小服"))
+        assertTrue(en.yggStageLoginTo("small server").contains("small server"))
+        assertTrue(zh.yggErrNoArgs("/srv/auth").contains("/srv/auth"))
+        assertTrue(en.yggErrNoArgs("/srv/auth").contains("/srv/auth"))
+        assertTrue(zh.yggErrNetwork("超时").contains("超时"))
+        assertTrue(en.yggErrNetwork("timed out").contains("timed out"))
+        assertTrue(zh.yggErrNotJson("{oops").contains("{oops"))
+        assertTrue(en.yggErrNotJson("{oops").contains("{oops"))
+        assertTrue(zh.yggErrNoHost("???").contains("???"))
+        assertTrue(en.yggErrNoHost("???").contains("???"))
+        assertTrue(zh.yggLoginServerError(503).contains("503"))
+        assertTrue(en.yggLoginServerError(503).contains("503"))
+
+        // 「动作 + 失败」那几句要把动作名和状态码都带上。
+        for (text in listOf(
+            zh.yggStatusAuth(zh.yggActionRefresh, 401, ""),
+            en.yggStatusAuth(en.yggActionRefresh, 401, ""),
+        )) {
+            assertTrue(text.contains("401"), "缺状态码：" + text)
+        }
+        assertTrue(zh.yggStatusAuth(zh.yggActionRefresh, 401, "").startsWith(zh.yggActionRefresh))
+        assertTrue(en.yggStatusAuth(en.yggActionRefresh, 401, "").contains(en.yggActionRefresh))
+        assertTrue(zh.yggStatusNoService(zh.yggActionValidate).contains(zh.yggActionValidate))
+        assertTrue(en.yggStatusNoService(en.yggActionValidate).contains(en.yggActionValidate))
+        assertTrue(zh.yggStatusTooFast(zh.yggActionInvalidate).contains(zh.yggActionInvalidate))
+        assertTrue(en.yggStatusTooFast(en.yggActionInvalidate).contains(en.yggActionInvalidate))
+        assertTrue(zh.yggStatusServerError(zh.yggActionMetadata, 500).contains("500"))
+        assertTrue(en.yggStatusServerError(en.yggActionMetadata, 500).contains("500"))
+        assertTrue(zh.yggStatusOther(zh.yggActionMetadata, 418, "").contains("418"))
+        assertTrue(en.yggStatusOther(en.yggActionMetadata, 418, "").contains("418"))
+
+        // 登录失败四种状态码各有各的说法，不能退化成同一句。
+        val loginFailures = listOf(
+            zh.yggLoginRejected(""), zh.yggLoginAuth(""), zh.yggLoginNoService,
+            zh.yggLoginTooFast, zh.yggLoginServerError(500), zh.yggLoginOther(418, ""),
+        )
+        assertEquals(loginFailures.size, loginFailures.toSet().size)
+    }
 }

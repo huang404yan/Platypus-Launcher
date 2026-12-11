@@ -3760,7 +3760,236 @@ interface UiStrings {
     /** 导入：读不出文件的建议。 */
     val settingsFailReadHint: String
 
+    // ---- 微软登录的话术（docs/73 H3 第六十四批）----
 
+    /** 校验 Client ID：一个都没填。 */
+    val authClientIdMissing: String
+
+    /** 校验 Client ID：形状不对。 */
+    val authClientIdBadShape: String
+
+    /** 解析响应时用来指代是哪个接口的回应。 */
+    val authWhatDeviceCode: String
+    val authWhatTokens: String
+    val authWhatXbl: String
+    val authWhatXsts: String
+    val authWhatMcLogin: String
+    val authWhatProfile: String
+    val authWhatEntitlements: String
+
+    /** 响应不是 JSON。[what] 取上面那组，[head] 是前 120 个字。 */
+    fun authParseNotJson(what: String, head: String): String
+
+    val authNoDeviceCode: String
+    val authNoUserCode: String
+    val authNoAccessToken: String
+    val authXblNoToken: String
+    val authXstsNoToken: String
+    val authXstsNoUhs: String
+    val authMcNoAccessToken: String
+    val authProfileNoId: String
+    val authProfileNoName: String
+
+    val authOauthDeclined: String
+    val authOauthExpired: String
+    val authOauthBadCode: String
+    val authOauthRevoked: String
+    val authOauthClientRejected: String
+    val authOauthSlowDown: String
+    fun authOauthUnknown(code: String): String
+
+    val authXstsBanned: String
+    val authXstsNoXbox: String
+    val authXstsRegion: String
+    val authXstsChild: String
+    fun authXstsUnknown(xerr: Long): String
+
+    val authMcSuspended: String
+    val authMc401: String
+    val authMc403: String
+    val authMc429: String
+    val authMc503: String
+    fun authMcFailed(status: Int): String
+
+    fun authDeviceCodeTimeout(seconds: Int): String
+    fun authTokenHttpError(status: Int): String
+    val authNotOwned: String
+    fun authNetwork(reason: String): String
+    val authCancelled: String
+    fun authServerHttpError(status: Int, head: String): String
+
+    val authStageStore: String
+    fun authStoreFailed(detail: String): String
+    val authStoreFailedHint: String
+    // ---- 外置登录与账号装配的话术（docs/73 H3 第六十五批）----
+
+    /** 离线会话的短标签：「离线（X）」。 */
+    fun accountOfflineLabel(name: String): String
+
+    /** 外置登录会话的短标签：「外置登录 · X」。 */
+    fun accountYggdrasilLabel(name: String): String
+
+    /** 正版会话的短标签：「正版 · X」。 */
+    fun accountMicrosoftLabel(name: String): String
+
+    /** 外置登录：正在确认认证服务器。 */
+    val yggStageConfirmServer: String
+
+    /** 外置登录：正在登录（服务端没报名字）。 */
+    val yggStageLogin: String
+
+    /** 外置登录：正在登录某个服。 */
+    fun yggStageLoginTo(serverName: String): String
+
+    /** 外置登录：登录成功。 */
+    val yggStageLoginDone: String
+
+    /** 外置登录：authlib-injector 已挂上。 */
+    val yggStageMounted: String
+
+    /** 这条记录不是外置登录账号。 */
+    val yggErrNotYggdrasil: String
+
+    /** 外置登录记录没有服务器地址。 */
+    val yggErrNoServer: String
+
+    /** 拼不出 authlib-injector 的启动参数。 */
+    fun yggErrNoArgs(root: String): String
+
+    /** 用户名没填。 */
+    val yggErrNeedUsername: String
+
+    /** 密码没填。 */
+    val yggErrNeedPassword: String
+
+    /** 登录成功但没给 accessToken。 */
+    val yggEmptyTokenLogin: String
+
+    /** 续期成功但没给 accessToken。 */
+    val yggEmptyTokenRefresh: String
+
+    /** 没给 accessToken（通用兜底）。 */
+    val yggEmptyTokenDefault: String
+
+    /** 没有可以续期的令牌。 */
+    val yggErrNoRefreshToken: String
+
+    /** 令牌失效，让用户重新输密码。 */
+    val yggErrTokenExpired: String
+
+    /** 连不上认证服务器。 */
+    fun yggErrNetwork(detail: String): String
+
+    /** 请求被取消。 */
+    val yggCancelled: String
+
+    /** 响应不是 JSON。 */
+    fun yggErrNotJson(head: String): String
+
+    /** 登录成功但服务端没有角色。 */
+    val yggErrNoProfile: String
+
+    /** 要填认证服务器地址。 */
+    val yggErrNeedAddress: String
+
+    /** 地址要以 http 开头。 */
+    val yggErrNeedScheme: String
+
+    /** 地址里看不出域名。 */
+    fun yggErrNoHost(host: String): String
+
+    /** 读认证服务器信息。 */
+    val yggActionMetadata: String
+
+    /** 续期登录状态。 */
+    val yggActionRefresh: String
+
+    /** 校验登录状态。 */
+    val yggActionValidate: String
+
+    /** 作废登录状态。 */
+    val yggActionInvalidate: String
+
+    /** 服务端自己那句说明的附注。 */
+    fun yggServerDetail(detail: String): String
+
+    /** 登录失败：400。 */
+    fun yggLoginRejected(detail: String): String
+
+    /** 登录失败：401/403。 */
+    fun yggLoginAuth(detail: String): String
+
+    /** 登录失败：404。 */
+    val yggLoginNoService: String
+
+    /** 登录失败：429。 */
+    val yggLoginTooFast: String
+
+    /** 登录失败：5xx。 */
+    fun yggLoginServerError(status: Int): String
+
+    /** 登录失败：其它。 */
+    fun yggLoginOther(status: Int, detail: String): String
+
+    /** 其它接口失败：401/403。 */
+    fun yggStatusAuth(action: String, status: Int, detail: String): String
+
+    /** 其它接口失败：404。 */
+    fun yggStatusNoService(action: String): String
+
+    /** 其它接口失败：429。 */
+    fun yggStatusTooFast(action: String): String
+
+    /** 其它接口失败：5xx。 */
+    fun yggStatusServerError(action: String, status: Int): String
+
+    /** 其它接口失败：其它。 */
+    fun yggStatusOther(action: String, status: Int, detail: String): String
+
+
+    // ---- 首次启动引导的文案（docs/73 H3 第六十五批）----
+
+    /** 包里没内置微软应用 ID 时补的那句话。 */
+    val firstRunIdGap: String
+
+    /** 弹窗标题：选中的正版账号没有持有记录。 */
+    val firstRunTitleNotOwned: String
+
+    /** 弹窗标题：正式版还没登录正版账号。 */
+    val firstRunTitleNeedSignIn: String
+
+    /** 弹窗标题：欢迎语。[preview] 为真时用孵化版的名字。 */
+    fun firstRunTitleWelcome(preview: Boolean): String
+
+    /** 正文：这个微软账号没有 Minecraft 的持有记录。 */
+    val firstRunBodyNotOwned: String
+
+    /** 正文：正式版要求正版账号，[gap] 是缺应用 ID 时补的那句（不缺就是空串）。 */
+    fun firstRunBodyNeedSignIn(gap: String): String
+
+    /** 正文：孵化版里那一份要求正版账号的包。 */
+    fun firstRunBodyFormalPreview(gap: String): String
+
+    /** 正文：开源空壳包缺服务地址。 */
+    val firstRunBodyShell: String
+
+    /** 正文：带完整服务端的孵化版。 */
+    val firstRunBodyPreview: String
+
+    /** 主按钮：已经够进游戏，收掉弹窗。 */
+    val firstRunPrimaryStart: String
+
+    /** 主按钮：去登录。 */
+    val firstRunPrimarySignIn: String
+
+    /** 主按钮：知道了。 */
+    val firstRunPrimaryOk: String
+
+    /** 次按钮：空壳包指向设置页。 */
+    val firstRunSecondaryLater: String
+
+    /** 次按钮：先随便看看。 */
+    val firstRunSecondarySkip: String
 }
 
 /** 简体中文。 */
@@ -9489,7 +9718,203 @@ object UiStringsZhCn : UiStrings {
         "读不出 " + path + "：" + detail
     override val settingsFailReadHint: String = "确认这个文件没被别的程序占着、也没加密，再试一次。"
 
+    // ---- 微软登录的话术（docs/73 H3 第六十四批）----
 
+    override val authClientIdMissing: String =
+        "还没有填 Client ID，正版登录用不了。申请办法见「设置 → 账号」页里的说明。"
+    override val authClientIdBadShape: String =
+        "这不像一个应用 ID。Azure 给的是 36 位、带四个横线的形式，例如 00000000-0000-0000-0000-000000000000。"
+    override val authWhatDeviceCode: String = "设备码"
+    override val authWhatTokens: String = "令牌"
+    override val authWhatXbl: String = "Xbox Live 令牌"
+    override val authWhatXsts: String = "XSTS 令牌"
+    override val authWhatMcLogin: String = "Minecraft 令牌"
+    override val authWhatProfile: String = "玩家档案"
+    override val authWhatEntitlements: String = "持有记录"
+    override fun authParseNotJson(what: String, head: String): String =
+        what + "的响应不是 JSON（前 120 个字：" + head + "）"
+    override val authNoDeviceCode: String = "微软没返回 device_code，设备码流程走不下去。"
+    override val authNoUserCode: String = "微软没返回 user_code，界面上没有可抄的短码。"
+    override val authNoAccessToken: String = "微软没返回 access_token。"
+    override val authXblNoToken: String = "Xbox Live 认证没返回 Token。"
+    override val authXstsNoToken: String = "XSTS 认证没返回 Token。"
+    override val authXstsNoUhs: String = "XSTS 认证没返回用户哈希（uhs），换不了 Minecraft 令牌。"
+    override val authMcNoAccessToken: String = "Minecraft 登录没返回 access_token。"
+    override val authProfileNoId: String = "玩家档案里没有 id。"
+    override val authProfileNoName: String = "玩家档案里没有名字。"
+    override val authOauthDeclined: String = "你在微软页面上拒绝了授权，登录没继续。"
+    override val authOauthExpired: String = "这段短码过期了，重新点一次登录拿新的。"
+    override val authOauthBadCode: String = "短码对不上，微软没认出来。重新点一次登录。"
+    override val authOauthRevoked: String =
+        "登录凭据已经被微软作废了（改过密码，或者在这个账号上点了退出登录），需要重新登录。"
+    override val authOauthClientRejected: String =
+        "这个 Client ID 不被微软接受。它要么填错了，要么没在 Azure 里开「允许公共客户端流」——" +
+            "去「设置 → 账号」重新检查一遍，那页第一步写着申请步骤。"
+    override val authOauthSlowDown: String = "请求太频繁了，微软要求放慢轮询。"
+    override fun authOauthUnknown(code: String): String = "微软返回了没见过的错误：" + code
+    override val authXstsBanned: String = "这个微软账号被封禁了（Xbox 那边下的），换账号或者去申诉。"
+    override val authXstsNoXbox: String =
+        "这个微软账号还没注册 Xbox 账号。先去 xbox.com 登录一次把档案建起来，再回来。"
+    override val authXstsRegion: String = "你所在的国家或地区不支持 Xbox Live，这个账号登录不了 Minecraft。"
+    override val authXstsChild: String =
+        "未成年账号需要家长同意。用家长账号去 account.microsoft.com/family 把它加进家庭组。"
+    override fun authXstsUnknown(xerr: Long): String = "Xbox 认证失败（错误码 " + xerr + "）。"
+    override val authMcSuspended: String = "这个账号被 Minecraft 封禁了，换账号也没用，得去申诉。"
+    override val authMc401: String = "Minecraft 不认这份 Xbox 凭据，重新登录一次试试。"
+    override val authMc403: String = "Mojang 认为这次请求的来源 IP 有问题（挂代理时常见），换网络再试。"
+    override val authMc429: String = "请求太频繁，等一分钟再点。"
+    override val authMc503: String = "Mojang 的登录服务暂时不可用，过一会儿再试。"
+    override fun authMcFailed(status: Int): String = "Minecraft 登录失败（HTTP " + status + "）。"
+    override fun authDeviceCodeTimeout(seconds: Int): String =
+        "等了 " + seconds + " 秒还没输完短码，重新点一次登录。"
+    override fun authTokenHttpError(status: Int): String = "换令牌时微软回了 HTTP " + status + "。"
+    override val authNotOwned: String =
+        "这个微软账号没有 Minecraft 的持有记录。要么没买过（Xbox Game Pass 到期也算），" +
+            "要么游戏买在了另一个微软账号上。"
+    override fun authNetwork(reason: String): String =
+        "连不上微软的服务器（" + reason + "），检查网络或代理。"
+    override val authCancelled: String = "微软登录已取消"
+    override fun authServerHttpError(status: Int, head: String): String =
+        "微软服务器回了 HTTP " + status + "（" + head + "）。"
+    override val authStageStore: String = "保存账号"
+    override fun authStoreFailed(detail: String): String =
+        "登录成功了，但这个账号存不下来：" + detail
+    override val authStoreFailedHint: String =
+        "看游戏目录能不能写、磁盘是不是满了；腾出空间再登录一次。"
+    override fun accountOfflineLabel(name: String): String = "离线（" + name + "）"
+
+    override fun accountYggdrasilLabel(name: String): String = "外置登录 · " + name
+
+    override fun accountMicrosoftLabel(name: String): String = "正版 · " + name
+
+    override val yggStageConfirmServer: String = "正在确认认证服务器"
+
+    override val yggStageLogin: String = "正在登录"
+
+    override fun yggStageLoginTo(serverName: String): String = "正在登录 " + serverName
+
+    override val yggStageLoginDone: String = "登录成功"
+
+    override val yggStageMounted: String = "外置登录已挂上"
+
+    override val yggErrNotYggdrasil: String = "这条记录不是外置登录账号。"
+
+    override val yggErrNoServer: String = "这条外置登录记录没有服务器地址，重新登录一次。"
+
+    override fun yggErrNoArgs(root: String): String =
+        "拼不出 authlib-injector 的启动参数，检查服务器地址：" + root
+
+    override val yggErrNeedUsername: String = "要填用户名（或邮箱），不能空着。"
+
+    override val yggErrNeedPassword: String = "要填密码，不能空着。"
+
+    override val yggEmptyTokenLogin: String = "登录成功，但服务端没有返回 accessToken。"
+
+    override val yggEmptyTokenRefresh: String = "续期成功，但服务端没有返回 accessToken。"
+
+    override val yggEmptyTokenDefault: String = "服务端没有返回 accessToken。"
+
+    override val yggErrNoRefreshToken: String = "没有可以续期的令牌，需要重新登录。"
+
+    override val yggErrTokenExpired: String =
+        "登录状态已经失效（服务端不认这枚令牌了），去「设置 → 账号」的外置登录里重新输一次密码。"
+
+    override fun yggErrNetwork(detail: String): String =
+        "连不上认证服务器（" + detail + "），检查网络或代理。"
+
+    override val yggCancelled: String = "外置登录请求已取消"
+
+    override fun yggErrNotJson(head: String): String =
+        "认证服务器的响应不是 JSON（前 120 个字：" + head + "）。"
+
+    override val yggErrNoProfile: String =
+        "登录成功了，但这个账号在服务端没有任何游戏角色。先去服务端网站建一个角色再回来。"
+
+    override val yggErrNeedAddress: String =
+        "要填认证服务器地址，比如 https://littleskin.cn/api/yggdrasil"
+
+    override val yggErrNeedScheme: String = "地址要以 http:// 或 https:// 开头。"
+
+    override fun yggErrNoHost(host: String): String = "地址里看不出域名（" + host + "）。"
+
+    override val yggActionMetadata: String = "读认证服务器信息"
+
+    override val yggActionRefresh: String = "续期登录状态"
+
+    override val yggActionValidate: String = "校验登录状态"
+
+    override val yggActionInvalidate: String = "作废登录状态"
+
+    override fun yggServerDetail(detail: String): String =
+        if (detail.isBlank()) "" else "（服务端说：" + detail + "）"
+
+    override fun yggLoginRejected(detail: String): String =
+        "服务端不接受这次请求（400）" + yggServerDetail(detail) + "。多半是用户名里有非法字符。"
+
+    override fun yggLoginAuth(detail: String): String =
+        "用户名或密码不对" + yggServerDetail(detail) + "。注意有些服务端要求用邮箱而不是游戏名。"
+
+    override val yggLoginNoService: String =
+        "这个地址上没有认证服务（404）。检查地址末尾是不是漏了 /api/yggdrasil。"
+
+    override val yggLoginTooFast: String = "请求太频繁，等一分钟再试。"
+
+    override fun yggLoginServerError(status: Int): String =
+        "认证服务器自己出错了（" + status + "），过一会儿再试。"
+
+    override fun yggLoginOther(status: Int, detail: String): String =
+        "登录失败（" + status + "）" + yggServerDetail(detail) + "。"
+
+    override fun yggStatusAuth(action: String, status: Int, detail: String): String =
+        action + "失败：服务端不认这枚令牌（" + status + "）" + yggServerDetail(detail) +
+            "。令牌可能过期或被服务端作废了，回上一页重新登录一次。"
+
+    override fun yggStatusNoService(action: String): String =
+        action + "失败：这个地址上没有对应的接口（404），检查认证服务器地址。"
+
+    override fun yggStatusTooFast(action: String): String =
+        action + "失败：请求太频繁，等一分钟再试。"
+
+    override fun yggStatusServerError(action: String, status: Int): String =
+        action + "失败：认证服务器自己出错了（" + status + "）。"
+
+    override fun yggStatusOther(action: String, status: Int, detail: String): String =
+        action + "失败（" + status + "）" + yggServerDetail(detail) + "。"
+
+
+    override val firstRunIdGap: String =
+        "这一份包没内置应用 ID，得先在「设置 → 账号」填一个。"
+    override val firstRunTitleNotOwned: String = "这个账号不能进正式版"
+    override val firstRunTitleNeedSignIn: String = "先登录一个正版账号"
+    override fun firstRunTitleWelcome(preview: Boolean): String =
+        "欢迎使用" + if (preview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH
+    override val firstRunBodyNotOwned: String =
+        "这个微软账号没有 Minecraft 的持有记录。要么没买过（Xbox Game Pass 到期也算），" +
+            "要么游戏买在了另一个微软账号上。换一个买过游戏的账号登录，或者退出登录改用别的身份。"
+    override fun firstRunBodyNeedSignIn(gap: String): String =
+        "正式版要求用正版账号进游戏。验证只做一次：登录时启动器会向微软确认这个账号" +
+            "确实拥有 Minecraft，通过之后一直记着，之后打开不会再问。" +
+            "点下面的「去登录」，用微软账号登录一次。" + gap
+    override fun firstRunBodyFormalPreview(gap: String): String =
+        "这一版要求用正版账号进游戏。验证只做一次，之后打开不会再问。" + gap
+    override val firstRunBodyShell: String =
+        "这个是孵化版的开源空壳，里面什么也没有：不带下载与搜索服务地址，" +
+            "版本清单、加载器、模组搜索、整合包都得先有个地址才拉得下来。" +
+            "先去「设置 → 下载 → 服务地址」填一个镜像根（http:// 或 https:// 开头，" +
+            "路径按 BMCLAPI 的布局），填完立刻生效、以后一直用。" +
+            "没填之前，界面照旧能看、本机已有的实例照旧能改，" +
+            "下载页与模组搜索是空的 —— 那不是坏了。"
+    override val firstRunBodyPreview: String =
+        "孵化版是开源版：源码完全公开，谁都能自己编一份发出去。包里带不带下载与搜索服务地址、" +
+            "有没有内置微软应用 ID，都由编它的那个人决定。" +
+            "这一份包里带着服务地址，下载、加载器、模组搜索都能用；要用正版账号，" +
+            "仍得自己申请一个应用 ID（免费、大约三分钟），填进「设置 → 账号」第一张卡，" +
+            "之后一直用。没填 ID 也能用离线身份进游戏，只是正版账号这条路走不通。"
+    override val firstRunPrimaryStart: String = "开始使用"
+    override val firstRunPrimarySignIn: String = "去登录"
+    override val firstRunPrimaryOk: String = "知道了"
+    override val firstRunSecondaryLater: String = "稍后去填"
+    override val firstRunSecondarySkip: String = "先随便看看"
 }
 
 /** English. */
@@ -15537,7 +15962,237 @@ object UiStringsEnUs : UiStrings {
     override val settingsFailReadHint: String =
         "Check that no other program is holding the file and that it is not encrypted, then try again."
 
+    // ---- 微软登录的话术（docs/73 H3 第六十四批）----
 
+    override val authClientIdMissing: String =
+        "No Client ID yet, so Microsoft sign-in will not work. The Account settings page explains how to get one."
+    override val authClientIdBadShape: String =
+        "This does not look like an application ID. Azure issues a 36-character form with four dashes, " +
+            "such as 00000000-0000-0000-0000-000000000000."
+    override val authWhatDeviceCode: String = "device code"
+    override val authWhatTokens: String = "token"
+    override val authWhatXbl: String = "Xbox Live token"
+    override val authWhatXsts: String = "XSTS token"
+    override val authWhatMcLogin: String = "Minecraft token"
+    override val authWhatProfile: String = "player profile"
+    override val authWhatEntitlements: String = "entitlement record"
+    override fun authParseNotJson(what: String, head: String): String =
+        "The " + what + " response is not JSON (first 120 characters: " + head + ")"
+    override val authNoDeviceCode: String =
+        "Microsoft did not return device_code, so the device-code flow cannot continue."
+    override val authNoUserCode: String =
+        "Microsoft did not return user_code, so there is no short code to copy."
+    override val authNoAccessToken: String = "Microsoft did not return access_token."
+    override val authXblNoToken: String = "Xbox Live authentication did not return a Token."
+    override val authXstsNoToken: String = "XSTS authentication did not return a Token."
+    override val authXstsNoUhs: String =
+        "XSTS authentication did not return a user hash (uhs), so the Minecraft token cannot be obtained."
+    override val authMcNoAccessToken: String = "Minecraft login did not return access_token."
+    override val authProfileNoId: String = "The player profile has no id."
+    override val authProfileNoName: String = "The player profile has no name."
+    override val authOauthDeclined: String =
+        "You declined the authorisation on the Microsoft page, so sign-in stopped."
+    override val authOauthExpired: String =
+        "This short code has expired; start the sign-in again to get a new one."
+    override val authOauthBadCode: String =
+        "The short code did not match, so Microsoft did not recognise it. Start the sign-in again."
+    override val authOauthRevoked: String =
+        "Microsoft has revoked these credentials (the password changed, or the account was signed out), " +
+            "so you need to sign in again."
+    override val authOauthClientRejected: String =
+        "Microsoft does not accept this Client ID. Either it is wrong, or the public client flow is not " +
+            "enabled in Azure — check it again on the Account settings page; the first step there explains " +
+            "how to register the app."
+    override val authOauthSlowDown: String =
+        "Requests are too frequent; Microsoft wants the polling slowed down."
+    override fun authOauthUnknown(code: String): String = "Microsoft returned an unrecognised error: " + code
+    override val authXstsBanned: String =
+        "This Microsoft account is banned (by Xbox); use another account or appeal the ban."
+    override val authXstsNoXbox: String =
+        "This Microsoft account has no Xbox account yet. Sign in once at xbox.com to create the profile, " +
+            "then come back."
+    override val authXstsRegion: String =
+        "Xbox Live is not available in your country or region, so this account cannot sign in to Minecraft."
+    override val authXstsChild: String =
+        "A child account needs a parent's consent. Use the parent account at account.microsoft.com/family " +
+            "to add it to the family group."
+    override fun authXstsUnknown(xerr: Long): String = "Xbox authentication failed (error code " + xerr + ")."
+    override val authMcSuspended: String =
+        "This account is banned by Minecraft; switching accounts will not help, you have to appeal."
+    override val authMc401: String =
+        "Minecraft does not accept this Xbox credential; try signing in again."
+    override val authMc403: String =
+        "Mojang thinks the source IP of this request is suspicious (common behind a proxy); try another network."
+    override val authMc429: String = "Too many requests; wait a minute and try again."
+    override val authMc503: String =
+        "Mojang's login service is temporarily unavailable; try again in a moment."
+    override fun authMcFailed(status: Int): String = "Minecraft login failed (HTTP " + status + ")."
+    override fun authDeviceCodeTimeout(seconds: Int): String =
+        "Waited " + seconds + " seconds without the short code being entered; start the sign-in again."
+    override fun authTokenHttpError(status: Int): String =
+        "Microsoft returned HTTP " + status + " while exchanging the token."
+    override val authNotOwned: String =
+        "This Microsoft account does not own Minecraft. Either it was never bought (an expired Xbox Game Pass " +
+            "counts as not owned), or the game was bought on another Microsoft account."
+    override fun authNetwork(reason: String): String =
+        "Cannot reach Microsoft's servers (" + reason + "); check the network or proxy."
+    override val authCancelled: String = "Microsoft sign-in cancelled"
+    override fun authServerHttpError(status: Int, head: String): String =
+        "Microsoft's server returned HTTP " + status + " (" + head + ")."
+    override val authStageStore: String = "Saving account"
+    override fun authStoreFailed(detail: String): String =
+        "Signed in, but the account could not be saved: " + detail
+    override val authStoreFailedHint: String =
+        "Check that the game folder is writable and that the disk is not full; free some space and sign in again."
+    override fun accountOfflineLabel(name: String): String = "Offline (" + name + ")"
+
+    override fun accountYggdrasilLabel(name: String): String = "External · " + name
+
+    override fun accountMicrosoftLabel(name: String): String = "Official · " + name
+
+    override val yggStageConfirmServer: String = "Confirming the auth server"
+
+    override val yggStageLogin: String = "Signing in"
+
+    override fun yggStageLoginTo(serverName: String): String = "Signing in to " + serverName
+
+    override val yggStageLoginDone: String = "Signed in"
+
+    override val yggStageMounted: String = "External sign-in is attached"
+
+    override val yggErrNotYggdrasil: String = "This record is not an external sign-in account."
+
+    override val yggErrNoServer: String =
+        "This external sign-in record has no server address; sign in again."
+
+    override fun yggErrNoArgs(root: String): String =
+        "Could not build the authlib-injector launch arguments; check the server address: " + root
+
+    override val yggErrNeedUsername: String = "Enter a username (or email); it cannot be empty."
+
+    override val yggErrNeedPassword: String = "Enter a password; it cannot be empty."
+
+    override val yggEmptyTokenLogin: String = "Signed in, but the server returned no accessToken."
+
+    override val yggEmptyTokenRefresh: String = "Renewed, but the server returned no accessToken."
+
+    override val yggEmptyTokenDefault: String = "The server returned no accessToken."
+
+    override val yggErrNoRefreshToken: String = "There is no token to renew; sign in again."
+
+    override val yggErrTokenExpired: String =
+        "The sign-in has expired (the server no longer accepts this token); enter the password " +
+            "again under Settings → Accounts → External."
+
+    override fun yggErrNetwork(detail: String): String =
+        "Cannot reach the auth server (" + detail + "); check the network or proxy."
+
+    override val yggCancelled: String = "The external sign-in request was cancelled"
+
+    override fun yggErrNotJson(head: String): String =
+        "The auth server response is not JSON (first 120 characters: " + head + ")."
+
+    override val yggErrNoProfile: String =
+        "Signed in, but this account has no game profile on the server. " +
+            "Create one on the server's website first."
+
+    override val yggErrNeedAddress: String =
+        "Enter the auth server address, for example https://littleskin.cn/api/yggdrasil"
+
+    override val yggErrNeedScheme: String = "The address must start with http:// or https://."
+
+    override fun yggErrNoHost(host: String): String =
+        "The address has no recognisable domain (" + host + ")."
+
+    override val yggActionMetadata: String = "read the auth server info"
+
+    override val yggActionRefresh: String = "renew the sign-in"
+
+    override val yggActionValidate: String = "check the sign-in"
+
+    override val yggActionInvalidate: String = "revoke the sign-in"
+
+    override fun yggServerDetail(detail: String): String =
+        if (detail.isBlank()) "" else " (server said: " + detail + ")"
+
+    override fun yggLoginRejected(detail: String): String =
+        "The server rejected this request (400)" + yggServerDetail(detail) +
+            ". Usually the username has characters it does not allow."
+
+    override fun yggLoginAuth(detail: String): String =
+        "Wrong username or password" + yggServerDetail(detail) +
+            ". Some servers want the email address rather than the game name."
+
+    override val yggLoginNoService: String =
+        "There is no auth service at this address (404). Check whether the address is missing /api/yggdrasil."
+
+    override val yggLoginTooFast: String = "Too many requests; wait a minute and try again."
+
+    override fun yggLoginServerError(status: Int): String =
+        "The auth server itself failed (" + status + "); try again later."
+
+    override fun yggLoginOther(status: Int, detail: String): String =
+        "Sign-in failed (" + status + ")" + yggServerDetail(detail) + "."
+
+    override fun yggStatusAuth(action: String, status: Int, detail: String): String =
+        "Could not " + action + ": the server does not accept this token (" + status + ")" +
+            yggServerDetail(detail) + ". It may have expired or been revoked; go back and sign in again."
+
+    override fun yggStatusNoService(action: String): String =
+        "Could not " + action + ": there is no such endpoint at this address (404); " +
+            "check the auth server address."
+
+    override fun yggStatusTooFast(action: String): String =
+        "Could not " + action + ": too many requests; wait a minute and try again."
+
+    override fun yggStatusServerError(action: String, status: Int): String =
+        "Could not " + action + ": the auth server itself failed (" + status + ")."
+
+    override fun yggStatusOther(action: String, status: Int, detail: String): String =
+        "Could not " + action + " (" + status + ")" + yggServerDetail(detail) + "."
+
+
+    override val firstRunIdGap: String =
+        "This build has no built-in application ID; fill one in under Settings → Account."
+    override val firstRunTitleNotOwned: String = "This account cannot use the full edition"
+    override val firstRunTitleNeedSignIn: String = "Sign in with an official account first"
+    override fun firstRunTitleWelcome(preview: Boolean): String =
+        "Welcome to " + if (preview) Brand.PREVIEW_NAME_EN else Brand.NAME_EN
+    override val firstRunBodyNotOwned: String =
+        "This Microsoft account has no Minecraft ownership record. Either the game was never bought " +
+            "(an expired Xbox Game Pass counts as not bought), or it was bought on a different " +
+            "Microsoft account. Sign in with an account that owns the game, or sign out and use " +
+            "another identity."
+    override fun firstRunBodyNeedSignIn(gap: String): String =
+        "The full edition requires an official account to play. Verification happens once: at " +
+            "sign-in the launcher asks Microsoft whether this account really owns Minecraft, and " +
+            "after that it is remembered — you will not be asked again. Click \"Sign in\" below " +
+            "and sign in with a Microsoft account." + gap
+    override fun firstRunBodyFormalPreview(gap: String): String =
+        "This edition requires an official account to play. Verification happens once and you " +
+            "will not be asked again." + gap
+    override val firstRunBodyShell: String =
+        "This is the open-source shell of the preview edition and comes with nothing: no download " +
+            "or search service address, so version lists, loaders, mod search and modpacks all " +
+            "need an address before they can be fetched. First go to Settings → Downloads → Service " +
+            "address and fill in a mirror root (starting with http:// or https://, laid out like " +
+            "BMCLAPI); it takes effect immediately and stays. Until then the interface still works " +
+            "and existing instances can still be edited — the downloads page and mod search being " +
+            "empty is not a fault."
+    override val firstRunBodyPreview: String =
+        "The preview edition is the open-source one: the source is fully public and anyone can " +
+            "build and ship their own copy. Whether it carries download and search service " +
+            "addresses, and whether it has a built-in Microsoft application ID, is up to whoever " +
+            "built it. This particular build does carry service addresses, so downloads, loaders " +
+            "and mod search all work; to use an official account you still need to apply for an " +
+            "application ID yourself (free, about three minutes) and put it in the first card " +
+            "under Settings → Account, and it stays from then on. Without an ID you can still " +
+            "play offline — only the official-account path is closed."
+    override val firstRunPrimaryStart: String = "Start"
+    override val firstRunPrimarySignIn: String = "Sign in"
+    override val firstRunPrimaryOk: String = "Got it"
+    override val firstRunSecondaryLater: String = "Fill it in later"
+    override val firstRunSecondarySkip: String = "Just look around"
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

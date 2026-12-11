@@ -42,6 +42,7 @@ internal fun FirstRunGate(
     val repository = backend?.settings
     val accounts = backend?.accounts
     val scope = rememberCoroutineScope()
+    val strings = LocalUiStrings.current
 
     // null = 还没读出来（第一帧）。读出来之前不画任何东西：画一个「欢迎」再画一个「先登录」，
     // 用户会看到字在跳。
@@ -78,6 +79,7 @@ internal fun FirstRunGate(
             signedIn = signedIn,
             accountsLoaded = loaded,
             accountOwnsGame = ownsGame,
+            strings = strings,
         )
     }
 
@@ -109,8 +111,8 @@ internal fun FirstRunGate(
         // 用户手滑一下这页就没了、也不知道自己点了什么（2026-11-22 用户口径：「点击空白可跳过
         // 应点击按钮才对」）。想跳过的人右下角那个按钮一直摆着，不算刁难。
         onDismissRequest = {},
-        title = { Text(current.title) },
-        text = { Text(current.body, style = MaterialTheme.typography.bodyMedium) },
+        title = { Text(current.title(strings)) },
+        text = { Text(current.body(strings), style = MaterialTheme.typography.bodyMedium) },
         confirmButton = {
             TextButton(onClick = {
                 // 已经合格的（孵化版，或正式版选着一个验过的号）直接收掉弹窗，
@@ -123,10 +125,10 @@ internal fun FirstRunGate(
                     onGoAccount()
                 }
             }) {
-                Text(current.primaryLabel)
+                Text(current.primaryLabel(strings))
             }
         },
-        dismissButton = current.secondaryLabel?.let { label ->
+        dismissButton = current.secondaryLabel(strings)?.let { label ->
             { TextButton(onClick = { finish() }) { Text(label) } }
         },
     )

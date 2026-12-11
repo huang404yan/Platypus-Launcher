@@ -2,6 +2,8 @@ package io.github.huang404yan.platypus.core.engine.edition
 
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.engine.auth.ClientIds
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 
 /**
@@ -58,10 +60,11 @@ object FirstRun {
         accountsLoaded: Boolean = false,
         accountOwnsGame: Boolean = false,
         shell: Boolean = Endpoints.shell,
+        strings: UiStrings = UiStringsZhCn,
     ): FirstRunState {
         // 包自带 ID（正式版由构建方注入）时这里恒为 null：用户不需要填任何东西。
         // 只有一份都没有时才给出「还没有填 Client ID」那句话。
-        val clientProblem = ClientIds.missingProblem(settings.microsoftClientId)
+        val clientProblem = ClientIds.missingProblem(settings.microsoftClientId, strings)
         return FirstRunState(
             needed = needed(settings),
             edition = edition,
@@ -114,8 +117,8 @@ data class FirstRunState(
      * 永远是空串（见 [ClientIds]），谁从源码自己编一份正式版就会缺 ID。那句话只在缺的时候出现，
      * 免得对着一个已经能直接登录的包讲「去填一个 ID」。
      */
-    private val idGap: String
-        get() = if (clientIdReady) "" else "这一份包没内置应用 ID，得先在「设置 → 账号」填一个。"
+    private fun idGap(strings: UiStrings): String =
+        if (clientIdReady) "" else strings.firstRunIdGap
 
     /**
      * 现在这一刻是否拦住用户。
@@ -149,12 +152,12 @@ data class FirstRunState(
     val dismissible: Boolean get() = !requiresSignIn || !clientIdReady
 
     /** 弹窗标题。 */
-    val title: String
-        get() = when {
-            requiresSignIn && blocked && signedIn -> "这个账号不能进正式版"
-            requiresSignIn && blocked -> "先登录一个正版账号"
-            requiresSignIn -> "欢迎使用鸭嘴兽启动器"
-            else -> "欢迎使用鸭嘴兽·孵化版"
+    fun title(strings: UiStrings = UiStringsZhCn): String =
+        when {
+            requiresSignIn && blocked && signedIn -> strings.firstRunTitleNotOwned
+            requiresSignIn && blocked -> strings.firstRunTitleNeedSignIn
+            requiresSignIn -> strings.firstRunTitleWelcome(preview = false)
+            else -> strings.firstRunTitleWelcome(preview = true)
         }
 
     /**
@@ -163,32 +166,16 @@ data class FirstRunState(
      * 正式版讲清为什么不让跳过；有完整服务端的孵化版讲清要玩正版得先做什么；
      * 空壳包（[shell]）既不用正版也不用申请 ID，它缺的是服务地址，所以只讲那一件事。
      */
-    val body: String
-        get() = when {
-            requiresSignIn && blocked && signedIn ->
-                "这个微软账号没有 Minecraft 的持有记录。要么没买过（Xbox Game Pass 到期也算），" +
-                    "要么游戏买在了另一个微软账号上。换一个买过游戏的账号登录，或者退出登录改用别的身份。"
-            requiresSignIn && blocked ->
-                "正式版要求用正版账号进游戏。验证只做一次：登录时启动器会向微软确认这个账号" +
-                    "确实拥有 Minecraft，通过之后一直记着，之后打开不会再问。" +
-                    "点下面的「去登录」，用微软账号登录一次。" + idGap
-            requiresSignIn -> "这一版要求用正版账号进游戏。验证只做一次，之后打开不会再问。" + idGap
+    fun body(strings: UiStrings = UiStringsZhCn): String =
+        when {
+            requiresSignIn && blocked && signedIn -> strings.firstRunBodyNotOwned
+            requiresSignIn && blocked -> strings.firstRunBodyNeedSignIn(idGap(strings))
+            requiresSignIn -> strings.firstRunBodyFormalPreview(idGap(strings))
             // 空壳包先讲：它既不用正版、也不用申请应用 ID，缺的是服务地址。
             // 把孵化版那段「不强制正版、离线也能玩」照抄进空壳包是误导 —— 用户照做之后
             // 打开下载页还是一片空白，会当成坏了。
-            shell ->
-                "这个是孵化版的开源空壳，里面什么也没有：不带下载与搜索服务地址，" +
-                    "版本清单、加载器、模组搜索、整合包都得先有个地址才拉得下来。" +
-                    "先去「设置 → 下载 → 服务地址」填一个镜像根（http:// 或 https:// 开头，" +
-                    "路径按 BMCLAPI 的布局），填完立刻生效、以后一直用。" +
-                    "没填之前，界面照旧能看、本机已有的实例照旧能改，" +
-                    "下载页与模组搜索是空的 —— 那不是坏了。"
-            else ->
-                "孵化版是开源版：源码完全公开，谁都能自己编一份发出去。包里带不带下载与搜索服务地址、" +
-                    "有没有内置微软应用 ID，都由编它的那个人决定。" +
-                    "这一份包里带着服务地址，下载、加载器、模组搜索都能用；要用正版账号，" +
-                    "仍得自己申请一个应用 ID（免费、大约三分钟），填进「设置 → 账号」第一张卡，" +
-                    "之后一直用。没填 ID 也能用离线身份进游戏，只是正版账号这条路走不通。"
+            shell -> strings.firstRunBodyShell
+            else -> strings.firstRunBodyPreview
         }
 
     /**
@@ -206,18 +193,18 @@ data class FirstRunState(
      * 空壳包不说「先随便看看」：这个包里本来就没什么可看的（下载与搜索都是空的），
      * 那句话会让人以为关掉就完事了。改成「稍后去填」，把它指回设置页。
      */
-    val secondaryLabel: String?
-        get() = when {
+    fun secondaryLabel(strings: UiStrings = UiStringsZhCn): String? =
+        when {
             !dismissible -> null
-            shell -> "稍后去填"
-            else -> "先随便看看"
+            shell -> strings.firstRunSecondaryLater
+            else -> strings.firstRunSecondarySkip
         }
 
     /** 主按钮上的字。 */
-    val primaryLabel: String
-        get() = when {
-            requiresSignIn && canProceed -> "开始使用"
-            requiresSignIn -> "去登录"
-            else -> "知道了"
+    fun primaryLabel(strings: UiStrings = UiStringsZhCn): String =
+        when {
+            requiresSignIn && canProceed -> strings.firstRunPrimaryStart
+            requiresSignIn -> strings.firstRunPrimarySignIn
+            else -> strings.firstRunPrimaryOk
         }
 }

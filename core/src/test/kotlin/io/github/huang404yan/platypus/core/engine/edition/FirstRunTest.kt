@@ -66,24 +66,24 @@ class FirstRunTest {
     fun `孵化版可以关掉，正式版不行`() {
         assertTrue(preview().dismissible)
         assertFalse(formal().dismissible)
-        assertEquals("先随便看看", preview().secondaryLabel)
-        assertEquals(null, formal().secondaryLabel)
+        assertEquals("先随便看看", preview().secondaryLabel())
+        assertEquals(null, formal().secondaryLabel())
     }
 
     @Test
     fun `正式版没登录正版账号时要拦住`() {
         val state = formal(signedIn = false, accountsLoaded = true)
         assertTrue(state.blocked)
-        assertEquals("先登录一个正版账号", state.title)
-        assertEquals("去登录", state.primaryLabel)
+        assertEquals("先登录一个正版账号", state.title())
+        assertEquals("去登录", state.primaryLabel())
     }
 
     @Test
     fun `登录了但那个账号没拥有游戏也要拦住`() {
         val state = formal(signedIn = true, accountsLoaded = true, ownsGame = false)
         assertTrue(state.blocked)
-        assertEquals("这个账号不能进正式版", state.title)
-        assertTrue(state.body.contains("持有记录"), state.body)
+        assertEquals("这个账号不能进正式版", state.title())
+        assertTrue(state.body().contains("持有记录"), state.body())
     }
 
     @Test
@@ -116,7 +116,7 @@ class FirstRunTest {
         val state = formal(signedIn = true, accountsLoaded = true, ownsGame = true)
         assertTrue(state.needed)
         assertTrue(state.canProceed)
-        assertEquals("开始使用", state.primaryLabel)
+        assertEquals("开始使用", state.primaryLabel())
     }
 
     @Test
@@ -131,7 +131,7 @@ class FirstRunTest {
     fun `正式版登录过之后放行`() {
         val state = formal(signedIn = true, accountsLoaded = true)
         assertFalse(state.blocked)
-        assertEquals("欢迎使用鸭嘴兽启动器", state.title)
+        assertEquals("欢迎使用鸭嘴兽启动器", state.title())
         assertTrue(state.canProceed)
     }
 
@@ -141,20 +141,20 @@ class FirstRunTest {
         assertTrue(state.needed)
         assertFalse(state.blocked)
         assertFalse(state.requiresSignIn)
-        assertEquals("欢迎使用鸭嘴兽·孵化版", state.title)
-        assertEquals("知道了", state.primaryLabel)
+        assertEquals("欢迎使用鸭嘴兽·孵化版", state.title())
+        assertEquals("知道了", state.primaryLabel())
     }
 
     @Test
     fun `孵化版的提示要讲清怎么申请应用ID`() {
-        val body = preview().body
+        val body = preview().body()
         assertTrue(body.contains("应用 ID"), body)
         assertTrue(body.contains("设置 → 账号"), body)
     }
 
     @Test
     fun `正式版被拦住时正文说明为什么要登录`() {
-        val body = formal(signedIn = false, accountsLoaded = true).body
+        val body = formal(signedIn = false, accountsLoaded = true).body()
         assertTrue(body.contains("正版账号"), body)
     }
 
@@ -166,7 +166,7 @@ class FirstRunTest {
             signedIn = false,
             accountsLoaded = true,
             clientId = SAMPLE_ID,
-        ).body
+        ).body()
         assertFalse(body.contains("没内置应用 ID"), body)
         assertFalse(body.contains("应用 ID"), body)
     }
@@ -184,7 +184,7 @@ class FirstRunTest {
     @Test
     fun `从源码自己编的正式版没ID时要说清缺什么`() {
         // 仓库里那一份永远是空串，谁从源码编一份正式版就会缺 ID。
-        val body = formal(signedIn = false, accountsLoaded = true, clientId = "").body
+        val body = formal(signedIn = false, accountsLoaded = true, clientId = "").body()
         assertTrue(body.contains("没内置应用 ID"), body)
         assertTrue(body.contains("设置 → 账号"), body)
     }
@@ -233,8 +233,8 @@ class FirstRunTest {
         // 空壳包里没有下载与搜索服务，照抄孵化版那句「不强制正版、离线也能玩」是误导：
         // 用户照着做完打开下载页还是一片空白，会当成坏了。
         val state = previewShell()
-        assertEquals("欢迎使用鸭嘴兽·孵化版", state.title)
-        val body = state.body
+        assertEquals("欢迎使用鸭嘴兽·孵化版", state.title())
+        val body = state.body()
         assertTrue(body.contains("空壳"), body)
         assertTrue(body.contains("服务地址"), body)
         assertTrue(body.contains("设置 → 下载"), body)
@@ -242,7 +242,7 @@ class FirstRunTest {
 
     @Test
     fun `空壳包不再推销申请应用ID`() {
-        val body = previewShell().body
+        val body = previewShell().body()
         assertFalse(body.contains("应用 ID"), body)
         assertFalse(body.contains("离线也能进游戏"), body)
     }
@@ -253,14 +253,14 @@ class FirstRunTest {
         assertTrue(state.needed)
         assertFalse(state.blocked)
         assertTrue(state.dismissible)
-        assertEquals("知道了", state.primaryLabel)
-        assertEquals("稍后去填", state.secondaryLabel)
+        assertEquals("知道了", state.primaryLabel())
+        assertEquals("稍后去填", state.secondaryLabel())
     }
 
     @Test
     fun `有完整服务端的孵化版不显示空壳文案`() {
-        val body = preview().body
+        val body = preview().body()
         assertFalse(body.contains("空壳"), body)
-        assertEquals("先随便看看", preview().secondaryLabel)
+        assertEquals("先随便看看", preview().secondaryLabel())
     }
 }

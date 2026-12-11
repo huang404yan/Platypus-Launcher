@@ -266,6 +266,7 @@ internal fun LaunchPage() {
                         gameRoot = File(root.trim().ifBlank { AndroidServices.gameRoot().text }).toFsPath(),
                         offlineName = username,
                         onStage = { text -> stage = text },
+                        strings = strings,
                     )
                 }
             }

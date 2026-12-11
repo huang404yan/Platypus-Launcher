@@ -116,7 +116,7 @@ internal fun AccountTab(
     var noticeIsError by remember { mutableStateOf(false) }
     // 输入的 ID 与已保存的分开：没点「保存」不该影响下一次登录用哪个。
     var idText by remember(clientId) { mutableStateOf(clientId) }
-    var idProblem by remember(clientId) { mutableStateOf(MicrosoftAuth.clientIdProblem(clientId)) }
+    var idProblem by remember(clientId, strings) { mutableStateOf(MicrosoftAuth.clientIdProblem(clientId, strings)) }
     // 保存成功的提示必须留在按钮旁边：页面底部的 notice 在两张卡片之后，
     // 用户点完「保存 ID」视线还停在输入框上，看不到那儿（2026-11-14 实点截图发现）。
     // 这里**不能**写成 remember(clientId)：保存成功正是 clientId 变化的那一刻，
@@ -197,6 +197,7 @@ internal fun AccountTab(
             try {
                 when (
                     val done = auth.login(
+                        strings = strings,
                         onCode = { code -> grant = code },
                         onTick = { seconds -> remaining = seconds },
                     )
@@ -244,7 +245,7 @@ internal fun AccountTab(
             notice = strings[UiText.ACCOUNT_NO_BACKEND_EXTERNAL]
             return
         }
-        val problem = YggdrasilClient.apiRootProblem(serverText)
+        val problem = YggdrasilClient.apiRootProblem(serverText, strings)
         if (problem != null) {
             serverProblem = problem
             noticeIsError = true
@@ -267,6 +268,7 @@ internal fun AccountTab(
                         serverUrl = serverText,
                         username = externalUser.trim(),
                         password = externalPassword,
+                        strings = strings,
                         onProgress = { step -> externalStep = step },
                     )
                 ) {
@@ -317,7 +319,7 @@ internal fun AccountTab(
             return
         }
         // 本地先挡一道：空 ID 发出去只会换回一个 AADSTS700016，用户看不懂那串东西。
-        val problem = MicrosoftAuth.clientIdProblem(idText)
+        val problem = MicrosoftAuth.clientIdProblem(idText, strings)
         if (problem != null) {
             noticeIsError = true
             notice = problem
@@ -398,7 +400,7 @@ internal fun AccountTab(
                     value = idText,
                     onValueChange = {
                         idText = it
-                        idProblem = MicrosoftAuth.clientIdProblem(it)
+                        idProblem = MicrosoftAuth.clientIdProblem(it, strings)
                         idSaved = false
                         copyBlocked = false
                     },
@@ -575,7 +577,7 @@ internal fun AccountTab(
                     value = serverText,
                     onValueChange = {
                         serverText = it
-                        serverProblem = YggdrasilClient.apiRootProblem(it)
+                        serverProblem = YggdrasilClient.apiRootProblem(it, strings)
                     },
                     label = { Text(strings[UiText.ACCOUNT_SERVER_URL_LABEL]) },
                     placeholder = { Text("https://littleskin.cn/api/yggdrasil") },

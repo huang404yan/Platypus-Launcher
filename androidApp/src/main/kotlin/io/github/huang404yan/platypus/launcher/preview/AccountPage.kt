@@ -177,6 +177,7 @@ internal fun AccountPage() {
                 )
                 when (
                     val done = service.login(
+                        strings = strings,
                         onCode = { code -> grant = code },
                         onTick = { seconds -> remaining = seconds },
                     )
@@ -221,7 +222,7 @@ internal fun AccountPage() {
             runLogin(relogin = false)
             return
         }
-        val problem = MicrosoftAuth.clientIdProblem(idText)
+        val problem = MicrosoftAuth.clientIdProblem(idText, strings)
         if (problem != null) {
             noticeIsError = true
             notice = problem
@@ -237,7 +238,7 @@ internal fun AccountPage() {
     }
 
     fun runExternalLogin() {
-        val problem = YggdrasilClient.apiRootProblem(serverText)
+        val problem = YggdrasilClient.apiRootProblem(serverText, strings)
         if (problem != null) {
             noticeIsError = true
             notice = problem
@@ -260,6 +261,7 @@ internal fun AccountPage() {
                         serverUrl = serverText,
                         username = externalUser.trim(),
                         password = externalPassword,
+                        strings = strings,
                         onProgress = { step -> externalStep = step },
                     )
                 ) {
@@ -420,7 +422,7 @@ internal fun AccountPage() {
                     value = idText,
                     onValueChange = {
                         idText = it
-                        idProblem = MicrosoftAuth.clientIdProblem(it)
+                        idProblem = MicrosoftAuth.clientIdProblem(it, strings)
                     },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),

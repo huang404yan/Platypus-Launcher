@@ -617,7 +617,7 @@ fun LaunchPage(
                     stageText = if (external) strings[UiText.LAUNCH_STAGE_VERIFY_AUTH] else strings[UiText.LAUNCH_STAGE_VERIFY_MS]
                     stageFraction = 0f
                     try {
-                        withContext(Dispatchers.IO) { auth.sessionFor(account) }
+                        withContext(Dispatchers.IO) { auth.sessionFor(account, strings) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -648,7 +648,7 @@ fun LaunchPage(
                     stageText = strings[UiText.LAUNCH_STAGE_PREPARE_AUTH]
                     try {
                         withContext(Dispatchers.IO) {
-                            yggdrasil.launchArgs(account) { text -> stageText = text }
+                            yggdrasil.launchArgs(account, strings) { text -> stageText = text }
                         }
                     } catch (e: CancellationException) {
                         throw e

@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 
 /**
  * 外置登录的 [AccountAuth] 实现。
@@ -43,16 +45,17 @@ class YggdrasilAccountAuth(
         serverUrl: String,
         username: String,
         password: String,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (String) -> Unit = {},
     ): Outcome<StoredAccount> = withContext(Dispatchers.IO) {
-        onProgress("正在确认认证服务器")
-        val client = YggdrasilClient(serverUrl)
+        onProgress(strings.yggStageConfirmServer)
+        val client = YggdrasilClient(serverUrl, strings = strings)
         val metadata = runCatching { client.metadata() }.getOrNull()
         onProgress(
             if (metadata != null && metadata.serverName.isNotBlank()) {
-                "正在登录 " + metadata.serverName
+                strings.yggStageLoginTo(metadata.serverName)
             } else {
-                "正在登录"
+                strings.yggStageLogin
             },
         )
         val session = client.authenticate(username, password)
@@ -73,15 +76,15 @@ class YggdrasilAccountAuth(
                 is Outcome.Ok -> Unit
                 is Outcome.Failed -> return@withContext Outcome.Failed(
                     done.reason.copy(
-                        stage = STAGE_STORE,
-                        message = "登录成功了，但这个账号存不下来：" + done.reason.message,
-                        hint = "看游戏目录能不能写、磁盘是不是满了；腾出空间再登录一次。",
+                        stage = strings.authStageStore,
+                        message = strings.authStoreFailed(done.reason.message),
+                        hint = strings.authStoreFailedHint,
                     ),
                 )
                 Outcome.Cancelled -> return@withContext Outcome.Cancelled
             }
         }
-        onProgress("登录成功")
+        onProgress(strings.yggStageLoginDone)
         Outcome.Ok(stored)
     }
 
@@ -91,27 +94,28 @@ class YggdrasilAccountAuth(
      * 每次启动都续一次而不是等着过期：accessToken 有期限（多数服 15 天），拿一份快要
      * 过期的去启动，玩到一半被服务端踢出来，用户完全不知道为什么。
      */
-    override suspend fun sessionFor(account: StoredAccount): Session = withContext(Dispatchers.IO) {
-        if (!account.isYggdrasil) {
-            throw YggdrasilException("这条记录不是外置登录账号。")
-        }
-        val client = YggdrasilClient(account.serverUrl)
-        val refreshed = client.refresh(account.refreshToken, account.clientToken)
-        // 令牌轮换过就回存：服务端可能把旧的作废了，不回存下次登录就失败。
-        if (refreshed.accessToken != account.refreshToken || refreshed.clientToken != account.clientToken) {
-            runCatching {
-                repository?.save(
-                    account.copy(
-                        refreshToken = refreshed.accessToken,
-                        clientToken = refreshed.clientToken.ifBlank { account.clientToken },
-                        lastLoginAt = System.currentTimeMillis(),
-                        name = refreshed.profile.name,
-                    ),
-                )
+    override suspend fun sessionFor(account: StoredAccount, strings: UiStrings): Session =
+        withContext(Dispatchers.IO) {
+            if (!account.isYggdrasil) {
+                throw YggdrasilException(strings.yggErrNotYggdrasil)
             }
+            val client = YggdrasilClient(account.serverUrl, strings = strings)
+            val refreshed = client.refresh(account.refreshToken, account.clientToken)
+            // 令牌轮换过就回存：服务端可能把旧的作废了，不回存下次登录就失败。
+            if (refreshed.accessToken != account.refreshToken || refreshed.clientToken != account.clientToken) {
+                runCatching {
+                    repository?.save(
+                        account.copy(
+                            refreshToken = refreshed.accessToken,
+                            clientToken = refreshed.clientToken.ifBlank { account.clientToken },
+                            lastLoginAt = System.currentTimeMillis(),
+                            name = refreshed.profile.name,
+                        ),
+                    )
+                }
+            }
+            refreshed.toSession()
         }
-        refreshed.toSession()
-    }
 
     /**
      * 启动前准备 authlib-injector，并给出要加进 JVM 的参数。
@@ -124,25 +128,22 @@ class YggdrasilAccountAuth(
      */
     suspend fun launchArgs(
         account: StoredAccount,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (String) -> Unit = {},
     ): List<String> = withContext(Dispatchers.IO) {
         if (!account.isYggdrasil) return@withContext emptyList()
         val root = account.serverUrl.trim().trimEnd('/')
         if (root.isEmpty()) {
-            throw YggdrasilException("这条外置登录记录没有服务器地址，重新登录一次。")
+            throw YggdrasilException(strings.yggErrNoServer)
         }
         val jar = ensureJar(AuthlibInjector.jarOf(gameRoot), onProgress)
-        val metadata = runCatching { YggdrasilClient(root).metadata() }.getOrNull()
+        val metadata = runCatching { YggdrasilClient(root, strings = strings).metadata() }.getOrNull()
         val args = AuthlibInjector.jvmArgs(jar, root, metadata)
         if (args.isEmpty()) {
-            throw YggdrasilException("拼不出 authlib-injector 的启动参数，检查服务器地址：" + root)
+            throw YggdrasilException(strings.yggErrNoArgs(root))
         }
-        onProgress("外置登录已挂上")
+        onProgress(strings.yggStageMounted)
         args
     }
 
-    private companion object {
-        /** 失败原因里的「卡在哪一步」。登录本身成功、只是没存下来时用它，免得用户去怀疑密码。 */
-        const val STAGE_STORE = "保存账号"
-    }
 }

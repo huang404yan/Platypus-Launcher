@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.auth
 
 import io.github.huang404yan.platypus.core.BuildInfo
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 
 /**
  * 到底用哪个应用 ID。
@@ -59,9 +61,9 @@ object ClientIds {
     }
 
     /** 拿不到任何 ID 时给用户看的一句话；拿得到时返回 null。 */
-    fun missingProblem(userValue: String): String? {
+    fun missingProblem(userValue: String, strings: UiStrings = UiStringsZhCn): String? {
         if (source(userValue) != Source.MISSING) return null
-        return MicrosoftAuth.clientIdProblem("")
+        return MicrosoftAuth.clientIdProblem("", strings)
     }
 
     /** ID 的来源。 */

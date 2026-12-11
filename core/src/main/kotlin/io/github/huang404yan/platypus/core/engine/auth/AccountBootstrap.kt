@@ -2,6 +2,9 @@ package io.github.huang404yan.platypus.core.engine.auth
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 
@@ -116,6 +119,7 @@ object AccountBootstrap {
         gameRoot: FsPath,
         offlineName: String,
         onStage: (String) -> Unit = {},
+        strings: UiStrings = UiStringsZhCn,
     ): AccountSession {
         val name = offlineName.trim().ifBlank { LauncherSettings.DEFAULT_OFFLINE_USERNAME }
         val stored = settings(gameRoot)
@@ -125,25 +129,25 @@ object AccountBootstrap {
                 session = OfflineProfile.session(name),
                 account = null,
                 jvmArgs = emptyList(),
-                label = "离线（" + name + "）",
+                label = strings.accountOfflineLabel(name),
             )
         }
         val repository = repository(gameRoot)
         if (account.isYggdrasil) {
             val service = YggdrasilAccountAuth(gameRoot = gameRoot, repository = repository)
-            onStage("正在验证外置登录账号")
-            val session = service.sessionFor(account)
-            onStage("正在准备外置登录")
-            val args = service.launchArgs(account) { text -> onStage(text) }
-            return AccountSession(session, account, args, "外置登录 · " + account.name)
+            onStage(strings[UiText.LAUNCH_STAGE_VERIFY_AUTH])
+            val session = service.sessionFor(account, strings)
+            onStage(strings[UiText.LAUNCH_STAGE_PREPARE_AUTH])
+            val args = service.launchArgs(account, strings) { text -> onStage(text) }
+            return AccountSession(session, account, args, strings.accountYggdrasilLabel(account.name))
         }
         val userClientId = stored?.microsoftClientId.orEmpty()
         val service = MicrosoftAccountAuth(
             repository = repository,
             clientIdProvider = { ClientIds.resolve(userClientId) },
         )
-        onStage("正在验证正版账号")
-        val session = service.sessionFor(account)
-        return AccountSession(session, account, emptyList(), "正版 · " + account.name)
+        onStage(strings[UiText.LAUNCH_STAGE_VERIFY_MS])
+        val session = service.sessionFor(account, strings)
+        return AccountSession(session, account, emptyList(), strings.accountMicrosoftLabel(account.name))
     }
 }

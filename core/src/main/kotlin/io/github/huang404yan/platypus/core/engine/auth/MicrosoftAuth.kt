@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.auth
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -126,17 +128,12 @@ object MicrosoftAuth {
      * 只做形状检查（GUID：36 位、四个横线、其余是十六进制），**不联网验证** ——
      * 真假要等登录时由微软回话，这里能挡住的是「漏填」和「粘错了一段」。
      */
-    fun clientIdProblem(raw: String): String? {
+    fun clientIdProblem(raw: String, strings: UiStrings = UiStringsZhCn): String? {
         val id = normalizeClientId(raw)
-        if (id.isEmpty()) {
-            return "还没有填 Client ID，正版登录用不了。申请办法见「设置 → 账号」页里的说明。"
-        }
+        if (id.isEmpty()) return strings.authClientIdMissing
         val badShape = id.length != 36 || id.count { it == '-' } != 4 ||
             id.any { it != '-' && !it.isHexDigit() }
-        if (badShape) {
-            return "这不像一个应用 ID。Azure 给的是 36 位、带四个横线的形式，" +
-                "例如 00000000-0000-0000-0000-000000000000。"
-        }
+        if (badShape) return strings.authClientIdBadShape
         return null
     }
 
@@ -145,9 +142,9 @@ object MicrosoftAuth {
      *
      * 返回归一化之后的 ID，调用方拿它去拼请求。
      */
-    fun requireClientId(raw: String): String {
+    fun requireClientId(raw: String, strings: UiStrings = UiStringsZhCn): String {
         val id = normalizeClientId(raw)
-        val problem = clientIdProblem(id)
+        val problem = clientIdProblem(id, strings)
         if (problem != null) throw MicrosoftAuthException(problem)
         return id
     }
@@ -214,12 +211,12 @@ object MicrosoftAuth {
 
     // ---- 响应 ----
 
-    fun parseDeviceCode(text: String): DeviceCodeGrant {
-        val root = parseObject(text, "设备码")
+    fun parseDeviceCode(text: String, strings: UiStrings = UiStringsZhCn): DeviceCodeGrant {
+        val root = parseObject(text, strings.authWhatDeviceCode, strings)
         val deviceCode = root.str("device_code")
-            ?: throw MicrosoftAuthException("微软没返回 device_code，设备码流程走不下去。")
+            ?: throw MicrosoftAuthException(strings.authNoDeviceCode)
         val userCode = root.str("user_code")
-            ?: throw MicrosoftAuthException("微软没返回 user_code，界面上没有可抄的短码。")
+            ?: throw MicrosoftAuthException(strings.authNoUserCode)
         return DeviceCodeGrant(
             deviceCode = deviceCode,
             userCode = userCode,
@@ -231,10 +228,10 @@ object MicrosoftAuth {
         )
     }
 
-    fun parseTokens(text: String): OAuthTokens {
-        val root = parseObject(text, "令牌")
+    fun parseTokens(text: String, strings: UiStrings = UiStringsZhCn): OAuthTokens {
+        val root = parseObject(text, strings.authWhatTokens, strings)
         val access = root.str("access_token")
-            ?: throw MicrosoftAuthException("微软没返回 access_token。")
+            ?: throw MicrosoftAuthException(strings.authNoAccessToken)
         return OAuthTokens(
             accessToken = access,
             refreshToken = root.str("refresh_token").orEmpty(),
@@ -242,32 +239,32 @@ object MicrosoftAuth {
         )
     }
 
-    fun parseXbl(text: String): String {
-        val root = parseObject(text, "Xbox Live 令牌")
-        return root.str("Token") ?: throw MicrosoftAuthException("Xbox Live 认证没返回 Token。")
+    fun parseXbl(text: String, strings: UiStrings = UiStringsZhCn): String {
+        val root = parseObject(text, strings.authWhatXbl, strings)
+        return root.str("Token") ?: throw MicrosoftAuthException(strings.authXblNoToken)
     }
 
-    fun parseXsts(text: String): XboxToken {
-        val root = parseObject(text, "XSTS 令牌")
-        val token = root.str("Token") ?: throw MicrosoftAuthException("XSTS 认证没返回 Token。")
+    fun parseXsts(text: String, strings: UiStrings = UiStringsZhCn): XboxToken {
+        val root = parseObject(text, strings.authWhatXsts, strings)
+        val token = root.str("Token") ?: throw MicrosoftAuthException(strings.authXstsNoToken)
         val claims = root["DisplayClaims"]?.jsonObject
         val first = claims?.get("xui")?.jsonArray?.firstOrNull()?.jsonObject
         val uhs = first?.str("uhs")
-            ?: throw MicrosoftAuthException("XSTS 认证没返回用户哈希（uhs），换不了 Minecraft 令牌。")
+            ?: throw MicrosoftAuthException(strings.authXstsNoUhs)
         return XboxToken(token = token, userHash = uhs)
     }
 
     /** MC 换令牌那一步只取 access_token；名字与 UUID 要等 profile 那一步才知道。 */
-    fun parseMcLogin(text: String): String {
-        val root = parseObject(text, "Minecraft 令牌")
+    fun parseMcLogin(text: String, strings: UiStrings = UiStringsZhCn): String {
+        val root = parseObject(text, strings.authWhatMcLogin, strings)
         return root.str("access_token")
-            ?: throw MicrosoftAuthException("Minecraft 登录没返回 access_token。")
+            ?: throw MicrosoftAuthException(strings.authMcNoAccessToken)
     }
 
-    fun parseProfile(text: String): MinecraftProfile {
-        val root = parseObject(text, "玩家档案")
-        val id = root.str("id") ?: throw MicrosoftAuthException("玩家档案里没有 id。")
-        val name = root.str("name") ?: throw MicrosoftAuthException("玩家档案里没有名字。")
+    fun parseProfile(text: String, strings: UiStrings = UiStringsZhCn): MinecraftProfile {
+        val root = parseObject(text, strings.authWhatProfile, strings)
+        val id = root.str("id") ?: throw MicrosoftAuthException(strings.authProfileNoId)
+        val name = root.str("name") ?: throw MicrosoftAuthException(strings.authProfileNoName)
         return MinecraftProfile(id = normalizeUuid(id), name = name)
     }
 
@@ -277,8 +274,8 @@ object MicrosoftAuth {
      * 空列表有两种可能：没买过（或 Xbox Game Pass 到期），或者买在了另一个微软账号上。
      * 这两种情况用户能自己分辨，所以文案里都提一句。
      */
-    fun hasGameEntitlement(text: String): Boolean = runCatching {
-        parseObject(text, "持有记录")["items"]?.jsonArray?.isNotEmpty() == true
+    fun hasGameEntitlement(text: String, strings: UiStrings = UiStringsZhCn): Boolean = runCatching {
+        parseObject(text, strings.authWhatEntitlements, strings)["items"]?.jsonArray?.isNotEmpty() == true
     }.getOrDefault(false)
 
     // ---- 错误 ----
@@ -287,17 +284,18 @@ object MicrosoftAuth {
      * OAuth 端点返回的错误。authorization_pending 不是错，是「用户还没输完码」，
      * 由 MicrosoftAuthClient 自己消化；这里只翻真正会终止流程的那几种。
      */
-    fun describeOAuthError(code: String, description: String): String = when (code) {
-        "authorization_declined" -> "你在微软页面上拒绝了授权，登录没继续。"
-        "expired_token" -> "这段短码过期了，重新点一次登录拿新的。"
-        "bad_verification_code" -> "短码对不上，微软没认出来。重新点一次登录。"
-        "invalid_grant" ->
-            "登录凭据已经被微软作废了（改过密码，或者在这个账号上点了退出登录），需要重新登录。"
-        "unauthorized_client", "invalid_client" ->
-            "这个 Client ID 不被微软接受。它要么填错了，要么没在 Azure 里开「允许公共客户端流」——" +
-                "去「设置 → 账号」重新检查一遍，那页第一步写着申请步骤。"
-        "slow_down" -> "请求太频繁了，微软要求放慢轮询。"
-        else -> if (description.isNotBlank()) description else "微软返回了没见过的错误：$code"
+    fun describeOAuthError(
+        code: String,
+        description: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): String = when (code) {
+        "authorization_declined" -> strings.authOauthDeclined
+        "expired_token" -> strings.authOauthExpired
+        "bad_verification_code" -> strings.authOauthBadCode
+        "invalid_grant" -> strings.authOauthRevoked
+        "unauthorized_client", "invalid_client" -> strings.authOauthClientRejected
+        "slow_down" -> strings.authOauthSlowDown
+        else -> if (description.isNotBlank()) description else strings.authOauthUnknown(code)
     }
 
     /**
@@ -305,23 +303,26 @@ object MicrosoftAuth {
      * 尤其 2148916233（没注册 Xbox 账号）和 2148916238（未成年），用户根本想不到
      * 是这两个原因。
      */
-    fun describeXstsError(xerr: Long): String = when (xerr) {
-        2148916227L -> "这个微软账号被封禁了（Xbox 那边下的），换账号或者去申诉。"
-        2148916233L -> "这个微软账号还没注册 Xbox 账号。先去 xbox.com 登录一次把档案建起来，再回来。"
-        2148916235L -> "你所在的国家或地区不支持 Xbox Live，这个账号登录不了 Minecraft。"
-        2148916238L -> "未成年账号需要家长同意。用家长账号去 account.microsoft.com/family 把它加进家庭组。"
-        else -> "Xbox 认证失败（错误码 $xerr）。"
+    fun describeXstsError(xerr: Long, strings: UiStrings = UiStringsZhCn): String = when (xerr) {
+        2148916227L -> strings.authXstsBanned
+        2148916233L -> strings.authXstsNoXbox
+        2148916235L -> strings.authXstsRegion
+        2148916238L -> strings.authXstsChild
+        else -> strings.authXstsUnknown(xerr)
     }
 
     /** MC 换令牌那一步的 HTTP 状态码。 */
-    fun describeMcLoginStatus(status: Int, body: String): String = when {
-        body.contains("ACCOUNT_SUSPENDED", ignoreCase = true) ->
-            "这个账号被 Minecraft 封禁了，换账号也没用，得去申诉。"
-        status == 401 -> "Minecraft 不认这份 Xbox 凭据，重新登录一次试试。"
-        status == 403 -> "Mojang 认为这次请求的来源 IP 有问题（挂代理时常见），换网络再试。"
-        status == 429 -> "请求太频繁，等一分钟再点。"
-        status == 503 -> "Mojang 的登录服务暂时不可用，过一会儿再试。"
-        else -> "Minecraft 登录失败（HTTP $status）。"
+    fun describeMcLoginStatus(
+        status: Int,
+        body: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): String = when {
+        body.contains("ACCOUNT_SUSPENDED", ignoreCase = true) -> strings.authMcSuspended
+        status == 401 -> strings.authMc401
+        status == 403 -> strings.authMc403
+        status == 429 -> strings.authMc429
+        status == 503 -> strings.authMc503
+        else -> strings.authMcFailed(status)
     }
 
     /** UUID 统一成带横线的标准写法，方便界面显示；启动参数那边会自己去掉横线。 */
@@ -337,11 +338,11 @@ object MicrosoftAuth {
 
     // ---- 内部 ----
 
-    private fun parseObject(text: String, what: String): JsonObject = runCatching {
+    private fun parseObject(text: String, what: String, strings: UiStrings): JsonObject = runCatching {
         json.parseToJsonElement(text).jsonObject
     }.getOrElse {
         throw MicrosoftAuthException(
-            what + "的响应不是 JSON（前 120 个字：" + text.take(120).replace("\n", " ") + "）",
+            strings.authParseNotJson(what, text.take(120).replace("\n", " ")),
             it,
         )
     }

@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.auth
 
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -14,8 +16,10 @@ interface AccountAuth {
      * 用存下来的 refresh_token 换一份新会话。
      *
      * 失败一律抛 [MicrosoftAuthException]，文案已经翻成人话；界面把 message 原样显示即可。
+     * [strings] 决定那句人话用哪种语言 —— 界面语言由 CompositionLocal 管着，这一层拿不到，
+     * 所以由调用方现传，而不是在装配时定死一份。
      */
-    suspend fun sessionFor(account: StoredAccount): Session
+    suspend fun sessionFor(account: StoredAccount, strings: UiStrings = UiStringsZhCn): Session
 }
 
 /**
@@ -54,6 +58,7 @@ class MicrosoftAccountAuth(
     suspend fun login(
         /** 留空表示用 [clientIdProvider] 现读的那个。 */
         clientId: String? = null,
+        strings: UiStrings = UiStringsZhCn,
         onCode: (DeviceCodeGrant) -> Unit,
         onTick: (remainingSeconds: Int) -> Unit = {},
     ): Outcome<StoredAccount> {
@@ -78,9 +83,9 @@ class MicrosoftAccountAuth(
                 is Outcome.Ok -> Unit
                 is Outcome.Failed -> return Outcome.Failed(
                     done.reason.copy(
-                        stage = STAGE_STORE,
-                        message = "登录成功了，但这个账号存不下来：" + done.reason.message,
-                        hint = "看游戏目录能不能写、磁盘是不是满了；腾出空间再登录一次。",
+                        stage = strings.authStageStore,
+                        message = strings.authStoreFailed(done.reason.message),
+                        hint = strings.authStoreFailedHint,
                     ),
                 )
                 Outcome.Cancelled -> return Outcome.Cancelled
@@ -89,7 +94,7 @@ class MicrosoftAccountAuth(
         return Outcome.Ok(stored)
     }
 
-    override suspend fun sessionFor(account: StoredAccount): Session {
+    override suspend fun sessionFor(account: StoredAccount, strings: UiStrings): Session {
         val tokens = try {
             client.refresh(account.refreshToken, clientIdProvider())
         } catch (e: CancellationException) {
@@ -113,13 +118,7 @@ class MicrosoftAccountAuth(
         return client.authenticate(tokens.accessToken, rotated.ifBlank { account.refreshToken }).session
     }
 
-    private companion object {
-        /**
-         * 失败原因里的「卡在哪一步」。
-         *
-         * 与「登录」分开写是有意的：登录本身成功了、只是账号没存下来，用户该做的是
-         * 腾磁盘空间再登一次，而不是怀疑自己的账号或网络。
-         */
-        const val STAGE_STORE = "保存账号"
-    }
+    // 失败原因里的「卡在哪一步」用 strings.authStageStore：与「登录」分开写是有意的 ——
+    // 登录本身成功了、只是账号没存下来，用户该做的是腾磁盘空间再登一次，
+    // 而不是怀疑自己的账号或网络。
 }

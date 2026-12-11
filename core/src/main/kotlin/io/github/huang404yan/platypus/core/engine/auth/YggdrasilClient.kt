@@ -15,6 +15,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import kotlinx.coroutines.CancellationException
 import java.util.Base64
@@ -104,6 +106,7 @@ class YggdrasilClient(
     private val userAgent: String = USER_AGENT,
     private val connectTimeoutMillis: Int = CONNECT_TIMEOUT_MS,
     private val readTimeoutMillis: Int = READ_TIMEOUT_MS,
+    private val strings: UiStrings = UiStringsZhCn,
 ) {
 
     /** 发请求走统一的那一层；UA 与超时按构造参数传下去。 */
@@ -114,7 +117,7 @@ class YggdrasilClient(
     )
 
     /** 归一化之后的认证服务器根地址，不带结尾斜杠、不带 /authserver 之类后缀。 */
-    val apiRoot: String = requireApiRoot(rawApiRoot)
+    val apiRoot: String = requireApiRoot(rawApiRoot, strings)
 
     /**
      * 拉元数据。
@@ -124,9 +127,9 @@ class YggdrasilClient(
      */
     suspend fun metadata(): YggdrasilMetadata = withContext(Dispatchers.IO) {
         val text = request("GET", apiRoot + "/", null) { status, body ->
-            describeStatus(status, body, "读认证服务器信息")
+            describeStatus(status, body, strings.yggActionMetadata, strings)
         }
-        parseMetadata(apiRoot, text)
+        parseMetadata(apiRoot, text, strings)
     }
 
     /**
@@ -141,8 +144,8 @@ class YggdrasilClient(
         clientToken: String = "",
     ): YggdrasilSession = withContext(Dispatchers.IO) {
         val name = username.trim()
-        if (name.isEmpty()) throw YggdrasilException("要填用户名（或邮箱），不能空着。")
-        if (password.isEmpty()) throw YggdrasilException("要填密码，不能空着。")
+        if (name.isEmpty()) throw YggdrasilException(strings.yggErrNeedUsername)
+        if (password.isEmpty()) throw YggdrasilException(strings.yggErrNeedPassword)
         val body = buildJsonObject {
             put("agent", buildJsonObject {
                 put("name", "Minecraft")
@@ -154,9 +157,9 @@ class YggdrasilClient(
             put("requestUser", true)
         }.toString()
         val text = request("POST", apiRoot + AUTHENTICATE_PATH, body) { status, response ->
-            describeLoginFailure(status, response)
+            describeLoginFailure(status, response, strings)
         }
-        parseSession(text, emptyToken = "登录成功，但服务端没有返回 accessToken。")
+        parseSession(text, strings, emptyToken = strings.yggEmptyTokenLogin)
     }
 
     /**
@@ -166,7 +169,7 @@ class YggdrasilClient(
      * refresh 也失败（改过密码、管理员踢下线）就必须让用户重新输密码。
      */
     suspend fun refresh(accessToken: String, clientToken: String): YggdrasilSession = withContext(Dispatchers.IO) {
-        if (accessToken.isBlank()) throw YggdrasilException("没有可以续期的令牌，需要重新登录。")
+        if (accessToken.isBlank()) throw YggdrasilException(strings.yggErrNoRefreshToken)
         val body = buildJsonObject {
             put("accessToken", accessToken)
             if (clientToken.isNotBlank()) put("clientToken", clientToken)
@@ -174,12 +177,12 @@ class YggdrasilClient(
         }.toString()
         val text = request("POST", apiRoot + REFRESH_PATH, body) { status, response ->
             if (status == 403 || status == 401) {
-                "登录状态已经失效（服务端不认这枚令牌了），去「设置 → 账号」的外置登录里重新输一次密码。"
+                strings.yggErrTokenExpired
             } else {
-                describeStatus(status, response, "续期登录状态")
+                describeStatus(status, response, strings.yggActionRefresh, strings)
             }
         }
-        parseSession(text, emptyToken = "续期成功，但服务端没有返回 accessToken。")
+        parseSession(text, strings, emptyToken = strings.yggEmptyTokenRefresh)
     }
 
     /** 令牌还有效吗。有效返回 true，无效返回 false；网络问题照常抛异常（不能当成失效）。 */
@@ -192,7 +195,7 @@ class YggdrasilClient(
         try {
             // 只有这一处把 401/403 当「令牌无效」处理：validate 的回答本来就是是/否。
             request("POST", apiRoot + VALIDATE_PATH, body, rejectOnAuthFailure = true) { status, _ ->
-                describeStatus(status, "", "校验登录状态")
+                describeStatus(status, "", strings.yggActionValidate, strings)
             }
             true
         } catch (e: TokenRejected) {
@@ -210,7 +213,7 @@ class YggdrasilClient(
                     if (clientToken.isNotBlank()) put("clientToken", clientToken)
                 }.toString()
                 request("POST", apiRoot + INVALIDATE_PATH, body) { status, response ->
-                    describeStatus(status, response, "作废登录状态")
+                    describeStatus(status, response, strings.yggActionInvalidate, strings)
                 }
             }
         }
@@ -256,10 +259,10 @@ class YggdrasilClient(
         val response = when (outcome) {
             is Outcome.Ok -> outcome.value
             is Outcome.Failed -> throw YggdrasilException(
-                "连不上认证服务器（" + outcome.reason.message + "），检查网络或代理。",
+                strings.yggErrNetwork(outcome.reason.message),
                 outcome.reason.cause,
             )
-            Outcome.Cancelled -> throw CancellationException("外置登录请求已取消")
+            Outcome.Cancelled -> throw CancellationException(strings.yggCancelled)
         }
         if (!response.ok) {
             if (rejectOnAuthFailure && (response.status == 401 || response.status == 403)) throw TokenRejected()
@@ -304,31 +307,31 @@ class YggdrasilClient(
         }
 
         /** 地址能不能用；不能用时给一句人话，能用返回 null。 */
-        fun apiRootProblem(raw: String): String? {
+        fun apiRootProblem(raw: String, strings: UiStrings = UiStringsZhCn): String? {
             val root = normalizeApiRoot(raw)
-            if (root.isEmpty()) return "要填认证服务器地址，比如 https://littleskin.cn/api/yggdrasil"
+            if (root.isEmpty()) return strings.yggErrNeedAddress
             if (!root.startsWith("http://") && !root.startsWith("https://")) {
-                return "地址要以 http:// 或 https:// 开头。"
+                return strings.yggErrNeedScheme
             }
             // 端口要先切掉：localhost:8080 的域名部分就是 localhost，带着端口会看成「没有点」。
             val host = root.removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore(':')
             if (host.isBlank() || !host.contains('.') && host != "localhost") {
-                return "地址里看不出域名（" + host + "）。"
+                return strings.yggErrNoHost(host)
             }
             return null
         }
 
-        private fun requireApiRoot(raw: String): String {
-            val problem = apiRootProblem(raw)
+        private fun requireApiRoot(raw: String, strings: UiStrings): String {
+            val problem = apiRootProblem(raw, strings)
             if (problem != null) throw YggdrasilException(problem)
             return normalizeApiRoot(raw)
         }
 
         /** 解析 <apiRoot>/ 的响应。不是 JSON 就抛，字段缺了照样返回（元数据本来就是可选的）。 */
-        fun parseMetadata(apiRoot: String, text: String): YggdrasilMetadata {
+        fun parseMetadata(apiRoot: String, text: String, strings: UiStrings = UiStringsZhCn): YggdrasilMetadata {
             val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrElse {
                 throw YggdrasilException(
-                    "认证服务器的响应不是 JSON（前 120 个字：" + text.take(120).replace("\n", " ") + "）。",
+                    strings.yggErrNotJson(text.take(120).replace("\n", " ")),
                     it,
                 )
             }
@@ -348,9 +351,13 @@ class YggdrasilClient(
         }
 
         /** 解析 authenticate / refresh 的响应。 */
-        fun parseSession(text: String, emptyToken: String = "服务端没有返回 accessToken。"): YggdrasilSession {
+        fun parseSession(
+            text: String,
+            strings: UiStrings = UiStringsZhCn,
+            emptyToken: String = strings.yggEmptyTokenDefault,
+        ): YggdrasilSession {
             val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrElse {
-                throw YggdrasilException("认证服务器的响应不是 JSON（前 120 个字：" + text.take(120) + "）。", it)
+                throw YggdrasilException(strings.yggErrNotJson(text.take(120)), it)
             }
             val accessToken = root.str("accessToken").orEmpty()
             if (accessToken.isBlank()) throw YggdrasilException(emptyToken)
@@ -361,9 +368,7 @@ class YggdrasilClient(
             // 那就取第一个 —— 总比报「没有角色」让用户以为登录失败强。
             val selected = runCatching { root["selectedProfile"]?.jsonObject?.let { profileOf(it) } }.getOrNull()
                 ?: profiles.firstOrNull()
-                ?: throw YggdrasilException(
-                    "登录成功了，但这个账号在服务端没有任何游戏角色。先去服务端网站建一个角色再回来。",
-                )
+                ?: throw YggdrasilException(strings.yggErrNoProfile)
             return YggdrasilSession(
                 accessToken = accessToken,
                 clientToken = root.str("clientToken").orEmpty(),
@@ -381,28 +386,32 @@ class YggdrasilClient(
         }
 
         /** 登录失败：403 是用户名或密码不对（很多服务端对「没这个账号」也回 403）。 */
-        fun describeLoginFailure(status: Int, body: String): String {
+        fun describeLoginFailure(status: Int, body: String, strings: UiStrings = UiStringsZhCn): String {
             val detail = errorMessageOf(body)
             return when (status) {
-                400 -> "服务端不接受这次请求（400）" + withDetail(detail) + "。多半是用户名里有非法字符。"
-                401, 403 -> "用户名或密码不对" + withDetail(detail) + "。注意有些服务端要求用邮箱而不是游戏名。"
-                404 -> "这个地址上没有认证服务（404）。检查地址末尾是不是漏了 /api/yggdrasil。"
-                429 -> "请求太频繁，等一分钟再试。"
-                in 500..599 -> "认证服务器自己出错了（" + status + "），过一会儿再试。"
-                else -> "登录失败（" + status + "）" + withDetail(detail) + "。"
+                400 -> strings.yggLoginRejected(detail)
+                401, 403 -> strings.yggLoginAuth(detail)
+                404 -> strings.yggLoginNoService
+                429 -> strings.yggLoginTooFast
+                in 500..599 -> strings.yggLoginServerError(status)
+                else -> strings.yggLoginOther(status, detail)
             }
         }
 
         /** 其它接口失败时的通用说法。 */
-        fun describeStatus(status: Int, body: String, action: String): String {
+        fun describeStatus(
+            status: Int,
+            body: String,
+            action: String,
+            strings: UiStrings = UiStringsZhCn,
+        ): String {
             val detail = errorMessageOf(body)
             return when (status) {
-                401, 403 -> action + "失败：服务端不认这枚令牌（" + status + "）" + withDetail(detail) +
-                    "。令牌可能过期或被服务端作废了，回上一页重新登录一次。"
-                404 -> action + "失败：这个地址上没有对应的接口（404），检查认证服务器地址。"
-                429 -> action + "失败：请求太频繁，等一分钟再试。"
-                in 500..599 -> action + "失败：认证服务器自己出错了（" + status + "）。"
-                else -> action + "失败（" + status + "）" + withDetail(detail) + "。"
+                401, 403 -> strings.yggStatusAuth(action, status, detail)
+                404 -> strings.yggStatusNoService(action)
+                429 -> strings.yggStatusTooFast(action)
+                in 500..599 -> strings.yggStatusServerError(action, status)
+                else -> strings.yggStatusOther(action, status, detail)
             }
         }
 
@@ -411,9 +420,6 @@ class YggdrasilClient(
             val obj = json.parseToJsonElement(body).jsonObject
             obj.str("errorMessage") ?: obj.str("error")
         }.getOrNull().orEmpty()
-
-        private fun withDetail(detail: String): String =
-            if (detail.isBlank()) "" else "（服务端说：" + detail + "）"
 
         private fun newClientToken(): String {
             val bytes = ByteArray(16)
