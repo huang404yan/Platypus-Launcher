@@ -56,6 +56,9 @@ interface UiStrings {
      */
     fun cleanResult(deleted: Int, freed: String, failed: Int): String
 
+    /** 手机百宝箱的空间分析脚注：手机多一行「启动器数据」的说明，与桌面那句不是同一段话。 */
+    val androidToolboxSpaceFootnote: String
+
     /** 百宝箱 · 空间分析顶上那行「根目录：C:/…」。 */
     fun rootPath(path: String): String
 
@@ -4835,6 +4838,10 @@ object UiStringsZhCn : UiStrings {
     }
 
     override fun rootPath(path: String): String = "根目录：" + path
+
+    override val androidToolboxSpaceFootnote: String =
+        "「启动器数据」是应用私有目录里的 Java 运行时与缓存，卸载启动器才会没。" +
+            "其余目录删了游戏就跑不起来，要动请从版本详情里确认它是什么。"
 
     override fun savedNote(
         memoryClamped: Triple<Int, Int, Int>?,
@@ -9812,6 +9819,10 @@ object UiStringsEnUs : UiStrings {
     }
 
     override fun rootPath(path: String): String = "Root: " + path
+
+    override val androidToolboxSpaceFootnote: String =
+        "\"Launcher data\" is the Java runtime and cache inside the app's private folder — only uninstalling the launcher removes it. " +
+            "Deleting any other folder breaks the game; check what it is from the version detail page before touching it."
 
     override fun savedNote(
         memoryClamped: Triple<Int, Int, Int>?,

@@ -37,6 +37,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
@@ -71,6 +74,7 @@ import io.github.huang404yan.platypus.core.platform.fs.toFsPath
  */
 @Composable
 internal fun ToolboxPage() {
+    val strings = LocalUiStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var granted by rememberFileAccessState(context)
@@ -162,7 +166,7 @@ internal fun ToolboxPage() {
             cleaning = false
             when (done) {
                 is Outcome.Ok -> {
-                    notice = describeClean(done.value)
+                    notice = describeClean(done.value, strings)
                     val instance = selected
                     if (instance != null) {
                         junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance) }.getOrNull() }
@@ -173,7 +177,7 @@ internal fun ToolboxPage() {
                     val hint = done.reason.hint
                     notice = if (hint.isNullOrBlank()) done.reason.message else done.reason.message + hint
                 }
-                Outcome.Cancelled -> notice = "清理被取消了，一个文件都没动。"
+                Outcome.Cancelled -> notice = strings[UiText.TOOLBOX_JUNK_CANCELLED]
             }
         }
     }
@@ -182,9 +186,9 @@ internal fun ToolboxPage() {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("百宝箱", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(strings[UiText.TOOLBOX_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            "两件事：清掉游戏自己写出来的日志垃圾，看清是哪个目录占着盘。",
+            strings[UiText.TOOLBOX_INTRO],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -192,12 +196,12 @@ internal fun ToolboxPage() {
         if (!granted) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("还没有文件访问权限", fontWeight = FontWeight.SemiBold)
+                    Text(strings.androidInstanceNoFileAccessTitle, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Android 11 起要读 /storage/emulated/0 下的目录，必须手动开「所有文件访问权限」。",
+                        strings.androidInstanceNoFileAccessBody,
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    Button(onClick = { openAllFilesSettings(context) }) { Text("去授权") }
+                    Button(onClick = { openAllFilesSettings(context) }) { Text(strings.androidInstanceGrantAction) }
                 }
             }
             return@Column
@@ -208,13 +212,12 @@ internal fun ToolboxPage() {
         }
 
         ToolboxCard(
-            title = "清理游戏垃圾",
-            hint = "只删游戏日志、崩溃报告和 Mixin 输出 —— 这三样游戏每次启动都会自己重写。" +
-                "存档、模组、配置一个都不碰。",
+            title = strings[UiText.TOOLBOX_JUNK_TITLE],
+            hint = strings[UiText.TOOLBOX_JUNK_HINT],
         ) {
             if (instances.isEmpty()) {
                 Text(
-                    "这个游戏目录下还没有版本，没什么可清的。先去「下载」装一个。",
+                    strings[UiText.TOOLBOX_JUNK_NO_INSTANCE],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -229,16 +232,16 @@ internal fun ToolboxPage() {
                 val report = junk
                 when {
                     report == null -> Text(
-                        if (scanningJunk) "正在数…" else "还没扫。",
+                        if (scanningJunk) strings[UiText.TOOLBOX_JUNK_SCANNING]
+                        else strings[UiText.TOOLBOX_JUNK_NOT_SCANNED],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     else -> {
                         report.targets.forEach { target -> JunkLine(target) }
                         Text(
-                            if (report.isEmpty) "没有可清理的垃圾，已经很干净了。"
-                            else "合计 " + report.totalFiles + " 个文件 · " + formatBytes(report.totalBytes) +
-                                if (report.truncated) "（超过上限，实际更多）" else "",
+                            if (report.isEmpty) strings[UiText.TOOLBOX_JUNK_EMPTY]
+                            else strings.junkSummary(report.totalFiles, formatBytes(report.totalBytes), report.truncated),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -246,16 +249,15 @@ internal fun ToolboxPage() {
                                 onClick = { selected?.let { rescanJunk(it) } },
                                 enabled = !scanningJunk && !cleaning,
                                 modifier = Modifier.weight(1f),
-                            ) { Text(if (scanningJunk) "数着…" else "重新扫") }
+                            ) { Text(if (scanningJunk) strings[UiText.TOOLBOX_JUNK_SCANNING_SHORT] else strings[UiText.TOOLBOX_JUNK_RESCAN]) }
                             Button(
                                 onClick = { confirmClean = true },
                                 enabled = !report.isEmpty && !scanningJunk && !cleaning,
                                 modifier = Modifier.weight(1f),
-                            ) { Text(if (cleaning) "清理中…" else "清理") }
+                            ) { Text(if (cleaning) strings[UiText.TOOLBOX_JUNK_CLEANING] else strings[UiText.TOOLBOX_JUNK_CLEAN]) }
                         }
                         Text(
-                            "日志目录本身会留着，游戏下次启动照常往里写。被游戏占着的文件删不掉，" +
-                                "清理结果里会如实告诉你几个没删成。",
+                            strings[UiText.TOOLBOX_JUNK_KEEP_NOTE],
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -265,23 +267,24 @@ internal fun ToolboxPage() {
         }
 
         ToolboxCard(
-            title = "空间分析",
-            hint = "游戏根目录下每一项各自占多少，只列最大的几项。只读，不会删任何东西。",
+            title = strings[UiText.TOOLBOX_SPACE_TITLE],
+            hint = strings[UiText.TOOLBOX_SPACE_HINT],
         ) {
             Text(
-                "根目录：" + gameRoot,
+                strings.rootPath(gameRoot),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val report = space
             when {
                 report == null -> Text(
-                    if (analyzing) "正在算…" else "还没算。",
+                    if (analyzing) strings[UiText.TOOLBOX_SPACE_ANALYZING]
+                    else strings[UiText.TOOLBOX_SPACE_NOT_ANALYZED],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 report.isEmpty -> Text(
-                    "这个目录里没有可统计的东西。可能游戏目录还没建好。",
+                    strings[UiText.TOOLBOX_SPACE_EMPTY],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -290,7 +293,7 @@ internal fun ToolboxPage() {
                     report.items.forEach { item -> SpaceLine(item, max) }
                     if (report.hiddenCount > 0) {
                         Text(
-                            "…另有 " + report.hiddenCount + " 项更小的没列出。",
+                            strings.spaceHidden(report.hiddenCount),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -301,18 +304,16 @@ internal fun ToolboxPage() {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            "合计 " + formatBytes(report.totalBytes) +
-                                if (report.truncated) "（有的目录文件太多，是估的下限）" else "",
+                            strings.spaceSummary(formatBytes(report.totalBytes), report.truncated),
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         OutlinedButton(onClick = { reanalyze() }, enabled = !analyzing) {
-                            Text(if (analyzing) "算着…" else "重新统计")
+                            Text(if (analyzing) strings[UiText.TOOLBOX_SPACE_ANALYZING_SHORT] else strings[UiText.TOOLBOX_SPACE_REANALYZE])
                         }
                     }
                     Text(
-                        "「启动器数据」是应用私有目录里的 Java 运行时与缓存，卸载启动器才会没。" +
-                            "其余目录删了游戏就跑不起来，要动请从版本详情里确认它是什么。",
+                        strings.androidToolboxSpaceFootnote,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -325,17 +326,16 @@ internal fun ToolboxPage() {
     if (confirmClean && report != null) {
         AlertDialog(
             onDismissRequest = { confirmClean = false },
-            title = { Text("要清掉这些吗") },
+            title = { Text(strings[UiText.TOOLBOX_CONFIRM_TITLE]) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "将删除 " + report.totalFiles + " 个文件，约 " + formatBytes(report.totalBytes) + "。",
+                        strings.confirmBody(report.totalFiles, formatBytes(report.totalBytes)),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        "删的是 logs（游戏日志）、crash-reports（崩溃报告）和 .mixin.out（Mixin 输出）。" +
-                            "不会动存档、模组和配置文件。要留着日志排查问题的话，先复制走再清。",
+                        strings[UiText.TOOLBOX_CONFIRM_BODY],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -345,21 +345,16 @@ internal fun ToolboxPage() {
                 TextButton(
                     onClick = { confirmClean = false; doClean(report) },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("删掉") }
+                ) { Text(strings[UiText.TOOLBOX_CONFIRM_DELETE]) }
             },
-            dismissButton = { TextButton(onClick = { confirmClean = false }) { Text("先不清") } },
+            dismissButton = { TextButton(onClick = { confirmClean = false }) { Text(strings[UiText.TOOLBOX_CONFIRM_CANCEL]) } },
         )
     }
 }
 
 /** 清理结果的一句话。与桌面端的 describeClean 同一套分支，安卓这边单独一份因为模块不共享。 */
-internal fun describeClean(outcome: JunkCleanOutcome): String = when {
-    outcome.deletedFiles == 0 -> "没有可清理的垃圾。"
-    outcome.failedFiles == 0 ->
-        "已清理 " + outcome.deletedFiles + " 个文件，释放 " + formatBytes(outcome.freedBytes) + "。"
-    else -> "已清理 " + outcome.deletedFiles + " 个文件，释放 " + formatBytes(outcome.freedBytes) +
-        "；还有 " + outcome.failedFiles + " 个被占着没删成，关掉游戏再试一次。"
-}
+internal fun describeClean(outcome: JunkCleanOutcome, strings: UiStrings = UiStringsZhCn): String =
+    strings.cleanResult(outcome.deletedFiles, formatBytes(outcome.freedBytes), outcome.failedFiles)
 
 @Composable
 private fun ToolboxCard(title: String, hint: String, content: @Composable () -> Unit) {
@@ -381,10 +376,12 @@ private fun InstancePicker(
     onToggleExpanded: () -> Unit,
     onPick: (Instance) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedButton(onClick = onToggleExpanded, modifier = Modifier.fillMaxWidth()) {
             Text(
-                selected?.let { it.gameVersion + "  ·  " + it.name.ifBlank { it.id } } ?: "选一个版本",
+                selected?.let { it.gameVersion + "  ·  " + it.name.ifBlank { it.id } }
+                    ?: strings[UiText.TOOLBOX_PICKER_PLACEHOLDER],
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -416,7 +413,8 @@ private fun InstancePicker(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                if (InstanceLayouts.effectiveIsolated(instance)) "隔离" else "共用",
+                                if (InstanceLayouts.effectiveIsolated(instance)) strings[UiText.TOOLBOX_LAYOUT_ISOLATED]
+                                else strings[UiText.TOOLBOX_LAYOUT_SHARED],
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -430,6 +428,7 @@ private fun InstancePicker(
 
 @Composable
 private fun JunkLine(target: JunkTarget) {
+    val strings = LocalUiStrings.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             target.label,
@@ -438,10 +437,9 @@ private fun JunkLine(target: JunkTarget) {
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            if (!target.exists) "没有这个目录"
-            else if (target.files == 0) "空的"
-            else target.files.toString() + " 个文件 · " + formatBytes(target.bytes) +
-                if (target.truncated) "（超过上限）" else "",
+            if (!target.exists) strings[UiText.TOOLBOX_JUNK_TARGET_MISSING]
+            else if (target.files == 0) strings[UiText.TOOLBOX_JUNK_TARGET_EMPTY]
+            else strings.junkLine(target.files, formatBytes(target.bytes), target.truncated),
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

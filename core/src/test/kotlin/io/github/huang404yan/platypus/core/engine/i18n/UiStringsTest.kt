@@ -2999,4 +2999,73 @@ class UiStringsTest {
         assertTrue(zh.androidSettingsRootNewDefault("/storage/x").contains("/storage/x"))
         assertTrue(zh.androidSettingsThemePicked("深潭青").contains("深潭青"))
     }
+
+    @Test
+    fun 手机百宝箱页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        listOf(
+            zh[UiText.TOOLBOX_TITLE] to en[UiText.TOOLBOX_TITLE],
+            zh[UiText.TOOLBOX_INTRO] to en[UiText.TOOLBOX_INTRO],
+            zh[UiText.TOOLBOX_JUNK_TITLE] to en[UiText.TOOLBOX_JUNK_TITLE],
+            zh[UiText.TOOLBOX_JUNK_HINT] to en[UiText.TOOLBOX_JUNK_HINT],
+            zh[UiText.TOOLBOX_JUNK_NO_INSTANCE] to en[UiText.TOOLBOX_JUNK_NO_INSTANCE],
+            zh[UiText.TOOLBOX_JUNK_SCANNING] to en[UiText.TOOLBOX_JUNK_SCANNING],
+            zh[UiText.TOOLBOX_JUNK_NOT_SCANNED] to en[UiText.TOOLBOX_JUNK_NOT_SCANNED],
+            zh[UiText.TOOLBOX_JUNK_EMPTY] to en[UiText.TOOLBOX_JUNK_EMPTY],
+            zh[UiText.TOOLBOX_JUNK_SCANNING_SHORT] to en[UiText.TOOLBOX_JUNK_SCANNING_SHORT],
+            zh[UiText.TOOLBOX_JUNK_RESCAN] to en[UiText.TOOLBOX_JUNK_RESCAN],
+            zh[UiText.TOOLBOX_JUNK_CLEANING] to en[UiText.TOOLBOX_JUNK_CLEANING],
+            zh[UiText.TOOLBOX_JUNK_CLEAN] to en[UiText.TOOLBOX_JUNK_CLEAN],
+            zh[UiText.TOOLBOX_JUNK_KEEP_NOTE] to en[UiText.TOOLBOX_JUNK_KEEP_NOTE],
+            zh[UiText.TOOLBOX_JUNK_CANCELLED] to en[UiText.TOOLBOX_JUNK_CANCELLED],
+            zh[UiText.TOOLBOX_JUNK_TARGET_MISSING] to en[UiText.TOOLBOX_JUNK_TARGET_MISSING],
+            zh[UiText.TOOLBOX_JUNK_TARGET_EMPTY] to en[UiText.TOOLBOX_JUNK_TARGET_EMPTY],
+            zh[UiText.TOOLBOX_SPACE_TITLE] to en[UiText.TOOLBOX_SPACE_TITLE],
+            zh[UiText.TOOLBOX_SPACE_HINT] to en[UiText.TOOLBOX_SPACE_HINT],
+            zh[UiText.TOOLBOX_SPACE_ANALYZING] to en[UiText.TOOLBOX_SPACE_ANALYZING],
+            zh[UiText.TOOLBOX_SPACE_NOT_ANALYZED] to en[UiText.TOOLBOX_SPACE_NOT_ANALYZED],
+            zh[UiText.TOOLBOX_SPACE_EMPTY] to en[UiText.TOOLBOX_SPACE_EMPTY],
+            zh[UiText.TOOLBOX_SPACE_ANALYZING_SHORT] to en[UiText.TOOLBOX_SPACE_ANALYZING_SHORT],
+            zh[UiText.TOOLBOX_SPACE_REANALYZE] to en[UiText.TOOLBOX_SPACE_REANALYZE],
+            zh[UiText.TOOLBOX_CONFIRM_TITLE] to en[UiText.TOOLBOX_CONFIRM_TITLE],
+            zh[UiText.TOOLBOX_CONFIRM_BODY] to en[UiText.TOOLBOX_CONFIRM_BODY],
+            zh[UiText.TOOLBOX_CONFIRM_DELETE] to en[UiText.TOOLBOX_CONFIRM_DELETE],
+            zh[UiText.TOOLBOX_CONFIRM_CANCEL] to en[UiText.TOOLBOX_CONFIRM_CANCEL],
+            zh[UiText.TOOLBOX_PICKER_PLACEHOLDER] to en[UiText.TOOLBOX_PICKER_PLACEHOLDER],
+            zh[UiText.TOOLBOX_LAYOUT_ISOLATED] to en[UiText.TOOLBOX_LAYOUT_ISOLATED],
+            zh[UiText.TOOLBOX_LAYOUT_SHARED] to en[UiText.TOOLBOX_LAYOUT_SHARED],
+            zh.androidToolboxSpaceFootnote to en.androidToolboxSpaceFootnote,
+        ).forEach { (a, b) ->
+            assertTrue(a.isNotBlank())
+            assertTrue(b.isNotBlank())
+            assertNotEquals(a, b)
+        }
+
+        // 合计那几行：数字与体积由调用处给，语种只管句式。
+        listOf(zh, en).forEach { t ->
+            assertTrue(t.junkLine(12, "3.2 MB", false).contains("3.2 MB"))
+            assertTrue(t.junkLine(12, "3.2 MB", false).contains("12"))
+            assertTrue(t.junkSummary(12, "3.2 MB", false).contains("12"))
+            assertTrue(t.spaceSummary("3.2 MB", false).contains("3.2 MB"))
+            assertTrue(t.spaceHidden(3).contains("3"))
+            assertTrue(t.confirmBody(12, "3.2 MB").contains("12"))
+            assertTrue(t.confirmBody(12, "3.2 MB").contains("3.2 MB"))
+            assertTrue(t.rootPath("/storage/emulated/0/games").contains("/storage/emulated/0/games"))
+        }
+        assertEquals("12 个文件 · 3.2 MB", zh.junkLine(12, "3.2 MB", false))
+        assertEquals("12 files · 3.2 MB", en.junkLine(12, "3.2 MB", false))
+        assertNotEquals(zh.junkSummary(12, "3.2 MB", true), zh.junkSummary(12, "3.2 MB", false))
+        assertNotEquals(zh.spaceSummary("3.2 MB", true), zh.spaceSummary("3.2 MB", false))
+
+        // 清理结果三种分支：中文那句「一个都没删成」不会从界面走到，但分支要留着。
+        assertEquals(zh[UiText.TOOLBOX_CLEAN_NOTHING], zh.cleanResult(0, "0 B", 3))
+        assertEquals("已清理 12 个文件，释放 3.2 MB。", zh.cleanResult(12, "3.2 MB", 0))
+        assertEquals(
+            "已清理 12 个文件，释放 3.2 MB；还有 2 个被占着没删成，关掉游戏再试一次。",
+            zh.cleanResult(12, "3.2 MB", 2),
+        )
+        assertTrue(en.cleanResult(12, "3.2 MB", 2).contains("3.2 MB"))
+        assertNotEquals(zh.cleanResult(12, "3.2 MB", 2), en.cleanResult(12, "3.2 MB", 2))
+    }
 }
