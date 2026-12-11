@@ -16,7 +16,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -186,28 +185,6 @@ class WorldEditTest {
         assertEquals(0x8B.toByte(), bytes[1])
         // 同一份文件游戏与存档列表都要能读。
         assertEquals("压过的", LevelDat.read(world)?.levelName)
-    }
-
-    @Test
-    fun `摘要把设了的项拼成一句话`() {
-        val text = worldSettingsSummary(
-            WorldSettings(levelName = "生存档", gameType = 0, difficulty = 2, hardcore = true),
-        )
-        assertEquals("生存档 · 生存 · 普通 · 硬核", text)
-    }
-
-    @Test
-    fun `摘要遇到读不出的游戏模式时不编一个数出来`() {
-        val text = worldSettingsSummary(WorldSettings(levelName = "只有名字"))
-        assertEquals("只有名字 · 游戏模式未知", text)
-    }
-
-    @Test
-    fun `难度与游戏模式的中文名越界返回 null`() {
-        assertEquals("困难", difficultyText(3))
-        assertNull(difficultyText(4))
-        assertEquals("旁观", gameTypeText(3))
-        assertNull(gameTypeText(-1))
     }
 
     // ---- 造数据 ----

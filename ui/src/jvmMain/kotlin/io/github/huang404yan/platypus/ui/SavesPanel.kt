@@ -412,7 +412,7 @@ internal fun SavesPanel(
             onConfirm = { settings ->
                 pendingEdit = null
                 runAction(strings.savesEditingBusy(editing.displayName)) {
-                    when (val done = WorldEdit.write(editing.dir, settings)) {
+                    when (val done = WorldEdit.write(editing.dir, settings, strings)) {
                         is Outcome.Failed -> done
                         Outcome.Cancelled -> Outcome.Cancelled
                         // 写完立刻读回来一遍再说「改好了」：读得回来才算数，
@@ -422,7 +422,7 @@ internal fun SavesPanel(
                             if (after == null) {
                                 Outcome.Failed(
                                     FailureReason(
-                                        stage = WorldEdit.STAGE_WRITE,
+                                        stage = WorldEdit.stageWrite(strings),
                                         message = strings.savesEditUnreadable(editing.dir.child("level.dat").text),
                                         hint = strings.savesEditRestoreHint(WorldEdit.backupOf(editing.dir).file.name),
                                     ),

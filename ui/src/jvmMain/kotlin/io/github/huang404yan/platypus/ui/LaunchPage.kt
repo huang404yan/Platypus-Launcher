@@ -634,7 +634,7 @@ fun LaunchPage(
                                     strings[UiText.LAUNCH_FAIL_AUTH_MS]
                                 },
                                 e.message ?: e.javaClass.simpleName,
-                                AccountFailure.advise(problem),
+                                AccountFailure.advise(problem, strings),
                             ),
                         )
                         stageText = ""

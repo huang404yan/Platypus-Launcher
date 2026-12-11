@@ -3637,4 +3637,71 @@ class UiStringsTest {
         assertEquals("1 个备份失败", zh.savesAutoFailed(1))
         assertEquals("2 backups failed", en.savesAutoFailed(2))
     }
+
+    @Test
+    fun 改世界设置与账号失败的处置建议按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        // 阶段名
+        assertEquals("改世界设置", zh.savesEditStageWrite)
+        assertEquals("Changing world settings", en.savesEditStageWrite)
+        assertNotEquals(zh.savesEditStageWrite, en.savesEditStageWrite)
+
+        // 八对失败文案逐个非空且两语不同
+        val pairs = listOf(
+            "savesEditNothing" to (zh.savesEditNothing to en.savesEditNothing),
+            "savesEditNothingHint" to (zh.savesEditNothingHint to en.savesEditNothingHint),
+            "savesEditLauncherBugHint" to (zh.savesEditLauncherBugHint to en.savesEditLauncherBugHint),
+            "savesEditReadFailedHint" to (zh.savesEditReadFailedHint to en.savesEditReadFailedHint),
+            "savesEditNoData" to (zh.savesEditNoData to en.savesEditNoData),
+            "savesEditNoDataHint" to (zh.savesEditNoDataHint to en.savesEditNoDataHint),
+            "savesEditSelfUnreadable" to (zh.savesEditSelfUnreadable to en.savesEditSelfUnreadable),
+            "savesEditSelfUnreadableHint" to (zh.savesEditSelfUnreadableHint to en.savesEditSelfUnreadableHint),
+            "savesEditKeepBackupFailedHint" to (zh.savesEditKeepBackupFailedHint to en.savesEditKeepBackupFailedHint),
+        )
+        for ((name, both) in pairs) {
+            assertTrue(both.first.isNotBlank(), name + " 的中文是空的")
+            assertTrue(both.second.isNotBlank(), name + " 的英文是空的")
+            assertNotEquals(both.first, both.second, name + " 两语一样")
+        }
+
+        // 带参方法：参数要进句子
+        assertTrue(zh.savesEditBadGameType("0/1/2/3", 9).contains("0/1/2/3"))
+        assertTrue(zh.savesEditBadGameType("0/1/2/3", 9).contains("9"))
+        assertTrue(en.savesEditBadGameType("0/1/2/3", 9).contains("9"))
+        assertTrue(zh.savesEditBadDifficulty("0/1/2/3", 5).contains("5"))
+        assertTrue(en.savesEditBadDifficulty("0/1/2/3", 5).contains("5"))
+        assertTrue(zh.savesEditReadFailed("/g/saves/w/level.dat").contains("/g/saves/w/level.dat"))
+        assertTrue(en.savesEditReadFailed("/g/saves/w/level.dat").contains("/g/saves/w/level.dat"))
+        assertTrue(zh.savesEditKeepBackupFailed("read only").contains("read only"))
+        assertTrue(en.savesEditKeepBackupFailed("read only").contains("read only"))
+        assertTrue(zh.savesEditWriteFailed("no space").contains("no space"))
+        assertTrue(en.savesEditWriteFailed("no space").contains("no space"))
+        assertTrue(zh.savesEditWriteFailedHint("level.dat.bak").contains("level.dat.bak"))
+        assertTrue(en.savesEditWriteFailedHint("level.dat.bak").contains("level.dat.bak"))
+
+        // 十一类账号处置建议
+        val advices = listOf(
+            "authAdviceNetwork" to (zh.authAdviceNetwork to en.authAdviceNetwork),
+            "authAdviceCredentialExpired" to (zh.authAdviceCredentialExpired to en.authAdviceCredentialExpired),
+            "authAdviceLoginTimeout" to (zh.authAdviceLoginTimeout to en.authAdviceLoginTimeout),
+            "authAdviceClientConfig" to (zh.authAdviceClientConfig to en.authAdviceClientConfig),
+            "authAdviceNotOwned" to (zh.authAdviceNotOwned to en.authAdviceNotOwned),
+            "authAdviceBanned" to (zh.authAdviceBanned to en.authAdviceBanned),
+            "authAdviceNoXbox" to (zh.authAdviceNoXbox to en.authAdviceNoXbox),
+            "authAdviceRegion" to (zh.authAdviceRegion to en.authAdviceRegion),
+            "authAdviceMinor" to (zh.authAdviceMinor to en.authAdviceMinor),
+            "authAdviceTooFrequent" to (zh.authAdviceTooFrequent to en.authAdviceTooFrequent),
+            "authAdviceUnknown" to (zh.authAdviceUnknown to en.authAdviceUnknown),
+        )
+        for ((name, both) in advices) {
+            assertTrue(both.first.isNotBlank(), name + " 的中文是空的")
+            assertTrue(both.second.isNotBlank(), name + " 的英文是空的")
+            assertNotEquals(both.first, both.second, name + " 两语一样")
+        }
+
+        // 每条建议都只说一种动作，不能互相抄。
+        assertEquals(advices.map { it.second.first }.toSet().size, advices.size)
+    }
 }

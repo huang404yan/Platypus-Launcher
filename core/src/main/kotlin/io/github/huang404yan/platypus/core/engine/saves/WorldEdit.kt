@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.nbt.Nbt
 import io.github.huang404yan.platypus.core.engine.nbt.NbtTag
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -64,7 +66,7 @@ object WorldEdit {
     const val BACKUP_SUFFIX = ".bak"
 
     /** 与界面上那颗按钮的文案对齐。 */
-    const val STAGE_WRITE = "改世界设置"
+    fun stageWrite(strings: UiStrings = UiStringsZhCn): String = strings.savesEditStageWrite
 
     /** `Data` 下面那个复合标签的名字。 */
     private const val DATA = "Data"
@@ -88,7 +90,11 @@ object WorldEdit {
      * 值为 `null` 或 [WorldSettings.UNCHANGED] 的项一律不动。世界名给空串也算不动 ——
      * 空名字取出来会被游戏显示成一行空白，而那不是用户想要的。
      */
-    fun write(worldDir: FsPath, settings: WorldSettings): Outcome<Unit> {
+    fun write(
+        worldDir: FsPath,
+        settings: WorldSettings,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<Unit> {
         val levelName = settings.levelName.trim()
         val wantName = levelName.isNotBlank()
         val wantType = settings.gameType >= 0
@@ -97,18 +103,21 @@ object WorldEdit {
         ) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_WRITE,
-                    message = "没有要改的项。",
-                    hint = "世界名、游戏模式、难度至少改一项再保存。",
+                    stage = stageWrite(strings),
+                    message = strings.savesEditNothing,
+                    hint = strings.savesEditNothingHint,
                 ),
             )
         }
         if (wantType && settings.gameType !in WorldSettings.GAME_TYPES) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_WRITE,
-                    message = "游戏模式只能是 " + WorldSettings.GAME_TYPES.joinToString("/") + "，收到 " + settings.gameType + "。",
-                    hint = "这是启动器自己算错了，不是你填的问题。",
+                    stage = stageWrite(strings),
+                    message = strings.savesEditBadGameType(
+                        WorldSettings.GAME_TYPES.joinToString("/"),
+                        settings.gameType,
+                    ),
+                    hint = strings.savesEditLauncherBugHint,
                 ),
             )
         }
@@ -116,9 +125,12 @@ object WorldEdit {
         if (difficulty != null && difficulty !in WorldSettings.DIFFICULTIES) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_WRITE,
-                    message = "难度只能是 " + WorldSettings.DIFFICULTIES.joinToString("/") + "，收到 " + difficulty + "。",
-                    hint = "这是启动器自己算错了，不是你填的问题。",
+                    stage = stageWrite(strings),
+                    message = strings.savesEditBadDifficulty(
+                        WorldSettings.DIFFICULTIES.joinToString("/"),
+                        difficulty,
+                    ),
+                    hint = strings.savesEditLauncherBugHint,
                 ),
             )
         }
@@ -126,9 +138,9 @@ object WorldEdit {
         if (root == null) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_WRITE,
-                    message = "读不出这个世界的 level.dat：" + worldDir.text,
-                    hint = "文件可能没写完、被别的程序占着，或者根本不是存档。先去游戏里进一次这个世界，再回来改。",
+                    stage = stageWrite(strings),
+                    message = strings.savesEditReadFailed(worldDir.text),
+                    hint = strings.savesEditReadFailedHint,
                 ),
             )
         }
@@ -136,9 +148,9 @@ object WorldEdit {
         if (data == null) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_WRITE,
-                    message = "这个 level.dat 里没有 Data 这一层，认不出是什么格式。",
-                    hint = "为了不弄坏它，启动器不会往里加东西。用游戏打开一次这个存档，它会补全。",
+                    stage = stageWrite(strings),
+                    message = strings.savesEditNoData,
+                    hint = strings.savesEditNoDataHint,
                 ),
             )
         }
@@ -156,9 +168,9 @@ object WorldEdit {
         if (Nbt.read(bytes) == null) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_WRITE,
-                    message = "写出来的 level.dat 自己都读不回来，已中止，盘上那份没动。",
-                    hint = "这是启动器的 bug，不是你操作的问题。请把这个世界的 level.dat 留一份反馈。",
+                    stage = stageWrite(strings),
+                    message = strings.savesEditSelfUnreadable,
+                    hint = strings.savesEditSelfUnreadableHint,
                 ),
             )
         }
@@ -168,10 +180,10 @@ object WorldEdit {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_WRITE,
-                    message = "先把原文件留一份失败：" + kept.reason.message,
+                    stage = stageWrite(strings),
+                    message = strings.savesEditKeepBackupFailed(kept.reason.message),
                     cause = kept.reason.cause,
-                    hint = "原文件没动。看看这个世界的目录能不能写，或者是不是被游戏占着。",
+                    hint = strings.savesEditKeepBackupFailedHint,
                 ),
             )
             Outcome.Cancelled -> return Outcome.Cancelled
@@ -186,10 +198,10 @@ object WorldEdit {
             is Outcome.Ok -> Outcome.Ok(Unit)
             is Outcome.Failed -> Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_WRITE,
-                    message = "写不进 level.dat：" + written.reason.message,
+                    stage = stageWrite(strings),
+                    message = strings.savesEditWriteFailed(written.reason.message),
                     cause = written.reason.cause,
-                    hint = "原文件保留在 " + backup.file.name + "。先把游戏关掉再试。",
+                    hint = strings.savesEditWriteFailedHint(backup.file.name),
                 ),
             )
             Outcome.Cancelled -> Outcome.Cancelled
@@ -245,43 +257,4 @@ object WorldEdit {
         GZIPOutputStream(out).use { it.write(bytes) }
         return out.toByteArray()
     }
-}
-
-/**
- * 把当前的几项拼成一句给人看的话。纯函数，能被单测直接盯住。
- *
- * [gameType] 为 [WorldSettings.UNCHANGED] 时返回 null —— 界面上要显示「读不出游戏模式」，
- * 而不是显示一个「-1」。
- */
-fun worldSettingsSummary(settings: WorldSettings): String {
-    val parts = ArrayList<String>()
-    settings.levelName.takeIf { it.isNotBlank() }?.let { parts += it }
-    parts += when (settings.gameType) {
-        0 -> "生存"
-        1 -> "创造"
-        2 -> "冒险"
-        3 -> "旁观"
-        else -> "游戏模式未知"
-    }
-    settings.difficulty?.let { value -> difficultyText(value)?.let { parts += it } }
-    if (settings.hardcore == true) parts += "硬核"
-    return parts.joinToString(" · ")
-}
-
-/** 原版 `Difficulty` 四个值的中文名；越界时返回 null（不猜）。 */
-fun difficultyText(difficulty: Int): String? = when (difficulty) {
-    0 -> "和平"
-    1 -> "简单"
-    2 -> "普通"
-    3 -> "困难"
-    else -> null
-}
-
-/** 原版 `GameType` 四个值的中文名；越界时返回 null（不猜）。 */
-fun gameTypeText(gameType: Int): String? = when (gameType) {
-    0 -> "生存"
-    1 -> "创造"
-    2 -> "冒险"
-    3 -> "旁观"
-    else -> null
 }

@@ -3517,6 +3517,90 @@ interface UiStrings {
     val instanceFailManifestUnreadableHint: String
 
 
+    // ---- 改世界设置与账号失败的处置建议（docs/73 H3 第六十一批）----
+
+    /** 改世界设置失败时的阶段名。 */
+    val savesEditStageWrite: String
+
+    /** 什么都没改就点了保存。 */
+    val savesEditNothing: String
+
+    /** 上面那句的建议。 */
+    val savesEditNothingHint: String
+
+    /** 游戏模式越界，[allowed] 是允许的取值、[got] 是收到的。 */
+    fun savesEditBadGameType(allowed: String, got: Int): String
+
+    /** 难度越界，[allowed] 是允许的取值、[got] 是收到的。 */
+    fun savesEditBadDifficulty(allowed: String, got: Int): String
+
+    /** 参数越界时的建议：这是启动器自己算错。 */
+    val savesEditLauncherBugHint: String
+
+    /** 读不出 level.dat，[path] 是那个文件的路径。 */
+    fun savesEditReadFailed(path: String): String
+
+    /** 上面那句的建议。 */
+    val savesEditReadFailedHint: String
+
+    /** level.dat 里没有 Data 这一层。 */
+    val savesEditNoData: String
+
+    /** 上面那句的建议。 */
+    val savesEditNoDataHint: String
+
+    /** 写出来的文件自己读不回来。 */
+    val savesEditSelfUnreadable: String
+
+    /** 上面那句的建议。 */
+    val savesEditSelfUnreadableHint: String
+
+    /** 留原文件备份失败，[detail] 是底层报错。 */
+    fun savesEditKeepBackupFailed(detail: String): String
+
+    /** 上面那句的建议。 */
+    val savesEditKeepBackupFailedHint: String
+
+    /** 写不进 level.dat，[detail] 是底层报错。 */
+    fun savesEditWriteFailed(detail: String): String
+
+    /** 上面那句的建议，[backupName] 是那份备份的文件名。 */
+    fun savesEditWriteFailedHint(backupName: String): String
+
+    /** 账号登录失败 · 网络不通：重登没用。 */
+    val authAdviceNetwork: String
+
+    /** 账号登录失败 · 凭据失效：重登能修好。 */
+    val authAdviceCredentialExpired: String
+
+    /** 账号登录失败 · 这次登录超时。 */
+    val authAdviceLoginTimeout: String
+
+    /** 账号登录失败 · 应用 ID 配置不对。 */
+    val authAdviceClientConfig: String
+
+    /** 账号登录失败 · 名下没有 Minecraft。 */
+    val authAdviceNotOwned: String
+
+    /** 账号登录失败 · 账号被封禁。 */
+    val authAdviceBanned: String
+
+    /** 账号登录失败 · 没注册过 Xbox。 */
+    val authAdviceNoXbox: String
+
+    /** 账号登录失败 · 所在地区不支持 Xbox Live。 */
+    val authAdviceRegion: String
+
+    /** 账号登录失败 · 未成年账号需要家长同意。 */
+    val authAdviceMinor: String
+
+    /** 账号登录失败 · 请求太频繁。 */
+    val authAdviceTooFrequent: String
+
+    /** 账号登录失败 · 没认出原因。 */
+    val authAdviceUnknown: String
+
+
 }
 
 /** 简体中文。 */
@@ -9022,6 +9106,83 @@ object UiStringsZhCn : UiStrings {
 
     override val instanceFailManifestUnreadableHint: String =
         "包可能被改过或者没写完。重新备份一份再试。"
+
+
+    override val savesEditStageWrite: String = "改世界设置"
+
+    override val savesEditNothing: String = "没有要改的项。"
+
+    override val savesEditNothingHint: String = "世界名、游戏模式、难度至少改一项再保存。"
+
+    override fun savesEditBadGameType(allowed: String, got: Int): String =
+        "游戏模式只能是 " + allowed + "，收到 " + got + "。"
+
+    override fun savesEditBadDifficulty(allowed: String, got: Int): String =
+        "难度只能是 " + allowed + "，收到 " + got + "。"
+
+    override val savesEditLauncherBugHint: String = "这是启动器自己算错了，不是你填的问题。"
+
+    override fun savesEditReadFailed(path: String): String = "读不出这个世界的 level.dat：" + path
+
+    override val savesEditReadFailedHint: String =
+        "文件可能没写完、被别的程序占着，或者根本不是存档。先去游戏里进一次这个世界，再回来改。"
+
+    override val savesEditNoData: String = "这个 level.dat 里没有 Data 这一层，认不出是什么格式。"
+
+    override val savesEditNoDataHint: String =
+        "为了不弄坏它，启动器不会往里加东西。用游戏打开一次这个存档，它会补全。"
+
+    override val savesEditSelfUnreadable: String = "写出来的 level.dat 自己都读不回来，已中止，盘上那份没动。"
+
+    override val savesEditSelfUnreadableHint: String =
+        "这是启动器的 bug，不是你操作的问题。请把这个世界的 level.dat 留一份反馈。"
+
+    override fun savesEditKeepBackupFailed(detail: String): String = "先把原文件留一份失败：" + detail
+
+    override val savesEditKeepBackupFailedHint: String =
+        "原文件没动。看看这个世界的目录能不能写，或者是不是被游戏占着。"
+
+    override fun savesEditWriteFailed(detail: String): String = "写不进 level.dat：" + detail
+
+    override fun savesEditWriteFailedHint(backupName: String): String =
+        "原文件保留在 " + backupName + "。先把游戏关掉再试。"
+
+    override val authAdviceNetwork: String =
+        "先确认这台机器能打开网页；挂了代理的话关掉或换成全局，再点一次启动。这一类不用重新登录。"
+
+    override val authAdviceCredentialExpired: String =
+        "这个账号的登录凭据失效了（改过密码，或在别处点过退出）。去「设置 → 账号」" +
+            "点那一行的「重新登录」，走一遍设备码就好，不用删账号。"
+
+    override val authAdviceLoginTimeout: String =
+        "重新点一次登录，这回在浏览器里把短码输完 —— 短码只有十几分钟寿命。"
+
+    override val authAdviceClientConfig: String =
+        "问题不在账号，在应用 ID：设置里填的那个要么填错了，要么没在 Azure 里开" +
+            "「允许公共客户端流」。去「设置 → 账号」重新检查，那页第一步写着申请步骤。"
+
+    override val authAdviceNotOwned: String =
+        "这个微软账号名下没有 Minecraft。要么没买过（Xbox Game Pass 到期也算），" +
+            "要么游戏买在了另一个微软账号上 —— 重新登录解决不了，得换账号。"
+
+    override val authAdviceBanned: String =
+        "这个账号被微软或 Minecraft 封了，重新登录也一样。换账号，或者去申诉。"
+
+    override val authAdviceNoXbox: String =
+        "这个微软账号还没建 Xbox 档案。先去 xbox.com 用同一个账号登录一次把档案建起来，" +
+            "再回来点启动。"
+
+    override val authAdviceRegion: String =
+        "你所在的国家或地区不支持 Xbox Live，这个账号登录不了 Minecraft，换账号也一样。"
+
+    override val authAdviceMinor: String =
+        "未成年账号需要家长同意。用家长账号去 account.microsoft.com/family 把它加进家庭组。"
+
+    override val authAdviceTooFrequent: String =
+        "请求太频繁了。等一分钟再点启动，别连着点 —— 反复重试只会更慢。"
+
+    override val authAdviceUnknown: String =
+        "去「设置 → 账号」重新登录一次；还不行就在那一页改用离线模式，先把游戏开起来。"
 
 
 }
@@ -14829,6 +14990,89 @@ object UiStringsEnUs : UiStrings {
 
     override val instanceFailManifestUnreadableHint: String =
         "The archive may have been edited or left incomplete. Back it up again and retry."
+
+
+    override val savesEditStageWrite: String = "Changing world settings"
+
+    override val savesEditNothing: String = "Nothing to change."
+
+    override val savesEditNothingHint: String =
+        "Change at least one of the world name, game mode or difficulty before saving."
+
+    override fun savesEditBadGameType(allowed: String, got: Int): String =
+        "Game mode can only be " + allowed + ", got " + got + "."
+
+    override fun savesEditBadDifficulty(allowed: String, got: Int): String =
+        "Difficulty can only be " + allowed + ", got " + got + "."
+
+    override val savesEditLauncherBugHint: String =
+        "The launcher got this wrong on its own; it is not something you did."
+
+    override fun savesEditReadFailed(path: String): String =
+        "Could not read this world's level.dat: " + path
+
+    override val savesEditReadFailedHint: String =
+        "The file may be half-written, held by another program, or not a save at all. Open the world in the game once, then come back."
+
+    override val savesEditNoData: String =
+        "This level.dat has no Data layer, so its format is not recognised."
+
+    override val savesEditNoDataHint: String =
+        "The launcher will not add anything to it, so as not to break it. Open the save in the game once and it will fill it in."
+
+    override val savesEditSelfUnreadable: String =
+        "The level.dat written out cannot even be read back; aborted, and the copy on disk is untouched."
+
+    override val savesEditSelfUnreadableHint: String =
+        "This is a launcher bug, not something you did. Please keep a copy of this world's level.dat for a bug report."
+
+    override fun savesEditKeepBackupFailed(detail: String): String =
+        "Could not keep a copy of the original first: " + detail
+
+    override val savesEditKeepBackupFailedHint: String =
+        "The original is untouched. Check whether this world's folder is writable, or whether the game is holding it."
+
+    override fun savesEditWriteFailed(detail: String): String = "Could not write level.dat: " + detail
+
+    override fun savesEditWriteFailedHint(backupName: String): String =
+        "The original is kept at " + backupName + ". Close the game and try again."
+
+    override val authAdviceNetwork: String =
+        "First make sure this machine can open web pages; if a proxy is on, turn it off or switch it to global, then start once more. This kind of failure does not need a fresh login."
+
+    override val authAdviceCredentialExpired: String =
+        "This account's login credential has expired (the password was changed, or you signed out elsewhere). " +
+            "Go to Settings → Accounts, click “Sign in again” on that row and walk through the device code once; you do not need to delete the account."
+
+    override val authAdviceLoginTimeout: String =
+        "Start the sign-in again and finish typing the short code in the browser this time — the code only lives for about fifteen minutes."
+
+    override val authAdviceClientConfig: String =
+        "The problem is not the account but the application ID: the one in Settings is either wrong or that Azure app has not enabled " +
+            "“Allow public client flows”. Go to Settings → Accounts and check again; the first step on that page covers how to register it."
+
+    override val authAdviceNotOwned: String =
+        "This Microsoft account does not own Minecraft. Either it was never bought (an expired Xbox Game Pass counts too), " +
+            "or the game was bought on another Microsoft account — signing in again will not help; you need a different account."
+
+    override val authAdviceBanned: String =
+        "This account has been banned by Microsoft or Minecraft, and signing in again changes nothing. Use another account, or appeal."
+
+    override val authAdviceNoXbox: String =
+        "This Microsoft account has no Xbox profile yet. Sign in once at xbox.com with the same account to create one, " +
+            "then come back and start the game."
+
+    override val authAdviceRegion: String =
+        "Xbox Live is not available in your country or region, so this account cannot sign in to Minecraft; another account will not help either."
+
+    override val authAdviceMinor: String =
+        "A minor's account needs parental consent. Use the parent account at account.microsoft.com/family to add it to the family group."
+
+    override val authAdviceTooFrequent: String =
+        "Too many requests. Wait a minute before starting again, and do not click repeatedly — retrying over and over only makes it slower."
+
+    override val authAdviceUnknown: String =
+        "Sign in again at Settings → Accounts; if it still fails, switch that page to offline mode and get the game running first."
 
 
 }
