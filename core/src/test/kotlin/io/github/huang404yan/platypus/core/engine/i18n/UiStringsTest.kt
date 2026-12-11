@@ -3512,4 +3512,129 @@ class UiStringsTest {
         assertTrue(zh.serverNoteInstallerScript("Forge", "47.2.0", "1.20.1", "run.bat").contains("run.bat"))
         assertTrue(en.serverNoteInstallerScript("Forge", "47.2.0", "1.20.1", "run.bat").contains("run.bat"))
     }
+
+    @Test
+    fun 存档备份与整实例备份的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val stagePairs = listOf(
+            Triple("savesStageBackup", zh.savesStageBackup, en.savesStageBackup),
+            Triple("savesStageRestore", zh.savesStageRestore, en.savesStageRestore),
+            Triple("savesStageDelete", zh.savesStageDelete, en.savesStageDelete),
+            Triple("instanceStageBackup", zh.instanceStageBackup, en.instanceStageBackup),
+            Triple("instanceStageRestore", zh.instanceStageRestore, en.instanceStageRestore),
+        )
+        val hintPairs = listOf(
+            Triple("savesFailNoFilesHint", zh.savesFailNoFilesHint, en.savesFailNoFilesHint),
+            Triple("savesFailTooManyFilesHint", zh.savesFailTooManyFilesHint, en.savesFailTooManyFilesHint),
+            Triple("savesFailCannotWriteHint", zh.savesFailCannotWriteHint, en.savesFailCannotWriteHint),
+            Triple("savesFailWriteBackupHint", zh.savesFailWriteBackupHint, en.savesFailWriteBackupHint),
+            Triple("savesFailNoBackupFileHint", zh.savesFailNoBackupFileHint, en.savesFailNoBackupFileHint),
+            Triple("savesFailNoWorldName", zh.savesFailNoWorldName, en.savesFailNoWorldName),
+            Triple("savesFailNoWorldNameHint", zh.savesFailNoWorldNameHint, en.savesFailNoWorldNameHint),
+            Triple("savesFailBadWorldNameHint", zh.savesFailBadWorldNameHint, en.savesFailBadWorldNameHint),
+            Triple("savesFailWorldExistsHint", zh.savesFailWorldExistsHint, en.savesFailWorldExistsHint),
+            Triple("savesErrNotZip", zh.savesErrNotZip, en.savesErrNotZip),
+            Triple("savesFailZipUnreadableHint", zh.savesFailZipUnreadableHint, en.savesFailZipUnreadableHint),
+            Triple("savesFailZipEmpty", zh.savesFailZipEmpty, en.savesFailZipEmpty),
+            Triple("savesFailZipEmptyHint", zh.savesFailZipEmptyHint, en.savesFailZipEmptyHint),
+            Triple("savesFailRestoreHint", zh.savesFailRestoreHint, en.savesFailRestoreHint),
+            Triple("savesFailDeleteDirtyHint", zh.savesFailDeleteDirtyHint, en.savesFailDeleteDirtyHint),
+            Triple("savesAutoCancelled", zh.savesAutoCancelled, en.savesAutoCancelled),
+            Triple("instanceFailNoVersionDirHint", zh.instanceFailNoVersionDirHint, en.instanceFailNoVersionDirHint),
+            Triple("instanceFailNoFilesHint", zh.instanceFailNoFilesHint, en.instanceFailNoFilesHint),
+            Triple("instanceFailTooManyFilesHint", zh.instanceFailTooManyFilesHint, en.instanceFailTooManyFilesHint),
+            Triple("instanceFailWriteBackupHint", zh.instanceFailWriteBackupHint, en.instanceFailWriteBackupHint),
+            Triple("instanceFailNoBackupFileHint", zh.instanceFailNoBackupFileHint, en.instanceFailNoBackupFileHint),
+            Triple("instanceFailNewerFormatHint", zh.instanceFailNewerFormatHint, en.instanceFailNewerFormatHint),
+            Triple("instanceFailZipEmpty", zh.instanceFailZipEmpty, en.instanceFailZipEmpty),
+            Triple("instanceFailZipEmptyHint", zh.instanceFailZipEmptyHint, en.instanceFailZipEmptyHint),
+            Triple("instanceFailNoInstanceDirHint", zh.instanceFailNoInstanceDirHint, en.instanceFailNoInstanceDirHint),
+            Triple("instanceFailRestoreHint", zh.instanceFailRestoreHint, en.instanceFailRestoreHint),
+            Triple("instanceFailManifestUnreadableHint", zh.instanceFailManifestUnreadableHint, en.instanceFailManifestUnreadableHint),
+        )
+        for ((name, zhText, enText) in stagePairs + hintPairs) {
+            assertTrue(zhText.isNotBlank(), name + " 中文不能为空")
+            assertTrue(enText.isNotBlank(), name + " 英文不能为空")
+            assertNotEquals(zhText, enText, name + " 两种语种不该一样")
+        }
+
+        // 汇总里三段之间的分隔符与句末标点。
+        assertEquals("，", zh.savesAutoSummarySeparator)
+        assertEquals("; ", en.savesAutoSummarySeparator)
+        assertEquals("。", zh.savesAutoSummaryEnd)
+        assertEquals(".", en.savesAutoSummaryEnd)
+
+        // 带参的：参数要真的进句子，语序各自成立。
+        assertTrue(zh.savesWarnUnreadable("world1", "权限不足").contains("world1"))
+        assertTrue(en.savesWarnUnreadable("world1", "denied").contains("world1"))
+        assertTrue(zh.savesFailNoFiles("/saves/w").contains("/saves/w"))
+        assertTrue(en.savesFailNoFiles("/saves/w").contains("/saves/w"))
+        assertTrue(zh.savesFailTooManyFiles(12000, 10000).contains("12000"))
+        assertTrue(en.savesFailTooManyFiles(12000, 10000).contains("12000"))
+        assertTrue(zh.savesFailNoBackupDir("permission denied").contains("permission denied"))
+        assertTrue(en.savesFailNoBackupDir("permission denied").contains("permission denied"))
+        assertTrue(zh.savesErrNoBackupFile("/b/tmp.zip").contains("/b/tmp.zip"))
+        assertTrue(en.savesErrNoBackupFile("/b/tmp.zip").contains("/b/tmp.zip"))
+        assertTrue(zh.savesFailWriteBackup("no space").contains("no space"))
+        assertTrue(en.savesFailWriteBackup("no space").contains("no space"))
+        assertTrue(zh.savesFailNoBackupFile("/b/x.zip").contains("/b/x.zip"))
+        assertTrue(en.savesFailNoBackupFile("/b/x.zip").contains("/b/x.zip"))
+        assertTrue(zh.savesFailNoSavesDir("read only").contains("read only"))
+        assertTrue(en.savesFailNoSavesDir("read only").contains("read only"))
+        assertTrue(zh.savesFailBadWorldName("a/b").contains("a/b"))
+        assertTrue(en.savesFailBadWorldName("a/b").contains("a/b"))
+        assertTrue(zh.savesFailWorldExists("world1").contains("world1"))
+        assertTrue(en.savesFailWorldExists("world1").contains("world1"))
+        assertTrue(zh.savesFailZipUnreadable("bad header").contains("bad header"))
+        assertTrue(en.savesFailZipUnreadable("bad header").contains("bad header"))
+        assertTrue(zh.savesErrOldBusy("world1").contains("world1"))
+        assertTrue(en.savesErrOldBusy("world1").contains("world1"))
+        assertTrue(zh.savesErrNewNotPlaced("world1").contains("world1"))
+        assertTrue(en.savesErrNewNotPlaced("world1").contains("world1"))
+        assertTrue(zh.savesErrNotPlaced("/saves/w").contains("/saves/w"))
+        assertTrue(en.savesErrNotPlaced("/saves/w").contains("/saves/w"))
+        assertTrue(zh.savesFailRestore("disk full").contains("disk full"))
+        assertTrue(en.savesFailRestore("disk full").contains("disk full"))
+        assertTrue(zh.savesFailDeleteDirty("/saves/w").contains("/saves/w"))
+        assertTrue(en.savesFailDeleteDirty("/saves/w").contains("/saves/w"))
+        assertTrue(zh.instanceFailNoVersionDir("/g/versions/1.20.1").contains("/g/versions/1.20.1"))
+        assertTrue(en.instanceFailNoVersionDir("/g/versions/1.20.1").contains("/g/versions/1.20.1"))
+        assertTrue(zh.instanceFailNoFiles("/g/versions/1.20.1").contains("/g/versions/1.20.1"))
+        assertTrue(en.instanceFailNoFiles("/g/versions/1.20.1").contains("/g/versions/1.20.1"))
+        assertTrue(zh.instanceFailTooManyFiles(12000, 10000).contains("12000"))
+        assertTrue(en.instanceFailTooManyFiles(12000, 10000).contains("12000"))
+        assertTrue(zh.instanceErrNoBackupFile("/g/tmp.zip").contains("/g/tmp.zip"))
+        assertTrue(en.instanceErrNoBackupFile("/g/tmp.zip").contains("/g/tmp.zip"))
+        assertTrue(zh.instanceErrUnreadable("options.txt").contains("options.txt"))
+        assertTrue(en.instanceErrUnreadable("options.txt").contains("options.txt"))
+        assertTrue(zh.instanceFailWriteBackup("no space").contains("no space"))
+        assertTrue(en.instanceFailWriteBackup("no space").contains("no space"))
+        assertTrue(zh.instanceFailNoBackupFile("/g/x.zip").contains("/g/x.zip"))
+        assertTrue(en.instanceFailNoBackupFile("/g/x.zip").contains("/g/x.zip"))
+        assertTrue(zh.instanceFailNotInstance("platypus-saves").contains("platypus-saves"))
+        assertTrue(en.instanceFailNotInstance("platypus-saves").contains("platypus-saves"))
+        assertTrue(zh.instanceFailNotInstanceHint("archive.json").contains("archive.json"))
+        assertTrue(en.instanceFailNotInstanceHint("archive.json").contains("archive.json"))
+        assertTrue(zh.instanceFailNewerFormat(3).contains("3"))
+        assertTrue(en.instanceFailNewerFormat(3).contains("3"))
+        assertTrue(zh.instanceFailNoInstanceDir("read only").contains("read only"))
+        assertTrue(en.instanceFailNoInstanceDir("read only").contains("read only"))
+        assertTrue(zh.instanceFailRestore("disk full").contains("disk full"))
+        assertTrue(en.instanceFailRestore("disk full").contains("disk full"))
+        assertTrue(zh.instanceFailManifestUnreadable("bad json").contains("bad json"))
+        assertTrue(en.instanceFailManifestUnreadable("bad json").contains("bad json"))
+        assertTrue(zh.instanceFailMissingManifest("archive.json").contains("archive.json"))
+        assertTrue(en.instanceFailMissingManifest("archive.json").contains("archive.json"))
+
+        // 自动备份的汇总：三段按语种拼，英文名词跟着数变。
+        assertEquals("备份了 2 个世界", zh.savesAutoBackedUp(2))
+        assertEquals("Backed up 2 worlds", en.savesAutoBackedUp(2))
+        assertEquals("Backed up 1 world", en.savesAutoBackedUp(1))
+        assertEquals("清理了 1 份旧备份", zh.savesAutoRemoved(1))
+        assertEquals("Cleaned up 2 old backups", en.savesAutoRemoved(2))
+        assertEquals("1 个备份失败", zh.savesAutoFailed(1))
+        assertEquals("2 backups failed", en.savesAutoFailed(2))
+    }
 }

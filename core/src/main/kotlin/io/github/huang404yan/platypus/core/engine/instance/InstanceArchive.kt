@@ -7,6 +7,8 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.fs.relativeOrNull
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -91,10 +93,10 @@ object InstanceArchive {
     const val VERSION: Int = 1
 
     /** 备份失败时卡住的阶段名。 */
-    const val STAGE_BACKUP_INSTANCE: String = "备份实例"
+    fun stageBackup(strings: UiStrings = UiStringsZhCn): String = strings.instanceStageBackup
 
     /** 还原失败时卡住的阶段名。 */
-    const val STAGE_RESTORE_INSTANCE: String = "还原实例"
+    fun stageRestore(strings: UiStrings = UiStringsZhCn): String = strings.instanceStageRestore
 
     /**
      * 一个实例最多打多少个文件。
@@ -128,6 +130,7 @@ object InstanceArchive {
     fun backup(
         instance: Instance,
         target: FsPath,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
     ): Outcome<InstanceArchiveResult> {
         val layout = InstanceLayouts.of(instance)
@@ -135,9 +138,9 @@ object InstanceArchive {
         if (!LocalFiles.isDirectory(source)) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_BACKUP_INSTANCE,
-                    message = "找不到这个实例的版本目录：" + source.text,
-                    hint = "它可能已经被删了。回列表刷新一次，确认它还在盘上再备份。",
+                    stage = stageBackup(strings),
+                    message = strings.instanceFailNoVersionDir(source.text),
+                    hint = strings.instanceFailNoVersionDirHint,
                 ),
             )
         }
@@ -145,18 +148,18 @@ object InstanceArchive {
         if (files.isEmpty()) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_BACKUP_INSTANCE,
-                    message = "这个实例目录里一个文件都没有：" + source.text,
-                    hint = "空目录打不成备份。这个实例多半已经坏了，先看看它还能不能启动。",
+                    stage = stageBackup(strings),
+                    message = strings.instanceFailNoFiles(source.text),
+                    hint = strings.instanceFailNoFilesHint,
                 ),
             )
         }
         if (files.size >= MAX_FILES) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_BACKUP_INSTANCE,
-                    message = "这个实例有 " + files.size + " 个以上的文件，超过单次备份上限 " + MAX_FILES + "。",
-                    hint = "先把 logs/、crash-reports/ 里用不上的东西清一清，再备份。",
+                    stage = stageBackup(strings),
+                    message = strings.instanceFailTooManyFiles(files.size, MAX_FILES),
+                    hint = strings.instanceFailTooManyFilesHint,
                 ),
             )
         }
@@ -173,7 +176,7 @@ object InstanceArchive {
         var skipped = 0
         try {
             val out = LocalFiles.openOutput(temp)
-                ?: throw IOException("建不出备份文件：" + temp.text)
+                ?: throw IOException(strings.instanceErrNoBackupFile(temp.text))
             ZipOutputStream(out.buffered()).use { zip ->
                 writeText(zip, MANIFEST_NAME, PRETTY.encodeToString(InstanceArchiveManifest.serializer(), manifest))
                 for (file in files) {
@@ -189,7 +192,7 @@ object InstanceArchive {
                         continue
                     }
                     val input = LocalFiles.openInput(file)
-                        ?: throw IOException("读不了 " + file.name + "（可能正被游戏占着）")
+                        ?: throw IOException(strings.instanceErrUnreadable(file.name))
                     zip.putNextEntry(ZipEntry(safe))
                     input.use { it.copyTo(zip) }
                     zip.closeEntry()
@@ -205,10 +208,10 @@ object InstanceArchive {
         } catch (e: IOException) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_BACKUP_INSTANCE,
-                    message = "写备份文件失败：" + (e.message ?: e.javaClass.simpleName),
+                    stage = stageBackup(strings),
+                    message = strings.instanceFailWriteBackup(e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "磁盘可能满了，或者目标目录被别的程序占着。换一个位置再试。",
+                    hint = strings.instanceFailWriteBackupHint,
                 ),
             )
         } finally {
@@ -237,18 +240,19 @@ object InstanceArchive {
         zip: FsPath,
         gameRoot: FsPath,
         newId: String = "",
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
     ): Outcome<InstanceRestoreResult> {
         if (!LocalFiles.isFile(zip)) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_RESTORE_INSTANCE,
-                    message = "找不到这个备份文件：" + zip.text,
-                    hint = "它可能已经被删了，或者落在别的目录里。",
+                    stage = stageRestore(strings),
+                    message = strings.instanceFailNoBackupFile(zip.text),
+                    hint = strings.instanceFailNoBackupFileHint,
                 ),
             )
         }
-        val manifest = when (val read = readManifest(zip)) {
+        val manifest = when (val read = readManifest(zip, strings)) {
             is Outcome.Ok -> read.value
             is Outcome.Failed -> return read
             Outcome.Cancelled -> return Outcome.Cancelled
@@ -256,18 +260,18 @@ object InstanceArchive {
         if (manifest.format != FORMAT) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_RESTORE_INSTANCE,
-                    message = "这个包不是实例备份（里面写的是「" + manifest.format + "」）。",
-                    hint = "整实例备份的文件名一般以 .zip 结尾，里面有一份 " + MANIFEST_NAME + "。",
+                    stage = stageRestore(strings),
+                    message = strings.instanceFailNotInstance(manifest.format),
+                    hint = strings.instanceFailNotInstanceHint(MANIFEST_NAME),
                 ),
             )
         }
         if (manifest.version > VERSION) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_RESTORE_INSTANCE,
-                    message = "这个包是更新版本的启动器打的（格式 " + manifest.version + "），这份还不认识。",
-                    hint = "换用同一个或更新版本的启动器来还原。",
+                    stage = stageRestore(strings),
+                    message = strings.instanceFailNewerFormat(manifest.version),
+                    hint = strings.instanceFailNewerFormatHint,
                 ),
             )
         }
@@ -275,7 +279,7 @@ object InstanceArchive {
         // 先只读条目名，把打不开的包挡在动盘之前 —— 能早失败的不要留半份。
         val entries: List<Pair<String, String>> = try {
             val reader = LocalFiles.openZipReader(zip)
-                ?: throw IOException("这个文件不是 zip，或者正被别的程序占着")
+                ?: throw IOException(strings.savesErrNotZip)
             reader.use { archive ->
                 archive.names()
                     .filter { it != MANIFEST_NAME }
@@ -284,19 +288,19 @@ object InstanceArchive {
         } catch (e: IOException) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_RESTORE_INSTANCE,
-                    message = "这个 zip 打不开：" + (e.message ?: e.javaClass.simpleName),
+                    stage = stageRestore(strings),
+                    message = strings.savesFailZipUnreadable(e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "备份文件可能没写完或者已经损坏，换一个备份试试。",
+                    hint = strings.savesFailZipUnreadableHint,
                 ),
             )
         }
         if (entries.isEmpty()) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_RESTORE_INSTANCE,
-                    message = "这个包里一个文件都没有。",
-                    hint = "里面只有元信息，还原出来是个空实例，起不了。",
+                    stage = stageRestore(strings),
+                    message = strings.instanceFailZipEmpty,
+                    hint = strings.instanceFailZipEmptyHint,
                 ),
             )
         }
@@ -308,9 +312,9 @@ object InstanceArchive {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_RESTORE_INSTANCE,
-                    message = "建不出实例目录：" + made.reason.message,
-                    hint = "看看这个游戏目录能不能写，或者换一个游戏根目录。",
+                    stage = stageRestore(strings),
+                    message = strings.instanceFailNoInstanceDir(made.reason.message),
+                    hint = strings.instanceFailNoInstanceDirHint,
                 ),
             )
             Outcome.Cancelled -> return Outcome.Cancelled
@@ -320,7 +324,7 @@ object InstanceArchive {
         var bytes = 0L
         try {
             val reader = LocalFiles.openZipReader(zip)
-                ?: throw IOException("这个文件不是 zip，或者正被别的程序占着")
+                ?: throw IOException(strings.savesErrNotZip)
             reader.use { archive ->
                 for ((entryName, relative) in entries) {
                     val out = target.child(relative)
@@ -343,10 +347,10 @@ object InstanceArchive {
             LocalFiles.deleteTree(target)
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_RESTORE_INSTANCE,
-                    message = "还原失败：" + (e.message ?: e.javaClass.simpleName),
+                    stage = stageRestore(strings),
+                    message = strings.instanceFailRestore(e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "磁盘可能满了，或者目标目录被别的程序占着。已经解了一半的目录清掉了，重试一次。",
+                    hint = strings.instanceFailRestoreHint,
                 ),
             )
         }
@@ -377,21 +381,21 @@ object InstanceArchive {
     }
 
     /** 读包里那份元信息。读不到、不是 JSON、字段对不上，各说各话。 */
-    private fun readManifest(zip: FsPath): Outcome<InstanceArchiveManifest> {
+    private fun readManifest(zip: FsPath, strings: UiStrings): Outcome<InstanceArchiveManifest> {
         val text = try {
             val reader = LocalFiles.openZipReader(zip)
-                ?: throw IOException("这个文件不是 zip，或者正被别的程序占着")
+                ?: throw IOException(strings.savesErrNotZip)
             reader.use { archive ->
                 archive.readText(MANIFEST_NAME)
-                    ?: throw IOException("这个包里没有 " + MANIFEST_NAME + "，不是实例备份")
+                    ?: throw IOException(strings.instanceFailMissingManifest(MANIFEST_NAME))
             }
         } catch (e: IOException) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_RESTORE_INSTANCE,
-                    message = "这个包打不开：" + (e.message ?: e.javaClass.simpleName),
+                    stage = stageRestore(strings),
+                    message = strings.savesFailZipUnreadable(e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "选整实例备份打出来的那个 zip，不要选存档备份或者整合包。",
+                    hint = strings.instanceFailNotInstanceHint(MANIFEST_NAME),
                 ),
             )
         }
@@ -400,10 +404,10 @@ object InstanceArchive {
         } catch (e: Exception) {
             Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_RESTORE_INSTANCE,
-                    message = "包里的元信息读不懂：" + (e.message ?: e.javaClass.simpleName),
+                    stage = stageRestore(strings),
+                    message = strings.instanceFailManifestUnreadable(e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "包可能被改过或者没写完。重新备份一份再试。",
+                    hint = strings.instanceFailManifestUnreadableHint,
                 ),
             )
         }

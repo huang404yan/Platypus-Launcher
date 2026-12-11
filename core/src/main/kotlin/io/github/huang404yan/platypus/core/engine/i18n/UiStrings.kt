@@ -3311,8 +3311,210 @@ interface UiStrings {
     /** 空列表引导卡 · 下载页：第一步「清空过滤框，看全部 N 个」。 */
     fun guideFilteredStepDownload(total: Int): String
 
+    // ---- 存档备份与自动备份的进度与失败话术（docs/73 H3 第六十批）----
 
+    /** 存档备份 · [FailureReason.stage] 的取值。 */
+    val savesStageBackup: String
 
+    /** 存档还原 · [FailureReason.stage] 的取值。 */
+    val savesStageRestore: String
+
+    /** 存档删除 · [FailureReason.stage] 的取值。 */
+    val savesStageDelete: String
+
+    /** 扫描时某个世界目录读不出来，[name] 是世界名，[detail] 是底层报错。 */
+    fun savesWarnUnreadable(name: String, detail: String): String
+
+    /** 备份 · 这个世界的目录里一个文件都没有，[dir] 是目录。 */
+    fun savesFailNoFiles(dir: String): String
+
+    /** 备份 · 上面那句的建议。 */
+    val savesFailNoFilesHint: String
+
+    /** 备份 · 文件数超过单次上限，[count] 是文件数，[max] 是上限。 */
+    fun savesFailTooManyFiles(count: Int, max: Int): String
+
+    /** 备份 · 上面那句的建议。 */
+    val savesFailTooManyFilesHint: String
+
+    /** 备份 · 建不出备份目录，[detail] 是底层报错。 */
+    fun savesFailNoBackupDir(detail: String): String
+
+    /** 备份与还原共用 · 「这个路径能不能写」那句建议。 */
+    val savesFailCannotWriteHint: String
+
+    /** 备份 · 建不出备份文件，[path] 是临时文件路径。 */
+    fun savesErrNoBackupFile(path: String): String
+
+    /** 备份 · 写备份文件失败，[detail] 是底层报错。 */
+    fun savesFailWriteBackup(detail: String): String
+
+    /** 备份 · 上面那句的建议。 */
+    val savesFailWriteBackupHint: String
+
+    /** 还原 · 找不到这个备份文件，[path] 是文件路径。 */
+    fun savesFailNoBackupFile(path: String): String
+
+    /** 还原 · 上面那句的建议。 */
+    val savesFailNoBackupFileHint: String
+
+    /** 还原 · 建不出存档目录，[detail] 是底层报错。 */
+    fun savesFailNoSavesDir(detail: String): String
+
+    /** 还原 · 不知道该还原成哪个世界名。 */
+    val savesFailNoWorldName: String
+
+    /** 还原 · 上面那句的建议。 */
+    val savesFailNoWorldNameHint: String
+
+    /** 还原 · 世界名里有不能用在目录名里的字符，[name] 是那个名字。 */
+    fun savesFailBadWorldName(name: String): String
+
+    /** 还原 · 上面那句的建议。 */
+    val savesFailBadWorldNameHint: String
+
+    /** 还原 · 存档目录里已经有同名的世界，[name] 是那个名字。 */
+    fun savesFailWorldExists(name: String): String
+
+    /** 还原 · 上面那句的建议。 */
+    val savesFailWorldExistsHint: String
+
+    /** 还原 · 这个文件不是 zip，或者正被别的程序占着。 */
+    val savesErrNotZip: String
+
+    /** 还原 · 这个 zip 打不开，[detail] 是底层报错。 */
+    fun savesFailZipUnreadable(detail: String): String
+
+    /** 还原 · 上面那句的建议。 */
+    val savesFailZipUnreadableHint: String
+
+    /** 还原 · 这个 zip 是空的。 */
+    val savesFailZipEmpty: String
+
+    /** 还原 · 上面那句的建议。 */
+    val savesFailZipEmptyHint: String
+
+    /** 还原 · 旧的同名目录搬不开，[name] 是世界名。 */
+    fun savesErrOldBusy(name: String): String
+
+    /** 还原 · 新的同名目录放不进去，[name] 是世界名。 */
+    fun savesErrNewNotPlaced(name: String): String
+
+    /** 还原 · 放不进存档目录，[path] 是目标路径。 */
+    fun savesErrNotPlaced(path: String): String
+
+    /** 还原 · 还原失败，[detail] 是底层报错。 */
+    fun savesFailRestore(detail: String): String
+
+    /** 还原 · 上面那句的建议。 */
+    val savesFailRestoreHint: String
+
+    /** 删除 · 删不干净，[dir] 是世界目录。 */
+    fun savesFailDeleteDirty(dir: String): String
+
+    /** 删除 · 上面那句的建议。 */
+    val savesFailDeleteDirtyHint: String
+
+    /** 自动备份 · 汇总里「备份了几个世界」，[count] 是世界数。 */
+    fun savesAutoBackedUp(count: Int): String
+
+    /** 自动备份 · 汇总里「清理了几份旧备份」，[count] 是份数。 */
+    fun savesAutoRemoved(count: Int): String
+
+    /** 自动备份 · 汇总里「几个备份失败」，[count] 是失败数。 */
+    fun savesAutoFailed(count: Int): String
+
+    /** 自动备份 · 汇总里三段之间的分隔符。 */
+    val savesAutoSummarySeparator: String
+
+    /** 自动备份那句话的句末标点。 */
+    val savesAutoSummaryEnd: String
+
+    /** 自动备份 · 某个世界备到一半被取消。 */
+    val savesAutoCancelled: String
+
+    // ---- 整实例备份与还原的进度与失败话术（docs/73 H3 第六十批）----
+
+    /** 整实例备份 · [FailureReason.stage] 的取值。 */
+    val instanceStageBackup: String
+
+    /** 整实例还原 · [FailureReason.stage] 的取值。 */
+    val instanceStageRestore: String
+
+    /** 备份 · 实例的版本目录不存在，[dir] 是路径。 */
+    fun instanceFailNoVersionDir(dir: String): String
+
+    /** 备份 · 上面那句的建议。 */
+    val instanceFailNoVersionDirHint: String
+
+    /** 备份 · 版本目录里一个文件都没有，[dir] 是路径。 */
+    fun instanceFailNoFiles(dir: String): String
+
+    /** 备份 · 上面那句的建议。 */
+    val instanceFailNoFilesHint: String
+
+    /** 备份 · 文件数到上限，[count] 是文件数，[max] 是上限。 */
+    fun instanceFailTooManyFiles(count: Int, max: Int): String
+
+    /** 备份 · 上面那句的建议。 */
+    val instanceFailTooManyFilesHint: String
+
+    /** 备份 · 建不出临时文件，[path] 是路径。 */
+    fun instanceErrNoBackupFile(path: String): String
+
+    /** 备份 · 某个文件读不出来，[name] 是文件名。 */
+    fun instanceErrUnreadable(name: String): String
+
+    /** 备份 · 写包失败，[detail] 是底层报错。 */
+    fun instanceFailWriteBackup(detail: String): String
+
+    /** 备份 · 上面那句的建议。 */
+    val instanceFailWriteBackupHint: String
+
+    /** 还原 · 找不到备份文件，[path] 是路径。 */
+    fun instanceFailNoBackupFile(path: String): String
+
+    /** 还原 · 上面那句的建议。 */
+    val instanceFailNoBackupFileHint: String
+
+    /** 还原 · 包里的格式标记对不上，[format] 是包里写的那个值。 */
+    fun instanceFailNotInstance(format: String): String
+
+    /** 还原 · 上面那句的建议，[manifestName] 是元信息文件名。 */
+    fun instanceFailNotInstanceHint(manifestName: String): String
+
+    /** 还原 · 包是更新版本打的，[version] 是包里的格式版本。 */
+    fun instanceFailNewerFormat(version: Int): String
+
+    /** 还原 · 上面那句的建议。 */
+    val instanceFailNewerFormatHint: String
+
+    /** 还原 · 包里一个文件都没有。 */
+    val instanceFailZipEmpty: String
+
+    /** 还原 · 上面那句的建议。 */
+    val instanceFailZipEmptyHint: String
+
+    /** 还原 · 建不出实例目录，[detail] 是底层报错。 */
+    fun instanceFailNoInstanceDir(detail: String): String
+
+    /** 还原 · 上面那句的建议。 */
+    val instanceFailNoInstanceDirHint: String
+
+    /** 还原 · 解包失败，[detail] 是底层报错。 */
+    fun instanceFailRestore(detail: String): String
+
+    /** 还原 · 上面那句的建议。 */
+    val instanceFailRestoreHint: String
+
+    /** 还原 · 包里的元信息读不懂，[detail] 是底层报错。 */
+    fun instanceFailManifestUnreadable(detail: String): String
+
+    /** 还原 · 包里没有元信息文件，[manifestName] 是那个文件名。 */
+    fun instanceFailMissingManifest(manifestName: String): String
+
+    /** 还原 · 上面那句的建议。 */
+    val instanceFailManifestUnreadableHint: String
 
 
 }
@@ -8655,7 +8857,6 @@ object UiStringsZhCn : UiStrings {
     ): String = kindLabel + " " + buildLabel + " 已就绪（" + gameVersion + "）；开服脚本是安装器生成的 " + scriptName + "."
 
 
-
     override fun guideFilteredTitle(query: String): String = "没有名字里带「" + query.trim() + "」的版本"
 
     override fun guideFilteredDetailInstance(total: Int): String =
@@ -8668,7 +8869,159 @@ object UiStringsZhCn : UiStrings {
 
     override fun guideFilteredStepDownload(total: Int): String = "清空过滤框，看全部 " + total + " 个"
 
+    // ---- 存档备份与自动备份的进度与失败话术（docs/73 H3 第六十批）----
 
+    override val savesStageBackup: String = "备份存档"
+
+    override val savesStageRestore: String = "还原存档"
+
+    override val savesStageDelete: String = "删除存档"
+
+    override fun savesWarnUnreadable(name: String, detail: String): String = name + "：读不出来（" + detail + "）"
+
+    override fun savesFailNoFiles(dir: String): String = "这个存档目录里没有文件：" + dir
+
+    override val savesFailNoFilesHint: String =
+        "空目录打不成备份。要留就先把文件放进去，不要了就直接删掉这个目录。"
+
+    override fun savesFailTooManyFiles(count: Int, max: Int): String =
+        "这个存档有 " + count + " 个文件，超过单次备份上限 " + max + "。"
+
+    override val savesFailTooManyFilesHint: String = "先把存档里用不上的文件清一清，再备份。"
+
+    override fun savesFailNoBackupDir(detail: String): String = "建不出备份目录：" + detail
+
+    override val savesFailCannotWriteHint: String = "看看这个路径能不能写，或者换一个游戏根目录。"
+
+    override fun savesErrNoBackupFile(path: String): String = "建不出备份文件：" + path
+
+    override fun savesFailWriteBackup(detail: String): String = "写备份文件失败：" + detail
+
+    override val savesFailWriteBackupHint: String = "磁盘可能满了，或者备份目录被别的程序占着。"
+
+    override fun savesFailNoBackupFile(path: String): String = "找不到这个备份文件：" + path
+
+    override val savesFailNoBackupFileHint: String = "它可能已经被删了，或者落在别的备份目录里。"
+
+    override fun savesFailNoSavesDir(detail: String): String = "建不出存档目录：" + detail
+
+    override val savesFailNoWorldName: String = "不知道该还原成哪个世界名。"
+
+    override val savesFailNoWorldNameHint: String = "备份文件名里没带名字，填一个再还原。"
+
+    override fun savesFailBadWorldName(name: String): String = "世界名里有不能用在目录名里的字符：" + name
+
+    override val savesFailBadWorldNameHint: String = "换成字母、数字、汉字或空格再试。"
+
+    override fun savesFailWorldExists(name: String): String =
+        "存档目录里已经有一个叫「" + name + "」的世界了。换个名字，或者先把它备份掉再覆盖。"
+
+    override val savesFailWorldExistsHint: String =
+        "这是可预期的情况，不是出错：给个新名字，或者先把旧的备份掉。"
+
+    override val savesErrNotZip: String = "这个文件不是 zip，或者正被别的程序占着"
+
+    override fun savesFailZipUnreadable(detail: String): String = "这个 zip 打不开：" + detail
+
+    override val savesFailZipUnreadableHint: String = "备份文件可能没写完或者已经损坏，换一个备份试试。"
+
+    override val savesFailZipEmpty: String = "这个 zip 是空的。"
+
+    override val savesFailZipEmptyHint: String = "里面一个文件都没有，还原出来也是空目录。"
+
+    override fun savesErrOldBusy(name: String): String = "旧的「" + name + "」搬不开，可能被游戏占着"
+
+    override fun savesErrNewNotPlaced(name: String): String = "新的「" + name + "」放不进去"
+
+    override fun savesErrNotPlaced(path: String): String = "放不进存档目录：" + path
+
+    override fun savesFailRestore(detail: String): String = "还原失败：" + detail
+
+    override val savesFailRestoreHint: String = "先把这个世界在游戏里关掉，再试一次。"
+
+    override fun savesFailDeleteDirty(dir: String): String = "删不干净：" + dir + "（可能被游戏或资源管理器占着）"
+
+    override val savesFailDeleteDirtyHint: String = "备份已经打好了，先把游戏和文件管理器关掉，再删一次。"
+
+    override fun savesAutoBackedUp(count: Int): String = "备份了 " + count + " 个世界"
+
+    override fun savesAutoRemoved(count: Int): String = "清理了 " + count + " 份旧备份"
+
+    override fun savesAutoFailed(count: Int): String = count.toString() + " 个备份失败"
+
+    override val savesAutoSummarySeparator: String = "，"
+
+    override val savesAutoSummaryEnd: String = "。"
+
+    override val savesAutoCancelled: String = "自动备份被取消"
+
+    // ---- 整实例备份与还原的进度与失败话术（docs/73 H3 第六十批）----
+
+    override val instanceStageBackup: String = "备份实例"
+
+    override val instanceStageRestore: String = "还原实例"
+
+    override fun instanceFailNoVersionDir(dir: String): String = "找不到这个实例的版本目录：" + dir
+
+    override val instanceFailNoVersionDirHint: String =
+        "它可能已经被删了。回列表刷新一次，确认它还在盘上再备份。"
+
+    override fun instanceFailNoFiles(dir: String): String = "这个实例目录里一个文件都没有：" + dir
+
+    override val instanceFailNoFilesHint: String =
+        "空目录打不成备份。这个实例多半已经坏了，先看看它还能不能启动。"
+
+    override fun instanceFailTooManyFiles(count: Int, max: Int): String =
+        "这个实例有 " + count + " 个以上的文件，超过单次备份上限 " + max + "。"
+
+    override val instanceFailTooManyFilesHint: String =
+        "先把 logs/、crash-reports/ 里用不上的东西清一清，再备份。"
+
+    override fun instanceErrNoBackupFile(path: String): String = "建不出备份文件：" + path
+
+    override fun instanceErrUnreadable(name: String): String = "读不了 " + name + "（可能正被游戏占着）"
+
+    override fun instanceFailWriteBackup(detail: String): String = "写备份文件失败：" + detail
+
+    override val instanceFailWriteBackupHint: String =
+        "磁盘可能满了，或者目标目录被别的程序占着。换一个位置再试。"
+
+    override fun instanceFailNoBackupFile(path: String): String = "找不到这个备份文件：" + path
+
+    override val instanceFailNoBackupFileHint: String = "它可能已经被删了，或者落在别的目录里。"
+
+    override fun instanceFailNotInstance(format: String): String =
+        "这个包不是实例备份（里面写的是「" + format + "」）。"
+
+    override fun instanceFailNotInstanceHint(manifestName: String): String =
+        "整实例备份的文件名一般以 .zip 结尾，里面有一份 " + manifestName + "。"
+
+    override fun instanceFailNewerFormat(version: Int): String =
+        "这个包是更新版本的启动器打的（格式 " + version + "），这份还不认识。"
+
+    override val instanceFailNewerFormatHint: String = "换用同一个或更新版本的启动器来还原。"
+
+    override val instanceFailZipEmpty: String = "这个包里一个文件都没有。"
+
+    override val instanceFailZipEmptyHint: String = "里面只有元信息，还原出来是个空实例，起不了。"
+
+    override fun instanceFailNoInstanceDir(detail: String): String = "建不出实例目录：" + detail
+
+    override val instanceFailNoInstanceDirHint: String =
+        "看看这个游戏目录能不能写，或者换一个游戏根目录。"
+
+    override fun instanceFailRestore(detail: String): String = "还原失败：" + detail
+
+    override val instanceFailRestoreHint: String =
+        "磁盘可能满了，或者目标目录被别的程序占着。已经解了一半的目录清掉了，重试一次。"
+
+    override fun instanceFailManifestUnreadable(detail: String): String = "包里的元信息读不懂：" + detail
+
+    override fun instanceFailMissingManifest(manifestName: String): String =
+        "这个包里没有 " + manifestName + "，不是实例备份"
+
+    override val instanceFailManifestUnreadableHint: String =
+        "包可能被改过或者没写完。重新备份一份再试。"
 
 
 }
@@ -11959,7 +12312,6 @@ object UiStringsEnUs : UiStrings {
             "Nothing goes to the recycle bin; the parts you cannot download again are the saves and the mods you added."
 
 
-
     override fun manifestCacheHint(stamp: String): String =
         "Cannot reach the version server; using the cached version list (saved " + stamp + ")."
 
@@ -14287,7 +14639,6 @@ object UiStringsEnUs : UiStrings {
         "the start script is " + scriptName + ", generated by the installer."
 
 
-
     override fun guideFilteredTitle(query: String): String =
         "No version with \"" + query.trim() + "\" in its name"
 
@@ -14303,7 +14654,181 @@ object UiStringsEnUs : UiStrings {
     override fun guideFilteredStepDownload(total: Int): String =
         "Clear the filter box to see all " + total
 
+    // ---- 存档备份与自动备份的进度与失败话术（docs/73 H3 第六十批）----
 
+    override val savesStageBackup: String = "Backing up the save"
+
+    override val savesStageRestore: String = "Restoring the save"
+
+    override val savesStageDelete: String = "Deleting the save"
+
+    override fun savesWarnUnreadable(name: String, detail: String): String =
+        name + ": could not read it (" + detail + ")"
+
+    override fun savesFailNoFiles(dir: String): String = "There is nothing in this save folder: " + dir
+
+    override val savesFailNoFilesHint: String =
+        "An empty folder cannot be backed up. Put the files in first if you want to keep it; if not, just delete the folder."
+
+    override fun savesFailTooManyFiles(count: Int, max: Int): String =
+        "This save holds " + countOf(count, "file") + ", past the per-backup limit of " + max + "."
+
+    override val savesFailTooManyFilesHint: String =
+        "Clear out what you do not need in the save, then back it up."
+
+    override fun savesFailNoBackupDir(detail: String): String = "Could not create the backup folder: " + detail
+
+    override val savesFailCannotWriteHint: String =
+        "Check whether this path is writable, or use a different game root."
+
+    override fun savesErrNoBackupFile(path: String): String = "Could not create the backup file: " + path
+
+    override fun savesFailWriteBackup(detail: String): String = "Writing the backup file failed: " + detail
+
+    override val savesFailWriteBackupHint: String =
+        "The disk may be full, or another program is holding the backup folder."
+
+    override fun savesFailNoBackupFile(path: String): String = "Could not find this backup file: " + path
+
+    override val savesFailNoBackupFileHint: String =
+        "It may have been deleted, or it lives in a different backup folder."
+
+    override fun savesFailNoSavesDir(detail: String): String = "Could not create the saves folder: " + detail
+
+    override val savesFailNoWorldName: String = "No world name to restore under."
+
+    override val savesFailNoWorldNameHint: String =
+        "The backup file name carries no name; type one and restore again."
+
+    override fun savesFailBadWorldName(name: String): String =
+        "The world name has characters a folder name cannot hold: " + name
+
+    override val savesFailBadWorldNameHint: String =
+        "Use letters, digits, spaces or plain words and try again."
+
+    override fun savesFailWorldExists(name: String): String =
+        "The saves folder already has a world called \"" + name + "\". Pick another name, or back the old one up before overwriting."
+
+    override val savesFailWorldExistsHint: String =
+        "This is expected rather than an error: give a new name, or back the old world up first."
+
+    override val savesErrNotZip: String = "This file is not a zip, or another program is holding it"
+
+    override fun savesFailZipUnreadable(detail: String): String = "This zip will not open: " + detail
+
+    override val savesFailZipUnreadableHint: String =
+        "The backup may be incomplete or damaged; try another backup."
+
+    override val savesFailZipEmpty: String = "This zip is empty."
+
+    override val savesFailZipEmptyHint: String =
+        "There is not a single file inside, so restoring it gives you an empty folder."
+
+    override fun savesErrOldBusy(name: String): String =
+        "Could not move the old \"" + name + "\" aside; the game may be holding it"
+
+    override fun savesErrNewNotPlaced(name: String): String = "Could not put the new \"" + name + "\" in place"
+
+    override fun savesErrNotPlaced(path: String): String = "Could not move it into the saves folder: " + path
+
+    override fun savesFailRestore(detail: String): String = "Restore failed: " + detail
+
+    override val savesFailRestoreHint: String =
+        "Close this world in the game first, then try again."
+
+    override fun savesFailDeleteDirty(dir: String): String =
+        "Could not delete it cleanly: " + dir + " (the game or a file manager may be holding it)"
+
+    override val savesFailDeleteDirtyHint: String =
+        "The backup is already made; close the game and the file manager, then delete it again."
+
+    override fun savesAutoBackedUp(count: Int): String = "Backed up " + countOf(count, "world")
+
+    override fun savesAutoRemoved(count: Int): String = "Cleaned up " + countOf(count, "old backup")
+
+    override fun savesAutoFailed(count: Int): String = countOf(count, "backup") + " failed"
+
+    override val savesAutoSummarySeparator: String = "; "
+
+    override val savesAutoSummaryEnd: String = "."
+
+    override val savesAutoCancelled: String = "The automatic backup was cancelled"
+
+    // ---- 整实例备份与还原的进度与失败话术（docs/73 H3 第六十批）----
+
+    override val instanceStageBackup: String = "Backing up the instance"
+
+    override val instanceStageRestore: String = "Restoring the instance"
+
+    override fun instanceFailNoVersionDir(dir: String): String =
+        "Could not find the version folder of this instance: " + dir
+
+    override val instanceFailNoVersionDirHint: String =
+        "It may have been deleted. Refresh the list and confirm it is still on disk before backing it up."
+
+    override fun instanceFailNoFiles(dir: String): String =
+        "There is not a single file in this instance folder: " + dir
+
+    override val instanceFailNoFilesHint: String =
+        "An empty folder cannot be backed up. The instance is probably broken; check whether it still starts."
+
+    override fun instanceFailTooManyFiles(count: Int, max: Int): String =
+        "This instance holds " + count + " or more files, past the per-backup limit of " + max + "."
+
+    override val instanceFailTooManyFilesHint: String =
+        "Clear out what you do not need under logs/ and crash-reports/, then back it up."
+
+    override fun instanceErrNoBackupFile(path: String): String = "Could not create the backup file: " + path
+
+    override fun instanceErrUnreadable(name: String): String =
+        "Could not read " + name + " (the game may be holding it)"
+
+    override fun instanceFailWriteBackup(detail: String): String = "Writing the backup file failed: " + detail
+
+    override val instanceFailWriteBackupHint: String =
+        "The disk may be full, or another program is holding the target folder. Try another location."
+
+    override fun instanceFailNoBackupFile(path: String): String = "Could not find this backup file: " + path
+
+    override val instanceFailNoBackupFileHint: String =
+        "It may have been deleted, or it lives in a different folder."
+
+    override fun instanceFailNotInstance(format: String): String =
+        "This archive is not an instance backup (it says \"" + format + "\" inside)."
+
+    override fun instanceFailNotInstanceHint(manifestName: String): String =
+        "An instance backup usually ends in .zip and holds a " + manifestName + "."
+
+    override fun instanceFailNewerFormat(version: Int): String =
+        "A newer launcher made this archive (format " + version + "), which this build does not know yet."
+
+    override val instanceFailNewerFormatHint: String =
+        "Restore it with the same or a newer launcher version."
+
+    override val instanceFailZipEmpty: String = "This archive holds no files at all."
+
+    override val instanceFailZipEmptyHint: String =
+        "It carries only metadata, so restoring it gives you an empty instance that will not start."
+
+    override fun instanceFailNoInstanceDir(detail: String): String =
+        "Could not create the instance folder: " + detail
+
+    override val instanceFailNoInstanceDirHint: String =
+        "Check whether this game folder is writable, or use a different game root."
+
+    override fun instanceFailRestore(detail: String): String = "Restore failed: " + detail
+
+    override val instanceFailRestoreHint: String =
+        "The disk may be full, or another program is holding the target folder. The half-extracted folder was removed; try again."
+
+    override fun instanceFailManifestUnreadable(detail: String): String =
+        "The metadata inside the archive makes no sense: " + detail
+
+    override fun instanceFailMissingManifest(manifestName: String): String =
+        "This archive holds no " + manifestName + ", so it is not an instance backup"
+
+    override val instanceFailManifestUnreadableHint: String =
+        "The archive may have been edited or left incomplete. Back it up again and retry."
 
 
 }

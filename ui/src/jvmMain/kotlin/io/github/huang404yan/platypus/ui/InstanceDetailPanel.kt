@@ -604,6 +604,7 @@ internal fun InstanceDetailPanel(
                 InstanceArchive.backup(
                     instance = instance,
                     target = target,
+                    strings = strings,
                     onProgress = { doneFiles, total ->
                         notice = strings.backupProgress(doneFiles, total)
                     },

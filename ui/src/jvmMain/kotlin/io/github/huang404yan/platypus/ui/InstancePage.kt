@@ -649,7 +649,7 @@ fun InstancePage(
         ) { editNotice = it } ?: return
         restoring = true
         scope.launch {
-            val done = withContext(Dispatchers.IO) { InstanceArchive.restore(chosen, root) }
+            val done = withContext(Dispatchers.IO) { InstanceArchive.restore(chosen, root, strings = strings) }
             when (done) {
                 is Outcome.Ok -> {
                     val made = done.value

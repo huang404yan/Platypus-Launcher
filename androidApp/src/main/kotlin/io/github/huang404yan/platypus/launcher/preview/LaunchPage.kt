@@ -367,11 +367,12 @@ internal fun LaunchPage() {
                     gameDir = preparation.env.gameDir,
                     gameRoot = gameRoot,
                     policy = policy,
+                    strings = strings,
                 )
                 when {
                     // 有失败就不算成，哪怕别的世界备成了：用户得知道有一个没进备份。
-                    result.failed.isNotEmpty() -> strings.autoBackupFailed(result.summary() + "。")
-                    result.hasWork -> strings.autoBackupDone(result.summary() + "。")
+                    result.failed.isNotEmpty() -> strings.autoBackupFailed(result.summary(strings) + strings.savesAutoSummaryEnd)
+                    result.hasWork -> strings.autoBackupDone(result.summary(strings) + strings.savesAutoSummaryEnd)
                     else -> ""
                 }
             }

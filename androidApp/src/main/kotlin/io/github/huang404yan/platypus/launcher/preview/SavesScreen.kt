@@ -133,7 +133,7 @@ internal fun SavesScreen(
     fun reload() {
         scope.launch {
             loading = true
-            val scanned = withContext(Dispatchers.IO) { runCatching { Saves.scan(gameDirPath) }.getOrNull() }
+            val scanned = withContext(Dispatchers.IO) { runCatching { Saves.scan(gameDirPath, strings) }.getOrNull() }
             val listed = withContext(Dispatchers.IO) {
                 runCatching { Saves.backups(rootDirPath) }.getOrDefault(emptyList())
             }
@@ -182,20 +182,20 @@ internal fun SavesScreen(
 
 
     fun backupWorld(world: WorldEntry) = runAction(strings.savesBusyBackup(world.displayName)) {
-        Saves.backup(world, rootDirPath).map { made ->
+        Saves.backup(world, rootDirPath, strings).map { made ->
             strings.savesBackupDone(made.zip.name, sizeTextOf(made.sizeBytes))
         }
     }
 
     fun deleteWorld(world: WorldEntry) = runAction(strings.savesBusyDelete(world.displayName)) {
-        Saves.delete(world, rootDirPath).map { made ->
+        Saves.delete(world, rootDirPath, strings).map { made ->
             strings.savesDeleteDone(world.displayName, made.zip.name)
         }
     }
 
     fun restoreBackup(backup: WorldBackup, name: String, overwrite: Boolean) =
         runAction(strings.savesBusyRestore(backup.name)) {
-            Saves.restore(backup.zip, gameDirPath, name = name, overwrite = overwrite).map { result ->
+            Saves.restore(backup.zip, gameDirPath, name = name, overwrite = overwrite, strings = strings).map { result ->
                 strings.savesRestoreDone(result.name, result.files)
             }
         }
@@ -217,7 +217,7 @@ internal fun SavesScreen(
                     input.use { source ->
                         temp.outputStream().use { sink -> source.copyTo(sink) }
                     }
-                    Saves.importZip(temp.toFsPath(), gameDirPath).map { result ->
+                    Saves.importZip(temp.toFsPath(), gameDirPath, strings = strings).map { result ->
                         strings.savesImportDone(result.name, result.files)
                     }
                 } finally {

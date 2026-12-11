@@ -2,6 +2,8 @@ package io.github.huang404yan.platypus.core.engine.saves
 
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
@@ -65,13 +67,13 @@ data class AutoBackupResult(
     val hasWork: Boolean get() = backedUp.isNotEmpty() || removed.isNotEmpty()
 
     /** 给界面用的一句话；什么都没做时是空串。 */
-    fun summary(): String {
+    fun summary(strings: UiStrings = UiStringsZhCn): String {
         if (!hasWork && failed.isEmpty()) return ""
         val parts = ArrayList<String>()
-        if (backedUp.isNotEmpty()) parts += "备份了 " + backedUp.size + " 个世界"
-        if (removed.isNotEmpty()) parts += "清理了 " + removed.size + " 份旧备份"
-        if (failed.isNotEmpty()) parts += failed.size.toString() + " 个备份失败"
-        return parts.joinToString("，")
+        if (backedUp.isNotEmpty()) parts += strings.savesAutoBackedUp(backedUp.size)
+        if (removed.isNotEmpty()) parts += strings.savesAutoRemoved(removed.size)
+        if (failed.isNotEmpty()) parts += strings.savesAutoFailed(failed.size)
+        return parts.joinToString(strings.savesAutoSummarySeparator)
     }
 }
 
@@ -144,11 +146,12 @@ object SavesAutoBackup {
         gameDir: FsPath,
         gameRoot: FsPath,
         policy: AutoBackupPolicy = AutoBackupPolicy.DEFAULT,
+        strings: UiStrings = UiStringsZhCn,
         now: Long = System.currentTimeMillis(),
         onProgress: (String, Int, Int) -> Unit = { _, _, _ -> },
     ): AutoBackupResult {
         if (!policy.enabled) return AutoBackupResult()
-        val snapshot = Saves.scan(gameDir)
+        val snapshot = Saves.scan(gameDir, strings)
         if (!snapshot.exists) return AutoBackupResult()
         var backups = Saves.backups(gameRoot)
         val due = dueWorlds(snapshot, backups, policy, now)
@@ -161,14 +164,14 @@ object SavesAutoBackup {
         val failed = LinkedHashMap<String, String>()
         due.forEachIndexed { index, world ->
             onProgress(world.displayName, index + 1, due.size)
-            val made = when (val outcome = Saves.backup(world, gameRoot)) {
+            val made = when (val outcome = Saves.backup(world, gameRoot, strings)) {
                 is Outcome.Ok -> outcome.value
                 is Outcome.Failed -> {
                     failed[world.name] = outcome.reason.message
                     return@forEachIndexed
                 }
                 Outcome.Cancelled -> {
-                    failed[world.name] = "自动备份被取消"
+                    failed[world.name] = strings.savesAutoCancelled
                     return@forEachIndexed
                 }
             }

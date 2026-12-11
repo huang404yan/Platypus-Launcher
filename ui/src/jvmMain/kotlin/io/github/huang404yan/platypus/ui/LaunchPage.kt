@@ -520,9 +520,10 @@ fun LaunchPage(
                 gameDir = layout.gameDir,
                 gameRoot = layout.gameRoot,
                 policy = policy,
+                strings = strings,
             )
             if (result.hasWork) {
-                val text = result.summary()
+                val text = result.summary(strings)
                 if (result.backedUp.isEmpty()) strings.autoBackupFailed(text) else strings.autoBackupDone(text)
             } else {
                 ""
