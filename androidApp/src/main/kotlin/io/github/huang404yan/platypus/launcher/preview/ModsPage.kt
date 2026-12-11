@@ -241,7 +241,7 @@ internal fun ModsPage() {
         localBusy = true
         try {
             val (temp, copyError) = withContext(Dispatchers.IO) {
-                UriFiles.copyToCache(context, uri, "mod-import")
+                UriFiles.copyToCache(context, uri, "mod-import", strings)
             }
             if (temp == null) {
                 opError = strings.androidModsPickFailed(picked, copyError)

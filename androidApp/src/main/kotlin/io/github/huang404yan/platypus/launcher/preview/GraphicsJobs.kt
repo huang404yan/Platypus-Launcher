@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.launcher.preview
 
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsBundle
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsInstaller
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsProgress
@@ -42,15 +44,15 @@ internal object GraphicsInstallRunner {
 
     private var job: TaskJob? = null
 
-    private fun labelOf(bundle: AndroidGraphicsBundle): String =
-        bundle.renderer.label + "（" + bundle.abi + "）"
+    private fun labelOf(bundle: AndroidGraphicsBundle, strings: UiStrings): String =
+        strings.androidGfxBundleLabel(bundle.renderer.label, bundle.abi)
 
-    fun start(nativeDir: FsPath, bundle: AndroidGraphicsBundle) {
+    fun start(nativeDir: FsPath, bundle: AndroidGraphicsBundle, strings: UiStrings = UiStringsZhCn) {
         if (_state.value.busy) return
-        val label = labelOf(bundle)
+        val label = labelOf(bundle, strings)
         _state.value = GraphicsInstallState(
             busy = true,
-            message = "正在下载 " + label + " 的图形后端（约 " + megabytes(bundle.totalBytes) + "）…",
+            message = strings.androidGfxDownloading(label, megabytes(bundle.totalBytes)),
             doneBundle = label,
         )
         job = AndroidTasks.launch {
@@ -65,10 +67,9 @@ internal object GraphicsInstallRunner {
                         busy = false,
                         progress = null,
                         message = if (result.ok) {
-                            label + " 装好了：" + result.nativeDir.text
+                            strings.androidGfxInstalled(label, result.nativeDir.text)
                         } else {
-                            label + " 没装齐，缺的是：" + result.badFiles.joinToString("、") +
-                                "。再点一次下载会补上；一直这样说明上游改过这几个文件。"
+                            strings.androidGfxIncomplete(label, result.badFiles)
                         },
                         failed = !result.ok,
                         doneAt = System.currentTimeMillis(),
@@ -79,7 +80,7 @@ internal object GraphicsInstallRunner {
                     it.copy(
                         busy = false,
                         progress = null,
-                        message = "已取消。下了一半的文件留在盘上，再点一次会接着下。",
+                        message = strings.androidGfxCancelled,
                         failed = false,
                         doneAt = System.currentTimeMillis(),
                     )
@@ -90,7 +91,7 @@ internal object GraphicsInstallRunner {
                     it.copy(
                         busy = false,
                         progress = null,
-                        message = "装 " + label + " 失败：" + (e.message ?: e.toString()),
+                        message = strings.androidGfxFailed(label, e.message ?: e.toString()),
                         failed = true,
                         doneAt = System.currentTimeMillis(),
                     )

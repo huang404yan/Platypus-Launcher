@@ -46,7 +46,8 @@ internal fun PinStar(
         pinned -> active
         else -> idle
     }
-    val label = if (pinned) "取消收藏" else "收藏，排到最前面"
+    val strings = LocalUiStrings.current
+    val label = if (pinned) strings.androidPinUnpin else strings.androidPinPin
     Canvas(
         modifier = Modifier
             .size(size)

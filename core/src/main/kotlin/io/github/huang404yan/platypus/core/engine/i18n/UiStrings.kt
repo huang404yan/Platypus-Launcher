@@ -3126,6 +3126,90 @@ interface UiStrings {
     /** 图形库进度条的读屏名。 */
     val androidGuideGfxInstallingAccessible: String
 
+    /** 手机版「从别的启动器导入」：手机上只扫 .minecraft、minecraft、PojavLauncher，与桌面扫的不是同一批位置。 */
+    val androidImportNoneFound: String
+
+    /** 手机版扫到目录后的说明：手机端切过去之后要「一条条点进去改内存」，没有桌面那个「全部登记」按钮。 */
+    val androidImportFoundNote: String
+
+    /** 图形后端「渲染器（ABI）」这个标签的括号，按语种换全角半角。 */
+    fun androidGfxBundleLabel(renderer: String, abi: String): String
+
+    /** 图形后端开下时的那句提示。 */
+    fun androidGfxDownloading(label: String, size: String): String
+
+    /** 图形后端装好之后报一句装到哪了。 */
+    fun androidGfxInstalled(label: String, dir: String): String
+
+    /** 图形后端下完了但盘上的文件不齐：把缺的文件名逐个念出来。 */
+    fun androidGfxIncomplete(label: String, files: List<String>): String
+
+    /** 图形后端下载被取消。 */
+    val androidGfxCancelled: String
+
+    /** 图形后端下载抛异常。 */
+    fun androidGfxFailed(label: String, detail: String): String
+
+    /** 本地文件读不出内容（系统没给输入流）。 */
+    val androidUriNoStream: String
+
+    /** 把选中的文件复制进缓存失败。 */
+    fun androidUriCopyFailed(detail: String): String
+
+    /** 收藏星的读屏名（已收藏时说的是取消收藏）。 */
+    val androidPinUnpin: String
+
+    /** 收藏星的读屏名（未收藏时）。手机上说「排到最前面」，比桌面的「排到最前面」少一层括号。 */
+    val androidPinPin: String
+
+    /** JNI 层没编进安装包。 */
+    fun androidJvmNoNativeLayer(detail: String): String
+
+    /** 加载失败却拿不到异常原文时的兜底。 */
+    val androidJvmUnknownReason: String
+
+    /** 启动准备里读不出版本文件。 */
+    val androidJvmPlanUnreadable: String
+
+    /** 启动准备没通过时那一句；每个元素是「哪一项」与「为什么」。 */
+    fun androidJvmPrepBlocked(items: List<Pair<String, String>>): String
+
+    /** Java 运行时里找不到 libjvm.so。 */
+    fun androidJvmNoLibjvm(dir: String): String
+
+    /** 失败时把 native 侧的详情接在解释后面。 */
+    fun androidJvmFailedWithDetail(headline: String, detail: String): String
+
+    /** JNI 返回码 0：正常结束。 */
+    val androidJvmExitOk: String
+
+    /** JNI 返回码 -1：参数不全。 */
+    val androidJvmArgs: String
+
+    /** JNI 返回码 -2：dlopen 被系统挡住。 */
+    val androidJvmDlopenBlocked: String
+
+    /** JNI 返回码 -3：libjvm.so 里没有 JNI_CreateJavaVM。 */
+    val androidJvmNoEntry: String
+
+    /** JNI 返回码 -4：JNI_CreateJavaVM 失败。 */
+    val androidJvmCreateFailed: String
+
+    /** JNI 返回码 -5：classpath 里找不到主类。 */
+    val androidJvmNoMainClass: String
+
+    /** JNI 返回码 -6：主类上没有 main(String[])。 */
+    val androidJvmNoMainMethod: String
+
+    /** JNI 返回码 -7：游戏主类抛了异常。 */
+    val androidJvmMainThrew: String
+
+    /** JNI 返回码 -8：内存不够，参数表都拼不出来。 */
+    val androidJvmNoMemory: String
+
+    /** 其它返回码。 */
+    fun androidJvmUnknownCode(code: Int): String
+
 
 
 
@@ -8172,6 +8256,80 @@ object UiStringsZhCn : UiStrings {
     override val androidGuideReady: String = "已就绪"
 
     override val androidGuideGfxInstallingAccessible: String = "正在装图形库"
+
+    override val androidImportNoneFound: String =
+        "这台机器的常见位置里没找到游戏目录。可以在「游戏目录」那行自己填一个路径再点「扫描」。" +
+            "（只看这几个地方：老的 .minecraft、minecraft、PojavLauncher 的目录。）"
+
+    override val androidImportFoundNote: String =
+        "扫到这几处游戏目录。选一个就切过去 —— 只读扫描，不动对方的文件；" +
+            "扫到的实例要收进鸭嘴兽，切过去之后再一条条点进去改内存。"
+
+    override fun androidGfxBundleLabel(renderer: String, abi: String): String =
+        renderer + "（" + abi + "）"
+
+    override fun androidGfxDownloading(label: String, size: String): String =
+        "正在下载 " + label + " 的图形后端（约 " + size + "）…"
+
+    override fun androidGfxInstalled(label: String, dir: String): String =
+        label + " 装好了：" + dir
+
+    override fun androidGfxIncomplete(label: String, files: List<String>): String =
+        label + " 没装齐，缺的是：" + files.joinToString("、") +
+            "。再点一次下载会补上；一直这样说明上游改过这几个文件。"
+
+    override val androidGfxCancelled: String = "已取消。下了一半的文件留在盘上，再点一次会接着下。"
+
+    override fun androidGfxFailed(label: String, detail: String): String =
+        "装 " + label + " 失败：" + detail
+
+    override val androidUriNoStream: String = "读不到这个文件（系统没给出输入流）。"
+
+    override fun androidUriCopyFailed(detail: String): String = "复制失败：" + detail
+
+    override val androidPinUnpin: String = "取消收藏"
+
+    override val androidPinPin: String = "收藏，排到最前面"
+
+    override fun androidJvmNoNativeLayer(detail: String): String =
+        "这个安装包没带 JNI 层（libplatypus-jvm.so 加载失败：" + detail + "）。" +
+            "要么是装的 APK 与手机架构不匹配，要么是打包时漏了这个库。"
+
+    override val androidJvmUnknownReason: String = "原因未知"
+
+    override val androidJvmPlanUnreadable: String = "版本文件读不出来，先把游戏文件下全再来。"
+
+    override fun androidJvmPrepBlocked(items: List<Pair<String, String>>): String =
+        "启动准备没通过：" + items.joinToString("；") { it.first + "：" + it.second }
+
+    override fun androidJvmNoLibjvm(dir: String): String =
+        "在 " + dir + " 里找不到 libjvm.so —— 这份运行时是残缺的，去「Java 运行时」里重装一次。"
+
+    override fun androidJvmFailedWithDetail(headline: String, detail: String): String =
+        headline + "\n\n详情：" + detail
+
+    override val androidJvmExitOk: String = "启动结束了。"
+
+    override val androidJvmArgs: String = "参数没传对：lib 目录、libjvm 文件名、主类名三个都不能为空。"
+
+    override val androidJvmDlopenBlocked: String =
+        "没能加载 libjvm.so。最常见的原因是 Android 10 起禁止从可写目录 dlopen 原生库 —— " +
+            "这台设备如果升到了那个版本，应用内起 JVM 这条路就走不通，只能等图形层与运行时的另一套做法。"
+
+    override val androidJvmNoEntry: String = "libjvm.so 里没有 JNI_CreateJavaVM，它不是一份完整的 JVM。"
+
+    override val androidJvmCreateFailed: String = "JNI_CreateJavaVM 失败了，详情见下面与 logcat。"
+
+    override val androidJvmNoMainClass: String =
+        "JVM 起来了，但 classpath 里找不到游戏主类。检查客户端 jar 与版本文件里的 mainClass。"
+
+    override val androidJvmNoMainMethod: String = "主类上没有 public static void main(String[])。"
+
+    override val androidJvmMainThrew: String = "游戏主类抛出了异常（完整堆栈在 logcat 里）。"
+
+    override val androidJvmNoMemory: String = "内存不够，参数表都拼不出来。"
+
+    override fun androidJvmUnknownCode(code: Int): String = "JNI 层返回了未知错误码 " + code + "。"
 
 
 
@@ -13469,6 +13627,92 @@ object UiStringsEnUs : UiStrings {
     override val androidGuideReady: String = "Ready"
 
     override val androidGuideGfxInstallingAccessible: String = "Installing graphics libraries"
+
+    override val androidImportNoneFound: String =
+        "No game folder was found in the usual places on this device. You can type a path on the \"Game folder\" row " +
+            "and press Scan. (Only these spots are checked: the old .minecraft, minecraft, and the PojavLauncher folder.)"
+
+    override val androidImportFoundNote: String =
+        "Found these game folders. Pick one to switch over — the scan only reads, it does not touch the other " +
+            "launcher's files; to take the instances it found into Platypus, switch over and open them one by one to fix memory."
+
+    override fun androidGfxBundleLabel(renderer: String, abi: String): String =
+        renderer + " (" + abi + ")"
+
+    override fun androidGfxDownloading(label: String, size: String): String =
+        "Downloading the graphics backend for " + label + " (about " + size + ")…"
+
+    override fun androidGfxInstalled(label: String, dir: String): String =
+        label + " installed: " + dir
+
+    override fun androidGfxIncomplete(label: String, files: List<String>): String =
+        label + " did not install completely; missing: " + files.joinToString(", ") +
+            ". Press download again to fill them in; if this keeps happening, upstream changed these files."
+
+    override val androidGfxCancelled: String =
+        "Cancelled. The partly downloaded files stay on disk; pressing download again resumes from there."
+
+    override fun androidGfxFailed(label: String, detail: String): String =
+        "Installing " + label + " failed: " + detail
+
+    override val androidUriNoStream: String =
+        "Could not read this file (the system did not give an input stream)."
+
+    override fun androidUriCopyFailed(detail: String): String = "Copy failed: " + detail
+
+    override val androidPinUnpin: String = "Remove from favourites"
+
+    override val androidPinPin: String = "Add to favourites, moves it to the front"
+
+    override fun androidJvmNoNativeLayer(detail: String): String =
+        "This package does not carry the JNI layer (loading libplatypus-jvm.so failed: " + detail + "). " +
+            "Either the APK does not match the phone's architecture, or the library was left out when packaging."
+
+    override val androidJvmUnknownReason: String = "unknown reason"
+
+    override val androidJvmPlanUnreadable: String =
+        "Could not read the version file; download all the game files first."
+
+    override fun androidJvmPrepBlocked(items: List<Pair<String, String>>): String =
+        "Launch preparation did not pass: " + items.joinToString("; ") { it.first + ": " + it.second }
+
+    override fun androidJvmNoLibjvm(dir: String): String =
+        "Could not find libjvm.so in " + dir + " — this runtime is incomplete; reinstall it from \"Java runtime\"."
+
+    override fun androidJvmFailedWithDetail(headline: String, detail: String): String =
+        headline + "\n\nDetails: " + detail
+
+    override val androidJvmExitOk: String = "The launch ended."
+
+    override val androidJvmArgs: String =
+        "Arguments are not right: the lib folder, the libjvm file name and the main class name must all be non-empty."
+
+    override val androidJvmDlopenBlocked: String =
+        "Could not load libjvm.so. The most common reason is that since Android 10 loading native libraries " +
+            "from a writable folder is forbidden — if this device is on that version, starting a JVM inside the app " +
+            "is a dead end; only another approach in the graphics layer and runtime can work."
+
+    override val androidJvmNoEntry: String =
+        "libjvm.so has no JNI_CreateJavaVM; it is not a complete JVM."
+
+    override val androidJvmCreateFailed: String =
+        "JNI_CreateJavaVM failed; see below and logcat for details."
+
+    override val androidJvmNoMainClass: String =
+        "The JVM started but the game main class is not on the classpath. " +
+            "Check the client jar and the mainClass in the version file."
+
+    override val androidJvmNoMainMethod: String =
+        "The main class has no public static void main(String[])."
+
+    override val androidJvmMainThrew: String =
+        "The game main class threw an exception (the full stack trace is in logcat)."
+
+    override val androidJvmNoMemory: String =
+        "Not enough memory; not even the argument list could be built."
+
+    override fun androidJvmUnknownCode(code: Int): String =
+        "The JNI layer returned an unknown error code " + code + "."
 
 
 

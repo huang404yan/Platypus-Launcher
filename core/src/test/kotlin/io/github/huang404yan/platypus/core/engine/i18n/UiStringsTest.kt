@@ -3221,4 +3221,75 @@ class UiStringsTest {
         assertNotEquals(zh.androidGuideReady, zh.androidGuideGfxReady)
         assertNotEquals(en.androidGuideReady, en.androidGuideGfxReady)
     }
+
+    @Test
+    fun 手机导入与图形后端与JVM桥的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs = listOf(
+            "androidImportNoneFound" to (zh.androidImportNoneFound to en.androidImportNoneFound),
+            "androidImportFoundNote" to (zh.androidImportFoundNote to en.androidImportFoundNote),
+            "androidGfxCancelled" to (zh.androidGfxCancelled to en.androidGfxCancelled),
+            "androidUriNoStream" to (zh.androidUriNoStream to en.androidUriNoStream),
+            "androidPinUnpin" to (zh.androidPinUnpin to en.androidPinUnpin),
+            "androidPinPin" to (zh.androidPinPin to en.androidPinPin),
+            "androidJvmUnknownReason" to (zh.androidJvmUnknownReason to en.androidJvmUnknownReason),
+            "androidJvmPlanUnreadable" to (zh.androidJvmPlanUnreadable to en.androidJvmPlanUnreadable),
+            "androidJvmExitOk" to (zh.androidJvmExitOk to en.androidJvmExitOk),
+            "androidJvmArgs" to (zh.androidJvmArgs to en.androidJvmArgs),
+            "androidJvmDlopenBlocked" to (zh.androidJvmDlopenBlocked to en.androidJvmDlopenBlocked),
+            "androidJvmNoEntry" to (zh.androidJvmNoEntry to en.androidJvmNoEntry),
+            "androidJvmCreateFailed" to (zh.androidJvmCreateFailed to en.androidJvmCreateFailed),
+            "androidJvmNoMainClass" to (zh.androidJvmNoMainClass to en.androidJvmNoMainClass),
+            "androidJvmNoMainMethod" to (zh.androidJvmNoMainMethod to en.androidJvmNoMainMethod),
+            "androidJvmMainThrew" to (zh.androidJvmMainThrew to en.androidJvmMainThrew),
+            "androidJvmNoMemory" to (zh.androidJvmNoMemory to en.androidJvmNoMemory),
+        )
+        for ((name, values) in pairs) {
+            assertTrue(values.first.isNotBlank(), name + " 中文不能空")
+            assertTrue(values.second.isNotBlank(), name + " 英文不能空")
+            assertNotEquals(values.first, values.second, name + " 中英不能一样")
+        }
+
+        // 手机那两句与桌面不是同一段话：手机只看 .minecraft / minecraft / PojavLauncher。
+        assertNotEquals(zh.androidImportNoneFound, zh[UiText.IMPORT_FROM_NONE_FOUND])
+        assertNotEquals(zh.androidImportFoundNote, zh[UiText.IMPORT_FROM_FOUND_NOTE])
+        assertTrue(zh.androidImportNoneFound.contains("PojavLauncher"))
+        assertTrue(en.androidImportNoneFound.contains("PojavLauncher"))
+
+        // 收藏星：桌面用全角括号，手机用逗号，两句话不是同一个键。
+        assertNotEquals(zh.androidPinPin, zh[UiText.PIN_MARK_PIN_TIP])
+        assertEquals(zh.androidPinUnpin, zh[UiText.PIN_MARK_UNPIN_TIP])
+
+        // 图形后端：括号按语种换全角半角。
+        assertEquals("GL4ES（arm64-v8a）", zh.androidGfxBundleLabel("GL4ES", "arm64-v8a"))
+        assertEquals("GL4ES (arm64-v8a)", en.androidGfxBundleLabel("GL4ES", "arm64-v8a"))
+
+        // 缺文件清单：分隔符按语种拼。
+        assertTrue(zh.androidGfxIncomplete("GL4ES（arm64-v8a）", listOf("libGL.so", "libEGL.so")).contains("libGL.so、libEGL.so"))
+        assertTrue(en.androidGfxIncomplete("GL4ES (arm64-v8a)", listOf("libGL.so", "libEGL.so")).contains("libGL.so, libEGL.so"))
+
+        // 启动准备没通过：每项「哪一项：为什么」，分隔符按语种。
+        val blockedZh = zh.androidJvmPrepBlocked(listOf("Java" to "没装", "图形" to "没装"))
+        assertTrue(blockedZh.contains("Java：没装；图形：没装"))
+        val blockedEn = en.androidJvmPrepBlocked(listOf("Java" to "missing", "Graphics" to "missing"))
+        assertTrue(blockedEn.contains("Java: missing; Graphics: missing"))
+
+        // 带参方法：参数必须进句。
+        assertTrue(zh.androidGfxDownloading("GL4ES（arm64-v8a）", "42 MB").contains("GL4ES（arm64-v8a）"))
+        assertTrue(zh.androidGfxDownloading("GL4ES（arm64-v8a）", "42 MB").contains("42 MB"))
+        assertTrue(zh.androidGfxInstalled("GL4ES（arm64-v8a）", "/data/natives").contains("/data/natives"))
+        assertTrue(zh.androidGfxFailed("GL4ES（arm64-v8a）", "timeout").contains("timeout"))
+        assertTrue(zh.androidUriCopyFailed("io").contains("io"))
+        assertTrue(zh.androidJvmNoNativeLayer("UnsatisfiedLinkError").contains("UnsatisfiedLinkError"))
+        assertTrue(zh.androidJvmNoLibjvm("/data/java/lib").contains("/data/java/lib"))
+        assertTrue(zh.androidJvmFailedWithDetail("启动结束了。", "sig 11").contains("sig 11"))
+        assertTrue(zh.androidJvmUnknownCode(-99).contains("-99"))
+        assertTrue(en.androidJvmUnknownCode(-99).contains("-99"))
+
+        // 详情拼接：中文「详情：」、英文 "Details: "。
+        assertTrue(zh.androidJvmFailedWithDetail("启动结束了。", "sig 11").contains("详情：sig 11"))
+        assertTrue(en.androidJvmFailedWithDetail("The launch ended.", "sig 11").contains("Details: sig 11"))
+    }
 }

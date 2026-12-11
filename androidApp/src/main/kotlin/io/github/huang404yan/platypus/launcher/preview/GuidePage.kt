@@ -313,7 +313,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Button(
-                        onClick = { GraphicsInstallRunner.start(sharedNativeDir, gfxBundle) },
+                        onClick = { GraphicsInstallRunner.start(sharedNativeDir, gfxBundle, strings) },
                         enabled = !gfxState.busy && !gfxReady,
                     ) {
                         Text(

@@ -332,7 +332,7 @@ internal fun PacksPage() {
         opError = ""
         localBusy = true
         try {
-            val (temp, copyError) = withContext(Dispatchers.IO) { UriFiles.copyToCache(context, uri, "pack-import") }
+            val (temp, copyError) = withContext(Dispatchers.IO) { UriFiles.copyToCache(context, uri, "pack-import", strings) }
             if (temp == null) {
                 opError = strings.androidModsPickFailed(picked, copyError)
                 return

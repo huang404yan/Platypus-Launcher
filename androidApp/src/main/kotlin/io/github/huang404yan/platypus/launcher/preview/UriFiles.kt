@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.launcher.preview
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import java.io.File
 
 /**
@@ -40,19 +42,24 @@ internal object UriFiles {
      * 复制失败返回 null，并给出原因 —— 调用方要把这句话显示出来，不能只说「导入失败」
      * （最常见的原因是用户挑的是云端文件，系统要联网才给流，网断了就断在中间）。
      */
-    fun copyToCache(context: Context, uri: Uri, prefix: String): Pair<File?, String> {
+    fun copyToCache(
+        context: Context,
+        uri: Uri,
+        prefix: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): Pair<File?, String> {
         val name = displayNameOf(context, uri)
         val stamp = System.currentTimeMillis()
         val suffix = name.substringAfterLast('.', "").let { if (it.isBlank()) "" else "." + it }
         val temp = File(context.cacheDir, prefix + "-" + stamp + suffix)
         return try {
             val input = context.contentResolver.openInputStream(uri)
-                ?: return null to "读不到这个文件（系统没给出输入流）。"
+                ?: return null to strings.androidUriNoStream
             input.use { source -> temp.outputStream().use { sink -> source.copyTo(sink) } }
             temp to ""
         } catch (e: Exception) {
             runCatching { temp.delete() }
-            null to "复制失败：" + (e.message ?: e.toString())
+            null to strings.androidUriCopyFailed(e.message ?: e.toString())
         }
     }
 

@@ -405,7 +405,7 @@ internal fun LaunchPage() {
                 }
             }
             val outcome = withContext(Dispatchers.IO) {
-                runCatching { JvmBridge.start(current) }
+                runCatching { JvmBridge.start(current, strings) }
                     .getOrElse { JvmStartResult.Failed(strings.androidLaunchStartThrew(describe(it, strings))) }
             }
             // 正常退出才自动备份：进程非零退出、或者 JVM 没起来时，存档可能正处在
@@ -668,7 +668,7 @@ internal fun LaunchPage() {
                     if (graphicsState.busy) {
                         OutlinedButton(onClick = { GraphicsInstallRunner.cancel() }) { Text(strings.androidLaunchGfxCancel) }
                     } else if (gfxBundle != null && !gfxReady) {
-                        Button(onClick = { GraphicsInstallRunner.start(gfxDir, gfxBundle) }) {
+                        Button(onClick = { GraphicsInstallRunner.start(gfxDir, gfxBundle, strings) }) {
                             Text(strings.androidLaunchGfxDownload(megabytes(gfxBundle.totalBytes)))
                         }
                     }

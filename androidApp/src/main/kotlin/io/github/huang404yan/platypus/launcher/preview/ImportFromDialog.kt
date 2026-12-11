@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
  * 「从别的启动器导入」（手机版）。
@@ -36,9 +37,10 @@ internal fun ImportFromDialog(
     onDismiss: () -> Unit,
     onPick: (FsPath) -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("从别的启动器导入") },
+        title = { Text(strings[UiText.IMPORT_FROM_TITLE]) },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
@@ -46,13 +48,9 @@ internal fun ImportFromDialog(
             ) {
                 Text(
                     when {
-                        scanning -> "正在找…"
-                        found.isEmpty() ->
-                            "这台机器的常见位置里没找到游戏目录。可以在「游戏目录」那行自己填一个路径再点「扫描」。" +
-                                "（只看这几个地方：老的 .minecraft、minecraft、PojavLauncher 的目录。）"
-                        else ->
-                            "扫到这几处游戏目录。选一个就切过去 —— 只读扫描，不动对方的文件；" +
-                                "扫到的实例要收进鸭嘴兽，切过去之后再一条条点进去改内存。"
+                        scanning -> strings[UiText.IMPORT_FROM_SCANNING]
+                        found.isEmpty() -> strings.androidImportNoneFound
+                        else -> strings.androidImportFoundNote
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -77,13 +75,13 @@ internal fun ImportFromDialog(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        TextButton(onClick = { onPick(path) }) { Text("用这个") }
+                        TextButton(onClick = { onPick(path) }) { Text(strings[UiText.IMPORT_FROM_USE]) }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关掉") }
+            TextButton(onClick = onDismiss) { Text(strings[UiText.IMPORT_FROM_CLOSE]) }
         },
     )
 }
