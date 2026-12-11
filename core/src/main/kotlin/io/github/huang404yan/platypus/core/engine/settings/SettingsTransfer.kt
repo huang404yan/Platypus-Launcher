@@ -5,17 +5,19 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
-/** 导出设置失败时用的步骤名。界面直接显示它，所以写成给人看的词。 */
-const val STAGE_EXPORT_SETTINGS: String = "导出设置"
+/** 导出设置失败时用的步骤名。界面直接显示它，所以按语种给。 */
+fun stageExportSettings(strings: UiStrings = UiStringsZhCn): String = strings.settingsStageExport
 
 /** 导入设置失败时用的步骤名。 */
-const val STAGE_IMPORT_SETTINGS: String = "导入设置"
+fun stageImportSettings(strings: UiStrings = UiStringsZhCn): String = strings.settingsStageImport
 
 /**
  * 一份可以带走、也可以在另一台机器上还原的设置。
@@ -104,44 +106,44 @@ object SettingsTransfer {
         encodeDefaults = true
     }
 
-    /** 能被导出的字段名 → 给人看的名字。顺序就是文件里的顺序，也是提示里的顺序。 */
-    private val PORTABLE: List<Pair<String, String>> = listOf(
-        "offlineUsername" to "离线用户名",
-        "defaultMemoryMb" to "默认内存",
-        "defaultMemoryAuto" to "默认内存自动算",
-        "defaultIsolation" to "默认版本隔离",
-        "gameLanguage" to "游戏语言",
-        "theme" to "配色",
-        "uiMode" to "界面模式",
-        "launcherLanguage" to "界面语言",
-        "reduceMotion" to "减少动画",
-        "trayEnabled" to "关窗口收进通知区",
-        "uiScalePercent" to "界面缩放",
-        "downloadSource" to "下载源",
-        "downloadConnections" to "同时下几个文件",
-        "parallelTasks" to "同时跑几个长任务",
-        "autoBackupEnabled" to "自动备份",
-        "autoBackupHours" to "自动备份间隔",
-        "autoBackupKeep" to "自动备份保留份数",
+    /** 能被导出的字段名。顺序就是文件里的顺序，也是提示里的顺序；名字由 [UiStrings] 按语种给。 */
+    private val PORTABLE: List<String> = listOf(
+        "offlineUsername",
+        "defaultMemoryMb",
+        "defaultMemoryAuto",
+        "defaultIsolation",
+        "gameLanguage",
+        "theme",
+        "uiMode",
+        "launcherLanguage",
+        "reduceMotion",
+        "trayEnabled",
+        "uiScalePercent",
+        "downloadSource",
+        "downloadConnections",
+        "parallelTasks",
+        "autoBackupEnabled",
+        "autoBackupHours",
+        "autoBackupKeep",
     )
 
     /**
-     * 文件里出现、但**刻意不导**的字段名 → 为什么不导。
+     * 文件里出现、但**刻意不导**的字段名。
      *
      * 这张表不只是文档：导入时拿它去数「文件里有几项没跟过来」，
-     * 让用户看见「不是漏了，是这几项本来就不该跨机器搬」。
+     * 让用户看见「不是漏了，是这几项本来就不该跨机器搬」。理由由 [UiStrings] 按语种给。
      */
-    private val EXCLUDED: Map<String, String> = mapOf(
-        "defaultGameRoot" to "游戏目录是本机路径",
-        "activeAccountUuid" to "账号清单没跟着文件走",
-        "microsoftClientId" to "属于凭据",
-        "curseForgeApiKey" to "属于凭据",
-        "serverBase" to "是本机部署的服务地址",
-        "lastInstanceKey" to "是本机上次启动的实例",
-        "firstRunAt" to "是本机的首次启动时间",
-        "androidGuideAt" to "是本机的引导记录",
-        "updatedAt" to "是本机上次保存时间",
-        "memoryAuto" to "是已废弃的字段",
+    private val EXCLUDED: Set<String> = setOf(
+        "defaultGameRoot",
+        "activeAccountUuid",
+        "microsoftClientId",
+        "curseForgeApiKey",
+        "serverBase",
+        "lastInstanceKey",
+        "firstRunAt",
+        "androidGuideAt",
+        "updatedAt",
+        "memoryAuto",
     )
 
     /**
@@ -183,14 +185,19 @@ object SettingsTransfer {
      *
      * 解析失败、或者 format 不是我们的，返 [Outcome.Failed]，绝不半途写盘。
      */
-    fun import(text: String, base: LauncherSettings): Outcome<SettingsImport> {
+    fun import(
+        text: String,
+        base: LauncherSettings,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<SettingsImport> {
+        val stage = strings.settingsStageImport
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_IMPORT_SETTINGS,
-                    message = "这个文件是空的，里面没有设置。",
-                    hint = "确认选的是导出设置时生成的那份 JSON。",
+                    stage = stage,
+                    message = strings.settingsFailEmpty,
+                    hint = strings.settingsFailEmptyHint,
                 ),
             )
         }
@@ -199,9 +206,9 @@ object SettingsTransfer {
         } catch (e: Exception) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_IMPORT_SETTINGS,
-                    message = "这个文件不是合法的 JSON：" + (e.message ?: e.javaClass.simpleName),
-                    hint = "重新导出一份；手改过的话，先确认引号、逗号没漏。",
+                    stage = stage,
+                    message = strings.settingsFailBadJson(e.message ?: e.javaClass.simpleName),
+                    hint = strings.settingsFailBadJsonHint,
                     cause = e,
                 ),
             )
@@ -209,9 +216,9 @@ object SettingsTransfer {
         val obj = raw as? JsonObject
             ?: return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_IMPORT_SETTINGS,
-                    message = "这个文件的顶层不是一个 JSON 对象。",
-                    hint = "导出设置生成的文件开头是花括号；这个可能是别的 JSON。",
+                    stage = stage,
+                    message = strings.settingsFailNotObject,
+                    hint = strings.settingsFailNotObjectHint,
                 ),
             )
         val export = try {
@@ -219,9 +226,9 @@ object SettingsTransfer {
         } catch (e: Exception) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_IMPORT_SETTINGS,
-                    message = "这份设置读不出来：" + (e.message ?: e.javaClass.simpleName),
-                    hint = "里面可能有字段的类型不对（比如内存写成了文字）。重新导出一份最省事。",
+                    stage = stage,
+                    message = strings.settingsFailUnreadable(e.message ?: e.javaClass.simpleName),
+                    hint = strings.settingsFailUnreadableHint,
                     cause = e,
                 ),
             )
@@ -229,16 +236,16 @@ object SettingsTransfer {
         if (export.format != SettingsExport.FORMAT) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_IMPORT_SETTINGS,
-                    message = "这个 JSON 不是鸭嘴兽的设置文件（format 是「" + export.format + "」）。",
-                    hint = "导出设置生成的文件里 format 固定是「" + SettingsExport.FORMAT + "」。",
+                    stage = stage,
+                    message = strings.settingsFailForeignFormat(export.format),
+                    hint = strings.settingsFailForeignFormatHint(SettingsExport.FORMAT),
                 ),
             )
         }
         val merged = merge(base, export)
         val keys = obj.keys
-        val applied = PORTABLE.filter { it.first in keys }.map { it.second }
-        val skipped = EXCLUDED.filterKeys { it in keys }.values.toList()
+        val applied = PORTABLE.filter { it in keys }.map { strings.settingsPortableName(it) }
+        val skipped = EXCLUDED.filter { it in keys }.map { strings.settingsExcludedReason(it) }
         return Outcome.Ok(
             SettingsImport(
                 settings = LauncherSettings.normalize(merged),
@@ -291,6 +298,7 @@ object SettingsTransfer {
         target: FsPath,
         settings: LauncherSettings,
         now: Long = System.currentTimeMillis(),
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<FsPath> {
         val dir = target.parent
         if (dir != null && !LocalFiles.isDirectory(dir)) {
@@ -298,9 +306,9 @@ object SettingsTransfer {
             if (made is Outcome.Failed) {
                 return Outcome.Failed(
                     FailureReason(
-                        stage = STAGE_EXPORT_SETTINGS,
-                        message = "建不出保存目录：" + dir.text,
-                        hint = "换一个能写的位置（比如桌面），再试一次。",
+                        stage = strings.settingsStageExport,
+                        message = strings.settingsFailNoDir(dir.text),
+                        hint = strings.settingsFailNoDirHint,
                         cause = made.reason.cause,
                     ),
                 )
@@ -311,9 +319,9 @@ object SettingsTransfer {
             is Outcome.Ok -> Outcome.Ok(target)
             is Outcome.Failed -> Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_EXPORT_SETTINGS,
-                    message = "写不进 " + target.text + "：" + written.reason.message,
-                    hint = "确认这个位置还写得进去（权限、剩余空间），再试一次。",
+                    stage = strings.settingsStageExport,
+                    message = strings.settingsFailWrite(target.text, written.reason.message),
+                    hint = strings.settingsFailWriteHint,
                     cause = written.reason.cause,
                 ),
             )
@@ -327,23 +335,28 @@ object SettingsTransfer {
      * 读不出来（文件没了、没权限）与内容不对（不是 JSON、format 不是我们的）
      * 分成两句说：前者是「选错了文件」，后者是「文件坏了」，用户要做的事不一样。
      */
-    fun importFrom(source: FsPath, base: LauncherSettings): Outcome<SettingsImport> {
+    fun importFrom(
+        source: FsPath,
+        base: LauncherSettings,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<SettingsImport> {
+        val stage = strings.settingsStageImport
         if (!LocalFiles.isFile(source)) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_IMPORT_SETTINGS,
-                    message = "找不到这个文件：" + source.text,
-                    hint = "它可能被删掉或改名了；重新导出一份最省事。",
+                    stage = stage,
+                    message = strings.settingsFailMissing(source.text),
+                    hint = strings.settingsFailMissingHint,
                 ),
             )
         }
         return when (val read = LocalFiles.readText(source)) {
-            is Outcome.Ok -> import(read.value, base)
+            is Outcome.Ok -> import(read.value, base, strings)
             is Outcome.Failed -> Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_IMPORT_SETTINGS,
-                    message = "读不出 " + source.text + "：" + read.reason.message,
-                    hint = "确认这个文件没被别的程序占着、也没加密，再试一次。",
+                    stage = stage,
+                    message = strings.settingsFailRead(source.text, read.reason.message),
+                    hint = strings.settingsFailReadHint,
                     cause = read.reason.cause,
                 ),
             )

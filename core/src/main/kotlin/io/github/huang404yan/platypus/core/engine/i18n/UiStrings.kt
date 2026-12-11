@@ -3692,6 +3692,74 @@ interface UiStrings {
     /** RCON 读包 · 把异常翻成一句原因：网络错误。 */
     val rconReasonNetwork: String
 
+    // ---- 设置的导出与导入（docs/73 H3 第六十三批）----
+
+    /** 导出设置失败时的步骤名。 */
+    val settingsStageExport: String
+
+    /** 导入设置失败时的步骤名。 */
+    val settingsStageImport: String
+
+    /** 能跨机器带走的设置项：字段名 → 给人看的名字。 */
+    fun settingsPortableName(field: String): String
+
+    /** 文件里有、但刻意没导的项：字段名 → 为什么不导。 */
+    fun settingsExcludedReason(field: String): String
+
+    /** 导入：文件是空的。 */
+    val settingsFailEmpty: String
+
+    /** 导入：空文件的建议。 */
+    val settingsFailEmptyHint: String
+
+    /** 导入：不是合法 JSON。 */
+    fun settingsFailBadJson(detail: String): String
+
+    /** 导入：坏 JSON 的建议。 */
+    val settingsFailBadJsonHint: String
+
+    /** 导入：顶层不是对象。 */
+    val settingsFailNotObject: String
+
+    /** 导入：顶层不是对象的建议。 */
+    val settingsFailNotObjectHint: String
+
+    /** 导入：字段类型不对读不出来。 */
+    fun settingsFailUnreadable(detail: String): String
+
+    /** 导入：读不出来的建议。 */
+    val settingsFailUnreadableHint: String
+
+    /** 导入：不是本启动器的文件。 */
+    fun settingsFailForeignFormat(format: String): String
+
+    /** 导入：不是本启动器文件的建议。 */
+    fun settingsFailForeignFormatHint(expected: String): String
+
+    /** 导出：建不出保存目录。 */
+    fun settingsFailNoDir(path: String): String
+
+    /** 导出：建不出目录的建议。 */
+    val settingsFailNoDirHint: String
+
+    /** 导出：写不进文件。 */
+    fun settingsFailWrite(path: String, detail: String): String
+
+    /** 导出：写不进文件的建议。 */
+    val settingsFailWriteHint: String
+
+    /** 导入：找不到文件。 */
+    fun settingsFailMissing(path: String): String
+
+    /** 导入：找不到文件的建议。 */
+    val settingsFailMissingHint: String
+
+    /** 导入：读不出文件。 */
+    fun settingsFailRead(path: String, detail: String): String
+
+    /** 导入：读不出文件的建议。 */
+    val settingsFailReadHint: String
+
 
 }
 
@@ -9351,6 +9419,75 @@ object UiStringsZhCn : UiStrings {
     override val rconReasonTimeout: String = "连接超时"
 
     override val rconReasonNetwork: String = "网络错误"
+
+    // ---- 设置的导出与导入（docs/73 H3 第六十三批）----
+
+    override val settingsStageExport: String = "导出设置"
+    override val settingsStageImport: String = "导入设置"
+
+    override fun settingsPortableName(field: String): String = when (field) {
+        "offlineUsername" -> "离线用户名"
+        "defaultMemoryMb" -> "默认内存"
+        "defaultMemoryAuto" -> "默认内存自动算"
+        "defaultIsolation" -> "默认版本隔离"
+        "gameLanguage" -> "游戏语言"
+        "theme" -> "配色"
+        "uiMode" -> "界面模式"
+        "launcherLanguage" -> "界面语言"
+        "reduceMotion" -> "减少动画"
+        "trayEnabled" -> "关窗口收进通知区"
+        "uiScalePercent" -> "界面缩放"
+        "downloadSource" -> "下载源"
+        "downloadConnections" -> "同时下几个文件"
+        "parallelTasks" -> "同时跑几个长任务"
+        "autoBackupEnabled" -> "自动备份"
+        "autoBackupHours" -> "自动备份间隔"
+        "autoBackupKeep" -> "自动备份保留份数"
+        else -> field
+    }
+
+    override fun settingsExcludedReason(field: String): String = when (field) {
+        "defaultGameRoot" -> "游戏目录是本机路径"
+        "activeAccountUuid" -> "账号清单没跟着文件走"
+        "microsoftClientId" -> "属于凭据"
+        "curseForgeApiKey" -> "属于凭据"
+        "serverBase" -> "是本机部署的服务地址"
+        "lastInstanceKey" -> "是本机上次启动的实例"
+        "firstRunAt" -> "是本机的首次启动时间"
+        "androidGuideAt" -> "是本机的引导记录"
+        "updatedAt" -> "是本机上次保存时间"
+        "memoryAuto" -> "是已废弃的字段"
+        else -> field
+    }
+
+    override val settingsFailEmpty: String = "这个文件是空的，里面没有设置。"
+    override val settingsFailEmptyHint: String = "确认选的是导出设置时生成的那份 JSON。"
+    override fun settingsFailBadJson(detail: String): String =
+        "这个文件不是合法的 JSON：" + detail
+    override val settingsFailBadJsonHint: String = "重新导出一份；手改过的话，先确认引号、逗号没漏。"
+    override val settingsFailNotObject: String = "这个文件的顶层不是一个 JSON 对象。"
+    override val settingsFailNotObjectHint: String =
+        "导出设置生成的文件开头是花括号；这个可能是别的 JSON。"
+    override fun settingsFailUnreadable(detail: String): String =
+        "这份设置读不出来：" + detail
+    override val settingsFailUnreadableHint: String =
+        "里面可能有字段的类型不对（比如内存写成了文字）。重新导出一份最省事。"
+    override fun settingsFailForeignFormat(format: String): String =
+        "这个 JSON 不是鸭嘴兽的设置文件（format 是「" + format + "」）。"
+    override fun settingsFailForeignFormatHint(expected: String): String =
+        "导出设置生成的文件里 format 固定是「" + expected + "」。"
+    override fun settingsFailNoDir(path: String): String =
+        "建不出保存目录：" + path
+    override val settingsFailNoDirHint: String = "换一个能写的位置（比如桌面），再试一次。"
+    override fun settingsFailWrite(path: String, detail: String): String =
+        "写不进 " + path + "：" + detail
+    override val settingsFailWriteHint: String = "确认这个位置还写得进去（权限、剩余空间），再试一次。"
+    override fun settingsFailMissing(path: String): String =
+        "找不到这个文件：" + path
+    override val settingsFailMissingHint: String = "它可能被删掉或改名了；重新导出一份最省事。"
+    override fun settingsFailRead(path: String, detail: String): String =
+        "读不出 " + path + "：" + detail
+    override val settingsFailReadHint: String = "确认这个文件没被别的程序占着、也没加密，再试一次。"
 
 
 }
@@ -15325,6 +15462,80 @@ object UiStringsEnUs : UiStrings {
     override val rconReasonTimeout: String = "Connection timed out"
 
     override val rconReasonNetwork: String = "Network error"
+
+    // ---- 设置的导出与导入（docs/73 H3 第六十三批）----
+
+    override val settingsStageExport: String = "Exporting settings"
+    override val settingsStageImport: String = "Importing settings"
+
+    override fun settingsPortableName(field: String): String = when (field) {
+        "offlineUsername" -> "Offline username"
+        "defaultMemoryMb" -> "Default memory"
+        "defaultMemoryAuto" -> "Default memory picked automatically"
+        "defaultIsolation" -> "Isolate versions by default"
+        "gameLanguage" -> "In-game language"
+        "theme" -> "Colour scheme"
+        "uiMode" -> "Interface mode"
+        "launcherLanguage" -> "Interface language"
+        "reduceMotion" -> "Reduce motion"
+        "trayEnabled" -> "Keep running in the notification area when the window closes"
+        "uiScalePercent" -> "Interface scale"
+        "downloadSource" -> "Download source"
+        "downloadConnections" -> "Files downloaded at once"
+        "parallelTasks" -> "Long tasks running at once"
+        "autoBackupEnabled" -> "Automatic backups"
+        "autoBackupHours" -> "Backup interval"
+        "autoBackupKeep" -> "Backups kept"
+        else -> field
+    }
+
+    override fun settingsExcludedReason(field: String): String = when (field) {
+        "defaultGameRoot" -> "the game folder is a path on this machine"
+        "activeAccountUuid" -> "the account list did not travel with the file"
+        "microsoftClientId" -> "it is a credential"
+        "curseForgeApiKey" -> "it is a credential"
+        "serverBase" -> "it is the service address deployed on this machine"
+        "lastInstanceKey" -> "it is the instance started last on this machine"
+        "firstRunAt" -> "it is this machine's first launch time"
+        "androidGuideAt" -> "it is this machine's guide record"
+        "updatedAt" -> "it is the time this machine last saved"
+        "memoryAuto" -> "it is a retired field"
+        else -> field
+    }
+
+    override val settingsFailEmpty: String = "This file is empty; there are no settings in it."
+    override val settingsFailEmptyHint: String = "Make sure you picked the JSON produced by exporting settings."
+    override fun settingsFailBadJson(detail: String): String =
+        "This file is not valid JSON: " + detail
+    override val settingsFailBadJsonHint: String =
+        "Export a fresh copy; if you edited it by hand, check for a missing quote or comma first."
+    override val settingsFailNotObject: String = "The top level of this file is not a JSON object."
+    override val settingsFailNotObjectHint: String =
+        "A file produced by exporting settings starts with a brace; this may be some other JSON."
+    override fun settingsFailUnreadable(detail: String): String =
+        "These settings cannot be read: " + detail
+    override val settingsFailUnreadableHint: String =
+        "A field may have the wrong type (memory written as text, for example). Exporting a fresh copy is the quickest fix."
+    override fun settingsFailForeignFormat(format: String): String =
+        "This JSON is not a Platypus settings file (its format is \"" + format + "\")."
+    override fun settingsFailForeignFormatHint(expected: String): String =
+        "The file produced by exporting settings always has \"" + expected + "\" as its format."
+    override fun settingsFailNoDir(path: String): String =
+        "Could not create the folder to save into: " + path
+    override val settingsFailNoDirHint: String =
+        "Pick a location you can write to (the desktop, for example) and try again."
+    override fun settingsFailWrite(path: String, detail: String): String =
+        "Could not write " + path + ": " + detail
+    override val settingsFailWriteHint: String =
+        "Check that this location is still writable (permissions, free space) and try again."
+    override fun settingsFailMissing(path: String): String =
+        "Cannot find this file: " + path
+    override val settingsFailMissingHint: String =
+        "It may have been deleted or renamed; exporting a fresh copy is the quickest fix."
+    override fun settingsFailRead(path: String, detail: String): String =
+        "Could not read " + path + ": " + detail
+    override val settingsFailReadHint: String =
+        "Check that no other program is holding the file and that it is not encrypted, then try again."
 
 
 }

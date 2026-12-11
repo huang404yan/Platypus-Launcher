@@ -127,7 +127,7 @@ class SettingsTransferTest {
     @Test
     fun importRejectsEmptyText() {
         val reason = failed(SettingsTransfer.import("   ", LauncherSettings()))
-        assertEquals(STAGE_IMPORT_SETTINGS, reason.stage)
+        assertEquals(stageImportSettings(), reason.stage)
         assertTrue(reason.message.contains("空"))
         assertNotNull(reason.hint)
     }
@@ -135,7 +135,7 @@ class SettingsTransferTest {
     @Test
     fun importRejectsBrokenJson() {
         val reason = failed(SettingsTransfer.import("{这不是 json", LauncherSettings()))
-        assertEquals(STAGE_IMPORT_SETTINGS, reason.stage)
+        assertEquals(stageImportSettings(), reason.stage)
         assertTrue(reason.message.contains("JSON"))
         assertNotNull(reason.hint)
     }
@@ -143,14 +143,14 @@ class SettingsTransferTest {
     @Test
     fun importRejectsForeignJson() {
         val reason = failed(SettingsTransfer.import("{\"format\": \"other-tool\"}", LauncherSettings()))
-        assertEquals(STAGE_IMPORT_SETTINGS, reason.stage)
+        assertEquals(stageImportSettings(), reason.stage)
         assertTrue(reason.message.contains("other-tool"), "要说清读到的是哪个 format")
     }
 
     @Test
     fun importRejectsNonObjectTopLevel() {
         val reason = failed(SettingsTransfer.import("[1, 2, 3]", LauncherSettings()))
-        assertEquals(STAGE_IMPORT_SETTINGS, reason.stage)
+        assertEquals(stageImportSettings(), reason.stage)
         assertTrue(reason.message.contains("对象"))
     }
 

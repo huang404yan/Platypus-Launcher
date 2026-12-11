@@ -3774,4 +3774,72 @@ class UiStringsTest {
         assertNotEquals(zh.rconPeerClosedHalf, zh.rconPeerClosedPartial)
         assertNotEquals(en.rconPeerClosedHalf, en.rconPeerClosedPartial)
     }
+
+    @Test
+    fun 设置导入导出的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = linkedMapOf(
+            "settingsStageExport" to (zh.settingsStageExport to en.settingsStageExport),
+            "settingsStageImport" to (zh.settingsStageImport to en.settingsStageImport),
+            "settingsFailEmpty" to (zh.settingsFailEmpty to en.settingsFailEmpty),
+            "settingsFailEmptyHint" to (zh.settingsFailEmptyHint to en.settingsFailEmptyHint),
+            "settingsFailBadJsonHint" to (zh.settingsFailBadJsonHint to en.settingsFailBadJsonHint),
+            "settingsFailNotObject" to (zh.settingsFailNotObject to en.settingsFailNotObject),
+            "settingsFailNotObjectHint" to (zh.settingsFailNotObjectHint to en.settingsFailNotObjectHint),
+            "settingsFailUnreadableHint" to (zh.settingsFailUnreadableHint to en.settingsFailUnreadableHint),
+            "settingsFailNoDirHint" to (zh.settingsFailNoDirHint to en.settingsFailNoDirHint),
+            "settingsFailWriteHint" to (zh.settingsFailWriteHint to en.settingsFailWriteHint),
+            "settingsFailMissingHint" to (zh.settingsFailMissingHint to en.settingsFailMissingHint),
+            "settingsFailReadHint" to (zh.settingsFailReadHint to en.settingsFailReadHint),
+        )
+        for ((name, both) in pairs) {
+            assertTrue(both.first.isNotBlank(), name + " 的中文是空的")
+            assertTrue(both.second.isNotBlank(), name + " 的英文是空的")
+            assertNotEquals(both.first, both.second, name + " 两语一样")
+        }
+
+        // 阶段名不能跟界面别处的说法混起来。
+        assertNotEquals(zh.settingsStageExport, zh.settingsStageImport)
+        assertNotEquals(en.settingsStageExport, en.settingsStageImport)
+
+        // 能带走的字段要给人看得懂的名字，两语都得认这两个键。
+        assertEquals("默认内存", zh.settingsPortableName("defaultMemoryMb"))
+        assertEquals("配色", zh.settingsPortableName("theme"))
+        assertEquals("Default memory", en.settingsPortableName("defaultMemoryMb"))
+        assertEquals("Colour scheme", en.settingsPortableName("theme"))
+        // 不认识的字段原样退回，别造一个空名字。
+        assertEquals("somethingNew", zh.settingsPortableName("somethingNew"))
+        assertEquals("somethingNew", en.settingsPortableName("somethingNew"))
+
+        // 不带走的理由同理。
+        assertEquals("游戏目录是本机路径", zh.settingsExcludedReason("defaultGameRoot"))
+        assertEquals("属于凭据", zh.settingsExcludedReason("curseForgeApiKey"))
+        assertTrue(en.settingsExcludedReason("defaultGameRoot").contains("this machine"))
+        assertEquals("it is a credential", en.settingsExcludedReason("curseForgeApiKey"))
+        assertEquals("somethingNew", zh.settingsExcludedReason("somethingNew"))
+        assertEquals("somethingNew", en.settingsExcludedReason("somethingNew"))
+
+        // 带参的：参数要真的进句子。
+        assertTrue(zh.settingsFailBadJson("第 3 行多一个逗号").contains("第 3 行多一个逗号"))
+        assertTrue(en.settingsFailBadJson("unexpected comma on line 3").contains("unexpected comma on line 3"))
+        assertTrue(zh.settingsFailUnreadable("defaultMemoryMb 应该是数字").contains("defaultMemoryMb"))
+        assertTrue(en.settingsFailUnreadable("defaultMemoryMb should be a number").contains("defaultMemoryMb"))
+        assertTrue(zh.settingsFailForeignFormat("other-tool").contains("other-tool"))
+        assertTrue(en.settingsFailForeignFormat("other-tool").contains("other-tool"))
+        assertTrue(zh.settingsFailForeignFormatHint("platypus-settings").contains("platypus-settings"))
+        assertTrue(en.settingsFailForeignFormatHint("platypus-settings").contains("platypus-settings"))
+        assertTrue(zh.settingsFailNoDir("/tmp/nowhere").contains("/tmp/nowhere"))
+        assertTrue(en.settingsFailNoDir("/tmp/nowhere").contains("/tmp/nowhere"))
+        assertTrue(zh.settingsFailWrite("/tmp/a.json", "只读").contains("/tmp/a.json"))
+        assertTrue(zh.settingsFailWrite("/tmp/a.json", "只读").contains("只读"))
+        assertTrue(en.settingsFailWrite("/tmp/a.json", "read-only").contains("/tmp/a.json"))
+        assertTrue(en.settingsFailWrite("/tmp/a.json", "read-only").contains("read-only"))
+        assertTrue(zh.settingsFailMissing("/tmp/a.json").contains("/tmp/a.json"))
+        assertTrue(en.settingsFailMissing("/tmp/a.json").contains("/tmp/a.json"))
+        assertTrue(zh.settingsFailRead("/tmp/a.json", "占着").contains("/tmp/a.json"))
+        assertTrue(zh.settingsFailRead("/tmp/a.json", "占着").contains("占着"))
+        assertTrue(en.settingsFailRead("/tmp/a.json", "in use").contains("/tmp/a.json"))
+        assertTrue(en.settingsFailRead("/tmp/a.json", "in use").contains("in use"))
+    }
 }

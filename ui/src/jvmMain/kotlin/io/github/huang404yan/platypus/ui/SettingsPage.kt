@@ -919,7 +919,7 @@ fun SettingsPage(
             val snapshot = withContext(Dispatchers.IO) {
                 runCatching { repository.load() }.getOrElse { base }
             }
-            val done = withContext(Dispatchers.IO) { SettingsTransfer.exportTo(target, snapshot) }
+            val done = withContext(Dispatchers.IO) { SettingsTransfer.exportTo(target, snapshot, strings = strings) }
             transferBusy = false
             when (done) {
                 is Outcome.Ok -> {
@@ -960,7 +960,7 @@ fun SettingsPage(
             val current = withContext(Dispatchers.IO) {
                 runCatching { repository.load() }.getOrElse { base }
             }
-            val done = withContext(Dispatchers.IO) { SettingsTransfer.importFrom(chosen, current) }
+            val done = withContext(Dispatchers.IO) { SettingsTransfer.importFrom(chosen, current, strings = strings) }
             when (done) {
                 is Outcome.Failed -> {
                     transferBusy = false
