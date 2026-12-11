@@ -2401,6 +2401,26 @@ interface UiStrings {
     fun androidModsDeleteBody(name: String): String
     fun androidModsDownloadCount(label: String): String
 
+    // ---- 手机端光影与资源包页（docs/73 H3 第五十二批）----
+    //
+    // 与桌面 ui/PacksPage.kt 同源：三类包的标题、示例、已装计数、移动提示都走 PACKS_* 键；
+    // 手机版说明比桌面短（不提「从 Modrinth 搜」，因为搜索框就在下面），另开三支。
+
+    val androidPacksIntroShader: String
+    val androidPacksIntroResource: String
+    val androidPacksIntroDatapack: String
+    val androidPacksNotGameDir: String
+    val androidPacksSearchButton: String
+    val androidPacksSearchErrorPrefix: String
+    val androidPacksLowestPriority: String
+    val androidPacksDeleteTitle: String
+    val androidPacksFolderSuffix: String
+    val androidPacksInstanceFallback: String
+    fun androidPacksSearchLabel(kindLabel: String, example: String): String
+    fun androidPacksInstallNeedInstance(dirName: String): String
+    fun androidPacksPosition(position: Int, lowest: Boolean): String
+    fun androidPacksSearchError(detail: String): String
+
     // ---- 安卓实例详情（docs/73 H3 第四十六批）----
     val androidDetailSharedDirNote: String
     val androidDetailCopyInstancePath: String
@@ -7583,6 +7603,44 @@ object UiStringsZhCn : UiStrings {
 
     override fun androidModsDownloadCount(label: String): String = label + " 次"
 
+    // ---- 手机端光影与资源包页（docs/73 H3 第五十二批）----
+
+    override val androidPacksIntroShader: String =
+        "每个实例有自己的 shaderpacks/。装进实例目录，互不影响。光影要先用 Iris 或 OptiFine 才能加载。"
+
+    override val androidPacksIntroResource: String =
+        "每个实例有自己的 resourcepacks/。装进实例目录，互不影响。"
+
+    override val androidPacksIntroDatapack: String =
+        "每个实例有自己的 datapacks/，对这一版的所有存档生效。已经建好的世界要重新进一次才读取它。"
+
+    override val androidPacksNotGameDir: String =
+        "这个目录不是游戏目录（缺少 versions/、libraries/ 或 assets/）。"
+
+    override val androidPacksSearchButton: String = "在 Modrinth 搜索"
+
+    override val androidPacksSearchErrorPrefix: String = "Modrinth："
+
+    override val androidPacksLowestPriority: String = "（优先级最低）"
+
+    override val androidPacksDeleteTitle: String = "删掉这个包？"
+
+    override val androidPacksFolderSuffix: String = " · 文件夹"
+
+    override val androidPacksInstanceFallback: String = "实例"
+
+    override fun androidPacksSearchLabel(kindLabel: String, example: String): String =
+        "搜" + kindLabel + "（" + example + "）"
+
+    override fun androidPacksInstallNeedInstance(dirName: String): String =
+        "先选一个实例：包要装进实例自己的 " + dirName + "/，没有实例就没有目标目录。"
+
+    override fun androidPacksPosition(position: Int, lowest: Boolean): String =
+        "第 " + position + " 位" + (if (lowest) androidPacksLowestPriority else "")
+
+    override fun androidPacksSearchError(detail: String): String =
+        androidPacksSearchErrorPrefix + detail
+
     // ---- 安卓实例详情（docs/73 H3 第四十六批）----
     override val androidDetailSharedDirNote: String =
         "libraries/ 与 assets/ 由所有实例共用；存档、模组、配置、日志都在版本目录里。"
@@ -12600,6 +12658,44 @@ object UiStringsEnUs : UiStrings {
         "This deletes " + name + " outright — it does not go to the recycle bin. If you only want it off for now, clear the checkbox on the left."
 
     override fun androidModsDownloadCount(label: String): String = label + " downloads"
+
+    // ---- Android shader and resource pack page (docs/73 H3 batch 52) ----
+
+    override val androidPacksIntroShader: String =
+        "Each instance has its own shaderpacks/. Packs go into that instance and do not affect the others. Iris or OptiFine is required to load shaders."
+
+    override val androidPacksIntroResource: String =
+        "Each instance has its own resourcepacks/. Packs go into that instance and do not affect the others."
+
+    override val androidPacksIntroDatapack: String =
+        "Each instance has its own datapacks/, where every world of this version sees them. A world that already exists has to be entered once more before it picks the pack up."
+
+    override val androidPacksNotGameDir: String =
+        "This is not a game folder (versions/, libraries/ or assets/ is missing)."
+
+    override val androidPacksSearchButton: String = "Search Modrinth"
+
+    override val androidPacksSearchErrorPrefix: String = "Modrinth: "
+
+    override val androidPacksLowestPriority: String = " (lowest priority)"
+
+    override val androidPacksDeleteTitle: String = "Delete this pack?"
+
+    override val androidPacksFolderSuffix: String = " · folder"
+
+    override val androidPacksInstanceFallback: String = "instance"
+
+    override fun androidPacksSearchLabel(kindLabel: String, example: String): String =
+        "Search " + kindLabel + " (" + example + ")"
+
+    override fun androidPacksInstallNeedInstance(dirName: String): String =
+        "Pick an instance first: packs go into its own " + dirName + "/, and without one there is no target folder."
+
+    override fun androidPacksPosition(position: Int, lowest: Boolean): String =
+        "Position " + position + (if (lowest) androidPacksLowestPriority else "")
+
+    override fun androidPacksSearchError(detail: String): String =
+        androidPacksSearchErrorPrefix + detail
 
     // ---- Android instance detail (docs/73 H3 batch 46) ----
     override val androidDetailSharedDirNote: String =

@@ -40,6 +40,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
@@ -149,9 +152,9 @@ internal fun PacksPage() {
         }
         // 同名状态字段有两处：这里只报「目录读不了」，搜索错误另有 searchError
         if (scanned == null) {
-            searchError = "读不了这个目录：" + path
+            searchError = strings.modsScanUnreadable(path)
         } else if (!scanned.isGameDirectory) {
-            searchError = "这个目录不是游戏目录（缺少 versions/、libraries/ 或 assets/）。"
+            searchError = strings.androidPacksNotGameDir
         }
     }
 
@@ -214,7 +217,7 @@ internal fun PacksPage() {
             PackOrder.write(dir, reordered.map { PackOrder.keyOf(it.fileName) })
         }) {
             is Outcome.Ok -> {
-                opNotice = "已把 " + entry.title + " 挪到第 " + (target + 1) + " 位"
+                opNotice = strings.packsMoved(entry.title, target + 1)
                 rescanPacks()
             }
             is Outcome.Failed -> opError = done.reason.message
@@ -225,7 +228,7 @@ internal fun PacksPage() {
     /** 启用 / 停用：改文件名，x.zip 与 x.zip.disabled 之间来回。文件夹形态的包会失败，原因显示出来。 */
     suspend fun toggleEnabled(entry: PackEntry, enabled: Boolean) {
         val dir = currentInstanceDir() ?: run {
-            opError = "先选一个实例。"
+            opError = strings[UiText.PACKS_PICK_INSTANCE_FIRST]
             return
         }
         opNotice = ""
@@ -234,7 +237,7 @@ internal fun PacksPage() {
             PackFileOps.setEnabled(PackScanner.dirOf(kind, dir), entry.fileName, enabled)
         }) {
             is Outcome.Ok -> {
-                opNotice = (if (enabled) "已启用 " else "已停用 ") + done.value.name
+                opNotice = strings.packToggled(done.value.name, enabled)
                 // 改名之后旧的条目、旧的选择都对不上，重扫最省事
                 rescanPacks()
             }
@@ -246,7 +249,7 @@ internal fun PacksPage() {
     /** 删一个包。**不进回收站**，所以界面必须二次确认。 */
     suspend fun deletePack(entry: PackEntry) {
         val dir = currentInstanceDir() ?: run {
-            opError = "先选一个实例。"
+            opError = strings[UiText.PACKS_PICK_INSTANCE_FIRST]
             return
         }
         opNotice = ""
@@ -255,7 +258,7 @@ internal fun PacksPage() {
             PackFileOps.delete(PackScanner.dirOf(kind, dir), entry.fileName)
         }) {
             is Outcome.Ok -> {
-                opNotice = if (done.value) "已删除 " + entry.fileName else "文件本来就不在了：" + entry.fileName
+                opNotice = if (done.value) strings.deletedFile(entry.fileName) else strings.fileAlreadyGone(entry.fileName)
                 rescanPacks()
             }
             is Outcome.Failed -> opError = done.reason.message
@@ -268,11 +271,11 @@ internal fun PacksPage() {
         searchError = ""
         notice = ""
         if (text.isBlank()) {
-            searchError = "先输入关键词，比如 " + packExampleOf(kind)
+            searchError = strings.packsSearchNeedQuery(packExampleOf(kind, strings))
             return
         }
         if (gameVersion.isBlank()) {
-            searchError = "先填游戏版本（如 1.20.1）。留空会搜到最新版的包，跟你的游戏对不上。"
+            searchError = strings[UiText.PACKS_SEARCH_NEED_VERSION]
             return
         }
         searching = true
@@ -295,14 +298,15 @@ internal fun PacksPage() {
 
     suspend fun install(project: ModProject) {
         val dir = currentInstanceDir() ?: run {
-            notice = "先选一个实例：包要装进实例自己的 " + kind.dirName + "/，没有实例就没有目标目录。"
+            notice = strings.androidPacksInstallNeedInstance(kind.dirName)
             return
         }
         notice = ""
         // 跑在进程级作用域里：切页不会打断，回来还能看到进度和结果。
         PackInstallRunner.start(
             instanceDir = dir.toFile(),
-            instanceName = instances.firstOrNull { instanceKey(it) == selectedKey }?.name ?: "实例",
+            instanceName = instances.firstOrNull { instanceKey(it) == selectedKey }?.name
+                ?: strings.androidPacksInstanceFallback,
             slug = project.slug,
             title = project.title,
             gameVersion = gameVersion.trim().ifBlank { null },
@@ -330,7 +334,7 @@ internal fun PacksPage() {
         try {
             val (temp, copyError) = withContext(Dispatchers.IO) { UriFiles.copyToCache(context, uri, "pack-import") }
             if (temp == null) {
-                opError = "选不了 " + picked + "：" + copyError
+                opError = strings.androidModsPickFailed(picked, copyError)
                 return
             }
             localCopying = picked
@@ -348,8 +352,8 @@ internal fun PacksPage() {
                         if (report.rejected.isEmpty()) opNotice = report.summary() else opError = report.summary()
                         rescanPacks()
                     }
-                    is Outcome.Failed -> opError = "装 " + picked + " 失败：" + done.reason.message
-                    Outcome.Cancelled -> opError = "已取消。"
+                    is Outcome.Failed -> opError = strings.modsInstallFailed(picked, done.reason.message)
+                    Outcome.Cancelled -> opError = strings[UiText.MODS_LOCAL_CANCELLED]
                 }
             } finally {
                 withContext(Dispatchers.IO) { UriFiles.drop(temp) }
@@ -368,7 +372,7 @@ internal fun PacksPage() {
         val dir = latestInstanceDir
         val targetKind = latestKind
         if (dir == null) {
-            opError = "先选一个实例：包要放进这个实例自己的 " + targetKind.dirName + "/。"
+            opError = strings.packsLocalNeedInstance(targetKind.dirName)
             return@rememberLauncherForActivityResult
         }
         scope.launch { installLocal(uri, dir, targetKind) }
@@ -413,12 +417,12 @@ internal fun PacksPage() {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // 别拼 kind.label + "包"：「资源包」+「包」会变成「资源包包」（桌面端实测出来的）
                 Text(
-                    packPageTitle(kind),
+                    packPageTitle(kind, strings),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    packPageIntro(kind),
+                    packPageIntro(kind, strings),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -435,7 +439,7 @@ internal fun PacksPage() {
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         Text(
-                            packPageTitle(option),
+                            packPageTitle(option, strings),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (active) {
@@ -453,12 +457,12 @@ internal fun PacksPage() {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("还没有文件访问权限", fontWeight = FontWeight.SemiBold)
+                        Text(strings.androidModsNoPermissionTitle, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Android 11 起要读 /storage/emulated/0，必须手动开「所有文件访问权限」。",
+                            strings.androidModsNoPermissionBody,
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        Button(onClick = { openAllFilesSettings(context) }) { Text("去授权") }
+                        Button(onClick = { openAllFilesSettings(context) }) { Text(strings.androidModsGrant) }
                     }
                 }
             }
@@ -470,7 +474,7 @@ internal fun PacksPage() {
                     value = root,
                     onValueChange = { root = it },
                     modifier = Modifier.weight(1f),
-                    label = { Text("游戏目录") },
+                    label = { Text(strings.androidModsGameDirLabel) },
                     singleLine = true,
                 )
                 Button(
@@ -479,7 +483,7 @@ internal fun PacksPage() {
                         scope.launch { rescan() }
                     },
                     enabled = !scanning && root.isNotBlank(),
-                ) { Text(if (scanning) "扫描中…" else "刷新") }
+                ) { Text(if (scanning) strings.androidModsScanning else strings[UiText.LINK_REFRESH]) }
             }
         }
 
@@ -487,9 +491,9 @@ internal fun PacksPage() {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     if (instances.isEmpty()) {
-                        if (scanning) "正在找实例…" else "没有实例。先去「实例」页看看这个目录下有什么。"
+                        if (scanning) strings[UiText.MODS_FINDING_INSTANCES] else strings.androidModsNoInstances
                     } else {
-                        "装在哪个实例里（共 " + instances.size + " 个）："
+                        strings.modsPickInstanceTitle(instances.size)
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -514,8 +518,15 @@ internal fun PacksPage() {
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             ) {
                                 Text(
-                                    instance.name + "  ·  " + instance.gameVersion +
-                                        (if (instance.loader == LoaderKind.VANILLA) "  原版" else "  " + packLoaderLabel(instance.loader)),
+                                    strings.modsInstanceChip(
+                                        instance.name,
+                                        instance.gameVersion,
+                                        if (instance.loader == LoaderKind.VANILLA) {
+                                            strings[UiText.INSTANCE_LOADER_VANILLA]
+                                        } else {
+                                            packLoaderLabel(instance.loader, strings)
+                                        },
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (active) {
@@ -541,14 +552,21 @@ internal fun PacksPage() {
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.weight(1f),
-                    label = { Text("搜" + packLabelOf(kind) + "（" + packExampleOf(kind) + "）") },
+                    label = {
+                        Text(
+                            strings.androidPacksSearchLabel(
+                                packLabelOf(kind, strings),
+                                packExampleOf(kind, strings),
+                            ),
+                        )
+                    },
                     singleLine = true,
                 )
                 OutlinedTextField(
                     value = gameVersion,
                     onValueChange = { gameVersion = it },
                     modifier = Modifier.width(130.dp),
-                    label = { Text("游戏版本") },
+                    label = { Text(strings.androidModsGameVersionLabel) },
                     singleLine = true,
                 )
             }
@@ -559,7 +577,7 @@ internal fun PacksPage() {
                 onClick = { scope.launch { search() } },
                 enabled = !searching,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (searching) "搜索中…" else "在 Modrinth 搜索") }
+            ) { Text(if (searching) strings[UiText.MODS_SEARCHING] else strings.androidPacksSearchButton) }
         }
 
         if (notice.isNotBlank()) {
@@ -568,7 +586,7 @@ internal fun PacksPage() {
         if (searchError.isNotBlank() && searched) {
             item {
                 Text(
-                    "Modrinth：" + searchError,
+                    strings.androidPacksSearchError(searchError),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -578,13 +596,15 @@ internal fun PacksPage() {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "正在装 " + installState.title.ifBlank { installState.busySlug } + "…" +
-                            packProgressDetail(installState.progress),
+                        strings.modsInstalling(
+                            installState.title.ifBlank { installState.busySlug },
+                            packProgressDetail(installState.progress, strings),
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { PackInstallRunner.cancel() }) { Text("取消") }
+                    TextButton(onClick = { PackInstallRunner.cancel() }) { Text(strings[UiText.DOWNLOADS_CANCEL]) }
                 }
             }
         }
@@ -609,7 +629,11 @@ internal fun PacksPage() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (snapshot == null) "已装" else "已装 · " + snapshot!!.totalCount + " 个",
+                    if (snapshot == null) {
+                        strings[UiText.PACKS_INSTALLED_TITLE]
+                    } else {
+                        strings.packsInstalledTitleCount(snapshot!!.totalCount)
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -618,12 +642,12 @@ internal fun PacksPage() {
                     onClick = { scope.launch { rescanPacks() } },
                     enabled = !scanning,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                ) { Text("重新扫描", style = MaterialTheme.typography.labelSmall) }
+                ) { Text(strings[UiText.MOD_RESCAN], style = MaterialTheme.typography.labelSmall) }
                 OutlinedButton(
                     onClick = { pickLocalPack.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                     enabled = !localBusy && currentInstanceDir() != null,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                ) { Text("本地安装", style = MaterialTheme.typography.labelSmall) }
+                ) { Text(strings.androidModsLocalInstall, style = MaterialTheme.typography.labelSmall) }
             }
         }
         snapshot?.let {
@@ -639,7 +663,11 @@ internal fun PacksPage() {
         if (localBusy) {
             item {
                 Text(
-                    if (localCopying.isBlank()) "正在复制…" else "正在复制 " + localCopying,
+                    if (localCopying.isBlank()) {
+                        strings[UiText.MODS_COPYING_PLAIN]
+                    } else {
+                        strings.modsCopying(localCopying)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -662,7 +690,7 @@ internal fun PacksPage() {
         if (snap != null && !snap.exists) {
             item {
                 Text(
-                    "这个实例还没有 " + snap.dir.name + "/ 目录。从上面搜一个装进来，或者把 .zip 手动放进去。",
+                    strings.packsNoDir(snap.dir.name),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -670,7 +698,7 @@ internal fun PacksPage() {
         } else if (snap != null && snap.totalCount == 0) {
             item {
                 Text(
-                    "空的。从上面搜一个装进来，或者把 .zip 手动放进 " + snap.dir.name + "/。",
+                    strings.packsEmpty(snap.dir.name),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -680,8 +708,7 @@ internal fun PacksPage() {
         if (kind == PackKind.RESOURCE_PACK && snap != null && snap.packs.size > 1) {
             item {
                 Text(
-                    "上面的盖住下面的：排得越高优先级越高，最后才生效。" +
-                        "这条顺序就是游戏 options.txt 里记的那份，改完下次启动就按这个走。",
+                    strings[UiText.PACKS_ORDER_HINT],
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -731,7 +758,11 @@ internal fun PacksPage() {
         if (searched) {
             item {
                 Text(
-                    if (results.isEmpty()) "没搜到。换个关键词，或者确认游戏版本填对了。" else "Modrinth 搜索结果",
+                    if (results.isEmpty()) {
+                        strings[UiText.PACKS_NO_RESULTS]
+                    } else {
+                        strings.androidModsSearchResultsTitle
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -748,39 +779,35 @@ internal fun PacksPage() {
     }
 }
 
-private fun packLabelOf(kind: PackKind): String = when (kind) {
-    PackKind.SHADER -> "光影"
-    PackKind.RESOURCE_PACK -> "资源包"
-    PackKind.DATAPACK -> "数据包"
+private fun packLabelOf(kind: PackKind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
+    PackKind.SHADER -> strings[UiText.PACKS_KIND_SHADER]
+    PackKind.RESOURCE_PACK -> strings[UiText.PACKS_KIND_RESOURCE]
+    PackKind.DATAPACK -> strings[UiText.PACKS_KIND_DATAPACK]
 }
 
 /** 搜索框里的示例关键词：三类包的热门包完全不同。 */
-private fun packExampleOf(kind: PackKind): String = when (kind) {
-    PackKind.SHADER -> "complementary、bsl、photon"
-    PackKind.RESOURCE_PACK -> "fresh、faithful、xali"
-    PackKind.DATAPACK -> "terralith、veinminer、tectonic"
+private fun packExampleOf(kind: PackKind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
+    PackKind.SHADER -> strings[UiText.PACKS_EXAMPLE_SHADER]
+    PackKind.RESOURCE_PACK -> strings[UiText.PACKS_EXAMPLE_RESOURCE]
+    PackKind.DATAPACK -> strings[UiText.PACKS_EXAMPLE_DATAPACK]
 }
 
 /** 页面标题。数据包不是「XX包」的形状（「数据包包」读起来是错的），单独写。 */
-private fun packPageTitle(kind: PackKind): String = when (kind) {
-    PackKind.SHADER -> "光影包"
-    PackKind.RESOURCE_PACK -> "资源包"
-    PackKind.DATAPACK -> "数据包"
+private fun packPageTitle(kind: PackKind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
+    PackKind.SHADER -> strings[UiText.PACKS_TITLE_SHADER]
+    PackKind.RESOURCE_PACK -> strings[UiText.PACKS_TITLE_RESOURCE]
+    PackKind.DATAPACK -> strings[UiText.PACKS_TITLE_DATAPACK]
 }
 
 /** 页面说明：三类包的落盘目录与生效条件都不一样，别让用户猜。 */
-private fun packPageIntro(kind: PackKind): String = when (kind) {
-    PackKind.SHADER ->
-        "每个实例有自己的 shaderpacks/。装进实例目录，互不影响。光影要先用 Iris 或 OptiFine 才能加载。"
-    PackKind.RESOURCE_PACK ->
-        "每个实例有自己的 resourcepacks/。装进实例目录，互不影响。"
-    // 数据包还有一个坑：已经建好的世界要重新进一次才读取它
-    PackKind.DATAPACK ->
-        "每个实例有自己的 datapacks/，对这一版的所有存档生效。已经建好的世界要重新进一次才读取它。"
+private fun packPageIntro(kind: PackKind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
+    PackKind.SHADER -> strings.androidPacksIntroShader
+    PackKind.RESOURCE_PACK -> strings.androidPacksIntroResource
+    PackKind.DATAPACK -> strings.androidPacksIntroDatapack
 }
 
 /** 实例标签上的加载器名。模组页那个是 private，这里留一份。 */
-private fun packLoaderLabel(kind: LoaderKind): String = when (kind) {
+private fun packLoaderLabel(kind: LoaderKind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
     LoaderKind.FABRIC -> "Fabric"
     LoaderKind.FORGE -> "Forge"
     LoaderKind.QUILT -> "Quilt"
@@ -788,16 +815,13 @@ private fun packLoaderLabel(kind: LoaderKind): String = when (kind) {
     LoaderKind.LEGACY_FABRIC -> "Legacy Fabric"
     LoaderKind.LITELOADER -> "LiteLoader"
     LoaderKind.OPTIFINE -> "OptiFine"
-    else -> "不限"
+    else -> strings[UiText.MODS_LOADER_ANY]
 }
 
-private fun packProgressDetail(progress: PackInstallProgress?): String {
+private fun packProgressDetail(progress: PackInstallProgress?, strings: UiStrings = UiStringsZhCn): String {
     if (progress == null) return ""
-    return if (progress.total > 0L) {
-        "（" + progress.step + " " + (progress.fraction * 100).toInt() + "%）"
-    } else {
-        "（" + progress.step + "）"
-    }
+    val percent = if (progress.total > 0L) (progress.fraction * 100).toInt() else null
+    return strings.modsProgressDetail(progress.step, percent)
 }
 
 /**
@@ -817,6 +841,7 @@ private fun InstalledPackRow(
     onToggleEnabled: (Boolean) -> Unit,
     onDelete: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     var confirmDelete by remember { mutableStateOf(false) }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -830,14 +855,14 @@ private fun InstalledPackRow(
                     Text(entry.title, style = MaterialTheme.typography.bodyMedium)
                     if (position != null) {
                         Text(
-                            "第 " + position + " 位" + (if (position == 1) "（优先级最低）" else ""),
+                            strings.androidPacksPosition(position, position == 1),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
                 Text(
-                    if (entry.enabled) fmtBytes(entry.sizeBytes) else "停用",
+                    if (entry.enabled) fmtBytes(entry.sizeBytes) else strings.androidModsDisabledBadge,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -846,8 +871,8 @@ private fun InstalledPackRow(
                 buildString {
                     append(entry.fileName)
                     entry.packFormat?.let { append(" · pack_format ").append(it) }
-                    if (entry.isDirectory) append(" · 文件夹")
-                    if (!entry.enabled) append(" · 停用中（不会加载）")
+                    if (entry.isDirectory) append(strings.androidPacksFolderSuffix)
+                    if (!entry.enabled) append(strings.androidModsDisabledNote)
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -863,21 +888,25 @@ private fun InstalledPackRow(
                 Text("", modifier = Modifier.weight(1f))
                 if (onMove != null) {
                     // 到头那个按钮变灰而不是消失：时有时无会让整行左右乱跳
-                    TextButton(onClick = { onMove(-1) }, enabled = canMoveUp) { Text("上移") }
-                    TextButton(onClick = { onMove(1) }, enabled = canMoveDown) { Text("下移") }
+                    TextButton(onClick = { onMove(-1) }, enabled = canMoveUp) {
+                        Text(strings[UiText.PACKS_MOVE_UP])
+                    }
+                    TextButton(onClick = { onMove(1) }, enabled = canMoveDown) {
+                        Text(strings[UiText.PACKS_MOVE_DOWN])
+                    }
                 }
-                TextButton(onClick = { confirmDelete = true }, enabled = !confirmDelete) { Text("删除") }
+                TextButton(onClick = { confirmDelete = true }, enabled = !confirmDelete) {
+                    Text(strings[UiText.DETAIL_DELETE])
+                }
             }
         }
     }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("删掉这个包？") },
+            title = { Text(strings.androidPacksDeleteTitle) },
             text = {
-                Text(
-                    "会直接删掉 " + entry.fileName + "，不进回收站。只是暂时不想用的话，把左边的勾去掉就行。",
-                )
+                Text(strings.androidModsDeleteBody(entry.fileName))
             },
             confirmButton = {
                 TextButton(
@@ -885,10 +914,10 @@ private fun InstalledPackRow(
                         confirmDelete = false
                         onDelete()
                     },
-                ) { Text("删除文件") }
+                ) { Text(strings[UiText.COMP_DELETE_FILE]) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("取消") }
+                TextButton(onClick = { confirmDelete = false }) { Text(strings[UiText.DOWNLOADS_CANCEL]) }
             },
         )
     }
@@ -901,12 +930,13 @@ private fun SearchResultRow(
     busy: Boolean,
     onInstall: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Card {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(project.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Text(
-                    project.downloadsLabel + " 次",
+                    strings.androidModsDownloadCount(project.downloadsLabel),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -924,7 +954,9 @@ private fun SearchResultRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = onInstall, enabled = !busy) { Text("装进 " + kind.dirName + "/") }
+                Button(onClick = onInstall, enabled = !busy) {
+                    Text(strings.packsInstallTo(kind.dirName))
+                }
             }
         }
     }

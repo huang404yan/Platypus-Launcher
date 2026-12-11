@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.engine.i18n
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.CreditKind
@@ -2836,5 +2837,61 @@ class UiStringsTest {
         assertTrue(en.androidDownloadVersionCount(1, 3).contains("3 versions"))
         assertTrue(en.androidDownloadDone(1, "2.0 MB").contains("1 file"))
         assertTrue(en.androidDownloadDone(4, "2.0 MB").contains("4 files"))
+    }
+    @Test
+    fun 手机光影与资源包页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs = listOf(
+            zh.androidPacksIntroShader to en.androidPacksIntroShader,
+            zh.androidPacksIntroResource to en.androidPacksIntroResource,
+            zh.androidPacksIntroDatapack to en.androidPacksIntroDatapack,
+            zh.androidPacksNotGameDir to en.androidPacksNotGameDir,
+            zh.androidPacksSearchButton to en.androidPacksSearchButton,
+            zh.androidPacksSearchErrorPrefix to en.androidPacksSearchErrorPrefix,
+            zh.androidPacksLowestPriority to en.androidPacksLowestPriority,
+            zh.androidPacksDeleteTitle to en.androidPacksDeleteTitle,
+            zh.androidPacksFolderSuffix to en.androidPacksFolderSuffix,
+            zh.androidPacksInstanceFallback to en.androidPacksInstanceFallback,
+        )
+        pairs.forEach { (z, e) ->
+            assertTrue(z.isNotBlank())
+            assertTrue(e.isNotBlank())
+            assertNotEquals(z, e)
+        }
+
+        // 三类包的说明各写一份：共用一句会让「数据包对所有存档生效」这类差别消失。
+        assertEquals(3, setOf(zh.androidPacksIntroShader, zh.androidPacksIntroResource, zh.androidPacksIntroDatapack).size)
+
+        // 前缀键带分隔符，调用处直接拼详情；中文用全角冒号，英文用半角加空格。
+        assertEquals("Modrinth：", zh.androidPacksSearchErrorPrefix)
+        assertTrue(en.androidPacksSearchErrorPrefix.endsWith(" "))
+        assertFalse(zh.androidPacksSearchErrorPrefix.contains(" "))
+
+        // 列表分隔符跟着语种走，别把顿号带进英文界面。
+        assertTrue(zh.androidPacksSearchLabel("光影", "bsl").contains("bsl"))
+        assertFalse(en.androidPacksSearchLabel("shader pack", "bsl").contains("、"))
+        assertTrue(en.androidPacksSearchLabel("shader pack", "bsl").contains("shader pack"))
+
+        // 包要装进实例自己的 X/，目录名由调用处给。
+        listOf(zh, en).forEach { t ->
+            val line = t.androidPacksInstallNeedInstance("shaderpacks")
+            assertTrue(line.contains("shaderpacks/"))
+            assertFalse(line.contains("：/") || line.contains(":/"))
+        }
+
+        // 位置行：最低优先级只在第一位时加。
+        assertEquals("第 1 位（优先级最低）", zh.androidPacksPosition(1, true))
+        assertEquals("第 2 位", zh.androidPacksPosition(2, false))
+        assertTrue(en.androidPacksPosition(1, true).contains("1"))
+        assertTrue(en.androidPacksPosition(1, true).endsWith(en.androidPacksLowestPriority))
+        assertFalse(en.androidPacksPosition(3, false).contains("lowest"))
+
+        // 错误行 = 前缀 + 详情，不重复冒号。
+        assertTrue(zh.androidPacksSearchError("超时").startsWith("Modrinth："))
+        assertTrue(en.androidPacksSearchError("timed out").startsWith("Modrinth: "))
+        assertFalse(zh.androidPacksSearchError("超时").contains("：："))
+        assertFalse(en.androidPacksSearchError("timed out").contains(":  "))
     }
 }
