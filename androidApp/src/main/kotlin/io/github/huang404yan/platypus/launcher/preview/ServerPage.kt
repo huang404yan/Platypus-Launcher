@@ -59,6 +59,9 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
  * 服务端页（手机）。
@@ -122,7 +125,7 @@ internal fun ServerPage() {
         registryError = ""
         entries = runCatching { withContext(Dispatchers.IO) { repoOf().list() } }
             .getOrElse {
-                registryError = "读服务端登记失败：" + (it.message ?: it.toString())
+                registryError = strings.serverRegistryReadFailed(it.message ?: it.toString())
                 emptyList()
             }
     }
@@ -131,7 +134,7 @@ internal fun ServerPage() {
         loadingManifest = true
         manifestError = ""
         try {
-            val text = withContext(Dispatchers.IO) { fetchServerText(SERVER_MANIFEST_URL) }
+            val text = withContext(Dispatchers.IO) { fetchServerText(SERVER_MANIFEST_URL, strings) }
             manifest = parseVersionManifest(text)
         } catch (e: CancellationException) {
             throw e
@@ -159,8 +162,10 @@ internal fun ServerPage() {
                 registeredDir = dir
                 reloadEntries()
             }
-            is Outcome.Failed -> registryError = "装好了，但写不进服务端登记：" + saved.reason.message +
-                (saved.reason.hint?.let { "（" + it + "）" } ?: "")
+            is Outcome.Failed -> registryError = strings.androidServerRegistrySaveFailed(
+                saved.reason.message,
+                saved.reason.hint,
+            )
             Outcome.Cancelled -> Unit
         }
     }
@@ -168,17 +173,17 @@ internal fun ServerPage() {
     fun startDownload() {
         val dir = dirText.trim()
         if (dir.isBlank()) {
-            ServerInstallRunner.hint("先填一个保存目录，比如 /storage/emulated/0/mc-server。")
+            ServerInstallRunner.hint(strings.androidServerHintNoDir)
             return
         }
         val id = versionText.trim()
         if (id.isBlank()) {
-            ServerInstallRunner.hint("先选一个版本号，比如 1.20.1。")
+            ServerInstallRunner.hint(strings[UiText.SERVER_HINT_NO_VERSION])
             return
         }
         val memory = memoryText.trim().toIntOrNull()?.takeIf { it in 512..32768 }
         if (memory == null) {
-            ServerInstallRunner.hint("内存填 512–32768 之间的整数（单位 MB）。")
+            ServerInstallRunner.hint(strings[UiText.SERVER_HINT_BAD_MEMORY])
             return
         }
         granted = hasFileAccess(context)
@@ -210,11 +215,13 @@ internal fun ServerPage() {
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("服务端", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "下一个能直接开的服务端，顺手写好 eula.txt 和启动脚本。" +
-                        "手机上支持原版、Paper、Fabric 三种；Forge 与 NeoForge 要跑安装器，" +
-                        "那要有一个 java 子进程，去电脑上装。",
+                    strings[UiText.SERVER_TITLE],
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    strings.androidServerSubtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -227,12 +234,14 @@ internal fun ServerPage() {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("还没有文件访问权限", fontWeight = FontWeight.SemiBold)
+                        Text(strings.androidDownloadNoFileAccessTitle, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "下载要往 /storage/emulated/0 写文件，必须先开「所有文件访问权限」。",
+                            strings.androidDownloadNoFileAccessBody,
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        Button(onClick = { openAllFilesSettings(context) }) { Text("去授权") }
+                        Button(onClick = { openAllFilesSettings(context) }) {
+                            Text(strings.androidDownloadGrantAction)
+                        }
                     }
                 }
             }
@@ -248,20 +257,20 @@ internal fun ServerPage() {
                     value = dirText,
                     onValueChange = { dirText = it },
                     modifier = Modifier.weight(1f),
-                    label = { Text("保存目录") },
+                    label = { Text(strings[UiText.SERVER_DIR_LABEL]) },
                     singleLine = true,
                     enabled = !running,
                 )
                 Button(
                     onClick = { granted = hasFileAccess(context); if (!granted) openAllFilesSettings(context) },
-                ) { Text(if (granted) "已授权" else "去授权") }
+                ) { Text(if (granted) strings.androidDownloadGranted else strings.androidDownloadGrantAction) }
             }
         }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "加载器",
+                    strings[UiText.SERVER_LOADER_LABEL],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -295,10 +304,10 @@ internal fun ServerPage() {
                     value = loaderVersion,
                     onValueChange = { loaderVersion = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(kind.label + " 版本") },
+                    label = { Text(strings.serverLoaderVersionLabel(kind.label)) },
                     singleLine = true,
                     enabled = !running,
-                    supportingText = { Text(androidLoaderHint(kind)) },
+                    supportingText = { Text(androidLoaderHint(kind, strings)) },
                 )
             }
         }
@@ -313,16 +322,16 @@ internal fun ServerPage() {
                     value = versionText,
                     onValueChange = { versionText = it },
                     modifier = Modifier.weight(1f),
-                    label = { Text("版本号") },
+                    label = { Text(strings[UiText.SERVER_VERSION_LABEL]) },
                     singleLine = true,
                     enabled = !running,
-                    supportingText = { Text("例如 1.20.1") },
+                    supportingText = { Text(strings.androidServerVersionPlaceholder) },
                 )
                 OutlinedTextField(
                     value = memoryText,
                     onValueChange = { memoryText = it.filter { ch -> ch.isDigit() }.take(5) },
                     modifier = Modifier.width(110.dp),
-                    label = { Text("内存 MB") },
+                    label = { Text(strings[UiText.SERVER_MEMORY_LABEL]) },
                     singleLine = true,
                     enabled = !running,
                 )
@@ -336,10 +345,12 @@ internal fun ServerPage() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(onClick = { startDownload() }, enabled = !running, modifier = Modifier.weight(1f)) {
-                    Text(if (running) "下载中…" else "开始下载")
+                    Text(
+                        if (running) strings[UiText.SERVER_DOWNLOADING] else strings[UiText.SERVER_START_DOWNLOAD],
+                    )
                 }
                 if (running) {
-                    OutlinedButton(onClick = { ServerInstallRunner.cancel() }) { Text("取消") }
+                    OutlinedButton(onClick = { ServerInstallRunner.cancel() }) { Text(strings[UiText.SERVER_CANCEL]) }
                 }
             }
         }
@@ -349,7 +360,7 @@ internal fun ServerPage() {
                 value = filterText,
                 onValueChange = { filterText = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("在版本列表里过滤") },
+                label = { Text(strings[UiText.SERVER_FILTER_LABEL]) },
                 singleLine = true,
             )
             // 手机上不放「远古版本」：能跑它的机器早就不在手机上了。
@@ -363,7 +374,7 @@ internal fun ServerPage() {
                         onCheckedChange = { versionScope = versionScope.copy(snapshots = it) },
                         enabled = !running,
                     )
-                    Text("显示测试版", style = MaterialTheme.typography.bodySmall)
+                    Text(strings.androidDownloadShowSnapshots, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -373,16 +384,16 @@ internal fun ServerPage() {
                 LinearProgressIndicator(
                     Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = AccessibleNames.progress("正在读取版本清单") },
+                        .semantics { contentDescription = strings.androidDownloadReadingManifestAccessible },
                 )
-                Text("读取版本清单…", style = MaterialTheme.typography.bodySmall)
+                Text(strings.androidDownloadReadingManifestText, style = MaterialTheme.typography.bodySmall)
             }
         }
 
         if (manifestError.isNotBlank()) {
             item {
                 Text(
-                    "读取版本清单失败：" + manifestError + "（不影响手填版本号）",
+                    strings.androidServerManifestFailed(manifestError),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -392,8 +403,7 @@ internal fun ServerPage() {
         if (versions.isNotEmpty() && visible.isEmpty()) {
             item {
                 Text(
-                    "没有名字里带「" + filterText.trim() + "」的版本。清空过滤框能看全部 " +
-                        versions.size + " 个；也可以直接在版本号里手填。",
+                    strings.serverFilterEmpty(filterText.trim(), versions.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -453,7 +463,7 @@ internal fun ServerPage() {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            "装过的服务端（" + entries.size + "）",
+                            strings.serverRegistryTitle(entries.size),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -473,23 +483,26 @@ internal fun ServerPage() {
                                 }
                                 OutlinedButton(
                                     onClick = { registryNotice = copyToClipboard(context, entry.directory) },
-                                ) { Text("复制路径") }
+                                ) { Text(strings.androidServerCopyPath) }
                                 // 只删登记不动目录，但点错了那一行当场就没了，容易以为服也删了。
                                 // 点一下先变「确认移除？」，再点才真去掉（ConfirmArm）。
                                 ArmedOutlinedRemoveButton(
                                     targetKey = entry.id,
                                     armedKey = armedRemoveKey,
                                     onArmedChange = { armedRemoveKey = it },
-                                    plainLabel = "去掉",
+                                    plainLabel = strings.androidServerRemoveShort,
                                     onClick = {
                                         scope.launch {
                                             when (val done = withContext(Dispatchers.IO) { repoOf().remove(entry.id) }) {
                                                 is Outcome.Ok -> {
-                                                    registryNotice = "已从列表里去掉 " + entry.titleOf() + "（目录和文件都还在）。"
+                                                    registryNotice = strings.serverForgotten(entry.titleOf())
                                                     reloadEntries()
                                                 }
-                                                is Outcome.Failed -> registryNotice = "删登记失败：" + done.reason.message +
-                                                    (done.reason.hint?.let { "（" + it + "）" } ?: "")
+                                                is Outcome.Failed -> registryNotice =
+                                                    strings.androidServerForgetFailed(
+                                                        done.reason.message,
+                                                        done.reason.hint,
+                                                    )
                                                 Outcome.Cancelled -> Unit
                                             }
                                         }
@@ -498,7 +511,7 @@ internal fun ServerPage() {
                             }
                         }
                         Text(
-                            "「去掉」只是不在这里显示，目录和里面的文件一个都不删。",
+                            strings.androidServerRemoveNote,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -517,6 +530,7 @@ private fun ServerStatusCard(
     progress: io.github.huang404yan.platypus.core.engine.install.ServerInstallProgress?,
 ) {
     if (message.isBlank()) return
+    val strings = LocalUiStrings.current
     val container = if (failed) {
         MaterialTheme.colorScheme.errorContainer
     } else {
@@ -530,7 +544,13 @@ private fun ServerStatusCard(
     Card(colors = CardDefaults.cardColors(containerColor = container)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(
-                if (running) "正在下载服务端" else if (failed) "没有装成" else "服务端",
+                if (running) {
+                    strings[UiText.SERVER_STATUS_RUNNING]
+                } else if (failed) {
+                    strings[UiText.SERVER_STATUS_FAILED]
+                } else {
+                    strings[UiText.SERVER_TITLE]
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = content,
@@ -542,7 +562,7 @@ private fun ServerStatusCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp)
-                        .semantics { contentDescription = AccessibleNames.progress("正在启动服务端") },
+                        .semantics { contentDescription = strings[UiText.SERVER_PROGRESS_LABEL] },
                 )
             }
         }
@@ -593,39 +613,39 @@ private fun ServerVersionRow(
 /** 装好之后给的东西：路径 + 一条必须说的事。没有「打开目录」，换成复制路径（理由见文件头）。 */
 @Composable
 private fun ServerReadyCard(summary: String, dir: String, script: String, onCopy: (String) -> Unit) {
+    val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(summary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             Text(
-                "启动脚本：" + script,
+                strings.androidServerStartScriptLine(script),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "目录：" + dir,
+                strings.serverDirLine(dir),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "eula.txt 已经写成 eula=true，等于替你同意了 Minecraft 最终用户许可协议。" +
-                    "不同意的话把它改成 false，服务端会拒绝启动。",
+                strings[UiText.SERVER_EULA_NOTE],
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "手机上没有应用内开服：把整个目录拷到电脑、或者在有 java 的环境里跑 start.sh。",
+                strings.androidServerNoHostHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = { onCopy(dir) }) { Text("复制目录路径") }
+            OutlinedButton(onClick = { onCopy(dir) }) { Text(strings.androidServerCopyDir) }
         }
     }
 }
 
 /** 加载器版本输入框下面那句：留空会发生什么，两种加载器不一样。 */
-private fun androidLoaderHint(kind: ServerKind): String = when (kind) {
-    ServerKind.PAPER -> "填构建号，例如 196；留空取最新构建。"
-    ServerKind.FABRIC -> "填 loader 版本，例如 0.15.11；留空取最新稳定版。"
+private fun androidLoaderHint(kind: ServerKind, strings: UiStrings = UiStringsZhCn): String = when (kind) {
+    ServerKind.PAPER -> strings[UiText.SERVER_HINT_PAPER]
+    ServerKind.FABRIC -> strings[UiText.SERVER_HINT_FABRIC]
     else -> ""
 }
 
@@ -636,7 +656,7 @@ private fun defaultServerDir(gameRoot: String): String {
 }
 
 /** 拉一份文本：安卓上没有 core 的 okhttp 封装（那是 JVM 侧的），这里用 HttpURLConnection。 */
-private fun fetchServerText(url: String): String {
+private fun fetchServerText(url: String, strings: UiStrings = UiStringsZhCn): String {
     val connection = URL(url).openConnection() as HttpURLConnection
     return try {
         connection.connectTimeout = 15_000
@@ -644,7 +664,7 @@ private fun fetchServerText(url: String): String {
         connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", SERVER_USER_AGENT)
         val code = connection.responseCode
-        if (code !in 200..299) error("HTTP " + code + "（" + url + "）")
+        if (code !in 200..299) error(strings.androidDownloadHttpError(code, url))
         connection.inputStream.bufferedReader().use { it.readText() }
     } finally {
         connection.disconnect()

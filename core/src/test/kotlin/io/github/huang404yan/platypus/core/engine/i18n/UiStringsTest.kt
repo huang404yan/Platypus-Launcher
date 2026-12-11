@@ -3068,4 +3068,91 @@ class UiStringsTest {
         assertTrue(en.cleanResult(12, "3.2 MB", 2).contains("3.2 MB"))
         assertNotEquals(zh.cleanResult(12, "3.2 MB", 2), en.cleanResult(12, "3.2 MB", 2))
     }
+
+    @Test
+    fun 手机服务端页的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        listOf(
+            zh[UiText.SERVER_TITLE] to en[UiText.SERVER_TITLE],
+            zh[UiText.SERVER_SUBTITLE] to en[UiText.SERVER_SUBTITLE],
+            zh[UiText.SERVER_CANCEL] to en[UiText.SERVER_CANCEL],
+            zh[UiText.SERVER_DOWNLOADING] to en[UiText.SERVER_DOWNLOADING],
+            zh[UiText.SERVER_START_DOWNLOAD] to en[UiText.SERVER_START_DOWNLOAD],
+            zh[UiText.SERVER_LOADER_LABEL] to en[UiText.SERVER_LOADER_LABEL],
+            zh[UiText.SERVER_VERSION_LABEL] to en[UiText.SERVER_VERSION_LABEL],
+            zh[UiText.SERVER_MEMORY_LABEL] to en[UiText.SERVER_MEMORY_LABEL],
+            zh[UiText.SERVER_DIR_LABEL] to en[UiText.SERVER_DIR_LABEL],
+            zh[UiText.SERVER_FILTER_LABEL] to en[UiText.SERVER_FILTER_LABEL],
+            zh[UiText.SERVER_HINT_NO_VERSION] to en[UiText.SERVER_HINT_NO_VERSION],
+            zh[UiText.SERVER_HINT_BAD_MEMORY] to en[UiText.SERVER_HINT_BAD_MEMORY],
+            zh[UiText.SERVER_HINT_PAPER] to en[UiText.SERVER_HINT_PAPER],
+            zh[UiText.SERVER_HINT_FABRIC] to en[UiText.SERVER_HINT_FABRIC],
+            zh[UiText.SERVER_EULA_NOTE] to en[UiText.SERVER_EULA_NOTE],
+            zh[UiText.SERVER_STATUS_RUNNING] to en[UiText.SERVER_STATUS_RUNNING],
+            zh[UiText.SERVER_STATUS_FAILED] to en[UiText.SERVER_STATUS_FAILED],
+            zh[UiText.SERVER_PROGRESS_LABEL] to en[UiText.SERVER_PROGRESS_LABEL],
+            zh.androidServerSubtitle to en.androidServerSubtitle,
+            zh.androidServerVersionPlaceholder to en.androidServerVersionPlaceholder,
+            zh.androidServerCopyPath to en.androidServerCopyPath,
+            zh.androidServerCopyDir to en.androidServerCopyDir,
+            zh.androidServerRemoveShort to en.androidServerRemoveShort,
+            zh.androidServerRemoveNote to en.androidServerRemoveNote,
+            zh.androidServerNoHostHint to en.androidServerNoHostHint,
+            zh.androidServerHintNoDir to en.androidServerHintNoDir,
+            zh.androidDownloadShowSnapshots to en.androidDownloadShowSnapshots,
+            zh.androidDownloadGranted to en.androidDownloadGranted,
+            zh.androidDownloadGrantAction to en.androidDownloadGrantAction,
+            zh.androidDownloadNoFileAccessTitle to en.androidDownloadNoFileAccessTitle,
+            zh.androidDownloadNoFileAccessBody to en.androidDownloadNoFileAccessBody,
+            zh.androidDownloadReadingManifestText to en.androidDownloadReadingManifestText,
+            zh.androidDownloadReadingManifestAccessible to en.androidDownloadReadingManifestAccessible,
+        ).forEach { (a, b) ->
+            assertTrue(a.isNotBlank())
+            assertTrue(b.isNotBlank())
+            assertNotEquals(a, b)
+        }
+
+        // 手机的页头只讲三种核心，不能是桌面那句讲十一种的。
+        assertTrue(zh.androidServerSubtitle.contains("Paper"))
+        assertTrue(zh.androidServerSubtitle.contains("Fabric"))
+        assertFalse(zh.androidServerSubtitle == zh[UiText.SERVER_SUBTITLE])
+        assertNotEquals(zh.androidServerSubtitle, en.androidServerSubtitle)
+
+        // 手机路径写的是 /storage/emulated/0，与桌面的 D:/mc-server 不是同一句。
+        assertTrue(zh.androidServerHintNoDir.contains("/storage/emulated/0"))
+        assertNotEquals(zh.androidServerHintNoDir, zh[UiText.SERVER_HINT_NO_DIR])
+
+        // 带参的那几句：调用处给的值都要原样回到句子里。
+        listOf(zh, en).forEach { t ->
+            assertTrue(t.androidServerManifestFailed("timeout").contains("timeout"))
+            assertTrue(t.androidServerStartScriptLine("start.sh").contains("start.sh"))
+            assertTrue(t.serverLoaderVersionLabel("Paper").contains("Paper"))
+            assertTrue(t.serverDirLine("/storage/emulated/0/mc-server").contains("/storage/emulated/0/mc-server"))
+            assertTrue(t.serverRegistryTitle(2).contains("2"))
+            assertTrue(t.serverFilterEmpty("1.20", 8).contains("1.20"))
+            assertTrue(t.serverFilterEmpty("1.20", 8).contains("8"))
+            assertTrue(t.serverForgotten("Paper 1.20.1").contains("Paper 1.20.1"))
+            assertTrue(t.serverRegistryReadFailed("denied").contains("denied"))
+        }
+        assertEquals("启动脚本：start.sh", zh.androidServerStartScriptLine("start.sh"))
+        assertEquals("Start script: start.sh", en.androidServerStartScriptLine("start.sh"))
+
+        // 登记失败带不带 hint 是两条不同的句子，括号随语种。
+        assertEquals(
+            "装好了，但写不进服务端登记：磁盘满了",
+            zh.androidServerRegistrySaveFailed("磁盘满了", null),
+        )
+        assertEquals(
+            "装好了，但写不进服务端登记：磁盘满了（换个目录）",
+            zh.androidServerRegistrySaveFailed("磁盘满了", "换个目录"),
+        )
+        assertEquals("删登记失败：找不到", zh.androidServerForgetFailed("找不到", null))
+        assertEquals("删登记失败：找不到（先刷新）", zh.androidServerForgetFailed("找不到", "先刷新"))
+        assertTrue(en.androidServerRegistrySaveFailed("disk full", "try elsewhere").contains("(try elsewhere)"))
+        assertNotEquals(
+            zh.androidServerRegistrySaveFailed("x", "y"),
+            en.androidServerRegistrySaveFailed("x", "y"),
+        )
+    }
 }

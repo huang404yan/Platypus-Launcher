@@ -3000,6 +3000,42 @@ interface UiStrings {
 
     val androidSettingsFileWhere: String
 
+    /** 手机服务端页的页头说明：手机只支持三种核心，与桌面那句不是同一段话。 */
+    val androidServerSubtitle: String
+
+    /** 版本号输入框下的示例字。 */
+    val androidServerVersionPlaceholder: String
+
+    /** 已登记服务端那一行右边：手机没有「打开目录」，改成复制路径。 */
+    val androidServerCopyPath: String
+
+    /** 装好之后那张卡：复制整个目录的路径。 */
+    val androidServerCopyDir: String
+
+    /** 去掉一条登记：手机上按钮只有两个字，桌面那句太长。 */
+    val androidServerRemoveShort: String
+
+    /** 上一条下面那句说明。 */
+    val androidServerRemoveNote: String
+
+    /** 手机上不开服，把目录拷走。 */
+    val androidServerNoHostHint: String
+
+    /** 拉版本清单失败：[detail] 是原始报错。 */
+    fun androidServerManifestFailed(detail: String): String
+
+    /** 还没填保存目录时的提示。 */
+    val androidServerHintNoDir: String
+
+    /** 装好之后那张卡的第一行：[name] 是脚本文件名。 */
+    fun androidServerStartScriptLine(name: String): String
+
+    /** 装好了但登记写不进去：[hint] 可能为空。 */
+    fun androidServerRegistrySaveFailed(reason: String, hint: String?): String
+
+    /** 删一条登记失败：[hint] 可能为空。 */
+    fun androidServerForgetFailed(reason: String, hint: String?): String
+
 
 
 
@@ -7939,6 +7975,40 @@ object UiStringsZhCn : UiStrings {
             "比默认还慢，所以上限只到 " + maxConnections + "。"
 
     override val androidSettingsFileWhere: String = "这个设置文件在哪"
+
+    /** 手机服务端页的页头说明：手机只支持三种核心，与桌面那句不是同一段话。 */
+    override val androidServerSubtitle: String =
+        "下一个能直接开的服务端，顺手写好 eula.txt 和启动脚本。" +
+            "手机上支持原版、Paper、Fabric 三种；Forge 与 NeoForge 要跑安装器，" +
+            "那要有一个 java 子进程，去电脑上装。"
+
+    override val androidServerVersionPlaceholder: String = "例如 1.20.1"
+
+    override val androidServerCopyPath: String = "复制路径"
+
+    override val androidServerCopyDir: String = "复制目录路径"
+
+    override val androidServerRemoveShort: String = "去掉"
+
+    override val androidServerRemoveNote: String = "「去掉」只是不在这里显示，目录和里面的文件一个都不删。"
+
+    override val androidServerNoHostHint: String =
+        "手机上没有应用内开服：把整个目录拷到电脑、或者在有 java 的环境里跑 start.sh。"
+
+    override fun androidServerManifestFailed(detail: String): String =
+        "读取版本清单失败：" + detail + "（不影响手填版本号）"
+
+    override val androidServerHintNoDir: String =
+        "先填一个保存目录，比如 /storage/emulated/0/mc-server。"
+
+    override fun androidServerStartScriptLine(name: String): String = "启动脚本：" + name
+
+    override fun androidServerRegistrySaveFailed(reason: String, hint: String?): String =
+        "装好了，但写不进服务端登记：" + reason +
+            (if (hint.isNullOrBlank()) "" else "（" + hint + "）")
+
+    override fun androidServerForgetFailed(reason: String, hint: String?): String =
+        "删登记失败：" + reason + (if (hint.isNullOrBlank()) "" else "（" + hint + "）")
 
 
 
@@ -13125,6 +13195,42 @@ object UiStringsEnUs : UiStrings {
             "makes mirrors treat the traffic as scraping, which ends up slower than the default — so the ceiling is " + maxConnections + "."
 
     override val androidSettingsFileWhere: String = "Where this settings file lives"
+
+    /** 手机服务端页的页头说明：手机只支持三种核心，与桌面那句不是同一段话。 */
+    override val androidServerSubtitle: String =
+        "Set up a server you can start right away, with eula.txt and a start script written for you. " +
+            "A phone can run vanilla, Paper and Fabric; Forge and NeoForge need an installer run, " +
+            "which takes a java child process — install those on a computer."
+
+    override val androidServerVersionPlaceholder: String = "e.g. 1.20.1"
+
+    override val androidServerCopyPath: String = "Copy path"
+
+    override val androidServerCopyDir: String = "Copy folder path"
+
+    override val androidServerRemoveShort: String = "Remove"
+
+    override val androidServerRemoveNote: String =
+        "“Remove” only hides the entry here; the folder and every file in it stay."
+
+    override val androidServerNoHostHint: String =
+        "A phone cannot start a server inside the app: copy the whole folder to a computer, " +
+            "or run start.sh somewhere that has java."
+
+    override fun androidServerManifestFailed(detail: String): String =
+        "Could not load the version list: " + detail + " (typing a version by hand still works)"
+
+    override val androidServerHintNoDir: String =
+        "Fill in a folder to keep the server in first, e.g. /storage/emulated/0/mc-server."
+
+    override fun androidServerStartScriptLine(name: String): String = "Start script: " + name
+
+    override fun androidServerRegistrySaveFailed(reason: String, hint: String?): String =
+        "Installed, but could not write it to the server registry: " + reason +
+            (if (hint.isNullOrBlank()) "" else " (" + hint + ")")
+
+    override fun androidServerForgetFailed(reason: String, hint: String?): String =
+        "Could not remove the entry: " + reason + (if (hint.isNullOrBlank()) "" else " (" + hint + ")")
 
 
 
