@@ -668,7 +668,7 @@ fun DownloadsPage(
         // 加载器认不认这个游戏版本，在这里先说一遍：安装链路里也拦了同一件事，但那边
         // 已经切到进度页、打了一层红勾才说，用户会以为「点下去就出错了」。这里说完直接返回，
         // 什么都不动。认不出版本（手填了怪字符串）时返回 null，交给安装链路处理。
-        val blocked = LoaderPreflight.of(choice, id)
+        val blocked = LoaderPreflight.of(choice, id, strings)
         if (blocked != null) {
             OneClickRunner.hint(blocked.title + "。" + blocked.reason + " " + blocked.advice)
             return

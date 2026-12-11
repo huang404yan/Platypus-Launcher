@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.server
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import java.io.IOException
 import java.io.InputStream
 import java.net.InetSocketAddress
@@ -8,7 +10,7 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.security.SecureRandom
 
-/** RCON 出错时抛它，message 一律是能直接给用户看的中文。 */
+/** RCON 出错时抛它，message 一律是能直接给用户看的一句话（按当前语种）。 */
 class RconException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
 
 /**
@@ -44,16 +46,15 @@ data class RconSettings(
     val password: String = "",
 ) {
     /** 现在能不能连。三个条件缺一个都连不上。 */
-    val usable: Boolean get() = problem == null
+    val usable: Boolean get() = problem() == null
 
     /** 不能用时给一句人话，能用时为 null。 */
-    val problem: String?
-        get() = when {
-            !enabled -> "RCON 没开：server.properties 里 enable-rcon 还是 false。"
-            password.isBlank() -> "RCON 开了但没设密码，服务端不会接受任何连接。"
-            port !in 1..65535 -> "RCON 端口 " + port + " 不是一个合法端口。"
-            else -> null
-        }
+    fun problem(strings: UiStrings = UiStringsZhCn): String? = when {
+        !enabled -> strings.rconSettingsDisabled
+        password.isBlank() -> strings.rconSettingsNoPassword
+        port !in 1..65535 -> strings.rconSettingsBadPort(port)
+        else -> null
+    }
 }
 
 /**
@@ -73,6 +74,7 @@ class RconClient(
     private val connectTimeoutMillis: Int = CONNECT_TIMEOUT_MS,
     private val replyTimeoutMillis: Int = REPLY_TIMEOUT_MS,
     private val continuationTimeoutMillis: Int = CONTINUATION_TIMEOUT_MS,
+    private val strings: UiStrings = UiStringsZhCn,
 ) : AutoCloseable {
 
     private var socket: Socket? = null
@@ -93,22 +95,22 @@ class RconClient(
             client.tcpNoDelay = true
         } catch (e: IOException) {
             runCatching { client.close() }
-            throw RconException("连不上 RCON（" + host + ":" + port + "）：" + reasonOf(e), e)
+            throw RconException(strings.rconConnectFailed(host, port, reasonOf(e, strings)), e)
         }
         socket = client
         val reply = try {
             exchange(RconPacket(takeId(), RconPacket.TYPE_LOGIN, password))
         } catch (e: Exception) {
             close()
-            throw e as? RconException ?: RconException("RCON 登录时连接断了：" + reasonOf(e), e)
+            throw e as? RconException ?: RconException(strings.rconLoginBroken(reasonOf(e, strings)), e)
         }
         if (reply.id == RconPacket.AUTH_FAILED_ID) {
             close()
-            throw RconException("RCON 密码不对（服务端拒绝了登录）。去 server.properties 里核对 rcon.password。")
+            throw RconException(strings.rconWrongPassword)
         }
         if (reply.type != RconPacket.TYPE_COMMAND) {
             close()
-            throw RconException("RCON 登录后收到的不是认证回执（type=" + reply.type + "），这个端口可能不是 RCON。")
+            throw RconException(strings.rconNotAuthReply(reply.type))
         }
         return this
     }
@@ -121,16 +123,16 @@ class RconClient(
     fun command(text: String): String {
         val body = text.trim()
         if (body.isEmpty()) return ""
-        val client = socket ?: throw RconException("RCON 还没连上。")
+        val client = socket ?: throw RconException(strings.rconNotConnected)
         val first = try {
             exchange(RconPacket(takeId(), RconPacket.TYPE_COMMAND, body))
         } catch (e: SocketTimeoutException) {
-            throw RconException("服务端 " + replyTimeoutMillis + " 毫秒没有回应。这条命令可能没被执行。", e)
+            throw RconException(strings.rconReplyTimeout(replyTimeoutMillis), e)
         } catch (e: IOException) {
-            throw RconException("发命令时连接断了：" + reasonOf(e), e)
+            throw RconException(strings.rconCommandBroken(reasonOf(e, strings)), e)
         }
         if (first.type != RconPacket.TYPE_RESPONSE) {
-            throw RconException("服务端对命令回了一个意料之外的包（type=" + first.type + "）。")
+            throw RconException(strings.rconUnexpectedPacket(first.type))
         }
         val builder = StringBuilder(first.payload)
         // 长回执会被拆成好几条。这里把「还收得到」的都拼上，用一段短超时判断收完了。
@@ -170,10 +172,10 @@ class RconClient(
     }
 
     private fun writePacket(packet: RconPacket) {
-        val client = socket ?: throw RconException("RCON 还没连上。")
+        val client = socket ?: throw RconException(strings.rconNotConnected)
         val payload = packet.payload.toByteArray(Charsets.UTF_8)
         if (payload.size > RconPacket.MAX_PAYLOAD_BYTES) {
-            throw RconException("这条命令太长（" + payload.size + " 字节），RCON 一包最多 " + RconPacket.MAX_PAYLOAD_BYTES + " 字节。")
+            throw RconException(strings.rconPayloadTooLarge(payload.size, RconPacket.MAX_PAYLOAD_BYTES))
         }
         val length = 4 + 4 + payload.size + 2
         val out = client.getOutputStream()
@@ -187,17 +189,17 @@ class RconClient(
     }
 
     private fun readPacket(): RconPacket {
-        val client = socket ?: throw RconException("RCON 还没连上。")
+        val client = socket ?: throw RconException(strings.rconNotConnected)
         val input = client.getInputStream()
-        val length = readLittleInt(input)
+        val length = readLittleInt(input, strings)
         if (length < 10 || length > RconPacket.MAX_PAYLOAD_BYTES) {
-            throw RconException("RCON 返回的包长度不对（" + length + "），这个地址多半不是 RCON 服务。")
+            throw RconException(strings.rconBadLength(length))
         }
         val body = ByteArray(length)
         var filled = 0
         while (filled < length) {
             val n = input.read(body, filled, length - filled)
-            if (n < 0) throw RconException("RCON 连接被对端关了（包读到一半就没了）。")
+            if (n < 0) throw RconException(strings.rconPeerClosedHalf)
             filled += n
         }
         val id = littleIntAt(body, 0)
@@ -243,9 +245,9 @@ class RconClient(
         }
 
         /** 把异常翻译成一句原因，别把整串类名丢给用户。 */
-        internal fun reasonOf(error: Throwable): String = when (error) {
-            is SocketTimeoutException -> "连接超时"
-            is IOException -> error.message ?: "网络错误"
+        internal fun reasonOf(error: Throwable, strings: UiStrings = UiStringsZhCn): String = when (error) {
+            is SocketTimeoutException -> strings.rconReasonTimeout
+            is IOException -> error.message ?: strings.rconReasonNetwork
             else -> error.message ?: error::class.simpleName.orEmpty()
         }
 
@@ -264,13 +266,13 @@ class RconClient(
             return b0 or (b1 shl 8) or (b2 shl 16) or (b3 shl 24)
         }
 
-        private fun readLittleInt(input: InputStream): Int {
+        private fun readLittleInt(input: InputStream, strings: UiStrings): Int {
             val b0 = input.read()
-            if (b0 < 0) throw RconException("RCON 连接被对端关了。")
+            if (b0 < 0) throw RconException(strings.rconPeerClosed)
             val b1 = input.read()
             val b2 = input.read()
             val b3 = input.read()
-            if (b1 < 0 || b2 < 0 || b3 < 0) throw RconException("RCON 连接被对端关了（包读到一半）。")
+            if (b1 < 0 || b2 < 0 || b3 < 0) throw RconException(strings.rconPeerClosedPartial)
             return b0 or (b1 shl 8) or (b2 shl 16) or (b3 shl 24)
         }
     }

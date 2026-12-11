@@ -3704,4 +3704,74 @@ class UiStringsTest {
         // 每条建议都只说一种动作，不能互相抄。
         assertEquals(advices.map { it.second.first }.toSet().size, advices.size)
     }
+
+    @Test
+    fun 加载器预检与RCON通道的句子按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        // 四条拦下的预检文案：标题、原因、建议各说各的。
+        val pairs = listOf(
+            "preflightFabricTitle" to (zh.preflightFabricTitle to en.preflightFabricTitle),
+            "preflightLegacyTitle" to (zh.preflightLegacyTitle to en.preflightLegacyTitle),
+            "preflightQuiltTitle" to (zh.preflightQuiltTitle to en.preflightQuiltTitle),
+            "preflightNeoForgeTitle" to (zh.preflightNeoForgeTitle to en.preflightNeoForgeTitle),
+            "preflightLegacyAdvice" to (zh.preflightLegacyAdvice to en.preflightLegacyAdvice),
+            "preflightQuiltAdvice" to (zh.preflightQuiltAdvice to en.preflightQuiltAdvice),
+            "preflightNeoForgeAdvice" to (zh.preflightNeoForgeAdvice to en.preflightNeoForgeAdvice),
+            "rconSettingsDisabled" to (zh.rconSettingsDisabled to en.rconSettingsDisabled),
+            "rconSettingsNoPassword" to (zh.rconSettingsNoPassword to en.rconSettingsNoPassword),
+            "rconWrongPassword" to (zh.rconWrongPassword to en.rconWrongPassword),
+            "rconNotConnected" to (zh.rconNotConnected to en.rconNotConnected),
+            "rconPeerClosed" to (zh.rconPeerClosed to en.rconPeerClosed),
+            "rconPeerClosedHalf" to (zh.rconPeerClosedHalf to en.rconPeerClosedHalf),
+            "rconPeerClosedPartial" to (zh.rconPeerClosedPartial to en.rconPeerClosedPartial),
+            "rconReasonTimeout" to (zh.rconReasonTimeout to en.rconReasonTimeout),
+            "rconReasonNetwork" to (zh.rconReasonNetwork to en.rconReasonNetwork),
+        )
+        for ((name, both) in pairs) {
+            assertTrue(both.first.isNotBlank(), name + " 的中文是空的")
+            assertTrue(both.second.isNotBlank(), name + " 的英文是空的")
+            assertNotEquals(both.first, both.second, name + " 两语一样")
+        }
+
+        // 四条预检的原因里必须带上边界版本号，英文那边也不例外。
+        assertTrue(zh.preflightFabricReason("1.14", "1.13.2").contains("1.14"))
+        assertTrue(zh.preflightFabricReason("1.14", "1.13.2").contains("1.13.2"))
+        assertTrue(en.preflightFabricReason("1.14", "1.13.2").contains("1.14"))
+        assertTrue(en.preflightFabricReason("1.14", "1.13.2").contains("1.13.2"))
+        assertTrue(zh.preflightLegacyReason("1.13.2", "1.14", "1.14.1").contains("1.13.2"))
+        assertTrue(en.preflightLegacyReason("1.13.2", "1.14", "1.14.1").contains("1.13.2"))
+        assertTrue(zh.preflightQuiltReason("1.14.4", "1.14.3").contains("1.14.4"))
+        assertTrue(en.preflightQuiltReason("1.14.4", "1.14.3").contains("1.14.4"))
+        assertTrue(zh.preflightNeoForgeReason("1.20.2", "1.20.1").contains("1.20.2"))
+        assertTrue(en.preflightNeoForgeReason("1.20.2", "1.20.1").contains("1.20.2"))
+        assertTrue(zh.preflightFabricAdvice("1.14").contains("1.14"))
+        assertTrue(en.preflightFabricAdvice("1.14").contains("1.14"))
+
+        // RCON 那些带参的：参数要真的进句子。
+        assertTrue(zh.rconSettingsBadPort(70000).contains("70000"))
+        assertTrue(en.rconSettingsBadPort(70000).contains("70000"))
+        assertTrue(zh.rconConnectFailed("127.0.0.1", 25575, "连接超时").contains("25575"))
+        assertTrue(zh.rconConnectFailed("127.0.0.1", 25575, "连接超时").contains("连接超时"))
+        assertTrue(en.rconConnectFailed("127.0.0.1", 25575, "timed out").contains("127.0.0.1:25575"))
+        assertTrue(zh.rconLoginBroken("对端重置").contains("对端重置"))
+        assertTrue(en.rconLoginBroken("reset by peer").contains("reset by peer"))
+        assertTrue(zh.rconNotAuthReply(7).contains("7"))
+        assertTrue(en.rconNotAuthReply(7).contains("7"))
+        assertTrue(zh.rconReplyTimeout(5000).contains("5000"))
+        assertTrue(en.rconReplyTimeout(5000).contains("5000"))
+        assertTrue(zh.rconCommandBroken("断线").contains("断线"))
+        assertTrue(en.rconCommandBroken("broken pipe").contains("broken pipe"))
+        assertTrue(zh.rconUnexpectedPacket(3).contains("3"))
+        assertTrue(en.rconUnexpectedPacket(3).contains("3"))
+        assertTrue(zh.rconPayloadTooLarge(70000, 65536).contains("70000"))
+        assertTrue(zh.rconPayloadTooLarge(70000, 65536).contains("65536"))
+        assertTrue(en.rconPayloadTooLarge(70000, 65536).contains("65536"))
+        assertTrue(zh.rconBadLength(3).contains("3"))
+        assertTrue(en.rconBadLength(3).contains("3"))
+
+        // 「包读到一半」的两种说法不能写成同一句。
+        assertNotEquals(zh.rconPeerClosedHalf, zh.rconPeerClosedPartial)
+        assertNotEquals(en.rconPeerClosedHalf, en.rconPeerClosedPartial)
+    }
 }

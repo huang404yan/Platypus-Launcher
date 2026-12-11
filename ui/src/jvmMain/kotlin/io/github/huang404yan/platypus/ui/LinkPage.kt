@@ -376,7 +376,7 @@ private fun ServerColumn(
                     entry = entry,
                     running = console.running && sameDir(console.dir, entry.directory),
                     busy = console.starting,
-                    onStart = { ServerRuntime.start(entry.directory, backend?.processes) },
+                    onStart = { ServerRuntime.start(entry.directory, backend?.processes, strings) },
                     onStop = { ServerRuntime.stop() },
                     onConfig = { configDir = entry.directory },
                     onOpenDir = {

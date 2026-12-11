@@ -673,7 +673,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                     ServerRuntime.applyPolicy(entry.schedule)
                     // 直接执行目录里现成的开服脚本。Forge 的 run.bat 带着安装器生成的
                     // 一长串参数，自己拼 java 命令只会拼错。
-                    ServerRuntime.start(entry.directory, backend?.processes)
+                    ServerRuntime.start(entry.directory, backend?.processes, strings)
                 },
                 onConfig = { entry -> configDir = entry.directory },
                 armedRemoveKey = armedRemoveKey,

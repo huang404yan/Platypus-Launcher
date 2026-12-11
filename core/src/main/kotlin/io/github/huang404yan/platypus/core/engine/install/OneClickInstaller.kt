@@ -246,7 +246,7 @@ object OneClickInstaller {
             // 或 404，而 fetchText 只认 2xx、会把它们当成网络失败，用户就去换下载源白折腾了。
             // 这时候只写了一个版本 json，失败后 finally 会把整个目录清掉，不留半成品。
             if (loader != null) {
-                val blocked = LoaderPreflight.of(loader, plan.gameVersion)
+                val blocked = LoaderPreflight.of(loader, plan.gameVersion, strings)
                 if (blocked != null) {
                     return@withContext failed(
                         InstallStep.LOADER_INSTALL,

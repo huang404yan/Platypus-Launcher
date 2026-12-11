@@ -3600,6 +3600,98 @@ interface UiStrings {
     /** 账号登录失败 · 没认出原因。 */
     val authAdviceUnknown: String
 
+    // ---- 加载器版本预检与 RCON 通道的话术（docs/73 H3 第六十二批）----
+
+    /** 加载器预检 · 这个游戏版本用不了 Fabric。 */
+    val preflightFabricTitle: String
+
+    /** 加载器预检 · Fabric 支持的最老版本。 */
+    fun preflightFabricReason(minGame: String, gameVersion: String): String
+
+    /** 加载器预检 · 改用 Legacy Fabric。 */
+    fun preflightFabricAdvice(minGame: String): String
+
+    /** 加载器预检 · 这个游戏版本用不了 Legacy Fabric。 */
+    val preflightLegacyTitle: String
+
+    /** 加载器预检 · Legacy Fabric 只到某个版本。 */
+    fun preflightLegacyReason(maxGame: String, minGame: String, gameVersion: String): String
+
+    /** 加载器预检 · 改用 Fabric。 */
+    val preflightLegacyAdvice: String
+
+    /** 加载器预检 · 这个游戏版本用不了 Quilt。 */
+    val preflightQuiltTitle: String
+
+    /** 加载器预检 · Quilt 支持的最老版本。 */
+    fun preflightQuiltReason(minGame: String, gameVersion: String): String
+
+    /** 加载器预检 · 1.14 到 1.14.3 用 Fabric。 */
+    val preflightQuiltAdvice: String
+
+    /** 加载器预检 · 这个游戏版本用不了 NeoForge。 */
+    val preflightNeoForgeTitle: String
+
+    /** 加载器预检 · NeoForge 从哪个版本分家。 */
+    fun preflightNeoForgeReason(minGame: String, gameVersion: String): String
+
+    /** 加载器预检 · 1.20.1 及更老改用 Forge。 */
+    val preflightNeoForgeAdvice: String
+
+    /** RCON 设置 · 没开。 */
+    val rconSettingsDisabled: String
+
+    /** RCON 设置 · 没设密码。 */
+    val rconSettingsNoPassword: String
+
+    /** RCON 设置 · 端口不合法。 */
+    fun rconSettingsBadPort(port: Int): String
+
+    /** RCON 连接 · 连不上。 */
+    fun rconConnectFailed(host: String, port: Int, reason: String): String
+
+    /** RCON 连接 · 登录时断了。 */
+    fun rconLoginBroken(reason: String): String
+
+    /** RCON 连接 · 密码不对。 */
+    val rconWrongPassword: String
+
+    /** RCON 连接 · 登录回执不是认证包。 */
+    fun rconNotAuthReply(type: Int): String
+
+    /** RCON 连接 · 还没连上就发命令。 */
+    val rconNotConnected: String
+
+    /** RCON 命令 · 等回执超时。 */
+    fun rconReplyTimeout(millis: Int): String
+
+    /** RCON 命令 · 发命令时断了。 */
+    fun rconCommandBroken(reason: String): String
+
+    /** RCON 命令 · 回执类型不对。 */
+    fun rconUnexpectedPacket(type: Int): String
+
+    /** RCON 命令 · 正文超长。 */
+    fun rconPayloadTooLarge(bytes: Int, max: Int): String
+
+    /** RCON 读包 · 长度不对。 */
+    fun rconBadLength(length: Int): String
+
+    /** RCON 读包 · 对端关了连接。 */
+    val rconPeerClosed: String
+
+    /** RCON 读包 · 包读到一半对端关了。 */
+    val rconPeerClosedHalf: String
+
+    /** RCON 读包 · 包没读完对端就关了。 */
+    val rconPeerClosedPartial: String
+
+    /** RCON 读包 · 把异常翻成一句原因：连接超时。 */
+    val rconReasonTimeout: String
+
+    /** RCON 读包 · 把异常翻成一句原因：网络错误。 */
+    val rconReasonNetwork: String
+
 
 }
 
@@ -9183,6 +9275,82 @@ object UiStringsZhCn : UiStrings {
 
     override val authAdviceUnknown: String =
         "去「设置 → 账号」重新登录一次；还不行就在那一页改用离线模式，先把游戏开起来。"
+
+    // ---- 加载器版本预检与 RCON 通道的话术（docs/73 H3 第六十二批）----
+
+    override val preflightFabricTitle: String = "这个游戏版本用不了 Fabric"
+
+    override fun preflightFabricReason(minGame: String, gameVersion: String): String =
+        "Fabric 的版本清单最老只到 " + minGame + "，这里是 " + gameVersion +
+            "。官方源对这种请求直接回一个空清单，不是网络问题。"
+
+    override fun preflightFabricAdvice(minGame: String): String =
+        minGame + " 之前的版本请改选 Legacy Fabric —— 它是从 Fabric 分出去、专门给老版本用的那条线。"
+
+    override val preflightLegacyTitle: String = "这个游戏版本用不了 Legacy Fabric"
+
+    override fun preflightLegacyReason(maxGame: String, minGame: String, gameVersion: String): String =
+        "Legacy Fabric 只服务 " + maxGame + " 及更老的版本，" + minGame +
+            " 起归 Fabric 主线维护，它那边没有这个版本的清单。"
+
+    override val preflightLegacyAdvice: String = "请改选 Fabric；老版本才需要 Legacy Fabric。"
+
+    override val preflightQuiltTitle: String = "这个游戏版本用不了 Quilt"
+
+    override fun preflightQuiltReason(minGame: String, gameVersion: String): String =
+        "Quilt 的版本清单最老只到 " + minGame + "，这里是 " + gameVersion + "。它的元数据服务对没有的版本回 404。"
+
+    override val preflightQuiltAdvice: String = "换个加载器：1.14 到 1.14.3 之间用 Fabric，再老用 Legacy Fabric。"
+
+    override val preflightNeoForgeTitle: String = "这个游戏版本用不了 NeoForge"
+
+    override fun preflightNeoForgeReason(minGame: String, gameVersion: String): String =
+        "NeoForge 是 Forge 在 " + minGame + " 分家之后的新线，没有这个版本之前的任何发布，这里是 " + gameVersion + "。"
+
+    override val preflightNeoForgeAdvice: String = "1.20.1 及更老请改选 Forge。"
+
+    override val rconSettingsDisabled: String = "RCON 没开：server.properties 里 enable-rcon 还是 false。"
+
+    override val rconSettingsNoPassword: String = "RCON 开了但没设密码，服务端不会接受任何连接。"
+
+    override fun rconSettingsBadPort(port: Int): String = "RCON 端口 " + port + " 不是一个合法端口。"
+
+    override fun rconConnectFailed(host: String, port: Int, reason: String): String =
+        "连不上 RCON（" + host + ":" + port + "）：" + reason
+
+    override fun rconLoginBroken(reason: String): String = "RCON 登录时连接断了：" + reason
+
+    override val rconWrongPassword: String =
+        "RCON 密码不对（服务端拒绝了登录）。去 server.properties 里核对 rcon.password。"
+
+    override fun rconNotAuthReply(type: Int): String =
+        "RCON 登录后收到的不是认证回执（type=" + type + "），这个端口可能不是 RCON。"
+
+    override val rconNotConnected: String = "RCON 还没连上。"
+
+    override fun rconReplyTimeout(millis: Int): String =
+        "服务端 " + millis + " 毫秒没有回应。这条命令可能没被执行。"
+
+    override fun rconCommandBroken(reason: String): String = "发命令时连接断了：" + reason
+
+    override fun rconUnexpectedPacket(type: Int): String =
+        "服务端对命令回了一个意料之外的包（type=" + type + "）。"
+
+    override fun rconPayloadTooLarge(bytes: Int, max: Int): String =
+        "这条命令太长（" + bytes + " 字节），RCON 一包最多 " + max + " 字节。"
+
+    override fun rconBadLength(length: Int): String =
+        "RCON 返回的包长度不对（" + length + "），这个地址多半不是 RCON 服务。"
+
+    override val rconPeerClosed: String = "RCON 连接被对端关了。"
+
+    override val rconPeerClosedHalf: String = "RCON 连接被对端关了（包读到一半就没了）。"
+
+    override val rconPeerClosedPartial: String = "RCON 连接被对端关了（包读到一半）。"
+
+    override val rconReasonTimeout: String = "连接超时"
+
+    override val rconReasonNetwork: String = "网络错误"
 
 
 }
@@ -15073,6 +15241,90 @@ object UiStringsEnUs : UiStrings {
 
     override val authAdviceUnknown: String =
         "Sign in again at Settings → Accounts; if it still fails, switch that page to offline mode and get the game running first."
+
+    // ---- 加载器版本预检与 RCON 通道的话术（docs/73 H3 第六十二批）----
+
+    override val preflightFabricTitle: String = "This game version cannot use Fabric"
+
+    override fun preflightFabricReason(minGame: String, gameVersion: String): String =
+        "Fabric's version list only goes back to " + minGame + ", and this is " + gameVersion +
+            ". The official source answers such a request with an empty list, so this is not a network problem."
+
+    override fun preflightFabricAdvice(minGame: String): String =
+        "For versions older than " + minGame + ", pick Legacy Fabric — it split off from Fabric and serves the old versions."
+
+    override val preflightLegacyTitle: String = "This game version cannot use Legacy Fabric"
+
+    override fun preflightLegacyReason(maxGame: String, minGame: String, gameVersion: String): String =
+        "Legacy Fabric only serves " + maxGame + " and older. From " + minGame +
+            " on, Fabric itself maintains the line, and Legacy Fabric has no list for this version."
+
+    override val preflightLegacyAdvice: String =
+        "Pick Fabric instead; only old versions need Legacy Fabric."
+
+    override val preflightQuiltTitle: String = "This game version cannot use Quilt"
+
+    override fun preflightQuiltReason(minGame: String, gameVersion: String): String =
+        "Quilt's version list only goes back to " + minGame + ", and this is " + gameVersion +
+            ". Its metadata service answers 404 for versions it does not have."
+
+    override val preflightQuiltAdvice: String =
+        "Pick another loader: Fabric for 1.14 to 1.14.3, Legacy Fabric for anything older."
+
+    override val preflightNeoForgeTitle: String = "This game version cannot use NeoForge"
+
+    override fun preflightNeoForgeReason(minGame: String, gameVersion: String): String =
+        "NeoForge is the new line that split off from Forge at " + minGame +
+            " and has no release before it. This is " + gameVersion + "."
+
+    override val preflightNeoForgeAdvice: String = "For 1.20.1 and older, pick Forge instead."
+
+    override val rconSettingsDisabled: String =
+        "RCON is off: enable-rcon in server.properties is still false."
+
+    override val rconSettingsNoPassword: String =
+        "RCON is on but has no password, so the server will not accept any connection."
+
+    override fun rconSettingsBadPort(port: Int): String = "RCON port " + port + " is not a valid port."
+
+    override fun rconConnectFailed(host: String, port: Int, reason: String): String =
+        "Cannot reach RCON (" + host + ":" + port + "): " + reason
+
+    override fun rconLoginBroken(reason: String): String = "The connection dropped while logging in to RCON: " + reason
+
+    override val rconWrongPassword: String =
+        "Wrong RCON password (the server refused the login). Check rcon.password in server.properties."
+
+    override fun rconNotAuthReply(type: Int): String =
+        "The reply after logging in was not an auth response (type=" + type + "), so this port is probably not RCON."
+
+    override val rconNotConnected: String = "RCON is not connected yet."
+
+    override fun rconReplyTimeout(millis: Int): String =
+        "The server did not answer within " + millis + " ms. This command may not have run."
+
+    override fun rconCommandBroken(reason: String): String = "The connection dropped while sending the command: " + reason
+
+    override fun rconUnexpectedPacket(type: Int): String =
+        "The server replied to the command with an unexpected packet (type=" + type + ")."
+
+    override fun rconPayloadTooLarge(bytes: Int, max: Int): String =
+        "This command is too long (" + bytes + " bytes); one RCON packet holds at most " + max + " bytes."
+
+    override fun rconBadLength(length: Int): String =
+        "RCON returned a packet with a bad length (" + length + "), so this address is probably not an RCON service."
+
+    override val rconPeerClosed: String = "RCON connection was closed by the other side."
+
+    override val rconPeerClosedHalf: String =
+        "RCON connection was closed by the other side (the packet was cut off half way)."
+
+    override val rconPeerClosedPartial: String =
+        "RCON connection was closed by the other side (packet incomplete)."
+
+    override val rconReasonTimeout: String = "Connection timed out"
+
+    override val rconReasonNetwork: String = "Network error"
 
 
 }

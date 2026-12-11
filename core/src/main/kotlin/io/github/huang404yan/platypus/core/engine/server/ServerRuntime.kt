@@ -7,6 +7,8 @@ import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.process.RunningProcess
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.install.ServerPorts
 import io.github.huang404yan.platypus.core.engine.server.RconClient
 import io.github.huang404yan.platypus.core.engine.server.ServerFiles
@@ -165,7 +167,7 @@ object ServerRuntime {
      * 「游戏启动用一个进程实现、开服用另一个」——两边对「挂 Job 杀子孙」的做法可能不一样，
      * 而用户看到的只是「有时候关不干净」。没有后端时按钮置灰并说明，比偷偷兜底诚实。
      */
-    fun start(dirText: String, host: ProcessHost?) {
+    fun start(dirText: String, host: ProcessHost?, strings: UiStrings = UiStringsZhCn) {
         val current = _state.value
         if (current.running || current.starting) return
         if (host == null) {
@@ -199,7 +201,7 @@ object ServerRuntime {
         )
         // 端口预检放后台：查占用者要跑一遍 netstat，最长等 1.5 秒，压在界面线程上会卡一下。
         // 先亮「正在启动」，用户点完立刻有反馈，检查完再决定是真起还是拦住。
-        scope.launch { startProcess(dir, script, host) }
+        scope.launch { startProcess(dir, script, host, strings) }
     }
 
     /**
@@ -208,7 +210,7 @@ object ServerRuntime {
      * 端口被占时不放行，让服务端自己去撞：那样界面上只会看到日志刷两行、状态变回
      * 「已停止」，真正的原因（那句 FAILED TO BIND TO PORT）夹在一屏英文中间，很容易漏掉。
      */
-    private suspend fun startProcess(dir: FsPath, script: FsPath, host: ProcessHost) {
+    private suspend fun startProcess(dir: FsPath, script: FsPath, host: ProcessHost, strings: UiStrings) {
         val port = ServerPorts.portOf(dir)
         if (!ServerPorts.isFree(port)) {
             _state.update { it.copy(starting = false, notice = ServerPorts.occupiedHint(dir, port)) }
@@ -245,7 +247,7 @@ object ServerRuntime {
         _state.update { it.copy(starting = false, running = true) }
         scope.launch { pump(handle) }
         scope.launch { watch(handle) }
-        scope.launch { attachRcon(dir) }
+        scope.launch { attachRcon(dir, strings) }
         startScheduler(dir)
     }
 
@@ -320,7 +322,7 @@ object ServerRuntime {
      * 拿不到不算失败：绝大多数服没开 RCON（原版默认是关的），那就老老实实走标准输入，
      * 界面上把通道写清楚，用户至少知道「为什么我这台机器能发命令、那台不行」。
      */
-    private suspend fun attachRcon(dir: FsPath) {
+    private suspend fun attachRcon(dir: FsPath, strings: UiStrings) {
         val settings = runCatching { RconClient.settingsOf(dir) }.getOrNull() ?: return
         if (!settings.usable) {
             _state.update { it.copy(channel = STDIN_CHANNEL) }
@@ -333,7 +335,7 @@ object ServerRuntime {
             if (!alive) return
             val client = runCatching {
                 withContext(Dispatchers.IO) {
-                    RconClient(port = settings.port, password = settings.password).connect()
+                    RconClient(port = settings.port, password = settings.password, strings = strings).connect()
                 }
             }.getOrNull()
             if (client != null) {

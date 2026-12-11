@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.install
 
 import io.github.huang404yan.platypus.core.contract.LoaderKind
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.loader.LoaderNote
 
 /**
@@ -50,55 +52,53 @@ object LoaderPreflight {
      * 直接吃 [LoaderChoice] 而不是 [LoaderKind]，是因为调用方手上正好是它，
      * 而且它能把「原版」这个选项显式表达出来（[LoaderChoice.Vanilla] 恒返回 null）。
      */
-    fun of(choice: LoaderChoice, gameVersion: String): LoaderNote? = when (choice) {
+    fun of(
+        choice: LoaderChoice,
+        gameVersion: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): LoaderNote? = when (choice) {
         LoaderChoice.Vanilla -> null
-        is LoaderChoice.Fabric -> check(LoaderKind.FABRIC, gameVersion)
+        is LoaderChoice.Fabric -> check(LoaderKind.FABRIC, gameVersion, strings)
         is LoaderChoice.Forge -> null
-        is LoaderChoice.NeoForge -> check(LoaderKind.NEOFORGE, gameVersion)
-        is LoaderChoice.Quilt -> check(LoaderKind.QUILT, gameVersion)
-        is LoaderChoice.LegacyFabric -> check(LoaderKind.LEGACY_FABRIC, gameVersion)
+        is LoaderChoice.NeoForge -> check(LoaderKind.NEOFORGE, gameVersion, strings)
+        is LoaderChoice.Quilt -> check(LoaderKind.QUILT, gameVersion, strings)
+        is LoaderChoice.LegacyFabric -> check(LoaderKind.LEGACY_FABRIC, gameVersion, strings)
     }
 
     /** 按加载器种类判断；能装返回 null。没在表里的加载器（原版、LiteLoader 等）恒返回 null。 */
-    fun check(kind: LoaderKind, gameVersion: String): LoaderNote? {
+    fun check(kind: LoaderKind, gameVersion: String, strings: UiStrings = UiStringsZhCn): LoaderNote? {
         if (gameVersion.isBlank()) return null
         return when (kind) {
             LoaderKind.FABRIC -> {
                 val cmp = compareMcVersion(gameVersion, FABRIC_MIN_GAME) ?: return null
                 if (cmp >= 0) null else LoaderNote(
-                    title = "这个游戏版本用不了 Fabric",
-                    reason = "Fabric 的版本清单最老只到 " + FABRIC_MIN_GAME + "，这里是 " +
-                        gameVersion + "。官方源对这种请求直接回一个空清单，不是网络问题。",
-                    advice = FABRIC_MIN_GAME + " 之前的版本请改选 Legacy Fabric —— " +
-                        "它是从 Fabric 分出去、专门给老版本用的那条线。",
+                    title = strings.preflightFabricTitle,
+                    reason = strings.preflightFabricReason(FABRIC_MIN_GAME, gameVersion),
+                    advice = strings.preflightFabricAdvice(FABRIC_MIN_GAME),
                 )
             }
             LoaderKind.LEGACY_FABRIC -> {
                 val cmp = compareMcVersion(gameVersion, LEGACY_FABRIC_MAX_GAME) ?: return null
                 if (cmp <= 0) null else LoaderNote(
-                    title = "这个游戏版本用不了 Legacy Fabric",
-                    reason = "Legacy Fabric 只服务 " + LEGACY_FABRIC_MAX_GAME +
-                        " 及更老的版本，" + FABRIC_MIN_GAME + " 起归 Fabric 主线维护，" +
-                        "它那边没有这个版本的清单。",
-                    advice = "请改选 Fabric；老版本才需要 Legacy Fabric。",
+                    title = strings.preflightLegacyTitle,
+                    reason = strings.preflightLegacyReason(LEGACY_FABRIC_MAX_GAME, FABRIC_MIN_GAME, gameVersion),
+                    advice = strings.preflightLegacyAdvice,
                 )
             }
             LoaderKind.QUILT -> {
                 val cmp = compareMcVersion(gameVersion, QUILT_MIN_GAME) ?: return null
                 if (cmp >= 0) null else LoaderNote(
-                    title = "这个游戏版本用不了 Quilt",
-                    reason = "Quilt 的版本清单最老只到 " + QUILT_MIN_GAME + "，这里是 " +
-                        gameVersion + "。它的元数据服务对没有的版本回 404。",
-                    advice = "换个加载器：1.14 到 1.14.3 之间用 Fabric，再老用 Legacy Fabric。",
+                    title = strings.preflightQuiltTitle,
+                    reason = strings.preflightQuiltReason(QUILT_MIN_GAME, gameVersion),
+                    advice = strings.preflightQuiltAdvice,
                 )
             }
             LoaderKind.NEOFORGE -> {
                 val cmp = compareMcVersion(gameVersion, NEOFORGE_MIN_GAME) ?: return null
                 if (cmp >= 0) null else LoaderNote(
-                    title = "这个游戏版本用不了 NeoForge",
-                    reason = "NeoForge 是 Forge 在 " + NEOFORGE_MIN_GAME + " 分家之后的新线，" +
-                        "没有这个版本之前的任何发布，这里是 " + gameVersion + "。",
-                    advice = "1.20.1 及更老请改选 Forge。",
+                    title = strings.preflightNeoForgeTitle,
+                    reason = strings.preflightNeoForgeReason(NEOFORGE_MIN_GAME, gameVersion),
+                    advice = strings.preflightNeoForgeAdvice,
                 )
             }
             LoaderKind.VANILLA, LoaderKind.FORGE, LoaderKind.LITELOADER,

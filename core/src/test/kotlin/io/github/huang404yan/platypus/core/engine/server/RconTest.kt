@@ -161,7 +161,7 @@ class RconTest {
         assertEquals(25580, settings.port)
         assertEquals("abc123", settings.password)
         assertTrue(settings.usable)
-        assertEquals(null, settings.problem)
+        assertEquals(null, settings.problem())
     }
 
     @Test
@@ -170,7 +170,7 @@ class RconTest {
         assertFalse(settings.enabled)
         assertEquals(RconClient.DEFAULT_PORT, settings.port)
         assertFalse(settings.usable)
-        assertContains(settings.problem.orEmpty(), "enable-rcon")
+        assertContains(settings.problem().orEmpty(), "enable-rcon")
     }
 
     @Test
@@ -178,7 +178,7 @@ class RconTest {
         val view = ServerProperties.parse("enable-rcon=true" + "\r\n")
         val settings = RconClient.settingsOf(view)
         assertFalse(settings.usable)
-        assertContains(settings.problem.orEmpty(), "密码")
+        assertContains(settings.problem().orEmpty(), "密码")
     }
 
     @Test
