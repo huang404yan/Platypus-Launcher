@@ -116,30 +116,30 @@ object ServerInstaller {
         onProgress: (ServerInstallProgress) -> Unit = {},
         strings: UiStrings = UiStringsZhCn,
     ): Outcome<ServerInstallResult> = withContext(Dispatchers.IO) {
-        onProgress(ServerInstallProgress("准备目录", "准备 " + targetDir.text))
+        onProgress(ServerInstallProgress(strings.serverStepPrepareDir, strings.serverProgressPrepare(targetDir.text)))
         val requested = versionId.trim()
         if (requested.isEmpty()) {
             return@withContext Outcome.Failed(
                 FailureReason(
-                    stage = "准备目录",
-                    message = "版本号不能为空",
-                    hint = "在「游戏版本」里填一个版本号，例如 1.20.1。",
+                    stage = strings.serverStepPrepareDir,
+                    message = strings.serverFailEmptyVersion,
+                    hint = strings.serverFailEmptyVersionHint,
                 ),
             )
         }
         if (LocalFiles.makeDirs(targetDir) !is Outcome.Ok) {
             return@withContext Outcome.Failed(
                 FailureReason(
-                    stage = "准备目录",
-                    message = "建不了目录：" + targetDir.text,
-                    hint = "看这个目录的上级在不在、有没有写权限；磁盘满了也会这样。",
+                    stage = strings.serverStepPrepareDir,
+                    message = strings.serverFailMakeDir(targetDir.text),
+                    hint = strings.serverFailMakeDirHint,
                 ),
             )
         }
         // 兜底 catch 的 stage 跟着进度走：私有分支每报一次进度就记下当前步骤，
         // 于是网络 / 上游数据这类没被分支自己标步骤的意外异常，落到的是「当时正在做的那一步」，
         // 而不是笼统的「安装失败」。分支里主动抛的 [ServerInstallFailure] 仍以它自己的 stage 为准。
-        var stage = "解析版本"
+        var stage = strings.serverStepResolveVersion
         val reportProgress: (ServerInstallProgress) -> Unit = { progress ->
             stage = progress.step
             onProgress(progress)
@@ -175,9 +175,9 @@ object ServerInstaller {
             Outcome.Failed(
                 FailureReason(
                     stage = stage,
-                    message = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: "未知错误"),
+                    message = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: strings.serverFailUnknown),
                     cause = e,
-                    hint = "检查网络后重试；已经下好的文件会跳过。",
+                    hint = strings.serverFailNetworkHint,
                 ),
             )
         }
@@ -210,22 +210,21 @@ object ServerInstaller {
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings,
     ): ServerInstallResult {
-        onProgress(ServerInstallProgress("解析版本", "查询 " + requested + " 的版本元数据"))
+        onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryVersionMeta(requested)))
         val text = VanillaInstaller.loadVersionJson(requested, manifest)
         val version = parseVersionJson(text)
         val resolvedId = version.id.ifBlank { requested }
         val server = version.downloads?.server
             ?: stepFailed(
-                stage = "解析版本",
-                message = "Mojang 没有给 " + resolvedId + " 提供服务端 jar。1.2.5 之前的服务端要单独下载，" +
-                    "这一版只做能从版本 json 里直接拿到的版本。",
-                hint = "换一个能直接拿到服务端 jar 的游戏版本（1.2.5 之后都行）。",
+                stage = strings.serverStepResolveVersion,
+                message = strings.serverFailNoVanillaServer(resolvedId),
+                hint = strings.serverFailNoVanillaServerHint,
             )
         if (server.url.isBlank()) {
             stepFailed(
-                stage = "解析版本",
-                message = resolvedId + " 的服务端地址是空的，Mojang 那边数据有问题。",
-                hint = "换个时间再试；一直这样就是上游清单坏了，先换一个游戏版本。",
+                stage = strings.serverStepResolveVersion,
+                message = strings.serverFailEmptyServerUrl(resolvedId),
+                hint = strings.serverFailEmptyServerUrlHint,
             )
         }
 
@@ -233,20 +232,22 @@ object ServerInstaller {
         val usable = LocalFiles.isFile(jar) && LocalFiles.sizeOrZero(jar) > 0L && matches(jar, server.sha1, server.size)
         var downloaded = 0L
         if (usable) {
-            onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
+            onProgress(ServerInstallProgress(strings.serverStepCheckFiles, strings.serverProgressAlreadyPresent(JAR_NAME)))
         } else {
             downloaded = download(
+                strings = strings,
                 url = server.url,
                 target = jar,
                 sha1 = server.sha1,
                 size = server.size,
                 mirrors = VanillaInstaller.mirrorsFor(server.url),
-                step = "下载服务端",
-                detail = "下载 " + JAR_NAME,
+                step = strings.serverStepDownloadServer,
+                detail = strings.serverProgressDownloading(JAR_NAME),
                 onProgress = onProgress,
             )
         }
         return finish(
+            strings = strings,
             targetDir = targetDir,
             versionId = resolvedId,
             jar = jar,
@@ -281,22 +282,22 @@ object ServerInstaller {
     ): ServerInstallResult {
         val project = kind.fillProject
             ?: stepFailed(
-                stage = "解析版本",
-                message = kind.labelOf(strings) + " 不在 fill 家族里，没有构建站可以查。",
-                hint = "这是分派错了，换一个核心再试。",
+                stage = strings.serverStepResolveVersion,
+                message = strings.serverFailNotFill(kind.labelOf(strings)),
+                hint = strings.serverFailNotFillHint,
             )
-        onProgress(ServerInstallProgress("解析版本", "查询 " + kind.labelOf(strings) + " " + gameVersion + " 的构建列表"))
+        onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryBuilds(kind.labelOf(strings), gameVersion)))
         val text = VanillaInstaller.fetchText(listOf(FillMeta.buildsUrl(project, gameVersion)))
         val builds = FillMeta.parseBuilds(text)
         if (builds.isEmpty()) {
             stepFailed(
-                stage = "解析版本",
+                stage = strings.serverStepResolveVersion,
                 // 不写死域名：空壳包里这个上游会被换成用户自己填的镜像根，点名一个站会把人带偏。
-                message = kind.labelOf(strings) + " 没有 " + gameVersion + " 的构建：构建站返回了空列表。",
+                message = strings.serverFailNoBuild(kind.labelOf(strings), gameVersion),
                 hint = if (kind.isProxy) {
-                    "代理端的版本号不是游戏版本：Velocity 填 3.4.0 这种，Waterfall 填 1.20 这种。"
+                    strings.serverFailNoBuildProxyHint
                 } else {
-                    "换个游戏版本，或者先用原版服务端。"
+                    strings.serverFailNoBuildHint
                 },
             )
         }
@@ -306,29 +307,31 @@ object ServerInstaller {
         val usable = LocalFiles.isFile(jar) && matchesSha256(jar, build.sha256)
         var downloaded = 0L
         if (usable) {
-            onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
+            onProgress(ServerInstallProgress(strings.serverStepCheckFiles, strings.serverProgressAlreadyPresent(JAR_NAME)))
         } else {
             // 这几家只发 sha256，HttpDownloader 只认 sha1；这里按 size 下，下完自己算 sha256。
             downloaded = download(
+                strings = strings,
                 url = build.url,
                 target = jar,
                 sha1 = null,
                 size = build.size,
                 mirrors = emptyList(),
-                step = "下载服务端",
-                detail = "下载 " + build.fileName,
+                step = strings.serverStepDownloadServer,
+                detail = strings.serverProgressDownloading(build.fileName),
                 onProgress = onProgress,
             )
             if (build.sha256.isNotBlank() && !matchesSha256(jar, build.sha256)) {
                 LocalFiles.delete(jar)
                 stepFailed(
-                    stage = "下载服务端",
-                    message = kind.labelOf(strings) + " 服务端 sha256 对不上，坏文件已经删掉了：" + build.url,
-                    hint = "再点一次会重新下载；一直对不上就换一个构建，或者换下载源。",
+                    stage = strings.serverStepDownloadServer,
+                    message = strings.serverFailChecksum(kind.labelOf(strings), "sha256", build.url),
+                    hint = strings.serverFailChecksumHint,
                 )
             }
         }
         return finish(
+            strings = strings,
             targetDir = targetDir,
             versionId = gameVersion,
             jar = jar,
@@ -364,14 +367,14 @@ object ServerInstaller {
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings,
     ): ServerInstallResult {
-        onProgress(ServerInstallProgress("解析版本", "查询 Purpur " + gameVersion + " 的构建列表"))
+        onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryBuilds("Purpur", gameVersion)))
         val text = VanillaInstaller.fetchText(listOf(PurpurMeta.buildsUrl(gameVersion)))
         val builds = PurpurMeta.parseBuilds(text, gameVersion)
         if (builds.isEmpty()) {
             stepFailed(
-                stage = "解析版本",
-                message = "Purpur 没有 " + gameVersion + " 的构建：构建站返回了空列表。",
-                hint = "换个游戏版本；Purpur 只跟到 Paper 有的版本。",
+                stage = strings.serverStepResolveVersion,
+                message = strings.serverFailNoPurpurBuild(gameVersion),
+                hint = strings.serverFailNoPurpurBuildHint,
             )
         }
         val build = pickBuild(builds, buildText, ServerKind.PURPUR, gameVersion, strings)
@@ -393,28 +396,30 @@ object ServerInstaller {
             (md5.isBlank() || matchesMd5(jar, md5))
         var downloaded = 0L
         if (usable) {
-            onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
+            onProgress(ServerInstallProgress(strings.serverStepCheckFiles, strings.serverProgressAlreadyPresent(JAR_NAME)))
         } else {
             downloaded = download(
+                strings = strings,
                 url = build.url,
                 target = jar,
                 sha1 = null,
                 size = build.size,
                 mirrors = emptyList(),
-                step = "下载服务端",
-                detail = "下载 " + build.fileName,
+                step = strings.serverStepDownloadServer,
+                detail = strings.serverProgressDownloading(build.fileName),
                 onProgress = onProgress,
             )
             if (md5.isNotBlank() && !matchesMd5(jar, md5)) {
                 LocalFiles.delete(jar)
                 stepFailed(
-                    stage = "下载服务端",
-                    message = "Purpur 服务端 md5 对不上，坏文件已经删掉了：" + build.url,
-                    hint = "再点一次会重新下载；一直对不上就换一个构建，或者换下载源。",
+                    stage = strings.serverStepDownloadServer,
+                    message = strings.serverFailChecksum("Purpur", "md5", build.url),
+                    hint = strings.serverFailChecksumHint,
                 )
             }
         }
         return finish(
+            strings = strings,
             targetDir = targetDir,
             versionId = gameVersion,
             jar = jar,
@@ -449,14 +454,14 @@ object ServerInstaller {
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings,
     ): ServerInstallResult {
-        onProgress(ServerInstallProgress("解析版本", "查询 Leaves " + gameVersion + " 的构建列表"))
+        onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryBuilds("Leaves", gameVersion)))
         val text = VanillaInstaller.fetchText(listOf(LeavesMeta.buildsUrl(gameVersion)))
         val builds = LeavesMeta.parseBuilds(text, gameVersion)
         if (builds.isEmpty()) {
             stepFailed(
-                stage = "解析版本",
-                message = "Leaves 没有 " + gameVersion + " 的构建：构建站返回了空列表。",
-                hint = "换个游戏版本；Leaves 只跟到它自己发过版的版本。",
+                stage = strings.serverStepResolveVersion,
+                message = strings.serverFailNoLeavesBuild(gameVersion),
+                hint = strings.serverFailNoLeavesBuildHint,
             )
         }
         val build = pickBuild(builds, buildText, ServerKind.LEAVES, gameVersion, strings)
@@ -465,28 +470,30 @@ object ServerInstaller {
         val usable = LocalFiles.isFile(jar) && matchesSha256(jar, build.sha256)
         var downloaded = 0L
         if (usable) {
-            onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
+            onProgress(ServerInstallProgress(strings.serverStepCheckFiles, strings.serverProgressAlreadyPresent(JAR_NAME)))
         } else {
             downloaded = download(
+                strings = strings,
                 url = build.url,
                 target = jar,
                 sha1 = null,
                 size = build.size,
                 mirrors = emptyList(),
-                step = "下载服务端",
-                detail = "下载 " + build.fileName,
+                step = strings.serverStepDownloadServer,
+                detail = strings.serverProgressDownloading(build.fileName),
                 onProgress = onProgress,
             )
             if (build.sha256.isNotBlank() && !matchesSha256(jar, build.sha256)) {
                 LocalFiles.delete(jar)
                 stepFailed(
-                    stage = "下载服务端",
-                    message = "Leaves 服务端 sha256 对不上，坏文件已经删掉了：" + build.url,
-                    hint = "再点一次会重新下载；一直对不上就换一个构建，或者换下载源。",
+                    stage = strings.serverStepDownloadServer,
+                    message = strings.serverFailChecksum("Leaves", "sha256", build.url),
+                    hint = strings.serverFailChecksumHint,
                 )
             }
         }
         return finish(
+            strings = strings,
             targetDir = targetDir,
             versionId = gameVersion,
             jar = jar,
@@ -521,14 +528,14 @@ object ServerInstaller {
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings,
     ): ServerInstallResult {
-        onProgress(ServerInstallProgress("解析版本", "查询 Mohist " + gameVersion + " 的构建列表"))
+        onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryBuilds("Mohist", gameVersion)))
         val text = VanillaInstaller.fetchText(listOf(MohistMeta.buildsUrl(gameVersion)))
         val builds = MohistMeta.parseBuilds(text, gameVersion)
         if (builds.isEmpty()) {
             stepFailed(
-                stage = "解析版本",
-                message = "Mohist 没有 " + gameVersion + " 的构建：构建站返回了空列表。",
-                hint = "换个游戏版本；Mohist 只跟到它自己发过版的版本。",
+                stage = strings.serverStepResolveVersion,
+                message = strings.serverFailNoMohistBuild(gameVersion),
+                hint = strings.serverFailNoMohistBuildHint,
             )
         }
         val build = pickBuild(builds, buildText, ServerKind.MOHIST, gameVersion, strings)
@@ -537,28 +544,30 @@ object ServerInstaller {
         val usable = LocalFiles.isFile(jar) && matchesSha256(jar, build.sha256)
         var downloaded = 0L
         if (usable) {
-            onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
+            onProgress(ServerInstallProgress(strings.serverStepCheckFiles, strings.serverProgressAlreadyPresent(JAR_NAME)))
         } else {
             downloaded = download(
+                strings = strings,
                 url = build.url,
                 target = jar,
                 sha1 = null,
                 size = build.size,
                 mirrors = emptyList(),
-                step = "下载服务端",
-                detail = "下载 " + build.fileName,
+                step = strings.serverStepDownloadServer,
+                detail = strings.serverProgressDownloading(build.fileName),
                 onProgress = onProgress,
             )
             if (build.sha256.isNotBlank() && !matchesSha256(jar, build.sha256)) {
                 LocalFiles.delete(jar)
                 stepFailed(
-                    stage = "下载服务端",
-                    message = "Mohist 服务端 sha256 对不上，坏文件已经删掉了：" + build.url,
-                    hint = "再点一次会重新下载；一直对不上就换一个构建，或者换下载源。",
+                    stage = strings.serverStepDownloadServer,
+                    message = strings.serverFailChecksum("Mohist", "sha256", build.url),
+                    hint = strings.serverFailChecksumHint,
                 )
             }
         }
         return finish(
+            strings = strings,
             targetDir = targetDir,
             versionId = gameVersion,
             jar = jar,
@@ -595,9 +604,9 @@ object ServerInstaller {
         val wanted = buildText?.trim()?.toIntOrNull() ?: return latest
         return builds.firstOrNull { it.id == wanted }
             ?: stepFailed(
-                stage = "解析版本",
-                message = kind.labelOf(strings) + " " + gameVersion + " 没有构建 " + wanted + "，最新是 " + latest.id + "。",
-                hint = "构建号留空就会用最新的；想指定版本就照着构建站上的号填。",
+                stage = strings.serverStepResolveVersion,
+                message = strings.serverFailNoSuchBuild(kind.labelOf(strings), gameVersion, wanted.toString(), latest.id.toString()),
+                hint = strings.serverFailNoSuchBuildHint,
             )
     }
 
@@ -621,7 +630,7 @@ object ServerInstaller {
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings,
     ): ServerInstallResult {
-        onProgress(ServerInstallProgress("解析版本", "查询 Fabric " + gameVersion + " 的 loader 列表"))
+        onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryFabricLoaders(gameVersion)))
         val loaderVersion = if (!loaderText.isNullOrBlank()) {
             loaderText.trim()
         } else {
@@ -629,13 +638,13 @@ object ServerInstaller {
             val latest = loaders.firstOrNull { it.stable } ?: loaders.first()
             latest.version
         }
-        onProgress(ServerInstallProgress("解析版本", "查询 Fabric installer 版本"))
+        onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryInstallerVersions))
         val installerText = VanillaInstaller.fetchText(listOf(FabricServer.installerListUrl()))
         val installerVersion = FabricServer.parseInstallerVersion(installerText)
             ?: stepFailed(
-                stage = "解析版本",
-                message = "Fabric 的 installer 版本列表形状变了，解析不出来。",
-                hint = "上游接口改了形状，换个时间再试；一直这样先装原版或 Paper 服务端。",
+                stage = strings.serverStepResolveVersion,
+                message = strings.serverFailFabricInstallerList,
+                hint = strings.serverFailFabricInstallerListHint,
             )
 
         val url = FabricServer.serverJarUrl(gameVersion, loaderVersion, installerVersion)
@@ -644,20 +653,22 @@ object ServerInstaller {
         val usable = LocalFiles.isFile(jar) && LocalFiles.sizeOrZero(jar) > 0L
         var downloaded = 0L
         if (usable) {
-            onProgress(ServerInstallProgress("检查文件", "本机已有可用的 " + JAR_NAME + "，跳过下载"))
+            onProgress(ServerInstallProgress(strings.serverStepCheckFiles, strings.serverProgressAlreadyPresent(JAR_NAME)))
         } else {
             downloaded = download(
+                strings = strings,
                 url = url,
                 target = jar,
                 sha1 = null,
                 size = -1L,
                 mirrors = emptyList(),
-                step = "下载服务端",
-                detail = "下载 Fabric " + loaderVersion + " 服务端",
+                step = strings.serverStepDownloadServer,
+                detail = strings.serverProgressDownloadFabricServer(loaderVersion),
                 onProgress = onProgress,
             )
         }
         return finish(
+            strings = strings,
             targetDir = targetDir,
             versionId = gameVersion,
             jar = jar,
@@ -668,7 +679,7 @@ object ServerInstaller {
             alreadyPresent = usable,
             startScriptName = null,
             memoryMb = memoryMb,
-            note = "Fabric " + loaderVersion + " 服务端已就绪（" + gameVersion + "）。",
+            note = strings.serverNoteFabricReady(loaderVersion, gameVersion),
             onProgress = onProgress,
         )
     }
@@ -688,14 +699,14 @@ object ServerInstaller {
         val java = javaPath?.trim().orEmpty()
         if (java.isBlank()) {
             stepFailed(
-                stage = "运行安装器",
-                message = "装 " + loader.kind.labelOf(strings) + " 服务端要用 Java 跑安装器，还没选 Java。",
-                hint = "先选一个 Java，或者点「自动补 Java」。",
+                stage = strings.serverStepRunInstaller,
+                message = strings.serverFailNeedJava(loader.kind.labelOf(strings)),
+                hint = strings.serverFailNeedJavaHint,
             )
         }
         val isForge = loader.kind == ServerKind.FORGE
 
-        onProgress(ServerInstallProgress("解析版本", "查询 " + loader.kind.labelOf(strings) + " 版本列表"))
+        onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryLoaderVersions(loader.kind.labelOf(strings))))
         val chosen = if (!loader.loaderVersion.isNullOrBlank()) {
             loader.loaderVersion.trim()
         } else if (isForge) {
@@ -725,13 +736,14 @@ object ServerInstaller {
             0L
         } else {
             download(
+                strings = strings,
                 url = installerUrl,
                 target = installer,
                 sha1 = null,
                 size = -1L,
                 mirrors = emptyList(),
-                step = "下载安装器",
-                detail = "下载 " + installerName,
+                step = strings.serverStepDownloadInstaller,
+                detail = strings.serverProgressDownloading(installerName),
                 onProgress = onProgress,
             )
         }
@@ -739,8 +751,8 @@ object ServerInstaller {
         val logFile = cacheDir.child(loader.kind.name.lowercase() + "-install.log")
         onProgress(
             ServerInstallProgress(
-                "运行安装器",
-                "跑 " + loader.kind.labelOf(strings) + " installer（要几分钟，日志：" + logFile.name + "）",
+                strings.serverStepRunInstaller,
+                strings.serverProgressRunningInstaller(loader.kind.labelOf(strings), logFile.name),
             ),
         )
         // 服务端 installer 一样是一分钟几百行地刷日志，逐行推给界面同样是刷屏。
@@ -761,15 +773,15 @@ object ServerInstaller {
             timeoutMillis = TimeUnit.MINUTES.toMillis(INSTALLER_TIMEOUT_MINUTES),
             onLine = { line ->
                 ticker.onLine(line)?.let { snap ->
-                    onProgress(ServerInstallProgress("运行安装器", "安装器：" + snap.summary))
+                    onProgress(ServerInstallProgress(strings.serverStepRunInstaller, strings.serverProgressInstallerLine(snap.summary)))
                 }
             },
         )
         if (exitCode != 0) {
             stepFailed(
-                stage = "运行安装器",
-                message = loader.kind.labelOf(strings) + " 服务端安装器退出码 " + exitCode + "，日志在 " + logFile.text,
-                hint = "打开那份日志看第一个报错；多半是 Java 版本不对，或者装到一半网断了。",
+                stage = strings.serverStepRunInstaller,
+                message = strings.serverFailInstallerExit(loader.kind.labelOf(strings), exitCode, logFile.text),
+                hint = strings.serverFailInstallerExitHint,
             )
         }
 
@@ -779,9 +791,9 @@ object ServerInstaller {
         val serverJar = findInstalledServerJar(targetDir, gameVersion, chosen, isForge)
         if (!LocalFiles.isFile(officialScript) && serverJar == null) {
             stepFailed(
-                stage = "运行安装器",
-                message = "安装器跑完了，但既没有 run 脚本也没有服务端 jar，日志在 " + logFile.text,
-                hint = "看日志确认安装器真装完了；也可以换个加载器版本再来一次。",
+                stage = strings.serverStepRunInstaller,
+                message = strings.serverFailInstallerNoOutput(logFile.text),
+                hint = strings.serverFailInstallerNoOutputHint,
             )
         }
 
@@ -791,12 +803,12 @@ object ServerInstaller {
             if (isWindows) "start.bat" else "start.sh"
         }
         val note = if (LocalFiles.isFile(officialScript)) {
-            loader.kind.labelOf(strings) + " " + chosen + " 已就绪（" + gameVersion + "）；开服脚本是安装器生成的 " +
-                officialScript.name + "."
+            strings.serverNoteInstallerScript(loader.kind.labelOf(strings), chosen, gameVersion, officialScript.name)
         } else {
             ""
         }
         return finish(
+            strings = strings,
             targetDir = targetDir,
             versionId = gameVersion,
             jar = serverJar,
@@ -868,12 +880,13 @@ object ServerInstaller {
         onProgress: (ServerInstallProgress) -> Unit,
         note: String = "",
         jarNameForScript: String? = null,
+        strings: UiStrings = UiStringsZhCn,
     ): ServerInstallResult {
         val eula = targetDir.child("eula.txt")
         // 代理端（Velocity / Waterfall）不是 Minecraft 服务端，没有 eula.txt 这回事：
         // 写一个进去只会让人以为这个文件对代理端有什么用途。
         if (!kind.isProxy) {
-            onProgress(ServerInstallProgress("写 eula.txt", "同意 Minecraft 最终用户许可协议", 1, 1))
+            onProgress(ServerInstallProgress(strings.serverStepWriteEula, strings.serverProgressEula, 1, 1))
             // 已经写过 eula=true 就不动它：用户可能在里面加了自己的备注
             val agreed = LocalFiles.isFile(eula) && runCatching {
                 eulaAgreed((LocalFiles.readText(eula) as? Outcome.Ok)?.value.orEmpty())
@@ -883,7 +896,7 @@ object ServerInstaller {
             }
         }
 
-        onProgress(ServerInstallProgress("写开服脚本", "生成双击就能开的脚本"))
+        onProgress(ServerInstallProgress(strings.serverStepWriteScript, strings.serverProgressStartScript))
         val windows = isWindows()
         val scriptName = startScriptName ?: if (windows) "start.bat" else "start.sh"
         val script = targetDir.child(scriptName)
@@ -896,7 +909,7 @@ object ServerInstaller {
             }
         }
 
-        onProgress(ServerInstallProgress("完成", "服务端已就绪", 1, 1))
+        onProgress(ServerInstallProgress(strings.serverStepDone, strings.serverProgressDone, 1, 1))
         return ServerInstallResult(
             versionId = versionId,
             dir = targetDir,
@@ -924,6 +937,7 @@ object ServerInstaller {
         step: String,
         detail: String,
         onProgress: (ServerInstallProgress) -> Unit,
+        strings: UiStrings = UiStringsZhCn,
     ): Long {
         onProgress(ServerInstallProgress(step, detail, size))
         val item = DownloadItem(
@@ -946,8 +960,8 @@ object ServerInstaller {
         if (!report.ok) {
             stepFailed(
                 stage = step,
-                message = step + "失败：" + (report.failures.firstOrNull()?.reason ?: "未知原因"),
-                hint = "检查网络或换一个下载源重试；已经下好的文件会跳过。",
+                message = strings.serverFailDownload(step, report.failures.firstOrNull()?.reason ?: strings.serverFailUnknown),
+                hint = strings.serverFailDownloadHint,
             )
         }
         return LocalFiles.sizeOrZero(target)

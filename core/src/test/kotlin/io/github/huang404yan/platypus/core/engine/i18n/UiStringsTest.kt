@@ -3393,4 +3393,123 @@ class UiStringsTest {
         assertEquals(en[UiText.GUIDE_ACTION_SCAN], enCard.actionLabel)
         assertEquals(2, enCard.steps.size)
     }
+
+    @Test
+    fun 服务端安装的进度与失败话术按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        // 九种阶段名：装服务端时它们既是进度行的抬头，也是失败结果的 stage。
+        val stepPairs = listOf(
+            Triple("serverStepPrepareDir", zh.serverStepPrepareDir, en.serverStepPrepareDir),
+            Triple("serverStepResolveVersion", zh.serverStepResolveVersion, en.serverStepResolveVersion),
+            Triple("serverStepCheckFiles", zh.serverStepCheckFiles, en.serverStepCheckFiles),
+            Triple("serverStepDownloadServer", zh.serverStepDownloadServer, en.serverStepDownloadServer),
+            Triple("serverStepDownloadInstaller", zh.serverStepDownloadInstaller, en.serverStepDownloadInstaller),
+            Triple("serverStepRunInstaller", zh.serverStepRunInstaller, en.serverStepRunInstaller),
+            Triple("serverStepWriteEula", zh.serverStepWriteEula, en.serverStepWriteEula),
+            Triple("serverStepWriteScript", zh.serverStepWriteScript, en.serverStepWriteScript),
+            Triple("serverStepDone", zh.serverStepDone, en.serverStepDone),
+        )
+        for ((name, zhText, enText) in stepPairs) {
+            assertTrue(zhText.isNotBlank(), name + " 中文不能为空")
+            assertTrue(enText.isNotBlank(), name + " 英文不能为空")
+            assertNotEquals(zhText, enText, name + " 两种语种不该一样")
+        }
+
+        // 失败话术：成对的「原因 + 建议」。
+        val failPairs = listOf(
+            Triple("serverFailUnknown", zh.serverFailUnknown, en.serverFailUnknown),
+            Triple("serverFailNetworkHint", zh.serverFailNetworkHint, en.serverFailNetworkHint),
+            Triple("serverFailEmptyVersion", zh.serverFailEmptyVersion, en.serverFailEmptyVersion),
+            Triple("serverFailEmptyVersionHint", zh.serverFailEmptyVersionHint, en.serverFailEmptyVersionHint),
+            Triple("serverFailMakeDirHint", zh.serverFailMakeDirHint, en.serverFailMakeDirHint),
+            Triple("serverFailNoVanillaServerHint", zh.serverFailNoVanillaServerHint, en.serverFailNoVanillaServerHint),
+            Triple("serverFailEmptyServerUrlHint", zh.serverFailEmptyServerUrlHint, en.serverFailEmptyServerUrlHint),
+            Triple("serverFailNotFillHint", zh.serverFailNotFillHint, en.serverFailNotFillHint),
+            Triple("serverFailNoBuildProxyHint", zh.serverFailNoBuildProxyHint, en.serverFailNoBuildProxyHint),
+            Triple("serverFailNoBuildHint", zh.serverFailNoBuildHint, en.serverFailNoBuildHint),
+            Triple("serverFailChecksumHint", zh.serverFailChecksumHint, en.serverFailChecksumHint),
+            Triple("serverFailNoPurpurBuildHint", zh.serverFailNoPurpurBuildHint, en.serverFailNoPurpurBuildHint),
+            Triple("serverFailNoLeavesBuildHint", zh.serverFailNoLeavesBuildHint, en.serverFailNoLeavesBuildHint),
+            Triple("serverFailNoMohistBuildHint", zh.serverFailNoMohistBuildHint, en.serverFailNoMohistBuildHint),
+            Triple("serverFailNoSuchBuildHint", zh.serverFailNoSuchBuildHint, en.serverFailNoSuchBuildHint),
+            Triple("serverFailFabricInstallerList", zh.serverFailFabricInstallerList, en.serverFailFabricInstallerList),
+            Triple("serverFailFabricInstallerListHint", zh.serverFailFabricInstallerListHint, en.serverFailFabricInstallerListHint),
+            Triple("serverFailNeedJavaHint", zh.serverFailNeedJavaHint, en.serverFailNeedJavaHint),
+            Triple("serverFailInstallerExitHint", zh.serverFailInstallerExitHint, en.serverFailInstallerExitHint),
+            Triple("serverFailInstallerNoOutputHint", zh.serverFailInstallerNoOutputHint, en.serverFailInstallerNoOutputHint),
+            Triple("serverFailDownloadHint", zh.serverFailDownloadHint, en.serverFailDownloadHint),
+        )
+        for ((name, zhText, enText) in failPairs) {
+            assertTrue(zhText.isNotBlank(), name + " 中文不能为空")
+            assertTrue(enText.isNotBlank(), name + " 英文不能为空")
+            assertNotEquals(zhText, enText, name + " 两种语种不该一样")
+        }
+
+        // 进度行：三句不带参的。
+        assertNotEquals(zh.serverProgressQueryInstallerVersions, en.serverProgressQueryInstallerVersions)
+        assertNotEquals(zh.serverProgressEula, en.serverProgressEula)
+        assertNotEquals(zh.serverProgressStartScript, en.serverProgressStartScript)
+        assertNotEquals(zh.serverProgressDone, en.serverProgressDone)
+        assertTrue(zh.serverProgressDone.contains("就绪"))
+        assertTrue(en.serverProgressDone.contains("ready"))
+
+        // 带参的：参数要真的进句子，语序各自成立。
+        assertTrue(zh.serverFailMakeDir("/srv/mc").contains("/srv/mc"))
+        assertTrue(en.serverFailMakeDir("/srv/mc").contains("/srv/mc"))
+        assertTrue(zh.serverFailNoVanillaServer("1.2.4").contains("1.2.4"))
+        assertTrue(en.serverFailNoVanillaServer("1.2.4").contains("1.2.4"))
+        assertTrue(zh.serverFailEmptyServerUrl("1.20.1").contains("1.20.1"))
+        assertTrue(en.serverFailEmptyServerUrl("1.20.1").contains("1.20.1"))
+        assertTrue(zh.serverFailNotFill("Paper").contains("Paper"))
+        assertTrue(en.serverFailNotFill("Paper").contains("Paper"))
+        assertTrue(zh.serverFailNoBuild("Paper", "1.20.1").contains("1.20.1"))
+        assertTrue(en.serverFailNoBuild("Paper", "1.20.1").contains("1.20.1"))
+        assertTrue(zh.serverFailChecksum("Paper", "sha256", "https://e/x.jar").contains("https://e/x.jar"))
+        assertTrue(en.serverFailChecksum("Paper", "sha256", "https://e/x.jar").contains("https://e/x.jar"))
+        assertTrue(zh.serverFailNoPurpurBuild("1.20.1").contains("1.20.1"))
+        assertTrue(en.serverFailNoPurpurBuild("1.20.1").contains("1.20.1"))
+        assertTrue(zh.serverFailNoLeavesBuild("1.20.1").contains("1.20.1"))
+        assertTrue(en.serverFailNoLeavesBuild("1.20.1").contains("1.20.1"))
+        assertTrue(zh.serverFailNoMohistBuild("1.20.1").contains("1.20.1"))
+        assertTrue(en.serverFailNoMohistBuild("1.20.1").contains("1.20.1"))
+        assertTrue(zh.serverFailNoSuchBuild("Paper", "1.20.1", "512", "530").contains("530"))
+        assertTrue(en.serverFailNoSuchBuild("Paper", "1.20.1", "512", "530").contains("530"))
+        assertTrue(zh.serverFailNeedJava("Forge").contains("Forge"))
+        assertTrue(en.serverFailNeedJava("Forge").contains("Forge"))
+        assertTrue(zh.serverFailInstallerExit("Forge", 1, "install.log").contains("install.log"))
+        assertTrue(en.serverFailInstallerExit("Forge", 1, "install.log").contains("install.log"))
+        assertTrue(zh.serverFailInstallerNoOutput("install.log").contains("install.log"))
+        assertTrue(en.serverFailInstallerNoOutput("install.log").contains("install.log"))
+        assertTrue(zh.serverFailDownload("下载服务端", "连不上").contains("下载服务端"))
+        assertTrue(en.serverFailDownload("Downloading the server", "timed out").contains("Downloading the server"))
+
+        assertTrue(zh.serverProgressPrepare("/srv/mc").contains("/srv/mc"))
+        assertTrue(en.serverProgressPrepare("/srv/mc").contains("/srv/mc"))
+        assertTrue(zh.serverProgressQueryVersionMeta("1.20.1").contains("1.20.1"))
+        assertTrue(en.serverProgressQueryVersionMeta("1.20.1").contains("1.20.1"))
+        assertTrue(zh.serverProgressAlreadyPresent("server.jar").contains("server.jar"))
+        assertTrue(en.serverProgressAlreadyPresent("server.jar").contains("server.jar"))
+        assertTrue(zh.serverProgressDownloading("server.jar").contains("server.jar"))
+        assertTrue(en.serverProgressDownloading("server.jar").contains("server.jar"))
+        assertTrue(zh.serverProgressQueryBuilds("Paper", "1.20.1").contains("Paper"))
+        assertTrue(en.serverProgressQueryBuilds("Paper", "1.20.1").contains("Paper"))
+        assertTrue(zh.serverProgressQueryFabricLoaders("1.20.1").contains("1.20.1"))
+        assertTrue(en.serverProgressQueryFabricLoaders("1.20.1").contains("1.20.1"))
+        assertTrue(zh.serverProgressDownloadFabricServer("0.16.14").contains("0.16.14"))
+        assertTrue(en.serverProgressDownloadFabricServer("0.16.14").contains("0.16.14"))
+        assertTrue(zh.serverProgressQueryLoaderVersions("Forge").contains("Forge"))
+        assertTrue(en.serverProgressQueryLoaderVersions("Forge").contains("Forge"))
+        assertTrue(zh.serverProgressRunningInstaller("Forge", "install.log").contains("install.log"))
+        assertTrue(en.serverProgressRunningInstaller("Forge", "install.log").contains("install.log"))
+        assertTrue(zh.serverProgressInstallerLine("装完了").contains("装完了"))
+        assertTrue(en.serverProgressInstallerLine("finished").contains("finished"))
+
+        // 两条收尾说明：Fabric 那条与安装器那条。
+        assertTrue(zh.serverNoteFabricReady("0.16.14", "1.20.1").contains("0.16.14"))
+        assertTrue(en.serverNoteFabricReady("0.16.14", "1.20.1").contains("0.16.14"))
+        assertTrue(zh.serverNoteInstallerScript("Forge", "47.2.0", "1.20.1", "run.bat").contains("run.bat"))
+        assertTrue(en.serverNoteInstallerScript("Forge", "47.2.0", "1.20.1", "run.bat").contains("run.bat"))
+    }
 }

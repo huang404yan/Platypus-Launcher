@@ -3210,6 +3210,90 @@ interface UiStrings {
     /** 其它返回码。 */
     fun androidJvmUnknownCode(code: Int): String
 
+    // ---- 服务端安装的进度与失败话术（docs/73 H3 第五十九批）----
+    //
+    // 服务端安装这条链的 stage / message / hint 原来全是中文，界面把它们原样显示；
+    // 这里按「步骤名 / 一句为什么 / 一句怎么办」拆开，带参数的做成方法。
+    // stage 在服务端这条链上只被显示、不被界面反查（安装器那几条链才有 fromName），所以能跟着语言走。
+
+    /** 服务端安装的九个步骤名。失败时进 FailureReason.stage，进度条也用它。 */
+    val serverStepPrepareDir: String
+    val serverStepResolveVersion: String
+    val serverStepCheckFiles: String
+    val serverStepDownloadServer: String
+    val serverStepDownloadInstaller: String
+    val serverStepRunInstaller: String
+    val serverStepWriteEula: String
+    val serverStepWriteScript: String
+    val serverStepDone: String
+
+    /** 兜底异常拿不到可用文本时顶上的那句。 */
+    val serverFailUnknown: String
+
+    /** 兜底异常的 hint：网络与上游数据类的意外都走这一句。 */
+    val serverFailNetworkHint: String
+
+    val serverFailEmptyVersion: String
+    val serverFailEmptyVersionHint: String
+    fun serverFailMakeDir(dir: String): String
+    val serverFailMakeDirHint: String
+    fun serverFailNoVanillaServer(id: String): String
+    val serverFailNoVanillaServerHint: String
+    fun serverFailEmptyServerUrl(id: String): String
+    val serverFailEmptyServerUrlHint: String
+    fun serverFailNotFill(kindLabel: String): String
+    val serverFailNotFillHint: String
+    fun serverFailNoBuild(kindLabel: String, gameVersion: String): String
+    val serverFailNoBuildProxyHint: String
+    val serverFailNoBuildHint: String
+
+    /** 「Paper 服务端 sha256 对不上，坏文件已经删掉了：<地址>」——[algorithm] 传 sha256 或 md5。 */
+    fun serverFailChecksum(kindLabel: String, algorithm: String, url: String): String
+    val serverFailChecksumHint: String
+    fun serverFailNoPurpurBuild(gameVersion: String): String
+    val serverFailNoPurpurBuildHint: String
+    fun serverFailNoLeavesBuild(gameVersion: String): String
+    val serverFailNoLeavesBuildHint: String
+    fun serverFailNoMohistBuild(gameVersion: String): String
+    val serverFailNoMohistBuildHint: String
+
+    /** 「Paper 1.20.1 没有构建 196，最新是 194。」——构建号是用户自己填的，得原样还回去。 */
+    fun serverFailNoSuchBuild(kindLabel: String, gameVersion: String, wanted: String, latest: String): String
+    val serverFailNoSuchBuildHint: String
+    val serverFailFabricInstallerList: String
+    val serverFailFabricInstallerListHint: String
+    fun serverFailNeedJava(kindLabel: String): String
+    val serverFailNeedJavaHint: String
+    fun serverFailInstallerExit(kindLabel: String, exitCode: Int, logPath: String): String
+    val serverFailInstallerExitHint: String
+    fun serverFailInstallerNoOutput(logPath: String): String
+    val serverFailInstallerNoOutputHint: String
+
+    /** 「下载服务端失败：<原因>」——[step] 是步骤名，[reason] 是下载器给的那一句。 */
+    fun serverFailDownload(step: String, reason: String): String
+    val serverFailDownloadHint: String
+
+    fun serverProgressPrepare(dir: String): String
+    fun serverProgressQueryVersionMeta(id: String): String
+    fun serverProgressAlreadyPresent(jarName: String): String
+    fun serverProgressDownloading(name: String): String
+    fun serverProgressQueryBuilds(kindLabel: String, gameVersion: String): String
+    fun serverProgressQueryFabricLoaders(gameVersion: String): String
+    val serverProgressQueryInstallerVersions: String
+    fun serverProgressDownloadFabricServer(loaderVersion: String): String
+    fun serverProgressQueryLoaderVersions(kindLabel: String): String
+    fun serverProgressRunningInstaller(kindLabel: String, logName: String): String
+    fun serverProgressInstallerLine(summary: String): String
+    val serverProgressEula: String
+    val serverProgressStartScript: String
+    val serverProgressDone: String
+
+    /** 「Fabric 0.16.14 服务端已就绪（1.20.1）。」 */
+    fun serverNoteFabricReady(loaderVersion: String, gameVersion: String): String
+
+    /** 「Quilt 0.20 已就绪（1.20.1）；开服脚本是安装器生成的 run.bat.」 */
+    fun serverNoteInstallerScript(kindLabel: String, buildLabel: String, gameVersion: String, scriptName: String): String
+
     // ---- 空列表引导卡（docs/73 H3 第五十八批）----
 
     /** 空列表引导卡 · 搜/滤空了，标题里要把用户打的那个词原样还回去。 */
@@ -8419,6 +8503,156 @@ object UiStringsZhCn : UiStrings {
     override val androidJvmNoMemory: String = "内存不够，参数表都拼不出来。"
 
     override fun androidJvmUnknownCode(code: Int): String = "JNI 层返回了未知错误码 " + code + "。"
+
+    // ---- 服务端安装的进度与失败话术（docs/73 H3 第五十九批）----
+
+    override val serverStepPrepareDir: String = "准备目录"
+
+    override val serverStepResolveVersion: String = "解析版本"
+
+    override val serverStepCheckFiles: String = "检查文件"
+
+    override val serverStepDownloadServer: String = "下载服务端"
+
+    override val serverStepDownloadInstaller: String = "下载安装器"
+
+    override val serverStepRunInstaller: String = "运行安装器"
+
+    override val serverStepWriteEula: String = "写 eula.txt"
+
+    override val serverStepWriteScript: String = "写开服脚本"
+
+    override val serverStepDone: String = "完成"
+
+    override val serverFailUnknown: String = "未知错误"
+
+    override val serverFailNetworkHint: String = "检查网络后重试；已经下好的文件会跳过。"
+
+    override val serverFailEmptyVersion: String = "版本号不能为空"
+
+    override val serverFailEmptyVersionHint: String = "在「游戏版本」里填一个版本号，例如 1.20.1。"
+
+    override fun serverFailMakeDir(dir: String): String = "建不了目录：" + dir
+
+    override val serverFailMakeDirHint: String =
+        "看这个目录的上级在不在、有没有写权限；磁盘满了也会这样。"
+
+    override fun serverFailNoVanillaServer(id: String): String =
+        "Mojang 没有给 " + id + " 提供服务端 jar。1.2.5 之前的服务端要单独下载，这一版只做能从版本 json 里直接拿到的版本。"
+
+    override val serverFailNoVanillaServerHint: String =
+        "换一个能直接拿到服务端 jar 的游戏版本（1.2.5 之后都行）。"
+
+    override fun serverFailEmptyServerUrl(id: String): String = id + " 的服务端地址是空的，Mojang 那边数据有问题。"
+
+    override val serverFailEmptyServerUrlHint: String =
+        "换个时间再试；一直这样就是上游清单坏了，先换一个游戏版本。"
+
+    override fun serverFailNotFill(kindLabel: String): String = kindLabel + " 不在 fill 家族里，没有构建站可以查。"
+
+    override val serverFailNotFillHint: String = "这是分派错了，换一个核心再试。"
+
+    override fun serverFailNoBuild(kindLabel: String, gameVersion: String): String =
+        kindLabel + " 没有 " + gameVersion + " 的构建：构建站返回了空列表。"
+
+    override val serverFailNoBuildProxyHint: String =
+        "代理端的版本号不是游戏版本：Velocity 填 3.4.0 这种，Waterfall 填 1.20 这种。"
+
+    override val serverFailNoBuildHint: String = "换个游戏版本，或者先用原版服务端。"
+
+    override fun serverFailChecksum(kindLabel: String, algorithm: String, url: String): String =
+        kindLabel + " 服务端 " + algorithm + " 对不上，坏文件已经删掉了：" + url
+
+    override val serverFailChecksumHint: String =
+        "再点一次会重新下载；一直对不上就换一个构建，或者换下载源。"
+
+    override fun serverFailNoPurpurBuild(gameVersion: String): String =
+        "Purpur 没有 " + gameVersion + " 的构建：构建站返回了空列表。"
+
+    override val serverFailNoPurpurBuildHint: String = "换个游戏版本；Purpur 只跟到 Paper 有的版本。"
+
+    override fun serverFailNoLeavesBuild(gameVersion: String): String =
+        "Leaves 没有 " + gameVersion + " 的构建：构建站返回了空列表。"
+
+    override val serverFailNoLeavesBuildHint: String = "换个游戏版本；Leaves 只跟到它自己发过版的版本。"
+
+    override fun serverFailNoMohistBuild(gameVersion: String): String =
+        "Mohist 没有 " + gameVersion + " 的构建：构建站返回了空列表。"
+
+    override val serverFailNoMohistBuildHint: String = "换个游戏版本；Mohist 只跟到它自己发过版的版本。"
+
+    override fun serverFailNoSuchBuild(kindLabel: String, gameVersion: String, wanted: String, latest: String): String =
+        kindLabel + " " + gameVersion + " 没有构建 " + wanted + "，最新是 " + latest + "。"
+
+    override val serverFailNoSuchBuildHint: String =
+        "构建号留空就会用最新的；想指定版本就照着构建站上的号填。"
+
+    override val serverFailFabricInstallerList: String = "Fabric 的 installer 版本列表形状变了，解析不出来。"
+
+    override val serverFailFabricInstallerListHint: String =
+        "上游接口改了形状，换个时间再试；一直这样先装原版或 Paper 服务端。"
+
+    override fun serverFailNeedJava(kindLabel: String): String =
+        "装 " + kindLabel + " 服务端要用 Java 跑安装器，还没选 Java。"
+
+    override val serverFailNeedJavaHint: String = "先选一个 Java，或者点「自动补 Java」。"
+
+    override fun serverFailInstallerExit(kindLabel: String, exitCode: Int, logPath: String): String =
+        kindLabel + " 服务端安装器退出码 " + exitCode + "，日志在 " + logPath
+
+    override val serverFailInstallerExitHint: String =
+        "打开那份日志看第一个报错；多半是 Java 版本不对，或者装到一半网断了。"
+
+    override fun serverFailInstallerNoOutput(logPath: String): String =
+        "安装器跑完了，但既没有 run 脚本也没有服务端 jar，日志在 " + logPath
+
+    override val serverFailInstallerNoOutputHint: String =
+        "看日志确认安装器真装完了；也可以换个加载器版本再来一次。"
+
+    override fun serverFailDownload(step: String, reason: String): String = step + "失败：" + reason
+
+    override val serverFailDownloadHint: String = "检查网络或换一个下载源重试；已经下好的文件会跳过。"
+
+    override fun serverProgressPrepare(dir: String): String = "准备 " + dir
+
+    override fun serverProgressQueryVersionMeta(id: String): String = "查询 " + id + " 的版本元数据"
+
+    override fun serverProgressAlreadyPresent(jarName: String): String = "本机已有可用的 " + jarName + "，跳过下载"
+
+    override fun serverProgressDownloading(name: String): String = "下载 " + name
+
+    override fun serverProgressQueryBuilds(kindLabel: String, gameVersion: String): String =
+        "查询 " + kindLabel + " " + gameVersion + " 的构建列表"
+
+    override fun serverProgressQueryFabricLoaders(gameVersion: String): String = "查询 Fabric " + gameVersion + " 的 loader 列表"
+
+    override val serverProgressQueryInstallerVersions: String = "查询 Fabric installer 版本"
+
+    override fun serverProgressDownloadFabricServer(loaderVersion: String): String =
+        "下载 Fabric " + loaderVersion + " 服务端"
+
+    override fun serverProgressQueryLoaderVersions(kindLabel: String): String = "查询 " + kindLabel + " 版本列表"
+
+    override fun serverProgressRunningInstaller(kindLabel: String, logName: String): String =
+        "跑 " + kindLabel + " installer（要几分钟，日志：" + logName + "）"
+
+    override fun serverProgressInstallerLine(summary: String): String = "安装器：" + summary
+
+    override val serverProgressEula: String = "同意 Minecraft 最终用户许可协议"
+
+    override val serverProgressStartScript: String = "生成双击就能开的脚本"
+
+    override val serverProgressDone: String = "服务端已就绪"
+
+    override fun serverNoteFabricReady(loaderVersion: String, gameVersion: String): String =
+        "Fabric " + loaderVersion + " 服务端已就绪（" + gameVersion + "）。"
+
+    override fun serverNoteInstallerScript(
+        kindLabel: String,
+        buildLabel: String,
+        gameVersion: String,
+        scriptName: String,
+    ): String = kindLabel + " " + buildLabel + " 已就绪（" + gameVersion + "）；开服脚本是安装器生成的 " + scriptName + "."
 
 
 
@@ -13887,6 +14121,170 @@ object UiStringsEnUs : UiStrings {
 
     override fun androidJvmUnknownCode(code: Int): String =
         "The JNI layer returned an unknown error code " + code + "."
+
+    // ---- 服务端安装的进度与失败话术（docs/73 H3 第五十九批）----
+
+    override val serverStepPrepareDir: String = "Preparing the folder"
+
+    override val serverStepResolveVersion: String = "Resolving the version"
+
+    override val serverStepCheckFiles: String = "Checking files"
+
+    override val serverStepDownloadServer: String = "Downloading the server"
+
+    override val serverStepDownloadInstaller: String = "Downloading the installer"
+
+    override val serverStepRunInstaller: String = "Running the installer"
+
+    override val serverStepWriteEula: String = "Writing eula.txt"
+
+    override val serverStepWriteScript: String = "Writing the start script"
+
+    override val serverStepDone: String = "Done"
+
+    override val serverFailUnknown: String = "unknown error"
+
+    override val serverFailNetworkHint: String =
+        "Check the network and try again; files that already downloaded are skipped."
+
+    override val serverFailEmptyVersion: String = "The version is empty"
+
+    override val serverFailEmptyVersionHint: String =
+        "Type a version into \"Game version\", for example 1.20.1."
+
+    override fun serverFailMakeDir(dir: String): String = "Could not create the folder: " + dir
+
+    override val serverFailMakeDirHint: String =
+        "Check that the parent folder exists and is writable; a full disk looks like this too."
+
+    override fun serverFailNoVanillaServer(id: String): String =
+        "Mojang publishes no server jar for " + id + ". Servers older than 1.2.5 have to be fetched separately; " +
+            "this build only handles versions whose jar the version json points at."
+
+    override val serverFailNoVanillaServerHint: String =
+        "Pick a game version whose server jar is directly available (anything after 1.2.5)."
+
+    override fun serverFailEmptyServerUrl(id: String): String =
+        "The server address for " + id + " is empty; Mojang's data is broken."
+
+    override val serverFailEmptyServerUrlHint: String =
+        "Try again later; if it keeps happening the upstream manifest is broken, so switch to another game version."
+
+    override fun serverFailNotFill(kindLabel: String): String =
+        kindLabel + " is not part of the fill family, so there is no build site to query."
+
+    override val serverFailNotFillHint: String = "This is a dispatch bug; try another core."
+
+    override fun serverFailNoBuild(kindLabel: String, gameVersion: String): String =
+        kindLabel + " has no build for " + gameVersion + ": the build site returned an empty list."
+
+    override val serverFailNoBuildProxyHint: String =
+        "For proxies the version is not a game version: Velocity takes something like 3.4.0, Waterfall takes 1.20."
+
+    override val serverFailNoBuildHint: String = "Try another game version, or use a vanilla server for now."
+
+    override fun serverFailChecksum(kindLabel: String, algorithm: String, url: String): String =
+        "The " + kindLabel + " server " + algorithm + " does not match; the bad file was deleted: " + url
+
+    override val serverFailChecksumHint: String =
+        "Click again to download it anew; if it never matches, switch builds or download mirrors."
+
+    override fun serverFailNoPurpurBuild(gameVersion: String): String =
+        "Purpur has no build for " + gameVersion + ": the build site returned an empty list."
+
+    override val serverFailNoPurpurBuildHint: String =
+        "Try another game version; Purpur only follows the versions Paper has."
+
+    override fun serverFailNoLeavesBuild(gameVersion: String): String =
+        "Leaves has no build for " + gameVersion + ": the build site returned an empty list."
+
+    override val serverFailNoLeavesBuildHint: String =
+        "Try another game version; Leaves only follows the versions it has released."
+
+    override fun serverFailNoMohistBuild(gameVersion: String): String =
+        "Mohist has no build for " + gameVersion + ": the build site returned an empty list."
+
+    override val serverFailNoMohistBuildHint: String =
+        "Try another game version; Mohist only follows the versions it has released."
+
+    override fun serverFailNoSuchBuild(kindLabel: String, gameVersion: String, wanted: String, latest: String): String =
+        kindLabel + " " + gameVersion + " has no build " + wanted + "; the latest is " + latest + "."
+
+    override val serverFailNoSuchBuildHint: String =
+        "Leave the build number empty to get the latest one; to pin a build, copy the number from the build site."
+
+    override val serverFailFabricInstallerList: String =
+        "The Fabric installer version list changed shape and cannot be parsed."
+
+    override val serverFailFabricInstallerListHint: String =
+        "The upstream API changed; try again later, and meanwhile install a vanilla or Paper server."
+
+    override fun serverFailNeedJava(kindLabel: String): String =
+        "Installing a " + kindLabel + " server runs an installer with Java, but no Java is selected."
+
+    override val serverFailNeedJavaHint: String = "Pick a Java first, or click \"Fetch Java automatically\"."
+
+    override fun serverFailInstallerExit(kindLabel: String, exitCode: Int, logPath: String): String =
+        "The " + kindLabel + " server installer exited with code " + exitCode + "; the log is at " + logPath
+
+    override val serverFailInstallerExitHint: String =
+        "Open that log and read the first error; usually it is a wrong Java version or the network dropping mid-install."
+
+    override fun serverFailInstallerNoOutput(logPath: String): String =
+        "The installer finished, but there is neither a run script nor a server jar; the log is at " + logPath
+
+    override val serverFailInstallerNoOutputHint: String =
+        "Check the log to see whether the installer really finished; you can also retry with another loader version."
+
+    override fun serverFailDownload(step: String, reason: String): String = step + " failed: " + reason
+
+    override val serverFailDownloadHint: String =
+        "Check the network or switch download mirrors and retry; files that already downloaded are skipped."
+
+    override fun serverProgressPrepare(dir: String): String = "Preparing " + dir
+
+    override fun serverProgressQueryVersionMeta(id: String): String = "Looking up the version metadata for " + id
+
+    override fun serverProgressAlreadyPresent(jarName: String): String =
+        "A usable " + jarName + " is already here; skipping the download"
+
+    override fun serverProgressDownloading(name: String): String = "Downloading " + name
+
+    override fun serverProgressQueryBuilds(kindLabel: String, gameVersion: String): String =
+        "Looking up the " + kindLabel + " " + gameVersion + " builds"
+
+    override fun serverProgressQueryFabricLoaders(gameVersion: String): String =
+        "Looking up the Fabric " + gameVersion + " loader list"
+
+    override val serverProgressQueryInstallerVersions: String = "Looking up the Fabric installer versions"
+
+    override fun serverProgressDownloadFabricServer(loaderVersion: String): String =
+        "Downloading the Fabric " + loaderVersion + " server"
+
+    override fun serverProgressQueryLoaderVersions(kindLabel: String): String =
+        "Looking up the " + kindLabel + " version list"
+
+    override fun serverProgressRunningInstaller(kindLabel: String, logName: String): String =
+        "Running the " + kindLabel + " installer (this takes a few minutes; log: " + logName + ")"
+
+    override fun serverProgressInstallerLine(summary: String): String = "Installer: " + summary
+
+    override val serverProgressEula: String = "Accepting the Minecraft end user licence agreement"
+
+    override val serverProgressStartScript: String = "Writing a script you can double-click"
+
+    override val serverProgressDone: String = "Server ready"
+
+    override fun serverNoteFabricReady(loaderVersion: String, gameVersion: String): String =
+        "The Fabric " + loaderVersion + " server is ready (" + gameVersion + ")."
+
+    override fun serverNoteInstallerScript(
+        kindLabel: String,
+        buildLabel: String,
+        gameVersion: String,
+        scriptName: String,
+    ): String = kindLabel + " " + buildLabel + " is ready (" + gameVersion + "); " +
+        "the start script is " + scriptName + ", generated by the installer."
 
 
 
