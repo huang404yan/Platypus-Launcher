@@ -5897,6 +5897,54 @@ interface UiStrings {
 
     /** 启动页侧栏那一行。 */
     val loaderLiteLoaderSideHint: String
+
+    // ---- 资源包顺序（第九十三批）----
+
+    /** 复制（写）资源包顺序这一步的名字。 */
+    val packOrderStage: String
+
+    /** 顺序写不进 options.txt。 */
+    fun packOrderCannotWrite(path: String): String
+
+    /** 上一条的补救办法。 */
+    val packOrderCannotWriteHint: String
+
+    // ---- 复制版本目录（第九十三批）----
+
+    /** 源版本 id 是空的。 */
+    val instanceDupSourceIdEmpty: String
+
+    /** 目标版本 id 是空的。 */
+    val instanceDupTargetIdEmpty: String
+
+    /** 源与目标同名。 */
+    fun instanceDupSameName(id: String): String
+
+    /** 源目录里没有版本 json。 */
+    fun instanceDupSourceNotVersion(id: String, path: String): String
+
+    /** 目标目录已经被占用。 */
+    fun instanceDupTargetExists(path: String): String
+
+    /** 目标目录建不出来。 */
+    fun instanceDupCannotCreateDir(path: String): String
+
+    // ---- 复制实例（第九十三批）----
+
+    /** 复制实例失败时卡住的阶段名。 */
+    val instanceCopyStage: String
+
+    /** 源实例的版本目录里没有版本 json。 */
+    fun instanceCopyMissingVersionJson(id: String): String
+
+    /** 上一条的补救办法。 */
+    val instanceCopyMissingVersionJsonHint: String
+
+    /** 复制目录时抛了异常且异常没带消息。 */
+    val instanceCopyFailed: String
+
+    /** 上一条的补救办法。 */
+    val instanceCopyFailedHint: String
 }
 
 /** 简体中文。 */
@@ -13519,6 +13567,43 @@ object UiStringsZhCn : UiStrings {
 
     override val loaderLiteLoaderSideHint: String =
         "这个实例用的是 LiteLoader，本启动器没有它的安装链路；装的时候要用它自己的安装器。"
+
+    // ---- 资源包顺序（第九十三批）----
+
+    override val packOrderStage: String = "写资源包顺序"
+
+    override fun packOrderCannotWrite(path: String): String = "写不进 " + path + "：资源包顺序没保存。"
+
+    override val packOrderCannotWriteHint: String = "游戏可能正开着，先退出游戏再试。"
+
+    // ---- 复制版本目录（第九十三批）----
+
+    override val instanceDupSourceIdEmpty: String = "源版本 id 不能为空"
+
+    override val instanceDupTargetIdEmpty: String = "目标版本 id 不能为空"
+
+    override fun instanceDupSameName(id: String): String = "源版本与目标版本不能同名：" + id
+
+    override fun instanceDupSourceNotVersion(id: String, path: String): String =
+        "源目录不是版本目录（缺少 " + id + ".json）：" + path
+
+    override fun instanceDupTargetExists(path: String): String = "目标目录已经存在，不能覆盖：" + path
+
+    override fun instanceDupCannotCreateDir(path: String): String = "建不出目标目录：" + path
+
+    // ---- 复制实例（第九十三批）----
+
+    override val instanceCopyStage: String = "复制实例"
+
+    override fun instanceCopyMissingVersionJson(id: String): String =
+        "这个实例的版本目录里没有 " + id + ".json，没法照着它复制。"
+
+    override val instanceCopyMissingVersionJsonHint: String =
+        "先回列表刷新一次；要是它本来就缺版本文件，那这个实例也启动不了，先补齐再复制。"
+
+    override val instanceCopyFailed: String = "复制不出新目录。"
+
+    override val instanceCopyFailedHint: String = "刷新列表看看有没有同名目录刚被建出来，再试一次。"
 }
 
 /** English. */
@@ -21568,6 +21653,48 @@ object UiStringsEnUs : UiStrings {
 
     override val loaderLiteLoaderSideHint: String =
         "This instance uses LiteLoader, which this launcher cannot install; use LiteLoader's own installer."
+
+    // ---- 资源包顺序（第九十三批）----
+
+    override val packOrderStage: String = "Writing pack order"
+
+    override fun packOrderCannotWrite(path: String): String =
+        "Cannot write to " + path + ": the pack order was not saved."
+
+    override val packOrderCannotWriteHint: String = "The game may still be running; quit it and try again."
+
+    // ---- 复制版本目录（第九十三批）----
+
+    override val instanceDupSourceIdEmpty: String = "The source version id cannot be empty."
+
+    override val instanceDupTargetIdEmpty: String = "The target version id cannot be empty."
+
+    override fun instanceDupSameName(id: String): String =
+        "The source and target version must not have the same name: " + id
+
+    override fun instanceDupSourceNotVersion(id: String, path: String): String =
+        "The source directory is not a version directory (missing " + id + ".json): " + path
+
+    override fun instanceDupTargetExists(path: String): String =
+        "The target directory already exists and cannot be overwritten: " + path
+
+    override fun instanceDupCannotCreateDir(path: String): String = "Cannot create the target directory: " + path
+
+    // ---- 复制实例（第九十三批）----
+
+    override val instanceCopyStage: String = "Copying instance"
+
+    override fun instanceCopyMissingVersionJson(id: String): String =
+        "This instance's version directory has no " + id + ".json, so it cannot be copied."
+
+    override val instanceCopyMissingVersionJsonHint: String =
+        "Refresh the list first; if the version file is really missing, the instance cannot start either, " +
+            "so fix that before copying."
+
+    override val instanceCopyFailed: String = "Cannot create the new directory."
+
+    override val instanceCopyFailedHint: String =
+        "Refresh the list to see whether a directory with the same name just appeared, then try again."
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

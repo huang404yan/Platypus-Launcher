@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.version.VersionJsonFormat
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -72,20 +74,26 @@ object InstanceDuplicator {
      * 只拷顶层文件、且只拷版本壳：<源 id>.json 改名成 <目标 id>.json 并把 json 里的 id
      * 字段改写，<源 id>.jar 改名成 <目标 id>.jar，其余顶层文件原样带走。
      *
+     * @param strings 界面语言。
      * @throws IllegalStateException 源目录不是版本目录、目标目录已存在、或两边是同一个目录。
      */
-    fun duplicate(gameRoot: FsPath, sourceVersionId: String, targetVersionId: String): FsPath {
-        require(sourceVersionId.isNotBlank()) { "源版本 id 不能为空" }
-        require(targetVersionId.isNotBlank()) { "目标版本 id 不能为空" }
-        require(sourceVersionId != targetVersionId) { "源版本与目标版本不能同名：" + sourceVersionId }
+    fun duplicate(
+        gameRoot: FsPath,
+        sourceVersionId: String,
+        targetVersionId: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): FsPath {
+        require(sourceVersionId.isNotBlank()) { strings.instanceDupSourceIdEmpty }
+        require(targetVersionId.isNotBlank()) { strings.instanceDupTargetIdEmpty }
+        require(sourceVersionId != targetVersionId) { strings.instanceDupSameName(sourceVersionId) }
         val sourceDir = versionDir(gameRoot, sourceVersionId)
         val targetDir = versionDir(gameRoot, targetVersionId)
         check(LocalFiles.isFile(sourceDir.child(sourceVersionId + ".json"))) {
-            "源目录不是版本目录（缺少 " + sourceVersionId + ".json）：" + sourceDir.text
+            strings.instanceDupSourceNotVersion(sourceVersionId, sourceDir.text)
         }
-        check(!LocalFiles.exists(targetDir)) { "目标目录已经存在，不能覆盖：" + targetDir.text }
+        check(!LocalFiles.exists(targetDir)) { strings.instanceDupTargetExists(targetDir.text) }
 
-        check(LocalFiles.makeDirs(targetDir) is Outcome.Ok) { "建不出目标目录：" + targetDir.text }
+        check(LocalFiles.makeDirs(targetDir) is Outcome.Ok) { strings.instanceDupCannotCreateDir(targetDir.text) }
 
         val files = LocalFiles.childrenOrEmpty(sourceDir).filter { LocalFiles.isFile(it) }
         for (file in files) {

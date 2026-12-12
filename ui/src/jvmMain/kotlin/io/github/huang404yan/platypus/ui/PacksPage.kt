@@ -261,7 +261,7 @@ fun PacksPage(
         val reordered = PackOrder.move(current, index, target)
         when (
             val done = withContext(Dispatchers.IO) {
-                PackOrder.write(dir, reordered.map { PackOrder.keyOf(it.fileName) })
+                PackOrder.write(dir, reordered.map { PackOrder.keyOf(it.fileName) }, strings)
             }
         ) {
             is Outcome.Ok -> {

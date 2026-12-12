@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.core.engine.instance
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
@@ -58,6 +60,7 @@ object InstanceAllocator {
      * 目录不存在、或那个目录其实不是版本目录（没有 `<id>.json`）时也不复制：
      * 没有可复制的东西，复制出来只会是个空壳。
      *
+     * @param strings 界面语言。
      * @throws IllegalStateException 需要复制但复制失败（见 [InstanceDuplicator.duplicate]）。
      */
     fun allocate(
@@ -65,13 +68,14 @@ object InstanceAllocator {
         desiredId: String,
         keepExisting: Boolean,
         existedBefore: Boolean? = null,
+        strings: UiStrings = UiStringsZhCn,
     ): Allocation {
         val dir = versionDir(gameRoot, desiredId)
         val present = existedBefore ?: LocalFiles.exists(dir)
         val needsCopy = keepExisting && present && InstanceDuplicator.canDuplicate(gameRoot, desiredId)
         if (!needsCopy) return Allocation(versionId = desiredId, dir = dir, copyIndex = null)
         val newId = InstanceDuplicator.nextFreeId(gameRoot, desiredId)
-        val copyDir = InstanceDuplicator.duplicate(gameRoot, desiredId, newId)
+        val copyDir = InstanceDuplicator.duplicate(gameRoot, desiredId, newId, strings)
         return Allocation(
             versionId = newId,
             dir = copyDir,

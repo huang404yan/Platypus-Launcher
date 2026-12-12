@@ -214,7 +214,7 @@ internal fun PacksPage() {
         opNotice = ""
         opError = ""
         when (val done = withContext(Dispatchers.IO) {
-            PackOrder.write(dir, reordered.map { PackOrder.keyOf(it.fileName) })
+            PackOrder.write(dir, reordered.map { PackOrder.keyOf(it.fileName) }, strings)
         }) {
             is Outcome.Ok -> {
                 opNotice = strings.packsMoved(entry.title, target + 1)

@@ -197,7 +197,7 @@ class InstanceCopierTest {
 
             val failed = assertNotNull(InstanceCopier.copy(instance) as? Outcome.Failed, "缺版本文件时该失败")
 
-            assertEquals(InstanceCopier.STAGE_COPY_INSTANCE, failed.reason.stage)
+            assertEquals("复制实例", failed.reason.stage)
             assertTrue(failed.reason.message.contains(".json"))
             assertFalse(failed.reason.hint.isNullOrBlank())
         } finally {

@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
@@ -38,8 +40,6 @@ object PackOrder {
      */
     private val BUILT_IN = setOf(VANILLA, "mod_resources", "fabric", "programmer_art", "high_contrast")
 
-    private const val STAGE_WRITE = "写资源包顺序"
-
     /** `options.txt` 的位置：就在 `--gameDir` 那一层，与语言同一份。 */
     fun fileOf(gameDir: FsPath): FsPath = gameDir.child("options.txt")
 
@@ -66,9 +66,14 @@ object PackOrder {
      * @param uiOrder **从高优先级到低优先级**（界面从上到下）。写盘时倒过来，因为游戏数组是
      *   先加载的在前；内置包与不认识的键（别的启动器或游戏自己加的）按原相对顺序摆在我们
      *   这些包之前，一条都不丢。
+     * @param strings 界面语言。
      * @return 写进去的那个数组（游戏顺序），调用方可直接拿去渲染。
      */
-    fun write(gameDir: FsPath, uiOrder: List<String>): Outcome<List<String>> {
+    fun write(
+        gameDir: FsPath,
+        uiOrder: List<String>,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<List<String>> {
         val file = fileOf(gameDir)
         val raw = (LocalFiles.readText(file) as? Outcome.Ok)?.value
         val existing = raw?.lines()?.filterNot { it.isEmpty() }.orEmpty()
@@ -94,10 +99,10 @@ object PackOrder {
             is Outcome.Ok -> Outcome.Ok(wanted)
             is Outcome.Failed -> Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_WRITE,
-                    message = "写不进 " + file.text + "：资源包顺序没保存。",
+                    stage = strings.packOrderStage,
+                    message = strings.packOrderCannotWrite(file.text),
                     cause = written.reason.cause,
-                    hint = "游戏可能正开着，先退出游戏再试。",
+                    hint = strings.packOrderCannotWriteHint,
                 ),
             )
             Outcome.Cancelled -> Outcome.Cancelled

@@ -74,9 +74,6 @@ data class InstanceCopyResult(
  */
 object InstanceCopier {
 
-    /** 复制失败时卡住的阶段名。给 FailureReason.stage 用。 */
-    const val STAGE_COPY_INSTANCE: String = "复制实例"
-
     /** 带数据时要一起走的子目录。日志与崩溃报告不在此列 —— 那是上一个实例的历史，带过去只会误导。 */
     private val DATA_DIRS = listOf("saves", "mods", "config", "resourcepacks", "shaderpacks")
 
@@ -94,12 +91,14 @@ object InstanceCopier {
      * 给了就用给的，但仍会被改成不冲突的那个 —— 界面上那个输入框只是「我想叫这个名字」的意愿，
      * 撞名时不能因为用户没改就拒绝复制。
      *
+     * [strings] 界面语言。
      * [onProgress] 收的是「已经拷了几个文件、多少字节」，跨子目录累加。
      */
     fun copy(
         instance: Instance,
         scope: InstanceCopyScope = InstanceCopyScope.VERSION_ONLY,
         newId: String = "",
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (files: Int, bytes: Long) -> Unit = { _, _ -> },
     ): Outcome<InstanceCopyResult> {
         val layout = InstanceLayouts.of(instance)
@@ -107,9 +106,9 @@ object InstanceCopier {
         if (!InstanceDuplicator.canDuplicate(layout.gameRoot, sourceId)) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_COPY_INSTANCE,
-                    message = "这个实例的版本目录里没有 " + sourceId + ".json，没法照着它复制。",
-                    hint = "先回列表刷新一次；要是它本来就缺版本文件，那这个实例也启动不了，先补齐再复制。",
+                    stage = strings.instanceCopyStage,
+                    message = strings.instanceCopyMissingVersionJson(sourceId),
+                    hint = strings.instanceCopyMissingVersionJsonHint,
                 ),
             )
         }
@@ -120,14 +119,14 @@ object InstanceCopier {
         // duplicate 是安装流程内部的零件，用 IllegalStateException 报错；这里是用户点出来的动作，
         // 得转成 Outcome 才能让「复制不了」和「用户取消」在界面上分开说。
         val targetDir = try {
-            InstanceDuplicator.duplicate(layout.gameRoot, sourceId, targetId)
+            InstanceDuplicator.duplicate(layout.gameRoot, sourceId, targetId, strings)
         } catch (e: IllegalStateException) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_COPY_INSTANCE,
-                    message = e.message ?: "复制不出新目录。",
+                    stage = strings.instanceCopyStage,
+                    message = e.message ?: strings.instanceCopyFailed,
                     cause = e,
-                    hint = "刷新列表看看有没有同名目录刚被建出来，再试一次。",
+                    hint = strings.instanceCopyFailedHint,
                 ),
             )
         }
@@ -157,7 +156,7 @@ object InstanceCopier {
                 }
                 is Outcome.Failed -> return Outcome.Failed(
                     FailureReason(
-                        stage = STAGE_COPY_INSTANCE,
+                        stage = strings.instanceCopyStage,
                         message = total.reason.message,
                         cause = total.reason.cause,
                         hint = total.reason.hint,

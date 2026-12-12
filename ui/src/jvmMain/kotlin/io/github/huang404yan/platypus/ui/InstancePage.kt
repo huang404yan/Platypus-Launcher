@@ -687,6 +687,7 @@ fun InstancePage(
                     instance = source,
                     scope = copyScope,
                     newId = newId,
+                    strings = strings,
                     onProgress = { files, bytes ->
                         // 进度回调在 IO 线程上，写的是 Compose 状态；同线程串行赋值，
                         // 这里只要保证不在回调里做别的事。

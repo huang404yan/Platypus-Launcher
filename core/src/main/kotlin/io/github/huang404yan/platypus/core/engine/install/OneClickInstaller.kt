@@ -568,6 +568,7 @@ object OneClickInstaller {
                         desiredId = effectiveVersionId,
                         keepExisting = true,
                         existedBefore = effectiveVersionId in preexistingVersionIds,
+                        strings = strings,
                     )
                 } catch (e: CancellationException) {
                     throw e
