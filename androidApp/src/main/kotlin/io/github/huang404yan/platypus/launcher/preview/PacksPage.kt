@@ -234,7 +234,7 @@ internal fun PacksPage() {
         opNotice = ""
         opError = ""
         when (val done = withContext(Dispatchers.IO) {
-            PackFileOps.setEnabled(PackScanner.dirOf(kind, dir), entry.fileName, enabled)
+            PackFileOps.setEnabled(PackScanner.dirOf(kind, dir), entry.fileName, enabled, strings)
         }) {
             is Outcome.Ok -> {
                 opNotice = strings.packToggled(done.value.name, enabled)
@@ -255,7 +255,7 @@ internal fun PacksPage() {
         opNotice = ""
         opError = ""
         when (val done = withContext(Dispatchers.IO) {
-            PackFileOps.delete(PackScanner.dirOf(kind, dir), entry.fileName)
+            PackFileOps.delete(PackScanner.dirOf(kind, dir), entry.fileName, strings)
         }) {
             is Outcome.Ok -> {
                 opNotice = if (done.value) strings.deletedFile(entry.fileName) else strings.fileAlreadyGone(entry.fileName)
@@ -936,7 +936,7 @@ private fun SearchResultRow(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(project.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Text(
-                    strings.androidModsDownloadCount(project.downloadsLabel),
+                    strings.androidModsDownloadCount(strings.downloadCountLabel(project.downloads)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

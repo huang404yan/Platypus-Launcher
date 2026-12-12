@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.mods
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -146,12 +148,12 @@ object ModrinthMeta {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    fun parseSearch(text: String): ModrinthParse<List<ModProject>> {
-        if (text.isBlank()) return ModrinthParse.Failure("搜索结果是空的")
+    fun parseSearch(text: String, strings: UiStrings = UiStringsZhCn): ModrinthParse<List<ModProject>> {
+        if (text.isBlank()) return ModrinthParse.Failure(strings.modrinthSearchEmpty)
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
-            ?: return ModrinthParse.Failure("搜索结果不是合法 JSON（可能是接口改版或被墙的提示页）")
+            ?: return ModrinthParse.Failure(strings.modrinthSearchNotJson)
         val hits = root["hits"] as? JsonArray
-            ?: return ModrinthParse.Failure("搜索结果里没有 hits 字段")
+            ?: return ModrinthParse.Failure(strings.modrinthSearchNoHits)
         val projects = hits.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
             val slug = stringOf(obj, "slug") ?: return@mapNotNull null
@@ -168,10 +170,14 @@ object ModrinthMeta {
         return ModrinthParse.Ok(projects)
     }
 
-    fun parseVersions(text: String, projectSlug: String): ModrinthParse<List<ModVersionFile>> {
-        if (text.isBlank()) return ModrinthParse.Failure("版本列表是空的")
+    fun parseVersions(
+        text: String,
+        projectSlug: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): ModrinthParse<List<ModVersionFile>> {
+        if (text.isBlank()) return ModrinthParse.Failure(strings.modrinthVersionsEmpty)
         val array = runCatching { json.parseToJsonElement(text).jsonArray }.getOrNull()
-            ?: return ModrinthParse.Failure("版本列表不是合法 JSON")
+            ?: return ModrinthParse.Failure(strings.modrinthVersionsNotJson)
         val versions = array.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
             val files = (obj["files"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
@@ -225,10 +231,13 @@ object ModrinthMeta {
      * 一个 sha1 可能对上多个版本（不同加载器打成一样的包），这里取第一个 —— 检查更新只是
      * 「有没有更新的」，不需要列出全部命中。
      */
-    fun parseVersionFiles(text: String): ModrinthParse<Map<String, ModVersionLookup>> {
-        if (text.isBlank()) return ModrinthParse.Failure("反查结果是空的")
+    fun parseVersionFiles(
+        text: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): ModrinthParse<Map<String, ModVersionLookup>> {
+        if (text.isBlank()) return ModrinthParse.Failure(strings.modrinthLookupEmpty)
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
-            ?: return ModrinthParse.Failure("反查结果不是合法 JSON")
+            ?: return ModrinthParse.Failure(strings.modrinthLookupNotJson)
         val result = mutableMapOf<String, ModVersionLookup>()
         for ((hash, element) in root) {
             val obj = element as? JsonObject ?: continue
@@ -290,10 +299,10 @@ object ModrinthMeta {
     }
 
     /** 解析 /projects?ids=[...]：返回 project_id → 项目。只有检查更新与缺依赖清单会用到。 */
-    fun parseProjects(text: String): ModrinthParse<Map<String, ModProject>> {
-        if (text.isBlank()) return ModrinthParse.Failure("项目列表是空的")
+    fun parseProjects(text: String, strings: UiStrings = UiStringsZhCn): ModrinthParse<Map<String, ModProject>> {
+        if (text.isBlank()) return ModrinthParse.Failure(strings.modrinthProjectsEmpty)
         val array = runCatching { json.parseToJsonElement(text).jsonArray }.getOrNull()
-            ?: return ModrinthParse.Failure("项目列表不是合法 JSON")
+            ?: return ModrinthParse.Failure(strings.modrinthProjectsNotJson)
         val result = mutableMapOf<String, ModProject>()
         for (element in array) {
             val obj = element as? JsonObject ?: continue
@@ -355,17 +364,6 @@ object ModrinthMeta {
 
     private const val HEX = "0123456789ABCDEF"
 
-    /** 250402653 → 2.5 亿 / 250,402,653 太长，列表里放不下；万以下原样、万以上走中文单位。 */
-    fun formatCount(value: Long): String = when {
-        value >= 100_000_000L -> trimZero(value / 10_000_000L / 10.0) + " 亿"
-        value >= 10_000L -> trimZero(value / 1_000L / 10.0) + " 万"
-        else -> value.toString()
-    }
-
-    private fun trimZero(value: Double): String {
-        val rounded = (value * 10).toLong() / 10.0
-        return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
-    }
 }
 
 /**

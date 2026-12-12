@@ -375,7 +375,7 @@ internal fun ModsPage() {
         opNotice = ""
         opError = ""
         when (val done = withContext(Dispatchers.IO) {
-            ModFileOps.setEnabled(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName, enabled)
+            ModFileOps.setEnabled(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName, enabled, strings)
         }) {
             is Outcome.Ok -> {
                 opNotice = strings.androidModsToggled(done.value.name, enabled)
@@ -396,7 +396,7 @@ internal fun ModsPage() {
         opNotice = ""
         opError = ""
         when (val done = withContext(Dispatchers.IO) {
-            ModFileOps.delete(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName)
+            ModFileOps.delete(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), entry.fileName, strings)
         }) {
             is Outcome.Ok -> {
                 opNotice = if (done.value) {
@@ -504,7 +504,7 @@ internal fun ModsPage() {
                 if (installed.fileName == result.fileName) {
                     ""
                 } else {
-                    when (val renamed = ModFileOps.setEnabled(modsDir, result.fileName, false)) {
+                    when (val renamed = ModFileOps.setEnabled(modsDir, result.fileName, false, strings)) {
                         is Outcome.Ok -> strings.modOldDisabled(renamed.value.name)
                         is Outcome.Failed -> strings[UiText.MOD_OLD_NOT_DISABLED] + renamed.reason.message
                         Outcome.Cancelled -> ""
@@ -1297,7 +1297,7 @@ private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(project.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Text(
-                    strings.androidModsDownloadCount(project.downloadsLabel),
+                    strings.androidModsDownloadCount(strings.downloadCountLabel(project.downloads)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

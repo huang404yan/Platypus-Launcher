@@ -355,7 +355,7 @@ internal fun InstanceDetailPanel(
         notice = ""
         scope.launch {
             val done = withContext(Dispatchers.IO) {
-                PackFileOps.setEnabled(PackScanner.dirOf(kind, baseDir), entry.fileName, enabled)
+                PackFileOps.setEnabled(PackScanner.dirOf(kind, baseDir), entry.fileName, enabled, strings)
             }
             notice = when (done) {
                 is Outcome.Ok -> strings.packToggled(entry.fileName, enabled)
@@ -378,8 +378,8 @@ internal fun InstanceDetailPanel(
         scope.launch {
             val done = withContext(Dispatchers.IO) {
                 when (kind) {
-                    KIND_SHADER -> PackFileOps.delete(PackScanner.dirOf(PackKind.SHADER, baseDir), fileName)
-                    else -> PackFileOps.delete(PackScanner.dirOf(PackKind.RESOURCE_PACK, baseDir), fileName)
+                    KIND_SHADER -> PackFileOps.delete(PackScanner.dirOf(PackKind.SHADER, baseDir), fileName, strings)
+                    else -> PackFileOps.delete(PackScanner.dirOf(PackKind.RESOURCE_PACK, baseDir), fileName, strings)
                 }
             }
             notice = when (done) {

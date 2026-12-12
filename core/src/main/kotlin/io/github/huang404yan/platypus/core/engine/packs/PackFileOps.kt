@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
@@ -29,8 +31,8 @@ object PackFileOps {
     /** 认得的「停用」尾巴，顺序有意义：先长后短，避免 `.zip` 被提前剥掉。 */
     private val DISABLED_SUFFIXES = listOf(".zip.disabled", ".zip.bak", ".disabled")
 
-    private const val STAGE_RENAME = "改文件名"
-    private const val STAGE_DELETE = "删除文件"
+    private const val STAGE_RENAME = "rename"
+    private const val STAGE_DELETE = "delete"
 
     /** 这个文件名是不是被停用的。与 [PackScanner.isDisabledName] 保持一致。 */
     fun isDisabledName(fileName: String): Boolean =
@@ -42,14 +44,19 @@ object PackFileOps {
      * 文件夹形态的包（用户自己解压出来的）不支持停用：游戏对目录只看名字不看后缀，
      * 改名成 `x.disabled` 依然是个目录，照样会被列出。与其假装停用了，不如说清原因。
      */
-    fun setEnabled(packDir: FsPath, fileName: String, enabled: Boolean): Outcome<FsPath> {
+    fun setEnabled(
+        packDir: FsPath,
+        fileName: String,
+        enabled: Boolean,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<FsPath> {
         val source = packDir.child(fileName)
         if (!LocalFiles.exists(source)) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_RENAME,
-                    message = "文件不在了：" + source.text,
-                    hint = "刷新一下清单；文件可能被别的程序移走了。",
+                    message = strings.fileOpsMissing(source.text),
+                    hint = strings.fileOpsMissingHint,
                 ),
             )
         }
@@ -57,8 +64,8 @@ object PackFileOps {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_RENAME,
-                    message = "文件夹形态的包不支持直接停用（改名后游戏照样认这个目录）。",
-                    hint = "把整个文件夹移出 " + packDir.name + "/ 或先压缩成 .zip。",
+                    message = strings.fileOpsFolderNotSupported,
+                    hint = strings.fileOpsFolderNotSupportedHint(packDir.name),
                 ),
             )
         }
@@ -69,8 +76,8 @@ object PackFileOps {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_RENAME,
-                    message = "已经有同名文件 " + targetName + "，不覆盖。先把它处理掉再试。",
-                    hint = "把 " + targetName + " 改名或删掉，再点一次。",
+                    message = strings.fileOpsTargetExists(targetName),
+                    hint = strings.fileOpsTargetExistsHint(targetName),
                 ),
             )
         }
@@ -79,9 +86,9 @@ object PackFileOps {
             is Outcome.Failed -> Outcome.Failed(
                 FailureReason(
                     stage = STAGE_RENAME,
-                    message = "改名失败：" + fileName + " → " + targetName,
+                    message = strings.fileOpsRenameFailed(fileName, targetName),
                     cause = moved.reason.cause,
-                    hint = "文件可能被游戏占着，先退出游戏再试。",
+                    hint = strings.fileOpsBusyHint,
                 ),
             )
             Outcome.Cancelled -> Outcome.Cancelled
@@ -93,7 +100,11 @@ object PackFileOps {
      *
      * 文件本来就不在时返回 `Ok(false)` 而不是失败，理由同 [io.github.huang404yan.platypus.core.engine.mods.ModFileOps.delete]。
      */
-    fun delete(packDir: FsPath, fileName: String): Outcome<Boolean> {
+    fun delete(
+        packDir: FsPath,
+        fileName: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<Boolean> {
         val target = packDir.child(fileName)
         if (!LocalFiles.exists(target)) return Outcome.Ok(false)
         return when (val done = LocalFiles.delete(target)) {
@@ -101,9 +112,9 @@ object PackFileOps {
             is Outcome.Failed -> Outcome.Failed(
                 FailureReason(
                     stage = STAGE_DELETE,
-                    message = "删不掉：" + target.text,
+                    message = strings.fileOpsDeleteFailed(target.text),
                     cause = done.reason.cause,
-                    hint = "文件可能被游戏占着，先退出游戏再试。",
+                    hint = strings.fileOpsBusyHint,
                 ),
             )
             Outcome.Cancelled -> Outcome.Cancelled

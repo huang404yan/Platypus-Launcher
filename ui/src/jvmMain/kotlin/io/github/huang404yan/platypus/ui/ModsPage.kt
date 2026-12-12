@@ -846,7 +846,7 @@ private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(project.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Text(
-                        strings.modsDownloadCount(project.downloadsLabel),
+                        strings.modsDownloadCount(strings.downloadCountLabel(project.downloads)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

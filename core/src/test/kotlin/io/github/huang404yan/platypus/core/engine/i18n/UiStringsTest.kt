@@ -4972,4 +4972,78 @@ class UiStringsTest {
         assertTrue(zh.serverListReadFailed("D:/g/servers.dat", "拒绝访问").contains("D:/g/servers.dat"))
         assertTrue(en.serverListWriteFailedHint("servers.dat.bak").contains("servers.dat.bak"))
     }
+
+    @Test
+    fun `第八十二批 启停改名删除、已装组件、服务端备份、authlib 与 Modrinth 解析文案`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.fileOpsMissing("D:/g/mods/a.jar") to en.fileOpsMissing("D:/g/mods/a.jar"),
+            zh.fileOpsMissingHint to en.fileOpsMissingHint,
+            zh.fileOpsFolderNotSupported to en.fileOpsFolderNotSupported,
+            zh.fileOpsFolderNotSupportedHint("resourcepacks") to en.fileOpsFolderNotSupportedHint("resourcepacks"),
+            zh.fileOpsTargetExists("a.jar") to en.fileOpsTargetExists("a.jar"),
+            zh.fileOpsTargetExistsHint("a.jar") to en.fileOpsTargetExistsHint("a.jar"),
+            zh.fileOpsRenameFailed("a.jar", "a.jar.disabled") to en.fileOpsRenameFailed("a.jar", "a.jar.disabled"),
+            zh.fileOpsDeleteFailed("D:/g/mods/a.jar") to en.fileOpsDeleteFailed("D:/g/mods/a.jar"),
+            zh.fileOpsBusyHint to en.fileOpsBusyHint,
+            zh.componentKindResourcePack to en.componentKindResourcePack,
+            zh.componentKindShader to en.componentKindShader,
+            zh.componentKindDatapack to en.componentKindDatapack,
+            zh.componentVersionLine("1.2.3") to en.componentVersionLine("1.2.3"),
+            zh.componentDisabledNote to en.componentDisabledNote,
+            zh.componentFolder to en.componentFolder,
+            zh.componentNoParentDir("D:/g/mods/a.jar") to en.componentNoParentDir("D:/g/mods/a.jar"),
+            zh.componentNoParentDirHint to en.componentNoParentDirHint,
+            zh.serverBackupDirMissing("D:/srv") to en.serverBackupDirMissing("D:/srv"),
+            zh.serverBackupDirMissingHint to en.serverBackupDirMissingHint,
+            zh.serverBackupEmptyDir("D:/srv") to en.serverBackupEmptyDir("D:/srv"),
+            zh.serverBackupEmptyDirHint to en.serverBackupEmptyDirHint,
+            zh.serverBackupTooManyFiles(20000, 15000) to en.serverBackupTooManyFiles(20000, 15000),
+            zh.serverBackupTooManyFilesHint to en.serverBackupTooManyFilesHint,
+            zh.serverBackupMkdirFailed("拒绝访问") to en.serverBackupMkdirFailed("denied"),
+            zh.serverBackupMkdirFailedHint to en.serverBackupMkdirFailedHint,
+            zh.serverBackupWriteFailed("磁盘满") to en.serverBackupWriteFailed("disk full"),
+            zh.serverBackupWriteFailedHint to en.serverBackupWriteFailedHint,
+            zh.serverBackupTempFailed("D:/srv/a.zip.tmp") to en.serverBackupTempFailed("D:/srv/a.zip.tmp"),
+            zh.serverBackupSummary(5, "1.2", 1, "a.zip") to en.serverBackupSummary(5, "1.2", 1, "a.zip"),
+            zh.authlibNotJson("not-json") to en.authlibNotJson("not-json"),
+            zh.authlibNoDownloadUrl to en.authlibNoDownloadUrl,
+            zh.authlibFetchFailed("超时") to en.authlibFetchFailed("timed out"),
+            zh.authlibAlreadyThere to en.authlibAlreadyThere,
+            zh.authlibCheckingVersion to en.authlibCheckingVersion,
+            zh.authlibVersionThere("3.0.1") to en.authlibVersionThere("3.0.1"),
+            zh.authlibDownloading("3.0.1") to en.authlibDownloading("3.0.1"),
+            zh.authlibDownloadPercent(42) to en.authlibDownloadPercent(42),
+            zh.authlibReady to en.authlibReady,
+            zh.authlibOldDeleteFailed("D:/g/authlib.jar") to en.authlibOldDeleteFailed("D:/g/authlib.jar"),
+            zh.authlibMkdirFailed("D:/g") to en.authlibMkdirFailed("D:/g"),
+            zh.authlibDownloadFailed("超时") to en.authlibDownloadFailed("timed out"),
+            zh.authlibVerifyFailed to en.authlibVerifyFailed,
+            zh.authlibFetchCancelled to en.authlibFetchCancelled,
+            zh.authlibUnknownReason to en.authlibUnknownReason,
+            zh.modrinthSearchEmpty to en.modrinthSearchEmpty,
+            zh.modrinthSearchNotJson to en.modrinthSearchNotJson,
+            zh.modrinthSearchNoHits to en.modrinthSearchNoHits,
+            zh.modrinthVersionsEmpty to en.modrinthVersionsEmpty,
+            zh.modrinthVersionsNotJson to en.modrinthVersionsNotJson,
+            zh.modrinthLookupEmpty to en.modrinthLookupEmpty,
+            zh.modrinthLookupNotJson to en.modrinthLookupNotJson,
+            zh.modrinthProjectsEmpty to en.modrinthProjectsEmpty,
+            zh.modrinthProjectsNotJson to en.modrinthProjectsNotJson,
+        )
+        assertEquals(53, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+        }
+        // Mod 是通用词，两语同形是有意的
+        assertEquals("Mod", zh.componentKindMod)
+        assertEquals("Mod", en.componentKindMod)
+        assertTrue(zh.serverBackupSummary(5, "1.2", 1, "a.zip").contains("5"))
+        assertTrue(en.serverBackupSummary(5, "1.2", 0, "a.zip").contains("a.zip"))
+        assertEquals("2.5 亿", zh.downloadCountLabel(250402653))
+        assertEquals("250.4M", en.downloadCountLabel(250402653))
+    }
 }

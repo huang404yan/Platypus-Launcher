@@ -731,11 +731,11 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                         javaScope.launch {
                             val dir = parsePath(scheduleDir)
                             val result = withContext(Dispatchers.IO) {
-                                ServerBackup.backup(dir, keep = scheduleKeep)
+                                ServerBackup.backup(dir, keep = scheduleKeep, strings = strings)
                             }
                             when (result) {
                                 is Outcome.Ok -> {
-                                    backupNotice = result.value.summary()
+                                    backupNotice = result.value.summary(strings)
                                     backupNoticeIsError = false
                                 }
                                 is Outcome.Failed -> {

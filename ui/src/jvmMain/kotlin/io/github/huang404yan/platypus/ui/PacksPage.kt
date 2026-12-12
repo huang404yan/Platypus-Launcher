@@ -217,7 +217,7 @@ fun PacksPage(
     suspend fun setEnabled(component: Component, enabled: Boolean) {
         opNotice = ""
         opError = ""
-        when (val done = withContext(Dispatchers.IO) { ComponentOps.setEnabled(component, enabled) }) {
+        when (val done = withContext(Dispatchers.IO) { ComponentOps.setEnabled(component, enabled, strings) }) {
             is Outcome.Ok -> {
                 opNotice = strings.packToggled(done.value.name, enabled)
                 rescanPacks()
@@ -230,7 +230,7 @@ fun PacksPage(
     suspend fun deletePack(component: Component) {
         opNotice = ""
         opError = ""
-        when (val done = withContext(Dispatchers.IO) { ComponentOps.delete(component) }) {
+        when (val done = withContext(Dispatchers.IO) { ComponentOps.delete(component, strings) }) {
             is Outcome.Ok -> {
                 opNotice = if (done.value) strings.deletedFile(component.fileName) else strings.packsMissing(component.fileName)
                 rescanPacks()
@@ -754,7 +754,7 @@ private fun InstalledPacksColumn(
 ) {
     // 折成统一组件壳：图标、停用分组、删除措辞由 ComponentList 那一套统一，
     // 这一页只负责「扫描结果从哪来」和「点下去改哪个文件」。
-    val inventory = remember(snapshot) { snapshot?.let { ComponentInventories.ofPacks(it) } }
+    val inventory = remember(snapshot, strings) { snapshot?.let { ComponentInventories.ofPacks(it, strings) } }
     Card(modifier) {
         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -937,7 +937,7 @@ private fun PackSearchRow(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(project.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Text(
-                        strings.modsDownloadCount(project.downloadsLabel),
+                        strings.modsDownloadCount(strings.downloadCountLabel(project.downloads)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

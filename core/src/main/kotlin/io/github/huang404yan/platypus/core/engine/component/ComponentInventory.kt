@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.engine.mods.ModScanResult
@@ -16,11 +18,22 @@ import io.github.huang404yan.platypus.core.engine.packs.PackScanResult
  *
  * [dirName] 是游戏自己认的目录名，写死成常量，不让调用点各写各的。
  */
-enum class ComponentKind(val id: String, val label: String, val dirName: String) {
-    MOD("mod", "Mod", "mods"),
-    RESOURCE_PACK("resourcepack", "资源包", "resourcepacks"),
-    SHADER("shader", "光影", "shaderpacks"),
-    DATAPACK("datapack", "数据包", "datapacks");
+enum class ComponentKind(val id: String, val dirName: String) {
+    MOD("mod", "mods"),
+    RESOURCE_PACK("resourcepack", "resourcepacks"),
+    SHADER("shader", "shaderpacks"),
+    DATAPACK("datapack", "datapacks");
+
+    /**
+     * 显示名。枚举构造参数带不了默认语种，所以照 ServerKind 的样子收成方法，
+     * 由调用方把 UiStrings 传进来。
+     */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        MOD -> strings.componentKindMod
+        RESOURCE_PACK -> strings.componentKindResourcePack
+        SHADER -> strings.componentKindShader
+        DATAPACK -> strings.componentKindDatapack
+    }
 
     /** 相对实例目录的位置，例如 `<实例>/mods`。 */
     fun dirOf(instanceDir: FsPath): FsPath = instanceDir.child(dirName)
@@ -92,29 +105,32 @@ data class ComponentInventory(
  */
 object ComponentInventories {
 
-    fun ofMods(result: ModScanResult): ComponentInventory = ComponentInventory(
+    fun ofMods(result: ModScanResult, strings: UiStrings = UiStringsZhCn): ComponentInventory = ComponentInventory(
         kind = ComponentKind.MOD,
         dir = result.dir,
         exists = result.exists,
-        enabled = result.mods.map(::ofMod),
-        disabled = result.disabled.map(::ofMod),
+        enabled = result.mods.map { ofMod(it, strings) },
+        disabled = result.disabled.map { ofMod(it, strings) },
         warnings = result.warnings,
     )
 
-    fun ofPacks(result: PackScanResult): ComponentInventory {
+    fun ofPacks(result: PackScanResult, strings: UiStrings = UiStringsZhCn): ComponentInventory {
         val kind = ComponentKind.ofPackKind(result.kind)
         return ComponentInventory(
             kind = kind,
             dir = result.dir,
             exists = result.exists,
-            enabled = result.packs.map { ofPackTo(kind, it) },
-            disabled = result.disabled.map { ofPackTo(kind, it) },
+            enabled = result.packs.map { ofPackTo(kind, it, strings) },
+            disabled = result.disabled.map { ofPackTo(kind, it, strings) },
             warnings = result.warnings,
         )
     }
 
     /** 单条也能折：界面上一行一行渲染时不必先攒成整份结果。 */
-    fun ofMod(entry: io.github.huang404yan.platypus.core.engine.mods.ModEntry): Component = Component(
+    fun ofMod(
+        entry: io.github.huang404yan.platypus.core.engine.mods.ModEntry,
+        strings: UiStrings = UiStringsZhCn,
+    ): Component = Component(
         id = stableId(entry.path, entry.fileName, ComponentKind.MOD),
         path = entry.path,
         fileName = entry.fileName,
@@ -127,17 +143,21 @@ object ComponentInventories {
         problem = entry.problem,
         detail = listOfNotNull(
             entry.modId?.takeIf { it.isNotBlank() && it != entry.fileName },
-            entry.version?.let { "版本 " + it },
-            if (entry.enabled) null else "停用中（不会加载）",
+            entry.version?.let { strings.componentVersionLine(it) },
+            if (entry.enabled) null else strings.componentDisabledNote,
         ),
     )
 
-    fun ofPack(kind: ComponentKind, entry: io.github.huang404yan.platypus.core.engine.packs.PackEntry): Component =
-        ofPackTo(kind, entry)
+    fun ofPack(
+        kind: ComponentKind,
+        entry: io.github.huang404yan.platypus.core.engine.packs.PackEntry,
+        strings: UiStrings = UiStringsZhCn,
+    ): Component = ofPackTo(kind, entry, strings)
 
     private fun ofPackTo(
         kind: ComponentKind,
         entry: io.github.huang404yan.platypus.core.engine.packs.PackEntry,
+        strings: UiStrings,
     ): Component = Component(
         id = stableId(entry.path, entry.fileName, kind),
         path = entry.path,
@@ -150,7 +170,7 @@ object ComponentInventories {
         problem = entry.problem,
         detail = listOfNotNull(
             entry.packFormat?.let { "pack_format " + it },
-            if (entry.isDirectory) "文件夹" else null,
+            if (entry.isDirectory) strings.componentFolder else null,
         ),
     )
 }
@@ -181,44 +201,59 @@ internal fun stableId(path: String, fileName: String, kind: ComponentKind): Stri
  */
 object ComponentOps {
 
-    private const val STAGE_RENAME = "改文件名"
-    private const val STAGE_DELETE = "删除文件"
+    private const val STAGE_RENAME = "rename"
+    private const val STAGE_DELETE = "delete"
 
-    fun setEnabled(component: Component, enabled: Boolean): Outcome<FsPath> {
+    fun setEnabled(
+        component: Component,
+        enabled: Boolean,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<FsPath> {
         val dir = fsPathOf(component.path).parent
             ?: return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_RENAME,
-                    message = "算不出上级目录：" + component.path,
-                    hint = "刷新一下清单再试。",
+                    message = strings.componentNoParentDir(component.path),
+                    hint = strings.componentNoParentDirHint,
                 ),
             )
-        return setEnabled(component.kind, dir, component.fileName, enabled)
+        return setEnabled(component.kind, dir, component.fileName, enabled, strings)
     }
 
-    fun setEnabled(kind: ComponentKind, dir: FsPath, fileName: String, enabled: Boolean): Outcome<FsPath> =
+    fun setEnabled(
+        kind: ComponentKind,
+        dir: FsPath,
+        fileName: String,
+        enabled: Boolean,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<FsPath> =
         if (kind == ComponentKind.MOD) {
-            io.github.huang404yan.platypus.core.engine.mods.ModFileOps.setEnabled(dir, fileName, enabled)
+            io.github.huang404yan.platypus.core.engine.mods.ModFileOps.setEnabled(dir, fileName, enabled, strings)
         } else {
-            io.github.huang404yan.platypus.core.engine.packs.PackFileOps.setEnabled(dir, fileName, enabled)
+            io.github.huang404yan.platypus.core.engine.packs.PackFileOps.setEnabled(dir, fileName, enabled, strings)
         }
 
-    fun delete(component: Component): Outcome<Boolean> {
+    fun delete(component: Component, strings: UiStrings = UiStringsZhCn): Outcome<Boolean> {
         val dir = fsPathOf(component.path).parent
             ?: return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_DELETE,
-                    message = "算不出上级目录：" + component.path,
-                    hint = "刷新一下清单再试。",
+                    message = strings.componentNoParentDir(component.path),
+                    hint = strings.componentNoParentDirHint,
                 ),
             )
-        return delete(component.kind, dir, component.fileName)
+        return delete(component.kind, dir, component.fileName, strings)
     }
 
-    fun delete(kind: ComponentKind, dir: FsPath, fileName: String): Outcome<Boolean> =
+    fun delete(
+        kind: ComponentKind,
+        dir: FsPath,
+        fileName: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<Boolean> =
         if (kind == ComponentKind.MOD) {
-            io.github.huang404yan.platypus.core.engine.mods.ModFileOps.delete(dir, fileName)
+            io.github.huang404yan.platypus.core.engine.mods.ModFileOps.delete(dir, fileName, strings)
         } else {
-            io.github.huang404yan.platypus.core.engine.packs.PackFileOps.delete(dir, fileName)
+            io.github.huang404yan.platypus.core.engine.packs.PackFileOps.delete(dir, fileName, strings)
         }
 }

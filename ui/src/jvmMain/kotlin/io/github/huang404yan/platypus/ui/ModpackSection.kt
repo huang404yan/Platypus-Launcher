@@ -926,7 +926,7 @@ private fun RemotePackRow(
                 Text(project.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 val author = project.author?.takeIf { it.isNotBlank() }
                 Text(
-                    strings.modpackDownloadsLine(author ?: "", project.downloadsLabel),
+                    strings.modpackDownloadsLine(author ?: "", strings.downloadCountLabel(project.downloads)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

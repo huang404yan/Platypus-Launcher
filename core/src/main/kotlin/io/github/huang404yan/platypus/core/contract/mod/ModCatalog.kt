@@ -21,10 +21,7 @@ data class ModProject(
      * 靠的就是这张图。空串表示项目没上传图标（Modrinth 允许），界面上画占位。
      */
     val iconUrl: String = "",
-) {
-    /** 界面上「250,402,653 次下载」这种。 */
-    val downloadsLabel: String get() = formatCount(downloads)
-}
+)
 
 /**
  * 某个模组针对一个游戏版本的一个具体文件。
@@ -67,20 +64,3 @@ data class ModVersionFile(
      */
     val embeddedDependencies: List<String> = emptyList(),
 )
-
-/**
- * 下载量写成「2.5 亿」这种。
- *
- * 放在契约里而不是某个来源对象上：它是 [ModProject] 派生属性要用的纯函数，
- * 而契约不许 import 实现（原来这行是 `ModrinthMeta.formatCount`，等于契约依赖了 engine）。
- */
-internal fun formatCount(value: Long): String = when {
-    value >= 100_000_000L -> trimZero(value / 10_000_000L / 10.0) + " 亿"
-    value >= 10_000L -> trimZero(value / 1_000L / 10.0) + " 万"
-    else -> value.toString()
-}
-
-private fun trimZero(value: Double): String {
-    val rounded = (value * 10).toLong() / 10.0
-    return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
-}

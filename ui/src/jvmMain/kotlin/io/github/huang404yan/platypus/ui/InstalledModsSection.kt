@@ -147,7 +147,7 @@ internal fun InstalledModsSection(
         opNotice = ""
         opError = ""
         when (val done = withContext(Dispatchers.IO) {
-            ModFileOps.setEnabled(ModScanner.modsDir(baseDir), entry.fileName, enabled)
+            ModFileOps.setEnabled(ModScanner.modsDir(baseDir), entry.fileName, enabled, strings)
         }) {
             is Outcome.Ok -> {
                 opNotice = strings.packToggled(done.value.name, enabled)
@@ -163,7 +163,7 @@ internal fun InstalledModsSection(
         opNotice = ""
         opError = ""
         when (val done = withContext(Dispatchers.IO) {
-            ModFileOps.delete(ModScanner.modsDir(baseDir), entry.fileName)
+            ModFileOps.delete(ModScanner.modsDir(baseDir), entry.fileName, strings)
         }) {
             is Outcome.Ok -> {
                 opNotice = if (done.value) strings.deletedFile(entry.fileName) else strings.fileAlreadyGone(entry.fileName)
@@ -259,7 +259,7 @@ internal fun InstalledModsSection(
                 if (installed.fileName == result.fileName) {
                     ""
                 } else {
-                    when (val renamed = ModFileOps.setEnabled(modsDir, result.fileName, false)) {
+                    when (val renamed = ModFileOps.setEnabled(modsDir, result.fileName, false, strings)) {
                         is Outcome.Ok -> strings.modOldDisabled(renamed.value.name)
                         is Outcome.Failed -> strings.failureLine(strings[UiText.MOD_OLD_NOT_DISABLED], renamed.reason.message)
                         Outcome.Cancelled -> ""
@@ -311,7 +311,7 @@ internal fun InstalledModsSection(
                         // 新文件名与旧文件同名时它本来就是同一个包，不需要停用旧版
                         if (installed.fileName != result.fileName) {
                             // 停不掉旧版不该让这次更新算失败：新版已经装好了
-                            ModFileOps.setEnabled(modsDir, result.fileName, false)
+                            ModFileOps.setEnabled(modsDir, result.fileName, false, strings)
                         }
                         installed
                     }
@@ -584,7 +584,7 @@ private fun ModList(
             val canPick = update != null &&
                 update.status == ModUpdateStatus.OUTDATED && update.latest != null
             // 折一次就够了：重组时 entry 没变就不必重建这个 data class
-            val component = remember(entry) { ComponentInventories.ofMod(entry) }
+            val component = remember(entry, strings) { ComponentInventories.ofMod(entry, strings) }
             val updating = updatingFile == entry.fileName
             ComponentRow(
                 component = component,

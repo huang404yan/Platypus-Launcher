@@ -4,6 +4,7 @@ import io.github.huang404yan.platypus.core.contract.GameDir
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
 import io.github.huang404yan.platypus.core.contract.mod.ModQuery
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.mods.ModDependencyResolver
 import io.github.huang404yan.platypus.core.engine.mods.ModInstallFlow
@@ -76,7 +77,7 @@ fun main(args: Array<String>): Unit = runBlocking {
         }
         projects.take(5).forEachIndexed { index, project ->
             say("  [" + (index + 1) + "] " + project.slug + " / " + project.title +
-                " / " + ModrinthMeta.formatCount(project.downloads) + " 次下载")
+                " / " + UiStringsZhCn.downloadCountLabel(project.downloads) + " 次下载")
         }
 
         val target = projects.first()

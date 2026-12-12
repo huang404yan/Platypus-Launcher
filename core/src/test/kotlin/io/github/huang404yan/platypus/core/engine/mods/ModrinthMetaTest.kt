@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.mods
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -101,11 +103,15 @@ class ModrinthMetaTest {
     }
 
     @Test
-    fun `下载量走中文单位`() {
-        assertEquals("2.5 亿", ModrinthMeta.formatCount(250402653))
-        assertEquals("1 亿", ModrinthMeta.formatCount(100_000_000))
-        assertEquals("1061 万", ModrinthMeta.formatCount(10610703))
-        assertEquals("9999", ModrinthMeta.formatCount(9999))
+    fun `下载量按语种换单位`() {
+        assertEquals("2.5 亿", UiStringsZhCn.downloadCountLabel(250402653))
+        assertEquals("1 亿", UiStringsZhCn.downloadCountLabel(100_000_000))
+        assertEquals("1061 万", UiStringsZhCn.downloadCountLabel(10610703))
+        assertEquals("9999", UiStringsZhCn.downloadCountLabel(9999))
+        assertEquals("250.4M", UiStringsEnUs.downloadCountLabel(250402653))
+        assertEquals("1M", UiStringsEnUs.downloadCountLabel(1_000_000))
+        assertEquals("10.6M", UiStringsEnUs.downloadCountLabel(10610703))
+        assertEquals("999", UiStringsEnUs.downloadCountLabel(999))
     }
 
     @Test

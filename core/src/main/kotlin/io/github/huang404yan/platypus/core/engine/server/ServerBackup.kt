@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.IOException
 import kotlinx.serialization.Serializable
@@ -43,7 +45,7 @@ object ServerBackup {
     const val VERSION: Int = 1
 
     /** 失败原因里「卡在哪一步」，这句会直接显示给用户。 */
-    const val STAGE_BACKUP_SERVER: String = "备份服务端"
+    const val STAGE_BACKUP_SERVER: String = "backup"
 
     /** 单份包最多打多少个文件。整目录比存档大得多，但也不该没有上限。 */
     const val MAX_FILES: Int = 50_000
@@ -85,13 +87,14 @@ object ServerBackup {
         keep: Int = DEFAULT_KEEP,
         now: Long = System.currentTimeMillis(),
         onProgress: (Int, Int) -> Unit = { _, _ -> },
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<ServerBackupResult> {
         if (!LocalFiles.isDirectory(dir)) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_BACKUP_SERVER,
-                    message = "找不到这个服务端目录：" + dir.text,
-                    hint = "它可能已经被挪走或删了。回列表刷新一次，确认它还在盘上再备份。",
+                    message = strings.serverBackupDirMissing(dir.text),
+                    hint = strings.serverBackupDirMissingHint,
                 ),
             )
         }
@@ -106,8 +109,8 @@ object ServerBackup {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_BACKUP_SERVER,
-                    message = "这个服务端目录里一个文件都没有：" + dir.text,
-                    hint = "空目录打不成备份。先装一次服务端，或者确认目录填对了。",
+                    message = strings.serverBackupEmptyDir(dir.text),
+                    hint = strings.serverBackupEmptyDirHint,
                 ),
             )
         }
@@ -115,8 +118,8 @@ object ServerBackup {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_BACKUP_SERVER,
-                    message = "这个目录有 " + files.size + " 个以上的文件，超过单次备份上限 " + MAX_FILES + "。",
-                    hint = "先把 logs/、crash-reports/ 里用不上的东西清一清，再备份。",
+                    message = strings.serverBackupTooManyFiles(files.size, MAX_FILES),
+                    hint = strings.serverBackupTooManyFilesHint,
                 ),
             )
         }
@@ -125,8 +128,8 @@ object ServerBackup {
             is Outcome.Failed -> return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_BACKUP_SERVER,
-                    message = "建不出备份目录：" + made.reason.message,
-                    hint = "看看这个路径能不能写，或者换一个服务端目录。",
+                    message = strings.serverBackupMkdirFailed(made.reason.message),
+                    hint = strings.serverBackupMkdirFailedHint,
                 ),
             )
             Outcome.Cancelled -> return Outcome.Cancelled
@@ -152,7 +155,7 @@ object ServerBackup {
         var skipped = 0
         try {
             val writer = LocalFiles.openZipWriter(temp)
-                ?: throw IOException("建不出备份文件：" + temp.text)
+                ?: throw IOException(strings.serverBackupTempFailed(temp.text))
             writer.use { zip ->
                 zip.putText(MANIFEST_NAME, PRETTY.encodeToString(ServerBackupManifest.serializer(), manifest))
                 for (file in files) {
@@ -176,9 +179,9 @@ object ServerBackup {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_BACKUP_SERVER,
-                    message = "写备份文件失败：" + (e.message ?: e.javaClass.simpleName),
+                    message = strings.serverBackupWriteFailed(e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "磁盘可能满了，或者备份目录被别的程序占着。服务端还在跑的话先停一下再备份。",
+                    hint = strings.serverBackupWriteFailedHint,
                 ),
             )
         } finally {
@@ -254,9 +257,8 @@ data class ServerBackupResult(
     val removed: List<FsPath> = emptyList(),
 ) {
     /** 给界面用的一句话。 */
-    fun summary(): String {
+    fun summary(strings: UiStrings = UiStringsZhCn): String {
         val mb = String.format(java.util.Locale.ROOT, "%.1f", bytes / 1024.0 / 1024.0)
-        val tail = if (removed.isEmpty()) "" else "，清掉了 " + removed.size + " 份旧备份"
-        return "备份了 " + files + " 个文件（" + mb + " MB）" + tail + " → " + zip.name
+        return strings.serverBackupSummary(files, mb, removed.size, zip.name)
     }
 }

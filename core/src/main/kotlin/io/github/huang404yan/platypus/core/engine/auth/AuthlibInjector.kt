@@ -19,6 +19,8 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import java.io.IOException
@@ -78,12 +80,12 @@ object AuthlibInjector {
     fun isInstalled(jar: FsPath): Boolean = LocalFiles.isFile(jar) && LocalFiles.sizeOrZero(jar) > 0
 
     /** 解析 latest.json。 */
-    fun parseBuild(text: String): AuthlibInjectorBuild {
+    fun parseBuild(text: String, strings: UiStrings = UiStringsZhCn): AuthlibInjectorBuild {
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrElse {
-            throw YggdrasilException("authlib-injector 的版本信息不是 JSON（前 120 个字：" + text.take(120) + "）。", it)
+            throw YggdrasilException(strings.authlibNotJson(text.take(120)), it)
         }
         val url = root.str("download_url")
-            ?: throw YggdrasilException("authlib-injector 的版本信息里没有 download_url。")
+            ?: throw YggdrasilException(strings.authlibNoDownloadUrl)
         return AuthlibInjectorBuild(
             version = root.str("version").orEmpty(),
             buildNumber = runCatching { root["build_number"]?.jsonPrimitive?.longOrNull }.getOrNull() ?: 0L,
@@ -96,14 +98,14 @@ object AuthlibInjector {
     }
 
     /** 拉最新版本信息；官方源失败时退到镜像。 */
-    suspend fun latest(): AuthlibInjectorBuild = withContext(Dispatchers.IO) {
+    suspend fun latest(strings: UiStrings = UiStringsZhCn): AuthlibInjectorBuild = withContext(Dispatchers.IO) {
         // 空壳包里两个地址都可能是空串（没填镜像根时），过滤掉再试，否则会去 openConnection("")。
         val urls = listOf(LATEST_URL, LATEST_URL_MIRROR).filter { it.isNotBlank() }.distinct()
         if (urls.isEmpty()) throw YggdrasilException(Endpoints.SHELL_HINT)
         var last: Exception? = null
         for (url in urls) {
             try {
-                return@withContext parseBuild(fetchText(url))
+                return@withContext parseBuild(fetchText(url, strings), strings)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -111,8 +113,7 @@ object AuthlibInjector {
             }
         }
         throw YggdrasilException(
-            "拉不到 authlib-injector 的版本信息（官方源与 BMCLAPI 镜像都没通）：" +
-                (last?.message ?: "未知原因"),
+            strings.authlibFetchFailed(last?.message ?: strings.authlibUnknownReason),
             last,
         )
     }
@@ -123,29 +124,31 @@ object AuthlibInjector {
      * 校验失败会删掉重下一次 —— 半截文件留在盘上，每次启动都会失败，而用户看到的
      * 只是「游戏起不来」，查不出是这个 jar 坏了。
      */
-    suspend fun ensure(jar: FsPath, onProgress: (String) -> Unit = {}): FsPath = withContext(Dispatchers.IO) {
+    suspend fun ensure(
+        jar: FsPath,
+        onProgress: (String) -> Unit = {},
+        strings: UiStrings = UiStringsZhCn,
+    ): FsPath = withContext(Dispatchers.IO) {
         if (isInstalled(jar) && verify(jar, "")) {
-            onProgress("authlib-injector 已经在了")
+            onProgress(strings.authlibAlreadyThere)
             return@withContext jar
         }
-        onProgress("正在查 authlib-injector 的版本")
-        val build = latest()
+        onProgress(strings.authlibCheckingVersion)
+        val build = latest(strings)
         val expected = build.sha256
         if (isInstalled(jar) && verify(jar, expected)) {
-            onProgress("authlib-injector " + build.version + " 已经在了")
+            onProgress(strings.authlibVersionThere(build.version))
             return@withContext jar
         }
-        onProgress(
-            "正在下载 authlib-injector" + (if (build.version.isBlank()) "" else " " + build.version),
-        )
+        onProgress(strings.authlibDownloading(build.version))
         if (LocalFiles.isFile(jar) && LocalFiles.delete(jar) !is Outcome.Ok) {
-            throw IOException("旧的 authlib-injector 删不掉（可能还被别的进程占着）：" + jar.text)
+            throw IOException(strings.authlibOldDeleteFailed(jar.text))
         }
         val parent = jar.parent
         if (parent != null && LocalFiles.makeDirs(parent) !is Outcome.Ok) {
-            throw IOException("建不了目录：" + parent.text)
+            throw IOException(strings.authlibMkdirFailed(parent.text))
         }
-        val report = HttpDownloader(parallelism = 1).download(
+        val report = HttpDownloader(parallelism = 1, strings = strings).download(
             listOf(
                 DownloadItem(
                     url = build.downloadUrl,
@@ -156,21 +159,19 @@ object AuthlibInjector {
         ) { progress ->
             if (progress.totalBytes > 0) {
                 val percent = (progress.completedBytes * 100 / progress.totalBytes).toInt()
-                onProgress("正在下载 authlib-injector（" + percent + "%）")
+                onProgress(strings.authlibDownloadPercent(percent))
             }
         }
         if (!report.ok) {
             throw YggdrasilException(
-                "下载 authlib-injector 失败：" + (report.failures.firstOrNull()?.reason ?: "未知原因"),
+                strings.authlibDownloadFailed(report.failures.firstOrNull()?.reason ?: strings.authlibUnknownReason),
             )
         }
         if (!verify(jar, expected)) {
             LocalFiles.delete(jar)
-            throw YggdrasilException(
-                "authlib-injector 下载完了但校验不对（可能是网络中间层改了内容），已删掉重试一次。",
-            )
+            throw YggdrasilException(strings.authlibVerifyFailed)
         }
-        onProgress("authlib-injector 准备好了")
+        onProgress(strings.authlibReady)
         jar
     }
 
@@ -227,7 +228,7 @@ object AuthlibInjector {
      * 拉一份文本。非 2xx 抛 [IOException]（文案仍是 "HTTP 状态码"，[latest] 会把两个源的
      * 最后一条原因拼进给人看的消息里，所以这里保持短、不带地址）。
      */
-    private suspend fun fetchText(url: String): String {
+    private suspend fun fetchText(url: String, strings: UiStrings): String {
         val outcome = http.execute(HttpRequest(url = url, headers = mapOf("Accept" to "application/json")))
         return when (outcome) {
             is Outcome.Ok -> {
@@ -236,7 +237,7 @@ object AuthlibInjector {
                 response.text
             }
             is Outcome.Failed -> throw IOException(outcome.reason.message, outcome.reason.cause)
-            Outcome.Cancelled -> throw CancellationException("拉版本信息已取消")
+            Outcome.Cancelled -> throw CancellationException(strings.authlibFetchCancelled)
         }
     }
 

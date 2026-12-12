@@ -5309,6 +5309,102 @@ interface UiStrings {
     /** 多人列表 · 写不进文件时的提示。 */
     fun serverListWriteFailedHint(backup: String): String
     val firstRunSecondarySkip: String
+
+
+    // ---- 启停/改名/删除的共用句子（docs/73 H3 第八十二批）----
+    /** 「文件不在了：<路径>」。 */
+    fun fileOpsMissing(path: String): String
+
+    /** 「刷新一下清单；文件可能被别的程序移走了。」 */
+    val fileOpsMissingHint: String
+
+    /** 文件夹形态的包不支持停用。 */
+    val fileOpsFolderNotSupported: String
+
+    /** 「把整个文件夹移出 <目录>/ 或先压缩成 .zip。」 */
+    fun fileOpsFolderNotSupportedHint(dirName: String): String
+
+    /** 「已经有同名文件 <名字>，不覆盖。先把它处理掉再试。」 */
+    fun fileOpsTargetExists(target: String): String
+
+    /** 「把 <名字> 改名或删掉，再点一次。」 */
+    fun fileOpsTargetExistsHint(target: String): String
+
+    /** 「改名失败：<原名> → <新名>」。 */
+    fun fileOpsRenameFailed(from: String, to: String): String
+
+    /** 「删不掉：<路径>」。 */
+    fun fileOpsDeleteFailed(path: String): String
+
+    /** 「文件可能被游戏占着，先退出游戏再试。」 */
+    val fileOpsBusyHint: String
+
+    // ---- 已装组件清单（第八十二批）----
+    val componentKindMod: String
+    val componentKindResourcePack: String
+    val componentKindShader: String
+    val componentKindDatapack: String
+
+    /** 「版本 <版本号>」。 */
+    fun componentVersionLine(version: String): String
+
+    /** 「停用中（不会加载）」。 */
+    val componentDisabledNote: String
+
+    /** 「文件夹」。 */
+    val componentFolder: String
+
+    /** 「算不出上级目录：<路径>」。 */
+    fun componentNoParentDir(path: String): String
+
+    /** 「刷新一下清单再试。」 */
+    val componentNoParentDirHint: String
+
+    // ---- 服务端备份（第八十二批）----
+    fun serverBackupDirMissing(dir: String): String
+    val serverBackupDirMissingHint: String
+    fun serverBackupEmptyDir(dir: String): String
+    val serverBackupEmptyDirHint: String
+    fun serverBackupTooManyFiles(count: Int, max: Int): String
+    val serverBackupTooManyFilesHint: String
+    fun serverBackupMkdirFailed(reason: String): String
+    val serverBackupMkdirFailedHint: String
+    fun serverBackupWriteFailed(reason: String): String
+    val serverBackupWriteFailedHint: String
+    fun serverBackupTempFailed(path: String): String
+    fun serverBackupSummary(files: Int, sizeMb: String, removed: Int, name: String): String
+
+    // ---- authlib-injector 下载与挂载（第八十二批）----
+    fun authlibNotJson(head: String): String
+    val authlibNoDownloadUrl: String
+    fun authlibFetchFailed(reason: String): String
+    val authlibAlreadyThere: String
+    val authlibCheckingVersion: String
+    fun authlibVersionThere(version: String): String
+    fun authlibDownloading(version: String): String
+    fun authlibDownloadPercent(percent: Int): String
+    val authlibReady: String
+    fun authlibOldDeleteFailed(path: String): String
+    fun authlibMkdirFailed(path: String): String
+    fun authlibDownloadFailed(reason: String): String
+    val authlibVerifyFailed: String
+    val authlibFetchCancelled: String
+
+    val authlibUnknownReason: String
+
+    // ---- Modrinth 解析失败原因（第八十二批）----
+    val modrinthSearchEmpty: String
+    val modrinthSearchNotJson: String
+    val modrinthSearchNoHits: String
+    val modrinthVersionsEmpty: String
+    val modrinthVersionsNotJson: String
+    val modrinthLookupEmpty: String
+    val modrinthLookupNotJson: String
+    val modrinthProjectsEmpty: String
+    val modrinthProjectsNotJson: String
+
+    /** 下载量的数字单位：中文按 亿/万，英文按 M/K。 */
+    fun downloadCountLabel(value: Long): String
 }
 
 /** 简体中文。 */
@@ -12393,6 +12489,142 @@ object UiStringsZhCn : UiStrings {
     override fun serverListWriteFailedHint(backup: String): String =
         "原文件已经备份成 " + backup + "。确认目录能写（存储权限、剩余空间）再试。"
     override val firstRunSecondarySkip: String = "先随便看看"
+
+    // ---- 启停/改名/删除的共用句子（第八十二批）----
+    override fun fileOpsMissing(path: String): String = "文件不在了：" + path
+
+    override val fileOpsMissingHint: String = "刷新一下清单；文件可能被别的程序移走了。"
+
+    override val fileOpsFolderNotSupported: String = "文件夹形态的包不支持直接停用（改名后游戏照样认这个目录）。"
+
+    override fun fileOpsFolderNotSupportedHint(dirName: String): String =
+        "把整个文件夹移出 " + dirName + "/ 或先压缩成 .zip。"
+
+    override fun fileOpsTargetExists(target: String): String =
+        "已经有同名文件 " + target + "，不覆盖。先把它处理掉再试。"
+
+    override fun fileOpsTargetExistsHint(target: String): String =
+        "把 " + target + " 改名或删掉，再点一次。"
+
+    override fun fileOpsRenameFailed(from: String, to: String): String = "改名失败：" + from + " → " + to
+
+    override fun fileOpsDeleteFailed(path: String): String = "删不掉：" + path
+
+    override val fileOpsBusyHint: String = "文件可能被游戏占着，先退出游戏再试。"
+
+    // ---- 已装组件清单（第八十二批）----
+    override val componentKindMod: String = "Mod"
+
+    override val componentKindResourcePack: String = "资源包"
+
+    override val componentKindShader: String = "光影"
+
+    override val componentKindDatapack: String = "数据包"
+
+    override fun componentVersionLine(version: String): String = "版本 " + version
+
+    override val componentDisabledNote: String = "停用中（不会加载）"
+
+    override val componentFolder: String = "文件夹"
+
+    override fun componentNoParentDir(path: String): String = "算不出上级目录：" + path
+
+    override val componentNoParentDirHint: String = "刷新一下清单再试。"
+
+    // ---- 服务端备份（第八十二批）----
+    override fun serverBackupDirMissing(dir: String): String = "找不到这个服务端目录：" + dir
+
+    override val serverBackupDirMissingHint: String =
+        "它可能已经被挪走或删了。回列表刷新一次，确认它还在盘上再备份。"
+
+    override fun serverBackupEmptyDir(dir: String): String = "这个服务端目录里一个文件都没有：" + dir
+
+    override val serverBackupEmptyDirHint: String =
+        "空目录打不成备份。先装一次服务端，或者确认目录填对了。"
+
+    override fun serverBackupTooManyFiles(count: Int, max: Int): String =
+        "这个目录有 " + count + " 个以上的文件，超过单次备份上限 " + max + "。"
+
+    override val serverBackupTooManyFilesHint: String =
+        "先把 logs/、crash-reports/ 里用不上的东西清一清，再备份。"
+
+    override fun serverBackupMkdirFailed(reason: String): String = "建不出备份目录：" + reason
+
+    override val serverBackupMkdirFailedHint: String = "看看这个路径能不能写，或者换一个服务端目录。"
+
+    override fun serverBackupWriteFailed(reason: String): String = "写备份文件失败：" + reason
+
+    override val serverBackupWriteFailedHint: String =
+        "磁盘可能满了，或者备份目录被别的程序占着。服务端还在跑的话先停一下再备份。"
+
+    override fun serverBackupTempFailed(path: String): String = "建不出备份文件：" + path
+
+    override fun serverBackupSummary(files: Int, sizeMb: String, removed: Int, name: String): String {
+        val tail = if (removed == 0) "" else "，清掉了 " + removed + " 份旧备份"
+        return "备份了 " + files + " 个文件（" + sizeMb + " MB）" + tail + " → " + name
+    }
+
+    // ---- authlib-injector 下载与挂载（第八十二批）----
+    override fun authlibNotJson(head: String): String =
+        "authlib-injector 的版本信息不是 JSON（前 120 个字：" + head + "）。"
+
+    override val authlibNoDownloadUrl: String = "authlib-injector 的版本信息里没有 download_url。"
+
+    override fun authlibFetchFailed(reason: String): String =
+        "拉不到 authlib-injector 的版本信息（官方源与 BMCLAPI 镜像都没通）：" + reason
+
+    override val authlibAlreadyThere: String = "authlib-injector 已经在了"
+
+    override val authlibCheckingVersion: String = "正在查 authlib-injector 的版本"
+
+    override fun authlibVersionThere(version: String): String = "authlib-injector " + version + " 已经在了"
+
+    override fun authlibDownloading(version: String): String =
+        "正在下载 authlib-injector" + (if (version.isBlank()) "" else " " + version)
+
+    override fun authlibDownloadPercent(percent: Int): String =
+        "正在下载 authlib-injector（" + percent + "%）"
+
+    override val authlibReady: String = "authlib-injector 准备好了"
+
+    override fun authlibOldDeleteFailed(path: String): String =
+        "旧的 authlib-injector 删不掉（可能还被别的进程占着）：" + path
+
+    override fun authlibMkdirFailed(path: String): String = "建不了目录：" + path
+
+    override fun authlibDownloadFailed(reason: String): String = "下载 authlib-injector 失败：" + reason
+
+    override val authlibVerifyFailed: String =
+        "authlib-injector 下载完了但校验不对（可能是网络中间层改了内容），已删掉重试一次。"
+
+    override val authlibFetchCancelled: String = "拉版本信息已取消"
+
+    override val authlibUnknownReason: String = "未知原因"
+
+    // ---- Modrinth 解析失败原因（第八十二批）----
+    override val modrinthSearchEmpty: String = "搜索结果是空的"
+
+    override val modrinthSearchNotJson: String = "搜索结果不是合法 JSON（可能是接口改版或被墙的提示页）"
+
+    override val modrinthSearchNoHits: String = "搜索结果里没有 hits 字段"
+
+    override val modrinthVersionsEmpty: String = "版本列表是空的"
+
+    override val modrinthVersionsNotJson: String = "版本列表不是合法 JSON"
+
+    override val modrinthLookupEmpty: String = "反查结果是空的"
+
+    override val modrinthLookupNotJson: String = "反查结果不是合法 JSON"
+
+    override val modrinthProjectsEmpty: String = "项目列表是空的"
+
+    override val modrinthProjectsNotJson: String = "项目列表不是合法 JSON"
+
+    override fun downloadCountLabel(value: Long): String = when {
+        value >= 100_000_000L -> trimCount(value / 10_000_000L / 10.0) + " 亿"
+        value >= 10_000L -> trimCount(value / 1_000L / 10.0) + " 万"
+        else -> value.toString()
+    }
 }
 
 /** English. */
@@ -19878,6 +20110,146 @@ object UiStringsEnUs : UiStrings {
         "The original file has been backed up as " + backup + ". Make sure the directory is writable " +
             "(storage permission, free space) and try again."
     override val firstRunSecondarySkip: String = "Just look around"
+
+    // ---- 启停/改名/删除的共用句子（第八十二批）----
+    override fun fileOpsMissing(path: String): String = "That file is gone: " + path
+
+    override val fileOpsMissingHint: String = "Refresh the list; another program may have moved it."
+
+    override val fileOpsFolderNotSupported: String =
+        "A pack stored as a folder cannot be turned off (the game still sees the folder after a rename)."
+
+    override fun fileOpsFolderNotSupportedHint(dirName: String): String =
+        "Move the whole folder out of " + dirName + "/ or zip it up first."
+
+    override fun fileOpsTargetExists(target: String): String =
+        "A file named " + target + " already exists. Nothing was overwritten; deal with it and try again."
+
+    override fun fileOpsTargetExistsHint(target: String): String =
+        "Rename or delete " + target + ", then click again."
+
+    override fun fileOpsRenameFailed(from: String, to: String): String =
+        "Rename failed: " + from + " -> " + to
+
+    override fun fileOpsDeleteFailed(path: String): String = "Could not delete: " + path
+
+    override val fileOpsBusyHint: String = "The game may still hold the file. Close it and try again."
+
+    // ---- 已装组件清单（第八十二批）----
+    override val componentKindMod: String = "Mod"
+
+    override val componentKindResourcePack: String = "Resource pack"
+
+    override val componentKindShader: String = "Shader"
+
+    override val componentKindDatapack: String = "Data pack"
+
+    override fun componentVersionLine(version: String): String = "version " + version
+
+    override val componentDisabledNote: String = "disabled (will not load)"
+
+    override val componentFolder: String = "folder"
+
+    override fun componentNoParentDir(path: String): String = "Cannot work out the parent folder of " + path
+
+    override val componentNoParentDirHint: String = "Refresh the list and try again."
+
+    // ---- 服务端备份（第八十二批）----
+    override fun serverBackupDirMissing(dir: String): String = "No such server folder: " + dir
+
+    override val serverBackupDirMissingHint: String =
+        "It may have been moved or deleted. Go back to the list, refresh, and confirm it is still there."
+
+    override fun serverBackupEmptyDir(dir: String): String = "There is not a single file in this server folder: " + dir
+
+    override val serverBackupEmptyDirHint: String =
+        "An empty folder cannot be backed up. Install the server first, or check that the folder is right."
+
+    override fun serverBackupTooManyFiles(count: Int, max: Int): String =
+        "This folder holds more than " + count + " files, over the per-backup limit of " + max + "."
+
+    override val serverBackupTooManyFilesHint: String =
+        "Clear what you do not need out of logs/ and crash-reports/, then back up again."
+
+    override fun serverBackupMkdirFailed(reason: String): String = "Could not create the backup folder: " + reason
+
+    override val serverBackupMkdirFailedHint: String =
+        "Check whether that path is writable, or pick a different server folder."
+
+    override fun serverBackupWriteFailed(reason: String): String = "Could not write the backup: " + reason
+
+    override val serverBackupWriteFailedHint: String =
+        "The disk may be full, or another program is holding the backup folder. Stop the server first if it is running."
+
+    override fun serverBackupTempFailed(path: String): String = "Could not create the backup file: " + path
+
+    override fun serverBackupSummary(files: Int, sizeMb: String, removed: Int, name: String): String {
+        val tail = if (removed == 0) "" else ", removed " + removed + " old backup" + (if (removed == 1) "" else "s")
+        val count = files.toString() + " file" + (if (files == 1) "" else "s")
+        return "Backed up " + count + " (" + sizeMb + " MB)" + tail + " -> " + name
+    }
+
+    // ---- authlib-injector 下载与挂载（第八十二批）----
+    override fun authlibNotJson(head: String): String =
+        "The authlib-injector build info is not JSON (first 120 characters: " + head + ")."
+
+    override val authlibNoDownloadUrl: String = "The authlib-injector build info has no download_url."
+
+    override fun authlibFetchFailed(reason: String): String =
+        "Could not fetch the authlib-injector build info (neither the official source nor the BMCLAPI mirror answered): " + reason
+
+    override val authlibAlreadyThere: String = "authlib-injector is already in place"
+
+    override val authlibCheckingVersion: String = "Looking up the authlib-injector version"
+
+    override fun authlibVersionThere(version: String): String = "authlib-injector " + version + " is already in place"
+
+    override fun authlibDownloading(version: String): String =
+        "Downloading authlib-injector" + (if (version.isBlank()) "" else " " + version)
+
+    override fun authlibDownloadPercent(percent: Int): String = "Downloading authlib-injector (" + percent + "%)"
+
+    override val authlibReady: String = "authlib-injector is ready"
+
+    override fun authlibOldDeleteFailed(path: String): String =
+        "The old authlib-injector cannot be deleted (another process may still hold it): " + path
+
+    override fun authlibMkdirFailed(path: String): String = "Could not create the folder: " + path
+
+    override fun authlibDownloadFailed(reason: String): String = "Downloading authlib-injector failed: " + reason
+
+    override val authlibVerifyFailed: String =
+        "authlib-injector finished downloading but the checksum does not match (something in the network may have altered it). Deleted it, will retry once."
+
+    override val authlibFetchCancelled: String = "Cancelled while fetching the build info"
+
+    override val authlibUnknownReason: String = "unknown reason"
+
+    // ---- Modrinth 解析失败原因（第八十二批）----
+    override val modrinthSearchEmpty: String = "The search response is empty"
+
+    override val modrinthSearchNotJson: String =
+        "The search response is not valid JSON (the API may have changed, or a blocked-page notice came back)"
+
+    override val modrinthSearchNoHits: String = "The search response has no hits field"
+
+    override val modrinthVersionsEmpty: String = "The version list is empty"
+
+    override val modrinthVersionsNotJson: String = "The version list is not valid JSON"
+
+    override val modrinthLookupEmpty: String = "The lookup response is empty"
+
+    override val modrinthLookupNotJson: String = "The lookup response is not valid JSON"
+
+    override val modrinthProjectsEmpty: String = "The project list is empty"
+
+    override val modrinthProjectsNotJson: String = "The project list is not valid JSON"
+
+    override fun downloadCountLabel(value: Long): String = when {
+        value >= 1_000_000L -> trimCount(value / 100_000L / 10.0) + "M"
+        value >= 1_000L -> trimCount(value / 100L / 10.0) + "K"
+        else -> value.toString()
+    }
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */
@@ -19886,4 +20258,15 @@ object UiTexts {
         LauncherLanguage.ZH_CN -> UiStringsZhCn
         LauncherLanguage.EN_US -> UiStringsEnUs
     }
+}
+
+/**
+ * 下载量的单位换算：去掉多余的小数零（2.5 亿、1 亿，而不是 2.50 亿）。
+ *
+ * 只给 [UiStringsZhCn]/[UiStringsEnUs] 的 downloadCountLabel 用；数字怎么排是这一层的事，
+ * 调用方只把原始数值传进来。
+ */
+private fun trimCount(value: Double): String {
+    val rounded = (value * 10).toLong() / 10.0
+    return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
 }

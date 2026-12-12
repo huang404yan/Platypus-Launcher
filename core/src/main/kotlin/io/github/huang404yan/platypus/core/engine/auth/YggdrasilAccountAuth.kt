@@ -25,8 +25,8 @@ class YggdrasilAccountAuth(
      *
      * 默认实现走 [AuthlibInjector.ensure]（先官方源、失败退 BMCLAPI）。
      */
-    private val ensureJar: suspend (FsPath, (String) -> Unit) -> FsPath = { jar, onProgress ->
-        AuthlibInjector.ensure(jar, onProgress)
+    private val ensureJar: suspend (FsPath, (String) -> Unit, UiStrings) -> FsPath = { jar, onProgress, strings ->
+        AuthlibInjector.ensure(jar, onProgress, strings)
     },
 ) : AccountAuth {
 
@@ -136,7 +136,7 @@ class YggdrasilAccountAuth(
         if (root.isEmpty()) {
             throw YggdrasilException(strings.yggErrNoServer)
         }
-        val jar = ensureJar(AuthlibInjector.jarOf(gameRoot), onProgress)
+        val jar = ensureJar(AuthlibInjector.jarOf(gameRoot), onProgress, strings)
         val metadata = runCatching { YggdrasilClient(root, strings = strings).metadata() }.getOrNull()
         val args = AuthlibInjector.jvmArgs(jar, root, metadata)
         if (args.isEmpty()) {
