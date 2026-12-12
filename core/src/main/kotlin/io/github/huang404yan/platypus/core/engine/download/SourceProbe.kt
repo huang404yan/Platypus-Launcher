@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -57,13 +59,14 @@ class SourceProbe(
         urls: List<String>,
         bytes: Int = DEFAULT_BYTES,
         timeoutMs: Int = DEFAULT_TIMEOUT_MS,
+        strings: UiStrings = UiStringsZhCn,
     ): List<ProbeResult> = coroutineScope {
         urls.filter { it.isNotBlank() }.distinct()
-            .map { url -> async(Dispatchers.IO) { probeOne(url, bytes, timeoutMs) } }
+            .map { url -> async(Dispatchers.IO) { probeOne(url, bytes, timeoutMs, strings) } }
             .awaitAll()
     }
 
-    private suspend fun probeOne(url: String, bytes: Int, timeoutMs: Int): ProbeResult {
+    private suspend fun probeOne(url: String, bytes: Int, timeoutMs: Int, strings: UiStrings): ProbeResult {
         val startedAt = System.nanoTime()
         fun elapsed(): Long = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(1L)
         val request = HttpRequest(
@@ -89,7 +92,7 @@ class SourceProbe(
                 }
             }
             is Outcome.Failed -> ProbeResult(url, elapsed(), 0L, outcome.reason.message)
-            Outcome.Cancelled -> throw CancellationException("测速已取消")
+            Outcome.Cancelled -> throw CancellationException(strings.sourceProbeCancelled)
         }
     }
 
@@ -120,11 +123,16 @@ class SourceProbe(
         }
 
         /** 一行话：这条地址测出了什么。 */
-        fun describe(result: ProbeResult): String {
-            if (!result.ok) return "没测成：" + (result.error ?: "未知原因")
-            if (result.bytes <= 0L) return "连上了但没读到数据"
-            return formatBytes(result.bytes) + " / " + formatMillis(result.millis) +
-                "（约 " + formatBytes(result.bytesPerSecond) + "/秒）"
+        fun describe(result: ProbeResult, strings: UiStrings = UiStringsZhCn): String {
+            if (!result.ok) {
+                return strings.sourceProbeFailed(result.error ?: strings.sourceProbeUnknownReason)
+            }
+            if (result.bytes <= 0L) return strings.sourceProbeNoData
+            return strings.sourceProbeReading(
+                formatBytes(result.bytes),
+                formatMillis(result.millis, strings),
+                formatBytes(result.bytesPerSecond),
+            )
         }
 
         private fun formatBytes(bytes: Long): String = when {
@@ -133,7 +141,11 @@ class SourceProbe(
             else -> String.format(java.util.Locale.ROOT, "%.2f MB", bytes / (1024.0 * 1024.0))
         }
 
-        private fun formatMillis(millis: Long): String =
-            if (millis < 1000L) millis.toString() + " 毫秒" else String.format(java.util.Locale.ROOT, "%.1f 秒", millis / 1000.0)
+        private fun formatMillis(millis: Long, strings: UiStrings): String =
+            if (millis < 1000L) {
+                strings.sourceProbeMillis(millis)
+            } else {
+                strings.sourceProbeSeconds(String.format(java.util.Locale.ROOT, "%.1f", millis / 1000.0))
+            }
     }
 }

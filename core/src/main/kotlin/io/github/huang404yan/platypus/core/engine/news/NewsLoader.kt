@@ -76,7 +76,7 @@ object NewsLoader {
         if (!response.ok) {
             return@withContext Outcome.Failed(reasonOfStatus(response.status, strings))
         }
-        Outcome.Ok(NewsFeed.parse(response.text))
+        Outcome.Ok(NewsFeed.parse(response.text, strings = strings))
     }
 
     /**

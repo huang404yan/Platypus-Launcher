@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.news
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -80,11 +82,12 @@ object NewsFeed {
         text: String,
         imageRoot: String = Endpoints.launcherContent(),
         maxEntries: Int = MAX_ENTRIES,
+        strings: UiStrings = UiStringsZhCn,
     ): NewsSnapshot {
         val root = runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject
-            ?: return NewsSnapshot(warnings = listOf("新闻接口返回的不是预期格式，这次没能读出来。"))
+            ?: return NewsSnapshot(warnings = listOf(strings.newsFeedNotJson))
         val entries = root["entries"] as? JsonArray
-            ?: return NewsSnapshot(warnings = listOf("新闻接口里没有 entries 这一段，这次没能读出来。"))
+            ?: return NewsSnapshot(warnings = listOf(strings.newsFeedNoEntries))
 
         val seen = mutableSetOf<String>()
         var skipped = 0
@@ -116,12 +119,12 @@ object NewsFeed {
         }
 
         val notes = mutableListOf<String>()
-        if (skipped > 0) notes += "有 " + skipped + " 条新闻缺标题或结构不对，已跳过。"
+        if (skipped > 0) notes += strings.newsFeedSkipped(skipped)
         // 日期是 yyyy-MM-dd，字典序就是时间序；sortedByDescending 是稳定排序，
         // 同一天发的那几条保持官方给的先后。
         val sorted = items.sortedByDescending { it.date }
         if (sorted.size > maxEntries) {
-            notes += "共 " + sorted.size + " 条新闻，这里只显示最近的 " + maxEntries + " 条。"
+            notes += strings.newsFeedTruncated(sorted.size, maxEntries)
         }
         return NewsSnapshot(items = sorted.take(maxEntries), warnings = notes)
     }

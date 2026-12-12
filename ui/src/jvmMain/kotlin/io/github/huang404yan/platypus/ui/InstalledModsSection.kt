@@ -223,7 +223,7 @@ internal fun InstalledModsSection(
         conflictProgress = ""
         try {
             val report = withContext(Dispatchers.IO) {
-                ModConflictChecker.check(ModScanner.modsDir(baseDir)) { conflictProgress = it }
+                ModConflictChecker.check(ModScanner.modsDir(baseDir), strings) { conflictProgress = it }
             }
             conflictReport = report
             conflictProgress = when {

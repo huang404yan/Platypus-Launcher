@@ -5650,6 +5650,60 @@ interface UiStrings {
     /** 账号缺字段时怎么办。 */
     val accountMissingFieldHint: String
 
+    // ---- 模组冲突检查（第九十批）----
+
+    /** 冲突检查的进度：正在读多少个 jar。 */
+    fun modConflictReadFiles(count: Int): String
+
+    /** 冲突检查的进度：正在向 Modrinth 反查多少个文件。 */
+    fun modConflictLookupFiles(count: Int): String
+
+    /** 反查结果解析不了，reason 是解析器给出的原因。 */
+    fun modConflictParseFailed(reason: String): String
+
+    /** 解析器没给出原因时的兜底说法。 */
+    val modConflictBadResponse: String
+
+    /** 冲突检查的进度：正在查多少个项目名。 */
+    fun modConflictQueryProjects(count: Int): String
+
+    // ---- 下载源测速（第九十批）----
+
+    /** 测速被取消。 */
+    val sourceProbeCancelled: String
+
+    /** 这条地址没测成，reason 是失败原因。 */
+    fun sourceProbeFailed(reason: String): String
+
+    /** 失败原因没给出来时的兜底说法。 */
+    val sourceProbeUnknownReason: String
+
+    /** 连上了但一个字节都没读到。 */
+    val sourceProbeNoData: String
+
+    /** 一行的测速结果：读了多少、花了多久、约每秒多少。 */
+    fun sourceProbeReading(bytes: String, millis: String, speed: String): String
+
+    /** 不到一秒的耗时，millis 是毫秒数。 */
+    fun sourceProbeMillis(millis: Long): String
+
+    /** 一秒以上的耗时，seconds 是已经格式化成一位小数的秒数。 */
+    fun sourceProbeSeconds(seconds: String): String
+
+    // ---- 新闻列表解析（第九十批）----
+
+    /** 新闻接口返回的正文不是 JSON。 */
+    val newsFeedNotJson: String
+
+    /** 新闻接口的 JSON 里没有 entries 这一段。 */
+    val newsFeedNoEntries: String
+
+    /** 有若干条新闻缺标题或结构不对被跳过。 */
+    fun newsFeedSkipped(count: Int): String
+
+    /** 新闻条数超过上限，只留最近的 shown 条。 */
+    fun newsFeedTruncated(total: Int, shown: Int): String
+
     // ---- 模组安装流程（第八十九批）----
 
     /** 失败原因里「卡在哪一步」：挑版本。 */
@@ -13144,6 +13198,47 @@ object UiStringsZhCn : UiStrings {
 
     override val accountMissingFieldHint: String =
         "重新登录一次就会补上；一直这样就到「账号」页把这一条移除再登。"
+
+    // ---- 模组冲突检查（第九十批）----
+
+    override fun modConflictReadFiles(count: Int): String = "读取 " + count + " 个文件"
+
+    override fun modConflictLookupFiles(count: Int): String = "向 Modrinth 反查 " + count + " 个文件"
+
+    override fun modConflictParseFailed(reason: String): String = "解析反查结果失败：" + reason
+
+    override val modConflictBadResponse: String = "响应格式不对"
+
+    override fun modConflictQueryProjects(count: Int): String = "查询 " + count + " 个项目名"
+
+    // ---- 下载源测速（第九十批）----
+
+    override val sourceProbeCancelled: String = "测速已取消"
+
+    override fun sourceProbeFailed(reason: String): String = "没测成：" + reason
+
+    override val sourceProbeUnknownReason: String = "未知原因"
+
+    override val sourceProbeNoData: String = "连上了但没读到数据"
+
+    override fun sourceProbeReading(bytes: String, millis: String, speed: String): String =
+        bytes + " / " + millis + "（约 " + speed + "/秒）"
+
+    override fun sourceProbeMillis(millis: Long): String = millis.toString() + " 毫秒"
+
+    override fun sourceProbeSeconds(seconds: String): String = seconds + " 秒"
+
+    // ---- 新闻列表解析（第九十批）----
+
+    override val newsFeedNotJson: String = "新闻接口返回的不是预期格式，这次没能读出来。"
+
+    override val newsFeedNoEntries: String = "新闻接口里没有 entries 这一段，这次没能读出来。"
+
+    override fun newsFeedSkipped(count: Int): String =
+        "有 " + count + " 条新闻缺标题或结构不对，已跳过。"
+
+    override fun newsFeedTruncated(total: Int, shown: Int): String =
+        "共 " + total + " 条新闻，这里只显示最近的 " + shown + " 条。"
 
     // ---- 模组安装流程（第八十九批）----
 
@@ -21045,6 +21140,49 @@ object UiStringsEnUs : UiStrings {
 
     override val accountMissingFieldHint: String =
         "Signing in again fills it in; if that keeps happening, remove this entry on the Account page and sign in again."
+
+    // ---- 模组冲突检查（第九十批）----
+
+    override fun modConflictReadFiles(count: Int): String = "Reading " + count + " files"
+
+    override fun modConflictLookupFiles(count: Int): String = "Looking up " + count + " files on Modrinth"
+
+    override fun modConflictParseFailed(reason: String): String = "Could not read the lookup result: " + reason
+
+    override val modConflictBadResponse: String = "unexpected response format"
+
+    override fun modConflictQueryProjects(count: Int): String = "Looking up " + count + " project names"
+
+    // ---- 下载源测速（第九十批）----
+
+    override val sourceProbeCancelled: String = "Speed test cancelled"
+
+    override fun sourceProbeFailed(reason: String): String = "Test failed: " + reason
+
+    override val sourceProbeUnknownReason: String = "unknown reason"
+
+    override val sourceProbeNoData: String = "Connected but received no data"
+
+    override fun sourceProbeReading(bytes: String, millis: String, speed: String): String =
+        bytes + " in " + millis + " (about " + speed + "/s)"
+
+    override fun sourceProbeMillis(millis: Long): String = millis.toString() + " ms"
+
+    override fun sourceProbeSeconds(seconds: String): String = seconds + " s"
+
+    // ---- 新闻列表解析（第九十批）----
+
+    override val newsFeedNotJson: String =
+        "The news endpoint did not return the expected format, so nothing could be read this time."
+
+    override val newsFeedNoEntries: String =
+        "The news endpoint has no entries section, so nothing could be read this time."
+
+    override fun newsFeedSkipped(count: Int): String =
+        "Skipped " + count + " news items with no title or an unexpected structure."
+
+    override fun newsFeedTruncated(total: Int, shown: Int): String =
+        "There are " + total + " news items in total; only the latest " + shown + " are shown here."
 
     // ---- 模组安装流程（第八十九批）----
 

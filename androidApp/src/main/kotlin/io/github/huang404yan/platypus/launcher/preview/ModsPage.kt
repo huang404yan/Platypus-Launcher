@@ -467,7 +467,7 @@ internal fun ModsPage() {
         conflictProgress = ""
         try {
             val report = withContext(Dispatchers.IO) {
-                ModConflictChecker.check(ModScanner.modsDir(InstanceLayouts.of(target).gameDir)) { conflictProgress = it }
+                ModConflictChecker.check(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), strings) { conflictProgress = it }
             }
             conflictReport = report
             conflictProgress = when {

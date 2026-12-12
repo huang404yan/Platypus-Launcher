@@ -1591,7 +1591,7 @@ private fun DownloadTab(
                             try {
                                 // probe 自己会把「连不上」写成一条带 error 的结果，
                                 // 所以这里只剩取消一种异常要接住。
-                                probeResults = prober.probe(candidates)
+                                probeResults = prober.probe(candidates, strings = strings)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -1822,7 +1822,7 @@ private fun ProbeRow(result: ProbeResult, isBest: Boolean) {
         if (isBest) {
             Text(strings[UiText.SETTINGS_PROBE_FASTEST], style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
-        Text(SourceProbe.describe(result), style = MaterialTheme.typography.bodySmall, color = tint)
+        Text(SourceProbe.describe(result, strings), style = MaterialTheme.typography.bodySmall, color = tint)
     }
 }
 

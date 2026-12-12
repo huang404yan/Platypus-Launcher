@@ -2,6 +2,8 @@ package io.github.huang404yan.platypus.core.engine.mods
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -140,6 +142,7 @@ object ModConflictChecker {
      */
     suspend fun check(
         modsDir: FsPath,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (String) -> Unit = {},
     ): ModConflictReport = withContext(Dispatchers.IO) {
         val jars = LocalFiles.childrenOrEmpty(modsDir)
@@ -147,18 +150,18 @@ object ModConflictChecker {
             .sortedBy { it.name.lowercase() }
         if (jars.isEmpty()) return@withContext ModConflictReport()
 
-        onProgress("读取 " + jars.size + " 个文件")
+        onProgress(strings.modConflictReadFiles(jars.size))
         val failures = mutableListOf<String>()
         val locals = mutableListOf<LocalModFile>()
         for (jar in jars) {
             try {
-                locals += LocalModFile(jar.name, jar, ModUpdateChecker.sha1Of(jar))
+                locals += LocalModFile(jar.name, jar, ModUpdateChecker.sha1Of(jar, strings))
             } catch (e: IOException) {
                 failures += (e.message ?: jar.name)
             }
         }
 
-        onProgress("向 Modrinth 反查 " + locals.size + " 个文件")
+        onProgress(strings.modConflictLookupFiles(locals.size))
         val lookups = mutableMapOf<String, ModVersionLookup>()
         for (batch in ModUpdateChecker.batches(locals)) {
             val body = ModrinthHttp.postJson(
@@ -167,7 +170,7 @@ object ModConflictChecker {
             )
             val parsed = ModrinthMeta.parseVersionFiles(body)
             lookups += parsed.getOrNull()
-                ?: throw IOException("解析反查结果失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))
+                ?: throw IOException(strings.modConflictParseFailed(parsed.reasonOrNull() ?: strings.modConflictBadResponse))
         }
 
         val known = locals.mapNotNull { lookups[it.sha1] }
@@ -175,7 +178,7 @@ object ModConflictChecker {
         val wanted = (known.map { it.projectId } + known.flatMap { it.incompatibleDependencies })
             .filter { it.isNotBlank() }
             .distinct()
-        onProgress("查询 " + wanted.size + " 个项目名")
+        onProgress(strings.modConflictQueryProjects(wanted.size))
         // 查不到名字只影响文案（会退回显示 project_id），不该让整轮冲突检查失败
         val projects = runCatching { ModUpdateChecker.resolveProjects(wanted) }.getOrNull().orEmpty()
 
