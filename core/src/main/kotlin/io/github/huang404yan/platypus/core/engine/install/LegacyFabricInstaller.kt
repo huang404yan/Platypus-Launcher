@@ -88,14 +88,14 @@ object LegacyFabricInstaller {
             val chosen = if (!loaderVersion.isNullOrBlank()) {
                 loaderVersion
             } else {
-                onProgress(LegacyFabricProgress(LegacyFabricStep.LOADER_LIST, "查询可用 loader 版本…"))
+                onProgress(LegacyFabricProgress(LegacyFabricStep.LOADER_LIST, strings.loaderQueryingVersions()))
                 val versions = listLoaders(vanillaVersion, strings)
                 val latest = versions.firstOrNull { it.stable } ?: versions.first()
                 latest.version
             }
 
             step = LegacyFabricStep.PROFILE
-            onProgress(LegacyFabricProgress(LegacyFabricStep.PROFILE, "拉取 Legacy Fabric $chosen 的 profile json…"))
+            onProgress(LegacyFabricProgress(LegacyFabricStep.PROFILE, strings.loaderFetchingProfile("Legacy Fabric", chosen)))
             val profileText = VanillaInstaller.fetchText(
                 listOf(LegacyFabricMeta.profileUrl(vanillaVersion, chosen)),
             )
@@ -106,7 +106,7 @@ object LegacyFabricInstaller {
 
             step = LegacyFabricStep.WRITE_JSON
             val versionId = LegacyFabricMeta.versionId(vanillaVersion, chosen)
-            onProgress(LegacyFabricProgress(step, "写入版本 json：$versionId"))
+            onProgress(LegacyFabricProgress(step, strings.loaderWritingJson(versionId)))
             val loaderDir = FabricFiles.versionDir(gameRoot, versionId)
             markDir = loaderDir
             InstallMark.mark(loaderDir)
@@ -127,9 +127,9 @@ object LegacyFabricInstaller {
                 LegacyFabricProgress(
                     step = LegacyFabricStep.LIBRARIES,
                     detail = if (checksummed.filled > 0) {
-                        "下载 ${items.size} 个 Legacy Fabric 库（补齐 ${checksummed.filled} 个库的 sha1/体积）"
+                        strings.loaderLibrariesDetailFilled("Legacy Fabric", items.size, checksummed.filled)
                     } else {
-                        "下载 ${items.size} 个 Legacy Fabric 库"
+                        strings.loaderLibrariesDetail("Legacy Fabric", items.size)
                     },
                 ),
             )
@@ -141,7 +141,7 @@ object LegacyFabricInstaller {
                 onProgress(
                     LegacyFabricProgress(
                         step = LegacyFabricStep.LIBRARIES,
-                        detail = "$chosen 库 ${p.completedFiles}/${p.totalFiles}",
+                        detail = strings.loaderLibraryProgress(chosen, p.completedFiles, p.totalFiles),
                         done = p.completedBytes,
                         total = p.totalBytes,
                     ),
@@ -150,7 +150,7 @@ object LegacyFabricInstaller {
             if (!report.ok) {
                 // 一条失败就是一条线索：清单一律「文件名：原因」，不再只报第一个。
                 throw IOException(
-                    "${report.failures.size} 个 Legacy Fabric 库没下下来：" +
+                    strings.loaderLibrariesFailed("Legacy Fabric", report.failures.size) +
                         DownloadFailureText.describe(
                             report.failures,
                             DownloadFailureText.INSTALL_MAX_LISTED,
@@ -180,7 +180,7 @@ object LegacyFabricInstaller {
                 FailureReason(
                     stage = step.name,
                     message = e.message?.takeIf { it.isNotBlank() }
-                        ?: (e::class.simpleName ?: "未知错误"),
+                        ?: (e::class.simpleName ?: strings.loaderUnknownError()),
                     cause = e,
                     hint = step.hintOf(strings),
                 ),

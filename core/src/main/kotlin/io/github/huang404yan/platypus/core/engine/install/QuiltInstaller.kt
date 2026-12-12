@@ -91,15 +91,15 @@ object QuiltInstaller {
             val chosen = if (!loaderVersion.isNullOrBlank()) {
                 loaderVersion.trim()
             } else {
-                onProgress(QuiltProgress(QuiltStep.LOADER_LIST, "查询可用 loader 版本…"))
+                onProgress(QuiltProgress(QuiltStep.LOADER_LIST, strings.loaderQueryingVersions()))
                 val versions = listLoaders(vanillaVersion, strings)
                 val latest = QuiltMeta.latestGrown(versions)
-                    ?: throw IOException("Quilt 元数据里没有可用于 " + vanillaVersion + " 的 loader 版本")
+                    ?: throw IOException(strings.loaderNoVersionForGame("Quilt", vanillaVersion))
                 latest.version
             }
 
             step = QuiltStep.PROFILE
-            onProgress(QuiltProgress(QuiltStep.PROFILE, "拉取 Quilt " + chosen + " 的 profile json…"))
+            onProgress(QuiltProgress(QuiltStep.PROFILE, strings.loaderFetchingProfile("Quilt", chosen)))
             val profileText = VanillaInstaller.fetchText(
                 listOf(QuiltMeta.profileUrl(vanillaVersion, chosen)),
             )
@@ -110,7 +110,7 @@ object QuiltInstaller {
 
             step = QuiltStep.WRITE_JSON
             val versionId = QuiltMeta.versionId(vanillaVersion, chosen)
-            onProgress(QuiltProgress(step, "写入版本 json：" + versionId))
+            onProgress(QuiltProgress(step, strings.loaderWritingJson(versionId)))
             // 先挂「正在装」标记再写 json：库还没下完时这个目录不该出现在实例列表里。
             val loaderDir = FabricFiles.versionDir(gameRoot, versionId)
             markDir = loaderDir
@@ -132,9 +132,9 @@ object QuiltInstaller {
                 QuiltProgress(
                     step = QuiltStep.LIBRARIES,
                     detail = if (checksummed.filled > 0) {
-                        "下载 " + items.size + " 个 Quilt 库（补齐 " + checksummed.filled + " 个库的 sha1/体积）"
+                        strings.loaderLibrariesDetailFilled("Quilt", items.size, checksummed.filled)
                     } else {
-                        "下载 " + items.size + " 个 Quilt 库"
+                        strings.loaderLibrariesDetail("Quilt", items.size)
                     },
                 ),
             )
@@ -146,7 +146,7 @@ object QuiltInstaller {
                 onProgress(
                     QuiltProgress(
                         step = QuiltStep.LIBRARIES,
-                        detail = chosen + " 库 " + p.completedFiles + "/" + p.totalFiles,
+                        detail = strings.loaderLibraryProgress(chosen, p.completedFiles, p.totalFiles),
                         done = p.completedBytes,
                         total = p.totalBytes,
                     ),
@@ -154,7 +154,7 @@ object QuiltInstaller {
             }
             if (!report.ok) {
                 throw IOException(
-                    report.failures.size.toString() + " 个 Quilt 库没下下来：" +
+                    strings.loaderLibrariesFailed("Quilt", report.failures.size) +
                         DownloadFailureText.describe(
                             report.failures,
                             DownloadFailureText.INSTALL_MAX_LISTED,
@@ -184,7 +184,7 @@ object QuiltInstaller {
                 FailureReason(
                     stage = step.name,
                     message = e.message?.takeIf { it.isNotBlank() }
-                        ?: (e::class.simpleName ?: "未知错误"),
+                        ?: (e::class.simpleName ?: strings.loaderUnknownError()),
                     cause = e,
                     hint = step.hintOf(strings),
                 ),

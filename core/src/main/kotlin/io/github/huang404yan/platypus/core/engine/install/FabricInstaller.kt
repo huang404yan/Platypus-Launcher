@@ -91,14 +91,14 @@ object FabricInstaller {
             val chosen = if (!loaderVersion.isNullOrBlank()) {
                 loaderVersion
             } else {
-                onProgress(FabricProgress(FabricStep.LOADER_LIST, "查询可用 loader 版本…"))
+                onProgress(FabricProgress(FabricStep.LOADER_LIST, strings.loaderQueryingVersions()))
                 val versions = listLoaders(vanillaVersion, strings)
                 val latest = versions.firstOrNull { it.stable } ?: versions.first()
                 latest.version
             }
 
             step = FabricStep.PROFILE
-            onProgress(FabricProgress(FabricStep.PROFILE, "拉取 Fabric $chosen 的 profile json…"))
+            onProgress(FabricProgress(FabricStep.PROFILE, strings.loaderFetchingProfile("Fabric", chosen)))
             val profileText = VanillaInstaller.fetchText(
                 listOf(FabricMeta.profileUrl(vanillaVersion, chosen)),
             )
@@ -109,7 +109,7 @@ object FabricInstaller {
 
             step = FabricStep.WRITE_JSON
             val versionId = FabricMeta.versionId(vanillaVersion, chosen)
-            onProgress(FabricProgress(step, "写入版本 json：$versionId"))
+            onProgress(FabricProgress(step, strings.loaderWritingJson(versionId)))
             val loaderDir = FabricFiles.versionDir(gameRoot, versionId)
             markDir = loaderDir
             InstallMark.mark(loaderDir)
@@ -130,9 +130,9 @@ object FabricInstaller {
                 FabricProgress(
                     step = FabricStep.LIBRARIES,
                     detail = if (checksummed.filled > 0) {
-                        "下载 ${items.size} 个 Fabric 库（补齐 ${checksummed.filled} 个库的 sha1/体积）"
+                        strings.loaderLibrariesDetailFilled("Fabric", items.size, checksummed.filled)
                     } else {
-                        "下载 ${items.size} 个 Fabric 库"
+                        strings.loaderLibrariesDetail("Fabric", items.size)
                     },
                 ),
             )
@@ -145,7 +145,7 @@ object FabricInstaller {
                 onProgress(
                     FabricProgress(
                         step = FabricStep.LIBRARIES,
-                        detail = "$chosen 库 ${p.completedFiles}/${p.totalFiles}",
+                        detail = strings.loaderLibraryProgress(chosen, p.completedFiles, p.totalFiles),
                         done = p.completedBytes,
                         total = p.totalBytes,
                     ),
@@ -154,7 +154,7 @@ object FabricInstaller {
             if (!report.ok) {
                 // 一条失败就是一条线索：清单一律「文件名：原因」，不再只报第一个
                 throw IOException(
-                    "${report.failures.size} 个 Fabric 库没下下来：" +
+                    strings.loaderLibrariesFailed("Fabric", report.failures.size) +
                         DownloadFailureText.describe(
                             report.failures,
                             DownloadFailureText.INSTALL_MAX_LISTED,
@@ -184,7 +184,7 @@ object FabricInstaller {
                 FailureReason(
                     stage = step.name,
                     message = e.message?.takeIf { it.isNotBlank() }
-                        ?: (e::class.simpleName ?: "未知错误"),
+                        ?: (e::class.simpleName ?: strings.loaderUnknownError()),
                     cause = e,
                     hint = step.hintOf(strings),
                 ),

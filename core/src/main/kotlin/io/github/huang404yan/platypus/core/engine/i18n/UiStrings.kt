@@ -5463,6 +5463,30 @@ interface UiStrings {
 
     /** 下载量的数字单位：中文按 亿/万，英文按 M/K。 */
     fun downloadCountLabel(value: Long): String
+
+    /** 加载器安装 · 正在查可用的 loader 版本。 */
+    fun loaderQueryingVersions(): String
+
+    /** 加载器安装 · 正在拉 profile json，brand 是加载器品牌名。 */
+    fun loaderFetchingProfile(brand: String, version: String): String
+
+    /** 加载器安装 · 正在写版本 json，versionId 是落盘的目录名。 */
+    fun loaderWritingJson(versionId: String): String
+
+    /** 加载器安装 · 开始下载库，brand 是加载器品牌名。 */
+    fun loaderLibrariesDetail(brand: String, count: Int): String
+
+    /** 加载器安装 · 开始下载库，filled 是从 maven 补上校验的库数。 */
+    fun loaderLibrariesDetailFilled(brand: String, count: Int, filled: Int): String
+
+    /** 加载器安装 · 库下载进度，version 是 loader 版本号。 */
+    fun loaderLibraryProgress(version: String, done: Int, total: Int): String
+
+    /** 加载器安装 · 有库没下下来，后面接失败清单。 */
+    fun loaderLibrariesFailed(brand: String, count: Int): String
+
+    /** 加载器安装 · 元数据里没有适用于该游戏版本的 loader。 */
+    fun loaderNoVersionForGame(brand: String, gameVersion: String): String
 }
 
 /** 简体中文。 */
@@ -12749,6 +12773,28 @@ object UiStringsZhCn : UiStrings {
         value >= 10_000L -> trimCount(value / 1_000L / 10.0) + " 万"
         else -> value.toString()
     }
+
+    override fun loaderQueryingVersions(): String = "查询可用 loader 版本…"
+
+    override fun loaderFetchingProfile(brand: String, version: String): String =
+        "拉取 " + brand + " " + version + " 的 profile json…"
+
+    override fun loaderWritingJson(versionId: String): String = "写入版本 json：" + versionId
+
+    override fun loaderLibrariesDetail(brand: String, count: Int): String =
+        "下载 " + count + " 个 " + brand + " 库"
+
+    override fun loaderLibrariesDetailFilled(brand: String, count: Int, filled: Int): String =
+        "下载 " + count + " 个 " + brand + " 库（补齐 " + filled + " 个库的 sha1/体积）"
+
+    override fun loaderLibraryProgress(version: String, done: Int, total: Int): String =
+        version + " 库 " + done + "/" + total
+
+    override fun loaderLibrariesFailed(brand: String, count: Int): String =
+        count.toString() + " 个 " + brand + " 库没下下来："
+
+    override fun loaderNoVersionForGame(brand: String, gameVersion: String): String =
+        brand + " 元数据里没有可用于 " + gameVersion + " 的 loader 版本"
 }
 
 /** English. */
@@ -17144,6 +17190,8 @@ object UiStringsEnUs : UiStrings {
     private fun countOf(count: Int, noun: String): String =
         count.toString() + " " + if (count == 1) noun else pluralOf(noun)
 
+    private fun libraries(count: Int): String = if (count == 1) "library" else "libraries"
+
     private fun pluralOf(noun: String): String = when (noun) {
         "file" -> "files"
         "smaller item" -> "smaller items"
@@ -20444,6 +20492,29 @@ object UiStringsEnUs : UiStrings {
         value >= 1_000L -> trimCount(value / 100L / 10.0) + "K"
         else -> value.toString()
     }
+
+    override fun loaderQueryingVersions(): String = "Looking up available loader versions..."
+
+    override fun loaderFetchingProfile(brand: String, version: String): String =
+        "Fetching the " + brand + " " + version + " profile json..."
+
+    override fun loaderWritingJson(versionId: String): String = "Writing version json: " + versionId
+
+    override fun loaderLibrariesDetail(brand: String, count: Int): String =
+        "Downloading " + count + " " + brand + " " + libraries(count)
+
+    override fun loaderLibrariesDetailFilled(brand: String, count: Int, filled: Int): String =
+        "Downloading " + count + " " + brand + " " + libraries(count) +
+            " (filled in sha1/size for " + filled + ")"
+
+    override fun loaderLibraryProgress(version: String, done: Int, total: Int): String =
+        version + " libraries " + done + "/" + total
+
+    override fun loaderLibrariesFailed(brand: String, count: Int): String =
+        count.toString() + " " + brand + " " + libraries(count) + " failed to download: "
+
+    override fun loaderNoVersionForGame(brand: String, gameVersion: String): String =
+        brand + " metadata has no loader version for " + gameVersion
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

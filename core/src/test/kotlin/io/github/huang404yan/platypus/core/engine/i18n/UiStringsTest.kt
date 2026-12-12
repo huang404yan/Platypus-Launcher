@@ -5117,4 +5117,44 @@ class UiStringsTest {
         assertEquals("、", zh.modpackVerifyListSeparator)
         assertEquals(", ", en.modpackVerifyListSeparator)
     }
+
+    @Test
+    fun `第八十四批：三个加载器安装器的进度与失败都说得出两种语言`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.loaderQueryingVersions() to en.loaderQueryingVersions(),
+            zh.loaderFetchingProfile("Fabric", "0.16.14") to en.loaderFetchingProfile("Fabric", "0.16.14"),
+            zh.loaderFetchingProfile("Legacy Fabric", "0.16.14") to en.loaderFetchingProfile("Legacy Fabric", "0.16.14"),
+            zh.loaderFetchingProfile("Quilt", "0.24.0") to en.loaderFetchingProfile("Quilt", "0.24.0"),
+            zh.loaderWritingJson("1.20.1-fabric0.16.14") to en.loaderWritingJson("1.20.1-fabric0.16.14"),
+            zh.loaderLibrariesDetail("Fabric", 8) to en.loaderLibrariesDetail("Fabric", 8),
+            zh.loaderLibrariesDetail("Quilt", 14) to en.loaderLibrariesDetail("Quilt", 14),
+            zh.loaderLibrariesDetail("Legacy Fabric", 3) to en.loaderLibrariesDetail("Legacy Fabric", 3),
+            zh.loaderLibrariesDetailFilled("Fabric", 8, 2) to en.loaderLibrariesDetailFilled("Fabric", 8, 2),
+            zh.loaderLibrariesDetailFilled("Quilt", 14, 14) to en.loaderLibrariesDetailFilled("Quilt", 14, 14),
+            zh.loaderLibraryProgress("0.16.14", 3, 8) to en.loaderLibraryProgress("0.16.14", 3, 8),
+            zh.loaderLibraryProgress("0.24.0", 14, 14) to en.loaderLibraryProgress("0.24.0", 14, 14),
+            zh.loaderLibrariesFailed("Fabric", 2) to en.loaderLibrariesFailed("Fabric", 2),
+            zh.loaderLibrariesFailed("Quilt", 1) to en.loaderLibrariesFailed("Quilt", 1),
+            zh.loaderLibrariesFailed("Legacy Fabric", 5) to en.loaderLibrariesFailed("Legacy Fabric", 5),
+            zh.loaderNoVersionForGame("Quilt", "1.20.1") to en.loaderNoVersionForGame("Quilt", "1.20.1"),
+        )
+        assertEquals(16, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+        }
+        // 英文单复数：1 个库与 2 个库不能同形
+        assertTrue(en.loaderLibrariesDetail("Fabric", 1).contains("1 Fabric library"))
+        assertTrue(en.loaderLibrariesDetail("Fabric", 2).contains("2 Fabric libraries"))
+        assertTrue(en.loaderLibrariesFailed("Fabric", 1).contains("1 Fabric library"))
+        assertTrue(en.loaderLibrariesFailed("Fabric", 3).contains("3 Fabric libraries"))
+        // 中文侧不带英文单词 library/libraries
+        assertFalse(zh.loaderLibrariesDetail("Fabric", 2).contains("librar"))
+        // 品牌名逐字保留
+        assertTrue(en.loaderFetchingProfile("Legacy Fabric", "0.16.14").contains("Legacy Fabric 0.16.14"))
+        assertTrue(zh.loaderLibrariesFailed("Quilt", 1).contains("Quilt"))
+    }
 }
