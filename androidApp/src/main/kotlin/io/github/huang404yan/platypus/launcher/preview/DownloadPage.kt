@@ -915,9 +915,9 @@ internal object DownloadJobRunner {
                 // 这一页本来就是「标题 + 明细」两段式，正好对上 core 的分层输出：
                 // 标题说清几个文件、像什么原因，明细一行一个（文件名：原因）
                 _phase.value = Phase.Failed(
-                    DownloadFailureText.headline(report.failures),
-                    DownloadFailureText.lines(report.failures, DownloadFailureText.MAX_LISTED) +
-                        DownloadFailureText.more(report.failures).let { if (it.isEmpty()) emptyList() else listOf(it) },
+                    DownloadFailureText.headline(report.failures, strings),
+                    DownloadFailureText.lines(report.failures, DownloadFailureText.MAX_LISTED, strings) +
+                        DownloadFailureText.more(report.failures, DownloadFailureText.MAX_LISTED, strings).let { if (it.isEmpty()) emptyList() else listOf(it) },
                 )
                 return
             }

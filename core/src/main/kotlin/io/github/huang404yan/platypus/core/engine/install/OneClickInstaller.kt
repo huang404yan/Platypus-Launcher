@@ -301,8 +301,12 @@ object OneClickInstaller {
                 return@withContext failed(
                     InstallStep.DOWNLOADING,
                     report.failures.size.toString() + " 个文件没下下来：" +
-                        DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
-                    hint = DownloadFailureText.hintFor(report.failures),
+                        DownloadFailureText.describe(
+                            report.failures,
+                            DownloadFailureText.INSTALL_MAX_LISTED,
+                            strings,
+                        ),
+                    hint = DownloadFailureText.hintFor(report.failures, strings),
                 )
             }
 

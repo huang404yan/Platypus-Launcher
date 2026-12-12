@@ -532,7 +532,7 @@ internal fun InstanceDetailPanel(
             } else {
                 // 之前这里一口咬定「网络或镜像的问题」，把 sha1 不符、磁盘写不进也归到网络头上；
                 // 现在按下载器标的性质说，并把每个失败文件的名字和原因逐行列出来。
-                strings.repairDoneWithFailures(DownloadFailureText.describe(result.failures))
+                strings.repairDoneWithFailures(DownloadFailureText.describe(result.failures, strings = strings))
             }
             val again = withContext(Dispatchers.IO) {
                 runCatching {

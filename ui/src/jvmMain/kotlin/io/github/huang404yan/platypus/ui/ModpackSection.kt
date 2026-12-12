@@ -331,7 +331,7 @@ internal fun ModpackSection(
                             repairNotice = strings.modpackRepairDone(result.planned)
                         } else {
                             repairNotice = ""
-                            repairError = ModpackRepair.describe(result)
+                            repairError = ModpackRepair.describe(result, strings)
                         }
                     }
                     is Outcome.Failed -> {

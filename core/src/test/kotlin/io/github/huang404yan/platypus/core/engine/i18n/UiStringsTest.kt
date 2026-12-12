@@ -18,6 +18,10 @@ import io.github.huang404yan.platypus.core.engine.server.PropertyGroups
 import io.github.huang404yan.platypus.core.engine.server.ServerPlayers
 import io.github.huang404yan.platypus.core.engine.server.ServerProperties
 import io.github.huang404yan.platypus.core.engine.install.InstallStep
+import io.github.huang404yan.platypus.core.engine.download.DownloadFailure
+import io.github.huang404yan.platypus.core.engine.download.DownloadFailureKind
+import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
+import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
@@ -4160,5 +4164,69 @@ class UiStringsTest {
         // inheritsFrom 可空，空值也要能成句。
         assertTrue(zh.installerWrongProfile("Forge", null, "Main", "a.log").contains("inheritsFrom="))
         assertTrue(en.installerWrongProfile("Forge", null, "Main", "a.log").contains("inheritsFrom="))
+    }
+
+    @Test
+    fun 下载失败的说法按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs: List<Pair<String, Pair<String, String>>> = listOf(
+            "downloadKindContent" to (zh.downloadKindContent to en.downloadKindContent),
+            "downloadKindNetwork" to (zh.downloadKindNetwork to en.downloadKindNetwork),
+            "downloadKindServer" to (zh.downloadKindServer to en.downloadKindServer),
+            "downloadKindDisk" to (zh.downloadKindDisk to en.downloadKindDisk),
+            "downloadKindMixed" to (zh.downloadKindMixed to en.downloadKindMixed),
+            "downloadHintContent" to (zh.downloadHintContent to en.downloadHintContent),
+            "downloadHintNetwork" to (zh.downloadHintNetwork to en.downloadHintNetwork),
+            "downloadHintServer" to (zh.downloadHintServer to en.downloadHintServer),
+            "downloadHintDisk" to (zh.downloadHintDisk to en.downloadHintDisk),
+            "downloadHintMixed" to (zh.downloadHintMixed to en.downloadHintMixed),
+            "downloadHeadline" to (zh.downloadHeadline(3, "kind") to en.downloadHeadline(3, "kind")),
+            "downloadLine" to (zh.downloadLine("a.jar", "reason") to en.downloadLine("a.jar", "reason")),
+            "downloadMore" to (zh.downloadMore(2) to en.downloadMore(2)),
+            "modpackRepairStillMissing" to (zh.modpackRepairStillMissing(2, "detail") to en.modpackRepairStillMissing(2, "detail")),
+            "modpackRepairMismatch" to (zh.modpackRepairMismatch("summary") to en.modpackRepairMismatch("summary")),
+        )
+
+        for ((name, pair) in pairs) {
+            assertTrue(pair.first.isNotBlank(), name + " 中文不能为空")
+            assertTrue(pair.second.isNotBlank(), name + " 英文不能为空")
+            assertNotEquals(pair.first, pair.second, name + " 两语应当不同")
+        }
+        assertEquals(15, pairs.size)
+
+        // 文件数与性质都原样进句。
+        assertTrue(zh.downloadHeadline(7, zh.downloadKindNetwork).contains("7"))
+        assertTrue(en.downloadHeadline(7, en.downloadKindNetwork).contains("7"))
+        assertTrue(zh.downloadHeadline(7, "XYZ").contains("XYZ"))
+        assertTrue(zh.downloadLine("a.jar", "reason").contains("a.jar"))
+        assertTrue(zh.downloadLine("a.jar", "reason").contains("reason"))
+        assertTrue(en.downloadLine("a.jar", "reason").contains(": "))
+        assertTrue(zh.downloadMore(4).contains("4"))
+        assertTrue(en.downloadMore(4).contains("4"))
+
+        // 英文按单复数分支，中文不分。
+        assertTrue(en.downloadHeadline(1, "k").startsWith("1 file"))
+        assertTrue(en.downloadHeadline(2, "k").startsWith("2 files"))
+        assertTrue(en.downloadMore(1).startsWith("1 more"))
+        assertTrue(en.downloadMore(2).startsWith("2 more"))
+        assertTrue(en.modpackRepairStillMissing(1, "d").startsWith("1 file"))
+        assertTrue(en.modpackRepairStillMissing(2, "d").startsWith("2 files"))
+
+        // 真跑一遍下载失败汇总，中文默认参不变、英文能换。
+        val item = DownloadItem(url = "https://example.invalid/a.jar", target = "/tmp/a.jar")
+        val failures = listOf(
+            DownloadFailure(item, "连接断了", DownloadFailureKind.NETWORK),
+        )
+        val zhText = DownloadFailureText.describe(failures)
+        val enText = DownloadFailureText.describe(failures, strings = en)
+        assertTrue(zhText.contains("还有 1 个文件没下下来"), zhText)
+        assertTrue(zhText.contains("a.jar"), zhText)
+        assertNotEquals(zhText, enText)
+        assertTrue(enText.contains("1 file could not be downloaded"), enText)
+        assertTrue(DownloadFailureText.hintFor(failures) != DownloadFailureText.hintFor(failures, en))
+        assertTrue(DownloadFailureText.headline(emptyList()).isEmpty())
+        assertTrue(DownloadFailureText.more(failures, DownloadFailureText.MAX_LISTED).isEmpty())
     }
 }

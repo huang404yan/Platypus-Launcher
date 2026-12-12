@@ -152,7 +152,11 @@ object QuiltInstaller {
             if (!report.ok) {
                 throw IOException(
                     report.failures.size.toString() + " 个 Quilt 库没下下来：" +
-                        DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
+                        DownloadFailureText.describe(
+                            report.failures,
+                            DownloadFailureText.INSTALL_MAX_LISTED,
+                            strings,
+                        ),
                 )
             }
 

@@ -1322,6 +1322,57 @@ interface UiStrings {
     /** 依赖库没下全。 */
     fun neoforgeLibrariesFailed(count: Int, detail: String): String
 
+    // ---- 下载失败的说法（docs/73 H3 第六十九批）----
+    //
+    // 下载器给的是「哪几个文件、每个为什么」，这里把一批失败说成人话：
+    // 一句总结 + 一行一个文件 + 截断尾巴 + 下一步该做什么。
+    // 句子里「几个文件」「什么性质」都由实现拼，调用方只报数与枚举。
+
+    /** 一句话总结，带文件数与这批失败的性质。 */
+    fun downloadHeadline(count: Int, kind: String): String
+
+    /** 一批失败的性质，作 [downloadHeadline] 的后半句，不带句末标点。 */
+    val downloadKindContent: String
+
+    /** 一批失败的性质：网络断过。 */
+    val downloadKindNetwork: String
+
+    /** 一批失败的性质：服务器没给。 */
+    val downloadKindServer: String
+
+    /** 一批失败的性质：写不进磁盘。 */
+    val downloadKindDisk: String
+
+    /** 一批失败的性质：混合或没标性质。 */
+    val downloadKindMixed: String
+
+    /** 下一步该做什么：内容对不上。 */
+    val downloadHintContent: String
+
+    /** 下一步该做什么：网络断过。 */
+    val downloadHintNetwork: String
+
+    /** 下一步该做什么：服务器没给。 */
+    val downloadHintServer: String
+
+    /** 下一步该做什么：写不进磁盘。 */
+    val downloadHintDisk: String
+
+    /** 下一步该做什么：混合或没标性质。 */
+    val downloadHintMixed: String
+
+    /** 一行一个失败文件，形如「名字：原因」。 */
+    fun downloadLine(name: String, reason: String): String
+
+    /** [downloadLine] 截断之后接的尾巴。 */
+    fun downloadMore(rest: Int): String
+
+    /** 整合包补齐后仍有文件没下来。 */
+    fun modpackRepairStillMissing(count: Int, detail: String): String
+
+    /** 整合包补齐后文件下来了但和清单对不上。 */
+    fun modpackRepairMismatch(summary: String): String
+
 
     /** 服务端配置 · 选项项填了不认识的值。 */
     fun propErrChoice(allowed: List<String>): String
@@ -7393,6 +7444,41 @@ object UiStringsZhCn : UiStrings {
     override fun neoforgeLibrariesFailed(count: Int, detail: String): String =
         "NeoForge 依赖库有 " + count + " 个没下下来，安装器会因此装不全。\n" + detail
 
+    // ---- 下载失败的说法（docs/73 H3 第六十九批）----
+
+    override fun downloadHeadline(count: Int, kind: String): String =
+        "还有 " + count + " 个文件没下下来：" + kind
+
+    override val downloadKindContent: String = "下下来的内容和清单对不上，需要重新下载"
+
+    override val downloadKindNetwork: String = "多半是网络断过，重试一次通常就好"
+
+    override val downloadKindServer: String = "服务器那边没给，可能是地址或镜像出了问题"
+
+    override val downloadKindDisk: String = "写不进磁盘，检查一下剩余空间和目录权限"
+
+    override val downloadKindMixed: String = "原因不止一种，见下面几行"
+
+    override val downloadHintContent: String = "内容和清单对不上，重下这几个文件才有用；已经下好的会跳过。"
+
+    override val downloadHintNetwork: String = "检查网络后重试一次；已经下好的会跳过。"
+
+    override val downloadHintServer: String = "换一个下载源重试；已经下好的会跳过。"
+
+    override val downloadHintDisk: String = "腾出磁盘空间或检查目录权限后再试；已经下好的会跳过。"
+
+    override val downloadHintMixed: String = "重试一次看看；已经下好的会跳过。"
+
+    override fun downloadLine(name: String, reason: String): String = name + "：" + reason
+
+    override fun downloadMore(rest: Int): String = "另有 " + rest + " 个没列出来"
+
+    override fun modpackRepairStillMissing(count: Int, detail: String): String =
+        count.toString() + " 个文件还是没下下来：" + detail
+
+    override fun modpackRepairMismatch(summary: String): String =
+        "文件下来了但和清单还是对不上：" + summary
+
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----
 
@@ -13410,6 +13496,42 @@ object UiStringsEnUs : UiStrings {
 
     override fun neoforgeLibrariesFailed(count: Int, detail: String): String =
         "NeoForge libraries: " + count + " could not be downloaded, so the installer will come up short.\n" + detail
+
+    // ---- 下载失败的说法（docs/73 H3 第六十九批）----
+
+    override fun downloadHeadline(count: Int, kind: String): String =
+        (if (count == 1) "1 file could not be downloaded: " else count.toString() + " files could not be downloaded: ") + kind
+
+    override val downloadKindContent: String = "what arrived does not match the manifest, so it has to be downloaded again"
+
+    override val downloadKindNetwork: String = "the connection probably dropped; retrying usually fixes it"
+
+    override val downloadKindServer: String = "the server did not hand it over; the address or mirror may be wrong"
+
+    override val downloadKindDisk: String = "it could not be written to disk; check free space and folder permissions"
+
+    override val downloadKindMixed: String = "more than one cause, see the lines below"
+
+    override val downloadHintContent: String = "Download these files again; what already arrived is skipped."
+
+    override val downloadHintNetwork: String = "Check the connection and retry once; what already arrived is skipped."
+
+    override val downloadHintServer: String = "Try another download source; what already arrived is skipped."
+
+    override val downloadHintDisk: String = "Free up disk space or check folder permissions, then retry; what already arrived is skipped."
+
+    override val downloadHintMixed: String = "Retry once and see; what already arrived is skipped."
+
+    override fun downloadLine(name: String, reason: String): String = name + ": " + reason
+
+    override fun downloadMore(rest: Int): String =
+        if (rest == 1) "1 more not listed" else rest.toString() + " more not listed"
+
+    override fun modpackRepairStillMissing(count: Int, detail: String): String =
+        (if (count == 1) "1 file still could not be downloaded: " else count.toString() + " files still could not be downloaded: ") + detail
+
+    override fun modpackRepairMismatch(summary: String): String =
+        "The files arrived but still do not match the manifest: " + summary
 
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----

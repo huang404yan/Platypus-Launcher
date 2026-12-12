@@ -96,11 +96,16 @@ object ModpackRepair {
     }
 
     /** 补不齐时给用户看的一句话；齐了返回空串。 */
-    fun describe(result: Result): String = when {
+    fun describe(result: Result, strings: UiStrings = UiStringsZhCn): String = when {
         result.remaining.isEmpty() -> ""
-        result.report.failures.isNotEmpty() ->
-            result.report.failures.size.toString() + " 个文件还是没下下来：" +
-                DownloadFailureText.describe(result.report.failures, DownloadFailureText.INSTALL_MAX_LISTED)
-        else -> "文件下来了但和清单还是对不上：" + ModpackVerifier.summarize(result.remaining)
+        result.report.failures.isNotEmpty() -> strings.modpackRepairStillMissing(
+            result.report.failures.size,
+            DownloadFailureText.describe(
+                result.report.failures,
+                DownloadFailureText.INSTALL_MAX_LISTED,
+                strings,
+            ),
+        )
+        else -> strings.modpackRepairMismatch(ModpackVerifier.summarize(result.remaining))
     }
 }

@@ -152,7 +152,11 @@ object FabricInstaller {
                 // 一条失败就是一条线索：清单一律「文件名：原因」，不再只报第一个
                 throw IOException(
                     "${report.failures.size} 个 Fabric 库没下下来：" +
-                        DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
+                        DownloadFailureText.describe(
+                            report.failures,
+                            DownloadFailureText.INSTALL_MAX_LISTED,
+                            strings,
+                        ),
                 )
             }
 

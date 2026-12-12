@@ -442,10 +442,14 @@ object ModpackImporter {
                         ModpackStep.DOWNLOADING_FILES,
                         strings.modpackDownloadFailed(
                             report.failures.size,
-                            DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
+                            DownloadFailureText.describe(
+                                report.failures,
+                                DownloadFailureText.INSTALL_MAX_LISTED,
+                                strings,
+                            ),
                         ),
                         // hint 也跟着失败性质走：内容坏了再去换下载源是白费力气
-                        hint = DownloadFailureText.hintFor(report.failures),
+                        hint = DownloadFailureText.hintFor(report.failures, strings),
                     )
                 }
                 // 只坏了一部分：不能整次判失败。实例已经登记好了，把流程走完、
@@ -453,7 +457,7 @@ object ModpackImporter {
                 // 这比丢掉整个实例、让他重新导一遍（还会另存一个新目录）好得多。
                 // 只说清「为什么没下来」（按失败性质分句）；「是哪几个」由下面③.5 的
                 // 落盘核对逐条列，那里给出的文件名与用户要补的东西是同一份。
-                warnings += DownloadFailureText.headline(report.failures) + " " + DownloadFailureText.hintFor(report.failures)
+                warnings += DownloadFailureText.headline(report.failures, strings) + " " + DownloadFailureText.hintFor(report.failures, strings)
             }
             downloadedFiles = report.succeeded
             if (downloadedBytes <= 0L) downloadedBytes = knownTotal

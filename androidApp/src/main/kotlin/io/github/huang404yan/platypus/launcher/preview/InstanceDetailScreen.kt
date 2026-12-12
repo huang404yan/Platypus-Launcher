@@ -205,7 +205,7 @@ internal fun InstanceDetailScreen(
             } else {
                 // 与桌面同一套说法：文件名、原因、以及「这批失败像什么」都由 core 给，
                 // 界面不再自己拼一句话（以前两端各写一份，都没说清是哪个文件、为什么）。
-                strings.repairDoneWithFailures(DownloadFailureText.describe(result.failures))
+                strings.repairDoneWithFailures(DownloadFailureText.describe(result.failures, strings = strings))
             }
             val again = withContext(Dispatchers.IO) {
                 runCatching {

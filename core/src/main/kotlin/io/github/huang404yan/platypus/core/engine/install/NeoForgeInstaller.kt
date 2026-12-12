@@ -398,7 +398,11 @@ object NeoForgeInstaller {
             throw IOException(
                 strings.neoforgeLibrariesFailed(
                     report.failures.size,
-                    DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
+                    DownloadFailureText.describe(
+                            report.failures,
+                            DownloadFailureText.INSTALL_MAX_LISTED,
+                            strings,
+                        ),
                 ),
             )
         }
