@@ -225,6 +225,7 @@ internal fun TerracottaSection(
                                         }
                                     },
                                     checkUpdate = true,
+                                    strings = strings,
                                 )
                                 when (done) {
                                     is Outcome.Ok -> {
@@ -337,6 +338,7 @@ internal fun TerracottaSection(
                                     }
                                 },
                                 checkUpdate = true,
+                                strings = strings,
                             )
                             when (done) {
                                 is Outcome.Ok -> {

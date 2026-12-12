@@ -4375,4 +4375,70 @@ class UiStringsTest {
         assertTrue(en.diagSysPreview.startsWith(" "))
     }
 
+
+    @Test
+    fun 陶瓦安装的话术按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            "terracottaInstallFailed" to (zh.terracottaInstallFailed to en.terracottaInstallFailed),
+            "terracottaCheckingLatest" to (zh.terracottaCheckingLatest to en.terracottaCheckingLatest),
+            "terracottaUpToDate" to (zh.terracottaUpToDate("0.5.2") to en.terracottaUpToDate("0.5.2")),
+            "terracottaUpdating" to (
+                zh.terracottaUpdating("0.5.1", "0.5.2") to en.terracottaUpdating("0.5.1", "0.5.2")
+                ),
+            "terracottaVersionUnknown" to (zh.terracottaVersionUnknown to en.terracottaVersionUnknown),
+            "terracottaVerifying" to (zh.terracottaVerifying to en.terracottaVerifying),
+            "terracottaExtracting" to (zh.terracottaExtracting to en.terracottaExtracting),
+            "terracottaInstalled" to (zh.terracottaInstalled("0.5.2") to en.terracottaInstalled("0.5.2")),
+            "terracottaLatestUnavailable" to (
+                zh.terracottaLatestUnavailable("超时", "0.5.2") to en.terracottaLatestUnavailable("timeout", "0.5.2")
+                ),
+            "terracottaNoSha256" to (zh.terracottaNoSha256 to en.terracottaNoSha256),
+            "terracottaDownloading" to (zh.terracottaDownloading("github.com") to en.terracottaDownloading("github.com")),
+            "terracottaEmptyDownload" to (zh.terracottaEmptyDownload to en.terracottaEmptyDownload),
+            "terracottaSourceFailure" to (
+                zh.terracottaSourceFailure("github.com", "超时") to en.terracottaSourceFailure("github.com", "timeout")
+                ),
+            "terracottaAllSourcesFailed" to (
+                zh.terracottaAllSourcesFailed(listOf("a", "b")) to en.terracottaAllSourcesFailed(listOf("a", "b"))
+                ),
+            "terracottaManualHint" to (
+                zh.terracottaManualHint("terracotta.tar.gz", "D:/mc") to
+                    en.terracottaManualHint("terracotta.tar.gz", "D:/mc")
+                ),
+            "terracottaDirPlaceholder" to (zh.terracottaDirPlaceholder to en.terracottaDirPlaceholder),
+            "terracottaUnzipFailed" to (zh.terracottaUnzipFailed("a.tar.gz") to en.terracottaUnzipFailed("a.tar.gz")),
+            "terracottaDirUnwritable" to (
+                zh.terracottaDirUnwritable("D:/mc") to en.terracottaDirUnwritable("D:/mc")
+                ),
+            "terracottaDirUnwritableHint" to (zh.terracottaDirUnwritableHint to en.terracottaDirUnwritableHint),
+            "terracottaNoExe" to (zh.terracottaNoExe("D:/mc") to en.terracottaNoExe("D:/mc")),
+            "terracottaNoExeHint" to (zh.terracottaNoExeHint to en.terracottaNoExeHint),
+            "terracottaChecksumMismatch" to (zh.terracottaChecksumMismatch to en.terracottaChecksumMismatch),
+            "terracottaChecksumMismatchHint" to (
+                zh.terracottaChecksumMismatchHint to en.terracottaChecksumMismatchHint
+                ),
+        )
+
+        for ((name, pair) in pairs) {
+            assertTrue(pair.first.isNotBlank(), name + " 中文不能为空")
+            assertTrue(pair.second.isNotBlank(), name + " 英文不能为空")
+            assertNotEquals(pair.first, pair.second, name + " 两语应当不同")
+        }
+        assertEquals(23, pairs.size)
+
+        // 版本号、主机名、路径原样进句。
+        assertTrue(zh.terracottaUpToDate("0.5.2").contains("0.5.2"))
+        assertTrue(zh.terracottaUpdating("0.5.1", "0.5.2").contains("0.5.1"))
+        assertTrue(zh.terracottaUpdating("0.5.1", "0.5.2").contains("0.5.2"))
+        assertTrue(zh.terracottaDownloading("github.com").contains("github.com"))
+        assertTrue(zh.terracottaUnzipFailed("D:/a.tar.gz").contains("D:/a.tar.gz"))
+        assertTrue(zh.terracottaManualHint("pkg.tar.gz", "D:/mc").contains("pkg.tar.gz"))
+        assertTrue(zh.terracottaManualHint("pkg.tar.gz", "D:/mc").contains("D:/mc"))
+
+        // 源失败的列表分隔符按语种拼。
+        assertTrue(zh.terracottaAllSourcesFailed(listOf("a", "b")).contains("a；b"))
+        assertTrue(en.terracottaAllSourcesFailed(listOf("a", "b")).contains("a; b"))
+    }
 }

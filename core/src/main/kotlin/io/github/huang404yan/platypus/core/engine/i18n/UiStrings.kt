@@ -1541,6 +1541,77 @@ interface UiStrings {
     /** 诊断包写不进去。 */
     fun diagBundleWriteFailed(path: String): String
 
+    // ---- 陶瓦联机安装（docs/73 H3 第七十二批）----
+
+    /** 安装过程没带原因的兜底。 */
+    val terracottaInstallFailed: String
+
+    /** 正在问官方最新版本。 */
+    val terracottaCheckingLatest: String
+
+    /** 已经是最新版本。 */
+    fun terracottaUpToDate(version: String): String
+
+    /** 已装版本与官方最新不一致，开始更新。 */
+    fun terracottaUpdating(installed: String, latest: String): String
+
+    /** 记不起来的已装版本。 */
+    val terracottaVersionUnknown: String
+
+    /** 正在校验下载到的文件。 */
+    val terracottaVerifying: String
+
+    /** 正在解压。 */
+    val terracottaExtracting: String
+
+    /** 装好了。 */
+    fun terracottaInstalled(version: String): String
+
+    /** 问不到官方最新，退回内置版本。 */
+    fun terracottaLatestUnavailable(reason: String, builtin: String): String
+
+    /** 官方这个版本没给 sha256。 */
+    val terracottaNoSha256: String
+
+    /** 正在从某个源下载。 */
+    fun terracottaDownloading(host: String): String
+
+    /** 下载完是空文件。 */
+    val terracottaEmptyDownload: String
+
+    /** 一个源失败的原因，分隔符由实现拼。 */
+    fun terracottaSourceFailure(host: String, reason: String): String
+
+    /** 几个源都试过了，列表分隔符由实现拼。 */
+    fun terracottaAllSourcesFailed(tried: List<String>): String
+
+    /** 自己下载的兜底做法。 */
+    fun terracottaManualHint(asset: String, dir: String): String
+
+    /** 没算出目录时的占位。 */
+    val terracottaDirPlaceholder: String
+
+    /** 解不开压缩包。 */
+    fun terracottaUnzipFailed(path: String): String
+
+    /** 装陶瓦的目录建不出来。 */
+    fun terracottaDirUnwritable(path: String): String
+
+    /** 目录建不出来时怎么办。 */
+    val terracottaDirUnwritableHint: String
+
+    /** 解压完目录里没有 exe。 */
+    fun terracottaNoExe(path: String): String
+
+    /** 没有 exe 时怎么办。 */
+    val terracottaNoExeHint: String
+
+    /** 摘要对不上。 */
+    val terracottaChecksumMismatch: String
+
+    /** 摘要对不上时怎么办。 */
+    val terracottaChecksumMismatchHint: String
+
     /** 服务端配置 · 选项项填了不认识的值。 */
     fun propErrChoice(allowed: List<String>): String
 
@@ -7791,6 +7862,62 @@ object UiStringsZhCn : UiStrings {
 
     override fun diagBundleWriteFailed(path: String): String = "写不进这个文件：" + path
 
+    // ---- 陶瓦联机安装（docs/73 H3 第七十二批）----
+
+    override val terracottaInstallFailed: String = "装陶瓦失败"
+
+    override val terracottaCheckingLatest: String = "正在查官方最新版本…"
+
+    override fun terracottaUpToDate(version: String): String = "已经是最新版本（" + version + "）"
+
+    override fun terracottaUpdating(installed: String, latest: String): String =
+        "已装的是 " + installed + "，官方最新是 " + latest + "，开始更新…"
+
+    override val terracottaVersionUnknown: String = "未知版本"
+
+    override val terracottaVerifying: String = "正在校验下载到的文件…"
+
+    override val terracottaExtracting: String = "正在解压…"
+
+    override fun terracottaInstalled(version: String): String = "装好了（" + version + "）"
+
+    override fun terracottaLatestUnavailable(reason: String, builtin: String): String =
+        "没查到官方最新版（" + reason + "），改用内置的 " + builtin + "。"
+
+    override val terracottaNoSha256: String =
+        "官方这个版本没给 sha256，跳过摘要校验（渠道仍要求是 https 官方地址）。"
+
+    override fun terracottaDownloading(host: String): String = "正在下载陶瓦（" + host + "）…"
+
+    override val terracottaEmptyDownload: String = "下载完是空文件"
+
+    override fun terracottaSourceFailure(host: String, reason: String): String = host + "：" + reason
+
+    override fun terracottaAllSourcesFailed(tried: List<String>): String =
+        "陶瓦下载失败，几个源都试过了：" + tried.joinToString("；")
+
+    override fun terracottaManualHint(asset: String, dir: String): String =
+        "也可以自己下载 " + asset + " 解压到 " + dir + "；装好之后点「检查更新」会认出来。"
+
+    override val terracottaDirPlaceholder: String = "陶瓦目录"
+
+    override fun terracottaUnzipFailed(path: String): String = "解不开下载到的压缩包：" + path
+
+    override fun terracottaDirUnwritable(path: String): String = "装陶瓦的目录建不出来：" + path
+
+    override val terracottaDirUnwritableHint: String = "看看这个路径能不能写，或者换一个游戏根目录。"
+
+    override fun terracottaNoExe(path: String): String =
+        "解压完了但目录里没有 terracotta 开头的 exe：" + path
+
+    override val terracottaNoExeHint: String = "压缩包可能只下到一半。把这个目录整个删掉，再点一次安装。"
+
+    override val terracottaChecksumMismatch: String =
+        "下载到的陶瓦校验不对（可能是网络中间层改了内容），已删掉。请再点一次安装。"
+
+    override val terracottaChecksumMismatchHint: String =
+        "如果反复这样，多半是网络中间层在动内容：换个网络，或者自己下载收据页上的包解压到陶瓦目录。"
+
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----
 
@@ -13989,6 +14116,64 @@ object UiStringsEnUs : UiStrings {
     override fun diagTailOmitted(kb: Long): String = "... (" + kb + " KB above omitted)"
 
     override fun diagBundleWriteFailed(path: String): String = "Could not write this file: " + path
+
+    // ---- 陶瓦联机安装（docs/73 H3 第七十二批）----
+
+    override val terracottaInstallFailed: String = "Could not install Terracotta"
+
+    override val terracottaCheckingLatest: String = "Asking for the official latest version…"
+
+    override fun terracottaUpToDate(version: String): String = "Already up to date (" + version + ")"
+
+    override fun terracottaUpdating(installed: String, latest: String): String =
+        "Installed: " + installed + ", official latest: " + latest + ". Updating…"
+
+    override val terracottaVersionUnknown: String = "unknown version"
+
+    override val terracottaVerifying: String = "Verifying the downloaded file…"
+
+    override val terracottaExtracting: String = "Extracting…"
+
+    override fun terracottaInstalled(version: String): String = "Installed (" + version + ")"
+
+    override fun terracottaLatestUnavailable(reason: String, builtin: String): String =
+        "Could not reach the official latest version (" + reason + "), using the bundled " + builtin + "."
+
+    override val terracottaNoSha256: String =
+        "This official version ships no sha256, so the checksum is skipped (the channel still has to be the official https address)."
+
+    override fun terracottaDownloading(host: String): String = "Downloading Terracotta (" + host + ")…"
+
+    override val terracottaEmptyDownload: String = "the download came back empty"
+
+    override fun terracottaSourceFailure(host: String, reason: String): String = host + ": " + reason
+
+    override fun terracottaAllSourcesFailed(tried: List<String>): String =
+        "Could not download Terracotta; every source was tried: " + tried.joinToString("; ")
+
+    override fun terracottaManualHint(asset: String, dir: String): String =
+        "You can also download " + asset + " yourself and extract it into " + dir +
+            "; once it is there, \"Check for updates\" will pick it up."
+
+    override val terracottaDirPlaceholder: String = "the Terracotta folder"
+
+    override fun terracottaUnzipFailed(path: String): String = "Could not open the downloaded archive: " + path
+
+    override fun terracottaDirUnwritable(path: String): String = "Could not create the Terracotta folder: " + path
+
+    override val terracottaDirUnwritableHint: String = "Check whether that path is writable, or pick another game root."
+
+    override fun terracottaNoExe(path: String): String =
+        "Extraction finished but there is no terracotta executable in " + path
+
+    override val terracottaNoExeHint: String =
+        "The archive may be only half downloaded. Delete that folder and install again."
+
+    override val terracottaChecksumMismatch: String =
+        "The downloaded Terracotta failed its checksum (something in between may have altered it); it has been deleted. Install again."
+
+    override val terracottaChecksumMismatchHint: String =
+        "If this keeps happening, something in the network path is rewriting the content: switch networks, or download the package from the receipt page yourself and extract it into the Terracotta folder."
 
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----

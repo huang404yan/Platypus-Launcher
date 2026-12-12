@@ -8,6 +8,8 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.engine.runtime.TarXz
 import kotlinx.coroutines.CancellationException
@@ -34,7 +36,7 @@ object TerracottaInstaller {
     private const val VERSION_FILE: String = ".installed-version"
 
     /** 装、更新、校验都卡在同一步：把一份能跑的陶瓦放到盘上。给 `FailureReason.stage` 用。 */
-    const val STAGE_INSTALL: String = "安装陶瓦"
+    const val STAGE_INSTALL: String = "install"
 
     /** 下载进度。step 是给人看的一句话。 */
     data class Progress(val step: String, val done: Long = 0L, val total: Long = 0L) {
@@ -56,10 +58,11 @@ object TerracottaInstaller {
         onProgress: (Progress) -> Unit = {},
         force: Boolean = false,
         checkUpdate: Boolean = false,
+        strings: UiStrings = UiStringsZhCn,
         latest: suspend () -> TerracottaRelease = { TerracottaReleases.fetchLatest() },
     ): Outcome<FsPath> = withContext(Dispatchers.IO) {
         try {
-            Outcome.Ok(ensureOrThrow(targetDir, onProgress, force, checkUpdate, latest))
+            Outcome.Ok(ensureOrThrow(targetDir, onProgress, force, checkUpdate, strings, latest))
         } catch (e: CancellationException) {
             // 取消不是失败：上层要能分清「用户点了取消」与「装坏了」。
             throw e
@@ -67,7 +70,7 @@ object TerracottaInstaller {
             Outcome.Failed(
                 FailureReason(
                     stage = STAGE_INSTALL,
-                    message = e.message ?: "装陶瓦失败",
+                    message = e.message ?: strings.terracottaInstallFailed,
                     cause = e,
                     hint = e.hint,
                 ),
@@ -76,7 +79,7 @@ object TerracottaInstaller {
             Outcome.Failed(
                 FailureReason(
                     stage = STAGE_INSTALL,
-                    message = e.message ?: "装陶瓦失败",
+                    message = e.message ?: strings.terracottaInstallFailed,
                     cause = e,
                 ),
             )
@@ -93,6 +96,7 @@ object TerracottaInstaller {
         onProgress: (Progress) -> Unit,
         force: Boolean,
         checkUpdate: Boolean,
+        strings: UiStrings,
         latest: suspend () -> TerracottaRelease,
     ): FsPath {
         val existing = if (force) null else Terracotta.exeOf(targetDir)
@@ -101,33 +105,36 @@ object TerracottaInstaller {
         LocalFiles.makeDirs(targetDir)
         if (!LocalFiles.isDirectory(targetDir)) {
             throw StageFailure(
-                "装陶瓦的目录建不出来：" + targetDir.text,
-                "看看这个路径能不能写，或者换一个游戏根目录。",
+                strings.terracottaDirUnwritable(targetDir.text),
+                strings.terracottaDirUnwritableHint,
             )
         }
 
-        onProgress(Progress("正在查官方最新版本…"))
-        val release = resolveRelease(latest, onProgress)
+        onProgress(Progress(strings.terracottaCheckingLatest))
+        val release = resolveRelease(latest, onProgress, strings)
         val installedVersion = readInstalledVersion(targetDir)
         if (existing != null) {
             if (installedVersion == release.version) {
-                onProgress(Progress("已经是最新版本（" + release.version + "）", 1L, 1L))
+                onProgress(Progress(strings.terracottaUpToDate(release.version), 1L, 1L))
                 return existing
             }
             onProgress(
                 Progress(
-                    "已装的是 " + (installedVersion ?: "未知版本") + "，官方最新是 " + release.version + "，开始更新…",
+                    strings.terracottaUpdating(
+                        installedVersion ?: strings.terracottaVersionUnknown,
+                        release.version,
+                    ),
                 ),
             )
         }
 
         val archive = targetDir.child(release.assetName + ".part")
         try {
-            download(archive, release, onProgress)
-            onProgress(Progress("正在校验下载到的文件…"))
-            verify(archive, release, onProgress)
-            onProgress(Progress("正在解压…"))
-            unpack(archive, targetDir)
+            download(archive, release, onProgress, strings)
+            onProgress(Progress(strings.terracottaVerifying))
+            verify(archive, release, onProgress, strings)
+            onProgress(Progress(strings.terracottaExtracting))
+            unpack(archive, targetDir, strings)
             writeInstalledVersion(targetDir, release.version)
         } finally {
             LocalFiles.delete(archive)
@@ -139,10 +146,10 @@ object TerracottaInstaller {
 
         val installed = Terracotta.exeOf(targetDir)
             ?: throw StageFailure(
-                "解压完了但目录里没有 terracotta 开头的 exe：" + targetDir.text,
-                "压缩包可能只下到一半。把这个目录整个删掉，再点一次安装。",
+                strings.terracottaNoExe(targetDir.text),
+                strings.terracottaNoExeHint,
             )
-        onProgress(Progress("装好了（" + release.version + "）", 1L, 1L))
+        onProgress(Progress(strings.terracottaInstalled(release.version), 1L, 1L))
         return installed
     }
 
@@ -155,6 +162,7 @@ object TerracottaInstaller {
     private suspend fun resolveRelease(
         latest: suspend () -> TerracottaRelease,
         onProgress: (Progress) -> Unit,
+        strings: UiStrings,
     ): TerracottaRelease {
         val builtin = builtinRelease()
         val fetched = try {
@@ -164,8 +172,10 @@ object TerracottaInstaller {
         } catch (e: Exception) {
             onProgress(
                 Progress(
-                    "没查到官方最新版（" + (e.message ?: e.javaClass.simpleName) +
-                        "），改用内置的 " + builtin.version + "。",
+                    strings.terracottaLatestUnavailable(
+                        e.message ?: e.javaClass.simpleName,
+                        builtin.version,
+                    ),
                 ),
             )
             null
@@ -190,69 +200,81 @@ object TerracottaInstaller {
      * 该校验哪种摘要：版本号等于内置的就用 SHA-512（那份值是我们实测过的，最可信），
      * 否则用 API 给的 SHA-256。两个都没有时只检查「不是空文件」，并在进度里说清楚。
      */
-    private fun verify(archive: FsPath, release: TerracottaRelease, onProgress: (Progress) -> Unit) {
+    private fun verify(
+        archive: FsPath,
+        release: TerracottaRelease,
+        onProgress: (Progress) -> Unit,
+        strings: UiStrings,
+    ) {
         if (release.isBuiltinVersion) {
             val actual = sha512Of(archive)
             if (!actual.equals(Terracotta.PACKAGE_SHA512, ignoreCase = true)) {
-                throw checksumFailure()
+                throw checksumFailure(strings)
             }
             return
         }
         val expected = release.sha256
         if (expected == null) {
-            onProgress(Progress("官方这个版本没给 sha256，跳过摘要校验（渠道仍要求是 https 官方地址）。"))
+            onProgress(Progress(strings.terracottaNoSha256))
             return
         }
         val actual = sha256Of(archive)
         if (!actual.equals(expected, ignoreCase = true)) {
-            throw checksumFailure()
+            throw checksumFailure(strings)
         }
     }
 
     /** 摘要对不上时那一句。两处校验用同一句，改文案只改这里。 */
-    private fun checksumFailure(): StageFailure = StageFailure(
-        "下载到的陶瓦校验不对（可能是网络中间层改了内容），已删掉。请再点一次安装。",
-        "如果反复这样，多半是网络中间层在动内容：换个网络，或者自己下载收据页上的包解压到陶瓦目录。",
+    private fun checksumFailure(strings: UiStrings): StageFailure = StageFailure(
+        strings.terracottaChecksumMismatch,
+        strings.terracottaChecksumMismatchHint,
     )
 
     /** 依次试几个源。全都失败时抛最后一个错误，并说清试过哪些。 */
-    private suspend fun download(target: FsPath, release: TerracottaRelease, onProgress: (Progress) -> Unit) {
+    private suspend fun download(
+        target: FsPath,
+        release: TerracottaRelease,
+        onProgress: (Progress) -> Unit,
+        strings: UiStrings,
+    ) {
         val urls = listOf(release.downloadUrl) + Terracotta.downloadUrls(release.version)
         val failures = mutableListOf<String>()
         for (url in urls.distinct()) {
             try {
-                onProgress(Progress("正在下载陶瓦（" + hostOf(url) + "）…"))
+                onProgress(Progress(strings.terracottaDownloading(hostOf(url))))
                 val report = HttpDownloader(parallelism = 1, retries = 1).download(
                     listOf(DownloadItem(url = url, target = target.text)),
                 ) { progress ->
                     onProgress(
                         Progress(
-                            step = "正在下载陶瓦（" + hostOf(url) + "）…",
+                            step = strings.terracottaDownloading(hostOf(url)),
                             done = progress.completedBytes,
                             total = progress.totalBytes,
                         ),
                     )
                 }
                 if (report.ok && LocalFiles.isFile(target) && LocalFiles.sizeOrZero(target) > 0L) return
-                val reason = report.failures.firstOrNull()?.reason ?: "下载完是空文件"
-                failures += hostOf(url) + "：" + reason
+                val reason = report.failures.firstOrNull()?.reason ?: strings.terracottaEmptyDownload
+                failures += strings.terracottaSourceFailure(hostOf(url), reason)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failures += hostOf(url) + "：" + (e.message ?: e.javaClass.simpleName)
+                failures += strings.terracottaSourceFailure(hostOf(url), e.message ?: e.javaClass.simpleName)
                 LocalFiles.delete(target)
             }
         }
         throw StageFailure(
-            "陶瓦下载失败，几个源都试过了：" + failures.joinToString("；"),
-            "也可以自己下载 " + release.assetName + " 解压到 " +
-                (target.parent?.text ?: "陶瓦目录") + "；装好之后点「检查更新」会认出来。",
+            strings.terracottaAllSourcesFailed(failures),
+            strings.terracottaManualHint(
+                release.assetName,
+                target.parent?.text ?: strings.terracottaDirPlaceholder,
+            ),
         )
     }
 
     /** 解 tar.gz 到 [targetDir]。tar 解析复用安卓 JRE 那套（路径穿越、可执行位都处理过了）。 */
-    private fun unpack(archive: FsPath, targetDir: FsPath) {
-        val raw = LocalFiles.openInput(archive) ?: throw IOException("解不开下载到的压缩包：" + archive.text)
+    private fun unpack(archive: FsPath, targetDir: FsPath, strings: UiStrings) {
+        val raw = LocalFiles.openInput(archive) ?: throw IOException(strings.terracottaUnzipFailed(archive.text))
         raw.buffered().use { input ->
             GZIPInputStream(input).use { gz -> TarXz.extractTar(gz, targetDir) }
         }
