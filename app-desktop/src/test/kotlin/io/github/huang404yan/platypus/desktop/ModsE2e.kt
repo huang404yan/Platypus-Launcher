@@ -13,6 +13,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModEntry
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthDependencySource
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthMeta
+import io.github.huang404yan.platypus.core.engine.mods.labelOf
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -91,7 +92,7 @@ fun main(args: Array<String>): Unit = runBlocking {
                 gameVersion = gameVersion,
                 loader = loader,
             ) { p: ModInstallProgress ->
-                val line = p.stage.label + " " + p.detail
+                val line = p.stage.labelOf() + " " + p.detail
                 if (progressLog.lastOrNull() != line) {
                     progressLog.add(line)
                     say("  " + line)

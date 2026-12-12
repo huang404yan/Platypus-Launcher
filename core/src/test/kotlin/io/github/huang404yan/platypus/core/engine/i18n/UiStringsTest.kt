@@ -5046,4 +5046,75 @@ class UiStringsTest {
         assertEquals("2.5 亿", zh.downloadCountLabel(250402653))
         assertEquals("250.4M", en.downloadCountLabel(250402653))
     }
+
+
+    @Test
+    fun `第八十三批：无障碍名与模组安装与包校验都说得出两种语言`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.a11ySearch to en.a11ySearch,
+            zh.a11yLabelCollapse to en.a11yLabelCollapse,
+            zh.a11yLabelExpand to en.a11yLabelExpand,
+            zh.a11yLockLocked to en.a11yLockLocked,
+            zh.a11yLockUnlocked to en.a11yLockUnlocked,
+            zh.a11yPinPinned to en.a11yPinPinned,
+            zh.a11yPinUnpinned to en.a11yPinUnpinned,
+            zh.a11yRefresh("存档") to en.a11yRefresh("Saves"),
+            zh.a11yRunningGames(2) to en.a11yRunningGames(2),
+            zh.a11yRunningTasks(3) to en.a11yRunningTasks(3),
+            zh.a11yBrandCollapse to en.a11yBrandCollapse,
+            zh.a11yBrandExpand to en.a11yBrandExpand,
+            zh.a11yVersionCollapse to en.a11yVersionCollapse,
+            zh.a11yVersionExpand to en.a11yVersionExpand,
+            zh.a11yIdentity("Steve", "外置登录") to en.a11yIdentity("Steve", "authlib-injector"),
+            zh.a11yNotice("装好了", "3 个文件") to en.a11yNotice("Installed", "3 files"),
+            zh.a11yProgress("读存档") to en.a11yProgress("Reading saves"),
+            zh.modrinthSourceSearchParseFailed("x") to en.modrinthSourceSearchParseFailed("x"),
+            zh.modrinthSourceVersionsParseFailed("x") to en.modrinthSourceVersionsParseFailed("x"),
+            zh.modrinthSourceProjectsParseFailed("x") to en.modrinthSourceProjectsParseFailed("x"),
+            zh.modrinthSourceBadResponse to en.modrinthSourceBadResponse,
+            zh.modrinthSourceNoSlug to en.modrinthSourceNoSlug,
+            zh.modrinthSourceNoEndpoint to en.modrinthSourceNoEndpoint,
+            zh.modrinthSourceNoNetwork to en.modrinthSourceNoNetwork,
+            zh.modrinthSourceNetworkHint to en.modrinthSourceNetworkHint,
+            zh.modInstallModsDirFailed to en.modInstallModsDirFailed,
+            zh.modInstallModsDirHint to en.modInstallModsDirHint,
+            zh.modInstallModsDirHintShort to en.modInstallModsDirHintShort,
+            zh.modInstallModsDirUncreatable("D:/g") to en.modInstallModsDirUncreatable("D:/g"),
+            zh.modInstallNoFileName to en.modInstallNoFileName,
+            zh.modInstallNotJar to en.modInstallNotJar,
+            zh.modInstallDownloading(1, 3, "sodium.jar") to en.modInstallDownloading(1, 3, "sodium.jar"),
+            zh.modInstallDownloadFailed to en.modInstallDownloadFailed,
+            zh.modInstallDownloadMissing("D:/g/a.jar") to en.modInstallDownloadMissing("D:/g/a.jar"),
+            zh.modInstallPlacing("sodium.jar") to en.modInstallPlacing("sodium.jar"),
+            zh.modStageDownload to en.modStageDownload,
+            zh.modStageVerify to en.modStageVerify,
+            zh.modStagePlace to en.modStagePlace,
+            zh.modpackVerifyHalfDone("51.6 MB", "140.0 MB") to en.modpackVerifyHalfDone("51.6 MB", "140.0 MB"),
+            zh.modpackVerifyMissing to en.modpackVerifyMissing,
+            zh.modpackVerifySizeMismatch("123 B", "5 B") to en.modpackVerifySizeMismatch("123 B", "5 B"),
+            zh.modpackVerifyUnreadable to en.modpackVerifyUnreadable,
+            zh.modpackVerifySha1Mismatch("aa", "bb") to en.modpackVerifySha1Mismatch("aa", "bb"),
+            zh.modpackVerifyHead(1) to en.modpackVerifyHead(1),
+            zh.modpackVerifyListSeparator to en.modpackVerifyListSeparator,
+            zh.modpackVerifyEntry("a.jar", "x") to en.modpackVerifyEntry("a.jar", "x"),
+            zh.modpackVerifyRest(8) to en.modpackVerifyRest(8),
+            zh.modpackVerifyPartialTail to en.modpackVerifyPartialTail,
+            zh.modpackVerifySizeUnknown to en.modpackVerifySizeUnknown,
+            zh.modpackVerifyBytesUnknown to en.modpackVerifyBytesUnknown,
+        )
+        assertEquals(50, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+        }
+        // 单复数：1 与 2 的英文不能同形
+        assertNotEquals(en.a11yRunningGames(1), en.a11yRunningGames(2))
+        assertNotEquals(en.modpackVerifyHead(1), en.modpackVerifyHead(2))
+        // 列表分隔符按语种给
+        assertEquals("、", zh.modpackVerifyListSeparator)
+        assertEquals(", ", en.modpackVerifyListSeparator)
+    }
 }

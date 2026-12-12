@@ -5309,6 +5309,64 @@ interface UiStrings {
     /** 多人列表 · 写不进文件时的提示。 */
     fun serverListWriteFailedHint(backup: String): String
     val firstRunSecondarySkip: String
+    /** 屏幕阅读器念的那句话：只此一处，桌面与安卓共用（AccessibleNames）。 */
+    val a11ySearch: String
+    val a11yLabelCollapse: String
+    val a11yLabelExpand: String
+    val a11yLockLocked: String
+    val a11yLockUnlocked: String
+    val a11yPinPinned: String
+    val a11yPinUnpinned: String
+    fun a11yRefresh(name: String): String
+    fun a11yRunningGames(count: Int): String
+    fun a11yRunningTasks(count: Int): String
+    val a11yBrandCollapse: String
+    val a11yBrandExpand: String
+    val a11yVersionCollapse: String
+    val a11yVersionExpand: String
+    fun a11yIdentity(text: String, detail: String): String
+    fun a11yNotice(title: String, body: String): String
+    fun a11yProgress(label: String): String
+
+    /** Modrinth 来源的失败提示。 */
+    fun modrinthSourceSearchParseFailed(reason: String): String
+    fun modrinthSourceVersionsParseFailed(reason: String): String
+    fun modrinthSourceProjectsParseFailed(reason: String): String
+    val modrinthSourceBadResponse: String
+    val modrinthSourceNoSlug: String
+    val modrinthSourceNoEndpoint: String
+    val modrinthSourceNoNetwork: String
+    val modrinthSourceNetworkHint: String
+
+    /** 装模组文件这一路。 */
+    val modInstallModsDirFailed: String
+    val modInstallModsDirHint: String
+    val modInstallModsDirHintShort: String
+    fun modInstallModsDirUncreatable(dir: String): String
+    val modInstallNoFileName: String
+    val modInstallNotJar: String
+    fun modInstallDownloading(position: Int, count: Int, name: String): String
+    val modInstallDownloadFailed: String
+    fun modInstallDownloadMissing(path: String): String
+    fun modInstallPlacing(name: String): String
+    val modStageDownload: String
+    val modStageVerify: String
+    val modStagePlace: String
+
+    /** 导入结束前的磁盘核对。 */
+    fun modpackVerifyHalfDone(have: String, want: String): String
+    val modpackVerifyMissing: String
+    fun modpackVerifySizeMismatch(expect: String, actual: String): String
+    val modpackVerifyUnreadable: String
+    fun modpackVerifySha1Mismatch(expect: String, actual: String): String
+    fun modpackVerifyHead(count: Int): String
+    val modpackVerifyListSeparator: String
+    fun modpackVerifyEntry(name: String, reason: String): String
+    fun modpackVerifyRest(count: Int): String
+    val modpackVerifyPartialTail: String
+    val modpackVerifySizeUnknown: String
+    val modpackVerifyBytesUnknown: String
+
 
 
     // ---- 启停/改名/删除的共用句子（docs/73 H3 第八十二批）----
@@ -12489,6 +12547,72 @@ object UiStringsZhCn : UiStrings {
     override fun serverListWriteFailedHint(backup: String): String =
         "原文件已经备份成 " + backup + "。确认目录能写（存储权限、剩余空间）再试。"
     override val firstRunSecondarySkip: String = "先随便看看"
+    override val a11ySearch: String = "搜索（Ctrl+F）"
+    override val a11yLabelCollapse: String = "隐藏一级项文字，只留图标"
+    override val a11yLabelExpand: String = "显示一级项的文字"
+    override val a11yLockLocked: String = "已锁定，点一下解锁（解锁后才能删除或改设置）"
+    override val a11yLockUnlocked: String = "未锁定，点一下锁上"
+    override val a11yPinPinned: String = "已收藏，点一下取消收藏"
+    override val a11yPinUnpinned: String = "未收藏，点一下收藏并排到最前面"
+    override fun a11yRefresh(name: String): String = "刷新" + name
+    override fun a11yRunningGames(count: Int): String = count.toString() + " 个游戏在运行，点一下查看"
+    override fun a11yRunningTasks(count: Int): String = count.toString() + " 个任务在进行，点一下查看"
+    override val a11yBrandCollapse: String = "收起名字，只留标志"
+    override val a11yBrandExpand: String = "显示启动器名称"
+    override val a11yVersionCollapse: String = "收起版本号"
+    override val a11yVersionExpand: String = "显示版本号"
+    override fun a11yIdentity(text: String, detail: String): String {
+        val base = if (detail.isBlank()) text else text + "，" + detail
+        return base + "，点一下打开账号设置"
+    }
+    override fun a11yNotice(title: String, body: String): String =
+        if (body.isBlank()) title else title + "。" + body
+    override fun a11yProgress(label: String): String = label + "，进行中"
+
+    override fun modrinthSourceSearchParseFailed(reason: String): String =
+        "解析 Modrinth 搜索结果失败：" + reason
+    override fun modrinthSourceVersionsParseFailed(reason: String): String =
+        "解析 Modrinth 版本列表失败：" + reason
+    override fun modrinthSourceProjectsParseFailed(reason: String): String =
+        "解析 Modrinth 项目列表失败：" + reason
+    override val modrinthSourceBadResponse: String = "响应格式不对"
+    override val modrinthSourceNoSlug: String = "没有给出模组标识，查不了版本"
+    override val modrinthSourceNoEndpoint: String = "还没有填服务地址，查不了 Modrinth"
+    override val modrinthSourceNoNetwork: String = "网络没通"
+    override val modrinthSourceNetworkHint: String = "检查网络与下载源设置后重试"
+
+    override val modInstallModsDirFailed: String = "mods 目录建不出来"
+    override val modInstallModsDirHint: String = "检查游戏目录是否可写后重试"
+    override val modInstallModsDirHintShort: String = "检查游戏目录是否可写"
+    override fun modInstallModsDirUncreatable(dir: String): String = "建不出 mods 目录：" + dir
+    override val modInstallNoFileName: String = "文件没有名字，不知道存成什么"
+    override val modInstallNotJar: String = "不是 .jar 文件，模组目录只收 jar"
+    override fun modInstallDownloading(position: Int, count: Int, name: String): String =
+        "第 " + position + "/" + count + " 个：" + name
+    override val modInstallDownloadFailed: String = "下载失败"
+    override fun modInstallDownloadMissing(path: String): String =
+        "下载报告说成功了，但文件不在：" + path
+    override fun modInstallPlacing(name: String): String = "放进 mods 目录：" + name
+    override val modStageDownload: String = "下载模组"
+    override val modStageVerify: String = "校验文件"
+    override val modStagePlace: String = "放进 mods 目录"
+
+    override fun modpackVerifyHalfDone(have: String, want: String): String =
+        "只下到一半（" + have + " / " + want + "），还没落到最终位置"
+    override val modpackVerifyMissing: String = "文件不存在"
+    override fun modpackVerifySizeMismatch(expect: String, actual: String): String =
+        "大小不符（期望 " + expect + "，实际 " + actual + "）"
+    override val modpackVerifyUnreadable: String = "读不了这个文件"
+    override fun modpackVerifySha1Mismatch(expect: String, actual: String): String =
+        "内容与清单不一致（sha1 不符：期望 " + expect + "，实际 " + actual + "）"
+    override fun modpackVerifyHead(count: Int): String = "核对包内文件时有 " + count + " 个不对："
+    override val modpackVerifyListSeparator: String = "、"
+    override fun modpackVerifyEntry(name: String, reason: String): String = name + "（" + reason + "）"
+    override fun modpackVerifyRest(count: Int): String = "等 " + count + " 个"
+    override val modpackVerifyPartialTail: String = "。补这几个文件会接着没下完的那半截继续。"
+    override val modpackVerifySizeUnknown: String = "大小未知"
+    override val modpackVerifyBytesUnknown: String = "未知"
+
 
     // ---- 启停/改名/删除的共用句子（第八十二批）----
     override fun fileOpsMissing(path: String): String = "文件不在了：" + path
@@ -20110,6 +20234,76 @@ object UiStringsEnUs : UiStrings {
         "The original file has been backed up as " + backup + ". Make sure the directory is writable " +
             "(storage permission, free space) and try again."
     override val firstRunSecondarySkip: String = "Just look around"
+    override val a11ySearch: String = "Search (Ctrl+F)"
+    override val a11yLabelCollapse: String = "Hide top-level labels, icons only"
+    override val a11yLabelExpand: String = "Show top-level labels"
+    override val a11yLockLocked: String = "Locked, activate to unlock (unlock first to delete or change settings)"
+    override val a11yLockUnlocked: String = "Unlocked, activate to lock"
+    override val a11yPinPinned: String = "Pinned, activate to unpin"
+    override val a11yPinUnpinned: String = "Not pinned, activate to pin and move to the front"
+    override fun a11yRefresh(name: String): String = "Refresh " + name
+    override fun a11yRunningGames(count: Int): String =
+        count.toString() + (if (count == 1) " game is running, activate to view" else " games are running, activate to view")
+    override fun a11yRunningTasks(count: Int): String =
+        count.toString() + (if (count == 1) " task is running, activate to view" else " tasks are running, activate to view")
+    override val a11yBrandCollapse: String = "Hide the name, keep the logo"
+    override val a11yBrandExpand: String = "Show the launcher name"
+    override val a11yVersionCollapse: String = "Hide the version"
+    override val a11yVersionExpand: String = "Show the version"
+    override fun a11yIdentity(text: String, detail: String): String {
+        val base = if (detail.isBlank()) text else text + ", " + detail
+        return base + ", activate to open account settings"
+    }
+    override fun a11yNotice(title: String, body: String): String =
+        if (body.isBlank()) title else title + ". " + body
+    override fun a11yProgress(label: String): String = label + ", in progress"
+
+    override fun modrinthSourceSearchParseFailed(reason: String): String =
+        "Failed to parse the Modrinth search result: " + reason
+    override fun modrinthSourceVersionsParseFailed(reason: String): String =
+        "Failed to parse the Modrinth version list: " + reason
+    override fun modrinthSourceProjectsParseFailed(reason: String): String =
+        "Failed to parse the Modrinth project list: " + reason
+    override val modrinthSourceBadResponse: String = "unexpected response format"
+    override val modrinthSourceNoSlug: String = "No mod id given, cannot look up versions"
+    override val modrinthSourceNoEndpoint: String = "No service address configured, cannot query Modrinth"
+    override val modrinthSourceNoNetwork: String = "No network"
+    override val modrinthSourceNetworkHint: String = "Check the network and download source settings, then retry"
+
+    override val modInstallModsDirFailed: String = "Cannot create the mods directory"
+    override val modInstallModsDirHint: String = "Check that the game directory is writable, then retry"
+    override val modInstallModsDirHintShort: String = "Check that the game directory is writable"
+    override fun modInstallModsDirUncreatable(dir: String): String =
+        "Cannot create the mods directory: " + dir
+    override val modInstallNoFileName: String = "The file has no name, cannot decide what to save it as"
+    override val modInstallNotJar: String = "Not a .jar file; the mods directory only takes jars"
+    override fun modInstallDownloading(position: Int, count: Int, name: String): String =
+        "File " + position + "/" + count + ": " + name
+    override val modInstallDownloadFailed: String = "Download failed"
+    override fun modInstallDownloadMissing(path: String): String =
+        "The download reported success, but the file is missing: " + path
+    override fun modInstallPlacing(name: String): String = "Placing into the mods directory: " + name
+    override val modStageDownload: String = "Downloading mods"
+    override val modStageVerify: String = "Verifying files"
+    override val modStagePlace: String = "Placing into mods"
+
+    override fun modpackVerifyHalfDone(have: String, want: String): String =
+        "Only partly downloaded (" + have + " / " + want + "), not in place yet"
+    override val modpackVerifyMissing: String = "File is missing"
+    override fun modpackVerifySizeMismatch(expect: String, actual: String): String =
+        "Size mismatch (expected " + expect + ", actual " + actual + ")"
+    override val modpackVerifyUnreadable: String = "Cannot read this file"
+    override fun modpackVerifySha1Mismatch(expect: String, actual: String): String =
+        "Content differs from the manifest (sha1 mismatch: expected " + expect + ", actual " + actual + ")"
+    override fun modpackVerifyHead(count: Int): String =
+        count.toString() + (if (count == 1) " file in the pack does not match:" else " files in the pack do not match:")
+    override val modpackVerifyListSeparator: String = ", "
+    override fun modpackVerifyEntry(name: String, reason: String): String = name + " (" + reason + ")"
+    override fun modpackVerifyRest(count: Int): String = "and " + count + " more"
+    override val modpackVerifyPartialTail: String = ". Repairing these files resumes from the unfinished part."
+    override val modpackVerifySizeUnknown: String = "size unknown"
+    override val modpackVerifyBytesUnknown: String = "unknown"
+
 
     // ---- 启停/改名/删除的共用句子（第八十二批）----
     override fun fileOpsMissing(path: String): String = "That file is gone: " + path

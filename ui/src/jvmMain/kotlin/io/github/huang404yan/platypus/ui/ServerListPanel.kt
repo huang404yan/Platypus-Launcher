@@ -141,7 +141,7 @@ internal fun ServerListPanel(
                         Modifier
                             .size(16.dp)
                             .semantics {
-                                contentDescription = AccessibleNames.progress(strings[UiText.SLIST_READING])
+                                contentDescription = AccessibleNames.progress(strings[UiText.SLIST_READING], strings)
                             },
                         strokeWidth = 2.dp,
                     )

@@ -1653,7 +1653,7 @@ private fun LaunchOverlay(
                     modifier = Modifier
                         .fillMaxWidth()
                         .semantics {
-                            contentDescription = AccessibleNames.progress(strings[UiText.LAUNCH_STARTING_GAME])
+                            contentDescription = AccessibleNames.progress(strings[UiText.LAUNCH_STARTING_GAME], strings)
                         },
                 )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -654,7 +654,7 @@ internal fun LaunchPage() {
                         progress = { show.fraction },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .semantics { contentDescription = AccessibleNames.progress(strings.androidLaunchGfxInstallingAccessible) },
+                            .semantics { contentDescription = AccessibleNames.progress(strings.androidLaunchGfxInstallingAccessible, strings) },
                     )
                 }
                 if (graphicsState.message.isNotBlank()) {

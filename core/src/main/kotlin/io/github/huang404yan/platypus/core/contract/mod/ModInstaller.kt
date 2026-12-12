@@ -6,16 +6,13 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 /**
  * 安装过程卡在哪一步。
  *
- * 与界面上的步骤名一一对应 —— [label] 会被直接写进进度条和失败原因里，
- * 所以它是给人读的短句，不是 `STEP_03`。
- *
- * 实现里现在有一个 `ModInstallStep`，形状几乎一样。没有合并成一个，是因为
- * 阶段 1 只加契约、不动现有代码；阶段 3 把实现接进这个接口时，删掉旧的那个。
+ * 只留枚举值，不带给人看的文字：显示名要跟着界面语言走，而契约层不许 import engine 的
+ * UiStrings。步骤名由 engine 侧的 `labelOf(strings)` 出（见 ModInstallEngine.kt 末尾）。
  */
-enum class ModInstallStage(val label: String) {
-    DOWNLOAD("下载模组"),
-    VERIFY("校验文件"),
-    PLACE("放进 mods 目录"),
+enum class ModInstallStage {
+    DOWNLOAD,
+    VERIFY,
+    PLACE,
 }
 
 /**

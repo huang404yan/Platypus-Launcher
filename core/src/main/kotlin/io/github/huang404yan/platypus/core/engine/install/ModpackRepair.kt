@@ -91,7 +91,7 @@ object ModpackRepair {
         }
         // 补完再核一遍：下载器说「成功」只代表写下去那一刻是对的，
         // 磁盘上到底齐没齐要自己看过才算。
-        val remaining = ModpackVerifier.verify(instanceDir, files)
+        val remaining = ModpackVerifier.verify(instanceDir, files, strings)
         Outcome.Ok(Result(planned = items.size, remaining = remaining, report = report))
     }
 
@@ -106,6 +106,6 @@ object ModpackRepair {
                 strings,
             ),
         )
-        else -> strings.modpackRepairMismatch(ModpackVerifier.summarize(result.remaining))
+        else -> strings.modpackRepairMismatch(ModpackVerifier.summarize(result.remaining, strings))
     }
 }

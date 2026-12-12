@@ -85,7 +85,7 @@ internal fun LockMark(
                 // 得把状态和「点一下会怎样」都念出来。不可点时标记为不可用，
                 // 免得读屏念「点一下解锁」而实际上点不动。
                 .semantics {
-                    contentDescription = AccessibleNames.lockMark(locked)
+                    contentDescription = AccessibleNames.lockMark(locked, strings)
                     if (!enabled) disabled()
                 },
         ) {

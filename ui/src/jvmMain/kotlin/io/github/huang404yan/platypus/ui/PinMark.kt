@@ -82,7 +82,7 @@ internal fun PinMark(
                 // 与 [LockMark] 同理：星是卡片上唯一表示「我钉过它」的东西，
                 // 读屏只拿到一个空画布，得把「现在是不是收藏了、点一下会怎样」念出来。
                 .semantics {
-                    contentDescription = AccessibleNames.pinMark(pinned)
+                    contentDescription = AccessibleNames.pinMark(pinned, strings)
                     if (!enabled) disabled()
                 },
         ) {

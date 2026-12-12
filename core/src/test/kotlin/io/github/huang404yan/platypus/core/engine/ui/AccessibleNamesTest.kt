@@ -22,8 +22,8 @@ class AccessibleNamesTest {
 
     @Test
     fun searchCarriesShortcut() {
-        assertTrue(AccessibleNames.SEARCH.contains("搜索"), "得说清这是搜索")
-        assertTrue(AccessibleNames.SEARCH.contains("Ctrl+F"), "快捷键不念出来，读屏用户没法发现它")
+        assertTrue(AccessibleNames.search().contains("搜索"), "得说清这是搜索")
+        assertTrue(AccessibleNames.search().contains("Ctrl+F"), "快捷键不念出来，读屏用户没法发现它")
     }
 
     @Test

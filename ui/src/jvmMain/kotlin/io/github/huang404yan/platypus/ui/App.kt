@@ -78,6 +78,8 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.i18n.FileTexts
 import io.github.huang404yan.platypus.core.engine.i18n.ServerPingTexts
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -922,7 +924,7 @@ fun App(
         // 没提示时整块不组合，不占位置也不吃点击。
         if (notices.isNotEmpty()) {
             Box(Modifier.fillMaxSize()) {
-                NoticeStack(notices) { notice ->
+                NoticeStack(notices, strings) { notice ->
                     Notices.dismiss(notice.id)
                     val sub = notice.gotoSub
                     if (sub != null) {
@@ -994,7 +996,7 @@ private fun TopBar(
             Row(
                 Modifier
                     .clickable { brandOpen = !brandOpen }
-                    .semantics { contentDescription = AccessibleNames.brandToggle(brandOpen) }
+                    .semantics { contentDescription = AccessibleNames.brandToggle(brandOpen, strings) }
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1068,6 +1070,7 @@ private fun TopBar(
                     detail = identityDetail,
                     compact = compact,
                     onClick = onOpenIdentity,
+                    strings = strings,
                 )
             }
             if (runningCount > 0 || runningTaskCount > 0) {
@@ -1077,6 +1080,7 @@ private fun TopBar(
                     runningTasks = runningTaskCount,
                     compact = compact,
                     onClick = onOpenRunning,
+                    strings = strings,
                 )
             }
             // 放大镜摆在文字开关左边：它和「这一排怎么显示」不是一类事，
@@ -1103,7 +1107,7 @@ private fun TopBar(
                 Box(
                     Modifier
                         .clickable(onClick = onOpenSearch)
-                        .semantics { contentDescription = AccessibleNames.SEARCH }
+                        .semantics { contentDescription = AccessibleNames.search(strings) }
                         .padding(horizontal = 6.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1119,7 +1123,7 @@ private fun TopBar(
             Box(
                 Modifier
                     .clickable { showLabels = !showLabels }
-                    .semantics { contentDescription = AccessibleNames.labelToggle(showLabels) }
+                    .semantics { contentDescription = AccessibleNames.labelToggle(showLabels, strings) }
                     .padding(horizontal = 6.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1136,7 +1140,7 @@ private fun TopBar(
             Box(
                 Modifier
                     .clickable { versionOpen = !versionOpen }
-                    .semantics { contentDescription = AccessibleNames.versionToggle(versionOpen) }
+                    .semantics { contentDescription = AccessibleNames.versionToggle(versionOpen, strings) }
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1234,7 +1238,13 @@ private fun TopTab(
  */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun IdentityPill(text: String, detail: String, compact: Boolean, onClick: () -> Unit) {
+private fun IdentityPill(
+    text: String,
+    detail: String,
+    compact: Boolean,
+    onClick: () -> Unit,
+    strings: UiStrings = UiStringsZhCn,
+) {
     val accent = MaterialTheme.colorScheme.onSurfaceVariant
     // 与「运行中」那粒同一个形状（圆角底 + 一行字），但配色不同：
     // 那一粒是 primary（提醒「有东西在跑」），这一粒是次要色（常驻信息，不需要抢眼）。
@@ -1248,7 +1258,7 @@ private fun IdentityPill(text: String, detail: String, compact: Boolean, onClick
                 .background(background, RoundedCornerShape(10.dp))
                 .clickable(onClick = onClick)
                 // 悬停里那句补充说明（外置登录挂在哪个服）读屏拿不到，并进标签里。
-                .semantics { contentDescription = AccessibleNames.identityPill(text, detail) }
+                .semantics { contentDescription = AccessibleNames.identityPill(text, detail, strings) }
                 .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1304,6 +1314,7 @@ private fun RunningPill(
     runningTasks: Int,
     compact: Boolean,
     onClick: () -> Unit,
+    strings: UiStrings = UiStringsZhCn,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val background by motionColorAsState(
@@ -1315,7 +1326,7 @@ private fun RunningPill(
     // 有游戏说游戏，只有任务才说任务。胶囊本来只在有东西跑的时候才画（调用点判过），
     // 但暂停 / 结束的瞬间两类都可能同时归零，那时屏幕上不写数，标签也跟着空着。
     val count = if (runningGames > 0) runningGames else runningTasks
-    val spoken = AccessibleNames.runningPill(runningGames, runningTasks)
+    val spoken = AccessibleNames.runningPill(runningGames, runningTasks, strings)
     Row(
         Modifier
             .background(background, RoundedCornerShape(10.dp))
@@ -1655,7 +1666,7 @@ private fun SubColumn(
                                 onClick = { onRefreshSub(sub.id) },
                                 modifier = Modifier
                                     .size(24.dp)
-                                    .semantics { contentDescription = AccessibleNames.refreshSub(strings.subName(sub)) },
+                                    .semantics { contentDescription = AccessibleNames.refreshSub(strings.subName(sub), strings) },
                             ) {
                                 Text(
                                     "↻",

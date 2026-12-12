@@ -7,6 +7,8 @@ import io.github.huang404yan.platypus.core.contract.mod.ModProject
 import io.github.huang404yan.platypus.core.contract.mod.ModQuery
 import io.github.huang404yan.platypus.core.contract.mod.ModSource
 import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.search.SearchKeywords
 import io.github.huang404yan.platypus.core.engine.search.SearchTerm
@@ -28,6 +30,7 @@ import java.io.IOException
  */
 class ModrinthSource(
     private val fetchText: suspend (String) -> String = { url -> ModrinthHttp.fetchText(url) },
+    private val strings: UiStrings = UiStringsZhCn,
 ) : ModSource {
 
     override suspend fun search(query: ModQuery): Outcome<List<ModProject>> {
@@ -48,7 +51,7 @@ class ModrinthSource(
         )
         return call(STAGE_SEARCH, url) { body ->
             val parsed = ModrinthMeta.parseSearch(body)
-            parsed.getOrNull() ?: throw ParseFailure("解析 Modrinth 搜索结果失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))
+            parsed.getOrNull() ?: throw ParseFailure(strings.modrinthSourceSearchParseFailed(parsed.reasonOrNull() ?: strings.modrinthSourceBadResponse))
         }
     }
 
@@ -59,12 +62,12 @@ class ModrinthSource(
     ): Outcome<List<ModVersionFile>> {
         val clean = slug.trim()
         if (clean.isEmpty()) {
-            return Outcome.Failed(FailureReason(stage = STAGE_VERSIONS, message = "没有给出模组标识，查不了版本"))
+            return Outcome.Failed(FailureReason(stage = STAGE_VERSIONS, message = strings.modrinthSourceNoSlug))
         }
         val url = ModrinthMeta.versionsUrl(clean, gameVersion, loader)
         return call(STAGE_VERSIONS, url) { body ->
             val parsed = ModrinthMeta.parseVersions(body, clean)
-            parsed.getOrNull() ?: throw ParseFailure("解析 Modrinth 版本列表失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))
+            parsed.getOrNull() ?: throw ParseFailure(strings.modrinthSourceVersionsParseFailed(parsed.reasonOrNull() ?: strings.modrinthSourceBadResponse))
         }
     }
 
@@ -78,7 +81,7 @@ class ModrinthSource(
         val url = ModrinthMeta.projectsUrl(clean)
         return call(STAGE_PROJECTS, url) { body ->
             val parsed = ModrinthMeta.parseProjects(body)
-            parsed.getOrNull() ?: throw ParseFailure("解析 Modrinth 项目列表失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))
+            parsed.getOrNull() ?: throw ParseFailure(strings.modrinthSourceProjectsParseFailed(parsed.reasonOrNull() ?: strings.modrinthSourceBadResponse))
         }
     }
 
@@ -99,7 +102,7 @@ class ModrinthSource(
             return Outcome.Failed(
                 FailureReason(
                     stage = stage,
-                    message = "还没有填服务地址，查不了 Modrinth",
+                    message = strings.modrinthSourceNoEndpoint,
                     hint = Endpoints.SHELL_HINT,
                 ),
             )
@@ -111,21 +114,21 @@ class ModrinthSource(
         } catch (e: CancellationException) {
             throw e
         } catch (e: ParseFailure) {
-            Outcome.Failed(FailureReason(stage = stage, message = e.message ?: "响应格式不对", cause = e))
+            Outcome.Failed(FailureReason(stage = stage, message = e.message ?: strings.modrinthSourceBadResponse, cause = e))
         } catch (e: IOException) {
             Outcome.Failed(
                 FailureReason(
                     stage = stage,
-                    message = e.message?.takeIf { it.isNotBlank() } ?: "网络没通",
+                    message = e.message?.takeIf { it.isNotBlank() } ?: strings.modrinthSourceNoNetwork,
                     cause = e,
-                    hint = "检查网络与下载源设置后重试",
+                    hint = strings.modrinthSourceNetworkHint,
                 ),
             )
         } catch (e: Exception) {
             Outcome.Failed(
                 FailureReason(
                     stage = stage,
-                    message = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: "未知错误"),
+                    message = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: strings.installerUnknownError),
                     cause = e,
                 ),
             )
@@ -136,8 +139,8 @@ class ModrinthSource(
     private class ParseFailure(message: String) : Exception(message)
 
     private companion object {
-        const val STAGE_SEARCH = "搜索模组"
-        const val STAGE_VERSIONS = "查询版本"
-        const val STAGE_PROJECTS = "查询项目"
+        const val STAGE_SEARCH = "search"
+        const val STAGE_VERSIONS = "versions"
+        const val STAGE_PROJECTS = "projects"
     }
 }

@@ -55,6 +55,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModProject
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthDependencySource
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthSource
+import io.github.huang404yan.platypus.core.engine.mods.labelOf
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
@@ -889,7 +890,7 @@ internal fun ModHint(text: String, error: Boolean = false) {
 private fun progressDetail(progress: ModInstallProgress?, strings: UiStrings = UiStringsZhCn): String {
     if (progress == null) return ""
     val percent = if (progress.known) (progress.fraction * 100).toInt() else null
-    return strings.modsProgressDetail(progress.stage.label, percent)
+    return strings.modsProgressDetail(progress.stage.labelOf(strings), percent)
 }
 
 internal fun formatSizeShort(bytes: Long): String = when {

@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+
 /**
  * 屏幕上只有图形、没有文字的东西，念给屏幕阅读器听的那句话。
  *
@@ -30,22 +33,22 @@ object AccessibleNames {
     fun pageTab(name: String): String = name
 
     /** 顶栏的放大镜。快捷键写进去：不写出来没人知道有这个键，读屏用户更没法悬停发现。 */
-    const val SEARCH: String = "搜索（Ctrl+F）"
+    fun search(strings: UiStrings = UiStringsZhCn): String = strings.a11ySearch
 
     /** 顶栏的文字开关：三条横线那个。 */
-    fun labelToggle(expanded: Boolean): String =
-        if (expanded) "隐藏一级项文字，只留图标" else "显示一级项的文字"
+    fun labelToggle(expanded: Boolean, strings: UiStrings = UiStringsZhCn): String =
+        if (expanded) strings.a11yLabelCollapse else strings.a11yLabelExpand
 
     /** 卡片上的锁。锁着时点一下是解锁，所以两态说的话不一样。 */
-    fun lockMark(locked: Boolean): String =
-        if (locked) "已锁定，点一下解锁（解锁后才能删除或改设置）" else "未锁定，点一下锁上"
+    fun lockMark(locked: Boolean, strings: UiStrings = UiStringsZhCn): String =
+        if (locked) strings.a11yLockLocked else strings.a11yLockUnlocked
 
     /** 卡片上的星。 */
-    fun pinMark(pinned: Boolean): String =
-        if (pinned) "已收藏，点一下取消收藏" else "未收藏，点一下收藏并排到最前面"
+    fun pinMark(pinned: Boolean, strings: UiStrings = UiStringsZhCn): String =
+        if (pinned) strings.a11yPinPinned else strings.a11yPinUnpinned
 
     /** 左列二级项右侧那个「↻」。说清楚刷的是哪一项，列表里十几行长得一样。 */
-    fun refreshSub(name: String): String = "刷新" + name
+    fun refreshSub(name: String, strings: UiStrings = UiStringsZhCn): String = strings.a11yRefresh(name)
 
     /**
      * 顶栏那颗「N 个在跑」的胶囊。
@@ -54,25 +57,23 @@ object AccessibleNames {
      * 就能推断，读屏听到「1」等于没听。所以这里必须把主语补上：游戏优先，没有游戏才说任务
      * （与胶囊取数的口径一致，见 App.kt 里那段注释）。一个都没有时返回空串，不画也不念。
      */
-    fun runningPill(runningGames: Int, runningTasks: Int): String = when {
-        runningGames > 0 -> runningGames.toString() + " 个游戏在运行，点一下查看"
-        runningTasks > 0 -> runningTasks.toString() + " 个任务在进行，点一下查看"
+    fun runningPill(runningGames: Int, runningTasks: Int, strings: UiStrings = UiStringsZhCn): String = when {
+        runningGames > 0 -> strings.a11yRunningGames(runningGames)
+        runningTasks > 0 -> strings.a11yRunningTasks(runningTasks)
         else -> ""
     }
 
     /** 顶栏左端的标志：点一下把名字收起来。 */
-    fun brandToggle(open: Boolean): String =
-        if (open) "收起名字，只留标志" else "显示启动器名称"
+    fun brandToggle(open: Boolean, strings: UiStrings = UiStringsZhCn): String =
+        if (open) strings.a11yBrandCollapse else strings.a11yBrandExpand
 
     /** 顶栏右端的版本号：点一下收成一个圆点。 */
-    fun versionToggle(open: Boolean): String =
-        if (open) "收起版本号" else "显示版本号"
+    fun versionToggle(open: Boolean, strings: UiStrings = UiStringsZhCn): String =
+        if (open) strings.a11yVersionCollapse else strings.a11yVersionExpand
 
     /** 顶栏那个身份胶囊（当前账号）。`detail` 是悬停里那句补充说明，没东西时会是空串。 */
-    fun identityPill(text: String, detail: String): String {
-        val base = if (detail.isBlank()) text else text + "，" + detail
-        return base + "，点一下打开账号设置"
-    }
+    fun identityPill(text: String, detail: String, strings: UiStrings = UiStringsZhCn): String =
+        strings.a11yIdentity(text, detail)
 
     /**
      * 右下角那张完成提示。
@@ -80,9 +81,9 @@ object AccessibleNames {
      * 这张卡会自己消失（HOLD_MILLIS 之后），屏幕阅读器不会主动念一张它没见过的卡 —— 所以
      * 卡片上要标 liveRegion，念的内容就是这句。没有正文时不补一个孤零零的句号。
      */
-    fun noticeSpeech(title: String, body: String): String =
-        if (body.isBlank()) title else title + "。" + body
+    fun noticeSpeech(title: String, body: String, strings: UiStrings = UiStringsZhCn): String =
+        strings.a11yNotice(title, body)
 
     /** 只有圈在转、没有数字的进度提示。`label` 是旁边那句「正在读存档目录」之类。 */
-    fun progress(label: String): String = label + "，进行中"
+    fun progress(label: String, strings: UiStrings = UiStringsZhCn): String = strings.a11yProgress(label)
 }

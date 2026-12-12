@@ -137,7 +137,7 @@ internal fun DiagnosticPage() {
             LinearProgressIndicator(
                 Modifier
                     .fillMaxWidth()
-                    .semantics { contentDescription = AccessibleNames.progress(strings.androidDiagProgress) },
+                    .semantics { contentDescription = AccessibleNames.progress(strings.androidDiagProgress, strings) },
             )
         }
 

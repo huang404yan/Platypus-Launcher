@@ -127,7 +127,7 @@ internal fun NewsPage(
                     Modifier
                         .size(16.dp)
                         .semantics {
-                            contentDescription = AccessibleNames.progress(strings[UiText.NEWS_LOADING_ACCESSIBLE])
+                            contentDescription = AccessibleNames.progress(strings[UiText.NEWS_LOADING_ACCESSIBLE], strings)
                         },
                     strokeWidth = 2.dp,
                 )

@@ -155,7 +155,7 @@ class ModpackVerifierTest {
     @Test
     fun 一句话汇总里带文件名与续传提示() {
         val issues = listOf(
-            ModpackFileIssue("mods/Cobblemon-fabric-1.8.4+1.21.1.jar", "只下到一半（51.6 MB / 140.0 MB），还没落到最终位置"),
+            ModpackFileIssue("mods/Cobblemon-fabric-1.8.4+1.21.1.jar", "只下到一半（51.6 MB / 140.0 MB），还没落到最终位置", partial = true),
         )
 
         val text = ModpackVerifier.summarize(issues)

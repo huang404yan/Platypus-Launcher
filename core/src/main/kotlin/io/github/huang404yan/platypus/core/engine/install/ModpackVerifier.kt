@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.sibling
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackFile
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -29,6 +31,8 @@ data class ModpackFileIssue(
      * 默认 null 是给只做展示的调用方（与老测试）留的口子。
      */
     val file: ModpackFile? = null,
+    /** 这条是不是「只下到一半」。拼总结时要单独给一句续传提示，靠 reason 里的字认语种会漏英文。 */
+    val partial: Boolean = false,
 ) {
     /** 只有文件名，塞进提示行时比整条路径好读。 */
     val fileName: String get() = path.substringAfterLast('/')
@@ -64,6 +68,7 @@ object ModpackVerifier {
     suspend fun verify(
         instanceDir: FsPath,
         files: List<ModpackFile>,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): List<ModpackFileIssue> = withContext(Dispatchers.IO) {
         val issues = mutableListOf<ModpackFileIssue>()
@@ -77,11 +82,12 @@ object ModpackVerifier {
                 issues += if (LocalFiles.isFile(part)) {
                     ModpackFileIssue(
                         file.path,
-                        "只下到一半（" + formatBytes(LocalFiles.sizeOrZero(part)) + " / " + sizeText(file.size) + "），还没落到最终位置",
+                        strings.modpackVerifyHalfDone(formatBytes(LocalFiles.sizeOrZero(part), strings), sizeText(file.size, strings)),
                         file,
+                        partial = true,
                     )
                 } else {
-                    ModpackFileIssue(file.path, "文件不存在", file)
+                    ModpackFileIssue(file.path, strings.modpackVerifyMissing, file)
                 }
                 continue
             }
@@ -89,7 +95,7 @@ object ModpackVerifier {
             if (file.size > 0L && actual != file.size) {
                 issues += ModpackFileIssue(
                     file.path,
-                    "大小不符（期望 " + formatBytes(file.size) + "，实际 " + formatBytes(actual) + "）",
+                    strings.modpackVerifySizeMismatch(formatBytes(file.size, strings), formatBytes(actual, strings)),
                     file,
                 )
                 continue
@@ -98,13 +104,13 @@ object ModpackVerifier {
             if (file.size <= 0L && !file.sha1.isNullOrBlank()) {
                 val digest = runCatching { ModUpdateChecker.sha1Of(target) }.getOrNull()
                 if (digest == null) {
-                    issues += ModpackFileIssue(file.path, "读不了这个文件", file)
+                    issues += ModpackFileIssue(file.path, strings.modpackVerifyUnreadable, file)
                 } else if (!digest.equals(file.sha1, ignoreCase = true)) {
                     // 只说「不符」等于让用户自己去猜是清单写错了还是文件坏了 ——
                     // 把两边的值都摆出来，抄给包作者也好，自己重下也好，都有依据。
                     issues += ModpackFileIssue(
                         file.path,
-                        "内容与清单不一致（sha1 不符：期望 " + file.sha1 + "，实际 " + digest + "）",
+                        strings.modpackVerifySha1Mismatch(file.sha1, digest),
                         file,
                     )
                 }
@@ -120,23 +126,26 @@ object ModpackVerifier {
      *
      * 全部通过时返回空串，调用方据此决定要不要弹东西。
      */
-    fun summarize(issues: List<ModpackFileIssue>): String {
+    fun summarize(issues: List<ModpackFileIssue>, strings: UiStrings = UiStringsZhCn): String {
         if (issues.isEmpty()) return ""
-        val head = "核对包内文件时有 " + issues.size + " 个不对："
-        val listed = issues.take(MAX_LISTED).joinToString("、") { it.fileName + "（" + it.reason + "）" }
-        val rest = if (issues.size > MAX_LISTED) "等 " + issues.size + " 个" else ""
-        val hasPartial = issues.any { it.reason.contains("一半") }
+        val head = strings.modpackVerifyHead(issues.size)
+        val listed = issues.take(MAX_LISTED).joinToString(strings.modpackVerifyListSeparator) {
+            strings.modpackVerifyEntry(it.fileName, it.reason)
+        }
+        val rest = if (issues.size > MAX_LISTED) strings.modpackVerifyRest(issues.size) else ""
+        val hasPartial = issues.any { it.partial }
         // 这句原来写的是「下次导入同一个包时自动续传」——那是错的：再导一次是整包重跑，
         // 而且会另存成一个新实例目录。现在有专门的补件入口（ModpackRepair），
         // 说的就得是那条路。
-        val tail = if (hasPartial) "。补这几个文件会接着没下完的那半截继续。" else ""
+        val tail = if (hasPartial) strings.modpackVerifyPartialTail else ""
         return head + listed + rest + tail
     }
 
-    private fun sizeText(size: Long): String = if (size > 0L) formatBytes(size) else "大小未知"
+    private fun sizeText(size: Long, strings: UiStrings): String =
+        if (size > 0L) formatBytes(size, strings) else strings.modpackVerifySizeUnknown
 
-    private fun formatBytes(bytes: Long): String {
-        if (bytes < 0L) return "未知"
+    private fun formatBytes(bytes: Long, strings: UiStrings): String {
+        if (bytes < 0L) return strings.modpackVerifyBytesUnknown
         if (bytes < 1024L) return bytes.toString() + " B"
         val units = listOf("KB", "MB", "GB", "TB")
         var value = bytes.toDouble() / 1024.0

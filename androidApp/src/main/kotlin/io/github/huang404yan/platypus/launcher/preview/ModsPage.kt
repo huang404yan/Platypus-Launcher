@@ -75,6 +75,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModrinthSource
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateResult
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateStatus
+import io.github.huang404yan.platypus.core.engine.mods.labelOf
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -1324,7 +1325,7 @@ private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () ->
 private fun progressDetail(progress: ModInstallProgress?, strings: UiStrings = UiStringsZhCn): String {
     if (progress == null) return ""
     val percent = if (progress.known) (progress.fraction * 100).toInt() else null
-    return strings.modsProgressDetail(progress.stage.label, percent)
+    return strings.modsProgressDetail(progress.stage.labelOf(strings), percent)
 }
 
 /**

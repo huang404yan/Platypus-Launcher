@@ -24,10 +24,10 @@ class ModrinthSourceTest {
     /** 记下被请求过的地址，让「不该发请求时确实没发」也能被断言。 */
     private val calls = mutableListOf<String>()
 
-    private fun source(respond: (String) -> String) = ModrinthSource { url ->
+    private fun source(respond: (String) -> String) = ModrinthSource(fetchText = { url ->
         calls += url
         respond(url)
-    }
+    })
 
     private val searchBody = """
         {"hits":[{"slug":"sodium","title":"Sodium","description":"perf","author":"jellysquid3",
@@ -97,7 +97,7 @@ class ModrinthSourceTest {
         assertTrue(failed.reason.message.contains("timeout"), failed.reason.message)
         assertNotNull(failed.reason.hint, "网络失败要给出下一步")
         assertNotNull(failed.reason.cause, "原始异常要留着进日志")
-        assertEquals("搜索模组", failed.reason.stage)
+        assertEquals("search", failed.reason.stage)
     }
 
     @Test
@@ -114,7 +114,7 @@ class ModrinthSourceTest {
         val result = source { throw IllegalStateException("连接被重置") }.search(ModQuery(text = "sodium"))
         val failed = assertNotNull(result as? Outcome.Failed)
         assertEquals("连接被重置", failed.reason.message)
-        assertEquals("搜索模组", failed.reason.stage)
+        assertEquals("search", failed.reason.stage)
     }
 
     @Test
@@ -150,7 +150,7 @@ class ModrinthSourceTest {
     fun `空 slug 不发请求，直接说没给标识`() = runBlocking {
         val result = source { error("不该发请求") }.versionsOf("  ", "1.20.1", LoaderKind.FABRIC)
         val failed = assertNotNull(result as? Outcome.Failed)
-        assertEquals("查询版本", failed.reason.stage)
+        assertEquals("versions", failed.reason.stage)
         assertTrue(calls.isEmpty(), "空 slug 还在发请求")
     }
 

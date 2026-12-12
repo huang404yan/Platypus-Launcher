@@ -272,7 +272,7 @@ internal fun DownloadPage() {
                             .fillMaxWidth()
                             .semantics {
                                 contentDescription =
-                                    AccessibleNames.progress(strings.androidDownloadReadingManifestAccessible)
+                                    AccessibleNames.progress(strings.androidDownloadReadingManifestAccessible, strings)
                             },
                     )
                     Text(strings.androidDownloadReadingManifestText, style = MaterialTheme.typography.bodySmall)
@@ -559,7 +559,7 @@ private fun PhaseView(phase: Phase) {
                 Modifier
                     .fillMaxWidth()
                     .semantics {
-                        contentDescription = AccessibleNames.progress(strings.androidDownloadPreparingAccessible)
+                        contentDescription = AccessibleNames.progress(strings.androidDownloadPreparingAccessible, strings)
                     },
             )
             Text(phase.stage, style = MaterialTheme.typography.bodySmall)
@@ -571,7 +571,7 @@ private fun PhaseView(phase: Phase) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics {
-                        contentDescription = AccessibleNames.progress(strings.androidDownloadDownloadingAccessible)
+                        contentDescription = AccessibleNames.progress(strings.androidDownloadDownloadingAccessible, strings)
                     },
             )
             Text(
@@ -623,7 +623,7 @@ private fun PhaseView(phase: Phase) {
                         .fillMaxWidth()
                         .semantics {
                             contentDescription =
-                                AccessibleNames.progress(strings.androidDownloadLoaderInstallingAccessible(phase.label))
+                                AccessibleNames.progress(strings.androidDownloadLoaderInstallingAccessible(phase.label), strings)
                         },
                 )
             } else {
@@ -632,7 +632,7 @@ private fun PhaseView(phase: Phase) {
                         .fillMaxWidth()
                         .semantics {
                             contentDescription =
-                                AccessibleNames.progress(strings.androidDownloadLoaderInstallingAccessible(phase.label))
+                                AccessibleNames.progress(strings.androidDownloadLoaderInstallingAccessible(phase.label), strings)
                         },
                 )
             }

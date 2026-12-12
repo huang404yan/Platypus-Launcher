@@ -16,6 +16,8 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.Downloader
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import kotlinx.coroutines.CancellationException
@@ -40,6 +42,7 @@ class ModInstallEngine(
     private val downloader: Downloader = HttpDownloader(),
     private val hashOf: (FsPath) -> String = { ModUpdateChecker.sha1Of(it) },
     private val dirOf: (GameDir) -> FsPath = { fsPathOf(it.path) },
+    private val strings: UiStrings = UiStringsZhCn,
 ) : ModInstallerContract {
 
     override suspend fun install(
@@ -54,17 +57,17 @@ class ModInstallEngine(
     } catch (e: IOException) {
         Outcome.Failed(
             FailureReason(
-                stage = ModInstallStage.PLACE.label,
-                message = e.message?.takeIf { it.isNotBlank() } ?: "mods 目录建不出来",
+                stage = ModInstallStage.PLACE.labelOf(strings),
+                message = e.message?.takeIf { it.isNotBlank() } ?: strings.modInstallModsDirFailed,
                 cause = e,
-                hint = "检查游戏目录是否可写后重试",
+                hint = strings.modInstallModsDirHint,
             ),
         )
     } catch (e: Exception) {
         Outcome.Failed(
             FailureReason(
-                stage = ModInstallStage.PLACE.label,
-                message = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: "未知错误"),
+                stage = ModInstallStage.PLACE.labelOf(strings),
+                message = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: strings.installerUnknownError),
                 cause = e,
             ),
         )
@@ -80,9 +83,9 @@ class ModInstallEngine(
             if (!LocalFiles.isDirectory(modsDir)) {
                 return@withContext Outcome.Failed(
                     FailureReason(
-                        stage = ModInstallStage.PLACE.label,
-                        message = "建不出 mods 目录：" + modsDir.text,
-                        hint = "检查游戏目录是否可写",
+                        stage = ModInstallStage.PLACE.labelOf(strings),
+                        message = strings.modInstallModsDirUncreatable(modsDir.text),
+                        hint = strings.modInstallModsDirHintShort,
                     ),
                 )
             }
@@ -132,10 +135,10 @@ class ModInstallEngine(
         // 否则 File(modsDir, name) 会在 mods/ 下面造出一串子目录。
         val name = file.fileName.substringAfterLast('/').substringAfterLast('\\').trim()
         if (name.isEmpty()) {
-            return One(failure = ModInstallFailure(slug, file.fileName, "文件没有名字，不知道存成什么"))
+            return One(failure = ModInstallFailure(slug, file.fileName, strings.modInstallNoFileName))
         }
         if (!name.endsWith(".jar", ignoreCase = true)) {
-            return One(failure = ModInstallFailure(slug, name, "不是 .jar 文件，模组目录只收 jar"))
+            return One(failure = ModInstallFailure(slug, name, strings.modInstallNotJar))
         }
         val target = modsDir.child(name)
 
@@ -151,7 +154,7 @@ class ModInstallEngine(
             )
         }
 
-        onProgress(ContractProgress(ModInstallStage.DOWNLOAD, "第 " + position + "/" + count + " 个：" + name))
+        onProgress(ContractProgress(ModInstallStage.DOWNLOAD, strings.modInstallDownloading(position, count, name)))
         val report = downloader.download(
             listOf(DownloadItem(url = file.url, target = target.text, sha1 = file.sha1, size = file.size)),
         ) { p: DownloadProgress ->
@@ -165,14 +168,14 @@ class ModInstallEngine(
             )
         }
         if (!report.ok) {
-            val reason = report.failures.firstOrNull()?.reason?.takeIf { it.isNotBlank() } ?: "下载失败"
+            val reason = report.failures.firstOrNull()?.reason?.takeIf { it.isNotBlank() } ?: strings.modInstallDownloadFailed
             return One(failure = ModInstallFailure(slug, name, reason))
         }
         if (!LocalFiles.isFile(target)) {
-            return One(failure = ModInstallFailure(slug, name, "下载报告说成功了，但文件不在：" + target.text))
+            return One(failure = ModInstallFailure(slug, name, strings.modInstallDownloadMissing(target.text)))
         }
 
-        onProgress(ContractProgress(ModInstallStage.PLACE, "放进 mods 目录：" + name))
+        onProgress(ContractProgress(ModInstallStage.PLACE, strings.modInstallPlacing(name)))
         return One(
             installed = InstalledModFile(
                 slug = slug,
@@ -204,4 +207,15 @@ class ModInstallEngine(
         }
         return file.size > 0 && LocalFiles.lengthOrZero(target) == file.size
     }
+}
+
+/**
+ * 契约里的枚举不带文字（契约层不许 import UiStrings），显示名在这里补。
+ *
+ * 放 engine 侧而不是各端各写：桌面与安卓的进度条用的是同一句话。
+ */
+fun ModInstallStage.labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+    ModInstallStage.DOWNLOAD -> strings.modStageDownload
+    ModInstallStage.VERIFY -> strings.modStageVerify
+    ModInstallStage.PLACE -> strings.modStagePlace
 }

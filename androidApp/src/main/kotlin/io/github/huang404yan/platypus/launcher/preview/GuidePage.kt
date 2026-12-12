@@ -259,7 +259,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                     progress = { p.fraction },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = AccessibleNames.progress(strings.androidGuideJavaInstallingAccessible) },
+                        .semantics { contentDescription = AccessibleNames.progress(strings.androidGuideJavaInstallingAccessible, strings) },
                 )
             }
             if (javaState.message.isNotBlank()) {
@@ -338,7 +338,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                     progress = { p.fraction },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = AccessibleNames.progress(strings.androidGuideGfxInstallingAccessible) },
+                        .semantics { contentDescription = AccessibleNames.progress(strings.androidGuideGfxInstallingAccessible, strings) },
                 )
             }
             if (gfxState.message.isNotBlank()) {

@@ -959,7 +959,7 @@ private fun ServerStatusBanner(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp)
-                        .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SERVER_PROGRESS_LABEL]) },
+                        .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SERVER_PROGRESS_LABEL], strings) },
                 )
             }
         }

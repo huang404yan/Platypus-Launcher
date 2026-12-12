@@ -247,7 +247,7 @@ internal fun SavesPanel(
                     CircularProgressIndicator(
                         Modifier
                             .size(16.dp)
-                            .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SAVES_READING_DIR]) },
+                            .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SAVES_READING_DIR], strings) },
                         strokeWidth = 2.dp,
                     )
                     Spacer(Modifier.width(8.dp))
@@ -368,7 +368,7 @@ internal fun SavesPanel(
                 CircularProgressIndicator(
                     Modifier
                         .size(16.dp)
-                        .semantics { contentDescription = AccessibleNames.progress(busyText) },
+                        .semantics { contentDescription = AccessibleNames.progress(busyText, strings) },
                     strokeWidth = 2.dp,
                 )
                 Spacer(Modifier.width(8.dp))

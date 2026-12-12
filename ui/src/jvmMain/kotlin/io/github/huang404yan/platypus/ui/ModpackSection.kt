@@ -771,7 +771,7 @@ internal fun ModpackSection(
                     )
                     if (incomplete) {
                         Text(
-                            ModpackVerifier.summarize(finished.outcome.fileIssues),
+                            ModpackVerifier.summarize(finished.outcome.fileIssues, strings),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )

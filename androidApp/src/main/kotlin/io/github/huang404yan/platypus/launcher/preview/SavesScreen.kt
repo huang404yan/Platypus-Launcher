@@ -315,7 +315,7 @@ internal fun SavesScreen(
                     CircularProgressIndicator(
                         Modifier
                             .size(16.dp)
-                            .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SAVES_READING_DIR]) },
+                            .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SAVES_READING_DIR], strings) },
                         strokeWidth = 2.dp,
                     )
                     Text("  " + strings[UiText.SAVES_READING_DIR] + "…", style = MaterialTheme.typography.bodySmall)
@@ -465,7 +465,7 @@ internal fun SavesScreen(
                 CircularProgressIndicator(
                     Modifier
                         .size(16.dp)
-                        .semantics { contentDescription = AccessibleNames.progress(busyText) },
+                        .semantics { contentDescription = AccessibleNames.progress(busyText, strings) },
                     strokeWidth = 2.dp,
                 )
                 Text("  " + busyText + "…", style = MaterialTheme.typography.bodySmall)

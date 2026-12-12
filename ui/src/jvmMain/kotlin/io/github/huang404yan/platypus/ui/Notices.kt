@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 
 /**
@@ -111,19 +113,27 @@ private const val MAX_VISIBLE = 3
  * 不占布局位置，也不抢焦点。
  */
 @Composable
-internal fun NoticeStack(notices: List<LauncherNotice>, onOpen: (LauncherNotice) -> Unit) {
+internal fun NoticeStack(
+    notices: List<LauncherNotice>,
+    strings: UiStrings = UiStringsZhCn,
+    onOpen: (LauncherNotice) -> Unit,
+) {
     val shown = notices.takeLast(MAX_VISIBLE)
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.Bottom,
     ) {
-        shown.forEach { notice -> NoticeCard(notice, onOpen) }
+        shown.forEach { notice -> NoticeCard(notice, onOpen, strings) }
     }
 }
 
 @Composable
-private fun NoticeCard(notice: LauncherNotice, onOpen: (LauncherNotice) -> Unit) {
+private fun NoticeCard(
+    notice: LauncherNotice,
+    onOpen: (LauncherNotice) -> Unit,
+    strings: UiStrings = UiStringsZhCn,
+) {
     // 每条自己计时：后进来的不会把先进来那几条的钟清零。
     LaunchedEffect(notice.id) {
         delay(HOLD_MILLIS)
@@ -138,7 +148,7 @@ private fun NoticeCard(notice: LauncherNotice, onOpen: (LauncherNotice) -> Unit)
             // 标题与正文并成一句给读屏 —— 两句之间光标会停顿，听起来像两条不同的提示。
             .semantics {
                 liveRegion = LiveRegionMode.Polite
-                contentDescription = AccessibleNames.noticeSpeech(notice.title, notice.body)
+                contentDescription = AccessibleNames.noticeSpeech(notice.title, notice.body, strings)
             },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,

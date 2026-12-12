@@ -230,7 +230,7 @@ internal fun JavaPage() {
                 progress = { p.fraction },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { contentDescription = AccessibleNames.progress(strings.androidJavaDownloadingLabel) },
+                    .semantics { contentDescription = AccessibleNames.progress(strings.androidJavaDownloadingLabel, strings) },
             )
         }
         if (state.message.isNotBlank()) {

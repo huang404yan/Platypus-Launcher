@@ -134,7 +134,7 @@ internal fun ScreenshotsPanel(
                 CircularProgressIndicator(
                     Modifier
                         .size(16.dp)
-                        .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SHOTS_READING]) },
+                        .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SHOTS_READING], strings) },
                     strokeWidth = 2.dp,
                 )
                 Spacer(Modifier.width(8.dp))

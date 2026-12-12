@@ -516,7 +516,7 @@ internal fun AccountTab(
                     LinearProgressIndicator(
                         Modifier
                             .fillMaxWidth()
-                            .semantics { contentDescription = AccessibleNames.progress(strings[UiText.ACCOUNT_REQUESTING_CODE_PLAIN]) },
+                            .semantics { contentDescription = AccessibleNames.progress(strings[UiText.ACCOUNT_REQUESTING_CODE_PLAIN], strings) },
                     )
                 } else {
                     Text(strings[UiText.ACCOUNT_ENTER_CODE], style = MaterialTheme.typography.labelLarge)

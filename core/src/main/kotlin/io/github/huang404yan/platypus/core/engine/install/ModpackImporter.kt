@@ -537,7 +537,7 @@ object ModpackImporter {
     ): List<ModpackFileIssue> {
         if (files.isEmpty()) return emptyList()
         onProgress(ModpackProgress(ModpackStep.VERIFYING, strings.modpackVerifying(files.size), done = 0L, total = files.size.toLong()))
-        val issues = ModpackVerifier.verify(instanceDir, files) { done, total ->
+        val issues = ModpackVerifier.verify(instanceDir, files, strings = strings, onProgress = { done, total ->
             onProgress(
                 ModpackProgress(
                     ModpackStep.VERIFYING,
@@ -546,7 +546,7 @@ object ModpackImporter {
                     total = total.toLong(),
                 ),
             )
-        }
+        })
         return issues
     }
 

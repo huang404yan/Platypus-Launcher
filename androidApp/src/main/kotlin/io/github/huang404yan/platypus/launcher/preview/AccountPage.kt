@@ -473,7 +473,7 @@ internal fun AccountPage() {
                     LinearProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .semantics { contentDescription = AccessibleNames.progress(strings[UiText.ACCOUNT_REQUESTING_CODE_PLAIN]) },
+                            .semantics { contentDescription = AccessibleNames.progress(strings[UiText.ACCOUNT_REQUESTING_CODE_PLAIN], strings) },
                     )
                 } else {
                     Text(strings.androidAccountEnterCode, style = MaterialTheme.typography.bodyMedium)

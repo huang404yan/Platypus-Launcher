@@ -12,6 +12,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateStatus
+import io.github.huang404yan.platypus.core.engine.mods.labelOf
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.runBlocking
@@ -70,7 +71,7 @@ fun main(args: Array<String>): Unit = runBlocking {
         say("INSTALL " + slug)
         val done = try {
             ModInstallFlow().installBest(GameDir(instanceDir.path), slug, gameVersion, loader) { p: ModInstallProgress ->
-                if (p.fraction > 0f && (p.fraction * 100).toInt() % 25 == 0) say("  " + p.stage.label + " " + (p.fraction * 100).toInt() + "%")
+                if (p.fraction > 0f && (p.fraction * 100).toInt() % 25 == 0) say("  " + p.stage.labelOf() + " " + (p.fraction * 100).toInt() + "%")
             }
         } catch (e: Exception) {
             say("RESULT 装模组失败：" + (e.message ?: e.toString()))
