@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.theme
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+
 /**
  * 启动器的配色方案。
  *
@@ -20,12 +23,12 @@ package io.github.huang404yan.platypus.core.engine.theme
  * 色值以 ARGB 打包成 [Long]，这样这一层不依赖 Compose 或 Android 的任何图形库，
  * 桌面端与安卓端各自映射到自己的 ColorScheme 即可。
  */
-enum class LauncherTheme(val id: String, val label: String) {
-    AUTO("auto", "跟随系统"),
-    NATURAL("natural", "自然原色"),
-    PERRY("perry", "特工蓝橙"),
-    MOSS("moss", "苔原绿"),
-    GLACIER("glacier", "冰川蓝"),
+enum class LauncherTheme(val id: String) {
+    AUTO("auto"),
+    NATURAL("natural"),
+    PERRY("perry"),
+    MOSS("moss"),
+    GLACIER("glacier"),
     ;
 
     /**
@@ -43,6 +46,20 @@ enum class LauncherTheme(val id: String, val label: String) {
     }
 
     /**
+     * 设置页那张配色卡上这一套的名字。
+     *
+     * 名字是文案不是标识：id 要进设置文件、不能跟语种走，名字只给界面看。
+     * 枚举构造参数带不了默认值，所以语种只能在调用时现取，与 ServerKind / ComponentKind 同一个先例。
+     */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        AUTO -> strings.themeAuto
+        NATURAL -> strings.themeNatural
+        PERRY -> strings.themePerry
+        MOSS -> strings.themeMoss
+        GLACIER -> strings.themeGlacier
+    }
+
+    /**
      * 设置页那一行选项底下的小字。
      *
      * 放在这里而不是两端各写一份：桌面与安卓的设置页各自有一张配色卡，
@@ -50,12 +67,12 @@ enum class LauncherTheme(val id: String, val label: String) {
      *
      * [effective] 是 [AUTO] 解析后的那一套，只有「跟随系统」用得到；它要回答的是「现在到底在用哪一套」。
      */
-    fun noteOf(effective: LauncherTheme): String = when (this) {
-        AUTO -> "现在用的是「" + effective.label + "」"
-        NATURAL -> "深潭青底、泥土棕卡片、鸭嘴橙；夜里不刺眼"
-        PERRY -> "灰白底、泰瑞蓝绿模块、亮橙；清爽高对比"
-        MOSS -> "墨绿底、苔藓灰绿卡片、嫩芽黄绿；绿得克制"
-        GLACIER -> "雾白底、冰蓝模块、砖红；明亮不刺眼"
+    fun noteOf(effective: LauncherTheme, strings: UiStrings = UiStringsZhCn): String = when (this) {
+        AUTO -> strings.themeNoteAuto(effective.labelOf(strings))
+        NATURAL -> strings.themeNoteNatural
+        PERRY -> strings.themeNotePerry
+        MOSS -> strings.themeNoteMoss
+        GLACIER -> strings.themeNoteGlacier
     }
 
     /** 这一套是不是深色底（决定 Material 3 用 darkColorScheme 还是 lightColorScheme 打底）。 */

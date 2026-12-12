@@ -6,6 +6,8 @@ import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,8 +22,12 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 object NewsLoader {
 
-    /** 失败时显示的「卡在哪一步」。 */
-    private const val STAGE_REQUEST = "拉取新闻"
+    /**
+     * 失败时记录的「卡在哪一步」。
+     *
+     * 语言无关的标识：界面另有一层话术，这里只用于日志与比较。
+     */
+    private const val STAGE_REQUEST = "news"
 
     private const val CONNECT_TIMEOUT_MS = 10_000
 
@@ -42,12 +48,13 @@ object NewsLoader {
      * 失败返 [Outcome.Failed]，不抛异常 —— 调用点在界面上，它要的是能直接显示的一句话。
      * 取消原样抛 [CancellationException]：用户切走页面不是一次失败。
      */
-    suspend fun load(url: String = FEED_URL): Outcome<NewsSnapshot> = withContext(Dispatchers.IO) {
+    suspend fun load(url: String = FEED_URL, strings: UiStrings = UiStringsZhCn): Outcome<NewsSnapshot> =
+        withContext(Dispatchers.IO) {
         if (url.isBlank()) {
             return@withContext Outcome.Failed(
                 FailureReason(
                     stage = STAGE_REQUEST,
-                    message = "还没有填服务地址，拉不到新闻",
+                    message = strings.newsNoServiceAddress,
                     hint = Endpoints.SHELL_HINT,
                 ),
             )
@@ -67,7 +74,7 @@ object NewsLoader {
             Outcome.Cancelled -> return@withContext Outcome.Cancelled
         }
         if (!response.ok) {
-            return@withContext Outcome.Failed(reasonOfStatus(response.status))
+            return@withContext Outcome.Failed(reasonOfStatus(response.status, strings))
         }
         Outcome.Ok(NewsFeed.parse(response.text))
     }
@@ -101,26 +108,26 @@ object NewsLoader {
      *
      * 抽出来是为了能单测 —— 这三句是用户唯一能看到的东西。
      */
-    internal fun reasonOfStatus(status: Int): FailureReason = when (status) {
+    internal fun reasonOfStatus(status: Int, strings: UiStrings = UiStringsZhCn): FailureReason = when (status) {
         404 -> FailureReason(
             stage = STAGE_REQUEST,
-            message = "新闻地址不在了（404）",
-            hint = "可能是上游改了接口。别的功能不受影响，过一段再看。",
+            message = strings.newsGoneMessage,
+            hint = strings.newsGoneHint,
         )
         403, 429 -> FailureReason(
             stage = STAGE_REQUEST,
-            message = "内容站把请求挡回来了（" + status + "）",
-            hint = "过一会儿再试。",
+            message = strings.newsBlockedMessage(status),
+            hint = strings.newsRetryHint,
         )
         in 500..599 -> FailureReason(
             stage = STAGE_REQUEST,
-            message = "内容站自己出错了（" + status + "）",
-            hint = "这是对方的问题，过一会儿再试。",
+            message = strings.newsServerErrorMessage(status),
+            hint = strings.newsNotOurFaultHint,
         )
         else -> FailureReason(
             stage = STAGE_REQUEST,
-            message = "内容站返回 " + status,
-            hint = "过一会儿再试；一直这样就先不看新闻，它不影响启动游戏。",
+            message = strings.newsUnexpectedStatusMessage(status),
+            hint = strings.newsIgnoreHint,
         )
     }
 }

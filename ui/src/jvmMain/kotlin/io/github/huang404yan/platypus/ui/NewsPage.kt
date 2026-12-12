@@ -81,7 +81,7 @@ internal fun NewsPage(
         scope.launch {
             loading = true
             failure = ""
-            when (val done = NewsLoader.load()) {
+            when (val done = NewsLoader.load(strings = strings)) {
                 is Outcome.Ok -> {
                     snapshot = done.value
                     failure = ""

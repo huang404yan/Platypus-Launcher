@@ -195,7 +195,7 @@ internal fun SettingsPage(
                 withContext(Dispatchers.IO) { store.edit { it.copy(theme = picked.id) } }
             }.onSuccess { stored ->
                 base = stored
-                status = strings.androidSettingsThemePicked(picked.label)
+                status = strings.androidSettingsThemePicked(picked.labelOf(strings))
             }.onFailure {
                 status = strings[UiText.SETTINGS_FAIL_THEME] + (it.message ?: it.javaClass.simpleName)
             }
@@ -629,6 +629,7 @@ internal fun SettingsPage(
  */
 @Composable
 private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: Boolean, onClick: () -> Unit) {
+    val strings = LocalUiStrings.current
     val palette = paletteOf(effective)
     Card(
         modifier = Modifier.fillMaxWidth().clickable { onClick() },
@@ -651,13 +652,13 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    option.label,
+                    option.labelOf(strings),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 )
                 Text(
                     // 文案在 core 的 LauncherTheme.noteOf 里，桌面与安卓共用一份；以前两边各写一遍，早就漂了。
-                    option.noteOf(effective),
+                    option.noteOf(effective, strings),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -5487,6 +5487,99 @@ interface UiStrings {
 
     /** 加载器安装 · 元数据里没有适用于该游戏版本的 loader。 */
     fun loaderNoVersionForGame(brand: String, gameVersion: String): String
+
+    // ---- 配色方案的名字与说明（第八十五批）----
+
+    /** 配色 · 还没选过，跟着系统的深浅色走。 */
+    val themeAuto: String
+
+    /** 配色 · 自然原色。 */
+    val themeNatural: String
+
+    /** 配色 · 特工蓝橙。 */
+    val themePerry: String
+
+    /** 配色 · 苔原绿。 */
+    val themeMoss: String
+
+    /** 配色 · 冰川蓝。 */
+    val themeGlacier: String
+
+    /** 配色 · 「跟随系统」那行的小字，effective 是它当前实际落到的配色名。 */
+    fun themeNoteAuto(effective: String): String
+
+    /** 配色 · 自然原色那行的小字。 */
+    val themeNoteNatural: String
+
+    /** 配色 · 特工蓝橙那行的小字。 */
+    val themeNotePerry: String
+
+    /** 配色 · 苔原绿那行的小字。 */
+    val themeNoteMoss: String
+
+    /** 配色 · 冰川蓝那行的小字。 */
+    val themeNoteGlacier: String
+
+    // ---- CurseForge 指纹反查（第八十五批）----
+
+    /** CurseForge · 没填 API Key，整项功能关闭。 */
+    val curseNoKey: String
+
+    /** CurseForge · 连不上，reason 是底层原因。 */
+    fun curseUnreachable(reason: String): String
+
+    /** CurseForge · 连不上且底层异常自己也没说原因。 */
+    val curseReasonMissing: String
+
+    /** CurseForge · Key 长度明显不对。 */
+    val curseKeyTooShort: String
+
+    /** CurseForge · Key 里带了空白。 */
+    val curseKeyHasSpace: String
+
+    /** CurseForge · 查询被取消。 */
+    val curseCancelled: String
+
+    /** CurseForge · 403：Key 被拒。 */
+    val curseForbidden: String
+
+    /** CurseForge · 429：被限流。 */
+    val curseRateLimited: String
+
+    /** CurseForge · 5xx：对面出错，status 是状态码。 */
+    fun curseServerError(status: Int): String
+
+    /** CurseForge · 其它状态码，detail 是响应正文前 200 字。 */
+    fun curseBadResponse(status: Int, detail: String): String
+
+    // ---- 新闻拉取（第八十五批）----
+
+    /** 新闻 · 没填服务地址。 */
+    val newsNoServiceAddress: String
+
+    /** 新闻 · 404：地址没了。 */
+    val newsGoneMessage: String
+
+    /** 新闻 · 404 的下一步。 */
+    val newsGoneHint: String
+
+    /** 新闻 · 403 / 429：被挡回来，status 是状态码。 */
+    fun newsBlockedMessage(status: Int): String
+
+    /** 新闻 · 被挡回来之后的下一步。 */
+    val newsRetryHint: String
+
+    /** 新闻 · 5xx：对面出错，status 是状态码。 */
+    fun newsServerErrorMessage(status: Int): String
+
+    /** 新闻 · 5xx 的下一步：不是本机的问题。 */
+    val newsNotOurFaultHint: String
+
+    /** 新闻 · 其它状态码，status 是状态码。 */
+    fun newsUnexpectedStatusMessage(status: Int): String
+
+    /** 新闻 · 其它状态码的下一步：先别看了，不影响启动。 */
+    val newsIgnoreHint: String
 }
 
 /** 简体中文。 */
@@ -12795,6 +12888,67 @@ object UiStringsZhCn : UiStrings {
 
     override fun loaderNoVersionForGame(brand: String, gameVersion: String): String =
         brand + " 元数据里没有可用于 " + gameVersion + " 的 loader 版本"
+
+    // ---- 配色方案的名字与说明（第八十五批）----
+
+    override val themeAuto: String = "跟随系统"
+    override val themeNatural: String = "自然原色"
+    override val themePerry: String = "特工蓝橙"
+    override val themeMoss: String = "苔原绿"
+    override val themeGlacier: String = "冰川蓝"
+
+    override fun themeNoteAuto(effective: String): String = "现在用的是「" + effective + "」"
+
+    override val themeNoteNatural: String = "深潭青底、泥土棕卡片、鸭嘴橙；夜里不刺眼"
+    override val themeNotePerry: String = "灰白底、泰瑞蓝绿模块、亮橙；清爽高对比"
+    override val themeNoteMoss: String = "墨绿底、苔藓灰绿卡片、嫩芽黄绿；绿得克制"
+    override val themeNoteGlacier: String = "雾白底、冰蓝模块、砖红；明亮不刺眼"
+
+    // ---- CurseForge 指纹反查（第八十五批）----
+
+    override val curseNoKey: String = "没有填 CurseForge 的 API Key，查不了文件归属。"
+
+    override fun curseUnreachable(reason: String): String = "连不上 CurseForge：" + reason
+
+    override val curseReasonMissing: String = "连不上 CurseForge"
+
+    override val curseKeyTooShort: String = "这个 Key 太短了，CurseForge 的 Key 一般有几十个字符。"
+
+    override val curseKeyHasSpace: String = "Key 里不能有空格或换行，复制的时候多带了一段。"
+
+    override val curseCancelled: String = "查询 CurseForge 已取消"
+
+    override val curseForbidden: String =
+        "CurseForge 拒绝了这个 API Key（403）。去「设置 → 下载」里核对一下，" +
+            "或者去 CurseForge 开发者后台重新生成一个。"
+
+    override val curseRateLimited: String = "CurseForge 限流了（429），等一会儿再导出。"
+
+    override fun curseServerError(status: Int): String =
+        "CurseForge 自己出错了（" + status + "），过一会儿再试。"
+
+    override fun curseBadResponse(status: Int, detail: String): String =
+        "CurseForge 说这次查询有问题（" + status + "）：" + detail
+
+    // ---- 新闻拉取（第八十五批）----
+
+    override val newsNoServiceAddress: String = "还没有填服务地址，拉不到新闻"
+
+    override val newsGoneMessage: String = "新闻地址不在了（404）"
+
+    override val newsGoneHint: String = "可能是上游改了接口。别的功能不受影响，过一段再看。"
+
+    override fun newsBlockedMessage(status: Int): String = "内容站把请求挡回来了（" + status + "）"
+
+    override val newsRetryHint: String = "过一会儿再试。"
+
+    override fun newsServerErrorMessage(status: Int): String = "内容站自己出错了（" + status + "）"
+
+    override val newsNotOurFaultHint: String = "这是对方的问题，过一会儿再试。"
+
+    override fun newsUnexpectedStatusMessage(status: Int): String = "内容站返回 " + status
+
+    override val newsIgnoreHint: String = "过一会儿再试；一直这样就先不看新闻，它不影响启动游戏。"
 }
 
 /** English. */
@@ -20515,6 +20669,68 @@ object UiStringsEnUs : UiStrings {
 
     override fun loaderNoVersionForGame(brand: String, gameVersion: String): String =
         brand + " metadata has no loader version for " + gameVersion
+
+    // ---- Theme names and notes (batch 85) ----
+
+    override val themeAuto: String = "Follow system"
+    override val themeNatural: String = "Natural"
+    override val themePerry: String = "Perry"
+    override val themeMoss: String = "Tundra"
+    override val themeGlacier: String = "Glacier"
+
+    override fun themeNoteAuto(effective: String): String = "Currently using " + effective
+
+    override val themeNoteNatural: String = "Deep-teal base, clay cards, duck orange; gentle at night"
+    override val themeNotePerry: String = "Off-white base, teal-green blocks, bright orange; crisp, high contrast"
+    override val themeNoteMoss: String = "Ink-green base, moss cards, sprout yellow-green; green without shouting"
+    override val themeNoteGlacier: String = "Mist-white base, ice-blue blocks, brick red; bright and clean"
+
+    // ---- CurseForge fingerprint lookup (batch 85) ----
+
+    override val curseNoKey: String = "No CurseForge API key is set, so file ownership cannot be resolved."
+
+    override fun curseUnreachable(reason: String): String = "Could not reach CurseForge: " + reason
+
+    override val curseReasonMissing: String = "Could not reach CurseForge"
+
+    override val curseKeyTooShort: String = "That key is too short; CurseForge keys are usually several dozen characters."
+
+    override val curseKeyHasSpace: String = "A key cannot contain spaces or line breaks; an extra chunk came along with the copy."
+
+    override val curseCancelled: String = "The CurseForge lookup was cancelled"
+
+    override val curseForbidden: String =
+        "CurseForge rejected this API key (403). Check it under Settings -> Downloads, " +
+            "or generate a new one in the CurseForge developer dashboard."
+
+    override val curseRateLimited: String = "CurseForge is rate limiting (429); export again in a moment."
+
+    override fun curseServerError(status: Int): String =
+        "CurseForge itself returned an error (" + status + "); try again shortly."
+
+    override fun curseBadResponse(status: Int, detail: String): String =
+        "CurseForge called this lookup a problem (" + status + "): " + detail
+
+    // ---- News feed (batch 85) ----
+
+    override val newsNoServiceAddress: String = "No service address is set, so news cannot be fetched"
+
+    override val newsGoneMessage: String = "The news address is gone (404)"
+
+    override val newsGoneHint: String = "Upstream may have changed its API. Nothing else is affected; check back later."
+
+    override fun newsBlockedMessage(status: Int): String = "The content site turned the request away (" + status + ")"
+
+    override val newsRetryHint: String = "Try again in a moment."
+
+    override fun newsServerErrorMessage(status: Int): String = "The content site itself errored (" + status + ")"
+
+    override val newsNotOurFaultHint: String = "This one is on their side; try again in a moment."
+
+    override fun newsUnexpectedStatusMessage(status: Int): String = "The content site returned " + status
+
+    override val newsIgnoreHint: String =
+        "Try again in a moment; if it keeps happening, skip the news. It does not block launching the game."
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

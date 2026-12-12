@@ -5157,4 +5157,57 @@ class UiStringsTest {
         assertTrue(en.loaderFetchingProfile("Legacy Fabric", "0.16.14").contains("Legacy Fabric 0.16.14"))
         assertTrue(zh.loaderLibrariesFailed("Quilt", 1).contains("Quilt"))
     }
+
+    @Test
+    fun `第八十五批：配色名、CurseForge 反查与新闻拉取都说得出两种语言`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.themeAuto to en.themeAuto,
+            zh.themeNatural to en.themeNatural,
+            zh.themePerry to en.themePerry,
+            zh.themeMoss to en.themeMoss,
+            zh.themeGlacier to en.themeGlacier,
+            zh.themeNoteAuto("特工蓝橙") to en.themeNoteAuto("Perry"),
+            zh.themeNoteNatural to en.themeNoteNatural,
+            zh.themeNotePerry to en.themeNotePerry,
+            zh.themeNoteMoss to en.themeNoteMoss,
+            zh.themeNoteGlacier to en.themeNoteGlacier,
+            zh.curseNoKey to en.curseNoKey,
+            zh.curseUnreachable("连接超时") to en.curseUnreachable("connection timed out"),
+            zh.curseReasonMissing to en.curseReasonMissing,
+            zh.curseKeyTooShort to en.curseKeyTooShort,
+            zh.curseKeyHasSpace to en.curseKeyHasSpace,
+            zh.curseCancelled to en.curseCancelled,
+            zh.curseForbidden to en.curseForbidden,
+            zh.curseRateLimited to en.curseRateLimited,
+            zh.curseServerError(503) to en.curseServerError(503),
+            zh.curseBadResponse(400, "bad request") to en.curseBadResponse(400, "bad request"),
+            zh.newsNoServiceAddress to en.newsNoServiceAddress,
+            zh.newsGoneMessage to en.newsGoneMessage,
+            zh.newsGoneHint to en.newsGoneHint,
+            zh.newsBlockedMessage(429) to en.newsBlockedMessage(429),
+            zh.newsRetryHint to en.newsRetryHint,
+            zh.newsServerErrorMessage(500) to en.newsServerErrorMessage(500),
+            zh.newsNotOurFaultHint to en.newsNotOurFaultHint,
+            zh.newsUnexpectedStatusMessage(418) to en.newsUnexpectedStatusMessage(418),
+            zh.newsIgnoreHint to en.newsIgnoreHint,
+        )
+        assertEquals(29, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+            assertEquals(zhText.trim(), zhText, "中文首尾不能有空白：" + zhText)
+            assertEquals(enText.trim(), enText, "英文首尾不能有空白：" + enText)
+        }
+        // 状态码与原因都要真的进了句子，不能只留个空壳
+        assertTrue(en.curseServerError(503).contains("503"))
+        assertTrue(zh.curseServerError(503).contains("503"))
+        assertTrue(en.curseUnreachable("timeout").contains("timeout"))
+        assertTrue(en.newsBlockedMessage(429).contains("429"))
+        assertTrue(en.newsUnexpectedStatusMessage(418).contains("418"))
+        assertTrue(zh.newsUnexpectedStatusMessage(418).contains("418"))
+        assertTrue(en.curseBadResponse(400, "boom").contains("boom"))
+    }
 }

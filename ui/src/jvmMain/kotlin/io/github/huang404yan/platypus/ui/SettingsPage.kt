@@ -1777,7 +1777,7 @@ private fun DownloadTab(
                     OutlinedButton(onClick = { onSaveCurseKey("") }) { Text(strings[UiText.SETTINGS_DL_SERVER_CLEAR]) }
                 }
             }
-            val problem = io.github.huang404yan.platypus.core.engine.mods.CurseForgeLookup.apiKeyProblem(curseKey)
+            val problem = io.github.huang404yan.platypus.core.engine.mods.CurseForgeLookup.apiKeyProblem(curseKey, strings)
             if (problem != null) {
                 Text(
                     problem,
@@ -2331,6 +2331,7 @@ internal fun uiModeNoteOf(option: UiMode, strings: UiStrings = UiStringsZhCn): S
  */
 @Composable
 private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: Boolean, onClick: () -> Unit) {
+    val strings = LocalUiStrings.current
     val palette = paletteOf(effective)
     Card(
         modifier = Modifier.fillMaxWidth().clickable { onClick() },
@@ -2353,12 +2354,12 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    option.label,
+                    option.labelOf(strings),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 )
                 Text(
-                    themeNoteOf(option, effective),
+                    themeNoteOf(option, effective, strings),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -2380,7 +2381,8 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
  * 文案本身在 core 的 [LauncherTheme.noteOf]：安卓设置页有一张同样的配色卡，
  * 两边各写一遍时早就漂了（桌面多一句「夜里不刺眼」）。
  */
-private fun themeNoteOf(option: LauncherTheme, effective: LauncherTheme): String = option.noteOf(effective)
+private fun themeNoteOf(option: LauncherTheme, effective: LauncherTheme, strings: UiStrings): String =
+    option.noteOf(effective, strings)
 
 /** 「其他」：文件在哪、上次什么时候存的、怎么恢复默认。 */
 @Composable

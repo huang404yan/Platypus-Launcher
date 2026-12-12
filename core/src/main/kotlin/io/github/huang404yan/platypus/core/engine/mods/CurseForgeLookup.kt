@@ -11,6 +11,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
@@ -69,24 +71,28 @@ object CurseForgeLookup {
      *
      * 指纹是无符号 32 位，所以一律用 Long 装（Kotlin 的 Int 装不下 40 亿那种值）。
      */
-    suspend fun lookup(apiKey: String, fingerprints: List<Long>): Map<Long, Pair<Int, Int>> =
+    suspend fun lookup(
+        apiKey: String,
+        fingerprints: List<Long>,
+        strings: UiStrings = UiStringsZhCn,
+    ): Map<Long, Pair<Int, Int>> =
         withContext(Dispatchers.IO) {
             val key = apiKey.trim()
-            if (key.isEmpty()) throw IOException("没有填 CurseForge 的 API Key，查不了文件归属。")
+            if (key.isEmpty()) throw IOException(strings.curseNoKey)
             val clean = fingerprints.filter { it > 0L }.distinct()
             if (clean.isEmpty()) return@withContext emptyMap()
             val out = mutableMapOf<Long, Pair<Int, Int>>()
             for (batch in clean.chunked(LOOKUP_BATCH)) {
-                out += parseMatches(post(key, requestBody(batch)))
+                out += parseMatches(post(key, requestBody(batch), strings))
             }
             out
         }
 
     /** 给导出层用的适配器。网络错统一包成 IOException，导出那边只看这一种。 */
-    fun asCurseLookup(apiKey: String): ModpackExport.CurseLookup =
+    fun asCurseLookup(apiKey: String, strings: UiStrings = UiStringsZhCn): ModpackExport.CurseLookup =
         ModpackExport.CurseLookup { fingerprints ->
-            runCatching { lookup(apiKey, fingerprints) }.getOrElse { error ->
-                throw IOException(error.message ?: "连不上 CurseForge", error)
+            runCatching { lookup(apiKey, fingerprints, strings) }.getOrElse { error ->
+                throw IOException(error.message ?: strings.curseReasonMissing, error)
             }
         }
 
@@ -123,15 +129,15 @@ object CurseForgeLookup {
     }
 
     /** 填 Key 那一格的问题提示。返回 null 表示能用了。 */
-    fun apiKeyProblem(raw: String): String? {
+    fun apiKeyProblem(raw: String, strings: UiStrings = UiStringsZhCn): String? {
         val key = raw.trim()
         if (key.isEmpty()) return null
-        if (key.length < 16) return "这个 Key 太短了，CurseForge 的 Key 一般有几十个字符。"
-        if (key.any { it.isWhitespace() }) return "Key 里不能有空格或换行，复制的时候多带了一段。"
+        if (key.length < 16) return strings.curseKeyTooShort
+        if (key.any { it.isWhitespace() }) return strings.curseKeyHasSpace
         return null
     }
 
-    private suspend fun post(apiKey: String, body: String): String {
+    private suspend fun post(apiKey: String, body: String, strings: UiStrings): String {
         val url = FINGERPRINTS_URL
         if (url.isEmpty()) throw IOException(Endpoints.SHELL_HINT)
         val outcome = http.execute(
@@ -150,20 +156,16 @@ object CurseForgeLookup {
         )
         val response = when (outcome) {
             is Outcome.Ok -> outcome.value
-            is Outcome.Failed -> throw IOException("连不上 CurseForge：" + outcome.reason.message, outcome.reason.cause)
-            Outcome.Cancelled -> throw CancellationException("查询 CurseForge 已取消")
+            is Outcome.Failed ->
+                throw IOException(strings.curseUnreachable(outcome.reason.message), outcome.reason.cause)
+            Outcome.Cancelled -> throw CancellationException(strings.curseCancelled)
         }
         return when {
             response.ok -> response.text
-            response.status == 403 -> throw IOException(
-                "CurseForge 拒绝了这个 API Key（403）。去「设置 → 下载」里核对一下，" +
-                    "或者去 CurseForge 开发者后台重新生成一个。",
-            )
-            response.status == 429 -> throw IOException("CurseForge 限流了（429），等一会儿再导出。")
-            response.status >= 500 -> throw IOException("CurseForge 自己出错了（" + response.status + "），过一会儿再试。")
-            else -> throw IOException(
-                "CurseForge 说这次查询有问题（" + response.status + "）：" + response.text.take(200),
-            )
+            response.status == 403 -> throw IOException(strings.curseForbidden)
+            response.status == 429 -> throw IOException(strings.curseRateLimited)
+            response.status >= 500 -> throw IOException(strings.curseServerError(response.status))
+            else -> throw IOException(strings.curseBadResponse(response.status, response.text.take(200)))
         }
     }
 }
