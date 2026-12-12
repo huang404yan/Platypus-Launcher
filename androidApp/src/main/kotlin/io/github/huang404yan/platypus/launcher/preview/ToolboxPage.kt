@@ -102,7 +102,7 @@ internal fun ToolboxPage() {
             runCatching { AndroidServices.instances(root).list() }
                 .getOrNull().orEmpty()
         }
-        val scan = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root) }.getOrNull() }
+        val scan = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root, strings) }.getOrNull() }
         // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
         val live = pruneMissing(registered, scan?.versionNames, scan?.root)
         val merged = mergeInstances(live.kept, scan?.instances.orEmpty(), scan?.libraryVersions.orEmpty())

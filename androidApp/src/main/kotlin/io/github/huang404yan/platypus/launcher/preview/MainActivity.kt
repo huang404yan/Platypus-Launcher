@@ -684,7 +684,7 @@ private fun InstancePage() {
                 val registered = runCatching {
                     AndroidServices.instances(dir).list()
                 }.getOrNull().orEmpty()
-                val scanned = InstanceScanner.scan(dir)
+                val scanned = InstanceScanner.scan(dir, strings)
                 val merged = mergeInstances(registered, scanned.instances, scanned.libraryVersions)
                 // 登记的实例可能早就在资源管理器里被删掉了：扫描那一半反映磁盘现状，
                 // 登记那一半是 instances.json 里的老数据，不判一次就永远留在列表里，
@@ -718,7 +718,7 @@ private fun InstancePage() {
                 if (!granted) {
                     emptyList()
                 } else {
-                    runCatching { AndroidServices.importTargets(root.trim()) }.getOrDefault(emptyList())
+                    runCatching { AndroidServices.importTargets(root.trim(), strings = strings) }.getOrDefault(emptyList())
                 }
             }
             importFound = found

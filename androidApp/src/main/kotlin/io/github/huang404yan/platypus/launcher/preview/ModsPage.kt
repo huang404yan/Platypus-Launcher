@@ -167,7 +167,7 @@ internal fun ModsPage() {
         val path = root.trim()
         if (path.isEmpty() || !granted) return
         val scanned = withContext(Dispatchers.IO) {
-            runCatching { InstanceScanner.scan(parsePath(path)) }.getOrNull()
+            runCatching { InstanceScanner.scan(parsePath(path), strings) }.getOrNull()
         }
         // 模组页先前只列扫描结果、完全没读登记表，于是「已登记但目录里没有 json」的实例
         // 在这里看不到。合并的口径要跟实例页一致，否则同一个目录在两边是不同的两套列表。

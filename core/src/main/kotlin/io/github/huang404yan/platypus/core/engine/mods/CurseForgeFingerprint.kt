@@ -2,6 +2,8 @@ package io.github.huang404yan.platypus.core.engine.mods
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.IOException
 import java.io.InputStream
@@ -36,16 +38,16 @@ object CurseForgeFingerprint {
     fun of(bytes: ByteArray): Long = unsigned(hashOf(withoutWhitespace(bytes)))
 
     /** 算一个文件的指纹。读不动抛 IOException，message 里带文件名。 */
-    fun of(file: FsPath): Long {
+    fun of(file: FsPath, strings: UiStrings = UiStringsZhCn): Long {
         val length = try {
-            countStripped(file)
+            countStripped(file, strings)
         } catch (e: IOException) {
-            throw IOException("读不了 " + file.name + "：" + (e.message ?: e.javaClass.simpleName), e)
+            throw IOException(strings.fingerprintReadFailed(file.name, e.message ?: e.javaClass.simpleName), e)
         }
         val data = try {
-            readStripped(file, length)
+            readStripped(file, length, strings)
         } catch (e: IOException) {
-            throw IOException("读不了 " + file.name + "：" + (e.message ?: e.javaClass.simpleName), e)
+            throw IOException(strings.fingerprintReadFailed(file.name, e.message ?: e.javaClass.simpleName), e)
         }
         return unsigned(hashOf(data))
     }
@@ -111,13 +113,13 @@ object CurseForgeFingerprint {
     }
 
     /** 打开这个文件来读。打不开就抛，让调用方包成「读不了 xxx」。 */
-    private fun open(file: FsPath): InputStream =
-        LocalFiles.openInput(file) ?: throw IOException("文件不在或打不开")
+    private fun open(file: FsPath, strings: UiStrings): InputStream =
+        LocalFiles.openInput(file) ?: throw IOException(strings.fingerprintFileMissing)
 
     /** 第一遍：数出「去掉空白之后」有多少字节（MurmurHash2 的初值要用长度）。 */
-    private fun countStripped(file: FsPath): Long {
+    private fun countStripped(file: FsPath, strings: UiStrings): Long {
         var count = 0L
-        open(file).buffered(64 * 1024).use { input ->
+        open(file, strings).buffered(64 * 1024).use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
                 val read = input.read(buffer)
@@ -131,11 +133,11 @@ object CurseForgeFingerprint {
     }
 
     /** 第二遍：按第一遍数出来的长度读成数组。两次读盘换来不吃内存。 */
-    private fun readStripped(file: FsPath, length: Long): ByteArray {
-        if (length > Int.MAX_VALUE) throw IOException(file.name + " 太大（" + length + " 字节），算不了指纹")
+    private fun readStripped(file: FsPath, length: Long, strings: UiStrings): ByteArray {
+        if (length > Int.MAX_VALUE) throw IOException(strings.fingerprintFileTooLarge(file.name, length))
         val out = ByteArray(length.toInt())
         var index = 0
-        open(file).buffered(64 * 1024).use { input ->
+        open(file, strings).buffered(64 * 1024).use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
                 val read = input.read(buffer)

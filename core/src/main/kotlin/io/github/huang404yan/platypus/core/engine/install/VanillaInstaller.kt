@@ -8,6 +8,8 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSources
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.launch.VersionResolver
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
@@ -135,15 +137,16 @@ object VanillaInstaller {
         versionId: String,
         manifest: VersionManifest? = null,
         markInstalling: Boolean = false,
+        strings: UiStrings = UiStringsZhCn,
     ): InstallPlan {
         val requested = versionId.trim()
-        require(requested.isNotEmpty()) { "版本号不能为空" }
+        require(requested.isNotEmpty()) { strings.installVersionIdEmpty }
 
         // 联网失败就退到磁盘上已有的那份：重装、从别的启动器搬过来的版本目录、
         // 断网时补装一次资源索引，都会走到这里。json 已经在 `versions/<id>/<id>.json`，
         // 没必要因为这一下没网就整个装不下去。
         val jsonText = firstOrFallback(
-            load = { loadVersionJson(requested, manifest) },
+            load = { loadVersionJson(requested, manifest, strings) },
             fallback = { localVersionJson(gameDir, requested) },
         )
         val version = parseVersionJson(jsonText)
@@ -155,10 +158,10 @@ object VanillaInstaller {
         // 正常返回时标记留给调用方（一键装）在装完/失败/取消时撤。
         if (markInstalling) InstallMark.mark(versionDir)
         try {
-            val jsonPath = when (val written = VersionJsonWriter.write(gameDir, resolvedId, jsonText)) {
+            val jsonPath = when (val written = VersionJsonWriter.write(gameDir, resolvedId, jsonText, strings)) {
                 is Outcome.Ok -> written.value
                 is Outcome.Failed -> throw IOException(written.reason.message, written.reason.cause)
-                is Outcome.Cancelled -> throw IOException("写版本 json 时被取消")
+                is Outcome.Cancelled -> throw IOException(strings.loaderWriteProfileCancelled())
             }
 
             val items = mutableListOf<DownloadItem>()
@@ -168,7 +171,7 @@ object VanillaInstaller {
 
             val index = version.assetIndex
             if (index != null && index.url.isNotBlank()) {
-                val indexText = fetchText(listOf(index.url) + mirrorsFor(index.url))
+                val indexText = fetchText(listOf(index.url) + mirrorsFor(index.url), strings)
                 items += DownloadPlanner.assets(parseAssetIndex(indexText), gameDir)
             }
 
@@ -212,10 +215,14 @@ object VanillaInstaller {
      * `downloads.server`，不需要客户端那一整套文件清单，用 [plan] 会白写
      * `versions/<id>/<id>.json` 到游戏目录里 —— 那不是用户装服务端的地方。
      */
-    suspend fun loadVersionJson(versionId: String, manifest: VersionManifest? = null): String {
+    suspend fun loadVersionJson(
+        versionId: String,
+        manifest: VersionManifest? = null,
+        strings: UiStrings = UiStringsZhCn,
+    ): String {
         val requested = versionId.trim()
-        require(requested.isNotEmpty()) { "版本号不能为空" }
-        return fetchText(versionJsonUrls(requested, manifest))
+        require(requested.isNotEmpty()) { strings.installVersionIdEmpty }
+        return fetchText(versionJsonUrls(requested, manifest), strings)
     }
 
     /**
@@ -263,7 +270,7 @@ object VanillaInstaller {
      * 用户选了「优先国内镜像」时这里把镜像提到前面。文本接口（版本清单、安装器清单、
      * 构建列表）同样会被墙住，只给文件下载做偏好、清单还走官方源是说不通的。
      */
-    suspend fun fetchText(urls: List<String>): String {
+    suspend fun fetchText(urls: List<String>, strings: UiStrings = UiStringsZhCn): String {
         // 空壳包还没填镜像根：这里一个请求都不该发，直接给用户一句能看懂的话。
         if (!Endpoints.serviceReady()) throw IOException(Endpoints.SHELL_HINT)
         val tried = mutableListOf<String>()
@@ -273,9 +280,7 @@ object VanillaInstaller {
             val text = tryFetch(url)
             if (text != null) return text
         }
-        throw IOException(
-            "拉取失败（已尝试 " + tried.size + " 个地址）：" + tried.joinToString("，"),
-        )
+        throw IOException(strings.fetchAllFailed(tried.size, tried.joinToString(strings.listSeparator())))
     }
 
     /** 单个地址试一次；拿不到返回 null（[fetchText] 靠它换下一个镜像）。 */

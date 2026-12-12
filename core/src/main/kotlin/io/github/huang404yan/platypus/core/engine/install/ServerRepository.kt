@@ -83,7 +83,10 @@ interface ServerRepository {
  * 与 [io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository] 同一套做法：
  * 人眼能看、出错能手工修、写坏了不至于连游戏都开不了；写入走临时文件再改名。
  */
-class JsonServerRepository(private val indexFile: FsPath) : ServerRepository {
+class JsonServerRepository(
+    private val indexFile: FsPath,
+    private val strings: UiStrings = UiStringsZhCn,
+) : ServerRepository {
 
     private val mutex = Mutex()
 
@@ -104,18 +107,18 @@ class JsonServerRepository(private val indexFile: FsPath) : ServerRepository {
         if (entry.id.isBlank()) {
             return@withLock Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_SAVE,
-                    message = "这条服务端没有 id，登记不了。",
-                    hint = "id 是装的时候自动生成的；刷新一下列表，重新装一次或手工改 servers.json 里那一条。",
+                    stage = strings.serverRepoStageSave,
+                    message = strings.serverEntryNoId,
+                    hint = strings.serverEntryNoIdHint,
                 ),
             )
         }
         if (entry.directory.isBlank()) {
             return@withLock Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_SAVE,
-                    message = "这条服务端没有目录，登记不了。",
-                    hint = "重新装一次就会带上目录；装好的服务端也可以手工填 servers.json 里的 directory。",
+                    stage = strings.serverRepoStageSave,
+                    message = strings.serverEntryNoDir,
+                    hint = strings.serverEntryNoDirHint,
                 ),
             )
         }
@@ -157,9 +160,6 @@ class JsonServerRepository(private val indexFile: FsPath) : ServerRepository {
             b.directory.trim().trim('"').replace('\\', '/').lowercase()
 
     companion object {
-        /** 失败原因里的「卡在哪一步」。这一句会直接显示给用户。 */
-        private const val STAGE_SAVE = "登记服务端"
-
         /** 默认索引位置：<gameRoot>/platypus/servers.json，与实例索引平级。 */
         fun defaultIndexFile(gameRoot: FsPath): FsPath = ConfigFiles.under(gameRoot).servers
     }

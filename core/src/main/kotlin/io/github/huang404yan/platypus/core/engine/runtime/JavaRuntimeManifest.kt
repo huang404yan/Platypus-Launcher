@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.engine.version.OsFamily
 import io.github.huang404yan.platypus.core.engine.version.VersionJsonFormat
@@ -48,9 +50,9 @@ data class JavaRuntimeIndex(val platforms: Map<String, List<JavaRuntimeEntry>> =
  * 解析运行时索引。只取「平台 → 组件 → 数组」这一种形状，其它形状（Mojang 偶尔会加
  * gamecore 之类的键）直接跳过，宁可少一个平台也不要因为多一个字段整份解析失败。
  */
-fun parseRuntimeIndex(text: String): JavaRuntimeIndex {
+fun parseRuntimeIndex(text: String, strings: UiStrings = UiStringsZhCn): JavaRuntimeIndex {
     val root = VersionJsonFormat.parseToJsonElement(text) as? JsonObject
-        ?: throw IllegalArgumentException("运行时索引不是 JSON 对象")
+        ?: throw IllegalArgumentException(strings.runtimeIndexNotJson)
     val platforms = LinkedHashMap<String, List<JavaRuntimeEntry>>()
     for ((platform, value) in root) {
         val components = value as? JsonObject ?: continue
@@ -188,11 +190,12 @@ fun planRuntimeManifest(
     component: String,
     runtimeDir: FsPath,
     platform: String = runtimePlatform(),
+    strings: UiStrings = UiStringsZhCn,
 ): JavaRuntimePlan {
     val root = VersionJsonFormat.parseToJsonElement(manifestText) as? JsonObject
-        ?: throw IllegalArgumentException("运行时 manifest 不是 JSON 对象")
+        ?: throw IllegalArgumentException(strings.runtimeManifestNotJson)
     val filesNode = root["files"] as? JsonObject
-        ?: throw IllegalArgumentException("运行时 manifest 缺少 files 字段")
+        ?: throw IllegalArgumentException(strings.runtimeManifestNoFiles)
     val directories = ArrayList<String>(filesNode.size)
     val items = ArrayList<DownloadItem>(filesNode.size)
     var executablePath: String? = null
@@ -233,8 +236,11 @@ fun planRuntimeManifest(
  * 下载规划是否可用：清单里一个 raw 文件都没有，说明 Mojang 的清单结构变了（或该组件不存在），
  * 不能当成「已经下好了」。返回给人看的原因，null 表示没问题。
  */
-fun runtimePlanProblem(component: String, plan: JavaRuntimePlan): String? =
-    if (plan.files.isEmpty()) "$component 的文件清单是空的，清单结构可能变了。" else null
+fun runtimePlanProblem(
+    component: String,
+    plan: JavaRuntimePlan,
+    strings: UiStrings = UiStringsZhCn,
+): String? = if (plan.files.isEmpty()) strings.runtimePlanEmptyFiles(component) else null
 
 /**
  * 下载完成后回验 java 可执行文件是否真的落地。
@@ -243,8 +249,8 @@ fun runtimePlanProblem(component: String, plan: JavaRuntimePlan): String? =
  * 所以「下完了」不等于「能启动」：文件不在就是清单结构变了或下载被截断。
  * 返回给人看的原因，null 表示没问题。
  */
-fun runtimeJavaProblem(executable: FsPath): String? =
-    if (LocalFiles.isFile(executable)) null else "下完了，但没找到 java 可执行文件：${executable.text}"
+fun runtimeJavaProblem(executable: FsPath, strings: UiStrings = UiStringsZhCn): String? =
+    if (LocalFiles.isFile(executable)) null else strings.runtimeJavaMissing(executable.text)
 
 private fun JsonObject.stringAt(key: String): String? =
     (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }

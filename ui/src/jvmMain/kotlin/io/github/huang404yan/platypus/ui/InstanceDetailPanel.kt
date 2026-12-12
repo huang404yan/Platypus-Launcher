@@ -273,10 +273,10 @@ internal fun InstanceDetailPanel(
      */
     suspend fun rescanContent(baseDir: FsPath) {
         packScan = withContext(Dispatchers.IO) {
-            runCatching { PackScanner.scan(PackKind.RESOURCE_PACK, baseDir) }.getOrNull()
+            runCatching { PackScanner.scan(PackKind.RESOURCE_PACK, baseDir, strings) }.getOrNull()
         }
         shaderScan = withContext(Dispatchers.IO) {
-            runCatching { PackScanner.scan(PackKind.SHADER, baseDir) }.getOrNull()
+            runCatching { PackScanner.scan(PackKind.SHADER, baseDir, strings) }.getOrNull()
         }
     }
 

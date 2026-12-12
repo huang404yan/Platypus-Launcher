@@ -232,7 +232,7 @@ fun InstancePage(
     suspend fun rescan() {
         val text = rootText.trim()
         val scan = withContext(Dispatchers.IO) {
-            if (text.isEmpty()) null else InstanceScanner.scan(parsePath(text))
+            if (text.isEmpty()) null else InstanceScanner.scan(parsePath(text), strings)
         }
         val saved = withContext(Dispatchers.IO) {
             if (backend == null) {

@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.core.engine.instance
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.normalized
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
@@ -74,12 +76,22 @@ object GameRoots {
      *
      * 不猜「谁建的这个目录」，只看路径形状：认得出就报认得出的，认不出就说认不出。
      */
-    enum class AndroidSource(val label: String) {
-        OUR_HOME("鸭嘴兽自己的目录"),
-        LEGACY_DOT_MINECRAFT("老位置 .minecraft"),
-        LEGACY_MINECRAFT("老位置 minecraft"),
-        POJAV("PojavLauncher 的目录"),
-        CUSTOM("自定义路径"),
+    enum class AndroidSource {
+        OUR_HOME,
+        LEGACY_DOT_MINECRAFT,
+        LEGACY_MINECRAFT,
+        POJAV,
+        CUSTOM,
+        ;
+
+        /** 界面上给人看的名字，跟着界面语言走。 */
+        fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+            OUR_HOME -> strings.gameSourceOurHome
+            LEGACY_DOT_MINECRAFT -> strings.gameSourceLegacyDotMinecraft
+            LEGACY_MINECRAFT -> strings.gameSourceLegacyMinecraft
+            POJAV -> strings.gameSourcePojav
+            CUSTOM -> strings.gameSourceCustom
+        }
     }
 
     fun androidSourceOf(storageRoot: FsPath, gameDir: FsPath): AndroidSource {

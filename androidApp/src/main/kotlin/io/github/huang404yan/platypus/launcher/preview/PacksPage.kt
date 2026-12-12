@@ -172,7 +172,7 @@ internal fun PacksPage() {
         }
         scanning = true
         try {
-            val scanned = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir) }.getOrNull() }
+            val scanned = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir, strings) }.getOrNull() }
             // 资源包的顺序由游戏 options.txt 说了算，扫描器只按文件名排；
             // 不按那份顺序重排，用户进游戏调过的优先级在启动器里就看不见（桌面端同一处逻辑）。
             snapshot = when {

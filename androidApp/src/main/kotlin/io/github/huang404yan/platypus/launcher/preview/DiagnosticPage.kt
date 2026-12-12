@@ -542,7 +542,7 @@ internal object Diagnostics {
         )
 
         val root = runCatching { parsePath(AndroidServices.gameRoot().text) }.getOrNull()
-        val instances = runCatching { InstanceScanner.scan(root!!).instances }.getOrElse { emptyList() }
+        val instances = runCatching { InstanceScanner.scan(root!!, strings).instances }.getOrElse { emptyList() }
         rows += DiagnosticRow(
             strings.androidDiagLabelUsableInstances,
             if (instances.isEmpty()) strings.androidDiagNoInstance(root?.text ?: strings.androidDiagRootUnreadable) else instances.joinToString(strings.androidDiagListSeparator) { it.name },

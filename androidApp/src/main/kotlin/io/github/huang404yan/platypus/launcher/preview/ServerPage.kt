@@ -119,7 +119,8 @@ internal fun ServerPage() {
     val state = ServerInstallRunner.state.collectAsState().value
     val running = state.busy
 
-    fun repoOf(): ServerRepository = AndroidServices.servers(parsePath(root.trim().ifBlank { AndroidServices.gameRoot().text }))
+    fun repoOf(): ServerRepository =
+        AndroidServices.servers(parsePath(root.trim().ifBlank { AndroidServices.gameRoot().text }), strings)
 
     suspend fun reloadEntries() {
         registryError = ""

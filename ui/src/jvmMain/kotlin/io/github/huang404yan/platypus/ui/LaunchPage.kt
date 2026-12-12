@@ -319,7 +319,7 @@ fun LaunchPage(
         // 扫目录与读登记表互不依赖，并行发起：扫目录要遍历 versions/ 下几十个 json，
         // 读登记表只是一次小文件读取。串着做的话打开启动器时那段等待是两份相加。
         val result = async(Dispatchers.IO) {
-            if (text.isEmpty()) null else InstanceScanner.scan(parsePath(text))
+            if (text.isEmpty()) null else InstanceScanner.scan(parsePath(text), strings)
         }
         val saved = async(Dispatchers.IO) {
             runCatching { backend.instances.list() }.getOrDefault(emptyList())

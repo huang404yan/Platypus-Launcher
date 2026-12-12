@@ -7,6 +7,8 @@ import io.github.huang404yan.platypus.core.contract.fs.normalized
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.engine.auth.AccountRepository
 import io.github.huang404yan.platypus.core.engine.auth.JsonAccountRepository
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.GameRoots
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
@@ -79,8 +81,8 @@ internal object AndroidServices {
         JsonInstanceRepository(configFiles(gameRoot).instances)
 
     /** 服务端登记仓库：`<根>/platypus/servers.json`。 */
-    fun servers(gameRoot: FsPath = gameRoot()): ServerRepository =
-        JsonServerRepository(configFiles(gameRoot).servers)
+    fun servers(gameRoot: FsPath = gameRoot(), strings: UiStrings = UiStringsZhCn): ServerRepository =
+        JsonServerRepository(configFiles(gameRoot).servers, strings)
 
     /** 正版账号仓库：`<根>/platypus/accounts.json`。 */
     fun accounts(gameRoot: FsPath = gameRoot()): AccountRepository =
@@ -125,11 +127,12 @@ internal object AndroidServices {
     fun importTargets(
         currentRoot: String,
         storageRoot: FsPath = storageRoot(),
+        strings: UiStrings = UiStringsZhCn,
     ): List<Pair<FsPath, String>> {
         val current = LocalFiles.parsePath(currentRoot).normalized().text
         return GameRoots.androidLegacyGameDirs(storageRoot)
             .filter { LocalFiles.isDirectory(it) && LocalFiles.isDirectory(it.child("versions")) }
-            .map { it to GameRoots.androidSourceOf(storageRoot, it).label }
+            .map { it to GameRoots.androidSourceOf(storageRoot, it).labelOf(strings) }
             .filterNot { (path, _) -> path.normalized().text == current }
     }
 }

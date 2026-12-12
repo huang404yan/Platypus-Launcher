@@ -159,7 +159,7 @@ fun ModsPage(
             return emptyList()
         }
         val root = parsePath(rootText)
-        val scanned = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root) }.getOrNull() }
+        val scanned = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root, strings) }.getOrNull() }
         val registered = withContext(Dispatchers.IO) {
             runCatching { backend?.instances?.list() }.getOrNull().orEmpty()
         }

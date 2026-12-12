@@ -320,7 +320,7 @@ fun App(
                 val scanned = if (rootText.isBlank()) {
                     null
                 } else {
-                    runCatching { InstanceScanner.scan(parsePath(rootText)) }.getOrNull()
+                    runCatching { InstanceScanner.scan(parsePath(rootText), strings) }.getOrNull()
                 }
                 val merged = mergeInstances(
                     registered,

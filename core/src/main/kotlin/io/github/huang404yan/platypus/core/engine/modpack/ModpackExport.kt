@@ -333,7 +333,7 @@ object ModpackExport {
             onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_FINGERPRINT], 0, packaged.size))
             val byPath = linkedMapOf<String, Long>()
             packaged.forEachIndexed { index, entry ->
-                runCatching { CurseForgeFingerprint.of(entry.file) }
+                runCatching { CurseForgeFingerprint.of(entry.file, strings) }
                     .onSuccess { byPath[entry.path] = it }
                 if (index % 20 == 0) {
                     onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_FINGERPRINT], index, packaged.size))

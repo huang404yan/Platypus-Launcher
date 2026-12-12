@@ -858,7 +858,7 @@ internal object DownloadJobRunner {
             // 否则 InstanceScanner 扫不到刚下完的这个版本。
             if (version.id.isNotBlank()) {
                 val written = withContext(Dispatchers.IO) {
-                    VersionJsonWriter.write(gameDir, version.id, versionText)
+                    VersionJsonWriter.write(gameDir, version.id, versionText, strings)
                 }
                 if (written is Outcome.Failed) {
                     _phase.value = Phase.Failed(

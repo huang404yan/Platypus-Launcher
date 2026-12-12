@@ -56,7 +56,7 @@ object QuiltInstaller {
         gameVersion: String,
         strings: UiStrings = UiStringsZhCn,
     ): List<QuiltLoaderVersion> = withContext(Dispatchers.IO) {
-        val text = VanillaInstaller.fetchText(listOf(QuiltMeta.loaderListUrl(gameVersion)))
+        val text = VanillaInstaller.fetchText(listOf(QuiltMeta.loaderListUrl(gameVersion)), strings)
         when (val parsed = parseQuiltLoaderVersions(text, strings)) {
             is QuiltParse.Ok -> parsed.value
             is QuiltParse.Failure -> throw IOException(parsed.reason)
@@ -102,6 +102,7 @@ object QuiltInstaller {
             onProgress(QuiltProgress(QuiltStep.PROFILE, strings.loaderFetchingProfile("Quilt", chosen)))
             val profileText = VanillaInstaller.fetchText(
                 listOf(QuiltMeta.profileUrl(vanillaVersion, chosen)),
+                strings,
             )
             val profile = when (val parsed = parseQuiltProfile(profileText, vanillaVersion, chosen, strings)) {
                 is QuiltParse.Ok -> parsed.value

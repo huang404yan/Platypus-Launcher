@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.launch.VersionResolver
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
@@ -16,21 +18,24 @@ import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
  */
 object VersionJsonWriter {
 
-    private const val STAGE = "写版本 json"
-
     /**
      * 写 [text] 到 [gameDir] 下的 versions/<[versionId]>/<[versionId]>.json。
      *
      * 目录不存在时一起建出来；同名的旧文件直接覆盖（重装同一版本就是这种情况）。
      */
-    fun write(gameDir: FsPath, versionId: String, text: String): Outcome<FsPath> {
+    fun write(
+        gameDir: FsPath,
+        versionId: String,
+        text: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<FsPath> {
         val id = versionId.trim()
         if (id.isEmpty()) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE,
-                    message = "版本号是空的，没法决定写到哪个目录。",
-                    hint = "检查一下版本清单里这一项是不是缺了 id。",
+                    stage = strings.versionJsonStage,
+                    message = strings.versionJsonEmptyId,
+                    hint = strings.versionJsonEmptyIdHint,
                 ),
             )
         }
@@ -39,10 +44,10 @@ object VersionJsonWriter {
             is Outcome.Ok -> Outcome.Ok(file)
             is Outcome.Failed -> Outcome.Failed(
                 FailureReason(
-                    stage = STAGE,
-                    message = "写不进 " + file.text + "：" + written.reason.message,
+                    stage = strings.versionJsonStage,
+                    message = strings.versionJsonWriteFailed(file.text, written.reason.message),
                     cause = written.reason.cause,
-                    hint = "确认这个目录还写得进去（存储权限、剩余空间），再试一次。",
+                    hint = strings.versionJsonWriteFailedHint,
                 ),
             )
             is Outcome.Cancelled -> Outcome.Cancelled

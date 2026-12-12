@@ -54,7 +54,7 @@ object LegacyFabricInstaller {
         gameVersion: String,
         strings: UiStrings = UiStringsZhCn,
     ): List<LegacyFabricLoaderVersion> = withContext(Dispatchers.IO) {
-        val text = VanillaInstaller.fetchText(listOf(LegacyFabricMeta.loaderListUrl(gameVersion)))
+        val text = VanillaInstaller.fetchText(listOf(LegacyFabricMeta.loaderListUrl(gameVersion)), strings)
         when (val parsed = parseLegacyFabricLoaderVersions(text, strings)) {
             is LegacyFabricParse.Ok -> parsed.value
             is LegacyFabricParse.Failure -> throw IOException(parsed.reason)
@@ -98,6 +98,7 @@ object LegacyFabricInstaller {
             onProgress(LegacyFabricProgress(LegacyFabricStep.PROFILE, strings.loaderFetchingProfile("Legacy Fabric", chosen)))
             val profileText = VanillaInstaller.fetchText(
                 listOf(LegacyFabricMeta.profileUrl(vanillaVersion, chosen)),
+                strings,
             )
             val profile = when (val parsed = parseLegacyFabricProfile(profileText, vanillaVersion, chosen, strings)) {
                 is LegacyFabricParse.Ok -> parsed.value

@@ -5945,6 +5945,123 @@ interface UiStrings {
 
     /** 上一条的补救办法。 */
     val instanceCopyFailedHint: String
+    // ---- 运行时清单（第九十四批）----
+
+    /** 从 Mojang 拿到的运行时索引不是一个 JSON 对象。 */
+    val runtimeIndexNotJson: String
+
+    /** 运行时 manifest 不是一个 JSON 对象。 */
+    val runtimeManifestNotJson: String
+
+    /** 运行时 manifest 缺少 files 字段。 */
+    val runtimeManifestNoFiles: String
+
+    /** 运行时清单的文件列表是空的，component 是组件名（如 java-runtime-gamma）。 */
+    fun runtimePlanEmptyFiles(component: String): String
+
+    /** 下完了但没找到 java 可执行文件，path 是期望的位置。 */
+    fun runtimeJavaMissing(path: String): String
+
+    // ---- 资源包扫描（第九十四批）----
+
+    /** 目录里有个既不是 zip 也不是文件夹的东西被跳过，name 是文件名。 */
+    fun packSkipNotZip(name: String): String
+
+    /** 光影包 zip 里没有 shaders/ 目录。 */
+    val packProblemNoShaders: String
+
+    /** 资源包 zip 里没有 pack.mcmeta。 */
+    val packProblemNoMcmetaResourcePack: String
+
+    /** 数据包 zip 里没有 pack.mcmeta。 */
+    val packProblemNoMcmetaDatapack: String
+
+    // ---- CurseForge 指纹（第九十四批）----
+
+    /** 算指纹时读不了文件，reason 是底层原因。 */
+    fun fingerprintReadFailed(fileName: String, reason: String): String
+
+    /** 算指纹时文件不在或打不开。 */
+    val fingerprintFileMissing: String
+
+    /** 文件太大算不了指纹，length 是字节数。 */
+    fun fingerprintFileTooLarge(fileName: String, length: Long): String
+
+    // ---- 实例扫描（第九十四批）----
+
+    /** 扫描的游戏目录不存在，path 是那个路径。 */
+    fun scanDirMissing(path: String): String
+
+    /** 扫描的目录不像游戏目录，path 是那个路径。 */
+    fun scanNotGameDir(path: String): String
+
+    /** 游戏目录里没有 versions/ 目录。 */
+    val scanNoVersionsDir: String
+
+    /** 版本目录里缺少同名 json，id 是版本号。 */
+    fun scanSkipNoJson(id: String): String
+
+    /** 版本 json 解析失败，id 是版本号。 */
+    fun scanSkipBadJson(id: String): String
+
+    // ---- 安卓游戏目录来源（第九十四批）----
+
+    /** 这个目录是鸭嘴兽自己的。 */
+    val gameSourceOurHome: String
+
+    /** 这个目录是老的 .minecraft。 */
+    val gameSourceLegacyDotMinecraft: String
+
+    /** 这个目录是老的 minecraft（不带点）。 */
+    val gameSourceLegacyMinecraft: String
+
+    /** 这个目录是 PojavLauncher 的。 */
+    val gameSourcePojav: String
+
+    /** 这个目录是用户自己填的路径。 */
+    val gameSourceCustom: String
+
+    // ---- 写版本 json（第九十四批）----
+
+    /** 写版本 json 失败时卡住的阶段名。 */
+    val versionJsonStage: String
+
+    /** 版本号是空的，没法决定写到哪个目录。 */
+    val versionJsonEmptyId: String
+
+    /** 上一条的补救办法。 */
+    val versionJsonEmptyIdHint: String
+
+    /** 写不进版本 json，path 是目标路径，reason 是底层原因。 */
+    fun versionJsonWriteFailed(path: String, reason: String): String
+
+    /** 上一条的补救办法。 */
+    val versionJsonWriteFailedHint: String
+
+    // ---- 拉取与版本号（第九十四批）----
+
+    /** 版本号是空的。 */
+    val installVersionIdEmpty: String
+
+    /** 所有地址都拉取失败，count 是地址数，urls 是地址清单。 */
+    fun fetchAllFailed(count: Int, urls: String): String
+
+    // ---- 服务端登记（第九十四批）----
+
+    /** 登记服务端失败时卡住的阶段名。 */
+    val serverRepoStageSave: String
+
+    /** 要登记的服务端没有 id。 */
+    val serverEntryNoId: String
+
+    /** 上一条的补救办法。 */
+    val serverEntryNoIdHint: String
+
+    /** 要登记的服务端没有目录。 */
+    val serverEntryNoDir: String
+
+    /** 上一条的补救办法。 */
+    val serverEntryNoDirHint: String
 }
 
 /** 简体中文。 */
@@ -13604,6 +13721,100 @@ object UiStringsZhCn : UiStrings {
     override val instanceCopyFailed: String = "复制不出新目录。"
 
     override val instanceCopyFailedHint: String = "刷新列表看看有没有同名目录刚被建出来，再试一次。"
+    // ---- 运行时清单（第九十四批）----
+
+    override val runtimeIndexNotJson: String = "运行时索引不是 JSON 对象"
+
+    override val runtimeManifestNotJson: String = "运行时 manifest 不是 JSON 对象"
+
+    override val runtimeManifestNoFiles: String = "运行时 manifest 缺少 files 字段"
+
+    override fun runtimePlanEmptyFiles(component: String): String =
+        component + " 的文件清单是空的，清单结构可能变了。"
+
+    override fun runtimeJavaMissing(path: String): String =
+        "下完了，但没找到 java 可执行文件：" + path
+
+    // ---- 资源包扫描（第九十四批）----
+
+    override fun packSkipNotZip(name: String): String =
+        "跳过 " + name + "：不是 .zip，也不是文件夹"
+
+    override val packProblemNoShaders: String = "zip 里没有 shaders/ 目录（游戏的「光影」页面多半不认它）"
+
+    override val packProblemNoMcmetaResourcePack: String = "zip 里没有 pack.mcmeta（游戏不认这个资源包）"
+
+    override val packProblemNoMcmetaDatapack: String = "zip 里没有 pack.mcmeta（游戏不认这个数据包）"
+
+    // ---- CurseForge 指纹（第九十四批）----
+
+    override fun fingerprintReadFailed(fileName: String, reason: String): String =
+        "读不了 " + fileName + "：" + reason
+
+    override val fingerprintFileMissing: String = "文件不在或打不开"
+
+    override fun fingerprintFileTooLarge(fileName: String, length: Long): String =
+        fileName + " 太大（" + length + " 字节），算不了指纹"
+
+    // ---- 实例扫描（第九十四批）----
+
+    override fun scanDirMissing(path: String): String = "目录不存在：" + path
+
+    override fun scanNotGameDir(path: String): String =
+        "不是游戏目录（缺少 versions/、libraries/ 或 assets/）：" + path
+
+    override val scanNoVersionsDir: String = "没有 versions/ 目录，也没有可用的版本"
+
+    override fun scanSkipNoJson(id: String): String = "跳过 " + id + "：缺少 " + id + ".json"
+
+    override fun scanSkipBadJson(id: String): String = "跳过 " + id + "：" + id + ".json 解析失败"
+
+    // ---- 安卓游戏目录来源（第九十四批）----
+
+    override val gameSourceOurHome: String = "鸭嘴兽自己的目录"
+
+    override val gameSourceLegacyDotMinecraft: String = "老位置 .minecraft"
+
+    override val gameSourceLegacyMinecraft: String = "老位置 minecraft"
+
+    override val gameSourcePojav: String = "PojavLauncher 的目录"
+
+    override val gameSourceCustom: String = "自定义路径"
+
+    // ---- 写版本 json（第九十四批）----
+
+    override val versionJsonStage: String = "写版本 json"
+
+    override val versionJsonEmptyId: String = "版本号是空的，没法决定写到哪个目录。"
+
+    override val versionJsonEmptyIdHint: String = "检查一下版本清单里这一项是不是缺了 id。"
+
+    override fun versionJsonWriteFailed(path: String, reason: String): String =
+        "写不进 " + path + "：" + reason
+
+    override val versionJsonWriteFailedHint: String =
+        "确认这个目录还写得进去（存储权限、剩余空间），再试一次。"
+
+    // ---- 拉取与版本号（第九十四批）----
+
+    override val installVersionIdEmpty: String = "版本号不能为空"
+
+    override fun fetchAllFailed(count: Int, urls: String): String =
+        "拉取失败（已尝试 " + count + " 个地址）：" + urls
+
+    // ---- 服务端登记（第九十四批）----
+
+    override val serverRepoStageSave: String = "登记服务端"
+
+    override val serverEntryNoId: String = "这条服务端没有 id，登记不了。"
+
+    override val serverEntryNoIdHint: String =
+        "id 是装的时候自动生成的；刷新一下列表，重新装一次或手工改 servers.json 里那一条。"
+
+    override val serverEntryNoDir: String = "这条服务端没有目录，登记不了。"
+
+    override val serverEntryNoDirHint: String =
+        "重新装一次就会带上目录；装好的服务端也可以手工填 servers.json 里的 directory。"
 }
 
 /** English. */
@@ -21695,6 +21906,104 @@ object UiStringsEnUs : UiStrings {
 
     override val instanceCopyFailedHint: String =
         "Refresh the list to see whether a directory with the same name just appeared, then try again."
+    // ---- 运行时清单（第九十四批）----
+
+    override val runtimeIndexNotJson: String = "The runtime index is not a JSON object"
+
+    override val runtimeManifestNotJson: String = "The runtime manifest is not a JSON object"
+
+    override val runtimeManifestNoFiles: String = "The runtime manifest has no files field"
+
+    override fun runtimePlanEmptyFiles(component: String): String =
+        "The file list for " + component + " is empty; the manifest layout may have changed."
+
+    override fun runtimeJavaMissing(path: String): String =
+        "It downloaded, but no java executable was found at " + path
+
+    // ---- 资源包扫描（第九十四批）----
+
+    override fun packSkipNotZip(name: String): String =
+        "Skipped " + name + ": neither a .zip nor a folder"
+
+    override val packProblemNoShaders: String =
+        "The zip has no shaders/ directory, so the game's Shaders page probably will not list it"
+
+    override val packProblemNoMcmetaResourcePack: String =
+        "The zip has no pack.mcmeta, so the game will not load this resource pack"
+
+    override val packProblemNoMcmetaDatapack: String =
+        "The zip has no pack.mcmeta, so the game will not load this data pack"
+
+    // ---- CurseForge 指纹（第九十四批）----
+
+    override fun fingerprintReadFailed(fileName: String, reason: String): String =
+        "Could not read " + fileName + ": " + reason
+
+    override val fingerprintFileMissing: String = "the file is missing or cannot be opened"
+
+    override fun fingerprintFileTooLarge(fileName: String, length: Long): String =
+        fileName + " is too large (" + length + " bytes) to fingerprint"
+
+    // ---- 实例扫描（第九十四批）----
+
+    override fun scanDirMissing(path: String): String = "Directory does not exist: " + path
+
+    override fun scanNotGameDir(path: String): String =
+        "Not a game directory (versions/, libraries/ or assets/ is missing): " + path
+
+    override val scanNoVersionsDir: String = "There is no versions/ directory, and no usable version"
+
+    override fun scanSkipNoJson(id: String): String = "Skipped " + id + ": " + id + ".json is missing"
+
+    override fun scanSkipBadJson(id: String): String = "Skipped " + id + ": could not parse " + id + ".json"
+
+    // ---- 安卓游戏目录来源（第九十四批）----
+
+    override val gameSourceOurHome: String = "Platypus's own directory"
+
+    override val gameSourceLegacyDotMinecraft: String = "Old location .minecraft"
+
+    override val gameSourceLegacyMinecraft: String = "Old location minecraft"
+
+    override val gameSourcePojav: String = "PojavLauncher's directory"
+
+    override val gameSourceCustom: String = "Custom path"
+
+    // ---- 写版本 json（第九十四批）----
+
+    override val versionJsonStage: String = "Writing the version json"
+
+    override val versionJsonEmptyId: String = "The version id is empty, so there is no directory to write to."
+
+    override val versionJsonEmptyIdHint: String = "Check whether this entry in the version list is missing its id."
+
+    override fun versionJsonWriteFailed(path: String, reason: String): String =
+        "Could not write " + path + ": " + reason
+
+    override val versionJsonWriteFailedHint: String =
+        "Make sure this directory is still writable (storage permission, free space), then try again."
+
+    // ---- 拉取与版本号（第九十四批）----
+
+    override val installVersionIdEmpty: String = "The version id cannot be empty"
+
+    override fun fetchAllFailed(count: Int, urls: String): String =
+        "Fetching failed (tried " + count + " addresses): " + urls
+
+    // ---- 服务端登记（第九十四批）----
+
+    override val serverRepoStageSave: String = "Registering the server"
+
+    override val serverEntryNoId: String = "This server has no id, so it cannot be registered."
+
+    override val serverEntryNoIdHint: String =
+        "The id is generated during installation; refresh the list, install it again, " +
+            "or add the entry in servers.json by hand."
+
+    override val serverEntryNoDir: String = "This server has no directory, so it cannot be registered."
+
+    override val serverEntryNoDirHint: String =
+        "Installing it again will fill it in; you can also set directory for that entry in servers.json by hand."
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

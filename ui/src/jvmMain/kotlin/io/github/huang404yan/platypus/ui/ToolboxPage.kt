@@ -100,7 +100,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         val registered = withContext(Dispatchers.IO) {
             runCatching { backend?.instances?.list() }.getOrNull().orEmpty()
         }
-        val scan = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root) }.getOrNull() }
+        val scan = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root, strings) }.getOrNull() }
         // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
         val live = pruneMissing(registered, scan?.versionNames, scan?.root)
         val merged = mergeInstances(

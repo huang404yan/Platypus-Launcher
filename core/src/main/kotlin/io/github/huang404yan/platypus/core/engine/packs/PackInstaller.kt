@@ -274,7 +274,7 @@ object PackInstaller {
                 file.size,
             ),
         )
-        val entry = PackScanner.describe(kind, target, enabled = true)
+        val entry = PackScanner.describe(kind, target, enabled = true, strings = strings)
         return Outcome.Ok(
             PackInstallResult(
                 slug = slug,

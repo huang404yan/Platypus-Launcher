@@ -211,7 +211,7 @@ object ServerInstaller {
         strings: UiStrings,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryVersionMeta(requested)))
-        val text = VanillaInstaller.loadVersionJson(requested, manifest)
+        val text = VanillaInstaller.loadVersionJson(requested, manifest, strings)
         val version = parseVersionJson(text)
         val resolvedId = version.id.ifBlank { requested }
         val server = version.downloads?.server
@@ -287,7 +287,7 @@ object ServerInstaller {
                 hint = strings.serverFailNotFillHint,
             )
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryBuilds(kind.labelOf(strings), gameVersion)))
-        val text = VanillaInstaller.fetchText(listOf(FillMeta.buildsUrl(project, gameVersion)))
+        val text = VanillaInstaller.fetchText(listOf(FillMeta.buildsUrl(project, gameVersion)), strings)
         val builds = FillMeta.parseBuilds(text)
         if (builds.isEmpty()) {
             stepFailed(
@@ -368,7 +368,7 @@ object ServerInstaller {
         strings: UiStrings,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryBuilds("Purpur", gameVersion)))
-        val text = VanillaInstaller.fetchText(listOf(PurpurMeta.buildsUrl(gameVersion)))
+        val text = VanillaInstaller.fetchText(listOf(PurpurMeta.buildsUrl(gameVersion)), strings)
         val builds = PurpurMeta.parseBuilds(text, gameVersion)
         if (builds.isEmpty()) {
             stepFailed(
@@ -382,7 +382,7 @@ object ServerInstaller {
         // md5 在构建详情里，列表接口不给。拿不到就当上游没给校验值，不因此拦下整个安装。
         val md5 = try {
             PurpurMeta.parseMd5(
-                VanillaInstaller.fetchText(listOf(PurpurMeta.buildDetailUrl(gameVersion, build.id))),
+                VanillaInstaller.fetchText(listOf(PurpurMeta.buildDetailUrl(gameVersion, build.id)), strings),
             )
         } catch (e: CancellationException) {
             throw e
@@ -455,7 +455,7 @@ object ServerInstaller {
         strings: UiStrings,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryBuilds("Leaves", gameVersion)))
-        val text = VanillaInstaller.fetchText(listOf(LeavesMeta.buildsUrl(gameVersion)))
+        val text = VanillaInstaller.fetchText(listOf(LeavesMeta.buildsUrl(gameVersion)), strings)
         val builds = LeavesMeta.parseBuilds(text, gameVersion)
         if (builds.isEmpty()) {
             stepFailed(
@@ -529,7 +529,7 @@ object ServerInstaller {
         strings: UiStrings,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryBuilds("Mohist", gameVersion)))
-        val text = VanillaInstaller.fetchText(listOf(MohistMeta.buildsUrl(gameVersion)))
+        val text = VanillaInstaller.fetchText(listOf(MohistMeta.buildsUrl(gameVersion)), strings)
         val builds = MohistMeta.parseBuilds(text, gameVersion)
         if (builds.isEmpty()) {
             stepFailed(
@@ -639,7 +639,7 @@ object ServerInstaller {
             latest.version
         }
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryInstallerVersions))
-        val installerText = VanillaInstaller.fetchText(listOf(FabricServer.installerListUrl()))
+        val installerText = VanillaInstaller.fetchText(listOf(FabricServer.installerListUrl()), strings)
         val installerVersion = FabricServer.parseInstallerVersion(installerText)
             ?: stepFailed(
                 stage = strings.serverStepResolveVersion,

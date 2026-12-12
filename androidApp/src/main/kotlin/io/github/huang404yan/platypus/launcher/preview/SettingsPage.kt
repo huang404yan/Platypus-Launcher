@@ -351,7 +351,7 @@ internal fun SettingsPage(
             val source = GameRoots.androidSourceOf(AndroidServices.storageRoot(), parsePath(gameRoot))
             Text(
                 (if (exists) strings.androidSettingsRootExists else strings.androidSettingsRootMissing) +
-                    " · " + source.label,
+                    " · " + source.labelOf(strings),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (exists) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )

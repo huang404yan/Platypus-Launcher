@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.core.engine.instance
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -49,12 +51,12 @@ object InstanceScanner {
             LocalFiles.isDirectory(dir.child("assets"))
     }
 
-    fun scan(root: FsPath): ScanResult {
+    fun scan(root: FsPath, strings: UiStrings = UiStringsZhCn): ScanResult {
         if (!LocalFiles.isDirectory(root)) {
-            return ScanResult(root, false, emptyList(), listOf("目录不存在：" + root.text))
+            return ScanResult(root, false, emptyList(), listOf(strings.scanDirMissing(root.text)))
         }
         if (!isGameDirectory(root)) {
-            return ScanResult(root, false, emptyList(), listOf("不是游戏目录（缺少 versions/、libraries/ 或 assets/）：" + root.text))
+            return ScanResult(root, false, emptyList(), listOf(strings.scanNotGameDir(root.text)))
         }
 
         val warnings = mutableListOf<String>()
@@ -70,7 +72,7 @@ object InstanceScanner {
         }
 
         if (versionDirs == null) {
-            warnings += "没有 versions/ 目录，也没有可用的版本"
+            warnings += strings.scanNoVersionsDir
         } else {
             for (dir in versionDirs) {
                 val id = dir.name
@@ -79,14 +81,14 @@ object InstanceScanner {
                 if (InstallMark.isMarked(dir)) continue
                 val jsonFile = dir.child(id + ".json")
                 if (!LocalFiles.isFile(jsonFile)) {
-                    warnings += "跳过 $id：缺少 $id.json"
+                    warnings += strings.scanSkipNoJson(id)
                     continue
                 }
                 val element = (LocalFiles.readText(jsonFile) as? Outcome.Ok)?.let {
                     runCatching { json.parseToJsonElement(it.value).jsonObject }.getOrNull()
                 }
                 if (element == null) {
-                    warnings += "跳过 $id：$id.json 解析失败"
+                    warnings += strings.scanSkipBadJson(id)
                     continue
                 }
                 parsed += ParsedVersion(dir, id, element)

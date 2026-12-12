@@ -122,7 +122,7 @@ internal fun JavaPage() {
         // 实例列表从游戏目录里读，读不到就整块不画，不拿空表冒充「一个版本都没有」。
         instances = withContext(Dispatchers.IO) {
             runCatching {
-                val scan = InstanceScanner.scan(parsePath(AndroidServices.gameRoot().text))
+                val scan = InstanceScanner.scan(parsePath(AndroidServices.gameRoot().text), strings)
                 val registered = AndroidServices.instances(scan.root).list()
                 // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
                 val live = pruneMissing(registered, scan.versionNames, scan.root)

@@ -66,7 +66,7 @@ object ForgeInstaller {
     ): List<ForgeVersion> = withContext(Dispatchers.IO) {
         val promotions = runCatching {
             when (val parsed = parseForgePromotions(
-                VanillaInstaller.fetchText(listOf(ForgeMeta.PROMOTIONS_URL)),
+                VanillaInstaller.fetchText(listOf(ForgeMeta.PROMOTIONS_URL), strings),
                 gameVersion,
                 strings,
             )) {
@@ -75,7 +75,7 @@ object ForgeInstaller {
             }
         }.getOrDefault(emptyList())
 
-        val metadata = runCatching { VanillaInstaller.fetchText(listOf(ForgeMeta.MAVEN_METADATA_URL)) }.getOrNull()
+        val metadata = runCatching { VanillaInstaller.fetchText(listOf(ForgeMeta.MAVEN_METADATA_URL), strings) }.getOrNull()
         if (metadata != null) {
             when (val parsed = parseForgeVersions(metadata, gameVersion, promotions, strings)) {
                 is ForgeParse.Ok -> return@withContext parsed.value

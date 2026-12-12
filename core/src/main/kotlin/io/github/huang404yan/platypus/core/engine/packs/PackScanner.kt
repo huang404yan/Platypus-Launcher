@@ -110,7 +110,7 @@ object PackScanner {
     fun isDisabledName(fileName: String): Boolean =
         DISABLED_SUFFIXES.any { fileName.endsWith(it, ignoreCase = true) }
 
-    fun scan(kind: PackKind, instanceDir: FsPath): PackScanResult {
+    fun scan(kind: PackKind, instanceDir: FsPath, strings: UiStrings = UiStringsZhCn): PackScanResult {
         val dir = dirOf(kind, instanceDir)
         if (!LocalFiles.isDirectory(dir)) {
             return PackScanResult(dir = dir, kind = kind, exists = false)
@@ -131,18 +131,23 @@ object PackScanner {
             if (!isZip && !isDir) {
                 // 说明.txt / .DS_Store 这类不列，免得清单被噪声淹没
                 if (!name.startsWith(".") && !name.endsWith(".txt", ignoreCase = true)) {
-                    warnings += "跳过 " + name + "：不是 .zip，也不是文件夹"
+                    warnings += strings.packSkipNotZip(name)
                 }
                 continue
             }
-            val entry = describe(kind, file, enabled = !isDisabled)
+            val entry = describe(kind, file, enabled = !isDisabled, strings = strings)
             if (isDisabled) disabled += entry else enabled += entry
         }
         return PackScanResult(dir, kind, exists = true, packs = enabled, disabled = disabled, warnings = warnings)
     }
 
     /** 读一个包的信息。任何异常都折成 [PackEntry.problem]，绝不抛。 */
-    fun describe(kind: PackKind, file: FsPath, enabled: Boolean = true): PackEntry {
+    fun describe(
+        kind: PackKind,
+        file: FsPath,
+        enabled: Boolean = true,
+        strings: UiStrings = UiStringsZhCn,
+    ): PackEntry {
         val isDirectory = LocalFiles.isDirectory(file)
         val base = PackEntry(
             fileName = file.name,
@@ -152,7 +157,7 @@ object PackScanner {
             enabled = enabled,
         )
         val meta = runCatching { readMeta(kind, file, isDirectory) }.getOrNull()
-            ?: return base.copy(problem = problemFor(kind))
+            ?: return base.copy(problem = problemFor(kind, strings))
         return base.copy(displayName = meta.displayName, packFormat = meta.packFormat)
     }
 
@@ -196,10 +201,10 @@ object PackScanner {
         }
     }
 
-    private fun problemFor(kind: PackKind): String = when (kind) {
-        PackKind.SHADER -> "zip 里没有 shaders/ 目录（游戏的「光影」页面多半不认它）"
-        PackKind.RESOURCE_PACK -> "zip 里没有 pack.mcmeta（游戏不认这个资源包）"
-        PackKind.DATAPACK -> "zip 里没有 pack.mcmeta（游戏不认这个数据包）"
+    private fun problemFor(kind: PackKind, strings: UiStrings): String = when (kind) {
+        PackKind.SHADER -> strings.packProblemNoShaders
+        PackKind.RESOURCE_PACK -> strings.packProblemNoMcmetaResourcePack
+        PackKind.DATAPACK -> strings.packProblemNoMcmetaDatapack
     }
 
     /**
