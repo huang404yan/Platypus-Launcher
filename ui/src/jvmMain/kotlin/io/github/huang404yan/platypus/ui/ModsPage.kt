@@ -282,7 +282,9 @@ fun ModsPage(
                     title = rootTitle,
                     source = source,
                     installedProjectIds = installedIds,
-                ) { depStep = it }
+                    onStep = { depStep = it },
+                    strings = strings,
+                )
             }
             // 一样都没查出来就别弹一张空卡片占位置
             depPlan = plan.takeIf { it.worthShowing }
@@ -384,6 +386,7 @@ fun ModsPage(
                     plan = plan,
                     onStep = { depStep = it },
                     onProgress = { progress = it },
+                    strings = strings,
                 )
             }
             val done = outcome.installed

@@ -8,6 +8,8 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.mod.ModSource
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -163,12 +165,12 @@ class ModrinthDependencySource(
     private fun <T> Outcome<T>.orThrow(stage: String): T = when (this) {
         is Outcome.Ok -> value
         is Outcome.Failed -> throw IOException(reason.message)
-        Outcome.Cancelled -> throw CancellationException(stage + "已取消")
+        Outcome.Cancelled -> throw CancellationException(stage + " cancelled")
     }
 
     private companion object {
-        const val STAGE_PROJECTS = "查询前置模组"
-        const val STAGE_VERSIONS = "查询前置版本"
+        const val STAGE_PROJECTS = "projects"
+        const val STAGE_VERSIONS = "versions"
     }
 }
 
@@ -218,6 +220,7 @@ object ModDependencyResolver {
         installedProjectIds: Set<String> = emptySet(),
         source: ModDependencySource,
         onStep: (String) -> Unit = {},
+        strings: UiStrings = UiStringsZhCn,
     ): DependencyPlan {
         val plan = mutableListOf<PlannedMod>()
         val skipped = mutableListOf<SkippedDependency>()
@@ -250,23 +253,23 @@ object ModDependencyResolver {
         var rounds = 0
         while (queue.isNotEmpty()) {
             if (plan.size >= MAX_MODS) {
-                warnings += "依赖超过 " + MAX_MODS + " 个，只展开了前 " + plan.size + " 个。"
+                warnings += strings.modsDepTooManyShown(MAX_MODS, plan.size)
                 break
             }
             // 每轮处理一层：这样子变宽也不会因为成环无限循环
             if (++rounds > MAX_MODS * 4) {
-                warnings += "依赖关系疑似成环，已停止展开。"
+                warnings += strings.modsDepCycle()
                 break
             }
             val level = queue.toList()
             queue.clear()
             val ids = level.map { it.projectId }.distinct()
-            onStep("解析 " + ids.size + " 个前置模组")
+            onStep(strings.modsDepParsingRequired(ids.size))
             val projects = runCatching { source.projects(ids) }.getOrNull().orEmpty()
 
             for (request in level) {
                 if (plan.size >= MAX_MODS) {
-                    warnings += "依赖超过 " + MAX_MODS + " 个，后面的没有再展开。"
+                    warnings += strings.modsDepTooManyRest(MAX_MODS)
                     break
                 }
                 val project = projects[request.projectId]
@@ -286,12 +289,12 @@ object ModDependencyResolver {
                 }
                 if (request.projectId in installedProjectIds) {
                     skipped += SkippedDependency(
-                        request.projectId, title, "这个实例已经装了", request.requiredBy,
+                        request.projectId, title, strings.modsDepAlreadyInstalled(), request.requiredBy,
                     )
                     continue
                 }
                 if (request.depth > MAX_DEPTH) {
-                    warnings += title + " 在依赖树里超过 " + MAX_DEPTH + " 层，没有继续展开。"
+                    warnings += strings.modsDepTooDeep(title, MAX_DEPTH)
                     continue
                 }
 
@@ -302,14 +305,14 @@ object ModDependencyResolver {
                 } catch (e: Exception) {
                     skipped += SkippedDependency(
                         request.projectId, title,
-                        "查版本失败：" + (e.message ?: "网络错误"), request.requiredBy,
+                        strings.modsDepVersionLookupFailed(e.message ?: strings.modsDepNetworkError()), request.requiredBy,
                     )
                     continue
                 }
                 val file = ModrinthMeta.pickBest(versions)
                 if (file == null) {
                     skipped += SkippedDependency(
-                        request.projectId, title, "没有适配当前游戏版本/加载器的文件", request.requiredBy,
+                        request.projectId, title, strings.modsDepNoMatchingFile(), request.requiredBy,
                     )
                     continue
                 }
@@ -340,18 +343,21 @@ object ModDependencyResolver {
             installedProjectIds = installedProjectIds,
             source = source,
             onStep = onStep,
+            strings = strings,
         )
         val blocking = resolveBlocking(
             mods = plan,
             installedProjectIds = installedProjectIds,
             source = source,
             onStep = onStep,
+            strings = strings,
         )
         val embedded = resolveEmbedded(
             mods = plan,
             installedProjectIds = installedProjectIds,
             source = source,
             onStep = onStep,
+            strings = strings,
         )
         return DependencyPlan(
             mods = plan,
@@ -377,6 +383,7 @@ object ModDependencyResolver {
         installedProjectIds: Set<String>,
         source: ModDependencySource,
         onStep: (String) -> Unit,
+        strings: UiStrings,
     ): List<BlockingDependency> {
         val declaredBy = LinkedHashMap<String, MutableList<String>>()
         for (mod in mods) {
@@ -390,7 +397,7 @@ object ModDependencyResolver {
         }
         if (declaredBy.isEmpty()) return emptyList()
         val ids = declaredBy.keys.toList()
-        onStep("核对 " + ids.size + " 个不兼容声明")
+        onStep(strings.modsDepCheckingBlocking(ids.size))
         val projects = runCatching { source.projects(ids) }.getOrNull().orEmpty()
         val plannedIds = mods.mapNotNull { it.projectId.takeIf { id -> id.isNotBlank() } }.toSet()
         val result = ids.map { id ->
@@ -426,12 +433,14 @@ object ModDependencyResolver {
         installedProjectIds: Set<String> = emptySet(),
         plannedSlugs: Set<String> = emptySet(),
         onStep: (String) -> Unit = {},
+        strings: UiStrings = UiStringsZhCn,
     ): List<OptionalDependency> = resolveOptional(
         requests = projectIds.map { it to rootTitle },
         plannedSlugs = plannedSlugs,
         installedProjectIds = installedProjectIds,
         source = source,
         onStep = onStep,
+        strings = strings,
     )
 
     /**
@@ -458,6 +467,7 @@ object ModDependencyResolver {
         source: ModDependencySource,
         installedProjectIds: Set<String>,
         onStep: (String) -> Unit = {},
+        strings: UiStrings = UiStringsZhCn,
     ): DependencyPlan {
         val nothingToSay = root.requiredDependencies.isEmpty() &&
             root.optionalDependencies.isEmpty() &&
@@ -467,10 +477,10 @@ object ModDependencyResolver {
 
         if (root.requiredDependencies.isEmpty()) {
             // 没有必需前置：只剩可选 / 不兼容 / 已内置三类提示，「一次装齐」不会出现
-            return inspectRoot(root, title, source, installedProjectIds, onStep)
+            return inspectRoot(root, title, source, installedProjectIds, onStep, strings)
         }
-        val (roots, skippedRoots) = rootsOf(root.requiredDependencies, source, onStep)
-        val solved = solve(roots, installedProjectIds, source, onStep)
+        val (roots, skippedRoots) = rootsOf(root.requiredDependencies, source, onStep, strings)
+        val solved = solve(roots, installedProjectIds, source, onStep, strings)
         // rootsOf 只拿得到一串 project_id，不知道是哪个模组报出来的，这里补上名字，
         // 卡片上才不会只显示一串包名
         return solved.copy(
@@ -498,6 +508,7 @@ object ModDependencyResolver {
         source: ModDependencySource,
         installedProjectIds: Set<String> = emptySet(),
         onStep: (String) -> Unit = {},
+        strings: UiStrings = UiStringsZhCn,
     ): DependencyPlan {
         val rootMod = PlannedMod(
             projectId = "",
@@ -513,9 +524,11 @@ object ModDependencyResolver {
                 projectIds = root.optionalDependencies,
                 source = source,
                 installedProjectIds = installedProjectIds,
-            ) { onStep(it) },
-            blocking = resolveBlocking(listOf(rootMod), installedProjectIds, source, onStep),
-            embedded = resolveEmbedded(listOf(rootMod), installedProjectIds, source, onStep),
+                onStep = { onStep(it) },
+                strings = strings,
+            ),
+            blocking = resolveBlocking(listOf(rootMod), installedProjectIds, source, onStep, strings),
+            embedded = resolveEmbedded(listOf(rootMod), installedProjectIds, source, onStep, strings),
         )
     }
 
@@ -531,6 +544,7 @@ object ModDependencyResolver {
         installedProjectIds: Set<String>,
         source: ModDependencySource,
         onStep: (String) -> Unit,
+        strings: UiStrings,
     ): List<OptionalDependency> {
         if (requests.isEmpty()) return emptyList()
         // 同一个可选依赖可能被十几个模组建议，只查一次
@@ -540,7 +554,7 @@ object ModDependencyResolver {
             .take(MAX_OPTIONAL)
         if (picked.isEmpty()) return emptyList()
         val ids = picked.map { it.first }.distinct()
-        onStep("解析 " + ids.size + " 个可选依赖")
+        onStep(strings.modsDepParsingOptional(ids.size))
         val projects = runCatching { source.projects(ids) }.getOrNull().orEmpty()
         val result = mutableListOf<OptionalDependency>()
         for ((projectId, suggestedBy) in picked) {
@@ -584,6 +598,7 @@ object ModDependencyResolver {
         installedProjectIds: Set<String>,
         source: ModDependencySource,
         onStep: (String) -> Unit,
+        strings: UiStrings,
     ): List<EmbeddedDependency> {
         val plannedIds = mods.mapNotNull { it.projectId.takeIf { id -> id.isNotBlank() } }.toSet()
         val plannedSlugs = mods.map { it.slug.lowercase() }.toSet()
@@ -599,7 +614,7 @@ object ModDependencyResolver {
         }
         if (bundledBy.isEmpty()) return emptyList()
         val ids = bundledBy.keys.toList()
-        onStep("核对 " + ids.size + " 个内置依赖")
+        onStep(strings.modsDepCheckingEmbedded(ids.size))
         val projects = runCatching { source.projects(ids) }.getOrNull().orEmpty()
         val result = ids.mapNotNull { id ->
             val project = projects[id]
@@ -635,10 +650,11 @@ object ModDependencyResolver {
         projectIds: List<String>,
         source: ModDependencySource,
         onStep: (String) -> Unit = {},
+        strings: UiStrings = UiStringsZhCn,
     ): Pair<List<DependencyRoot>, List<SkippedDependency>> {
         val ids = projectIds.map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (ids.isEmpty()) return emptyList<DependencyRoot>() to emptyList()
-        onStep("查询 " + ids.size + " 个模组")
+        onStep(strings.modsDepQueryingMods(ids.size))
         val projects = runCatching { source.projects(ids) }.getOrNull().orEmpty()
         val roots = mutableListOf<DependencyRoot>()
         val skipped = mutableListOf<SkippedDependency>()
@@ -652,12 +668,12 @@ object ModDependencyResolver {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                skipped += SkippedDependency(id, title, "查版本失败：" + (e.message ?: "网络错误"))
+                skipped += SkippedDependency(id, title, strings.modsDepVersionLookupFailed(e.message ?: strings.modsDepNetworkError()))
                 continue
             }
             val file = ModrinthMeta.pickBest(versions)
             if (file == null) {
-                skipped += SkippedDependency(id, title, "没有适配当前游戏版本/加载器的文件")
+                skipped += SkippedDependency(id, title, strings.modsDepNoMatchingFile())
                 continue
             }
             roots += DependencyRoot(
@@ -684,21 +700,22 @@ object ModDependencyResolver {
         plan: DependencyPlan,
         onStep: (String) -> Unit = {},
         onProgress: (ModInstallProgress) -> Unit = {},
+        strings: UiStrings = UiStringsZhCn,
         installOne: suspend (PlannedMod) -> Unit = { mod ->
-            installOneFile(gameDir, mod.file, onProgress)
+            installOneFile(gameDir, mod.file, onProgress, strings)
         },
     ): DependencyInstallOutcome {
         val installed = mutableListOf<PlannedMod>()
         val failed = mutableListOf<FailedMod>()
         for ((index, mod) in plan.mods.withIndex()) {
-            onStep("装 " + mod.title + "（" + (index + 1) + "/" + plan.mods.size + "）")
+            onStep(strings.modsDepInstalling(mod.title, index + 1, plan.mods.size))
             try {
                 installOne(mod)
                 installed += mod
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failed += FailedMod(mod, e.message ?: e::class.simpleName ?: "未知原因")
+                failed += FailedMod(mod, e.message ?: e::class.simpleName ?: strings.modsDepUnknownReason())
             }
         }
         return DependencyInstallOutcome(plan = plan, installed = installed, failed = failed)
@@ -709,11 +726,12 @@ object ModDependencyResolver {
         gameDir: FsPath,
         file: ModVersionFile,
         onProgress: (ModInstallProgress) -> Unit,
+        strings: UiStrings,
     ) {
         when (val done = flow.installFile(GameDir(gameDir.text), file, onProgress)) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> throw IOException(done.reason.message)
-            Outcome.Cancelled -> throw CancellationException("安装已取消")
+            Outcome.Cancelled -> throw CancellationException("install cancelled")
         }
     }
 

@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.net.STAGE_SERVER_PING
 import io.github.huang404yan.platypus.core.contract.net.ServerPingReply
 import io.github.huang404yan.platypus.core.contract.net.ServerPinger
+import io.github.huang404yan.platypus.core.contract.net.ServerPingText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,7 +36,9 @@ import java.net.UnknownHostException
  * 为什么不放 engine：Socket 在 `java.net` 里，`checkEngineImports` 明确不许 engine
  * 自己连网络。判据（拿这段 JSON 算出 MOTD 与人数的）在 engine 的 `ServerStatus` 里。
  */
-class JvmServerPinger : ServerPinger {
+class JvmServerPinger(
+    private val text: ServerPingText = ServerPingTextProvider.text,
+) : ServerPinger {
 
     override suspend fun ping(host: String, port: Int, timeoutMillis: Long): Outcome<ServerPingReply> {
         val cleaned = host.trim()
@@ -43,8 +46,8 @@ class JvmServerPinger : ServerPinger {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_SERVER_PING,
-                    message = "服务器地址是空的。",
-                    hint = "填一个地址，例如 play.example.com 或 127.0.0.1:25565。",
+                    message = text.addressEmpty(),
+                    hint = text.addressEmptyHint(),
                 ),
             )
         }
@@ -52,8 +55,8 @@ class JvmServerPinger : ServerPinger {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_SERVER_PING,
-                    message = "端口 " + port + " 不在 1 到 65535 之间。",
-                    hint = "端口是地址里冒号后面那个数；不写就是 25565。",
+                    message = text.portOutOfRange(port),
+                    hint = text.portOutOfRangeHint(),
                 ),
             )
         }
@@ -70,46 +73,45 @@ class JvmServerPinger : ServerPinger {
             Outcome.Failed(
                 FailureReason(
                     stage = STAGE_SERVER_PING,
-                    message = "等了 " + budget + " 毫秒，" + cleaned + ":" + port + " 没有回应。",
+                    message = text.timeout(budget, cleaned, port),
                     cause = e,
-                    hint = "先确认地址和端口对不对（游戏里能进去就说明对）。如果游戏能进、这里不行，" +
-                        "多半是服务器只对游戏协议开放，或者中间有防火墙只放行了游戏端口。",
+                    hint = text.timeoutHint(),
                 ),
             )
         } catch (e: UnknownHostException) {
             Outcome.Failed(
                 FailureReason(
                     stage = STAGE_SERVER_PING,
-                    message = "找不到这个地址：" + cleaned,
+                    message = text.hostNotFound(cleaned),
                     cause = e,
-                    hint = "检查有没有拼错。域名解析的问题可以在「更多 → 诊断」的网络卡里单独查一次。",
+                    hint = text.hostNotFoundHint(),
                 ),
             )
         } catch (e: ConnectException) {
             Outcome.Failed(
                 FailureReason(
                     stage = STAGE_SERVER_PING,
-                    message = "连不上 " + cleaned + ":" + port + "（对方拒绝连接）。",
+                    message = text.refused(cleaned, port),
                     cause = e,
-                    hint = "端口上没有程序在听：服没开，或者端口填错了。自己开的服要等日志里出现 Done 之后再查。",
+                    hint = text.refusedHint(),
                 ),
             )
         } catch (e: IOException) {
             Outcome.Failed(
                 FailureReason(
                     stage = STAGE_SERVER_PING,
-                    message = "查 " + cleaned + ":" + port + " 时断了：" + (e.message ?: e.javaClass.simpleName),
+                    message = text.broken(cleaned, port, e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "这个端口上跑的可能不是 Minecraft 服务端，或者它不接受状态查询。",
+                    hint = text.brokenHint(),
                 ),
             )
         } catch (e: Exception) {
             Outcome.Failed(
                 FailureReason(
                     stage = STAGE_SERVER_PING,
-                    message = "查 " + cleaned + ":" + port + " 时出错：" + (e.message ?: e.javaClass.simpleName),
+                    message = text.failed(cleaned, port, e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "换一个服务器再试一次，能区分「这个服的问题」与「这台机器连不出去」。",
+                    hint = text.failedHint(),
                 ),
             )
         }
@@ -142,11 +144,11 @@ class JvmServerPinger : ServerPinger {
 
             val length = readVarInt(input)
             if (length <= 0 || length > MAX_REPLY_BYTES) {
-                throw IOException("回执长度不对：" + length)
+                throw IOException(text.replyLengthInvalid(length))
             }
             val packetId = readVarInt(input)
             if (packetId != PACKET_STATUS_RESPONSE) {
-                throw IOException("回执不是状态包（id=" + packetId + "）")
+                throw IOException(text.replyNotStatus(packetId))
             }
             return readString(input, MAX_REPLY_BYTES)
         }
@@ -172,7 +174,7 @@ class JvmServerPinger : ServerPinger {
             result = result or ((byte and 0x7F) shl shift)
             if (byte and 0x80 == 0) return result
             shift += 7
-            if (shift > 35) throw IOException("VarInt 太长，这个回执不是 Minecraft 协议")
+            if (shift > 35) throw IOException(text.varIntTooLong())
         }
     }
 
@@ -184,7 +186,7 @@ class JvmServerPinger : ServerPinger {
 
     private fun readString(input: DataInputStream, maxBytes: Int): String {
         val length = readVarInt(input)
-        if (length < 0 || length > maxBytes) throw IOException("字符串长度不对：" + length)
+        if (length < 0 || length > maxBytes) throw IOException(text.stringLengthInvalid(length))
         val bytes = ByteArray(length)
         input.readFully(bytes)
         return String(bytes, Charsets.UTF_8)

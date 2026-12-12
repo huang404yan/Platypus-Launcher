@@ -75,7 +75,7 @@ internal fun ServerStatusCard(
                         ),
                     )
                     else -> when (val done = reply) {
-                        is Outcome.Ok -> ServerStatusReader.read(done.value)
+                        is Outcome.Ok -> ServerStatusReader.read(done.value, strings)
                         is Outcome.Failed -> done
                         Outcome.Cancelled -> Outcome.Cancelled
                     }

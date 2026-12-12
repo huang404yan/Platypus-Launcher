@@ -118,6 +118,7 @@ internal object ModInstallRunner {
                             installedProjectIds = ModDependencyResolver.installedProjectIds(
                                 ModScanner.modsDir(instanceDir.toFsPath()),
                             ),
+                            strings = strings,
                         )
                     }.getOrNull()?.takeIf { it.worthShowing }
                 }
@@ -208,6 +209,7 @@ internal object ModInstallRunner {
                         plan = plan,
                         onStep = { step -> _state.update { it.copy(message = step) } },
                         onProgress = { p: ModInstallProgress -> _state.update { it.copy(progress = p) } },
+                        strings = strings,
                     )
                 }
                 val done = outcome.installed

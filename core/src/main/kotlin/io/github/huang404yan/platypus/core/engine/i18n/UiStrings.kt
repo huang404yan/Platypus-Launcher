@@ -1016,6 +1016,67 @@ interface UiStrings {
     /** 被跳过的那项后面括号里是谁需要它。 */
     fun modsDepRequiredByShort(name: String): String
 
+    // ---- 依赖解析（docs/73 H3 第七十五批）----
+
+    /** 依赖数超过上限 [limit]，只展开了前 [shown] 个。 */
+    fun modsDepTooManyShown(limit: Int, shown: Int): String
+
+    /** 依赖数超过上限 [limit]，后面的没有再展开。 */
+    fun modsDepTooManyRest(limit: Int): String
+
+    /** 展开轮数超上限，疑似成环。 */
+    fun modsDepCycle(): String
+
+    /** 进度：解析 N 个前置模组。 */
+    fun modsDepParsingRequired(count: Int): String
+
+    /** 进度：核对 N 个不兼容声明。 */
+    fun modsDepCheckingBlocking(count: Int): String
+
+    /** 进度：解析 N 个可选依赖。 */
+    fun modsDepParsingOptional(count: Int): String
+
+    /** 进度：核对 N 个内置依赖。 */
+    fun modsDepCheckingEmbedded(count: Int): String
+
+    /** 进度：查询 N 个模组。 */
+    fun modsDepQueryingMods(count: Int): String
+
+    /** 进度：装第 [index] 个，共 [total] 个。 */
+    fun modsDepInstalling(title: String, index: Int, total: Int): String
+
+    /** 跳过理由：这个实例已经装了。 */
+    fun modsDepAlreadyInstalled(): String
+
+    /** 跳过理由：在依赖树里超过 [depth] 层。 */
+    fun modsDepTooDeep(title: String, depth: Int): String
+
+    /** 跳过理由：查版本失败。 */
+    fun modsDepVersionLookupFailed(reason: String): String
+
+    /** 跳过理由：没有适配当前游戏版本与加载器的文件。 */
+    fun modsDepNoMatchingFile(): String
+
+    /** 失败理由：异常里没有消息时用。 */
+    fun modsDepUnknownReason(): String
+
+    /** 跳过理由：查版本时网络断了，异常里没带消息。 */
+    fun modsDepNetworkError(): String
+
+    // ---- 查服务器状态（docs/73 H3 第七十五批）----
+
+    /** 服务端回执读不成 JSON。 */
+    fun serverStatusBadJson(reason: String): String
+
+    /** 同上，怎么办。 */
+    fun serverStatusBadJsonHint(): String
+
+    /** 服务端回的不是 JSON 对象。 */
+    fun serverStatusNotObject(): String
+
+    /** 同上，怎么办。 */
+    fun serverStatusNotObjectHint(): String
+
     /** 几个名字拼成一句：中文用顿号，英文用逗号。 */
     fun modsNameList(names: List<String>): String
 
@@ -7671,6 +7732,67 @@ object UiStringsZhCn : UiStrings {
     override fun modsDepRequiredByShort(name: String): String =
         "（" + name + " 需要）"
 
+    // ---- 依赖解析（docs/73 H3 第七十五批）----
+
+    override fun modsDepTooManyShown(limit: Int, shown: Int): String =
+        "依赖超过 " + limit + " 个，只展开了前 " + shown + " 个。"
+
+    override fun modsDepTooManyRest(limit: Int): String =
+        "依赖超过 " + limit + " 个，后面的没有再展开。"
+
+    override fun modsDepCycle(): String =
+        "依赖关系疑似成环，已停止展开。"
+
+    override fun modsDepParsingRequired(count: Int): String =
+        "解析 " + count + " 个前置模组"
+
+    override fun modsDepCheckingBlocking(count: Int): String =
+        "核对 " + count + " 个不兼容声明"
+
+    override fun modsDepParsingOptional(count: Int): String =
+        "解析 " + count + " 个可选依赖"
+
+    override fun modsDepCheckingEmbedded(count: Int): String =
+        "核对 " + count + " 个内置依赖"
+
+    override fun modsDepQueryingMods(count: Int): String =
+        "查询 " + count + " 个模组"
+
+    override fun modsDepInstalling(title: String, index: Int, total: Int): String =
+        "装 " + title + "（" + index + "/" + total + "）"
+
+    override fun modsDepAlreadyInstalled(): String =
+        "这个实例已经装了"
+
+    override fun modsDepTooDeep(title: String, depth: Int): String =
+        title + " 在依赖树里超过 " + depth + " 层，没有继续展开。"
+
+    override fun modsDepVersionLookupFailed(reason: String): String =
+        "查版本失败：" + reason
+
+    override fun modsDepNoMatchingFile(): String =
+        "没有适配当前游戏版本/加载器的文件"
+
+    override fun modsDepUnknownReason(): String =
+        "未知原因"
+
+    override fun modsDepNetworkError(): String =
+        "网络错误"
+
+    // ---- 查服务器状态（docs/73 H3 第七十五批）----
+
+    override fun serverStatusBadJson(reason: String): String =
+        "服务端回的不是能读的 JSON：" + reason
+
+    override fun serverStatusBadJsonHint(): String =
+        "这个端口上跑的可能不是 Minecraft 服务端，或者中间有个代理改写了回执。"
+
+    override fun serverStatusNotObject(): String =
+        "服务端回的不是一个 JSON 对象。"
+
+    override fun serverStatusNotObjectHint(): String =
+        "这个端口上跑的可能不是 Minecraft 服务端。"
+
     override fun modsNameList(names: List<String>): String =
         names.joinToString("、")
 
@@ -14123,6 +14245,67 @@ object UiStringsEnUs : UiStrings {
 
     override fun modsDepRequiredByShort(name: String): String =
         " (needed by " + name + ")"
+
+    // ---- 依赖解析（docs/73 H3 第七十五批）----
+
+    override fun modsDepTooManyShown(limit: Int, shown: Int): String =
+        "More than " + limit + " dependencies; expanded only the first " + shown + "."
+
+    override fun modsDepTooManyRest(limit: Int): String =
+        "More than " + limit + " dependencies; the rest were not expanded."
+
+    override fun modsDepCycle(): String =
+        "The dependency graph looks circular; stopped expanding."
+
+    override fun modsDepParsingRequired(count: Int): String =
+        "Resolving " + count + " required dependencies"
+
+    override fun modsDepCheckingBlocking(count: Int): String =
+        "Checking " + count + " incompatible declarations"
+
+    override fun modsDepParsingOptional(count: Int): String =
+        "Resolving " + count + " optional dependencies"
+
+    override fun modsDepCheckingEmbedded(count: Int): String =
+        "Checking " + count + " bundled dependencies"
+
+    override fun modsDepQueryingMods(count: Int): String =
+        "Looking up " + count + " mods"
+
+    override fun modsDepInstalling(title: String, index: Int, total: Int): String =
+        "Installing " + title + " (" + index + "/" + total + ")"
+
+    override fun modsDepAlreadyInstalled(): String =
+        "already installed in this instance"
+
+    override fun modsDepTooDeep(title: String, depth: Int): String =
+        title + " is more than " + depth + " levels deep in the dependency tree; not expanded further."
+
+    override fun modsDepVersionLookupFailed(reason: String): String =
+        "Could not look up versions: " + reason
+
+    override fun modsDepNoMatchingFile(): String =
+        "No file matches this game version and loader"
+
+    override fun modsDepUnknownReason(): String =
+        "Unknown reason"
+
+    override fun modsDepNetworkError(): String =
+        "network error"
+
+    // ---- 查服务器状态（docs/73 H3 第七十五批）----
+
+    override fun serverStatusBadJson(reason: String): String =
+        "The server did not return readable JSON: " + reason
+
+    override fun serverStatusBadJsonHint(): String =
+        "Whatever runs on that port is probably not a Minecraft server, or a proxy in between rewrote the reply."
+
+    override fun serverStatusNotObject(): String =
+        "The server did not return a JSON object."
+
+    override fun serverStatusNotObjectHint(): String =
+        "Whatever runs on that port is probably not a Minecraft server."
 
     override fun modsNameList(names: List<String>): String =
         names.joinToString(", ")

@@ -580,6 +580,11 @@ val checkGlobalState = tasks.register("checkGlobalState") {
                 "androidApp/…/MainActivity.kt:223 的 SideEffect，跟着界面语言重装。" +
                 "不能透传：LocalFiles 是 object，1490 个调用点里没有一处带着语言信息 —— " +
                 "语言是端上的设置，只有端上知道，而失败文案是在 core/platform 里拼出来的。",
+        "ServerPingTextProvider.current" to
+            "查服务器状态失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:247 与 " +
+                "androidApp/…/MainActivity.kt:224 的 SideEffect，跟着界面语言重装。" +
+                "不能透传：ping 是 contract 接口 ServerPinger 的方法，调用方只有一处且拿不到语言；" +
+                "而失败文案在 core/platform/net 里拼，那里不能反向 import engine 的 UiStrings。",
         "InstanceLayouts.defaultIsolated" to
             "新建实例默认开隔离。写入点：桌面 App.kt:160 启动块、InstanceDetailPanel.kt:176、SettingsPage.kt:348，" +
                 "安卓 Theme.kt:120、SettingsPage.kt:126 与 :161。不能透传：真正读开关的是 InstanceLayouts.of，" +

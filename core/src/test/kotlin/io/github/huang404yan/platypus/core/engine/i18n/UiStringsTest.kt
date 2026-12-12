@@ -4625,4 +4625,46 @@ class UiStringsTest {
         assertTrue(zh.localSentenceSeparator == "。" && en.localSentenceSeparator == ". ")
         assertTrue(zh.localSentenceEnd == "。")
     }
+
+    @Test
+    fun 依赖解析与服务器状态的话术按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            "modsDepTooManyShown" to (zh.modsDepTooManyShown(64, 60) to en.modsDepTooManyShown(64, 60)),
+            "modsDepTooManyRest" to (zh.modsDepTooManyRest(64) to en.modsDepTooManyRest(64)),
+            "modsDepCycle" to (zh.modsDepCycle() to en.modsDepCycle()),
+            "modsDepParsingRequired" to (zh.modsDepParsingRequired(3) to en.modsDepParsingRequired(3)),
+            "modsDepCheckingBlocking" to (zh.modsDepCheckingBlocking(3) to en.modsDepCheckingBlocking(3)),
+            "modsDepParsingOptional" to (zh.modsDepParsingOptional(3) to en.modsDepParsingOptional(3)),
+            "modsDepCheckingEmbedded" to (zh.modsDepCheckingEmbedded(3) to en.modsDepCheckingEmbedded(3)),
+            "modsDepQueryingMods" to (zh.modsDepQueryingMods(3) to en.modsDepQueryingMods(3)),
+            "modsDepInstalling" to (zh.modsDepInstalling("Sodium", 1, 4) to en.modsDepInstalling("Sodium", 1, 4)),
+            "modsDepAlreadyInstalled" to (zh.modsDepAlreadyInstalled() to en.modsDepAlreadyInstalled()),
+            "modsDepTooDeep" to (zh.modsDepTooDeep("Sodium", 8) to en.modsDepTooDeep("Sodium", 8)),
+            "modsDepVersionLookupFailed" to (zh.modsDepVersionLookupFailed("超时") to en.modsDepVersionLookupFailed("timed out")),
+            "modsDepNoMatchingFile" to (zh.modsDepNoMatchingFile() to en.modsDepNoMatchingFile()),
+            "modsDepUnknownReason" to (zh.modsDepUnknownReason() to en.modsDepUnknownReason()),
+            "modsDepNetworkError" to (zh.modsDepNetworkError() to en.modsDepNetworkError()),
+            "serverStatusBadJson" to (zh.serverStatusBadJson("EOF") to en.serverStatusBadJson("EOF")),
+            "serverStatusBadJsonHint" to (zh.serverStatusBadJsonHint() to en.serverStatusBadJsonHint()),
+            "serverStatusNotObject" to (zh.serverStatusNotObject() to en.serverStatusNotObject()),
+            "serverStatusNotObjectHint" to (zh.serverStatusNotObjectHint() to en.serverStatusNotObjectHint()),
+        )
+        assertEquals(19, pairs.size)
+        for ((name, both) in pairs) {
+            val (a, b) = both
+            assertTrue(a.isNotBlank(), name + " 的中文是空的")
+            assertTrue(b.isNotBlank(), name + " 的英文是空的")
+            assertTrue(a != b, name + " 两种语种一模一样：" + a)
+        }
+        assertTrue(zh.modsDepTooManyShown(64, 60).contains("64") && zh.modsDepTooManyShown(64, 60).contains("60"))
+        assertTrue(en.modsDepTooManyShown(64, 60).contains("64") && en.modsDepTooManyShown(64, 60).contains("60"))
+        assertTrue(zh.modsDepInstalling("Sodium", 1, 4).contains("Sodium"))
+        assertTrue(zh.modsDepInstalling("Sodium", 1, 4).contains("1") && zh.modsDepInstalling("Sodium", 1, 4).contains("4"))
+        assertTrue(zh.modsDepTooDeep("Sodium", 8).contains("Sodium") && zh.modsDepTooDeep("Sodium", 8).contains("8"))
+        assertTrue(zh.modsDepVersionLookupFailed("超时").contains("超时"))
+        assertTrue(en.modsDepVersionLookupFailed("timed out").contains("timed out"))
+        assertTrue(zh.serverStatusBadJson("EOF").contains("EOF"))
+    }
 }

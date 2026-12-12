@@ -6,6 +6,8 @@ import io.github.huang404yan.platypus.core.contract.net.DEFAULT_SERVER_PING_PORT
 import io.github.huang404yan.platypus.core.contract.net.STAGE_SERVER_PING
 import io.github.huang404yan.platypus.core.contract.net.ServerPingReply
 import io.github.huang404yan.platypus.core.contract.net.ServerStatus
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -36,24 +38,24 @@ object ServerStatusReader {
     private val COLOR = Regex("§.")
 
     /** 把一段回执算成状态；JSON 读不动就是 [Outcome.Failed]。 */
-    fun read(reply: ServerPingReply): Outcome<ServerStatus> {
+    fun read(reply: ServerPingReply, strings: UiStrings = UiStringsZhCn): Outcome<ServerStatus> {
         val root = try {
             json.parseToJsonElement(reply.json)
         } catch (e: Exception) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_SERVER_PING,
-                    message = "服务端回的不是能读的 JSON：" + (e.message ?: e.javaClass.simpleName),
+                    message = strings.serverStatusBadJson(e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "这个端口上跑的可能不是 Minecraft 服务端，或者中间有个代理改写了回执。",
+                    hint = strings.serverStatusBadJsonHint(),
                 ),
             )
         }
         val obj = root as? JsonObject ?: return Outcome.Failed(
             FailureReason(
                 stage = STAGE_SERVER_PING,
-                message = "服务端回的不是一个 JSON 对象。",
-                hint = "这个端口上跑的可能不是 Minecraft 服务端。",
+                message = strings.serverStatusNotObject(),
+                hint = strings.serverStatusNotObjectHint(),
             ),
         )
 
