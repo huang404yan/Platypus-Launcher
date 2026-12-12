@@ -4746,4 +4746,48 @@ class UiStringsTest {
         assertTrue(en.adoptEvidencePaper.contains("paper"))
         assertTrue(zh.adoptEvidenceFabric.contains("fabric-server"))
     }
+
+    @Test
+    fun `第七十七批 三个远程整合包来源的文案`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            "modpackBrowserFileNameNotMrpack" to (zh.modpackBrowserFileNameNotMrpack("a.zip") to en.modpackBrowserFileNameNotMrpack("a.zip")),
+            "modpackBrowserFileNameNotMrpackHint" to (zh.modpackBrowserFileNameNotMrpackHint to en.modpackBrowserFileNameNotMrpackHint),
+            "modpackBrowserCacheDirUncreatable" to (zh.modpackBrowserCacheDirUncreatable("D:/x") to en.modpackBrowserCacheDirUncreatable("D:/x")),
+            "modpackBrowserCacheDirUncreatableHint" to (zh.modpackBrowserCacheDirUncreatableHint to en.modpackBrowserCacheDirUncreatableHint),
+            "modpackBrowserDownloadFailed" to (zh.modpackBrowserDownloadFailed("timeout") to en.modpackBrowserDownloadFailed("timeout")),
+            "modpackBrowserStageDownload" to (zh.modpackBrowserStageDownload to en.modpackBrowserStageDownload),
+            "modpackTryAnotherPack" to (zh.modpackTryAnotherPack to en.modpackTryAnotherPack),
+            "modpackTryAnotherVersion" to (zh.modpackTryAnotherVersion to en.modpackTryAnotherVersion),
+            "modpackManifestUnreadable" to (zh.modpackManifestUnreadable to en.modpackManifestUnreadable),
+            "modpackManifestEmpty" to (zh.modpackManifestEmpty to en.modpackManifestEmpty),
+            "modpackWarnNoGameVersion" to (zh.modpackWarnNoGameVersion to en.modpackWarnNoGameVersion),
+            "modpackNoVersions" to (zh.modpackNoVersions("Sky") to en.modpackNoVersions("Sky")),
+            "modpackFetchHttpStatus" to (zh.modpackFetchHttpStatus(404, "D:/x") to en.modpackFetchHttpStatus(404, "D:/x")),
+            "modpackFetchHintNetwork" to (zh.modpackFetchHintNetwork to en.modpackFetchHintNetwork),
+            "technicEmptyList" to (zh.technicEmptyList to en.technicEmptyList),
+            "technicVersionsUnreadable" to (zh.technicVersionsUnreadable to en.technicVersionsUnreadable),
+            "technicVersionsUnreadableHint" to (zh.technicVersionsUnreadableHint to en.technicVersionsUnreadableHint),
+            "technicWarnMd5Only" to (zh.technicWarnMd5Only to en.technicWarnMd5Only),
+            "technicWarnNoUrl" to (zh.technicWarnNoUrl(3) to en.technicWarnNoUrl(3)),
+            "ftbNoDetail" to (zh.ftbNoDetail to en.ftbNoDetail),
+            "ftbEmptyList" to (zh.ftbEmptyList to en.ftbEmptyList),
+            "ftbVersionsFailed" to (zh.ftbVersionsFailed to en.ftbVersionsFailed),
+            "ftbManifestUnreadableHint" to (zh.ftbManifestUnreadableHint to en.ftbManifestUnreadableHint),
+            "ftbWarnServerOnly" to (zh.ftbWarnServerOnly(2) to en.ftbWarnServerOnly(2)),
+        )
+        assertEquals(24, pairs.size)
+        for ((name, both) in pairs) {
+            val (a, b) = both
+            assertTrue(a.isNotBlank(), name + " 的中文是空的")
+            assertTrue(b.isNotBlank(), name + " 的英文是空的")
+            assertTrue(a != b, name + " 两种语种一模一样：" + a)
+        }
+        assertTrue(zh.modpackNoVersions("Sky").contains("Sky"))
+        assertTrue(en.modpackNoVersions("Sky").contains("Sky"))
+        assertTrue(zh.modpackFetchHttpStatus(404, "D:/x").contains("404"))
+        assertTrue(zh.technicWarnNoUrl(3).contains("3"))
+        assertTrue(zh.ftbWarnServerOnly(2).contains("2"))
+    }
 }

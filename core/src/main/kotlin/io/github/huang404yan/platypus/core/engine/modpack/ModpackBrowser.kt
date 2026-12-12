@@ -7,6 +7,8 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthHttp
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
@@ -35,13 +37,11 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 object ModpackBrowser {
 
-    /** 失败原因里的「卡在哪一步」。这几个词会直接显示给用户，写业务流程里的说法。 */
-    private const val STAGE_SEARCH = "搜索整合包"
-    private const val STAGE_VERSIONS = "查询整合包版本"
-    private const val STAGE_PREPARE = "准备下载目录"
-    private const val STAGE_DOWNLOAD = "下载整合包"
-
-    private const val HINT_NETWORK = "检查网络后重试；Modrinth 在大陆偶尔连不上，换个时间或挂代理再试。"
+    /** 失败原因里的「卡在哪一步」。语言无关的短名，界面按 [FailureReason.stage] 自己出文字。 */
+    private const val STAGE_SEARCH = "search"
+    private const val STAGE_VERSIONS = "versions"
+    private const val STAGE_PREPARE = "prepare"
+    private const val STAGE_DOWNLOAD = "download"
 
     /**
      * 要一段 Modrinth 的文本。
@@ -50,7 +50,7 @@ object ModpackBrowser {
      * 这里是这条链路的边界：翻成 [Outcome]，之后一路都不再有异常。
      * 取消不在这里翻 —— 用户点取消要能一路冒到界面，包成 Failed 会被显示成「搜索失败」。
      */
-    private suspend fun fetch(stage: String, url: String): Outcome<String> = try {
+    private suspend fun fetch(stage: String, url: String, strings: UiStrings): Outcome<String> = try {
         Outcome.Ok(ModrinthHttp.fetchText(url))
     } catch (e: CancellationException) {
         throw e
@@ -58,9 +58,9 @@ object ModpackBrowser {
         Outcome.Failed(
             FailureReason(
                 stage = stage,
-                message = e.message?.takeIf { it.isNotBlank() } ?: "连不上 Modrinth",
+                message = e.message?.takeIf { it.isNotBlank() } ?: strings.packsFetchFailed,
                 cause = e,
-                hint = HINT_NETWORK,
+                hint = strings.packsHintNetwork,
             ),
         )
     }
@@ -71,6 +71,7 @@ object ModpackBrowser {
         gameVersion: String?,
         loader: LoaderKind,
         limit: Int = ModrinthMeta.DEFAULT_SEARCH_LIMIT,
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<List<ModProject>> = withContext(Dispatchers.IO) {
         val text = query.trim()
         // 空关键词也放行：整合包列表本身就是内容（Modrinth 上有一万多个），
@@ -91,7 +92,7 @@ object ModpackBrowser {
             offset = 0,
             projectType = ModrinthMeta.PROJECT_TYPE_MODPACK,
         )
-        val body = when (val fetched = fetch(STAGE_SEARCH, url)) {
+        val body = when (val fetched = fetch(STAGE_SEARCH, url, strings)) {
             is Outcome.Ok -> fetched.value
             is Outcome.Failed -> return@withContext fetched
             Outcome.Cancelled -> return@withContext Outcome.Cancelled
@@ -100,8 +101,8 @@ object ModpackBrowser {
         val value = parsed.getOrNull() ?: return@withContext Outcome.Failed(
             FailureReason(
                 stage = STAGE_SEARCH,
-                message = "解析 Modrinth 搜索结果失败：" + (parsed.reasonOrNull() ?: "响应格式不对"),
-                hint = HINT_NETWORK,
+                message = strings.packsSearchParseFailed(parsed.reasonOrNull() ?: strings.packsBadResponse),
+                hint = strings.packsHintNetwork,
             ),
         )
         Outcome.Ok(value)
@@ -117,9 +118,10 @@ object ModpackBrowser {
         slug: String,
         gameVersion: String?,
         loader: LoaderKind,
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<List<ModVersionFile>> = withContext(Dispatchers.IO) {
         val url = ModrinthMeta.versionsUrl(slug, gameVersion, loader)
-        val body = when (val fetched = fetch(STAGE_VERSIONS, url)) {
+        val body = when (val fetched = fetch(STAGE_VERSIONS, url, strings)) {
             is Outcome.Ok -> fetched.value
             is Outcome.Failed -> return@withContext fetched
             Outcome.Cancelled -> return@withContext Outcome.Cancelled
@@ -128,8 +130,8 @@ object ModpackBrowser {
         val all = parsed.getOrNull() ?: return@withContext Outcome.Failed(
             FailureReason(
                 stage = STAGE_VERSIONS,
-                message = "解析 Modrinth 版本列表失败：" + (parsed.reasonOrNull() ?: "响应格式不对"),
-                hint = HINT_NETWORK,
+                message = strings.packsVersionsParseFailed(parsed.reasonOrNull() ?: strings.packsBadResponse),
+                hint = strings.packsHintNetwork,
             ),
         )
         Outcome.Ok(mrpackOnly(all))
@@ -154,31 +156,32 @@ object ModpackBrowser {
     suspend fun download(
         file: ModVersionFile,
         cacheDir: FsPath,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (ModpackDownloadProgress) -> Unit = {},
     ): Outcome<FsPath> {
         val fileName = localFileNameOf(file.fileName) ?: return Outcome.Failed(
             FailureReason(
                 stage = STAGE_PREPARE,
-                message = "Modrinth 给的文件名不是 .mrpack：" + file.fileName,
-                hint = "这个版本上传得有问题，换一个版本或换一个整合包试试。",
+                message = strings.modpackBrowserFileNameNotMrpack(file.fileName),
+                hint = strings.modpackBrowserFileNameNotMrpackHint,
             ),
         )
         if (LocalFiles.makeDirs(cacheDir) !is Outcome.Ok) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_PREPARE,
-                    message = "建不了整合包缓存目录：" + cacheDir.text,
-                    hint = "看这个目录的上级在不在、有没有写权限；磁盘满了也会这样。",
+                    message = strings.modpackBrowserCacheDirUncreatable(cacheDir.text),
+                    hint = strings.modpackBrowserCacheDirUncreatableHint,
                 ),
             )
         }
         val target = cacheDir.child(fileName)
-        onProgress(ModpackDownloadProgress("下载整合包", fileName, total = file.size))
+        onProgress(ModpackDownloadProgress(strings.modpackBrowserStageDownload, fileName, total = file.size))
         val item = DownloadItem(url = file.url, target = target.text, sha1 = file.sha1, size = file.size)
         val report: DownloadReport = HttpDownloader().download(listOf(item)) { p ->
             onProgress(
                 ModpackDownloadProgress(
-                    step = "下载整合包",
+                    step = strings.modpackBrowserStageDownload,
                     detail = fileName,
                     total = if (p.totalBytes > 0) p.totalBytes else file.size,
                     done = p.completedBytes,
@@ -189,8 +192,10 @@ object ModpackBrowser {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_DOWNLOAD,
-                    message = "下载整合包失败：" + (report.failures.firstOrNull()?.reason ?: "未知原因"),
-                    hint = HINT_NETWORK,
+                    message = strings.modpackBrowserDownloadFailed(
+                        report.failures.firstOrNull()?.reason ?: strings.modsDepUnknownReason(),
+                    ),
+                    hint = strings.packsHintNetwork,
                 ),
             )
         }

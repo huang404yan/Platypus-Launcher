@@ -1121,6 +1121,63 @@ interface UiStrings {
 
     /** 进度条里的一步：校验文件。 */
     val packsStageVerify: String
+    /** Modrinth 给的文件名不是 .mrpack。 */
+    fun modpackBrowserFileNameNotMrpack(fileName: String): String
+
+    val modpackBrowserFileNameNotMrpackHint: String
+
+    fun modpackBrowserCacheDirUncreatable(path: String): String
+
+    val modpackBrowserCacheDirUncreatableHint: String
+
+    fun modpackBrowserDownloadFailed(reason: String): String
+
+    /** 进度条里的一步：下载整合包。 */
+    val modpackBrowserStageDownload: String
+
+    /** 「换一个包 / 换一个版本」这类通用建议，三个远程来源共用。 */
+    val modpackTryAnotherPack: String
+
+    val modpackTryAnotherVersion: String
+
+    /** 平台给的清单读不出来 / 是空的。 */
+    val modpackManifestUnreadable: String
+
+    val modpackManifestEmpty: String
+
+    /** 清单没写目标游戏版本时的一条警告。 */
+    val modpackWarnNoGameVersion: String
+
+    fun modpackNoVersions(name: String): String
+
+    fun modpackFetchHttpStatus(status: Int, url: String): String
+
+    /** FTB / Technic 两个境外站点连不上时的提示。 */
+    val modpackFetchHintNetwork: String
+
+    /** Technic 平台返回空列表。 */
+    val technicEmptyList: String
+
+    val technicVersionsUnreadable: String
+
+    val technicVersionsUnreadableHint: String
+
+    /** Technic 清单只给 MD5 的警告。 */
+    val technicWarnMd5Only: String
+
+    fun technicWarnNoUrl(count: Int): String
+
+    /** FTB 一个包的资料都没取到。 */
+    val ftbNoDetail: String
+
+    val ftbEmptyList: String
+
+    val ftbVersionsFailed: String
+
+    val ftbManifestUnreadableHint: String
+
+    fun ftbWarnServerOnly(count: Int): String
+
 
     fun adoptNotDirectory(path: String): String
 
@@ -7966,6 +8023,71 @@ object UiStringsZhCn : UiStrings {
     override val packsStageDownload: String = "下载文件"
 
     override val packsStageVerify: String = "校验文件"
+    override fun modpackBrowserFileNameNotMrpack(fileName: String): String =
+        "Modrinth 给的文件名不是 .mrpack：" + fileName
+
+    override val modpackBrowserFileNameNotMrpackHint: String =
+        "这个版本上传得有问题，换一个版本或换一个整合包试试。"
+
+    override fun modpackBrowserCacheDirUncreatable(path: String): String =
+        "建不了整合包缓存目录：" + path
+
+    override val modpackBrowserCacheDirUncreatableHint: String =
+        "看这个目录的上级在不在、有没有写权限；磁盘满了也会这样。"
+
+    override fun modpackBrowserDownloadFailed(reason: String): String =
+        "下载整合包失败：" + reason
+
+    override val modpackBrowserStageDownload: String = "下载整合包"
+
+    override val modpackTryAnotherPack: String = "换一个整合包试试。"
+
+    override val modpackTryAnotherVersion: String = "换一个版本再试。"
+
+    override val modpackManifestUnreadable: String =
+        "这个版本的文件清单读不出来，平台返回的格式不对"
+
+    override val modpackManifestEmpty: String =
+        "这个版本的文件清单是空的，装了也没有内容"
+
+    override val modpackWarnNoGameVersion: String =
+        "这个版本没写目标游戏版本，导入时可能对不上"
+
+    override fun modpackNoVersions(name: String): String =
+        "《" + name + "》在平台上还没有任何一个版本"
+
+    override fun modpackFetchHttpStatus(status: Int, url: String): String =
+        "服务器返回 HTTP " + status + "：" + url
+
+    override val modpackFetchHintNetwork: String =
+        "检查网络后重试；这两个站点都在境外，偶尔连不上，换个时间或挂代理再试。"
+
+    override val technicEmptyList: String = "平台返回的整合包列表是空的"
+
+    override val technicVersionsUnreadable: String =
+        "这个 Technic 整合包的版本列表读不出来，平台返回的格式不对"
+
+    override val technicVersionsUnreadableHint: String =
+        "换一个整合包试试，或者到 Technic 的网站上看看这个包还在不在。"
+
+    override val technicWarnMd5Only: String =
+        "这个平台的清单只给 MD5 校验值，装完不会逐个核对文件是否完整"
+
+    override fun technicWarnNoUrl(count: Int): String =
+        "有 " + count + " 个文件平台没给下载地址，装不了"
+
+    override val ftbNoDetail: String = "一个 FTB 整合包的资料都没取到"
+
+    override val ftbEmptyList: String = "平台返回的整合包列表里一个包都没有"
+
+    override val ftbVersionsFailed: String = "取不到这个 FTB 整合包的版本列表"
+
+    override val ftbManifestUnreadableHint: String =
+        "换一个版本再试，或者到 FTB 的网站上看看这个包还在不在。"
+
+    override fun ftbWarnServerOnly(count: Int): String =
+        "有 " + count + " 个服务端专用的文件没装（客户端用不到）"
+
 
     override fun adoptNotDirectory(path: String): String = "这个路径不是目录：" + path
 
@@ -14620,6 +14742,71 @@ object UiStringsEnUs : UiStrings {
     override val packsStageDownload: String = "Downloading files"
 
     override val packsStageVerify: String = "Verifying files"
+    override fun modpackBrowserFileNameNotMrpack(fileName: String): String =
+        "Modrinth gave a file name that is not .mrpack: " + fileName
+
+    override val modpackBrowserFileNameNotMrpackHint: String =
+        "That upload looks broken; try another version or another modpack."
+
+    override fun modpackBrowserCacheDirUncreatable(path: String): String =
+        "Cannot create the modpack cache directory: " + path
+
+    override val modpackBrowserCacheDirUncreatableHint: String =
+        "Check that the parent directory exists and is writable; a full disk does this too."
+
+    override fun modpackBrowserDownloadFailed(reason: String): String =
+        "Modpack download failed: " + reason
+
+    override val modpackBrowserStageDownload: String = "Downloading modpack"
+
+    override val modpackTryAnotherPack: String = "Try another modpack."
+
+    override val modpackTryAnotherVersion: String = "Try another version."
+
+    override val modpackManifestUnreadable: String =
+        "Cannot read this version's file list; the platform returned an unexpected format"
+
+    override val modpackManifestEmpty: String =
+        "This version's file list is empty, so installing it would give you nothing"
+
+    override val modpackWarnNoGameVersion: String =
+        "This version does not say which game version it targets, so the import may mismatch"
+
+    override fun modpackNoVersions(name: String): String =
+        name + " has no versions on the platform yet"
+
+    override fun modpackFetchHttpStatus(status: Int, url: String): String =
+        "Server returned HTTP " + status + ": " + url
+
+    override val modpackFetchHintNetwork: String =
+        "Check your connection and retry; both sites are overseas and occasionally unreachable, so try later or use a proxy."
+
+    override val technicEmptyList: String = "The platform returned an empty modpack list"
+
+    override val technicVersionsUnreadable: String =
+        "Cannot read this Technic modpack's version list; the platform returned an unexpected format"
+
+    override val technicVersionsUnreadableHint: String =
+        "Try another modpack, or check the Technic site to see if this one still exists."
+
+    override val technicWarnMd5Only: String =
+        "This platform's manifest only carries MD5 checksums, so files are not verified one by one after install"
+
+    override fun technicWarnNoUrl(count: Int): String =
+        count.toString() + " files have no download URL on the platform and cannot be installed"
+
+    override val ftbNoDetail: String = "Could not fetch the details of a single FTB modpack"
+
+    override val ftbEmptyList: String = "The platform returned a modpack list with no packs in it"
+
+    override val ftbVersionsFailed: String = "Cannot fetch this FTB modpack's version list"
+
+    override val ftbManifestUnreadableHint: String =
+        "Try another version, or check the FTB site to see if this pack still exists."
+
+    override fun ftbWarnServerOnly(count: Int): String =
+        count.toString() + " server-only files were skipped (the client does not need them)"
+
 
     override fun adoptNotDirectory(path: String): String = "This path is not a folder: " + path
 

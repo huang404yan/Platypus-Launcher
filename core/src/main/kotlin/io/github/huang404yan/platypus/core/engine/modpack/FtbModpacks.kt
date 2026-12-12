@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.LoaderKind
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -35,10 +37,10 @@ import kotlinx.serialization.json.longOrNull
  */
 object FtbModpacks {
 
-    private const val STAGE_LIST = "列出 FTB 整合包"
-    private const val STAGE_DETAIL = "读取 FTB 整合包资料"
-    private const val STAGE_VERSIONS = "查询 FTB 整合包版本"
-    private const val STAGE_MANIFEST = "读取 FTB 文件清单"
+    private const val STAGE_LIST = "list"
+    private const val STAGE_DETAIL = "detail"
+    private const val STAGE_VERSIONS = "versions"
+    private const val STAGE_MANIFEST = "manifest"
 
     /**
      * 一次同时取几个包。
@@ -80,17 +82,18 @@ object FtbModpacks {
         gameVersion: String? = null,
         loader: LoaderKind = LoaderKind.VANILLA,
         limit: Int = 24,
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<List<ModProject>> = withContext(Dispatchers.IO) {
-        val ids = when (val listed = listIds()) {
+        val ids = when (val listed = listIds(strings)) {
             is Outcome.Ok -> listed.value
             is Outcome.Failed -> return@withContext listed
             Outcome.Cancelled -> return@withContext Outcome.Cancelled
         }
-        val packs = loadAll(ids) ?: return@withContext Outcome.Failed(
+        val packs = loadAll(ids, strings) ?: return@withContext Outcome.Failed(
             FailureReason(
                 stage = STAGE_DETAIL,
-                message = "一个 FTB 整合包的资料都没取到",
-                hint = ModpackFetch.HINT_NETWORK,
+                message = strings.ftbNoDetail,
+                hint = strings.modpackFetchHintNetwork,
             ),
         )
         Outcome.Ok(filterAndRank(packs, query, gameVersion, loader, limit))
@@ -108,8 +111,8 @@ object FtbModpacks {
         return packs.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf { id -> id.isNotBlank() } }
     }
 
-    private suspend fun listIds(): Outcome<List<String>> {
-        val body = when (val fetched = ModpackFetch.text(STAGE_LIST, apiRoot() + "/public/modpack/all")) {
+    private suspend fun listIds(strings: UiStrings): Outcome<List<String>> {
+        val body = when (val fetched = ModpackFetch.text(STAGE_LIST, apiRoot() + "/public/modpack/all", strings)) {
             is Outcome.Ok -> fetched.value
             is Outcome.Failed -> return fetched
             Outcome.Cancelled -> return Outcome.Cancelled
@@ -119,8 +122,8 @@ object FtbModpacks {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_LIST,
-                    message = "平台返回的整合包列表里一个包都没有",
-                    hint = ModpackFetch.HINT_NETWORK,
+                    message = strings.ftbEmptyList,
+                    hint = strings.modpackFetchHintNetwork,
                 ),
             )
         }
@@ -128,7 +131,7 @@ object FtbModpacks {
     }
 
     /** 并发把全部包资料取下来；缓存命中就不再请求。一个都取不到时返回 null。 */
-    private suspend fun loadAll(ids: List<String>): List<FtbPack>? {
+    private suspend fun loadAll(ids: List<String>, strings: UiStrings): List<FtbPack>? {
         val missing = ids.filterNot { detailCache.containsKey(it) }
         if (missing.isNotEmpty()) {
             val gate = Semaphore(DETAIL_CONCURRENCY)
@@ -136,7 +139,7 @@ object FtbModpacks {
                 missing.map { id ->
                     async {
                         // 单个包取失败不算整体失败：95 个里坏一个，不该让整屏空白。
-                        gate.withPermit { fetchPack(id) }
+                        gate.withPermit { fetchPack(id, strings) }
                     }
                 }.awaitAll()
             }
@@ -146,8 +149,8 @@ object FtbModpacks {
         return all.takeIf { it.isNotEmpty() }
     }
 
-    private suspend fun fetchPack(id: String): FtbPack? {
-        val body = when (val fetched = ModpackFetch.text(STAGE_DETAIL, apiRoot() + "/public/modpack/" + id)) {
+    private suspend fun fetchPack(id: String, strings: UiStrings): FtbPack? {
+        val body = when (val fetched = ModpackFetch.text(STAGE_DETAIL, apiRoot() + "/public/modpack/" + id, strings)) {
             is Outcome.Ok -> fetched.value
             else -> return null
         }
@@ -186,14 +189,17 @@ object FtbModpacks {
     // ---------------------------------------------------------------- 版本
 
     /** 一个包的全部版本，新的在前。取的是包资料里已经带好的 versions，不再多发请求。 */
-    suspend fun versionsOf(packId: String): Outcome<List<ModpackRemoteVersion>> = withContext(Dispatchers.IO) {
-        val pack = detailCache[packId] ?: fetchPack(packId)
+    suspend fun versionsOf(
+        packId: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<List<ModpackRemoteVersion>> = withContext(Dispatchers.IO) {
+        val pack = detailCache[packId] ?: fetchPack(packId, strings)
         if (pack == null) {
             return@withContext Outcome.Failed(
                 FailureReason(
                     stage = STAGE_VERSIONS,
-                    message = "取不到这个 FTB 整合包的版本列表",
-                    hint = ModpackFetch.HINT_NETWORK,
+                    message = strings.ftbVersionsFailed,
+                    hint = strings.modpackFetchHintNetwork,
                 ),
             )
         }
@@ -202,8 +208,8 @@ object FtbModpacks {
             return@withContext Outcome.Failed(
                 FailureReason(
                     stage = STAGE_VERSIONS,
-                    message = "《" + pack.name + "》在平台上还没有任何一个版本",
-                    hint = "换一个整合包试试。",
+                    message = strings.modpackNoVersions(pack.name),
+                    hint = strings.modpackTryAnotherPack,
                 ),
             )
         }
@@ -219,22 +225,26 @@ object FtbModpacks {
      * [ModpackKind.FTB]，[ModpackManifest.overrideDirs] 恒为空 —— 这个来源没有压缩包，
      * 配置与实际内容都在 [ModpackManifest.files] 里。
      */
-    suspend fun manifest(packId: String, versionId: String): Outcome<ModpackManifest> =
+    suspend fun manifest(
+        packId: String,
+        versionId: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<ModpackManifest> =
         withContext(Dispatchers.IO) {
             val url = apiRoot() + "/public/modpack/" + packId + "/" + versionId
-            val body = when (val fetched = ModpackFetch.text(STAGE_MANIFEST, url)) {
+            val body = when (val fetched = ModpackFetch.text(STAGE_MANIFEST, url, strings)) {
                 is Outcome.Ok -> fetched.value
                 is Outcome.Failed -> return@withContext fetched
                 Outcome.Cancelled -> return@withContext Outcome.Cancelled
             }
             val pack = detailCache[packId]
-            val manifest = parseManifest(body, pack?.name ?: ("FTB " + packId), versionId)
+            val manifest = parseManifest(body, pack?.name ?: ("FTB " + packId), versionId, strings)
             if (manifest == null) {
                 return@withContext Outcome.Failed(
                     FailureReason(
                         stage = STAGE_MANIFEST,
-                        message = "这个版本的文件清单读不出来，平台返回的格式不对",
-                        hint = "换一个版本再试，或者到 FTB 的网站上看看这个包还在不在。",
+                        message = strings.modpackManifestUnreadable,
+                        hint = strings.ftbManifestUnreadableHint,
                     ),
                 )
             }
@@ -242,8 +252,8 @@ object FtbModpacks {
                 return@withContext Outcome.Failed(
                     FailureReason(
                         stage = STAGE_MANIFEST,
-                        message = "这个版本的文件清单是空的，装了也没有内容",
-                        hint = "换一个版本再试。",
+                        message = strings.modpackManifestEmpty,
+                        hint = strings.modpackTryAnotherVersion,
                     ),
                 )
             }
@@ -265,6 +275,7 @@ object FtbModpacks {
         text: String,
         packName: String,
         versionId: String,
+        strings: UiStrings = UiStringsZhCn,
     ): ModpackManifest? {
         val root = runCatching { JSON.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
         val files = root["files"] as? JsonArray ?: return null
@@ -297,8 +308,8 @@ object FtbModpacks {
         if (out.isEmpty()) return null
 
         val warnings = mutableListOf<String>()
-        if (skipped > 0) warnings += "有 " + skipped + " 个服务端专用的文件没装（客户端用不到）"
-        if (gameVersion.isBlank()) warnings += "这个版本没写目标游戏版本，导入时可能对不上"
+        if (skipped > 0) warnings += strings.ftbWarnServerOnly(skipped)
+        if (gameVersion.isBlank()) warnings += strings.modpackWarnNoGameVersion
 
         return ModpackManifest(
             kind = ModpackKind.FTB,

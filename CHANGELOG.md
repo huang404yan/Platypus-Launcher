@@ -1760,6 +1760,27 @@ GitHub Release 的说明也从这里取对应小节。
 - 剩余：core 侧 127 文件 726 条（`caogao/platypus/b61_count.py` 口径，扣六个键表）。
 
 
+## 三个远程整合包来源也整页说英文了 —— Modrinth、FTB、Technic 各说各的，认不出包、版本对不上、清单读不出来都有对应说法
+
+这三个来源的中文都写在 core 的 `engine/modpack/` 下，页面只把 `FailureReason` 的 message 与 hint 摆出来，所以英文界面下一直会冒中文：「Modrinth 给的文件名不是 .mrpack：pack.zip」「这个 Technic 整合包的版本列表读不出来，平台返回的格式不对」「《Direwolf20 1.20》在平台上还没有任何一个版本」。
+
+`ModpackBrowser`（Modrinth）走 `UiStrings` 末位默认参：`search` / `versionsOf` / `download` 三个入口，`download` 的 `strings` 特意放在 `onProgress` **之前** —— 放末位会让 `InstallRunners` 里那种尾随 lambda 落到 `strings` 上。四个阶段名 `STAGE_SEARCH` / `STAGE_VERSIONS` / `STAGE_PREPARE` / `STAGE_DOWNLOAD` 改成语种无关的 `search` / `versions` / `prepare` / `download`；`ModpackBrowserTest` 两处 `assertEquals("准备下载目录", failed.reason.stage)` 跟着改成 `"prepare"`。
+
+`FtbModpacks` 与 `TechnicModpacks` 走同一条路：`search` / `versionsOf` / `manifest` 三个入口加末位默认参，`parseManifest` 也带一个（它要拼包警告），两个 `listIds` / `listSlugs` 这类私有取数函数把 `strings` 透传下去。四个阶段名同样改成 `list` / `detail` / `versions` / `manifest`。
+
+两个平台共用的 `ModpackFetch.text(stage, url)` 也补了 `strings` —— 它是这两个来源唯一的出网口，「服务器返回 HTTP 404：…」与那句网络提示原本是常量 `HINT_NETWORK`，现在进键表。
+
+有一处刻意分开写：Modrinth 与 FTB/Technic 的「连不上」提示语不同（前者只说 Modrinth，后者说「这两个站点都在境外」），所以后者单独开一个 `modpackFetchHintNetwork`，没有硬套 `packsHintNetwork`。同理，「下载整合包」这个步骤名不能复用 `packsStageDownload`（那是「下载文件」），单独一条。
+
+包警告（warnings）是**纯字符串直接上界面**的：`ModpackSection` 三处 `warnings.forEach { "· " + it }` 原样显示，所以 Technic 的「只给 MD5 不逐个校验」「有 N 个文件平台没给下载地址」与 FTB 的「有 N 个服务端专用文件没装」都走键，个数按各语言的单复数排。
+
+### 校验
+
+- 2026-12-12 三个远程整合包来源文案迁移实跑：`core/.../engine/modpack/ModpackBrowser.kt`（`search` / `versionsOf` / `download` 加末位默认参，`download` 的 `strings` 在 `onProgress` 之前；四个阶段名改 `search` / `versions` / `prepare` / `download`；`HINT_NETWORK` 常量删除）、`TechnicModpacks.kt`（`search` / `versionsOf` / `manifest` / `parseManifest` 加参，`listSlugs` 透传）、`FtbModpacks.kt`（同上，`listIds` / `loadAll` / `fetchPack` 透传）、`ModpackRemote.kt`（`text(stage, url, strings)`，`HINT_NETWORK` 删除）；`UiStrings.kt` 三处共 25 个新键（`modpackBrowser*` 6 个、`modpack*` 通用 8 个、`technic*` 5 个、`ftb*` 5 个、`modpackFetchHintNetwork` 1 个）。
+- 调用点：`ui/ModpackSection.kt`（`searchSourceOf` 加 `strings` 参数并透传给三个来源，`runSearch` 传入页面那份）、`ui/InstallRunners.kt`（`versionsOf` 加 `strings`，`FtbModpacks.manifest` / `TechnicModpacks.manifest` 两处、`ModpackBrowser.versionsOf` 与 `ModpackBrowser.download` 两处显式传）。
+- 测试：`ModpackBrowserTest.kt` 两处 stage 断言从「准备下载目录」改成 `"prepare"`；`UiStringsTest.kt` 补「第七十七批 三个远程整合包来源的文案」25 对中英对照，另加 `modpackNoVersions("Sky")` 两语都含包名、`modpackFetchHttpStatus(404, …)` 含状态码、`technicWarnNoUrl(3)` 与 `ftbWarnServerOnly(2)` 含个数。
+- 编译 `:core:compileKotlin :ui:compileKotlinJvm :androidApp:compileDebugKotlin` → `exit:0`；全量 `:core:test :ui:jvmTest :androidApp:compileDebugKotlin checkUiTextMigration checkAccessibleNames checkSystemShellAccess checkPlatformAccess` → `exit:0`，四行 `[i18n] 检查通过：46 页已全部走键，声明的键都被引用` / `[a11y]` / `[shell]` / `[platform]` 全绿。
+
 ## 0.8.0-preview.26（2026-12-01）
 
 > 这一批是 `preview.25` 发出去之后按手动走查的结果逐条回修的第一轮（清单在 `docs/64-shouce-zouchai-qingdan.md`，

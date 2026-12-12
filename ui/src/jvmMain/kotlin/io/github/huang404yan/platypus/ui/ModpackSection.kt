@@ -367,6 +367,7 @@ internal fun ModpackSection(
                         query = query,
                         gameVersion = remoteVersion.trim().ifBlank { null },
                         loader = remoteLoader,
+                        strings = strings,
                     )
                 ) {
                     is Outcome.Ok -> searchedResult.value
@@ -897,11 +898,12 @@ private suspend fun searchSourceOf(
     query: String,
     gameVersion: String?,
     loader: LoaderKind,
+    strings: UiStrings = UiStringsZhCn,
 ): Outcome<List<ModProject>> = when (source) {
-    ModpackSource.MODRINTH -> ModpackBrowser.search(query, gameVersion, loader, limit = 12)
-    ModpackSource.FTB -> FtbModpacks.search(query, gameVersion, loader, limit = 12)
+    ModpackSource.MODRINTH -> ModpackBrowser.search(query, gameVersion, loader, limit = 12, strings = strings)
+    ModpackSource.FTB -> FtbModpacks.search(query, gameVersion, loader, limit = 12, strings = strings)
     // Technic 只有固定的几个包，不支持按游戏版本 / 加载器筛，也搜不了关键词以外的东西。
-    ModpackSource.TECHNIC -> TechnicModpacks.search(query = query, limit = 12)
+    ModpackSource.TECHNIC -> TechnicModpacks.search(query = query, limit = 12, strings = strings)
     ModpackSource.LOCAL -> Outcome.Ok(emptyList())
 }
 

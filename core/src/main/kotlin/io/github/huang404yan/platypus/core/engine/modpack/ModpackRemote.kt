@@ -7,6 +7,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 
 /**
@@ -73,16 +74,13 @@ internal object ModpackFetch {
 
     private val http: Http = JvmHttp()
 
-    const val HINT_NETWORK: String =
-        "检查网络后重试；这两个站点都在境外，偶尔连不上，换个时间或挂代理再试。"
-
     /**
      * GET 一段 JSON 文本。
      *
-     * @param stage 出错时报告「哪一步」失败，直接给用户看，所以用中文
+     * @param stage 出错时报告「哪一步」失败；语言无关的短名，界面按 [FailureReason.stage] 自己出文字
      * @param url 完整地址；空串表示空壳包没配镜像根
      */
-    suspend fun text(stage: String, url: String): Outcome<String> {
+    suspend fun text(stage: String, url: String, strings: UiStrings): Outcome<String> {
         if (url.isBlank()) {
             return Outcome.Failed(
                 FailureReason(stage = stage, message = Endpoints.SHELL_HINT, hint = null),
@@ -101,7 +99,7 @@ internal object ModpackFetch {
                     stage = stage,
                     message = outcome.reason.message,
                     cause = outcome.reason.cause,
-                    hint = HINT_NETWORK,
+                    hint = strings.modpackFetchHintNetwork,
                 ),
             )
             // 取消不是失败：用户点了停止，界面该显示「已取消」而不是一条错误。
@@ -111,8 +109,8 @@ internal object ModpackFetch {
             return Outcome.Failed(
                 FailureReason(
                     stage = stage,
-                    message = "服务器返回 HTTP " + response.status + "：" + url,
-                    hint = HINT_NETWORK,
+                    message = strings.modpackFetchHttpStatus(response.status, url),
+                    hint = strings.modpackFetchHintNetwork,
                 ),
             )
         }

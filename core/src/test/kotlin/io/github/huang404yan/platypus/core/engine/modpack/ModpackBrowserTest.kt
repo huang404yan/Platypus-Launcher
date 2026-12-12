@@ -108,7 +108,7 @@ class ModpackBrowserTest {
         // 走到这里不会发请求：文件名一验不过就直接返回，所以这个用例不依赖网络。
         val result = ModpackBrowser.download(file("pack.zip"), FsPath(tempSubDir()))
         val failed = result as? Outcome.Failed ?: error("应该是失败，实际是 $result")
-        assertEquals("准备下载目录", failed.reason.stage)
+        assertEquals("prepare", failed.reason.stage)
         assertTrue(!failed.reason.hint.isNullOrBlank(), "失败要给用户一句能照做的提示")
     }
 
@@ -119,7 +119,7 @@ class ModpackBrowserTest {
         try {
             val result = ModpackBrowser.download(file("pack.mrpack"), FsPath(blocker.toAbsolutePath().toString()))
             val failed = result as? Outcome.Failed ?: error("应该是失败，实际是 $result")
-            assertEquals("准备下载目录", failed.reason.stage)
+            assertEquals("prepare", failed.reason.stage)
             assertTrue(!failed.reason.hint.isNullOrBlank())
         } finally {
             Files.deleteIfExists(blocker)

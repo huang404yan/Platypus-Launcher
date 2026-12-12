@@ -561,7 +561,7 @@ internal object ModpackRunner {
         }
         prepareJob = TaskCenter.launch {
             try {
-                val versions = when (val listed = versionsOf(source, project)) {
+                val versions = when (val listed = versionsOf(source, project, strings)) {
                     is Outcome.Ok -> listed.value
                     is Outcome.Failed -> {
                         _state.update {
@@ -616,9 +616,10 @@ internal object ModpackRunner {
     private suspend fun versionsOf(
         source: ModpackSource,
         project: ModProject,
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<List<ModpackRemoteVersion>> = when (source) {
-        ModpackSource.FTB -> FtbModpacks.versionsOf(project.projectId.ifBlank { project.slug })
-        ModpackSource.TECHNIC -> TechnicModpacks.versionsOf(project.slug)
+        ModpackSource.FTB -> FtbModpacks.versionsOf(project.projectId.ifBlank { project.slug }, strings)
+        ModpackSource.TECHNIC -> TechnicModpacks.versionsOf(project.slug, strings)
         // 本地与 Modrinth 不走这条路：前者手上已有压缩包，后者要下的是 .mrpack。
         ModpackSource.LOCAL, ModpackSource.MODRINTH -> Outcome.Ok(emptyList())
     }
@@ -629,8 +630,8 @@ internal object ModpackRunner {
         version: ModpackRemoteVersion,
         strings: UiStrings = UiStringsZhCn,
     ): Outcome<ModpackManifest> = when (source) {
-        ModpackSource.FTB -> FtbModpacks.manifest(project.projectId.ifBlank { project.slug }, version.id)
-        ModpackSource.TECHNIC -> TechnicModpacks.manifest(project.slug, version.id)
+        ModpackSource.FTB -> FtbModpacks.manifest(project.projectId.ifBlank { project.slug }, version.id, strings)
+        ModpackSource.TECHNIC -> TechnicModpacks.manifest(project.slug, version.id, strings)
         ModpackSource.LOCAL, ModpackSource.MODRINTH -> Outcome.Failed(
             FailureReason(
                 stage = STAGE_READ_MANIFEST,
@@ -769,6 +770,7 @@ internal object ModpackRunner {
                         slug = project.slug,
                         gameVersion = gameVersion,
                         loader = loader,
+                        strings = strings,
                     )
                 ) {
                     is Outcome.Ok -> listed.value
@@ -797,7 +799,7 @@ internal object ModpackRunner {
                 val picked = ModrinthMeta.pickBest(versions) ?: versions.first()
                 _state.update { it.copy(preparingDetail = strings.importDownloading(picked.fileName)) }
                 val local = when (
-                    val fetched = ModpackBrowser.download(picked, ModpackBrowser.defaultCacheDir()) { p ->
+                    val fetched = ModpackBrowser.download(picked, ModpackBrowser.defaultCacheDir(), strings = strings) { p ->
                         // p.step 是 core 侧的阶段名（不跟语言变），进度这一行按包名说给用户看。
                         _state.update {
                             it.copy(

@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.LoaderKind
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,10 +35,10 @@ import kotlinx.serialization.json.longOrNull
  */
 object TechnicModpacks {
 
-    private const val STAGE_LIST = "列出 Technic 整合包"
-    private const val STAGE_DETAIL = "读取 Technic 整合包资料"
-    private const val STAGE_VERSIONS = "查询 Technic 整合包版本"
-    private const val STAGE_MANIFEST = "读取 Technic 文件清单"
+    private const val STAGE_LIST = "list"
+    private const val STAGE_DETAIL = "detail"
+    private const val STAGE_VERSIONS = "versions"
+    private const val STAGE_MANIFEST = "manifest"
 
     private val JSON = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -51,9 +53,13 @@ object TechnicModpacks {
      * 而详情是按 build 取的（一个包几十个 build）。所以这里只按关键词过滤，
      * 版本与加载器的筛选交给后面的版本列表。
      */
-    suspend fun search(query: String, limit: Int = 24): Outcome<List<ModProject>> =
+    suspend fun search(
+        query: String,
+        limit: Int = 24,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<List<ModProject>> =
         withContext(Dispatchers.IO) {
-            val slugs = when (val listed = listSlugs()) {
+            val slugs = when (val listed = listSlugs(strings)) {
                 is Outcome.Ok -> listed.value
                 is Outcome.Failed -> return@withContext listed
                 Outcome.Cancelled -> return@withContext Outcome.Cancelled
@@ -93,9 +99,9 @@ object TechnicModpacks {
         }
     }
 
-    private suspend fun listSlugs(): Outcome<List<Pair<String, String>>> {
+    private suspend fun listSlugs(strings: UiStrings): Outcome<List<Pair<String, String>>> {
         // 带一个空的 q：不带参数时平台同样返全部，带上是为了跟文档里写的调用方式一致。
-        val body = when (val fetched = ModpackFetch.text(STAGE_LIST, apiRoot() + "/modpack?q=")) {
+        val body = when (val fetched = ModpackFetch.text(STAGE_LIST, apiRoot() + "/modpack?q=", strings)) {
             is Outcome.Ok -> fetched.value
             is Outcome.Failed -> return fetched
             Outcome.Cancelled -> return Outcome.Cancelled
@@ -105,8 +111,8 @@ object TechnicModpacks {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_LIST,
-                    message = "平台返回的整合包列表是空的",
-                    hint = ModpackFetch.HINT_NETWORK,
+                    message = strings.technicEmptyList,
+                    hint = strings.modpackFetchHintNetwork,
                 ),
             )
         }
@@ -121,9 +127,9 @@ object TechnicModpacks {
      * 「新」的判据是平台给的 recommended / latest 两个字段，不是 builds 的排列顺序 ——
      * 实测 hexxit 的 builds 是 […, "2.0.1c", "1.0.11"]，末项反而是旧的。
      */
-    suspend fun versionsOf(slug: String): Outcome<List<ModpackRemoteVersion>> =
+    suspend fun versionsOf(slug: String, strings: UiStrings = UiStringsZhCn): Outcome<List<ModpackRemoteVersion>> =
         withContext(Dispatchers.IO) {
-            val body = when (val fetched = ModpackFetch.text(STAGE_DETAIL, apiRoot() + "/modpack/" + slug)) {
+            val body = when (val fetched = ModpackFetch.text(STAGE_DETAIL, apiRoot() + "/modpack/" + slug, strings)) {
                 is Outcome.Ok -> fetched.value
                 is Outcome.Failed -> return@withContext fetched
                 Outcome.Cancelled -> return@withContext Outcome.Cancelled
@@ -133,8 +139,8 @@ object TechnicModpacks {
                 return@withContext Outcome.Failed(
                     FailureReason(
                         stage = STAGE_VERSIONS,
-                        message = "这个 Technic 整合包的版本列表读不出来，平台返回的格式不对",
-                        hint = "换一个整合包试试，或者到 Technic 的网站上看看这个包还在不在。",
+                        message = strings.technicVersionsUnreadable,
+                        hint = strings.technicVersionsUnreadableHint,
                     ),
                 )
             }
@@ -142,8 +148,8 @@ object TechnicModpacks {
                 return@withContext Outcome.Failed(
                     FailureReason(
                         stage = STAGE_VERSIONS,
-                        message = "《" + detail.displayName + "》在平台上还没有任何一个版本",
-                        hint = "换一个整合包试试。",
+                        message = strings.modpackNoVersions(detail.displayName),
+                        hint = strings.modpackTryAnotherPack,
                     ),
                 )
             }
@@ -190,22 +196,26 @@ object TechnicModpacks {
      * mods 里每条只给 name / version / md5 / url / filesize，落盘位置平台不问自取地约定在
      * mods/ 下，文件名从 url 尾部取（实测就是 <name>-<version>.zip）。
      */
-    suspend fun manifest(slug: String, build: String): Outcome<ModpackManifest> =
+    suspend fun manifest(
+        slug: String,
+        build: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<ModpackManifest> =
         withContext(Dispatchers.IO) {
             val body = when (
-                val fetched = ModpackFetch.text(STAGE_MANIFEST, apiRoot() + "/modpack/" + slug + "/" + build)
+                val fetched = ModpackFetch.text(STAGE_MANIFEST, apiRoot() + "/modpack/" + slug + "/" + build, strings)
             ) {
                 is Outcome.Ok -> fetched.value
                 is Outcome.Failed -> return@withContext fetched
                 Outcome.Cancelled -> return@withContext Outcome.Cancelled
             }
-            val manifest = parseManifest(body, slug, build)
+            val manifest = parseManifest(body, slug, build, strings)
             if (manifest == null) {
                 return@withContext Outcome.Failed(
                     FailureReason(
                         stage = STAGE_MANIFEST,
-                        message = "这个版本的文件清单读不出来，平台返回的格式不对",
-                        hint = "换一个版本再试。",
+                        message = strings.modpackManifestUnreadable,
+                        hint = strings.modpackTryAnotherVersion,
                     ),
                 )
             }
@@ -213,8 +223,8 @@ object TechnicModpacks {
                 return@withContext Outcome.Failed(
                     FailureReason(
                         stage = STAGE_MANIFEST,
-                        message = "这个版本的文件清单是空的，装了也没有内容",
-                        hint = "换一个版本再试。",
+                        message = strings.modpackManifestEmpty,
+                        hint = strings.modpackTryAnotherVersion,
                     ),
                 )
             }
@@ -227,7 +237,12 @@ object TechnicModpacks {
      * 只有 md5、没有 sha1：不硬把 md5 塞进 [ModpackFile.sha1]（长度对不上，校验必失败），
      * 而是传 null 并写一条包警告 —— 让用户知道这批文件不会被逐个校验。
      */
-    internal fun parseManifest(text: String, slug: String, build: String): ModpackManifest? {
+    internal fun parseManifest(
+        text: String,
+        slug: String,
+        build: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): ModpackManifest? {
         val root = runCatching { JSON.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
         val mods = root["mods"] as? JsonArray ?: return null
         val gameVersion = (root["minecraft"] as? JsonPrimitive)?.contentOrNull.orEmpty()
@@ -251,9 +266,9 @@ object TechnicModpacks {
         if (out.isEmpty()) return null
 
         val warnings = mutableListOf<String>()
-        warnings += "这个平台的清单只给 MD5 校验值，装完不会逐个核对文件是否完整"
-        if (withoutUrl > 0) warnings += "有 " + withoutUrl + " 个文件平台没给下载地址，装不了"
-        if (gameVersion.isBlank()) warnings += "这个版本没写目标游戏版本，导入时可能对不上"
+        warnings += strings.technicWarnMd5Only
+        if (withoutUrl > 0) warnings += strings.technicWarnNoUrl(withoutUrl)
+        if (gameVersion.isBlank()) warnings += strings.modpackWarnNoGameVersion
 
         return ModpackManifest(
             kind = ModpackKind.TECHNIC,
