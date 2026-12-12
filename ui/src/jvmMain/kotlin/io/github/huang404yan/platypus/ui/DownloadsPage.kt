@@ -782,7 +782,7 @@ fun DownloadsPage(
         forgeError = null
         try {
             withContext(Dispatchers.IO) {
-                val versions = ForgeInstaller.listVersions(gameVersion)
+                val versions = ForgeInstaller.listVersions(gameVersion, strings)
                 forgeVersions = versions
                 // 默认落在推荐版；没有推荐的版本（新版本刚发时常见）才用最新。
                 val preferred = versions.firstOrNull { it.recommended }

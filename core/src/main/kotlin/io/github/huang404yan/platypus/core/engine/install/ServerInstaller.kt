@@ -710,7 +710,7 @@ object ServerInstaller {
         val chosen = if (!loader.loaderVersion.isNullOrBlank()) {
             loader.loaderVersion.trim()
         } else if (isForge) {
-            val versions = ForgeInstaller.listVersions(gameVersion)
+            val versions = ForgeInstaller.listVersions(gameVersion, strings)
             (versions.firstOrNull { it.recommended } ?: versions.first()).version
         } else {
             val versions = NeoForgeInstaller.listVersions(gameVersion)

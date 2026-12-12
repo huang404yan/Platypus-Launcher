@@ -90,16 +90,13 @@ object NeoForgeInstaller {
             val chosen = if (!neoforgeVersion.isNullOrBlank()) {
                 neoforgeVersion.trim()
             } else {
-                onProgress(NeoForgeProgress(step, "查询 " + vanillaVersion + " 可用的 NeoForge 版本…"))
+                onProgress(NeoForgeProgress(step, strings.installerLookupVersions("NeoForge", vanillaVersion)))
                 val all = listVersions(vanillaVersion)
                 if (all.isEmpty()) {
-                    throw IOException(
-                        "NeoForge 没有为 " + vanillaVersion + " 发布版本；" +
-                            "可以先去「下载」页装原版，或换一个 NeoForge 支持的游戏版本。",
-                    )
+                    throw IOException(strings.neoforgeNoRelease(vanillaVersion))
                 }
                 pickNeoForgeForMinecraft(all, vanillaVersion)?.version
-                    ?: throw IOException("从 NeoForge 清单里挑不出能装在 " + vanillaVersion + " 上的版本")
+                    ?: throw IOException(strings.neoforgeCannotPick(vanillaVersion))
             }
 
             val versionId = NeoForgeMeta.versionId(chosen)
@@ -112,9 +109,9 @@ object NeoForgeInstaller {
                 parseVersionJson(text)
             }.getOrNull()
             if (existing != null && isNeoForgeProfile(existing, vanillaVersion)) {
-                onProgress(NeoForgeProgress(step, "本机已装好 " + versionId + "，跳过安装"))
+                onProgress(NeoForgeProgress(step, strings.installerAlreadyInstalled(versionId)))
                 step = NeoForgeStep.CLIENT_JAR
-                val repairedJar = ensureClientJar(gameRoot, versionId, vanillaVersion) { detail ->
+                val repairedJar = ensureClientJar(gameRoot, versionId, vanillaVersion, strings) { detail ->
                     onProgress(NeoForgeProgress(step, detail))
                 }
                 return@withContext Outcome.Ok(
@@ -144,10 +141,10 @@ object NeoForgeInstaller {
             LocalFiles.makeDirs(installersDir)
             val installer = installersDir.child(NeoForgeMeta.installerFileName(chosen))
             val installerBytes = if (isUsableJar(installer)) {
-                onProgress(NeoForgeProgress(step, "复用已下载的安装器 " + installer.name))
+                onProgress(NeoForgeProgress(step, strings.installerReuse(installer.name)))
                 0L
             } else {
-                onProgress(NeoForgeProgress(step, "下载 " + NeoForgeMeta.installerFileName(chosen)))
+                onProgress(NeoForgeProgress(step, strings.installerDownload(NeoForgeMeta.installerFileName(chosen))))
                 val item = DownloadItem(
                     url = NeoForgeMeta.installerUrl(chosen),
                     target = installer.text,
@@ -158,7 +155,7 @@ object NeoForgeInstaller {
                     onProgress(
                         NeoForgeProgress(
                             step = NeoForgeStep.INSTALLER,
-                            detail = "下载安装器 " + p.completedFiles + "/" + p.totalFiles,
+                            detail = strings.installerDownloadProgress(p.completedFiles, p.totalFiles),
                             done = p.completedBytes,
                             total = p.totalBytes,
                         ),
@@ -166,12 +163,12 @@ object NeoForgeInstaller {
                 }
                 if (!report.ok) {
                     val first = report.failures.first()
-                    throw IOException("NeoForge 安装器下载失败：" + first.reason)
+                    throw IOException(strings.installerDownloadFailed("NeoForge", first.reason))
                 }
                 LocalFiles.lengthOrZero(installer)
             }
             if (!isUsableJar(installer)) {
-                throw IOException("下载到的 NeoForge 安装器不是有效的 jar：" + installer.text)
+                throw IOException(strings.installerNotJar("NeoForge", installer.text))
             }
 
             // ★ 装之前先复核：installer jar 内的 inheritsFrom 才是权威的「这个版本针对哪个 MC」。
@@ -180,14 +177,11 @@ object NeoForgeInstaller {
             step = NeoForgeStep.VERIFY_TARGET
             val declared = NeoForgeMeta.readInheritsFrom(installer)
             if (declared == null) {
-                onProgress(NeoForgeProgress(step, "安装器里没有可读的 version.json，跳过目标复核"))
+                onProgress(NeoForgeProgress(step, strings.neoforgeNoInstallerProfile))
             } else if (declared != vanillaVersion) {
-                throw IOException(
-                    "NeoForge " + chosen + " 是给 Minecraft " + declared + " 的，不是 " + vanillaVersion +
-                        "；请换一个版本，或先装 " + declared + "。",
-                )
+                throw IOException(strings.neoforgeTargetMismatch(chosen, declared, vanillaVersion))
             } else {
-                onProgress(NeoForgeProgress(step, "已确认 " + chosen + " 对应 Minecraft " + declared))
+                onProgress(NeoForgeProgress(step, strings.neoforgeTargetConfirmed(chosen, declared)))
             }
 
             step = NeoForgeStep.PREPARE
@@ -195,7 +189,7 @@ object NeoForgeInstaller {
             // 已经有的不要覆盖——那是用户真实的启动器档案。
             val profiles = gameRoot.child("launcher_profiles.json")
             if (!LocalFiles.isFile(profiles)) {
-                onProgress(NeoForgeProgress(step, "写入 launcher_profiles.json（installer 的前置要求）"))
+                onProgress(NeoForgeProgress(step, strings.installerWriteProfiles))
                 val written = LocalFiles.writeText(profiles, NeoForgeMeta.LAUNCHER_PROFILES_JSON)
                 if (written is Outcome.Failed) {
                     throw IOException(written.reason.message, written.reason.cause)
@@ -209,13 +203,13 @@ object NeoForgeInstaller {
             // installer 的 Downloader 见到文件存在且 sha1 相符就打印 Checksum valid 并跳过，
             // 一个网络请求都不发。详见 NeoForgeInstallProfile 的注释。
             step = NeoForgeStep.PREPARE_LIBS
-            val preparedBytes = prepareLibraries(gameRoot, installer) { progress ->
+            val preparedBytes = prepareLibraries(gameRoot, installer, strings) { progress ->
                 onProgress(progress)
             }
 
             step = NeoForgeStep.RUN
             val logFile = installersDir.child(versionId + "-install.log")
-            onProgress(NeoForgeProgress(step, "运行 NeoForge 安装器（约 2-5 分钟，日志：" + logFile.name + "）"))
+            onProgress(NeoForgeProgress(step, strings.installerRunning("NeoForge", "2-5", logFile.name)))
             // 与 Forge 同理：installer 不报总进度，数行数 + 秒数给个「还在动」的证据；
             // 逐行推会刷屏，交给 InstallerRunTicker 按秒节流。
             val ticker = InstallerRunTicker()
@@ -237,26 +231,23 @@ object NeoForgeInstaller {
             }
 
             step = NeoForgeStep.VERIFY
-            onProgress(NeoForgeProgress(step, "校验安装结果"))
+            onProgress(NeoForgeProgress(step, strings.installerVerifying))
             if (exitCode != 0) {
-                throw IOException("NeoForge 安装器退出码 " + exitCode + "，日志在 " + logFile.text)
+                throw IOException(strings.installerExitCode("NeoForge", exitCode, logFile.text))
             }
             val versionText = (LocalFiles.readText(versionJsonFile) as? Outcome.Ok)?.value
-                ?: throw IOException(
-                    "安装器跑完了但没有产出 " + versionId + ".json，日志在 " + logFile.text,
-                )
+                ?: throw IOException(strings.installerNoVersionJson(versionId, logFile.text))
             val json = parseVersionJson(versionText)
             if (!isNeoForgeProfile(json, vanillaVersion)) {
                 throw IOException(
-                    "产出的版本 json 不像 NeoForge（inheritsFrom=" + json.inheritsFrom +
-                        "，mainClass=" + json.mainClass + "），日志在 " + logFile.text,
+                    strings.installerWrongProfile("NeoForge", json.inheritsFrom, json.mainClass, logFile.text),
                 )
             }
 
             // 与 Forge 同理：json 的 -DignoreList=${version_name}.jar 假定版本目录里有那个 jar，
             // 缺了 BootstrapLauncher 会把原版 jar 当自动模块加载，与 patch 过的 minecraft 撞包。
             step = NeoForgeStep.CLIENT_JAR
-            val clientJar = ensureClientJar(gameRoot, versionId, vanillaVersion) { detail ->
+            val clientJar = ensureClientJar(gameRoot, versionId, vanillaVersion, strings) { detail ->
                 onProgress(NeoForgeProgress(step, detail))
             }
 
@@ -282,7 +273,7 @@ object NeoForgeInstaller {
                 FailureReason(
                     stage = step.name,
                     message = e.message?.takeIf { it.isNotBlank() }
-                        ?: (e::class.simpleName ?: "未知错误"),
+                        ?: (e::class.simpleName ?: strings.installerUnknownError),
                     cause = e,
                     hint = step.hintOf(strings),
                 ),
@@ -350,12 +341,13 @@ object NeoForgeInstaller {
     private suspend fun prepareLibraries(
         gameRoot: FsPath,
         installer: FsPath,
+        strings: UiStrings,
         onProgress: (NeoForgeProgress) -> Unit,
     ): Long {
         val libraries = NeoForgeInstallProfile.libraries(installer)
         if (libraries.isEmpty()) {
             onProgress(
-                NeoForgeProgress(NeoForgeStep.PREPARE_LIBS, "安装器里没有可读的库清单，跳过预铺"),
+                NeoForgeProgress(NeoForgeStep.PREPARE_LIBS, strings.neoforgeNoLibraryList),
             )
             return 0L
         }
@@ -377,14 +369,14 @@ object NeoForgeInstaller {
         val skipped = libraries.size - items.size
 
         if (items.isEmpty()) {
-            onProgress(NeoForgeProgress(NeoForgeStep.PREPARE_LIBS, "依赖库 " + libraries.size + " 个都已在本地"))
+            onProgress(NeoForgeProgress(NeoForgeStep.PREPARE_LIBS, strings.neoforgeLibrariesPresent(libraries.size)))
             return 0L
         }
 
         onProgress(
             NeoForgeProgress(
                 step = NeoForgeStep.PREPARE_LIBS,
-                detail = "预铺依赖库 " + items.size + " 个" + if (skipped > 0) "（" + skipped + " 个已存在）" else "",
+                detail = strings.neoforgePreparingLibraries(items.size, skipped),
                 done = 0L,
                 total = items.sumOf { if (it.size > 0) it.size else 0L },
             ),
@@ -394,7 +386,7 @@ object NeoForgeInstaller {
             onProgress(
                 NeoForgeProgress(
                     step = NeoForgeStep.PREPARE_LIBS,
-                    detail = "预铺依赖库 " + progress.completedFiles + "/" + progress.totalFiles,
+                    detail = strings.neoforgePreparingLibrariesProgress(progress.completedFiles, progress.totalFiles),
                     done = progress.completedBytes,
                     total = progress.totalBytes,
                 ),
@@ -404,8 +396,10 @@ object NeoForgeInstaller {
             // installer 对缺库是「跳过继续」，最后装出来的东西看着成功、一启动就崩，
             // 所以这里必须硬失败，并且说清是哪几个库。
             throw IOException(
-                "NeoForge 依赖库有 " + report.failures.size + " 个没下下来，安装器会因此装不全。\n" +
+                strings.neoforgeLibrariesFailed(
+                    report.failures.size,
                     DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED),
+                ),
             )
         }
         return items.sumOf { LocalFiles.lengthOrZero(fsPathOf(it.target)) }
@@ -431,6 +425,7 @@ object NeoForgeInstaller {
         gameRoot: FsPath,
         versionId: String,
         vanillaVersion: String,
+        strings: UiStrings,
         onDetail: (String) -> Unit,
     ): FsPath {
         val versionDir = DownloadPlanner.versionDir(gameRoot, versionId)
@@ -438,21 +433,18 @@ object NeoForgeInstaller {
         val target = versionDir.child(versionId + ".jar")
         val targetBytes = LocalFiles.lengthOrZero(target)
         if (LocalFiles.isFile(target) && targetBytes > 0L) {
-            onDetail("版本 jar 已存在（" + (targetBytes / 1024 / 1024) + " MB）")
+            onDetail(strings.clientJarExists(targetBytes / 1024 / 1024))
             return target
         }
         val source = DownloadPlanner.versionDir(gameRoot, vanillaVersion).child(vanillaVersion + ".jar")
         if (!LocalFiles.isFile(source) || LocalFiles.lengthOrZero(source) <= 0L) {
-            throw IOException(
-                "缺原版 " + vanillaVersion + ".jar，无法补齐 NeoForge 的版本 jar；" +
-                    "请先安装原版 " + vanillaVersion + "（路径：" + source.text + "）",
-            )
+            throw IOException(strings.clientJarMissingVanilla("NeoForge", vanillaVersion, source.text))
         }
-        onDetail("复制原版 " + source.name + " → " + target.name)
+        onDetail(strings.clientJarCopy(source.name, target.name))
         when (val copied = LocalFiles.copy(source, target)) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> throw IOException(copied.reason.message, copied.reason.cause)
-            is Outcome.Cancelled -> throw CancellationException("复制版本 jar 时被取消")
+            is Outcome.Cancelled -> throw CancellationException(strings.clientJarCopyCanceled)
         }
         return target
     }

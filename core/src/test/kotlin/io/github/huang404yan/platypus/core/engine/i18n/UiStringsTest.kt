@@ -4101,4 +4101,64 @@ class UiStringsTest {
         assertTrue(enWarn.contains("foo-loader"))
         assertNotEquals(zhWarn, enWarn)
     }
+    @Test
+    fun Forge与NeoForge安装链的话术按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs: List<Pair<String, Pair<String, String>>> = listOf(
+            "installerLookupVersions" to (zh.installerLookupVersions("Forge", "1.20.1") to en.installerLookupVersions("Forge", "1.20.1")),
+            "installerAlreadyInstalled" to (zh.installerAlreadyInstalled("1.20.1-forge-47.2.0") to en.installerAlreadyInstalled("1.20.1-forge-47.2.0")),
+            "installerReuse" to (zh.installerReuse("forge-47.2.0-installer.jar") to en.installerReuse("forge-47.2.0-installer.jar")),
+            "installerDownload" to (zh.installerDownload("forge-47.2.0-installer.jar") to en.installerDownload("forge-47.2.0-installer.jar")),
+            "installerDownloadProgress" to (zh.installerDownloadProgress(1, 3) to en.installerDownloadProgress(1, 3)),
+            "installerDownloadFailed" to (zh.installerDownloadFailed("Forge", "连接超时") to en.installerDownloadFailed("Forge", "connection timed out")),
+            "installerNotJar" to (zh.installerNotJar("Forge", "a.jar") to en.installerNotJar("Forge", "a.jar")),
+            "installerWriteProfiles" to (zh.installerWriteProfiles to en.installerWriteProfiles),
+            "installerRunning" to (zh.installerRunning("Forge", "3", "a.log") to en.installerRunning("Forge", "3", "a.log")),
+            "installerVerifying" to (zh.installerVerifying to en.installerVerifying),
+            "installerExitCode" to (zh.installerExitCode("Forge", 1, "a.log") to en.installerExitCode("Forge", 1, "a.log")),
+            "installerNoVersionJson" to (zh.installerNoVersionJson("v1", "a.log") to en.installerNoVersionJson("v1", "a.log")),
+            "installerWrongProfile" to (zh.installerWrongProfile("Forge", null, "cpw.mods.bootstraplauncher.BootstrapLauncher", "a.log") to en.installerWrongProfile("Forge", null, "cpw.mods.bootstraplauncher.BootstrapLauncher", "a.log")),
+            "installerUnknownError" to (zh.installerUnknownError to en.installerUnknownError),
+            "clientJarExists" to (zh.clientJarExists(12L) to en.clientJarExists(12L)),
+            "clientJarMissingVanilla" to (zh.clientJarMissingVanilla("Forge", "1.20.1", "x/1.20.1.jar") to en.clientJarMissingVanilla("Forge", "1.20.1", "x/1.20.1.jar")),
+            "clientJarCopy" to (zh.clientJarCopy("1.20.1.jar", "1.20.1-forge.jar") to en.clientJarCopy("1.20.1.jar", "1.20.1-forge.jar")),
+            "clientJarCopyCanceled" to (zh.clientJarCopyCanceled to en.clientJarCopyCanceled),
+            "forgeNoVersions" to (zh.forgeNoVersions("1.20.1") to en.forgeNoVersions("1.20.1")),
+            "neoforgeNoRelease" to (zh.neoforgeNoRelease("1.20.1") to en.neoforgeNoRelease("1.20.1")),
+            "neoforgeCannotPick" to (zh.neoforgeCannotPick("1.20.1") to en.neoforgeCannotPick("1.20.1")),
+            "neoforgeNoInstallerProfile" to (zh.neoforgeNoInstallerProfile to en.neoforgeNoInstallerProfile),
+            "neoforgeTargetMismatch" to (zh.neoforgeTargetMismatch("20.4.1", "1.20.4", "1.20.1") to en.neoforgeTargetMismatch("20.4.1", "1.20.4", "1.20.1")),
+            "neoforgeTargetConfirmed" to (zh.neoforgeTargetConfirmed("20.4.1", "1.20.4") to en.neoforgeTargetConfirmed("20.4.1", "1.20.4")),
+            "neoforgeNoLibraryList" to (zh.neoforgeNoLibraryList to en.neoforgeNoLibraryList),
+            "neoforgeLibrariesPresent" to (zh.neoforgeLibrariesPresent(12) to en.neoforgeLibrariesPresent(12)),
+            "neoforgePreparingLibraries" to (zh.neoforgePreparingLibraries(8, 0) to en.neoforgePreparingLibraries(8, 0)),
+            "neoforgePreparingLibrariesProgress" to (zh.neoforgePreparingLibrariesProgress(2, 8) to en.neoforgePreparingLibrariesProgress(2, 8)),
+            "neoforgeLibrariesFailed" to (zh.neoforgeLibrariesFailed(2, "detail") to en.neoforgeLibrariesFailed(2, "detail")),
+        )
+
+        for ((name, pair) in pairs) {
+            assertTrue(pair.first.isNotBlank(), name + " 中文不能为空")
+            assertTrue(pair.second.isNotBlank(), name + " 英文不能为空")
+            assertNotEquals(pair.first, pair.second, name + " 两语应当不同")
+        }
+        assertEquals(29, pairs.size)
+
+        // 加载器名当参数，两语都原样进句。
+        assertTrue(zh.installerLookupVersions("NeoForge", "1.20.1").contains("NeoForge"))
+        assertTrue(en.installerLookupVersions("NeoForge", "1.20.1").contains("NeoForge"))
+        assertTrue(zh.installerRunning("NeoForge", "2-5", "neoforge.log").contains("2-5"))
+        assertTrue(en.installerRunning("NeoForge", "2-5", "neoforge.log").contains("neoforge.log"))
+
+        // skipped 为 0 时不带括号注脚，为 2 时两语都带上数字。
+        assertFalse(zh.neoforgePreparingLibraries(8, 0).contains("0 个"))
+        assertFalse(en.neoforgePreparingLibraries(8, 0).contains("0 already"))
+        assertTrue(zh.neoforgePreparingLibraries(8, 2).contains("2"))
+        assertTrue(en.neoforgePreparingLibraries(8, 2).contains("2"))
+
+        // inheritsFrom 可空，空值也要能成句。
+        assertTrue(zh.installerWrongProfile("Forge", null, "Main", "a.log").contains("inheritsFrom="))
+        assertTrue(en.installerWrongProfile("Forge", null, "Main", "a.log").contains("inheritsFrom="))
+    }
 }

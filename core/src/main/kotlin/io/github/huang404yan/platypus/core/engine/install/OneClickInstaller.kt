@@ -406,6 +406,7 @@ object OneClickInstaller {
                         vanillaVersion = plan.versionId,
                         javaPath = java.path,
                         forgeVersion = wanted.takeIf { it.isNotEmpty() },
+                        strings = strings,
                     ) { p ->
                         onProgress(
                             StepProgress(
@@ -446,6 +447,7 @@ object OneClickInstaller {
                         vanillaVersion = plan.versionId,
                         javaPath = java.path,
                         neoforgeVersion = wanted.takeIf { it.isNotEmpty() },
+                        strings = strings,
                     ) { p ->
                         onProgress(
                             StepProgress(

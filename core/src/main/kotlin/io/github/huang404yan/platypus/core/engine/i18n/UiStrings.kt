@@ -1230,6 +1230,98 @@ interface UiStrings {
     /** 包里 mods 目录是空的。 */
     val modpackModsEmpty: String
 
+    // ---- Forge / NeoForge 安装器（docs/73 H3 第六十八批）----
+    //
+    // 两族的安装链同构，句式只差加载器名，所以这里按「loader 当参数」写一份。
+    // 进度行、失败句、补齐版本 jar 的几句都是两条链共用的。
+
+    /** 查询某个原版版本可用的加载器版本，进度行的第一句。 */
+    fun installerLookupVersions(loader: String, gameVersion: String): String
+
+    /** 已经装过同一版本，直接复用，不再跑安装器。 */
+    fun installerAlreadyInstalled(versionId: String): String
+
+    /** 安装器已经下过，直接复用。 */
+    fun installerReuse(name: String): String
+
+    /** 开始下载安装器。 */
+    fun installerDownload(name: String): String
+
+    /** 安装器下载进度，按文件数。 */
+    fun installerDownloadProgress(done: Int, total: Int): String
+
+    /** 安装器下载失败，附下载器给的原因。 */
+    fun installerDownloadFailed(loader: String, reason: String): String
+
+    /** 下下来的安装器不是有效 jar。 */
+    fun installerNotJar(loader: String, path: String): String
+
+    /** installer 硬性要求目标目录里有 launcher_profiles.json。 */
+    val installerWriteProfiles: String
+
+    /** 运行安装器那一行，带预计耗时与日志文件名。 */
+    fun installerRunning(loader: String, minutes: String, logName: String): String
+
+    /** 校验安装结果。 */
+    val installerVerifying: String
+
+    /** 安装器非零退出。 */
+    fun installerExitCode(loader: String, code: Int, logPath: String): String
+
+    /** 安装器退出码 0 但没产出版本 json。 */
+    fun installerNoVersionJson(versionId: String, logPath: String): String
+
+    /** 产出的版本 json 不像这个加载器。 */
+    fun installerWrongProfile(loader: String, inheritsFrom: String?, mainClass: String, logPath: String): String
+
+    /** 异常没带 message 时的兜底。 */
+    val installerUnknownError: String
+
+    /** 版本 jar 已存在，带大小。 */
+    fun clientJarExists(mb: Long): String
+
+    /** 缺原版 jar，无法补齐加载器的版本 jar。 */
+    fun clientJarMissingVanilla(loader: String, vanillaVersion: String, path: String): String
+
+    /** 复制原版 jar 到加载器版本目录。 */
+    fun clientJarCopy(from: String, to: String): String
+
+    /** 复制版本 jar 时被取消。 */
+    val clientJarCopyCanceled: String
+
+    /** Forge 既没有发布记录也没有 maven 清单。 */
+    fun forgeNoVersions(gameVersion: String): String
+
+    /** NeoForge 没有为这个原版版本发布过。 */
+    fun neoforgeNoRelease(vanillaVersion: String): String
+
+    /** NeoForge 清单里挑不出能装在这个原版版本上的。 */
+    fun neoforgeCannotPick(vanillaVersion: String): String
+
+    /** 安装器里没有 version.json，跳过目标复核。 */
+    val neoforgeNoInstallerProfile: String
+
+    /** 安装器声明的原版版本与用户选的不一致。 */
+    fun neoforgeTargetMismatch(chosen: String, declared: String, wanted: String): String
+
+    /** 已确认安装器对应的原版版本。 */
+    fun neoforgeTargetConfirmed(chosen: String, declared: String): String
+
+    /** 安装器里没有库清单，跳过预铺。 */
+    val neoforgeNoLibraryList: String
+
+    /** 依赖库全都在本地。 */
+    fun neoforgeLibrariesPresent(count: Int): String
+
+    /** 预铺依赖库开始，带已存在数量。 */
+    fun neoforgePreparingLibraries(count: Int, skipped: Int): String
+
+    /** 预铺依赖库进度。 */
+    fun neoforgePreparingLibrariesProgress(done: Int, total: Int): String
+
+    /** 依赖库没下全。 */
+    fun neoforgeLibrariesFailed(count: Int, detail: String): String
+
 
     /** 服务端配置 · 选项项填了不认识的值。 */
     fun propErrChoice(allowed: List<String>): String
@@ -7211,6 +7303,96 @@ object UiStringsZhCn : UiStrings {
         "包里的 mods/ 是空的（0 个 jar）：导入后不会有任何模组。" +
             "如果这份包是导出的，导出时请确认勾选了「模组」"
 
+    // ---- Forge / NeoForge 安装器（docs/73 H3 第六十八批）----
+
+    override fun installerLookupVersions(loader: String, gameVersion: String): String =
+        "查询 " + gameVersion + " 可用的 " + loader + " 版本…"
+
+    override fun installerAlreadyInstalled(versionId: String): String =
+        "本机已装好 " + versionId + "，跳过安装"
+
+    override fun installerReuse(name: String): String = "复用已下载的安装器 " + name
+
+    override fun installerDownload(name: String): String = "下载 " + name
+
+    override fun installerDownloadProgress(done: Int, total: Int): String =
+        "下载安装器 " + done + "/" + total
+
+    override fun installerDownloadFailed(loader: String, reason: String): String =
+        loader + " 安装器下载失败：" + reason
+
+    override fun installerNotJar(loader: String, path: String): String =
+        "下载到的 " + loader + " 安装器不是有效的 jar：" + path
+
+    override val installerWriteProfiles: String =
+        "写入 launcher_profiles.json（installer 的前置要求）"
+
+    override fun installerRunning(loader: String, minutes: String, logName: String): String =
+        "运行 " + loader + " 安装器（约 " + minutes + " 分钟，日志：" + logName + "）"
+
+    override val installerVerifying: String = "校验安装结果"
+
+    override fun installerExitCode(loader: String, code: Int, logPath: String): String =
+        loader + " 安装器退出码 " + code + "，日志在 " + logPath
+
+    override fun installerNoVersionJson(versionId: String, logPath: String): String =
+        "安装器跑完了但没有产出 " + versionId + ".json，日志在 " + logPath
+
+    override fun installerWrongProfile(
+        loader: String,
+        inheritsFrom: String?,
+        mainClass: String,
+        logPath: String,
+    ): String =
+        "产出的版本 json 不像 " + loader + "（inheritsFrom=" + inheritsFrom +
+            "，mainClass=" + mainClass + "），日志在 " + logPath
+
+    override val installerUnknownError: String = "未知错误"
+
+    override fun clientJarExists(mb: Long): String = "版本 jar 已存在（" + mb + " MB）"
+
+    override fun clientJarMissingVanilla(loader: String, vanillaVersion: String, path: String): String =
+        "缺原版 " + vanillaVersion + ".jar，无法补齐 " + loader + " 的版本 jar；" +
+            "请先安装原版 " + vanillaVersion + "（路径：" + path + "）"
+
+    override fun clientJarCopy(from: String, to: String): String = "复制原版 " + from + " → " + to
+
+    override val clientJarCopyCanceled: String = "复制版本 jar 时被取消"
+
+    override fun forgeNoVersions(gameVersion: String): String =
+        "Forge 没有为 " + gameVersion + " 发布版本，也没有拉到 maven 版本清单"
+
+    override fun neoforgeNoRelease(vanillaVersion: String): String =
+        "NeoForge 没有为 " + vanillaVersion + " 发布版本；" +
+            "可以先去「下载」页装原版，或换一个 NeoForge 支持的游戏版本。"
+
+    override fun neoforgeCannotPick(vanillaVersion: String): String =
+        "从 NeoForge 清单里挑不出能装在 " + vanillaVersion + " 上的版本"
+
+    override val neoforgeNoInstallerProfile: String =
+        "安装器里没有可读的 version.json，跳过目标复核"
+
+    override fun neoforgeTargetMismatch(chosen: String, declared: String, wanted: String): String =
+        "NeoForge " + chosen + " 是给 Minecraft " + declared + " 的，不是 " + wanted +
+            "；请换一个版本，或先装 " + declared + "。"
+
+    override fun neoforgeTargetConfirmed(chosen: String, declared: String): String =
+        "已确认 " + chosen + " 对应 Minecraft " + declared
+
+    override val neoforgeNoLibraryList: String = "安装器里没有可读的库清单，跳过预铺"
+
+    override fun neoforgeLibrariesPresent(count: Int): String =
+        "依赖库 " + count + " 个都已在本地"
+
+    override fun neoforgePreparingLibraries(count: Int, skipped: Int): String =
+        "预铺依赖库 " + count + " 个" + if (skipped > 0) "（" + skipped + " 个已存在）" else ""
+
+    override fun neoforgePreparingLibrariesProgress(done: Int, total: Int): String =
+        "预铺依赖库 " + done + "/" + total
+
+    override fun neoforgeLibrariesFailed(count: Int, detail: String): String =
+        "NeoForge 依赖库有 " + count + " 个没下下来，安装器会因此装不全。\n" + detail
+
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----
 
@@ -13136,6 +13318,98 @@ object UiStringsEnUs : UiStrings {
 
     override val modpackModsEmpty: String =
         "The mods/ folder in the pack is empty (0 jars): the import will have no mods. If this pack was exported here, make sure \"mods\" was ticked when exporting."
+
+    // ---- Forge / NeoForge installers (docs/73 H3 batch 68) ----
+
+    override fun installerLookupVersions(loader: String, gameVersion: String): String =
+        "Looking up " + loader + " builds for " + gameVersion + "…"
+
+    override fun installerAlreadyInstalled(versionId: String): String =
+        versionId + " is already installed here; skipping the install"
+
+    override fun installerReuse(name: String): String = "Reusing the downloaded installer " + name
+
+    override fun installerDownload(name: String): String = "Downloading " + name
+
+    override fun installerDownloadProgress(done: Int, total: Int): String =
+        "Downloading the installer " + done + "/" + total
+
+    override fun installerDownloadFailed(loader: String, reason: String): String =
+        "The " + loader + " installer download failed: " + reason
+
+    override fun installerNotJar(loader: String, path: String): String =
+        "The " + loader + " installer that was downloaded is not a valid jar: " + path
+
+    override val installerWriteProfiles: String =
+        "Writing launcher_profiles.json (the installer requires it)"
+
+    override fun installerRunning(loader: String, minutes: String, logName: String): String =
+        "Running the " + loader + " installer (about " + minutes + " minutes; log: " + logName + ")"
+
+    override val installerVerifying: String = "Verifying the install result"
+
+    override fun installerExitCode(loader: String, code: Int, logPath: String): String =
+        "The " + loader + " installer exited with code " + code + "; log at " + logPath
+
+    override fun installerNoVersionJson(versionId: String, logPath: String): String =
+        "The installer finished but produced no " + versionId + ".json; log at " + logPath
+
+    override fun installerWrongProfile(
+        loader: String,
+        inheritsFrom: String?,
+        mainClass: String,
+        logPath: String,
+    ): String =
+        "The version json that came out does not look like " + loader + " (inheritsFrom=" + inheritsFrom +
+            ", mainClass=" + mainClass + "); log at " + logPath
+
+    override val installerUnknownError: String = "Unknown error"
+
+    override fun clientJarExists(mb: Long): String = "The version jar is already there (" + mb + " MB)"
+
+    override fun clientJarMissingVanilla(loader: String, vanillaVersion: String, path: String): String =
+        "Missing the vanilla " + vanillaVersion + ".jar, so the " + loader + " version jar cannot be completed; " +
+            "install vanilla " + vanillaVersion + " first (path: " + path + ")"
+
+    override fun clientJarCopy(from: String, to: String): String = "Copying the vanilla jar " + from + " → " + to
+
+    override val clientJarCopyCanceled: String = "Canceled while copying the version jar"
+
+    override fun forgeNoVersions(gameVersion: String): String =
+        "Forge has no release for " + gameVersion + ", and the maven version list could not be fetched either"
+
+    override fun neoforgeNoRelease(vanillaVersion: String): String =
+        "NeoForge has no release for " + vanillaVersion + "; install vanilla from the Downloads page first, " +
+            "or pick a game version that NeoForge supports."
+
+    override fun neoforgeCannotPick(vanillaVersion: String): String =
+        "No NeoForge build in the list can be installed on " + vanillaVersion
+
+    override val neoforgeNoInstallerProfile: String =
+        "The installer has no readable version.json, so the target check is skipped"
+
+    override fun neoforgeTargetMismatch(chosen: String, declared: String, wanted: String): String =
+        "NeoForge " + chosen + " is for Minecraft " + declared + ", not " + wanted +
+            "; pick another version, or install " + declared + " first."
+
+    override fun neoforgeTargetConfirmed(chosen: String, declared: String): String =
+        "Confirmed that " + chosen + " targets Minecraft " + declared
+
+    override val neoforgeNoLibraryList: String =
+        "The installer has no readable library list, so pre-fetching is skipped"
+
+    override fun neoforgeLibrariesPresent(count: Int): String =
+        "All " + count + " libraries are already present"
+
+    override fun neoforgePreparingLibraries(count: Int, skipped: Int): String =
+        "Pre-fetching " + count + " libraries" +
+            (if (skipped > 0) " (" + skipped + " already present)" else "")
+
+    override fun neoforgePreparingLibrariesProgress(done: Int, total: Int): String =
+        "Pre-fetching libraries " + done + "/" + total
+
+    override fun neoforgeLibrariesFailed(count: Int, detail: String): String =
+        "NeoForge libraries: " + count + " could not be downloaded, so the installer will come up short.\n" + detail
 
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----
