@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.engine.version.Library
@@ -25,6 +27,8 @@ import java.io.IOException
  * 解析一律返回 [FabricParse]，失败给中文原因，不抛裸异常——Fabric 改过元数据形状，
  * 用户看到 stack trace 没有任何意义。
  */
+private const val FABRIC_BRAND = "Fabric"
+
 object FabricMeta {
 
     /**
@@ -138,16 +142,19 @@ data class FabricProfile(
 }
 
 /** 解析 loader 版本列表。 */
-fun parseFabricLoaderVersions(text: String): FabricParse<List<FabricLoaderVersion>> {
-    if (text.isBlank()) return FabricParse.Failure("Fabric 元数据为空：服务器返回了空响应")
+fun parseFabricLoaderVersions(
+    text: String,
+    strings: UiStrings = UiStringsZhCn,
+): FabricParse<List<FabricLoaderVersion>> {
+    if (text.isBlank()) return FabricParse.Failure(strings.loaderMetaEmpty(FABRIC_BRAND))
     val entries: List<FabricLoaderEntry> = try {
         VersionJsonFormat.decodeFromString(text)
     } catch (e: Exception) {
-        return FabricParse.Failure("Fabric loader 列表解析失败：" + describe(e))
+        return FabricParse.Failure(strings.loaderListParseFailed(FABRIC_BRAND, describe(e, strings)))
     }
-    if (entries.isEmpty()) return FabricParse.Failure("Fabric 元数据里没有任何 loader 版本")
+    if (entries.isEmpty()) return FabricParse.Failure(strings.loaderNoVersions(FABRIC_BRAND))
     val versions = entries.mapNotNull { it.resolved }.filter { it.version.isNotBlank() }
-    if (versions.isEmpty()) return FabricParse.Failure("Fabric 元数据里没有可用的 loader 版本（字段缺失）")
+    if (versions.isEmpty()) return FabricParse.Failure(strings.loaderNoUsableVersions(FABRIC_BRAND))
     return FabricParse.Ok(versions)
 }
 
@@ -163,15 +170,16 @@ fun parseFabricProfile(
     text: String,
     gameVersion: String,
     loaderVersion: String,
+    strings: UiStrings = UiStringsZhCn,
 ): FabricParse<FabricProfile> {
-    if (text.isBlank()) return FabricParse.Failure("Fabric profile json 为空：服务器返回了空响应")
+    if (text.isBlank()) return FabricParse.Failure(strings.loaderProfileEmpty(FABRIC_BRAND))
     val json: VersionJson = try {
         VersionJsonFormat.decodeFromString(text)
     } catch (e: Exception) {
-        return FabricParse.Failure("Fabric profile json 解析失败：" + describe(e))
+        return FabricParse.Failure(strings.loaderProfileParseFailed(FABRIC_BRAND, describe(e, strings)))
     }
-    if (json.libraries.isEmpty()) return FabricParse.Failure("Fabric profile json 里没有 libraries 字段")
-    if (json.mainClass.isBlank()) return FabricParse.Failure("Fabric profile json 里没有 mainClass 字段")
+    if (json.libraries.isEmpty()) return FabricParse.Failure(strings.loaderProfileNoLibraries(FABRIC_BRAND))
+    if (json.mainClass.isBlank()) return FabricParse.Failure(strings.loaderProfileNoMainClass(FABRIC_BRAND))
     return FabricParse.Ok(
         FabricProfile(
             versionJson = json,
@@ -195,7 +203,12 @@ object FabricFiles {
      * 把 profile 原文写到磁盘，只改 id 字段（改成我们的版本号），
      * 其余字段原样保留，inheritsFrom 仍指原版，VersionResolver 靠它找父版本与客户端 jar。
      */
-    fun writeProfile(gameRoot: FsPath, versionId: String, profileText: String): FsPath {
+    fun writeProfile(
+        gameRoot: FsPath,
+        versionId: String,
+        profileText: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): FsPath {
         val root = VersionJsonFormat.parseToJsonElement(profileText).jsonObject
         val patched = JsonObject(root.toMutableMap().apply { put("id", JsonPrimitive(versionId)) })
         val target = versionJsonFile(gameRoot, versionId)
@@ -203,7 +216,7 @@ object FabricFiles {
         when (val written = LocalFiles.writeText(target, text)) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> throw IOException(written.reason.message, written.reason.cause)
-            is Outcome.Cancelled -> throw IOException("写版本 json 时被取消")
+            is Outcome.Cancelled -> throw IOException(strings.loaderWriteProfileCancelled())
         }
         return target
     }
@@ -306,5 +319,5 @@ object FabricLibraries {
     }
 }
 
-private fun describe(error: Throwable): String =
-    error.message?.takeIf { it.isNotBlank() } ?: error::class.simpleName ?: "未知错误"
+private fun describe(error: Throwable, strings: UiStrings): String =
+    error.message?.takeIf { it.isNotBlank() } ?: error::class.simpleName ?: strings.loaderUnknownError()

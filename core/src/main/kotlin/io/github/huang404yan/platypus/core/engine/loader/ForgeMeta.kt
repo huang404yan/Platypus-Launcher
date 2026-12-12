@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.core.engine.loader
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.version.VersionJsonFormat
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -117,12 +119,11 @@ data class ForgeVersion(
     val recommended: Boolean = false,
     val latest: Boolean = false,
 ) {
-    val label: String
-        get() = when {
-            recommended -> "推荐"
-            latest -> "最新"
-            else -> ""
-        }
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when {
+        recommended -> strings.loaderRecommended()
+        latest -> strings.loaderLatest()
+        else -> ""
+    }
 }
 
 /**
@@ -132,15 +133,19 @@ data class ForgeVersion(
  * 只有 latest 没有 recommended 的版本（新版本刚发时常见）也要能用，所以缺哪个都不报错，
  * 两个都缺才算这个原版版本没有 Forge。
  */
-fun parseForgePromotions(text: String, gameVersion: String): ForgeParse<List<ForgeVersion>> {
-    if (text.isBlank()) return ForgeParse.Failure("Forge 版本清单为空：服务器返回了空响应")
+fun parseForgePromotions(
+    text: String,
+    gameVersion: String,
+    strings: UiStrings = UiStringsZhCn,
+): ForgeParse<List<ForgeVersion>> {
+    if (text.isBlank()) return ForgeParse.Failure(strings.forgeListEmpty())
     val promos: JsonObject? = try {
         val root = VersionJsonFormat.parseToJsonElement(text).jsonObject
         root["promos"]?.jsonObject
     } catch (e: Exception) {
-        return ForgeParse.Failure("Forge 版本清单解析失败：" + describeForge(e))
+        return ForgeParse.Failure(strings.forgeListParseFailed(describeForge(e, strings)))
     }
-    if (promos == null) return ForgeParse.Failure("Forge 版本清单里没有 promos 字段")
+    if (promos == null) return ForgeParse.Failure(strings.forgeNoPromosField())
 
     fun pick(channel: String): String? =
         (promos[gameVersion + "-" + channel] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
@@ -148,9 +153,7 @@ fun parseForgePromotions(text: String, gameVersion: String): ForgeParse<List<For
     val recommended = pick("recommended")
     val latest = pick("latest")
     if (recommended == null && latest == null) {
-        return ForgeParse.Failure(
-            "Forge 没有为 " + gameVersion + " 发布版本（清单里没有 " + gameVersion + "-recommended / -latest）",
-        )
+        return ForgeParse.Failure(strings.forgeNoVersionForGame(gameVersion))
     }
     val versions = buildList {
         if (recommended != null) add(ForgeVersion(recommended, recommended = true))
@@ -171,8 +174,9 @@ fun parseForgeVersions(
     text: String,
     gameVersion: String,
     promotions: List<ForgeVersion> = emptyList(),
+    strings: UiStrings = UiStringsZhCn,
 ): ForgeParse<List<ForgeVersion>> {
-    if (text.isBlank()) return ForgeParse.Failure("Forge 版本清单为空：服务器返回了空响应")
+    if (text.isBlank()) return ForgeParse.Failure(strings.forgeListEmpty())
     val prefix = gameVersion + "-"
     val all = VersionRegex.findAll(text)
         .map { it.groupValues[1].trim() }
@@ -182,7 +186,7 @@ fun parseForgeVersions(
         .distinct()
         .toList()
     if (all.isEmpty()) {
-        return ForgeParse.Failure("Forge 没有为 " + gameVersion + " 发布版本（maven 清单里没有 " + prefix + " 开头的条目）")
+        return ForgeParse.Failure(strings.forgeNoVersionInMaven(gameVersion, prefix))
     }
     val recommended = promotions.firstOrNull { it.recommended }?.version
     val latest = promotions.firstOrNull { it.latest }?.version
@@ -198,5 +202,5 @@ fun parseForgeVersions(
 
 private val VersionRegex = Regex("""<version>([^<]+)</version>""")
 
-private fun describeForge(error: Throwable): String =
-    error.message?.takeIf { it.isNotBlank() } ?: error::class.simpleName ?: "未知错误"
+private fun describeForge(error: Throwable, strings: UiStrings): String =
+    error.message?.takeIf { it.isNotBlank() } ?: error::class.simpleName ?: strings.loaderUnknownError()

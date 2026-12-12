@@ -1195,6 +1195,77 @@ interface UiStrings {
 
     /** 完整性检查：版本 json 里没有文件条目。 */
     fun integrityNoEntries(): String
+    /** 加载器元数据 · 服务器返回了空响应。 */
+    fun loaderMetaEmpty(brand: String): String
+
+    /** 加载器元数据 · loader 列表解析失败，reason 是底层异常。 */
+    fun loaderListParseFailed(brand: String, reason: String): String
+
+    /** 加载器元数据 · 一个 loader 版本都没有。 */
+    fun loaderNoVersions(brand: String): String
+
+    /** 加载器元数据 · 有版本条目但认不出可用版本（字段缺失）。 */
+    fun loaderNoUsableVersions(brand: String): String
+
+    /** 加载器元数据 · profile json 是空响应。 */
+    fun loaderProfileEmpty(brand: String): String
+
+    /** 加载器元数据 · profile json 解析失败，reason 是底层异常。 */
+    fun loaderProfileParseFailed(brand: String, reason: String): String
+
+    /** 加载器元数据 · profile json 里没有 libraries 字段。 */
+    fun loaderProfileNoLibraries(brand: String): String
+
+    /** 加载器元数据 · profile json 里没有 mainClass 字段。 */
+    fun loaderProfileNoMainClass(brand: String): String
+
+    /** 加载器元数据 · profile json 的 mainClass 不像这个加载器。 */
+    fun loaderProfileNotBrand(brand: String, mainClass: String): String
+
+    /** 加载器元数据 · 写版本 json 时被取消。 */
+    fun loaderWriteProfileCancelled(): String
+
+    /** 加载器版本 · 版本号是空的。 */
+    fun loaderUnknownVersion(): String
+
+    /** 加载器元数据 · 底层异常没有 message。 */
+    fun loaderUnknownError(): String
+
+    /** 加载器版本 · Forge 清单标了推荐。 */
+    fun loaderRecommended(): String
+
+    /** 加载器版本 · Forge 清单标了最新。 */
+    fun loaderLatest(): String
+
+    /** 加载器版本 · NeoForge 标了稳定。 */
+    fun loaderStable(): String
+
+    /** 加载器版本 · NeoForge 标了预发布。 */
+    fun loaderPrerelease(): String
+
+    /** Forge 版本清单 · 服务器返回了空响应。 */
+    fun forgeListEmpty(): String
+
+    /** Forge 版本清单 · 解析失败，reason 是底层异常。 */
+    fun forgeListParseFailed(reason: String): String
+
+    /** Forge 版本清单 · 没有 promos 字段。 */
+    fun forgeNoPromosField(): String
+
+    /** Forge 版本清单 · 没有为这个游戏版本发布。 */
+    fun forgeNoVersionForGame(gameVersion: String): String
+
+    /** Forge maven 清单 · 没有这个游戏版本号段的条目。 */
+    fun forgeNoVersionInMaven(gameVersion: String, prefix: String): String
+
+    /** NeoForge 版本清单 · 服务器返回了空响应。 */
+    fun neoForgeListEmpty(): String
+
+    /** NeoForge 版本清单 · 内容不像 maven-metadata.xml，head 是开头一段。 */
+    fun neoForgeNotMaven(head: String): String
+
+    /** NeoForge 版本清单 · 没有一条能认出对应的 Minecraft 版本。 */
+    fun neoForgeNoMinecraftVersion(): String
     /** Modrinth 给的文件名不是 .mrpack。 */
     fun modpackBrowserFileNameNotMrpack(fileName: String): String
 
@@ -8167,6 +8238,59 @@ object UiStringsZhCn : UiStrings {
         "资源索引缺失，这一次没法检查 assets/objects 里的资源文件；补上索引后再查一次就能一并校验。"
 
     override fun integrityNoEntries(): String = "版本 json 里没有任何文件条目，没有什么可校验的。"
+    override fun loaderMetaEmpty(brand: String): String = brand + " 元数据为空：服务器返回了空响应"
+
+    override fun loaderListParseFailed(brand: String, reason: String): String =
+        brand + " loader 列表解析失败：" + reason
+
+    override fun loaderNoVersions(brand: String): String = brand + " 元数据里没有任何 loader 版本"
+
+    override fun loaderNoUsableVersions(brand: String): String = brand + " 元数据里没有可用的 loader 版本（字段缺失）"
+
+    override fun loaderProfileEmpty(brand: String): String = brand + " profile json 为空：服务器返回了空响应"
+
+    override fun loaderProfileParseFailed(brand: String, reason: String): String =
+        brand + " profile json 解析失败：" + reason
+
+    override fun loaderProfileNoLibraries(brand: String): String = brand + " profile json 里没有 libraries 字段"
+
+    override fun loaderProfileNoMainClass(brand: String): String = brand + " profile json 里没有 mainClass 字段"
+
+    override fun loaderProfileNotBrand(brand: String, mainClass: String): String =
+        brand + " profile json 的 mainClass 不像 " + brand + "：" + mainClass
+
+    override fun loaderWriteProfileCancelled(): String = "写版本 json 时被取消"
+
+    override fun loaderUnknownVersion(): String = "未知版本"
+
+    override fun loaderUnknownError(): String = "未知错误"
+
+    override fun loaderRecommended(): String = "推荐"
+
+    override fun loaderLatest(): String = "最新"
+
+    override fun loaderStable(): String = "稳定"
+
+    override fun loaderPrerelease(): String = "预发布"
+
+    override fun forgeListEmpty(): String = "Forge 版本清单为空：服务器返回了空响应"
+
+    override fun forgeListParseFailed(reason: String): String = "Forge 版本清单解析失败：" + reason
+
+    override fun forgeNoPromosField(): String = "Forge 版本清单里没有 promos 字段"
+
+    override fun forgeNoVersionForGame(gameVersion: String): String =
+        "Forge 没有为 " + gameVersion + " 发布版本（清单里没有 " + gameVersion + "-recommended / -latest）"
+
+    override fun forgeNoVersionInMaven(gameVersion: String, prefix: String): String =
+        "Forge 没有为 " + gameVersion + " 发布版本（maven 清单里没有 " + prefix + " 开头的条目）"
+
+    override fun neoForgeListEmpty(): String = "NeoForge 版本清单为空：服务器返回了空响应"
+
+    override fun neoForgeNotMaven(head: String): String =
+        "NeoForge 版本清单不像 maven-metadata.xml（开头是：" + head + "）"
+
+    override fun neoForgeNoMinecraftVersion(): String = "NeoForge 版本清单里没有一条能认出对应的 Minecraft 版本"
     override fun modpackBrowserFileNameNotMrpack(fileName: String): String =
         "Modrinth 给的文件名不是 .mrpack：" + fileName
 
@@ -14960,6 +15084,66 @@ object UiStringsEnUs : UiStrings {
             "Add the index and check again to cover them too."
 
     override fun integrityNoEntries(): String = "The version json lists no files at all, so there is nothing to check."
+    override fun loaderMetaEmpty(brand: String): String =
+        brand + " metadata is empty: the server returned an empty response"
+
+    override fun loaderListParseFailed(brand: String, reason: String): String =
+        "Could not parse the " + brand + " loader list: " + reason
+
+    override fun loaderNoVersions(brand: String): String = brand + " metadata lists no loader versions"
+
+    override fun loaderNoUsableVersions(brand: String): String =
+        brand + " metadata has no usable loader version (fields missing)"
+
+    override fun loaderProfileEmpty(brand: String): String =
+        brand + " profile json is empty: the server returned an empty response"
+
+    override fun loaderProfileParseFailed(brand: String, reason: String): String =
+        "Could not parse the " + brand + " profile json: " + reason
+
+    override fun loaderProfileNoLibraries(brand: String): String =
+        "The " + brand + " profile json has no libraries field"
+
+    override fun loaderProfileNoMainClass(brand: String): String =
+        "The " + brand + " profile json has no mainClass field"
+
+    override fun loaderProfileNotBrand(brand: String, mainClass: String): String =
+        "The " + brand + " profile json mainClass does not look like " + brand + ": " + mainClass
+
+    override fun loaderWriteProfileCancelled(): String = "Writing the version json was cancelled"
+
+    override fun loaderUnknownVersion(): String = "Unknown version"
+
+    override fun loaderUnknownError(): String = "Unknown error"
+
+    override fun loaderRecommended(): String = "Recommended"
+
+    override fun loaderLatest(): String = "Latest"
+
+    override fun loaderStable(): String = "Stable"
+
+    override fun loaderPrerelease(): String = "Pre-release"
+
+    override fun forgeListEmpty(): String = "The Forge version list is empty: the server returned an empty response"
+
+    override fun forgeListParseFailed(reason: String): String =
+        "Could not parse the Forge version list: " + reason
+
+    override fun forgeNoPromosField(): String = "The Forge version list has no promos field"
+
+    override fun forgeNoVersionForGame(gameVersion: String): String =
+        "Forge has no release for " + gameVersion + " (the list has no " + gameVersion + "-recommended / -latest)"
+
+    override fun forgeNoVersionInMaven(gameVersion: String, prefix: String): String =
+        "Forge has no release for " + gameVersion + " (the maven list has no entries starting with " + prefix + ")"
+
+    override fun neoForgeListEmpty(): String = "The NeoForge version list is empty: the server returned an empty response"
+
+    override fun neoForgeNotMaven(head: String): String =
+        "The NeoForge version list does not look like maven-metadata.xml (starts with: " + head + ")"
+
+    override fun neoForgeNoMinecraftVersion(): String =
+        "No entry in the NeoForge version list maps to a Minecraft version"
     override fun modpackBrowserFileNameNotMrpack(fileName: String): String =
         "Modrinth gave a file name that is not .mrpack: " + fileName
 

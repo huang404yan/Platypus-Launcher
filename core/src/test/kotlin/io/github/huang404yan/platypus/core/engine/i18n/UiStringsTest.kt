@@ -4838,4 +4838,46 @@ class UiStringsTest {
         assertTrue(zh.integritySummaryProblems(7, 4, 2, 1).contains("2"))
         assertTrue(en.integritySummaryHealthy(7).contains("7"))
     }
+
+    @Test
+    fun `第七十九批 加载器元数据的文案`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.loaderMetaEmpty("Fabric") to en.loaderMetaEmpty("Fabric"),
+            zh.loaderListParseFailed("Quilt", "boom") to en.loaderListParseFailed("Quilt", "boom"),
+            zh.loaderNoVersions("Legacy Fabric") to en.loaderNoVersions("Legacy Fabric"),
+            zh.loaderNoUsableVersions("Fabric") to en.loaderNoUsableVersions("Fabric"),
+            zh.loaderProfileEmpty("Fabric") to en.loaderProfileEmpty("Fabric"),
+            zh.loaderProfileParseFailed("Quilt", "boom") to en.loaderProfileParseFailed("Quilt", "boom"),
+            zh.loaderProfileNoLibraries("Fabric") to en.loaderProfileNoLibraries("Fabric"),
+            zh.loaderProfileNoMainClass("Fabric") to en.loaderProfileNoMainClass("Fabric"),
+            zh.loaderProfileNotBrand("Quilt", "a.b.C") to en.loaderProfileNotBrand("Quilt", "a.b.C"),
+            zh.loaderWriteProfileCancelled() to en.loaderWriteProfileCancelled(),
+            zh.loaderUnknownVersion() to en.loaderUnknownVersion(),
+            zh.loaderUnknownError() to en.loaderUnknownError(),
+            zh.loaderRecommended() to en.loaderRecommended(),
+            zh.loaderLatest() to en.loaderLatest(),
+            zh.loaderStable() to en.loaderStable(),
+            zh.loaderPrerelease() to en.loaderPrerelease(),
+            zh.forgeListEmpty() to en.forgeListEmpty(),
+            zh.forgeListParseFailed("boom") to en.forgeListParseFailed("boom"),
+            zh.forgeNoPromosField() to en.forgeNoPromosField(),
+            zh.forgeNoVersionForGame("1.20.1") to en.forgeNoVersionForGame("1.20.1"),
+            zh.forgeNoVersionInMaven("1.20.1", "1.20.1-") to en.forgeNoVersionInMaven("1.20.1", "1.20.1-"),
+            zh.neoForgeListEmpty() to en.neoForgeListEmpty(),
+            zh.neoForgeNotMaven("<html>") to en.neoForgeNotMaven("<html>"),
+            zh.neoForgeNoMinecraftVersion() to en.neoForgeNoMinecraftVersion(),
+        )
+        assertEquals(24, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文是空的：" + zhText)
+            assertTrue(enText.isNotBlank(), "英文是空的：" + enText)
+            assertTrue(zhText != enText, "中英文一样：" + zhText)
+        }
+        assertTrue(zh.loaderMetaEmpty("Fabric").contains("Fabric"))
+        assertTrue(en.loaderProfileNotBrand("Quilt", "x.Y").contains("Quilt"))
+        assertTrue(zh.forgeNoVersionForGame("1.19.2").contains("1.19.2"))
+        assertTrue(en.neoForgeNotMaven("<html>").contains("<html>"))
+    }
 }

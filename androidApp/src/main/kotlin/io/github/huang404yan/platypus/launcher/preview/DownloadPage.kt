@@ -196,8 +196,8 @@ internal fun DownloadPage() {
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 when (loaderKind) {
-                    LoaderKind.FABRIC -> FabricInstaller.listLoaders(version).map { it.version to it.stable }
-                    else -> QuiltInstaller.listLoaders(version).map { it.version to true }
+                    LoaderKind.FABRIC -> FabricInstaller.listLoaders(version, strings).map { it.version to it.stable }
+                    else -> QuiltInstaller.listLoaders(version, strings).map { it.version to true }
                 }
             }
         }

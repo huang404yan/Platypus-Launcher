@@ -57,9 +57,12 @@ object NeoForgeInstaller {
     private const val INSTALL_TIMEOUT_MINUTES = 20L
 
     /** 拉某个原版版本可用的 NeoForge 版本列表（只用于界面选版本）。 */
-    suspend fun listVersions(gameVersion: String): List<NeoForgeVersion> = withContext(Dispatchers.IO) {
+    suspend fun listVersions(
+        gameVersion: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): List<NeoForgeVersion> = withContext(Dispatchers.IO) {
         val text = VanillaInstaller.fetchText(listOf(NeoForgeMeta.metadataUrl()))
-        when (val parsed = parseNeoForgeMetadata(text)) {
+        when (val parsed = parseNeoForgeMetadata(text, strings)) {
             is NeoForgeParse.Ok -> parsed.value.filter { it.minecraftVersion == gameVersion }
             is NeoForgeParse.Failure -> throw IOException(parsed.reason)
         }

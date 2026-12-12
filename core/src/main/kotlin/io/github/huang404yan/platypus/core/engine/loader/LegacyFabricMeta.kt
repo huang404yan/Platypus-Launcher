@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.loader
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.version.VersionJson
 import io.github.huang404yan.platypus.core.engine.version.VersionJsonFormat
 import kotlinx.serialization.Serializable
@@ -91,7 +93,8 @@ data class LegacyFabricLoaderVersion(
     val maven: String = "",
     val separator: String = "",
 ) {
-    val label: String get() = if (version.isBlank()) "未知版本" else version
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String =
+        if (version.isBlank()) strings.loaderUnknownVersion() else version
 }
 
 /** 数组项；扁平形状与包着 loader 的嵌套形状两种都吃，理由同 [FabricLoaderEntry]。 */
@@ -122,16 +125,23 @@ data class LegacyFabricProfile(
 }
 
 /** 解析 loader 版本列表。 */
-fun parseLegacyFabricLoaderVersions(text: String): LegacyFabricParse<List<LegacyFabricLoaderVersion>> {
-    if (text.isBlank()) return LegacyFabricParse.Failure("Legacy Fabric 元数据为空：服务器返回了空响应")
+fun parseLegacyFabricLoaderVersions(
+    text: String,
+    strings: UiStrings = UiStringsZhCn,
+): LegacyFabricParse<List<LegacyFabricLoaderVersion>> {
+    if (text.isBlank()) return LegacyFabricParse.Failure(strings.loaderMetaEmpty(LEGACY_FABRIC_BRAND))
     val entries: List<LegacyFabricLoaderEntry> = try {
         VersionJsonFormat.decodeFromString(text)
     } catch (e: Exception) {
-        return LegacyFabricParse.Failure("Legacy Fabric loader 列表解析失败：" + legacyDescribe(e))
+        return LegacyFabricParse.Failure(
+            strings.loaderListParseFailed(LEGACY_FABRIC_BRAND, legacyDescribe(e, strings)),
+        )
     }
-    if (entries.isEmpty()) return LegacyFabricParse.Failure("Legacy Fabric 元数据里没有任何 loader 版本")
+    if (entries.isEmpty()) return LegacyFabricParse.Failure(strings.loaderNoVersions(LEGACY_FABRIC_BRAND))
     val versions = entries.mapNotNull { it.resolved }.filter { it.version.isNotBlank() }
-    if (versions.isEmpty()) return LegacyFabricParse.Failure("Legacy Fabric 元数据里没有可用的 loader 版本（字段缺失）")
+    if (versions.isEmpty()) {
+        return LegacyFabricParse.Failure(strings.loaderNoUsableVersions(LEGACY_FABRIC_BRAND))
+    }
     return LegacyFabricParse.Ok(versions)
 }
 
@@ -173,15 +183,22 @@ fun parseLegacyFabricProfile(
     text: String,
     gameVersion: String,
     loaderVersion: String,
+    strings: UiStrings = UiStringsZhCn,
 ): LegacyFabricParse<LegacyFabricProfile> {
-    if (text.isBlank()) return LegacyFabricParse.Failure("Legacy Fabric profile json 为空：服务器返回了空响应")
+    if (text.isBlank()) return LegacyFabricParse.Failure(strings.loaderProfileEmpty(LEGACY_FABRIC_BRAND))
     val json: VersionJson = try {
         VersionJsonFormat.decodeFromString(text)
     } catch (e: Exception) {
-        return LegacyFabricParse.Failure("Legacy Fabric profile json 解析失败：" + legacyDescribe(e))
+        return LegacyFabricParse.Failure(
+            strings.loaderProfileParseFailed(LEGACY_FABRIC_BRAND, legacyDescribe(e, strings)),
+        )
     }
-    if (json.libraries.isEmpty()) return LegacyFabricParse.Failure("Legacy Fabric profile json 里没有 libraries 字段")
-    if (json.mainClass.isBlank()) return LegacyFabricParse.Failure("Legacy Fabric profile json 里没有 mainClass 字段")
+    if (json.libraries.isEmpty()) {
+        return LegacyFabricParse.Failure(strings.loaderProfileNoLibraries(LEGACY_FABRIC_BRAND))
+    }
+    if (json.mainClass.isBlank()) {
+        return LegacyFabricParse.Failure(strings.loaderProfileNoMainClass(LEGACY_FABRIC_BRAND))
+    }
     return LegacyFabricParse.Ok(
         LegacyFabricProfile(
             versionJson = json,
@@ -192,5 +209,7 @@ fun parseLegacyFabricProfile(
     )
 }
 
-private fun legacyDescribe(error: Throwable): String =
-    error.message?.takeIf { it.isNotBlank() } ?: error::class.simpleName ?: "未知错误"
+private const val LEGACY_FABRIC_BRAND = "Legacy Fabric"
+
+private fun legacyDescribe(error: Throwable, strings: UiStrings): String =
+    error.message?.takeIf { it.isNotBlank() } ?: error::class.simpleName ?: strings.loaderUnknownError()

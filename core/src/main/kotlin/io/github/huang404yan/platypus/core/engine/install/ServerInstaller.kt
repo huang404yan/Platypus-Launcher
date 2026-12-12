@@ -634,7 +634,7 @@ object ServerInstaller {
         val loaderVersion = if (!loaderText.isNullOrBlank()) {
             loaderText.trim()
         } else {
-            val loaders = FabricInstaller.listLoaders(gameVersion)
+            val loaders = FabricInstaller.listLoaders(gameVersion, strings)
             val latest = loaders.firstOrNull { it.stable } ?: loaders.first()
             latest.version
         }

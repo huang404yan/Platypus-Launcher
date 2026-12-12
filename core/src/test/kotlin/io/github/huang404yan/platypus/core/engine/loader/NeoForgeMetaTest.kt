@@ -136,8 +136,8 @@ class NeoForgeMetaTest {
         // beta 标成预发布，正式版标稳定
         assertFalse(list.first { it.version == "21.2.0-beta" }.stable)
         assertTrue(list.first { it.version == "21.1.265" }.stable)
-        assertEquals("预发布", list.first { it.version == "21.2.0-beta" }.label)
-        assertEquals("稳定", list.first { it.version == "21.1.265" }.label)
+        assertEquals("预发布", list.first { it.version == "21.2.0-beta" }.labelOf())
+        assertEquals("稳定", list.first { it.version == "21.1.265" }.labelOf())
     }
 
     @Test

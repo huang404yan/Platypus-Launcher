@@ -52,9 +52,12 @@ import kotlinx.coroutines.withContext
 object QuiltInstaller {
 
     /** 只拉 loader 版本列表，给 UI 选版本用。 */
-    suspend fun listLoaders(gameVersion: String): List<QuiltLoaderVersion> = withContext(Dispatchers.IO) {
+    suspend fun listLoaders(
+        gameVersion: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): List<QuiltLoaderVersion> = withContext(Dispatchers.IO) {
         val text = VanillaInstaller.fetchText(listOf(QuiltMeta.loaderListUrl(gameVersion)))
-        when (val parsed = parseQuiltLoaderVersions(text)) {
+        when (val parsed = parseQuiltLoaderVersions(text, strings)) {
             is QuiltParse.Ok -> parsed.value
             is QuiltParse.Failure -> throw IOException(parsed.reason)
         }
@@ -89,7 +92,7 @@ object QuiltInstaller {
                 loaderVersion.trim()
             } else {
                 onProgress(QuiltProgress(QuiltStep.LOADER_LIST, "查询可用 loader 版本…"))
-                val versions = listLoaders(vanillaVersion)
+                val versions = listLoaders(vanillaVersion, strings)
                 val latest = QuiltMeta.latestGrown(versions)
                     ?: throw IOException("Quilt 元数据里没有可用于 " + vanillaVersion + " 的 loader 版本")
                 latest.version
@@ -100,7 +103,7 @@ object QuiltInstaller {
             val profileText = VanillaInstaller.fetchText(
                 listOf(QuiltMeta.profileUrl(vanillaVersion, chosen)),
             )
-            val profile = when (val parsed = parseQuiltProfile(profileText, vanillaVersion, chosen)) {
+            val profile = when (val parsed = parseQuiltProfile(profileText, vanillaVersion, chosen, strings)) {
                 is QuiltParse.Ok -> parsed.value
                 is QuiltParse.Failure -> throw IOException(parsed.reason)
             }
@@ -112,7 +115,7 @@ object QuiltInstaller {
             val loaderDir = FabricFiles.versionDir(gameRoot, versionId)
             markDir = loaderDir
             InstallMark.mark(loaderDir)
-            val jsonFile = FabricFiles.writeProfile(gameRoot, versionId, profile.raw)
+            val jsonFile = FabricFiles.writeProfile(gameRoot, versionId, profile.raw, strings)
 
             step = QuiltStep.LIBRARIES
             val librariesDir = DownloadPlanner.librariesDir(gameRoot)

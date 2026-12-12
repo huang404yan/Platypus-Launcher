@@ -68,6 +68,7 @@ object ForgeInstaller {
             when (val parsed = parseForgePromotions(
                 VanillaInstaller.fetchText(listOf(ForgeMeta.PROMOTIONS_URL)),
                 gameVersion,
+                strings,
             )) {
                 is ForgeParse.Ok -> parsed.value
                 is ForgeParse.Failure -> emptyList()
@@ -76,7 +77,7 @@ object ForgeInstaller {
 
         val metadata = runCatching { VanillaInstaller.fetchText(listOf(ForgeMeta.MAVEN_METADATA_URL)) }.getOrNull()
         if (metadata != null) {
-            when (val parsed = parseForgeVersions(metadata, gameVersion, promotions)) {
+            when (val parsed = parseForgeVersions(metadata, gameVersion, promotions, strings)) {
                 is ForgeParse.Ok -> return@withContext parsed.value
                 // maven 清单里没有这个原版版本：退回 promotions 的结论（可能是真的没有）
                 is ForgeParse.Failure -> Unit

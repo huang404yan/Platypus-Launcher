@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.loader
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.version.VersionJson
 import io.github.huang404yan.platypus.core.engine.version.VersionJsonFormat
 import kotlinx.serialization.Serializable
@@ -157,7 +159,9 @@ data class QuiltLoaderVersion(
     val maven: String = "",
     val separator: String = "",
 ) {
-    val label: String get() = if (version.isBlank()) "未知版本" else version
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String =
+        if (version.isBlank()) strings.loaderUnknownVersion() else version
+
     val isRelease: Boolean get() = QuiltMeta.isRelease(version)
 }
 
@@ -191,16 +195,19 @@ data class QuiltProfile(
 }
 
 /** 解析 loader 版本列表。 */
-fun parseQuiltLoaderVersions(text: String): QuiltParse<List<QuiltLoaderVersion>> {
-    if (text.isBlank()) return QuiltParse.Failure("Quilt 元数据为空：服务器返回了空响应")
+fun parseQuiltLoaderVersions(
+    text: String,
+    strings: UiStrings = UiStringsZhCn,
+): QuiltParse<List<QuiltLoaderVersion>> {
+    if (text.isBlank()) return QuiltParse.Failure(strings.loaderMetaEmpty(QUILT_BRAND))
     val entries: List<QuiltLoaderEntry> = try {
         VersionJsonFormat.decodeFromString(text)
     } catch (e: Exception) {
-        return QuiltParse.Failure("Quilt loader 列表解析失败：" + quiltDescribe(e))
+        return QuiltParse.Failure(strings.loaderListParseFailed(QUILT_BRAND, quiltDescribe(e, strings)))
     }
-    if (entries.isEmpty()) return QuiltParse.Failure("Quilt 元数据里没有任何 loader 版本")
+    if (entries.isEmpty()) return QuiltParse.Failure(strings.loaderNoVersions(QUILT_BRAND))
     val versions = entries.mapNotNull { it.resolved }.filter { it.version.isNotBlank() }
-    if (versions.isEmpty()) return QuiltParse.Failure("Quilt 元数据里没有可用的 loader 版本（字段缺失）")
+    if (versions.isEmpty()) return QuiltParse.Failure(strings.loaderNoUsableVersions(QUILT_BRAND))
     return QuiltParse.Ok(versions)
 }
 
@@ -212,17 +219,18 @@ fun parseQuiltProfile(
     text: String,
     gameVersion: String,
     loaderVersion: String,
+    strings: UiStrings = UiStringsZhCn,
 ): QuiltParse<QuiltProfile> {
-    if (text.isBlank()) return QuiltParse.Failure("Quilt profile json 为空：服务器返回了空响应")
+    if (text.isBlank()) return QuiltParse.Failure(strings.loaderProfileEmpty(QUILT_BRAND))
     val json: VersionJson = try {
         VersionJsonFormat.decodeFromString(text)
     } catch (e: Exception) {
-        return QuiltParse.Failure("Quilt profile json 解析失败：" + quiltDescribe(e))
+        return QuiltParse.Failure(strings.loaderProfileParseFailed(QUILT_BRAND, quiltDescribe(e, strings)))
     }
-    if (json.libraries.isEmpty()) return QuiltParse.Failure("Quilt profile json 里没有 libraries 字段")
-    if (json.mainClass.isBlank()) return QuiltParse.Failure("Quilt profile json 里没有 mainClass 字段")
+    if (json.libraries.isEmpty()) return QuiltParse.Failure(strings.loaderProfileNoLibraries(QUILT_BRAND))
+    if (json.mainClass.isBlank()) return QuiltParse.Failure(strings.loaderProfileNoMainClass(QUILT_BRAND))
     if (!json.mainClass.contains("quilt", ignoreCase = true)) {
-        return QuiltParse.Failure("Quilt profile json 的 mainClass 不像 Quilt：" + json.mainClass)
+        return QuiltParse.Failure(strings.loaderProfileNotBrand(QUILT_BRAND, json.mainClass))
     }
     return QuiltParse.Ok(
         QuiltProfile(
@@ -234,5 +242,7 @@ fun parseQuiltProfile(
     )
 }
 
-private fun quiltDescribe(error: Throwable): String =
-    error.message?.takeIf { it.isNotBlank() } ?: error::class.simpleName ?: "未知错误"
+private const val QUILT_BRAND = "Quilt"
+
+private fun quiltDescribe(error: Throwable, strings: UiStrings): String =
+    error.message?.takeIf { it.isNotBlank() } ?: error::class.simpleName ?: strings.loaderUnknownError()

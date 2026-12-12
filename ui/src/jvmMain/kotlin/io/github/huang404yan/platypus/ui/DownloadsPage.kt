@@ -349,7 +349,7 @@ private fun ForgeRow(
             else -> strings.downloadsLoaderPickedForge(selected, versions.size)
         },
         options = versions.map {
-            LoaderOption(version = it.version, tag = it.label, selected = it.version == selected)
+            LoaderOption(version = it.version, tag = it.labelOf(strings), selected = it.version == selected)
         },
         onPick = onSelectedChange,
         errorPrefix = "Forge",
@@ -395,7 +395,7 @@ private fun NeoForgeRow(
         options = versions.map {
             LoaderOption(
                 version = it.version,
-                tag = it.label,
+                tag = it.labelOf(strings),
                 selected = it.version == selected,
                 stable = it.stable,
             )
@@ -443,7 +443,7 @@ private fun QuiltRow(
             else -> strings.downloadsLoaderPicked(selected, versions.size)
         },
         options = versions.map {
-            LoaderOption(version = it.version, tag = it.label, selected = it.version == selected)
+            LoaderOption(version = it.version, tag = it.labelOf(strings), selected = it.version == selected)
         },
         onPick = onSelectedChange,
         errorPrefix = "Quilt",
@@ -487,7 +487,7 @@ private fun LegacyFabricRow(
             else -> strings.downloadsLoaderPicked(selected, versions.size)
         },
         options = versions.map {
-            LoaderOption(version = it.version, tag = it.label, selected = it.version == selected)
+            LoaderOption(version = it.version, tag = it.labelOf(strings), selected = it.version == selected)
         },
         onPick = onSelectedChange,
         errorPrefix = "Legacy Fabric",
@@ -697,7 +697,7 @@ fun DownloadsPage(
         loaderError = null
         try {
             withContext(Dispatchers.IO) {
-                val versions = FabricInstaller.listLoaders(gameVersion)
+                val versions = FabricInstaller.listLoaders(gameVersion, strings)
                 loaderVersions = versions
                 val preferred = versions.firstOrNull { it.stable } ?: versions.firstOrNull()
                 loaderVersion = preferred?.version.orEmpty()
@@ -727,7 +727,7 @@ fun DownloadsPage(
         quiltError = null
         try {
             withContext(Dispatchers.IO) {
-                val versions = QuiltInstaller.listLoaders(gameVersion)
+                val versions = QuiltInstaller.listLoaders(gameVersion, strings)
                 quiltVersions = versions
                 // 清单按构建时间排，不能取第一个；latestGrown 按版本号挑最高的正式版。
                 quiltVersion = QuiltMeta.latestGrown(versions)?.version.orEmpty()
@@ -754,7 +754,7 @@ fun DownloadsPage(
         legacyFabricError = null
         try {
             withContext(Dispatchers.IO) {
-                val versions = LegacyFabricInstaller.listLoaders(gameVersion)
+                val versions = LegacyFabricInstaller.listLoaders(gameVersion, strings)
                 legacyFabricVersions = versions
                 // 清单与 Fabric 同构，带 stable 标记，取第一个 stable 的。
                 val preferred = versions.firstOrNull { it.stable } ?: versions.firstOrNull()

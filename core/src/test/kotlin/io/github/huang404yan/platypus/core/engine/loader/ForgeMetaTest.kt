@@ -53,7 +53,7 @@ class ForgeMetaTest {
         assertEquals(1, versions.size)
         assertEquals("50.2.15", versions[0].version)
         assertFalse(versions[0].recommended)
-        assertEquals("最新", versions[0].label)
+        assertEquals("最新", versions[0].labelOf())
     }
 
     @Test
@@ -116,9 +116,9 @@ class ForgeMetaTest {
         )
         val versions = assertNotNull(parseForgeVersions(metadata, "1.20.1", promotions).getOrNull())
         assertEquals(listOf("47.4.28", "47.4.29", "47.4.10"), versions.map { it.version })
-        assertEquals("推荐", versions[0].label)
-        assertEquals("最新", versions[1].label)
-        assertEquals("", versions[2].label)
+        assertEquals("推荐", versions[0].labelOf())
+        assertEquals("最新", versions[1].labelOf())
+        assertEquals("", versions[2].labelOf())
     }
 
     /** promotions 里说是推荐、但 maven 清单里没有这个号时不能凭空造一条出来。 */

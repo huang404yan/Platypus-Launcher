@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.version.VersionJsonFormat
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -178,7 +180,8 @@ data class NeoForgeVersion(
     val minecraftVersion: String,
     val stable: Boolean,
 ) {
-    val label: String get() = if (stable) "稳定" else "预发布"
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String =
+        if (stable) strings.loaderStable() else strings.loaderPrerelease()
 }
 
 /**
@@ -190,10 +193,13 @@ data class NeoForgeVersion(
  *
  * 认不出 MC 版本的条目（例如 "0.25w14craftmine.1-beta"）会被丢掉——它们没法安全安装。
  */
-fun parseNeoForgeMetadata(text: String): NeoForgeParse<List<NeoForgeVersion>> {
-    if (text.isBlank()) return NeoForgeParse.Failure("NeoForge 版本清单为空：服务器返回了空响应")
+fun parseNeoForgeMetadata(
+    text: String,
+    strings: UiStrings = UiStringsZhCn,
+): NeoForgeParse<List<NeoForgeVersion>> {
+    if (text.isBlank()) return NeoForgeParse.Failure(strings.neoForgeListEmpty())
     if (!text.contains("<metadata")) {
-        return NeoForgeParse.Failure("NeoForge 版本清单不像 maven-metadata.xml（开头是：" + text.take(60) + "）")
+        return NeoForgeParse.Failure(strings.neoForgeNotMaven(text.take(60)))
     }
     val versions = VersionTagRegex.findAll(text)
         .map { it.groupValues[1].trim() }
@@ -205,7 +211,7 @@ fun parseNeoForgeMetadata(text: String): NeoForgeParse<List<NeoForgeVersion>> {
         }
         .toList()
     if (versions.isEmpty()) {
-        return NeoForgeParse.Failure("NeoForge 版本清单里没有一条能认出对应的 Minecraft 版本")
+        return NeoForgeParse.Failure(strings.neoForgeNoMinecraftVersion())
     }
     return NeoForgeParse.Ok(versions)
 }

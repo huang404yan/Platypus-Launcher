@@ -50,9 +50,12 @@ import kotlinx.coroutines.withContext
 object LegacyFabricInstaller {
 
     /** 只拉 loader 版本列表，给 UI 选版本用。 */
-    suspend fun listLoaders(gameVersion: String): List<LegacyFabricLoaderVersion> = withContext(Dispatchers.IO) {
+    suspend fun listLoaders(
+        gameVersion: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): List<LegacyFabricLoaderVersion> = withContext(Dispatchers.IO) {
         val text = VanillaInstaller.fetchText(listOf(LegacyFabricMeta.loaderListUrl(gameVersion)))
-        when (val parsed = parseLegacyFabricLoaderVersions(text)) {
+        when (val parsed = parseLegacyFabricLoaderVersions(text, strings)) {
             is LegacyFabricParse.Ok -> parsed.value
             is LegacyFabricParse.Failure -> throw IOException(parsed.reason)
         }
@@ -86,7 +89,7 @@ object LegacyFabricInstaller {
                 loaderVersion
             } else {
                 onProgress(LegacyFabricProgress(LegacyFabricStep.LOADER_LIST, "查询可用 loader 版本…"))
-                val versions = listLoaders(vanillaVersion)
+                val versions = listLoaders(vanillaVersion, strings)
                 val latest = versions.firstOrNull { it.stable } ?: versions.first()
                 latest.version
             }
@@ -96,7 +99,7 @@ object LegacyFabricInstaller {
             val profileText = VanillaInstaller.fetchText(
                 listOf(LegacyFabricMeta.profileUrl(vanillaVersion, chosen)),
             )
-            val profile = when (val parsed = parseLegacyFabricProfile(profileText, vanillaVersion, chosen)) {
+            val profile = when (val parsed = parseLegacyFabricProfile(profileText, vanillaVersion, chosen, strings)) {
                 is LegacyFabricParse.Ok -> parsed.value
                 is LegacyFabricParse.Failure -> throw IOException(parsed.reason)
             }
@@ -107,7 +110,7 @@ object LegacyFabricInstaller {
             val loaderDir = FabricFiles.versionDir(gameRoot, versionId)
             markDir = loaderDir
             InstallMark.mark(loaderDir)
-            val jsonFile = FabricFiles.writeProfile(gameRoot, versionId, profile.raw)
+            val jsonFile = FabricFiles.writeProfile(gameRoot, versionId, profile.raw, strings)
 
             step = LegacyFabricStep.LIBRARIES
             val librariesDir = DownloadPlanner.librariesDir(gameRoot)
