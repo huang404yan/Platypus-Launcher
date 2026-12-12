@@ -468,10 +468,10 @@ fun ModsPage(
             // 一批里报第一个就够，用户看到的是「正在复制 xxx.jar」，不会以为卡住了。
             val head = paths.first().name
             localCopying = head
-            when (val done = LocalInstaller.install(dir, paths, kind = LocalKind.MOD)) {
+            when (val done = LocalInstaller.install(dir, paths, kind = LocalKind.MOD, strings = strings)) {
                 is Outcome.Ok -> {
                     val report = done.value
-                    val text = report.summary()
+                    val text = report.summary(strings)
                     notice = if (report.rejected.isEmpty()) {
                         text + strings[UiText.MODS_LOCAL_NO_DEPS_HINT]
                     } else {

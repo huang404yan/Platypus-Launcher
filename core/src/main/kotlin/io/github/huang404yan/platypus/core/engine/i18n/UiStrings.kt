@@ -1732,6 +1732,141 @@ interface UiStrings {
     /** 安卓 · 原生库目录建不出来。 */
     fun androidGfxDirUnwritable(path: String): String
 
+    /** 一键装 · 正在解析版本元数据。 */
+    fun oneClickParsingMeta(versionId: String): String
+
+    /** 一键装 · 拉版本元数据失败。 */
+    fun oneClickMetaFailed(reason: String): String
+
+    /** 一键装 · 这次要下几个文件。 */
+    fun oneClickPlanFiles(count: Int): String
+
+    /** 一键装 · 续传提示，接在下载进度句尾。 */
+    fun oneClickResumed(count: Int, megabytes: Long): String
+
+    /** 一键装 · 下载进度。 */
+    fun oneClickDownloadProgress(done: Int, total: Int): String
+
+    /** 一键装 · 下载中断。 */
+    fun oneClickDownloadInterrupted(reason: String): String
+
+    /** 一键装 · 下载中断的建议。 */
+    val oneClickDownloadInterruptedHint: String
+
+    /** 一键装 · 有几个文件没下下来。 */
+    fun oneClickDownloadFailures(count: Int, detail: String): String
+
+    /** 一键装 · 这个版本要 Java 几。 */
+    fun oneClickJavaNeeded(major: Int): String
+
+    /** 一键装 · 探测本机 Java 失败。 */
+    fun oneClickJavaProbeFailed(reason: String): String
+
+    /** 一键装 · 本机没有这个 Java，开始下载。 */
+    fun oneClickJavaMissing(major: Int, component: String?): String
+
+    /** 一键装 · 正在下载 Java。 */
+    fun oneClickJavaDownloading(major: Int): String
+
+    /** 一键装 · 装加载器时被取消。 */
+    fun oneClickCancelled(loader: String): String
+
+    /** 一键装 · 这个版本装过了，另存为新实例。 */
+    val oneClickDuplicateCopying: String
+
+    /** 一键装 · 复制版本目录失败。 */
+    fun oneClickCopyFailed(reason: String): String
+
+    /** 一键装 · 已经复制出新目录。 */
+    fun oneClickCopiedFrom(oldId: String, newId: String): String
+
+    /** 一键装 · 正在写实例登记。 */
+    val oneClickRegistering: String
+
+    /** 一键装 · 写实例登记失败。 */
+    fun oneClickRegisterFailed(reason: String): String
+
+    /** 一键装 · 写实例登记失败的建议。 */
+    val oneClickRegisterFailedHint: String
+
+    /** 一键装 · 装完了。 */
+    val oneClickDone: String
+
+    /** 本地文件 · 模组这一类叫什么。 */
+    val localKindMod: String
+
+    /** 本地文件 · 光影这一类叫什么。 */
+    val localKindShader: String
+
+    /** 本地文件 · 资源包这一类叫什么。 */
+    val localKindResourcePack: String
+
+    /** 本地文件 · 数据包这一类叫什么。 */
+    val localKindDatapack: String
+
+    /** 本地文件 · 一个文件都没选。 */
+    val localNoFiles: String
+
+    /** 本地文件 · 放进了哪些目录。 */
+    fun localPlaced(dirs: String, names: String): String
+
+    /** 本地文件 · 本来就有。 */
+    fun localAlreadyThere(names: String): String
+
+    /** 本地文件 · 这个没放进去。 */
+    fun localRejected(name: String, reason: String, hint: String): String
+
+    /** 本地文件 · 名字太多，只列前两个。 */
+    fun localNamesMore(first: String, second: String, count: Int): String
+
+    /** 本地文件 · 名字列表，分隔符由实现拼。 */
+    fun localNameList(names: List<String>): String
+
+    /** 本地文件 · 认不出这是什么文件。 */
+    val localKindUnknown: String
+
+    /** 本地文件 · 认不出时的建议。 */
+    val localKindUnknownHint: String
+
+    /** 本地文件 · 后缀不对。 */
+    fun localWrongSuffix(label: String, suffixes: String): String
+
+    /** 本地文件 · 后缀不对时的建议。 */
+    val localWrongSuffixHint: String
+
+    /** 本地文件 · 同名但内容不同。 */
+    fun localNameConflict(label: String): String
+
+    /** 本地文件 · 同名冲突时的建议。 */
+    fun localNameConflictHint(dir: String, name: String): String
+
+    /** 本地文件 · 复制失败时的兜底建议。 */
+    val localCopyHint: String
+
+    /** 本地文件 · 复制被中断。 */
+    val localCopyCancelled: String
+
+    /** 本地文件 · 复制被中断时的建议。 */
+    val localCopyCancelledHint: String
+
+    /** 本地文件 · 找不到文件时换一个。 */
+    val localPickAgainHint: String
+
+    /** 本地文件 · 建不出目录。 */
+    fun localDirNotCreatable(path: String): String
+
+    /** 本地文件 · 建不出目录时的建议。 */
+    val localDirNotCreatableHint: String
+
+    /** 本地文件 · 多条拒绝之间的分隔。 */
+    val localRejectedSeparator: String
+
+    /** 本地文件 · 整句之间的分隔。 */
+    val localSentenceSeparator: String
+
+    /** 本地文件 · 整句收尾。 */
+    val localSentenceEnd: String
+
     /** 服务端配置 · 选项项填了不认识的值。 */
     fun propErrChoice(allowed: List<String>): String
 
@@ -8127,6 +8262,109 @@ object UiStringsZhCn : UiStrings {
 
     override fun androidGfxDirUnwritable(path: String): String = "建不出原生库目录 " + path + "，检查一下存储权限"
 
+    override fun oneClickParsingMeta(versionId: String): String = "解析 " + versionId + " 的版本元数据"
+
+    override fun oneClickMetaFailed(reason: String): String = "拉取版本元数据失败：" + reason
+
+    override fun oneClickPlanFiles(count: Int): String = "共 " + count + " 个文件"
+
+    override fun oneClickResumed(count: Int, megabytes: Long): String =
+        "，其中 " + count + " 个接着上次下（省了 " + megabytes + " MB）"
+
+    override fun oneClickDownloadProgress(done: Int, total: Int): String =
+        "已完成 " + done + " / " + total + " 个文件"
+
+    override fun oneClickDownloadInterrupted(reason: String): String = "下载中断：" + reason
+
+    override val oneClickDownloadInterruptedHint: String = "检查网络或换一个下载源再试。"
+
+    override fun oneClickDownloadFailures(count: Int, detail: String): String =
+        count.toString() + " 个文件没下下来：" + detail
+
+    override fun oneClickJavaNeeded(major: Int): String = "游戏需要 Java " + major
+
+    override fun oneClickJavaProbeFailed(reason: String): String = "探测本机 Java 失败：" + reason
+
+    override fun oneClickJavaMissing(major: Int, component: String?): String =
+        "本机没有 Java " + major + "，开始下载" + (component?.let { "（" + it + "）" } ?: "")
+
+    override fun oneClickJavaDownloading(major: Int): String = "正在下载 Java " + major
+
+    override fun oneClickCancelled(loader: String): String = "装 " + loader + " 时被取消"
+
+    override val oneClickDuplicateCopying: String = "这个版本已经装过，另存为新实例…"
+
+    override fun oneClickCopyFailed(reason: String): String = "复制版本目录失败：" + reason
+
+    override fun oneClickCopiedFrom(oldId: String, newId: String): String =
+        "已从 " + oldId + " 复制出 " + newId
+
+    override val oneClickRegistering: String = "写入实例登记"
+
+    override fun oneClickRegisterFailed(reason: String): String = "写实例登记失败：" + reason
+
+    override val oneClickRegisterFailedHint: String = "看游戏目录能不能写、磁盘是不是满了。"
+
+    override val oneClickDone: String = "可以启动了"
+
+    override val localKindMod: String = "模组"
+
+    override val localKindShader: String = "光影"
+
+    override val localKindResourcePack: String = "资源包"
+
+    override val localKindDatapack: String = "数据包"
+
+    override val localNoFiles: String = "没有选文件。"
+
+    override fun localPlaced(dirs: String, names: String): String = "已放进 " + dirs + "：" + names
+
+    override fun localAlreadyThere(names: String): String = "本来就在：" + names
+
+    override fun localRejected(name: String, reason: String, hint: String): String =
+        name + " 没放进去 —— " + reason + " " + hint
+
+    override fun localNamesMore(first: String, second: String, count: Int): String =
+        first + "、" + second + " 等 " + count + " 个"
+
+    override fun localNameList(names: List<String>): String = names.joinToString("、")
+
+    override val localKindUnknown: String =
+        "认不出这是什么文件：只能放模组（.jar）和光影 / 资源包 / 数据包（.zip）。"
+
+    override val localKindUnknownHint: String =
+        "普通的压缩包要先解压成文件夹，或者到「下载」页里搜同一个包。"
+
+    override fun localWrongSuffix(label: String, suffixes: String): String =
+        label + "只收 " + suffixes + "，这个不是。"
+
+    override val localWrongSuffixHint: String = "确认一下是不是选错了文件。"
+
+    override fun localNameConflict(label: String): String =
+        label + "目录里已经有一个同名的文件，内容不一样。"
+
+    override fun localNameConflictHint(dir: String, name: String): String =
+        "先删掉或改名 " + dir + "/ 里那个 " + name + "，再拖一次。"
+
+    override val localCopyHint: String = "确认目标目录能写、磁盘还有空间。"
+
+    override val localCopyCancelled: String = "复制被中断了"
+
+    override val localCopyCancelledHint: String = "再拖一次。"
+
+    override val localPickAgainHint: String = "换一个文件，或者先在资源管理器里确认它还在。"
+
+    override fun localDirNotCreatable(path: String): String = "建不出目录：" + path
+
+    override val localDirNotCreatableHint: String =
+        "看这个目录在不在、有没有写权限；实例目录整个不见了就重新建一个实例。"
+
+    override val localRejectedSeparator: String = "；"
+
+    override val localSentenceSeparator: String = "。"
+
+    override val localSentenceEnd: String = "。"
+
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----
 
@@ -14479,6 +14717,118 @@ object UiStringsEnUs : UiStrings {
 
     override fun androidGfxDirUnwritable(path: String): String =
         "Could not create the native library directory " + path + "; check storage permissions"
+
+    override fun oneClickParsingMeta(versionId: String): String = "Reading version metadata for " + versionId
+
+    override fun oneClickMetaFailed(reason: String): String = "Could not fetch version metadata: " + reason
+
+    override fun oneClickPlanFiles(count: Int): String = count.toString() + " files in total"
+
+    override fun oneClickResumed(count: Int, megabytes: Long): String =
+        " (" + count + " resumed from last time, saved " + megabytes + " MB)"
+
+    override fun oneClickDownloadProgress(done: Int, total: Int): String =
+        "Downloaded " + done + " / " + total + " files"
+
+    override fun oneClickDownloadInterrupted(reason: String): String = "Download interrupted: " + reason
+
+    override val oneClickDownloadInterruptedHint: String =
+        "Check the network or pick another download source."
+
+    override fun oneClickDownloadFailures(count: Int, detail: String): String =
+        count.toString() + " files failed to download: " + detail
+
+    override fun oneClickJavaNeeded(major: Int): String = "This version needs Java " + major
+
+    override fun oneClickJavaProbeFailed(reason: String): String =
+        "Could not detect the local Java: " + reason
+
+    override fun oneClickJavaMissing(major: Int, component: String?): String =
+        "No Java " + major + " on this machine, downloading" +
+            (component?.let { " (" + it + ")" } ?: "")
+
+    override fun oneClickJavaDownloading(major: Int): String = "Downloading Java " + major
+
+    override fun oneClickCancelled(loader: String): String = "Cancelled while installing " + loader
+
+    override val oneClickDuplicateCopying: String =
+        "This version is already installed; saving as a new instance…"
+
+    override fun oneClickCopyFailed(reason: String): String =
+        "Could not copy the version directory: " + reason
+
+    override fun oneClickCopiedFrom(oldId: String, newId: String): String =
+        "Copied " + oldId + " to " + newId
+
+    override val oneClickRegistering: String = "Writing the instance registry"
+
+    override fun oneClickRegisterFailed(reason: String): String =
+        "Could not write the instance registry: " + reason
+
+    override val oneClickRegisterFailedHint: String =
+        "Check that the game directory is writable and the disk is not full."
+
+    override val oneClickDone: String = "Ready to launch"
+
+    override val localKindMod: String = "Mods"
+
+    override val localKindShader: String = "Shaders"
+
+    override val localKindResourcePack: String = "Resource packs"
+
+    override val localKindDatapack: String = "Data packs"
+
+    override val localNoFiles: String = "No files selected."
+
+    override fun localPlaced(dirs: String, names: String): String = "Placed into " + dirs + ": " + names
+
+    override fun localAlreadyThere(names: String): String = "Already there: " + names
+
+    override fun localRejected(name: String, reason: String, hint: String): String =
+        name + " was not placed — " + reason + " " + hint
+
+    override fun localNamesMore(first: String, second: String, count: Int): String =
+        first + ", " + second + " and " + count + " in total"
+
+    override fun localNameList(names: List<String>): String = names.joinToString(", ")
+
+    override val localKindUnknown: String =
+        "Cannot tell what this file is: only mods (.jar) and shaders / resource packs / data packs (.zip) can go in."
+
+    override val localKindUnknownHint: String =
+        "Unzip plain archives into a folder first, or search for the same pack on the Download page."
+
+    override fun localWrongSuffix(label: String, suffixes: String): String =
+        label + " only take " + suffixes + "; this is not one."
+
+    override val localWrongSuffixHint: String = "Double-check that you picked the right file."
+
+    override fun localNameConflict(label: String): String =
+        "There is already a file with the same name in the " + label + " folder, with different contents."
+
+    override fun localNameConflictHint(dir: String, name: String): String =
+        "Delete or rename " + dir + "/" + name + " first, then drop it again."
+
+    override val localCopyHint: String =
+        "Check that the target directory is writable and the disk has room."
+
+    override val localCopyCancelled: String = "The copy was interrupted"
+
+    override val localCopyCancelledHint: String = "Drop it again."
+
+    override val localPickAgainHint: String =
+        "Pick another file, or check in your file manager that it is still there."
+
+    override fun localDirNotCreatable(path: String): String = "Could not create the directory: " + path
+
+    override val localDirNotCreatableHint: String =
+        "Check that the directory exists and is writable; if the whole instance folder is gone, create a new instance."
+
+    override val localRejectedSeparator: String = "; "
+
+    override val localSentenceSeparator: String = ". "
+
+    override val localSentenceEnd: String = "."
 
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----

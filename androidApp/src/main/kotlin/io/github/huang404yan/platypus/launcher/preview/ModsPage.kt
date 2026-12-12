@@ -251,14 +251,14 @@ internal fun ModsPage() {
             try {
                 val dir = InstanceLayouts.of(target).gameDir
                 when (val done = withContext(Dispatchers.IO) {
-                    LocalInstaller.install(dir, listOf(temp.toFsPath()), kind = LocalKind.MOD)
+                    LocalInstaller.install(dir, listOf(temp.toFsPath()), kind = LocalKind.MOD, strings = strings)
                 }) {
                     is Outcome.Ok -> {
                         val report = done.value
                         if (report.rejected.isEmpty()) {
-                            opNotice = report.summary() + strings.androidModsLocalNoDepsHint
+                            opNotice = report.summary(strings) + strings.androidModsLocalNoDepsHint
                         } else {
-                            opError = report.summary()
+                            opError = report.summary(strings)
                         }
                         rescanMods()
                     }

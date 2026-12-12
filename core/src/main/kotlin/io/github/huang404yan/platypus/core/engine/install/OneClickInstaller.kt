@@ -226,7 +226,7 @@ object OneClickInstaller {
             finalVersionDir = DownloadPlanner.versionDir(gameDir, versionId)
 
             // ① 解析版本元数据（会把 <game>/versions/<id>/<id>.json 写盘）
-            onProgress(StepProgress(InstallStep.PLANNING, "解析 " + versionId + " 的版本元数据"))
+            onProgress(StepProgress(InstallStep.PLANNING, strings.oneClickParsingMeta(versionId)))
             val plan = try {
                 VanillaInstaller.plan(gameDir, versionId, manifest, markInstalling = true)
             } catch (e: CancellationException) {
@@ -234,7 +234,7 @@ object OneClickInstaller {
             } catch (e: Exception) {
                 return@withContext failed(
                     InstallStep.PLANNING,
-                    "拉取版本元数据失败：" + describe(e),
+                    strings.oneClickMetaFailed(describe(e, strings)),
                     e,
                 )
             }
@@ -260,7 +260,7 @@ object OneClickInstaller {
             onProgress(
                 StepProgress(
                     InstallStep.DOWNLOADING,
-                    "共 " + plan.totalFiles + " 个文件",
+                    strings.oneClickPlanFiles(plan.totalFiles),
                     done = 0L,
                     total = plan.totalBytes,
                 ),
@@ -269,15 +269,14 @@ object OneClickInstaller {
                 VanillaInstaller.download(plan.items) { snapshot ->
                     // 续传过的文件单独说一句，用户才知道不是从头再下一遍。
                     val resumed = if (snapshot.resumedFiles > 0) {
-                        "，其中 " + snapshot.resumedFiles + " 个接着上次下（省了 " +
-                            (snapshot.resumedBytes / 1024L / 1024L) + " MB）"
+                        strings.oneClickResumed(snapshot.resumedFiles, snapshot.resumedBytes / 1024L / 1024L)
                     } else {
                         ""
                     }
                     onProgress(
                         StepProgress(
                             InstallStep.DOWNLOADING,
-                            "已完成 " + snapshot.completedFiles + " / " + snapshot.totalFiles + " 个文件" + resumed,
+                            strings.oneClickDownloadProgress(snapshot.completedFiles, snapshot.totalFiles) + resumed,
                             done = snapshot.completedBytes,
                             total = snapshot.totalBytes,
                             // 有体积未知的文件时分母不全，界面改用文件数而不是百分比
@@ -292,33 +291,35 @@ object OneClickInstaller {
             } catch (e: Exception) {
                 return@withContext failed(
                     InstallStep.DOWNLOADING,
-                    "下载中断：" + describe(e),
+                    strings.oneClickDownloadInterrupted(describe(e, strings)),
                     e,
-                    hint = "检查网络或换一个下载源再试。",
+                    hint = strings.oneClickDownloadInterruptedHint,
                 )
             }
             if (!report.ok) {
                 return@withContext failed(
                     InstallStep.DOWNLOADING,
-                    report.failures.size.toString() + " 个文件没下下来：" +
+                    strings.oneClickDownloadFailures(
+                        report.failures.size,
                         DownloadFailureText.describe(
                             report.failures,
                             DownloadFailureText.INSTALL_MAX_LISTED,
                             strings,
                         ),
+                    ),
                     hint = DownloadFailureText.hintFor(report.failures, strings),
                 )
             }
 
             // ③ Java：先看本机有没有精确主版本，没有就按版本 json 的 javaVersion.component 现下
             val requiredMajor = plan.javaMajorVersion
-            onProgress(StepProgress(InstallStep.JAVA_CHECK, "游戏需要 Java " + requiredMajor))
+            onProgress(StepProgress(InstallStep.JAVA_CHECK, strings.oneClickJavaNeeded(requiredMajor)))
             val local = try {
                 javaRuntimes.detect()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                return@withContext failed(InstallStep.JAVA_CHECK, "探测本机 Java 失败：" + describe(e), e)
+                return@withContext failed(InstallStep.JAVA_CHECK, strings.oneClickJavaProbeFailed(describe(e, strings)), e)
             }
             val existing = local.findExactMajor(requiredMajor)
             val javaInstalled = existing == null
@@ -328,8 +329,7 @@ object OneClickInstaller {
                 onProgress(
                     StepProgress(
                         InstallStep.JAVA_INSTALL,
-                        "本机没有 Java " + requiredMajor + "，开始下载" +
-                            (plan.javaComponent?.let { "（" + it + "）" } ?: ""),
+                        strings.oneClickJavaMissing(requiredMajor, plan.javaComponent),
                         total = 100L,
                     ),
                 )
@@ -338,7 +338,7 @@ object OneClickInstaller {
                         onProgress(
                             StepProgress(
                                 InstallStep.JAVA_INSTALL,
-                                "正在下载 Java " + requiredMajor,
+                                strings.oneClickJavaDownloading(requiredMajor),
                                 done = (fraction * 100f).toLong(),
                                 total = 100L,
                             ),
@@ -389,7 +389,7 @@ object OneClickInstaller {
                         strings.loaderFailedLine("Fabric", FabricStep.fromName(done.reason.stage)?.labelOf(strings) ?: done.reason.stage, done.reason.message),
                         done.reason.cause,
                     )
-                    Outcome.Cancelled -> throw CancellationException("装 Fabric 时被取消")
+                    Outcome.Cancelled -> throw CancellationException(strings.oneClickCancelled("Fabric"))
                 }
                 effectiveVersionId = fabric.versionId
             }
@@ -430,7 +430,7 @@ object OneClickInstaller {
                         strings.loaderFailedLine("Forge", ForgeStep.fromName(done.reason.stage)?.labelOf(strings) ?: done.reason.stage, done.reason.message),
                         done.reason.cause,
                     )
-                    Outcome.Cancelled -> throw CancellationException("装 Forge 时被取消")
+                    Outcome.Cancelled -> throw CancellationException(strings.oneClickCancelled("Forge"))
                 }
                 effectiveVersionId = forge.versionId
             }
@@ -470,7 +470,7 @@ object OneClickInstaller {
                         strings.loaderFailedLine("NeoForge", NeoForgeStep.fromName(done.reason.stage)?.labelOf(strings) ?: done.reason.stage, done.reason.message),
                         done.reason.cause,
                     )
-                    Outcome.Cancelled -> throw CancellationException("装 NeoForge 时被取消")
+                    Outcome.Cancelled -> throw CancellationException(strings.oneClickCancelled("NeoForge"))
                 }
                 effectiveVersionId = neoforge.versionId
             }
@@ -508,7 +508,7 @@ object OneClickInstaller {
                         strings.loaderFailedLine("Quilt", QuiltStep.fromName(done.reason.stage)?.labelOf(strings) ?: done.reason.stage, done.reason.message),
                         done.reason.cause,
                     )
-                    Outcome.Cancelled -> throw CancellationException("装 Quilt 时被取消")
+                    Outcome.Cancelled -> throw CancellationException(strings.oneClickCancelled("Quilt"))
                 }
                 effectiveVersionId = quilt.versionId
             }
@@ -546,7 +546,7 @@ object OneClickInstaller {
                         strings.loaderFailedLine("Legacy Fabric", LegacyFabricStep.fromName(done.reason.stage)?.labelOf(strings) ?: done.reason.stage, done.reason.message),
                         done.reason.cause,
                     )
-                    Outcome.Cancelled -> throw CancellationException("装 Legacy Fabric 时被取消")
+                    Outcome.Cancelled -> throw CancellationException(strings.oneClickCancelled("Legacy Fabric"))
                 }
                 effectiveVersionId = legacyFabric.versionId
             }
@@ -560,7 +560,7 @@ object OneClickInstaller {
             var copyIndex: Int? = null
             if (duplicateIfExists) {
                 if (effectiveVersionId in preexistingVersionIds) {
-                    onProgress(StepProgress(InstallStep.REGISTERING, "这个版本已经装过，另存为新实例…"))
+                    onProgress(StepProgress(InstallStep.REGISTERING, strings.oneClickDuplicateCopying))
                 }
                 val allocation = try {
                     InstanceAllocator.allocate(
@@ -572,7 +572,7 @@ object OneClickInstaller {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    return@withContext failed(InstallStep.REGISTERING, "复制版本目录失败：" + describe(e), e)
+                    return@withContext failed(InstallStep.REGISTERING, strings.oneClickCopyFailed(describe(e, strings)), e)
                 }
                 if (allocation.copied) {
                     val newId = allocation.versionId
@@ -592,12 +592,12 @@ object OneClickInstaller {
                     neoforge = neoforge?.copy(versionId = newId, jsonFile = newJson)
                     quilt = quilt?.copy(versionId = newId, jsonFile = newJson)
                     legacyFabric = legacyFabric?.copy(versionId = newId, jsonFile = newJson)
-                    onProgress(StepProgress(InstallStep.REGISTERING, "已从 " + oldId + " 复制出 " + newId))
+                    onProgress(StepProgress(InstallStep.REGISTERING, strings.oneClickCopiedFrom(oldId, newId)))
                 }
             }
 
             // ⑥ 登记实例
-            onProgress(StepProgress(InstallStep.REGISTERING, "写入实例登记"))
+            onProgress(StepProgress(InstallStep.REGISTERING, strings.oneClickRegistering))
             val loaderVersion = fabric?.loaderVersion ?: forge?.forgeVersion ?: neoforge?.neoforgeVersion
                 ?: quilt?.loaderVersion ?: legacyFabric?.loaderVersion
             val loaderKind = when {
@@ -643,13 +643,13 @@ object OneClickInstaller {
             } catch (e: Exception) {
                 return@withContext failed(
                     InstallStep.REGISTERING,
-                    "写实例登记失败：" + describe(e),
+                    strings.oneClickRegisterFailed(describe(e, strings)),
                     e,
-                    hint = "看游戏目录能不能写、磁盘是不是满了。",
+                    hint = strings.oneClickRegisterFailedHint,
                 )
             }
 
-            onProgress(StepProgress(InstallStep.DONE, "可以启动了", done = 1L, total = 1L))
+            onProgress(StepProgress(InstallStep.DONE, strings.oneClickDone, done = 1L, total = 1L))
             val result = InstallOutcome(
                 instance = instance,
                 versionId = effectiveVersionId,
@@ -693,8 +693,9 @@ object OneClickInstaller {
         FailureReason(stage = step.name, message = message, cause = cause, hint = hint),
     )
 
-    private fun describe(error: Throwable): String =
-        error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: "未知错误")
+    private fun describe(error: Throwable, strings: UiStrings): String =
+        error.message?.takeIf { it.isNotBlank() }
+            ?: (error::class.simpleName ?: strings.installerUnknownError)
 }
 
 /**

@@ -218,7 +218,7 @@ class LocalInstallerTest {
     @Test
     fun progressIsReportedOncePerFile() = runBlocking {
         val seen = mutableListOf<String>()
-        LocalInstaller.install(instancePath, listOf(pick("a.jar"), pick("b.jar"))) { seen += it }
+        LocalInstaller.install(instancePath, listOf(pick("a.jar"), pick("b.jar")), onProgress = { seen += it })
         assertEquals(listOf("a.jar", "b.jar"), seen)
     }
 

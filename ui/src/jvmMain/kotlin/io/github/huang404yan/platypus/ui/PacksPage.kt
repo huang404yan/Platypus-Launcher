@@ -365,10 +365,10 @@ fun PacksPage(
             // 复制几十上百 MB 时界面得有个回话：这里只报「正在复制哪个文件」，
             // 不装进度条 —— LocalFiles.copy 是一整块，中间拿不到已复制字节数。
             localCopying = paths.first().name
-            when (val done = LocalInstaller.install(dir, paths, kind = localKind)) {
+            when (val done = LocalInstaller.install(dir, paths, kind = localKind, strings = strings)) {
                 is Outcome.Ok -> {
                     val report = done.value
-                    val text = report.summary() + skippedNote
+                    val text = report.summary(strings) + skippedNote
                     if (report.rejected.isEmpty()) opNotice = text else opError = text
                     rescanPacks()
                 }

@@ -4550,4 +4550,79 @@ class UiStringsTest {
         assertTrue(zh.androidCheckLine("游戏目录", "不存在").contains("："))
         assertTrue(en.androidCheckLine("Game directory", "missing").contains(": "))
     }
+
+    @Test
+    fun 一键装与本地文件的话术按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            "oneClickParsingMeta" to (zh.oneClickParsingMeta("1.20.1") to en.oneClickParsingMeta("1.20.1")),
+            "oneClickMetaFailed" to (zh.oneClickMetaFailed("超时") to en.oneClickMetaFailed("timeout")),
+            "oneClickPlanFiles" to (zh.oneClickPlanFiles(42) to en.oneClickPlanFiles(42)),
+            "oneClickResumed" to (zh.oneClickResumed(7, 12L) to en.oneClickResumed(7, 12L)),
+            "oneClickDownloadProgress" to (zh.oneClickDownloadProgress(3, 9) to en.oneClickDownloadProgress(3, 9)),
+            "oneClickDownloadInterrupted" to (zh.oneClickDownloadInterrupted("断了") to en.oneClickDownloadInterrupted("cut off")),
+            "oneClickDownloadInterruptedHint" to (zh.oneClickDownloadInterruptedHint to en.oneClickDownloadInterruptedHint),
+            "oneClickDownloadFailures" to (zh.oneClickDownloadFailures(2, "a") to en.oneClickDownloadFailures(2, "a")),
+            "oneClickJavaNeeded" to (zh.oneClickJavaNeeded(21) to en.oneClickJavaNeeded(21)),
+            "oneClickJavaProbeFailed" to (zh.oneClickJavaProbeFailed("没有") to en.oneClickJavaProbeFailed("none")),
+            "oneClickJavaMissing" to (zh.oneClickJavaMissing(17, "temurin") to en.oneClickJavaMissing(17, "temurin")),
+            "oneClickJavaDownloading" to (zh.oneClickJavaDownloading(8) to en.oneClickJavaDownloading(8)),
+            "oneClickCancelled" to (zh.oneClickCancelled("Fabric") to en.oneClickCancelled("Fabric")),
+            "oneClickDuplicateCopying" to (zh.oneClickDuplicateCopying to en.oneClickDuplicateCopying),
+            "oneClickCopyFailed" to (zh.oneClickCopyFailed("占用") to en.oneClickCopyFailed("busy")),
+            "oneClickCopiedFrom" to (zh.oneClickCopiedFrom("a", "b") to en.oneClickCopiedFrom("a", "b")),
+            "oneClickRegistering" to (zh.oneClickRegistering to en.oneClickRegistering),
+            "oneClickRegisterFailed" to (zh.oneClickRegisterFailed("满了") to en.oneClickRegisterFailed("full")),
+            "oneClickRegisterFailedHint" to (zh.oneClickRegisterFailedHint to en.oneClickRegisterFailedHint),
+            "oneClickDone" to (zh.oneClickDone to en.oneClickDone),
+            "localKindMod" to (zh.localKindMod to en.localKindMod),
+            "localKindShader" to (zh.localKindShader to en.localKindShader),
+            "localKindResourcePack" to (zh.localKindResourcePack to en.localKindResourcePack),
+            "localKindDatapack" to (zh.localKindDatapack to en.localKindDatapack),
+            "localNoFiles" to (zh.localNoFiles to en.localNoFiles),
+            "localPlaced" to (zh.localPlaced("mods", "a.jar") to en.localPlaced("mods", "a.jar")),
+            "localAlreadyThere" to (zh.localAlreadyThere("a.jar") to en.localAlreadyThere("a.jar")),
+            "localRejected" to (zh.localRejected("a", "b", "c") to en.localRejected("a", "b", "c")),
+            "localNamesMore" to (zh.localNamesMore("a", "b", 5) to en.localNamesMore("a", "b", 5)),
+            "localNameList" to (zh.localNameList(listOf("a", "b")) to en.localNameList(listOf("a", "b"))),
+            "localKindUnknown" to (zh.localKindUnknown to en.localKindUnknown),
+            "localKindUnknownHint" to (zh.localKindUnknownHint to en.localKindUnknownHint),
+            "localWrongSuffix" to (zh.localWrongSuffix("模组", ".jar") to en.localWrongSuffix("Mods", ".jar")),
+            "localWrongSuffixHint" to (zh.localWrongSuffixHint to en.localWrongSuffixHint),
+            "localNameConflict" to (zh.localNameConflict("模组") to en.localNameConflict("Mods")),
+            "localNameConflictHint" to (zh.localNameConflictHint("mods", "a.jar") to en.localNameConflictHint("mods", "a.jar")),
+            "localCopyHint" to (zh.localCopyHint to en.localCopyHint),
+            "localCopyCancelled" to (zh.localCopyCancelled to en.localCopyCancelled),
+            "localCopyCancelledHint" to (zh.localCopyCancelledHint to en.localCopyCancelledHint),
+            "localPickAgainHint" to (zh.localPickAgainHint to en.localPickAgainHint),
+            "localDirNotCreatable" to (zh.localDirNotCreatable("D:/x") to en.localDirNotCreatable("D:/x")),
+            "localDirNotCreatableHint" to (zh.localDirNotCreatableHint to en.localDirNotCreatableHint),
+            "localRejectedSeparator" to (zh.localRejectedSeparator to en.localRejectedSeparator),
+            "localSentenceSeparator" to (zh.localSentenceSeparator to en.localSentenceSeparator),
+            "localSentenceEnd" to (zh.localSentenceEnd to en.localSentenceEnd),
+        )
+        assertEquals(45, pairs.size)
+        for ((name, both) in pairs) {
+            val (a, b) = both
+            assertTrue(a.isNotBlank(), name + " 的中文是空的")
+            assertTrue(b.isNotBlank(), name + " 的英文是空的")
+            assertTrue(a != b, name + " 两种语种一模一样：" + a)
+        }
+        assertTrue(zh.oneClickParsingMeta("1.20.1").contains("1.20.1"))
+        assertTrue(en.oneClickParsingMeta("1.20.1").contains("1.20.1"))
+        assertTrue(zh.oneClickPlanFiles(42).contains("42"))
+        assertTrue(en.oneClickPlanFiles(42).contains("42"))
+        assertTrue(zh.oneClickResumed(7, 12L).contains("7") && zh.oneClickResumed(7, 12L).contains("12"))
+        assertTrue(en.oneClickResumed(7, 12L).contains("7") && en.oneClickResumed(7, 12L).contains("12"))
+        assertTrue(zh.oneClickJavaMissing(17, "temurin").contains("temurin"))
+        assertTrue(!zh.oneClickJavaMissing(17, null).contains("temurin"))
+        assertTrue(zh.localPlaced("mods", "a.jar").contains("mods") && zh.localPlaced("mods", "a.jar").contains("a.jar"))
+        assertTrue(zh.localNameList(listOf("a", "b")).contains("、"))
+        assertTrue(en.localNameList(listOf("a", "b")).contains(", "))
+        assertTrue(zh.localNamesMore("a", "b", 5).contains("5"))
+        assertTrue(zh.localRejectedSeparator == "；" && en.localRejectedSeparator == "; ")
+        assertTrue(zh.localSentenceSeparator == "。" && en.localSentenceSeparator == ". ")
+        assertTrue(zh.localSentenceEnd == "。")
+    }
 }

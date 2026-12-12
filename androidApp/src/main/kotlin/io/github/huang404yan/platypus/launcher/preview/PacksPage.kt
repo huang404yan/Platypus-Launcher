@@ -345,11 +345,11 @@ internal fun PacksPage() {
                     PackKind.DATAPACK -> LocalKind.DATAPACK
                 }
                 when (val done = withContext(Dispatchers.IO) {
-                    LocalInstaller.install(dir, listOf(temp.toFsPath()), kind = localKind)
+                    LocalInstaller.install(dir, listOf(temp.toFsPath()), kind = localKind, strings = strings)
                 }) {
                     is Outcome.Ok -> {
                         val report = done.value
-                        if (report.rejected.isEmpty()) opNotice = report.summary() else opError = report.summary()
+                        if (report.rejected.isEmpty()) opNotice = report.summary(strings) else opError = report.summary(strings)
                         rescanPacks()
                     }
                     is Outcome.Failed -> opError = strings.modsInstallFailed(picked, done.reason.message)

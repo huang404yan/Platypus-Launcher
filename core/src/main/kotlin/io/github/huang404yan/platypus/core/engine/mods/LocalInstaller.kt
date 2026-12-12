@@ -5,8 +5,11 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.packs.PackScanner
+import io.github.huang404yan.platypus.core.platform.fs.FileTextProvider
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,20 +21,28 @@ import java.io.IOException
  * 不用 [PackKind] 一种枚举收全，是因为模组与包的分目录规则本来就不同（`mods/` 与
  * `shaderpacks/`），而且这里要回答的是「该往哪儿放」，多一个 MOD 值反而让 when 少一条分支。
  */
-enum class LocalKind(val label: String, val dirName: String, val suffixes: List<String>) {
+enum class LocalKind(val dirName: String, val suffixes: List<String>) {
 
     /** 模组：`.jar`，进 `mods/`。 */
-    MOD("模组", ModScanner.MODS_DIR_NAME, listOf(".jar")),
+    MOD(ModScanner.MODS_DIR_NAME, listOf(".jar")),
 
     /** 光影：`.zip`，进 `shaderpacks/`。 */
-    SHADER("光影", PackKind.SHADER.dirName, listOf(".zip")),
+    SHADER(PackKind.SHADER.dirName, listOf(".zip")),
 
     /** 资源包：`.zip`，进 `resourcepacks/`。 */
-    RESOURCE_PACK("资源包", PackKind.RESOURCE_PACK.dirName, listOf(".zip")),
+    RESOURCE_PACK(PackKind.RESOURCE_PACK.dirName, listOf(".zip")),
 
     /** 数据包：`.zip`，进 `datapacks/`。 */
-    DATAPACK("数据包", PackKind.DATAPACK.dirName, listOf(".zip")),
+    DATAPACK(PackKind.DATAPACK.dirName, listOf(".zip")),
     ;
+
+    /** 这一类在界面上叫什么。 */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        MOD -> strings.localKindMod
+        SHADER -> strings.localKindShader
+        RESOURCE_PACK -> strings.localKindResourcePack
+        DATAPACK -> strings.localKindDatapack
+    }
 
     /** 这个分类在实例里对应的目录：`<实例>/mods`、`<实例>/shaderpacks` …… */
     fun dirOf(instanceDir: FsPath): FsPath = instanceDir.child(dirName)
@@ -79,29 +90,29 @@ data class LocalInstallResult(val results: List<LocalEntryResult> = emptyList())
      * 放在 core 而不是各端各写一遍：桌面模组页、桌面光影页、安卓那两页都要显示同一件事，
      * 各写一处一定会有一处把「本来就有」说成「装好了」，用户会去游戏里找那个其实没被复制的文件。
      */
-    fun summary(): String {
-        if (results.isEmpty()) return "没有选文件。"
+    fun summary(strings: UiStrings = UiStringsZhCn): String {
+        if (results.isEmpty()) return strings.localNoFiles
         val parts = mutableListOf<String>()
         if (placed.isNotEmpty()) {
             val dirs = placed.map { it.kind.dirName }.distinct().joinToString(" / ")
-            parts += "已放进 " + dirs + "：" + namesOf(placed)
+            parts += strings.localPlaced(dirs, namesOf(placed, strings))
         }
-        if (alreadyThere.isNotEmpty()) parts += "本来就在：" + namesOf(alreadyThere)
+        if (alreadyThere.isNotEmpty()) parts += strings.localAlreadyThere(namesOf(alreadyThere, strings))
         if (rejected.isNotEmpty()) {
-            parts += rejected.joinToString("；") { one ->
-                one.name + " 没放进去 —— " + one.reason + " " + one.hint
+            parts += rejected.joinToString(strings.localRejectedSeparator) { one ->
+                strings.localRejected(one.name, one.reason, one.hint)
             }
         }
-        return parts.joinToString("。") + "。"
+        return parts.joinToString(strings.localSentenceSeparator) + strings.localSentenceEnd
     }
 
     /** 文件名列表：超过三个就砍成「a、b 等 5 个」，提示条放不下二十个名字。 */
-    private fun namesOf(entries: List<LocalEntryResult>): String {
+    private fun namesOf(entries: List<LocalEntryResult>, strings: UiStrings): String {
         val names = entries.map { it.name }
         return if (names.size <= 3) {
-            names.joinToString("、")
+            strings.localNameList(names)
         } else {
-            names.take(2).joinToString("、") + " 等 " + names.size + " 个"
+            strings.localNamesMore(names[0], names[1], names.size)
         }
     }
 }
@@ -130,11 +141,8 @@ data class LocalInstallResult(val results: List<LocalEntryResult> = emptyList())
  */
 object LocalInstaller {
 
-    /** 失败原因里的「卡在哪一步」。会直接显示给用户。 */
-    private const val STAGE_READ = "看这个文件"
-    private const val STAGE_PLACE = "放进实例"
-
-    private const val HINT_PICK_AGAIN = "换一个文件，或者先在资源管理器里确认它还在。"
+    /** 失败原因里的「卡在哪一步」；只进日志与 FailureReason，不上界面。 */
+    private const val STAGE_PLACE = "place"
 
     /**
      * 这个文件名看起来属于哪一类；认不出返回 null。
@@ -185,8 +193,9 @@ object LocalInstaller {
         kind: LocalKind? = null,
         overwrite: Boolean = false,
         onProgress: (String) -> Unit = {},
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<LocalInstallResult> = withContext(Dispatchers.IO) {
-        installBlocking(instanceDir, files, kind, overwrite, onProgress)
+        installBlocking(instanceDir, files, kind, overwrite, onProgress, strings)
     }
 
     /**
@@ -201,6 +210,7 @@ object LocalInstaller {
         kind: LocalKind? = null,
         overwrite: Boolean = false,
         onProgress: (String) -> Unit = {},
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<LocalInstallResult> {
         if (files.isEmpty()) return Outcome.Ok(LocalInstallResult())
 
@@ -219,8 +229,8 @@ object LocalInstaller {
                 return Outcome.Failed(
                     FailureReason(
                         stage = STAGE_PLACE,
-                        message = "建不出目录：" + dir.text,
-                        hint = "看这个目录在不在、有没有写权限；实例目录整个不见了就重新建一个实例。",
+                        message = strings.localDirNotCreatable(dir.text),
+                        hint = strings.localDirNotCreatableHint,
                     ),
                 )
             }
@@ -229,7 +239,7 @@ object LocalInstaller {
         val results = mutableListOf<LocalEntryResult>()
         for (file in files) {
             onProgress(file.name)
-            results += placeOne(instanceDir, file, kinds[file], overwrite)
+            results += placeOne(instanceDir, file, kinds[file], overwrite, strings)
         }
         return Outcome.Ok(LocalInstallResult(results))
     }
@@ -241,22 +251,23 @@ object LocalInstaller {
         file: FsPath,
         kind: LocalKind?,
         overwrite: Boolean,
+        strings: UiStrings,
     ): LocalEntryResult {
         val name = file.name
         if (!LocalFiles.isFile(file)) {
-            return LocalEntryResult.Rejected(name, "找不到这个文件：" + file.text, HINT_PICK_AGAIN)
+            return LocalEntryResult.Rejected(name, FileTextProvider.text.fileMissing(file.text), strings.localPickAgainHint)
         }
         val resolved = kind
             ?: return LocalEntryResult.Rejected(
                 name,
-                "认不出这是什么文件：只能放模组（.jar）和光影 / 资源包 / 数据包（.zip）。",
-                "普通的压缩包要先解压成文件夹，或者到「下载」页里搜同一个包。",
+                strings.localKindUnknown,
+                strings.localKindUnknownHint,
             )
         if (resolved.suffixes.none { name.endsWith(it, ignoreCase = true) }) {
             return LocalEntryResult.Rejected(
                 name,
-                resolved.label + "只收 " + resolved.suffixes.joinToString(" / ") + "，这个不是。",
-                "确认一下是不是选错了文件。",
+                strings.localWrongSuffix(resolved.labelOf(strings), resolved.suffixes.joinToString(" / ")),
+                strings.localWrongSuffixHint,
             )
         }
         val dir = resolved.dirOf(instanceDir)
@@ -268,8 +279,8 @@ object LocalInstaller {
             if (!overwrite) {
                 return LocalEntryResult.Rejected(
                     name,
-                    resolved.label + "目录里已经有一个同名的文件，内容不一样。",
-                    "先删掉或改名 " + dir.name + "/ 里那个 " + name + "，再拖一次。",
+                    strings.localNameConflict(resolved.labelOf(strings)),
+                    strings.localNameConflictHint(dir.name, name),
                 )
             }
             // 覆盖要先把旧的删掉再复制：LocalFiles.copy 是直接写目标文件，
@@ -281,9 +292,9 @@ object LocalInstaller {
             is Outcome.Failed -> LocalEntryResult.Rejected(
                 name,
                 copied.reason.message,
-                copied.reason.hint ?: "确认目标目录能写、磁盘还有空间。",
+                copied.reason.hint ?: strings.localCopyHint,
             )
-            Outcome.Cancelled -> LocalEntryResult.Rejected(name, "复制被中断了", "再拖一次。")
+            Outcome.Cancelled -> LocalEntryResult.Rejected(name, strings.localCopyCancelled, strings.localCopyCancelledHint)
         }
     }
 
