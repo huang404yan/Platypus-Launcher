@@ -77,6 +77,8 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.i18n.FileTexts
 import io.github.huang404yan.platypus.core.engine.i18n.ServerPingTexts
+import io.github.huang404yan.platypus.core.engine.i18n.HttpTexts
+import io.github.huang404yan.platypus.core.engine.i18n.ProcessTexts
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -244,10 +246,12 @@ fun App(
         // 直接给就等于把系统缩放关掉 —— 4K 屏上选 100% 会突然变成绿豆大的字。
         // fontScale 原样透传，字号跟随系统那套照旧。
         val baseDensity = LocalDensity.current
-        // 文件系统的失败文案拿不到 CompositionLocal（它在 core/platform 里，调它的是后台线程），
+        // 平台层的失败文案拿不到 CompositionLocal（它们在 core/platform 里，调它们的是后台线程），
         // 所以按当前语言装一次，换语言时跟着重装。
         SideEffect { FileTexts.install(launcherLanguage) }
         SideEffect { ServerPingTexts.install(launcherLanguage) }
+        SideEffect { HttpTexts.install(launcherLanguage) }
+        SideEffect { ProcessTexts.install(launcherLanguage) }
         CompositionLocalProvider(
             LocalReduceMotion provides UiPolicy.reducesMotion(uiMode),
             LocalUiStrings provides UiTexts.of(launcherLanguage),

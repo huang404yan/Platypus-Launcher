@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.platform.fs
 
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.fs.LocalFilesText
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -40,10 +41,12 @@ object AtomicFiles {
     /** 留旧版本时用的后缀。 */
     const val BACKUP_SUFFIX: String = ".bak"
 
-    const val STAGE_WRITE: String = "写文件"
-
-    const val HINT_WRITE: String = "磁盘可能满了，或者文件被别的程序占着。"
-    const val HINT_PERMISSION: String = "这个路径被系统或安全软件挡着，换个位置，或者把占着它的程序关掉。"
+    /**
+     * 话术跟着界面语言走，由端上经 [FileTextProvider] 装。
+     * 不叫 text：[writeText] 的第二个参数就叫这个名字。
+     */
+    private val words: LocalFilesText
+        get() = FileTextProvider.text
 
     /** 把一段文字整个写进 [target]，失败时原文件不动。 */
     fun writeText(target: File, text: String, keepPrevious: Boolean = false): Outcome<Unit> =
@@ -53,10 +56,7 @@ object AtomicFiles {
     fun write(target: File, bytes: ByteArray, keepPrevious: Boolean = false): Outcome<Unit> {
         val parent = target.absoluteFile.parentFile
         if (parent != null && !parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
-            return failure(
-                "建不出目录：" + parent.absolutePath,
-                "看看这个路径能不能写，或者换一个位置。",
-            )
+            return failure(words.dirNotCreatable(parent.absolutePath), words.hintWriteDir)
         }
         val scratch = if (parent != null) {
             File(parent, target.name + TEMP_SUFFIX)
@@ -78,9 +78,9 @@ object AtomicFiles {
             }
             replace(scratch, target)
         } catch (e: IOException) {
-            failure("写不进这个文件：" + target.absolutePath, HINT_WRITE, e)
+            failure(words.fileNotWritable(target.absolutePath), words.hintWrite, e)
         } catch (e: SecurityException) {
-            failure("没权限写这个文件：" + target.absolutePath, HINT_PERMISSION, e)
+            failure(words.fileNotWritableDenied(target.absolutePath), words.hintPermission, e)
         } finally {
             if (scratch.exists()) runCatching { scratch.delete() }
         }
@@ -102,15 +102,14 @@ object AtomicFiles {
         }
         Outcome.Ok(Unit)
     } catch (e: IOException) {
-        failure("写不进这个文件：" + target.absolutePath, HINT_WRITE, e)
+        failure(words.fileNotWritable(target.absolutePath), words.hintWrite, e)
     } catch (e: SecurityException) {
-        failure("没权限写这个文件：" + target.absolutePath, HINT_PERMISSION, e)
+        failure(words.fileNotWritableDenied(target.absolutePath), words.hintPermission, e)
     }
 
     /** 失败理由压成给人看的一句话，给那些只能返回 String 的老接口用。 */
-    fun oneLine(reason: FailureReason): String =
-        reason.message + (reason.hint?.let { "（" + it + "）" } ?: "")
+    fun oneLine(reason: FailureReason): String = words.assembleLine(reason.message, reason.hint)
 
     private fun failure(message: String, hint: String?, cause: Throwable? = null): Outcome<Nothing> =
-        Outcome.Failed(FailureReason(stage = STAGE_WRITE, message = message, cause = cause, hint = hint))
+        Outcome.Failed(FailureReason(stage = words.stageWrite, message = message, cause = cause, hint = hint))
 }

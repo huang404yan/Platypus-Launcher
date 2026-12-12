@@ -67,12 +67,6 @@ const val DEFAULT_CAPTURE_BYTES: Long = 1024L * 1024L
 /** [RunningProcess.kill] 默认给主进程留多少收尾时间。 */
 const val DEFAULT_KILL_GRACE_MILLIS: Long = 5_000L
 
-/** 起不来时用的步骤名。界面直接显示它，所以写成给人看的词。 */
-const val STAGE_START_PROCESS: String = "启动外部程序"
-
-/** 命令跑完但超时、或中途被强杀时用的步骤名。 */
-const val STAGE_RUN_PROCESS: String = "运行外部程序"
-
 /**
  * 一次启动请求。
  *

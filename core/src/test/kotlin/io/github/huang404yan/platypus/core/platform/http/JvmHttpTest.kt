@@ -177,7 +177,7 @@ class JvmHttpTest {
         val outcome = http.execute(HttpRequest(url = "   "))
         val failed = outcome as? Outcome.Failed
         assertNotNull(failed, "空地址该是失败，实际 " + outcome)
-        assertEquals(JvmHttp.STAGE_REQUEST, failed.reason.stage)
+        assertEquals(ZhCnHttpText.stageRequest, failed.reason.stage)
         assertTrue(failed.reason.hint.orEmpty().isNotEmpty(), "要告诉用户去哪填地址")
     }
 
@@ -233,7 +233,7 @@ class JvmHttpTest {
         val outcome = http.probe(HttpRequest(url = ""), maxBytes = 1024L)
         val failed = outcome as? Outcome.Failed
         assertNotNull(failed, "空地址该是失败，实际 " + outcome)
-        assertEquals(JvmHttp.STAGE_REQUEST, failed.reason.stage)
+        assertEquals(ZhCnHttpText.stageRequest, failed.reason.stage)
     }
     // ---- 下面四条走的是 stream：回调怎么被调、停手怎么停、异常怎么穿。
 

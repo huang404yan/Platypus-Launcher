@@ -67,6 +67,9 @@ object ZhCnLocalFilesText : LocalFilesText {
 
     override fun copyReadDenied(path: String): String = "没权限读：" + path
 
+    override fun assembleLine(message: String, hint: String?): String =
+        message + (hint?.let { "（" + it + "）" } ?: "")
+
     override val fileMissingHint: String = "它可能已经被删了，或者落在别的目录里。"
 
     override val hintRenameRetry: String = "换个名字再来一次。"

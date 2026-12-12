@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpBinary
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
+import io.github.huang404yan.platypus.core.contract.http.HttpText
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
 import io.github.huang404yan.platypus.core.contract.http.HttpResponse
 import io.github.huang404yan.platypus.core.contract.http.HttpStreamResult
@@ -37,13 +38,17 @@ class JvmHttp(
     private val defaultReadTimeoutMillis: Int = DEFAULT_READ_TIMEOUT_MS,
 ) : Http {
 
+    /** 话术跟着界面语言走，由端上经 [HttpTextProvider] 装。 */
+    private val text: HttpText
+        get() = HttpTextProvider.text
+
     override suspend fun execute(request: HttpRequest): Outcome<HttpResponse> {
         val url = request.url.trim()
         if (url.isEmpty()) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_REQUEST,
-                    message = "还没有填服务地址",
+                    stage = text.stageRequest,
+                    message = text.emptyUrl,
                     hint = Endpoints.SHELL_HINT,
                 ),
             )
@@ -56,8 +61,8 @@ class JvmHttp(
         if (url.isEmpty()) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_REQUEST,
-                    message = "还没有填服务地址",
+                    stage = text.stageRequest,
+                    message = text.emptyUrl,
                     hint = Endpoints.SHELL_HINT,
                 ),
             )
@@ -70,8 +75,8 @@ class JvmHttp(
         if (url.isEmpty()) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_REQUEST,
-                    message = "还没有填服务地址",
+                    stage = text.stageRequest,
+                    message = text.emptyUrl,
                     hint = Endpoints.SHELL_HINT,
                 ),
             )
@@ -88,8 +93,8 @@ class JvmHttp(
         if (url.isEmpty()) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_REQUEST,
-                    message = "还没有填服务地址",
+                    stage = text.stageRequest,
+                    message = text.emptyUrl,
                     hint = Endpoints.SHELL_HINT,
                 ),
             )
@@ -249,7 +254,7 @@ class JvmHttp(
             val read = input.read(chunk)
             if (read < 0) break
             total += read
-            if (total > limit) throw IOException("内容超过上限（" + limit + " 字节）：" + url)
+            if (total > limit) throw IOException(text.contentTooLarge(limit, url))
             buffer.write(chunk, 0, read)
         }
         return buffer.toByteArray()
@@ -279,10 +284,10 @@ class JvmHttp(
             // 无参那个重载才走系统代理；openConnection(Proxy) 不接受 null（JDK 会直接抛）。
             if (request.useProxy) URL(url).openConnection() else URL(url).openConnection(Proxy.NO_PROXY)
         } catch (e: Exception) {
-            throw IOException("连不上 " + url + "：" + (e.message ?: e::class.simpleName), e)
+            throw IOException(text.connectFailed(url, e.message ?: e::class.simpleName.orEmpty()), e)
         }
         val connection = raw as? HttpURLConnection
-            ?: throw IOException("这个地址不是 http/https：" + url)
+            ?: throw IOException(text.notHttp(url))
         connection.requestMethod = request.method.name
         connection.connectTimeout = request.connectTimeoutMillis.takeIf { it > 0 } ?: defaultConnectTimeoutMillis
         connection.readTimeout = request.readTimeoutMillis.takeIf { it > 0 } ?: defaultReadTimeoutMillis
@@ -321,17 +326,16 @@ class JvmHttp(
     }
 
     private fun reasonFor(url: String, cause: Throwable, detail: String?): FailureReason {
-        val message = detail?.takeIf { it.isNotBlank() } ?: "请求失败"
+        val message = detail?.takeIf { it.isNotBlank() } ?: text.requestFailed
         return FailureReason(
-            stage = STAGE_REQUEST,
+            stage = text.stageRequest,
             message = message,
             cause = cause,
-            hint = "检查网络与下载源设置后重试。地址：" + url,
+            hint = text.retryHint(url),
         )
     }
 
     companion object {
-        const val STAGE_REQUEST: String = "访问网络"
         const val DEFAULT_CONNECT_TIMEOUT_MS: Int = 15_000
         const val DEFAULT_READ_TIMEOUT_MS: Int = 30_000
         const val DEFAULT_USER_AGENT: String = "PlatypusLauncher/0.1 (https://github.com/huang404yan/Platypus-Launcher)"

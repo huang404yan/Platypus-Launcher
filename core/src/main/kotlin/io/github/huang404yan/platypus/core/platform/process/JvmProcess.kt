@@ -8,8 +8,7 @@ import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessOutput
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.process.RunningProcess
-import io.github.huang404yan.platypus.core.contract.process.STAGE_RUN_PROCESS
-import io.github.huang404yan.platypus.core.contract.process.STAGE_START_PROCESS
+import io.github.huang404yan.platypus.core.contract.process.ProcessText
 import io.github.huang404yan.platypus.core.engine.launch.LogLineReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,6 +39,10 @@ import java.util.concurrent.TimeUnit
  * - **超时按墙钟判断**，不看「有没有读到新行」。安装器几十分钟不打印一行是常态。
  */
 class JvmProcess(private val killGraceMillis: Long = DEFAULT_KILL_GRACE_MILLIS) : ProcessHost {
+
+    /** 话术跟着界面语言走，由端上经 [ProcessTextProvider] 装。 */
+    private val words: ProcessText
+        get() = ProcessTextProvider.text
 
     override suspend fun run(request: ProcessRequest, onLine: (String) -> Unit): Outcome<Int> {
         if (request.command.isEmpty()) return noCommand()
@@ -104,7 +107,7 @@ class JvmProcess(private val killGraceMillis: Long = DEFAULT_KILL_GRACE_MILLIS) 
     }
 
     private fun noCommand(): Outcome<Nothing> = Outcome.Failed(
-        FailureReason(stage = STAGE_START_PROCESS, message = "没有可执行的命令"),
+        FailureReason(stage = words.stageStartProcess, message = words.noCommand),
     )
 
     /**
@@ -126,9 +129,9 @@ class JvmProcess(private val killGraceMillis: Long = DEFAULT_KILL_GRACE_MILLIS) 
             if (!dir.isDirectory) {
                 return Outcome.Failed(
                     FailureReason(
-                        stage = STAGE_START_PROCESS,
-                        message = "工作目录不存在：" + dir.absolutePath,
-                        hint = "这个目录可能被删了，或者换了位置。",
+                        stage = words.stageStartProcess,
+                        message = words.workingDirMissing(dir.absolutePath),
+                        hint = words.workingDirMissingHint,
                     ),
                 )
             }
@@ -141,10 +144,10 @@ class JvmProcess(private val killGraceMillis: Long = DEFAULT_KILL_GRACE_MILLIS) 
         } catch (e: IOException) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_START_PROCESS,
-                    message = "起不来：" + (e.message ?: e.javaClass.simpleName),
+                    stage = words.stageStartProcess,
+                    message = words.startFailed(e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "确认这个文件还在、有执行权限；被杀毒软件拦下也会是这样。",
+                    hint = words.startFailedHint,
                 ),
             )
         }
@@ -191,9 +194,9 @@ class JvmProcess(private val killGraceMillis: Long = DEFAULT_KILL_GRACE_MILLIS) 
                     killTree(process)
                     return@coroutineScope Outcome.Failed(
                         FailureReason(
-                            stage = STAGE_RUN_PROCESS,
-                            message = "超过 " + describeTimeout(request.timeoutMillis) + "没跑完，已强制结束。",
-                            hint = "先确认它是不是在等一个界面上的确认，或者干脆换个网络再试。",
+                            stage = words.stageRunProcess,
+                            message = words.runTimeout(describeTimeout(request.timeoutMillis)),
+                            hint = words.runTimeoutHint,
                         ),
                     )
                 }
@@ -209,17 +212,18 @@ class JvmProcess(private val killGraceMillis: Long = DEFAULT_KILL_GRACE_MILLIS) 
         }
     }
 
+    /** 把毫秒说成人话：不到一分钟报秒，否则报分钟。 */
+    private fun describeTimeout(millis: Long): String {
+        val seconds = millis / 1000L
+        return if (seconds >= 60L) {
+            words.durationMinutes(seconds / 60L)
+        } else {
+            words.durationSeconds(seconds.coerceAtLeast(1L))
+        }
+    }
+
     private companion object {
         const val POLL_MILLIS = 100L
-
-        fun describeTimeout(millis: Long): String {
-            val seconds = millis / 1000L
-            return if (seconds >= 60L) {
-                (seconds / 60L).toString() + " 分钟"
-            } else {
-                seconds.coerceAtLeast(1L).toString() + " 秒"
-            }
-        }
     }
 }
 

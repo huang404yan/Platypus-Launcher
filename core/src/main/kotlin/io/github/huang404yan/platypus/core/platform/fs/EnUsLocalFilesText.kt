@@ -70,6 +70,9 @@ object EnUsLocalFilesText : LocalFilesText {
 
     override fun copyReadDenied(path: String): String = "No permission to read: " + path
 
+    override fun assembleLine(message: String, hint: String?): String =
+        message + (hint?.let { " (" + it + ")" } ?: "")
+
     override val fileMissingHint: String = "It may have been deleted already, or it lives in another folder."
 
     override val hintRenameRetry: String = "Try another name."

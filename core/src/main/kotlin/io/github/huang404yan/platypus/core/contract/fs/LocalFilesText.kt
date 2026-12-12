@@ -79,6 +79,9 @@ interface LocalFilesText {
     /** `copyTree` 的 `onFailed` 拿到的 reason：读不了的源路径。 */
     fun copyReadDenied(path: String): String
 
+    /** 把「怎么了」与「该怎么办」拼成一句；括号与标点按语言换。 */
+    fun assembleLine(message: String, hint: String?): String
+
     val fileMissingHint: String
 
     val hintRenameRetry: String
