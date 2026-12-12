@@ -262,7 +262,7 @@ fun main(args: Array<String>) {
                     }
                     is LaunchEvent.Exited -> {
                         exitCode = event.code
-                        say("  exited code=" + event.code + " diagnosis=" + event.diagnosis)
+                        say("  exited code=" + event.code)
                     }
                 }
             }

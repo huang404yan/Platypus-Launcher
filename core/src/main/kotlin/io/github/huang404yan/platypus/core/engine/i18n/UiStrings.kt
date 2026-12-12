@@ -5236,6 +5236,78 @@ interface UiStrings {
     val firstRunSecondaryLater: String
 
     /** 次按钮：先随便看看。 */
+
+    // ---- 启动日志归因与崩溃报告建议（docs/73 H3 第八十一批）----
+    /** 启动日志 · 找不到主类。 */
+    val launchRuleMainClass: String
+    /** 启动日志 · Java 版本太低。 */
+    val launchRuleJavaTooOld: String
+    /** 启动日志 · 内存不足。 */
+    val launchRuleOutOfMemory: String
+    /** 启动日志 · 模组冲突或缺前置。 */
+    val launchRuleModConflict: String
+    /** 启动日志 · 模组文件损坏。 */
+    val launchRuleBrokenMod: String
+    /** 启动日志 · 加载器库文件不完整。 */
+    val launchRuleLoaderLibraries: String
+    /** 启动日志 · 缺少原生库。 */
+    val launchRuleNatives: String
+    /** 启动日志 · 模块开放参数没生效。 */
+    val launchRuleJavaModules: String
+    /** 启动日志 · 登录凭据无效。 */
+    val launchRuleCredentials: String
+    /** 启动日志 · 图形驱动异常。 */
+    val launchRuleGraphicsDriver: String
+    /** 启动日志 · 进过主菜单之后的非零退出码。 */
+    fun launchExitedAfterMenu(code: Int): String
+    /** 启动日志 · 没命中已知原因的兜底句。 */
+    fun launchExitedUnknown(code: Int): String
+
+    /** 崩溃报告 · 渲染界面时崩了。 */
+    val crashDescRenderingScreen: String
+    /** 崩溃报告 · 渲染世界时崩了。 */
+    val crashDescRenderingLevel: String
+    /** 崩溃报告 · 渲染实体时崩了。 */
+    val crashDescRenderingEntity: String
+    /** 崩溃报告 · 渲染粒子时崩了。 */
+    val crashDescRenderingParticle: String
+    /** 崩溃报告 · 方块实体每帧更新抛异常。 */
+    val crashDescTickingBlockEntity: String
+    /** 崩溃报告 · 处理网络包抛异常。 */
+    val crashDescTickingConnection: String
+    /** 崩溃报告 · 读取实体存档数据崩了。 */
+    val crashDescEntityNbt: String
+    /** 崩溃报告 · 服务端主循环抛异常。 */
+    val crashDescServerTick: String
+    /** 崩溃报告 · 初始化阶段崩了。 */
+    val crashDescInitializing: String
+    /** 崩溃报告 · 一条线索都对不上时的兜底。 */
+    val crashAdviceFallback: String
+
+    /** 多人列表 · 读不了文件。 */
+    fun serverListReadFailed(file: String, reason: String): String
+    /** 多人列表 · 读不了时的提示。 */
+    val serverListReadFailedHint: String
+    /** 多人列表 · 文件不是能读的 servers.dat。 */
+    fun serverListNotReadable(file: String): String
+    /** 多人列表 · 文件读不动时的提示。 */
+    val serverListNotReadableHint: String
+    /** 多人列表 · 游戏目录不在。 */
+    fun serverListGameDirMissing(dir: String): String
+    /** 多人列表 · 游戏目录不在时的提示。 */
+    val serverListGameDirMissingHint: String
+    /** 多人列表 · 备份失败。 */
+    fun serverListBackupFailed(file: String, reason: String): String
+    /** 多人列表 · 备份失败时的提示。 */
+    val serverListBackupFailedHint: String
+    /** 多人列表 · 备份之后找不到备份文件。 */
+    fun serverListBackupMissing(file: String): String
+    /** 多人列表 · 找不到备份文件时的提示。 */
+    val serverListBackupMissingHint: String
+    /** 多人列表 · 写不进文件。 */
+    fun serverListWriteFailed(file: String, reason: String): String
+    /** 多人列表 · 写不进文件时的提示。 */
+    fun serverListWriteFailedHint(backup: String): String
     val firstRunSecondarySkip: String
 }
 
@@ -12247,6 +12319,79 @@ object UiStringsZhCn : UiStrings {
     override val firstRunPrimarySignIn: String = "去登录"
     override val firstRunPrimaryOk: String = "知道了"
     override val firstRunSecondaryLater: String = "稍后去填"
+
+    override val launchRuleMainClass: String =
+        "找不到主类：classpath 不完整，或游戏的 jar/库文件缺失。"
+    override val launchRuleJavaTooOld: String =
+        "Java 版本太低：游戏是用更高版本编译的，请改用对应版本的 Java。"
+    override val launchRuleOutOfMemory: String =
+        "内存不足：请在实例设置里调大最大内存。"
+    override val launchRuleModConflict: String =
+        "模组冲突或缺依赖：日志里点名了模组 ID 与它缺的前置，" +
+            "把缺的前置装上、或先停用最近装的那个再启动。完整清单在 crash-reports/ 里。"
+    override val launchRuleBrokenMod: String =
+        "模组文件损坏：mods 目录里有一个 jar 没下载完或根本不是有效 jar（常见于下载中断）。" +
+            "删掉它再启动。"
+    override val launchRuleLoaderLibraries: String =
+        "加载器未能启动：Forge/NeoForge 的库文件可能不完整。"
+    override val launchRuleNatives: String =
+        "缺少原生库：natives 没有解压到 -Djava.library.path，或位数不匹配。"
+    override val launchRuleJavaModules: String =
+        "Java 版本不匹配：游戏运行需要的模块开放参数没生效。"
+    override val launchRuleCredentials: String =
+        "登录凭据无效：离线启动需要 32 位十六进制的 UUID 且 accessToken 非空（离线时这段 401 堆栈通常不影响进游戏）。"
+    override val launchRuleGraphicsDriver: String =
+        "图形驱动异常：显卡驱动过旧或远程桌面环境不支持 OpenGL。"
+    override fun launchExitedAfterMenu(code: Int): String =
+        "游戏在进入主菜单后退出（退出码 " + code + "）：通常是手动停止或正常关闭，日志里没有崩溃迹象。"
+    override fun launchExitedUnknown(code: Int): String =
+        "游戏以退出码 " + code + " 结束，日志里没有匹配到已知原因。"
+
+    override val crashDescRenderingScreen: String =
+        "渲染某个界面时崩了：先把光影关掉、把最近装的界面类模组（物品管理器、小地图）停用再试。"
+    override val crashDescRenderingLevel: String =
+        "渲染世界时崩了：多半是光影、着色器或显卡驱动，先把光影关掉再试。"
+    override val crashDescRenderingEntity: String =
+        "渲染某个实体时崩了：那个实体所属的模组最可疑，先把它的模型/皮肤相关模组停用。"
+    override val crashDescRenderingParticle: String =
+        "渲染粒子时崩了：粒子相关的模组或光影最可疑。"
+    override val crashDescTickingBlockEntity: String =
+        "某个方块实体在每帧更新时抛了异常：堆栈里第一个非原版类所属的模组最可疑。"
+    override val crashDescTickingConnection: String =
+        "处理网络包时抛了异常：通常是联机相关模组，或服务端那边的问题。"
+    override val crashDescEntityNbt: String =
+        "读取实体存档数据时崩了：这个实体多半来自已被删掉或降级的模组，装回那个模组，或删掉该实体再进。"
+    override val crashDescServerTick: String =
+        "服务端主循环抛了异常：看堆栈里第一个非原版类，通常是那个模组或它的配置。"
+    override val crashDescInitializing: String =
+        "游戏初始化阶段就崩了：先核对 Java 大版本对不对、前置模组齐不齐。"
+    override val crashAdviceFallback: String =
+        "报告里没写清直接原因。贴出去问之前，先试一步：停用最近装的那个模组。"
+
+    override fun serverListReadFailed(file: String, reason: String): String =
+        "读不了 " + file + "：" + reason
+    override val serverListReadFailedHint: String =
+        "确认这个文件没被杀毒软件锁住。读不了不影响玩游戏，只是这里看不到列表。"
+    override fun serverListNotReadable(file: String): String =
+        file + " 不是一份能读的 servers.dat。"
+    override val serverListNotReadableHint: String =
+        "文件可能被别的工具改坏了。删掉它，游戏下次打开会重新生成一份空的。"
+    override fun serverListGameDirMissing(dir: String): String =
+        "游戏目录不在：" + dir
+    override val serverListGameDirMissingHint: String =
+        "先在设置里选好游戏目录，再回来改多人列表。"
+    override fun serverListBackupFailed(file: String, reason: String): String =
+        "备份 " + file + " 失败：" + reason
+    override val serverListBackupFailedHint: String =
+        "备份不成功就不敢改原文件 —— 万一写坏了你的列表就没了。确认目录能写再试。"
+    override fun serverListBackupMissing(file: String): String =
+        "备份 " + file + " 之后没找到备份文件。"
+    override val serverListBackupMissingHint: String =
+        "目录可能被别的程序改动了。重试一次；还不行就先手动复制一份 servers.dat。"
+    override fun serverListWriteFailed(file: String, reason: String): String =
+        "写不进 " + file + "：" + reason
+    override fun serverListWriteFailedHint(backup: String): String =
+        "原文件已经备份成 " + backup + "。确认目录能写（存储权限、剩余空间）再试。"
     override val firstRunSecondarySkip: String = "先随便看看"
 }
 
@@ -19643,6 +19788,95 @@ object UiStringsEnUs : UiStrings {
     override val firstRunPrimarySignIn: String = "Sign in"
     override val firstRunPrimaryOk: String = "Got it"
     override val firstRunSecondaryLater: String = "Fill it in later"
+
+    override val launchRuleMainClass: String =
+        "Main class not found: the classpath is incomplete, or the game's jar/library files are missing."
+    override val launchRuleJavaTooOld: String =
+        "Java is too old: the game was compiled with a newer version; switch to a matching Java."
+    override val launchRuleOutOfMemory: String =
+        "Out of memory: raise the maximum memory in the instance settings."
+    override val launchRuleModConflict: String =
+        "Mod conflict or missing dependency: the log names the mod ID and the dependency it lacks. " +
+            "Install the missing dependency, or disable the mod you installed most recently and start again. " +
+            "The full list is in crash-reports/."
+    override val launchRuleBrokenMod: String =
+        "Broken mod file: a jar in the mods folder is incomplete or is not a valid jar at all " +
+            "(usually an interrupted download). Delete it and start again."
+    override val launchRuleLoaderLibraries: String =
+        "The loader could not start: Forge/NeoForge library files may be incomplete."
+    override val launchRuleNatives: String =
+        "Missing native libraries: natives were not extracted into -Djava.library.path, or the bitness does not match."
+    override val launchRuleJavaModules: String =
+        "Java version mismatch: the module-open arguments the game needs did not take effect."
+    override val launchRuleCredentials: String =
+        "Invalid sign-in credentials: offline launch needs a 32-digit hex UUID and a non-empty accessToken " +
+            "(offline, this 401 stack usually does not stop the game from starting)."
+    override val launchRuleGraphicsDriver: String =
+        "Graphics driver problem: the driver is too old, or a remote-desktop session does not support OpenGL."
+    override fun launchExitedAfterMenu(code: Int): String =
+        "The game exited after reaching the main menu (exit code " + code + "): usually a manual stop or a normal " +
+            "shutdown; the log shows no sign of a crash."
+    override fun launchExitedUnknown(code: Int): String =
+        "The game ended with exit code " + code + ", and the log matched no known cause."
+
+    override val crashDescRenderingScreen: String =
+        "It crashed while rendering a screen: turn shaders off first, and disable the screen-related mods " +
+            "you installed recently (item managers, minimaps), then try again."
+    override val crashDescRenderingLevel: String =
+        "It crashed while rendering the world: most likely shaders, a shader pack or the graphics driver; " +
+            "turn shaders off first and try again."
+    override val crashDescRenderingEntity: String =
+        "It crashed while rendering an entity: the mod that entity comes from is the prime suspect; " +
+            "disable its model/skin related mods first."
+    override val crashDescRenderingParticle: String =
+        "It crashed while rendering particles: particle-related mods or shaders are the prime suspect."
+    override val crashDescTickingBlockEntity: String =
+        "A block entity threw while updating every tick: the mod owning the first non-vanilla class in the " +
+            "stack is the prime suspect."
+    override val crashDescTickingConnection: String =
+        "It threw while handling a network packet: usually a multiplayer-related mod, or a problem on the " +
+            "server side."
+    override val crashDescEntityNbt: String =
+        "It crashed while reading entity save data: this entity most likely comes from a mod that was removed " +
+            "or downgraded; install that mod back, or delete the entity and enter again."
+    override val crashDescServerTick: String =
+        "The server main loop threw: look at the first non-vanilla class in the stack; usually that mod or " +
+            "its config."
+    override val crashDescInitializing: String =
+        "It crashed during game initialisation: first check the Java major version and whether prerequisites " +
+            "are all installed."
+    override val crashAdviceFallback: String =
+        "The report does not state a direct cause. Before posting it somewhere, try one thing: " +
+            "disable the mod you installed most recently."
+
+    override fun serverListReadFailed(file: String, reason: String): String =
+        "Could not read " + file + ": " + reason
+    override val serverListReadFailedHint: String =
+        "Make sure the file is not locked by antivirus software. Not being able to read it does not affect " +
+            "playing; you just cannot see the list here."
+    override fun serverListNotReadable(file: String): String =
+        file + " is not a servers.dat that can be read."
+    override val serverListNotReadableHint: String =
+        "Another tool may have damaged the file. Delete it and the game will generate a fresh empty one next " +
+            "time it starts."
+    override fun serverListGameDirMissing(dir: String): String =
+        "Game directory is missing: " + dir
+    override val serverListGameDirMissingHint: String =
+        "Pick a game directory in the settings first, then come back to edit the multiplayer list."
+    override fun serverListBackupFailed(file: String, reason: String): String =
+        "Could not back up " + file + ": " + reason
+    override val serverListBackupFailedHint: String =
+        "Without a backup it is not safe to touch the original file — if the write goes wrong your whole " +
+            "list is gone. Make sure the directory is writable and try again."
+    override fun serverListBackupMissing(file: String): String =
+        "After backing up " + file + " the backup file could not be found."
+    override val serverListBackupMissingHint: String =
+        "Another program may have changed the directory. Try again; if it still fails, copy servers.dat by hand first."
+    override fun serverListWriteFailed(file: String, reason: String): String =
+        "Could not write " + file + ": " + reason
+    override fun serverListWriteFailedHint(backup: String): String =
+        "The original file has been backed up as " + backup + ". Make sure the directory is writable " +
+            "(storage permission, free space) and try again."
     override val firstRunSecondarySkip: String = "Just look around"
 }
 

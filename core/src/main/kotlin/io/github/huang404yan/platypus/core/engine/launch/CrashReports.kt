@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
@@ -70,7 +72,11 @@ object CrashReports {
     }
 
     /** 读最新一份；没有报告或读失败都返回 null（读失败不该把启动页搞崩）。 */
-    fun read(instanceDir: FsPath, maxBytes: Long = MAX_READ_BYTES): CrashReport? {
+    fun read(
+        instanceDir: FsPath,
+        maxBytes: Long = MAX_READ_BYTES,
+        strings: UiStrings = UiStringsZhCn,
+    ): CrashReport? {
         val file = latest(instanceDir) ?: return null
         val text = runCatching { readHead(file, maxBytes) }.getOrNull() ?: return null
         val description = pickDescription(text)
@@ -81,7 +87,7 @@ object CrashReports {
             description = description,
             exception = pickException(text),
             // 头部原文一并喂进去：异常类名比 Description 具体，「模组冲突」这类规则要靠它命中。
-            advice = CrashAdvice.advise(text, description),
+            advice = CrashAdvice.advise(text, description, strings),
         )
     }
 

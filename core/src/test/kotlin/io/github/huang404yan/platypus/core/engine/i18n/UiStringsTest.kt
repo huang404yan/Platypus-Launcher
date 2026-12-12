@@ -4921,4 +4921,55 @@ class UiStringsTest {
         assertTrue(zh.androidJavaNoPackageForMajor(25, "x86", listOf(8, 17)).contains("25"))
         assertTrue(en.androidJavaArchiveCount(1, 2).contains("1"))
     }
+
+    @Test
+    fun `第八十一批 启动归因、崩溃建议与多人列表文案`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.launchRuleMainClass to en.launchRuleMainClass,
+            zh.launchRuleJavaTooOld to en.launchRuleJavaTooOld,
+            zh.launchRuleOutOfMemory to en.launchRuleOutOfMemory,
+            zh.launchRuleModConflict to en.launchRuleModConflict,
+            zh.launchRuleBrokenMod to en.launchRuleBrokenMod,
+            zh.launchRuleLoaderLibraries to en.launchRuleLoaderLibraries,
+            zh.launchRuleNatives to en.launchRuleNatives,
+            zh.launchRuleJavaModules to en.launchRuleJavaModules,
+            zh.launchRuleCredentials to en.launchRuleCredentials,
+            zh.launchRuleGraphicsDriver to en.launchRuleGraphicsDriver,
+            zh.launchExitedAfterMenu(1) to en.launchExitedAfterMenu(1),
+            zh.launchExitedUnknown(3) to en.launchExitedUnknown(3),
+            zh.crashDescRenderingScreen to en.crashDescRenderingScreen,
+            zh.crashDescRenderingLevel to en.crashDescRenderingLevel,
+            zh.crashDescRenderingEntity to en.crashDescRenderingEntity,
+            zh.crashDescRenderingParticle to en.crashDescRenderingParticle,
+            zh.crashDescTickingBlockEntity to en.crashDescTickingBlockEntity,
+            zh.crashDescTickingConnection to en.crashDescTickingConnection,
+            zh.crashDescEntityNbt to en.crashDescEntityNbt,
+            zh.crashDescServerTick to en.crashDescServerTick,
+            zh.crashDescInitializing to en.crashDescInitializing,
+            zh.crashAdviceFallback to en.crashAdviceFallback,
+            zh.serverListReadFailed("D:/g/servers.dat", "拒绝访问") to en.serverListReadFailed("D:/g/servers.dat", "denied"),
+            zh.serverListReadFailedHint to en.serverListReadFailedHint,
+            zh.serverListNotReadable("D:/g/servers.dat") to en.serverListNotReadable("D:/g/servers.dat"),
+            zh.serverListNotReadableHint to en.serverListNotReadableHint,
+            zh.serverListGameDirMissing("D:/g") to en.serverListGameDirMissing("D:/g"),
+            zh.serverListGameDirMissingHint to en.serverListGameDirMissingHint,
+            zh.serverListBackupFailed("D:/g/servers.dat", "拒绝访问") to en.serverListBackupFailed("D:/g/servers.dat", "denied"),
+            zh.serverListBackupFailedHint to en.serverListBackupFailedHint,
+            zh.serverListBackupMissing("D:/g/servers.dat") to en.serverListBackupMissing("D:/g/servers.dat"),
+            zh.serverListBackupMissingHint to en.serverListBackupMissingHint,
+            zh.serverListWriteFailed("D:/g/servers.dat", "拒绝访问") to en.serverListWriteFailed("D:/g/servers.dat", "denied"),
+            zh.serverListWriteFailedHint("servers.dat.bak") to en.serverListWriteFailedHint("servers.dat.bak"),
+        )
+        assertEquals(34, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+        }
+        assertTrue(zh.launchExitedAfterMenu(1).contains("1"))
+        assertTrue(zh.serverListReadFailed("D:/g/servers.dat", "拒绝访问").contains("D:/g/servers.dat"))
+        assertTrue(en.serverListWriteFailedHint("servers.dat.bak").contains("servers.dat.bak"))
+    }
 }

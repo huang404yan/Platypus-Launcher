@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.launch
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+
 /**
  * 把退出前后的日志翻译成人能看懂的一句话。
  *
@@ -20,7 +23,8 @@ object LaunchDiagnosis {
      */
     data class Rule(
         val keywords: List<String>,
-        val message: String,
+        /** 取文案：规则表是常量，语种在调用时才定，所以存取法而不是成品句子。 */
+        val message: (UiStrings) -> String,
         val skipWhenReachedMenu: Boolean = false,
         val allOf: List<String> = emptyList(),
     )
@@ -28,15 +32,15 @@ object LaunchDiagnosis {
     val RULES: List<Rule> = listOf(
         Rule(
             listOf("Could not find or load main class", "ClassNotFoundException: net.minecraft"),
-            "找不到主类：classpath 不完整，或游戏的 jar/库文件缺失。",
+            { it.launchRuleMainClass },
         ),
         Rule(
             listOf("UnsupportedClassVersionError"),
-            "Java 版本太低：游戏是用更高版本编译的，请改用对应版本的 Java。",
+            { it.launchRuleJavaTooOld },
         ),
         Rule(
             listOf("java.lang.OutOfMemoryError"),
-            "内存不足：请在实例设置里调大最大内存。",
+            { it.launchRuleOutOfMemory },
         ),
         // 模组的两种常见死法必须排在「加载器未能启动」之前：缺前置的日志后面一定跟着
         // NoClassDefFoundError: cpw/mods / GradleWorkerMain 这类连带异常，排在后面就会被误判成
@@ -51,8 +55,7 @@ object LaunchDiagnosis {
                 "requires any version of",
                 "but it is not installed",
             ),
-            "模组冲突或缺依赖：日志里点名了模组 ID 与它缺的前置，" +
-                "把缺的前置装上、或先停用最近装的那个再启动。完整清单在 crash-reports/ 里。",
+            { it.launchRuleModConflict },
         ),
         Rule(
             listOf(
@@ -62,30 +65,29 @@ object LaunchDiagnosis {
                 "Unable to read mod",
                 "java.util.zip.ZipException",
             ),
-            "模组文件损坏：mods 目录里有一个 jar 没下载完或根本不是有效 jar（常见于下载中断）。" +
-                "删掉它再启动。",
+            { it.launchRuleBrokenMod },
             allOf = listOf("mods"),
         ),
         Rule(
             listOf("Failed to launch", "GradleWorkerMain", "java.lang.NoClassDefFoundError: cpw/mods"),
-            "加载器未能启动：Forge/NeoForge 的库文件可能不完整。",
+            { it.launchRuleLoaderLibraries },
         ),
         Rule(
             listOf("UnsatisfiedLinkError", "no lwjgl in java.library.path", "Failed to locate library"),
-            "缺少原生库：natives 没有解压到 -Djava.library.path，或位数不匹配。",
+            { it.launchRuleNatives },
         ),
         Rule(
             listOf("java.lang.IllegalAccessError", "java.lang.reflect.InaccessibleObjectException"),
-            "Java 版本不匹配：游戏运行需要的模块开放参数没生效。",
+            { it.launchRuleJavaModules },
         ),
         Rule(
             listOf("AuthenticationUnavailableException", "Invalid credentials", "authlib"),
-            "登录凭据无效：离线启动需要 32 位十六进制的 UUID 且 accessToken 非空（离线时这段 401 堆栈通常不影响进游戏）。",
+            { it.launchRuleCredentials },
             skipWhenReachedMenu = true,
         ),
         Rule(
             listOf("Couldn't set pixel format", "Pixel format not accelerated", "EXCEPTION_ACCESS_VIOLATION"),
-            "图形驱动异常：显卡驱动过旧或远程桌面环境不支持 OpenGL。",
+            { it.launchRuleGraphicsDriver },
         ),
     )
 
@@ -94,19 +96,24 @@ object LaunchDiagnosis {
      *
      * 只看最后 [tailLines] 行：崩溃堆栈在结尾，早期日志里的历史告警不该被当成原因。
      */
-    fun diagnose(lines: List<String>, exitCode: Int = 0, tailLines: Int = 200): String? {
+    fun diagnose(
+        lines: List<String>,
+        exitCode: Int = 0,
+        tailLines: Int = 200,
+        strings: UiStrings = UiStringsZhCn,
+    ): String? {
         val tail = if (lines.size > tailLines) lines.subList(lines.size - tailLines, lines.size) else lines
         // 「已经进过主菜单」只在整段日志上判断一次：离线 401 堆栈之后游戏照常运行，不算失败。
         val reached = tail.any { it.contains("Setting user:", ignoreCase = true) } || reachedMenu(lines)
         // 拼接一次复用：规则有十来条，每条都 join 一遍纯属浪费。
         val text = tail.joinToString("\n")
-        matchRules(text, reached)?.let { return it }
+        matchRules(text, reached, strings)?.let { return it }
         // 进过主菜单后才退出的非零码，绝大多数是「玩家自己关掉的」或点停止按钮：这不是崩溃。
         if (reached && exitCode != 0) {
-            return "游戏在进入主菜单后退出（退出码 " + exitCode + "）：通常是手动停止或正常关闭，日志里没有崩溃迹象。"
+            return strings.launchExitedAfterMenu(exitCode)
         }
         // 没命中已知原因：正常退出就不给解释，异常退出给一句兜底，别让界面显示空白。
-        return if (exitCode != 0) "游戏以退出码 " + exitCode + " 结束，日志里没有匹配到已知原因。" else null
+        return if (exitCode != 0) strings.launchExitedUnknown(exitCode) else null
     }
 
     /**
@@ -118,14 +125,18 @@ object LaunchDiagnosis {
      * [reached] 由调用方决定：日志那边要算「这次启动到没到主菜单」，
      * 崩溃报告那边固定 true（报告写出来就说明游戏跑起来过）。
      */
-    fun matchRules(text: String, reached: Boolean): String? {
+    fun matchRules(
+        text: String,
+        reached: Boolean,
+        strings: UiStrings = UiStringsZhCn,
+    ): String? {
         for (rule in RULES) {
             if (rule.skipWhenReachedMenu && reached) continue
             val hitKeyword = rule.keywords.any { text.contains(it, ignoreCase = true) }
             if (!hitKeyword) continue
             // allOf 是「还得同时出现」的附加条件，缺一条就跳过这条规则继续往下试。
             if (rule.allOf.isNotEmpty() && !rule.allOf.all { text.contains(it, ignoreCase = true) }) continue
-            return rule.message
+            return rule.message(strings)
         }
         return null
     }

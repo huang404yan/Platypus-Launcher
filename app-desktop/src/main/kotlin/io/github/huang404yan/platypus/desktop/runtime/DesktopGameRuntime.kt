@@ -139,7 +139,9 @@ class DesktopGameRuntime(
             pump(process, handle) { line -> onEvent(LaunchEvent.LogLine(line)) }
             val code = runCatching { process.awaitExit() }.getOrDefault(-1)
             handle.finished()
-            onEvent(LaunchEvent.Exited(code, LaunchDiagnosis.diagnose(handle.logTail(), code)))
+            // 归因句要按界面语言出，这一层拿不到界面语言（不 import i18n），
+            // 交给调用方在拿到日志后自己算。
+            onEvent(LaunchEvent.Exited(code))
         }
         handle
     }

@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
@@ -63,7 +65,7 @@ object ServerListFile {
      * **文件不存在不算失败**：绝大多数人没进过多人游戏，那个文件本来就没有。
      * 这时返回空的 [ServerList]，界面照常显示「还没有服务器」与「添加」按钮。
      */
-    fun read(gameDir: FsPath): Outcome<ServerList> {
+    fun read(gameDir: FsPath, strings: UiStrings = UiStringsZhCn): Outcome<ServerList> {
         val file = fileIn(gameDir)
         if (!LocalFiles.isFile(file)) return Outcome.Ok(ServerList())
         val bytes = when (val loaded = LocalFiles.readBytes(file)) {
@@ -71,9 +73,9 @@ object ServerListFile {
             is Outcome.Failed -> return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_READ_SERVERS,
-                    message = "读不了 " + file.text + "：" + loaded.reason.message,
+                    message = strings.serverListReadFailed(file.text, loaded.reason.message),
                     cause = loaded.reason.cause,
-                    hint = "确认这个文件没被杀毒软件锁住。读不了不影响玩游戏，只是这里看不到列表。",
+                    hint = strings.serverListReadFailedHint,
                 ),
             )
             Outcome.Cancelled -> return Outcome.Cancelled
@@ -81,8 +83,8 @@ object ServerListFile {
         val root = Nbt.read(bytes) ?: return Outcome.Failed(
             FailureReason(
                 stage = STAGE_READ_SERVERS,
-                message = file.text + " 不是一份能读的 servers.dat。",
-                hint = "文件可能被别的工具改坏了。删掉它，游戏下次打开会重新生成一份空的。",
+                message = strings.serverListNotReadable(file.text),
+                hint = strings.serverListNotReadableHint,
             ),
         )
         return Outcome.Ok(ServerList(parse(root)))
@@ -136,14 +138,18 @@ object ServerListFile {
      * 直接覆盖原文件的写法在中途断电时会把用户的列表整份弄丢 —— 这个文件里没有别的东西，
      * 丢了就是全丢。
      */
-    fun write(gameDir: FsPath, servers: kotlin.collections.List<ServerListEntry>): Outcome<FsPath> {
+    fun write(
+        gameDir: FsPath,
+        servers: kotlin.collections.List<ServerListEntry>,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<FsPath> {
         val file = fileIn(gameDir)
         if (!LocalFiles.isDirectory(gameDir)) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_WRITE_SERVERS,
-                    message = "游戏目录不在：" + gameDir.text,
-                    hint = "先在设置里选好游戏目录，再回来改多人列表。",
+                    message = strings.serverListGameDirMissing(gameDir.text),
+                    hint = strings.serverListGameDirMissingHint,
                 ),
             )
         }
@@ -154,9 +160,9 @@ object ServerListFile {
                 is Outcome.Failed -> return Outcome.Failed(
                     FailureReason(
                         stage = STAGE_WRITE_SERVERS,
-                        message = "备份 " + file.text + " 失败：" + copied.reason.message,
+                        message = strings.serverListBackupFailed(file.text, copied.reason.message),
                         cause = copied.reason.cause,
-                        hint = "备份不成功就不敢改原文件 —— 万一写坏了你的列表就没了。确认目录能写再试。",
+                        hint = strings.serverListBackupFailedHint,
                     ),
                 )
                 Outcome.Cancelled -> return Outcome.Cancelled
@@ -165,8 +171,8 @@ object ServerListFile {
                 return Outcome.Failed(
                     FailureReason(
                         stage = STAGE_WRITE_SERVERS,
-                        message = "备份 " + file.text + " 之后没找到备份文件。",
-                        hint = "目录可能被别的程序改动了。重试一次；还不行就先手动复制一份 servers.dat。",
+                        message = strings.serverListBackupMissing(file.text),
+                        hint = strings.serverListBackupMissingHint,
                     ),
                 )
             }
@@ -177,9 +183,9 @@ object ServerListFile {
             is Outcome.Failed -> Outcome.Failed(
                 FailureReason(
                     stage = STAGE_WRITE_SERVERS,
-                    message = "写不进 " + file.text + "：" + written.reason.message,
+                    message = strings.serverListWriteFailed(file.text, written.reason.message),
                     cause = written.reason.cause,
-                    hint = "原文件已经备份成 " + BACKUP_NAME + "。确认目录能写（存储权限、剩余空间）再试。",
+                    hint = strings.serverListWriteFailedHint(BACKUP_NAME),
                 ),
             )
             Outcome.Cancelled -> Outcome.Cancelled
@@ -187,8 +193,8 @@ object ServerListFile {
     }
 }
 
-/** 读 `servers.dat` 时失败写进 stage 的那句话。 */
-const val STAGE_READ_SERVERS: kotlin.String = "读多人列表"
+/** 读 `servers.dat` 时失败写进 stage 的标记（只进日志，不上界面，语言无关）。 */
+const val STAGE_READ_SERVERS: kotlin.String = "read"
 
-/** 写 `servers.dat` 时失败写进 stage 的那句话。 */
-const val STAGE_WRITE_SERVERS: kotlin.String = "写多人列表"
+/** 写 `servers.dat` 时失败写进 stage 的标记（只进日志，不上界面，语言无关）。 */
+const val STAGE_WRITE_SERVERS: kotlin.String = "write"

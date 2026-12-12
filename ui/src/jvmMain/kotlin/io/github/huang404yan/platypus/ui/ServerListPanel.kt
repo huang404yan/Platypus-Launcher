@@ -85,7 +85,7 @@ internal fun ServerListPanel(
 
     LaunchedEffect(gameDir) {
         loading = true
-        when (val loaded = withContext(Dispatchers.IO) { ServerListFile.read(gameDir) }) {
+        when (val loaded = withContext(Dispatchers.IO) { ServerListFile.read(gameDir, strings) }) {
             is Outcome.Ok -> {
                 draft = loaded.value.servers
                 notice = ""
@@ -105,7 +105,7 @@ internal fun ServerListPanel(
         if (busy) return
         busy = true
         scope.launch {
-            val done = withContext(Dispatchers.IO) { ServerListFile.write(gameDir, draft) }
+            val done = withContext(Dispatchers.IO) { ServerListFile.write(gameDir, draft, strings) }
             busy = false
             speak(serverListNotice(done, strings), error = done is Outcome.Failed)
             if (done is Outcome.Ok) dirty = false

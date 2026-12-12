@@ -41,7 +41,7 @@ sealed interface LaunchEvent {
     data class Stage(val name: String, val fraction: Float) : LaunchEvent
     data class Started(val pid: Long) : LaunchEvent
     data class LogLine(val text: String) : LaunchEvent
-    data class Exited(val code: Int, val diagnosis: String? = null) : LaunchEvent
+    data class Exited(val code: Int) : LaunchEvent
 }
 
 interface GameHandle {

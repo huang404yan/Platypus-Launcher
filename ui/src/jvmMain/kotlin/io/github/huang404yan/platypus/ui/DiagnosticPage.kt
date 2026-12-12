@@ -76,7 +76,9 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
 
     suspend fun collect() {
         val root = parsePath(gameRoot)
-        crash = withContext(Dispatchers.IO) { runCatching { CrashReports.read(root) }.getOrNull() }
+        crash = withContext(Dispatchers.IO) {
+            runCatching { CrashReports.read(root, strings = strings) }.getOrNull()
+        }
         settingsPath = withContext(Dispatchers.IO) {
             runCatching { backend?.settings?.load()?.defaultGameRoot }.getOrNull().orEmpty()
         }

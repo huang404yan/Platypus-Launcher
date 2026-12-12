@@ -195,7 +195,7 @@ class CrashReportsTest {
             """.trimIndent(),
         )
         val report = assertNotNull(CrashReports.read(dir))
-        assertEquals(CrashAdvice.FALLBACK, report.advice)
+        assertEquals(CrashAdvice.fallback(), report.advice)
     }
 
     @Test

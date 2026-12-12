@@ -731,12 +731,16 @@ fun LaunchPage(
                                 // 不额外开协程：退出这一刻界面正等着出结论，异步读会让卡片晚一拍才出现。
                                 // 两道闸：退出码为 0 说明游戏自己退干净了；报告还得比本次启动新。
                                 val crash = if (event.code == 0) null else runCatching {
-                                    CrashReports.read(parsePath(instance.directory))
+                                    CrashReports.read(parsePath(instance.directory), strings = strings)
                                         ?.takeIf { it.modifiedAt >= startedAt - CRASH_MTIME_SLACK_MS }
                                 }.getOrNull()
                                 phase = LaunchPhase.Exited(
                                     code = event.code,
-                                    diagnosis = event.diagnosis,
+                                    diagnosis = LaunchDiagnosis.diagnose(
+                                        buffer.tail(1_000),
+                                        event.code,
+                                        strings = strings,
+                                    ),
                                     reachedMenu = LaunchDiagnosis.reachedMenu(buffer.tail(1_000)),
                                     crash = crash,
                                 )
