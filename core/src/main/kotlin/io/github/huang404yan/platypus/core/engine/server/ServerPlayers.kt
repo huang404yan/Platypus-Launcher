@@ -102,21 +102,29 @@ object ServerPlayers {
     }
 
     /** 写白名单（服务端没在跑时才该调用，理由见类注释）。整个文件一次换上。 */
-    fun writeWhitelist(dir: FsPath, players: List<ServerPlayer>): FsPath = write(whitelistFile(dir), players)
+    fun writeWhitelist(
+        dir: FsPath,
+        players: List<ServerPlayer>,
+        strings: UiStrings = UiStringsZhCn,
+    ): FsPath = write(whitelistFile(dir), players, strings)
 
-    fun writeOps(dir: FsPath, players: List<ServerPlayer>): FsPath = write(opsFile(dir), players)
+    fun writeOps(
+        dir: FsPath,
+        players: List<ServerPlayer>,
+        strings: UiStrings = UiStringsZhCn,
+    ): FsPath = write(opsFile(dir), players, strings)
 
-    private fun write(target: FsPath, players: List<ServerPlayer>): FsPath {
+    private fun write(target: FsPath, players: List<ServerPlayer>, strings: UiStrings): FsPath {
         val parent = target.parent
         if (parent != null && LocalFiles.makeDirs(parent) !is Outcome.Ok) {
-            throw IllegalStateException("建不了目录：" + parent.text)
+            throw IllegalStateException(strings.serverPlayerDirUncreatable(parent.text))
         }
         // 服务端自己的两个文件都是数组；空的也要写 []，不是空文件。
         val text = json.encodeToString(ListSerializer(ServerPlayer.serializer()), players.distinctBy { it.key })
         when (val done = LocalFiles.writeText(target, text)) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> throw IOException(done.reason.message, done.reason.cause)
-            Outcome.Cancelled -> throw CancellationException("写 " + target.name + " 时被取消")
+            Outcome.Cancelled -> throw CancellationException(strings.serverPlayerWriteCancelled(target.name))
         }
         return target
     }
@@ -129,14 +137,14 @@ object ServerPlayers {
      * 网络不通时**也**按离线规则算，但把 [PlayerLookupKind.ASSUMED_OFFLINE] 带回去，
      * 让界面能说「网络不通，这个 UUID 可能不对」。
      */
-    suspend fun lookup(name: String): PlayerLookup {
+    suspend fun lookup(name: String, strings: UiStrings = UiStringsZhCn): PlayerLookup {
         val cleaned = name.trim()
-        if (cleaned.isEmpty()) throw IllegalArgumentException("名字不能为空")
-        if (cleaned.length > 16) throw IllegalArgumentException("Minecraft 名字最长 16 个字符")
+        if (cleaned.isEmpty()) throw IllegalArgumentException(strings.serverPlayerNameEmpty)
+        if (cleaned.length > 16) throw IllegalArgumentException(strings.serverPlayerNameTooLong)
         if (!cleaned.all(::isNameChar)) {
-            throw IllegalArgumentException("Minecraft 名字只能用字母、数字和下划线")
+            throw IllegalArgumentException(strings.serverPlayerNameBadChars)
         }
-        val online = runCatching { lookupMojang(cleaned) }
+        val online = runCatching { lookupMojang(cleaned, strings) }
         val uuid = online.getOrNull()
         return when {
             uuid != null -> PlayerLookup(cleaned, uuid, PlayerLookupKind.MOJANG)
@@ -146,7 +154,7 @@ object ServerPlayers {
     }
 
     /** 查到了返回带横线的标准 UUID；接口明确说没有这个人返回 null；网络错抛异常。 */
-    private suspend fun lookupMojang(name: String): String? {
+    private suspend fun lookupMojang(name: String, strings: UiStrings): String? {
         val outcome = http.execute(
             HttpRequest(
                 url = MOJANG_LOOKUP + name,
@@ -158,7 +166,7 @@ object ServerPlayers {
             is Outcome.Ok -> outcome.value
             // 这一层的历史约定是「网络错抛异常」，调用方靠它区分「明确没有」与「没问到」。
             is Outcome.Failed -> throw IllegalStateException(outcome.reason.message, outcome.reason.cause)
-            Outcome.Cancelled -> throw CancellationException("查 Mojang 档案已取消")
+            Outcome.Cancelled -> throw CancellationException(strings.serverPlayerLookupCancelled)
         }
         return when (response.status) {
             in 200..299 -> {
@@ -171,7 +179,7 @@ object ServerPlayers {
             }
             // 204 是「没有这个人」，404 是老接口的写法，两个都算明确否定。
             204, 404 -> null
-            else -> throw IllegalStateException("Mojang 档案接口返回 " + response.status)
+            else -> throw IllegalStateException(strings.serverPlayerLookupStatus(response.status))
         }
     }
 
@@ -184,34 +192,50 @@ object ServerPlayers {
     }
 
     /** 加一个白名单；已经在里面就不动。 */
-    fun addWhitelist(dir: FsPath, player: ServerPlayer): List<ServerPlayer> {
+    fun addWhitelist(
+        dir: FsPath,
+        player: ServerPlayer,
+        strings: UiStrings = UiStringsZhCn,
+    ): List<ServerPlayer> {
         val current = whitelist(dir)
         if (current.any { it.key == player.key }) return current
         val next = current + player
-        writeWhitelist(dir, next)
+        writeWhitelist(dir, next, strings)
         return next
     }
 
-    fun removeWhitelist(dir: FsPath, key: String): List<ServerPlayer> {
+    fun removeWhitelist(
+        dir: FsPath,
+        key: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): List<ServerPlayer> {
         val current = whitelist(dir)
         val next = current.filterNot { it.key == key.replace("-", "").lowercase() }
-        if (next.size != current.size) writeWhitelist(dir, next)
+        if (next.size != current.size) writeWhitelist(dir, next, strings)
         return next
     }
 
-    fun addOp(dir: FsPath, player: ServerPlayer): List<ServerPlayer> {
+    fun addOp(
+        dir: FsPath,
+        player: ServerPlayer,
+        strings: UiStrings = UiStringsZhCn,
+    ): List<ServerPlayer> {
         val current = ops(dir)
         val normalized = player.copy(level = player.level.coerceIn(1, 4))
         val index = current.indexOfFirst { it.key == player.key }
         val next = if (index >= 0) current.toMutableList().also { it[index] = normalized } else current + normalized
-        writeOps(dir, next)
+        writeOps(dir, next, strings)
         return next
     }
 
-    fun removeOp(dir: FsPath, key: String): List<ServerPlayer> {
+    fun removeOp(
+        dir: FsPath,
+        key: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): List<ServerPlayer> {
         val current = ops(dir)
         val next = current.filterNot { it.key == key.replace("-", "").lowercase() }
-        if (next.size != current.size) writeOps(dir, next)
+        if (next.size != current.size) writeOps(dir, next, strings)
         return next
     }
 

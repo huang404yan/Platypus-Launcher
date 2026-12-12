@@ -56,7 +56,7 @@ internal fun UpdateSection() {
         if (state == AndroidUpdateUiState.Checking) return
         state = AndroidUpdateUiState.Checking
         scope.launch {
-            state = when (val done = UpdateChecker.check()) {
+            state = when (val done = UpdateChecker.check(strings = strings)) {
                 is Outcome.Ok -> {
                     val latest = done.value.latest
                     if (latest != null) AndroidUpdateUiState.Available(latest) else AndroidUpdateUiState.UpToDate

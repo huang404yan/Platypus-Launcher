@@ -154,12 +154,12 @@ internal fun ServerConfigPanel(
         saving = true
         scope.launch {
             try {
-                val lookup: PlayerLookup = ServerPlayers.lookup(name)
+                val lookup: PlayerLookup = ServerPlayers.lookup(name, strings)
                 withContext(Dispatchers.IO) {
                     if (toWhitelist) {
-                        ServerPlayers.addWhitelist(dir, ServerPlayer(lookup.uuid, lookup.name))
+                        ServerPlayers.addWhitelist(dir, ServerPlayer(lookup.uuid, lookup.name), strings)
                     } else {
-                        ServerPlayers.addOp(dir, ServerPlayer(lookup.uuid, lookup.name, level = level))
+                        ServerPlayers.addOp(dir, ServerPlayer(lookup.uuid, lookup.name, level = level), strings)
                     }
                 }
                 reload()
@@ -193,7 +193,7 @@ internal fun ServerConfigPanel(
     fun removeWhitelist(player: ServerPlayer) {
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { ServerPlayers.removeWhitelist(dir, player.key) }
+                withContext(Dispatchers.IO) { ServerPlayers.removeWhitelist(dir, player.key, strings) }
                 reload()
                 val command = "whitelist remove " + player.name
                 speak(strings.serverConfigWhitelistRemoved(player.name, running) + (if (running) deliver(command) else ""))
@@ -345,7 +345,7 @@ internal fun ServerConfigPanel(
                         onRemove = {
                             scope.launch {
                                 try {
-                                    withContext(Dispatchers.IO) { ServerPlayers.removeOp(dir, player.key) }
+                                    withContext(Dispatchers.IO) { ServerPlayers.removeOp(dir, player.key, strings) }
                                     reload()
                                     val command = "deop " + player.name
                                     speak(

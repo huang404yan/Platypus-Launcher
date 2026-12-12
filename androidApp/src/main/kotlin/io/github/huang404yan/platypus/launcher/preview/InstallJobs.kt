@@ -90,6 +90,7 @@ internal object ModInstallRunner {
                         slug = slug,
                         gameVersion = gameVersion.trim(),
                         loader = loader,
+                        strings = strings,
                     ) { p: ModInstallProgress -> _state.update { it.copy(progress = p) } }
                 }
                 if (done !is Outcome.Ok) {

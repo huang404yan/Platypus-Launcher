@@ -15,6 +15,8 @@ import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -87,9 +89,6 @@ object UpdateChecker {
             "/repos/" + REPOSITORY + "/releases?per_page=30",
         )
 
-    /** 失败原因里的「卡在哪一步」。这一句会直接显示给用户。 */
-    private const val STAGE_REQUEST = "检查更新"
-
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 20_000
     private val USER_AGENT: String = "PlatypusLauncher/0.1 (+" + Brand.HOMEPAGE + ")"
@@ -110,8 +109,9 @@ object UpdateChecker {
     suspend fun check(
         currentVersion: String = Brand.version,
         url: String = RELEASES_URL,
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<UpdateCheckResult> = withContext(Dispatchers.IO) {
-        val body = when (val fetched = fetch(url)) {
+        val body = when (val fetched = fetch(url, strings)) {
             is Outcome.Ok -> fetched.value
             is Outcome.Failed -> return@withContext fetched
             Outcome.Cancelled -> return@withContext Outcome.Cancelled
@@ -238,12 +238,12 @@ object UpdateChecker {
      * 别的失败。混成一句「检查更新失败」的话，用户除了再点一次没有别的办法。
      * 三种都给 hint：那一句是「下一步能做什么」，比状态码本身有用。
      */
-    private suspend fun fetch(url: String): Outcome<String> {
+    private suspend fun fetch(url: String, strings: UiStrings): Outcome<String> {
         if (url.isBlank()) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_REQUEST,
-                    message = "还没有填服务地址，查不了更新",
+                    stage = strings.updateStage,
+                    message = strings.updateNoServiceAddress,
                     hint = Endpoints.SHELL_HINT,
                 ),
             )
@@ -263,7 +263,7 @@ object UpdateChecker {
             Outcome.Cancelled -> return Outcome.Cancelled
         }
         if (response.ok) return Outcome.Ok(response.text)
-        return Outcome.Failed(reasonOfStatus(response.status))
+        return Outcome.Failed(reasonOfStatus(response.status, strings))
     }
 
     /**
@@ -272,21 +272,21 @@ object UpdateChecker {
      * 404 / 403 / 429 分开：对用户是三件不同的事（仓库地址不对 / 被限流 / 别的失败）。
      * 混成一句「检查更新失败」的话，用户除了再点一次没有别的办法。
      */
-    internal fun reasonOfStatus(status: Int): FailureReason = when (status) {
+    internal fun reasonOfStatus(status: Int, strings: UiStrings = UiStringsZhCn): FailureReason = when (status) {
         404 -> FailureReason(
-            stage = STAGE_REQUEST,
-            message = "GitHub 上没有这个仓库的发布页（404）",
-            hint = "看看设置里的服务地址填得对不对；自己编译的版本改过仓库地址就会这样。",
+            stage = strings.updateStage,
+            message = strings.updateRepoGoneMessage,
+            hint = strings.updateRepoGoneHint,
         )
         403, 429 -> FailureReason(
-            stage = STAGE_REQUEST,
-            message = "GitHub 把这个 IP 的请求限流了（" + status + "）",
-            hint = "过一会儿再试。GitHub 对同一个 IP 每小时有次数上限，临时挂个代理也能绕开。",
+            stage = strings.updateStage,
+            message = strings.updateRateLimitedMessage(status),
+            hint = strings.updateRateLimitedHint,
         )
         else -> FailureReason(
-            stage = STAGE_REQUEST,
-            message = "GitHub 返回 " + status,
-            hint = "过一会儿再试；一直这样就到发布页自己看一眼有没有新版。",
+            stage = strings.updateStage,
+            message = strings.updateUnexpectedMessage(status),
+            hint = strings.updateUnexpectedHint,
         )
     }
 }

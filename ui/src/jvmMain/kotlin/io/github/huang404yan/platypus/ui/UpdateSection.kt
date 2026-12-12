@@ -51,7 +51,7 @@ internal fun UpdateSection(onOpenUrl: (String) -> Unit = {}) {
         if (state == UpdateUiState.Checking) return
         state = UpdateUiState.Checking
         scope.launch {
-            state = when (val done = UpdateChecker.check()) {
+            state = when (val done = UpdateChecker.check(strings = strings)) {
                 is Outcome.Ok -> {
                     val latest = done.value.latest
                     if (latest != null) UpdateUiState.Available(latest) else UpdateUiState.UpToDate

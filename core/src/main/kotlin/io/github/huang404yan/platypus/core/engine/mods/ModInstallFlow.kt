@@ -11,6 +11,9 @@ import io.github.huang404yan.platypus.core.contract.mod.ModInstallResult
 import io.github.huang404yan.platypus.core.contract.mod.ModInstaller
 import io.github.huang404yan.platypus.core.contract.mod.ModSource
 import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
  * 「挑了一个版本，然后装」的完整结果。
@@ -65,6 +68,7 @@ class ModInstallFlow(
         slug: String,
         gameVersion: String?,
         loader: LoaderKind,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (ModInstallProgress) -> Unit = {},
     ): Outcome<ModInstallOutcome> {
         val versions = when (val found = source.versionsOf(slug, gameVersion, loader)) {
@@ -75,18 +79,18 @@ class ModInstallFlow(
         if (versions.isEmpty()) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_PICK,
-                    message = "Modrinth 上 " + slug + " 没有适配 " + describe(gameVersion, loader) + " 的版本",
-                    hint = "换一个游戏版本或加载器再试",
+                    stage = strings.modInstallStagePick,
+                    message = strings.modInstallNoMatchingVersion(slug, describe(gameVersion, loader, strings)),
+                    hint = strings.modInstallNoMatchingHint,
                 ),
             )
         }
         val best = pick(versions)
             ?: return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_PICK,
-                    message = slug + " 的 " + versions.size + " 个文件里没有能用的",
-                    hint = "这个模组可能只发了开发版，换个来源或手动下载",
+                    stage = strings.modInstallStagePick,
+                    message = strings.modInstallNoUsableFile(slug, versions.size),
+                    hint = strings.modInstallNoUsableHint,
                 ),
             )
         return when (val done = installer.install(
@@ -115,13 +119,9 @@ class ModInstallFlow(
         onProgress,
     )
 
-    private fun describe(gameVersion: String?, loader: LoaderKind): String {
-        val version = gameVersion?.takeIf { it.isNotBlank() } ?: "任意游戏版本"
-        val name = ModrinthMeta.loaderName(loader) ?: "原版"
+    private fun describe(gameVersion: String?, loader: LoaderKind, strings: UiStrings): String {
+        val version = gameVersion?.takeIf { it.isNotBlank() } ?: strings.modInstallAnyGameVersion
+        val name = ModrinthMeta.loaderName(loader) ?: strings[UiText.INSTANCE_LOADER_VANILLA]
         return version + " / " + name
-    }
-
-    private companion object {
-        const val STAGE_PICK = "挑选版本"
     }
 }

@@ -5649,6 +5649,75 @@ interface UiStrings {
 
     /** 账号缺字段时怎么办。 */
     val accountMissingFieldHint: String
+
+    // ---- 模组安装流程（第八十九批）----
+
+    /** 失败原因里「卡在哪一步」：挑版本。 */
+    val modInstallStagePick: String
+
+    /** Modrinth 上没有适配当前游戏版本与加载器的版本，target 是「版本 / 加载器」。 */
+    fun modInstallNoMatchingVersion(slug: String, target: String): String
+
+    /** 没有适配版本时的下一步。 */
+    val modInstallNoMatchingHint: String
+
+    /** 查到的文件里没有一个能用，count 是查到的个数。 */
+    fun modInstallNoUsableFile(slug: String, count: Int): String
+
+    /** 没有可用文件时的下一步。 */
+    val modInstallNoUsableHint: String
+
+    /** 没指定游戏版本时填进那句话的占位。 */
+    val modInstallAnyGameVersion: String
+
+    // ---- 服务器白名单与管理员（第八十九批）----
+
+    /** 建不出白名单所在目录。 */
+    fun serverPlayerDirUncreatable(path: String): String
+
+    /** 写白名单时被取消，name 是文件名。 */
+    fun serverPlayerWriteCancelled(name: String): String
+
+    /** 玩家名字是空的。 */
+    val serverPlayerNameEmpty: String
+
+    /** 玩家名字超出 16 个字符。 */
+    val serverPlayerNameTooLong: String
+
+    /** 玩家名字里有不允许的字符。 */
+    val serverPlayerNameBadChars: String
+
+    /** 查 Mojang 档案时被取消。 */
+    val serverPlayerLookupCancelled: String
+
+    /** Mojang 档案接口给了非预期状态码。 */
+    fun serverPlayerLookupStatus(status: Int): String
+
+    // ---- 检查更新（第八十九批）----
+
+    /** 失败原因里「卡在哪一步」：检查更新。 */
+    val updateStage: String
+
+    /** 空壳包没填服务地址。 */
+    val updateNoServiceAddress: String
+
+    /** 仓库发布页 404。 */
+    val updateRepoGoneMessage: String
+
+    /** 404 时的下一步。 */
+    val updateRepoGoneHint: String
+
+    /** 被限流，status 是状态码。 */
+    fun updateRateLimitedMessage(status: Int): String
+
+    /** 被限流时的下一步。 */
+    val updateRateLimitedHint: String
+
+    /** 其它状态码。 */
+    fun updateUnexpectedMessage(status: Int): String
+
+    /** 其它状态码时的下一步。 */
+    val updateUnexpectedHint: String
 }
 
 /** 简体中文。 */
@@ -13075,6 +13144,61 @@ object UiStringsZhCn : UiStrings {
 
     override val accountMissingFieldHint: String =
         "重新登录一次就会补上；一直这样就到「账号」页把这一条移除再登。"
+
+    // ---- 模组安装流程（第八十九批）----
+
+    override val modInstallStagePick: String = "挑选版本"
+
+    override fun modInstallNoMatchingVersion(slug: String, target: String): String =
+        "Modrinth 上 " + slug + " 没有适配 " + target + " 的版本"
+
+    override val modInstallNoMatchingHint: String = "换一个游戏版本或加载器再试"
+
+    override fun modInstallNoUsableFile(slug: String, count: Int): String =
+        slug + " 的 " + count + " 个文件里没有能用的"
+
+    override val modInstallNoUsableHint: String = "这个模组可能只发了开发版，换个来源或手动下载"
+
+    override val modInstallAnyGameVersion: String = "任意游戏版本"
+
+    // ---- 服务器白名单与管理员（第八十九批）----
+
+    override fun serverPlayerDirUncreatable(path: String): String = "建不了目录：" + path
+
+    override fun serverPlayerWriteCancelled(name: String): String = "写 " + name + " 时被取消"
+
+    override val serverPlayerNameEmpty: String = "名字不能为空"
+
+    override val serverPlayerNameTooLong: String = "Minecraft 名字最长 16 个字符"
+
+    override val serverPlayerNameBadChars: String = "Minecraft 名字只能用字母、数字和下划线"
+
+    override val serverPlayerLookupCancelled: String = "查 Mojang 档案已取消"
+
+    override fun serverPlayerLookupStatus(status: Int): String =
+        "Mojang 档案接口返回 " + status
+
+    // ---- 检查更新（第八十九批）----
+
+    override val updateStage: String = "检查更新"
+
+    override val updateNoServiceAddress: String = "还没有填服务地址，查不了更新"
+
+    override val updateRepoGoneMessage: String = "GitHub 上没有这个仓库的发布页（404）"
+
+    override val updateRepoGoneHint: String =
+        "看看设置里的服务地址填得对不对；自己编译的版本改过仓库地址就会这样。"
+
+    override fun updateRateLimitedMessage(status: Int): String =
+        "GitHub 把这个 IP 的请求限流了（" + status + "）"
+
+    override val updateRateLimitedHint: String =
+        "过一会儿再试。GitHub 对同一个 IP 每小时有次数上限，临时挂个代理也能绕开。"
+
+    override fun updateUnexpectedMessage(status: Int): String = "GitHub 返回 " + status
+
+    override val updateUnexpectedHint: String =
+        "过一会儿再试；一直这样就到发布页自己看一眼有没有新版。"
 }
 
 /** English. */
@@ -20921,6 +21045,65 @@ object UiStringsEnUs : UiStrings {
 
     override val accountMissingFieldHint: String =
         "Signing in again fills it in; if that keeps happening, remove this entry on the Account page and sign in again."
+
+    // ---- 模组安装流程（第八十九批）----
+
+    override val modInstallStagePick: String = "Picking a version"
+
+    override fun modInstallNoMatchingVersion(slug: String, target: String): String =
+        "No " + slug + " version on Modrinth fits " + target
+
+    override val modInstallNoMatchingHint: String = "Try another game version or loader"
+
+    override fun modInstallNoUsableFile(slug: String, count: Int): String =
+        "None of the " + count + " files of " + slug + " can be used"
+
+    override val modInstallNoUsableHint: String =
+        "This mod may only have development builds; try another source or download it manually"
+
+    override val modInstallAnyGameVersion: String = "any game version"
+
+    // ---- 服务器白名单与管理员（第八十九批）----
+
+    override fun serverPlayerDirUncreatable(path: String): String =
+        "Cannot create the directory: " + path
+
+    override fun serverPlayerWriteCancelled(name: String): String =
+        "Writing " + name + " was cancelled"
+
+    override val serverPlayerNameEmpty: String = "The name cannot be empty"
+
+    override val serverPlayerNameTooLong: String = "A Minecraft name is at most 16 characters"
+
+    override val serverPlayerNameBadChars: String =
+        "A Minecraft name may only use letters, digits and underscores"
+
+    override val serverPlayerLookupCancelled: String = "Looking up the Mojang profile was cancelled"
+
+    override fun serverPlayerLookupStatus(status: Int): String =
+        "The Mojang profile API returned " + status
+
+    // ---- 检查更新（第八十九批）----
+
+    override val updateStage: String = "Checking for updates"
+
+    override val updateNoServiceAddress: String = "No service address is set, so updates cannot be checked"
+
+    override val updateRepoGoneMessage: String = "There is no release page for this repository on GitHub (404)"
+
+    override val updateRepoGoneHint: String =
+        "Check the service address in the settings; a self-built version with a changed repository address does this."
+
+    override fun updateRateLimitedMessage(status: Int): String =
+        "GitHub is rate limiting this IP (" + status + ")"
+
+    override val updateRateLimitedHint: String =
+        "Try again later. GitHub has an hourly limit per IP; a temporary proxy also gets around it."
+
+    override fun updateUnexpectedMessage(status: Int): String = "GitHub returned " + status
+
+    override val updateUnexpectedHint: String =
+        "Try again later; if it keeps happening, check the release page yourself for a new version."
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

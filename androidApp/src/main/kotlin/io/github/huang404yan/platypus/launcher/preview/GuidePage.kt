@@ -124,7 +124,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
         if (checkingUpdate) return
         checkingUpdate = true
         scope.launch {
-            val result = withContext(Dispatchers.IO) { UpdateChecker.check() }
+            val result = withContext(Dispatchers.IO) { UpdateChecker.check(strings = strings) }
             checkingUpdate = false
             updateChecked = true
             updateMessage = when (result) {

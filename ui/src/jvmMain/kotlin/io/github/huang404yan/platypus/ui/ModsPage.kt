@@ -321,6 +321,7 @@ fun ModsPage(
                     slug = project.slug,
                     gameVersion = gameVersion.trim().ifBlank { null },
                     loader = kind,
+                    strings = strings,
                 ) { p: ModInstallProgress -> progress = p }
             }
             when (done) {
