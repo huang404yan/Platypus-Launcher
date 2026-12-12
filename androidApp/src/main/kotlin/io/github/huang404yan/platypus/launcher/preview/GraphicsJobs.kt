@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsBundle
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsInstaller
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsProgress
+import io.github.huang404yan.platypus.core.engine.launch.labelOf
 import io.github.huang404yan.platypus.core.engine.launch.megabytes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -45,22 +46,27 @@ internal object GraphicsInstallRunner {
     private var job: TaskJob? = null
 
     private fun labelOf(bundle: AndroidGraphicsBundle, strings: UiStrings): String =
-        strings.androidGfxBundleLabel(bundle.renderer.label, bundle.abi)
+        strings.androidGfxBundleLabel(bundle.renderer.labelOf(strings), bundle.abi)
 
     fun start(nativeDir: FsPath, bundle: AndroidGraphicsBundle, strings: UiStrings = UiStringsZhCn) {
         if (_state.value.busy) return
         val label = labelOf(bundle, strings)
         _state.value = GraphicsInstallState(
             busy = true,
-            message = strings.androidGfxDownloading(label, megabytes(bundle.totalBytes)),
+            message = strings.androidGfxDownloading(label, megabytes(bundle.totalBytes, strings)),
             doneBundle = label,
         )
         job = AndroidTasks.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    AndroidGraphicsInstaller.install(nativeDir, bundle) { progress ->
-                        _state.update { it.copy(progress = progress, message = progress.step + " " + progress.detail) }
-                    }
+                    AndroidGraphicsInstaller.install(
+                        nativeDir,
+                        bundle,
+                        onProgress = { progress ->
+                            _state.update { it.copy(progress = progress, message = progress.step + " " + progress.detail) }
+                        },
+                        strings = strings,
+                    )
                 }
                 _state.update {
                     it.copy(

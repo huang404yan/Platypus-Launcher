@@ -104,7 +104,7 @@ class AndroidLaunchPlannerTest {
         val version = versionDir("1.20.1")
         val config = readyConfig()
         val prep = AndroidLaunchPlanner.prepare(request(instance(version)), config)
-        assertTrue(prep.ready, prep.summary)
+        assertTrue(prep.ready, prep.summary())
         assertTrue(prep.blocked.isEmpty())
         val plan = assertNotNull(prep.plan)
         assertEquals("net.minecraft.client.main.Main", plan.command.mainClass)
@@ -174,7 +174,7 @@ class AndroidLaunchPlannerTest {
         assertNull(prep.plan)
         assertTrue(prep.fullCommand.isEmpty())
         assertFalse(prep.ready)
-        assertTrue(prep.summary.contains("版本文件读不出来"), prep.summary)
+        assertTrue(prep.summary().contains("版本文件读不出来"), prep.summary())
         assertTrue(prep.notes.any { it.contains("1.20.1.json") }, prep.notes.toString())
     }
 
@@ -189,7 +189,7 @@ class AndroidLaunchPlannerTest {
         assertEquals(1, prep.blocked.size)
         assertEquals("Java 运行时", prep.blocked[0].label)
         assertFalse(prep.ready)
-        assertTrue(prep.summary.contains("Java 运行时"), prep.summary)
+        assertTrue(prep.summary().contains("Java 运行时"), prep.summary())
         // 自检没过也要给出计划：调用方要先装 Java 再回来，不该连计划都拿不到。
         assertNotNull(prep.plan)
     }
@@ -211,7 +211,7 @@ class AndroidLaunchPlannerTest {
         val config = readyConfig(AndroidRenderer.ZINK)
         val prep = AndroidLaunchPlanner.prepare(request(instance(version)), config)
         assertTrue(prep.fullCommand.contains("-Dorg.lwjgl.opengl.libname=libOSMesa.so"), prep.fullCommand.take(10).toString())
-        assertTrue(prep.ready, prep.summary)
+        assertTrue(prep.ready, prep.summary())
     }
 
     @Test

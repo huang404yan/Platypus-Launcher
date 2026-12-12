@@ -56,6 +56,8 @@ import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchConfig
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchPreparation
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchPlanner
 import io.github.huang404yan.platypus.core.engine.launch.megabytes
+import io.github.huang404yan.platypus.core.engine.launch.labelOf
+import io.github.huang404yan.platypus.core.engine.launch.noteOf
 import io.github.huang404yan.platypus.core.engine.launch.AndroidRenderer
 import io.github.huang404yan.platypus.core.engine.launch.GameLanguage
 import io.github.huang404yan.platypus.core.engine.launch.GameOptions
@@ -297,12 +299,13 @@ internal fun LaunchPage() {
                             tmpDir = tmpDir,
                             nativeDir = nativeDirOf(instance),
                         ),
+                        strings = strings,
                     )
                 }
             }
             busy = false
             result.fold(
-                onSuccess = { prep = it; sessionInfo = session; exported = ""; notice = it.summary },
+                onSuccess = { prep = it; sessionInfo = session; exported = ""; notice = it.summary(strings) },
                 onFailure = { prep = null; notice = strings.androidLaunchSelfCheckError(describe(it, strings)) },
             )
         }
@@ -618,16 +621,16 @@ internal fun LaunchPage() {
                             },
                         )
                         Column {
-                            Text(option.label, style = MaterialTheme.typography.bodyMedium)
+                            Text(option.labelOf(strings), style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 if (optionBundle == null) {
                                     strings.androidLaunchGfxUpstreamMissing
                                 } else {
-                                    option.note + " · " + (
+                                    option.noteOf(strings) + " · " + (
                                         if (optionReady) {
                                             strings.androidLaunchGfxReady
                                         } else {
-                                            strings.androidLaunchGfxNeedDownload(megabytes(optionBundle.totalBytes))
+                                            strings.androidLaunchGfxNeedDownload(megabytes(optionBundle.totalBytes, strings))
                                         }
                                         )
                                 },
@@ -671,7 +674,7 @@ internal fun LaunchPage() {
                         OutlinedButton(onClick = { GraphicsInstallRunner.cancel() }) { Text(strings.androidLaunchGfxCancel) }
                     } else if (gfxBundle != null && !gfxReady) {
                         Button(onClick = { GraphicsInstallRunner.start(gfxDir, gfxBundle, strings) }) {
-                            Text(strings.androidLaunchGfxDownload(megabytes(gfxBundle.totalBytes)))
+                            Text(strings.androidLaunchGfxDownload(megabytes(gfxBundle.totalBytes, strings)))
                         }
                     }
                     OutlinedButton(onClick = { pickLibrary.launch(arrayOf("*/*")) }, enabled = !busy) {
@@ -786,7 +789,7 @@ internal fun LaunchPage() {
         if (current != null) {
             LaunchCard(if (current.ready) strings.androidLaunchSelfCheckOk else strings.androidLaunchSelfCheckFailedTitle) {
                 Text(
-                    current.summary,
+                    current.summary(strings),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (current.ready) {
                         MaterialTheme.colorScheme.primary

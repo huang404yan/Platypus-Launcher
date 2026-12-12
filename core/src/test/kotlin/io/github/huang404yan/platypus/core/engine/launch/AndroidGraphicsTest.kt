@@ -114,8 +114,8 @@ class AndroidGraphicsTest {
     @Test
     fun `摘要里带后端名与体积`() {
         val bundle = assertNotNull(AndroidGraphicsCatalog.bundleOf(AndroidRenderer.GL4ES, "arm64-v8a"))
-        assertTrue(bundle.summary.contains("arm64-v8a"))
-        assertTrue(bundle.summary.contains("MB"))
+        assertTrue(bundle.summary().contains("arm64-v8a"))
+        assertTrue(bundle.summary().contains("MB"))
     }
 
     @Test

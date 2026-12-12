@@ -6,6 +6,8 @@ import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.engine.version.OsFamily
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 
 /**
  * 安卓侧启动要的那几个路径与选择。
@@ -54,12 +56,13 @@ data class AndroidLaunchPreparation(
     val ready: Boolean get() = blocked.isEmpty() && plan != null
 
     /** 一句能直接显示的话。 */
-    val summary: String
-        get() = when {
-            plan == null -> "版本文件读不出来，先把游戏文件下全。"
-            blocked.isNotEmpty() -> blocked.joinToString("；") { it.label + "：" + it.detail }
-            else -> "启动准备完成：" + (plan.command.mainClass) + "，共 " + fullCommand.size + " 个参数。"
-        }
+    fun summary(strings: UiStrings = UiStringsZhCn): String = when {
+        plan == null -> strings.androidPrepVersionUnreadable
+        blocked.isNotEmpty() -> strings.androidCheckBlocked(
+            blocked.map { strings.androidCheckLine(it.label, it.detail) },
+        )
+        else -> strings.androidPrepReady(plan.command.mainClass, fullCommand.size)
+    }
 }
 
 /**
@@ -87,7 +90,11 @@ object AndroidLaunchPlanner {
      * 顺序是刻意的：**先算自检，再拼命令行**。自检没过时不做无用的拼接，
      * 免得日志里出现一张看起来很正常、实际上永远跑不起来的参数表。
      */
-    fun prepare(request: LaunchRequest, config: AndroidLaunchConfig): AndroidLaunchPreparation {
+    fun prepare(
+        request: LaunchRequest,
+        config: AndroidLaunchConfig,
+        strings: UiStrings = UiStringsZhCn,
+    ): AndroidLaunchPreparation {
         val layout = InstanceLayouts.of(request.instance)
         val env = AndroidLaunchEnv(
             gameDir = layout.gameDir,
@@ -97,13 +104,13 @@ object AndroidLaunchPlanner {
             resolvConf = config.resolvConf,
             androidRelease = config.androidRelease,
         )
-        val checks = AndroidLaunchArgs.checks(env, config.renderer, config.abi)
+        val checks = AndroidLaunchArgs.checks(env, config.renderer, config.abi, strings)
         val blocked = AndroidLaunchArgs.blockers(checks)
 
         // 实例里手写的额外参数先筛一遍：-Xmx 这类进了安卓会与「最大内存」打架。
-        val sanitized = AndroidLaunchArgs.sanitize(request.instance.extraJvmArgs + request.jvmArgs)
+        val sanitized = AndroidLaunchArgs.sanitize(request.instance.extraJvmArgs + request.jvmArgs, strings)
         val notes = mutableListOf<String>()
-        sanitized.dropped.forEach { notes += "忽略了 " + it.arg + "：" + it.reason }
+        sanitized.dropped.forEach { notes += strings.androidPrepDroppedArg(it.arg, it.reason) }
 
         val plan = runCatching {
             LaunchPlanner.plan(
@@ -116,7 +123,7 @@ object AndroidLaunchPlanner {
             )
         }.getOrNull()
         if (plan == null) {
-            notes += "版本文件读不出来：" + layout.versionDir.name + ".json"
+            notes += strings.androidPrepVersionFile(layout.versionDir.name)
         } else {
             notes += plan.notes
         }

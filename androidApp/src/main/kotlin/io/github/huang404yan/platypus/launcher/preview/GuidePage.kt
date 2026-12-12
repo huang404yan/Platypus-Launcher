@@ -39,6 +39,7 @@ import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsBundle
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsCatalog
 import io.github.huang404yan.platypus.core.engine.launch.AndroidRenderer
 import io.github.huang404yan.platypus.core.engine.launch.megabytes
+import io.github.huang404yan.platypus.core.engine.launch.labelOf
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaPackage
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaRuntimeService
@@ -244,7 +245,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                             if (javaState.busy) {
                                 strings.androidGuideDownloading
                             } else {
-                                strings.androidGuideDownload(suggestedJava.label, megabytes(suggestedJava.totalBytes))
+                                strings.androidGuideDownload(suggestedJava.label, megabytes(suggestedJava.totalBytes, strings))
                             },
                         )
                     }
@@ -295,11 +296,11 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                             enabled = !gfxState.busy,
                         ) {
                             Text(
-                                rendererPrefix(option == renderer) + option.label +
+                                rendererPrefix(option == renderer) + option.labelOf(strings) +
                                     if (optionBundle == null) {
                                         strings.androidGuideGfxUpstreamMissing
                                     } else {
-                                        strings.androidGuideGfxSize(megabytes(optionBundle.totalBytes))
+                                        strings.androidGuideGfxSize(megabytes(optionBundle.totalBytes, strings))
                                     },
                             )
                         }
@@ -320,7 +321,10 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
                             when {
                                 gfxState.busy -> strings.androidGuideDownloading
                                 gfxReady -> strings.androidGuideGfxReady
-                                else -> strings.androidGuideDownload(renderer.label, megabytes(gfxBundle.totalBytes))
+                                else -> strings.androidGuideDownload(
+                                    renderer.labelOf(strings),
+                                    megabytes(gfxBundle.totalBytes, strings),
+                                )
                             },
                         )
                     }

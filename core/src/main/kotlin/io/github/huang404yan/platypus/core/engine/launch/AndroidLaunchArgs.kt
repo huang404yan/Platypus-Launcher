@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.engine.version.OsFamily
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 
 /**
  * 安卓上的图形后端。
@@ -23,27 +25,19 @@ import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
  */
 enum class AndroidRenderer(
     val id: String,
-    val label: String,
     val libraryName: String,
-    val note: String,
 ) {
     GL4ES(
         id = "gl4es",
-        label = "GL4ES（稳妥，最高 GL 2.1）",
         libraryName = "libgl4es_114.so",
-        note = "几乎任何手机都能开，但只能到 GL 2.1 —— 1.17 之后的原版要 GL 3.2，会崩在启动早期。",
     ),
     ZINK(
         id = "zink",
-        label = "Zink（能上 GL 4.x，要 Vulkan）",
         libraryName = "libOSMesa.so",
-        note = "走 Vulkan 转 GL，能吃 GL 3.2+ 与新模组；要求手机有可用的 Vulkan 驱动，且只有 64 位包。",
     ),
     LTW(
         id = "ltw",
-        label = "LTW（实验）",
         libraryName = "libltw.so",
-        note = "实验性的一层，问题最多，只在你已经知道自己在做什么时选。",
     ),
     ;
 
@@ -64,6 +58,20 @@ enum class AndroidRenderer(
         /** 这个 ABI 上能选的后端。 */
         fun supportedOn(abi: String): List<AndroidRenderer> = entries.filter { it.supportedOn(abi) }
     }
+}
+
+/** 界面上显示的后端名字。 */
+fun AndroidRenderer.labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+    AndroidRenderer.GL4ES -> strings.androidRendererGl4esLabel
+    AndroidRenderer.ZINK -> strings.androidRendererZinkLabel
+    AndroidRenderer.LTW -> strings.androidRendererLtwLabel
+}
+
+/** 界面上显示的后端说明。 */
+fun AndroidRenderer.noteOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+    AndroidRenderer.GL4ES -> strings.androidRendererGl4esNote
+    AndroidRenderer.ZINK -> strings.androidRendererZinkNote
+    AndroidRenderer.LTW -> strings.androidRendererLtwNote
 }
 
 /**
@@ -182,7 +190,7 @@ object AndroidLaunchArgs {
      *
      * 丢掉不是静默的：返回的 [SanitizeResult.dropped] 要显示出来。
      */
-    fun sanitize(args: List<String>): SanitizeResult {
+    fun sanitize(args: List<String>, strings: UiStrings = UiStringsZhCn): SanitizeResult {
         val kept = mutableListOf<String>()
         val dropped = mutableListOf<DroppedArg>()
         for (raw in args) {
@@ -193,19 +201,19 @@ object AndroidLaunchArgs {
                 prefix == null -> kept += arg
                 prefix == "-Xms" || prefix == "-Xmx" -> dropped += DroppedArg(
                     arg = arg,
-                    reason = "内存由实例设置里的「最大内存」统一决定，这一条会让两边打架。",
+                    reason = strings.androidDropMemory,
                 )
                 prefix == "-d32" || prefix == "-d64" -> dropped += DroppedArg(
                     arg = arg,
-                    reason = "安卓上没有得选 32/64 位虚拟机，这一条没有作用。",
+                    reason = strings.androidDropBits,
                 )
                 prefix == "-Xint" -> dropped += DroppedArg(
                     arg = arg,
-                    reason = "关掉 JIT 之后游戏会卡到不能玩。",
+                    reason = strings.androidDropXint,
                 )
                 else -> dropped += DroppedArg(
                     arg = arg,
-                    reason = "这一条在安卓的运行时上没有对应支持。",
+                    reason = strings.androidDropUnsupported,
                 )
             }
         }
@@ -225,49 +233,54 @@ object AndroidLaunchArgs {
         env: AndroidLaunchEnv,
         renderer: AndroidRenderer = AndroidRenderer.DEFAULT,
         abi: String = "",
+        strings: UiStrings = UiStringsZhCn,
     ): List<Check> {
         val checks = mutableListOf<Check>()
         checks += Check(
-            label = "游戏目录",
-            detail = if (LocalFiles.isDirectory(env.gameDir)) env.gameDir.text else "不存在：" + env.gameDir.text,
+            label = strings.androidCheckGameDir,
+            detail = if (LocalFiles.isDirectory(env.gameDir)) env.gameDir.text
+            else strings.androidCheckMissing(env.gameDir.text),
             ok = LocalFiles.isDirectory(env.gameDir),
         )
         val release = env.javaHome.child("release")
         val libJvm = LocalFiles.isFile(env.javaHome.child("lib").child("libjvm.so")) ||
             LocalFiles.isFile(env.javaHome.child("lib").child("server").child("libjvm.so"))
         checks += Check(
-            label = "Java 运行时",
+            label = strings.androidCheckJavaRuntime,
             detail = when {
-                !LocalFiles.isDirectory(env.javaHome) -> "没装：" + env.javaHome.text
-                !LocalFiles.isFile(release) -> "目录在，但没有 release 文件，多半是解包断在一半：" + env.javaHome.text
-                !libJvm -> "找不到 libjvm.so，这份运行时是残缺的：" + env.javaHome.text
+                !LocalFiles.isDirectory(env.javaHome) -> strings.androidCheckJavaMissing(env.javaHome.text)
+                !LocalFiles.isFile(release) -> strings.androidCheckJavaNoRelease(env.javaHome.text)
+                !libJvm -> strings.androidCheckJavaNoLibjvm(env.javaHome.text)
                 else -> env.javaHome.text
             },
             ok = LocalFiles.isDirectory(env.javaHome) && LocalFiles.isFile(release) && libJvm,
         )
         checks += Check(
-            label = "图形后端",
+            label = strings.androidCheckRenderer,
             detail = when {
-                abi.isBlank() -> renderer.label
-                renderer.supportedOn(abi) -> renderer.label + "（" + abi + " 上有这个包）"
-                else -> renderer.label + " 在 " + abi + " 上没有对应的库，换 GL4ES。"
+                abi.isBlank() -> renderer.labelOf(strings)
+                renderer.supportedOn(abi) -> strings.androidCheckRendererOnAbi(renderer.labelOf(strings), abi)
+                else -> strings.androidCheckRendererNotOnAbi(renderer.labelOf(strings), abi)
             },
             ok = abi.isBlank() || renderer.supportedOn(abi),
         )
         val rendererLib = env.nativeDir.child(renderer.libraryName)
         checks += Check(
-            label = "渲染库文件",
-            detail = if (LocalFiles.isFile(rendererLib)) rendererLib.text else "还没解出来：" + rendererLib.text,
+            label = strings.androidCheckRendererLib,
+            detail = if (LocalFiles.isFile(rendererLib)) rendererLib.text
+            else strings.androidCheckNotExtracted(rendererLib.text),
             ok = LocalFiles.isFile(rendererLib),
         )
         checks += Check(
-            label = "临时目录",
-            detail = if (LocalFiles.isDirectory(env.tmpDir)) env.tmpDir.text else "不存在，启动前要建出来：" + env.tmpDir.text,
+            label = strings.androidCheckTmpDir,
+            detail = if (LocalFiles.isDirectory(env.tmpDir)) env.tmpDir.text
+            else strings.androidCheckTmpMissing(env.tmpDir.text),
             ok = LocalFiles.isDirectory(env.tmpDir),
         )
         checks += Check(
-            label = "原生库目录",
-            detail = if (LocalFiles.isDirectory(env.nativeDir)) env.nativeDir.text else "不存在：" + env.nativeDir.text,
+            label = strings.androidCheckNativeDir,
+            detail = if (LocalFiles.isDirectory(env.nativeDir)) env.nativeDir.text
+            else strings.androidCheckMissing(env.nativeDir.text),
             ok = LocalFiles.isDirectory(env.nativeDir),
         )
         return checks

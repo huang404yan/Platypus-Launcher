@@ -577,6 +577,7 @@ internal object Diagnostics {
                     tmpDir = context.cacheDir.toFsPath(),
                     nativeDir = nativeDir,
                 ),
+                strings = strings,
             )
         }
         attempt.fold(
@@ -586,7 +587,7 @@ internal object Diagnostics {
                     rows += DiagnosticRow(check.label, if (check.ok) strings.androidDiagPassed else check.detail, check.ok)
                 }
                 rows += DiagnosticRow(strings.androidDiagLabelArgCount, prep.fullCommand.size.toString(), prep.ready)
-                rows += DiagnosticRow(strings.androidDiagLabelVerdict, prep.summary, prep.ready)
+                rows += DiagnosticRow(strings.androidDiagLabelVerdict, prep.summary(strings), prep.ready)
             },
             onFailure = { rows += DiagnosticRow(strings.androidDiagLabelSelfCheckError, describe(it, strings), false) },
         )

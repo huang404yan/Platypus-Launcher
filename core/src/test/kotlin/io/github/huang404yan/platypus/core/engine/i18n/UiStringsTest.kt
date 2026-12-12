@@ -4441,4 +4441,113 @@ class UiStringsTest {
         assertTrue(zh.terracottaAllSourcesFailed(listOf("a", "b")).contains("a；b"))
         assertTrue(en.terracottaAllSourcesFailed(listOf("a", "b")).contains("a; b"))
     }
+    @Test
+    fun 安卓启动的话术按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            "androidRendererGl4esLabel" to (zh.androidRendererGl4esLabel to en.androidRendererGl4esLabel),
+            "androidRendererGl4esNote" to (zh.androidRendererGl4esNote to en.androidRendererGl4esNote),
+            "androidRendererZinkLabel" to (zh.androidRendererZinkLabel to en.androidRendererZinkLabel),
+            "androidRendererZinkNote" to (zh.androidRendererZinkNote to en.androidRendererZinkNote),
+            "androidRendererLtwLabel" to (zh.androidRendererLtwLabel to en.androidRendererLtwLabel),
+            "androidRendererLtwNote" to (zh.androidRendererLtwNote to en.androidRendererLtwNote),
+            "androidDropMemory" to (zh.androidDropMemory to en.androidDropMemory),
+            "androidDropBits" to (zh.androidDropBits to en.androidDropBits),
+            "androidDropXint" to (zh.androidDropXint to en.androidDropXint),
+            "androidDropUnsupported" to (zh.androidDropUnsupported to en.androidDropUnsupported),
+            "androidCheckGameDir" to (zh.androidCheckGameDir to en.androidCheckGameDir),
+            "androidCheckJavaRuntime" to (zh.androidCheckJavaRuntime to en.androidCheckJavaRuntime),
+            "androidCheckRenderer" to (zh.androidCheckRenderer to en.androidCheckRenderer),
+            "androidCheckRendererLib" to (zh.androidCheckRendererLib to en.androidCheckRendererLib),
+            "androidCheckTmpDir" to (zh.androidCheckTmpDir to en.androidCheckTmpDir),
+            "androidCheckNativeDir" to (zh.androidCheckNativeDir to en.androidCheckNativeDir),
+            "androidCheckMissing" to (zh.androidCheckMissing("D:/mc") to en.androidCheckMissing("D:/mc")),
+            "androidCheckJavaMissing" to (
+                zh.androidCheckJavaMissing("D:/jre") to en.androidCheckJavaMissing("D:/jre")
+                ),
+            "androidCheckJavaNoRelease" to (
+                zh.androidCheckJavaNoRelease("D:/jre") to en.androidCheckJavaNoRelease("D:/jre")
+                ),
+            "androidCheckJavaNoLibjvm" to (
+                zh.androidCheckJavaNoLibjvm("D:/jre") to en.androidCheckJavaNoLibjvm("D:/jre")
+                ),
+            "androidCheckRendererOnAbi" to (
+                zh.androidCheckRendererOnAbi("GL4ES", "arm64-v8a") to
+                    en.androidCheckRendererOnAbi("GL4ES", "arm64-v8a")
+                ),
+            "androidCheckRendererNotOnAbi" to (
+                zh.androidCheckRendererNotOnAbi("Zink", "armeabi-v7a") to
+                    en.androidCheckRendererNotOnAbi("Zink", "armeabi-v7a")
+                ),
+            "androidCheckNotExtracted" to (
+                zh.androidCheckNotExtracted("D:/mc/lib") to en.androidCheckNotExtracted("D:/mc/lib")
+                ),
+            "androidCheckTmpMissing" to (
+                zh.androidCheckTmpMissing("D:/tmp") to en.androidCheckTmpMissing("D:/tmp")
+                ),
+            "androidCheckLine" to (
+                zh.androidCheckLine("游戏目录", "不存在") to en.androidCheckLine("Game directory", "missing")
+                ),
+            "androidCheckBlocked" to (
+                zh.androidCheckBlocked(listOf("a", "b")) to en.androidCheckBlocked(listOf("a", "b"))
+                ),
+            "androidPrepVersionUnreadable" to (
+                zh.androidPrepVersionUnreadable to en.androidPrepVersionUnreadable
+                ),
+            "androidPrepReady" to (
+                zh.androidPrepReady("net.minecraft.Main", 12) to en.androidPrepReady("net.minecraft.Main", 12)
+                ),
+            "androidPrepDroppedArg" to (
+                zh.androidPrepDroppedArg("-Xmx2G", "内存由实例设置") to
+                    en.androidPrepDroppedArg("-Xmx2G", "set by the instance")
+                ),
+            "androidPrepVersionFile" to (
+                zh.androidPrepVersionFile("1.20.1") to en.androidPrepVersionFile("1.20.1")
+                ),
+            "androidGfxSummary" to (
+                zh.androidGfxSummary("GL4ES", "arm64-v8a", 8, "33 MB") to
+                    en.androidGfxSummary("GL4ES", "arm64-v8a", 8, "33 MB")
+                ),
+            "androidGfxUnknown" to (zh.androidGfxUnknown to en.androidGfxUnknown),
+            "androidGfxStepReady" to (zh.androidGfxStepReady to en.androidGfxStepReady),
+            "androidGfxStepDownload" to (zh.androidGfxStepDownload to en.androidGfxStepDownload),
+            "androidGfxStepVerify" to (zh.androidGfxStepVerify to en.androidGfxStepVerify),
+            "androidGfxStepDone" to (zh.androidGfxStepDone to en.androidGfxStepDone),
+            "androidGfxVerifyDetail" to (zh.androidGfxVerifyDetail to en.androidGfxVerifyDetail),
+            "androidGfxProgressDetail" to (
+                zh.androidGfxProgressDetail(3, 8) to en.androidGfxProgressDetail(3, 8)
+                ),
+            "androidGfxDownloadFailed" to (
+                zh.androidGfxDownloadFailed("超时", "D:/mc") to en.androidGfxDownloadFailed("timeout", "D:/mc")
+                ),
+            "androidGfxDirUnwritable" to (
+                zh.androidGfxDirUnwritable("D:/mc/lib") to en.androidGfxDirUnwritable("D:/mc/lib")
+                ),
+        )
+
+        for ((name, pair) in pairs) {
+            assertTrue(pair.first.isNotBlank(), name + " 中文不能为空")
+            assertTrue(pair.second.isNotBlank(), name + " 英文不能为空")
+            assertNotEquals(pair.first, pair.second, name + " 两语应当不同")
+        }
+        assertEquals(40, pairs.size)
+
+        // 参数原样进句。
+        assertTrue(zh.androidCheckMissing("D:/mc").contains("D:/mc"))
+        assertTrue(zh.androidCheckRendererOnAbi("GL4ES", "arm64-v8a").contains("arm64-v8a"))
+        assertTrue(zh.androidPrepReady("net.minecraft.Main", 12).contains("net.minecraft.Main"))
+        assertTrue(zh.androidPrepReady("net.minecraft.Main", 12).contains("12"))
+        assertTrue(zh.androidPrepDroppedArg("-Xmx2G", "内存由实例设置").contains("-Xmx2G"))
+        assertTrue(zh.androidPrepVersionFile("1.20.1").contains("1.20.1.json"))
+        assertTrue(zh.androidGfxSummary("GL4ES", "arm64-v8a", 8, "33 MB").contains("arm64-v8a"))
+        assertTrue(zh.androidGfxSummary("GL4ES", "arm64-v8a", 8, "33 MB").contains("33 MB"))
+        assertTrue(zh.androidGfxProgressDetail(3, 8).contains("3/8"))
+
+        // 列表与条目分隔符按语种拼。
+        assertTrue(zh.androidCheckBlocked(listOf("a", "b")).contains("a；b"))
+        assertTrue(en.androidCheckBlocked(listOf("a", "b")).contains("a; b"))
+        assertTrue(zh.androidCheckLine("游戏目录", "不存在").contains("："))
+        assertTrue(en.androidCheckLine("Game directory", "missing").contains(": "))
+    }
 }

@@ -10,6 +10,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import java.io.IOException
 import java.io.InputStream
 
@@ -73,8 +75,8 @@ data class AndroidGraphicsBundle(
         }
 
     /** 一句能直接显示的话：「GL4ES（arm64-v8a）共 8 个文件，约 33 MB」。 */
-    val summary: String
-        get() = renderer.label + "（" + abi + "）共 " + files.size + " 个文件，约 " + megabytes(totalBytes)
+    fun summary(strings: UiStrings = UiStringsZhCn): String =
+        strings.androidGfxSummary(renderer.labelOf(strings), abi, files.size, megabytes(totalBytes, strings))
 }
 
 /** 下载与校验的进度。形状与 [io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaProgress] 一致。 */
@@ -100,8 +102,8 @@ data class AndroidGraphicsResult(
 }
 
 /** 一个字节数说成人话。33,224,000 → 「31.7 MB」。 */
-fun megabytes(bytes: Long): String {
-    if (bytes <= 0L) return "未知";
+fun megabytes(bytes: Long, strings: UiStrings = UiStringsZhCn): String {
+    if (bytes <= 0L) return strings.androidGfxUnknown;
     val mb = bytes / 1048576.0
     return String.format(java.util.Locale.US, "%.1f MB", mb)
 }
@@ -281,17 +283,18 @@ object AndroidGraphicsInstaller {
         nativeDir: FsPath,
         bundle: AndroidGraphicsBundle,
         onProgress: (AndroidGraphicsProgress) -> Unit = {},
+        strings: UiStrings = UiStringsZhCn,
     ): AndroidGraphicsResult = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
         val total = bundle.totalBytes
         LocalFiles.makeDirs(nativeDir)
         if (!LocalFiles.isDirectory(nativeDir)) {
-            throw IOException("建不出原生库目录 " + nativeDir.text + "，检查一下存储权限")
+            throw IOException(strings.androidGfxDirUnwritable(nativeDir.text))
         }
 
         val items = bundle.downloadItems(nativeDir)
         if (items.isEmpty()) {
-            onProgress(AndroidGraphicsProgress("已就绪", nativeDir.text, total, total))
+            onProgress(AndroidGraphicsProgress(strings.androidGfxStepReady, nativeDir.text, total, total))
             return@withContext AndroidGraphicsResult(
                 bundle = bundle,
                 nativeDir = nativeDir,
@@ -302,13 +305,13 @@ object AndroidGraphicsInstaller {
             )
         }
 
-        onProgress(AndroidGraphicsProgress("下载", bundle.summary, total, 0L))
+        onProgress(AndroidGraphicsProgress(strings.androidGfxStepDownload, bundle.summary(strings), total, 0L))
         val downloader = HttpDownloader(parallelism = DownloadPreference.effectiveConnections())
         val report = downloader.download(items) { progress ->
             onProgress(
                 AndroidGraphicsProgress(
-                    step = "下载",
-                    detail = progress.completedFiles.toString() + "/" + progress.totalFiles + " 个文件",
+                    step = strings.androidGfxStepDownload,
+                    detail = strings.androidGfxProgressDetail(progress.completedFiles, progress.totalFiles),
                     total = total,
                     done = progress.completedBytes,
                 ),
@@ -316,13 +319,10 @@ object AndroidGraphicsInstaller {
         }
         if (!report.ok) {
             val first = report.failures.first()
-            throw IOException(
-                "下载图形后端失败：" + first.reason +
-                    "（已经下完的部分留在 " + nativeDir.text + "，再点一次会接着下）",
-            )
+            throw IOException(strings.androidGfxDownloadFailed(first.reason, nativeDir.text))
         }
 
-        onProgress(AndroidGraphicsProgress("校验", "文件长度", total, total))
+        onProgress(AndroidGraphicsProgress(strings.androidGfxStepVerify, strings.androidGfxVerifyDetail, total, total))
         val bad = ArrayList<String>()
         for (file in bundle.files) {
             val target = nativeDir.child(file.name)
@@ -336,7 +336,7 @@ object AndroidGraphicsInstaller {
                 if (!file.optional) bad += file.name
             }
         }
-        onProgress(AndroidGraphicsProgress("完成", nativeDir.text, total, total))
+        onProgress(AndroidGraphicsProgress(strings.androidGfxStepDone, nativeDir.text, total, total))
         AndroidGraphicsResult(
             bundle = bundle,
             nativeDir = nativeDir,

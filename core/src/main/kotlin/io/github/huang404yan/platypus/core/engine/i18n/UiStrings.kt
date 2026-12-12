@@ -1612,6 +1612,126 @@ interface UiStrings {
     /** 摘要对不上时怎么办。 */
     val terracottaChecksumMismatchHint: String
 
+    /** 安卓 · 图形后端 GL4ES 的名字。 */
+    val androidRendererGl4esLabel: String
+
+    /** 安卓 · GL4ES 的一句说明。 */
+    val androidRendererGl4esNote: String
+
+    /** 安卓 · 图形后端 Zink 的名字。 */
+    val androidRendererZinkLabel: String
+
+    /** 安卓 · Zink 的一句说明。 */
+    val androidRendererZinkNote: String
+
+    /** 安卓 · 图形后端 LTW 的名字。 */
+    val androidRendererLtwLabel: String
+
+    /** 安卓 · LTW 的一句说明。 */
+    val androidRendererLtwNote: String
+
+    /** 安卓 · 启动参数里 -Xms/-Xmx 被丢掉的理由。 */
+    val androidDropMemory: String
+
+    /** 安卓 · 启动参数里 -d32/-d64 被丢掉的理由。 */
+    val androidDropBits: String
+
+    /** 安卓 · 启动参数里 -Xint 被丢掉的理由。 */
+    val androidDropXint: String
+
+    /** 安卓 · 启动参数里其余不支持项的丢掉理由。 */
+    val androidDropUnsupported: String
+
+    /** 安卓 · 自检条目：游戏目录。 */
+    val androidCheckGameDir: String
+
+    /** 安卓 · 自检条目：Java 运行时。 */
+    val androidCheckJavaRuntime: String
+
+    /** 安卓 · 自检条目：图形后端。 */
+    val androidCheckRenderer: String
+
+    /** 安卓 · 自检条目：渲染库文件。 */
+    val androidCheckRendererLib: String
+
+    /** 安卓 · 自检条目：临时目录。 */
+    val androidCheckTmpDir: String
+
+    /** 安卓 · 自检条目：原生库目录。 */
+    val androidCheckNativeDir: String
+
+    /** 安卓 · 自检详情：这个路径不存在。 */
+    fun androidCheckMissing(path: String): String
+
+    /** 安卓 · 自检详情：运行时整个没装。 */
+    fun androidCheckJavaMissing(path: String): String
+
+    /** 安卓 · 自检详情：目录在但没有 release 文件。 */
+    fun androidCheckJavaNoRelease(path: String): String
+
+    /** 安卓 · 自检详情：找不到 libjvm.so。 */
+    fun androidCheckJavaNoLibjvm(path: String): String
+
+    /** 安卓 · 自检详情：这个后端在这个 ABI 上有包。 */
+    fun androidCheckRendererOnAbi(renderer: String, abi: String): String
+
+    /** 安卓 · 自检详情：这个后端在这个 ABI 上没有包。 */
+    fun androidCheckRendererNotOnAbi(renderer: String, abi: String): String
+
+    /** 安卓 · 自检详情：渲染库还没解出来。 */
+    fun androidCheckNotExtracted(path: String): String
+
+    /** 安卓 · 自检详情：临时目录不存在，启动前要建。 */
+    fun androidCheckTmpMissing(path: String): String
+
+    /** 安卓 · 自检的一行：条目名 + 详情。 */
+    fun androidCheckLine(label: String, detail: String): String
+
+    /** 安卓 · 没过的那几条拼成一句。 */
+    fun androidCheckBlocked(lines: List<String>): String
+
+    /** 安卓 · 版本文件读不出来，什么都拼不了。 */
+    val androidPrepVersionUnreadable: String
+
+    /** 安卓 · 启动准备完成。 */
+    fun androidPrepReady(mainClass: String, count: Int): String
+
+    /** 安卓 · 一条额外参数被丢掉。 */
+    fun androidPrepDroppedArg(arg: String, reason: String): String
+
+    /** 安卓 · 版本文件读不出来（带文件名）。 */
+    fun androidPrepVersionFile(name: String): String
+
+    /** 安卓 · 图形后端一套有多大。 */
+    fun androidGfxSummary(renderer: String, abi: String, count: Int, size: String): String
+
+    /** 安卓 · 体积算不出来。 */
+    val androidGfxUnknown: String
+
+    /** 安卓 · 图形后端已经全在盘上。 */
+    val androidGfxStepReady: String
+
+    /** 安卓 · 正在下载图形后端。 */
+    val androidGfxStepDownload: String
+
+    /** 安卓 · 正在校验图形后端。 */
+    val androidGfxStepVerify: String
+
+    /** 安卓 · 图形后端装完了。 */
+    val androidGfxStepDone: String
+
+    /** 安卓 · 校验的是文件长度。 */
+    val androidGfxVerifyDetail: String
+
+    /** 安卓 · 下载进度：已下几个 / 共几个。 */
+    fun androidGfxProgressDetail(done: Int, total: Int): String
+
+    /** 安卓 · 图形后端下载失败。 */
+    fun androidGfxDownloadFailed(reason: String, dir: String): String
+
+    /** 安卓 · 原生库目录建不出来。 */
+    fun androidGfxDirUnwritable(path: String): String
+
     /** 服务端配置 · 选项项填了不认识的值。 */
     fun propErrChoice(allowed: List<String>): String
 
@@ -7918,6 +8038,95 @@ object UiStringsZhCn : UiStrings {
     override val terracottaChecksumMismatchHint: String =
         "如果反复这样，多半是网络中间层在动内容：换个网络，或者自己下载收据页上的包解压到陶瓦目录。"
 
+    // ---- 安卓启动（docs/73 H3 第七十三批）----
+
+    override val androidRendererGl4esLabel: String = "GL4ES（稳妥，最高 GL 2.1）"
+
+    override val androidRendererGl4esNote: String =
+        "几乎任何手机都能开，但只能到 GL 2.1 —— 1.17 之后的原版要 GL 3.2，会崩在启动早期。"
+
+    override val androidRendererZinkLabel: String = "Zink（能上 GL 4.x，要 Vulkan）"
+
+    override val androidRendererZinkNote: String =
+        "走 Vulkan 转 GL，能吃 GL 3.2+ 与新模组；要求手机有可用的 Vulkan 驱动，且只有 64 位包。"
+
+    override val androidRendererLtwLabel: String = "LTW（实验）"
+
+    override val androidRendererLtwNote: String = "实验性的一层，问题最多，只在你已经知道自己在做什么时选。"
+
+    override val androidDropMemory: String = "内存由实例设置里的「最大内存」统一决定，这一条会让两边打架。"
+
+    override val androidDropBits: String = "安卓上没有得选 32/64 位虚拟机，这一条没有作用。"
+
+    override val androidDropXint: String = "关掉 JIT 之后游戏会卡到不能玩。"
+
+    override val androidDropUnsupported: String = "这一条在安卓的运行时上没有对应支持。"
+
+    override val androidCheckGameDir: String = "游戏目录"
+
+    override val androidCheckJavaRuntime: String = "Java 运行时"
+
+    override val androidCheckRenderer: String = "图形后端"
+
+    override val androidCheckRendererLib: String = "渲染库文件"
+
+    override val androidCheckTmpDir: String = "临时目录"
+
+    override val androidCheckNativeDir: String = "原生库目录"
+
+    override fun androidCheckMissing(path: String): String = "不存在：" + path
+
+    override fun androidCheckJavaMissing(path: String): String = "没装：" + path
+
+    override fun androidCheckJavaNoRelease(path: String): String =
+        "目录在，但没有 release 文件，多半是解包断在一半：" + path
+
+    override fun androidCheckJavaNoLibjvm(path: String): String = "找不到 libjvm.so，这份运行时是残缺的：" + path
+
+    override fun androidCheckRendererOnAbi(renderer: String, abi: String): String = renderer + "（" + abi + " 上有这个包）"
+
+    override fun androidCheckRendererNotOnAbi(renderer: String, abi: String): String =
+        renderer + " 在 " + abi + " 上没有对应的库，换 GL4ES。"
+
+    override fun androidCheckNotExtracted(path: String): String = "还没解出来：" + path
+
+    override fun androidCheckTmpMissing(path: String): String = "不存在，启动前要建出来：" + path
+
+    override fun androidCheckLine(label: String, detail: String): String = label + "：" + detail
+
+    override fun androidCheckBlocked(lines: List<String>): String = lines.joinToString("；")
+
+    override val androidPrepVersionUnreadable: String = "版本文件读不出来，先把游戏文件下全。"
+
+    override fun androidPrepReady(mainClass: String, count: Int): String =
+        "启动准备完成：" + mainClass + "，共 " + count + " 个参数。"
+
+    override fun androidPrepDroppedArg(arg: String, reason: String): String = "忽略了 " + arg + "：" + reason
+
+    override fun androidPrepVersionFile(name: String): String = "版本文件读不出来：" + name + ".json"
+
+    override fun androidGfxSummary(renderer: String, abi: String, count: Int, size: String): String =
+        renderer + "（" + abi + "）共 " + count + " 个文件，约 " + size
+
+    override val androidGfxUnknown: String = "未知"
+
+    override val androidGfxStepReady: String = "已就绪"
+
+    override val androidGfxStepDownload: String = "下载"
+
+    override val androidGfxStepVerify: String = "校验"
+
+    override val androidGfxStepDone: String = "完成"
+
+    override val androidGfxVerifyDetail: String = "文件长度"
+
+    override fun androidGfxProgressDetail(done: Int, total: Int): String = done.toString() + "/" + total + " 个文件"
+
+    override fun androidGfxDownloadFailed(reason: String, dir: String): String =
+        "下载图形后端失败：" + reason + "（已经下完的部分留在 " + dir + "，再点一次会接着下）"
+
+    override fun androidGfxDirUnwritable(path: String): String = "建不出原生库目录 " + path + "，检查一下存储权限"
+
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----
 
@@ -14174,6 +14383,102 @@ object UiStringsEnUs : UiStrings {
 
     override val terracottaChecksumMismatchHint: String =
         "If this keeps happening, something in the network path is rewriting the content: switch networks, or download the package from the receipt page yourself and extract it into the Terracotta folder."
+
+    // ---- 安卓启动（docs/73 H3 第七十三批）----
+
+    override val androidRendererGl4esLabel: String = "GL4ES (safe, tops out at GL 2.1)"
+
+    override val androidRendererGl4esNote: String =
+        "Works on almost any phone but only reaches GL 2.1 — vanilla 1.17+ needs GL 3.2 and will crash early during startup."
+
+    override val androidRendererZinkLabel: String = "Zink (reaches GL 4.x, needs Vulkan)"
+
+    override val androidRendererZinkNote: String =
+        "Translates GL through Vulkan, so GL 3.2+ and newer mods work; needs a working Vulkan driver, and 64-bit packages only."
+
+    override val androidRendererLtwLabel: String = "LTW (experimental)"
+
+    override val androidRendererLtwNote: String =
+        "An experimental layer with the most problems; pick it only if you already know what you are doing."
+
+    override val androidDropMemory: String =
+        "Memory is set by the instance's max memory setting; this line would fight with it."
+
+    override val androidDropBits: String = "There is no 32/64-bit VM choice on Android, so this line does nothing."
+
+    override val androidDropXint: String = "With JIT off the game drops to single-digit frame rates."
+
+    override val androidDropUnsupported: String = "The Android runtime has no support for this line."
+
+    override val androidCheckGameDir: String = "Game directory"
+
+    override val androidCheckJavaRuntime: String = "Java runtime"
+
+    override val androidCheckRenderer: String = "Renderer"
+
+    override val androidCheckRendererLib: String = "Renderer library"
+
+    override val androidCheckTmpDir: String = "Temp directory"
+
+    override val androidCheckNativeDir: String = "Native library directory"
+
+    override fun androidCheckMissing(path: String): String = "Missing: " + path
+
+    override fun androidCheckJavaMissing(path: String): String = "Not installed: " + path
+
+    override fun androidCheckJavaNoRelease(path: String): String =
+        "The folder exists but has no release file; extraction probably stopped halfway: " + path
+
+    override fun androidCheckJavaNoLibjvm(path: String): String =
+        "libjvm.so not found, so this runtime is incomplete: " + path
+
+    override fun androidCheckRendererOnAbi(renderer: String, abi: String): String =
+        renderer + " (package available on " + abi + ")"
+
+    override fun androidCheckRendererNotOnAbi(renderer: String, abi: String): String =
+        renderer + " has no library on " + abi + "; switch to GL4ES."
+
+    override fun androidCheckNotExtracted(path: String): String = "Not extracted yet: " + path
+
+    override fun androidCheckTmpMissing(path: String): String =
+        "Missing; it must be created before launching: " + path
+
+    override fun androidCheckLine(label: String, detail: String): String = label + ": " + detail
+
+    override fun androidCheckBlocked(lines: List<String>): String = lines.joinToString("; ")
+
+    override val androidPrepVersionUnreadable: String =
+        "The version file cannot be read; download the game files first."
+
+    override fun androidPrepReady(mainClass: String, count: Int): String =
+        "Launch preparation complete: " + mainClass + ", " + count + " arguments in total."
+
+    override fun androidPrepDroppedArg(arg: String, reason: String): String = "Dropped " + arg + ": " + reason
+
+    override fun androidPrepVersionFile(name: String): String = "The version file cannot be read: " + name + ".json"
+
+    override fun androidGfxSummary(renderer: String, abi: String, count: Int, size: String): String =
+        renderer + " (" + abi + "), " + count + " files, about " + size
+
+    override val androidGfxUnknown: String = "unknown"
+
+    override val androidGfxStepReady: String = "Ready"
+
+    override val androidGfxStepDownload: String = "Downloading"
+
+    override val androidGfxStepVerify: String = "Verifying"
+
+    override val androidGfxStepDone: String = "Done"
+
+    override val androidGfxVerifyDetail: String = "file sizes"
+
+    override fun androidGfxProgressDetail(done: Int, total: Int): String = done.toString() + "/" + total + " files"
+
+    override fun androidGfxDownloadFailed(reason: String, dir: String): String =
+        "Could not download the renderer: " + reason + " (whatever finished stays in " + dir + "; start again to resume)"
+
+    override fun androidGfxDirUnwritable(path: String): String =
+        "Could not create the native library directory " + path + "; check storage permissions"
 
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----
