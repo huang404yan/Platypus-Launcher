@@ -576,26 +576,36 @@ val checkGlobalState = tasks.register("checkGlobalState") {
                 "startScheduler 里换、watch 末尾取消。" +
                 "不能透传：它是「当前有没有在跑调度」的当前事实，生命周期跟着服务端进程走。",
         "FileTextProvider.current" to
-            "文件系统失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:251 与 " +
-                "androidApp/…/MainActivity.kt:226 的 SideEffect，跟着界面语言重装。" +
+            "文件系统失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:253 与 " +
+                "androidApp/…/MainActivity.kt:228 的 SideEffect，跟着界面语言重装。" +
                 "不能透传：LocalFiles 是 object，1490 个调用点里没有一处带着语言信息 —— " +
                 "语言是端上的设置，只有端上知道，而失败文案是在 core/platform 里拼出来的。",
         "ServerPingTextProvider.current" to
-            "查服务器状态失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:252 与 " +
-                "androidApp/…/MainActivity.kt:227 的 SideEffect，跟着界面语言重装。" +
+            "查服务器状态失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:254 与 " +
+                "androidApp/…/MainActivity.kt:229 的 SideEffect，跟着界面语言重装。" +
                 "不能透传：ping 是 contract 接口 ServerPinger 的方法，调用方只有一处且拿不到语言；" +
                 "而失败文案在 core/platform/net 里拼，那里不能反向 import engine 的 UiStrings。",
         "HttpTextProvider.current" to
-            "网络请求失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:253 与 " +
-                "androidApp/…/MainActivity.kt:228 的 SideEffect，跟着界面语言重装。" +
+            "网络请求失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:255 与 " +
+                "androidApp/…/MainActivity.kt:230 的 SideEffect，跟着界面语言重装。" +
                 "不能透传：JvmHttp 虽然是 class，但 16 个生产构造点全在 engine 各业务类里" +
                 "（UpdateChecker、NewsLoader、CurseForgeLookup …），它们本身都拿不到 LauncherLanguage，" +
                 "传参等于把语言一路透传下去。",
         "ProcessTextProvider.current" to
-            "起外部程序失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:254 与 " +
-                "androidApp/…/MainActivity.kt:229 的 SideEffect，跟着界面语言重装。" +
+            "起外部程序失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:256 与 " +
+                "androidApp/…/MainActivity.kt:231 的 SideEffect，跟着界面语言重装。" +
                 "不能透传：JvmProcess 的构造点横跨 core 与 app-desktop（TerraClient、InstallerProcess、" +
                 "DesktopServices …），那些地方同样拿不到语言；而文案在 core/platform/process 里拼。",
+        "NetworkProbeTextProvider.current" to
+            "网络诊断失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:257 与 " +
+                "androidApp/…/MainActivity.kt:232 的 SideEffect，跟着界面语言重装。" +
+                "不能透传：JvmNetworkProbe 的构造点在 app-desktop 的 DesktopServices 里，" +
+                "那儿拿不到界面语言；诊断页自己虽然拿得到，但失败文案是在 core/platform/net 里拼的。",
+        "CryptoTextProvider.current" to
+            "本地加密失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:258 与 " +
+                "androidApp/…/MainActivity.kt:233 的 SideEffect，跟着界面语言重装。" +
+                "不能透传：LocalSecrets 是 object，唯一的调用方 AccountStore 也拿不到语言 —— " +
+                "它跑在登录流程里，语言只有端上知道。",
         "InstanceLayouts.defaultIsolated" to
             "新建实例默认开隔离。写入点：桌面 App.kt:160 启动块、InstanceDetailPanel.kt:176、SettingsPage.kt:348，" +
                 "安卓 Theme.kt:120、SettingsPage.kt:126 与 :161。不能透传：真正读开关的是 InstanceLayouts.of，" +

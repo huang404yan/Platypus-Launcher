@@ -59,16 +59,4 @@ data class ProxyInfo(val kind: Kind, val address: String = "") {
     enum class Kind { DIRECT, HTTP, SOCKS, UNKNOWN }
 
     val isProxy: Boolean get() = kind == Kind.HTTP || kind == Kind.SOCKS
-
-    /** 一句话说清现在走不走代理，界面与诊断文本都用它。 */
-    val describe: String
-        get() = when (kind) {
-            Kind.DIRECT -> "直连，没走系统代理"
-            Kind.HTTP -> "走系统 HTTP 代理 " + address
-            Kind.SOCKS -> "走系统 SOCKS 代理 " + address
-            Kind.UNKNOWN -> if (address.isBlank()) "代理设置读不出来" else "走代理 " + address
-        }
 }
-
-/** 解析域名失败时用的步骤名。界面直接显示它，所以写成给人看的词。 */
-const val STAGE_RESOLVE_HOST: String = "解析域名"

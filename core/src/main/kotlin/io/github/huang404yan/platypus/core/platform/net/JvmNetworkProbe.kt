@@ -4,8 +4,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.net.HostResolution
 import io.github.huang404yan.platypus.core.contract.net.NetworkProbe
+import io.github.huang404yan.platypus.core.contract.net.NetworkProbeText
 import io.github.huang404yan.platypus.core.contract.net.ProxyInfo
-import io.github.huang404yan.platypus.core.contract.net.STAGE_RESOLVE_HOST
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,17 +24,21 @@ import java.net.UnknownHostException
  * 为什么不放 `engine`：这两个 API 都在 `java.net` 里，`checkEngineImports` 明确不许
  * engine 自己碰；判据（什么时候算坏、坏在哪一步）在 engine 的 `NetworkDiagnosis` 里，
  * 这里只负责「把事实取回来」。
+ *
+ * 话术跟着界面语言走，由端上经 [NetworkProbeTextProvider] 装。
  */
-class JvmNetworkProbe : NetworkProbe {
+class JvmNetworkProbe(
+    private val text: NetworkProbeText = NetworkProbeTextProvider.text,
+) : NetworkProbe {
 
     override suspend fun resolve(host: String): Outcome<HostResolution> {
         val cleaned = host.trim()
         if (cleaned.isBlank()) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_RESOLVE_HOST,
-                    message = "域名是空的，没法解析。",
-                    hint = "填一个完整域名，例如 piston-meta.mojang.com。",
+                    stage = text.stageResolveHost,
+                    message = text.hostEmpty,
+                    hint = text.hostEmptyHint,
                 ),
             )
         }
@@ -51,20 +55,19 @@ class JvmNetworkProbe : NetworkProbe {
         } catch (e: UnknownHostException) {
             Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_RESOLVE_HOST,
-                    message = "解析不出 " + cleaned + "：" + (e.message ?: "本机 DNS 没有给出地址"),
+                    stage = text.stageResolveHost,
+                    message = text.unknownHost(cleaned, e.message ?: text.noAddress),
                     cause = e,
-                    hint = "先确认能打开网页。全都解析不出来多半是 DNS 或网络断了；只这一个解析不出来，" +
-                        "可能是域名写错，或者它被挡了。",
+                    hint = text.unknownHostHint,
                 ),
             )
         } catch (e: Exception) {
             Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_RESOLVE_HOST,
-                    message = "解析 " + cleaned + " 时出错：" + (e.message ?: e.javaClass.simpleName),
+                    stage = text.stageResolveHost,
+                    message = text.resolveFailed(cleaned, e.message ?: e.javaClass.simpleName.orEmpty()),
                     cause = e,
-                    hint = "换一个域名再试一次，能区分「这台机器 DNS 坏了」与「就这个域名不通」。",
+                    hint = text.resolveFailedHint,
                 ),
             )
         }

@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.platform.crypto
 
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.crypto.CryptoText
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -38,10 +39,11 @@ object LocalSecrets {
     private const val TAG_BITS = 128
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
 
-    private const val STAGE = "读取密钥"
-    private const val HINT_BROKEN = "把同目录的 .key 文件删掉再登录一次就能重建；已有的账号需要重新登录一遍。"
-
     private val random = SecureRandom()
+
+    /** 话术跟着界面语言走，由端上经 [CryptoTextProvider] 装。 */
+    private val words: CryptoText
+        get() = CryptoTextProvider.text
 
     /** 这一格是不是密文。老版本写的明文返 false。 */
     fun isSealed(value: String): Boolean = value.startsWith(MARKER)
@@ -75,7 +77,10 @@ object LocalSecrets {
                 Outcome.Ok(fresh)
             }
             is Outcome.Failed -> Outcome.Failed(
-                done.reason.copy(stage = STAGE, hint = done.reason.hint ?: HINT_BROKEN),
+                done.reason.copy(
+                    stage = words.stageReadKey,
+                    hint = done.reason.hint ?: words.keyBrokenHint,
+                ),
             )
             Outcome.Cancelled -> Outcome.Cancelled
         }
@@ -95,10 +100,10 @@ object LocalSecrets {
             onFailure = {
                 Outcome.Failed(
                     FailureReason(
-                        stage = STAGE,
-                        message = "这一格加密失败，没敢往下写。",
+                        stage = words.stageReadKey,
+                        message = words.sealFailed,
                         cause = it,
-                        hint = "重试一次；一直这样就到「账号」页把这一条移除再登。",
+                        hint = words.sealFailedHint,
                     ),
                 )
             },

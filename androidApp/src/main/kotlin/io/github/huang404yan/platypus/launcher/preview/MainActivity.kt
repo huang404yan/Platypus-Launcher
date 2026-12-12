@@ -96,6 +96,8 @@ import io.github.huang404yan.platypus.core.engine.i18n.FileTexts
 import io.github.huang404yan.platypus.core.engine.i18n.ServerPingTexts
 import io.github.huang404yan.platypus.core.engine.i18n.HttpTexts
 import io.github.huang404yan.platypus.core.engine.i18n.ProcessTexts
+import io.github.huang404yan.platypus.core.engine.i18n.NetworkProbeTexts
+import io.github.huang404yan.platypus.core.engine.i18n.CryptoTexts
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -227,6 +229,8 @@ private fun AppRoot(theme: LauncherTheme, onThemeChange: (LauncherTheme) -> Unit
     SideEffect { ServerPingTexts.install(language) }
     SideEffect { HttpTexts.install(language) }
     SideEffect { ProcessTexts.install(language) }
+    SideEffect { NetworkProbeTexts.install(language) }
+    SideEffect { CryptoTexts.install(language) }
     CompositionLocalProvider(
         LocalReduceMotion provides reduceMotion,
         LocalUiStrings provides UiTexts.of(language),
