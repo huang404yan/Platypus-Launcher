@@ -59,7 +59,7 @@ internal object JavaInstallRunner {
         job = AndroidTasks.launch {
             try {
                 val home = withContext(Dispatchers.IO) {
-                    AndroidJavaInstaller.install(javaRoot, offer) { p: AndroidJavaProgress ->
+                    AndroidJavaInstaller.install(javaRoot, offer, strings) { p: AndroidJavaProgress ->
                         _state.update { it.copy(progress = p, message = p.detail.ifBlank { p.step }) }
                     }
                 }

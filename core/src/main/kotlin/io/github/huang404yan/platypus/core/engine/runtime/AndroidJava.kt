@@ -6,6 +6,8 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
@@ -169,14 +171,14 @@ object AndroidJavaCatalog {
 object TarXz {
 
     /** 解一个 .tar.xz 到 destDir，条目名里的相对路径原样保留。 */
-    fun extract(archive: FsPath, destDir: FsPath) {
+    fun extract(archive: FsPath, destDir: FsPath, strings: UiStrings = UiStringsZhCn) {
         FileInputStream(archive.text).use { file ->
-            XZInputStream(file).use { xz -> extractTar(xz, destDir) }
+            XZInputStream(file).use { xz -> extractTar(xz, destDir, strings) }
         }
     }
 
     /** 解一个已经解压好的 tar 流。测试直接喂合成的 tar，不必真的压一份 xz。 */
-    fun extractTar(input: InputStream, destDir: FsPath) {
+    fun extractTar(input: InputStream, destDir: FsPath, strings: UiStrings = UiStringsZhCn) {
         // 这一段是 tar 字节流解析，落到盘上的动作仍是 java.io —— 它不在任何长任务的作用域里，
         // 也不该让上面几层为了解一个包而多绕一圈。路径的比较与拼接走契约层那套。
         val root = PathCompare.resolve(destDir)
@@ -192,12 +194,12 @@ object TarXz {
             val size = octal(header, SIZE_OFFSET, 12)
             when (type) {
                 'L' -> {
-                    pendingName = readBody(input, size).toString(Charsets.UTF_8).trimEnd('\u0000', '\n')
+                    pendingName = readBody(input, size, strings).toString(Charsets.UTF_8).trimEnd('\u0000', '\n')
                     skipPadding(input, size)
                     continue
                 }
                 'K' -> {
-                    pendingLink = readBody(input, size).toString(Charsets.UTF_8).trimEnd('\u0000', '\n')
+                    pendingLink = readBody(input, size, strings).toString(Charsets.UTF_8).trimEnd('\u0000', '\n')
                     skipPadding(input, size)
                     continue
                 }
@@ -214,7 +216,7 @@ object TarXz {
             // 路径穿越：条目想写到目标目录之外就直接拒绝，不静默跳过 ——
             // 静默跳过会解出一个缺文件的 JRE，报错时报在别的地方。
             if (!PathCompare.isInside(target, root, PathCompare.caseInsensitive)) {
-                throw IOException("压缩包里的条目想写到目标目录之外：" + name)
+                throw IOException(strings.androidJavaEntryOutsideRoot(name))
             }
             when (type) {
                 '5' -> {
@@ -237,7 +239,7 @@ object TarXz {
                 }
                 else -> {
                     target.parent?.let { LocalFiles.makeDirs(it) }
-                    val body = readBody(input, size)
+                    val body = readBody(input, size, strings)
                     LocalFiles.writeBytes(target, body)
                     // 可执行位必须留住：bin/java 没有 x 权限，安卓上就起不来。
                     val mode = octal(header, MODE_OFFSET, 8)
@@ -280,14 +282,14 @@ object TarXz {
         return text.toLongOrNull(8) ?: 0L
     }
 
-    private fun readBody(input: InputStream, size: Long): ByteArray {
+    private fun readBody(input: InputStream, size: Long, strings: UiStrings): ByteArray {
         if (size <= 0L) return ByteArray(0)
-        if (size > MAX_ENTRY_BYTES) throw IOException("压缩包里有条目标称 " + size + " 字节，超过上限")
+        if (size > MAX_ENTRY_BYTES) throw IOException(strings.androidJavaEntryTooLarge(size))
         val out = ByteArray(size.toInt())
         var read = 0
         while (read < out.size) {
             val n = input.read(out, read, out.size - read)
-            if (n < 0) throw IOException("压缩包在半路结束了：还差 " + (out.size - read) + " 字节")
+            if (n < 0) throw IOException(strings.androidJavaArchiveTruncated((out.size - read).toLong()))
             read += n
         }
         return out
@@ -344,11 +346,12 @@ object AndroidJavaInstaller {
     suspend fun install(
         targetRoot: FsPath,
         offer: AndroidJavaPackage,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (AndroidJavaProgress) -> Unit = {},
     ): FsPath = withContext(Dispatchers.IO) {
         val home = homeOf(targetRoot, offer)
         if (isInstalled(home)) {
-            onProgress(AndroidJavaProgress("已装", home.text, 1L, 1L))
+            onProgress(AndroidJavaProgress(strings.androidJavaStepInstalled, home.text, 1L, 1L))
             return@withContext home
         }
         LocalFiles.makeDirs(targetRoot)
@@ -358,8 +361,15 @@ object AndroidJavaInstaller {
         val bin = cache.child("jre" + offer.majorVersion + "-" + offer.abi + "-bin.tar.xz")
 
         val total = offer.totalBytes
-        onProgress(AndroidJavaProgress("下载", offer.label + "（" + offer.abi + "）", total, 0L))
-        val downloader = HttpDownloader(parallelism = 2)
+        onProgress(
+            AndroidJavaProgress(
+                strings.androidJavaStepDownloading,
+                strings.androidJavaVersionLabel(offer.label, offer.abi),
+                total,
+                0L,
+            ),
+        )
+        val downloader = HttpDownloader(parallelism = 2, strings = strings)
         val report = downloader.download(
             listOf(
                 DownloadItem(
@@ -378,8 +388,8 @@ object AndroidJavaInstaller {
         ) { progress ->
             onProgress(
                 AndroidJavaProgress(
-                    step = "下载",
-                    detail = progress.completedFiles.toString() + "/" + progress.totalFiles + " 个包",
+                    step = strings.androidJavaStepDownloading,
+                    detail = strings.androidJavaArchiveCount(progress.completedFiles, progress.totalFiles),
                     total = total,
                     done = progress.completedBytes,
                 ),
@@ -387,26 +397,36 @@ object AndroidJavaInstaller {
         }
         if (!report.ok) {
             val first = report.failures.first()
-            throw IOException(
-                "下载 " + offer.label + " 失败：" + first.reason +
-                    "（已经下完的部分留在 " + cache.text + "，再点一次会接着下）",
-            )
+            throw IOException(strings.androidJavaPackageDownloadFailed(offer.label, first.reason, cache.text))
         }
 
         val work = targetRoot.child(".tmp-jre" + offer.majorVersion + "-" + offer.abi)
         LocalFiles.deleteTree(work)
         LocalFiles.makeDirs(work)
         try {
-            onProgress(AndroidJavaProgress("解包", "通用部分（lib/modules、conf）", total, total))
-            TarXz.extract(universal, work)
-            onProgress(AndroidJavaProgress("解包", "本机架构的二进制（bin、lib）", total, total))
-            TarXz.extract(bin, work)
-            onProgress(AndroidJavaProgress("校验", "bin/java 与 release", total, total))
+            onProgress(
+                AndroidJavaProgress(
+                    strings.androidJavaStepExtracting,
+                    strings.androidJavaExtractUniversalDetail,
+                    total,
+                    total,
+                ),
+            )
+            TarXz.extract(universal, work, strings)
+            onProgress(
+                AndroidJavaProgress(
+                    strings.androidJavaStepExtracting,
+                    strings.androidJavaExtractBinDetail,
+                    total,
+                    total,
+                ),
+            )
+            TarXz.extract(bin, work, strings)
+            onProgress(
+                AndroidJavaProgress(strings.androidJavaStepVerifying, strings.androidJavaVerifyDetail, total, total),
+            )
             if (!isInstalled(work)) {
-                throw IOException(
-                    "解包完了但 " + work.text + " 里没有 bin/java 或 release，" +
-                        "压缩包可能不完整；把 " + cache.text + " 删掉重下一次。",
-                )
+                throw IOException(strings.androidJavaPackageIncomplete(work.text, cache.text))
             }
             LocalFiles.deleteTree(home)
             // 同一个卷上改名正常不会失败；失败就退化成复制，慢但能成。
@@ -421,7 +441,7 @@ object AndroidJavaInstaller {
         // 压缩包留着没意义：解出来的比它大好几倍，留着只是白占空间。
         LocalFiles.delete(universal)
         LocalFiles.delete(bin)
-        onProgress(AndroidJavaProgress("完成", home.text, total, total))
+        onProgress(AndroidJavaProgress(strings.androidJavaStepDone, home.text, total, total))
         home
     }
 

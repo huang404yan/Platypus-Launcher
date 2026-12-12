@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import kotlinx.coroutines.CancellationException
@@ -41,6 +43,8 @@ class AndroidJavaRuntimeService(
     /** 设备主 ABI，来自 `Build.SUPPORTED_ABIS`；null 表示这台机器没有对应的 JRE 包。 */
     private val abi: String?,
     private val installer: AndroidJreInstaller = DefaultAndroidJreInstaller,
+    /** 界面语言。构造参数而非方法参数：这个类由端上 remember 一次就活到页面销毁，语言变了会重建。 */
+    private val strings: UiStrings = UiStringsZhCn,
 ) : JavaRuntimeService {
 
     /** 已经装好、看起来能用的那几套，按主版本升序。 */
@@ -82,7 +86,7 @@ class AndroidJavaRuntimeService(
             JavaRuntimeOffer(
                 component = componentOf(offer.majorVersion, offer.abi),
                 majorVersion = offer.majorVersion,
-                versionName = offer.label + "（" + offer.abi + "）",
+                versionName = strings.androidJavaVersionLabel(offer.label, offer.abi),
                 manifestSize = offer.totalBytes,
                 installed = offer.installed,
                 installedPath = offer.installedPath,
@@ -104,9 +108,8 @@ class AndroidJavaRuntimeService(
         val device = abi ?: return Outcome.Failed(
             FailureReason(
                 stage = STAGE_DOWNLOAD,
-                message = "这台设备的 CPU 架构没有对应的 Java 运行时（" +
-                    AndroidJavaCatalog.ABIS.joinToString("、") + " 才有）。",
-                hint = "这台机器装不了托管 Java；如果别处有能用的 JRE，用「指定 java」那一项手动挑。",
+                message = strings.androidJavaNoRuntimeForAbi(AndroidJavaCatalog.ABIS),
+                hint = strings.androidJavaNoRuntimeForAbiHint,
             ),
         )
         val wanted = component?.let { parseComponent(it) }
@@ -117,23 +120,22 @@ class AndroidJavaRuntimeService(
             ?: return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_DOWNLOAD,
-                    message = "Java " + major + " 在 " + deviceAbi + " 上没有可用的包。" +
-                        "能下的是 " + AndroidJavaCatalog.MAJORS.joinToString("、") + "。",
-                    hint = "换一个能下的版本；游戏一定要这一版，就得手动放一份 JRE 进去。",
+                    message = strings.androidJavaNoPackageForMajor(major, deviceAbi, AndroidJavaCatalog.MAJORS),
+                    hint = strings.androidJavaNoPackageForMajorHint,
                 ),
             )
         onProgress(0f)
         val home = try {
-            installer.install(javaRoot, offer) { progress -> onProgress(progress.fraction) }
+            installer.install(javaRoot, offer, strings) { progress -> onProgress(progress.fraction) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_DOWNLOAD,
-                    message = "下载 Java " + major + " 失败：" + (e.message ?: e.javaClass.simpleName),
+                    message = strings.androidJavaDownloadFailedFor(major, e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "检查网络后重试；已经下完的那部分会跳过。",
+                    hint = strings.androidJavaDownloadFailedHint,
                 ),
             )
         }
@@ -142,8 +144,8 @@ class AndroidJavaRuntimeService(
             ?: return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_DOWNLOAD,
-                    message = "下完了但 " + home.text + " 里认不出版本号（release 文件缺失或读不动）。",
-                    hint = "删掉这个目录再下一次；一直这样就说明下载包本身有问题。",
+                    message = strings.androidJavaReleaseUnreadable(home.text),
+                    hint = strings.androidJavaReleaseUnreadableHint,
                 ),
             )
         return Outcome.Ok(runtime)
@@ -183,8 +185,8 @@ class AndroidJavaRuntimeService(
 
     companion object {
 
-        /** 失败时报告的步骤名，与界面上「下载 Java」那张表的说法一致。 */
-        private const val STAGE_DOWNLOAD = "下载 Java"
+        /** 失败时报告的步骤名。语言无关的短名，界面按 [FailureReason.stage] 自己出文字。 */
+        private const val STAGE_DOWNLOAD = "download"
 
         /** component 前缀：与桌面的 Mojang 组件名（jre-legacy / gamma …）区分开。 */
         const val COMPONENT_PREFIX = "android-jre"
@@ -262,6 +264,7 @@ fun interface AndroidJreInstaller {
     suspend fun install(
         targetRoot: FsPath,
         offer: AndroidJavaPackage,
+        strings: UiStrings,
         onProgress: (AndroidJavaProgress) -> Unit,
     ): FsPath
 }
@@ -271,6 +274,7 @@ object DefaultAndroidJreInstaller : AndroidJreInstaller {
     override suspend fun install(
         targetRoot: FsPath,
         offer: AndroidJavaPackage,
+        strings: UiStrings,
         onProgress: (AndroidJavaProgress) -> Unit,
-    ): FsPath = AndroidJavaInstaller.install(targetRoot, offer, onProgress)
+    ): FsPath = AndroidJavaInstaller.install(targetRoot, offer, strings, onProgress)
 }

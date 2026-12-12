@@ -93,7 +93,7 @@ internal fun JavaPage() {
     }
 
     // 认版本、认完整性的那一层；abi 为 null 时它自己会给空表。
-    val service = remember(javaRoot, abi) { AndroidJavaRuntimeService(javaRoot, abi) }
+    val service = remember(javaRoot, abi, strings) { AndroidJavaRuntimeService(javaRoot, abi, strings = strings) }
 
     var offers by remember { mutableStateOf<List<AndroidJavaPackage>>(emptyList()) }
     var removing by remember { mutableStateOf<AndroidJavaPackage?>(null) }
@@ -165,7 +165,7 @@ internal fun JavaPage() {
                 JavaRuntimeOffer(
                     component = AndroidJavaRuntimeService.componentOf(pkg.majorVersion, pkg.abi),
                     majorVersion = pkg.majorVersion,
-                    versionName = pkg.label + "（" + pkg.abi + "）",
+                    versionName = strings.androidJavaVersionLabel(pkg.label, pkg.abi),
                     manifestSize = pkg.totalBytes,
                     installed = pkg.installed,
                     installedPath = pkg.installedPath,

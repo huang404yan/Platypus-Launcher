@@ -4880,4 +4880,45 @@ class UiStringsTest {
         assertTrue(zh.forgeNoVersionForGame("1.19.2").contains("1.19.2"))
         assertTrue(en.neoForgeNotMaven("<html>").contains("<html>"))
     }
+
+    @Test
+    fun `第八十批 安卓 Java 运行时的下载与解包文案`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.androidJavaVersionLabel("Java 17", "arm64-v8a") to en.androidJavaVersionLabel("Java 17", "arm64-v8a"),
+            zh.androidJavaStepInstalled to en.androidJavaStepInstalled,
+            zh.androidJavaStepDownloading to en.androidJavaStepDownloading,
+            zh.androidJavaStepExtracting to en.androidJavaStepExtracting,
+            zh.androidJavaStepVerifying to en.androidJavaStepVerifying,
+            zh.androidJavaStepDone to en.androidJavaStepDone,
+            zh.androidJavaExtractUniversalDetail to en.androidJavaExtractUniversalDetail,
+            zh.androidJavaExtractBinDetail to en.androidJavaExtractBinDetail,
+            zh.androidJavaVerifyDetail to en.androidJavaVerifyDetail,
+            zh.androidJavaArchiveCount(1, 2) to en.androidJavaArchiveCount(1, 2),
+            zh.androidJavaPackageDownloadFailed("Java 17", "超时", "D:/c") to en.androidJavaPackageDownloadFailed("Java 17", "timeout", "D:/c"),
+            zh.androidJavaPackageIncomplete("D:/w", "D:/c") to en.androidJavaPackageIncomplete("D:/w", "D:/c"),
+            zh.androidJavaEntryOutsideRoot("../x") to en.androidJavaEntryOutsideRoot("../x"),
+            zh.androidJavaEntryTooLarge(999L) to en.androidJavaEntryTooLarge(999L),
+            zh.androidJavaArchiveTruncated(12L) to en.androidJavaArchiveTruncated(12L),
+            zh.androidJavaNoRuntimeForAbi(listOf("arm64-v8a", "x86")) to en.androidJavaNoRuntimeForAbi(listOf("arm64-v8a", "x86")),
+            zh.androidJavaNoRuntimeForAbiHint to en.androidJavaNoRuntimeForAbiHint,
+            zh.androidJavaNoPackageForMajor(25, "x86", listOf(8, 17, 21)) to en.androidJavaNoPackageForMajor(25, "x86", listOf(8, 17, 21)),
+            zh.androidJavaNoPackageForMajorHint to en.androidJavaNoPackageForMajorHint,
+            zh.androidJavaDownloadFailedFor(17, "连不上") to en.androidJavaDownloadFailedFor(17, "unreachable"),
+            zh.androidJavaDownloadFailedHint to en.androidJavaDownloadFailedHint,
+            zh.androidJavaReleaseUnreadable("D:/j") to en.androidJavaReleaseUnreadable("D:/j"),
+            zh.androidJavaReleaseUnreadableHint to en.androidJavaReleaseUnreadableHint,
+        )
+        assertEquals(23, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+        }
+        assertEquals("Java 17（arm64-v8a）", zh.androidJavaVersionLabel("Java 17", "arm64-v8a"))
+        assertTrue(zh.androidJavaNoRuntimeForAbi(listOf("arm64-v8a", "x86")).contains("arm64-v8a"))
+        assertTrue(zh.androidJavaNoPackageForMajor(25, "x86", listOf(8, 17)).contains("25"))
+        assertTrue(en.androidJavaArchiveCount(1, 2).contains("1"))
+    }
 }

@@ -128,7 +128,7 @@ internal fun LaunchPage() {
     val javaRoot = remember { context.filesDir.toFsPath().child("java") }
     val nativeRoot = remember { File(context.filesDir, "natives").toFsPath() }
     val tmpDir = remember { context.cacheDir.toFsPath() }
-    val service = remember(javaRoot, abi) { AndroidJavaRuntimeService(javaRoot, abi) }
+    val service = remember(javaRoot, abi, strings) { AndroidJavaRuntimeService(javaRoot, abi, strings = strings) }
 
     var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
     var instances by remember { mutableStateOf<List<Instance>>(emptyList()) }

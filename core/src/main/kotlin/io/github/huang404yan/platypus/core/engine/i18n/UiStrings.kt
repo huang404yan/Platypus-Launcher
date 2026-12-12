@@ -3314,6 +3314,77 @@ interface UiStrings {
     /** 手机 Java 页 · 装失败，[reason] 是底层抛上来的原文。 */
     fun androidJavaDownloadFailed(label: String, reason: String): String
 
+    // ---- 安卓 Java 运行时的下载与解包（docs/73 H3 第八十批）----
+
+    /** 「Java 17（arm64-v8a）」这种带架构的版本名。 */
+    fun androidJavaVersionLabel(label: String, abi: String): String
+
+    /** 进度步骤名：已经装好，不用再下。 */
+    val androidJavaStepInstalled: String
+
+    /** 进度步骤名：正在下两个压缩包。 */
+    val androidJavaStepDownloading: String
+
+    /** 进度步骤名：正在解包。 */
+    val androidJavaStepExtracting: String
+
+    /** 进度步骤名：正在核对 bin/java 与 release。 */
+    val androidJavaStepVerifying: String
+
+    /** 进度步骤名：全部做完。 */
+    val androidJavaStepDone: String
+
+    /** 解包进度里的细节：先解与架构无关的部分。 */
+    val androidJavaExtractUniversalDetail: String
+
+    /** 解包进度里的细节：再解本机架构的二进制。 */
+    val androidJavaExtractBinDetail: String
+
+    /** 校验进度里的细节：看那两个标志文件在不在。 */
+    val androidJavaVerifyDetail: String
+
+    /** 下载进度：已完成几个压缩包 / 共几个。 */
+    fun androidJavaArchiveCount(done: Int, total: Int): String
+
+    /** 两个压缩包里有一个没下成。 */
+    fun androidJavaPackageDownloadFailed(label: String, reason: String, cachePath: String): String
+
+    /** 解包完了但标志文件不全。 */
+    fun androidJavaPackageIncomplete(workPath: String, cachePath: String): String
+
+    /** tar 条目想写到目标目录之外。 */
+    fun androidJavaEntryOutsideRoot(name: String): String
+
+    /** tar 条目超过单文件上限。 */
+    fun androidJavaEntryTooLarge(size: Long): String
+
+    /** tar 读到一半流就结束了。 */
+    fun androidJavaArchiveTruncated(missing: Long): String
+
+    /** 这台设备的架构一套 JRE 都没有。 */
+    fun androidJavaNoRuntimeForAbi(abis: List<String>): String
+
+    /** 上一条的下一步。 */
+    val androidJavaNoRuntimeForAbiHint: String
+
+    /** 这个主版本在该架构上没有构建。 */
+    fun androidJavaNoPackageForMajor(major: Int, abi: String, majors: List<Int>): String
+
+    /** 上一条的下一步。 */
+    val androidJavaNoPackageForMajorHint: String
+
+    /** 下载这一层抛了异常。 */
+    fun androidJavaDownloadFailedFor(major: Int, reason: String): String
+
+    /** 上一条的下一步。 */
+    val androidJavaDownloadFailedHint: String
+
+    /** 下完了但 release 文件读不出主版本号。 */
+    fun androidJavaReleaseUnreadable(path: String): String
+
+    /** 上一条的下一步。 */
+    val androidJavaReleaseUnreadableHint: String
+
     // ---- 安卓系统外壳的失败话术（docs/73 H3 第四十一批）----
     //
     // 这些句子以前写在 AndroidSystemShell 里。它是 class 不是 Composable，拿不到
@@ -10113,6 +10184,71 @@ object UiStringsZhCn : UiStrings {
 
     override fun androidJavaDownloadFailed(label: String, reason: String): String =
         "装 " + label + " 失败：" + reason
+
+    // ---- 安卓 Java 运行时的下载与解包（docs/73 H3 第八十批）----
+
+    override fun androidJavaVersionLabel(label: String, abi: String): String = label + "（" + abi + "）"
+
+    override val androidJavaStepInstalled: String = "已装"
+
+    override val androidJavaStepDownloading: String = "下载"
+
+    override val androidJavaStepExtracting: String = "解包"
+
+    override val androidJavaStepVerifying: String = "校验"
+
+    override val androidJavaStepDone: String = "完成"
+
+    override val androidJavaExtractUniversalDetail: String = "通用部分（lib/modules、conf）"
+
+    override val androidJavaExtractBinDetail: String = "本机架构的二进制（bin、lib）"
+
+    override val androidJavaVerifyDetail: String = "bin/java 与 release"
+
+    override fun androidJavaArchiveCount(done: Int, total: Int): String =
+        done.toString() + "/" + total + " 个包"
+
+    override fun androidJavaPackageDownloadFailed(label: String, reason: String, cachePath: String): String =
+        "下载 " + label + " 失败：" + reason +
+            "（已经下完的部分留在 " + cachePath + "，再点一次会接着下）"
+
+    override fun androidJavaPackageIncomplete(workPath: String, cachePath: String): String =
+        "解包完了但 " + workPath + " 里没有 bin/java 或 release，" +
+            "压缩包可能不完整；把 " + cachePath + " 删掉重下一次。"
+
+    override fun androidJavaEntryOutsideRoot(name: String): String =
+        "压缩包里的条目想写到目标目录之外：" + name
+
+    override fun androidJavaEntryTooLarge(size: Long): String =
+        "压缩包里有条目标称 " + size + " 字节，超过上限"
+
+    override fun androidJavaArchiveTruncated(missing: Long): String =
+        "压缩包在半路结束了：还差 " + missing + " 字节"
+
+    override fun androidJavaNoRuntimeForAbi(abis: List<String>): String =
+        "这台设备的 CPU 架构没有对应的 Java 运行时（" +
+            abis.joinToString("、") + " 才有）。"
+
+    override val androidJavaNoRuntimeForAbiHint: String =
+        "这台机器装不了托管 Java；如果别处有能用的 JRE，用「指定 java」那一项手动挑。"
+
+    override fun androidJavaNoPackageForMajor(major: Int, abi: String, majors: List<Int>): String =
+        "Java " + major + " 在 " + abi + " 上没有可用的包。" +
+            "能下的是 " + majors.joinToString("、") + "。"
+
+    override val androidJavaNoPackageForMajorHint: String =
+        "换一个能下的版本；游戏一定要这一版，就得手动放一份 JRE 进去。"
+
+    override fun androidJavaDownloadFailedFor(major: Int, reason: String): String =
+        "下载 Java " + major + " 失败：" + reason
+
+    override val androidJavaDownloadFailedHint: String = "检查网络后重试；已经下完的那部分会跳过。"
+
+    override fun androidJavaReleaseUnreadable(path: String): String =
+        "下完了但 " + path + " 里认不出版本号（release 文件缺失或读不动）。"
+
+    override val androidJavaReleaseUnreadableHint: String =
+        "删掉这个目录再下一次；一直这样就说明下载包本身有问题。"
 
     // ---- 安卓系统外壳的失败话术（docs/73 H3 第四十一批）----
 
@@ -17282,6 +17418,72 @@ object UiStringsEnUs : UiStrings {
 
     override fun androidJavaDownloadFailed(label: String, reason: String): String =
         "Could not install " + label + ": " + reason
+
+    // ---- Android Java runtime download and unpacking (docs/73 H3 batch 80) ----
+
+    override fun androidJavaVersionLabel(label: String, abi: String): String = label + " (" + abi + ")"
+
+    override val androidJavaStepInstalled: String = "Installed"
+
+    override val androidJavaStepDownloading: String = "Downloading"
+
+    override val androidJavaStepExtracting: String = "Extracting"
+
+    override val androidJavaStepVerifying: String = "Verifying"
+
+    override val androidJavaStepDone: String = "Done"
+
+    override val androidJavaExtractUniversalDetail: String = "Shared parts (lib/modules, conf)"
+
+    override val androidJavaExtractBinDetail: String = "Binaries for this device (bin, lib)"
+
+    override val androidJavaVerifyDetail: String = "bin/java and release"
+
+    override fun androidJavaArchiveCount(done: Int, total: Int): String =
+        done.toString() + " of " + total + " archives"
+
+    override fun androidJavaPackageDownloadFailed(label: String, reason: String, cachePath: String): String =
+        "Could not download " + label + ": " + reason +
+            " (what already finished stays in " + cachePath + "; tapping again picks up from there)"
+
+    override fun androidJavaPackageIncomplete(workPath: String, cachePath: String): String =
+        "Unpacking finished but " + workPath + " has no bin/java or release, so the archive may be incomplete. " +
+            "Delete " + cachePath + " and download again."
+
+    override fun androidJavaEntryOutsideRoot(name: String): String =
+        "An entry in the archive tries to write outside the target directory: " + name
+
+    override fun androidJavaEntryTooLarge(size: Long): String =
+        "An entry in the archive claims to be " + size + " bytes, over the limit"
+
+    override fun androidJavaArchiveTruncated(missing: Long): String =
+        "The archive ended halfway: " + missing + " more bytes were expected"
+
+    override fun androidJavaNoRuntimeForAbi(abis: List<String>): String =
+        "This device's CPU architecture has no matching Java runtime (only " +
+            abis.joinToString(", ") + " have one)."
+
+    override val androidJavaNoRuntimeForAbiHint: String =
+        "This machine cannot take a managed Java. If a usable JRE exists elsewhere, pick it with the \"Point to java\" option."
+
+    override fun androidJavaNoPackageForMajor(major: Int, abi: String, majors: List<Int>): String =
+        "Java " + major + " has no package for " + abi + ". " +
+            "The downloadable ones are " + majors.joinToString(", ") + "."
+
+    override val androidJavaNoPackageForMajorHint: String =
+        "Pick a version that can be downloaded; if the game insists on this one, put a JRE there by hand."
+
+    override fun androidJavaDownloadFailedFor(major: Int, reason: String): String =
+        "Could not download Java " + major + ": " + reason
+
+    override val androidJavaDownloadFailedHint: String =
+        "Check the network and try again; what already finished is skipped."
+
+    override fun androidJavaReleaseUnreadable(path: String): String =
+        "The download finished but no version number could be read from " + path + " (the release file is missing or unreadable)."
+
+    override val androidJavaReleaseUnreadableHint: String =
+        "Delete that directory and download again; if it keeps happening the download package itself is broken."
 
     // ---- Android system shell failures (docs/73 H3 batch 41) ----
 
