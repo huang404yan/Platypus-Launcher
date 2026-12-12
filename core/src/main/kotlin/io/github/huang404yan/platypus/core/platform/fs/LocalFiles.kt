@@ -63,7 +63,7 @@ object LocalFiles {
                 else -> Outcome.Ok(PathStat(path = path, kind = PathKind.MISSING))
             }
         } catch (e: SecurityException) {
-            failure(STAGE_STAT, "没权限看这个路径：" + file.absolutePath, HINT_PERMISSION, e)
+            failure(FileTextProvider.text.stageStat, FileTextProvider.text.pathNotReadable(file.absolutePath), FileTextProvider.text.hintPermission, e)
         }
     }
 
@@ -89,35 +89,35 @@ object LocalFiles {
                 },
             )
         } catch (e: SecurityException) {
-            failure(STAGE_LIST, "没权限列这个目录：" + file.absolutePath, HINT_PERMISSION, e)
+            failure(FileTextProvider.text.stageList, FileTextProvider.text.dirNotListable(file.absolutePath), FileTextProvider.text.hintPermission, e)
         }
     }
 
     fun readText(path: FsPath): Outcome<String> {
         val file = File(path.text)
-        if (!file.exists()) return missing(STAGE_READ, file)
+        if (!file.exists()) return missing(FileTextProvider.text.stageRead, file)
         return try {
             Outcome.Ok(file.readText(Charsets.UTF_8))
         } catch (e: NoSuchFileException) {
-            missing(STAGE_READ, file)
+            missing(FileTextProvider.text.stageRead, file)
         } catch (e: IOException) {
-            failure(STAGE_READ, "读不出这个文件：" + file.absolutePath, HINT_READ, e)
+            failure(FileTextProvider.text.stageRead, FileTextProvider.text.fileNotReadable(file.absolutePath), FileTextProvider.text.hintRead, e)
         } catch (e: SecurityException) {
-            failure(STAGE_READ, "没权限读这个文件：" + file.absolutePath, HINT_PERMISSION, e)
+            failure(FileTextProvider.text.stageRead, FileTextProvider.text.fileNotReadableDenied(file.absolutePath), FileTextProvider.text.hintPermission, e)
         }
     }
 
     fun readBytes(path: FsPath): Outcome<ByteArray> {
         val file = File(path.text)
-        if (!file.exists()) return missing(STAGE_READ, file)
+        if (!file.exists()) return missing(FileTextProvider.text.stageRead, file)
         return try {
             Outcome.Ok(file.readBytes())
         } catch (e: NoSuchFileException) {
-            missing(STAGE_READ, file)
+            missing(FileTextProvider.text.stageRead, file)
         } catch (e: IOException) {
-            failure(STAGE_READ, "读不出这个文件：" + file.absolutePath, HINT_READ, e)
+            failure(FileTextProvider.text.stageRead, FileTextProvider.text.fileNotReadable(file.absolutePath), FileTextProvider.text.hintRead, e)
         } catch (e: SecurityException) {
-            failure(STAGE_READ, "没权限读这个文件：" + file.absolutePath, HINT_PERMISSION, e)
+            failure(FileTextProvider.text.stageRead, FileTextProvider.text.fileNotReadableDenied(file.absolutePath), FileTextProvider.text.hintPermission, e)
         }
     }
 
@@ -130,17 +130,17 @@ object LocalFiles {
             val parent = file.absoluteFile.parentFile
             if (parent != null && !parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
                 return failure(
-                    STAGE_WRITE,
-                    "建不出目录：" + parent.absolutePath,
-                    HINT_WRITE_DIR,
+                    FileTextProvider.text.stageWrite,
+                    FileTextProvider.text.dirNotCreatable(parent.absolutePath),
+                    FileTextProvider.text.hintWriteDir,
                 )
             }
             file.writeBytes(bytes)
             Outcome.Ok(Unit)
         } catch (e: IOException) {
-            failure(STAGE_WRITE, "写不进这个文件：" + file.absolutePath, HINT_WRITE, e)
+            failure(FileTextProvider.text.stageWrite, FileTextProvider.text.fileNotWritable(file.absolutePath), FileTextProvider.text.hintWrite, e)
         } catch (e: SecurityException) {
-            failure(STAGE_WRITE, "没权限写这个文件：" + file.absolutePath, HINT_PERMISSION, e)
+            failure(FileTextProvider.text.stageWrite, FileTextProvider.text.fileNotWritableDenied(file.absolutePath), FileTextProvider.text.hintPermission, e)
         }
     }
 
@@ -171,11 +171,11 @@ object LocalFiles {
             Outcome.Ok(Unit)
         } catch (e: FileAlreadyExistsException) {
             // 中途有同名文件挡路，不是并发问题，照实说。
-            failure(STAGE_MAKE_DIR, "这个位置上已经有个文件，建不出目录：" + dir.text, HINT_WRITE_DIR, e)
+            failure(FileTextProvider.text.stageMakeDir, FileTextProvider.text.dirNotCreatableFileThere(dir.text), FileTextProvider.text.hintWriteDir, e)
         } catch (e: IOException) {
-            failure(STAGE_MAKE_DIR, "建不出目录：" + dir.text, HINT_WRITE_DIR, e)
+            failure(FileTextProvider.text.stageMakeDir, FileTextProvider.text.dirNotCreatable(dir.text), FileTextProvider.text.hintWriteDir, e)
         } catch (e: SecurityException) {
-            failure(STAGE_MAKE_DIR, "没权限建这个目录：" + dir.text, HINT_PERMISSION, e)
+            failure(FileTextProvider.text.stageMakeDir, FileTextProvider.text.dirNotCreatableDenied(dir.text), FileTextProvider.text.hintPermission, e)
         }
     }
 
@@ -186,18 +186,18 @@ object LocalFiles {
             if (!file.exists()) return Outcome.Ok(Unit)
             if (file.isDirectory && (file.listFiles()?.isNotEmpty() == true)) {
                 return failure(
-                    STAGE_DELETE,
-                    "这个目录里还有东西，不能直接删：" + file.absolutePath,
-                    HINT_DELETE_NOT_EMPTY,
+                    FileTextProvider.text.stageDelete,
+                    FileTextProvider.text.dirNotEmpty(file.absolutePath),
+                    FileTextProvider.text.hintDeleteNotEmpty,
                 )
             }
             if (file.delete() || !file.exists()) {
                 Outcome.Ok(Unit)
             } else {
-                failure(STAGE_DELETE, "删不掉：" + file.absolutePath, HINT_DELETE_BUSY)
+                failure(FileTextProvider.text.stageDelete, FileTextProvider.text.notDeletable(file.absolutePath), FileTextProvider.text.hintDeleteBusy)
             }
         } catch (e: SecurityException) {
-            failure(STAGE_DELETE, "没权限删这个路径：" + file.absolutePath, HINT_PERMISSION, e)
+            failure(FileTextProvider.text.stageDelete, FileTextProvider.text.notDeletableDenied(file.absolutePath), FileTextProvider.text.hintPermission, e)
         }
     }
 
@@ -214,10 +214,10 @@ object LocalFiles {
             if (file.deleteRecursively() || !file.exists()) {
                 Outcome.Ok(Unit)
             } else {
-                failure(STAGE_DELETE, "删不掉：" + file.absolutePath, HINT_DELETE_BUSY)
+                failure(FileTextProvider.text.stageDelete, FileTextProvider.text.notDeletable(file.absolutePath), FileTextProvider.text.hintDeleteBusy)
             }
         } catch (e: SecurityException) {
-            failure(STAGE_DELETE, "没权限删这个路径：" + file.absolutePath, HINT_PERMISSION, e)
+            failure(FileTextProvider.text.stageDelete, FileTextProvider.text.notDeletableDenied(file.absolutePath), FileTextProvider.text.hintPermission, e)
         }
     }
 
@@ -233,18 +233,18 @@ object LocalFiles {
             Files.move(source.toPath(), target.toPath(), *options)
             Outcome.Ok(Unit)
         } catch (e: NoSuchFileException) {
-            missing(STAGE_MOVE, source)
+            missing(FileTextProvider.text.stageMove, source)
         } catch (e: DirectoryNotEmptyException) {
             failure(
-                STAGE_MOVE,
-                "目标目录里还有东西，不能直接盖掉：" + target.absolutePath,
-                "换个名字，或者先把目标那棵目录清掉。",
+                FileTextProvider.text.stageMove,
+                FileTextProvider.text.moveTargetBlocked(target.absolutePath),
+                FileTextProvider.text.hintClearTarget,
                 e,
             )
         } catch (e: IOException) {
-            failure(STAGE_MOVE, "搬不动：" + from.text + " → " + to.text, HINT_WRITE, e)
+            failure(FileTextProvider.text.stageMove, FileTextProvider.text.notMovable(from.text, to.text), FileTextProvider.text.hintWrite, e)
         } catch (e: SecurityException) {
-            failure(STAGE_MOVE, "没权限搬这个路径：" + from.text, HINT_PERMISSION, e)
+            failure(FileTextProvider.text.stageMove, FileTextProvider.text.notMovableDenied(from.text), FileTextProvider.text.hintPermission, e)
         }
     }
 
@@ -256,11 +256,11 @@ object LocalFiles {
         val source = File(from.text)
         val target = File(to.text)
         return try {
-            if (!source.isFile) return missing(STAGE_COPY, source)
+            if (!source.isFile) return missing(FileTextProvider.text.stageCopy, source)
             val total = source.length()
             val parent = target.absoluteFile.parentFile
             if (parent != null && !parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
-                return failure(STAGE_COPY, "建不出目录：" + parent.absolutePath, HINT_WRITE_DIR)
+                return failure(FileTextProvider.text.stageCopy, FileTextProvider.text.dirNotCreatable(parent.absolutePath), FileTextProvider.text.hintWriteDir)
             }
             var copied = 0L
             source.inputStream().buffered(BUFFER_BYTES).use { input ->
@@ -277,11 +277,11 @@ object LocalFiles {
             }
             Outcome.Ok(copied)
         } catch (e: NoSuchFileException) {
-            missing(STAGE_COPY, source)
+            missing(FileTextProvider.text.stageCopy, source)
         } catch (e: IOException) {
-            failure(STAGE_COPY, "复制不动：" + from.text + " → " + to.text, HINT_WRITE, e)
+            failure(FileTextProvider.text.stageCopy, FileTextProvider.text.notCopyable(from.text, to.text), FileTextProvider.text.hintWrite, e)
         } catch (e: SecurityException) {
-            failure(STAGE_COPY, "没权限复制这个路径：" + from.text, HINT_PERMISSION, e)
+            failure(FileTextProvider.text.stageCopy, FileTextProvider.text.notCopyableDenied(from.text), FileTextProvider.text.hintPermission, e)
         }
     }
 
@@ -297,9 +297,9 @@ object LocalFiles {
     fun writeFrom(source: InputStream, to: FsPath): Outcome<Long> {
         val target = File(to.text)
         val sink = openOutput(to) ?: return failure(
-            STAGE_WRITE_STREAM,
-            "写不进这个文件：" + to.text,
-            HINT_WRITE_DIR,
+            FileTextProvider.text.stageWriteStream,
+            FileTextProvider.text.fileNotWritable(to.text),
+            FileTextProvider.text.hintWriteDir,
         )
         return try {
             var copied = 0L
@@ -315,17 +315,17 @@ object LocalFiles {
             Outcome.Ok(copied)
         } catch (e: IOException) {
             runCatching { target.delete() }
-            failure(STAGE_WRITE_STREAM, "写一半失败了：" + to.text, HINT_WRITE, e)
+            failure(FileTextProvider.text.stageWriteStream, FileTextProvider.text.writeInterrupted(to.text), FileTextProvider.text.hintWrite, e)
         } catch (e: SecurityException) {
             runCatching { target.delete() }
-            failure(STAGE_WRITE_STREAM, "没权限写这个路径：" + to.text, HINT_PERMISSION, e)
+            failure(FileTextProvider.text.stageWriteStream, FileTextProvider.text.pathNotWritableDenied(to.text), FileTextProvider.text.hintPermission, e)
         }
     }
 
     fun digest(path: FsPath, algorithm: String = "SHA-1"): Outcome<String> {
         val file = File(path.text)
         return try {
-            if (!file.isFile) return missing(STAGE_DIGEST, file)
+            if (!file.isFile) return missing(FileTextProvider.text.stageDigest, file)
             val md = MessageDigest.getInstance(algorithm)
             file.inputStream().buffered(BUFFER_BYTES).use { input ->
                 val buffer = ByteArray(BUFFER_BYTES)
@@ -337,11 +337,11 @@ object LocalFiles {
             }
             Outcome.Ok(md.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) })
         } catch (e: NoSuchFileException) {
-            missing(STAGE_DIGEST, file)
+            missing(FileTextProvider.text.stageDigest, file)
         } catch (e: IOException) {
-            failure(STAGE_DIGEST, "算不出这个文件的摘要：" + file.absolutePath, HINT_READ, e)
+            failure(FileTextProvider.text.stageDigest, FileTextProvider.text.digestFailed(file.absolutePath), FileTextProvider.text.hintRead, e)
         } catch (e: java.security.NoSuchAlgorithmException) {
-            failure(STAGE_DIGEST, "不认识的摘要算法：" + algorithm, null, e)
+            failure(FileTextProvider.text.stageDigest, FileTextProvider.text.unknownDigestAlgorithm(algorithm), null, e)
         }
     }
 
@@ -356,9 +356,9 @@ object LocalFiles {
         return try {
             Outcome.Ok(FsPath(file.canonicalFile.path.replace('\\', '/')))
         } catch (e: IOException) {
-            failure(STAGE_RESOLVE, "解析不了这个路径：" + file.absolutePath, null, e)
+            failure(FileTextProvider.text.stageResolve, FileTextProvider.text.notResolvable(file.absolutePath), null, e)
         } catch (e: SecurityException) {
-            failure(STAGE_RESOLVE, "没权限解析这个路径：" + file.absolutePath, HINT_PERMISSION, e)
+            failure(FileTextProvider.text.stageResolve, FileTextProvider.text.notResolvableDenied(file.absolutePath), FileTextProvider.text.hintPermission, e)
         }
     }
 
@@ -573,10 +573,10 @@ object LocalFiles {
         onFailed: (relative: String, reason: String) -> Unit = { _, _ -> },
     ): Outcome<CopyTotal> {
         val source = File(from.text)
-        if (!source.exists()) return missing(STAGE_COPY, source)
+        if (!source.exists()) return missing(FileTextProvider.text.stageCopy, source)
         val target = File(to.text)
         if (!target.exists() && !target.mkdirs() && !target.isDirectory) {
-            return failure(STAGE_COPY, "建不出目标目录：" + target.absolutePath, HINT_WRITE_DIR)
+            return failure(FileTextProvider.text.stageCopy, FileTextProvider.text.targetDirNotCreatable(target.absolutePath), FileTextProvider.text.hintWriteDir)
         }
         var files = 0
         var bytes = 0L
@@ -598,9 +598,9 @@ object LocalFiles {
                     Outcome.Ok(CopyTotal(files = 1, bytes = size, skipped = 0, failed = 0))
                 }
             } catch (e: IOException) {
-                failure(STAGE_COPY, "复制不动：" + source.absolutePath, HINT_WRITE, e)
+                failure(FileTextProvider.text.stageCopy, FileTextProvider.text.notCopyableFrom(source.absolutePath), FileTextProvider.text.hintWrite, e)
             } catch (e: SecurityException) {
-                failure(STAGE_COPY, "没权限复制：" + source.absolutePath, HINT_PERMISSION, e)
+                failure(FileTextProvider.text.stageCopy, FileTextProvider.text.notCopyableDeniedFrom(source.absolutePath), FileTextProvider.text.hintPermission, e)
             }
         }
 
@@ -611,7 +611,7 @@ object LocalFiles {
                 if (entry.isDirectory) {
                     if (!dest.isDirectory && !dest.mkdirs() && !dest.isDirectory) {
                         failed++
-                        onFailed(relative(entry), "建不了目录")
+                        onFailed(relative(entry), FileTextProvider.text.copyDirFailed)
                     }
                     return@forEach
                 }
@@ -626,22 +626,22 @@ object LocalFiles {
                     onProgress(files, bytes)
                 } catch (e: IOException) {
                     failed++
-                    onFailed(relative(entry), e.message ?: "复制失败")
+                    onFailed(relative(entry), e.message ?: FileTextProvider.text.copyFailedFallback)
                 } catch (e: SecurityException) {
                     failed++
-                    onFailed(relative(entry), "没有权限")
+                    onFailed(relative(entry), FileTextProvider.text.copyDenied)
                 }
             }
         } catch (e: SecurityException) {
             failed++
-            onFailed("", "没权限读：" + source.absolutePath)
+            onFailed("", FileTextProvider.text.copyReadDenied(source.absolutePath))
         }
         return Outcome.Ok(CopyTotal(files = files, bytes = bytes, skipped = skipped, failed = failed))
     }
 
     private fun copyInto(source: File, target: File): Long {
         // 同样的理由：并发下 mkdirs() 会返回 false，别让它拖垮这一件的复制。
-        if (ensureDirsOf(target) !is Outcome.Ok) throw IOException("建不出目录：" + target.parent)
+        if (ensureDirsOf(target) !is Outcome.Ok) throw IOException(FileTextProvider.text.dirNotCreatable(target.parent))
         Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         return runCatching { source.length() }.getOrDefault(0L)
     }
@@ -657,9 +657,9 @@ object LocalFiles {
     fun rename(from: FsPath, to: FsPath): Outcome<FsPath> {
         val source = File(from.text)
         val target = File(to.text)
-        if (!source.exists()) return missing(STAGE_MOVE, source)
+        if (!source.exists()) return missing(FileTextProvider.text.stageMove, source)
         if (ensureDirsOf(target) !is Outcome.Ok) {
-            return failure(STAGE_MOVE, "建不出目录：" + target.parent, HINT_WRITE)
+            return failure(FileTextProvider.text.stageMove, FileTextProvider.text.dirNotCreatable(target.parent), FileTextProvider.text.hintWrite)
         }
         val parent = target.absoluteFile.parentFile
         try {
@@ -669,18 +669,18 @@ object LocalFiles {
             }
             var n = 1
             while (n <= 9) {
-                val candidate = File(parent, target.name + "-" + n)  // parent 一定在：上面 ensureDirsOf 已经建过
+                val candidate = File(parent, target.name + "-" + n)  // parent is guaranteed: ensureDirsOf above already created it
                 if (!candidate.exists()) {
                     Files.move(source.toPath(), candidate.toPath())
                     return Outcome.Ok(FsPath(absoluteText(candidate)))
                 }
                 n++
             }
-            return failure(STAGE_MOVE, "目标名字都被占了，改不了名：" + target.absolutePath, "换个名字再来一次。")
+            return failure(FileTextProvider.text.stageMove, FileTextProvider.text.renameTaken(target.absolutePath), FileTextProvider.text.hintRenameRetry)
         } catch (e: IOException) {
-            return failure(STAGE_MOVE, "改名失败：" + from.text + " → " + to.text, HINT_BUSY, e)
+            return failure(FileTextProvider.text.stageMove, FileTextProvider.text.renameFailed(from.text, to.text), FileTextProvider.text.hintBusy, e)
         } catch (e: SecurityException) {
-            return failure(STAGE_MOVE, "没权限改这个路径的名字：" + from.text, HINT_PERMISSION, e)
+            return failure(FileTextProvider.text.stageMove, FileTextProvider.text.renameDenied(from.text), FileTextProvider.text.hintPermission, e)
         }
     }
 
@@ -739,7 +739,6 @@ object LocalFiles {
             null
         }
     }
-
 
     /** 整个文件一次换上（原子替换）。七条规矩全在 [AtomicFiles] 里。 */
     fun replace(temp: FsPath, target: FsPath): Outcome<Unit> =
@@ -800,8 +799,8 @@ object LocalFiles {
     }
     private fun missing(stage: String, file: File): Outcome<Nothing> = failure(
         stage,
-        "找不到这个文件：" + file.absolutePath,
-        "它可能已经被删了，或者落在别的目录里。",
+        FileTextProvider.text.fileMissing(file.absolutePath),
+        FileTextProvider.text.fileMissingHint,
     )
 
     private fun failure(stage: String, message: String, hint: String?, cause: Throwable? = null): Outcome<Nothing> =
@@ -830,31 +829,9 @@ object LocalFiles {
     /** 一次最多数多少个文件，防止扫到盘根目录时卡死。 */
     const val DEFAULT_MAX_FILES: Int = 200_000
 
-    const val STAGE_STAT = "查看路径"
-    const val STAGE_LIST = "列目录"
-    const val STAGE_READ = "读文件"
-    const val STAGE_WRITE = "写文件"
-    const val STAGE_MAKE_DIR = "建目录"
-    const val STAGE_DELETE = "删文件"
-    const val STAGE_MOVE = "搬文件"
-    const val STAGE_COPY = "复制文件"
-    const val STAGE_WRITE_STREAM = "写入文件"
-    const val STAGE_DIGEST = "算摘要"
-    const val STAGE_RESOLVE = "解析路径"
-
-    private const val HINT_PERMISSION = "这个路径被系统或安全软件挡着，换个位置，或者把占着它的程序关掉。"
-    private const val HINT_READ = "文件可能正被别的程序写着，等它写完再试；也可能是盘掉了。"
-    private const val HINT_WRITE = "磁盘可能满了，或者文件被别的程序占着。"
-    private const val HINT_WRITE_DIR = "看看这个路径能不能写，或者换一个位置。"
-    private const val HINT_DELETE_BUSY = "可能被别的程序占着（游戏、资源管理器、杀毒软件），关掉再试。"
-    private const val HINT_DELETE_NOT_EMPTY =
-        "要删整棵树得由调用方按自己的顺序来（哪些先删、只读的怎么办、要不要先备份）。"
-    private const val HINT_BUSY = "多半是被占用着（游戏、资源管理器、杀毒软件），关掉占着它的程序再试。"
-
     private fun isWindows(): Boolean =
         (System.getProperty("os.name") ?: "").lowercase().contains("windows")
 }
-
 
 /**
  * 往一个 zip 里按名字塞文件。
@@ -871,7 +848,7 @@ class ZipWriter internal constructor(private val out: ZipOutputStream) : java.io
      * 用户会以为备份成了，真要用的时候才发现缺了区块。
      */
     fun put(name: String, source: FsPath) {
-        val input = LocalFiles.openInput(source) ?: throw IOException("读不出这个文件：" + source.text)
+        val input = LocalFiles.openInput(source) ?: throw IOException(FileTextProvider.text.fileNotReadable(source.text))
         input.use {
             out.putNextEntry(ZipEntry(name))
             it.copyTo(out)
@@ -941,7 +918,7 @@ class ZipReader internal constructor(private val archive: ZipFile) : java.io.Clo
     /** 条目不在时返 false；**读不动会抛 [IOException]**，让调用方整次还原作废。 */
     fun extract(name: String, target: FsPath): Boolean {
         val entry = archive.getEntry(name) ?: return false
-        val out = LocalFiles.openOutput(target) ?: throw IOException("写不进这个文件：" + target.text)
+        val out = LocalFiles.openOutput(target) ?: throw IOException(FileTextProvider.text.fileNotWritable(target.text))
         archive.getInputStream(entry).use { input ->
             out.use { sink -> input.copyTo(sink) }
         }

@@ -575,6 +575,11 @@ val checkGlobalState = tasks.register("checkGlobalState") {
             "定时与自动重启共用的那条协程句柄；开服时起、退出时收。写入点：ServerRuntime.kt:119 起、" +
                 "startScheduler 里换、watch 末尾取消。" +
                 "不能透传：它是「当前有没有在跑调度」的当前事实，生命周期跟着服务端进程走。",
+        "FileTextProvider.current" to
+            "文件系统失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:246 与 " +
+                "androidApp/…/MainActivity.kt:223 的 SideEffect，跟着界面语言重装。" +
+                "不能透传：LocalFiles 是 object，1490 个调用点里没有一处带着语言信息 —— " +
+                "语言是端上的设置，只有端上知道，而失败文案是在 core/platform 里拼出来的。",
         "InstanceLayouts.defaultIsolated" to
             "新建实例默认开隔离。写入点：桌面 App.kt:160 启动块、InstanceDetailPanel.kt:176、SettingsPage.kt:348，" +
                 "安卓 Theme.kt:120、SettingsPage.kt:126 与 :161。不能透传：真正读开关的是 InstanceLayouts.of，" +
