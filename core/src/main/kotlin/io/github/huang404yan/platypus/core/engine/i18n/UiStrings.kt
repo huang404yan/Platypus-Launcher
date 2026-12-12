@@ -1078,6 +1078,158 @@ interface UiStrings {
     /** 用时一小时以上。 */
     fun modpackDurationHours(hours: Long, minutes: Long): String
 
+    // ---- 整合包解析（docs/73 H3 第六十七批）----
+
+    /** 包里没写名字时用什么当名字。 */
+    val modpackUnnamed: String
+
+    /** JSON 解析报错但没带原因。 */
+    val modpackParseFailed: String
+
+    /** 某个清单文件不是合法 JSON。 */
+    fun modpackBadJson(file: String, reason: String): String
+
+    /** 包声明的 game 字段不是 minecraft。 */
+    fun modpackNotMinecraft(game: String): String
+
+    /** formatVersion 不是验证过的那个。 */
+    fun modpackUnknownFormatVersion(format: Int, supported: Int): String
+
+    /** 没声明 dependencies.minecraft，装不了。 */
+    val modpackNoMinecraftDep: String
+
+    /** 声明了不认识的加载器。 */
+    fun modpackUnknownLoader(key: String): String
+
+    /** 文件路径越出实例目录，跳过。 */
+    fun modpackSkipEscapedPath(path: String): String
+
+    /** 文件没有下载地址，跳过。 */
+    fun modpackSkipNoUrl(path: String): String
+
+    /** 汇总：多少个文件标注客户端不需要。 */
+    fun modpackSkippedClientFiles(count: Int): String
+
+    /** 汇总：多少个文件没有 sha1。 */
+    fun modpackMissingSha1(count: Int): String
+
+    /** 汇总：多少个文件路径越界被丢弃。 */
+    fun modpackDroppedEscapedFiles(count: Int): String
+
+    /** mcbbs.packmeta 不是合法 JSON。 */
+    val modpackBadPackmeta: String
+
+    /** manifest.json 也不是合法 JSON。 */
+    val modpackBadManifest: String
+
+    /** 两个清单都读不出来。 */
+    val modpackNoMetaFile: String
+
+    /** 包里没写游戏版本。 */
+    val modpackNoGameVersion: String
+
+    /** 声明了 OptiFine，忽略。 */
+    fun modpackOptifineIgnored(version: String): String
+
+    /** 声明了不认识的组件。 */
+    fun modpackUnknownAddon(id: String): String
+
+    /** 只有 manifest.json，按 MCBBS 字段读。 */
+    val modpackManifestOnly: String
+
+    /** 这是 CurseForge 格式。 */
+    val modpackCurseManifest: String
+
+    /** 压缩包文件不存在。 */
+    fun modpackArchiveMissing(path: String): String
+
+    /** 压缩包是空文件。 */
+    fun modpackArchiveEmpty(name: String): String
+
+    /** 压缩包里一个条目都没有。 */
+    fun modpackZipNoEntries(name: String): String
+
+    /** 压缩包里找不到某个标记文件。 */
+    fun modpackMetaFileMissing(file: String): String
+
+    /** 认不出这个整合包格式。 */
+    fun modpackUnknownFormat(indexName: String, metaName: String): String
+
+    /** 打不开压缩包。 */
+    fun modpackZipOpenFailed(reason: String): String
+
+    /** 打不开压缩包时的建议。 */
+    val modpackZipOpenFailedHint: String
+
+    /** 异常没带消息时的占位。 */
+    val modpackUnknownError: String
+
+    /** 正在读取哪个压缩包。 */
+    fun modpackReadingArchive(name: String): String
+
+    /** 正在为哪个（版本 + 加载器）准备安装。 */
+    fun modpackPreparingInstall(summary: String): String
+
+    /** 安装游戏本体时被取消。 */
+    val modpackCanceledInstallingGame: String
+
+    /** 建不出实例目录。 */
+    fun modpackInstanceDirFailed(path: String): String
+
+    /** 建不出实例目录时的建议。 */
+    val modpackInstanceDirFailedHint: String
+
+    /** 要下多少个文件。 */
+    fun modpackFileCount(count: Int): String
+
+    /** 已下多少 / 共多少个文件。 */
+    fun modpackDownloadedProgress(done: Int, total: Int): String
+
+    /** 下载中途报错。 */
+    fun modpackDownloadInterrupted(reason: String): String
+
+    /** 下载中途报错时的建议。 */
+    val modpackDownloadInterruptedHint: String
+
+    /** 整包一个文件都没下下来。 */
+    fun modpackDownloadFailed(count: Int, detail: String): String
+
+    /** 正在解哪几层 overrides。 */
+    fun modpackExtracting(layers: List<String>): String
+
+    /** 正在把包声明的启动参数写进实例。 */
+    val modpackWritingSettings: String
+
+    /** 启动参数写不进实例。 */
+    fun modpackWriteArgsFailed(reason: String): String
+
+    /** 整包已经落地，可以启动了。 */
+    val modpackReadyToLaunch: String
+
+    /** 要核对多少个文件。 */
+    fun modpackVerifying(count: Int): String
+
+    /** 核对进度。 */
+    fun modpackVerifiedProgress(done: Int, total: Int): String
+
+    /** 实例目录里建不出某个文件。 */
+    fun modpackWriteFileFailed(path: String): String
+
+    /** 某个 overrides 文件解不出来。 */
+    fun modpackExtractFileFailed(path: String, reason: String): String
+
+    /** 有 overrides 文件会覆盖已有存档，已跳过。 */
+    fun modpackOverridesSkippedUserData(count: Int): String
+
+    /** 有 overrides 文件路径越界，已丢弃。 */
+    fun modpackOverridesSkippedEscape(count: Int): String
+
+    /** 包里一个文件都没带。 */
+    fun modpackOverridesEmpty(dirs: List<String>): String
+
+    /** 包里 mods 目录是空的。 */
+    val modpackModsEmpty: String
+
 
     /** 服务端配置 · 选项项填了不认识的值。 */
     fun propErrChoice(allowed: List<String>): String
@@ -6945,6 +7097,120 @@ object UiStringsZhCn : UiStrings {
     override fun modpackDurationHours(hours: Long, minutes: Long): String =
         hours.toString() + " 小时 " + minutes + " 分"
 
+    // ---- 整合包解析（docs/73 H3 第六十七批）----
+
+    override val modpackUnnamed: String = "未命名整合包"
+
+    override val modpackParseFailed: String = "解析失败"
+
+    override fun modpackBadJson(file: String, reason: String): String = file + " 不是合法 JSON：" + reason
+
+    override fun modpackNotMinecraft(game: String): String = "这个包是给「" + game + "」的，不是 Minecraft 整合包"
+
+    override fun modpackUnknownFormatVersion(format: Int, supported: Int): String =
+        "包的 formatVersion 是 " + format + "，本启动器只验证过 " + supported + "，仍按 " + supported + " 读"
+
+    override val modpackNoMinecraftDep: String = "包里没声明 dependencies.minecraft，无法确定要装哪个游戏版本"
+
+    override fun modpackUnknownLoader(key: String): String = "包声明了本启动器不认识的加载器「" + key + "」，已忽略"
+
+    override fun modpackSkipEscapedPath(path: String): String = "跳过越界路径：" + path
+
+    override fun modpackSkipNoUrl(path: String): String = "跳过没有下载地址的文件：" + path
+
+    override fun modpackSkippedClientFiles(count: Int): String = count.toString() + " 个文件标注为客户端不需要，已跳过"
+
+    override fun modpackMissingSha1(count: Int): String = count.toString() + " 个文件没有 sha1，下载后无法校验完整性"
+
+    override fun modpackDroppedEscapedFiles(count: Int): String = count.toString() + " 个文件的路径越出了实例目录，已丢弃"
+
+    override val modpackBadPackmeta: String = "mcbbs.packmeta 不是合法 JSON，改读 manifest.json"
+
+    override val modpackBadManifest: String = "manifest.json 也不是合法 JSON"
+
+    override val modpackNoMetaFile: String = "整合包里的 mcbbs.packmeta / manifest.json 都读不出来"
+
+    override val modpackNoGameVersion: String =
+        "该整合包未提供游戏版本信息（addons 里缺 game，CurseForge 的 manifest.json 里也没有 minecraft.version），无法安装"
+
+    override fun modpackOptifineIgnored(version: String): String =
+        "包声明了 OptiFine " + version + "，本启动器暂不支持，已忽略（不影响启动，只是没高清修复）"
+
+    override fun modpackUnknownAddon(id: String): String = "包声明了不认识的组件「" + id + "」，已忽略"
+
+    override val modpackManifestOnly: String = "包只有 manifest.json（没有 mcbbs.packmeta），按 MCBBS 字段读"
+
+    override val modpackCurseManifest: String = "这是 CurseForge 格式的 manifest.json，按 manifest.json 的 minecraft 字段读"
+
+    override fun modpackArchiveMissing(path: String): String = "文件不存在：" + path
+
+    override fun modpackArchiveEmpty(name: String): String = "文件是空的：" + name
+
+    override fun modpackZipNoEntries(name: String): String = "压缩包里没有任何文件：" + name
+
+    override fun modpackMetaFileMissing(file: String): String = "包里找不到 " + file
+
+    override fun modpackUnknownFormat(indexName: String, metaName: String): String =
+        "认不出这个整合包格式（既没有 " + indexName + "，也没有 " + metaName +
+            "）。如果是 Prism/HMCL 的 mmc-pack.json 包，本启动器还没实现。"
+
+    override fun modpackZipOpenFailed(reason: String): String = "打不开压缩包（不是 zip 或文件损坏）：" + reason
+
+    override val modpackZipOpenFailedHint: String = "确认文件完整、没有被别的程序占着，再选一次。"
+
+    override val modpackUnknownError: String = "未知错误"
+
+    override fun modpackReadingArchive(name: String): String = "读取 " + name
+
+    override fun modpackPreparingInstall(summary: String): String = "准备安装 " + summary
+
+    override val modpackCanceledInstallingGame: String = "装游戏本体时被取消"
+
+    override fun modpackInstanceDirFailed(path: String): String = "无法创建实例目录：" + path
+
+    override val modpackInstanceDirFailedHint: String = "看游戏目录能不能写、磁盘是不是满了。"
+
+    override fun modpackFileCount(count: Int): String = "共 " + count + " 个文件"
+
+    override fun modpackDownloadedProgress(done: Int, total: Int): String = "已完成 " + done + " / " + total + " 个文件"
+
+    override fun modpackDownloadInterrupted(reason: String): String = "下载整合包文件中断：" + reason
+
+    override val modpackDownloadInterruptedHint: String = "检查网络或换一个下载源再试。"
+
+    override fun modpackDownloadFailed(count: Int, detail: String): String = count.toString() + " 个文件没下下来：" + detail
+
+    override fun modpackExtracting(layers: List<String>): String = "解压 " + layers.joinToString(" → ")
+
+    override val modpackWritingSettings: String = "写入实例设置"
+
+    override fun modpackWriteArgsFailed(reason: String): String = "把整合包的启动参数写进实例失败：" + reason
+
+    override val modpackReadyToLaunch: String = "可以启动了"
+
+    override fun modpackVerifying(count: Int): String = "核对 " + count + " 个文件"
+
+    override fun modpackVerifiedProgress(done: Int, total: Int): String = "已核对 " + done + " / " + total + " 个文件"
+
+    override fun modpackWriteFileFailed(path: String): String = "建不出这个文件：" + path
+
+    override fun modpackExtractFileFailed(path: String, reason: String): String = "解压 " + path + " 失败：" + reason
+
+    override fun modpackOverridesSkippedUserData(count: Int): String =
+        count.toString() + " 个 overrides 文件会覆盖已有存档/截图/日志，已跳过（" +
+            "需要覆盖请允许后再导入）"
+
+    override fun modpackOverridesSkippedEscape(count: Int): String =
+        count.toString() + " 个 overrides 文件的目标路径越出了实例目录，已丢弃"
+
+    override fun modpackOverridesEmpty(dirs: List<String>): String =
+        "包里的 " + dirs.joinToString("/") + "/ 是空的：这个包没有带任何文件，" +
+            "导入后只有游戏本体和加载器。想要模组请在导出时勾上「模组」再导一次"
+
+    override val modpackModsEmpty: String =
+        "包里的 mods/ 是空的（0 个 jar）：导入后不会有任何模组。" +
+            "如果这份包是导出的，导出时请确认勾选了「模组」"
+
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----
 
@@ -12759,6 +13025,117 @@ object UiStringsEnUs : UiStrings {
 
     override fun modpackDurationHours(hours: Long, minutes: Long): String =
         hours.toString() + " h " + minutes + " min"
+
+    // ---- 整合包解析（docs/73 H3 第六十七批）----
+
+    override val modpackUnnamed: String = "Unnamed modpack"
+
+    override val modpackParseFailed: String = "parse failed"
+
+    override fun modpackBadJson(file: String, reason: String): String = file + " is not valid JSON: " + reason
+
+    override fun modpackNotMinecraft(game: String): String = "This pack targets \"" + game + "\", not Minecraft."
+
+    override fun modpackUnknownFormatVersion(format: Int, supported: Int): String =
+        "The pack declares formatVersion " + format + "; this launcher has only been verified against " + supported + ", so it is read as " + supported + "."
+
+    override val modpackNoMinecraftDep: String = "The pack declares no dependencies.minecraft, so the game version to install is unknown."
+
+    override fun modpackUnknownLoader(key: String): String = "The pack declares a loader this launcher does not know (\"" + key + "\"); ignored."
+
+    override fun modpackSkipEscapedPath(path: String): String = "Skipped a path that escapes the instance directory: " + path
+
+    override fun modpackSkipNoUrl(path: String): String = "Skipped a file with no download URL: " + path
+
+    override fun modpackSkippedClientFiles(count: Int): String = count.toString() + " files are marked as not needed on the client and were skipped."
+
+    override fun modpackMissingSha1(count: Int): String = count.toString() + " files have no sha1, so their integrity cannot be verified after download."
+
+    override fun modpackDroppedEscapedFiles(count: Int): String = count.toString() + " files pointed outside the instance directory and were dropped."
+
+    override val modpackBadPackmeta: String = "mcbbs.packmeta is not valid JSON; falling back to manifest.json."
+
+    override val modpackBadManifest: String = "manifest.json is not valid JSON either."
+
+    override val modpackNoMetaFile: String = "Neither mcbbs.packmeta nor manifest.json in this pack could be read."
+
+    override val modpackNoGameVersion: String =
+        "This pack does not say which game version it needs (addons has no game, and the CurseForge manifest.json has no minecraft.version), so it cannot be installed."
+
+    override fun modpackOptifineIgnored(version: String): String =
+        "The pack declares OptiFine " + version + "; this launcher does not support it yet, so it was ignored (launching still works, just without HD fixes)."
+
+    override fun modpackUnknownAddon(id: String): String = "The pack declares an unknown component (\"" + id + "\"); ignored."
+
+    override val modpackManifestOnly: String = "The pack only has manifest.json (no mcbbs.packmeta), so its MCBBS fields are read."
+
+    override val modpackCurseManifest: String = "This is a CurseForge-style manifest.json, so its minecraft fields are read."
+
+    override fun modpackArchiveMissing(path: String): String = "This file does not exist: " + path
+
+    override fun modpackArchiveEmpty(name: String): String = "This file is empty: " + name
+
+    override fun modpackZipNoEntries(name: String): String = "The archive contains no files: " + name
+
+    override fun modpackMetaFileMissing(file: String): String = "Could not find " + file + " inside the pack."
+
+    override fun modpackUnknownFormat(indexName: String, metaName: String): String =
+        "This modpack format is not recognised (it has neither " + indexName + " nor " + metaName +
+            "). Prism/HMCL mmc-pack.json packs are not implemented yet."
+
+    override fun modpackZipOpenFailed(reason: String): String = "Could not open the archive (not a zip, or the file is damaged): " + reason
+
+    override val modpackZipOpenFailedHint: String = "Make sure the file is complete and not held open by another program, then pick it again."
+
+    override val modpackUnknownError: String = "unknown error"
+
+    override fun modpackReadingArchive(name: String): String = "Reading " + name
+
+    override fun modpackPreparingInstall(summary: String): String = "Preparing to install " + summary
+
+    override val modpackCanceledInstallingGame: String = "canceled while installing the game itself"
+
+    override fun modpackInstanceDirFailed(path: String): String = "Could not create the instance folder: " + path
+
+    override val modpackInstanceDirFailedHint: String = "Check whether the game folder is writable and whether the disk is full."
+
+    override fun modpackFileCount(count: Int): String = count.toString() + " files"
+
+    override fun modpackDownloadedProgress(done: Int, total: Int): String = "Done " + done + " / " + total + " files"
+
+    override fun modpackDownloadInterrupted(reason: String): String = "Downloading the pack files was interrupted: " + reason
+
+    override val modpackDownloadInterruptedHint: String = "Check the network or try another download source."
+
+    override fun modpackDownloadFailed(count: Int, detail: String): String = count.toString() + " files could not be downloaded: " + detail
+
+    override fun modpackExtracting(layers: List<String>): String = "Extracting " + layers.joinToString(" → ")
+
+    override val modpackWritingSettings: String = "Writing the instance settings"
+
+    override fun modpackWriteArgsFailed(reason: String): String = "Could not write the pack's launch arguments into the instance: " + reason
+
+    override val modpackReadyToLaunch: String = "Ready to launch"
+
+    override fun modpackVerifying(count: Int): String = "Verifying " + count + " files"
+
+    override fun modpackVerifiedProgress(done: Int, total: Int): String = "Verified " + done + " / " + total + " files"
+
+    override fun modpackWriteFileFailed(path: String): String = "Could not create this file: " + path
+
+    override fun modpackExtractFileFailed(path: String, reason: String): String = "Could not extract " + path + ": " + reason
+
+    override fun modpackOverridesSkippedUserData(count: Int): String =
+        count.toString() + " overrides files would overwrite existing saves/screenshots/logs and were skipped (allow overwriting and import again to replace them)."
+
+    override fun modpackOverridesSkippedEscape(count: Int): String =
+        count.toString() + " overrides files pointed outside the instance folder and were dropped."
+
+    override fun modpackOverridesEmpty(dirs: List<String>): String =
+        "The " + dirs.joinToString("/") + "/ folder in the pack is empty: this pack carries no files at all, so the import only gets the game itself and its loader. Tick \"mods\" when exporting and export again to include them."
+
+    override val modpackModsEmpty: String =
+        "The mods/ folder in the pack is empty (0 jars): the import will have no mods. If this pack was exported here, make sure \"mods\" was ticked when exporting."
 
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----

@@ -435,7 +435,7 @@ internal object ModpackRunner {
         }
         inspectJob = TaskCenter.launch {
             try {
-                when (val done = ModpackImporter.inspect(file)) {
+                when (val done = ModpackImporter.inspect(file, strings)) {
                     is Outcome.Ok -> _state.update { it.copy(preview = done.value) }
                     is Outcome.Failed -> _state.update {
                         it.copy(previewError = describeFailure(done.reason.message, done.reason.hint))
@@ -817,7 +817,7 @@ internal object ModpackRunner {
                     Outcome.Cancelled -> return@launch
                 }
                 _state.update { it.copy(downloadProgress = null, preparingDetail = strings[UiText.IMPORT_READING_ARCHIVE]) }
-                when (val done = ModpackImporter.inspect(local)) {
+                when (val done = ModpackImporter.inspect(local, strings)) {
                     is Outcome.Ok -> {
                         val parsed = done.value
                         _state.update {

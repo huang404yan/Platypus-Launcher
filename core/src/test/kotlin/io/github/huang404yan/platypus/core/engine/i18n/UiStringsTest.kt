@@ -9,6 +9,8 @@ import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.CreditKind
 import io.github.huang404yan.platypus.core.Credits
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackMeta
+import io.github.huang404yan.platypus.core.engine.modpack.ModpackParse
 import io.github.huang404yan.platypus.core.engine.guide.EmptyGuide
 import io.github.huang404yan.platypus.core.engine.server.ServerAdvice
 import io.github.huang404yan.platypus.core.engine.server.PlayerLookupKind
@@ -3975,5 +3977,128 @@ class UiStringsTest {
             zh.yggLoginTooFast, zh.yggLoginServerError(500), zh.yggLoginOther(418, ""),
         )
         assertEquals(loginFailures.size, loginFailures.toSet().size)
+    }
+
+    @Test
+    fun 整合包解析与导入的话术按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        // 第六十七批新增的 50 条键：两种语言都得有话说，且不能是同一句。
+        val pairs: List<Pair<String, Pair<String, String>>> = listOf(
+            "modpackUnnamed" to (zh.modpackUnnamed to en.modpackUnnamed),
+            "modpackParseFailed" to (zh.modpackParseFailed to en.modpackParseFailed),
+            "modpackNoMinecraftDep" to (zh.modpackNoMinecraftDep to en.modpackNoMinecraftDep),
+            "modpackBadPackmeta" to (zh.modpackBadPackmeta to en.modpackBadPackmeta),
+            "modpackBadManifest" to (zh.modpackBadManifest to en.modpackBadManifest),
+            "modpackNoMetaFile" to (zh.modpackNoMetaFile to en.modpackNoMetaFile),
+            "modpackNoGameVersion" to (zh.modpackNoGameVersion to en.modpackNoGameVersion),
+            "modpackManifestOnly" to (zh.modpackManifestOnly to en.modpackManifestOnly),
+            "modpackCurseManifest" to (zh.modpackCurseManifest to en.modpackCurseManifest),
+            "modpackZipOpenFailedHint" to (zh.modpackZipOpenFailedHint to en.modpackZipOpenFailedHint),
+            "modpackUnknownError" to (zh.modpackUnknownError to en.modpackUnknownError),
+            "modpackCanceledInstallingGame" to (zh.modpackCanceledInstallingGame to en.modpackCanceledInstallingGame),
+            "modpackInstanceDirFailedHint" to (zh.modpackInstanceDirFailedHint to en.modpackInstanceDirFailedHint),
+            "modpackDownloadInterruptedHint" to (zh.modpackDownloadInterruptedHint to en.modpackDownloadInterruptedHint),
+            "modpackWritingSettings" to (zh.modpackWritingSettings to en.modpackWritingSettings),
+            "modpackReadyToLaunch" to (zh.modpackReadyToLaunch to en.modpackReadyToLaunch),
+            "modpackModsEmpty" to (zh.modpackModsEmpty to en.modpackModsEmpty),
+            "modpackBadJson" to (zh.modpackBadJson("a.json", "oops") to en.modpackBadJson("a.json", "oops")),
+            "modpackNotMinecraft" to (zh.modpackNotMinecraft("terraria") to en.modpackNotMinecraft("terraria")),
+            "modpackUnknownFormatVersion" to (
+                zh.modpackUnknownFormatVersion(2, 1) to en.modpackUnknownFormatVersion(2, 1)
+                ),
+            "modpackUnknownLoader" to (zh.modpackUnknownLoader("k") to en.modpackUnknownLoader("k")),
+            "modpackSkipEscapedPath" to (zh.modpackSkipEscapedPath("../p") to en.modpackSkipEscapedPath("../p")),
+            "modpackSkipNoUrl" to (zh.modpackSkipNoUrl("mods/a.jar") to en.modpackSkipNoUrl("mods/a.jar")),
+            "modpackSkippedClientFiles" to (zh.modpackSkippedClientFiles(3) to en.modpackSkippedClientFiles(3)),
+            "modpackMissingSha1" to (zh.modpackMissingSha1(3) to en.modpackMissingSha1(3)),
+            "modpackDroppedEscapedFiles" to (zh.modpackDroppedEscapedFiles(3) to en.modpackDroppedEscapedFiles(3)),
+            "modpackOptifineIgnored" to (zh.modpackOptifineIgnored("1.2") to en.modpackOptifineIgnored("1.2")),
+            "modpackUnknownAddon" to (zh.modpackUnknownAddon("x") to en.modpackUnknownAddon("x")),
+            "modpackArchiveMissing" to (zh.modpackArchiveMissing("/a.zip") to en.modpackArchiveMissing("/a.zip")),
+            "modpackArchiveEmpty" to (zh.modpackArchiveEmpty("a.zip") to en.modpackArchiveEmpty("a.zip")),
+            "modpackZipNoEntries" to (zh.modpackZipNoEntries("a.zip") to en.modpackZipNoEntries("a.zip")),
+            "modpackMetaFileMissing" to (
+                zh.modpackMetaFileMissing("modrinth.index.json") to en.modpackMetaFileMissing("modrinth.index.json")
+                ),
+            "modpackUnknownFormat" to (
+                zh.modpackUnknownFormat("i", "m") to en.modpackUnknownFormat("i", "m")
+                ),
+            "modpackZipOpenFailed" to (zh.modpackZipOpenFailed("r") to en.modpackZipOpenFailed("r")),
+            "modpackReadingArchive" to (zh.modpackReadingArchive("a.zip") to en.modpackReadingArchive("a.zip")),
+            "modpackPreparingInstall" to (zh.modpackPreparingInstall("s") to en.modpackPreparingInstall("s")),
+            "modpackInstanceDirFailed" to (zh.modpackInstanceDirFailed("/i") to en.modpackInstanceDirFailed("/i")),
+            "modpackFileCount" to (zh.modpackFileCount(5) to en.modpackFileCount(5)),
+            "modpackDownloadedProgress" to (zh.modpackDownloadedProgress(1, 2) to en.modpackDownloadedProgress(1, 2)),
+            "modpackDownloadInterrupted" to (
+                zh.modpackDownloadInterrupted("r") to en.modpackDownloadInterrupted("r")
+                ),
+            "modpackDownloadFailed" to (zh.modpackDownloadFailed(2, "d") to en.modpackDownloadFailed(2, "d")),
+            "modpackExtracting" to (
+                zh.modpackExtracting(listOf("overrides", "client-overrides")) to
+                    en.modpackExtracting(listOf("overrides", "client-overrides"))
+                ),
+            "modpackWriteArgsFailed" to (zh.modpackWriteArgsFailed("r") to en.modpackWriteArgsFailed("r")),
+            "modpackVerifying" to (zh.modpackVerifying(4) to en.modpackVerifying(4)),
+            "modpackVerifiedProgress" to (zh.modpackVerifiedProgress(1, 2) to en.modpackVerifiedProgress(1, 2)),
+            "modpackWriteFileFailed" to (zh.modpackWriteFileFailed("/a") to en.modpackWriteFileFailed("/a")),
+            "modpackExtractFileFailed" to (zh.modpackExtractFileFailed("/a", "r") to en.modpackExtractFileFailed("/a", "r")),
+            "modpackOverridesSkippedUserData" to (
+                zh.modpackOverridesSkippedUserData(2) to en.modpackOverridesSkippedUserData(2)
+                ),
+            "modpackOverridesSkippedEscape" to (
+                zh.modpackOverridesSkippedEscape(2) to en.modpackOverridesSkippedEscape(2)
+                ),
+            "modpackOverridesEmpty" to (
+                zh.modpackOverridesEmpty(listOf("overrides")) to en.modpackOverridesEmpty(listOf("overrides"))
+                ),
+        )
+        assertEquals(50, pairs.size)
+        for ((name, pair) in pairs) {
+            assertTrue(pair.first.isNotBlank(), "zh 的 " + name + " 是空的")
+            assertTrue(pair.second.isNotBlank(), "en 的 " + name + " 是空的")
+            assertNotEquals(pair.first, pair.second, name + " 两种语言一模一样")
+        }
+
+        // 并列与路径拼接跟着语种：解压用箭头，overrides 目录用斜杠，两种语言一样。
+        assertTrue(zh.modpackExtracting(listOf("a", "b")).contains("a → b"))
+        assertTrue(en.modpackExtracting(listOf("a", "b")).contains("a → b"))
+        assertTrue(zh.modpackOverridesEmpty(listOf("overrides", "client-overrides")).contains("overrides/client-overrides/"))
+        assertTrue(en.modpackOverridesEmpty(listOf("overrides", "client-overrides")).contains("overrides/client-overrides/"))
+
+        // 入参要进句子，不许吞掉。
+        assertTrue(zh.modpackArchiveMissing("/tmp/a.zip").contains("/tmp/a.zip"))
+        assertTrue(en.modpackArchiveMissing("/tmp/a.zip").contains("/tmp/a.zip"))
+        assertTrue(zh.modpackBadJson("modrinth.index.json", "oops").contains("modrinth.index.json"))
+        assertTrue(en.modpackBadJson("modrinth.index.json", "oops").contains("oops"))
+
+        // 解析器本身按传入的语种出句子，不靠调用方事后翻译。
+        val zhFail = ModpackMeta.parseMrpack("not json")
+        assertTrue((zhFail as ModpackParse.Failure).reason.contains("不是合法 JSON"))
+        val enFail = ModpackMeta.parseMrpack("not json", strings = UiStringsEnUs)
+        assertTrue((enFail as ModpackParse.Failure).reason.contains("is not valid JSON"))
+
+        val minimal = """{"formatVersion":1,"dependencies":{"minecraft":"1.20.1"},"files":[]}"""
+        assertEquals("未命名整合包", (ModpackMeta.parseMrpack(minimal) as ModpackParse.Ok).value.name)
+        assertEquals(
+            "Unnamed modpack",
+            (ModpackMeta.parseMrpack(minimal, strings = UiStringsEnUs) as ModpackParse.Ok).value.name,
+        )
+        // 有文件名就用文件名，两种语言都一样。
+        assertEquals("cobblemon.mrpack", (ModpackMeta.parseMrpack(minimal, "cobblemon.mrpack") as ModpackParse.Ok).value.name)
+        assertEquals(
+            "cobblemon.mrpack",
+            (ModpackMeta.parseMrpack(minimal, "cobblemon.mrpack", UiStringsEnUs) as ModpackParse.Ok).value.name,
+        )
+
+        // 警告也走语种。
+        val withLoader = """{"formatVersion":1,"dependencies":{"minecraft":"1.20.1","foo-loader":"1"},"files":[]}"""
+        val zhWarn = (ModpackMeta.parseMrpack(withLoader) as ModpackParse.Ok).value.warnings.joinToString(" | ")
+        assertTrue(zhWarn.contains("foo-loader"))
+        val enWarn = (ModpackMeta.parseMrpack(withLoader, strings = UiStringsEnUs) as ModpackParse.Ok)
+            .value.warnings.joinToString(" | ")
+        assertTrue(enWarn.contains("foo-loader"))
+        assertNotEquals(zhWarn, enWarn)
     }
 }

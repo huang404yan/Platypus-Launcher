@@ -195,30 +195,36 @@ object ModpackMeta {
      * 解析 `modrinth.index.json`。
      *
      * @param text 文件全文（UTF-8）
-     * @param fallbackName 包里没写 name 时用什么当名字（一般是文件名）
+     * @param fallbackName 包里没写 name 时用什么当名字（一般是文件名）；空则用
+     *   [UiStrings.modpackUnnamed]
      */
-    fun parseMrpack(text: String, fallbackName: String = "未命名整合包"): ModpackParse<ModpackManifest> {
+    fun parseMrpack(
+        text: String,
+        fallbackName: String? = null,
+        strings: UiStrings = UiStringsZhCn,
+    ): ModpackParse<ModpackManifest> {
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrElse {
-            return ModpackParse.Failure("modrinth.index.json 不是合法 JSON：" + (it.message ?: "解析失败"))
+            return ModpackParse.Failure(
+                strings.modpackBadJson(MRPACK_INDEX, it.message ?: strings.modpackParseFailed),
+            )
         }
         val warnings = mutableListOf<String>()
 
         val game = root.str("game")
         if (game != null && game != "minecraft") {
-            return ModpackParse.Failure("这个包是给「" + game + "」的，不是 Minecraft 整合包")
+            return ModpackParse.Failure(strings.modpackNotMinecraft(game))
         }
 
         val format = root.int("formatVersion")
         if (format != null && format != SUPPORTED_MRPACK_FORMAT) {
-            warnings += "包的 formatVersion 是 " + format + "，本启动器只验证过 " +
-                SUPPORTED_MRPACK_FORMAT + "，仍按 " + SUPPORTED_MRPACK_FORMAT + " 读"
+            warnings += strings.modpackUnknownFormatVersion(format, SUPPORTED_MRPACK_FORMAT)
         }
 
         val deps = root["dependencies"] as? JsonObject ?: JsonObject(emptyMap())
         val minecraft = deps.str("minecraft")
         if (minecraft.isNullOrBlank()) {
             // 没有 gameVersion 就没法装原版，这一条不能宽容。
-            return ModpackParse.Failure("包里没声明 dependencies.minecraft，无法确定要装哪个游戏版本")
+            return ModpackParse.Failure(strings.modpackNoMinecraftDep)
         }
 
         var loader = LoaderKind.VANILLA
@@ -233,7 +239,7 @@ object ModpackMeta {
                 "quilt-loader" -> { loader = LoaderKind.QUILT; loaderVersion = version }
                 // 官方文档明确说 key 可能新增，旧启动器不该因为多一个键就失败。
                 else -> {
-                    warnings += "包声明了本启动器不认识的加载器「" + key + "」，已忽略"
+                    warnings += strings.modpackUnknownLoader(key)
                     if (loader == LoaderKind.VANILLA) loader = LoaderKind.OTHER
                 }
             }
@@ -248,7 +254,7 @@ object ModpackMeta {
             val safePath = safeRelativePath(rawPath)
             if (safePath == null) {
                 skippedByPath++
-                warnings += "跳过越界路径：" + rawPath
+                warnings += strings.modpackSkipEscapedPath(rawPath)
                 return@forEach
             }
             // env.client == "unsupported" 表示「客户端不需要装这个文件」（比如纯服务端的插件）。
@@ -262,7 +268,7 @@ object ModpackMeta {
                 ?.distinct()
                 .orEmpty()
             if (downloads.isEmpty()) {
-                warnings += "跳过没有下载地址的文件：" + safePath
+                warnings += strings.modpackSkipNoUrl(safePath)
                 return@forEach
             }
             val hashes = obj["hashes"] as? JsonObject
@@ -277,14 +283,15 @@ object ModpackMeta {
             )
         }
 
-        if (skippedByEnv > 0) warnings += skippedByEnv.toString() + " 个文件标注为客户端不需要，已跳过"
-        if (missingHash > 0) warnings += missingHash.toString() + " 个文件没有 sha1，下载后无法校验完整性"
-        if (skippedByPath > 0) warnings += skippedByPath.toString() + " 个文件的路径越出了实例目录，已丢弃"
+        if (skippedByEnv > 0) warnings += strings.modpackSkippedClientFiles(skippedByEnv)
+        if (missingHash > 0) warnings += strings.modpackMissingSha1(missingHash)
+        if (skippedByPath > 0) warnings += strings.modpackDroppedEscapedFiles(skippedByPath)
 
         return ModpackParse.Ok(
             ModpackManifest(
                 kind = ModpackKind.MRPACK,
-                name = root.str("name")?.takeIf { it.isNotBlank() } ?: fallbackName,
+                name = root.str("name")?.takeIf { it.isNotBlank() } ?: fallbackName?.takeIf { it.isNotBlank() }
+                    ?: strings.modpackUnnamed,
                 versionId = root.str("versionId").orEmpty(),
                 gameVersion = minecraft,
                 loader = loader,
@@ -306,7 +313,8 @@ object ModpackMeta {
     fun parseMcbbs(
         packmetaText: String?,
         manifestText: String? = null,
-        fallbackName: String = "未命名整合包",
+        fallbackName: String? = null,
+        strings: UiStrings = UiStringsZhCn,
     ): ModpackParse<ModpackManifest> {
         val warnings = mutableListOf<String>()
         var root: JsonObject? = null
@@ -314,16 +322,16 @@ object ModpackMeta {
 
         packmetaText?.takeIf { it.isNotBlank() }?.let { text ->
             root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
-            if (root == null) warnings += "mcbbs.packmeta 不是合法 JSON，改读 manifest.json"
+            if (root == null) warnings += strings.modpackBadPackmeta
         }
         if (root == null) {
             manifestText?.takeIf { it.isNotBlank() }?.let { text ->
                 root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
                 usedManifest = root != null
-                if (root == null) warnings += "manifest.json 也不是合法 JSON"
+                if (root == null) warnings += strings.modpackBadManifest
             }
         }
-        val meta = root ?: return ModpackParse.Failure("整合包里的 mcbbs.packmeta / manifest.json 都读不出来")
+        val meta = root ?: return ModpackParse.Failure(strings.modpackNoMetaFile)
 
         val addons = mutableMapOf<String, String>()
         (meta["addons"] as? kotlinx.serialization.json.JsonArray)?.forEach { element ->
@@ -347,9 +355,7 @@ object ModpackMeta {
         }
         if (gameVersion.isNullOrBlank()) {
             // PCL 同样在这里拒绝：「该 MCBBS 整合包未提供游戏版本信息，无法安装！」
-            return ModpackParse.Failure(
-                "该整合包未提供游戏版本信息（addons 里缺 game，CurseForge 的 manifest.json 里也没有 minecraft.version），无法安装",
-            )
+            return ModpackParse.Failure(strings.modpackNoGameVersion)
         }
         var loader = LoaderKind.VANILLA
         var loaderVersion: String? = null
@@ -363,23 +369,24 @@ object ModpackMeta {
             loaderVersion = fromManifest.second
         }
         if (addons.containsKey("optifine")) {
-            warnings += "包声明了 OptiFine " + addons["optifine"] + "，本启动器暂不支持，已忽略（不影响启动，只是没高清修复）"
+            warnings += strings.modpackOptifineIgnored(addons["optifine"].orEmpty())
         }
         for ((id, _) in addons) {
-            if (id !in KNOWN_ADDONS) warnings += "包声明了不认识的组件「" + id + "」，已忽略"
+            if (id !in KNOWN_ADDONS) warnings += strings.modpackUnknownAddon(id)
         }
         if (usedManifest && !fromCurseManifest) {
-            warnings += "包只有 manifest.json（没有 mcbbs.packmeta），按 MCBBS 字段读"
+            warnings += strings.modpackManifestOnly
         }
         if (fromCurseManifest) {
-            warnings += "这是 CurseForge 格式的 manifest.json，按 manifest.json 的 minecraft 字段读"
+            warnings += strings.modpackCurseManifest
         }
 
         val launchInfo = meta["launchInfo"] as? JsonObject
         return ModpackParse.Ok(
             ModpackManifest(
                 kind = ModpackKind.MCBBS_V2,
-                name = meta.str("name")?.takeIf { it.isNotBlank() } ?: fallbackName,
+                name = meta.str("name")?.takeIf { it.isNotBlank() } ?: fallbackName?.takeIf { it.isNotBlank() }
+                    ?: strings.modpackUnnamed,
                 versionId = meta.str("version").orEmpty(),
                 gameVersion = gameVersion,
                 loader = loader,
