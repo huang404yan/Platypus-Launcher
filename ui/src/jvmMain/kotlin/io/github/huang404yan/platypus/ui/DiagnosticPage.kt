@@ -183,6 +183,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
                             accountLines = accounts.map { strings.diagAccountName(it.name, it.kind) },
                             diagnosis = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath, strings),
                         ),
+                        strings,
                     )
                 }
             }

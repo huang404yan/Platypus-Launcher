@@ -4309,4 +4309,70 @@ class UiStringsTest {
         assertTrue(zh.portOccupied(25565, "", "/srv/server.properties").contains("/srv/server.properties"), "路径没进句")
         assertTrue(zh.portBindFailure(25565, "/srv/server.properties").contains("25565"), "端口没进句")
     }
+    @Test
+    fun 诊断包的话术按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs: List<Pair<String, Pair<String, String>>> = listOf(
+            "diagBundleTitle" to (zh.diagBundleTitle to en.diagBundleTitle),
+            "diagBundleGeneratedAt" to (zh.diagBundleGeneratedAt("t") to en.diagBundleGeneratedAt("t")),
+            "diagBundleVersion" to (zh.diagBundleVersion("v") to en.diagBundleVersion("v")),
+            "diagBundleContents" to (zh.diagBundleContents to en.diagBundleContents),
+            "diagBundleEntryDiagnosis" to (zh.diagBundleEntryDiagnosis to en.diagBundleEntryDiagnosis),
+            "diagBundleEntrySystem" to (zh.diagBundleEntrySystem to en.diagBundleEntrySystem),
+            "diagBundleEntrySettings" to (zh.diagBundleEntrySettings to en.diagBundleEntrySettings),
+            "diagBundleEntryInstances" to (zh.diagBundleEntryInstances to en.diagBundleEntryInstances),
+            "diagBundleEntryLogs" to (zh.diagBundleEntryLogs to en.diagBundleEntryLogs),
+            "diagBundleEntryCrashes" to (zh.diagBundleEntryCrashes to en.diagBundleEntryCrashes),
+            "diagBundleEntryInstance" to (zh.diagBundleEntryInstance to en.diagBundleEntryInstance),
+            "diagBundleDeleted" to (zh.diagBundleDeleted to en.diagBundleDeleted),
+            "diagBundleScanFirst" to (zh.diagBundleScanFirst to en.diagBundleScanFirst),
+            "diagSysLauncher" to (zh.diagSysLauncher("v") to en.diagSysLauncher("v")),
+            "diagSysSystem" to (zh.diagSysSystem("v") to en.diagSysSystem("v")),
+            "diagSysOsVersion" to (zh.diagSysOsVersion("v") to en.diagSysOsVersion("v")),
+            "diagSysBundledJava" to (zh.diagSysBundledJava("v") to en.diagSysBundledJava("v")),
+            "diagSysCores" to (zh.diagSysCores(8) to en.diagSysCores(8)),
+            "diagSysMemory" to (zh.diagSysMemory(1024L) to en.diagSysMemory(1024L)),
+            "diagSysGameRoot" to (zh.diagSysGameRoot("p") to en.diagSysGameRoot("p")),
+            "diagSysInstance" to (zh.diagSysInstance("p") to en.diagSysInstance("p")),
+            "diagSysNoInstance" to (zh.diagSysNoInstance to en.diagSysNoInstance),
+            "diagSysJavaFound" to (zh.diagSysJavaFound to en.diagSysJavaFound),
+            "diagSysJavaNone" to (zh.diagSysJavaNone to en.diagSysJavaNone),
+            "diagSysJavaManaged" to (zh.diagSysJavaManaged to en.diagSysJavaManaged),
+            "diagSysJavaRow" to (
+                zh.diagSysJavaRow(21, "C:/jdk", "Temurin", true) to
+                    en.diagSysJavaRow(21, "C:/jdk", "Temurin", true)
+                ),
+            "diagSysPreview" to (zh.diagSysPreview to en.diagSysPreview),
+            "diagTailOmitted" to (zh.diagTailOmitted(12L) to en.diagTailOmitted(12L)),
+            "diagBundleWriteFailed" to (zh.diagBundleWriteFailed("p") to en.diagBundleWriteFailed("p")),
+        )
+
+        for ((name, pair) in pairs) {
+            assertTrue(pair.first.isNotBlank(), name + " 中文不能为空")
+            assertTrue(pair.second.isNotBlank(), name + " 英文不能为空")
+            assertNotEquals(pair.first, pair.second, name + " 两语应当不同")
+        }
+        assertEquals(29, pairs.size)
+
+        // 数值与路径原样进句。
+        assertTrue(zh.diagSysCores(8).contains("8"))
+        assertTrue(en.diagSysMemory(1024L).contains("1024"))
+        assertTrue(zh.diagTailOmitted(12L).contains("12"))
+        assertTrue(zh.diagBundleWriteFailed("C:/x.txt").contains("C:/x.txt"))
+        assertTrue(zh.diagBundleGeneratedAt("2026-12-12 10:00:00").contains("2026-12-12 10:00:00"))
+
+        // 一行 Java 明细：厂商可有可无、托管标记可有可无，四份各不相同。
+        val full = zh.diagSysJavaRow(21, "C:/jdk", "Temurin", true)
+        assertTrue(full.contains("21") && full.contains("C:/jdk") && full.contains("Temurin"), full)
+        assertTrue(full.contains(zh.diagSysJavaManaged), full)
+        assertFalse(zh.diagSysJavaRow(21, "C:/jdk", null, false).contains(zh.diagSysJavaManaged))
+        assertNotEquals(full, en.diagSysJavaRow(21, "C:/jdk", "Temurin", true))
+
+        // 孵化版标记跟在版本号后面，两语都带前导分隔。
+        assertTrue(zh.diagSysLauncher("1.0" + zh.diagSysPreview).contains("1.0"))
+        assertTrue(en.diagSysPreview.startsWith(" "))
+    }
+
 }

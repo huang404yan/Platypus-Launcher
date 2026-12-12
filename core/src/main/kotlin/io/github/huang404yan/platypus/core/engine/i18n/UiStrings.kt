@@ -1464,6 +1464,82 @@ interface UiStrings {
     /** 日志里认领绑定失败。 */
     fun portBindFailure(port: Int, propertiesPath: String): String
 
+    // ---- 诊断包（docs/73 H3 第七十一批）----
+
+    /** 诊断包 README 的标题行。 */
+    val diagBundleTitle: String
+
+    /** README 的生成时间。 */
+    fun diagBundleGeneratedAt(time: String): String
+
+    /** README 的启动器版本行。 */
+    fun diagBundleVersion(version: String): String
+
+    /** README 的「里面有什么」。 */
+    val diagBundleContents: String
+
+    /** README 里七条内容清单。 */
+    val diagBundleEntryDiagnosis: String
+    val diagBundleEntrySystem: String
+    val diagBundleEntrySettings: String
+    val diagBundleEntryInstances: String
+    val diagBundleEntryLogs: String
+    val diagBundleEntryCrashes: String
+    val diagBundleEntryInstance: String
+
+    /** README 里「已经删掉的东西」。 */
+    val diagBundleDeleted: String
+
+    /** README 里「发出去之前自己扫一眼」。 */
+    val diagBundleScanFirst: String
+
+    /** system.txt 的启动器版本行。 */
+    fun diagSysLauncher(value: String): String
+
+    /** system.txt 的系统行。 */
+    fun diagSysSystem(value: String): String
+
+    /** system.txt 的系统版本行。 */
+    fun diagSysOsVersion(value: String): String
+
+    /** system.txt 自带的 Java 行。 */
+    fun diagSysBundledJava(value: String): String
+
+    /** system.txt 的处理器核数行。 */
+    fun diagSysCores(count: Int): String
+
+    /** system.txt 的可用内存行。 */
+    fun diagSysMemory(mb: Long): String
+
+    /** system.txt 的游戏目录行。 */
+    fun diagSysGameRoot(value: String): String
+
+    /** system.txt 的实例行。 */
+    fun diagSysInstance(value: String): String
+
+    /** 没选中实例时的占位。 */
+    val diagSysNoInstance: String
+
+    /** 「探到的 Java：」这一行。 */
+    val diagSysJavaFound: String
+
+    /** 一个 Java 都没探到。 */
+    val diagSysJavaNone: String
+
+    /** 一行 Java 明细里「启动器托管」那个标记。 */
+    val diagSysJavaManaged: String
+
+    /** 一行 Java 的明细，分隔符由实现拼。 */
+    fun diagSysJavaRow(major: Int, path: String, vendor: String?, managed: Boolean): String
+
+    /** 孵化版后缀。 */
+    val diagSysPreview: String
+
+    /** 日志被截断时的开头那句。 */
+    fun diagTailOmitted(kb: Long): String
+
+    /** 诊断包写不进去。 */
+    fun diagBundleWriteFailed(path: String): String
 
     /** 服务端配置 · 选项项填了不认识的值。 */
     fun propErrChoice(allowed: List<String>): String
@@ -7649,6 +7725,72 @@ object UiStringsZhCn : UiStrings {
             "包括你自己已经开着的另一个服务端。改 " + propertiesPath +
             " 里的 server-port 换一个端口是最快的办法；如果你确定没别人占，重启一次电脑也能清掉。"
 
+    // ---- 诊断包（docs/73 H3 第七十一批）----
+
+    override val diagBundleTitle: String = "鸭嘴兽启动器诊断包"
+
+    override fun diagBundleGeneratedAt(time: String): String = "生成时间：" + time
+
+    override fun diagBundleVersion(version: String): String = "启动器版本：" + version
+
+    override val diagBundleContents: String = "里面有什么："
+
+    override val diagBundleEntryDiagnosis: String =
+        "  diagnosis.txt            —— 界面「诊断」页那段文字，最省事的是先看这个"
+
+    override val diagBundleEntrySystem: String = "  system.txt               —— 系统、Java、游戏目录"
+
+    override val diagBundleEntrySettings: String =
+        "  settings-redacted.json   —— 设置，微软应用 ID 与 CurseForge key 已清空"
+
+    override val diagBundleEntryInstances: String = "  instances.json           —— 实例登记（只有目录与名称）"
+
+    override val diagBundleEntryLogs: String = "  logs/                    —— 最近几份启动日志"
+
+    override val diagBundleEntryCrashes: String = "  crash-reports/           —— 最近一份崩溃报告（有的话）"
+
+    override val diagBundleEntryInstance: String = "  instance/                —— 那个实例的版本 json"
+
+    override val diagBundleDeleted: String =
+        "已经删掉的东西：账号令牌、微软应用 ID、CurseForge key、路径里的用户名（换成了 <home>）。"
+
+    override val diagBundleScanFirst: String =
+        "发出去之前自己扫一眼还是值得的：目录名有时会带别人的昵称。"
+
+    override fun diagSysLauncher(value: String): String = "启动器：" + value
+
+    override fun diagSysSystem(value: String): String = "系统：" + value
+
+    override fun diagSysOsVersion(value: String): String = "系统版本：" + value
+
+    override fun diagSysBundledJava(value: String): String = "自带的 Java：" + value
+
+    override fun diagSysCores(count: Int): String = "处理器核数：" + count
+
+    override fun diagSysMemory(mb: Long): String = "可用内存（JVM 视角）：" + mb + " MB"
+
+    override fun diagSysGameRoot(value: String): String = "游戏目录：" + value
+
+    override fun diagSysInstance(value: String): String = "实例：" + value
+
+    override val diagSysNoInstance: String = "没有选中实例"
+
+    override val diagSysJavaFound: String = "探到的 Java："
+
+    override val diagSysJavaNone: String = "  一个都没有"
+
+    override val diagSysJavaManaged: String = "启动器托管"
+
+    override fun diagSysJavaRow(major: Int, path: String, vendor: String?, managed: Boolean): String =
+        "  " + major + " · " + path + (vendor?.let { " · " + it } ?: "") +
+            (if (managed) " · " + diagSysJavaManaged else "")
+
+    override val diagSysPreview: String = "（孵化版）"
+
+    override fun diagTailOmitted(kb: Long): String = "……（前面 " + kb + " KB 已省略）"
+
+    override fun diagBundleWriteFailed(path: String): String = "写不进这个文件：" + path
+
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----
 
@@ -13781,6 +13923,72 @@ object UiStringsEnUs : UiStrings {
             "Address already in use line in the log means exactly this). The most common cause is another program already listening on that port, " +
             "including another server you left running. Changing server-port in " + propertiesPath +
             " to a free port is the quickest fix; if you are sure nothing else holds it, a reboot clears it too."
+
+    // ---- 诊断包（docs/73 H3 第七十一批）----
+
+    override val diagBundleTitle: String = "Platypus Launcher diagnostic bundle"
+
+    override fun diagBundleGeneratedAt(time: String): String = "Generated at: " + time
+
+    override fun diagBundleVersion(version: String): String = "Launcher version: " + version
+
+    override val diagBundleContents: String = "What is inside:"
+
+    override val diagBundleEntryDiagnosis: String =
+        "  diagnosis.txt            -- the text from the Diagnosis page; start here, it is the quickest"
+
+    override val diagBundleEntrySystem: String = "  system.txt               -- system, Java, game folder"
+
+    override val diagBundleEntrySettings: String =
+        "  settings-redacted.json   -- settings, with the Microsoft app ID and CurseForge key cleared"
+
+    override val diagBundleEntryInstances: String = "  instances.json           -- registered instances (folder and name only)"
+
+    override val diagBundleEntryLogs: String = "  logs/                    -- the most recent launch logs"
+
+    override val diagBundleEntryCrashes: String = "  crash-reports/           -- the most recent crash report, if there is one"
+
+    override val diagBundleEntryInstance: String = "  instance/                -- the version json of that instance"
+
+    override val diagBundleDeleted: String =
+        "Removed: account tokens, the Microsoft app ID, the CurseForge key, and the user name in paths (replaced with <home>)."
+
+    override val diagBundleScanFirst: String =
+        "Still worth a look before you send it: folder names sometimes carry someone else's nickname."
+
+    override fun diagSysLauncher(value: String): String = "Launcher: " + value
+
+    override fun diagSysSystem(value: String): String = "System: " + value
+
+    override fun diagSysOsVersion(value: String): String = "System version: " + value
+
+    override fun diagSysBundledJava(value: String): String = "Bundled Java: " + value
+
+    override fun diagSysCores(count: Int): String = "Processor cores: " + count
+
+    override fun diagSysMemory(mb: Long): String = "Available memory (from the JVM): " + mb + " MB"
+
+    override fun diagSysGameRoot(value: String): String = "Game folder: " + value
+
+    override fun diagSysInstance(value: String): String = "Instance: " + value
+
+    override val diagSysNoInstance: String = "no instance selected"
+
+    override val diagSysJavaFound: String = "Java found:"
+
+    override val diagSysJavaNone: String = "  none at all"
+
+    override val diagSysJavaManaged: String = "managed by the launcher"
+
+    override fun diagSysJavaRow(major: Int, path: String, vendor: String?, managed: Boolean): String =
+        "  " + major + " · " + path + (vendor?.let { " · " + it } ?: "") +
+            (if (managed) " · " + diagSysJavaManaged else "")
+
+    override val diagSysPreview: String = " (preview)"
+
+    override fun diagTailOmitted(kb: Long): String = "... (" + kb + " KB above omitted)"
+
+    override fun diagBundleWriteFailed(path: String): String = "Could not write this file: " + path
 
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----

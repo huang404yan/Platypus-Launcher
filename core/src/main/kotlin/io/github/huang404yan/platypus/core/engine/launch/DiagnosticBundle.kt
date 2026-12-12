@@ -6,6 +6,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -81,11 +83,15 @@ object DiagnosticBundle {
      * @return 实际写了多少个条目、多少字节
      * @throws java.io.IOException 写不了（目录不存在、没权限）时抛给调用方去提示
      */
-    fun write(target: FsPath, facts: DiagnosticFacts): DiagnosticBundleResult {
+    fun write(
+        target: FsPath,
+        facts: DiagnosticFacts,
+        strings: UiStrings = UiStringsZhCn,
+    ): DiagnosticBundleResult {
         LocalFiles.makeDirs(LocalFiles.parsePath(target.text).parent ?: target)
         var entries = 0
         val out = LocalFiles.openOutput(target)
-            ?: throw java.io.IOException("写不进这个文件：" + target.text)
+            ?: throw java.io.IOException(strings.diagBundleWriteFailed(target.text))
         ZipOutputStream(out.buffered()).use { zip ->
             fun putText(name: String, text: String) {
                 zip.putNextEntry(ZipEntry(name))
@@ -95,15 +101,15 @@ object DiagnosticBundle {
             }
 
             fun putFile(name: String, file: FsPath) {
-                val text = readTail(file) ?: return
+                val text = readTail(file, strings) ?: return
                 zip.putNextEntry(ZipEntry(name))
                 zip.write(redact(text, facts.home).toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
                 entries++
             }
 
-            putText("README.txt", readme())
-            putText("system.txt", systemText(facts))
+            putText("README.txt", readme(strings))
+            putText("system.txt", systemText(facts, strings))
             putText("diagnosis.txt", facts.diagnosis.joinToString(System.lineSeparator()))
             putText("settings-redacted.json", json.encodeToString(LauncherSettings.serializer(), facts.settings.redacted()))
             if (facts.accountLines.isNotEmpty()) {
@@ -139,50 +145,46 @@ object DiagnosticBundle {
         return DiagnosticBundleResult(target, entries, LocalFiles.sizeOrZero(target))
     }
 
-    private fun readme(): String = buildString {
-        appendLine("鸭嘴兽启动器诊断包")
-        appendLine("生成时间：" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")))
-        appendLine("启动器版本：" + Brand.version)
+    private fun readme(strings: UiStrings): String = buildString {
+        appendLine(strings.diagBundleTitle)
+        appendLine(strings.diagBundleGeneratedAt(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))))
+        appendLine(strings.diagBundleVersion(Brand.version))
         appendLine()
-        appendLine("里面有什么：")
-        appendLine("  diagnosis.txt            —— 界面「诊断」页那段文字，最省事的是先看这个")
-        appendLine("  system.txt               —— 系统、Java、游戏目录")
-        appendLine("  settings-redacted.json   —— 设置，微软应用 ID 与 CurseForge key 已清空")
-        appendLine("  instances.json           —— 实例登记（只有目录与名称）")
-        appendLine("  logs/                    —— 最近几份启动日志")
-        appendLine("  crash-reports/           —— 最近一份崩溃报告（有的话）")
-        appendLine("  instance/                —— 那个实例的版本 json")
+        appendLine(strings.diagBundleContents)
+        appendLine(strings.diagBundleEntryDiagnosis)
+        appendLine(strings.diagBundleEntrySystem)
+        appendLine(strings.diagBundleEntrySettings)
+        appendLine(strings.diagBundleEntryInstances)
+        appendLine(strings.diagBundleEntryLogs)
+        appendLine(strings.diagBundleEntryCrashes)
+        appendLine(strings.diagBundleEntryInstance)
         appendLine()
-        appendLine("已经删掉的东西：账号令牌、微软应用 ID、CurseForge key、路径里的用户名（换成了 <home>）。")
-        appendLine("发出去之前自己扫一眼还是值得的：目录名有时会带别人的昵称。")
+        appendLine(strings.diagBundleDeleted)
+        appendLine(strings.diagBundleScanFirst)
     }
 
-    private fun systemText(facts: DiagnosticFacts): String = buildString {
-        appendLine("启动器：" + Brand.version + (if (Brand.isPreview) "（孵化版）" else ""))
-        appendLine("系统：" + System.getProperty("os.name") + " " + System.getProperty("os.arch"))
-        appendLine("系统版本：" + System.getProperty("os.version"))
-        appendLine("自带的 Java：" + System.getProperty("java.version") + " · " + System.getProperty("java.vendor"))
-        appendLine("处理器核数：" + Runtime.getRuntime().availableProcessors())
-        appendLine("可用内存（JVM 视角）：" + Runtime.getRuntime().maxMemory() / 1024L / 1024L + " MB")
-        appendLine("游戏目录：" + facts.gameRoot.text)
-        appendLine("实例：" + (facts.instance?.let { it.name + " · " + it.directory } ?: "没有选中实例"))
+    private fun systemText(facts: DiagnosticFacts, strings: UiStrings): String = buildString {
+        appendLine(strings.diagSysLauncher(Brand.version + (if (Brand.isPreview) strings.diagSysPreview else "")))
+        appendLine(strings.diagSysSystem(System.getProperty("os.name") + " " + System.getProperty("os.arch")))
+        appendLine(strings.diagSysOsVersion(System.getProperty("os.version")))
+        appendLine(strings.diagSysBundledJava(System.getProperty("java.version") + " · " + System.getProperty("java.vendor")))
+        appendLine(strings.diagSysCores(Runtime.getRuntime().availableProcessors()))
+        appendLine(strings.diagSysMemory(Runtime.getRuntime().maxMemory() / 1024L / 1024L))
+        appendLine(strings.diagSysGameRoot(facts.gameRoot.text))
+        appendLine(strings.diagSysInstance(facts.instance?.let { it.name + " · " + it.directory } ?: strings.diagSysNoInstance))
         appendLine()
-        appendLine("探到的 Java：")
+        appendLine(strings.diagSysJavaFound)
         if (facts.javaRuntimes.isEmpty()) {
-            appendLine("  一个都没有")
+            appendLine(strings.diagSysJavaNone)
         } else {
             facts.javaRuntimes.forEach { runtime ->
-                appendLine(
-                    "  " + runtime.majorVersion + " · " + runtime.path +
-                        (runtime.vendor?.let { " · " + it } ?: "") +
-                        (if (runtime.managed) " · 启动器托管" else ""),
-                )
+                appendLine(strings.diagSysJavaRow(runtime.majorVersion, runtime.path, runtime.vendor, runtime.managed))
             }
         }
     }
 
     /** 从末尾读一段，够排查用；整份几十 MB 的日志塞进包里没有意义。读不出来返回 null。 */
-    private fun readTail(file: FsPath): String? = runCatching {
+    private fun readTail(file: FsPath, strings: UiStrings = UiStringsZhCn): String? = runCatching {
         val length = LocalFiles.sizeOrZero(file)
         if (length <= MAX_TEXT_BYTES) {
             (LocalFiles.readText(file) as? Outcome.Ok)?.value ?: return@runCatching null
@@ -194,7 +196,7 @@ object DiagnosticBundle {
                 raf.readFully(buffer)
                 String(buffer, Charsets.UTF_8)
             }
-            "……（前面 " + (start / 1024) + " KB 已省略）" + System.lineSeparator() + text
+            strings.diagTailOmitted(start / 1024) + System.lineSeparator() + text
         }
     }.getOrNull()
 
