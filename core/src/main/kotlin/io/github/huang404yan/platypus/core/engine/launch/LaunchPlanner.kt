@@ -7,6 +7,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayout
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -58,13 +60,16 @@ object LaunchPlanner {
         launcherVersion: String = Brand.version,
         os: OsFamily = OsFamily.current(),
         arch: String = OsFamily.currentArch(),
+        strings: UiStrings = UiStringsZhCn,
     ): LaunchPlan {
         val layout = InstanceLayouts.of(request.instance)
         // 版本 json 永远在 <gameRoot>/versions/<id>/ 下；layout.gameDir 是实例自己的游戏目录
         // （隔离后等于版本目录），不能拿它当 gameRoot 传进来，否则会去找 <实例目录>/versions/<id>。
         val versionId = layout.versionDir.name
         val resolved = VersionResolver.load(layout.gameRoot, versionId)
-            ?: throw IllegalStateException("版本文件不存在：" + VersionResolver.jsonFile(layout.gameRoot, versionId).text)
+            ?: throw IllegalStateException(
+                strings.launchVersionFileMissing(VersionResolver.jsonFile(layout.gameRoot, versionId).text),
+            )
         val notes = mutableListOf<String>()
         notes += resolved.warnings
 
@@ -74,10 +79,12 @@ object LaunchPlanner {
         val quickWorld = LaunchArguments.singleplayerArgName(request.quickPlayWorld)
         val serverAddress = if (quickWorld == null) request.quickPlayServer.trim() else ""
         if (quickWorld != null) {
-            if (request.quickPlayServer.isNotBlank()) notes += worldOverServerNote()
+            if (request.quickPlayServer.isNotBlank()) notes += worldOverServerNote(strings)
             // 这个版本认不认「进去直接开存档」：不认就得在界面上说清，否则用户点完停在主菜单
             // 会以为是自己没选中世界。
-            if (!LaunchArguments.supportsQuickPlaySingleplayer(version)) notes += worldUnsupportedNote(version.id)
+            if (!LaunchArguments.supportsQuickPlaySingleplayer(version)) {
+                notes += worldUnsupportedNote(version.id, strings)
+            }
         }
         val context = buildContext(
             request = request,
@@ -94,7 +101,7 @@ object LaunchPlanner {
         )
         // 降级要说一声：用户点的是「直接进」，命令行里却没有 quickPlay，不解释会以为没生效。
         if (LaunchArguments.directConnectMode(version, serverAddress) == DirectConnectMode.SERVER_ARG) {
-            notes += degradeNote(version.id)
+            notes += degradeNote(version.id, strings)
         }
         return LaunchPlan(
             layout = layout,
@@ -108,17 +115,16 @@ object LaunchPlanner {
     }
 
     /** 「这个版本没有 quickPlay，改用 --server/--port 直连」。两端用同一句话。 */
-    fun degradeNote(versionId: String): String =
-        "这个版本（" + versionId + "）的版本文件里没有 --quickPlayMultiplayer，改用 --server/--port 直连。"
+    fun degradeNote(versionId: String, strings: UiStrings = UiStringsZhCn): String =
+        strings.launchDegradeToServerArg(versionId)
 
     /** 「这个版本做不到进游戏直接开存档」。两端用同一句话。 */
-    fun worldUnsupportedNote(versionId: String): String =
-        "这个版本（" + versionId + "）没有 --quickPlaySingleplayer，进去会停在主菜单；" +
-            "想要直接进存档，得 1.20 及以后。"
+    fun worldUnsupportedNote(versionId: String, strings: UiStrings = UiStringsZhCn): String =
+        strings.launchNoQuickPlayWorld(versionId)
 
     /** 「存档与服务器同时指定时，只认存档」。 */
-    fun worldOverServerNote(): String =
-        "同时选了存档和服务器，这次只进存档 —— 两个一起给游戏会无所适从。"
+    fun worldOverServerNote(strings: UiStrings = UiStringsZhCn): String =
+        strings.launchWorldOverServer
 
     /**
      * 把实际要执行的命令行写到 `logs/platypus-launch-<版本>.txt`。

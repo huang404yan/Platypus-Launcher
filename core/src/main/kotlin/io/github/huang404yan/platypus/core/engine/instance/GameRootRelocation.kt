@@ -146,7 +146,7 @@ object GameRootRelocation {
             )
             Outcome.Cancelled -> return Outcome.Cancelled
         }
-        val copied = GameRootCopier.copy(prepared.from, prepared.to, onProgress)
+        val copied = GameRootCopier.copy(prepared.from, prepared.to, strings, onProgress)
         val result = Result(
             from = prepared.from,
             to = prepared.to,

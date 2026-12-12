@@ -122,7 +122,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         if (scanningJunk) return
         scanningJunk = true
         scope.launch {
-            junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance) }.getOrNull() }
+            junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
             scanningJunk = false
         }
     }
@@ -160,7 +160,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         junk = null
         if (instance != null) {
             scanningJunk = true
-            junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance) }.getOrNull() }
+            junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
             scanningJunk = false
         }
     }
@@ -169,7 +169,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         if (cleaning) return
         cleaning = true
         scope.launch {
-            val done = withContext(Dispatchers.IO) { JunkCleaner.clean(report) }
+            val done = withContext(Dispatchers.IO) { JunkCleaner.clean(report, strings) }
             cleaning = false
             when (done) {
                 is Outcome.Ok -> {
@@ -178,7 +178,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
                     // 用户会怀疑刚才那一下到底删没删。
                     val instance = selected
                     if (instance != null) {
-                        junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance) }.getOrNull() }
+                        junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
                     }
                     reanalyze()
                 }

@@ -5772,6 +5772,83 @@ interface UiStrings {
 
     /** 其它状态码时的下一步。 */
     val updateUnexpectedHint: String
+
+    // ---- 启动前的提示（第九十一批）----
+
+    /** 版本 json 找不到，path 是它应该在的位置。 */
+    fun launchVersionFileMissing(path: String): String
+
+    /** 这个版本没有 quickPlay，改用 --server/--port 直连。 */
+    fun launchDegradeToServerArg(versionId: String): String
+
+    /** 这个版本不支持进游戏直接开存档。 */
+    fun launchNoQuickPlayWorld(versionId: String): String
+
+    /** 同时选了存档和服务器，只认存档。 */
+    val launchWorldOverServer: String
+
+    // ---- 上次玩那一行（第九十一批）----
+
+    /** 「上次玩」：这个实例从没启动过。 */
+    val lastPlayedNever: String
+
+    /** 「上次玩」：刚玩过，不足一分钟。 */
+    val lastPlayedJustNow: String
+
+    /** 「上次玩」：minutes 分钟前。 */
+    fun lastPlayedMinutes(minutes: Long): String
+
+    /** 「上次玩」：hours 小时前。 */
+    fun lastPlayedHours(hours: Long): String
+
+    /** 「上次玩」：今天什么时候玩的，clock 是 HH:mm。 */
+    fun lastPlayedToday(clock: String): String
+
+    /** 「上次玩」：昨天什么时候玩的，clock 是 HH:mm。 */
+    fun lastPlayedYesterday(clock: String): String
+
+    // ---- 清理游戏垃圾（第九十一批）----
+
+    /** 失败原因里「卡在哪一步」：清理垃圾，与界面上那个按钮同名。 */
+    val junkStage: String
+
+    /** 垃圾类别：logs 目录。 */
+    val junkLabelLogs: String
+
+    /** 垃圾类别：crash-reports 目录。 */
+    val junkLabelCrashReports: String
+
+    /** 垃圾类别：.mixin.out。 */
+    val junkLabelMixinOut: String
+
+    /** 一个文件都没删掉，failed 个被占用。 */
+    fun junkAllFailed(failed: Int): String
+
+    /** 一个都没删掉时的下一步。 */
+    val junkAllFailedHint: String
+
+    // ---- 搬游戏目录（第九十一批）----
+
+    /** 要复制的路径不是目录。 */
+    fun gameRootCopyNotDirectory(path: String): String
+
+    /** 源和目标是同一个目录。 */
+    val gameRootCopySamePath: String
+
+    /** 目标目录在源目录里面。 */
+    val gameRootCopyTargetInside: String
+
+    /** 目录嵌套超过上限，maxDepth 是上限层数。 */
+    fun gameRootCopyTooDeep(path: String, maxDepth: Int): String
+
+    /** 建不了目标目录。 */
+    fun gameRootCopyCannotCreateDir(path: String): String
+
+    /** 某个文件没复制成，reason 是底层给的原因。 */
+    fun gameRootCopyFailed(path: String, reason: String): String
+
+    /** 复制被取消。 */
+    fun gameRootCopyCancelled(path: String): String
 }
 
 /** 简体中文。 */
@@ -13294,6 +13371,65 @@ object UiStringsZhCn : UiStrings {
 
     override val updateUnexpectedHint: String =
         "过一会儿再试；一直这样就到发布页自己看一眼有没有新版。"
+
+    // ---- 启动前的提示（第九十一批）----
+
+    override fun launchVersionFileMissing(path: String): String = "版本文件不存在：" + path
+
+    override fun launchDegradeToServerArg(versionId: String): String =
+        "这个版本（" + versionId + "）的版本文件里没有 --quickPlayMultiplayer，改用 --server/--port 直连。"
+
+    override fun launchNoQuickPlayWorld(versionId: String): String =
+        "这个版本（" + versionId + "）没有 --quickPlaySingleplayer，进去会停在主菜单；" +
+            "想要直接进存档，得 1.20 及以后。"
+
+    override val launchWorldOverServer: String =
+        "同时选了存档和服务器，这次只进存档 —— 两个一起给游戏会无所适从。"
+
+    // ---- 上次玩那一行（第九十一批）----
+
+    override val lastPlayedNever: String = "还没启动过"
+
+    override val lastPlayedJustNow: String = "刚刚玩过"
+
+    override fun lastPlayedMinutes(minutes: Long): String = minutes.toString() + " 分钟前"
+
+    override fun lastPlayedHours(hours: Long): String = hours.toString() + " 小时前"
+
+    override fun lastPlayedToday(clock: String): String = "今天 " + clock
+
+    override fun lastPlayedYesterday(clock: String): String = "昨天 " + clock
+
+    // ---- 清理游戏垃圾（第九十一批）----
+
+    override val junkStage: String = "清理垃圾"
+
+    override val junkLabelLogs: String = "游戏日志"
+
+    override val junkLabelCrashReports: String = "崩溃报告"
+
+    override val junkLabelMixinOut: String = "Mixin 输出"
+
+    override fun junkAllFailed(failed: Int): String = "一个文件都没删成，有 " + failed + " 个被占着。"
+
+    override val junkAllFailedHint: String = "先把游戏关掉，再清一次。"
+
+    // ---- 搬游戏目录（第九十一批）----
+
+    override fun gameRootCopyNotDirectory(path: String): String = path + " 不是目录"
+
+    override val gameRootCopySamePath: String = "源和目标是同一个目录"
+
+    override val gameRootCopyTargetInside: String = "目标目录不能放在源目录里面"
+
+    override fun gameRootCopyTooDeep(path: String, maxDepth: Int): String =
+        path + "：目录层级超过 " + maxDepth + " 层，跳过"
+
+    override fun gameRootCopyCannotCreateDir(path: String): String = path + "：建不了目录"
+
+    override fun gameRootCopyFailed(path: String, reason: String): String = path + "：" + reason
+
+    override fun gameRootCopyCancelled(path: String): String = path + "：复制被取消"
 }
 
 /** English. */
@@ -21242,6 +21378,66 @@ object UiStringsEnUs : UiStrings {
 
     override val updateUnexpectedHint: String =
         "Try again later; if it keeps happening, check the release page yourself for a new version."
+
+    // ---- 启动前的提示（第九十一批）----
+
+    override fun launchVersionFileMissing(path: String): String = "Version file not found: " + path
+
+    override fun launchDegradeToServerArg(versionId: String): String =
+        "The version file for " + versionId + " has no --quickPlayMultiplayer, so --server/--port is used instead."
+
+    override fun launchNoQuickPlayWorld(versionId: String): String =
+        "This version (" + versionId + ") has no --quickPlaySingleplayer, so the game stops at the main menu; " +
+            "jumping straight into a world needs 1.20 or newer."
+
+    override val launchWorldOverServer: String =
+        "Both a world and a server were picked; only the world is used this time — the game cannot do both."
+
+    // ---- 上次玩那一行（第九十一批）----
+
+    override val lastPlayedNever: String = "Never launched"
+
+    override val lastPlayedJustNow: String = "Just played"
+
+    override fun lastPlayedMinutes(minutes: Long): String = minutes.toString() + " min ago"
+
+    override fun lastPlayedHours(hours: Long): String = hours.toString() + " h ago"
+
+    override fun lastPlayedToday(clock: String): String = "Today " + clock
+
+    override fun lastPlayedYesterday(clock: String): String = "Yesterday " + clock
+
+    // ---- 清理游戏垃圾（第九十一批）----
+
+    override val junkStage: String = "Cleaning up junk"
+
+    override val junkLabelLogs: String = "Game logs"
+
+    override val junkLabelCrashReports: String = "Crash reports"
+
+    override val junkLabelMixinOut: String = "Mixin output"
+
+    override fun junkAllFailed(failed: Int): String =
+        "Not a single file could be deleted; " + failed + " are in use."
+
+    override val junkAllFailedHint: String = "Close the game first, then clean again."
+
+    // ---- 搬游戏目录（第九十一批）----
+
+    override fun gameRootCopyNotDirectory(path: String): String = path + " is not a directory"
+
+    override val gameRootCopySamePath: String = "Source and target are the same directory"
+
+    override val gameRootCopyTargetInside: String = "The target cannot be inside the source directory"
+
+    override fun gameRootCopyTooDeep(path: String, maxDepth: Int): String =
+        path + ": more than " + maxDepth + " levels deep, skipped"
+
+    override fun gameRootCopyCannotCreateDir(path: String): String = path + ": cannot create the directory"
+
+    override fun gameRootCopyFailed(path: String, reason: String): String = path + ": " + reason
+
+    override fun gameRootCopyCancelled(path: String): String = path + ": copy cancelled"
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

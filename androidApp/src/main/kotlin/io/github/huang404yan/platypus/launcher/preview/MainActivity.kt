@@ -1204,7 +1204,7 @@ private fun InstanceCard(
                 // 免得每张卡都挂一句「还没启动过」把真正有信息的那几行挤淡。
                 if (instance.lastPlayedAt > 0L) {
                     Text(
-                        strings.cardLastPlayedLine(lastPlayedText(instance.lastPlayedAt)),
+                        strings.cardLastPlayedLine(lastPlayedText(instance.lastPlayedAt, strings = strings)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.process.RunningProcess
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.launch.GameEnvironment
 import io.github.huang404yan.platypus.core.engine.launch.GameHandle
 import io.github.huang404yan.platypus.core.engine.launch.GameLanguage
@@ -53,12 +55,18 @@ class DesktopGameRuntime(
 
     override suspend fun launch(
         request: LaunchRequest,
+        strings: UiStrings,
         onEvent: (LaunchEvent) -> Unit,
     ): GameHandle = withContext(Dispatchers.IO) {
         onEvent(LaunchEvent.Stage("准备版本文件", 0.05f))
         // 版本 json 在哪、继承链怎么合、classpath 里放什么，全由 planner 决定 ——
         // 这一段以前只住在这个类里，安卓要用还得再抄一遍。
-        val plan = LaunchPlanner.plan(request, launcherName = launcherName, launcherVersion = launcherVersion)
+        val plan = LaunchPlanner.plan(
+            request,
+            launcherName = launcherName,
+            launcherVersion = launcherVersion,
+            strings = strings,
+        )
         plan.notes.forEach { onEvent(LaunchEvent.LogLine(it)) }
 
         onEvent(LaunchEvent.Stage("整理 classpath", 0.1f))

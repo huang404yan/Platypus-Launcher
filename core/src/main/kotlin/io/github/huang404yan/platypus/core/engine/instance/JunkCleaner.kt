@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 
@@ -76,15 +78,15 @@ data class JunkCleanOutcome(
  */
 object JunkCleaner {
 
-    /** 清理失败时 [FailureReason.stage] 用的短句，与界面上那个按钮同名。 */
-    const val STAGE_CLEAN = "清理垃圾"
-
     /** 相对 gameDir 的垃圾位置。.mixin.out 可能是文件也可能是目录，两种都收。 */
-    private val JUNK_NAMES: List<Pair<String, String>> = listOf(
-        "logs" to "游戏日志",
-        "crash-reports" to "崩溃报告",
-        ".mixin.out" to "Mixin 输出",
-    )
+    private val JUNK_NAMES: List<String> = listOf("logs", "crash-reports", ".mixin.out")
+
+    /** 目录名 → 界面上显示的名字。 */
+    private fun labelOf(name: String, strings: UiStrings): String = when (name) {
+        "logs" -> strings.junkLabelLogs
+        "crash-reports" -> strings.junkLabelCrashReports
+        else -> strings.junkLabelMixinOut
+    }
 
     /**
      * 扫一遍这个实例的垃圾。
@@ -92,13 +94,14 @@ object JunkCleaner {
      * gameDir 与 versionDir 相同时（默认隔离）只算一份，不重复统计同一批文件 ——
      * 否则总大小会凭空翻倍，用户会以为清理能腾出两倍空间。
      */
-    fun scan(instance: Instance): JunkReport {
+    fun scan(instance: Instance, strings: UiStrings = UiStringsZhCn): JunkReport {
         val layout = InstanceLayouts.of(instance)
         val dirs = listOf(layout.gameDir, layout.versionDir).distinct()
 
         val targets = mutableListOf<JunkTarget>()
         for (dir in dirs) {
-            for ((name, label) in JUNK_NAMES) {
+            for (name in JUNK_NAMES) {
+                val label = labelOf(name, strings)
                 val path = dir.child(name)
                 // 越界防线：layout 由 instance.directory 推出来，理论上不会跑出去，
                 // 但清理是删除动作，宁可多一次判断。用 canonical 比，防 ../ 与符号链接。
@@ -140,7 +143,7 @@ object JunkCleaner {
      * 那是「这件事没做成」，不是「做成了 0 个」；本来就没垃圾、或者删掉了一部分，
      * 都是 [Outcome.Ok]，后者靠 [JunkCleanOutcome.failedFiles] 说还剩几个没删成。
      */
-    fun clean(report: JunkReport): Outcome<JunkCleanOutcome> {
+    fun clean(report: JunkReport, strings: UiStrings = UiStringsZhCn): Outcome<JunkCleanOutcome> {
         var deleted = 0
         var freed = 0L
         var failed = 0
@@ -181,9 +184,9 @@ object JunkCleaner {
         if (deleted == 0 && failed > 0) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_CLEAN,
-                    message = "一个文件都没删成，有 " + failed + " 个被占着。",
-                    hint = "先把游戏关掉，再清一次。",
+                    stage = strings.junkStage,
+                    message = strings.junkAllFailed(failed),
+                    hint = strings.junkAllFailedHint,
                 ),
             )
         }

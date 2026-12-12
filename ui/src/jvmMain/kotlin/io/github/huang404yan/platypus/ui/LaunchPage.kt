@@ -678,7 +678,7 @@ fun LaunchPage(
                 // 才写界面上那点状态，其余实例的只更新运行表。判断放在这里而不是各分支里，
                 // 免得将来加一种事件又漏一处。注意 Started / Exited 对每一个实例都要处理
                 // （运行表靠它们），真正要分归属的只有日志行与阶段文字。
-                val started = backend.gameRuntime.launch(request) { event ->
+                val started = backend.gameRuntime.launch(request, strings) { event ->
                     val ownsUi = logOwnerKey == launchedKey
                     when (event) {
                         is LaunchEvent.Stage -> {
@@ -1993,7 +1993,7 @@ private fun InstanceTile(
                 // 每张卡都挂一句「还没启动过」只是噪声，用户需要知道的是哪些是最近玩的。
                 if (instance.lastPlayedAt > 0L) {
                     Text(
-                        strings.cardLastPlayedLine(lastPlayedText(instance.lastPlayedAt)),
+                        strings.cardLastPlayedLine(lastPlayedText(instance.lastPlayedAt, strings = strings)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

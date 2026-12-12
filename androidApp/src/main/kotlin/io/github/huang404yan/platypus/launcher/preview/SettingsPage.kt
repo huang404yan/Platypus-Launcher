@@ -370,7 +370,7 @@ internal fun SettingsPage(
                             note = ""
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
-                                    GameRootCopier.copy(from, target) { done, bytes ->
+                                    GameRootCopier.copy(from, target, strings) { done, bytes ->
                                         note = strings.androidSettingsCopied(done, fmtBytes(bytes))
                                     }
                                 }

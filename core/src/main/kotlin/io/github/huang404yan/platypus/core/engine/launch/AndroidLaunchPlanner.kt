@@ -120,6 +120,7 @@ object AndroidLaunchPlanner {
                 ),
                 os = OsFamily.ANDROID,
                 arch = config.abi,
+                strings = strings,
             )
         }.getOrNull()
         if (plan == null) {

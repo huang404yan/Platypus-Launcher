@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.launch
 
 import io.github.huang404yan.platypus.core.engine.auth.Session
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 
@@ -56,5 +58,9 @@ interface GameHandle {
  * 上层 core 只认这个接口，两端共享逻辑。
  */
 interface GameRuntime {
-    suspend fun launch(request: LaunchRequest, onEvent: (LaunchEvent) -> Unit): GameHandle
+    suspend fun launch(
+        request: LaunchRequest,
+        strings: UiStrings = UiStringsZhCn,
+        onEvent: (LaunchEvent) -> Unit,
+    ): GameHandle
 }

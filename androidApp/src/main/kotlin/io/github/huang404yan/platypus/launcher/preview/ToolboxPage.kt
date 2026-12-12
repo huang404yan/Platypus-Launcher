@@ -118,7 +118,7 @@ internal fun ToolboxPage() {
         if (scanningJunk) return
         scanningJunk = true
         scope.launch {
-            junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance) }.getOrNull() }
+            junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
             scanningJunk = false
         }
     }
@@ -153,7 +153,7 @@ internal fun ToolboxPage() {
         junk = null
         if (instance != null && granted) {
             scanningJunk = true
-            junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance) }.getOrNull() }
+            junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
             scanningJunk = false
         }
     }
@@ -162,14 +162,14 @@ internal fun ToolboxPage() {
         if (cleaning) return
         cleaning = true
         scope.launch {
-            val done = withContext(Dispatchers.IO) { JunkCleaner.clean(report) }
+            val done = withContext(Dispatchers.IO) { JunkCleaner.clean(report, strings) }
             cleaning = false
             when (done) {
                 is Outcome.Ok -> {
                     notice = describeClean(done.value, strings)
                     val instance = selected
                     if (instance != null) {
-                        junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance) }.getOrNull() }
+                        junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
                     }
                     reanalyze()
                 }

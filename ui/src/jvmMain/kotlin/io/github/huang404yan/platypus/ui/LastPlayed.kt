@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import java.time.ZoneId
 
 /**
@@ -12,4 +14,5 @@ internal fun lastPlayedText(
     millis: Long,
     now: Long = System.currentTimeMillis(),
     zone: ZoneId = ZoneId.systemDefault(),
-): String = io.github.huang404yan.platypus.core.engine.instance.lastPlayedText(millis, now, zone)
+    strings: UiStrings = UiStringsZhCn,
+): String = io.github.huang404yan.platypus.core.engine.instance.lastPlayedText(millis, now, zone, strings)

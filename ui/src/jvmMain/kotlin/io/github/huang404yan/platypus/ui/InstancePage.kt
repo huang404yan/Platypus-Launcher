@@ -1802,7 +1802,7 @@ private fun InstanceCard(
                     // 从没启动过的实例也挂一句「还没启动过」只是白白挤掉别的信息。
                     if (instance.lastPlayedAt > 0L) {
                         Text(
-                            strings.cardLastPlayedLine(lastPlayedText(instance.lastPlayedAt)),
+                            strings.cardLastPlayedLine(lastPlayedText(instance.lastPlayedAt, strings = strings)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

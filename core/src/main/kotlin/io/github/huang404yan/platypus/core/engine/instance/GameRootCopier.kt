@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.sameAs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 
@@ -50,14 +52,21 @@ object GameRootCopier {
      * [onProgress] 每复制完一个文件回调一次（文件数, 累计字节），界面用它刷一行进度。
      * 直接在调用线程跑，调用方自己切到 IO 线程。
      */
-    fun copy(from: FsPath, to: FsPath, onProgress: (Int, Long) -> Unit = { _, _ -> }): Result {
-        if (!LocalFiles.isDirectory(from)) return Result(failures = listOf(from.text + " 不是目录"))
+    fun copy(
+        from: FsPath,
+        to: FsPath,
+        strings: UiStrings = UiStringsZhCn,
+        onProgress: (Int, Long) -> Unit = { _, _ -> },
+    ): Result {
+        if (!LocalFiles.isDirectory(from)) {
+            return Result(failures = listOf(strings.gameRootCopyNotDirectory(from.text)))
+        }
         val source = LocalFiles.parsePath(from.text)
         val target = LocalFiles.parsePath(to.text)
-        if (source.sameAs(target)) return Result(failures = listOf("源和目标是同一个目录"))
+        if (source.sameAs(target)) return Result(failures = listOf(strings.gameRootCopySamePath))
         // 目标在源里面会让遍历边复制边长大，最后把复制出来的东西再复制一遍。
         if (PathCompare.isInside(target, source)) {
-            return Result(failures = listOf("目标目录不能放在源目录里面"))
+            return Result(failures = listOf(strings.gameRootCopyTargetInside))
         }
 
         var files = 0
@@ -77,11 +86,11 @@ object GameRootCopier {
                 continue
             }
             if (depth > MAX_DEPTH) {
-                failures += srcDir.text + "：目录层级超过 " + MAX_DEPTH + " 层，跳过"
+                failures += strings.gameRootCopyTooDeep(srcDir.text, MAX_DEPTH)
                 continue
             }
             if (!LocalFiles.exists(dstDir) && LocalFiles.makeDirs(dstDir) !is Outcome.Ok) {
-                failures += dstDir.text + "：建不了目录"
+                failures += strings.gameRootCopyCannotCreateDir(dstDir.text)
                 continue
             }
             for (child in LocalFiles.childrenOrEmpty(srcDir)) {
@@ -107,9 +116,9 @@ object GameRootCopier {
                         onProgress(files, bytes)
                     }
                     is Outcome.Failed ->
-                        failures += child.text + "：" + done.reason.message
+                        failures += strings.gameRootCopyFailed(child.text, done.reason.message)
                     is Outcome.Cancelled ->
-                        failures += child.text + "：复制被取消"
+                        failures += strings.gameRootCopyCancelled(child.text)
                 }
             }
         }
