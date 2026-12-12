@@ -432,6 +432,7 @@ internal fun ModsPage() {
                     modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir),
                     gameVersion = gameVersion.trim().ifBlank { null },
                     loader = loader ?: LoaderKind.FABRIC,
+                    strings = strings,
                 ) { opNotice = it }
             }
             updates = found

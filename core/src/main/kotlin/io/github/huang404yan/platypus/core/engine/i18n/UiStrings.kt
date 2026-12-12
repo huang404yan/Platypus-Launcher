@@ -5580,6 +5580,75 @@ interface UiStrings {
 
     /** 新闻 · 其它状态码的下一步：先别看了，不影响启动。 */
     val newsIgnoreHint: String
+
+    // ---- 陶瓦发行版检查（第八十八批）----
+
+    /** GitHub 返回的不是 JSON 对象。 */
+    val terracottaReleaseNotJson: String
+
+    /** GitHub 的返回里没有 tag_name。 */
+    val terracottaReleaseNoTagName: String
+
+    /** GitHub 给的 tag 认不出版本号，tag 是原样的 tag。 */
+    fun terracottaReleaseBadTag(tag: String): String
+
+    /** 发行版里没有 Windows 包，tag 是哪个版本。 */
+    fun terracottaReleaseNoWindowsAsset(tag: String): String
+
+    /** 空壳包没配 GitHub 地址。 */
+    val terracottaReleaseNoGitHub: String
+
+    /** 边检查边被取消。 */
+    val terracottaReleaseCheckCancelled: String
+
+    /** 被限流，status 是状态码。 */
+    fun terracottaReleaseRateLimited(status: Int): String
+
+    /** 发布页 404。 */
+    val terracottaReleasePageGone: String
+
+    /** 其它状态码，status 是状态码。 */
+    fun terracottaReleaseUnexpectedStatus(status: Int): String
+
+    // ---- 模组更新检查（第八十八批）----
+
+    /** 读不了某个 jar，fileName 是文件名。 */
+    fun modUpdateReadFailed(fileName: String): String
+
+    /** 读不了某个 jar 且底层给了原因。 */
+    fun modUpdateReadFailedReason(fileName: String, reason: String): String
+
+    /** 进度：正在读 count 个文件。 */
+    fun modUpdateReadingFiles(count: Int): String
+
+    /** 进度：正在向 Modrinth 反查 count 个文件。 */
+    fun modUpdateLookingUp(count: Int): String
+
+    /** 反查结果解析失败，reason 是解析器给的原因。 */
+    fun modUpdateLookupParseFailed(reason: String): String
+
+    /** 解析器没给原因时的兜底。 */
+    val modUpdateUnknownReason: String
+
+    /** 进度：正在查 count 个模组的最新版本。 */
+    fun modUpdateQueryingLatest(count: Int): String
+
+    // ---- 账号文件（第八十八批）----
+
+    /** 账号记录里「刷新令牌」这个字段名。 */
+    val accountFieldRefreshToken: String
+
+    /** 账号文件格式版本比本程序新。 */
+    fun accountFileFormatNewer(found: Int, supported: Int): String
+
+    /** 格式版本比本程序新时怎么办。 */
+    val accountFileFormatNewerHint: String
+
+    /** 账号缺某个字段，field 是字段名。 */
+    fun accountMissingField(field: String): String
+
+    /** 账号缺字段时怎么办。 */
+    val accountMissingFieldHint: String
 }
 
 /** 简体中文。 */
@@ -12949,6 +13018,63 @@ object UiStringsZhCn : UiStrings {
     override fun newsUnexpectedStatusMessage(status: Int): String = "内容站返回 " + status
 
     override val newsIgnoreHint: String = "过一会儿再试；一直这样就先不看新闻，它不影响启动游戏。"
+
+    // ---- 陶瓦发行版检查（第八十八批）----
+
+    override val terracottaReleaseNotJson: String =
+        "GitHub 返回的不是一个 JSON 对象，可能被中间层改过。"
+
+    override val terracottaReleaseNoTagName: String = "GitHub 的返回里没有 tag_name。"
+
+    override fun terracottaReleaseBadTag(tag: String): String = "GitHub 给的 tag 认不出版本号：" + tag
+
+    override fun terracottaReleaseNoWindowsAsset(tag: String): String =
+        "发行版 " + tag + " 里没有 windows-x86_64 的包，可能这次只发了一部分平台。"
+
+    override val terracottaReleaseNoGitHub: String = "这个包没配 GitHub 地址，跳过在线检查。"
+
+    override val terracottaReleaseCheckCancelled: String = "检查陶瓦版本已取消"
+
+    override fun terracottaReleaseRateLimited(status: Int): String =
+        "GitHub 把这个 IP 的请求限流了（" + status + "），过一会儿再试。"
+
+    override val terracottaReleasePageGone: String = "GitHub 上找不到 Terracotta 的发布页（404）。"
+
+    override fun terracottaReleaseUnexpectedStatus(status: Int): String = "GitHub 返回 " + status + "。"
+
+    // ---- 模组更新检查（第八十八批）----
+
+    override fun modUpdateReadFailed(fileName: String): String =
+        "读不了 " + fileName + "：文件不在或打不开"
+
+    override fun modUpdateReadFailedReason(fileName: String, reason: String): String =
+        "读不了 " + fileName + "：" + reason
+
+    override fun modUpdateReadingFiles(count: Int): String = "读取 " + count + " 个文件"
+
+    override fun modUpdateLookingUp(count: Int): String = "向 Modrinth 反查 " + count + " 个文件"
+
+    override fun modUpdateLookupParseFailed(reason: String): String = "解析反查结果失败：" + reason
+
+    override val modUpdateUnknownReason: String = "响应格式不对"
+
+    override fun modUpdateQueryingLatest(count: Int): String = "查询 " + count + " 个模组的最新版本"
+
+    // ---- 账号文件（第八十八批）----
+
+    override val accountFieldRefreshToken: String = "刷新令牌"
+
+    override fun accountFileFormatNewer(found: Int, supported: Int): String =
+        "这份账号文件的格式版本是 " + found + "，比这个程序认识的 " + supported + " 新。"
+
+    override val accountFileFormatNewerHint: String =
+        "它是被更新的版本写的。这个程序继续写会丢掉那些新字段，所以只读不写。" +
+            "要用它登录没问题；要改账号请用写它的那个版本。"
+
+    override fun accountMissingField(field: String): String = "这个账号没有 " + field + "，存不了。"
+
+    override val accountMissingFieldHint: String =
+        "重新登录一次就会补上；一直这样就到「账号」页把这一条移除再登。"
 }
 
 /** English. */
@@ -20731,6 +20857,70 @@ object UiStringsEnUs : UiStrings {
 
     override val newsIgnoreHint: String =
         "Try again in a moment; if it keeps happening, skip the news. It does not block launching the game."
+
+    // ---- 陶瓦发行版检查（第八十八批）----
+
+    override val terracottaReleaseNotJson: String =
+        "GitHub did not return a JSON object; something in between may have rewritten it."
+
+    override val terracottaReleaseNoTagName: String = "GitHub's response has no tag_name."
+
+    override fun terracottaReleaseBadTag(tag: String): String =
+        "Cannot read a version out of the tag GitHub gave: " + tag
+
+    override fun terracottaReleaseNoWindowsAsset(tag: String): String =
+        "Release " + tag + " has no windows-x86_64 package; it may only have shipped some platforms this time."
+
+    override val terracottaReleaseNoGitHub: String =
+        "This build has no GitHub address configured, so the online check is skipped."
+
+    override val terracottaReleaseCheckCancelled: String = "Checking the Terracotta version was cancelled"
+
+    override fun terracottaReleaseRateLimited(status: Int): String =
+        "GitHub is rate limiting this IP (" + status + "); try again in a while."
+
+    override val terracottaReleasePageGone: String = "Cannot find Terracotta's release page on GitHub (404)."
+
+    override fun terracottaReleaseUnexpectedStatus(status: Int): String = "GitHub returned " + status + "."
+
+    // ---- 模组更新检查（第八十八批）----
+
+    override fun modUpdateReadFailed(fileName: String): String =
+        "Cannot read " + fileName + ": the file is missing or cannot be opened"
+
+    override fun modUpdateReadFailedReason(fileName: String, reason: String): String =
+        "Cannot read " + fileName + ": " + reason
+
+    override fun modUpdateReadingFiles(count: Int): String =
+        "Reading " + count + " " + (if (count == 1) "file" else "files")
+
+    override fun modUpdateLookingUp(count: Int): String =
+        "Looking up " + count + " " + (if (count == 1) "file" else "files") + " on Modrinth"
+
+    override fun modUpdateLookupParseFailed(reason: String): String =
+        "Could not parse the lookup response: " + reason
+
+    override val modUpdateUnknownReason: String = "the response format is wrong"
+
+    override fun modUpdateQueryingLatest(count: Int): String =
+        "Checking the latest version of " + count + " " + (if (count == 1) "mod" else "mods")
+
+    // ---- 账号文件（第八十八批）----
+
+    override val accountFieldRefreshToken: String = "refresh token"
+
+    override fun accountFileFormatNewer(found: Int, supported: Int): String =
+        "This account file's format version is " + found + ", newer than the " + supported + " this program knows."
+
+    override val accountFileFormatNewerHint: String =
+        "It was written by a newer version. Writing with this program would drop those new fields, so it is read-only. " +
+            "Signing in with it is fine; to change the account, use the version that wrote it."
+
+    override fun accountMissingField(field: String): String =
+        "This account has no " + field + ", so it cannot be saved."
+
+    override val accountMissingFieldHint: String =
+        "Signing in again fills it in; if that keeps happening, remove this entry on the Account page and sign in again."
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

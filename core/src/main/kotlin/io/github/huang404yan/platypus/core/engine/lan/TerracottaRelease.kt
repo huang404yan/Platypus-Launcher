@@ -12,6 +12,8 @@ import kotlinx.serialization.json.longOrNull
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
@@ -90,13 +92,13 @@ object TerracottaReleases {
      * 解析不出来一律抛 [IOException] 并把原因写清楚 —— 静默返回一个「默认版本」会让
      * 界面显示「正在下载 0.4.2」而实际上传了个谁也不知道的东西。
      */
-    fun parse(json: String): TerracottaRelease {
+    fun parse(json: String, strings: UiStrings = UiStringsZhCn): TerracottaRelease {
         val root = runCatching { JSON.parseToJsonElement(json) as? JsonObject }.getOrNull()
-            ?: throw IOException("GitHub 返回的不是一个 JSON 对象，可能被中间层改过。")
+            ?: throw IOException(strings.terracottaReleaseNotJson)
         val tag = root["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-        if (tag.isEmpty()) throw IOException("GitHub 的返回里没有 tag_name。")
+        if (tag.isEmpty()) throw IOException(strings.terracottaReleaseNoTagName)
         val version = tag.removePrefix("v").removePrefix("V")
-        if (version.isEmpty()) throw IOException("GitHub 给的 tag 认不出版本号：" + tag)
+        if (version.isEmpty()) throw IOException(strings.terracottaReleaseBadTag(tag))
 
         val assets = root["assets"] as? JsonArray ?: JsonArray(emptyList())
         val asset = assets.asSequence()
@@ -105,7 +107,7 @@ object TerracottaReleases {
                 val name = obj["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
                 name.endsWith(ASSET_SUFFIX, ignoreCase = true)
             }
-            ?: throw IOException("发行版 " + tag + " 里没有 windows-x86_64 的包，可能这次只发了一部分平台。")
+            ?: throw IOException(strings.terracottaReleaseNoWindowsAsset(tag))
 
         val name = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val url = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull
@@ -142,10 +144,10 @@ object TerracottaReleases {
     /**
      * 联网查最新版。空壳包没填镜像根时直接抛 —— 由 [TerracottaInstaller] 退回内置版本。
      */
-    suspend fun fetchLatest(): TerracottaRelease {
+    suspend fun fetchLatest(strings: UiStrings = UiStringsZhCn): TerracottaRelease {
         val url = latestApiUrl()
         if (url.isBlank()) {
-            throw IOException("这个包没配 GitHub 地址，跳过在线检查。")
+            throw IOException(strings.terracottaReleaseNoGitHub)
         }
         val outcome = http.execute(
             HttpRequest(
@@ -158,17 +160,17 @@ object TerracottaReleases {
         val response = when (outcome) {
             is Outcome.Ok -> outcome.value
             is Outcome.Failed -> throw IOException(outcome.reason.message, outcome.reason.cause)
-            Outcome.Cancelled -> throw CancellationException("检查陶瓦版本已取消")
+            Outcome.Cancelled -> throw CancellationException(strings.terracottaReleaseCheckCancelled)
         }
         val text = when {
             response.status == 200 -> response.text
             response.status == 403 || response.status == 429 -> throw IOException(
-                "GitHub 把这个 IP 的请求限流了（" + response.status + "），过一会儿再试。",
+                strings.terracottaReleaseRateLimited(response.status),
             )
-            response.status == 404 -> throw IOException("GitHub 上找不到 Terracotta 的发布页（404）。")
-            else -> throw IOException("GitHub 返回 " + response.status + "。")
+            response.status == 404 -> throw IOException(strings.terracottaReleasePageGone)
+            else -> throw IOException(strings.terracottaReleaseUnexpectedStatus(response.status))
         }
-        return parse(text)
+        return parse(text, strings)
     }
 
     private const val USER_AGENT: String = "Platypus-Launcher"

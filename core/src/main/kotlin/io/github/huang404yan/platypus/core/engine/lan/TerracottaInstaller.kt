@@ -59,7 +59,7 @@ object TerracottaInstaller {
         force: Boolean = false,
         checkUpdate: Boolean = false,
         strings: UiStrings = UiStringsZhCn,
-        latest: suspend () -> TerracottaRelease = { TerracottaReleases.fetchLatest() },
+        latest: suspend () -> TerracottaRelease = { TerracottaReleases.fetchLatest(strings) },
     ): Outcome<FsPath> = withContext(Dispatchers.IO) {
         try {
             Outcome.Ok(ensureOrThrow(targetDir, onProgress, force, checkUpdate, strings, latest))

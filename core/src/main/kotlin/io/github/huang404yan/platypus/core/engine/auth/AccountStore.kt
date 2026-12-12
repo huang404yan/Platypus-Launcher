@@ -6,6 +6,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.crypto.LocalSecrets
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.serialization.Serializable
@@ -120,7 +122,10 @@ interface AccountRepository {
  * **这个文件里有 refresh_token，等价于账号密码**。界面上要提醒用户别把它发给别人；
  * 真正要防的是同步盘（OneDrive 之类）把游戏目录整个传上去，那不在本类能管的范围内。
  */
-class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
+class JsonAccountRepository(
+    private val indexFile: FsPath,
+    private val strings: UiStrings = UiStringsZhCn,
+) : AccountRepository {
 
     private val mutex = Mutex()
 
@@ -149,7 +154,7 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
         // 盘上那份若来自更高的格式版本，先拒绝：见 readOnlyGuard 的注释。
         readOnlyGuard()?.let { return@withLock it }
         if (account.uuid.isBlank()) return@withLock missingField("UUID")
-        if (account.refreshToken.isBlank()) return@withLock missingField("刷新令牌")
+        if (account.refreshToken.isBlank()) return@withLock missingField(strings.accountFieldRefreshToken)
         val current = read().toMutableList()
         val stored = account.copy(
             uuid = MicrosoftAuth.normalizeUuid(account.uuid),
@@ -198,10 +203,9 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
         if (found <= FORMAT_VERSION) return null
         return Outcome.Failed(
             FailureReason(
-                stage = STAGE_SAVE,
-                message = "这份账号文件的格式版本是 " + found + "，比这个程序认识的 " + FORMAT_VERSION + " 新。",
-                hint = "它是被更新的版本写的。这个程序继续写会丢掉那些新字段，所以只读不写。" +
-                    "要用它登录没问题；要改账号请用写它的那个版本。",
+                stage = strings.authStageStore,
+                message = strings.accountFileFormatNewer(found, FORMAT_VERSION),
+                hint = strings.accountFileFormatNewerHint,
             ),
         )
     }
@@ -286,16 +290,13 @@ class JsonAccountRepository(private val indexFile: FsPath) : AccountRepository {
 
     private fun missingField(field: String): Outcome<Unit> = Outcome.Failed(
         FailureReason(
-            stage = STAGE_SAVE,
-            message = "这个账号没有 " + field + "，存不了。",
-            hint = "重新登录一次就会补上；一直这样就到「账号」页把这一条移除再登。",
+            stage = strings.authStageStore,
+            message = strings.accountMissingField(field),
+            hint = strings.accountMissingFieldHint,
         ),
     )
 
     companion object {
-        /** 失败原因里的「卡在哪一步」。这一句会直接显示给用户。 */
-        private const val STAGE_SAVE = "保存账号"
-
         /**
          * 本程序会写的账号文件格式版本。
          *

@@ -190,6 +190,7 @@ internal fun InstalledModsSection(
                     modsDir = ModScanner.modsDir(baseDir),
                     gameVersion = gameVersion.trim().ifBlank { null },
                     loader = loader,
+                    strings = strings,
                 ) { updateProgress = it }
             }
             updates = found

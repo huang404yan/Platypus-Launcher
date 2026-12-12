@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.orEmpty
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.Dispatchers
@@ -76,10 +78,10 @@ object ModUpdateChecker {
     const val LOOKUP_BATCH = 100
 
     /** 算一个文件的 sha1。读失败抛 IOException，让界面如实报「哪个文件读不了」。 */
-    fun sha1Of(file: FsPath): String {
+    fun sha1Of(file: FsPath, strings: UiStrings = UiStringsZhCn): String {
         val digest = MessageDigest.getInstance("SHA-1")
         val input: InputStream = LocalFiles.openInput(file)
-            ?: throw IOException("读不了 " + file.name + "：文件不在或打不开")
+            ?: throw IOException(strings.modUpdateReadFailed(file.name))
         try {
             input.use { stream ->
                 val buffer = ByteArray(64 * 1024)
@@ -90,7 +92,7 @@ object ModUpdateChecker {
                 }
             }
         } catch (e: IOException) {
-            throw IOException("读不了 " + file.name + "：" + (e.message ?: e::class.simpleName), e)
+            throw IOException(strings.modUpdateReadFailedReason(file.name, e.message ?: e::class.simpleName.orEmpty()), e)
         }
         return hex(digest.digest())
     }
@@ -107,9 +109,10 @@ object ModUpdateChecker {
     }
 
     /** 给一批文件算 sha1。按 100 一批反查，避免一次性 POST 一个巨大的数组。 */
-    suspend fun hashAll(files: List<FsPath>): List<LocalModFile> = withContext(Dispatchers.IO) {
-        files.map { LocalModFile(it.name, it, sha1Of(it)) }
-    }
+    suspend fun hashAll(files: List<FsPath>, strings: UiStrings = UiStringsZhCn): List<LocalModFile> =
+        withContext(Dispatchers.IO) {
+            files.map { LocalModFile(it.name, it, sha1Of(it, strings)) }
+        }
 
     /**
      * 拼 /version_files 的请求体。
@@ -140,6 +143,7 @@ object ModUpdateChecker {
         modsDir: FsPath,
         gameVersion: String?,
         loader: LoaderKind,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (String) -> Unit = {},
     ): List<ModUpdateResult> = withContext(Dispatchers.IO) {
         val jars = LocalFiles.childrenOrEmpty(modsDir)
@@ -147,18 +151,18 @@ object ModUpdateChecker {
             .sortedBy { it.name.lowercase() }
         if (jars.isEmpty()) return@withContext emptyList()
 
-        onProgress("读取 " + jars.size + " 个文件")
+        onProgress(strings.modUpdateReadingFiles(jars.size))
         val failures = mutableListOf<String>()
         val locals = mutableListOf<LocalModFile>()
         for (jar in jars) {
             try {
-                locals += LocalModFile(jar.name, jar, sha1Of(jar))
+                locals += LocalModFile(jar.name, jar, sha1Of(jar, strings))
             } catch (e: IOException) {
                 failures += (e.message ?: jar.name)
             }
         }
 
-        onProgress("向 Modrinth 反查 " + locals.size + " 个文件")
+        onProgress(strings.modUpdateLookingUp(locals.size))
         val lookups = mutableMapOf<String, ModVersionLookup>()
         for (batch in batches(locals)) {
             val body = ModrinthHttp.postJson(
@@ -167,11 +171,13 @@ object ModUpdateChecker {
             )
             val parsed = ModrinthMeta.parseVersionFiles(body)
             lookups += parsed.getOrNull()
-                ?: throw IOException("解析反查结果失败：" + (parsed.reasonOrNull() ?: "响应格式不对"))
+                ?: throw IOException(
+                    strings.modUpdateLookupParseFailed(parsed.reasonOrNull() ?: strings.modUpdateUnknownReason),
+                )
         }
 
         val known = locals.mapNotNull { lookups[it.sha1] }
-        onProgress("查询 " + known.size + " 个模组的最新版本")
+        onProgress(strings.modUpdateQueryingLatest(known.size))
         val projects = resolveProjects(known.map { it.projectId }.distinct())
 
         locals.map { local ->

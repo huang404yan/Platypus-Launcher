@@ -132,7 +132,7 @@ internal fun TerracottaSection(
     LaunchedEffect(dir, installed) {
         if (!installed) return@LaunchedEffect
         val result = withContext(Dispatchers.IO) {
-            runCatching { TerracottaReleases.fetchLatest() }
+            runCatching { TerracottaReleases.fetchLatest(strings) }
         }
         latestVersion = result.getOrNull()?.version.orEmpty()
         latestProblem = result.exceptionOrNull()?.message.orEmpty()
@@ -347,7 +347,7 @@ internal fun TerracottaSection(
                                     // 装完再问一次在线最新。不能直接把 latestVersion 写成 installedVersion ——
                                     // 查不到官方版本时 ensure 会退回内置版本，那样写会把「其实没查到」说成「已是最新」。
                                     val fresh = withContext(Dispatchers.IO) {
-                                        runCatching { TerracottaReleases.fetchLatest() }
+                                        runCatching { TerracottaReleases.fetchLatest(strings) }
                                     }
                                     latestVersion = fresh.getOrNull()?.version.orEmpty()
                                     latestProblem = fresh.exceptionOrNull()?.message.orEmpty()
