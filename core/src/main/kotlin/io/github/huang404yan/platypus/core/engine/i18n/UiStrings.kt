@@ -1373,6 +1373,97 @@ interface UiStrings {
     /** 整合包补齐后文件下来了但和清单对不上。 */
     fun modpackRepairMismatch(summary: String): String
 
+    // ---- 服务端运行期日志（docs/73 H3 第七十批）----
+
+    /** 后端（进程实现）没装配，起不了服务端。 */
+    val serverNoticeNoHost: String
+
+    /** 服务端目录不存在。 */
+    fun serverNoticeNoDir(dir: String): String
+
+    /** 目录里没有开服脚本。 */
+    val serverNoticeNoScript: String
+
+    /** 还没同意 EULA。 */
+    fun serverNoticeEula(url: String, fileName: String): String
+
+    /** 控制台第一行：启动了哪个脚本。 */
+    fun serverLogStart(script: String): String
+
+    /** 进程起不来。 */
+    fun serverNoticeStartFailed(reason: String): String
+
+    /** 启动被取消。 */
+    val serverNoticeStartCanceled: String
+
+    /** 定时到点，重启服务端。 */
+    fun serverLogScheduledRestart(clock: String): String
+
+    /** 定时到点，执行一条命令。 */
+    fun serverLogScheduledRun(clock: String, command: String): String
+
+    /** 定时命令没发出去。 */
+    fun serverLogScheduledSendFailed(reason: String): String
+
+    /** 定时重启时服务端没停下来。 */
+    val serverLogScheduledRestartGaveUp: String
+
+    /** 已接上 RCON。 */
+    fun serverLogRconAttached(port: Int): String
+
+    /** RCON 连不上，改走标准输入。 */
+    fun serverLogRconUnreachable(port: Int): String
+
+    /** 进程退出码。 */
+    fun serverLogExit(code: Int): String
+
+    /** 连着崩到策略上限，不再自动重启。 */
+    fun serverLogCrashGaveUp(count: Int): String
+
+    /** 崩了，过几秒自动重启。 */
+    fun serverLogCrashRetry(count: Int, seconds: Int): String
+
+    /** 命令是空的。 */
+    val serverCommandEmpty: String
+
+    /** 回显一条发往标准输入的命令。 */
+    fun serverLogLocalCommand(command: String): String
+
+    /** RCON 回执的一行。 */
+    fun serverLogRconReply(line: String): String
+
+    /** RCON 发不出去。 */
+    fun serverLogRconSendFailed(reason: String): String
+
+    /** 标准输入已经关了（写进日志的那句）。 */
+    val serverLogStdinClosed: String
+
+    /** 标准输入已经关了（当作返回值的那句）。 */
+    val serverCommandStdinClosed: String
+
+    /** 用户点了停止。 */
+    val serverLogStopRequested: String
+
+    /** 宽限期过了还没退，强制结束。 */
+    val serverLogForceKilled: String
+
+    // ---- 服务端端口（docs/73 H3 第七十批）----
+
+    /** 占着端口的进程清单，形如「现在占着它的是 A、B。」 */
+    fun portOccupiedBy(people: List<String>): String
+
+    /** 单个占用者，形如「java.exe（pid 1234）」。 */
+    fun portOwner(name: String, pid: Long): String
+
+    /** 占用者的进程名拿不到时的占位。 */
+    val portOwnerUnknown: String
+
+    /** 启动前就发现端口被占。 */
+    fun portOccupied(port: Int, who: String, propertiesPath: String): String
+
+    /** 日志里认领绑定失败。 */
+    fun portBindFailure(port: Int, propertiesPath: String): String
+
 
     /** 服务端配置 · 选项项填了不认识的值。 */
     fun propErrChoice(allowed: List<String>): String
@@ -7479,6 +7570,85 @@ object UiStringsZhCn : UiStrings {
     override fun modpackRepairMismatch(summary: String): String =
         "文件下来了但和清单还是对不上：" + summary
 
+    // ---- 服务端运行期日志（docs/73 H3 第七十批）----
+
+    override val serverNoticeNoHost: String = "后端没装配，起不了服务端。"
+
+    override fun serverNoticeNoDir(dir: String): String = "目录不存在：" + dir
+
+    override val serverNoticeNoScript: String =
+        "这个目录里没有开服脚本（start.bat / run.bat）。先在上面装一次服务端，或者把脚本放进来。"
+
+    override fun serverNoticeEula(url: String, fileName: String): String =
+        "还没同意 EULA：目录里没有 eula=true。点上面的「安装」会自动写；" +
+            "手动开服要先看过 " + url + " 再改 " + fileName + "。"
+
+    override fun serverLogStart(script: String): String = "[启动] " + script
+
+    override fun serverNoticeStartFailed(reason: String): String = "起不来：" + reason
+
+    override val serverNoticeStartCanceled: String = "启动被取消了。"
+
+    override fun serverLogScheduledRestart(clock: String): String = "[定时] " + clock + " 到点，重启服务端"
+
+    override fun serverLogScheduledRun(clock: String, command: String): String =
+        "[定时] " + clock + " 到点，执行：" + command
+
+    override fun serverLogScheduledSendFailed(reason: String): String = "[定时] 没发出去：" + reason
+
+    override val serverLogScheduledRestartGaveUp: String = "[定时] 没停下来，放弃这次重启"
+
+    override fun serverLogRconAttached(port: Int): String =
+        "[本地] 已接上 RCON（127.0.0.1:" + port + "），之后的命令走它"
+
+    override fun serverLogRconUnreachable(port: Int): String =
+        "[本地] RCON 连不上（127.0.0.1:" + port + "），命令改走标准输入"
+
+    override fun serverLogExit(code: Int): String = "[退出] 退出码 " + code
+
+    override fun serverLogCrashGaveUp(count: Int): String =
+        "[崩溃] 连续 " + count + " 次没起来，按设置不再自动重启。" +
+            "先看控制台里第一条报错，改完再手动启动。"
+
+    override fun serverLogCrashRetry(count: Int, seconds: Int): String =
+        "[崩溃] 第 " + count + " 次异常退出，" + seconds + " 秒后自动重启"
+
+    override val serverCommandEmpty: String = "命令是空的，没发出去。"
+
+    override fun serverLogLocalCommand(command: String): String = "[本地] " + command
+
+    override fun serverLogRconReply(line: String): String = "[RCON] " + line
+
+    override fun serverLogRconSendFailed(reason: String): String = "[RCON] 发不出去：" + reason
+
+    override val serverLogStdinClosed: String = "[本地] 发不出去：标准输入已经关了"
+
+    override val serverCommandStdinClosed: String = "标准输入已经关了"
+
+    override val serverLogStopRequested: String = "[本地] stop"
+
+    override val serverLogForceKilled: String = "[本地] 15 秒没有退出，强制结束"
+
+    // ---- 服务端端口（docs/73 H3 第七十批）----
+
+    override fun portOccupiedBy(people: List<String>): String =
+        "现在占着它的是 " + people.joinToString("、") + "。"
+
+    override fun portOwner(name: String, pid: Long): String = name + "（pid " + pid + "）"
+
+    override val portOwnerUnknown: String = "某个程序"
+
+    override fun portOccupied(port: Int, who: String, propertiesPath: String): String =
+        port.toString() + " 端口已经被别的程序占着，服务端绑不上，启动会立刻退出。" + who +
+            "要改的是 " + propertiesPath + " 里的 server-port 那一行，" +
+            "换一个没人用的端口再点启动。另一种可能是你原来那个服务端还开着 —— 那就先把它关掉，不用改端口。"
+
+    override fun portBindFailure(port: Int, propertiesPath: String): String =
+        "服务端在绑定 " + port + " 端口时失败了（日志里那句 FAILED TO BIND TO PORT / " +
+            "Address already in use 就是这个意思）。最常见的原因是这个端口已经有别的程序在听，" +
+            "包括你自己已经开着的另一个服务端。改 " + propertiesPath +
+            " 里的 server-port 换一个端口是最快的办法；如果你确定没别人占，重启一次电脑也能清掉。"
+
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----
 
@@ -13532,6 +13702,85 @@ object UiStringsEnUs : UiStrings {
 
     override fun modpackRepairMismatch(summary: String): String =
         "The files arrived but still do not match the manifest: " + summary
+
+    // ---- 服务端运行期日志（docs/73 H3 第七十批）----
+
+    override val serverNoticeNoHost: String = "The process backend is not wired up, so the server cannot start."
+
+    override fun serverNoticeNoDir(dir: String): String = "No such folder: " + dir
+
+    override val serverNoticeNoScript: String =
+        "There is no start script (start.bat / run.bat) in this folder. Install the server above first, or drop the script in."
+
+    override fun serverNoticeEula(url: String, fileName: String): String =
+        "The EULA is not accepted: the folder has no eula=true. Clicking Install above writes it for you; " +
+            "to start it by hand, read " + url + " first and then edit " + fileName + "."
+
+    override fun serverLogStart(script: String): String = "[start] " + script
+
+    override fun serverNoticeStartFailed(reason: String): String = "Could not start: " + reason
+
+    override val serverNoticeStartCanceled: String = "The start was cancelled."
+
+    override fun serverLogScheduledRestart(clock: String): String = "[schedule] " + clock + " hit, restarting the server"
+
+    override fun serverLogScheduledRun(clock: String, command: String): String =
+        "[schedule] " + clock + " hit, running: " + command
+
+    override fun serverLogScheduledSendFailed(reason: String): String = "[schedule] could not send: " + reason
+
+    override val serverLogScheduledRestartGaveUp: String = "[schedule] it did not stop, so this restart is skipped"
+
+    override fun serverLogRconAttached(port: Int): String =
+        "[local] RCON attached (127.0.0.1:" + port + "); commands now go through it"
+
+    override fun serverLogRconUnreachable(port: Int): String =
+        "[local] RCON is unreachable (127.0.0.1:" + port + "); commands fall back to stdin"
+
+    override fun serverLogExit(code: Int): String = "[exit] exit code " + code
+
+    override fun serverLogCrashGaveUp(count: Int): String =
+        "[crash] " + count + " failures in a row, so auto-restart is off per your settings. " +
+            "Read the first error in the console, fix it, then start it by hand."
+
+    override fun serverLogCrashRetry(count: Int, seconds: Int): String =
+        "[crash] abnormal exit number " + count + ", restarting in " + seconds + " s"
+
+    override val serverCommandEmpty: String = "The command is empty, so nothing was sent."
+
+    override fun serverLogLocalCommand(command: String): String = "[local] " + command
+
+    override fun serverLogRconReply(line: String): String = "[RCON] " + line
+
+    override fun serverLogRconSendFailed(reason: String): String = "[RCON] could not send: " + reason
+
+    override val serverLogStdinClosed: String = "[local] could not send: stdin is already closed"
+
+    override val serverCommandStdinClosed: String = "stdin is already closed"
+
+    override val serverLogStopRequested: String = "[local] stop"
+
+    override val serverLogForceKilled: String = "[local] it did not exit within 15 s, killing it"
+
+    // ---- 服务端端口（docs/73 H3 第七十批）----
+
+    override fun portOccupiedBy(people: List<String>): String =
+        "Currently held by " + people.joinToString(", ") + "."
+
+    override fun portOwner(name: String, pid: Long): String = name + " (pid " + pid + ")"
+
+    override val portOwnerUnknown: String = "some program"
+
+    override fun portOccupied(port: Int, who: String, propertiesPath: String): String =
+        "Port " + port + " is already taken by another program, so the server cannot bind and will exit right away. " + who +
+            "The line to change is server-port in " + propertiesPath + "; " +
+            "pick a free port and start it again. Another possibility is that your old server is still running — close it instead of changing the port."
+
+    override fun portBindFailure(port: Int, propertiesPath: String): String =
+        "The server failed to bind port " + port + " (that FAILED TO BIND TO PORT / " +
+            "Address already in use line in the log means exactly this). The most common cause is another program already listening on that port, " +
+            "including another server you left running. Changing server-port in " + propertiesPath +
+            " to a free port is the quickest fix; if you are sure nothing else holds it, a reboot clears it too."
 
 
     // ---- 服务端配置页（docs/73 H3 第十七批）----

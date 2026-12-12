@@ -352,7 +352,7 @@ private fun ServerColumn(
             // 第二道闸：命令只进当前这个目录对应的那个控制台。
             onSendCommand = { command ->
                 if (console.running && sameDir(console.dir, openConfig)) {
-                    ServerRuntime.send(command)
+                    ServerRuntime.send(command, strings)
                 } else {
                     CommandSend.NotRunning
                 }
@@ -377,7 +377,7 @@ private fun ServerColumn(
                     running = console.running && sameDir(console.dir, entry.directory),
                     busy = console.starting,
                     onStart = { ServerRuntime.start(entry.directory, backend?.processes, strings) },
-                    onStop = { ServerRuntime.stop() },
+                    onStop = { ServerRuntime.stop(strings) },
                     onConfig = { configDir = entry.directory },
                     onOpenDir = {
                         onNotice(
@@ -476,7 +476,7 @@ private fun ServerColumn(
                         val sent = commandText
                         commandText = " "
                         scope.launch {
-                            val result = ServerRuntime.send(sent)
+                            val result = ServerRuntime.send(sent, strings)
                             onNotice(commandNotice(sent, result, strings))
                         }
                     },
@@ -723,7 +723,7 @@ private fun OnlineCard(console: ServerConsoleState) {
 
     suspend fun refresh(): Boolean {
         busy = true
-        val result = ServerRuntime.send("list")
+        val result = ServerRuntime.send("list", strings)
         busy = false
         return when (result) {
             is CommandSend.Rcon -> when (val parsed = ServerOnline.parseList(result.reply)) {
@@ -765,7 +765,7 @@ private fun OnlineCard(console: ServerConsoleState) {
             return
         }
         busy = true
-        val result = ServerRuntime.send(command)
+        val result = ServerRuntime.send(command, strings)
         busy = false
         // 踢完立刻重问一次：踢没踢掉、还剩谁，看回执而不是猜。
         // 顺序不能反 —— refresh() 会改写 note，先写再看，成功与否都把「踢了谁」这句留下。

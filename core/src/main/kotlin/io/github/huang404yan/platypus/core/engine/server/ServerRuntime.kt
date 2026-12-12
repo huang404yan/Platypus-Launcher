@@ -121,9 +121,14 @@ object ServerRuntime {
     private var scheduleJob: Job? = null
 
 
-    /** 两条命令通道的名字，state.channel 用它。 */
+    /**
+     * 两条命令通道的标记，state.channel 用它。
+     *
+     * 值是语言无关的标记，不是给人看的字：界面上那句话由 strings.consoleChannel 按语种出，
+     * 这里跟着语种变的话，比较逻辑（channel != RCON_CHANNEL_NAME）就会跟着语言一起坏。
+     */
     private const val RCON_CHANNEL = "RCON"
-    private const val STDIN_CHANNEL = "标准输入"
+    private const val STDIN_CHANNEL = "STDIN"
 
     /** 等服务端把 RCON 端口监听起来，最长等这么久。世界加载慢的服要十几秒。 */
     private const val RCON_ATTACH_TIMEOUT_MS = 25_000L
@@ -171,25 +176,22 @@ object ServerRuntime {
         val current = _state.value
         if (current.running || current.starting) return
         if (host == null) {
-            notice("后端没装配，起不了服务端。")
+            notice(strings.serverNoticeNoHost)
             return
         }
         val dir = parsePath(dirText.trim())
         if (!ServerFiles.isDirectory(dir)) {
-            notice("目录不存在：" + dirText)
+            notice(strings.serverNoticeNoDir(dirText))
             return
         }
         val script = scriptOf(dir) ?: run {
-            notice("这个目录里没有开服脚本（start.bat / run.bat）。先在上面装一次服务端，或者把脚本放进来。")
+            notice(strings.serverNoticeNoScript)
             return
         }
         // EULA 没同意时服务端会直接退出并打一行英文，用户看到的就是「闪一下没了」。
         // 在这里先挡住，说清怎么处理，比让他读那行英文强。判定与安装器同一套（ServerFiles）。
         if (!ServerFiles.eulaAgreed(dir)) {
-            notice(
-                "还没同意 EULA：目录里没有 eula=true。点上面的「安装」会自动写；" +
-                    "手动开服要先看过 " + ServerFiles.EULA_URL + " 再改 " + ServerFiles.EULA_FILE_NAME + "。",
-            )
+            notice(strings.serverNoticeEula(ServerFiles.EULA_URL, ServerFiles.EULA_FILE_NAME))
             return
         }
 
@@ -197,7 +199,7 @@ object ServerRuntime {
         _state.value = ServerConsoleState(
             starting = true,
             dir = dir.text,
-            lines = listOf("[启动] " + script.name),
+            lines = listOf(strings.serverLogStart(script.name)),
         )
         // 端口预检放后台：查占用者要跑一遍 netstat，最长等 1.5 秒，压在界面线程上会卡一下。
         // 先亮「正在启动」，用户点完立刻有反馈，检查完再决定是真起还是拦住。
@@ -213,7 +215,7 @@ object ServerRuntime {
     private suspend fun startProcess(dir: FsPath, script: FsPath, host: ProcessHost, strings: UiStrings) {
         val port = ServerPorts.portOf(dir)
         if (!ServerPorts.isFree(port)) {
-            _state.update { it.copy(starting = false, notice = ServerPorts.occupiedHint(dir, port)) }
+            _state.update { it.copy(starting = false, notice = ServerPorts.occupiedHint(dir, port, strings = strings)) }
             return
         }
         val command = if (isWindows()) {
@@ -230,13 +232,13 @@ object ServerRuntime {
                 _state.update {
                     it.copy(
                         starting = false,
-                        notice = "起不来：" + reason.message,
+                        notice = strings.serverNoticeStartFailed(reason.message),
                     )
                 }
                 return
             }
             Outcome.Cancelled -> {
-                _state.update { it.copy(starting = false, notice = "启动被取消了。") }
+                _state.update { it.copy(starting = false, notice = strings.serverNoticeStartCanceled) }
                 return
             }
         }
@@ -245,10 +247,10 @@ object ServerRuntime {
         lastHost = host
         manualStop = false
         _state.update { it.copy(starting = false, running = true) }
-        scope.launch { pump(handle) }
-        scope.launch { watch(handle) }
+        scope.launch { pump(handle, strings) }
+        scope.launch { watch(handle, strings) }
         scope.launch { attachRcon(dir, strings) }
-        startScheduler(dir)
+        startScheduler(dir, strings)
     }
 
     /**
@@ -258,7 +260,7 @@ object ServerRuntime {
      * 它们都要回答「现在该不该动这个服」，两条协程各自判断就会打架 —— 定时重启刚把服
      * 停掉，崩溃重启看到进程没了又去拉一次。
      */
-    private fun startScheduler(dir: FsPath) {
+    private fun startScheduler(dir: FsPath, strings: UiStrings) {
         scheduleJob?.cancel()
         // 一进页面就把「上次检查」对齐到现在，不然刚点开服就会把今天早上错过的定时全补一遍。
         lastCheckedMinute = ServerSchedule.minuteOfNow(System.currentTimeMillis())
@@ -273,13 +275,13 @@ object ServerRuntime {
                 for (task in due) {
                     val clock = ServerSchedule.clockText(task.minuteOfDay)
                     if (task.isRestart) {
-                        append("[定时] " + clock + " 到点，重启服务端")
-                        restart(dir)
+                        append(strings.serverLogScheduledRestart(clock), strings)
+                        restart(dir, strings)
                         break
                     }
-                    append("[定时] " + clock + " 到点，执行：" + task.command)
-                    val sent = sendBlocking(task.command)
-                    if (sent is CommandSend.Failed) append("[定时] 没发出去：" + sent.reason)
+                    append(strings.serverLogScheduledRun(clock, task.command), strings)
+                    val sent = sendBlocking(task.command, strings)
+                    if (sent is CommandSend.Failed) append(strings.serverLogScheduledSendFailed(sent.reason), strings)
                 }
             }
         }
@@ -291,17 +293,17 @@ object ServerRuntime {
      * 不能 stop 之后立刻 start：[stop] 是异步的（还要等 15 秒宽限），而 [start] 看到
      * running 还是 true 会直接返回 —— 结果是「说重启了其实没动」。
      */
-    private suspend fun restart(dir: FsPath) {
+    private suspend fun restart(dir: FsPath, strings: UiStrings) {
         stop()
         val deadline = System.currentTimeMillis() + RESTART_WAIT_MILLIS
         while (running != null && System.currentTimeMillis() < deadline) delay(STOP_POLL_MILLIS)
         if (running != null) {
-            append("[定时] 没停下来，放弃这次重启")
+            append(strings.serverLogScheduledRestartGaveUp, strings)
             return
         }
         // 手动重启不算崩溃，别把崩溃计数往上加。
         crashCount = 0
-        start(dir.text, lastHost)
+        start(dir.text, lastHost, strings)
     }
 
     /** 界面改策略时调它。只换判据，不动正在跑的进程。 */
@@ -341,30 +343,30 @@ object ServerRuntime {
             if (client != null) {
                 rcon = client
                 _state.update { it.copy(channel = RCON_CHANNEL) }
-                append("[本地] 已接上 RCON（127.0.0.1:" + settings.port + "），之后的命令走它")
+                append(strings.serverLogRconAttached(settings.port), strings)
                 return
             }
             kotlinx.coroutines.delay(RCON_RETRY_MILLIS)
         }
         // 到点了还没连上：可能是密码不对，也可能 RCON 就没真开起来。不打断开服，只说明一句。
         _state.update { it.copy(channel = STDIN_CHANNEL) }
-        append("[本地] RCON 连不上（127.0.0.1:" + settings.port + "），命令改走标准输入")
+        append(strings.serverLogRconUnreachable(settings.port), strings)
     }
 
     /** 读输出。脚本结尾那句「按任意键关闭窗口」是判断 java 已退出的信号。 */
-    private suspend fun pump(handle: RunningProcess) {
+    private suspend fun pump(handle: RunningProcess, strings: UiStrings) {
         // 按行读、编码兜底（中文 Windows 上游戏按 GBK 写）都在进程接口那一层做，
         // 这里只管「一行一行贴进控制台」。
         while (true) {
             val line = handle.nextLine() ?: break
-            append(line)
+            append(line, strings)
             // 我们生成的脚本在 java 退出后会 echo 一句再 pause。不补这个回车，
             // cmd 会一直停在 pause，进程永远不结束，「运行中」就下不来。
             if (line.contains("按任意键关闭窗口")) handle.write("\n")
         }
     }
 
-    private suspend fun watch(handle: RunningProcess) {
+    private suspend fun watch(handle: RunningProcess, strings: UiStrings) {
         // 24 小时还没结束就当它不会结束了：这个上限只是防止一个永远不退的进程
         // 把这条协程挂到天荒地老，正常服务端一天内总会停一次。
         // 用轮询而不是给 awaitExit 套超时：等进程退出是阻塞调用，套了超时也打断不了它。
@@ -374,7 +376,7 @@ object ServerRuntime {
         }
         if (handle.isAlive()) return
         val code = handle.awaitExit()
-        append("[退出] 退出码 " + code)
+        append(strings.serverLogExit(code), strings)
         // 连接必须主动关：服务端没了之后那条 socket 只会一直挂着，下次开服还指着这个死连接发命令。
         closeRcon()
         _state.update { it.copy(running = false, exitCode = code, channel = "") }
@@ -387,7 +389,7 @@ object ServerRuntime {
             crashCount = 0
             return
         }
-        maybeAutoRestart()
+        maybeAutoRestart(strings)
     }
 
     /**
@@ -396,27 +398,24 @@ object ServerRuntime {
      * 三个前提缺一不可：策略里开了自动重启、还没超过退避次数、目录还记得住。
      * 退避秒数是给「配置写错会秒崩」那种服留的缓冲 —— 连着崩的时候，重启越快越像死循环。
      */
-    private fun maybeAutoRestart() {
+    private fun maybeAutoRestart(strings: UiStrings) {
         val dir = lastDir ?: return
         val config = policy.autoRestart
         crashCount += 1
         if (!config.allows(crashCount)) {
             if (config.enabled) {
-                append(
-                    "[崩溃] 连续 " + crashCount + " 次没起来，按设置不再自动重启。" +
-                        "先看控制台里第一条报错，改完再手动启动。",
-                )
+                append(strings.serverLogCrashGaveUp(crashCount), strings)
             }
             crashCount = 0
             return
         }
         val waitSeconds = config.delayAfter(crashCount)
-        append("[崩溃] 第 " + crashCount + " 次异常退出，" + waitSeconds + " 秒后自动重启")
+        append(strings.serverLogCrashRetry(crashCount, waitSeconds), strings)
         scope.launch {
             delay(waitSeconds.toLong() * 1000L)
             // 等的这段时间里用户可能已经手动起了，别再拉第二个。
             if (running != null) return@launch
-            start(dir.text, lastHost)
+            start(dir.text, lastHost, strings)
         }
     }
 
@@ -431,13 +430,14 @@ object ServerRuntime {
      * 整个函数体都跑在 [Dispatchers.IO] 上：写进程标准输入同样是阻塞调用，
      * 管道写满时一样会卡。
      */
-    suspend fun send(text: String): CommandSend = withContext(Dispatchers.IO) { sendBlocking(text) }
+    suspend fun send(text: String, strings: UiStrings = UiStringsZhCn): CommandSend =
+        withContext(Dispatchers.IO) { sendBlocking(text, strings) }
 
     /** [send] 的实现体。只在 [Dispatchers.IO] 上调用，不碰界面线程。 */
-    private fun sendBlocking(text: String): CommandSend {
+    private fun sendBlocking(text: String, strings: UiStrings): CommandSend {
         val command = text.trim()
-        if (command.isEmpty()) return CommandSend.Failed("命令是空的，没发出去。")
-        append("[本地] " + command)
+        if (command.isEmpty()) return CommandSend.Failed(strings.serverCommandEmpty)
+        append(strings.serverLogLocalCommand(command), strings)
         val channel = rcon
         if (channel != null) {
             // RCON 的回执就是命令的输出（不经过 stdout）。原样打出来，
@@ -446,12 +446,12 @@ object ServerRuntime {
             val got = reply.getOrNull()
             if (got != null) {
                 if (got.isNotBlank()) {
-                    got.lineSequence().forEach { append("[RCON] " + it) }
+                    got.lineSequence().forEach { append(strings.serverLogRconReply(it), strings) }
                 }
                 return CommandSend.Rcon(got)
             }
             val error = reply.exceptionOrNull()
-            append("[RCON] 发不出去：" + (error?.message ?: error?.let { it::class.simpleName }.orEmpty()))
+            append(strings.serverLogRconSendFailed(error?.message ?: error?.let { it::class.simpleName }.orEmpty()), strings)
             // 连接坏了就退回去走标准输入，别让后面的命令全砸在这一条死连接上。
             // 这条命令本身也顺着往下再走一遍：RCON 断掉多半是服务端重开过，
             // 标准输入那条路还活着 —— 命令不该因为一条死连接就凭空消失。
@@ -460,8 +460,8 @@ object ServerRuntime {
         }
         val handle = running ?: return CommandSend.NotRunning
         if (!handle.write(command + "\n")) {
-            append("[本地] 发不出去：标准输入已经关了")
-            return CommandSend.Failed("标准输入已经关了")
+            append(strings.serverLogStdinClosed, strings)
+            return CommandSend.Failed(strings.serverCommandStdinClosed)
         }
         return CommandSend.Stdin
     }
@@ -478,9 +478,9 @@ object ServerRuntime {
      * 强杀必须连子孙一起：`cmd /c start.bat` 里的 java 是 cmd 的子进程，
      * 只杀 cmd 会留下一个还在写存档的孤儿 java。
      */
-    fun stop() {
+    fun stop(strings: UiStrings = UiStringsZhCn) {
         val handle = running ?: return
-        append("[本地] stop")
+        append(strings.serverLogStopRequested, strings)
         // 标记成「手动停的」：这一轮退出不管退出码是什么，都不该触发自动重启。
         manualStop = true
         crashCount = 0
@@ -492,7 +492,7 @@ object ServerRuntime {
                 delay(STOP_POLL_MILLIS)
             }
             if (handle.isAlive()) {
-                append("[本地] 15 秒没有退出，强制结束")
+                append(strings.serverLogForceKilled, strings)
                 handle.kill()
             }
         }
@@ -507,7 +507,7 @@ object ServerRuntime {
         _state.update { it.copy(notice = text) }
     }
 
-    private fun append(line: String) {
+    private fun append(line: String, strings: UiStrings = UiStringsZhCn) {
         val clean = line.trimEnd()
         if (pinned.isEmpty() && ServerPorts.looksLikeBindFailure(clean)) {
             // 预检能挡住绝大部分端口冲突，但挡不住「预检读到的那份 server.properties 和
@@ -516,7 +516,7 @@ object ServerRuntime {
                 .takeIf { it.isNotBlank() }
                 ?.let { parsePath(it) }
             if (dir != null && ServerFiles.isDirectory(dir)) {
-                pinned = ServerPorts.bindFailureHint(dir, ServerPorts.portOf(dir))
+                pinned = ServerPorts.bindFailureHint(dir, ServerPorts.portOf(dir), strings)
             }
         }
         _state.update { s ->

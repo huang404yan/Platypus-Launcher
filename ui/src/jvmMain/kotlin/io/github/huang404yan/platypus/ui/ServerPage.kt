@@ -450,7 +450,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
             // 正在跑的不是这个目录时必须拒发：命令只能进一个控制台，发错了就是把
             // 另一个服的白名单改了。running 已经含 sameDir，这里是第二道闸。
             onSendCommand = { command ->
-                if (console.running && sameDir) ServerRuntime.send(command) else CommandSend.NotRunning
+                if (console.running && sameDir) ServerRuntime.send(command, strings) else CommandSend.NotRunning
             },
         )
         return
@@ -709,8 +709,8 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         if (console.dir.isNotBlank()) {
             ServerConsoleCard(
                 state = console,
-                onStop = { ServerRuntime.stop() },
-                onSend = { ServerRuntime.send(it) },
+                onStop = { ServerRuntime.stop(strings) },
+                onSend = { ServerRuntime.send(it, strings) },
             )
         }
 

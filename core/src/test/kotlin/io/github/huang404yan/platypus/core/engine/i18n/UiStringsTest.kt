@@ -4229,4 +4229,84 @@ class UiStringsTest {
         assertTrue(DownloadFailureText.headline(emptyList()).isEmpty())
         assertTrue(DownloadFailureText.more(failures, DownloadFailureText.MAX_LISTED).isEmpty())
     }
+    @Test
+    fun 服务端运行期日志与端口提示按语种变() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+
+        val pairs: List<Pair<String, Pair<String, String>>> = listOf(
+            "serverNoticeNoHost" to (zh.serverNoticeNoHost to en.serverNoticeNoHost),
+            "serverNoticeNoScript" to (zh.serverNoticeNoScript to en.serverNoticeNoScript),
+            "serverNoticeStartCanceled" to (zh.serverNoticeStartCanceled to en.serverNoticeStartCanceled),
+            "serverLogScheduledRestartGaveUp" to (zh.serverLogScheduledRestartGaveUp to en.serverLogScheduledRestartGaveUp),
+            "serverCommandEmpty" to (zh.serverCommandEmpty to en.serverCommandEmpty),
+            "serverLogStdinClosed" to (zh.serverLogStdinClosed to en.serverLogStdinClosed),
+            "serverCommandStdinClosed" to (zh.serverCommandStdinClosed to en.serverCommandStdinClosed),
+            "serverLogStopRequested" to (zh.serverLogStopRequested to en.serverLogStopRequested),
+            "serverLogForceKilled" to (zh.serverLogForceKilled to en.serverLogForceKilled),
+            "portOwnerUnknown" to (zh.portOwnerUnknown to en.portOwnerUnknown),
+            "serverNoticeNoDir" to (zh.serverNoticeNoDir("/srv/a") to en.serverNoticeNoDir("/srv/a")),
+            "serverNoticeEula" to (zh.serverNoticeEula("https://eula.invalid", "eula.txt") to en.serverNoticeEula("https://eula.invalid", "eula.txt")),
+            "serverLogStart" to (zh.serverLogStart("start.bat") to en.serverLogStart("start.bat")),
+            "serverNoticeStartFailed" to (zh.serverNoticeStartFailed("port busy") to en.serverNoticeStartFailed("port busy")),
+            "serverLogScheduledRestart" to (zh.serverLogScheduledRestart("08:00") to en.serverLogScheduledRestart("08:00")),
+            "serverLogScheduledRun" to (zh.serverLogScheduledRun("08:00", "say hi") to en.serverLogScheduledRun("08:00", "say hi")),
+            "serverLogScheduledSendFailed" to (zh.serverLogScheduledSendFailed("stdin closed") to en.serverLogScheduledSendFailed("stdin closed")),
+            "serverLogRconAttached" to (zh.serverLogRconAttached(25575) to en.serverLogRconAttached(25575)),
+            "serverLogRconUnreachable" to (zh.serverLogRconUnreachable(25575) to en.serverLogRconUnreachable(25575)),
+            "serverLogExit" to (zh.serverLogExit(3) to en.serverLogExit(3)),
+            "serverLogCrashGaveUp" to (zh.serverLogCrashGaveUp(4) to en.serverLogCrashGaveUp(4)),
+            "serverLogCrashRetry" to (zh.serverLogCrashRetry(2, 30) to en.serverLogCrashRetry(2, 30)),
+            "serverLogLocalCommand" to (zh.serverLogLocalCommand("stop") to en.serverLogLocalCommand("stop")),
+            "serverLogRconSendFailed" to (zh.serverLogRconSendFailed("timeout") to en.serverLogRconSendFailed("timeout")),
+            "portOccupiedBy" to (zh.portOccupiedBy(listOf("java.exe (pid 1)", "javaw.exe (pid 2)")) to en.portOccupiedBy(listOf("java.exe (pid 1)", "javaw.exe (pid 2)"))),
+            "portOwner" to (zh.portOwner("java.exe", 4321) to en.portOwner("java.exe", 4321)),
+            "portOccupied" to (zh.portOccupied(25565, "", "/srv/server.properties") to en.portOccupied(25565, "", "/srv/server.properties")),
+            "portBindFailure" to (zh.portBindFailure(25565, "/srv/server.properties") to en.portBindFailure(25565, "/srv/server.properties")),
+        )
+        assertEquals(28, pairs.size)
+        pairs.forEach { (name, pair) ->
+            assertTrue(pair.first.isNotBlank(), name + " 的中文是空的")
+            assertTrue(pair.second.isNotBlank(), name + " 的英文是空的")
+            assertNotEquals(pair.first, pair.second, name + " 中英一样")
+        }
+
+        // 方括号前缀是日志分类标记，两种语言各自成词，不是同一个符号。
+        assertTrue(zh.serverLogStart("start.bat").startsWith("[启动]"), zh.serverLogStart("start.bat"))
+        assertTrue(en.serverLogStart("start.bat").startsWith("[start]"), en.serverLogStart("start.bat"))
+        assertTrue(zh.serverLogExit(0).startsWith("[退出]"), zh.serverLogExit(0))
+        assertTrue(en.serverLogExit(0).startsWith("[exit]"), en.serverLogExit(0))
+        assertTrue(zh.serverLogRconReply("x").startsWith("[RCON]"), zh.serverLogRconReply("x"))
+        assertTrue(en.serverLogRconReply("x").startsWith("[RCON]"), en.serverLogRconReply("x"))
+        assertTrue(zh.serverLogRconReply("raw").contains("raw"), zh.serverLogRconReply("raw"))
+        assertTrue(en.serverLogRconReply("raw").contains("raw"), en.serverLogRconReply("raw"))
+
+        // 分隔符由实现拼：中文「、」，英文 ", "。
+        val people = listOf("A", "B")
+        assertTrue(zh.portOccupiedBy(people).contains("A、B"), zh.portOccupiedBy(people))
+        assertTrue(en.portOccupiedBy(people).contains("A, B"), en.portOccupiedBy(people))
+        assertTrue(zh.portOwner("java.exe", 12).contains("（pid 12）"), zh.portOwner("java.exe", 12))
+        assertTrue(en.portOwner("java.exe", 12).contains(" (pid 12)"), en.portOwner("java.exe", 12))
+
+        // 参数必须进句，否则界面上只剩半句。
+        listOf(
+            zh.serverNoticeNoDir("/srv/a"),
+            zh.serverLogRconAttached(25575),
+            zh.serverLogRconUnreachable(25575),
+            zh.serverLogExit(7),
+            zh.serverLogCrashGaveUp(5),
+            zh.serverLogCrashRetry(5, 30),
+            zh.serverLogScheduledRun("08:00", "say hi"),
+            zh.serverLogRconSendFailed("timeout"),
+            zh.portOccupied(25565, "", "/srv/server.properties"),
+            zh.portBindFailure(25565, "/srv/server.properties"),
+        ).forEach { assertTrue(it.isNotBlank()) }
+        assertTrue(zh.serverLogExit(7).contains("7"), zh.serverLogExit(7))
+        assertTrue(en.serverLogExit(7).contains("7"), en.serverLogExit(7))
+        assertTrue(zh.serverLogCrashRetry(5, 30).contains("30"), zh.serverLogCrashRetry(5, 30))
+        assertTrue(zh.serverLogScheduledRun("08:00", "say hi").contains("say hi"), zh.serverLogScheduledRun("08:00", "say hi"))
+        assertTrue(zh.serverLogRconAttached(25575).contains("25575"), zh.serverLogRconAttached(25575))
+        assertTrue(zh.portOccupied(25565, "", "/srv/server.properties").contains("/srv/server.properties"), "路径没进句")
+        assertTrue(zh.portBindFailure(25565, "/srv/server.properties").contains("25565"), "端口没进句")
+    }
 }
