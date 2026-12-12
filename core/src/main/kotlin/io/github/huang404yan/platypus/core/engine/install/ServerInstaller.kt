@@ -771,6 +771,7 @@ object ServerInstaller {
             workingDir = targetDir,
             logFile = logFile,
             timeoutMillis = TimeUnit.MINUTES.toMillis(INSTALLER_TIMEOUT_MINUTES),
+            strings = strings,
             onLine = { line ->
                 ticker.onLine(line)?.let { snap ->
                     onProgress(ServerInstallProgress(strings.serverStepRunInstaller, strings.serverProgressInstallerLine(snap.summary)))

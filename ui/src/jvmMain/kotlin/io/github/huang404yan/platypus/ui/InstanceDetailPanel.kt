@@ -1126,7 +1126,7 @@ internal fun InstanceDetailPanel(
                         // 认出来却装不了的加载器（现在只有 LiteLoader）单独一张卡。
                         // 放在「这个实例在哪」之后、即将有的备注之前：先定位、再解释它是什么，
                         // 最后才是用户自己写的那句话。能正常安装的加载器这里什么都不画。
-                        LoaderSupport.noteOf(d.instance.loader)?.let { note ->
+                        LoaderSupport.noteOf(d.instance.loader, strings)?.let { note ->
                             DetailCard(note.title) {
                                 Text(
                                     note.reason,

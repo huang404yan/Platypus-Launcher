@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.modpack
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+
 /**
  * 包里 `overrides/` 这类配置层里到底装了什么。
  *
@@ -29,17 +32,17 @@ data class ModpackContent(
      *
      * 超过 [maxDirs] 个目录就截断成 `…还有 N 个目录`，避免一行里塞二十个目录名反而看不清。
      */
-    fun describe(maxDirs: Int = 5): String {
-        if (isEmpty) return "一个文件都没有"
+    fun describe(maxDirs: Int = 5, strings: UiStrings = UiStringsZhCn): String {
+        if (isEmpty) return strings.modpackContentEmpty
         val head = dirs.take(maxDirs).joinToString(" · ") { dir ->
             if (dir.jars > 0) {
-                dir.name + " " + dir.files + " 个文件（" + dir.jars + " 个 jar）"
+                strings.modpackContentDirWithJars(dir.name, dir.files, dir.jars)
             } else {
-                dir.name + " " + dir.files + " 个文件"
+                strings.modpackContentDir(dir.name, dir.files)
             }
         }
         val rest = dirs.size - maxDirs
-        return if (rest > 0) head + " · …还有 " + rest + " 个目录" else head
+        return if (rest > 0) head + strings.modpackContentMoreDirs(rest) else head
     }
 }
 

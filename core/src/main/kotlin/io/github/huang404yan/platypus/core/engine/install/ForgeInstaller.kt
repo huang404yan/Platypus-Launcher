@@ -225,6 +225,7 @@ object ForgeInstaller {
                 installer = installer,
                 gameRoot = gameRoot,
                 logFile = logFile,
+                strings = strings,
             ) { line ->
                 ticker.onLine(line)?.let { snap ->
                     onProgress(
@@ -405,6 +406,7 @@ object ForgeInstaller {
         installer: FsPath,
         gameRoot: FsPath,
         logFile: FsPath,
+        strings: UiStrings,
         onLine: (String) -> Unit,
     ): Int {
         val command = listOf(
@@ -421,6 +423,7 @@ object ForgeInstaller {
             workingDir = gameRoot,
             logFile = logFile,
             timeoutMillis = TimeUnit.MINUTES.toMillis(INSTALL_TIMEOUT_MINUTES),
+            strings = strings,
             onLine = onLine,
         )
     }

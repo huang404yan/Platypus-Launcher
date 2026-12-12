@@ -5849,6 +5849,54 @@ interface UiStrings {
 
     /** 复制被取消。 */
     fun gameRootCopyCancelled(path: String): String
+
+    // ---- 安装器子进程（第九十二批）----
+
+    /** 命令行是空的，起不了安装器。 */
+    val installerNoCommand: String
+
+    /** 起安装器时被取消。 */
+    val installerStartCancelled: String
+
+    /** 建不了安装器日志，path 是它该在的位置。 */
+    fun installerCannotCreateLog(path: String): String
+
+    /** 安装器超时被强杀。duration 形如「5 分钟」，path 是日志位置。 */
+    fun installerTimeout(duration: String, path: String): String
+
+    /** 超时长度的分钟部分，minutes 分钟。 */
+    fun installerTimeoutMinutes(minutes: Long): String
+
+    /** 超时长度的秒部分（不足一分钟时用）。 */
+    fun installerTimeoutSeconds(seconds: Long): String
+
+    // ---- 整合包配置层内容（第九十二批）----
+
+    /** 配置层一个文件都没有。 */
+    val modpackContentEmpty: String
+
+    /** 一个顶层目录的小计，name 是目录名，files 个文件、其中 jars 个 jar。 */
+    fun modpackContentDirWithJars(name: String, files: Int, jars: Int): String
+
+    /** 一个顶层目录的小计，目录里没有 jar。 */
+    fun modpackContentDir(name: String, files: Int): String
+
+    /** 目录太多被截断，还有 count 个没显示。 */
+    fun modpackContentMoreDirs(count: Int): String
+
+    // ---- 认出来装不了的加载器（第九十二批）----
+
+    /** 详情页那张卡的标题。 */
+    val loaderLiteLoaderTitle: String
+
+    /** 详情页那张卡：为什么本启动器没有它的安装入口。 */
+    val loaderLiteLoaderReason: String
+
+    /** 详情页那张卡：想装的话该怎么办。 */
+    val loaderLiteLoaderAdvice: String
+
+    /** 启动页侧栏那一行。 */
+    val loaderLiteLoaderSideHint: String
 }
 
 /** 简体中文。 */
@@ -13430,6 +13478,47 @@ object UiStringsZhCn : UiStrings {
     override fun gameRootCopyFailed(path: String, reason: String): String = path + "：" + reason
 
     override fun gameRootCopyCancelled(path: String): String = path + "：复制被取消"
+
+    // ---- 安装器子进程（第九十二批）----
+
+    override val installerNoCommand: String = "没有可执行的命令"
+
+    override val installerStartCancelled: String = "启动安装器已取消"
+
+    override fun installerCannotCreateLog(path: String): String = "建不了安装器日志：" + path
+
+    override fun installerTimeout(duration: String, path: String): String =
+        "安装器超过 " + duration + "没跑完，已强制结束；日志在 " + path
+
+    override fun installerTimeoutMinutes(minutes: Long): String = " " + minutes + " 分钟"
+
+    override fun installerTimeoutSeconds(seconds: Long): String = " " + seconds + " 秒"
+
+    // ---- 整合包配置层内容（第九十二批）----
+
+    override val modpackContentEmpty: String = "一个文件都没有"
+
+    override fun modpackContentDirWithJars(name: String, files: Int, jars: Int): String =
+        name + " " + files + " 个文件（" + jars + " 个 jar）"
+
+    override fun modpackContentDir(name: String, files: Int): String = name + " " + files + " 个文件"
+
+    override fun modpackContentMoreDirs(count: Int): String = " · …还有 " + count + " 个目录"
+
+    // ---- 认出来装不了的加载器（第九十二批）----
+
+    override val loaderLiteLoaderTitle: String = "这个实例用的是 LiteLoader"
+
+    override val loaderLiteLoaderReason: String =
+        "LiteLoader 不换主类，而是往 Forge 的启动参数里叠一段 tweakClass，" +
+            "本启动器没有对应的安装链路，所以下载页里找不到它。"
+
+    override val loaderLiteLoaderAdvice: String =
+        "要装 LiteLoader，用它自己的安装器装进游戏目录，再回实例页点「重新扫描」，" +
+            "这个版本就会被列出来（不会被当成原版）。"
+
+    override val loaderLiteLoaderSideHint: String =
+        "这个实例用的是 LiteLoader，本启动器没有它的安装链路；装的时候要用它自己的安装器。"
 }
 
 /** English. */
@@ -21438,6 +21527,47 @@ object UiStringsEnUs : UiStrings {
     override fun gameRootCopyFailed(path: String, reason: String): String = path + ": " + reason
 
     override fun gameRootCopyCancelled(path: String): String = path + ": copy cancelled"
+
+    // ---- 安装器子进程（第九十二批）----
+
+    override val installerNoCommand: String = "No command to run"
+
+    override val installerStartCancelled: String = "Starting the installer was cancelled"
+
+    override fun installerCannotCreateLog(path: String): String = "Cannot create the installer log: " + path
+
+    override fun installerTimeout(duration: String, path: String): String =
+        "The installer did not finish within " + duration + " and was stopped; the log is at " + path
+
+    override fun installerTimeoutMinutes(minutes: Long): String = " " + minutes + " min"
+
+    override fun installerTimeoutSeconds(seconds: Long): String = " " + seconds + " s"
+
+    // ---- 整合包配置层内容（第九十二批）----
+
+    override val modpackContentEmpty: String = "No files at all"
+
+    override fun modpackContentDirWithJars(name: String, files: Int, jars: Int): String =
+        name + " " + files + " files (" + jars + " jars)"
+
+    override fun modpackContentDir(name: String, files: Int): String = name + " " + files + " files"
+
+    override fun modpackContentMoreDirs(count: Int): String = " · …and " + count + " more directories"
+
+    // ---- 认出来装不了的加载器（第九十二批）----
+
+    override val loaderLiteLoaderTitle: String = "This instance uses LiteLoader"
+
+    override val loaderLiteLoaderReason: String =
+        "LiteLoader does not replace the main class; it stacks a tweakClass onto Forge's launch arguments. " +
+            "This launcher has no install path for it, which is why the download page does not list it."
+
+    override val loaderLiteLoaderAdvice: String =
+        "To install LiteLoader, run its own installer into the game directory, then reopen the instance page " +
+            "and hit \"rescan\"; this version will show up (it will not be treated as vanilla)."
+
+    override val loaderLiteLoaderSideHint: String =
+        "This instance uses LiteLoader, which this launcher cannot install; use LiteLoader's own installer."
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

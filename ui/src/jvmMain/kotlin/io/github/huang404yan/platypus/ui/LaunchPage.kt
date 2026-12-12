@@ -1792,7 +1792,7 @@ private fun LaunchSidePanel(
                 // 不补的话，用户会照着「游戏 1.12.2 · LITELOADER」去下载页找安装入口，
                 // 而下载页里根本没有 —— 找不到按钮时他默认是自己没看见，不会想到是没做。
                 // 文案在 core 的 LoaderSupport 里，与详情页那张卡同源，两处不会说岔。
-                selected?.loader?.let { LoaderSupport.sideHintOf(it) }?.let { SectionHint(it) }
+                selected?.loader?.let { LoaderSupport.sideHintOf(it, strings) }?.let { SectionHint(it) }
                 // 身份三格照 PCL 的 PageLaunchLeft.xaml:43-60（正版 / 离线 / 第三方 三个 MyRadioButton）。
                 // 格子上只留三个词，解释放到下面账号行里 —— 三格回答「用哪一类身份」，
                 // 具体用哪个号在下面选，不让用户在格子上先读一遍说明书。

@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.loader
 
 import io.github.huang404yan.platypus.core.contract.LoaderKind
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 
 /**
  * 认出来了却装不了的加载器，该怎么跟用户交代。
@@ -9,7 +11,7 @@ import io.github.huang404yan.platypus.core.contract.LoaderKind
  * 用户看到的是「这个版本没有加载器」——比说清楚更糟：他会以为启动器看错了盘，
  * 或者照着一个不存在的按钮找半天。所以这里把要说的话收在一处，界面只负责画。
  *
- * 这一层是纯判断：不读盘、不联网，文案写死在这儿，桌面端与安卓端说同一句。
+ * 这一层是纯判断：不读盘、不联网，文案由 strings 按界面语言给，桌面端与安卓端说同一句。
  * 以后真要做 LiteLoader 的安装链路，删掉这里的返回、补上安装器即可，别处不用动。
  *
  * **只写站得住的事实。** 这里不提「能不能启动」：全仓没有 tweakClass 的拼装代码，
@@ -24,13 +26,11 @@ object LoaderSupport {
      * 同样是识别不安装，但它们各自的提醒在安装链路里已经说过了（整合包导入时逐条给警告），
      * 实例已经躺在盘上的那种情况没有对应的安装入口，不需要再劝一次。
      */
-    fun noteOf(kind: LoaderKind): LoaderNote? = when (kind) {
+    fun noteOf(kind: LoaderKind, strings: UiStrings = UiStringsZhCn): LoaderNote? = when (kind) {
         LoaderKind.LITELOADER -> LoaderNote(
-            title = "这个实例用的是 LiteLoader",
-            reason = "LiteLoader 不换主类，而是往 Forge 的启动参数里叠一段 tweakClass，" +
-                "本启动器没有对应的安装链路，所以下载页里找不到它。",
-            advice = "要装 LiteLoader，用它自己的安装器装进游戏目录，再回实例页点「重新扫描」，" +
-                "这个版本就会被列出来（不会被当成原版）。",
+            title = strings.loaderLiteLoaderTitle,
+            reason = strings.loaderLiteLoaderReason,
+            advice = strings.loaderLiteLoaderAdvice,
         )
         LoaderKind.VANILLA, LoaderKind.FORGE, LoaderKind.NEOFORGE, LoaderKind.FABRIC,
         LoaderKind.QUILT, LoaderKind.LEGACY_FABRIC, LoaderKind.OPTIFINE, LoaderKind.OTHER -> null
@@ -42,8 +42,8 @@ object LoaderSupport {
      * 比详情页那张卡短一档——侧栏只有一行的位置，说清「为什么这里没有它的安装按钮」就够，
      * 具体怎么装留给详情页。
      */
-    fun sideHintOf(kind: LoaderKind): String? = when (kind) {
-        LoaderKind.LITELOADER -> "这个实例用的是 LiteLoader，本启动器没有它的安装链路；装的时候要用它自己的安装器。"
+    fun sideHintOf(kind: LoaderKind, strings: UiStrings = UiStringsZhCn): String? = when (kind) {
+        LoaderKind.LITELOADER -> strings.loaderLiteLoaderSideHint
         LoaderKind.VANILLA, LoaderKind.FORGE, LoaderKind.NEOFORGE, LoaderKind.FABRIC,
         LoaderKind.QUILT, LoaderKind.LEGACY_FABRIC, LoaderKind.OPTIFINE, LoaderKind.OTHER -> null
     }

@@ -609,7 +609,7 @@ internal fun ModpackSection(
                         )
                     } else {
                         Text(
-                            strings.modpackContentFiles(p.content.totalFiles, p.content.describe()),
+                            strings.modpackContentFiles(p.content.totalFiles, p.content.describe(strings = strings)),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (p.content.modJars == 0 && p.manifest.kind == ModpackKind.MCBBS_V2) {
                                 MaterialTheme.colorScheme.error

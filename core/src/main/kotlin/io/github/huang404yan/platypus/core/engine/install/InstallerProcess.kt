@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
 import kotlinx.coroutines.CancellationException
@@ -50,6 +52,7 @@ internal object InstallerProcess {
      *   接的是毫秒而不是分钟，因为单测要能用几百毫秒验证「到点真的被杀了」，等一分钟的测试没人跑。
      * @param logFile 安装器日志；第一行写完整命令行，第二行写 pid，之后是它自己的输出。
      * @param onLine 每读一行回调一次（已 trim，空行不回）。
+     * @param strings 界面语言。
      * @param host 起进程的实现，可替换以便单测。生产上永远是 [JvmProcess]。
      * @return 进程退出码。
      * @throws IOException 超时，或启动失败。
@@ -60,10 +63,11 @@ internal object InstallerProcess {
         workingDir: FsPath,
         logFile: FsPath,
         timeoutMillis: Long,
+        strings: UiStrings = UiStringsZhCn,
         onLine: (String) -> Unit = {},
         host: ProcessHost = JvmProcess(),
     ): Int = coroutineScope {
-        if (command.isEmpty()) throw IOException("没有可执行的命令")
+        if (command.isEmpty()) throw IOException(strings.installerNoCommand)
         val handle = when (val started = host.start(
             ProcessRequest(
                 command = command,
@@ -72,7 +76,7 @@ internal object InstallerProcess {
         )) {
             is Outcome.Ok -> started.value
             is Outcome.Failed -> throw IOException(describe(started.reason.message, started.reason.hint), started.reason.cause)
-            Outcome.Cancelled -> throw CancellationException("启动安装器已取消")
+            Outcome.Cancelled -> throw CancellationException(strings.installerStartCancelled)
         }
         // 协程被取消（点「取消」、界面关掉）时立刻杀进程；只靠轮询发现不了取消。
         val guard = currentCoroutineContext().job.invokeOnCompletion { cause ->
@@ -80,7 +84,7 @@ internal object InstallerProcess {
         }
         // 日志由独立协程读：主循环得空出手来盯超时与取消。
         val sink = LocalFiles.openOutput(logFile)
-            ?: throw IOException("建不了安装器日志：" + logFile.text)
+            ?: throw IOException(strings.installerCannotCreateLog(logFile.text))
         val pump = launch(Dispatchers.IO) {
             sink.bufferedWriter(Charsets.UTF_8).use { writer ->
                 writeLine(writer, "# " + command.joinToString(" "))
@@ -108,10 +112,7 @@ internal object InstallerProcess {
                 currentCoroutineContext().ensureActive()
                 if (System.currentTimeMillis() > deadline) {
                     handle.kill()
-                    throw IOException(
-                        "安装器超过 " + describeTimeout(timeoutMillis) + "没跑完，已强制结束；日志在 " +
-                            logFile.text,
-                    )
+                    throw IOException(strings.installerTimeout(describeTimeout(timeoutMillis, strings), logFile.text))
                 }
                 delay(POLL_MILLIS)
             }
@@ -138,12 +139,12 @@ internal object InstallerProcess {
     }
 
     /** 正常安装是十几分钟，说成「0 分钟」会让人以为没设超时。 */
-    private fun describeTimeout(millis: Long): String {
+    private fun describeTimeout(millis: Long, strings: UiStrings): String {
         val minutes = TimeUnit.MILLISECONDS.toMinutes(millis)
         return if (minutes >= 1L) {
-            " " + minutes + " 分钟"
+            strings.installerTimeoutMinutes(minutes)
         } else {
-            " " + TimeUnit.MILLISECONDS.toSeconds(millis) + " 秒"
+            strings.installerTimeoutSeconds(TimeUnit.MILLISECONDS.toSeconds(millis))
         }
     }
 }
