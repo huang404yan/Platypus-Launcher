@@ -61,7 +61,7 @@ internal fun ServerAdoptionCard(
         }
         scope.launch {
             busy = true
-            val result = withContext(Dispatchers.IO) { ServerAdoption.detect(parsePath(text)) }
+            val result = withContext(Dispatchers.IO) { ServerAdoption.detect(parsePath(text), strings) }
             busy = false
             when (result) {
                 is Outcome.Ok -> {
@@ -88,7 +88,7 @@ internal fun ServerAdoptionCard(
         scope.launch {
             busy = true
             val entryId = "server-" + System.currentTimeMillis().toString(36)
-            val done = withContext(Dispatchers.IO) { ServerAdoption.adopt(parsePath(text), entryId) }
+            val done = withContext(Dispatchers.IO) { ServerAdoption.adopt(parsePath(text), entryId, strings = strings) }
             busy = false
             when (done) {
                 is Outcome.Ok -> {

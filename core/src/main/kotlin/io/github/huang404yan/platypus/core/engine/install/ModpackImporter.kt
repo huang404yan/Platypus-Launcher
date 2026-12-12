@@ -412,7 +412,7 @@ object ModpackImporter {
                 ),
             )
             val report = try {
-                HttpDownloader().download(items) { snapshot ->
+                HttpDownloader(strings = strings).download(items) { snapshot ->
                     downloadedBytes = snapshot.completedBytes
                     onProgress(
                         ModpackProgress(

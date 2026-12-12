@@ -1077,6 +1077,131 @@ interface UiStrings {
     /** 同上，怎么办。 */
     fun serverStatusNotObjectHint(): String
 
+    /** 包下载失败时给的网络提示。 */
+    val packsHintNetwork: String
+
+    /** 请求本身没通，连 Modrinth 都没连上。 */
+    val packsFetchFailed: String
+
+    fun packsSearchParseFailed(reason: String): String
+
+    /** 回执解析不出来，又没给具体原因。 */
+    val packsBadResponse: String
+
+    fun packsVersionsParseFailed(reason: String): String
+
+    fun packsQueryingVersions(slug: String): String
+
+    fun packsNoMatchingFile(slug: String, gameVersion: String): String
+
+    /** 没有指定游戏版本时，句子里那两个字。 */
+    val packsAnyVersion: String
+
+    val packsNoMatchingFileHint: String
+
+    fun packsDirUncreatable(dirName: String, path: String): String
+
+    val packsDirUncreatableHint: String
+
+    fun packsFileNameUnusable(fileName: String): String
+
+    val packsFileNameUnusableHint: String
+
+    fun packsDownloading(fileName: String): String
+
+    fun packsVerifying(fileName: String): String
+
+    fun packsDownloadFailed(fileName: String, reason: String): String
+
+    /** 进度条里的一步：查版本。 */
+    val packsStageVersions: String
+
+    /** 进度条里的一步：下载文件。 */
+    val packsStageDownload: String
+
+    /** 进度条里的一步：校验文件。 */
+    val packsStageVerify: String
+
+    fun adoptNotDirectory(path: String): String
+
+    val adoptNotDirectoryHint: String
+
+    fun adoptNoScriptOrJar(path: String): String
+
+    val adoptNoScriptOrJarHint: String
+
+    val adoptEvidenceNeoForgeLib: String
+
+    val adoptEvidenceNeoForgeJar: String
+
+    val adoptEvidenceForgeLib: String
+
+    val adoptEvidenceForgeJar: String
+
+    val adoptEvidenceMohist: String
+
+    val adoptEvidencePurpur: String
+
+    val adoptEvidenceFolia: String
+
+    val adoptEvidenceLeaves: String
+
+    val adoptEvidenceVelocity: String
+
+    val adoptEvidenceWaterfall: String
+
+    val adoptEvidencePaper: String
+
+    val adoptEvidenceFabric: String
+
+    val adoptEvidenceVanilla: String
+
+    /** 只有开服脚本，jar 名字认不出核心。 */
+    val adoptEvidenceScriptOnly: String
+
+    fun adoptBackupFailed(detail: String): String
+
+    val adoptBackupFailedHint: String
+
+    val httpDownloadCancelledMakeDir: String
+
+    val httpDownloadNoUrl: String
+
+    /** 还没拿到具体原因时的兜底。 */
+    val httpDownloadFailed: String
+
+    fun httpDownloadRetrying(reason: String): String
+
+    val httpDownloadRangeRejected: String
+
+    fun httpDownloadResumeMismatch(base: Long, from: Long): String
+
+    fun httpDownloadPartShort(expected: Long, actual: Long): String
+
+    fun httpDownloadNotReady(path: String): String
+
+    val httpDownloadCancelled: String
+
+    fun httpDownloadInterrupted(got: Long, total: Long): String
+
+    fun httpDownloadSizeMismatch(expected: Long, actual: Long): String
+
+    fun httpDownloadSha1Mismatch(expected: String, actual: String): String
+
+    fun httpDownloadFailedWith(reason: String): String
+
+    val httpDownloadProbeCancelled: String
+
+    fun httpDownloadNoPartial(status: Int): String
+
+    fun httpDownloadSegmentNotReady(path: String): String
+
+    val httpDownloadSegmentCancelled: String
+
+    fun httpDownloadSegmentShort(got: Long, expected: Long): String
+
+    val httpDownloadPromoteCancelled: String
+
     /** 几个名字拼成一句：中文用顿号，英文用逗号。 */
     fun modsNameList(names: List<String>): String
 
@@ -7793,6 +7918,146 @@ object UiStringsZhCn : UiStrings {
     override fun serverStatusNotObjectHint(): String =
         "这个端口上跑的可能不是 Minecraft 服务端。"
 
+    override val packsHintNetwork: String =
+        "检查网络后重试；Modrinth 在大陆偶尔连不上，换个时间或挂代理再试。"
+
+    override val packsFetchFailed: String = "连不上 Modrinth"
+
+    override fun packsSearchParseFailed(reason: String): String =
+        "解析 Modrinth 搜索结果失败：" + reason
+
+    override val packsBadResponse: String = "响应格式不对"
+
+    override fun packsVersionsParseFailed(reason: String): String =
+        "解析 Modrinth 版本列表失败：" + reason
+
+    override fun packsQueryingVersions(slug: String): String =
+        "查询 " + slug + " 的版本列表"
+
+    override fun packsNoMatchingFile(slug: String, gameVersion: String): String =
+        "Modrinth 上 " + slug + " 没有适配 " + gameVersion + " 的文件"
+
+    override val packsAnyVersion: String = "任意版本"
+
+    override val packsNoMatchingFileHint: String =
+        "换一个游戏版本，或者到这个包的主页看它都支持哪些版本。"
+
+    override fun packsDirUncreatable(dirName: String, path: String): String =
+        "建不了 " + dirName + " 目录：" + path
+
+    override val packsDirUncreatableHint: String =
+        "看这个目录在不在、有没有写权限；实例目录整个不见了就重新建一个实例。"
+
+    override fun packsFileNameUnusable(fileName: String): String =
+        "Modrinth 给的文件名不可用：" + fileName
+
+    override val packsFileNameUnusableHint: String =
+        "这个版本上传得有问题，换一个版本或换一个包试试。"
+
+    override fun packsDownloading(fileName: String): String = "下载 " + fileName
+
+    override fun packsVerifying(fileName: String): String = "校验 " + fileName
+
+    override fun packsDownloadFailed(fileName: String, reason: String): String =
+        "下载 " + fileName + " 失败：" + reason
+
+    override val packsStageVersions: String = "查询版本"
+
+    override val packsStageDownload: String = "下载文件"
+
+    override val packsStageVerify: String = "校验文件"
+
+    override fun adoptNotDirectory(path: String): String = "这个路径不是目录：" + path
+
+    override val adoptNotDirectoryHint: String = "选一个服务端文件夹再试。"
+
+    override fun adoptNoScriptOrJar(path: String): String =
+        "这里既没有开服脚本（start.bat / run.bat），也没有任何 jar：" + path
+
+    override val adoptNoScriptOrJarHint: String =
+        "确认一下是不是少选了一层 —— 服务端目录里应当有 server.jar 或 start.bat。"
+
+    override val adoptEvidenceNeoForgeLib: String = "libraries/net/neoforged 目录"
+
+    override val adoptEvidenceNeoForgeJar: String = "jar 文件名 neoforge-"
+
+    override val adoptEvidenceForgeLib: String = "libraries/net/minecraftforge 目录"
+
+    override val adoptEvidenceForgeJar: String = "jar 文件名 forge-"
+
+    override val adoptEvidenceMohist: String = "jar 文件名 mohist"
+
+    override val adoptEvidencePurpur: String = "jar 文件名 purpur"
+
+    override val adoptEvidenceFolia: String = "jar 文件名 folia"
+
+    override val adoptEvidenceLeaves: String = "jar 文件名 leaves"
+
+    override val adoptEvidenceVelocity: String = "jar 文件名 velocity"
+
+    override val adoptEvidenceWaterfall: String = "jar 文件名 waterfall"
+
+    override val adoptEvidencePaper: String = "jar 文件名 paper"
+
+    override val adoptEvidenceFabric: String = "jar 文件名 fabric-server"
+
+    override val adoptEvidenceVanilla: String = "jar 文件名 server.jar / minecraft_server"
+
+    override val adoptEvidenceScriptOnly: String =
+        "只有开服脚本，jar 名字认不出核心；按原版记，可在配置里改"
+
+    override fun adoptBackupFailed(detail: String): String = "备份开服脚本失败：" + detail
+
+    override val adoptBackupFailedHint: String =
+        "原脚本没有被改动。检查一下目录是不是只读，或者换个位置再接管。"
+
+    override val httpDownloadCancelledMakeDir: String = "建目录时被取消"
+
+    override val httpDownloadNoUrl: String = "没有可用的下载地址"
+
+    override val httpDownloadFailed: String = "下载失败"
+
+    override fun httpDownloadRetrying(reason: String): String = reason + "（重试中）"
+
+    override val httpDownloadRangeRejected: String =
+        "服务器拒绝了断点（HTTP 416），已清掉半成品，将从零重下"
+
+    override fun httpDownloadResumeMismatch(base: Long, from: Long): String =
+        "续传起点对不上（要 " + base + "，服务器给 " + from + "），已清掉半成品"
+
+    override fun httpDownloadPartShort(expected: Long, actual: Long): String =
+        "半成品读不全（期望 " + expected + " 字节，读到 " + actual + "），已清掉"
+
+    override fun httpDownloadNotReady(path: String): String = "还没准备好写盘" + path
+
+    override val httpDownloadCancelled: String = "下载已取消"
+
+    override fun httpDownloadInterrupted(got: Long, total: Long): String =
+        "下载中断：已收到 " + got + " / " + total + " 字节"
+
+    override fun httpDownloadSizeMismatch(expected: Long, actual: Long): String =
+        "大小不符：期望 " + expected + "，实际 " + actual
+
+    override fun httpDownloadSha1Mismatch(expected: String, actual: String): String =
+        "sha1 校验失败：期望 " + expected + "，实际 " + actual
+
+    override fun httpDownloadFailedWith(reason: String): String = "下载失败：" + reason
+
+    override val httpDownloadProbeCancelled: String = "探测分段已取消"
+
+    override fun httpDownloadNoPartial(status: Int): String =
+        "分段请求没有拿到 206（HTTP " + status + "）"
+
+    override fun httpDownloadSegmentNotReady(path: String): String =
+        "分段还没准备好写盘：" + path
+
+    override val httpDownloadSegmentCancelled: String = "分段下载已取消"
+
+    override fun httpDownloadSegmentShort(got: Long, expected: Long): String =
+        "这一段只收到 " + got + " / " + expected + " 字节"
+
+    override val httpDownloadPromoteCancelled: String = "写入目标文件时被取消"
+
     override fun modsNameList(names: List<String>): String =
         names.joinToString("、")
 
@@ -14306,6 +14571,147 @@ object UiStringsEnUs : UiStrings {
 
     override fun serverStatusNotObjectHint(): String =
         "Whatever runs on that port is probably not a Minecraft server."
+
+    override val packsHintNetwork: String =
+        "Check the connection and retry; Modrinth is sometimes unreachable from mainland China, so try later or through a proxy."
+
+    override val packsFetchFailed: String = "could not reach Modrinth"
+
+    override fun packsSearchParseFailed(reason: String): String =
+        "Could not parse the Modrinth search result: " + reason
+
+    override val packsBadResponse: String = "the response was not in the expected shape"
+
+    override fun packsVersionsParseFailed(reason: String): String =
+        "Could not parse the Modrinth version list: " + reason
+
+    override fun packsQueryingVersions(slug: String): String =
+        "Looking up the versions of " + slug
+
+    override fun packsNoMatchingFile(slug: String, gameVersion: String): String =
+        "Modrinth has no file for " + slug + " that fits " + gameVersion
+
+    override val packsAnyVersion: String = "any game version"
+
+    override val packsNoMatchingFileHint: String =
+        "Try another game version, or check the pack page to see which versions it supports."
+
+    override fun packsDirUncreatable(dirName: String, path: String): String =
+        "Could not create the " + dirName + " folder: " + path
+
+    override val packsDirUncreatableHint: String =
+        "Check that the folder exists and is writable; if the whole instance folder is gone, create the instance again."
+
+    override fun packsFileNameUnusable(fileName: String): String =
+        "The file name Modrinth gave cannot be used: " + fileName
+
+    override val packsFileNameUnusableHint: String =
+        "That upload looks broken; try another version or another pack."
+
+    override fun packsDownloading(fileName: String): String = "Downloading " + fileName
+
+    override fun packsVerifying(fileName: String): String = "Verifying " + fileName
+
+    override fun packsDownloadFailed(fileName: String, reason: String): String =
+        "Could not download " + fileName + ": " + reason
+
+    override val packsStageVersions: String = "Checking versions"
+
+    override val packsStageDownload: String = "Downloading files"
+
+    override val packsStageVerify: String = "Verifying files"
+
+    override fun adoptNotDirectory(path: String): String = "This path is not a folder: " + path
+
+    override val adoptNotDirectoryHint: String = "Pick a server folder and try again."
+
+    override fun adoptNoScriptOrJar(path: String): String =
+        "There is no start script (start.bat / run.bat) and no jar here: " + path
+
+    override val adoptNoScriptOrJarHint: String =
+        "Check whether you went one level too deep; a server folder should hold server.jar or start.bat."
+
+    override val adoptEvidenceNeoForgeLib: String = "libraries/net/neoforged folder"
+
+    override val adoptEvidenceNeoForgeJar: String = "jar named neoforge-"
+
+    override val adoptEvidenceForgeLib: String = "libraries/net/minecraftforge folder"
+
+    override val adoptEvidenceForgeJar: String = "jar named forge-"
+
+    override val adoptEvidenceMohist: String = "jar named mohist"
+
+    override val adoptEvidencePurpur: String = "jar named purpur"
+
+    override val adoptEvidenceFolia: String = "jar named folia"
+
+    override val adoptEvidenceLeaves: String = "jar named leaves"
+
+    override val adoptEvidenceVelocity: String = "jar named velocity"
+
+    override val adoptEvidenceWaterfall: String = "jar named waterfall"
+
+    override val adoptEvidencePaper: String = "jar named paper"
+
+    override val adoptEvidenceFabric: String = "jar named fabric-server"
+
+    override val adoptEvidenceVanilla: String = "jar named server.jar / minecraft_server"
+
+    override val adoptEvidenceScriptOnly: String =
+        "Only a start script was found and the jar name does not identify the core; recorded as vanilla, changeable in the settings"
+
+    override fun adoptBackupFailed(detail: String): String =
+        "Could not back up the start script: " + detail
+
+    override val adoptBackupFailedHint: String =
+        "The original script was not touched. Check whether the folder is read-only, or adopt from another location."
+
+    override val httpDownloadCancelledMakeDir: String = "Cancelled while creating the folder"
+
+    override val httpDownloadNoUrl: String = "No download address is available"
+
+    override val httpDownloadFailed: String = "The download failed"
+
+    override fun httpDownloadRetrying(reason: String): String = reason + " (retrying)"
+
+    override val httpDownloadRangeRejected: String =
+        "The server rejected the resume point (HTTP 416); the partial file was removed and the download starts from zero"
+
+    override fun httpDownloadResumeMismatch(base: Long, from: Long): String =
+        "The resume point does not match (wanted " + base + ", the server offered " + from + "); the partial file was removed"
+
+    override fun httpDownloadPartShort(expected: Long, actual: Long): String =
+        "The partial file is incomplete (expected " + expected + " bytes, read " + actual + "); it was removed"
+
+    override fun httpDownloadNotReady(path: String): String = "Not ready to write yet: " + path
+
+    override val httpDownloadCancelled: String = "The download was cancelled"
+
+    override fun httpDownloadInterrupted(got: Long, total: Long): String =
+        "Download interrupted: " + got + " of " + total + " bytes received"
+
+    override fun httpDownloadSizeMismatch(expected: Long, actual: Long): String =
+        "Size mismatch: expected " + expected + ", got " + actual
+
+    override fun httpDownloadSha1Mismatch(expected: String, actual: String): String =
+        "sha1 check failed: expected " + expected + ", got " + actual
+
+    override fun httpDownloadFailedWith(reason: String): String = "Download failed: " + reason
+
+    override val httpDownloadProbeCancelled: String = "Cancelled while probing segments"
+
+    override fun httpDownloadNoPartial(status: Int): String =
+        "The segment request did not get a 206 (HTTP " + status + ")"
+
+    override fun httpDownloadSegmentNotReady(path: String): String =
+        "The segment is not ready to be written: " + path
+
+    override val httpDownloadSegmentCancelled: String = "The segment download was cancelled"
+
+    override fun httpDownloadSegmentShort(got: Long, expected: Long): String =
+        "This segment only received " + got + " of " + expected + " bytes"
+
+    override val httpDownloadPromoteCancelled: String = "Cancelled while writing the target file"
 
     override fun modsNameList(names: List<String>): String =
         names.joinToString(", ")

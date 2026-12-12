@@ -23,9 +23,9 @@ import io.github.huang404yan.platypus.core.platform.fs.PathCompare
  */
 object ServerAdoption {
 
-    /** 失败原因里卡在哪一步。 */
-    const val STAGE_DETECT: String = "识别服务端"
-    const val STAGE_BACKUP: String = "备份开服脚本"
+    /** 失败原因里卡在哪一步。只进日志与测试，不进界面，用语言无关的短名。 */
+    const val STAGE_DETECT: String = "detect"
+    const val STAGE_BACKUP: String = "backup"
 
     /** 原开服脚本备份到这个名字：原文件不动，我们只在旁边留一份。 */
     fun backupNameOf(scriptName: String): String = scriptName + ".before-platypus"
@@ -75,11 +75,15 @@ object ServerAdoption {
      * 全部靠文件名与目录名，不解 jar 包：解包要读几 MB，而且用户手上那份可能已经被改过。
      * 名字对不上时宁可承认认不出，也不猜。
      */
-    fun detect(dir: FsPath): Outcome<Detected> {
+    fun detect(dir: FsPath, strings: UiStrings = UiStringsZhCn): Outcome<Detected> {
         val root = LocalFiles.parsePath(dir.text)
         if (!LocalFiles.isDirectory(root)) {
             return Outcome.Failed(
-                failure(STAGE_DETECT, "这个路径不是目录：" + root.text, "选一个服务端文件夹再试。"),
+                failure(
+                    STAGE_DETECT,
+                    strings.adoptNotDirectory(root.text),
+                    strings.adoptNotDirectoryHint,
+                ),
             )
         }
         val script = ServerFiles.scriptOf(root)
@@ -90,8 +94,8 @@ object ServerAdoption {
             return Outcome.Failed(
                 failure(
                     STAGE_DETECT,
-                    "这里既没有开服脚本（start.bat / run.bat），也没有任何 jar：" + root.text,
-                    "确认一下是不是少选了一层 —— 服务端目录里应当有 server.jar 或 start.bat。",
+                    strings.adoptNoScriptOrJar(root.text),
+                    strings.adoptNoScriptOrJarHint,
                 ),
             )
         }
@@ -108,51 +112,51 @@ object ServerAdoption {
         when {
             neoLib || names.any { it.startsWith("neoforge-") } -> {
                 kind = ServerKind.NEOFORGE
-                evidence = if (neoLib) "libraries/net/neoforged 目录" else "jar 文件名 neoforge-"
+                evidence = if (neoLib) strings.adoptEvidenceNeoForgeLib else strings.adoptEvidenceNeoForgeJar
             }
             forgeLib || names.any { it.startsWith("forge-") && !it.contains("installer") } -> {
                 kind = ServerKind.FORGE
-                evidence = if (forgeLib) "libraries/net/minecraftforge 目录" else "jar 文件名 forge-"
+                evidence = if (forgeLib) strings.adoptEvidenceForgeLib else strings.adoptEvidenceForgeJar
             }
             names.any { it.startsWith("mohist") } -> {
                 kind = ServerKind.MOHIST
-                evidence = "jar 文件名 mohist"
+                evidence = strings.adoptEvidenceMohist
             }
             names.any { it.startsWith("purpur") } -> {
                 kind = ServerKind.PURPUR
-                evidence = "jar 文件名 purpur"
+                evidence = strings.adoptEvidencePurpur
             }
             names.any { it.startsWith("folia") } -> {
                 kind = ServerKind.FOLIA
-                evidence = "jar 文件名 folia"
+                evidence = strings.adoptEvidenceFolia
             }
             names.any { it.startsWith("leaves") } -> {
                 kind = ServerKind.LEAVES
-                evidence = "jar 文件名 leaves"
+                evidence = strings.adoptEvidenceLeaves
             }
             names.any { it.startsWith("velocity") } -> {
                 kind = ServerKind.VELOCITY
-                evidence = "jar 文件名 velocity"
+                evidence = strings.adoptEvidenceVelocity
             }
             names.any { it.startsWith("waterfall") } -> {
                 kind = ServerKind.WATERFALL
-                evidence = "jar 文件名 waterfall"
+                evidence = strings.adoptEvidenceWaterfall
             }
             names.any { it.startsWith("paper") } -> {
                 kind = ServerKind.PAPER
-                evidence = "jar 文件名 paper"
+                evidence = strings.adoptEvidencePaper
             }
             names.any { it.contains("fabric-server") } -> {
                 kind = ServerKind.FABRIC
-                evidence = "jar 文件名 fabric-server"
+                evidence = strings.adoptEvidenceFabric
             }
             names.any { it == "server.jar" || it.startsWith("minecraft_server") } -> {
                 kind = ServerKind.VANILLA
-                evidence = "jar 文件名 server.jar / minecraft_server"
+                evidence = strings.adoptEvidenceVanilla
             }
             else -> {
                 kind = ServerKind.VANILLA
-                evidence = "只有开服脚本，jar 名字认不出核心；按原版记，可在配置里改"
+                evidence = strings.adoptEvidenceScriptOnly
             }
         }
 
@@ -228,8 +232,13 @@ object ServerAdoption {
      * .before-platypus 后缀，用户随时能对照。已经有了就不再覆盖 —— 第二次接管同一目录时
      * 覆盖掉第一次的备份，等于把原样变成第一次接管后的样子。
      */
-    fun adopt(dir: FsPath, entryId: String, name: String = ""): Outcome<AdoptionResult> {
-        val detected = when (val found = detect(dir)) {
+    fun adopt(
+        dir: FsPath,
+        entryId: String,
+        name: String = "",
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<AdoptionResult> {
+        val detected = when (val found = detect(dir, strings)) {
             is Outcome.Ok -> found.value
             is Outcome.Failed -> return found
             Outcome.Cancelled -> return Outcome.Cancelled
@@ -248,8 +257,8 @@ object ServerAdoption {
                     is Outcome.Failed -> return Outcome.Failed(
                         failure(
                             STAGE_BACKUP,
-                            "备份开服脚本失败：" + copied.reason.message,
-                            "原脚本没有被改动。检查一下目录是不是只读，或者换个位置再接管。",
+                            strings.adoptBackupFailed(copied.reason.message),
+                            strings.adoptBackupFailedHint,
                         ),
                     )
                     Outcome.Cancelled -> return Outcome.Cancelled

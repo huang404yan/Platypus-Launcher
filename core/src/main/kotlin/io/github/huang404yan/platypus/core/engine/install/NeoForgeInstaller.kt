@@ -151,7 +151,7 @@ object NeoForgeInstaller {
                     size = -1L,
                     mirrors = emptyList(),
                 )
-                val report = HttpDownloader().download(listOf(item)) { p ->
+                val report = HttpDownloader(strings = strings).download(listOf(item)) { p ->
                     onProgress(
                         NeoForgeProgress(
                             step = NeoForgeStep.INSTALLER,
@@ -382,7 +382,7 @@ object NeoForgeInstaller {
             ),
         )
 
-        val report = HttpDownloader().download(items) { progress ->
+        val report = HttpDownloader(strings = strings).download(items) { progress ->
             onProgress(
                 NeoForgeProgress(
                     step = NeoForgeStep.PREPARE_LIBS,

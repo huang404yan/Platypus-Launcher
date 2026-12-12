@@ -871,7 +871,7 @@ internal object DownloadJobRunner {
                     return
                 }
             }
-            val downloader = HttpDownloader()
+            val downloader = HttpDownloader(strings = strings)
 
             val base = buildList {
                 DownloadPlanner.clientJar(version, gameDir)?.let(::add)

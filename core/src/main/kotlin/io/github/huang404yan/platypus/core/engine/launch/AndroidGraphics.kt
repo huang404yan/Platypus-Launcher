@@ -306,7 +306,7 @@ object AndroidGraphicsInstaller {
         }
 
         onProgress(AndroidGraphicsProgress(strings.androidGfxStepDownload, bundle.summary(strings), total, 0L))
-        val downloader = HttpDownloader(parallelism = DownloadPreference.effectiveConnections())
+        val downloader = HttpDownloader(parallelism = DownloadPreference.effectiveConnections(), strings = strings)
         val report = downloader.download(items) { progress ->
             onProgress(
                 AndroidGraphicsProgress(

@@ -289,7 +289,7 @@ fun PacksPage(
         }
         searching = true
         try {
-            when (val found = PackInstaller.search(text, gameVersion.trim(), kind)) {
+            when (val found = PackInstaller.search(text, gameVersion.trim(), kind, strings = strings)) {
                 is Outcome.Ok -> results = found.value
                 is Outcome.Failed -> {
                     searchError = found.reason.message
@@ -312,7 +312,13 @@ fun PacksPage(
         installingSlug = project.slug
         progress = null
         try {
-            when (val done = PackInstaller.install(dir, project.slug, gameVersion.trim().ifBlank { null }, kind) {
+            when (val done = PackInstaller.install(
+                dir,
+                project.slug,
+                gameVersion.trim().ifBlank { null },
+                kind,
+                strings = strings,
+            ) {
                 progress = it
             }) {
                 is Outcome.Ok -> {

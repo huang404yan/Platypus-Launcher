@@ -7,6 +7,8 @@ import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
@@ -62,6 +64,10 @@ class HttpDownloader(
         defaultConnectTimeoutMillis = connectTimeoutMs,
         defaultReadTimeoutMillis = readTimeoutMs,
     ),
+    // 失败原因会原样进 DownloadReport 再上界面，所以得跟着界面语言走。
+    // 这里是构造参数而不是方法参数：Downloader 是 contract 接口，往它的签名里塞语言等于
+    // 把界面的事写进协议；而调用方（十几个安装器）手上也拿不到语言。
+    private val strings: UiStrings = UiStringsZhCn,
 ) : Downloader {
 
     override suspend fun download(
@@ -277,7 +283,7 @@ class HttpDownloader(
                 is Outcome.Ok -> Unit
                 // 建目录都失败，跟网络无关，是盘上的问题
                 is Outcome.Failed -> return FetchOutcome(made.reason.message, DownloadFailureKind.DISK)
-                is Outcome.Cancelled -> throw CancellationException("建目录时被取消")
+                is Outcome.Cancelled -> throw CancellationException(strings.httpDownloadCancelledMakeDir)
             }
         }
 
@@ -288,7 +294,7 @@ class HttpDownloader(
         // 空壳包里地址全是空串，候选表必然为空 —— 这时给一句「去填镜像」比「没有可用的下载地址」有用。
         if (candidates.isEmpty()) {
             return FetchOutcome(
-                if (!Endpoints.serviceReady()) Endpoints.SHELL_HINT else "没有可用的下载地址",
+                if (!Endpoints.serviceReady()) Endpoints.SHELL_HINT else strings.httpDownloadNoUrl,
                 DownloadFailureKind.SERVER,
             )
         }
@@ -316,7 +322,7 @@ class HttpDownloader(
             }
         }
 
-        var lastReason = "下载失败"
+        var lastReason = strings.httpDownloadFailed
         // 与 lastReason 同步更新：换地址时性质可能变（主地址 404、镜像连不上），
         // 报给用户的性质要跟着最后一次尝试走。
         var lastKind = DownloadFailureKind.UNKNOWN
@@ -330,7 +336,8 @@ class HttpDownloader(
                     return outcome
                 }
                 lastKind = outcome.kind
-                lastReason = if (attempt < retries) "${outcome.reason}（重试中）" else outcome.reason ?: "下载失败"
+                val reason = outcome.reason ?: strings.httpDownloadFailed
+                lastReason = if (attempt < retries) strings.httpDownloadRetrying(reason) else reason
             }
             // 一个地址上的重试全部用完才记一次失败：记的是「这个地址对这份内容不行」，
             // 不是「这一次尝试不行」。按尝试次数记的话，默认 retries = 1 时两个文件就能把
@@ -418,7 +425,7 @@ class HttpDownloader(
                 rejectionKind = DownloadFailureKind.SERVER
                 rejection = if (status == HTTP_RANGE_NOT_SATISFIABLE) {
                     removePart(part)
-                    "服务器拒绝了断点（HTTP 416），已清掉半成品，将从零重下"
+                    strings.httpDownloadRangeRejected
                 } else {
                     "HTTP " + status
                 }
@@ -435,7 +442,7 @@ class HttpDownloader(
                 if (from != null && from != base) {
                     removePart(part)
                     rejectionKind = DownloadFailureKind.SERVER
-                    rejection = "续传起点对不上（要 $base，服务器给 $from），已清掉半成品"
+                    rejection = strings.httpDownloadResumeMismatch(base, from)
                     return@start false
                 }
                 // 续传要拿到整个文件的 sha1，得先把磁盘上已有的字节补喂进摘要
@@ -443,7 +450,7 @@ class HttpDownloader(
                 if (fed != base) {
                     removePart(part)
                     rejectionKind = DownloadFailureKind.CONTENT
-                    rejection = "半成品读不全（期望 $base 字节，读到 $fed），已清掉"
+                    rejection = strings.httpDownloadPartShort(base, fed)
                     return@start false
                 }
                 charged += base
@@ -463,7 +470,7 @@ class HttpDownloader(
         }
 
         val onChunk: suspend (ByteArray, Int) -> Boolean = { buffer, length ->
-            val open = sink ?: throw IOException("还没准备好写盘" + part.text)
+            val open = sink ?: throw IOException(strings.httpDownloadNotReady(part.text))
             open.write(buffer, 0, length)
             digest.update(buffer, 0, length)
             received += length
@@ -490,7 +497,7 @@ class HttpDownloader(
                 }
                 Outcome.Cancelled -> {
                     dropSink()
-                    throw CancellationException("下载已取消")
+                    throw CancellationException(strings.httpDownloadCancelled)
                 }
             }
 
@@ -506,13 +513,13 @@ class HttpDownloader(
                 if (total < item.size) {
                     // 提前 EOF：连接断了，但已经拿到的字节是好的，留着下次续
                     return FetchOutcome(
-                        rollback(onBytes, charged, "下载中断：已收到 $total / ${item.size} 字节"),
+                        rollback(onBytes, charged, strings.httpDownloadInterrupted(total, item.size)),
                         DownloadFailureKind.NETWORK,
                     )
                 }
                 removePart(part)
                 return FetchOutcome(
-                    rollback(onBytes, charged, "大小不符：期望 ${item.size}，实际 $total"),
+                    rollback(onBytes, charged, strings.httpDownloadSizeMismatch(item.size, total)),
                     DownloadFailureKind.CONTENT,
                 )
             }
@@ -521,7 +528,7 @@ class HttpDownloader(
             if (!item.sha1.isNullOrBlank() && !actualSha1.equals(item.sha1, ignoreCase = true)) {
                 removePart(part)
                 return FetchOutcome(
-                    rollback(onBytes, charged, "sha1 校验失败：期望 ${item.sha1}，实际 $actualSha1"),
+                    rollback(onBytes, charged, strings.httpDownloadSha1Mismatch(item.sha1.orEmpty(), actualSha1)),
                     DownloadFailureKind.CONTENT,
                 )
             }
@@ -539,7 +546,7 @@ class HttpDownloader(
             dropSink()
             // 网络类异常一律保留 .part：下次同一个文件会自动续上
             FetchOutcome(
-                rollback(onBytes, charged, "下载失败：${e.message ?: e::class.simpleName}"),
+                rollback(onBytes, charged, strings.httpDownloadFailedWith(e.message ?: e::class.simpleName ?: strings.httpDownloadFailed)),
                 DownloadFailureKind.NETWORK,
             )
         }
@@ -667,7 +674,7 @@ class HttpDownloader(
         when (streamed) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> return null
-            Outcome.Cancelled -> throw CancellationException("探测分段已取消")
+            Outcome.Cancelled -> throw CancellationException(strings.httpDownloadProbeCancelled)
         }
         return total
     }
@@ -692,13 +699,15 @@ class HttpDownloader(
                 onStart = { status, _ ->
                     // 服务端这次不认 Range 了：整条路作废，让上层退回单连接
                     if (status != HTTP_PARTIAL) {
-                        throw IOException("分段请求没有拿到 206（HTTP " + status + "）")
+                        throw IOException(strings.httpDownloadNoPartial(status))
                     }
                     output = FileOutputStream(segment.file.text, false)
                     true
                 },
                 onChunk = { buffer, length ->
-                    val open = output ?: throw IOException("分段还没准备好写盘：" + segment.file.text)
+                    val open = output ?: throw IOException(
+                        strings.httpDownloadSegmentNotReady(segment.file.text),
+                    )
                     open.write(buffer, 0, length)
                     got += length
                     onBytes(length.toLong())
@@ -709,7 +718,7 @@ class HttpDownloader(
             when (streamed) {
                 is Outcome.Ok -> Unit
                 is Outcome.Failed -> throw IOException(streamed.reason.message)
-                Outcome.Cancelled -> throw CancellationException("分段下载已取消")
+                Outcome.Cancelled -> throw CancellationException(strings.httpDownloadSegmentCancelled)
             }
         } catch (e: Throwable) {
             output?.let { open -> runCatching { open.close() } }
@@ -723,7 +732,7 @@ class HttpDownloader(
                 open.close()
             }
         }
-        if (got != expected) throw IOException("这一段只收到 " + got + " / " + expected + " 字节")
+        if (got != expected) throw IOException(strings.httpDownloadSegmentShort(got, expected))
     }
 
     /**
@@ -736,7 +745,7 @@ class HttpDownloader(
         when (val done = AtomicFiles.replace(part.toFile(), target.toFile())) {
             is Outcome.Ok -> null
             is Outcome.Failed -> AtomicFiles.oneLine(done.reason)
-            Outcome.Cancelled -> "写入目标文件时被取消"
+            Outcome.Cancelled -> strings.httpDownloadPromoteCancelled
         }
 
     private fun partMatches(part: FsPath, item: DownloadItem): Boolean {

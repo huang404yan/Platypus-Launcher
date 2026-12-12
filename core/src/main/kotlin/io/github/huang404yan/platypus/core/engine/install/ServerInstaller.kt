@@ -947,7 +947,7 @@ object ServerInstaller {
             size = size,
             mirrors = mirrors,
         )
-        val report: DownloadReport = HttpDownloader().download(listOf(item)) { p: DownloadProgress ->
+        val report: DownloadReport = HttpDownloader(strings = strings).download(listOf(item)) { p: DownloadProgress ->
             onProgress(
                 ServerInstallProgress(
                     step,

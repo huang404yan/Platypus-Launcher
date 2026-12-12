@@ -6,6 +6,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthHttp
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
@@ -38,13 +40,11 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 object PackInstaller {
 
-    /** 失败原因里的「卡在哪一步」。这几个词会直接显示给用户，写业务流程里的说法。 */
-    private const val STAGE_SEARCH = "搜索包"
-    private const val STAGE_VERSIONS = "查询版本"
-    private const val STAGE_PREPARE = "准备目录"
-    private const val STAGE_DOWNLOAD = "下载文件"
-
-    private const val HINT_NETWORK = "检查网络后重试；Modrinth 在大陆偶尔连不上，换个时间或挂代理再试。"
+    /** 失败原因里的「卡在哪一步」。只进日志与测试，不进界面，用语言无关的短名。 */
+    private const val STAGE_SEARCH = "search"
+    private const val STAGE_VERSIONS = "versions"
+    private const val STAGE_PREPARE = "prepare"
+    private const val STAGE_DOWNLOAD = "download"
 
     /**
      * 各类型包在 Modrinth 的版本 `loaders` 取值。
@@ -67,7 +67,11 @@ object PackInstaller {
      * 这里是这条链路的边界：翻成 [Outcome]，之后一路都不再有异常。
      * 取消不在这里翻 —— 用户点取消要能一路冒到界面，包成 Failed 会被显示成「搜索失败」。
      */
-    private suspend fun fetch(stage: String, url: String): Outcome<String> = try {
+    private suspend fun fetch(
+        stage: String,
+        url: String,
+        strings: UiStrings,
+    ): Outcome<String> = try {
         Outcome.Ok(ModrinthHttp.fetchText(url))
     } catch (e: CancellationException) {
         throw e
@@ -75,9 +79,9 @@ object PackInstaller {
         Outcome.Failed(
             FailureReason(
                 stage = stage,
-                message = e.message?.takeIf { it.isNotBlank() } ?: "连不上 Modrinth",
+                message = e.message?.takeIf { it.isNotBlank() } ?: strings.packsFetchFailed,
                 cause = e,
-                hint = if (url.isBlank()) Endpoints.SHELL_HINT else HINT_NETWORK,
+                hint = if (url.isBlank()) Endpoints.SHELL_HINT else strings.packsHintNetwork,
             ),
         )
     }
@@ -100,6 +104,7 @@ object PackInstaller {
         gameVersion: String?,
         kind: PackKind,
         limit: Int = ModrinthMeta.DEFAULT_SEARCH_LIMIT,
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<List<ModProject>> = withContext(Dispatchers.IO) {
         val text = query.trim()
         // 空关键词不是失败：用户还没打完字，结果就是「没有」。
@@ -117,7 +122,7 @@ object PackInstaller {
             offset = 0,
             projectType = kind.projectType,
         )
-        val body = when (val fetched = fetch(STAGE_SEARCH, url)) {
+        val body = when (val fetched = fetch(STAGE_SEARCH, url, strings)) {
             is Outcome.Ok -> fetched.value
             is Outcome.Failed -> return@withContext fetched
             Outcome.Cancelled -> return@withContext Outcome.Cancelled
@@ -126,8 +131,10 @@ object PackInstaller {
         val value = parsed.getOrNull() ?: return@withContext Outcome.Failed(
             FailureReason(
                 stage = STAGE_SEARCH,
-                message = "解析 Modrinth 搜索结果失败：" + (parsed.reasonOrNull() ?: "响应格式不对"),
-                hint = HINT_NETWORK,
+                message = strings.packsSearchParseFailed(
+                    parsed.reasonOrNull() ?: strings.packsBadResponse,
+                ),
+                hint = strings.packsHintNetwork,
             ),
         )
         Outcome.Ok(value)
@@ -138,9 +145,10 @@ object PackInstaller {
         slug: String,
         gameVersion: String?,
         kind: PackKind,
+        strings: UiStrings = UiStringsZhCn,
     ): Outcome<List<ModVersionFile>> = withContext(Dispatchers.IO) {
         val url = ModrinthMeta.versionsUrl(slug, gameVersion, LoaderKind.VANILLA, loadersOf(kind))
-        val body = when (val fetched = fetch(STAGE_VERSIONS, url)) {
+        val body = when (val fetched = fetch(STAGE_VERSIONS, url, strings)) {
             is Outcome.Ok -> fetched.value
             is Outcome.Failed -> return@withContext fetched
             Outcome.Cancelled -> return@withContext Outcome.Cancelled
@@ -149,8 +157,10 @@ object PackInstaller {
         val value = parsed.getOrNull() ?: return@withContext Outcome.Failed(
             FailureReason(
                 stage = STAGE_VERSIONS,
-                message = "解析 Modrinth 版本列表失败：" + (parsed.reasonOrNull() ?: "响应格式不对"),
-                hint = HINT_NETWORK,
+                message = strings.packsVersionsParseFailed(
+                    parsed.reasonOrNull() ?: strings.packsBadResponse,
+                ),
+                hint = strings.packsHintNetwork,
             ),
         )
         Outcome.Ok(value)
@@ -162,10 +172,16 @@ object PackInstaller {
         slug: String,
         gameVersion: String?,
         kind: PackKind,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (PackInstallProgress) -> Unit = {},
     ): Outcome<PackInstallResult> {
-        onProgress(PackInstallProgress(STAGE_VERSIONS, "查询 " + slug + " 的版本列表"))
-        val versions = when (val listed = versionsOf(slug, gameVersion, kind)) {
+        onProgress(
+            PackInstallProgress(
+                strings.packsStageVersions,
+                strings.packsQueryingVersions(slug),
+            ),
+        )
+        val versions = when (val listed = versionsOf(slug, gameVersion, kind, strings)) {
             is Outcome.Ok -> listed.value
             is Outcome.Failed -> return listed
             Outcome.Cancelled -> return Outcome.Cancelled
@@ -173,11 +189,14 @@ object PackInstaller {
         val chosen = ModrinthMeta.pickBest(versions) ?: return Outcome.Failed(
             FailureReason(
                 stage = STAGE_VERSIONS,
-                message = "Modrinth 上 " + slug + " 没有适配 " + (gameVersion ?: "任意版本") + " 的文件",
-                hint = "换一个游戏版本，或者到这个包的主页看它都支持哪些版本。",
+                message = strings.packsNoMatchingFile(
+                    slug,
+                    gameVersion ?: strings.packsAnyVersion,
+                ),
+                hint = strings.packsNoMatchingFileHint,
             ),
         )
-        return installFile(instanceDir, kind, slug, chosen, onProgress)
+        return installFile(instanceDir, kind, slug, chosen, strings, onProgress)
     }
 
     /** 已选中某个具体版本文件时走这里。 */
@@ -186,6 +205,7 @@ object PackInstaller {
         kind: PackKind,
         slug: String,
         file: ModVersionFile,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (PackInstallProgress) -> Unit = {},
     ): Outcome<PackInstallResult> {
         val dir = PackScanner.dirOf(kind, instanceDir)
@@ -196,8 +216,8 @@ object PackInstaller {
                 return Outcome.Failed(
                     FailureReason(
                         stage = STAGE_PREPARE,
-                        message = "建不了 " + kind.dirName + " 目录：" + dir.text,
-                        hint = "看这个目录在不在、有没有写权限；实例目录整个不见了就重新建一个实例。",
+                        message = strings.packsDirUncreatable(kind.dirName, dir.text),
+                        hint = strings.packsDirUncreatableHint,
                     ),
                 )
             }
@@ -208,20 +228,26 @@ object PackInstaller {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_PREPARE,
-                    message = "Modrinth 给的文件名不可用：" + file.fileName,
-                    hint = "这个版本上传得有问题，换一个版本或换一个包试试。",
+                    message = strings.packsFileNameUnusable(file.fileName),
+                    hint = strings.packsFileNameUnusableHint,
                 ),
             )
         }
         val target = dir.child(fileName)
 
-        onProgress(PackInstallProgress(STAGE_DOWNLOAD, "下载 " + fileName, file.size))
+        onProgress(
+            PackInstallProgress(
+                strings.packsStageDownload,
+                strings.packsDownloading(fileName),
+                file.size,
+            ),
+        )
         val item = DownloadItem(url = file.url, target = target.text, sha1 = file.sha1, size = file.size)
-        val report: DownloadReport = HttpDownloader().download(listOf(item)) { p ->
+        val report: DownloadReport = HttpDownloader(strings = strings).download(listOf(item)) { p ->
             onProgress(
                 PackInstallProgress(
-                    STAGE_DOWNLOAD,
-                    "下载 " + fileName,
+                    strings.packsStageDownload,
+                    strings.packsDownloading(fileName),
                     total = if (p.totalBytes > 0) p.totalBytes else file.size,
                     done = p.completedBytes,
                 ),
@@ -231,13 +257,23 @@ object PackInstaller {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_DOWNLOAD,
-                    message = "下载 " + fileName + " 失败：" + (report.failures.firstOrNull()?.reason ?: "未知原因"),
-                    hint = HINT_NETWORK,
+                    message = strings.packsDownloadFailed(
+                        fileName,
+                        report.failures.firstOrNull()?.reason ?: strings.modsDepUnknownReason(),
+                    ),
+                    hint = strings.packsHintNetwork,
                 ),
             )
         }
 
-        onProgress(PackInstallProgress("校验文件", "校验 " + fileName, file.size, file.size))
+        onProgress(
+            PackInstallProgress(
+                strings.packsStageVerify,
+                strings.packsVerifying(fileName),
+                file.size,
+                file.size,
+            ),
+        )
         val entry = PackScanner.describe(kind, target, enabled = true)
         return Outcome.Ok(
             PackInstallResult(

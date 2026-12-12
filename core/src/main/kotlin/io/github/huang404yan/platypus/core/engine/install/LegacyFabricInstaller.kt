@@ -134,7 +134,7 @@ object LegacyFabricInstaller {
             // 目录先串行建好，避免 16 个并发线程同时 mkdirs 打架（HttpDownloader 里也防了一手）。
             items.mapNotNull { fsPathOf(it.target).parent }.distinct().forEach { LocalFiles.makeDirs(it) }
 
-            val report = HttpDownloader(parallelism).download(items) { p ->
+            val report = HttpDownloader(parallelism, strings = strings).download(items) { p ->
                 onProgress(
                     LegacyFabricProgress(
                         step = LegacyFabricStep.LIBRARIES,

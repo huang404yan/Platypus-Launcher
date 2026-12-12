@@ -4667,4 +4667,83 @@ class UiStringsTest {
         assertTrue(en.modsDepVersionLookupFailed("timed out").contains("timed out"))
         assertTrue(zh.serverStatusBadJson("EOF").contains("EOF"))
     }
+
+    @Test
+    fun `第七十六批 整合包 服务端接管 下载器文案`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            "packsHintNetwork" to (zh.packsHintNetwork to en.packsHintNetwork),
+            "packsFetchFailed" to (zh.packsFetchFailed to en.packsFetchFailed),
+            "packsSearchParseFailed" to (zh.packsSearchParseFailed("EOF") to en.packsSearchParseFailed("EOF")),
+            "packsBadResponse" to (zh.packsBadResponse to en.packsBadResponse),
+            "packsVersionsParseFailed" to (zh.packsVersionsParseFailed("EOF") to en.packsVersionsParseFailed("EOF")),
+            "packsQueryingVersions" to (zh.packsQueryingVersions("sodium") to en.packsQueryingVersions("sodium")),
+            "packsNoMatchingFile" to (zh.packsNoMatchingFile("sodium", "1.20.1") to en.packsNoMatchingFile("sodium", "1.20.1")),
+            "packsAnyVersion" to (zh.packsAnyVersion to en.packsAnyVersion),
+            "packsNoMatchingFileHint" to (zh.packsNoMatchingFileHint to en.packsNoMatchingFileHint),
+            "packsDirUncreatable" to (zh.packsDirUncreatable("mods", "D:/x") to en.packsDirUncreatable("mods", "D:/x")),
+            "packsDirUncreatableHint" to (zh.packsDirUncreatableHint to en.packsDirUncreatableHint),
+            "packsFileNameUnusable" to (zh.packsFileNameUnusable("a b.jar") to en.packsFileNameUnusable("a b.jar")),
+            "packsFileNameUnusableHint" to (zh.packsFileNameUnusableHint to en.packsFileNameUnusableHint),
+            "packsDownloading" to (zh.packsDownloading("a.jar") to en.packsDownloading("a.jar")),
+            "packsVerifying" to (zh.packsVerifying("a.jar") to en.packsVerifying("a.jar")),
+            "packsDownloadFailed" to (zh.packsDownloadFailed("a.jar", "timeout") to en.packsDownloadFailed("a.jar", "timeout")),
+            "packsStageVersions" to (zh.packsStageVersions to en.packsStageVersions),
+            "packsStageDownload" to (zh.packsStageDownload to en.packsStageDownload),
+            "packsStageVerify" to (zh.packsStageVerify to en.packsStageVerify),
+            "adoptNotDirectory" to (zh.adoptNotDirectory("D:/x") to en.adoptNotDirectory("D:/x")),
+            "adoptNotDirectoryHint" to (zh.adoptNotDirectoryHint to en.adoptNotDirectoryHint),
+            "adoptNoScriptOrJar" to (zh.adoptNoScriptOrJar("D:/x") to en.adoptNoScriptOrJar("D:/x")),
+            "adoptNoScriptOrJarHint" to (zh.adoptNoScriptOrJarHint to en.adoptNoScriptOrJarHint),
+            "adoptEvidenceNeoForgeLib" to (zh.adoptEvidenceNeoForgeLib to en.adoptEvidenceNeoForgeLib),
+            "adoptEvidenceNeoForgeJar" to (zh.adoptEvidenceNeoForgeJar to en.adoptEvidenceNeoForgeJar),
+            "adoptEvidenceForgeLib" to (zh.adoptEvidenceForgeLib to en.adoptEvidenceForgeLib),
+            "adoptEvidenceForgeJar" to (zh.adoptEvidenceForgeJar to en.adoptEvidenceForgeJar),
+            "adoptEvidenceMohist" to (zh.adoptEvidenceMohist to en.adoptEvidenceMohist),
+            "adoptEvidencePurpur" to (zh.adoptEvidencePurpur to en.adoptEvidencePurpur),
+            "adoptEvidenceFolia" to (zh.adoptEvidenceFolia to en.adoptEvidenceFolia),
+            "adoptEvidenceLeaves" to (zh.adoptEvidenceLeaves to en.adoptEvidenceLeaves),
+            "adoptEvidenceVelocity" to (zh.adoptEvidenceVelocity to en.adoptEvidenceVelocity),
+            "adoptEvidenceWaterfall" to (zh.adoptEvidenceWaterfall to en.adoptEvidenceWaterfall),
+            "adoptEvidencePaper" to (zh.adoptEvidencePaper to en.adoptEvidencePaper),
+            "adoptEvidenceFabric" to (zh.adoptEvidenceFabric to en.adoptEvidenceFabric),
+            "adoptEvidenceVanilla" to (zh.adoptEvidenceVanilla to en.adoptEvidenceVanilla),
+            "adoptEvidenceScriptOnly" to (zh.adoptEvidenceScriptOnly to en.adoptEvidenceScriptOnly),
+            "adoptBackupFailed" to (zh.adoptBackupFailed("denied") to en.adoptBackupFailed("denied")),
+            "adoptBackupFailedHint" to (zh.adoptBackupFailedHint to en.adoptBackupFailedHint),
+            "httpDownloadCancelledMakeDir" to (zh.httpDownloadCancelledMakeDir to en.httpDownloadCancelledMakeDir),
+            "httpDownloadNoUrl" to (zh.httpDownloadNoUrl to en.httpDownloadNoUrl),
+            "httpDownloadFailed" to (zh.httpDownloadFailed to en.httpDownloadFailed),
+            "httpDownloadRetrying" to (zh.httpDownloadRetrying("timeout") to en.httpDownloadRetrying("timeout")),
+            "httpDownloadRangeRejected" to (zh.httpDownloadRangeRejected to en.httpDownloadRangeRejected),
+            "httpDownloadResumeMismatch" to (zh.httpDownloadResumeMismatch(1024L, 2048L) to en.httpDownloadResumeMismatch(1024L, 2048L)),
+            "httpDownloadPartShort" to (zh.httpDownloadPartShort(1024L, 512L) to en.httpDownloadPartShort(1024L, 512L)),
+            "httpDownloadNotReady" to (zh.httpDownloadNotReady("D:/x") to en.httpDownloadNotReady("D:/x")),
+            "httpDownloadCancelled" to (zh.httpDownloadCancelled to en.httpDownloadCancelled),
+            "httpDownloadInterrupted" to (zh.httpDownloadInterrupted(10L, 20L) to en.httpDownloadInterrupted(10L, 20L)),
+            "httpDownloadSizeMismatch" to (zh.httpDownloadSizeMismatch(20L, 10L) to en.httpDownloadSizeMismatch(20L, 10L)),
+            "httpDownloadSha1Mismatch" to (zh.httpDownloadSha1Mismatch("abc", "def") to en.httpDownloadSha1Mismatch("abc", "def")),
+            "httpDownloadFailedWith" to (zh.httpDownloadFailedWith("timeout") to en.httpDownloadFailedWith("timeout")),
+            "httpDownloadProbeCancelled" to (zh.httpDownloadProbeCancelled to en.httpDownloadProbeCancelled),
+            "httpDownloadNoPartial" to (zh.httpDownloadNoPartial(404) to en.httpDownloadNoPartial(404)),
+            "httpDownloadSegmentNotReady" to (zh.httpDownloadSegmentNotReady("D:/x") to en.httpDownloadSegmentNotReady("D:/x")),
+            "httpDownloadSegmentCancelled" to (zh.httpDownloadSegmentCancelled to en.httpDownloadSegmentCancelled),
+            "httpDownloadSegmentShort" to (zh.httpDownloadSegmentShort(10L, 20L) to en.httpDownloadSegmentShort(10L, 20L)),
+            "httpDownloadPromoteCancelled" to (zh.httpDownloadPromoteCancelled to en.httpDownloadPromoteCancelled),
+        )
+        assertEquals(58, pairs.size)
+        for ((name, both) in pairs) {
+            val (a, b) = both
+            assertTrue(a.isNotBlank(), name + " 的中文是空的")
+            assertTrue(b.isNotBlank(), name + " 的英文是空的")
+            assertTrue(a != b, name + " 两种语种一模一样：" + a)
+        }
+        assertTrue(zh.packsQueryingVersions("sodium").contains("sodium"))
+        assertTrue(zh.httpDownloadInterrupted(10L, 20L).contains("10") && zh.httpDownloadInterrupted(10L, 20L).contains("20"))
+        assertTrue(zh.httpDownloadNoPartial(404).contains("404"))
+        assertTrue(zh.adoptEvidencePaper.contains("paper"))
+        assertTrue(en.adoptEvidencePaper.contains("paper"))
+        assertTrue(zh.adoptEvidenceFabric.contains("fabric-server"))
+    }
 }

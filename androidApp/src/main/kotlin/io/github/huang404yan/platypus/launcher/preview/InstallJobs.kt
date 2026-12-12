@@ -330,7 +330,13 @@ internal object PackInstallRunner {
         job = AndroidTasks.launch {
             try {
                 when (val done = withContext(Dispatchers.IO) {
-                    PackInstaller.install(instanceDir.toFsPath(), slug, gameVersion, kind) { p: PackInstallProgress ->
+                    PackInstaller.install(
+                        instanceDir.toFsPath(),
+                        slug,
+                        gameVersion,
+                        kind,
+                        strings = strings,
+                    ) { p: PackInstallProgress ->
                         _state.update { it.copy(progress = p) }
                     }
                 }) {

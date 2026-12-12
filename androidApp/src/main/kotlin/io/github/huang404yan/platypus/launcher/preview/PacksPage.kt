@@ -281,7 +281,7 @@ internal fun PacksPage() {
         searching = true
         try {
             when (val found = withContext(Dispatchers.IO) {
-                PackInstaller.search(text, gameVersion.trim(), kind)
+                PackInstaller.search(text, gameVersion.trim(), kind, strings = strings)
             }) {
                 is Outcome.Ok -> results = found.value
                 is Outcome.Failed -> {

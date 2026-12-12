@@ -178,7 +178,7 @@ object ForgeInstaller {
                     size = -1L,
                     mirrors = emptyList(),
                 )
-                val report = HttpDownloader().download(listOf(item)) { p ->
+                val report = HttpDownloader(strings = strings).download(listOf(item)) { p ->
                     onProgress(
                         ForgeProgress(
                             step = ForgeStep.INSTALLER,

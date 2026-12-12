@@ -242,7 +242,7 @@ object TerracottaInstaller {
         for (url in urls.distinct()) {
             try {
                 onProgress(Progress(strings.terracottaDownloading(hostOf(url))))
-                val report = HttpDownloader(parallelism = 1, retries = 1).download(
+                val report = HttpDownloader(parallelism = 1, retries = 1, strings = strings).download(
                     listOf(DownloadItem(url = url, target = target.text)),
                 ) { progress ->
                     onProgress(
