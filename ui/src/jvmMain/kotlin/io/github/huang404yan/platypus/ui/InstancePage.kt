@@ -735,6 +735,7 @@ fun InstancePage(
                     gameRoot = gameRoot,
                     instanceId = instance.id,
                     knownInstances = known,
+                    strings = strings,
                 )
             }
             deleteTarget = instance
@@ -761,12 +762,12 @@ fun InstancePage(
         deleting = true
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
-                InstanceDeleter.delete(plan, includeSaves = deleteSavesToo)
+                InstanceDeleter.delete(plan, includeSaves = deleteSavesToo, strings = strings)
             }
             deleting = false
             if (!outcome.ok) {
                 // 失败时保留弹窗里的关键信息，但先关掉弹窗把原因写进页面提示。
-                message = outcome.summary
+                message = outcome.summary(strings)
                 dismissDelete()
                 return@launch
             }
@@ -777,13 +778,13 @@ fun InstancePage(
                     runCatching { backendRef.instances.remove(instance.id) }.exceptionOrNull()
                 }
                 if (error != null) {
-                    message = strings.deleteRegistryFailed(outcome.summary, describe(error))
+                    message = strings.deleteRegistryFailed(outcome.summary(strings), describe(error))
                     dismissDelete()
                     rescan()
                     return@launch
                 }
             }
-            message = outcome.summary +
+            message = outcome.summary(strings) +
                 if (outcome.savesKept && outcome.savesMovedTo != null) {
                     strings.savesKeptAt(outcome.savesMovedTo!!.text)
                 } else {

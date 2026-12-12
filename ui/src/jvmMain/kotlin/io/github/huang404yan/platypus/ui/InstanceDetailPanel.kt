@@ -283,7 +283,7 @@ internal fun InstanceDetailPanel(
     LaunchedEffect(instance.directory) {
         loading = true
         try {
-            details = withContext(Dispatchers.IO) { InstanceDetailsLoader.load(instance) }
+            details = withContext(Dispatchers.IO) { InstanceDetailsLoader.load(instance, strings) }
             runtimes = withContext(Dispatchers.IO) {
                 runCatching { backend?.javaRuntimes?.detect() }.getOrNull().orEmpty()
             }
@@ -408,6 +408,7 @@ internal fun InstanceDetailPanel(
                     gameRoot = gameRoot,
                     instanceId = instance.id,
                     knownInstances = todos,
+                    strings = strings,
                 )
             }
             deletingInstance = false
@@ -432,12 +433,12 @@ internal fun InstanceDetailPanel(
         deletingInstance = true
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
-                InstanceDeleter.delete(plan, includeSaves = instanceSavesToo)
+                InstanceDeleter.delete(plan, includeSaves = instanceSavesToo, strings = strings)
             }
             if (!outcome.ok) {
                 deletingInstance = false
                 instancePlan = null
-                notice = outcome.summary
+                notice = outcome.summary(strings)
                 return@launch
             }
             // 文件没了，登记也必须跟着没，否则下次扫描会留下一条指向空路径的实例。
@@ -447,10 +448,10 @@ internal fun InstanceDetailPanel(
             deletingInstance = false
             instancePlan = null
             if (error != null) {
-                notice = strings.deleteRegistryFailed(outcome.summary, error.message ?: error.toString())
+                notice = strings.deleteRegistryFailed(outcome.summary(strings), error.message ?: error.toString())
                 return@launch
             }
-            onNotice(outcome.summary)
+            onNotice(outcome.summary(strings))
             onDeleted()
         }
     }
@@ -472,7 +473,7 @@ internal fun InstanceDetailPanel(
         scope.launch {
             val report = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceIntegrity.inspect(instance, verifyHashes = verifyHashes) { done, total ->
+                    InstanceIntegrity.inspect(instance, verifyHashes = verifyHashes, strings = strings) { done, total ->
                         integrityProgress = done to total
                     }
                 }.getOrElse { error ->
@@ -507,7 +508,7 @@ internal fun InstanceDetailPanel(
             val verifyHashes = report.hashesChecked
             val outcome = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceIntegrity.repair(report) { progress ->
+                    InstanceIntegrity.repair(report, strings = strings) { progress ->
                         repairText = strings.repairProgress(
                             progress.completedFiles,
                             progress.totalFiles,
@@ -536,7 +537,7 @@ internal fun InstanceDetailPanel(
             }
             val again = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceIntegrity.inspect(instance, verifyHashes = verifyHashes) { done, total ->
+                    InstanceIntegrity.inspect(instance, verifyHashes = verifyHashes, strings = strings) { done, total ->
                         integrityProgress = done to total
                     }
                 }.getOrNull()
@@ -1240,7 +1241,7 @@ internal fun InstanceDetailPanel(
                                     strings[UiText.DETAIL_MANIFEST_ENTRIES],
                                     strings.installedCount(report.totalFiles),
                                 )
-                                DetailLine(strings[UiText.DETAIL_VERDICT], report.summary)
+                                DetailLine(strings[UiText.DETAIL_VERDICT], report.summary(strings))
                                 if (!report.healthy) {
                                     DetailLine(
                                         strings[UiText.DETAIL_MISSING_FILES],

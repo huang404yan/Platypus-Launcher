@@ -113,7 +113,7 @@ internal fun InstanceDetailScreen(
     LaunchedEffect(instance.directory) {
         loading = true
         try {
-            details = withContext(Dispatchers.IO) { InstanceDetailsLoader.load(instance) }
+            details = withContext(Dispatchers.IO) { InstanceDetailsLoader.load(instance, strings) }
         } catch (e: CancellationException) {
             throw e
         } finally {
@@ -156,7 +156,7 @@ internal fun InstanceDetailScreen(
         scope.launch {
             val report = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceIntegrity.inspect(instance, verifyHashes = verifyHashes) { done, total ->
+                    InstanceIntegrity.inspect(instance, verifyHashes = verifyHashes, strings = strings) { done, total ->
                         integrityProgress = done to total
                     }
                 }.getOrElse { error ->
@@ -183,7 +183,7 @@ internal fun InstanceDetailScreen(
             val verifyHashes = report.hashesChecked
             val outcome = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceIntegrity.repair(report) { progress ->
+                    InstanceIntegrity.repair(report, strings = strings) { progress ->
                         repairText = strings.repairProgress(
                             progress.completedFiles,
                             progress.totalFiles,
@@ -209,7 +209,7 @@ internal fun InstanceDetailScreen(
             }
             val again = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceIntegrity.inspect(instance, verifyHashes = verifyHashes) { done, total ->
+                    InstanceIntegrity.inspect(instance, verifyHashes = verifyHashes, strings = strings) { done, total ->
                         integrityProgress = done to total
                     }
                 }.getOrNull()
@@ -224,7 +224,7 @@ internal fun InstanceDetailScreen(
         val root = details?.layout?.gameRoot ?: parsePath(gameRoot)
         scope.launch {
             val plan = withContext(Dispatchers.IO) {
-                InstanceDeleter.inspect(gameRoot = root, instanceId = instance.id)
+                InstanceDeleter.inspect(gameRoot = root, instanceId = instance.id, strings = strings)
             }
             deletePlan = plan
             deleteSavesToo = false
@@ -243,12 +243,12 @@ internal fun InstanceDetailScreen(
         val root = details?.layout?.gameRoot ?: parsePath(gameRoot)
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
-                InstanceDeleter.delete(plan, includeSaves = deleteSavesToo)
+                InstanceDeleter.delete(plan, includeSaves = deleteSavesToo, strings = strings)
             }
             if (!outcome.ok) {
                 deleting = false
                 deletePlan = null
-                notice = outcome.summary
+                notice = outcome.summary(strings)
                 return@launch
             }
             // 文件没了，登记也必须跟着没：否则下次扫描会把「已登记却指向不存在的目录」留在列表里。
@@ -477,7 +477,7 @@ internal fun InstanceDetailScreen(
             }
             integrity?.let { report ->
                 DetailLine(strings[UiText.DETAIL_MANIFEST_ENTRIES], strings.androidDetailFileCount(report.totalFiles))
-                DetailLine(strings[UiText.DETAIL_VERDICT], report.summary)
+                DetailLine(strings[UiText.DETAIL_VERDICT], report.summary(strings))
                 if (!report.healthy) {
                     DetailLine(strings[UiText.DETAIL_MISSING_FILES], strings.installedCount(report.missing.size))
                     DetailLine(strings[UiText.DETAIL_BROKEN_FILES], strings.installedCount(report.broken.size))

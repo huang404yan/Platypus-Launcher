@@ -88,7 +88,7 @@ class InstanceDeleterTest {
 
         val outcome = InstanceDeleter.delete(plan)
 
-        assertTrue(outcome.ok, outcome.summary)
+        assertTrue(outcome.ok, outcome.summary())
         assertEquals(3, outcome.deletedFiles)
         assertEquals(plan.totalBytes, outcome.freedBytes)
         assertFalse(LocalFiles.isDirectory(dir), "目录必须被彻底删掉")
@@ -197,7 +197,7 @@ class InstanceDeleterTest {
 
         val outcome = InstanceDeleter.delete(plan, includeSaves = true)
 
-        assertTrue(outcome.ok, outcome.summary)
+        assertTrue(outcome.ok, outcome.summary())
         assertFalse(LocalFiles.isDirectory(dir))
         assertNull(outcome.savesMovedTo)
         assertFalse(outcome.savesKept)
@@ -211,7 +211,7 @@ class InstanceDeleterTest {
         val plan = InstanceDeleter.inspect(root, "1.20.1")
         val outcome = InstanceDeleter.delete(plan, includeSaves = false)
 
-        assertTrue(outcome.ok, outcome.summary)
+        assertTrue(outcome.ok, outcome.summary())
         assertFalse(LocalFiles.isDirectory(dir), "版本目录要删掉，否则「删了」就成了假话")
         assertTrue(outcome.savesKept)
         val moved = outcome.savesMovedTo
@@ -249,7 +249,7 @@ class InstanceDeleterTest {
         val outcome = InstanceDeleter.delete(plan, includeSaves = true)
 
         assertFalse(outcome.ok, "只读文件必须让删除以失败收场，不能假装成功")
-        assertTrue(outcome.rolledBack, outcome.summary)
+        assertTrue(outcome.rolledBack, outcome.summary())
         // 回滚后原路径还在，用户还能进去手工处理。
         assertTrue(LocalFiles.isDirectory(dir), "回滚后目录必须回到原来的名字")
         assertTrue(LocalFiles.isFile(dir.child("locked.dat")))
@@ -270,7 +270,7 @@ class InstanceDeleterTest {
         val plan = InstanceDeleter.inspect(root, "1.20.1")
         val outcome = InstanceDeleter.delete(plan, moveToRecycleBin = true)
 
-        assertTrue(outcome.ok, outcome.summary)
+        assertTrue(outcome.ok, outcome.summary())
         assertFalse(LocalFiles.isDirectory(dir), "原名必须消失")
         val renamed = outcome.renamedTo
         assertNotNull(renamed)

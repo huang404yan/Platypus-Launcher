@@ -1121,6 +1121,80 @@ interface UiStrings {
 
     /** 进度条里的一步：校验文件。 */
     val packsStageVerify: String
+    /** 删除实例：目录已改名，没有递归删除。 */
+    fun instanceDeleteRenamed(from: String, to: String): String
+
+    /** 删除实例：删掉了多少个文件、释放多少空间。 */
+    fun instanceDeleteDone(name: String, files: Int, size: String): String
+
+    /** 删除实例失败，目录名已改回。 */
+    fun instanceDeleteFailedRolledBack(detail: String): String
+
+    /** 删除实例失败，目录停在改名后的状态。 */
+    fun instanceDeleteFailedKept(detail: String, path: String): String
+
+    /** 删除实例：目标不在版本根目录之内。 */
+    fun instanceDeleteOutsideRoot(root: String, target: String): String
+
+    /** 删除实例：这一版被锁上了。 */
+    fun instanceDeleteLocked(): String
+
+    /** 删除实例：版本目录不存在。 */
+    fun instanceDeleteDirMissing(path: String): String
+
+    /** 删除实例：同一目录还被别的登记共用。[names] 由实现按语种拼分隔符。 */
+    fun instanceDeleteShared(count: Int, names: List<String>): String
+
+    /** 删除实例：存档目录搬移失败。 */
+    fun instanceDeleteSavesMoveFailed(): String
+
+    /** 删除实例：目录改名失败。 */
+    fun instanceDeleteRenameFailed(): String
+
+    /** 删除实例：文件删完了但目录还在。 */
+    fun instanceDeleteDirStillThere(): String
+
+    /** 删除实例：删除被拒绝。 */
+    fun instanceDeleteDenied(): String
+
+    /** 删除实例：文件已经不在了。 */
+    fun instanceDeleteFileGone(): String
+
+    /** 删除实例：未知错误。 */
+    fun instanceDeleteUnknownError(): String
+
+    /** 实例详情：目录名对应的显示名，[dirName] 是磁盘上的真实目录名。 */
+    fun instanceDirLabel(dirName: String): String
+
+    /** 实例详情：读版本 json 失败。 */
+    fun instanceDetailsJsonReadFailed(reason: String): String
+
+    /** 实例详情：版本 json 解析不出来。 */
+    fun instanceDetailsJsonUnparsable(name: String): String
+
+    /** 实例详情：找不到版本文件。 */
+    fun instanceDetailsVersionFileMissing(path: String): String
+
+    /** 完整性检查：没有可对照的清单。 */
+    fun integritySummaryNoManifest(): String
+
+    /** 完整性检查：清单里的文件都在。 */
+    fun integritySummaryHealthy(total: Int): String
+
+    /** 完整性检查：清单里有的好、有的缺、有的坏。 */
+    fun integritySummaryProblems(total: Int, ok: Int, missing: Int, broken: Int): String
+
+    /** 完整性检查：找不到版本 json。 */
+    fun integrityVersionJsonMissing(versionId: String): String
+
+    /** 完整性检查：资源索引读不了。 */
+    fun integrityAssetIndexUnreadable(path: String): String
+
+    /** 完整性检查：资源索引缺失，这一次跳过 assets 校验。 */
+    fun integrityAssetIndexMissing(): String
+
+    /** 完整性检查：版本 json 里没有文件条目。 */
+    fun integrityNoEntries(): String
     /** Modrinth 给的文件名不是 .mrpack。 */
     fun modpackBrowserFileNameNotMrpack(fileName: String): String
 
@@ -8023,6 +8097,76 @@ object UiStringsZhCn : UiStrings {
     override val packsStageDownload: String = "下载文件"
 
     override val packsStageVerify: String = "校验文件"
+    override fun instanceDeleteRenamed(from: String, to: String): String =
+        "已把 " + from + " 改名为 " + to + "，没有递归删除。"
+
+    override fun instanceDeleteDone(name: String, files: Int, size: String): String =
+        "已删除 " + name + "：" + files + " 个文件，释放 " + size + "。"
+
+    override fun instanceDeleteFailedRolledBack(detail: String): String =
+        "删除失败：" + detail + "（目录已改回原名）"
+
+    override fun instanceDeleteFailedKept(detail: String, path: String): String =
+        "删除失败：" + detail + "（目录保持改名状态：" + path + "）"
+
+    override fun instanceDeleteOutsideRoot(root: String, target: String): String =
+        "目标不在 " + root + " 之内，拒绝删除：" + target
+
+    override fun instanceDeleteLocked(): String = "这一版被锁上了，先把锁解开再删。"
+
+    override fun instanceDeleteDirMissing(path: String): String = "版本目录不存在：" + path
+
+    override fun instanceDeleteShared(count: Int, names: List<String>): String =
+        "同一目录还被另外 " + count + " 个实例登记着：" + names.joinToString("；") + "。先移除那些登记再删。"
+
+    override fun instanceDeleteSavesMoveFailed(): String = "存档目录搬移失败（可能被占用）"
+
+    override fun instanceDeleteRenameFailed(): String = "目录改名失败（很可能有进程占用）"
+
+    override fun instanceDeleteDirStillThere(): String = "文件已删完但目录仍然存在"
+
+    override fun instanceDeleteDenied(): String = "删除被拒绝（只读或被占用）"
+
+    override fun instanceDeleteFileGone(): String = "文件已不存在"
+
+    override fun instanceDeleteUnknownError(): String = "未知错误"
+
+    override fun instanceDirLabel(dirName: String): String = when (dirName) {
+        "mods" -> "模组"
+        "saves" -> "存档"
+        "config" -> "配置"
+        "logs" -> "日志"
+        "crash-reports" -> "崩溃报告"
+        "resourcepacks" -> "资源包"
+        "shaderpacks" -> "光影"
+        "screenshots" -> "截图"
+        else -> dirName
+    }
+
+    override fun instanceDetailsJsonReadFailed(reason: String): String = "读版本 json 失败：" + reason
+
+    override fun instanceDetailsJsonUnparsable(name: String): String =
+        "版本 " + name + " 解析不出来（可能是 json 格式不对）"
+
+    override fun instanceDetailsVersionFileMissing(path: String): String = "找不到版本文件：" + path
+
+    override fun integritySummaryNoManifest(): String = "没有可对照的清单"
+
+    override fun integritySummaryHealthy(total: Int): String = "对照清单的 " + total + " 个文件都在"
+
+    override fun integritySummaryProblems(total: Int, ok: Int, missing: Int, broken: Int): String =
+        "对照清单的 " + total + " 个文件里，" + ok + " 个没问题，" + missing + " 个缺了，" + broken + " 个坏了"
+
+    override fun integrityVersionJsonMissing(versionId: String): String =
+        "找不到版本 json：versions/" + versionId + "/" + versionId + ".json 不存在或读不了，没有清单就没法对照。"
+
+    override fun integrityAssetIndexUnreadable(path: String): String =
+        "资源索引读不了：" + path + "（内容不是合法的 asset index）"
+
+    override fun integrityAssetIndexMissing(): String =
+        "资源索引缺失，这一次没法检查 assets/objects 里的资源文件；补上索引后再查一次就能一并校验。"
+
+    override fun integrityNoEntries(): String = "版本 json 里没有任何文件条目，没有什么可校验的。"
     override fun modpackBrowserFileNameNotMrpack(fileName: String): String =
         "Modrinth 给的文件名不是 .mrpack：" + fileName
 
@@ -14742,6 +14886,80 @@ object UiStringsEnUs : UiStrings {
     override val packsStageDownload: String = "Downloading files"
 
     override val packsStageVerify: String = "Verifying files"
+    override fun instanceDeleteRenamed(from: String, to: String): String =
+        "Renamed " + from + " to " + to + " instead of deleting it recursively."
+
+    override fun instanceDeleteDone(name: String, files: Int, size: String): String =
+        "Deleted " + name + ": " + countOf(files, "file") + ", freed " + size + "."
+
+    override fun instanceDeleteFailedRolledBack(detail: String): String =
+        "Delete failed: " + detail + " (the directory got its old name back)"
+
+    override fun instanceDeleteFailedKept(detail: String, path: String): String =
+        "Delete failed: " + detail + " (the directory keeps its new name: " + path + ")"
+
+    override fun instanceDeleteOutsideRoot(root: String, target: String): String =
+        "Refusing to delete " + target + ": it is not inside " + root + "."
+
+    override fun instanceDeleteLocked(): String = "This version is locked. Unlock it before deleting."
+
+    override fun instanceDeleteDirMissing(path: String): String = "No such version directory: " + path
+
+    override fun instanceDeleteShared(count: Int, names: List<String>): String =
+        "The same directory is registered by " + countOf(count, "other instance") + ": " +
+            names.joinToString("; ") + ". Remove those entries first."
+
+    override fun instanceDeleteSavesMoveFailed(): String = "Could not move the saves directory (probably in use)"
+
+    override fun instanceDeleteRenameFailed(): String = "Could not rename the directory (something is very likely holding it)"
+
+    override fun instanceDeleteDirStillThere(): String = "The files are gone but the directory is still there"
+
+    override fun instanceDeleteDenied(): String = "Delete refused (read-only or in use)"
+
+    override fun instanceDeleteFileGone(): String = "The file is already gone"
+
+    override fun instanceDeleteUnknownError(): String = "Unknown error"
+
+    override fun instanceDirLabel(dirName: String): String = when (dirName) {
+        "mods" -> "Mods"
+        "saves" -> "Saves"
+        "config" -> "Config"
+        "logs" -> "Logs"
+        "crash-reports" -> "Crash reports"
+        "resourcepacks" -> "Resource packs"
+        "shaderpacks" -> "Shader packs"
+        "screenshots" -> "Screenshots"
+        else -> dirName
+    }
+
+    override fun instanceDetailsJsonReadFailed(reason: String): String = "Could not read the version json: " + reason
+
+    override fun instanceDetailsJsonUnparsable(name: String): String =
+        "Version " + name + " could not be parsed (the json is probably malformed)"
+
+    override fun instanceDetailsVersionFileMissing(path: String): String = "No such version file: " + path
+
+    override fun integritySummaryNoManifest(): String = "Nothing to compare against"
+
+    override fun integritySummaryHealthy(total: Int): String = "All " + countOf(total, "file") + " in the manifest are present"
+
+    override fun integritySummaryProblems(total: Int, ok: Int, missing: Int, broken: Int): String =
+        "Of the " + countOf(total, "file") + " in the manifest, " + ok + " are fine, " +
+            missing + " are missing and " + broken + " are broken"
+
+    override fun integrityVersionJsonMissing(versionId: String): String =
+        "No version json: versions/" + versionId + "/" + versionId + ".json is missing or unreadable, " +
+            "and without it there is nothing to compare against."
+
+    override fun integrityAssetIndexUnreadable(path: String): String =
+        "Could not read the asset index: " + path + " (it is not a valid asset index)"
+
+    override fun integrityAssetIndexMissing(): String =
+        "The asset index is missing, so this run cannot check the files under assets/objects. " +
+            "Add the index and check again to cover them too."
+
+    override fun integrityNoEntries(): String = "The version json lists no files at all, so there is nothing to check."
     override fun modpackBrowserFileNameNotMrpack(fileName: String): String =
         "Modrinth gave a file name that is not .mrpack: " + fileName
 
@@ -16116,6 +16334,7 @@ object UiStringsEnUs : UiStrings {
         "dependency" -> "dependencies"
         "conflict" -> "conflicts"
         "other project" -> "other projects"
+        "other instance" -> "other instances"
         "world" -> "worlds"
         "hour" -> "hours"
         "copy" -> "copies"

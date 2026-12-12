@@ -4790,4 +4790,52 @@ class UiStringsTest {
         assertTrue(zh.technicWarnNoUrl(3).contains("3"))
         assertTrue(zh.ftbWarnServerOnly(2).contains("2"))
     }
+
+    @Test
+    fun `第七十八批 实例删除 详情 完整性检查的文案`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            "instanceDeleteRenamed" to (zh.instanceDeleteRenamed("1.20.1", "1.20.1.deleting") to en.instanceDeleteRenamed("1.20.1", "1.20.1.deleting")),
+            "instanceDeleteDone" to (zh.instanceDeleteDone("1.20.1", 12, "3.4 MB") to en.instanceDeleteDone("1.20.1", 12, "3.4 MB")),
+            "instanceDeleteFailedRolledBack" to (zh.instanceDeleteFailedRolledBack("busy") to en.instanceDeleteFailedRolledBack("busy")),
+            "instanceDeleteFailedKept" to (zh.instanceDeleteFailedKept("busy", "D:/x") to en.instanceDeleteFailedKept("busy", "D:/x")),
+            "instanceDeleteOutsideRoot" to (zh.instanceDeleteOutsideRoot("D:/g", "D:/y") to en.instanceDeleteOutsideRoot("D:/g", "D:/y")),
+            "instanceDeleteLocked" to (zh.instanceDeleteLocked() to en.instanceDeleteLocked()),
+            "instanceDeleteDirMissing" to (zh.instanceDeleteDirMissing("D:/x") to en.instanceDeleteDirMissing("D:/x")),
+            "instanceDeleteShared" to (zh.instanceDeleteShared(2, listOf("a", "b")) to en.instanceDeleteShared(2, listOf("a", "b"))),
+            "instanceDeleteSavesMoveFailed" to (zh.instanceDeleteSavesMoveFailed() to en.instanceDeleteSavesMoveFailed()),
+            "instanceDeleteRenameFailed" to (zh.instanceDeleteRenameFailed() to en.instanceDeleteRenameFailed()),
+            "instanceDeleteDirStillThere" to (zh.instanceDeleteDirStillThere() to en.instanceDeleteDirStillThere()),
+            "instanceDeleteDenied" to (zh.instanceDeleteDenied() to en.instanceDeleteDenied()),
+            "instanceDeleteFileGone" to (zh.instanceDeleteFileGone() to en.instanceDeleteFileGone()),
+            "instanceDeleteUnknownError" to (zh.instanceDeleteUnknownError() to en.instanceDeleteUnknownError()),
+            "instanceDirLabel" to (zh.instanceDirLabel("mods") to en.instanceDirLabel("mods")),
+            "instanceDetailsJsonReadFailed" to (zh.instanceDetailsJsonReadFailed("boom") to en.instanceDetailsJsonReadFailed("boom")),
+            "instanceDetailsJsonUnparsable" to (zh.instanceDetailsJsonUnparsable("1.20.1") to en.instanceDetailsJsonUnparsable("1.20.1")),
+            "instanceDetailsVersionFileMissing" to (zh.instanceDetailsVersionFileMissing("D:/x") to en.instanceDetailsVersionFileMissing("D:/x")),
+            "integritySummaryNoManifest" to (zh.integritySummaryNoManifest() to en.integritySummaryNoManifest()),
+            "integritySummaryHealthy" to (zh.integritySummaryHealthy(7) to en.integritySummaryHealthy(7)),
+            "integritySummaryProblems" to (zh.integritySummaryProblems(7, 4, 2, 1) to en.integritySummaryProblems(7, 4, 2, 1)),
+            "integrityVersionJsonMissing" to (zh.integrityVersionJsonMissing("1.20.1") to en.integrityVersionJsonMissing("1.20.1")),
+            "integrityAssetIndexUnreadable" to (zh.integrityAssetIndexUnreadable("D:/x") to en.integrityAssetIndexUnreadable("D:/x")),
+            "integrityAssetIndexMissing" to (zh.integrityAssetIndexMissing() to en.integrityAssetIndexMissing()),
+            "integrityNoEntries" to (zh.integrityNoEntries() to en.integrityNoEntries()),
+        )
+        assertEquals(25, pairs.size)
+        for ((name, both) in pairs) {
+            val (a, b) = both
+            assertTrue(a.isNotBlank(), name + " 的中文是空的")
+            assertTrue(b.isNotBlank(), name + " 的英文是空的")
+            assertTrue(a != b, name + " 两种语种一模一样：" + a)
+        }
+        assertTrue(zh.instanceDeleteShared(2, listOf("a", "b")).contains("2"))
+        assertTrue(zh.instanceDeleteShared(2, listOf("a", "b")).contains("；"))
+        assertTrue(en.instanceDeleteShared(2, listOf("a", "b")).contains("; "))
+        assertTrue(zh.instanceDeleteDone("1.20.1", 12, "3.4 MB").contains("12"))
+        assertTrue(zh.instanceDirLabel("crash-reports").contains("崩溃"))
+        assertEquals("mystery", zh.instanceDirLabel("mystery"))
+        assertTrue(zh.integritySummaryProblems(7, 4, 2, 1).contains("2"))
+        assertTrue(en.integritySummaryHealthy(7).contains("7"))
+    }
 }

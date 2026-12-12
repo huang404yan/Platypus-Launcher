@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.launch.VersionResolver
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
@@ -71,13 +73,11 @@ data class IntegrityReport(
     val healthy: Boolean get() = problemFiles == 0
 
     /** 一句话总结，界面直接显示，不用自己拼。 */
-    val summary: String
-        get() = when {
-            totalFiles == 0 -> "没有可对照的清单"
-            healthy -> "对照清单的 " + totalFiles + " 个文件都在"
-            else -> "对照清单的 " + totalFiles + " 个文件里，" + okFiles + " 个没问题，" +
-                missing.size + " 个缺了，" + broken.size + " 个坏了"
-        }
+    fun summary(strings: UiStrings = UiStringsZhCn): String = when {
+        totalFiles == 0 -> strings.integritySummaryNoManifest()
+        healthy -> strings.integritySummaryHealthy(totalFiles)
+        else -> strings.integritySummaryProblems(totalFiles, okFiles, missing.size, broken.size)
+    }
 }
 
 /**
@@ -107,6 +107,7 @@ object InstanceIntegrity {
     fun inspect(
         instance: Instance,
         verifyHashes: Boolean = true,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): IntegrityReport {
         val versionDir = LocalFiles.parsePath(instance.directory)
@@ -116,10 +117,7 @@ object InstanceIntegrity {
         val resolved = runCatching { VersionResolver.load(gameRoot, versionId) }.getOrNull()
             ?: return IntegrityReport(
                 versionId = versionId,
-                warnings = listOf(
-                    "找不到版本 json：versions/" + versionId + "/" + versionId + ".json 不存在或读不了，" +
-                        "没有清单就没法对照。",
-                ),
+                warnings = listOf(strings.integrityVersionJsonMissing(versionId)),
             )
 
         val warnings = resolved.warnings.toMutableList()
@@ -140,12 +138,12 @@ object InstanceIntegrity {
             val text = (LocalFiles.readText(indexFile) as? Outcome.Ok)?.value
             val index = text?.let { runCatching { parseAssetIndex(it) }.getOrNull() }
             if (index == null) {
-                warnings += "资源索引读不了：" + indexFile.text + "（内容不是合法的 asset index）"
+                warnings += strings.integrityAssetIndexUnreadable(indexFile.text)
             } else {
                 items += DownloadPlanner.assets(index, gameRoot)
             }
         } else if (indexItem != null) {
-            warnings += "资源索引缺失，这一次没法检查 assets/objects 里的资源文件；补上索引后再查一次就能一并校验。"
+            warnings += strings.integrityAssetIndexMissing()
         }
 
         // ③ 库文件。rules 按当前平台筛过了，别的系统的库不会算进来（否则永远显示缺一堆）。
@@ -155,7 +153,7 @@ object InstanceIntegrity {
         if (total == 0) {
             return IntegrityReport(
                 versionId = resolved.id.ifBlank { versionId },
-                warnings = warnings + "版本 json 里没有任何文件条目，没有什么可校验的。",
+                warnings = warnings + strings.integrityNoEntries(),
                 hashesChecked = verifyHashes,
             )
         }
@@ -183,11 +181,12 @@ object InstanceIntegrity {
      */
     suspend fun repair(
         report: IntegrityReport,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (DownloadProgress) -> Unit = {},
     ): DownloadReport {
         val items = report.files.filter { it.state != IntegrityState.OK }.map { it.item }
         if (items.isEmpty()) return DownloadReport(succeeded = 0, failures = emptyList())
-        return HttpDownloader().download(items, onProgress)
+        return HttpDownloader(strings = strings).download(items, onProgress)
     }
 
     /** 判断单个文件。大小先用（省一次读盘），对得上才去算 sha1。 */

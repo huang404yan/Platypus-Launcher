@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.launch.ResolvedVersion
 import io.github.huang404yan.platypus.core.engine.launch.VersionResolver
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -74,18 +76,19 @@ object InstanceDetailsLoader {
     /** 单个目录最多数这么多个文件，防止有人把整个硬盘 junction 进 saves/。 */
     const val MAX_FILES_PER_DIR = 20_000
 
-    private val DIR_LABELS = listOf(
-        "mods" to "模组",
-        "saves" to "存档",
-        "config" to "配置",
-        "logs" to "日志",
-        "crash-reports" to "崩溃报告",
-        "resourcepacks" to "资源包",
-        "shaderpacks" to "光影",
-        "screenshots" to "截图",
+    /** 目录名本身是路径片段，不能翻；显示名由 [UiStrings.instanceDirLabel] 出。 */
+    private val DIR_NAMES = listOf(
+        "mods",
+        "saves",
+        "config",
+        "logs",
+        "crash-reports",
+        "resourcepacks",
+        "shaderpacks",
+        "screenshots",
     )
 
-    fun load(instance: Instance): InstanceDetails {
+    fun load(instance: Instance, strings: UiStrings = UiStringsZhCn): InstanceDetails {
         // 走 of(instance) 而不是 of(versionDir)：关掉隔离的实例要把 --gameDir 的
         // 那份 mods/、saves/ 统计进来，指到版本目录会显示成一片空。
         val layout = InstanceLayouts.of(instance)
@@ -96,12 +99,12 @@ object InstanceDetailsLoader {
         var resolved: ResolvedVersion? = null
         if (versionJsonExists) {
             resolved = runCatching { VersionResolver.load(layout.gameRoot, layout.versionDir.name) }
-                .onFailure { warnings += "读版本 json 失败：" + (it.message ?: it.toString()) }
+                .onFailure { warnings += strings.instanceDetailsJsonReadFailed(it.message ?: it.toString()) }
                 .getOrNull()
-            if (resolved == null) warnings += "版本 " + layout.versionDir.name + " 解析不出来（可能是 json 格式不对）"
+            if (resolved == null) warnings += strings.instanceDetailsJsonUnparsable(layout.versionDir.name)
             else warnings += resolved.warnings
         } else {
-            warnings += "找不到版本文件：" + jsonFile.text
+            warnings += strings.instanceDetailsVersionFileMissing(jsonFile.text)
         }
 
         val version = resolved?.version
@@ -111,7 +114,7 @@ object InstanceDetailsLoader {
         return InstanceDetails(
             instance = instance,
             layout = layout,
-            dirs = DIR_LABELS.map { (name, label) -> usage(label, layout.gameDir.child(name)) },
+            dirs = DIR_NAMES.map { name -> usage(strings.instanceDirLabel(name), layout.gameDir.child(name)) },
             versionJsonExists = versionJsonExists,
             clientJarExists = jarExists,
             clientJarBytes = if (jarExists) LocalFiles.sizeOrZero(jar) else 0L,

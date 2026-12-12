@@ -111,7 +111,7 @@ class InstanceIntegrityTest {
         val versionDir = buildVersion(root)
         val report = InstanceIntegrity.inspect(instanceOf(versionDir))
 
-        assertTrue(report.healthy, report.summary)
+        assertTrue(report.healthy, report.summary())
         assertEquals(0, report.problemFiles)
         // client jar + 资源索引 + 一个库 + 一个资源对象
         assertEquals(4, report.totalFiles)
@@ -189,7 +189,7 @@ class InstanceIntegrityTest {
         assertEquals(0, report.totalFiles)
         assertEquals(1, report.warnings.size)
         assertTrue(report.warnings.single().contains("找不到版本 json"))
-        assertEquals("没有可对照的清单", report.summary)
+        assertEquals("没有可对照的清单", report.summary())
     }
 
     @Test
@@ -213,7 +213,7 @@ class InstanceIntegrityTest {
         val versionDir = buildVersion(root, extraLibraries = extra)
 
         val report = InstanceIntegrity.inspect(instanceOf(versionDir))
-        assertTrue(report.healthy, report.summary)
+        assertTrue(report.healthy, report.summary())
         assertFalse(report.files.any { it.target.text.endsWith("other-1.0.jar") })
     }
 
@@ -231,7 +231,7 @@ class InstanceIntegrityTest {
         )
 
         val report = InstanceIntegrity.inspect(instanceOf(childDir, id = "1.21.1-fabric-0.16.0"))
-        assertTrue(report.healthy, report.summary)
+        assertTrue(report.healthy, report.summary())
         // 父版本的 client jar 就是子版本要的那份，不该报缺
         assertTrue(report.files.any { it.target.text.endsWith("1.21.1.jar") })
         assertTrue(report.warnings.any { it.contains("使用父版本") }, report.warnings.toString())

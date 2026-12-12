@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import java.text.SimpleDateFormat
@@ -88,13 +90,16 @@ data class DeleteOutcome(
     val rolledBack: Boolean = false,
 ) {
     /** 给界面/日志用的一句总结。 */
-    val summary: String
-        get() = when {
-            ok && renamedTo != null -> "已把 " + versionDir.name + " 改名为 " + renamedTo.name + "，没有递归删除。"
-            ok -> "已删除 " + versionDir.name + "：" + deletedFiles + " 个文件，释放 " + formatBytes(freedBytes) + "。"
-            else -> "删除失败：" + (failure?.let { it.path + " — " + it.message } ?: "未知错误") +
-                if (rolledBack) "（目录已改回原名）" else "（目录保持改名状态：" + (renamedTo?.text ?: versionDir.text) + "）"
+    fun summary(strings: UiStrings = UiStringsZhCn): String {
+        if (!ok) {
+            val detail = failure?.let { it.path + " — " + it.message } ?: strings.instanceDeleteUnknownError()
+            return if (rolledBack) strings.instanceDeleteFailedRolledBack(detail)
+            else strings.instanceDeleteFailedKept(detail, renamedTo?.text ?: versionDir.text)
         }
+        val renamed = renamedTo
+        return if (renamed != null) strings.instanceDeleteRenamed(versionDir.name, renamed.name)
+        else strings.instanceDeleteDone(versionDir.name, deletedFiles, formatBytes(freedBytes))
+    }
 }
 
 /** 字节数转成便于阅读的 MB/GB；界面提示用。 */
@@ -132,6 +137,7 @@ object InstanceDeleter {
         instanceId: String,
         indexFile: FsPath = defaultIndexFile(gameRoot),
         knownInstances: List<Instance>? = null,
+        strings: UiStrings = UiStringsZhCn,
     ): DeletionPlan {
         val id = instanceId.trim()
         val versionsRoot = gameRoot.child("versions")
@@ -145,7 +151,7 @@ object InstanceDeleter {
                 instanceId = id,
                 versionDir = LocalFiles.parsePath(raw.text),
                 refusal = DeletionRefusal.OUTSIDE_GAME_ROOT,
-                refusalReason = "目标不在 " + versionsRoot.text + " 之内，拒绝删除：" + raw.text,
+                refusalReason = strings.instanceDeleteOutsideRoot(versionsRoot.text, raw.text),
             )
         }
 
@@ -160,7 +166,7 @@ object InstanceDeleter {
                 instanceId = id,
                 versionDir = dir,
                 refusal = DeletionRefusal.LOCKED,
-                refusalReason = "这一版被锁上了，先把锁解开再删。",
+                refusalReason = strings.instanceDeleteLocked(),
             )
         }
 
@@ -171,7 +177,7 @@ object InstanceDeleter {
                 instanceId = id,
                 versionDir = dir,
                 refusal = DeletionRefusal.VERSION_DIR_MISSING,
-                refusalReason = "版本目录不存在：" + dir.text,
+                refusalReason = strings.instanceDeleteDirMissing(dir.text),
             )
         }
 
@@ -190,8 +196,7 @@ object InstanceDeleter {
             versionDir = dir,
             refusal = refusal,
             refusalReason = if (others.isEmpty()) "" else
-                "同一目录还被另外 " + others.size + " 个实例登记着：" + others.joinToString("；") +
-                    "。先移除那些登记再删。",
+                strings.instanceDeleteShared(others.size, others),
             fileCount = files.first,
             totalBytes = files.second,
             hasMods = LocalFiles.isDirectory(dir.child("mods")),
@@ -214,6 +219,7 @@ object InstanceDeleter {
         plan: DeletionPlan,
         includeSaves: Boolean = false,
         moveToRecycleBin: Boolean = false,
+        strings: UiStrings = UiStringsZhCn,
     ): DeleteOutcome {
         val base = DeleteOutcome(ok = false, instanceId = plan.instanceId, versionDir = plan.versionDir)
 
@@ -235,7 +241,7 @@ object InstanceDeleter {
             LocalFiles.makeDirs(backupRoot)
             if (LocalFiles.move(savesDir, target) !is Outcome.Ok) {
                 return base.copy(
-                    failure = DeleteFailure(savesDir.text, "存档目录搬移失败（可能被占用）"),
+                    failure = DeleteFailure(savesDir.text, strings.instanceDeleteSavesMoveFailed()),
                     savesKept = true,
                 )
             }
@@ -246,7 +252,7 @@ object InstanceDeleter {
         if (safeRename(dir, renamed) !is Outcome.Ok) {
             savesMovedTo?.let { LocalFiles.move(it, savesDir) }
             return base.copy(
-                failure = DeleteFailure(dir.text, "目录改名失败（很可能有进程占用）"),
+                failure = DeleteFailure(dir.text, strings.instanceDeleteRenameFailed()),
                 savesKept = savesMovedTo != null,
             )
         }
@@ -263,7 +269,7 @@ object InstanceDeleter {
         }
 
         // ③ 递归删。必须先删文件再删目录，否则目录非空删不掉（[LocalFiles.walkFiles] 由深到浅给）。
-        val stats = deleteTree(renamed)
+        val stats = deleteTree(renamed, strings)
         if (stats.failures.isNotEmpty()) {
             // 回滚：名字改回去，存档放回原位，用户还能手工处理剩下的文件。
             val back = safeRename(renamed, dir) is Outcome.Ok
@@ -294,7 +300,7 @@ object InstanceDeleter {
                 renamedTo = renamed,
                 deletedFiles = stats.files,
                 freedBytes = stats.bytes,
-                failure = DeleteFailure(renamed.text, "文件已删完但目录仍然存在"),
+                failure = DeleteFailure(renamed.text, strings.instanceDeleteDirStillThere()),
                 savesKept = savesMovedTo != null,
                 savesMovedTo = savesMovedTo,
             )
@@ -314,7 +320,7 @@ object InstanceDeleter {
     /** 删除统计：删了多少、释放多少、哪几个删不掉。 */
     private class TreeStats(val files: Int, val bytes: Long, val failures: List<DeleteFailure>)
 
-    private fun deleteTree(root: FsPath): TreeStats {
+    private fun deleteTree(root: FsPath, strings: UiStrings): TreeStats {
         var files = 0
         var bytes = 0L
         val failures = mutableListOf<DeleteFailure>()
@@ -329,7 +335,7 @@ object InstanceDeleter {
                 else -> {
                     // 只记第一条：后面的多半是「父目录非空」的连带失败，全列出来反而看不清根因。
                     if (failures.isEmpty()) {
-                        val hint = if (LocalFiles.exists(entry)) "删除被拒绝（只读或被占用）" else "文件已不存在"
+                        val hint = if (LocalFiles.exists(entry)) strings.instanceDeleteDenied() else strings.instanceDeleteFileGone()
                         failures += DeleteFailure(entry.text, hint)
                     }
                 }
@@ -338,7 +344,7 @@ object InstanceDeleter {
         if (failures.isEmpty()) {
             LocalFiles.deleteTree(root)
             if (LocalFiles.exists(root)) {
-                failures += DeleteFailure(root.text, "文件已删完但目录仍然存在")
+                failures += DeleteFailure(root.text, strings.instanceDeleteDirStillThere())
             }
         }
         return TreeStats(files, bytes, failures)
