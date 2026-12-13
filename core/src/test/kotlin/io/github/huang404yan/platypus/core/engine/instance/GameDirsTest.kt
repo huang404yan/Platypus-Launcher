@@ -31,7 +31,7 @@ class GameDirsTest {
         val probe = GameDirs.probe(root.child("没这个目录"))
         assertFalse(probe.exists)
         assertEquals(0, probe.versions)
-        assertEquals("不存在", probe.summary)
+        assertEquals("不存在", probe.summary())
     }
 
     @Test
@@ -40,7 +40,7 @@ class GameDirsTest {
         val probe = GameDirs.probe(game)
         assertTrue(probe.exists)
         assertEquals(0, probe.versions)
-        assertEquals("存在，versions 下 0 项", probe.summary)
+        assertEquals("存在，versions 下 0 项", probe.summary())
     }
 
     @Test
@@ -51,7 +51,7 @@ class GameDirsTest {
         }
         val probe = GameDirs.probe(game)
         assertEquals(3, probe.versions)
-        assertEquals("存在，versions 下 3 项", probe.summary)
+        assertEquals("存在，versions 下 3 项", probe.summary())
     }
 
     @Test

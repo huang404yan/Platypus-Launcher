@@ -66,7 +66,7 @@ object LaunchPlanner {
         // 版本 json 永远在 <gameRoot>/versions/<id>/ 下；layout.gameDir 是实例自己的游戏目录
         // （隔离后等于版本目录），不能拿它当 gameRoot 传进来，否则会去找 <实例目录>/versions/<id>。
         val versionId = layout.versionDir.name
-        val resolved = VersionResolver.load(layout.gameRoot, versionId)
+        val resolved = VersionResolver.load(layout.gameRoot, versionId, strings = strings)
             ?: throw IllegalStateException(
                 strings.launchVersionFileMissing(VersionResolver.jsonFile(layout.gameRoot, versionId).text),
             )

@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.instance
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.launch.VersionResolver
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
@@ -31,11 +33,12 @@ object LocalInstance {
         name: String? = null,
         memoryMb: Int = Instance.DEFAULT_MEMORY_MB,
         javaPath: String? = null,
+        strings: UiStrings = UiStringsZhCn,
     ): Instance? {
         val id = versionId.trim()
         if (id.isEmpty()) return null
 
-        val resolved = runCatching { VersionResolver.load(gameRoot, id) }.getOrNull() ?: return null
+        val resolved = runCatching { VersionResolver.load(gameRoot, id, strings = strings) }.getOrNull() ?: return null
         // 跨模块的 public val 不能智能转换，先取到本地变量再判空。
         val clientJar = resolved.clientJar
         if (clientJar == null || !LocalFiles.isFile(clientJar) || LocalFiles.sizeOrZero(clientJar) <= 0L) return null

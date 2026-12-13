@@ -109,7 +109,7 @@ internal fun InstalledModsSection(
         scanning = true
         try {
             snapshot = withContext(Dispatchers.IO) {
-                runCatching { InstanceMods.scan(instance) }.getOrNull()
+                runCatching { InstanceMods.scan(instance, strings) }.getOrNull()
             }
         } finally {
             scanning = false

@@ -774,7 +774,7 @@ object ServerInstaller {
             strings = strings,
             onLine = { line ->
                 ticker.onLine(line)?.let { snap ->
-                    onProgress(ServerInstallProgress(strings.serverStepRunInstaller, strings.serverProgressInstallerLine(snap.summary)))
+                    onProgress(ServerInstallProgress(strings.serverStepRunInstaller, strings.serverProgressInstallerLine(snap.summary(strings))))
                 }
             },
         )

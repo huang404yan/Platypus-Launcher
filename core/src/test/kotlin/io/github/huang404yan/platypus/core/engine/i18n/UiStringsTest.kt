@@ -5240,4 +5240,39 @@ class UiStringsTest {
         assertTrue(zh.screenshotsTooMany(2000).contains("2000"))
         assertTrue(en.screenshotsTooMany(2000).contains("2000"))
     }
+
+    @Test
+    fun `第九十八批：模组扫描与版本解析与安装器进度与游戏目录都说得出两种语言`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.modScannerNotJar("说明.txt") to en.modScannerNotJar("readme.txt"),
+            zh.modScannerUnreadableMeta to en.modScannerUnreadableMeta,
+            zh.versionResolverParentMissing("1.20.1") to en.versionResolverParentMissing("1.20.1"),
+            zh.versionResolverInheritedJar("1.20.1") to en.versionResolverInheritedJar("1.20.1"),
+            zh.versionResolverNoClientJar("1.20.1") to en.versionResolverNoClientJar("1.20.1"),
+            zh.installerRunElapsed(1, 0) to en.installerRunElapsed(1, 0),
+            zh.installerRunElapsedWithLine(29777, 116, "Loading patches") to
+                en.installerRunElapsedWithLine(29777, 116, "Loading patches"),
+            zh.gameDirVersions(3) to en.gameDirVersions(3),
+            zh.gameDirAbsent to en.gameDirAbsent,
+        )
+        assertEquals(9, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+            assertEquals(zhText.trim(), zhText, "中文首尾不能有空白：" + zhText)
+            assertEquals(enText.trim(), enText, "英文首尾不能有空白：" + enText)
+        }
+        // 文件名、版本号、行数秒数都要真的进了句子
+        assertTrue(zh.modScannerNotJar("说明.txt").contains("说明.txt"))
+        assertTrue(en.modScannerNotJar("readme.txt").contains("readme.txt"))
+        assertTrue(zh.versionResolverParentMissing("1.20.1").contains("1.20.1"))
+        assertTrue(en.versionResolverNoClientJar("1.21").contains("1.21"))
+        assertTrue(zh.installerRunElapsed(29777, 116).contains("29777"))
+        assertTrue(en.installerRunElapsed(29777, 116).contains("116"))
+        assertTrue(zh.gameDirVersions(3).contains("3"))
+        assertTrue(en.installerRunElapsedWithLine(5, 1, "boom").contains("boom"))
+    }
 }

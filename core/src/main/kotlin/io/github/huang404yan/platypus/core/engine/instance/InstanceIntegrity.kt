@@ -114,7 +114,7 @@ object InstanceIntegrity {
         val gameRoot = InstanceLayouts.gameRootOf(versionDir)
         val versionId = versionDir.name
 
-        val resolved = runCatching { VersionResolver.load(gameRoot, versionId) }.getOrNull()
+        val resolved = runCatching { VersionResolver.load(gameRoot, versionId, strings = strings) }.getOrNull()
             ?: return IntegrityReport(
                 versionId = versionId,
                 warnings = listOf(strings.integrityVersionJsonMissing(versionId)),

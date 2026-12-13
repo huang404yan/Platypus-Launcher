@@ -2,6 +2,8 @@ package io.github.huang404yan.platypus.core.engine.instance
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
@@ -16,7 +18,8 @@ data class GameDirProbe(
     val versions: Int,
 ) {
     /** 一句能直接显示的话。 */
-    val summary: String get() = if (exists) "存在，versions 下 " + versions + " 项" else "不存在"
+    fun summary(strings: UiStrings = UiStringsZhCn): String =
+        if (exists) strings.gameDirVersions(versions) else strings.gameDirAbsent
 }
 
 /**

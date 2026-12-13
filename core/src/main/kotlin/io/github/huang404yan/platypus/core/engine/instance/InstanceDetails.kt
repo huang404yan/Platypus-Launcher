@@ -98,7 +98,7 @@ object InstanceDetailsLoader {
         val versionJsonExists = LocalFiles.isFile(jsonFile)
         var resolved: ResolvedVersion? = null
         if (versionJsonExists) {
-            resolved = runCatching { VersionResolver.load(layout.gameRoot, layout.versionDir.name) }
+            resolved = runCatching { VersionResolver.load(layout.gameRoot, layout.versionDir.name, strings = strings) }
                 .onFailure { warnings += strings.instanceDetailsJsonReadFailed(it.message ?: it.toString()) }
                 .getOrNull()
             if (resolved == null) warnings += strings.instanceDetailsJsonUnparsable(layout.versionDir.name)

@@ -227,7 +227,7 @@ object NeoForgeInstaller {
                     onProgress(
                         NeoForgeProgress(
                             step = NeoForgeStep.RUN,
-                            detail = snap.summary,
+                            detail = snap.summary(strings),
                             done = snap.lines.toLong(),
                         ),
                     )

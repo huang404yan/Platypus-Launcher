@@ -208,7 +208,7 @@ internal fun ModsPage() {
         }
         scanning = true
         try {
-            snapshot = withContext(Dispatchers.IO) { runCatching { InstanceMods.scan(target) }.getOrNull() }
+            snapshot = withContext(Dispatchers.IO) { runCatching { InstanceMods.scan(target, strings) }.getOrNull() }
             if (gameVersion.isBlank() && target.gameVersion.isNotBlank()) gameVersion = target.gameVersion
         } finally {
             scanning = false

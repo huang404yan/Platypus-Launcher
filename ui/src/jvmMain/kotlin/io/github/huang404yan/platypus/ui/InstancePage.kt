@@ -831,6 +831,7 @@ fun InstancePage(
                         name = displayName,
                         memoryMb = memoryMb,
                         javaPath = javaPath,
+                        strings = strings,
                     )
                 }
                 if (adopted != null) {

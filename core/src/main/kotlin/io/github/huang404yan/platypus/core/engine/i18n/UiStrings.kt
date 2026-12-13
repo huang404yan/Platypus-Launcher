@@ -6172,6 +6172,35 @@ interface UiStrings {
 
     /** 截图太多只列最新的一批，limit 是上限。 */
     fun screenshotsTooMany(limit: Int): String
+
+    // ---- 模组扫描与版本解析与安装器进度与游戏目录（第九十八批）----
+
+    /** 扫 mods/ 时跳过的非 jar 文件，fileName 是文件名。 */
+    fun modScannerNotJar(fileName: String): String
+
+    /** jar 里的元数据读不出来，条目照列、只是没有模组信息。 */
+    val modScannerUnreadableMeta: String
+
+    /** 父版本的 json 不存在，parentId 是父版本目录名。 */
+    fun versionResolverParentMissing(parentId: String): String
+
+    /** 本版本没有 client jar，借用父版本 parent 的那份。 */
+    fun versionResolverInheritedJar(parent: String): String
+
+    /** 整条继承链上都没有 client jar，versionId 是要启动的版本目录名。 */
+    fun versionResolverNoClientJar(versionId: String): String
+
+    /** 安装器进度：跑了几行、用了几秒。 */
+    fun installerRunElapsed(lines: Int, seconds: Int): String
+
+    /** 安装器进度：在上一句后面接上最后一行日志。 */
+    fun installerRunElapsedWithLine(lines: Int, seconds: Int, line: String): String
+
+    /** 游戏目录存在，versions 下有几项。 */
+    fun gameDirVersions(count: Int): String
+
+    /** 游戏目录不存在。 */
+    val gameDirAbsent: String
 }
 
 /** 简体中文。 */
@@ -14011,6 +14040,31 @@ object UiStringsZhCn : UiStrings {
 
     override fun screenshotsTooMany(limit: Int): String =
         "截图超过 " + limit + " 张，只列了最新的这些。早的先在文件管理器里看一眼。"
+
+    // ---- 模组扫描与版本解析与安装器进度与游戏目录（第九十八批）----
+
+    override fun modScannerNotJar(fileName: String): String = "跳过 " + fileName + "：不是 .jar"
+
+    override val modScannerUnreadableMeta: String = "读不出模组信息（jar 可能损坏，或不是模组）"
+
+    override fun versionResolverParentMissing(parentId: String): String =
+        "父版本 " + parentId + " 的 json 不存在，按不完整版本继续"
+
+    override fun versionResolverInheritedJar(parent: String): String =
+        "本版本没有 client jar，使用父版本 " + parent + " 的 jar"
+
+    override fun versionResolverNoClientJar(versionId: String): String =
+        "找不到 client jar：versions/" + versionId + "/" + versionId + ".jar"
+
+    override fun installerRunElapsed(lines: Int, seconds: Int): String =
+        "已跑 " + lines + " 行 · 已用 " + seconds + " 秒"
+
+    override fun installerRunElapsedWithLine(lines: Int, seconds: Int, line: String): String =
+        installerRunElapsed(lines, seconds) + " · " + line
+
+    override fun gameDirVersions(count: Int): String = "存在，versions 下 " + count + " 项"
+
+    override val gameDirAbsent: String = "不存在"
 }
 
 /** English. */
@@ -22300,6 +22354,32 @@ object UiStringsEnUs : UiStrings {
     override fun screenshotsTooMany(limit: Int): String =
         "There are more than " + limit + " screenshots, so only the newest ones are listed. " +
             "Check the file manager for the older ones."
+
+    // ---- 模组扫描与版本解析与安装器进度与游戏目录（第九十八批）----
+
+    override fun modScannerNotJar(fileName: String): String = "Skipped " + fileName + ": not a .jar"
+
+    override val modScannerUnreadableMeta: String =
+        "Could not read the mod metadata (the jar may be damaged, or it is not a mod)"
+
+    override fun versionResolverParentMissing(parentId: String): String =
+        "The json for parent version " + parentId + " is missing, continuing with an incomplete version"
+
+    override fun versionResolverInheritedJar(parent: String): String =
+        "This version has no client jar, using the one from parent version " + parent
+
+    override fun versionResolverNoClientJar(versionId: String): String =
+        "Client jar not found: versions/" + versionId + "/" + versionId + ".jar"
+
+    override fun installerRunElapsed(lines: Int, seconds: Int): String =
+        "Ran " + lines + " lines · " + seconds + " s elapsed"
+
+    override fun installerRunElapsedWithLine(lines: Int, seconds: Int, line: String): String =
+        installerRunElapsed(lines, seconds) + " · " + line
+
+    override fun gameDirVersions(count: Int): String = "Exists, " + count + " entries under versions"
+
+    override val gameDirAbsent: String = "Does not exist"
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

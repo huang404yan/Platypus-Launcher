@@ -68,7 +68,7 @@ class InstallerRunTickerTest {
     fun `摘要里同时有行数秒数和最后一行`() {
         val t = ticker()
         val snap = assertNotNull(t.onLine("Loading patches file"))
-        val text = snap.summary
+        val text = snap.summary()
         assertTrue(text.contains("已跑 1 行"), text)
         assertTrue(text.contains("已用 0 秒"), text)
         assertTrue(text.endsWith("Loading patches file"), text)
@@ -79,14 +79,14 @@ class InstallerRunTickerTest {
         val t = ticker()
         val long = "x".repeat(500)
         val snap = assertNotNull(t.onLine(long))
-        val kept = snap.summary.substringAfterLast(" · ")
+        val kept = snap.summary().substringAfterLast(" · ")
         assertEquals(InstallerRunTicker.Snapshot.LAST_LINE_CHARS, kept.length)
     }
 
     @Test
     fun `没有行原文时摘要只剩行数与秒数`() {
         val snap = InstallerRunTicker.Snapshot(lines = 29777, seconds = 116, lastLine = "")
-        assertEquals("已跑 29777 行 · 已用 116 秒", snap.summary)
+        assertEquals("已跑 29777 行 · 已用 116 秒", snap.summary())
     }
 
     @Test

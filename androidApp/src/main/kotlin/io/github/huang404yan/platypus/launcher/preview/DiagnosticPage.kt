@@ -602,7 +602,7 @@ internal object Diagnostics {
         GameDirs.androidCandidates(root).forEach { probe ->
             rows += DiagnosticRow(
                 probe.path.text.removePrefix(root.text),
-                probe.summary,
+                probe.summary(strings),
                 probe.exists,
             )
         }

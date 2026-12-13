@@ -93,19 +93,19 @@ object InstanceMods {
     }
 
     /** 扫一个实例的 mods/，顺带看看共享 mods/ 里还剩什么。只读，不建目录。 */
-    fun scan(instance: Instance): InstanceModsSnapshot {
+    fun scan(instance: Instance, strings: UiStrings = UiStringsZhCn): InstanceModsSnapshot {
         val instanceDir = LocalFiles.parsePath(instance.directory)
         // 非隔离实例的 mods/ 就在游戏根目录，扫的就是那一份
         val gameDir = InstanceLayouts.of(instance).gameDir
         val modsDir = modsDirOf(instance)
-        val scan = ModScanner.scan(gameDir)
+        val scan = ModScanner.scan(gameDir, strings)
         val legacyDir = legacyModsDir(instance)
         // 非标准布局下 gameRoot 退回实例目录，此时 legacyDir 与 modsDir 是同一个目录，
         // 再扫一遍只会得到同一份清单，还容易让界面提示「有 N 个旧模组要搬」而搬到自己身上。
         val legacy = if (sameDir(legacyDir, modsDir)) {
             null
         } else {
-            ModScanner.scan(legacyDir.parent ?: legacyDir)
+            ModScanner.scan(legacyDir.parent ?: legacyDir, strings)
         }
         return InstanceModsSnapshot(
             instanceDir = instanceDir,

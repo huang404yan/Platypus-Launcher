@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.install
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+
 /**
  * 把安装器那几千上万行日志压成「每秒一条」的进度。
  *
@@ -50,10 +53,11 @@ internal class InstallerRunTicker(
     data class Snapshot(val lines: Int, val seconds: Int, val lastLine: String) {
 
         /** 进度条上的那行字。行数与秒数的措辞与改造前一致，用户认得。 */
-        val summary: String
-            get() {
-                val base = "已跑 " + lines + " 行 · 已用 " + seconds + " 秒"
-                return if (lastLine.isBlank()) base else base + " · " + lastLine.take(LAST_LINE_CHARS)
+        fun summary(strings: UiStrings = UiStringsZhCn): String =
+            if (lastLine.isBlank()) {
+                strings.installerRunElapsed(lines, seconds)
+            } else {
+                strings.installerRunElapsedWithLine(lines, seconds, lastLine.take(LAST_LINE_CHARS))
             }
 
         companion object {

@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.core.engine.mods
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.serialization.json.Json
@@ -75,7 +77,7 @@ object ModScanner {
      */
     fun modsDir(gameDir: FsPath): FsPath = gameDir.child(MODS_DIR_NAME)
 
-    fun scan(gameDir: FsPath): ModScanResult {
+    fun scan(gameDir: FsPath, strings: UiStrings = UiStringsZhCn): ModScanResult {
         val dir = modsDir(gameDir)
         if (!LocalFiles.isDirectory(dir)) {
             return ModScanResult(dir = dir, exists = false)
@@ -96,18 +98,18 @@ object ModScanner {
             if (!isJar && !isDisabledJar) {
                 // 别的文件（说明.txt、.DS_Store）不列，免得列表被噪声淹没
                 if (!name.startsWith(".") && !name.endsWith(".txt", ignoreCase = true)) {
-                    warnings += "跳过 " + name + "：不是 .jar"
+                    warnings += strings.modScannerNotJar(name)
                 }
                 continue
             }
-            val entry = describe(file, enabled = isJar)
+            val entry = describe(file, enabled = isJar, strings = strings)
             if (isJar) enabled += entry else disabled += entry
         }
         return ModScanResult(dir, exists = true, mods = enabled, disabled = disabled, warnings = warnings)
     }
 
     /** 读一个 jar 的元数据。任何异常都折成 [ModEntry.problem]，绝不抛。 */
-    fun describe(file: FsPath, enabled: Boolean = true): ModEntry {
+    fun describe(file: FsPath, enabled: Boolean = true, strings: UiStrings = UiStringsZhCn): ModEntry {
         val base = ModEntry(
             fileName = file.name,
             path = file.text,
@@ -115,7 +117,7 @@ object ModScanner {
             enabled = enabled,
         )
         val meta = runCatching { readMetadata(file) }.getOrNull()
-            ?: return base.copy(problem = "读不出模组信息（jar 可能损坏，或不是模组）")
+            ?: return base.copy(problem = strings.modScannerUnreadableMeta)
         return base.copy(
             modId = meta.modId,
             displayName = meta.displayName,

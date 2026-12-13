@@ -231,7 +231,7 @@ object ForgeInstaller {
                     onProgress(
                         ForgeProgress(
                             step = ForgeStep.RUN,
-                            detail = snap.summary,
+                            detail = snap.summary(strings),
                             done = snap.lines.toLong(),
                             total = 0L,
                         ),
