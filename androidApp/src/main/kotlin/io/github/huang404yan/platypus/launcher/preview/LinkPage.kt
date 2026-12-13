@@ -73,7 +73,7 @@ internal fun LinkPage() {
         scope.launch {
             val lock = acquireMulticastLock(context)
             val r = try {
-                LanDiscovery.listen()
+                LanDiscovery.listen(strings = strings)
             } finally {
                 lock?.release()
             }

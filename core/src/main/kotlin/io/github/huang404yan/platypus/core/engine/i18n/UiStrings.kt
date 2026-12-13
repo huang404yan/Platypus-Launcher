@@ -6101,6 +6101,48 @@ interface UiStrings {
 
     /** 解压某个 jar 失败，name 是 jar 名，reason 是异常说明。 */
     fun nativesExtractFailed(name: String, reason: String): String
+
+    // ---- 全局搜索的命中详情（第九十六批）----
+
+    /** 实例详情里的「游戏 」前缀，后面接版本号。 */
+    val searchDetailGame: String
+
+    /** 实例详情里的「 · 加载器 」分隔段。 */
+    val searchDetailLoader: String
+
+    /** 实例详情里的「 · 分组 」分隔段。 */
+    val searchDetailGroup: String
+
+    /** 模组详情末尾说明它已被停用。 */
+    val searchDetailDisabled: String
+
+    // ---- 局域网扫描的失败说法（第九十六批）----
+
+    /** 广播里没有 MOTD 段时给的占位名字。 */
+    val lanUnnamedWorld: String
+
+    /** 4445 端口绑不上，reason 是原始报错。 */
+    fun lanBindBusy(reason: String): String
+
+    /** 组播加不进去，reason 是原始报错。 */
+    fun lanMulticastUnavailable(reason: String): String
+
+    /** 其它监听失败，reason 是原始报错。 */
+    fun lanListenFailed(reason: String): String
+
+    // ---- 把实例目录合并回游戏根目录（第九十六批）----
+
+    /** 目录不是 versions/<id> 的形状，path 是那个目录。 */
+    fun instanceMigrationNotVersionDir(path: String): String
+
+    /** 合并时建不了目录，path 是目标路径。 */
+    fun instanceMigrationDirUncreatable(path: String): String
+
+    /** 合并时建不了目录，不带路径的短说法。 */
+    val instanceMigrationCannotCreateDir: String
+
+    /** 合并单个文件时被取消。 */
+    val instanceMigrationCopyCancelled: String
 }
 
 /** 简体中文。 */
@@ -13884,6 +13926,39 @@ object UiStringsZhCn : UiStrings {
 
     override fun nativesExtractFailed(name: String, reason: String): String =
         "解压失败：" + name + "（" + reason + "）"
+
+    // ---- 全局搜索的命中详情（第九十六批）----
+
+    override val searchDetailGame: String = "游戏 "
+
+    override val searchDetailLoader: String = " · 加载器 "
+
+    override val searchDetailGroup: String = " · 分组 "
+
+    override val searchDetailDisabled: String = " · 已停用"
+
+    // ---- 局域网扫描的失败说法（第九十六批）----
+
+    override val lanUnnamedWorld: String = "未命名世界"
+
+    override fun lanBindBusy(reason: String): String =
+        "端口 4445 被占用（可能有另一个启动器正在扫局域网），关掉它再试。原始报错：" + reason
+
+    override fun lanMulticastUnavailable(reason: String): String =
+        "本机组播不可用（常见原因是防火墙拦了 UDP 4445）。原始报错：" + reason
+
+    override fun lanListenFailed(reason: String): String = "监听失败：" + reason
+
+    // ---- 把实例目录合并回游戏根目录（第九十六批）----
+
+    override fun instanceMigrationNotVersionDir(path: String): String =
+        "这个目录不是 versions/<id> 的形状，推不出游戏根目录：" + path
+
+    override fun instanceMigrationDirUncreatable(path: String): String = "建不了目录：" + path
+
+    override val instanceMigrationCannotCreateDir: String = "建不了目录"
+
+    override val instanceMigrationCopyCancelled: String = "复制被取消"
 }
 
 /** English. */
@@ -22108,6 +22183,42 @@ object UiStringsEnUs : UiStrings {
 
     override fun nativesExtractFailed(name: String, reason: String): String =
         "Extraction failed: " + name + " (" + reason + ")"
+
+    // ---- 全局搜索的命中详情（第九十六批）----
+
+    override val searchDetailGame: String = "Game "
+
+    override val searchDetailLoader: String = " · Loader "
+
+    override val searchDetailGroup: String = " · Group "
+
+    override val searchDetailDisabled: String = " · Disabled"
+
+    // ---- 局域网扫描的失败说法（第九十六批）----
+
+    override val lanUnnamedWorld: String = "Unnamed world"
+
+    override fun lanBindBusy(reason: String): String =
+        "Port 4445 is taken (another launcher may be scanning the LAN). Close it and try again. " +
+            "Original error: " + reason
+
+    override fun lanMulticastUnavailable(reason: String): String =
+        "Multicast is unavailable on this machine (a firewall usually blocks UDP 4445). " +
+            "Original error: " + reason
+
+    override fun lanListenFailed(reason: String): String = "Listening failed: " + reason
+
+    // ---- 把实例目录合并回游戏根目录（第九十六批）----
+
+    override fun instanceMigrationNotVersionDir(path: String): String =
+        "This directory is not shaped like versions/<id>, so the game root cannot be derived: " + path
+
+    override fun instanceMigrationDirUncreatable(path: String): String =
+        "Could not create the directory: " + path
+
+    override val instanceMigrationCannotCreateDir: String = "Could not create the directory"
+
+    override val instanceMigrationCopyCancelled: String = "Copy cancelled"
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

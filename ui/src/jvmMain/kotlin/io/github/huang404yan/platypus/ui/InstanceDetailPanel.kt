@@ -322,7 +322,7 @@ internal fun InstanceDetailPanel(
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceMigration.merge(parsePath(instance.directory))
+                    InstanceMigration.merge(parsePath(instance.directory), strings = strings)
                 }
             }
             merging = false

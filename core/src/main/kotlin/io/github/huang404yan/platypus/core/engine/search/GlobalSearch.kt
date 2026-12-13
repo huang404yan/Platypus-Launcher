@@ -81,6 +81,7 @@ object GlobalSearch {
         mods: Map<String, List<ModEntry>>,
         places: List<Place> = emptyList(),
         query: String,
+        strings: UiStrings = UiStringsZhCn,
     ): List<Hit> {
         val terms = termsOf(query)
         if (terms.isEmpty()) return emptyList()
@@ -93,7 +94,7 @@ object GlobalSearch {
             hits += Hit(
                 kind = Kind.INSTANCE,
                 title = title,
-                detail = instanceDetail(instance),
+                detail = instanceDetail(instance, strings),
                 anchor = key,
                 rank = rankOf(title, haystack, terms),
             )
@@ -110,7 +111,7 @@ object GlobalSearch {
                 hits += Hit(
                     kind = Kind.MOD,
                     title = title,
-                    detail = modDetail(entry, owner),
+                    detail = modDetail(entry, owner, strings),
                     anchor = key,
                     rank = rankOf(title, haystack, terms),
                 )
@@ -162,10 +163,12 @@ object GlobalSearch {
         append(instance.directory.replace('\\', '/'))
     }.lowercase()
 
-    private fun instanceDetail(instance: Instance): String = buildString {
-        append("游戏 ").append(instance.gameVersion)
-        if (instance.loaderVersion != null) append(" · 加载器 ").append(instance.loaderVersion)
-        if (instance.group.isNotBlank()) append(" · 分组 ").append(instance.group)
+    private fun instanceDetail(instance: Instance, strings: UiStrings): String = buildString {
+        append(strings.searchDetailGame).append(instance.gameVersion)
+        if (instance.loaderVersion != null) {
+            append(strings.searchDetailLoader).append(instance.loaderVersion)
+        }
+        if (instance.group.isNotBlank()) append(strings.searchDetailGroup).append(instance.group)
     }
 
     private fun modHaystack(entry: ModEntry, owner: String): String = buildString {
@@ -176,9 +179,9 @@ object GlobalSearch {
         append(owner)
     }.lowercase()
 
-    private fun modDetail(entry: ModEntry, owner: String): String = buildString {
+    private fun modDetail(entry: ModEntry, owner: String, strings: UiStrings): String = buildString {
         append(owner).append(" · ").append(entry.fileName)
         if (entry.version != null) append(" · ").append(entry.version)
-        if (!entry.enabled) append(" · 已停用")
+        if (!entry.enabled) append(strings.searchDetailDisabled)
     }
 }

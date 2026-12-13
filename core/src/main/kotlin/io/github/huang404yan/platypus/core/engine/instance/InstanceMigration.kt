@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import java.io.IOException
@@ -75,27 +77,40 @@ object InstanceMigration {
      *   实例目录里的那份记进 [EntryResult.skipped]，让用户自己挑。
      * @throws IOException 目录不是 `versions/<id>` 形状（推不出游戏根目录）时。
      */
-    fun merge(versionDir: FsPath, overwrite: Boolean = false): MergeResult {
+    fun merge(
+        versionDir: FsPath,
+        overwrite: Boolean = false,
+        strings: UiStrings = UiStringsZhCn,
+    ): MergeResult {
         val from = LocalFiles.parsePath(versionDir.text)
         val root = InstanceLayouts.gameRootOf(from)
         // 非标准布局下 gameRootOf 会退回目录自身，此时「合并回根目录」等于往自己身上拷。
         // 与其做个循环复制的空动作，不如明确告诉调用方这里没有根目录可合。
         if (sameDir(root, from)) {
-            throw IOException("这个目录不是 versions/<id> 的形状，推不出游戏根目录：" + from.text)
+            throw IOException(strings.instanceMigrationNotVersionDir(from.text))
         }
         val entries = mutableListOf<EntryResult>()
         for (name in pending(from)) {
             val source = from.child(name)
             val target = root.child(name)
-            val result = mergeOne(name, source, target, overwrite)
+            val result = mergeOne(name, source, target, overwrite, strings)
             if (result.copied + result.skipped + result.failed.size > 0) entries += result
         }
         return MergeResult(fromDir = from, toDir = root, entries = entries)
     }
 
-    private fun mergeOne(name: String, source: FsPath, target: FsPath, overwrite: Boolean): EntryResult {
+    private fun mergeOne(
+        name: String,
+        source: FsPath,
+        target: FsPath,
+        overwrite: Boolean,
+        strings: UiStrings,
+    ): EntryResult {
         if (!LocalFiles.isDirectory(target) && LocalFiles.makeDirs(target) !is Outcome.Ok) {
-            return EntryResult(name = name, failed = mapOf(name to ("建不了目录：" + target.text)))
+            return EntryResult(
+                name = name,
+                failed = mapOf(name to strings.instanceMigrationDirUncreatable(target.text)),
+            )
         }
         var copied = 0
         var skipped = 0
@@ -103,7 +118,7 @@ object InstanceMigration {
         // 逐条走一遍而不是整树复制：要按「目标是否已存在」分别计数，
         // 还得在失败时记下具体是哪个文件 —— 整树复制只会给一个总数。
         for (child in LocalFiles.childrenOrEmpty(source)) {
-            when (val outcome = copyTree(child, target.child(child.name), overwrite)) {
+            when (val outcome = copyTree(child, target.child(child.name), overwrite, strings)) {
                 CopyOutcome.COPIED -> copied++
                 CopyOutcome.SKIPPED -> skipped++
                 is CopyOutcome.Failed -> failed[outcome.path] = outcome.reason
@@ -119,16 +134,21 @@ object InstanceMigration {
     }
 
     /** 递归复制一个文件或目录；目录逐层往里走，目录本身已存在就直接用。 */
-    private fun copyTree(source: FsPath, target: FsPath, overwrite: Boolean): CopyOutcome {
+    private fun copyTree(
+        source: FsPath,
+        target: FsPath,
+        overwrite: Boolean,
+        strings: UiStrings,
+    ): CopyOutcome {
         if (LocalFiles.isDirectory(source)) {
             if (!LocalFiles.isDirectory(target) && LocalFiles.makeDirs(target) !is Outcome.Ok) {
-                return CopyOutcome.Failed(target.text, "建不了目录")
+                return CopyOutcome.Failed(target.text, strings.instanceMigrationCannotCreateDir)
             }
             var copied = 0
             var skipped = 0
             var firstFailure: CopyOutcome.Failed? = null
             for (child in LocalFiles.childrenOrEmpty(source)) {
-                when (val outcome = copyTree(child, target.child(child.name), overwrite)) {
+                when (val outcome = copyTree(child, target.child(child.name), overwrite, strings)) {
                     CopyOutcome.COPIED -> copied++
                     CopyOutcome.SKIPPED -> skipped++
                     is CopyOutcome.Failed -> if (firstFailure == null) firstFailure = outcome
@@ -148,7 +168,7 @@ object InstanceMigration {
             is Outcome.Failed ->
                 CopyOutcome.Failed(target.text, written.reason.message)
             is Outcome.Cancelled ->
-                CopyOutcome.Failed(target.text, "复制被取消")
+                CopyOutcome.Failed(target.text, strings.instanceMigrationCopyCancelled)
         }
     }
 

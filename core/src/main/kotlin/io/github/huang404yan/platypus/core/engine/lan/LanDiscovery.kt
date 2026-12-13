@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.lan
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -75,7 +77,12 @@ object LanDiscovery {
      * 端口不合法、或者压根找不到 [AD] 段，就返回 null —— 局域网里可能有别的软件也在往这个端口
      * 发东西，不能把无关的包当成世界。
      */
-    fun parse(payload: String, host: String? = null, receivedAt: Long = System.currentTimeMillis()): LanWorld? {
+    fun parse(
+        payload: String,
+        host: String? = null,
+        receivedAt: Long = System.currentTimeMillis(),
+        strings: UiStrings = UiStringsZhCn,
+    ): LanWorld? {
         if (payload.isBlank()) return null
         val portText = AD_PATTERN.find(payload)?.groupValues?.get(1) ?: return null
         val port = portText.toIntOrNull() ?: return null
@@ -84,7 +91,7 @@ object LanDiscovery {
             ?.let { stripColors(it) }
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
-            ?: "未命名世界"
+            ?: strings.lanUnnamedWorld
         return LanWorld(motd = motd, port = port, host = host, receivedAt = receivedAt)
     }
 
@@ -120,6 +127,7 @@ object LanDiscovery {
     suspend fun listen(
         durationMs: Long = DEFAULT_LISTEN_MS,
         onWorld: ((LanWorld) -> Unit)? = null,
+        strings: UiStrings = UiStringsZhCn,
     ): LanScanResult = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
         val deadline = started + durationMs.coerceAtLeast(200L)
@@ -141,7 +149,7 @@ object LanDiscovery {
                 }
                 val text = String(packet.data, packet.offset, packet.length, Charsets.UTF_8)
                 val host = packet.address?.hostAddress
-                val world = parse(text, host) ?: continue
+                val world = parse(text, host, strings = strings) ?: continue
                 found[world.key] = world
                 onWorld?.invoke(world)
             }
@@ -155,7 +163,7 @@ object LanDiscovery {
             LanScanResult(
                 worlds = found.values.toList(),
                 durationMs = System.currentTimeMillis() - started,
-                error = describe(e),
+                error = describe(e, strings),
             )
         } finally {
             runCatching { socket?.leaveGroup(InetAddress.getByName(GROUP)) }
@@ -164,12 +172,10 @@ object LanDiscovery {
     }
 
     /** 绑定 4445 失败最常见的两个原因，给成人话。 */
-    private fun describe(e: Exception): String = when (e) {
-        is java.net.BindException ->
-            "端口 4445 被占用（可能有另一个启动器正在扫局域网），关掉它再试。原始报错：" + e.message
-        is java.net.SocketException ->
-            "本机组播不可用（常见原因是防火墙拦了 UDP 4445）。原始报错：" + e.message
-        else -> "监听失败：" + (e.message ?: e.toString())
+    private fun describe(e: Exception, strings: UiStrings): String = when (e) {
+        is java.net.BindException -> strings.lanBindBusy(e.message.toString())
+        is java.net.SocketException -> strings.lanMulticastUnavailable(e.message.toString())
+        else -> strings.lanListenFailed(e.message ?: e.toString())
     }
 
     /**

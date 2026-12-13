@@ -59,8 +59,8 @@ internal fun GlobalSearchDialog(
     val strings = LocalUiStrings.current
     var query by remember { mutableStateOf("") }
     val places = remember(strings) { searchPlaces(strings) }
-    val hits = remember(query, instances, mods, places) {
-        GlobalSearch.search(instances, mods, places, query)
+    val hits = remember(query, instances, mods, places, strings) {
+        GlobalSearch.search(instances, mods, places, query, strings)
     }
     val grouped = remember(hits) { GlobalSearch.group(hits) }
     val focus = remember { FocusRequester() }
