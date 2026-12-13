@@ -48,9 +48,9 @@ data class ServerPropertiesView(val lines: List<PropertyLine>) {
     fun contains(key: String): Boolean = raw(key) != null
 
     /** 改一个键：已有的改第一处，没有的追加到末尾。返回新视图，不改自己。 */
-    fun withValue(key: String, value: String): ServerPropertiesView {
+    fun withValue(key: String, value: String, strings: UiStrings = UiStringsZhCn): ServerPropertiesView {
         val trimmedKey = key.trim()
-        require(trimmedKey.isNotEmpty()) { "键不能为空" }
+        require(trimmedKey.isNotEmpty()) { strings.serverPropertiesKeyEmpty }
         val safeValue = ServerProperties.sanitizeValue(trimmedKey, value)
         val index = lines.indexOfFirst { it.key != null && it.key.equals(trimmedKey, true) }
         val next = if (index >= 0) {
@@ -64,9 +64,9 @@ data class ServerPropertiesView(val lines: List<PropertyLine>) {
     }
 
     /** 批量改；任一键的值不合法时整个不改（不做「改了一半」）。 */
-    fun withValues(changes: Map<String, String>): ServerPropertiesView {
+    fun withValues(changes: Map<String, String>, strings: UiStrings = UiStringsZhCn): ServerPropertiesView {
         var result = this
-        for ((key, value) in changes) result = result.withValue(key, value)
+        for ((key, value) in changes) result = result.withValue(key, value, strings)
         return result
     }
 
@@ -171,14 +171,14 @@ object ServerProperties {
     }
 
     /** 写回磁盘：整个文件一次换上，写坏了不会留下半个 properties。 */
-    fun write(dir: FsPath, view: ServerPropertiesView): FsPath {
-        if (LocalFiles.makeDirs(dir) !is Outcome.Ok) throw IllegalStateException("建不了目录：" + dir.text)
+    fun write(dir: FsPath, view: ServerPropertiesView, strings: UiStrings = UiStringsZhCn): FsPath {
+        if (LocalFiles.makeDirs(dir) !is Outcome.Ok) throw IllegalStateException(strings.serverPropertiesDirUncreatable(dir.text))
         val target = fileOf(dir)
         // toText() 只算一次：早先这里算了两遍，一份给临时文件、一份给退路。
         when (val done = LocalFiles.writeText(target, view.toText())) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> throw IOException(done.reason.message, done.reason.cause)
-            Outcome.Cancelled -> throw CancellationException("写 " + FILE_NAME + " 时被取消")
+            Outcome.Cancelled -> throw CancellationException(strings.serverPropertiesWriteCancelled(FILE_NAME))
         }
         return target
     }

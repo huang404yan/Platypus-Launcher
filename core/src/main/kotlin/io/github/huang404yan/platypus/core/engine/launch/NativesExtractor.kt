@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import java.util.zip.ZipInputStream
@@ -62,17 +64,21 @@ object NativesExtractor {
      * 任何单个 jar 的失败都只记一条告警并继续——少一个平台的 dll 不该让整个启动失败，
      * 真正影响启动时 JVM 会自己报 UnsatisfiedLinkError，比这里抛异常更好排查。
      */
-    fun extract(archives: List<NativeArchive>, targetDir: FsPath): NativesResult {
+    fun extract(
+        archives: List<NativeArchive>,
+        targetDir: FsPath,
+        strings: UiStrings = UiStringsZhCn,
+    ): NativesResult {
         val warnings = mutableListOf<String>()
         if (LocalFiles.makeDirs(targetDir) !is Outcome.Ok) {
-            warnings += "无法创建 natives 目录：" + targetDir.text
+            warnings += strings.nativesDirUncreatable(targetDir.text)
             return NativesResult(targetDir, 0, 0, warnings)
         }
         var extracted = 0
         var handled = 0
         for (archive in archives) {
             if (!LocalFiles.isFile(archive.jar)) {
-                warnings += "natives jar 不存在，已跳过：" + archive.jar.text
+                warnings += strings.nativesJarMissing(archive.jar.text)
                 continue
             }
             handled++
@@ -90,7 +96,7 @@ object NativesExtractor {
                         val target = targetDir.child(name)
                         // 防御 zip-slip：解压路径必须仍在目标目录内。
                         if (!PathCompare.isInside(target, targetDir)) {
-                            warnings += "跳过越界条目：" + entry.name
+                            warnings += strings.nativesEntryOutside(entry.name)
                             zip.closeEntry()
                             continue
                         }
@@ -104,7 +110,7 @@ object NativesExtractor {
             } catch (t: Throwable) {
                 // 取消必须原样冒出去：半途静默收工会让上层以为原生库齐了
                 if (t is kotlinx.coroutines.CancellationException) throw t
-                warnings += "解压失败：" + archive.jar.name + "（" + t.message + "）"
+                warnings += strings.nativesExtractFailed(archive.jar.name, t.message.toString())
             }
         }
         return NativesResult(targetDir, extracted, handled, warnings)

@@ -74,7 +74,7 @@ class DesktopGameRuntime(
 
         onEvent(LaunchEvent.Stage("解压原生库", 0.15f))
         if (plan.nativeArchives.isNotEmpty()) {
-            NativesExtractor.extract(plan.nativeArchives, context.nativesDir).warnings
+            NativesExtractor.extract(plan.nativeArchives, context.nativesDir, strings).warnings
                 .forEach { message -> onEvent(LaunchEvent.LogLine(message)) }
         }
 

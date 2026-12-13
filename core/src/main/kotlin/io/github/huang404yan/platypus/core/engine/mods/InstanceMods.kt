@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -120,16 +122,20 @@ object InstanceMods {
      * 默认不覆盖同名文件（[overwrite] = false）：同名但内容不同时记进 [LegacyAdoptResult.skipped]，
      * 由用户自己决定留哪个 —— 悄悄覆盖会让人查不出「为什么我的模组版本变了」。
      */
-    fun adoptLegacy(instance: Instance, overwrite: Boolean = false): LegacyAdoptResult {
+    fun adoptLegacy(
+        instance: Instance,
+        overwrite: Boolean = false,
+        strings: UiStrings = UiStringsZhCn,
+    ): LegacyAdoptResult {
         val snapshot = scan(instance)
         val legacy = snapshot.legacyScan
-            ?: throw IOException("这个实例的 mods/ 与共享 mods/ 是同一个目录，不需要搬。")
-        if (!legacy.exists) throw IOException("共享目录里没有 mods/：" + legacy.dir.text)
+            ?: throw IOException(strings.instanceModsSameDir)
+        if (!legacy.exists) throw IOException(strings.instanceModsLegacyMissing(legacy.dir.text))
         val target = snapshot.modsDir
         if (!LocalFiles.isDirectory(target)) {
             LocalFiles.makeDirs(target)
             if (!LocalFiles.isDirectory(target)) {
-                throw IOException("建不了实例的 mods 目录：" + target.text)
+                throw IOException(strings.instanceModsDirUncreatable(target.text))
             }
         }
         val copied = mutableListOf<String>()
@@ -146,7 +152,7 @@ object InstanceMods {
             when (val done = LocalFiles.copy(source, dest)) {
                 is Outcome.Ok -> copied += name
                 is Outcome.Failed -> failed[name] = done.reason.message
-                Outcome.Cancelled -> throw CancellationException("搬模组时被取消：" + name)
+                Outcome.Cancelled -> throw CancellationException(strings.instanceModsCancelled(name))
             }
         }
         return LegacyAdoptResult(targetDir = target, copied = copied, skipped = skipped, failed = failed)

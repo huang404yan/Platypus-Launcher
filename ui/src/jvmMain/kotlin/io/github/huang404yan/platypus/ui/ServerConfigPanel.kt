@@ -130,8 +130,8 @@ internal fun ServerConfigPanel(
         scope.launch {
             try {
                 val written = withContext(Dispatchers.IO) {
-                    val next = current.withValues(fields)
-                    ServerProperties.write(dir, next) to next
+                    val next = current.withValues(fields, strings)
+                    ServerProperties.write(dir, next, strings) to next
                 }
                 view = written.second
                 dirty = false

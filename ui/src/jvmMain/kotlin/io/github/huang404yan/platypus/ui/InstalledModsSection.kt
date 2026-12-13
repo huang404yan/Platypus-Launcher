@@ -126,7 +126,7 @@ internal fun InstalledModsSection(
     suspend fun adoptLegacy() {
         adoptNotice = ""
         val result: LegacyAdoptResult? = withContext(Dispatchers.IO) {
-            runCatching { InstanceMods.adoptLegacy(instance) }.getOrElse { e ->
+            runCatching { InstanceMods.adoptLegacy(instance, strings = strings) }.getOrElse { e ->
                 adoptNotice = strings.failureLine(strings[UiText.MOD_ADOPT_FAILED], e.message ?: e.toString())
                 null
             }

@@ -318,7 +318,7 @@ internal fun LaunchPage() {
         scope.launch {
             val text = withContext(Dispatchers.IO) {
                 runCatching {
-                    val result = NativesExtractor.extract(plan.nativeArchives, target)
+                    val result = NativesExtractor.extract(plan.nativeArchives, target, strings)
                     strings.androidLaunchExtracted(result.extracted, target.text, result.warnings)
                 }.getOrElse { strings.androidLaunchExtractFailed(describe(it, strings)) }
             }

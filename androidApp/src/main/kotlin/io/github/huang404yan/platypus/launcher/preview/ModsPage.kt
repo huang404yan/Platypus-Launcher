@@ -291,7 +291,7 @@ internal fun ModsPage() {
         val target = current ?: return
         notice = ""
         val result = withContext(Dispatchers.IO) {
-            runCatching { InstanceMods.adoptLegacy(target) }.getOrElse { e ->
+            runCatching { InstanceMods.adoptLegacy(target, strings = strings) }.getOrElse { e ->
                 notice = strings[UiText.MOD_ADOPT_FAILED] + (e.message ?: e.toString())
                 null
             }

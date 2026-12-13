@@ -6062,6 +6062,45 @@ interface UiStrings {
 
     /** 上一条的补救办法。 */
     val serverEntryNoDirHint: String
+
+    // ---- 服务端配置写回（第九十五批）----
+
+    /** 改配置时键名是空的。 */
+    val serverPropertiesKeyEmpty: String
+
+    /** 建不了服务端目录，path 是目标路径。 */
+    fun serverPropertiesDirUncreatable(path: String): String
+
+    /** 写 server.properties 时被取消，fileName 是文件名。 */
+    fun serverPropertiesWriteCancelled(fileName: String): String
+
+    // ---- 搬共享模组（第九十五批）----
+
+    /** 实例的 mods/ 与游戏根目录的 mods/ 是同一个目录，没有可搬的。 */
+    val instanceModsSameDir: String
+
+    /** 共享目录里没有 mods/，path 是那个目录。 */
+    fun instanceModsLegacyMissing(path: String): String
+
+    /** 建不了实例的 mods 目录，path 是目标路径。 */
+    fun instanceModsDirUncreatable(path: String): String
+
+    /** 复制模组时被取消，name 是文件名。 */
+    fun instanceModsCancelled(name: String): String
+
+    // ---- 解压原生库（第九十五批）----
+
+    /** 建不了 natives 目录，path 是目标路径。 */
+    fun nativesDirUncreatable(path: String): String
+
+    /** natives jar 不存在，path 是那个文件。 */
+    fun nativesJarMissing(path: String): String
+
+    /** zip 条目越出目标目录，name 是条目名。 */
+    fun nativesEntryOutside(name: String): String
+
+    /** 解压某个 jar 失败，name 是 jar 名，reason 是异常说明。 */
+    fun nativesExtractFailed(name: String, reason: String): String
 }
 
 /** 简体中文。 */
@@ -13815,6 +13854,36 @@ object UiStringsZhCn : UiStrings {
 
     override val serverEntryNoDirHint: String =
         "重新装一次就会带上目录；装好的服务端也可以手工填 servers.json 里的 directory。"
+
+    // ---- 服务端配置写回（第九十五批）----
+
+    override val serverPropertiesKeyEmpty: String = "键不能为空"
+
+    override fun serverPropertiesDirUncreatable(path: String): String = "建不了目录：" + path
+
+    override fun serverPropertiesWriteCancelled(fileName: String): String =
+        "写 " + fileName + " 时被取消"
+
+    // ---- 搬共享模组（第九十五批）----
+
+    override val instanceModsSameDir: String = "这个实例的 mods/ 与共享 mods/ 是同一个目录，不需要搬。"
+
+    override fun instanceModsLegacyMissing(path: String): String = "共享目录里没有 mods/：" + path
+
+    override fun instanceModsDirUncreatable(path: String): String = "建不了实例的 mods 目录：" + path
+
+    override fun instanceModsCancelled(name: String): String = "搬模组时被取消：" + name
+
+    // ---- 解压原生库（第九十五批）----
+
+    override fun nativesDirUncreatable(path: String): String = "无法创建 natives 目录：" + path
+
+    override fun nativesJarMissing(path: String): String = "natives jar 不存在，已跳过：" + path
+
+    override fun nativesEntryOutside(name: String): String = "跳过越界条目：" + name
+
+    override fun nativesExtractFailed(name: String, reason: String): String =
+        "解压失败：" + name + "（" + reason + "）"
 }
 
 /** English. */
@@ -22004,6 +22073,41 @@ object UiStringsEnUs : UiStrings {
 
     override val serverEntryNoDirHint: String =
         "Installing it again will fill it in; you can also set directory for that entry in servers.json by hand."
+
+    // ---- 服务端配置写回（第九十五批）----
+
+    override val serverPropertiesKeyEmpty: String = "The key cannot be empty"
+
+    override fun serverPropertiesDirUncreatable(path: String): String =
+        "Could not create the directory: " + path
+
+    override fun serverPropertiesWriteCancelled(fileName: String): String =
+        "Cancelled while writing " + fileName
+
+    // ---- 搬共享模组（第九十五批）----
+
+    override val instanceModsSameDir: String =
+        "This instance's mods/ folder is the same directory as the shared mods/, so there is nothing to move."
+
+    override fun instanceModsLegacyMissing(path: String): String =
+        "There is no mods/ folder in the shared directory: " + path
+
+    override fun instanceModsDirUncreatable(path: String): String =
+        "Could not create this instance's mods directory: " + path
+
+    override fun instanceModsCancelled(name: String): String = "Cancelled while moving mods: " + name
+
+    // ---- 解压原生库（第九十五批）----
+
+    override fun nativesDirUncreatable(path: String): String =
+        "Could not create the natives directory: " + path
+
+    override fun nativesJarMissing(path: String): String = "The natives jar is missing, skipped: " + path
+
+    override fun nativesEntryOutside(name: String): String = "Skipped an entry outside the target directory: " + name
+
+    override fun nativesExtractFailed(name: String, reason: String): String =
+        "Extraction failed: " + name + " (" + reason + ")"
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */
