@@ -140,7 +140,7 @@ object Saves {
             if (!LocalFiles.isDirectory(child)) continue
             if (child.name.startsWith(".")) continue // 回收站之类的隐藏目录不列
             runCatching {
-                worlds += worldOf(child)
+                worlds += worldOf(child, strings)
             }.onFailure { warnings += strings.savesWarnUnreadable(child.name, it.message ?: it.javaClass.simpleName) }
         }
         return SavesSnapshot(
@@ -156,14 +156,14 @@ object Saves {
         )
     }
 
-    private fun worldOf(dir: FsPath): WorldEntry {
+    private fun worldOf(dir: FsPath, strings: UiStrings): WorldEntry {
         // 大小、文件数、最近修改一次走完；`.` 开头的隐藏子目录不进去（与 collectFiles 一致）。
         val total = LocalFiles.measure(
             root = dir,
             maxFiles = MAX_FILES_PER_WORLD,
             descend = { !it.name.startsWith(".") },
         )
-        val info = LevelDat.read(dir)
+        val info = LevelDat.read(dir, strings)
         return WorldEntry(
             dir = dir,
             name = dir.name,

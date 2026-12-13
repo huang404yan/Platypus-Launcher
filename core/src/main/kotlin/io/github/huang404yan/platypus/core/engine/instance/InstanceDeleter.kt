@@ -159,7 +159,7 @@ object InstanceDeleter {
 
         // ② 用户锁上了。这一步只读登记、不看磁盘：锁的语义是「我说了别删」，
         //    目录现状如何是后面几步的事，先把它拦住，用户才不会在确认框里点到最后才发现删不了。
-        val records = knownInstances ?: JsonInstanceRepository(indexFile).snapshot()
+        val records = knownInstances ?: JsonInstanceRepository(indexFile, strings).snapshot()
         if (records.firstOrNull { it.id == id }?.locked == true) {
             return DeletionPlan(
                 gameRoot = gameRoot,

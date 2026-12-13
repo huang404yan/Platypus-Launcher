@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.core.engine.saves
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.ByteArrayInputStream
 import java.io.DataInputStream
@@ -46,7 +48,7 @@ object LevelDat {
     )
 
     /** 读一个世界目录；没有 `level.dat` 或读不动时返回 null。 */
-    fun read(worldDir: FsPath): Info? {
+    fun read(worldDir: FsPath, strings: UiStrings = UiStringsZhCn): Info? {
         val file = worldDir.child(FILE_NAME)
         val bytes = when (val loaded = LocalFiles.readBytes(file)) {
             is Outcome.Ok -> loaded.value
@@ -62,7 +64,7 @@ object LevelDat {
             } else {
                 bytes
             }
-            val root = parse(payload) ?: return null
+            val root = parse(payload, strings) ?: return null
             val data = root["Data"] as? Map<*, *> ?: return null
             Info(
                 levelName = (data["LevelName"] as? String).orEmpty(),
@@ -91,25 +93,25 @@ object LevelDat {
     private const val TAG_INT_ARRAY = 11
     private const val TAG_LONG_ARRAY = 12
 
-    private fun parse(bytes: ByteArray): Map<String, Any?>? {
+    private fun parse(bytes: ByteArray, strings: UiStrings): Map<String, Any?>? {
         DataInputStream(ByteArrayInputStream(bytes)).use { input ->
             if (input.readUnsignedByte() != TAG_COMPOUND) return null
             input.readUTF() // 根标签的名字，原版写空串
-            return readCompound(input)
+            return readCompound(input, strings)
         }
     }
 
-    private fun readCompound(input: DataInputStream): Map<String, Any?> {
+    private fun readCompound(input: DataInputStream, strings: UiStrings): Map<String, Any?> {
         val map = LinkedHashMap<String, Any?>()
         while (true) {
             val type = input.readUnsignedByte()
             if (type == TAG_END) return map
             val name = input.readUTF()
-            map[name] = readPayload(input, type)
+            map[name] = readPayload(input, type, strings)
         }
     }
 
-    private fun readPayload(input: DataInputStream, type: Int): Any? = when (type) {
+    private fun readPayload(input: DataInputStream, type: Int, strings: UiStrings): Any? = when (type) {
         TAG_BYTE -> input.readByte()
         TAG_SHORT -> input.readShort()
         TAG_INT -> input.readInt()
@@ -117,36 +119,36 @@ object LevelDat {
         TAG_FLOAT -> input.readFloat()
         TAG_DOUBLE -> input.readDouble()
         TAG_BYTE_ARRAY -> {
-            val size = readLength(input)
+            val size = readLength(input, strings)
             ByteArray(size).also { input.readFully(it) }
         }
         TAG_STRING -> input.readUTF()
         TAG_LIST -> {
             val elementType = input.readUnsignedByte()
-            val size = readLength(input)
+            val size = readLength(input, strings)
             val list = ArrayList<Any?>(size)
-            repeat(size) { list.add(readPayload(input, elementType)) }
+            repeat(size) { list.add(readPayload(input, elementType, strings)) }
             list
         }
-        TAG_COMPOUND -> readCompound(input)
+        TAG_COMPOUND -> readCompound(input, strings)
         TAG_INT_ARRAY -> {
-            val size = readLength(input)
+            val size = readLength(input, strings)
             IntArray(size).also { array -> for (i in 0 until size) array[i] = input.readInt() }
         }
         TAG_LONG_ARRAY -> {
-            val size = readLength(input)
+            val size = readLength(input, strings)
             LongArray(size).also { array -> for (i in 0 until size) array[i] = input.readLong() }
         }
-        else -> throw IllegalStateException("不认识的 NBT 标签类型：" + type)
+        else -> throw IllegalStateException(strings.nbtUnknownTagType(type.toString()))
     }
 
     /**
      * 长度字段要挡一下：坏文件里读到的长度可能是负的或几百兆，
      * 直接 new 数组会 OOM，而不是老老实实返回 null。
      */
-    private fun readLength(input: DataInputStream): Int {
+    private fun readLength(input: DataInputStream, strings: UiStrings): Int {
         val size = input.readInt()
-        require(size >= 0 && size <= input.available()) { "NBT 长度字段不合理：" + size }
+        require(size >= 0 && size <= input.available()) { strings.nbtBadLength(size) }
         return size
     }
 }

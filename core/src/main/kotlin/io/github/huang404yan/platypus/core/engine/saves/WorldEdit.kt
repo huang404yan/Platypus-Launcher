@@ -72,8 +72,8 @@ object WorldEdit {
     private const val DATA = "Data"
 
     /** 读一个世界目录当前的四项。读不出来返回 null（世界可能是坏的，界面照常列出来）。 */
-    fun read(worldDir: FsPath): WorldSettings? {
-        val data = readData(worldDir) ?: return null
+    fun read(worldDir: FsPath, strings: UiStrings = UiStringsZhCn): WorldSettings? {
+        val data = readData(worldDir, strings) ?: return null
         return WorldSettings(
             levelName = (data.entries["LevelName"] as? NbtTag.Text)?.value.orEmpty(),
             gameType = (data.entries["GameType"] as? NbtTag.Int)?.value ?: WorldSettings.UNCHANGED,
@@ -134,7 +134,7 @@ object WorldEdit {
                 ),
             )
         }
-        val root = readRoot(worldDir)
+        val root = readRoot(worldDir, strings)
         if (root == null) {
             return Outcome.Failed(
                 FailureReason(
@@ -165,7 +165,7 @@ object WorldEdit {
         updated[DATA] = NbtTag.Compound(entries)
         val bytes = Nbt.write(updated)
         // 先自己读回来一遍：结构不对就不落盘，别把一份读不出来的文件写上盘。
-        if (Nbt.read(bytes) == null) {
+        if (Nbt.read(bytes, strings) == null) {
             return Outcome.Failed(
                 FailureReason(
                     stage = stageWrite(strings),
@@ -234,17 +234,17 @@ object WorldEdit {
         (data.entries[key] as? NbtTag.Byte)?.value?.let { it.toInt() == 1 }
 
     /** 读整棵根复合标签；读不出来返回 null。 */
-    private fun readRoot(worldDir: FsPath): Map<String, NbtTag>? {
+    private fun readRoot(worldDir: FsPath, strings: UiStrings): Map<String, NbtTag>? {
         val bytes = when (val loaded = LocalFiles.readBytes(worldDir.child(LevelDat.FILE_NAME))) {
             is Outcome.Ok -> loaded.value
             is Outcome.Failed -> return null
             Outcome.Cancelled -> return null
         }
-        return Nbt.read(bytes)
+        return Nbt.read(bytes, strings)
     }
 
-    private fun readData(worldDir: FsPath): NbtTag.Compound? =
-        (readRoot(worldDir)?.get(DATA)) as? NbtTag.Compound
+    private fun readData(worldDir: FsPath, strings: UiStrings): NbtTag.Compound? =
+        (readRoot(worldDir, strings)?.get(DATA)) as? NbtTag.Compound
 
     /**
      * 把裸 NBT 字节压成 gzip。

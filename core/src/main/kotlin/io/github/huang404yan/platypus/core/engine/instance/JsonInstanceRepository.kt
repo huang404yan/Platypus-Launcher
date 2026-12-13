@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.core.engine.instance
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
@@ -20,7 +22,10 @@ import kotlinx.serialization.json.Json
  * 与 [InstanceScanner] 的分工：这里只存「本启动器建过 / 用户改过的实例」；扫描出来的外部
  * 实例不进文件，靠 [mergeInstances] 在展示层合并。
  */
-class JsonInstanceRepository(private val indexFile: FsPath) : InstanceRepository {
+class JsonInstanceRepository(
+    private val indexFile: FsPath,
+    private val strings: UiStrings = UiStringsZhCn,
+) : InstanceRepository {
 
     private val mutex = Mutex()
     private val json = Json {
@@ -41,8 +46,8 @@ class JsonInstanceRepository(private val indexFile: FsPath) : InstanceRepository
     }
 
     override suspend fun save(instance: Instance) = mutex.withLock {
-        require(instance.id.isNotBlank()) { "实例 id 不能为空" }
-        require(instance.directory.isNotBlank()) { "实例目录不能为空" }
+        require(instance.id.isNotBlank()) { strings.instanceSaveRequiresId() }
+        require(instance.directory.isNotBlank()) { strings.instanceSaveRequiresDirectory() }
         val current = read().toMutableList()
         val stored = instance.copy(
             registered = true,

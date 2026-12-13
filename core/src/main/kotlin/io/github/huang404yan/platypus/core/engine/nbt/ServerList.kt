@@ -80,7 +80,7 @@ object ServerListFile {
             )
             Outcome.Cancelled -> return Outcome.Cancelled
         }
-        val root = Nbt.read(bytes) ?: return Outcome.Failed(
+        val root = Nbt.read(bytes, strings) ?: return Outcome.Failed(
             FailureReason(
                 stage = STAGE_READ_SERVERS,
                 message = strings.serverListNotReadable(file.text),

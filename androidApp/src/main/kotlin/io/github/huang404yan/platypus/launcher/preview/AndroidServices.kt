@@ -77,8 +77,8 @@ internal object AndroidServices {
         JsonSettingsRepository(configFiles(gameRoot).settings)
 
     /** 实例登记仓库：`<根>/platypus/instances.json`。 */
-    fun instances(gameRoot: FsPath = gameRoot()): InstanceRepository =
-        JsonInstanceRepository(configFiles(gameRoot).instances)
+    fun instances(gameRoot: FsPath = gameRoot(), strings: UiStrings = UiStringsZhCn): InstanceRepository =
+        JsonInstanceRepository(configFiles(gameRoot).instances, strings)
 
     /** 服务端登记仓库：`<根>/platypus/servers.json`。 */
     fun servers(gameRoot: FsPath = gameRoot(), strings: UiStrings = UiStringsZhCn): ServerRepository =

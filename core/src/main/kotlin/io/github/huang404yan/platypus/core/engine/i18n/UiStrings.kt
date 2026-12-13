@@ -6241,6 +6241,20 @@ interface UiStrings {
 
     /** 崩溃报告打不开，path 是它的完整路径。 */
     fun crashReportUnreadable(path: String): String
+
+    // ---- NBT 读坏与实例登记的两条 require（第一百零一批）----
+
+    /** 读到不认识的 NBT 标签类型，type 是那个字节值。 */
+    fun nbtUnknownTagType(type: String): String
+
+    /** NBT 的长度字段不合理，size 是读到的那个数。 */
+    fun nbtBadLength(size: Int): String
+
+    /** 实例登记时缺 id。这是编程错，正常流程不会出现。 */
+    fun instanceSaveRequiresId(): String
+
+    /** 实例登记时缺目录。同上。 */
+    fun instanceSaveRequiresDirectory(): String
 }
 
 /** 简体中文。 */
@@ -14138,6 +14152,16 @@ object UiStringsZhCn : UiStrings {
         "启动前清掉了会干扰 JVM 的环境变量：" + names.joinToString("/")
 
     override fun crashReportUnreadable(path: String): String = "读不了这份崩溃报告：" + path
+
+    // ---- NBT 读坏与实例登记的两条 require（第一百零一批）----
+
+    override fun nbtUnknownTagType(type: String): String = "不认识的 NBT 标签类型：" + type
+
+    override fun nbtBadLength(size: Int): String = "NBT 长度字段不合理：" + size
+
+    override fun instanceSaveRequiresId(): String = "实例 id 不能为空"
+
+    override fun instanceSaveRequiresDirectory(): String = "实例目录不能为空"
 }
 
 /** English. */
@@ -22487,6 +22511,16 @@ object UiStringsEnUs : UiStrings {
         "Cleared environment variables that get in the JVM's way before launching: " + names.joinToString(", ")
 
     override fun crashReportUnreadable(path: String): String = "Cannot read this crash report: " + path
+
+    // ---- NBT 读坏与实例登记的两条 require（第一百零一批）----
+
+    override fun nbtUnknownTagType(type: String): String = "Unknown NBT tag type: " + type
+
+    override fun nbtBadLength(size: Int): String = "NBT length field is out of range: " + size
+
+    override fun instanceSaveRequiresId(): String = "Instance id cannot be blank"
+
+    override fun instanceSaveRequiresDirectory(): String = "Instance directory cannot be blank"
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

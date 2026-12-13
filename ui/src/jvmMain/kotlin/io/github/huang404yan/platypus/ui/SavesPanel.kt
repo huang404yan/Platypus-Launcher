@@ -418,7 +418,7 @@ internal fun SavesPanel(
                         // 写完立刻读回来一遍再说「改好了」：读得回来才算数，
                         // 顺带把读回的值拼进提示，让人一眼看到现在是什么样。
                         is Outcome.Ok -> {
-                            val after = WorldEdit.read(editing.dir)
+                            val after = WorldEdit.read(editing.dir, strings)
                             if (after == null) {
                                 Outcome.Failed(
                                     FailureReason(
@@ -479,7 +479,7 @@ private fun WorldEditDialog(
     val strings = LocalUiStrings.current
     var loaded by remember(world.dir.text) { mutableStateOf<WorldSettings?>(null) }
     LaunchedEffect(world.dir.text) {
-        loaded = withContext(Dispatchers.IO) { runCatching { WorldEdit.read(world.dir) }.getOrNull() }
+        loaded = withContext(Dispatchers.IO) { runCatching { WorldEdit.read(world.dir, strings) }.getOrNull() }
     }
     val initial = loaded
     if (initial == null) {

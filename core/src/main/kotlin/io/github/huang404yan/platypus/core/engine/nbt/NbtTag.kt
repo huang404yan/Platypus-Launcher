@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.nbt
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -89,7 +91,10 @@ object Nbt {
      *
      * @return 根复合标签的 entries；不是复合根、或者读到一半坏了，都返回 null。
      */
-    fun read(bytes: kotlin.ByteArray): kotlin.collections.Map<kotlin.String, NbtTag>? {
+    fun read(
+        bytes: kotlin.ByteArray,
+        strings: UiStrings = UiStringsZhCn,
+    ): kotlin.collections.Map<kotlin.String, NbtTag>? {
         if (bytes.size < 3) return null
         return runCatching {
             val payload = if (bytes[0] == 0x1F.toByte() && bytes[1] == 0x8B.toByte()) {
@@ -100,7 +105,7 @@ object Nbt {
             DataInputStream(ByteArrayInputStream(payload)).use { input ->
                 if (input.readUnsignedByte().toByte() != TAG_COMPOUND) return null
                 input.readUTF() // 根标签的名字，原版写空串
-                readCompound(input)
+                readCompound(input, strings)
             }
         }.getOrNull()
     }
@@ -116,17 +121,20 @@ object Nbt {
         return buffer.toByteArray()
     }
 
-    private fun readCompound(input: DataInputStream): kotlin.collections.Map<kotlin.String, NbtTag> {
+    private fun readCompound(
+        input: DataInputStream,
+        strings: UiStrings,
+    ): kotlin.collections.Map<kotlin.String, NbtTag> {
         val map = LinkedHashMap<kotlin.String, NbtTag>()
         while (true) {
             val type = input.readUnsignedByte().toByte()
             if (type == TAG_END) return map
             val name = input.readUTF()
-            map[name] = readPayload(input, type)
+            map[name] = readPayload(input, type, strings)
         }
     }
 
-    private fun readPayload(input: DataInputStream, type: kotlin.Byte): NbtTag = when (type) {
+    private fun readPayload(input: DataInputStream, type: kotlin.Byte, strings: UiStrings): NbtTag = when (type) {
         TAG_BYTE -> NbtTag.Byte(input.readByte())
         TAG_SHORT -> NbtTag.Short(input.readShort())
         TAG_INT -> NbtTag.Int(input.readInt())
@@ -134,27 +142,27 @@ object Nbt {
         TAG_FLOAT -> NbtTag.Float(input.readFloat())
         TAG_DOUBLE -> NbtTag.Double(input.readDouble())
         TAG_BYTE_ARRAY -> {
-            val size = readLength(input)
+            val size = readLength(input, strings)
             NbtTag.Bytes(kotlin.ByteArray(size).also { input.readFully(it) })
         }
         TAG_STRING -> NbtTag.Text(input.readUTF())
         TAG_LIST -> {
             val elementType = input.readUnsignedByte().toByte()
-            val size = readLength(input)
+            val size = readLength(input, strings)
             val list = ArrayList<NbtTag>(size)
-            repeat(size) { list.add(readPayload(input, elementType)) }
+            repeat(size) { list.add(readPayload(input, elementType, strings)) }
             NbtTag.Items(elementType, list)
         }
-        TAG_COMPOUND -> NbtTag.Compound(readCompound(input))
+        TAG_COMPOUND -> NbtTag.Compound(readCompound(input, strings))
         TAG_INT_ARRAY -> {
-            val size = readLength(input)
+            val size = readLength(input, strings)
             NbtTag.Ints(kotlin.IntArray(size).also { a -> for (i in 0 until size) a[i] = input.readInt() })
         }
         TAG_LONG_ARRAY -> {
-            val size = readLength(input)
+            val size = readLength(input, strings)
             NbtTag.Longs(kotlin.LongArray(size).also { a -> for (i in 0 until size) a[i] = input.readLong() })
         }
-        else -> throw IllegalStateException("不认识的 NBT 标签类型：" + type)
+        else -> throw IllegalStateException(strings.nbtUnknownTagType(type.toString()))
     }
 
     private fun writeCompound(out: DataOutputStream, entries: kotlin.collections.Map<kotlin.String, NbtTag>) {
@@ -200,9 +208,9 @@ object Nbt {
      * 长度字段要挡一下：坏文件里读到的长度可能是负的或几百兆，
      * 直接 new 数组会 OOM，而不是老老实实返回 null。
      */
-    private fun readLength(input: DataInputStream): Int {
+    private fun readLength(input: DataInputStream, strings: UiStrings): Int {
         val size = input.readInt()
-        require(size >= 0 && size <= input.available()) { "NBT 长度字段不合理：" + size }
+        require(size >= 0 && size <= input.available()) { strings.nbtBadLength(size) }
         return size
     }
 }

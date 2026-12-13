@@ -5335,4 +5335,29 @@ class UiStringsTest {
         assertTrue(zh.crashReportUnreadable("/tmp/crash.txt").contains("/tmp/crash.txt"))
         assertTrue(en.crashReportUnreadable("/tmp/crash.txt").contains("/tmp/crash.txt"))
     }
+
+    @Test
+    fun `第一百零一批：NBT 读坏与实例登记的两条 require 都说得出两种语言`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.nbtUnknownTagType("99") to en.nbtUnknownTagType("99"),
+            zh.nbtBadLength(-1) to en.nbtBadLength(-1),
+            zh.instanceSaveRequiresId() to en.instanceSaveRequiresId(),
+            zh.instanceSaveRequiresDirectory() to en.instanceSaveRequiresDirectory(),
+        )
+        assertEquals(4, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+            assertEquals(zhText.trim(), zhText, "中文首尾不能有空白：" + zhText)
+            assertEquals(enText.trim(), enText, "英文首尾不能有空白：" + enText)
+        }
+        // 类型号与长度值要真的进了句子
+        assertTrue(zh.nbtUnknownTagType("99").contains("99"))
+        assertTrue(en.nbtUnknownTagType("99").contains("99"))
+        assertTrue(zh.nbtBadLength(-1).contains("-1"))
+        assertTrue(en.nbtBadLength(-1).contains("-1"))
+    }
 }
