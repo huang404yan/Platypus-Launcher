@@ -974,6 +974,7 @@ private fun ServerVersionRow(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -991,7 +992,7 @@ private fun ServerVersionRow(
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
-        versionTypeLabel(entry.type)?.let { label ->
+        versionTypeLabel(entry.type, strings)?.let { label ->
             Text(
                 label,
                 Modifier.padding(end = 8.dp),

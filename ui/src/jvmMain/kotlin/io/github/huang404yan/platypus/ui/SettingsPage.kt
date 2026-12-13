@@ -1639,7 +1639,7 @@ private fun DownloadTab(
                 } else {
                     val alreadyPicked = suggestion == current
                     Text(
-                        strings.probeSuggestion(suggestion.label),
+                        strings.probeSuggestion(suggestion.labelOf(strings)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -1843,6 +1843,7 @@ private fun DownloadSourceRow(
     selected: Boolean,
     onSelect: () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onSelect).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1850,13 +1851,13 @@ private fun DownloadSourceRow(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                option.label,
+                option.labelOf(strings),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                option.note,
+                option.noteOf(strings),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

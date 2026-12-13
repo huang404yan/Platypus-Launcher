@@ -6143,6 +6143,35 @@ interface UiStrings {
 
     /** 合并单个文件时被取消。 */
     val instanceMigrationCopyCancelled: String
+
+    // ---- 下载源选项与版本类型徽标与截图清单（第九十七批）----
+
+    /** 下载源「官方源优先」的名字。 */
+    val downloadSourceAutoLabel: String
+
+    /** 下载源「官方源优先」的说明。 */
+    val downloadSourceAutoNote: String
+
+    /** 下载源「优先国内镜像」的名字。 */
+    val downloadSourceMirrorLabel: String
+
+    /** 下载源「优先国内镜像」的说明。 */
+    val downloadSourceMirrorNote: String
+
+    /** 版本类型徽标：快照。 */
+    val versionTypeSnapshot: String
+
+    /** 版本类型徽标：远古 beta。 */
+    val versionTypeOldBeta: String
+
+    /** 版本类型徽标：远古 alpha。 */
+    val versionTypeOldAlpha: String
+
+    /** 读不了截图目录，reason 是原始报错。 */
+    fun screenshotsDirUnreadable(reason: String): String
+
+    /** 截图太多只列最新的一批，limit 是上限。 */
+    fun screenshotsTooMany(limit: Int): String
 }
 
 /** 简体中文。 */
@@ -13959,6 +13988,29 @@ object UiStringsZhCn : UiStrings {
     override val instanceMigrationCannotCreateDir: String = "建不了目录"
 
     override val instanceMigrationCopyCancelled: String = "复制被取消"
+
+    // ---- 下载源选项与版本类型徽标与截图清单（第九十七批）----
+
+    override val downloadSourceAutoLabel: String = "官方源优先"
+
+    override val downloadSourceAutoNote: String =
+        "先试官方源，失败才换镜像。国内网络下通常要等到超时才换过去，慢一些但一定拿到官方原件。"
+
+    override val downloadSourceMirrorLabel: String = "优先国内镜像"
+
+    override val downloadSourceMirrorNote: String =
+        "先试 BMCLAPI 等国内镜像，失败才回官方源。国内网络下明显快，镜像内容坏掉时靠 sha1 校验兜住。"
+
+    override val versionTypeSnapshot: String = "测试版"
+
+    override val versionTypeOldBeta: String = "远古 beta"
+
+    override val versionTypeOldAlpha: String = "远古 alpha"
+
+    override fun screenshotsDirUnreadable(reason: String): String = "读不了截图目录：" + reason
+
+    override fun screenshotsTooMany(limit: Int): String =
+        "截图超过 " + limit + " 张，只列了最新的这些。早的先在文件管理器里看一眼。"
 }
 
 /** English. */
@@ -22219,6 +22271,35 @@ object UiStringsEnUs : UiStrings {
     override val instanceMigrationCannotCreateDir: String = "Could not create the directory"
 
     override val instanceMigrationCopyCancelled: String = "Copy cancelled"
+
+    // ---- 下载源选项与版本类型徽标与截图清单（第九十七批）----
+
+    override val downloadSourceAutoLabel: String = "Official source first"
+
+    override val downloadSourceAutoNote: String =
+        "Try the official source first and switch to a mirror only if it fails. On mainland " +
+            "networks this usually waits for a timeout before switching — slower, but you always " +
+            "get the official file."
+
+    override val downloadSourceMirrorLabel: String = "Domestic mirror first"
+
+    override val downloadSourceMirrorNote: String =
+        "Try domestic mirrors such as BMCLAPI first and fall back to the official source only if " +
+            "they fail. Noticeably faster on mainland networks; a broken mirror file is caught by " +
+            "the sha1 check."
+
+    override val versionTypeSnapshot: String = "Snapshot"
+
+    override val versionTypeOldBeta: String = "Ancient beta"
+
+    override val versionTypeOldAlpha: String = "Ancient alpha"
+
+    override fun screenshotsDirUnreadable(reason: String): String =
+        "Could not read the screenshots directory: " + reason
+
+    override fun screenshotsTooMany(limit: Int): String =
+        "There are more than " + limit + " screenshots, so only the newest ones are listed. " +
+            "Check the file manager for the older ones."
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

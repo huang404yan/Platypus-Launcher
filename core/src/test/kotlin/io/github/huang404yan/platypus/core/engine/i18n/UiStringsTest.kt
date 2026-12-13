@@ -5210,4 +5210,34 @@ class UiStringsTest {
         assertTrue(zh.newsUnexpectedStatusMessage(418).contains("418"))
         assertTrue(en.curseBadResponse(400, "boom").contains("boom"))
     }
+
+    @Test
+    fun `第九十七批：下载源选项与版本类型徽标与截图清单都说得出两种语言`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.downloadSourceAutoLabel to en.downloadSourceAutoLabel,
+            zh.downloadSourceAutoNote to en.downloadSourceAutoNote,
+            zh.downloadSourceMirrorLabel to en.downloadSourceMirrorLabel,
+            zh.downloadSourceMirrorNote to en.downloadSourceMirrorNote,
+            zh.versionTypeSnapshot to en.versionTypeSnapshot,
+            zh.versionTypeOldBeta to en.versionTypeOldBeta,
+            zh.versionTypeOldAlpha to en.versionTypeOldAlpha,
+            zh.screenshotsDirUnreadable("拒绝访问") to en.screenshotsDirUnreadable("access denied"),
+            zh.screenshotsTooMany(2000) to en.screenshotsTooMany(2000),
+        )
+        assertEquals(9, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+            assertEquals(zhText.trim(), zhText, "中文首尾不能有空白：" + zhText)
+            assertEquals(enText.trim(), enText, "英文首尾不能有空白：" + enText)
+        }
+        // 参数要真的进了句子，不能只留个空壳
+        assertTrue(zh.screenshotsDirUnreadable("拒绝访问").contains("拒绝访问"))
+        assertTrue(en.screenshotsDirUnreadable("access denied").contains("access denied"))
+        assertTrue(zh.screenshotsTooMany(2000).contains("2000"))
+        assertTrue(en.screenshotsTooMany(2000).contains("2000"))
+    }
 }

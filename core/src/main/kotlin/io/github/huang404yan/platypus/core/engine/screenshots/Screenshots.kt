@@ -80,7 +80,7 @@ object Screenshots {
      * 目录不在：返回 exists=false，由调用方决定怎么说（这个实例还没截过图）。
      * 单个文件读不了：跳过它并记一条 warning，不影响其余截图。
      */
-    fun scan(gameDir: FsPath): ScreenshotSnapshot {
+    fun scan(gameDir: FsPath, strings: UiStrings = UiStringsZhCn): ScreenshotSnapshot {
         val dir = screenshotsDir(gameDir)
         if (!LocalFiles.isDirectory(dir)) return ScreenshotSnapshot(dir, exists = false)
         val warnings = mutableListOf<String>()
@@ -88,13 +88,13 @@ object Screenshots {
             return ScreenshotSnapshot(
                 dir = dir,
                 exists = true,
-                warnings = listOf("读不了截图目录：" + (it.message ?: it.toString())),
+                warnings = listOf(strings.screenshotsDirUnreadable(it.message ?: it.toString())),
             )
         }
         val found = mutableListOf<Screenshot>()
         for (child in children) {
             if (found.size >= MAX_FILES) {
-                warnings += "截图超过 " + MAX_FILES + " 张，只列了最新的这些。早的先在文件管理器里看一眼。"
+                warnings += strings.screenshotsTooMany(MAX_FILES)
                 break
             }
             val name = child.name

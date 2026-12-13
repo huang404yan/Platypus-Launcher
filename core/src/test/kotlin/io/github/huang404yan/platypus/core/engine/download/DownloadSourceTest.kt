@@ -137,8 +137,8 @@ class DownloadSourceTest {
     fun `两个选项的说明里都有为什么要它`() {
         // 界面上只显示 label 与 note，note 空掉的话用户看到的就是两个没差别的单选项。
         DownloadSource.entries.forEach {
-            assertTrue(it.label.isNotBlank(), it.id)
-            assertTrue(it.note.length > 10, it.id)
+            assertTrue(it.labelOf().isNotBlank(), it.id)
+            assertTrue(it.noteOf().length > 10, it.id)
             assertTrue(it.id == it.id.trim().lowercase(), it.id)
         }
     }

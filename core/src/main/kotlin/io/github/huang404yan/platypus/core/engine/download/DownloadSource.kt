@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.download
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+
 /**
  * 下载源偏好：同一个文件往往有官方源与国内镜像两条路，这里决定先走哪条。
  *
@@ -11,21 +14,25 @@ package io.github.huang404yan.platypus.core.engine.download
  * 一个原版装下来大部分时间花在等 30 秒的连接超时上，观感就是「下载很慢」。
  * 镜像内容坏掉有 sha1 校验兜底，判失败会自己退回官方源，所以先走快的那条不亏。
  */
-enum class DownloadSource(val id: String, val label: String, val note: String) {
+enum class DownloadSource(val id: String) {
     /** 官方源先试，失败再换镜像。 */
-    AUTO(
-        "auto",
-        "官方源优先",
-        "先试官方源，失败才换镜像。国内网络下通常要等到超时才换过去，慢一些但一定拿到官方原件。",
-    ),
+    AUTO("auto"),
 
-    /** 镜像先试，失败再退回官方源。默认值。 */
-    MIRROR(
-        "mirror",
-        "优先国内镜像",
-        "先试 BMCLAPI 等国内镜像，失败才回官方源。国内网络下明显快，镜像内容坏掉时靠 sha1 校验兜住。",
-    ),
+    /** 镜像先试，失败才退回官方源。默认值。 */
+    MIRROR("mirror"),
     ;
+
+    /** 设置页上显示的名字。 */
+    fun labelOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        AUTO -> strings.downloadSourceAutoLabel
+        MIRROR -> strings.downloadSourceMirrorLabel
+    }
+
+    /** 名字下面那行说明，讲清顺序与兜底。 */
+    fun noteOf(strings: UiStrings = UiStringsZhCn): String = when (this) {
+        AUTO -> strings.downloadSourceAutoNote
+        MIRROR -> strings.downloadSourceMirrorNote
+    }
 
     companion object {
         /** 默认值：镜像优先。理由见这个枚举的 KDoc 与 MIRROR 那条。 */

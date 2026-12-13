@@ -514,6 +514,7 @@ private fun loaderLabelOf(kind: LoaderKind, strings: UiStrings = UiStringsZhCn):
 
 @Composable
 private fun VersionRow(version: ManifestVersion, selected: Boolean, onClick: () -> Unit) {
+    val strings = LocalUiStrings.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -534,7 +535,7 @@ private fun VersionRow(version: ManifestVersion, selected: Boolean, onClick: () 
         )
         // 类型徽标：清单里的 type 是 release / snapshot / old_beta / old_alpha，
         // 直接给人看英文不合适。映射在 core 的 VersionType.labelOf，桌面端用的是同一份。
-        VersionType.labelOf(version.type)?.let { label ->
+        VersionType.labelOf(version.type, strings)?.let { label ->
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 shape = RoundedCornerShape(6.dp),

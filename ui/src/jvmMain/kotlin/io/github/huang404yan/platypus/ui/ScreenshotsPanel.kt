@@ -92,7 +92,9 @@ internal fun ScreenshotsPanel(
     fun reload() {
         scope.launch {
             loading = true
-            snapshot = withContext(Dispatchers.IO) { runCatching { Screenshots.scan(gameDir) }.getOrNull() }
+            snapshot = withContext(Dispatchers.IO) {
+                runCatching { Screenshots.scan(gameDir, strings) }.getOrNull()
+            }
             loading = false
         }
     }

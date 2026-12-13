@@ -1639,7 +1639,7 @@ private fun VersionPicker(
                             label = {
                                 // 勾了范围开关之后这排里就混着快照了，
                                 // 只写版本号看不出它能不能日常玩。
-                                val typeLabel = versionTypeLabel(ver.type)
+                                val typeLabel = versionTypeLabel(ver.type, strings)
                                 Text(if (typeLabel == null) ver.id else ver.id + " · " + typeLabel)
                             },
                         )

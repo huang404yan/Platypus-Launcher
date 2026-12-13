@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.version.VersionScope
 import io.github.huang404yan.platypus.core.engine.version.VersionType
@@ -64,4 +65,5 @@ internal fun VersionScopeRow(
  * 类型徽标上的字。清单里的 type 是 release / snapshot / old_beta / old_alpha，
  * 直接给人看英文不合适。映射本身在 core 里，安卓端用的是同一份。
  */
-internal fun versionTypeLabel(type: String): String? = VersionType.labelOf(type)
+internal fun versionTypeLabel(type: String, strings: UiStrings): String? =
+    VersionType.labelOf(type, strings)

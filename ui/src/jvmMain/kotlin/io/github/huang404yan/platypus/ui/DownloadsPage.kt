@@ -1186,7 +1186,7 @@ fun DownloadsPage(
                             )
                             // 勾了测试版或远古版之后列表里就混着四种类型了，
                             // 不标出来用户分不清 1.21.4 和 26w01a 哪个能日常玩。
-                            versionTypeLabel(entry.type)?.let { label ->
+                            versionTypeLabel(entry.type, strings)?.let { label ->
                                 Text(
                                     label,
                                     Modifier.padding(end = 8.dp),

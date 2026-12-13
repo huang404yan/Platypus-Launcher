@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.version
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -78,11 +80,11 @@ object VersionType {
      * 类型徽标上的字。正式版不给标签——列表里绝大多数是它，每条都挂一个「正式版」
      * 只会把真正需要提醒的那几条淹掉。
      */
-    fun labelOf(type: String): String? = when (type) {
+    fun labelOf(type: String, strings: UiStrings = UiStringsZhCn): String? = when (type) {
         RELEASE -> null
-        SNAPSHOT -> "测试版"
-        OLD_BETA -> "远古 beta"
-        OLD_ALPHA -> "远古 alpha"
+        SNAPSHOT -> strings.versionTypeSnapshot
+        OLD_BETA -> strings.versionTypeOldBeta
+        OLD_ALPHA -> strings.versionTypeOldAlpha
         else -> type
     }
 }
