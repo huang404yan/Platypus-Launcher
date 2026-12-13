@@ -6227,6 +6227,20 @@ interface UiStrings {
 
     /** 空间分析里启动器数据目录那一行的名字。 */
     val spaceLauncherData: String
+
+    // ---- 两段式确认与目录不见了与清环境变量与读不了崩溃报告（第一百批）----
+
+    /** 只删登记的那类按钮，等到第二次点击时写在上面的字。 */
+    val confirmArmArmed: String
+
+    /** 有实例目录不在了，count 是被摘掉的条数，names 是它们各自的名字。 */
+    fun versionNamesMissingNotice(count: Int, names: List<String>): String
+
+    /** 启动日志里说明「清掉了哪几个会干扰 JVM 的环境变量」，names 是变量名。 */
+    fun gameEnvironmentStripped(names: List<String>): String
+
+    /** 崩溃报告打不开，path 是它的完整路径。 */
+    fun crashReportUnreadable(path: String): String
 }
 
 /** 简体中文。 */
@@ -14111,6 +14125,19 @@ object UiStringsZhCn : UiStrings {
     override val spaceLooseFiles: String = "（散装文件）"
 
     override val spaceLauncherData: String = "启动器数据"
+
+    // ---- 两段式确认与目录不见了与清环境变量与读不了崩溃报告（第一百批）----
+
+    override val confirmArmArmed: String = "确认移除？"
+
+    override fun versionNamesMissingNotice(count: Int, names: List<String>): String =
+        "有 " + count + " 个实例的目录已经不在了，暂时不列出来：" + names.joinToString("、") +
+            "。把盘接回来或把目录放回去就会重新出现。"
+
+    override fun gameEnvironmentStripped(names: List<String>): String =
+        "启动前清掉了会干扰 JVM 的环境变量：" + names.joinToString("/")
+
+    override fun crashReportUnreadable(path: String): String = "读不了这份崩溃报告：" + path
 }
 
 /** English. */
@@ -22446,6 +22473,20 @@ object UiStringsEnUs : UiStrings {
     override val spaceLooseFiles: String = "(loose files)"
 
     override val spaceLauncherData: String = "Launcher data"
+
+    // ---- 两段式确认与目录不见了与清环境变量与读不了崩溃报告（第一百批）----
+
+    override val confirmArmArmed: String = "Remove this?"
+
+    override fun versionNamesMissingNotice(count: Int, names: List<String>): String =
+        "The folders of " + count + " instances are gone and are hidden for now: " +
+            names.joinToString(", ") +
+            ". They will show up again once the drive is back or the folders are put back."
+
+    override fun gameEnvironmentStripped(names: List<String>): String =
+        "Cleared environment variables that get in the JVM's way before launching: " + names.joinToString(", ")
+
+    override fun crashReportUnreadable(path: String): String = "Cannot read this crash report: " + path
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

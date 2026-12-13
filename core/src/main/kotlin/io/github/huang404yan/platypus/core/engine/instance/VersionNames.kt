@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.normalized
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 
 /**
@@ -131,8 +133,7 @@ internal fun versionDirName(directory: String): String =
  * 放在 core 而不是各端各写一份：桌面和安卓的措辞要一样，否则同一件事在两个界面上
  * 读起来像两个毛病。
  */
-fun missingNotice(missing: List<Instance>): String? {
+fun missingNotice(missing: List<Instance>, strings: UiStrings = UiStringsZhCn): String? {
     if (missing.isEmpty()) return null
-    val names = missing.joinToString("、") { it.name }
-    return "有 ${missing.size} 个实例的目录已经不在了，暂时不列出来：$names。把盘接回来或把目录放回去就会重新出现。"
+    return strings.versionNamesMissingNotice(missing.size, missing.map { it.name })
 }

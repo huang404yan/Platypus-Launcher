@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -53,7 +55,7 @@ class ConfirmArmTest {
     @Test
     fun labelFollowsArmedRow() {
         val armed = ConfirmArm.nextArmedKey(null, "server-1")
-        assertEquals(ConfirmArm.ARMED_LABEL, ConfirmArm.label(armed, "server-1", "从列表里去掉"))
+        assertEquals(UiStringsZhCn.confirmArmArmed, ConfirmArm.label(armed, "server-1", "从列表里去掉"))
         assertEquals("从列表里去掉", ConfirmArm.label(armed, "server-2", "从列表里去掉"), "别的行还是原来的字")
         assertEquals("移除", ConfirmArm.label(null, "server-1", "移除"), "没点过的时候是原来的字")
     }
@@ -67,5 +69,13 @@ class ConfirmArmTest {
         assertEquals("移除", ConfirmArm.label(cleared, "account-1", "移除"), "收起之后文字要变回去")
         // 顺带把常量钉住：界面和文档都引用它，改小到看不见就等于没确认。
         assertTrue(ConfirmArm.WINDOW_MILLIS >= 3_000, "确认窗口不能短到用户来不及读")
+    }
+
+    @Test
+    fun armedLabelFollowsLanguage() {
+        val armed = ConfirmArm.nextArmedKey(null, "server-1")
+        assertEquals("确认移除？", ConfirmArm.label(armed, "server-1", "移除", UiStringsZhCn))
+        assertEquals("Remove this?", ConfirmArm.label(armed, "server-1", "Remove", UiStringsEnUs))
+        assertEquals("Remove", ConfirmArm.label(null, "server-1", "Remove", UiStringsEnUs), "没点过的时候是原来的字")
     }
 }

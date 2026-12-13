@@ -84,8 +84,12 @@ private fun ArmedRemoveButtonCore(
         if (!enabled && armed) onArmedChange(null)
     }
 
+    val strings = LocalUiStrings.current
     val label: @Composable () -> Unit = {
-        Text(if (armed) ConfirmArm.ARMED_LABEL else plainLabel, Modifier.widthIn(min = MinLabelWidth))
+        Text(
+            ConfirmArm.label(armedKey, targetKey, plainLabel, strings),
+            Modifier.widthIn(min = MinLabelWidth),
+        )
     }
     val tapped: () -> Unit = {
         onArmedChange(ConfirmArm.nextArmedKey(armedKey, targetKey))

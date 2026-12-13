@@ -13,12 +13,12 @@ import io.github.huang404yan.platypus.core.Brand
  * 版本号是编译期常量（Gradle 生成的 BuildInfo），所以 [current] 每个进程只有一种答案，
  * 可以安全地拿它当界面分支的依据。
  */
-enum class Edition(val id: String, val label: String) {
+enum class Edition(val id: String) {
     /** 1.0.0 起的正式版：要求正版账号，发布的是编好的应用。 */
-    FORMAL("formal", "正式版"),
+    FORMAL("formal"),
 
     /** 0.x-preview.N 的孵化版：也就是开源版，发布出去的源码就是它编出来的。 */
-    PREVIEW("preview", "孵化版"),
+    PREVIEW("preview"),
     ;
 
     companion object {

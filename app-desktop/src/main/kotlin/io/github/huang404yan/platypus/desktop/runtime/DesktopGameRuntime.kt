@@ -118,7 +118,7 @@ class DesktopGameRuntime(
         // 否则同一台机器上「别的启动器带了参数、这里没带」会被当成 bug 查半天。
         val cleared = GameEnvironment.presentIn(System.getenv())
         if (cleared.isNotEmpty()) {
-            onEvent(LaunchEvent.LogLine(GameEnvironment.noteFor(cleared)))
+            onEvent(LaunchEvent.LogLine(GameEnvironment.noteFor(cleared, strings)))
         }
 
         // Minecraft 的日志一半在 stdout 一半在 stderr，合流后逐行回调即可；

@@ -694,7 +694,7 @@ private fun InstancePage() {
                 val pruned = pruneMissing(merged, scanned.versionNames, scanned.root)
                 scanned.copy(
                     instances = pruned.kept,
-                    warnings = scanned.warnings + listOfNotNull(missingNotice(pruned.missing)),
+                    warnings = scanned.warnings + listOfNotNull(missingNotice(pruned.missing, strings)),
                 )
             }
             result = r

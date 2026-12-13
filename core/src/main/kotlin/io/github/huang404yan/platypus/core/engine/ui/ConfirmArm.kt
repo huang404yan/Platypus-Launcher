@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+
 /**
  * 「移除」那一类按钮的两段式确认。
  *
@@ -33,9 +36,6 @@ object ConfirmArm {
      */
     const val WINDOW_MILLIS: Long = 8_000
 
-    /** 已经点过一次、正在等第二次点击时，按钮上写的字。 */
-    const val ARMED_LABEL: String = "确认移除？"
-
     /**
      * 这一下要不要真执行。
      *
@@ -49,8 +49,12 @@ object ConfirmArm {
     }
 
     /** 按钮上该写什么字：等第二次点击的那一行写「确认移除？」，其余照旧。 */
-    fun label(armedKey: String?, targetKey: String?, plain: String): String =
-        if (resolve(armedKey, targetKey)) ARMED_LABEL else plain
+    fun label(
+        armedKey: String?,
+        targetKey: String?,
+        plain: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): String = if (resolve(armedKey, targetKey)) strings.confirmArmArmed else plain
 
     /**
      * 点完之后界面上该记住哪一行。

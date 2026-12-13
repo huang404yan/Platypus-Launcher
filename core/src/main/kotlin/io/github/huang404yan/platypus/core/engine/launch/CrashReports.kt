@@ -78,7 +78,7 @@ object CrashReports {
         strings: UiStrings = UiStringsZhCn,
     ): CrashReport? {
         val file = latest(instanceDir) ?: return null
-        val text = runCatching { readHead(file, maxBytes) }.getOrNull() ?: return null
+        val text = runCatching { readHead(file, maxBytes, strings) }.getOrNull() ?: return null
         val description = pickDescription(text)
         return CrashReport(
             file = file,
@@ -121,10 +121,11 @@ object CrashReports {
      * 按 UTF-8 读：1.13 之后游戏自己写 UTF-8；万一读到旧版 GBK 报告，头部那两行仍是 ASCII，
      * 挑 Description 与异常名不受影响，所以不做编码探测。
      */
-    private fun readHead(file: FsPath, maxBytes: Long): String {
+    private fun readHead(file: FsPath, maxBytes: Long, strings: UiStrings): String {
         val builder = StringBuilder()
         var used = 0L
-        val stream = LocalFiles.openInput(file) ?: throw java.io.FileNotFoundException("读不了这份崩溃报告：" + file.text)
+        val stream = LocalFiles.openInput(file)
+            ?: throw java.io.FileNotFoundException(strings.crashReportUnreadable(file.text))
         stream.bufferedReader(Charsets.UTF_8).use { reader ->
             while (used < maxBytes) {
                 val line = reader.readLine() ?: break

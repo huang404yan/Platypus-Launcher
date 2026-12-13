@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.launch
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+
 /**
  * 启动游戏之前要从「继承来的环境变量」里清掉的那几个键。
  *
@@ -50,8 +53,8 @@ object GameEnvironment {
      * 传 [presentIn] 的结果进来而不是直接拼 [STRIPPED]：这台机器上没设过的键，
      * 念出来只是噪音，还说了一句不实的话（「清掉了」一个本来就没有的东西）。
      */
-    fun noteFor(present: List<String>): String =
-        "启动前清掉了会干扰 JVM 的环境变量：" + present.joinToString("/")
+    fun noteFor(present: List<String>, strings: UiStrings = UiStringsZhCn): String =
+        strings.gameEnvironmentStripped(present)
 
     /**
      * 这台机器上**确实存在**的那些待清键。

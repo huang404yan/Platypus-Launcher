@@ -5305,4 +5305,34 @@ class UiStringsTest {
         assertTrue(zh.usernameBadChar("玩家").contains("玩家"))
         assertTrue(en.usernameBadChar("player").contains("player"))
     }
+
+    @Test
+    fun `第一百批：两段式确认与目录不见了与清环境变量与读不了崩溃报告都说得出两种语言`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.confirmArmArmed to en.confirmArmArmed,
+            zh.versionNamesMissingNotice(2, listOf("1.20.1", "1.20.1-forge")) to
+                en.versionNamesMissingNotice(2, listOf("1.20.1", "1.20.1-forge")),
+            zh.gameEnvironmentStripped(listOf("JAVA_TOOL_OPTIONS", "JAVA_HOME")) to
+                en.gameEnvironmentStripped(listOf("JAVA_TOOL_OPTIONS", "JAVA_HOME")),
+            zh.crashReportUnreadable("/tmp/crash.txt") to en.crashReportUnreadable("/tmp/crash.txt"),
+        )
+        assertEquals(4, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+            assertEquals(zhText.trim(), zhText, "中文首尾不能有空白：" + zhText)
+            assertEquals(enText.trim(), enText, "英文首尾不能有空白：" + enText)
+        }
+        // 条数、实例名、变量名、路径都要真的进了句子
+        assertTrue(zh.versionNamesMissingNotice(2, listOf("1.20.1", "1.20.1-forge")).contains("2"))
+        assertTrue(zh.versionNamesMissingNotice(2, listOf("1.20.1", "1.20.1-forge")).contains("1.20.1-forge"))
+        assertTrue(en.versionNamesMissingNotice(2, listOf("a", "b")).contains("b"))
+        assertTrue(zh.gameEnvironmentStripped(listOf("JAVA_HOME")).contains("JAVA_HOME"))
+        assertTrue(en.gameEnvironmentStripped(listOf("JAVA_HOME")).contains("JAVA_HOME"))
+        assertTrue(zh.crashReportUnreadable("/tmp/crash.txt").contains("/tmp/crash.txt"))
+        assertTrue(en.crashReportUnreadable("/tmp/crash.txt").contains("/tmp/crash.txt"))
+    }
 }

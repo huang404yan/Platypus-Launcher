@@ -175,10 +175,7 @@ data class CoreBuild(
     /** Purpur 只发 md5，单独一格；别的来源是空串。 */
     val md5: String,
     val size: Long,
-) {
-    /** 给人看的：构建 196（STABLE）。 */
-    val label: String get() = if (channel.isBlank()) "构建 " + id else "构建 " + id + "（" + channel + "）"
-}
+)
 
 /**
  * fill.papermc.io 的下载接口。Paper / Folia / Velocity / Waterfall 四个项目共用。

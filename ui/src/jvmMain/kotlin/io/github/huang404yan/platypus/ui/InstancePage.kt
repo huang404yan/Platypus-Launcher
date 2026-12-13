@@ -245,7 +245,7 @@ fun InstancePage(
         // 登记的实例可能早就在资源管理器里被删掉了，这里只摘展示、不写盘（理由见 pruneMissing）。
         val live = liveRegistered(scan, saved)
         registered = live.kept
-        prunedNotice = missingNotice(live.missing).orEmpty()
+        prunedNotice = missingNotice(live.missing, strings).orEmpty()
     }
 
     /**
