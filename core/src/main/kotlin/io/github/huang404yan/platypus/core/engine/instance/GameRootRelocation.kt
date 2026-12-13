@@ -22,11 +22,6 @@ import io.github.huang404yan.platypus.core.platform.fs.PathCompare
  */
 object GameRootRelocation {
 
-    /** 失败原因里「卡在哪一步」，这句会直接给用户看。 */
-    const val STAGE_PLAN: String = "检查能不能搬"
-    const val STAGE_COPY: String = "搬迁数据目录"
-    const val STAGE_VERIFY: String = "核对搬迁结果"
-
     /**
      * 搬之前先算一遍：多大、装不装得下、有没有硬拦的理由。
      *
@@ -122,7 +117,7 @@ object GameRootRelocation {
         if (!prepared.ok) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_PLAN,
+                    stage = strings.relocateStagePlan,
                     message = prepared.blockers.first(),
                     hint = if (prepared.blockers.size > 1) {
                         strings.relocateMoreProblems(
@@ -139,7 +134,7 @@ object GameRootRelocation {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_COPY,
+                    stage = strings.relocateStageCopy,
                     message = strings.relocateCannotCreate(made.reason.message),
                     hint = strings[UiText.SETTINGS_RELOCATE_HINT_CANNOT_CREATE],
                 ),
@@ -158,7 +153,7 @@ object GameRootRelocation {
         if (!copied.ok) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = STAGE_COPY,
+                    stage = strings.relocateStageCopy,
                     message = strings.relocateCopyFailed(copied.failures.size, copied.failures.first()),
                     hint = strings[UiText.SETTINGS_RELOCATE_HINT_COPY_FAILED],
                 ),

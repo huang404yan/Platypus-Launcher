@@ -137,7 +137,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         val data = backend?.portableDataDir
         scope.launch {
             space = withContext(Dispatchers.IO) {
-                runCatching { SpaceAnalyzer.analyze(root, dataDir = data) }.getOrNull()
+                runCatching { SpaceAnalyzer.analyze(root, dataDir = data, strings = strings) }.getOrNull()
             }
             analyzing = false
         }
@@ -149,7 +149,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         // 首屏就把空间分析跑起来：这一页的信息是「看一眼」的性质，不该还要按一次。
         analyzing = true
         space = withContext(Dispatchers.IO) {
-            runCatching { SpaceAnalyzer.analyze(root, dataDir = backend?.portableDataDir) }.getOrNull()
+            runCatching { SpaceAnalyzer.analyze(root, dataDir = backend?.portableDataDir, strings = strings) }.getOrNull()
         }
         analyzing = false
     }

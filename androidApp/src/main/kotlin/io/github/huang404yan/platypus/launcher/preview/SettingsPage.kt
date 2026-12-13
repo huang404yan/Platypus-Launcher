@@ -146,7 +146,7 @@ internal fun SettingsPage(
             status = strings.androidSettingsBadMemory
             return
         }
-        val problem = usernameProblem(username)
+        val problem = usernameProblem(username, strings)
         try {
             val saved = withContext(Dispatchers.IO) {
                 // 用 edit 而不是 save(base.copy(...))：只说自己要改的几格，
@@ -332,7 +332,7 @@ internal fun SettingsPage(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
-            val problem = usernameProblem(username)
+            val problem = usernameProblem(username, strings)
             if (problem != null) {
                 Text(problem, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }

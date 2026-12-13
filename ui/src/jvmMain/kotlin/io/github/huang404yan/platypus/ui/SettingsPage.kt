@@ -440,7 +440,7 @@ fun SettingsPage(
                     } else {
                         null
                     },
-                    problem = usernameProblem(stored.offlineUsername),
+                    problem = usernameProblem(stored.offlineUsername, strings),
                 )
             }.onFailure {
                 noticeIsError = true

@@ -129,7 +129,7 @@ internal fun ToolboxPage() {
         val root = parsePath(gameRoot)
         scope.launch {
             space = withContext(Dispatchers.IO) {
-                runCatching { SpaceAnalyzer.analyze(root, dataDir = dataDir) }.getOrNull()
+                runCatching { SpaceAnalyzer.analyze(root, dataDir = dataDir, strings = strings) }.getOrNull()
             }
             analyzing = false
         }
@@ -142,7 +142,7 @@ internal fun ToolboxPage() {
         // 首屏就把空间分析跑起来：这一页是「看一眼」的性质，不该还要按一次按钮。
         analyzing = true
         space = withContext(Dispatchers.IO) {
-            runCatching { SpaceAnalyzer.analyze(root, dataDir = dataDir) }.getOrNull()
+            runCatching { SpaceAnalyzer.analyze(root, dataDir = dataDir, strings = strings) }.getOrNull()
         }
         analyzing = false
     }

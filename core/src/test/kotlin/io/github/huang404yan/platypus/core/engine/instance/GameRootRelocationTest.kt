@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.engine.instance
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
@@ -147,7 +148,7 @@ class GameRootRelocationTest {
             LocalFiles.writeText(occupied.child("keep.txt"), "原有内容")
             val done = GameRootRelocation.relocate(root, occupied)
             val reason = (done as? Outcome.Failed)?.reason ?: error("应该失败：" + done)
-            assertEquals(GameRootRelocation.STAGE_PLAN, reason.stage)
+            assertEquals(UiStringsZhCn.relocateStagePlan, reason.stage)
             assertTrue(reason.message.contains("不是空目录"), reason.message)
             // 原有内容没被动，源也没被动了。
             assertEquals("原有内容", (LocalFiles.readText(occupied.child("keep.txt")) as Outcome.Ok).value)

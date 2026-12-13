@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.engine.instance
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
@@ -65,7 +66,7 @@ class SpaceAnalyzerTest {
             write(root, "readme.txt", 50)
 
             val report = SpaceAnalyzer.analyze(root)
-            val loose = report.items.first { it.label == SpaceAnalyzer.LOOSE_LABEL }
+            val loose = report.items.first { it.label == UiStringsZhCn.spaceLooseFiles }
             assertEquals(2, loose.files)
             assertEquals(300L, loose.bytes)
             assertEquals(400L, report.totalBytes)
@@ -83,7 +84,7 @@ class SpaceAnalyzerTest {
             write(data.child("saves-backup"), "b.zip", 700)
 
             val report = SpaceAnalyzer.analyze(root, dataDir = data)
-            val line = report.items.first { it.label == SpaceAnalyzer.LAUNCHER_DATA_LABEL }
+            val line = report.items.first { it.label == UiStringsZhCn.spaceLauncherData }
             assertEquals(700L, line.bytes)
             assertEquals(800L, report.totalBytes)
         } finally {
@@ -100,7 +101,7 @@ class SpaceAnalyzerTest {
             write(data, "instances.json", 40)
 
             val report = SpaceAnalyzer.analyze(root, dataDir = data)
-            assertTrue(report.items.none { it.label == SpaceAnalyzer.LAUNCHER_DATA_LABEL })
+            assertTrue(report.items.none { it.label == UiStringsZhCn.spaceLauncherData })
             assertEquals(40L, report.totalBytes)
         } finally {
             LocalFiles.deleteTree(root)

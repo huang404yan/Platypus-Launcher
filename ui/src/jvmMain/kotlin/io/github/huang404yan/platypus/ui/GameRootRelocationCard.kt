@@ -246,7 +246,7 @@ internal suspend fun rewriteAfterRelocation(
         if (failure != null) {
             return Outcome.Failed(
                 FailureReason(
-                    stage = GameRootRelocation.STAGE_COPY,
+                    stage = strings.relocateStageCopy,
                     message = strings.relocateWriteSettingsFailed(
                         failure.message ?: failure.javaClass.simpleName,
                     ),
@@ -266,7 +266,7 @@ internal suspend fun rewriteAfterRelocation(
             if (failure != null) {
                 return Outcome.Failed(
                     FailureReason(
-                        stage = GameRootRelocation.STAGE_COPY,
+                        stage = strings.relocateStageCopy,
                         message = strings.relocateInstanceFailed(
                             instance.name,
                             failure.message ?: failure.javaClass.simpleName,
@@ -286,7 +286,7 @@ internal suspend fun rewriteAfterRelocation(
             if (failure != null) {
                 return Outcome.Failed(
                     FailureReason(
-                        stage = GameRootRelocation.STAGE_COPY,
+                        stage = strings.relocateStageCopy,
                         message = strings.relocateServerFailed(
                             server.name,
                             failure.message ?: failure.javaClass.simpleName,

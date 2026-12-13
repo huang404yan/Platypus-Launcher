@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.core.engine.instance
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 
@@ -65,6 +67,7 @@ object SpaceAnalyzer {
         gameRoot: FsPath,
         dataDir: FsPath? = null,
         top: Int = TOP_ITEMS,
+        strings: UiStrings = UiStringsZhCn,
     ): SpaceReport {
         val root = LocalFiles.parsePath(gameRoot.text)
         val raw = mutableListOf<SpaceItem>()
@@ -88,7 +91,7 @@ object SpaceAnalyzer {
             raw += SpaceItem(child.name, child, stats.files, stats.bytes, stats.truncated)
         }
         if (looseFiles > 0) {
-            raw += SpaceItem(LOOSE_LABEL, root, looseFiles, looseBytes)
+            raw += SpaceItem(strings.spaceLooseFiles, root, looseFiles, looseBytes)
         }
 
         // 启动器数据目录另有落点时（便携模式、或用户把 gameRoot 指到别处）单独列一行：
@@ -97,7 +100,7 @@ object SpaceAnalyzer {
         if (data != null && LocalFiles.isDirectory(data) && !isSameOrInside(data, root)) {
             val stats = measureTree(data)
             if (stats.truncated) truncated = true
-            if (stats.files > 0) raw += SpaceItem(LAUNCHER_DATA_LABEL, data, stats.files, stats.bytes, stats.truncated)
+            if (stats.files > 0) raw += SpaceItem(strings.spaceLauncherData, data, stats.files, stats.bytes, stats.truncated)
         }
 
         val sorted = raw.sortedWith(compareByDescending<SpaceItem> { it.bytes }.thenBy { it.label.lowercase() })
@@ -111,8 +114,6 @@ object SpaceAnalyzer {
         )
     }
 
-    const val LOOSE_LABEL: String = "（散装文件）"
-    const val LAUNCHER_DATA_LABEL: String = "启动器数据"
 
     private fun isSameOrInside(child: FsPath, parent: FsPath): Boolean = PathCompare.isInside(child, parent)
 }

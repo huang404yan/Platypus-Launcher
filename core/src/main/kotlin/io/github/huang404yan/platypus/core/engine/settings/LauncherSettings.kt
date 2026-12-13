@@ -2,6 +2,8 @@ package io.github.huang404yan.platypus.core.engine.settings
 
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
 import kotlinx.serialization.Serializable
@@ -307,21 +309,24 @@ fun normalizeOfflineUsername(raw: String): String =
     raw.trim().ifBlank { LauncherSettings.DEFAULT_OFFLINE_USERNAME }
 
 /**
- * 校验离线用户名，合法返回 null，不合法返回中文原因。
+ * 校验离线用户名，合法返回 null，不合法返回一句给用户看的原因。
  *
  * 规则照抄 Minecraft 正版名：3–16 位，只允许英文字母、数字和下划线。
  * 校验失败不阻止保存（离线模式实际比这宽松），只是让界面能提前提醒一句，
  * 免得用户带着一个带空格的名字进游戏、然后在服务器上被踢。
  */
-fun usernameProblem(raw: String): String? {
+fun usernameProblem(raw: String, strings: UiStrings = UiStringsZhCn): String? {
     val name = raw.trim()
-    if (name.isEmpty()) return "用户名不能为空。"
+    if (name.isEmpty()) return strings.usernameEmpty
     if (name.length < LauncherSettings.MIN_USERNAME_LENGTH || name.length > LauncherSettings.MAX_USERNAME_LENGTH) {
-        return "用户名要 " + LauncherSettings.MIN_USERNAME_LENGTH + "–" + LauncherSettings.MAX_USERNAME_LENGTH +
-            " 个字符，现在是 " + name.length + " 个。"
+        return strings.usernameLength(
+            LauncherSettings.MIN_USERNAME_LENGTH,
+            LauncherSettings.MAX_USERNAME_LENGTH,
+            name.length,
+        )
     }
     val bad = name.firstOrNull { !it.isAsciiLetterOrDigit() && it != '_' }
-    if (bad != null) return "用户名只能用英文字母、数字和下划线，「" + bad + "」不行。"
+    if (bad != null) return strings.usernameBadChar(bad.toString())
     return null
 }
 

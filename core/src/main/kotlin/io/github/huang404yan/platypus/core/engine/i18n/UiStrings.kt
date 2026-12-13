@@ -6201,6 +6201,32 @@ interface UiStrings {
 
     /** 游戏目录不存在。 */
     val gameDirAbsent: String
+
+    // ---- 离线用户名与搬迁步骤与空间分析那两行（第九十九批）----
+
+    /** 离线用户名是空的。 */
+    val usernameEmpty: String
+
+    /** 离线用户名长度不在范围内，min/max 是允许的区间，actual 是当前长度。 */
+    fun usernameLength(min: Int, max: Int, actual: Int): String
+
+    /** 离线用户名里有不允许的字符，bad 是第一个这样的字符。 */
+    fun usernameBadChar(bad: String): String
+
+    /** 搬迁卡在「检查能不能搬」这一步。 */
+    val relocateStagePlan: String
+
+    /** 搬迁卡在「搬迁数据目录」这一步。 */
+    val relocateStageCopy: String
+
+    /** 搬迁卡在「核对搬迁结果」这一步。 */
+    val relocateStageVerify: String
+
+    /** 空间分析里散在根目录下的那些文件那一行的名字。 */
+    val spaceLooseFiles: String
+
+    /** 空间分析里启动器数据目录那一行的名字。 */
+    val spaceLauncherData: String
 }
 
 /** 简体中文。 */
@@ -14065,6 +14091,26 @@ object UiStringsZhCn : UiStrings {
     override fun gameDirVersions(count: Int): String = "存在，versions 下 " + count + " 项"
 
     override val gameDirAbsent: String = "不存在"
+
+    // ---- 离线用户名与搬迁步骤与空间分析那两行（第九十九批）----
+
+    override val usernameEmpty: String = "用户名不能为空。"
+
+    override fun usernameLength(min: Int, max: Int, actual: Int): String =
+        "用户名要 " + min + "–" + max + " 个字符，现在是 " + actual + " 个。"
+
+    override fun usernameBadChar(bad: String): String =
+        "用户名只能用英文字母、数字和下划线，「" + bad + "」不行。"
+
+    override val relocateStagePlan: String = "检查能不能搬"
+
+    override val relocateStageCopy: String = "搬迁数据目录"
+
+    override val relocateStageVerify: String = "核对搬迁结果"
+
+    override val spaceLooseFiles: String = "（散装文件）"
+
+    override val spaceLauncherData: String = "启动器数据"
 }
 
 /** English. */
@@ -22380,6 +22426,26 @@ object UiStringsEnUs : UiStrings {
     override fun gameDirVersions(count: Int): String = "Exists, " + count + " entries under versions"
 
     override val gameDirAbsent: String = "Does not exist"
+
+    // ---- 离线用户名与搬迁步骤与空间分析那两行（第九十九批）----
+
+    override val usernameEmpty: String = "The username cannot be empty."
+
+    override fun usernameLength(min: Int, max: Int, actual: Int): String =
+        "The username must be " + min + "–" + max + " characters long, it is " + actual + " now."
+
+    override fun usernameBadChar(bad: String): String =
+        "The username may only use English letters, digits and underscores; \"" + bad + "\" is not allowed."
+
+    override val relocateStagePlan: String = "Checking whether it can be moved"
+
+    override val relocateStageCopy: String = "Moving the data folder"
+
+    override val relocateStageVerify: String = "Verifying the result"
+
+    override val spaceLooseFiles: String = "(loose files)"
+
+    override val spaceLauncherData: String = "Launcher data"
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

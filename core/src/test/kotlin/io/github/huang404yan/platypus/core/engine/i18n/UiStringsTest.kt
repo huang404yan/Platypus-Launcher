@@ -5275,4 +5275,34 @@ class UiStringsTest {
         assertTrue(zh.gameDirVersions(3).contains("3"))
         assertTrue(en.installerRunElapsedWithLine(5, 1, "boom").contains("boom"))
     }
+
+    @Test
+    fun `第九十九批：离线用户名与搬迁步骤与空间分析那两行都说得出两种语言`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.usernameEmpty to en.usernameEmpty,
+            zh.usernameLength(3, 16, 2) to en.usernameLength(3, 16, 2),
+            zh.usernameBadChar("玩家") to en.usernameBadChar("player"),
+            zh.relocateStagePlan to en.relocateStagePlan,
+            zh.relocateStageCopy to en.relocateStageCopy,
+            zh.relocateStageVerify to en.relocateStageVerify,
+            zh.spaceLooseFiles to en.spaceLooseFiles,
+            zh.spaceLauncherData to en.spaceLauncherData,
+        )
+        assertEquals(8, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+            assertEquals(zhText.trim(), zhText, "中文首尾不能有空白：" + zhText)
+            assertEquals(enText.trim(), enText, "英文首尾不能有空白：" + enText)
+        }
+        // 区间、当前长度、非法字符都要真的进了句子
+        assertTrue(zh.usernameLength(3, 16, 2).contains("16"))
+        assertTrue(zh.usernameLength(3, 16, 2).contains("2 个"))
+        assertTrue(en.usernameLength(3, 16, 2).contains("16"))
+        assertTrue(zh.usernameBadChar("玩家").contains("玩家"))
+        assertTrue(en.usernameBadChar("player").contains("player"))
+    }
 }
