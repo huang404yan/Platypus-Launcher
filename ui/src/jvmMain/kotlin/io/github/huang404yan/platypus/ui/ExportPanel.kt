@@ -134,7 +134,7 @@ internal fun ExportPanel(
                         options = options,
                         // 只有 Modrinth 格式才值得联网核对：MCBBS 包本来就要求文件随包走。
                         hostedLookup = if (format == ModpackExportFormat.MRPACK) {
-                            ModrinthHostedLookup.asHostedLookup()
+                            ModrinthHostedLookup.asHostedLookup(strings)
                         } else {
                             null
                         },

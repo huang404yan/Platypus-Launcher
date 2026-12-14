@@ -6255,6 +6255,44 @@ interface UiStrings {
 
     /** 实例登记时缺目录。同上。 */
     fun instanceSaveRequiresDirectory(): String
+
+    // ---- 任务种类、Modrinth 请求与图标抓取（第一百零二批）----
+
+    /** 任务种类：一键安装。只在界面标题缺省时用。 */
+    val taskKindOneClick: String
+
+    /** 任务种类：整合包导入。 */
+    val taskKindModpack: String
+
+    /** 任务种类：服务端安装。 */
+    val taskKindServer: String
+
+    /** 任务种类：Java 准备。 */
+    val taskKindJava: String
+
+    /** 任务种类：图形库。 */
+    val taskKindGraphics: String
+
+    /** 任务种类：复制实例。 */
+    val taskKindInstanceCopy: String
+
+    /** 兜底的任务种类名。 */
+    val taskKindOther: String
+
+    /** 任务抛异常又没带消息、连类名都取不到时的保底一句。 */
+    val taskUnknownError: String
+
+    /** Modrinth 回了非 2xx，status 是状态码，url 是请求地址。 */
+    fun modrinthHttpStatus(status: Int, url: String): String
+
+    /** 等 Modrinth 回复期间被取消。 */
+    val modrinthRequestCancelled: String
+
+    /** 连不上 Modrinth。 */
+    val modrinthUnreachable: String
+
+    /** 拉模组图标时被取消。 */
+    val iconFetchCancelled: String
 }
 
 /** 简体中文。 */
@@ -14162,6 +14200,33 @@ object UiStringsZhCn : UiStrings {
     override fun instanceSaveRequiresId(): String = "实例 id 不能为空"
 
     override fun instanceSaveRequiresDirectory(): String = "实例目录不能为空"
+
+    // ---- 任务种类、Modrinth 请求与图标抓取（第一百零二批）----
+
+    override val taskKindOneClick: String = "一键安装"
+
+    override val taskKindModpack: String = "整合包"
+
+    override val taskKindServer: String = "服务端"
+
+    override val taskKindJava: String = "Java"
+
+    override val taskKindGraphics: String = "图形库"
+
+    override val taskKindInstanceCopy: String = "复制实例"
+
+    override val taskKindOther: String = "任务"
+
+    override val taskUnknownError: String = "未知错误"
+
+    override fun modrinthHttpStatus(status: Int, url: String): String =
+        "Modrinth 返回 HTTP " + status + "：" + url
+
+    override val modrinthRequestCancelled: String = "请求已取消"
+
+    override val modrinthUnreachable: String = "连不上 Modrinth"
+
+    override val iconFetchCancelled: String = "拉图标已取消"
 }
 
 /** English. */
@@ -22521,6 +22586,33 @@ object UiStringsEnUs : UiStrings {
     override fun instanceSaveRequiresId(): String = "Instance id cannot be blank"
 
     override fun instanceSaveRequiresDirectory(): String = "Instance directory cannot be blank"
+
+    // ---- 任务种类、Modrinth 请求与图标抓取（第一百零二批）----
+
+    override val taskKindOneClick: String = "One-click install"
+
+    override val taskKindModpack: String = "Modpack"
+
+    override val taskKindServer: String = "Server"
+
+    override val taskKindJava: String = "Java"
+
+    override val taskKindGraphics: String = "Graphics libraries"
+
+    override val taskKindInstanceCopy: String = "Copy instance"
+
+    override val taskKindOther: String = "Task"
+
+    override val taskUnknownError: String = "Unknown error"
+
+    override fun modrinthHttpStatus(status: Int, url: String): String =
+        "Modrinth returned HTTP " + status + ": " + url
+
+    override val modrinthRequestCancelled: String = "Request cancelled"
+
+    override val modrinthUnreachable: String = "Cannot reach Modrinth"
+
+    override val iconFetchCancelled: String = "Fetching the icon was cancelled"
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

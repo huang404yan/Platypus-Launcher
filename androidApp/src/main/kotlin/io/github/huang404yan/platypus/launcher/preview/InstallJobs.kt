@@ -118,6 +118,7 @@ internal object ModInstallRunner {
                             source = ModrinthDependencySource(gameVersion.trim().ifBlank { null }, loader),
                             installedProjectIds = ModDependencyResolver.installedProjectIds(
                                 ModScanner.modsDir(instanceDir.toFsPath()),
+                                strings,
                             ),
                             strings = strings,
                         )

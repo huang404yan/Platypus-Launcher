@@ -167,6 +167,7 @@ object ModConflictChecker {
             val body = ModrinthHttp.postJson(
                 ModrinthMeta.versionFilesUrl(),
                 ModUpdateChecker.versionFilesBody(batch.map { it.sha1 }),
+                strings,
             )
             val parsed = ModrinthMeta.parseVersionFiles(body)
             lookups += parsed.getOrNull()
@@ -180,7 +181,7 @@ object ModConflictChecker {
             .distinct()
         onProgress(strings.modConflictQueryProjects(wanted.size))
         // 查不到名字只影响文案（会退回显示 project_id），不该让整轮冲突检查失败
-        val projects = runCatching { ModUpdateChecker.resolveProjects(wanted) }.getOrNull().orEmpty()
+        val projects = runCatching { ModUpdateChecker.resolveProjects(wanted, strings) }.getOrNull().orEmpty()
 
         val conflicts = cross(locals, lookups, projects)
         ModConflictReport(

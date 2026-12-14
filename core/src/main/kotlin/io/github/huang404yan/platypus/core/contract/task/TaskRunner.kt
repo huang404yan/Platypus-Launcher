@@ -80,15 +80,18 @@ data class TaskSpec(
  *
  * 加一种任务 = 在这里加一个分支 + 各自界面按它过滤，不动状态机。
  * 这是与「每种任务一个 StateFlow + 一枚 job 字段」相比唯一真正省下来的东西。
+ *
+ * 枚举值本身进日志与 [FailureReason.stage]，不跟语言走；界面上的名字由
+ * `engine/task/TaskKinds.kt` 里的 `labelOf` 现取，与 InstallStep 同一个先例。
  */
-enum class TaskKind(val label: String) {
-    ONE_CLICK("一键安装"),
-    MODPACK("整合包"),
-    SERVER("服务端"),
-    JAVA("Java"),
-    GRAPHICS("图形库"),
-    INSTANCE_COPY("复制实例"),
-    OTHER("任务"),
+enum class TaskKind {
+    ONE_CLICK,
+    MODPACK,
+    SERVER,
+    JAVA,
+    GRAPHICS,
+    INSTANCE_COPY,
+    OTHER,
 }
 
 /** 任务的生命周期。终态三个，进终态之后不会再变。 */

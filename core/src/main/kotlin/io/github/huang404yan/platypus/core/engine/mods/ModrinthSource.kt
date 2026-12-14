@@ -29,8 +29,8 @@ import java.io.IOException
  * 「搜不到 → 给一句能读的原因」这条路径。默认值就是真的发请求，所以线上行为不变。
  */
 class ModrinthSource(
-    private val fetchText: suspend (String) -> String = { url -> ModrinthHttp.fetchText(url) },
     private val strings: UiStrings = UiStringsZhCn,
+    private val fetchText: suspend (String) -> String = { url -> ModrinthHttp.fetchText(url, strings) },
 ) : ModSource {
 
     override suspend fun search(query: ModQuery): Outcome<List<ModProject>> {

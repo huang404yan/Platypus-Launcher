@@ -10,6 +10,8 @@ import io.github.huang404yan.platypus.core.contract.task.TaskProgress
 import io.github.huang404yan.platypus.core.contract.task.TaskRunner
 import io.github.huang404yan.platypus.core.contract.task.TaskSnapshot
 import io.github.huang404yan.platypus.core.contract.task.TaskSpec
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +41,7 @@ class DefaultTaskRunner(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     initialParallelLimit: Int = 1,
     private val now: () -> Long = System::currentTimeMillis,
+    private val strings: UiStrings = UiStringsZhCn,
 ) : TaskRunner {
 
     private val lock = Any()
@@ -130,8 +133,8 @@ class DefaultTaskRunner(
             // 别让异常打穿到作用域的默认处理器上变成一句堆栈。
             Outcome.Failed(
                 FailureReason(
-                    stage = spec.kind.label,
-                    message = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: "未知错误"),
+                    stage = spec.kind.labelOf(strings),
+                    message = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: strings.taskUnknownError),
                     cause = e,
                 ),
             )

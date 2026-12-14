@@ -45,10 +45,11 @@ private val iconCacheDir: FsPath by lazy { ModIcons.defaultCacheDir() }
  */
 @Composable
 internal fun ModIcon(project: ModProject, size: Dp = 40.dp) {
+    val strings = LocalUiStrings.current
     val file by produceState<FsPath?>(initialValue = null, project.iconUrl) {
         value = withContext(Dispatchers.IO) {
             if (project.iconUrl.isBlank()) null
-            else runCatching { ModIcons.fetch(project.iconUrl, iconCacheDir) }.getOrNull()
+            else runCatching { ModIcons.fetch(project.iconUrl, iconCacheDir, strings) }.getOrNull()
         }
     }
     IconBox(file = file, title = project.title, size = size)

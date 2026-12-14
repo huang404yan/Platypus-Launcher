@@ -168,6 +168,7 @@ object ModUpdateChecker {
             val body = ModrinthHttp.postJson(
                 ModrinthMeta.versionFilesUrl(),
                 versionFilesBody(batch.map { it.sha1 }),
+                strings,
             )
             val parsed = ModrinthMeta.parseVersionFiles(body)
             lookups += parsed.getOrNull()
@@ -178,7 +179,7 @@ object ModUpdateChecker {
 
         val known = locals.mapNotNull { lookups[it.sha1] }
         onProgress(strings.modUpdateQueryingLatest(known.size))
-        val projects = resolveProjects(known.map { it.projectId }.distinct())
+        val projects = resolveProjects(known.map { it.projectId }.distinct(), strings)
 
         locals.map { local ->
             val note = failures.firstOrNull { it.contains(local.fileName) }
@@ -200,10 +201,10 @@ object ModUpdateChecker {
     private val source = ModrinthSource()
 
     /** 批量把 project_id 换成人能看懂的项目（slug + 标题）。查不到就返回空表，不影响主流程。 */
-    suspend fun resolveProjects(ids: List<String>): Map<String, ModProject> = withContext(Dispatchers.IO) {
+    suspend fun resolveProjects(ids: List<String>, strings: UiStrings = UiStringsZhCn): Map<String, ModProject> = withContext(Dispatchers.IO) {
         val clean = ids.filter { it.isNotBlank() }.distinct()
         if (clean.isEmpty()) return@withContext emptyMap()
-        val body = ModrinthHttp.fetchText(ModrinthMeta.projectsUrl(clean))
+        val body = ModrinthHttp.fetchText(ModrinthMeta.projectsUrl(clean), strings)
         ModrinthMeta.parseProjects(body).getOrNull().orEmpty()
     }
 }

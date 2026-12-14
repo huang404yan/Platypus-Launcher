@@ -135,6 +135,7 @@ internal object ServerRunner {
         val opened = TaskCenter.open(
             TaskCenter.SERVER,
             title = strings.serverTaskTitle(loader.kind.labelOf(strings), versionId),
+            strings = strings,
         ) {
             try {
                 when (

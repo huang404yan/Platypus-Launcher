@@ -51,7 +51,7 @@ object ModpackBrowser {
      * 取消不在这里翻 —— 用户点取消要能一路冒到界面，包成 Failed 会被显示成「搜索失败」。
      */
     private suspend fun fetch(stage: String, url: String, strings: UiStrings): Outcome<String> = try {
-        Outcome.Ok(ModrinthHttp.fetchText(url))
+        Outcome.Ok(ModrinthHttp.fetchText(url, strings))
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {

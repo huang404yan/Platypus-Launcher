@@ -97,7 +97,7 @@ fun ModsPage(
 
     // 搜索与安装各一个实例：它们只拼地址、发请求，不持有页面状态，
     // 每次重组新建也不花什么；建一次留着反而会在换来源时拿到旧对象。
-    val source = remember { ModrinthSource() }
+    val source = remember(strings) { ModrinthSource(strings) }
     val flow = remember { ModInstallFlow() }
 
     var rootText by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
@@ -276,7 +276,7 @@ fun ModsPage(
                 val source = ModrinthDependencySource(gameVersion.trim().ifBlank { null }, kind)
                 // 已经装过的（含刚装进去的那个根）不再下一遍：mods/ 里躺两份同名库，
                 // Forge 会直接起不来
-                val installedIds = ModDependencyResolver.installedProjectIds(ModScanner.modsDir(instanceDir))
+                val installedIds = ModDependencyResolver.installedProjectIds(ModScanner.modsDir(instanceDir), strings)
                 // 走哪条路、四类怎么归堆都由核心层决定，这里只画
                 ModDependencyResolver.planFor(
                     root = root,

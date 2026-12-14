@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import java.io.IOException
 
@@ -29,7 +31,7 @@ internal object ModrinthHttp {
      * 只有 `/version_files` 用它：Modrinth 的反查接口是 POST，且请求体就是一串 sha1，
      * 用不到完整的序列化框架。响应体大小有限（只回命中的那些），30 秒读超时够。
      */
-    suspend fun postJson(url: String, body: String): String {
+    suspend fun postJson(url: String, body: String, strings: UiStrings = UiStringsZhCn): String {
         // 空壳包没填镜像根时 url 是空串，直接给中文说明，不要拿空地址去发请求。
         if (url.isBlank()) throw IOException(Endpoints.SHELL_HINT)
         val outcome = http.execute(
@@ -43,10 +45,10 @@ internal object ModrinthHttp {
                 ),
             ),
         )
-        return text(url, outcome)
+        return text(url, outcome, strings)
     }
 
-    suspend fun fetchText(url: String): String {
+    suspend fun fetchText(url: String, strings: UiStrings = UiStringsZhCn): String {
         if (url.isBlank()) throw IOException(Endpoints.SHELL_HINT)
         val outcome = http.execute(
             HttpRequest(
@@ -55,7 +57,7 @@ internal object ModrinthHttp {
                 headers = mapOf("Accept" to "application/json"),
             ),
         )
-        return text(url, outcome)
+        return text(url, outcome, strings)
     }
 
     /**
@@ -65,15 +67,19 @@ internal object ModrinthHttp {
      * try/catch IOException 的形状，一次改到底会把六七个文件的错误处理同时动掉。
      * 先把传输层收成一处，形状的改造留给各自那条链路 —— 到这里之前没有第六种写法。
      */
-    private fun text(url: String, outcome: Outcome<io.github.huang404yan.platypus.core.contract.http.HttpResponse>): String {
+    private fun text(
+        url: String,
+        outcome: Outcome<io.github.huang404yan.platypus.core.contract.http.HttpResponse>,
+        strings: UiStrings,
+    ): String {
         return when (outcome) {
             is Outcome.Ok -> {
                 val response = outcome.value
-                if (!response.ok) throw IOException("Modrinth 返回 HTTP " + response.status + "：" + url)
+                if (!response.ok) throw IOException(strings.modrinthHttpStatus(response.status, url))
                 response.text
             }
             is Outcome.Failed -> throw IOException(outcome.reason.message, outcome.reason.cause)
-            Outcome.Cancelled -> throw kotlinx.coroutines.CancellationException("请求已取消")
+            Outcome.Cancelled -> throw kotlinx.coroutines.CancellationException(strings.modrinthRequestCancelled)
         }
     }
 }

@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.mods
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackExport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,7 +21,7 @@ import java.io.IOException
 object ModrinthHostedLookup {
 
     /** 一次问多少个：与检查更新共用同一个批次大小（100）。 */
-    suspend fun lookup(sha1s: List<String>): Map<String, List<String>> = withContext(Dispatchers.IO) {
+    suspend fun lookup(sha1s: List<String>, strings: UiStrings = UiStringsZhCn): Map<String, List<String>> = withContext(Dispatchers.IO) {
         val clean = sha1s.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
         if (clean.isEmpty()) return@withContext emptyMap()
         val out = mutableMapOf<String, List<String>>()
@@ -27,6 +29,7 @@ object ModrinthHostedLookup {
             val body = ModrinthHttp.postJson(
                 ModrinthMeta.versionFilesUrl(),
                 ModUpdateChecker.versionFilesBody(batch),
+                strings,
             )
             out += ModrinthMeta.parseVersionFileUrls(body)
         }
@@ -34,9 +37,10 @@ object ModrinthHostedLookup {
     }
 
     /** 给导出层用的适配器。 */
-    fun asHostedLookup(): ModpackExport.HostedLookup = ModpackExport.HostedLookup { hashes ->
-        runCatching { lookup(hashes) }.getOrElse { error ->
-            throw IOException(error.message ?: "连不上 Modrinth", error)
+    fun asHostedLookup(strings: UiStrings = UiStringsZhCn): ModpackExport.HostedLookup =
+        ModpackExport.HostedLookup { hashes ->
+            runCatching { lookup(hashes, strings) }.getOrElse { error ->
+                throw IOException(error.message ?: strings.modrinthUnreachable, error)
+            }
         }
-    }
 }

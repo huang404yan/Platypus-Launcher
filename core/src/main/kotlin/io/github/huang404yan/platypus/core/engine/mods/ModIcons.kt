@@ -6,6 +6,8 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import io.github.huang404yan.platypus.core.platform.fs.ZipReader
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
@@ -64,13 +66,13 @@ object ModIcons {
      * 取一张网络图标：命中缓存直接返回，否则下载后落盘。
      * 失败（断网、404、不是图）返回 null，由调用方画占位图。
      */
-    suspend fun fetch(url: String, cacheDir: FsPath): FsPath? {
+    suspend fun fetch(url: String, cacheDir: FsPath, strings: UiStrings = UiStringsZhCn): FsPath? {
         if (url.isBlank()) return null
         if (!ensureDir(cacheDir)) return null
         val target = cachedFileForUrl(cacheDir, url)
         if (LocalFiles.isFile(target) && LocalFiles.lengthOrZero(target) > 0L) return target
         val bytes = try {
-            download(url)
+            download(url, strings)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -141,7 +143,7 @@ object ModIcons {
      * 拉一张图。**上限交给 [Http.download] 的 maxBytes**，这里不再自己数字节 ——
      * 原来那段循环是「读一点算一点，超了就抛」，现在由平台层统一做，行为一致。
      */
-    private suspend fun download(url: String): ByteArray {
+    private suspend fun download(url: String, strings: UiStrings): ByteArray {
         val outcome = http.download(
             HttpRequest(
                 url = url,
@@ -156,7 +158,7 @@ object ModIcons {
         val binary = when (outcome) {
             is Outcome.Ok -> outcome.value
             is Outcome.Failed -> throw IllegalStateException(outcome.reason.message, outcome.reason.cause)
-            Outcome.Cancelled -> throw CancellationException("拉图标已取消")
+            Outcome.Cancelled -> throw CancellationException(strings.iconFetchCancelled)
         }
         if (!binary.ok) throw IllegalStateException("HTTP " + binary.status)
         return binary.bytes

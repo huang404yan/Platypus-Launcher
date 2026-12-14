@@ -128,7 +128,7 @@ internal object OneClickRunner {
         }
         meter.reset()
         val startedAt = System.currentTimeMillis()
-        val opened = TaskCenter.open(TaskCenter.ONE_CLICK, title = strings.installTaskTitle(versionId)) {
+        val opened = TaskCenter.open(TaskCenter.ONE_CLICK, title = strings.installTaskTitle(versionId), strings = strings) {
             // 置状态的顺序与搬迁前一致：先亮成 Running，再往里走。
             _state.value = OneClickState(
                 phase = InstallPhase.Running,
@@ -475,7 +475,7 @@ internal object ModpackRunner {
         // 导入占 MODPACK 这一个槽位：与一键安装、服务端安装共用同一份并发上限。
         // 拿不到槽位时说一句人话再撤回 Running —— 老代码在这里是静默 return，
         // 用户点了「开始导入」只看到界面不动。
-        val opened = TaskCenter.open(TaskCenter.MODPACK, title = strings.importTaskTitle(archive.name)) {
+        val opened = TaskCenter.open(TaskCenter.MODPACK, title = strings.importTaskTitle(archive.name), strings = strings) {
             try {
                 when (
                     val done = ModpackImporter.import(
@@ -663,7 +663,7 @@ internal object ModpackRunner {
         _state.update {
             it.copy(phase = ImportPhase.Running, progress = null, message = "", previewError = null)
         }
-        val opened = TaskCenter.open(TaskCenter.MODPACK, title = strings.importTaskTitle(manifest.name)) {
+        val opened = TaskCenter.open(TaskCenter.MODPACK, title = strings.importTaskTitle(manifest.name), strings = strings) {
             try {
                 when (
                     val done = ModpackImporter.importFromManifest(

@@ -72,7 +72,7 @@ object PackInstaller {
         url: String,
         strings: UiStrings,
     ): Outcome<String> = try {
-        Outcome.Ok(ModrinthHttp.fetchText(url))
+        Outcome.Ok(ModrinthHttp.fetchText(url, strings))
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {

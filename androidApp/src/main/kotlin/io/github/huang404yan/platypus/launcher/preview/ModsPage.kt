@@ -107,7 +107,7 @@ internal fun ModsPage() {
     val context = LocalContext.current
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
-    val source = remember { ModrinthSource() }
+    val source = remember(strings) { ModrinthSource(strings) }
     val flow = remember { ModInstallFlow() }
 
     var granted by rememberFileAccessState(context)

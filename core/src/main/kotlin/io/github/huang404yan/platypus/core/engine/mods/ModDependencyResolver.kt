@@ -747,7 +747,7 @@ object ModDependencyResolver {
      *
      * 网络失败返回空集合而不是抛：算不出「已装什么」只会导致多装一份，不该让整个安装失败。
      */
-    suspend fun installedProjectIds(modsDir: FsPath): Set<String> = withContext(Dispatchers.IO) {
+    suspend fun installedProjectIds(modsDir: FsPath, strings: UiStrings = UiStringsZhCn): Set<String> = withContext(Dispatchers.IO) {
         val jars = LocalFiles.childrenOrEmpty(modsDir)
             .filter { LocalFiles.isFile(it) && it.name.endsWith(".jar", ignoreCase = true) }
         if (jars.isEmpty()) return@withContext emptySet()
@@ -759,6 +759,7 @@ object ModDependencyResolver {
                 ModrinthHttp.postJson(
                     ModrinthMeta.versionFilesUrl(),
                     ModUpdateChecker.versionFilesBody(batch.map { it.sha1 }),
+                    strings,
                 )
             }.getOrNull() ?: continue
             ModrinthMeta.parseVersionFiles(body).getOrNull()?.values?.forEach { ids += it.projectId }

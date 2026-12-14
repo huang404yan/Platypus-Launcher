@@ -6,7 +6,10 @@ import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.contract.task.TaskSnapshot
 import io.github.huang404yan.platypus.core.contract.task.TaskSpec
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.task.DefaultTaskRunner
+import io.github.huang404yan.platypus.core.engine.task.labelOf
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -80,11 +83,11 @@ internal object TaskCenter {
      * @return 拿到槽位返回 true；槽位已满、或同一个 [id] 还在跑，返回 **false** 且什么都不做。
      *   调用方必须处理 false（老代码是静默 return，用户只看到按钮没反应，所以那边改成提示一句）。
      */
-    fun open(id: String, title: String = "", block: suspend () -> Unit): Boolean {
+    fun open(id: String, title: String = "", strings: UiStrings = UiStringsZhCn, block: suspend () -> Unit): Boolean {
         val spec = TaskSpec(
             key = id,
             kind = kindOf(id),
-            title = title.ifBlank { kindOf(id).label },
+            title = title.ifBlank { kindOf(id).labelOf(strings) },
             // block 是搬家前那套写法（自己 try/catch、自己写状态），这里只补一个成功出口。
             // 它抛的异常由 runner 收成 Failed —— 与自家 catch 的路径不冲突。
             action = { _ ->
