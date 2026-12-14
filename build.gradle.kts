@@ -606,6 +606,13 @@ val checkGlobalState = tasks.register("checkGlobalState") {
                 "androidApp/…/MainActivity.kt:233 的 SideEffect，跟着界面语言重装。" +
                 "不能透传：LocalSecrets 是 object，唯一的调用方 AccountStore 也拿不到语言 —— " +
                 "它跑在登录流程里，语言只有端上知道。",
+        "ShellTextProvider.current" to
+            "交给操作系统去做（打开文件夹 / 文件 / 网址 / 剪贴板）与弹文件选择窗口失败时用的那一份话术" +
+                "（中文 / 英文）。写入点：ui/App.kt:260 与 androidApp/…/MainActivity.kt:235 的 SideEffect，" +
+                "跟着界面语言重装。" +
+                "不能透传：DesktopSystemShell 与 DesktopFilePickers 由 DesktopServices.create 装配，" +
+                "而那一步在 application { 之前就发生了 —— 界面语言那时还没从设置读回来，" +
+                "构造参数也只能记住那一刻的语言，切语言后不会变。",
         "InstanceLayouts.defaultIsolated" to
             "新建实例默认开隔离。写入点：桌面 App.kt:160 启动块、InstanceDetailPanel.kt:176、SettingsPage.kt:348，" +
                 "安卓 Theme.kt:120、SettingsPage.kt:126 与 :161。不能透传：真正读开关的是 InstanceLayouts.of，" +

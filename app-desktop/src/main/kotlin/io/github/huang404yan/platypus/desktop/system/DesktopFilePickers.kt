@@ -7,8 +7,10 @@ import io.github.huang404yan.platypus.core.contract.system.FilePickers
 import io.github.huang404yan.platypus.core.contract.system.STAGE_PICK_DIRECTORY
 import io.github.huang404yan.platypus.core.contract.system.STAGE_PICK_OPEN_FILE
 import io.github.huang404yan.platypus.core.contract.system.STAGE_PICK_SAVE_FILE
+import io.github.huang404yan.platypus.core.contract.system.ShellText
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.platform.system.ShellTextProvider
 import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.UIManager
@@ -37,6 +39,9 @@ import javax.swing.filechooser.FileNameExtensionFilter
  */
 class DesktopFilePickers : FilePickers {
 
+    /** 话术跟着界面语言走，不跟这个对象走 —— 它由 DesktopServices 在建界面之前就造好。 */
+    private val wording: ShellText get() = ShellTextProvider.text
+
     override fun pickDirectory(title: String, initial: String?): Outcome<FsPath> =
         show(STAGE_PICK_DIRECTORY, title) { chooser ->
             chooser.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
@@ -49,7 +54,7 @@ class DesktopFilePickers : FilePickers {
                 val dir = if (start.isDirectory) start else start.parentFile
                 if (dir != null && dir.isDirectory) chooser.currentDirectory = dir
             }
-            chooser.showDialog(null, "选这个目录")
+            chooser.showDialog(null, wording.pickDirectoryConfirm)
         }
 
     override fun pickOpenFile(title: String, extensions: List<String>, startDir: FsPath?): Outcome<FsPath> =
@@ -93,8 +98,8 @@ class DesktopFilePickers : FilePickers {
                     Outcome.Failed(
                         FailureReason(
                             stage = stage,
-                            message = "选择窗口关掉了，但没有给回路径。",
-                            hint = "重试一次；要还是这样，路径直接在输入框里填。",
+                            message = wording.noPath,
+                            hint = wording.noPathHint,
                         ),
                     )
                 } else {
@@ -108,9 +113,9 @@ class DesktopFilePickers : FilePickers {
             Outcome.Failed(
                 FailureReason(
                     stage = stage,
-                    message = "这台机器弹不出选择窗口：" + (e.message ?: e.javaClass.simpleName),
+                    message = wording.pickerUnavailable(e.message ?: e.javaClass.simpleName),
                     cause = e,
-                    hint = "路径直接在输入框里填，效果一样。",
+                    hint = wording.pickerUnavailableHint,
                 ),
             )
         }
@@ -118,7 +123,7 @@ class DesktopFilePickers : FilePickers {
     private fun applyFilter(chooser: JFileChooser, extensions: List<String>) {
         val clean = extensions.map { it.trim().removePrefix(".") }.filter { it.isNotBlank() }
         if (clean.isEmpty()) return
-        val label = clean.joinToString(" / ") { it.uppercase() } + " 文件"
+        val label = wording.filterLabel(clean.joinToString(" / ") { it.uppercase() })
         chooser.fileFilter = FileNameExtensionFilter(label, *clean.toTypedArray())
     }
 

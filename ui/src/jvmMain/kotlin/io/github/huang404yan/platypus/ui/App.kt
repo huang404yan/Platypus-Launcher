@@ -81,6 +81,7 @@ import io.github.huang404yan.platypus.core.engine.i18n.HttpTexts
 import io.github.huang404yan.platypus.core.engine.i18n.ProcessTexts
 import io.github.huang404yan.platypus.core.engine.i18n.NetworkProbeTexts
 import io.github.huang404yan.platypus.core.engine.i18n.CryptoTexts
+import io.github.huang404yan.platypus.core.engine.i18n.ShellTexts
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -256,6 +257,7 @@ fun App(
         SideEffect { ProcessTexts.install(launcherLanguage) }
         SideEffect { NetworkProbeTexts.install(launcherLanguage) }
         SideEffect { CryptoTexts.install(launcherLanguage) }
+        SideEffect { ShellTexts.install(launcherLanguage) }
         CompositionLocalProvider(
             LocalReduceMotion provides UiPolicy.reducesMotion(uiMode),
             LocalUiStrings provides UiTexts.of(launcherLanguage),

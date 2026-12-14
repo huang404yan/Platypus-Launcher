@@ -6293,6 +6293,41 @@ interface UiStrings {
 
     /** 拉模组图标时被取消。 */
     val iconFetchCancelled: String
+
+    // ---- 桌面端启动游戏的三段进度与四句失败话术（第一百零四批）----
+
+    /** 启动进度：版本文件。显示在启动页的进度条上。 */
+    val launchStagePrepare: String
+
+    /** 启动进度：整理 classpath。 */
+    val launchStageClasspath: String
+
+    /** 启动进度：解压原生库。 */
+    val launchStageNatives: String
+
+    /** 启动进度：起进程。 */
+    val launchStageStartGame: String
+
+    /** 游戏语言本来就是这个，没动 options.txt。[lang] 是语言代码。 */
+    fun launchLangAlready(lang: String): String
+
+    /** 游戏语言改成 [lang] 了。 */
+    fun launchLangWritten(lang: String): String
+
+    /** 游戏语言没写进去。[lang] 是语言代码，[file] 是 options.txt 的路径。 */
+    fun launchLangWriteFailed(lang: String, file: String): String
+
+    /** 要起的 Java 不在那个路径上。[path] 是用户设置里那一串。 */
+    fun launchJavaMissing(path: String): String
+
+    /** 完整命令行已落盘。[path] 是那个文件。 */
+    fun launchCommandDumped(path: String): String
+
+    /** 起 JVM 失败。[detail] 是进程层给的原话。 */
+    fun launchProcessStartFailed(detail: String): String
+
+    /** 起 JVM 时被取消。 */
+    val launchProcessCancelled: String
 }
 
 /** 简体中文。 */
@@ -14227,6 +14262,32 @@ object UiStringsZhCn : UiStrings {
     override val modrinthUnreachable: String = "连不上 Modrinth"
 
     override val iconFetchCancelled: String = "拉图标已取消"
+
+    // ---- 桌面端启动游戏的三段进度与四句失败话术（第一百零四批）----
+
+    override val launchStagePrepare: String = "准备版本文件"
+
+    override val launchStageClasspath: String = "整理 classpath"
+
+    override val launchStageNatives: String = "解压原生库"
+
+    override val launchStageStartGame: String = "启动游戏"
+
+    override fun launchLangAlready(lang: String): String =
+        "游戏语言已经是 " + lang + "，没动 options.txt"
+
+    override fun launchLangWritten(lang: String): String = "游戏语言写成 " + lang
+
+    override fun launchLangWriteFailed(lang: String, file: String): String =
+        "没能把游戏语言写成 " + lang + "（" + file + " 可能没有写权限）"
+
+    override fun launchJavaMissing(path: String): String = "找不到 Java 可执行文件：" + path
+
+    override fun launchCommandDumped(path: String): String = "命令行已写入 " + path
+
+    override fun launchProcessStartFailed(detail: String): String = "启动 Java 进程失败：" + detail
+
+    override val launchProcessCancelled: String = "启动 Java 进程被取消了"
 }
 
 /** English. */
@@ -22613,6 +22674,32 @@ object UiStringsEnUs : UiStrings {
     override val modrinthUnreachable: String = "Cannot reach Modrinth"
 
     override val iconFetchCancelled: String = "Fetching the icon was cancelled"
+
+    // ---- 桌面端启动游戏的三段进度与四句失败话术（第一百零四批）----
+
+    override val launchStagePrepare: String = "Preparing version files"
+
+    override val launchStageClasspath: String = "Assembling the classpath"
+
+    override val launchStageNatives: String = "Extracting natives"
+
+    override val launchStageStartGame: String = "Starting the game"
+
+    override fun launchLangAlready(lang: String): String =
+        "The game language was already " + lang + ", options.txt was left alone"
+
+    override fun launchLangWritten(lang: String): String = "Game language set to " + lang
+
+    override fun launchLangWriteFailed(lang: String, file: String): String =
+        "Could not set the game language to " + lang + " (" + file + " may not be writable)"
+
+    override fun launchJavaMissing(path: String): String = "No Java executable at: " + path
+
+    override fun launchCommandDumped(path: String): String = "Command line written to " + path
+
+    override fun launchProcessStartFailed(detail: String): String = "Could not start the Java process: " + detail
+
+    override val launchProcessCancelled: String = "Starting the Java process was cancelled"
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

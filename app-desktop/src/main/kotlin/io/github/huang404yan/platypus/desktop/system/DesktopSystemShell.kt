@@ -7,8 +7,10 @@ import io.github.huang404yan.platypus.core.contract.system.STAGE_COPY_TEXT
 import io.github.huang404yan.platypus.core.contract.system.STAGE_OPEN_DIRECTORY
 import io.github.huang404yan.platypus.core.contract.system.STAGE_OPEN_FILE
 import io.github.huang404yan.platypus.core.contract.system.STAGE_OPEN_URL
+import io.github.huang404yan.platypus.core.contract.system.ShellText
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
 import io.github.huang404yan.platypus.core.platform.fs.toFile
+import io.github.huang404yan.platypus.core.platform.system.ShellTextProvider
 import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
@@ -25,6 +27,9 @@ import java.net.URI
  */
 class DesktopSystemShell : SystemShell {
 
+    /** 话术跟着界面语言走，不跟这个对象走 —— 它由 DesktopServices 在建界面之前就造好。 */
+    private val wording: ShellText get() = ShellTextProvider.text
+
     override fun openDirectory(dir: FsPath): Outcome<Unit> {
         val target = dir.toFile()
         // 传进来的是文件时打开它所在的目录 —— 界面上「打开所在文件夹」这类按钮传的就是文件，
@@ -34,15 +39,15 @@ class DesktopSystemShell : SystemShell {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_OPEN_DIRECTORY,
-                    message = "这个目录不在了：" + dir.text,
-                    hint = "可能被删掉或搬走了；刷新一下列表再试。路径可以先复制出来。",
+                    message = wording.dirGone(dir.text),
+                    hint = wording.dirGoneHint,
                 ),
             )
         }
         return runCatchingDesktop(
             stage = STAGE_OPEN_DIRECTORY,
-            what = "打开文件夹",
-            hint = "路径是 " + folder.absolutePath + "，可以在地址栏里粘进去。",
+            what = wording.whatOpenDirectory,
+            hint = wording.openDirectoryHint(folder.absolutePath),
         ) { desktop ->
             if (!desktop.isSupported(Desktop.Action.OPEN)) return@runCatchingDesktop false
             desktop.open(folder)
@@ -56,8 +61,8 @@ class DesktopSystemShell : SystemShell {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_OPEN_FILE,
-                    message = "这个文件不在了：" + path.text,
-                    hint = "可能被删掉或搬走了；刷新一下再试。",
+                    message = wording.fileGone(path.text),
+                    hint = wording.fileGoneHint,
                 ),
             )
         }
@@ -67,8 +72,8 @@ class DesktopSystemShell : SystemShell {
         }
         return runCatchingDesktop(
             stage = STAGE_OPEN_FILE,
-            what = "打开文件",
-            hint = "路径是 " + target.absolutePath + "，可以手动打开。",
+            what = wording.whatOpenFile,
+            hint = wording.openFileHint(target.absolutePath),
         ) { desktop ->
             if (!desktop.isSupported(Desktop.Action.OPEN)) return@runCatchingDesktop false
             desktop.open(target)
@@ -80,7 +85,7 @@ class DesktopSystemShell : SystemShell {
         val text = url.trim()
         if (text.isEmpty()) {
             return Outcome.Failed(
-                FailureReason(STAGE_OPEN_URL, "没有网址可打开。", hint = null),
+                FailureReason(STAGE_OPEN_URL, wording.noUrl, hint = null),
             )
         }
         // 只放行 http / https。这里的网址一半来自远端（更新说明、仓库地址、下载页），
@@ -90,8 +95,8 @@ class DesktopSystemShell : SystemShell {
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_OPEN_URL,
-                    message = "只自动打开 http / https 的地址：" + text,
-                    hint = "手动复制到浏览器里。",
+                    message = wording.schemeBlocked(text),
+                    hint = wording.schemeHint,
                 ),
             )
         }
@@ -99,13 +104,13 @@ class DesktopSystemShell : SystemShell {
             URI(text)
         } catch (e: Exception) {
             return Outcome.Failed(
-                FailureReason(STAGE_OPEN_URL, "这个地址不成立：" + text, cause = e, hint = "手动复制到浏览器里。"),
+                FailureReason(STAGE_OPEN_URL, wording.badUrl(text), cause = e, hint = wording.schemeHint),
             )
         }
         return runCatchingDesktop(
             stage = STAGE_OPEN_URL,
-            what = "打开浏览器",
-            hint = "手动把地址复制到浏览器里：" + text,
+            what = wording.whatOpenUrl,
+            hint = wording.browseHint(text),
         ) { desktop ->
             if (!desktop.isSupported(Desktop.Action.BROWSE)) return@runCatchingDesktop false
             desktop.browse(uri)
@@ -131,9 +136,9 @@ class DesktopSystemShell : SystemShell {
         return Outcome.Failed(
             FailureReason(
                 stage = STAGE_COPY_TEXT,
-                message = "剪贴板这会儿被别人占着，没写进去。",
+                message = wording.clipboardBusy,
                 cause = last,
-                hint = "手动选中那段文字再按 Ctrl+C。",
+                hint = wording.clipboardHint,
             ),
         )
     }
@@ -159,12 +164,12 @@ class DesktopSystemShell : SystemShell {
             if (!Desktop.isDesktopSupported()) return unsupported(stage, what, hint)
             Desktop.getDesktop()
         } catch (e: Exception) {
-            return Outcome.Failed(FailureReason(stage, "这台机器" + what + "失败：" + readable(e), cause = e, hint = hint))
+            return Outcome.Failed(FailureReason(stage, wording.failed(what, readable(e)), cause = e, hint = hint))
         }
         val done = try {
             block(desktop)
         } catch (e: Exception) {
-            return Outcome.Failed(FailureReason(stage, "这台机器" + what + "失败：" + readable(e), cause = e, hint = hint))
+            return Outcome.Failed(FailureReason(stage, wording.failed(what, readable(e)), cause = e, hint = hint))
         }
         return if (done) Outcome.Ok(Unit) else unsupported(stage, what, hint)
     }
@@ -173,7 +178,7 @@ class DesktopSystemShell : SystemShell {
         Outcome.Failed(
             FailureReason(
                 stage = stage,
-                message = "这台机器不支持自动" + what + "。",
+                message = wording.unsupported(what),
                 hint = hint,
             ),
         )

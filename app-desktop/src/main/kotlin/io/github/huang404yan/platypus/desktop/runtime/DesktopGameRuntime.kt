@@ -58,7 +58,7 @@ class DesktopGameRuntime(
         strings: UiStrings,
         onEvent: (LaunchEvent) -> Unit,
     ): GameHandle = withContext(Dispatchers.IO) {
-        onEvent(LaunchEvent.Stage("准备版本文件", 0.05f))
+        onEvent(LaunchEvent.Stage(strings.launchStagePrepare, 0.05f))
         // 版本 json 在哪、继承链怎么合、classpath 里放什么，全由 planner 决定 ——
         // 这一段以前只住在这个类里，安卓要用还得再抄一遍。
         val plan = LaunchPlanner.plan(
@@ -69,10 +69,10 @@ class DesktopGameRuntime(
         )
         plan.notes.forEach { onEvent(LaunchEvent.LogLine(it)) }
 
-        onEvent(LaunchEvent.Stage("整理 classpath", 0.1f))
+        onEvent(LaunchEvent.Stage(strings.launchStageClasspath, 0.1f))
         val context = plan.context
 
-        onEvent(LaunchEvent.Stage("解压原生库", 0.15f))
+        onEvent(LaunchEvent.Stage(strings.launchStageNatives, 0.15f))
         if (plan.nativeArchives.isNotEmpty()) {
             NativesExtractor.extract(plan.nativeArchives, context.nativesDir, strings).warnings
                 .forEach { message -> onEvent(LaunchEvent.LogLine(message)) }
@@ -84,25 +84,24 @@ class DesktopGameRuntime(
         val languageDir = plan.layout.gameDir
         when (val written = GameOptions.ensureLang(languageDir, request.gameLanguage)) {
             is GameOptions.LangWrite.Already ->
-                onEvent(LaunchEvent.LogLine("游戏语言已经是 " + written.lang + "，没动 options.txt"))
+                onEvent(LaunchEvent.LogLine(strings.launchLangAlready(written.lang)))
             is GameOptions.LangWrite.Written ->
-                onEvent(LaunchEvent.LogLine("游戏语言写成 " + written.lang))
+                onEvent(LaunchEvent.LogLine(strings.launchLangWritten(written.lang)))
             // 写失败不拦启动：语言没切成顶多是界面还是旧语言，比不让人进游戏强。
             is GameOptions.LangWrite.Failed ->
                 onEvent(
                     LaunchEvent.LogLine(
-                        "没能把游戏语言写成 " + written.lang + "（" +
-                            GameOptions.fileOf(languageDir).text + " 可能没有写权限）",
+                        strings.launchLangWriteFailed(written.lang, GameOptions.fileOf(languageDir).text),
                     ),
                 )
         }
 
         val command = plan.command
-        onEvent(LaunchEvent.Stage("启动游戏", 0.2f))
+        onEvent(LaunchEvent.Stage(strings.launchStageStartGame, 0.2f))
 
         val java = File(request.java.path)
         if (!java.isFile) {
-            throw IllegalStateException("找不到 Java 可执行文件：" + request.java.path)
+            throw IllegalStateException(strings.launchJavaMissing(request.java.path))
         }
 
         val arguments = mutableListOf(java.path)
@@ -111,7 +110,7 @@ class DesktopGameRuntime(
         // 把完整命令行落盘：加载器（Forge 之类）启动失败时，缺的参数就在这一行里，
         // 用户把日志发过来就能复现，不必再让他手工拼。accessToken 必须脱敏。
         LaunchPlanner.dumpCommandLine(plan.layout.gameDir, plan.layout.versionDir.name, arguments, request.session)
-            ?.let { file -> onEvent(LaunchEvent.LogLine("命令行已写入 " + file.text)) }
+            ?.let { file -> onEvent(LaunchEvent.LogLine(strings.launchCommandDumped(file.text))) }
 
         // 这台机器上到底设了哪几个会干扰 JVM 的变量：只有确实存在才值得在日志里念一遍，
         // 一个都没有的时候打出来只是噪音。念的目的是「用户知道自己设的东西被清了」，
@@ -136,8 +135,8 @@ class DesktopGameRuntime(
         )
         val process = when (started) {
             is Outcome.Ok -> started.value
-            is Outcome.Failed -> throw IllegalStateException("启动 Java 进程失败：" + started.reason.message)
-            Outcome.Cancelled -> throw IllegalStateException("启动 Java 进程被取消了")
+            is Outcome.Failed -> throw IllegalStateException(strings.launchProcessStartFailed(started.reason.message))
+            Outcome.Cancelled -> throw IllegalStateException(strings.launchProcessCancelled)
         }
 
         val handle = DesktopGameHandle(process)
