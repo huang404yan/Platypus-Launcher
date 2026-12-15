@@ -1,5 +1,7 @@
 package io.github.huang404yan.platypus.launcher.preview
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.JunkCleanOutcome
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,6 +45,21 @@ class DescribeCleanTest {
         assertTrue(text.contains("已清理 9 个"), text)
         assertTrue(text.contains("1.5 KB"), text)
         assertTrue(text.contains("还有 2 个"), text)
+    }
+
+    @Test
+    fun defaultIsChineseAndCallersWhoOmitStringsStayChinese() {
+        assertEquals(UiStringsZhCn.cleanResult(3, "1.0 KB", 0), describeClean(outcome(3, 1024L, 0)))
+    }
+
+    @Test
+    fun switchingStringsSwitchesLanguageButKeepsNumbersAndSize() {
+        val text = describeClean(outcome(9, 1536L, 2), UiStringsEnUs)
+        assertTrue(text.contains("9"), text)
+        assertTrue(text.contains("1.5 KB"), text)
+        assertTrue(text.contains("2"), text)
+        assertFalse(text.contains("已清理"), text)
+        assertTrue(text.startsWith("Cleared"), text)
     }
 
     @Test

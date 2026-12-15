@@ -2,6 +2,8 @@ package io.github.huang404yan.platypus.launcher.preview
 
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.normalized
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
@@ -106,6 +108,23 @@ class AndroidServicesTest {
         assertEquals(1, found.size, "只该认出带 versions/ 的那个，实际是 " + found.map { it.first.text })
         assertTrue(found[0].first.text.endsWith(".minecraft"), "认出来的应是 .minecraft，实际是 " + found[0].first.text)
         assertEquals("老位置 .minecraft", found[0].second)
+        assertEquals(UiStringsZhCn.gameSourceLegacyDotMinecraft, found[0].second)
+    }
+
+    @Test
+    fun importTargetsLabelFollowsLanguage() {
+        val storage = tempRoot("platypus-import-en-")
+        Files.createDirectories(java.io.File(storage.child(".minecraft").child("versions").text).toPath())
+
+        val found = AndroidServices.importTargets(
+            currentRoot = storage.child("Platypus").child("game").text,
+            storageRoot = storage,
+            strings = UiStringsEnUs,
+        )
+
+        assertEquals(1, found.size)
+        assertEquals("Old location .minecraft", found[0].second)
+        assertEquals(UiStringsEnUs.gameSourceLegacyDotMinecraft, found[0].second)
     }
 
     @Test
