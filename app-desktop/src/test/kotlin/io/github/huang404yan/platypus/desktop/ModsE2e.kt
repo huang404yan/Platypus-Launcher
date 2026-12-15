@@ -129,7 +129,8 @@ fun main(args: Array<String>): Unit = runBlocking {
                     projectIds = result.optionalDependencies,
                     source = source,
                     installedProjectIds = installed,
-                ) { step -> say("  " + step) }
+                    onStep = { step -> say("  " + step) },
+                )
             }
             if (suggested == null) {
                 say("  OPTIONAL timeout")

@@ -117,7 +117,7 @@ fun main(args: Array<String>) {
         check("plan no mods", !plan.hasMods)
 
         val outcome = InstanceDeleter.delete(plan, includeSaves = false)
-        check("delete ok", outcome.ok, outcome.summary)
+        check("delete ok", outcome.ok, outcome.summary())
         check("version dir gone", !LocalFiles.isDirectory(versionDir), versionDir.text)
         check("deletedFiles counted", outcome.deletedFiles == expectedFiles - 2, outcome.deletedFiles.toString())
         // jar + json 留下来才算「释放了字节」；存档被搬走，不算释放。
@@ -158,7 +158,7 @@ fun main(args: Array<String>) {
         )
         check("missing dir not deletable", !missing.deletable)
         val missingOutcome = InstanceDeleter.delete(missing)
-        check("delete on refused plan fails", !missingOutcome.ok, missingOutcome.summary)
+        check("delete on refused plan fails", !missingOutcome.ok, missingOutcome.summary())
 
         // ────────────────────────────────────────────────────────────────
         // ③ 多实例共用同一目录：拒绝，且不动磁盘
@@ -219,7 +219,7 @@ fun main(args: Array<String>) {
         check("shared lists the other one", sharedPlan.sharedWith.size == 1, sharedPlan.sharedWith.joinToString())
         check("shared reason mentions 移除", sharedPlan.refusalReason.contains("移除"), sharedPlan.refusalReason)
         val sharedOutcome = InstanceDeleter.delete(sharedPlan)
-        check("shared delete refused", !sharedOutcome.ok, sharedOutcome.summary)
+        check("shared delete refused", !sharedOutcome.ok, sharedOutcome.summary())
         check("shared dir still there", LocalFiles.isDirectory(sharedDir), sharedDir.text)
 
         // 自己那条记录不算「共用」：只剩一条登记时必须能删。
@@ -228,7 +228,7 @@ fun main(args: Array<String>) {
         val soloPlan = InstanceDeleter.inspect(dir.toFsPath(), "1.19.4", knownInstances = soloList)
         check("self record is not sharing", soloPlan.deletable, soloPlan.refusalReason)
         val soloOutcome = InstanceDeleter.delete(soloPlan, includeSaves = true)
-        check("solo delete ok", soloOutcome.ok, soloOutcome.summary)
+        check("solo delete ok", soloOutcome.ok, soloOutcome.summary())
         check("solo dir gone", !LocalFiles.isDirectory(sharedDir), sharedDir.text)
         backend.instances.remove("1.19.4")
 
@@ -272,7 +272,7 @@ fun main(args: Array<String>) {
         check(
             "delete with saves ok",
             withSavesOutcome.ok,
-            withSavesOutcome.summary,
+            withSavesOutcome.summary(),
         )
         check("dir and saves gone", !LocalFiles.isDirectory(withSaves), withSaves.text)
         check("no saves moved", withSavesOutcome.savesMovedTo == null && !withSavesOutcome.savesKept)
@@ -283,7 +283,7 @@ fun main(args: Array<String>) {
         val recycled = makeVersion("1.17.1", jarBytes = 512, savesBytes = 0)
         val recyclePlan = InstanceDeleter.inspect(fs(dir), "1.17.1")
         val recycleOutcome = InstanceDeleter.delete(recyclePlan, includeSaves = true, moveToRecycleBin = true)
-        check("recycle ok", recycleOutcome.ok, recycleOutcome.summary)
+        check("recycle ok", recycleOutcome.ok, recycleOutcome.summary())
         check(
             "recycle renamed",
             !LocalFiles.isDirectory(recycled) && recycleOutcome.renamedTo?.let { LocalFiles.isDirectory(it) } == true,
