@@ -168,7 +168,7 @@ internal fun SavesScreen(
         scope.launch {
             try {
                 val done = withContext(Dispatchers.IO) { block() }
-                speak(savesActionText(done), error = done is Outcome.Failed)
+                speak(savesActionText(done, strings), error = done is Outcome.Failed)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -291,14 +291,14 @@ internal fun SavesScreen(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
-                    onClick = { notice = copyToClipboard(context, Saves.savesDir(gameDirPath).text) },
+                    onClick = { notice = copyToClipboard(context, Saves.savesDir(gameDirPath).text, strings) },
                 ) { Text(strings.androidSavesCopySavesPath) }
                 OutlinedButton(
                     onClick = { pickZip.launch(arrayOf("*/*")) },
                     enabled = busyText.isBlank(),
                 ) { Text(strings[UiText.SAVES_IMPORT_PACK]) }
                 OutlinedButton(
-                    onClick = { notice = copyToClipboard(context, Saves.backupDir(rootDirPath).text) },
+                    onClick = { notice = copyToClipboard(context, Saves.backupDir(rootDirPath).text, strings) },
                 ) { Text(strings.androidSavesCopyBackupPath) }
             }
             Text(

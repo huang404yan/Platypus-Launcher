@@ -435,7 +435,7 @@ internal fun ServerPage() {
                     summary = done.summary(),
                     dir = done.dir.text,
                     script = done.startScript.name,
-                    onCopy = { registryNotice = copyToClipboard(context, it) },
+                    onCopy = { registryNotice = copyToClipboard(context, it, strings) },
                 )
             }
         }
@@ -483,7 +483,7 @@ internal fun ServerPage() {
                                     )
                                 }
                                 OutlinedButton(
-                                    onClick = { registryNotice = copyToClipboard(context, entry.directory) },
+                                    onClick = { registryNotice = copyToClipboard(context, entry.directory, strings) },
                                 ) { Text(strings.androidServerCopyPath) }
                                 // 只删登记不动目录，但点错了那一行当场就没了，容易以为服也删了。
                                 // 点一下先变「确认移除？」，再点才真去掉（ConfirmArm）。

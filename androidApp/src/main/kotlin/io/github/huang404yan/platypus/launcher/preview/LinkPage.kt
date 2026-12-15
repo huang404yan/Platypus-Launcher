@@ -146,7 +146,7 @@ internal fun LinkPage() {
                 )
             }
             else -> items(current.worlds, key = { it.key }) { world ->
-                WorldCard(world) { notice = copyToClipboard(context, world.address) }
+                WorldCard(world) { notice = copyToClipboard(context, world.address, strings) }
             }
         }
 
@@ -174,7 +174,7 @@ internal fun LinkPage() {
                         if (parsed == null) {
                             notice = strings.androidLinkAddrInvalid
                         } else {
-                            notice = copyToClipboard(context, parsed.text)
+                            notice = copyToClipboard(context, parsed.text, strings)
                         }
                     },
                     enabled = manual.isNotBlank(),
@@ -233,7 +233,7 @@ internal fun LinkPage() {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                OutlinedButton(onClick = { notice = copyToClipboard(context, text) }) {
+                                OutlinedButton(onClick = { notice = copyToClipboard(context, text, strings) }) {
                                     Text(strings[UiText.LINK_COPY_ADDR])
                                 }
                             }

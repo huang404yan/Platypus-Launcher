@@ -297,7 +297,7 @@ fun InstancePage(
                 runCatching { backend.instances.save(toSave) }.exceptionOrNull()
             }
             if (error != null) {
-                message = strings.failureLine(strings[UiText.INSTANCE_FAIL_REGISTER], describe(error))
+                message = strings.failureLine(strings[UiText.INSTANCE_FAIL_REGISTER], describe(error, strings))
                 return@launch
             }
             message = if (javaPath == null) {
@@ -348,7 +348,7 @@ fun InstancePage(
                     ok++
                 } else {
                     failed++
-                    if (firstError.isEmpty()) firstError = describe(error)
+                    if (firstError.isEmpty()) firstError = describe(error, strings)
                 }
             }
             message = if (failed == 0) {
@@ -386,7 +386,7 @@ fun InstancePage(
                 runCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
-                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_SAVE], describe(error))
+                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_SAVE], describe(error, strings))
                 return@launch
             }
             editNotice = if (following) {
@@ -417,7 +417,7 @@ fun InstancePage(
                 runCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
-                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_PIN], describe(error))
+                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_PIN], describe(error, strings))
                 return@launch
             }
             editNotice = if (updated.pinned) {
@@ -446,7 +446,7 @@ fun InstancePage(
                 runCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
-                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_LOCK], describe(error))
+                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_LOCK], describe(error, strings))
                 return@launch
             }
             editNotice = if (updated.locked) {
@@ -480,7 +480,7 @@ fun InstancePage(
                 runCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
-                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_NOTE], describe(error))
+                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_NOTE], describe(error, strings))
                 return@launch
             }
             editNotice = if (updated.note.isEmpty()) {
@@ -514,7 +514,7 @@ fun InstancePage(
             }
             groupTarget = null
             if (error != null) {
-                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_GROUP], describe(error))
+                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_GROUP], describe(error, strings))
                 return@launch
             }
             // 分了组就把分段摆打开：用户刚给一条实例归了类，接着想看的是「几组都在哪儿」，
@@ -556,7 +556,7 @@ fun InstancePage(
                     val error = runCatching { backend.instances.save(instance) }.exceptionOrNull()
                     if (error != null) {
                         failed++
-                        if (firstError.isEmpty()) firstError = describe(error)
+                        if (firstError.isEmpty()) firstError = describe(error, strings)
                     }
                 }
             }
@@ -595,7 +595,7 @@ fun InstancePage(
                     val error = runCatching { backend.instances.save(instance) }.exceptionOrNull()
                     if (error != null) {
                         failed++
-                        if (firstError.isEmpty()) firstError = describe(error)
+                        if (firstError.isEmpty()) firstError = describe(error, strings)
                     }
                 }
             }
@@ -619,7 +619,7 @@ fun InstancePage(
                 runCatching { backend.instances.remove(instance.id) }.exceptionOrNull()
             }
             if (error != null) {
-                message = strings.failureLine(strings[UiText.INSTANCE_FAIL_REMOVE], describe(error))
+                message = strings.failureLine(strings[UiText.INSTANCE_FAIL_REMOVE], describe(error, strings))
                 return@launch
             }
             message = strings.registrationRemoved(instance.name)
@@ -657,7 +657,7 @@ fun InstancePage(
                         runCatching { backendRef.instances.save(made.instance) }.exceptionOrNull()
                     }
                     message = restoreResultText(made, strings) +
-                        if (error == null) "" else strings.filesKeptNotRegistered(describe(error))
+                        if (error == null) "" else strings.filesKeptNotRegistered(describe(error, strings))
                     rescan()
                 }
                 is Outcome.Failed -> message =
@@ -704,7 +704,7 @@ fun InstancePage(
                         val error = withContext(Dispatchers.IO) {
                             runCatching { repo.instances.save(made.instance) }.exceptionOrNull()
                         }
-                        if (error == null) "" else strings.filesKeptNotRegistered(describe(error))
+                        if (error == null) "" else strings.filesKeptNotRegistered(describe(error, strings))
                     }.orEmpty()
                     message = copyResultText(made, strings) + registered
                     // 复制出来的目录名带 _2 这类后缀，扫一次列表才看得见它。
@@ -779,7 +779,7 @@ fun InstancePage(
                     runCatching { backendRef.instances.remove(instance.id) }.exceptionOrNull()
                 }
                 if (error != null) {
-                    message = strings.deleteRegistryFailed(outcome.summary(strings), describe(error))
+                    message = strings.deleteRegistryFailed(outcome.summary(strings), describe(error, strings))
                     dismissDelete()
                     rescan()
                     return@launch
@@ -901,7 +901,7 @@ fun InstancePage(
                 throw e
             } catch (e: Exception) {
                 val step = (phase as? NewPhase.Running)?.step ?: InstallStep.PLANNING
-                phase = NewPhase.Failed(step, describe(e))
+                phase = NewPhase.Failed(step, describe(e, strings))
             }
         }
     }
@@ -1170,7 +1170,7 @@ fun InstancePage(
                                 onNote = { noteTarget = instance },
                                 onDetails = { onOpenSetup(instance) },
                                 onOpenDir = {
-                                    val done = openFolder(backend?.systemShell, parsePath(instance.directory))
+                                    val done = openFolder(backend?.systemShell, parsePath(instance.directory), strings)
                                     if (done !is Outcome.Ok) {
                                         // 失败原因由实现给（目录不在了 / 这台机器没文件管理器），
                                         // 这里只补一句路径，让用户还能自己找过去。
@@ -1447,7 +1447,7 @@ private fun NewInstanceCard(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                manifestError = describe(e)
+                manifestError = describe(e, strings)
             } finally {
                 loadingManifest = false
             }

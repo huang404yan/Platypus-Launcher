@@ -496,7 +496,7 @@ internal fun AccountPage() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
                             // 失败时才有话说：成功就是浏览器起来了，屏幕上已经能看见，不必再印一句。
-                            shellFailure(openUrl(context, code.verificationUri), strings)?.let {
+                            shellFailure(openUrl(context, code.verificationUri, strings), strings)?.let {
                                 noticeIsError = false
                                 notice = it
                             }

@@ -1286,7 +1286,7 @@ fun LaunchPage(
                     enabled = visibleLogs.isNotEmpty() && selected != null,
                 ) { Text(strings[UiText.LAUNCH_EXPORT]) }
                 TextButton(
-                    onClick = { notice = openCrashDir(backend?.systemShell, selected?.let { parsePath(it.directory) }) },
+                    onClick = { notice = openCrashDir(backend?.systemShell, selected?.let { parsePath(it.directory) }, strings) },
                     enabled = selected != null,
                 ) { Text(strings[UiText.LAUNCH_OPEN_CRASH_DIR]) }
             }

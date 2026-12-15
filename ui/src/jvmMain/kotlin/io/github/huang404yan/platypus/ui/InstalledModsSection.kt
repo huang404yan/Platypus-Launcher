@@ -614,7 +614,7 @@ private fun ModList(
                     else -> null
                 },
                 extraDetail = listOfNotNull(
-                    entry.loader?.let { loaderLabel(it) },
+                    entry.loader?.let { loaderLabel(it, strings) },
                     update?.let {
                         when (it.status) {
                             ModUpdateStatus.UP_TO_DATE -> strings.modUpToDate(it.currentVersion)
