@@ -15,6 +15,8 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.huang404yan.platypus.core.Brand
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.instance.PortableMode
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
@@ -60,8 +62,6 @@ fun main(args: Array<String>) {
         result.warnings.forEach { println("[scan] warning: $it") }
     }
 
-    val title = if (Brand.isPreview) "${Brand.PREVIEW_NAME_ZH} ${Brand.version}" else Brand.NAME_ZH
-
     // 组合根：整个程序只有这一处装配后端，Composable 里不 new 任何实现。
     // launcherDir 是启动器自己的目录：托管 Java 下在那里，不在游戏目录。
     val services = DesktopServices.create(
@@ -97,9 +97,14 @@ fun main(args: Array<String>) {
         // 想要但装不上时，× 仍然得是真退出，界面上不能写「收进托盘」。
         var trayWanted by remember { mutableStateOf(false) }
         var trayReady by remember { mutableStateOf(false) }
+        // 界面语言在 App 里，窗口标题与托盘要用它，所以由 App 通过 onLauncherLanguageChanged 回传上来。
+        var language by remember { mutableStateOf(LauncherLanguage.systemDefault()) }
+        val title = UiTexts.of(language).launcherBrandName(Brand.isPreview) +
+            if (Brand.isPreview) " " + Brand.version else ""
         val windowRef = remember { mutableStateOf<ComposeWindow?>(null) }
         val tray = remember {
             TrayController(
+                strings = { UiTexts.of(language) },
                 onOpen = {
                     windowRef.value?.let { w ->
                         w.isVisible = true
@@ -130,7 +135,7 @@ fun main(args: Array<String>) {
                 // 拖到比这还小，侧栏与表单会互相挤，不如直接卡住下限。
                 window.minimumSize = Dimension(1024, 640)
             }
-            LaunchedEffect(trayWanted) {
+            LaunchedEffect(trayWanted, title) {
                 windowRef.value = window
                 // 图标读不到（资源缺失）或系统不支持托盘时 install 返回 false，
                 // 之后一切退回「关窗口就是退出」的老行为，不留下一个空白通知区格子。
@@ -183,6 +188,7 @@ fun main(args: Array<String>) {
                 },
                 // 设置页那一格改了就立刻转过来：装上或卸掉图标，不用等下次开程序。
                 onTrayEnabledChanged = { trayWanted = it },
+                onLauncherLanguageChanged = { language = it },
             )
         }
     }

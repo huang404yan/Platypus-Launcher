@@ -8,6 +8,8 @@ import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.runtime.JavaCandidatePaths
 import io.github.huang404yan.platypus.core.engine.runtime.JavaDetectCache
 import io.github.huang404yan.platypus.core.engine.runtime.JavaProbeParser
@@ -158,8 +160,11 @@ class DesktopJavaRuntimeService(
      * 只认精确匹配，不拿更高版本顶替：老版本 Minecraft（尤其带 Forge/Fabric mod 的 1.16.5）
      * 在 Java 16/17/21 上会直接崩，静默换一个「更高的 Java」比明确报错更难排查。
      */
-    override suspend fun ensure(major: Int, onProgress: (Float) -> Unit): Outcome<JavaRuntime> =
-        ensureRuntime(major, component = null, onProgress = onProgress)
+    override suspend fun ensure(
+        major: Int,
+        strings: UiStrings,
+        onProgress: (Float) -> Unit,
+    ): Outcome<JavaRuntime> = ensureRuntime(major, component = null, strings = strings, onProgress = onProgress)
 
     /**
      * 带版本 json 里 `javaVersion.component` 的版本：component 是 Mojang 的权威标识
@@ -168,6 +173,7 @@ class DesktopJavaRuntimeService(
     override suspend fun ensureRuntime(
         major: Int,
         component: String?,
+        strings: UiStrings,
         onProgress: (Float) -> Unit,
     ): Outcome<JavaRuntime> {
         // 这里必须绕开缓存：用户点「自动补 Java」时刚被缓存住的列表里多半没有这一份，
@@ -182,24 +188,24 @@ class DesktopJavaRuntimeService(
         val root = installRoot ?: return Outcome.Failed(
             FailureReason(
                 stage = STAGE_ENSURE,
-                message = "本机没有 Java " + major + "，且不知道启动器装在哪儿，无法下载托管运行时。",
-                hint = "手动指定 java.exe，或者用 -Dplatypus.gameDir 指定游戏目录后再试。",
+                message = strings.javaEnsureNoLauncher(major),
+                hint = strings.javaEnsureNoLauncherHint,
             ),
         )
-        val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root))
+        val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root), strings = strings)
         val java = try {
             installer.ensure(major, component) { fraction -> onProgress(0.15f + 0.85f * fraction) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: JavaRuntimeInstallException) {
-            val available = all.map { it.majorVersion }.distinct().sorted().joinToString("、") { "Java " + it }
-            val suffix = if (available.isEmpty()) "本机没有探测到任何 Java。" else "本机现有 " + available + "。"
+            val available = strings.javaMajorList(all.map { it.majorVersion }.distinct().sorted())
+            val suffix = if (available.isEmpty()) strings.javaDetectedNone else strings.javaDetectedAvailable(available)
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_ENSURE,
-                    message = "自动下载 Java " + major + " 失败：" + e.message + " " + suffix,
+                    message = strings.javaAutoDownloadFailed(major, e.message.orEmpty(), suffix),
                     cause = e,
-                    hint = "检查网络后重试；也可以先在本机装一份 Java " + major + "，启动时会自动扫到。",
+                    hint = strings.javaEnsureFailedHint(major),
                 ),
             )
         }
@@ -228,15 +234,15 @@ class DesktopJavaRuntimeService(
      * 拿不到清单（断网、镜像挂了、没配游戏目录都算）时返回空表并把原因放进 [lastCatalogError]，
      * 由界面决定显示「列表拉不到」还是「这台机器一个都装不了」。
      */
-    override suspend fun catalog(): List<JavaRuntimeOffer> {
+    override suspend fun catalog(strings: UiStrings): List<JavaRuntimeOffer> {
         lastCatalogError = null
         val root = installRoot
         if (root == null) {
-            lastCatalogError = "不知道启动器装在哪儿，也不知道游戏目录，没法决定 Java 下到哪儿。"
+            lastCatalogError = strings.javaCatalogNoRoot
             return emptyList()
         }
         val index = try {
-            MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root)).loadIndex()
+            MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root), strings = strings).loadIndex()
         } catch (e: JavaRuntimeInstallException) {
             lastCatalogError = e.message
             return emptyList()
@@ -267,16 +273,17 @@ class DesktopJavaRuntimeService(
     override suspend fun download(
         major: Int,
         component: String?,
+        strings: UiStrings,
         onProgress: (Float) -> Unit,
     ): Outcome<JavaRuntime> {
         val root = installRoot ?: return Outcome.Failed(
             FailureReason(
                 stage = STAGE_DOWNLOAD,
-                message = "不知道启动器装在哪儿，无法下载托管运行时。",
-                hint = "手动指定 java.exe，或者用 -Dplatypus.gameDir 指定游戏目录后再试。",
+                message = strings.javaDownloadNoRoot,
+                hint = strings.javaEnsureNoLauncherHint,
             ),
         )
-        val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root))
+        val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root), strings = strings)
         val java = try {
             installer.ensure(major, component, onProgress)
         } catch (e: CancellationException) {
@@ -285,9 +292,9 @@ class DesktopJavaRuntimeService(
             return Outcome.Failed(
                 FailureReason(
                     stage = STAGE_DOWNLOAD,
-                    message = "下载 Java " + major + " 失败：" + e.message,
+                    message = strings.javaDownloadFailed(major, e.message.orEmpty()),
                     cause = e,
-                    hint = "检查网络后重试；已经下完的那部分会跳过。",
+                    hint = strings.androidJavaDownloadFailedHint,
                 ),
             )
         }
@@ -311,34 +318,34 @@ class DesktopJavaRuntimeService(
      * 项目不带回收站依赖，改名这一步保证「删到一半失败」时用户看到的不是一坨半残的运行时。
      * 删不完（文件被占用）就把名字改回去，并把原因放进 [lastRemoveError]。
      */
-    override suspend fun remove(runtime: JavaRuntime): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun remove(runtime: JavaRuntime, strings: UiStrings): Boolean = withContext(Dispatchers.IO) {
         lastRemoveError = null
         if (!runtime.managed) {
-            lastRemoveError = "这一份不是启动器下载的，不在删除范围里。"
+            lastRemoveError = strings.javaRemoveNotManaged
             return@withContext false
         }
         val home = ManagedJava.homeIn(runtime.path, runtimeRoots)
         if (home == null || !LocalFiles.isDirectory(home)) {
-            lastRemoveError = "这一份不在启动器的 java/ 目录里，不动它。"
+            lastRemoveError = strings.javaRemoveOutsideRoot
             return@withContext false
         }
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())
         val trashedText = home.text + ".deleting-" + stamp
         // 这里刻意不用 LocalFiles.rename：那个遇到撞名会加 -1，而这一步要的是「改不成就不删」。
         if (!File(home.text).renameTo(File(trashedText))) {
-            lastRemoveError = "文件正被占用（游戏可能还开着），关掉之后再删。"
+            lastRemoveError = strings.javaRemoveFileInUse
             return@withContext false
         }
         val trashed = FsPath(trashedText)
         val failure = when (val outcome = LocalFiles.deleteTree(trashed)) {
             is Outcome.Ok -> null
             is Outcome.Failed -> outcome.reason.message
-            is Outcome.Cancelled -> "删到一半被取消"
+            is Outcome.Cancelled -> strings.javaRemoveCancelled
         }
         if (failure != null) {
             // 删了一半：把名字改回去，至少目录还在、还能用。
             File(trashedText).renameTo(File(home.text))
-            lastRemoveError = "删到一半失败：" + failure
+            lastRemoveError = strings.javaRemoveFailed(failure)
             return@withContext false
         }
         // 少了一份运行时，缓存里那份列表不能再当真。
@@ -494,8 +501,8 @@ class DesktopJavaRuntimeService(
 
     private companion object {
         /** 失败时报告的步骤名，与界面上「Java 运行时」那张表的说法一致。 */
-        const val STAGE_ENSURE = "补 Java"
-        const val STAGE_DOWNLOAD = "下载 Java"
+        const val STAGE_ENSURE = "ensure"
+        const val STAGE_DOWNLOAD = "download"
 
         /** 同时最多跑几个 java 探测，别把本机 CPU 打满。 */
         const val PROBE_PARALLELISM = 6

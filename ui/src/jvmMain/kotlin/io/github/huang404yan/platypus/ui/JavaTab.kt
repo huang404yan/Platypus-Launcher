@@ -118,7 +118,7 @@ internal fun JavaTab(
         catalogError = ""
         val result = runCatching {
             withContext(Dispatchers.IO) {
-                val catalog = backend.javaRuntimes.catalog()
+                val catalog = backend.javaRuntimes.catalog(strings)
                 val local = backend.javaRuntimes.detect()
                 // 实例读失败不该连带整页报错：没有实例列表就只是少一张卡。
                 val owned = runCatching { backend.instances.list() }.getOrDefault(emptyList())
@@ -152,7 +152,7 @@ internal fun JavaTab(
         noticeIsError = false
         notice = ""
         scope.launch {
-            val result = backend.javaRuntimes.download(offer.majorVersion, offer.component) { fraction ->
+            val result = backend.javaRuntimes.download(offer.majorVersion, offer.component, strings) { fraction ->
                 progress = fraction
             }
             installing = ""
@@ -348,7 +348,7 @@ internal fun JavaTab(
                             deleting = doomed.path
                             scope.launch {
                                 val removed = runCatching {
-                                    withContext(Dispatchers.IO) { backend.javaRuntimes.remove(doomed) }
+                                    withContext(Dispatchers.IO) { backend.javaRuntimes.remove(doomed, strings) }
                                 }
                                 deleting = ""
                                 removed.onSuccess { ok ->

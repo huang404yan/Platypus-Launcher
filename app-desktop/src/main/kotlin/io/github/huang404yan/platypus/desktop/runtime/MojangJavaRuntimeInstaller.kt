@@ -5,6 +5,8 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeComponents
 import io.github.huang404yan.platypus.core.engine.runtime.MOJANG_RUNTIME_INDEX_URL
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeEntry
@@ -52,6 +54,8 @@ class MojangJavaRuntimeInstaller(
      * jpackage app-image 里启动器自己 JRE 的位置。
      */
     private val runtimeRootOverride: FsPath? = null,
+    /** 界面语言：失败原因会原样进 FailureReason，得跟着界面语言走。 */
+    private val strings: UiStrings = UiStringsZhCn,
 ) {
 
     /** 上次失败的原因，供 UI 直接展示（成功时为 null）。 */
@@ -73,9 +77,7 @@ class MojangJavaRuntimeInstaller(
     ): FsPath = withContext(Dispatchers.IO) {
         lastFailure = null
         val resolved = resolveComponent(major, component)
-            ?: throw JavaRuntimeInstallException(
-                "Mojang 没有提供 Java $major 的官方运行时（只有 8/16/17/21/25）。请手动指定 Java 路径。",
-            )
+            ?: throw JavaRuntimeInstallException(strings.javaNoOfficialRuntime(major))
         val runtimeDir = runtimeRoot.child(resolved)
         val existing = javaExecutableInRuntime(runtimeDir, platform)
         if (LocalFiles.isFile(existing)) {
@@ -83,42 +85,45 @@ class MojangJavaRuntimeInstaller(
             return@withContext existing
         }
 
-        val index = runCatching { parseRuntimeIndex(fetchText(indexUrl)) }
+        val index = runCatching { parseRuntimeIndex(fetchText(indexUrl), strings) }
             .getOrElse {
-                lastFailure = "拉取运行时索引失败：${it.message}"
+                lastFailure = strings.javaRuntimeIndexFetchFailed(it.message.orEmpty())
                 throw JavaRuntimeInstallException(lastFailure!!, it)
             }
         val entry = index.find(platform, resolved)
             ?: throw JavaRuntimeInstallException(
-                "官方运行时索引里没有 $platform/$resolved（可能该平台不支持 Java $major）。",
+                strings.javaRuntimeIndexMissing(platform, resolved, major),
             )
 
         onProgress(0.02f)
         val manifest = runCatching { fetchText(entry.manifestUrl) }
             .getOrElse {
-                lastFailure = "拉取 $resolved 的文件清单失败：${it.message}"
+                lastFailure = strings.javaRuntimeManifestFetchFailed(resolved, it.message.orEmpty())
                 throw JavaRuntimeInstallException(lastFailure!!, it)
             }
-        val plan = planRuntimeManifest(manifest, resolved, runtimeDir, platform)
-        runtimePlanProblem(resolved, plan)?.let {
+        val plan = planRuntimeManifest(manifest, resolved, runtimeDir, platform, strings)
+        runtimePlanProblem(resolved, plan, strings)?.let {
             lastFailure = it
             throw JavaRuntimeInstallException(it)
         }
 
         plan.directories.forEach { LocalFiles.makeDirs(FsPath(it)) }
         onProgress(0.05f)
-        val report = HttpDownloader(parallelism = parallelism).download(plan.files) { progress ->
+        val report = HttpDownloader(parallelism = parallelism, strings = strings).download(plan.files) { progress ->
             onProgress(scale(progress, plan))
         }
         if (!report.ok) {
-            lastFailure = "$resolved 有 ${report.failures.size} 个文件没下下来：\n" +
-                DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED)
+            lastFailure = strings.javaRuntimeDownloadIncomplete(
+                resolved,
+                report.failures.size,
+                DownloadFailureText.describe(report.failures, DownloadFailureText.INSTALL_MAX_LISTED, strings),
+            )
             throw JavaRuntimeInstallException(lastFailure!!)
         }
 
         val java = FsPath(plan.javaExecutable)
-        runtimeJavaProblem(java)?.let {
-            lastFailure = "$resolved $it"
+        runtimeJavaProblem(java, strings)?.let {
+            lastFailure = strings.javaRuntimeJavaProblem(resolved, it)
             throw JavaRuntimeInstallException(lastFailure!!)
         }
         onProgress(1f)
@@ -134,9 +139,9 @@ class MojangJavaRuntimeInstaller(
      */
     suspend fun loadIndex(): JavaRuntimeIndex = withContext(Dispatchers.IO) {
         lastFailure = null
-        runCatching { parseRuntimeIndex(fetchText(indexUrl)) }
+        runCatching { parseRuntimeIndex(fetchText(indexUrl), strings) }
             .getOrElse {
-                lastFailure = "拉取运行时索引失败：" + (it.message ?: it.javaClass.simpleName)
+                lastFailure = strings.javaRuntimeIndexFetchFailed(it.message ?: it.javaClass.simpleName)
                 throw JavaRuntimeInstallException(lastFailure!!, it)
             }
     }
@@ -173,7 +178,7 @@ class MojangJavaRuntimeInstaller(
                 setRequestProperty("User-Agent", USER_AGENT)
             }
             val code = connection.responseCode
-            if (code !in 200..299) throw IOException("HTTP $code：$url")
+            if (code !in 200..299) throw IOException(strings.javaRuntimeHttpError(code, url))
             return connection.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
         } finally {
             connection?.disconnect()

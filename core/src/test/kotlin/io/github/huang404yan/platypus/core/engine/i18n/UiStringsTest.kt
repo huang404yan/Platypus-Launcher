@@ -5360,4 +5360,61 @@ class UiStringsTest {
         assertTrue(zh.nbtBadLength(-1).contains("-1"))
         assertTrue(en.nbtBadLength(-1).contains("-1"))
     }
+
+    @Test
+    fun `第一百零二批：桌面端 Java 运行时与托盘的文案都说得出两种语言`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.javaEnsureNoLauncher(17) to en.javaEnsureNoLauncher(17),
+            zh.javaEnsureNoLauncherHint to en.javaEnsureNoLauncherHint,
+            zh.javaDetectedNone to en.javaDetectedNone,
+            zh.javaDetectedAvailable("Java 17") to en.javaDetectedAvailable("Java 17"),
+            zh.javaAutoDownloadFailed(17, "timeout", "x") to en.javaAutoDownloadFailed(17, "timeout", "x"),
+            zh.javaEnsureFailedHint(17) to en.javaEnsureFailedHint(17),
+            zh.javaCatalogNoRoot to en.javaCatalogNoRoot,
+            zh.javaDownloadNoRoot to en.javaDownloadNoRoot,
+            zh.javaDownloadFailed(17, "timeout") to en.javaDownloadFailed(17, "timeout"),
+            zh.javaRemoveNotManaged to en.javaRemoveNotManaged,
+            zh.javaRemoveOutsideRoot to en.javaRemoveOutsideRoot,
+            zh.javaRemoveFileInUse to en.javaRemoveFileInUse,
+            zh.javaRemoveCancelled to en.javaRemoveCancelled,
+            zh.javaRemoveFailed("denied") to en.javaRemoveFailed("denied"),
+            zh.javaMajorList(listOf(8, 17)) to en.javaMajorList(listOf(8, 17)),
+            zh.javaNoOfficialRuntime(17) to en.javaNoOfficialRuntime(17),
+            zh.javaRuntimeIndexFetchFailed("boom") to en.javaRuntimeIndexFetchFailed("boom"),
+            zh.javaRuntimeIndexMissing("windows-x64", "java-runtime-gamma", 17) to
+                en.javaRuntimeIndexMissing("windows-x64", "java-runtime-gamma", 17),
+            zh.javaRuntimeManifestFetchFailed("java-runtime-gamma", "boom") to
+                en.javaRuntimeManifestFetchFailed("java-runtime-gamma", "boom"),
+            zh.javaRuntimeDownloadIncomplete("java-runtime-gamma", 2, "x") to
+                en.javaRuntimeDownloadIncomplete("java-runtime-gamma", 2, "x"),
+            zh.javaRuntimeHttpError(404, "http://x") to en.javaRuntimeHttpError(404, "http://x"),
+            zh.trayMenuOpen to en.trayMenuOpen,
+            zh.trayMenuExit to en.trayMenuExit,
+            zh.trayHintHiddenWithGames(2) to en.trayHintHiddenWithGames(2),
+            zh.trayHintHiddenIdle to en.trayHintHiddenIdle,
+            zh.launcherBrandName(false) to en.launcherBrandName(false),
+            zh.launcherBrandName(true) to en.launcherBrandName(true),
+        )
+        assertEquals(27, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+            assertEquals(zhText.trim(), zhText, "中文首尾不能有空白：" + zhText)
+            assertEquals(enText.trim(), enText, "英文首尾不能有空白：" + enText)
+        }
+        assertTrue(zh.javaAutoDownloadFailed(17, "timeout", "x").contains("17"))
+        assertTrue(en.javaAutoDownloadFailed(17, "timeout", "x").contains("timeout"))
+        assertTrue(zh.javaRuntimeHttpError(404, "http://x").contains("http://x"))
+        assertTrue(en.javaRuntimeHttpError(404, "http://x").contains("404"))
+        assertTrue(zh.trayHintHiddenWithGames(2).contains("2"))
+        assertTrue(en.trayHintHiddenWithGames(2).contains("2"))
+        assertEquals("鸭嘴兽启动器", zh.launcherBrandName(false))
+        assertEquals("Platypus Launcher", en.launcherBrandName(false))
+        // 组件前缀 + 问题原文是纯拼接，两语本来就一样
+        assertEquals("java-runtime-gamma x", zh.javaRuntimeJavaProblem("java-runtime-gamma", "x"))
+        assertEquals("java-runtime-gamma x", en.javaRuntimeJavaProblem("java-runtime-gamma", "x"))
+    }
 }

@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.runtime
 
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 
 /**
  * 一个可用的 Java 运行时。
@@ -42,7 +44,11 @@ interface JavaRuntimeService {
      * 界面只能 `catch (Throwable)` 猜是不是自己该管的错；
      * 现在失败的三种情形（本机没有、托管目录不认、下载这一层挂了）由实现方分别说清。
      */
-    suspend fun ensure(major: Int, onProgress: (Float) -> Unit = {}): Outcome<JavaRuntime>
+    suspend fun ensure(
+        major: Int,
+        strings: UiStrings = UiStringsZhCn,
+        onProgress: (Float) -> Unit = {},
+    ): Outcome<JavaRuntime>
 
     /**
      * 带「版本 json 里的 javaVersion.component」的版本。
@@ -54,8 +60,9 @@ interface JavaRuntimeService {
     suspend fun ensureRuntime(
         major: Int,
         component: String?,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (Float) -> Unit = {},
-    ): Outcome<JavaRuntime> = ensure(major, onProgress)
+    ): Outcome<JavaRuntime> = ensure(major, strings, onProgress)
 
     /**
      * 官方清单里这台机器能装的托管运行时，给「下载 Java」那张表用。
@@ -63,7 +70,7 @@ interface JavaRuntimeService {
      * 与 [ensure] 的区别是「不一定有现成的」：这里列的是「能下什么」，
      * 每一项自带已装标记，界面照着画一张表即可。不支持的后端（安卓端暂时）返回空表。
      */
-    suspend fun catalog(): List<JavaRuntimeOffer> = emptyList()
+    suspend fun catalog(strings: UiStrings = UiStringsZhCn): List<JavaRuntimeOffer> = emptyList()
 
     /**
      * 强制下载一份托管运行时，**不先看本机有没有**。
@@ -75,8 +82,9 @@ interface JavaRuntimeService {
     suspend fun download(
         major: Int,
         component: String?,
+        strings: UiStrings = UiStringsZhCn,
         onProgress: (Float) -> Unit = {},
-    ): Outcome<JavaRuntime> = ensureRuntime(major, component, onProgress)
+    ): Outcome<JavaRuntime> = ensureRuntime(major, component, strings, onProgress)
 
     /**
      * 删掉一份启动器自己装的运行时；返回是否真的删掉了。
@@ -85,7 +93,7 @@ interface JavaRuntimeService {
      * [ManagedJava]）。系统装的 JDK、别的启动器留下的 runtime、用户手动指定的 java.exe
      * 一律返回 false —— 拿不准的不删。默认实现返回 false，方便安卓端与测试替身。
      */
-    suspend fun remove(runtime: JavaRuntime): Boolean = false
+    suspend fun remove(runtime: JavaRuntime, strings: UiStrings = UiStringsZhCn): Boolean = false
 }
 
 /**

@@ -373,7 +373,7 @@ fun LaunchPage(
             // 两种终态要做的动作一样（重新探一遍），区别只体现在列表里有没有那一份。
             // 失败也不置错误态 —— 界面上「没有找到任何 Java」那句话还在，
             // 用户还能点「自动补 Java N」看原始说法。
-            backend.javaRuntimes.ensureRuntime(major, null) { fraction ->
+            backend.javaRuntimes.ensureRuntime(major, null, strings) { fraction ->
                 javaPhase = JavaPhase.Installing(fraction, strings.javaDownloadLine(major))
             }
             val refreshed = runCatching { backend.javaRuntimes.detect(useCache = false) }
@@ -412,7 +412,7 @@ fun LaunchPage(
         if (javaPhase is JavaPhase.Installing) return
         javaPhase = JavaPhase.Installing(0f, strings.javaDownloadPrepareLine(major))
         scope.launch {
-            when (val result = backend.javaRuntimes.ensureRuntime(major, javaComponentOf(instance)) { fraction ->
+            when (val result = backend.javaRuntimes.ensureRuntime(major, javaComponentOf(instance), strings) { fraction ->
                 javaPhase = JavaPhase.Installing(fraction, strings.javaDownloadLine(major))
             }) {
                 is Outcome.Ok -> {

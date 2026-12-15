@@ -6328,6 +6328,87 @@ interface UiStrings {
 
     /** 起 JVM 时被取消。 */
     val launchProcessCancelled: String
+
+    /** 自动补 Java 时找不到托管目录。 */
+    fun javaEnsureNoLauncher(major: Int): String
+
+    /** 自动补 Java 时找不到托管目录，下一步怎么做。 */
+    val javaEnsureNoLauncherHint: String
+
+    /** 本机一个 Java 也没探到。 */
+    val javaDetectedNone: String
+
+    /** 本机已探到的 Java 列表。 */
+    fun javaDetectedAvailable(available: String): String
+
+    /** 自动补 Java 失败。[suffix] 是本机已有那些的说明。 */
+    fun javaAutoDownloadFailed(major: Int, reason: String, suffix: String): String
+
+    /** 自动补 Java 失败，下一步怎么做。 */
+    fun javaEnsureFailedHint(major: Int): String
+
+    /** 列 Java 清单时不知道下到哪儿。 */
+    val javaCatalogNoRoot: String
+
+    /** 下载 Java 时不知道下到哪儿。 */
+    val javaDownloadNoRoot: String
+
+    /** 强制下载 Java 失败。 */
+    fun javaDownloadFailed(major: Int, reason: String): String
+
+    /** 这份 Java 不是启动器下载的。 */
+    val javaRemoveNotManaged: String
+
+    /** 这份 Java 不在启动器的 java/ 目录里。 */
+    val javaRemoveOutsideRoot: String
+
+    /** 删 Java 时文件被占用。 */
+    val javaRemoveFileInUse: String
+
+    /** 删 Java 到一半被取消。 */
+    val javaRemoveCancelled: String
+
+    /** 删 Java 到一半失败。 */
+    fun javaRemoveFailed(reason: String): String
+
+    /** 主版本列表，如「Java 8、Java 17」。 */
+    fun javaMajorList(majors: List<Int>): String
+
+    /** Mojang 没有这个主版本的官方运行时。 */
+    fun javaNoOfficialRuntime(major: Int): String
+
+    /** 拉取官方运行时索引失败。 */
+    fun javaRuntimeIndexFetchFailed(reason: String): String
+
+    /** 官方运行时索引里没有该平台的这个组件。 */
+    fun javaRuntimeIndexMissing(platform: String, component: String, major: Int): String
+
+    /** 拉取组件文件清单失败。 */
+    fun javaRuntimeManifestFetchFailed(component: String, reason: String): String
+
+    /** 组件的文件没下完。[detail] 是逐文件描述。 */
+    fun javaRuntimeDownloadIncomplete(component: String, count: Int, detail: String): String
+
+    /** 下完后 java 可执行文件不在。 */
+    fun javaRuntimeJavaProblem(component: String, problem: String): String
+
+    /** 拉官方运行时清单返回非 2xx。 */
+    fun javaRuntimeHttpError(code: Int, url: String): String
+
+    /** 托盘菜单：打开启动器。 */
+    val trayMenuOpen: String
+
+    /** 托盘菜单：彻底退出。 */
+    val trayMenuExit: String
+
+    /** 收进托盘时的提示，有游戏在跑。 */
+    fun trayHintHiddenWithGames(count: Int): String
+
+    /** 收进托盘时的提示，没有游戏在跑。 */
+    val trayHintHiddenIdle: String
+
+    /** 启动器名字（窗口标题、托盘提示都用它）。 */
+    fun launcherBrandName(preview: Boolean): String
 }
 
 /** 简体中文。 */
@@ -14288,6 +14369,75 @@ object UiStringsZhCn : UiStrings {
     override fun launchProcessStartFailed(detail: String): String = "启动 Java 进程失败：" + detail
 
     override val launchProcessCancelled: String = "启动 Java 进程被取消了"
+
+    override fun javaEnsureNoLauncher(major: Int): String =
+        "本机没有 Java " + major + "，且不知道启动器装在哪儿，无法下载托管运行时。"
+
+    override val javaEnsureNoLauncherHint: String =
+        "手动指定 java.exe，或者用 -Dplatypus.gameDir 指定游戏目录后再试。"
+
+    override val javaDetectedNone: String = "本机没有探测到任何 Java。"
+
+    override fun javaDetectedAvailable(available: String): String = "本机现有 " + available + "。"
+
+    override fun javaAutoDownloadFailed(major: Int, reason: String, suffix: String): String =
+        "自动下载 Java " + major + " 失败：" + reason + " " + suffix
+
+    override fun javaEnsureFailedHint(major: Int): String =
+        "检查网络后重试；也可以先在本机装一份 Java " + major + "，启动时会自动扫到。"
+
+    override val javaCatalogNoRoot: String =
+        "不知道启动器装在哪儿，也不知道游戏目录，没法决定 Java 下到哪儿。"
+
+    override val javaDownloadNoRoot: String = "不知道启动器装在哪儿，无法下载托管运行时。"
+
+    override fun javaDownloadFailed(major: Int, reason: String): String =
+        "下载 Java " + major + " 失败：" + reason
+
+    override val javaRemoveNotManaged: String = "这一份不是启动器下载的，不在删除范围里。"
+
+    override val javaRemoveOutsideRoot: String = "这一份不在启动器的 java/ 目录里，不动它。"
+
+    override val javaRemoveFileInUse: String = "文件正被占用（游戏可能还开着），关掉之后再删。"
+
+    override val javaRemoveCancelled: String = "删到一半被取消"
+
+    override fun javaRemoveFailed(reason: String): String = "删到一半失败：" + reason
+
+    override fun javaMajorList(majors: List<Int>): String =
+        majors.joinToString("、") { "Java " + it }
+
+    override fun javaNoOfficialRuntime(major: Int): String =
+        "Mojang 没有提供 Java " + major + " 的官方运行时（只有 8/16/17/21/25）。请手动指定 Java 路径。"
+
+    override fun javaRuntimeIndexFetchFailed(reason: String): String = "拉取运行时索引失败：" + reason
+
+    override fun javaRuntimeIndexMissing(platform: String, component: String, major: Int): String =
+        "官方运行时索引里没有 " + platform + "/" + component + "（可能该平台不支持 Java " + major + "）。"
+
+    override fun javaRuntimeManifestFetchFailed(component: String, reason: String): String =
+        "拉取 " + component + " 的文件清单失败：" + reason
+
+    override fun javaRuntimeDownloadIncomplete(component: String, count: Int, detail: String): String =
+        component + " 有 " + count + " 个文件没下下来：\n" + detail
+
+    override fun javaRuntimeJavaProblem(component: String, problem: String): String =
+        component + " " + problem
+
+    override fun javaRuntimeHttpError(code: Int, url: String): String = "HTTP " + code + "：" + url
+
+    override val trayMenuOpen: String = "打开鸭嘴兽"
+
+    override val trayMenuExit: String = "退出"
+
+    override fun trayHintHiddenWithGames(count: Int): String =
+        "还有 " + count + " 个版本在后台跑。单击图标打开启动器，右键图标可以彻底退出。"
+
+    override val trayHintHiddenIdle: String =
+        "启动器收到这里了。单击图标打开，右键图标可以彻底退出。"
+
+    override fun launcherBrandName(preview: Boolean): String =
+        if (preview) io.github.huang404yan.platypus.core.Brand.PREVIEW_NAME_ZH else io.github.huang404yan.platypus.core.Brand.NAME_ZH
 }
 
 /** English. */
@@ -22700,6 +22850,76 @@ object UiStringsEnUs : UiStrings {
     override fun launchProcessStartFailed(detail: String): String = "Could not start the Java process: " + detail
 
     override val launchProcessCancelled: String = "Starting the Java process was cancelled"
+
+    override fun javaEnsureNoLauncher(major: Int): String =
+        "Java " + major + " is not installed and the launcher folder is unknown, so a managed runtime cannot be downloaded."
+
+    override val javaEnsureNoLauncherHint: String =
+        "Point to java.exe manually, or set the game folder with -Dplatypus.gameDir and try again."
+
+    override val javaDetectedNone: String = "No Java installation was found."
+
+    override fun javaDetectedAvailable(available: String): String = "Installed: " + available + "."
+
+    override fun javaAutoDownloadFailed(major: Int, reason: String, suffix: String): String =
+        "Could not download Java " + major + ": " + reason + " " + suffix
+
+    override fun javaEnsureFailedHint(major: Int): String =
+        "Check your network and try again, or install Java " + major + " on this machine; it will be picked up on startup."
+
+    override val javaCatalogNoRoot: String =
+        "The launcher folder and the game folder are both unknown, so there is nowhere to put a Java runtime."
+
+    override val javaDownloadNoRoot: String =
+        "The launcher folder is unknown, so a managed runtime cannot be downloaded."
+
+    override fun javaDownloadFailed(major: Int, reason: String): String =
+        "Could not download Java " + major + ": " + reason
+
+    override val javaRemoveNotManaged: String = "This runtime was not downloaded by the launcher and cannot be removed here."
+
+    override val javaRemoveOutsideRoot: String = "This runtime is not inside the launcher's java/ folder and was left alone."
+
+    override val javaRemoveFileInUse: String = "A file is in use (the game may still be running). Close it and try again."
+
+    override val javaRemoveCancelled: String = "The removal was cancelled halfway."
+
+    override fun javaRemoveFailed(reason: String): String = "The removal failed halfway: " + reason
+
+    override fun javaMajorList(majors: List<Int>): String =
+        majors.joinToString(", ") { "Java " + it }
+
+    override fun javaNoOfficialRuntime(major: Int): String =
+        "Mojang does not provide an official runtime for Java " + major + " (only 8/16/17/21/25). Specify a Java path manually."
+
+    override fun javaRuntimeIndexFetchFailed(reason: String): String = "Could not fetch the runtime index: " + reason
+
+    override fun javaRuntimeIndexMissing(platform: String, component: String, major: Int): String =
+        "The official runtime index has no " + platform + "/" + component + " (this platform may not support Java " + major + ")."
+
+    override fun javaRuntimeManifestFetchFailed(component: String, reason: String): String =
+        "Could not fetch the file list for " + component + ": " + reason
+
+    override fun javaRuntimeDownloadIncomplete(component: String, count: Int, detail: String): String =
+        component + " is missing " + count + " file(s):\n" + detail
+
+    override fun javaRuntimeJavaProblem(component: String, problem: String): String =
+        component + " " + problem
+
+    override fun javaRuntimeHttpError(code: Int, url: String): String = "HTTP " + code + ": " + url
+
+    override val trayMenuOpen: String = "Open Platypus"
+
+    override val trayMenuExit: String = "Quit"
+
+    override fun trayHintHiddenWithGames(count: Int): String =
+        count.toString() + " version(s) are still running in the background. Click the icon to open the launcher, or right-click it to quit completely."
+
+    override val trayHintHiddenIdle: String =
+        "The launcher is still here. Click the icon to open it, or right-click it to quit completely."
+
+    override fun launcherBrandName(preview: Boolean): String =
+        if (preview) io.github.huang404yan.platypus.core.Brand.PREVIEW_NAME_EN else io.github.huang404yan.platypus.core.Brand.NAME_EN
 }
 
 /** 语言 → 该用哪一份文案。加第三种语言时只改这里的 `when`。 */

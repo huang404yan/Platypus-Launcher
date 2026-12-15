@@ -52,8 +52,11 @@ class AndroidJavaRuntimeService(
         installedRuntimes()
     }
 
-    override suspend fun ensure(major: Int, onProgress: (Float) -> Unit): Outcome<JavaRuntime> =
-        ensureRuntime(major, null, onProgress)
+    override suspend fun ensure(
+        major: Int,
+        strings: UiStrings,
+        onProgress: (Float) -> Unit,
+    ): Outcome<JavaRuntime> = ensureRuntime(major, null, strings, onProgress)
 
     /**
      * 先看盘上有没有，没有再下。
@@ -65,10 +68,11 @@ class AndroidJavaRuntimeService(
     override suspend fun ensureRuntime(
         major: Int,
         component: String?,
+        strings: UiStrings,
         onProgress: (Float) -> Unit,
     ): Outcome<JavaRuntime> {
         detect().findExactMajor(major)?.let { return Outcome.Ok(it) }
-        return download(major, component, onProgress)
+        return download(major, component, strings, onProgress)
     }
 
     /**
@@ -77,7 +81,7 @@ class AndroidJavaRuntimeService(
      * 与桌面端的差别：这里不问「本机装了哪些 Java」，因为安卓上不存在系统 Java，
      * 只有我们自己的 [AndroidJavaCatalog] 那四套。所以 catalog 就是「这四套里你下过哪些」。
      */
-    override suspend fun catalog(): List<JavaRuntimeOffer> = withContext(Dispatchers.IO) {
+    override suspend fun catalog(strings: UiStrings): List<JavaRuntimeOffer> = withContext(Dispatchers.IO) {
         val device = abi ?: return@withContext emptyList()
         AndroidJavaCatalog.packages(device) { major ->
             val home = homeOf(device, major)
@@ -103,6 +107,7 @@ class AndroidJavaRuntimeService(
     override suspend fun download(
         major: Int,
         component: String?,
+        strings: UiStrings,
         onProgress: (Float) -> Unit,
     ): Outcome<JavaRuntime> {
         val device = abi ?: return Outcome.Failed(

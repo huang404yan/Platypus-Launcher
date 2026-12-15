@@ -128,7 +128,7 @@ class OneClickInstallRollbackTest {
     /** 探测永远返回空表：本组的失败都发生在下载之前，用不到 Java。 */
     private object NoJava : JavaRuntimeService {
         override suspend fun detect(): List<JavaRuntime> = emptyList()
-        override suspend fun ensure(major: Int, onProgress: (Float) -> Unit): Outcome<JavaRuntime> =
+        override suspend fun ensure(major: Int, strings: io.github.huang404yan.platypus.core.engine.i18n.UiStrings, onProgress: (Float) -> Unit): Outcome<JavaRuntime> =
             Outcome.Failed(io.github.huang404yan.platypus.core.contract.FailureReason("测试", "不该走到这一步"))
     }
 

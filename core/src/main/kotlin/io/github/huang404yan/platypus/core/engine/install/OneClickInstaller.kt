@@ -334,7 +334,7 @@ object OneClickInstaller {
                     ),
                 )
                 when (
-                    val done = javaRuntimes.ensureRuntime(requiredMajor, plan.javaComponent) { fraction ->
+                    val done = javaRuntimes.ensureRuntime(requiredMajor, plan.javaComponent, strings) { fraction ->
                         onProgress(
                             StepProgress(
                                 InstallStep.JAVA_INSTALL,

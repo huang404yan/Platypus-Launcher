@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.desktop
 
+import io.github.huang404yan.platypus.core.Brand
+import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import java.awt.AWTException
 import java.awt.Component
 import java.awt.Dialog
@@ -122,6 +125,8 @@ internal class TrayController(
     private val onOpen: () -> Unit,
     /** 用户点了菜单里的「退出」。这一步之后进程该结束了。 */
     private val onExit: () -> Unit,
+    /** 界面语言，跟着设置页走的。传函数而不是值：托盘是 remember 一次的，改语言不会重建它。 */
+    private val strings: () -> UiStrings = { UiStringsZhCn },
 ) {
 
     private var icon: TrayIcon? = null
@@ -159,7 +164,10 @@ internal class TrayController(
      * @param tooltip 鼠标悬停时的提示文字。
      */
     fun install(iconBytes: ByteArray?, tooltip: String): Boolean {
-        if (icon != null) return true
+        if (icon != null) {
+            icon?.toolTip = tooltip
+            return true
+        }
         if (!SystemTray.isSupported()) {
             println("[tray] 系统不支持托盘，跳过")
             return false
@@ -229,14 +237,14 @@ internal class TrayController(
         val popup = JPopupMenu()
         popup.font = TRAY_MENU_FONT
 
-        val open = JMenuItem("打开鸭嘴兽")
+        val open = JMenuItem(strings().trayMenuOpen)
         open.font = TRAY_MENU_FONT
         open.addActionListener { onOpen() }
         popup.add(open)
 
         popup.addSeparator()
 
-        val exit = JMenuItem("退出")
+        val exit = JMenuItem(strings().trayMenuExit)
         exit.font = TRAY_MENU_FONT
         exit.addActionListener { onExit() }
         popup.add(exit)
@@ -363,12 +371,13 @@ internal class TrayController(
         if (icon == null) return
         if (hintShown) return
         hintShown = true
+        val ui = strings()
         val body = if (gameCount > 0) {
-            "还有 " + gameCount + " 个版本在后台跑。单击图标打开启动器，右键图标可以彻底退出。"
+            ui.trayHintHiddenWithGames(gameCount)
         } else {
-            "启动器收到这里了。单击图标打开，右键图标可以彻底退出。"
+            ui.trayHintHiddenIdle
         }
-        toast.show("鸭嘴兽启动器", body, image)
+        toast.show(ui.launcherBrandName(Brand.isPreview), body, image)
     }
 
     /**

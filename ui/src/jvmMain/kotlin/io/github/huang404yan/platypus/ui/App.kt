@@ -152,6 +152,8 @@ fun App(
      * 「关了就是彻底关闭」，不需要第二个开关去表达这件事。
      */
     onTrayEnabledChanged: (Boolean) -> Unit = {},
+    /** 界面语言变了，宿主据此换窗口标题与托盘文案（托盘不归 UI 层碰）。 */
+    onLauncherLanguageChanged: (LauncherLanguage) -> Unit = {},
 ) {
     // 配色提到 MaterialTheme 外面：整套 ColorScheme 由它决定，改它等于换一层皮，
     // 页面代码一行都不用知道 —— 全仓库的颜色都走 MaterialTheme.colorScheme。
@@ -230,6 +232,7 @@ fun App(
     }
 
     LaunchedEffect(theme) { onThemeChanged(theme) }
+    LaunchedEffect(launcherLanguage) { onLauncherLanguageChanged(launcherLanguage) }
 
     PlatypusTheme(theme) {
         // 动效喂给整棵树：各处动画统一走 Motion.kt 里的助手（motionColorAsState /
