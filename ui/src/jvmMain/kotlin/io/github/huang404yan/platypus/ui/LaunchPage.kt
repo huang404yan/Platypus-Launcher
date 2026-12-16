@@ -1056,7 +1056,7 @@ fun LaunchPage(
                     )
                     OutlinedButton(
                         onClick = {
-                            pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText) { notice = it }
+                            pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText, strings = strings) { notice = it }
                                 ?.let {
                                     rootText = it.text
                                     scope.launch { rescan() }

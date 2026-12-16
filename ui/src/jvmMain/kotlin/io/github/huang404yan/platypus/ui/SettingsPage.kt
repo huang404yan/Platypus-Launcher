@@ -910,6 +910,7 @@ fun SettingsPage(
             suggestedName = "platypus-settings.json",
             extension = "json",
             startDir = desktopStartDir(),
+            strings = strings,
         ) { notice = it; noticeIsError = true } ?: return
         // 用户可以在对话框里把后缀改掉，这里按他的选择补齐 —— 与导出整合包同一套处理。
         val suffix = ".json"
@@ -954,6 +955,7 @@ fun SettingsPage(
             title = strings[UiText.SETTINGS_IMPORT_TITLE],
             extensions = listOf("json"),
             startDir = desktopStartDir(),
+            strings = strings,
         ) { notice = it; noticeIsError = true } ?: return
         transferBusy = true
         scope.launch {

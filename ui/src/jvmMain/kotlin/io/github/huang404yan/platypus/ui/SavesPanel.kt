@@ -204,6 +204,7 @@ internal fun SavesPanel(
             title = strings[UiText.SAVES_IMPORT_PICKER_TITLE],
             extensions = listOf("zip"),
             startDir = desktopStartDir(),
+            strings = strings,
         ) { notice = it; noticeIsError = true } ?: return
         runAction(strings.savesBusyImport(chosen.childName())) {
             Saves.importZip(chosen, gameDirPath, strings = strings).map { result ->

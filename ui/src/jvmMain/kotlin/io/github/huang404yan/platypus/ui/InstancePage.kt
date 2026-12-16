@@ -646,6 +646,7 @@ fun InstancePage(
             title = strings[UiText.INSTANCE_PICK_BACKUP],
             extensions = listOf("zip"),
             startDir = desktopStartDir(),
+            strings = strings,
         ) { editNotice = it } ?: return
         restoring = true
         scope.launch {
@@ -972,7 +973,7 @@ fun InstancePage(
             )
             OutlinedButton(
                 onClick = {
-                    pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText) { editNotice = it }
+                    pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText, strings = strings) { editNotice = it }
                         ?.let {
                             rootText = it.text
                             scope.launch { rescan() }
@@ -1088,7 +1089,7 @@ fun InstancePage(
                                 when (action) {
                                     EmptyGuide.Action.SCAN -> scope.launch { rescan() }
                                     EmptyGuide.Action.PICK_DIR -> {
-                                        pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText) { editNotice = it }
+                                        pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText, strings = strings) { editNotice = it }
                                             ?.let {
                                                 rootText = it.text
                                                 scope.launch { rescan() }

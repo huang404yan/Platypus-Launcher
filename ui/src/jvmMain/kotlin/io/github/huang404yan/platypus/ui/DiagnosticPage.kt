@@ -165,6 +165,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             suggestedName = DiagnosticBundle.suggestedName(),
             extension = "zip",
             startDir = root.takeIf { root.text.isNotBlank() },
+            strings = strings,
         ) { notice = it } ?: return
         bundling = true
         scope.launch {

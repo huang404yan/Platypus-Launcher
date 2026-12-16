@@ -173,6 +173,7 @@ internal fun ExportPanel(
             suggestedName = suggested,
             extension = format.extension,
             startDir = desktopStartDir(),
+            strings = strings,
         ) { failure = it } ?: return
         // 用户可以在对话框里把后缀改掉，所以这里按他的选择补齐：改写文件名比替他
         // 静默改成另一个名字更容易让他看懂发生了什么。

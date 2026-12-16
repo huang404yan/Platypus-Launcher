@@ -487,7 +487,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
             )
             OutlinedButton(
                 onClick = {
-                    pickDirectory(backend?.filePickers, strings[UiText.SERVER_DIR_PICK], dirText) { dirError = it }
+                    pickDirectory(backend?.filePickers, strings[UiText.SERVER_DIR_PICK], dirText, strings = strings) { dirError = it }
                         ?.let { dirText = it.text }
                 },
                 enabled = !running,

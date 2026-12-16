@@ -170,6 +170,7 @@ internal fun ModpackPage(
                         pickers = backend?.filePickers,
                         title = strings[UiText.MODPACK_PICK_GAME_DIR],
                         initial = gameDirText,
+                        strings = strings,
                     ) { ModpackRunner.hint(it) }
                         ?.let { gameDirText = it.text }
                 },
@@ -466,6 +467,7 @@ internal fun ModpackSection(
                                 pickers = backend?.filePickers,
                                 title = strings[UiText.MODPACK_PICK_ARCHIVE],
                                 extensions = ModpackImporter.SUPPORTED_EXTENSIONS,
+                                strings = strings,
                             ) { error -> ModpackRunner.hint(error) }
                             if (picked != null) inspectArchive(picked)
                         },

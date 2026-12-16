@@ -595,6 +595,7 @@ internal fun InstanceDetailPanel(
             suggestedName = InstanceArchive.suggestedNameOf(instance),
             extension = "zip",
             startDir = desktopStartDir(),
+            strings = strings,
         ) { notice = it } ?: return
         // 用户能在对话框里改名改后缀，这里按他的选择补齐。
         val suffix = ".zip"

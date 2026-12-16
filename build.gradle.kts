@@ -1836,6 +1836,204 @@ val checkUiTextMigration = tasks.register("checkUiTextMigration") {
 //
 // 判据是「同一个控件上找得到 contentDescription」，不是「文件里出现过这几个字」——
 // 所以窗口只往后看 12 行，遇见下一个控件就停，避免后面的标签把前面的漏报救掉。
+// ---- 界面层调用带 strings 默认参的助手函数必须显式传（docs/73 H3，2026-12-16）----
+//
+// 助手函数的 strings 默认值是给测试与预览用的。界面调用点漏传时编译通过、
+// 中文界面正常，只有英文用户看到一句中文，所以用一条机器检查挡住。
+//
+// 只看顶层 fun；成员方法与带 receiver 的扩展函数不在范围内（调用要类型推导）。
+// 同名遮蔽：调用文件里若有同名函数声明，或模块里有不带 strings 默认参的同名非 private 重载，
+// 视为调到了另一个函数，放行（保守，宁漏不误报）。
+private data class UiStringsDecl(val file: String, val name: String, val sidx: Int, val isPrivate: Boolean)
+
+val checkUiStringsPassed = tasks.register("checkUiStringsPassed") {
+    group = "verification"
+    description = "界面层调用带 strings 默认参的助手函数时必须显式传 strings"
+
+    inputs.files(
+        fileTree("ui") { include("src/**/*.kt") },
+        fileTree("androidApp") { include("src/**/*.kt") },
+    )
+
+    doLast {
+        val stringDefault = Regex("strings\\s*:\\s*UiStrings\\s*=\\s*UiStringsZhCn")
+        val funName = Regex("\\bfun\\s+([A-Za-z0-9_]+)\\s*\\(")
+        val modifiers = Regex("^(?:(?:private|internal|public|inline|suspend|override|operator|infix|final|open|abstract|expect|actual)\\s+)*$")
+
+        fun stripNoise(text: String): String {
+            val out = StringBuilder(text.length)
+            var i = 0
+            var block = 0
+            var raw = false
+            var str = false
+            var chr = false
+            while (i < text.length) {
+                val c = text[i]
+                if (block > 0) {
+                    if (text.startsWith("*/", i)) { block--; out.append("  "); i += 2 }
+                    else { out.append(if (c == '\n') '\n' else ' '); i++ }
+                } else if (raw) {
+                    if (text.startsWith("\"\"\"", i)) { raw = false; out.append("   "); i += 3 }
+                    else { out.append(if (c == '\n') '\n' else ' '); i++ }
+                } else if (str) {
+                    if (c == '\\' && i + 1 < text.length) { out.append("  "); i += 2 }
+                    else if (c == '"') { str = false; out.append('"'); i++ }
+                    else { out.append(if (c == '\n') '\n' else ' '); i++ }
+                } else if (chr) {
+                    if (c == '\\' && i + 1 < text.length) { out.append("  "); i += 2 }
+                    else if (c == '\'') { chr = false; out.append(' '); i++ }
+                    else { out.append(' '); i++ }
+                } else {
+                    when {
+                        text.startsWith("/*", i) -> { block++; out.append("  "); i += 2 }
+                        text.startsWith("//", i) -> {
+                            val nl = text.indexOf('\n', i)
+                            if (nl < 0) { i = text.length } else { i = nl }
+                        }
+                        text.startsWith("\"\"\"", i) -> { raw = true; out.append("   "); i += 3 }
+                        c == '"' -> { str = true; out.append('"'); i++ }
+                        c == '\'' -> { chr = true; out.append(' '); i++ }
+                        else -> { out.append(c); i++ }
+                    }
+                }
+            }
+            return out.toString()
+        }
+
+        fun closeParen(src: String, open: Int): Int {
+            var depth = 0
+            var i = open
+            while (i < src.length) {
+                val c = src[i]
+                if (c == '(') depth++
+                else if (c == ')' && --depth == 0) return i
+                i++
+            }
+            return src.length - 1
+        }
+
+        fun closeBrace(src: String, open: Int): Int {
+            var depth = 0
+            var i = open
+            while (i < src.length) {
+                val c = src[i]
+                if (c == '{') depth++
+                else if (c == '}' && --depth == 0) return i
+                i++
+            }
+            return src.length - 1
+        }
+
+        fun splitTop(s: String): List<String> {
+            val parts = mutableListOf<String>()
+            val cur = StringBuilder()
+            val stack = mutableListOf<Char>()
+            for (c in s) {
+                val close = when (c) { '(' -> ')'; '[' -> ']'; '{' -> '}'; else -> null }
+                if (close != null) stack.add(close)
+                else if (stack.isNotEmpty() && c == stack[stack.size - 1]) stack.removeAt(stack.size - 1)
+                if (c == ',' && stack.isEmpty()) { parts += cur.toString(); cur.clear() } else cur.append(c)
+            }
+            parts += cur.toString()
+            return parts
+        }
+
+        val problems = mutableListOf<String>()
+        var fnCount = 0
+        var callCount = 0
+
+        for (root in listOf("ui/src/jvmMain/kotlin", "androidApp/src/main/kotlin")) {
+            val sources = fileTree(root) { include("**/*.kt") }.files.sortedBy { it.path }
+                .map { it to stripNoise(it.readText()) }
+            val decls = mutableMapOf<String, MutableList<UiStringsDecl>>()
+            val namesInFile = mutableMapOf<String, MutableSet<String>>()
+            val nonStringsDeclInModule = mutableSetOf<String>()
+            for ((f, src) in sources) {
+                val rel = f.relativeTo(rootDir).invariantSeparatorsPath
+                for (m in funName.findAll(src)) {
+                    val start = src.lastIndexOf('\n', m.range.first).let { if (it < 0) 0 else it + 1 }
+                    val prefix = src.substring(start, m.range.first)
+                    if (!modifiers.matches(prefix)) continue
+                    val name = m.groupValues[1]
+                    val j = closeParen(src, m.range.last)
+                    val params = src.substring(m.range.last, j + 1)
+                    namesInFile.getOrPut(rel) { mutableSetOf() }.add(name)
+                    val isPrivate = Regex("\\bprivate\\b").containsMatchIn(prefix)
+                    if (!stringDefault.containsMatchIn(params)) {
+                        if (!isPrivate) nonStringsDeclInModule.add(name)
+                        continue
+                    }
+                    val parts = splitTop(params.substring(1, params.length - 1))
+                    val sidx = parts.indexOfFirst { Regex("^\\s*strings\\s*:").containsMatchIn(it) }
+                    if (sidx < 0) continue
+                    val rest = src.substring(j + 1)
+                    val bodyStart = rest.length - rest.trimStart().length
+
+                    val brace = rest.indexOf('{', bodyStart)
+                    val eq = rest.indexOf('=', bodyStart)
+                    val body = if (brace >= 0 && (eq < 0 || brace < eq)) {
+                        rest.substring(brace + 1, closeBrace(rest, brace))
+                    } else {
+                        var p = 0
+                        var end = rest.length
+                        while (p < rest.length) {
+                            val nl = rest.indexOf('\n', p)
+                            if (nl < 0) break
+                            val c = if (nl + 1 < rest.length) rest[nl + 1] else ' '
+                            if (c != ' ' && c != '\t' && c != '\n' && c != '}') { end = nl; break }
+                            p = nl + 1
+                        }
+                        rest.substring(0, end)
+                    }
+                    if (!Regex("\\bstrings\\b").containsMatchIn(body)) continue
+                    decls.getOrPut(name) { mutableListOf() } += UiStringsDecl(rel, name, sidx, isPrivate)
+                }
+            }
+            fnCount += decls.values.sumOf { it.size }
+
+            for ((f, src) in sources) {
+                val rel = f.relativeTo(rootDir).invariantSeparatorsPath
+                for ((name, all) in decls) {
+                    if (namesInFile[rel]?.contains(name) == true && all.none { it.file == rel }) continue
+                    if (nonStringsDeclInModule.contains(name)) continue
+                    val visible = all.filter { !it.isPrivate || it.file == rel }
+                    if (visible.isEmpty()) continue
+                    val callRegex = Regex("(?<![A-Za-z0-9_.\$?])" + Regex.escape(name) + "\\s*\\(")
+                    for (m in callRegex.findAll(src)) {
+                        val k = (m.range.first - 1).downTo(0).firstOrNull { src[it] != ' ' && src[it] != '\t' && src[it] != '\n' }
+                        if (k != null && src[k] == '.') continue
+                        val before = src.substring(maxOf(0, m.range.first - 12), m.range.first)
+                        if (Regex("\\bfun\\s*$").containsMatchIn(before)) continue
+                        val j = closeParen(src, m.range.last)
+                        val args = splitTop(src.substring(m.range.last + 1, j))
+                        val explicit = args.any {
+                            Regex("^\\s*strings\\s*=").containsMatchIn(it) ||
+                                it.contains("LocalUiStrings.current") || it.contains("UiTexts.of")
+                        } || visible.any { d -> args.size > d.sidx && args[d.sidx].isNotBlank() }
+                        callCount++
+                        if (!explicit) {
+                            val line = src.substring(0, m.range.first).count { it == '\n' } + 1
+                            problems += rel + ":" + line + "  " + src.substring(m.range.first, minOf(j + 1, m.range.first + 70)).replace('\n', ' ').trim() + "  没传 strings"
+                        }
+                    }
+                }
+            }
+        }
+
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "有 " + problems.size + " 处界面调用漏传 strings：\n" + problems.joinToString("\n") +
+                    "\n\n带 strings: UiStrings = UiStringsZhCn 默认参的助手函数，界面调用点必须显式传 strings（通常写成 strings = strings）；" +
+                    "默认值只给测试与预览用。",
+            )
+        }
+        if (fnCount == 0 || callCount == 0) {
+            throw GradleException("checkUiStringsPassed 没扫到任何带 strings 默认参的助手函数或调用点（fnCount=" + fnCount + "，callCount=" + callCount + "），检查已失效，先核对源码路径与解析逻辑")
+        }
+        logger.lifecycle("[i18n] 检查通过：" + fnCount + " 个带 strings 默认参的助手函数，" + callCount + " 处调用全部显式传了 strings")
+    }
+}
+
 val checkAccessibleNames = tasks.register("checkAccessibleNames") {
     group = "verification"
     description = "可点的图形控件与进度条必须有无障碍名字，读屏不能读到空白"
@@ -1914,6 +2112,7 @@ subprojects {
             checkSystemShellAccess,
             checkFilePickerAccess,
             checkUiTextMigration,
+            checkUiStringsPassed,
             checkAccessibleNames,
             checkServerConsoleSplit,
             checkDonateLinks,

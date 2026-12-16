@@ -938,6 +938,7 @@ fun DownloadsPage(
                         backend?.filePickers,
                         strings[UiText.DOWNLOADS_DIR_PICK],
                         gameDirText,
+                        strings = strings,
                     ) { pickNotice = it }?.let { gameDirText = it.text }
                 },
                 enabled = !busy,

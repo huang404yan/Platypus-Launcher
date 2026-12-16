@@ -236,6 +236,7 @@ fun LinkPage(
                             backend?.filePickers,
                             strings[UiText.LINK_PROGRAM_PICK],
                             listOf("exe"),
+                            strings = strings,
                         ) { programNotice = it }?.let { programPath = it.text }
                     }) { Text(strings[UiText.INSTANCE_PICK]) }
                     OutlinedButton(onClick = { programPath = " "; programNotice = " " }) {

@@ -488,7 +488,7 @@ fun PacksPage(
             )
             OutlinedButton(
                 onClick = {
-                    pickDirectory(backend?.filePickers, strings[UiText.MODS_PICK_GAME_DIR], rootText) { notice = it }
+                    pickDirectory(backend?.filePickers, strings[UiText.MODS_PICK_GAME_DIR], rootText, strings = strings) { notice = it }
                         ?.let {
                             rootText = it.text
                             scope.launch { rescanInstances(); rescanPacks() }
@@ -501,6 +501,7 @@ fun PacksPage(
                         pickers = backend?.filePickers,
                         title = strings.packsPickFile(kind.labelOf(strings)),
                         extensions = listOf("zip"),
+                        strings = strings,
                     ) { opError = it }
                     if (picked != null) scope.launch { installLocal(listOf(picked)) }
                 },
