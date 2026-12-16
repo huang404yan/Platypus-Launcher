@@ -122,7 +122,17 @@ class JvmProcess(private val killGraceMillis: Long = DEFAULT_KILL_GRACE_MILLIS) 
         // 改了父进程的 System.getenv() 是改不动的（它是只读视图）。
         // 顺序固定：先删要清的，再放要设的 —— 同一个名字两处都出现时以「明确要设」为准。
         val env = builder.environment()
-        for (name in request.clearedEnvironment) env.remove(name)
+        if (request.clearedEnvironment.isNotEmpty()) {
+            // Windows 的环境变量名不分大小写，但 ProcessBuilder.environment() 的键保留父进程给的原样大小写
+            // （从 pwsh 7 启动时常见的是 "Path"）；直接 remove("PATH") 删不掉，子进程仍会读到。
+            val windows = System.getProperty("os.name").orEmpty().contains("Windows", ignoreCase = true)
+            if (windows) {
+                val clear = request.clearedEnvironment.map { it.lowercase() }.toSet()
+                env.keys.filter { it.lowercase() in clear }.forEach { env.remove(it) }
+            } else {
+                for (name in request.clearedEnvironment) env.remove(name)
+            }
+        }
         if (request.environment.isNotEmpty()) env.putAll(request.environment)
         if (request.workingDir.isNotBlank()) {
             val dir = File(request.workingDir)
