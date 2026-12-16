@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.engine.download
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.normalized
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
@@ -168,7 +169,7 @@ class HttpDownloader(
 
     /** 目标已存在且能通过校验：省掉这次下载。顺手把没用的半成品清掉。 */
     private fun isUpToDate(item: DownloadItem): Boolean {
-        val target = FsPath(item.target)
+        val target = targetOf(item)
         if (!LocalFiles.isFile(target)) return false
         val sha1 = item.sha1
         val ok = if (!sha1.isNullOrBlank()) {
@@ -181,7 +182,7 @@ class HttpDownloader(
     }
 
     private fun existingBytes(item: DownloadItem): Long {
-        val length = LocalFiles.sizeOrZero(FsPath(item.target))
+        val length = LocalFiles.sizeOrZero(targetOf(item))
         return if (length > 0) length else item.size.coerceAtLeast(0L)
     }
 
@@ -205,6 +206,9 @@ class HttpDownloader(
             }
         }
     }
+
+    /** target 是外部给的路径文本，Windows 的反斜杠先归一成 `/`，否则 parent 把 `D:\` 切成 `D:`、目录建错。 */
+    private fun targetOf(item: DownloadItem): FsPath = FsPath(item.target).normalized()
 
     /** 半成品就是目标名后面加 [PART_SUFFIX]；分段临时文件再往后接 `.<序号>`。 */
     private fun partOf(target: FsPath, index: Int? = null): FsPath =
@@ -274,7 +278,7 @@ class HttpDownloader(
         onAlive: () -> Unit = {},
         onBytes: (Long) -> Unit,
     ): FetchOutcome {
-        val target = FsPath(item.target)
+        val target = targetOf(item)
         target.parent?.let { parent ->
             // 并发下载时另一个协程刚把同名目录建好，这里也必须算成功：走 LocalFiles.ensureDirs
             // （内部就是 Files.createDirectories，幂等）。不能用 makeDirs —— 它走的是

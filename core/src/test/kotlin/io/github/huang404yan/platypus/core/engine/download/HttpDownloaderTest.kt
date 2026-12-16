@@ -476,6 +476,27 @@ class HttpDownloaderTest {
         assertEquals(4, hitsByPath["/mirror/a.txt"]?.get() ?: 0)
     }
 
+    @Test
+    fun `反斜杠的 target 能建对目录下载，已存在的也能跳过`() = runBlocking {
+        val bytes = bodies.getValue("/a.txt")
+        // 模拟 Windows 调用方把 File.absolutePath 原样塞进 DownloadItem（反斜杠）。
+        val backslashTarget = File(tmpDir, "win/deep/a.txt").path.replace('/', '\\')
+
+        val first = downloader.download(
+            listOf(DownloadItem(url("/a.txt"), backslashTarget, sha1 = sha1(bytes), size = bytes.size.toLong())),
+        )
+        assertTrue(first.ok, "反斜杠路径应能下载成功：" + first.failures)
+        assertEquals("alpha-content", File(tmpDir, "win/deep/a.txt").readText())
+
+        val before = hits.get()
+        val second = downloader.download(
+            listOf(DownloadItem(url("/a.txt"), backslashTarget, sha1 = sha1(bytes), size = bytes.size.toLong())),
+        )
+        assertTrue(second.ok)
+        assertEquals(1, second.succeeded)
+        assertEquals(before, hits.get(), "反斜杠路径的已存在文件也应命中跳过")
+    }
+
     /** 去掉探针用的 `0-0` 与续传用的开区间，只留分段请求的闭区间。 */
     private fun closedRanges(): List<String> =
         rangeRequests.filter { it != "0-0" && it.substringAfter("-", "").isNotBlank() }
