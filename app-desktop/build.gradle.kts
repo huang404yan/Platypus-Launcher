@@ -28,6 +28,13 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.swing)
 }
 
+// src/test 是无头冒烟（main 入口，由下面的 JavaExec 任务按需启动），没有 JUnit 测试。
+// Gradle 9 的 test 任务默认在「有测试源码但没发现测试」时失败，这里显式关掉；
+// 否则 :app-desktop:check 永远红。以后加了 JUnit 测试仍会照常发现并执行。
+tasks.test {
+    failOnNoDiscoveredTests.set(false)
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 开发期无头验收
 //
