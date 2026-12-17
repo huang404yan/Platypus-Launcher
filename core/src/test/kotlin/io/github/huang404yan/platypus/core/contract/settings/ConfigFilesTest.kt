@@ -21,6 +21,7 @@ class ConfigFilesTest {
         assertEquals("C:/game/platypus/servers.json", files.servers.text)
         assertEquals("C:/game/platypus/accounts.json", files.accounts.text)
         assertEquals("C:/game/platypus/manifest-cache.json", files.manifestCache.text)
+        assertEquals("C:/game/platypus/mod-updates.json", files.modUpdates.text)
     }
 
     @Test
@@ -29,6 +30,7 @@ class ConfigFilesTest {
         assertEquals("C:/game/platypus", files.directory.text)
         assertEquals("C:/game/platypus", files.settings.parent?.text)
         assertEquals(files.directory, files.manifestCache.parent)
+        assertEquals(files.directory, files.modUpdates.parent)
     }
 
     @Test
@@ -52,8 +54,9 @@ class ConfigFilesTest {
             files.servers,
             files.accounts,
             files.manifestCache,
+            files.modUpdates,
         )
-        assertEquals(5, all.toSet().size)
+        assertEquals(6, all.toSet().size)
     }
 
     @Test

@@ -583,6 +583,29 @@ interface UiStrings {
     /** 批量更新跑完的汇总。 */
     fun modBatchDone(done: Int, failedCount: Int): String
 
+    fun modCompatibilityTitle(count: Int): String
+    fun modCompatibilityMissing(requiredByTitle: String, dependencyId: String): String
+    fun modCompatibilityVersionMismatch(requiredByTitle: String, dependencyId: String, requiredRange: String, installedVersion: String): String
+    fun modCompatibilityCandidate(requiredByTitle: String, dependencyId: String, requiredRange: String, candidateVersion: String): String
+    fun modLaunchCheckFailed(reason: String): String
+    val modUpdateCompatibilityTitle: String
+    val modUpdateCompatibilityBody: String
+    val modUpdateAnyway: String
+    val modLaunchCompatibilityTitle: String
+    val modLaunchCompatibilityBody: String
+    val modLaunchAnyway: String
+    val modRollbackButton: String
+    val modRollingBack: String
+    val modRollbackAlreadyDone: String
+    val modRollbackNewerUpdate: String
+    fun modRollbackOldMissing(fileName: String): String
+    fun modRollbackDone(modName: String, version: String): String
+    fun modRollbackFailed(reason: String): String
+    val modHistoryTitle: String
+    fun modHistoryLoadFailed(reason: String): String
+    val modHistoryRolledBack: String
+    fun modHistoryEntry(modName: String, fromVersion: String, toVersion: String, at: String): String
+
     /** 查冲突跑完：有已经装着的冲突。 */
     fun modConflictFound(present: Int): String
 
@@ -8869,7 +8892,7 @@ object UiStringsZhCn : UiStrings {
     override fun modUpdateTo(version: String): String = "更新到 " + version
 
     override fun modOldDisabled(renamedName: String): String =
-        "旧版已停用（改名成 " + renamedName + "），想回退就删掉新版再启用它。"
+        "旧版已停用（改名成 " + renamedName + "），可以在更新记录里一键回滚。"
 
     override fun modUpdated(version: String, fileName: String, disableNote: String): String =
         "已更新到 " + version + "：" + fileName + "。" + disableNote
@@ -8879,6 +8902,38 @@ object UiStringsZhCn : UiStrings {
 
     override fun modBatchDone(done: Int, failedCount: Int): String =
         "批量更新完成：" + done + " 个装好" + if (failedCount == 0) "。" else "，" + failedCount + " 个失败。"
+
+    override fun modCompatibilityTitle(count: Int): String =
+        "有 " + count + " 个模组可能缺少前置或版本不匹配。"
+
+    override fun modCompatibilityMissing(requiredByTitle: String, dependencyId: String): String =
+        requiredByTitle + " 需要前置 " + dependencyId + "，但当前没有启用它。"
+
+    override fun modCompatibilityVersionMismatch(requiredByTitle: String, dependencyId: String, requiredRange: String, installedVersion: String): String =
+        requiredByTitle + " 需要 " + dependencyId + " " + requiredRange + "，当前启用的是 " + installedVersion + "。"
+
+    override fun modCompatibilityCandidate(requiredByTitle: String, dependencyId: String, requiredRange: String, candidateVersion: String): String =
+        "更新后 " + requiredByTitle + " 需要 " + dependencyId + " " + requiredRange + "，但新版是 " + candidateVersion + "。"
+
+    override fun modLaunchCheckFailed(reason: String): String = "启动前的模组兼容性检查没跑成：" + reason
+    override val modUpdateCompatibilityTitle: String = "更新前请确认兼容性"
+    override val modUpdateCompatibilityBody: String = "下面这些已装模组可能不再接受新版："
+    override val modUpdateAnyway: String = "仍然更新"
+    override val modLaunchCompatibilityTitle: String = "启动前发现兼容性问题"
+    override val modLaunchCompatibilityBody: String = "这个实例里有模组缺少前置或版本不匹配："
+    override val modLaunchAnyway: String = "仍然启动"
+    override val modRollbackButton: String = "回滚到上一版"
+    override val modRollingBack: String = "正在回滚…"
+    override val modRollbackAlreadyDone: String = "这次更新已经回滚过了。"
+    override val modRollbackNewerUpdate: String = "还有更新的模组更新没有回滚，先回滚那一次。"
+    override fun modRollbackOldMissing(fileName: String): String = "旧版备份不见了：" + fileName
+    override fun modRollbackDone(modName: String, version: String): String = "已回滚 " + modName + " 到 " + version + "。"
+    override fun modRollbackFailed(reason: String): String = "回滚失败：" + reason
+    override val modHistoryTitle: String = "最近更新记录"
+    override fun modHistoryLoadFailed(reason: String): String = "读模组更新记录失败：" + reason
+    override val modHistoryRolledBack: String = "已回滚"
+    override fun modHistoryEntry(modName: String, fromVersion: String, toVersion: String, at: String): String =
+        modName + "：" + fromVersion + " → " + toVersion + "（" + at + "）"
 
     override fun modConflictFound(present: Int): String =
         "查出 " + present + " 条已经装着的冲突，见下面的卡片。"
@@ -16822,7 +16877,7 @@ object UiStringsEnUs : UiStrings {
 
     override fun modOldDisabled(renamedName: String): String =
         "The old version was disabled (renamed to " + renamedName +
-            "); to roll back, delete the new one and enable it again."
+            "); you can roll it back from the update history."
 
     override fun modUpdated(version: String, fileName: String, disableNote: String): String =
         "Updated to " + version + ": " + fileName + ". " + disableNote
@@ -16833,6 +16888,38 @@ object UiStringsEnUs : UiStrings {
     override fun modBatchDone(done: Int, failedCount: Int): String =
         "Batch update finished: " + countOf(done, "mod") + " installed" +
             if (failedCount == 0) "." else "; " + countOf(failedCount, "mod") + " failed."
+
+    override fun modCompatibilityTitle(count: Int): String =
+        "Found " + countOf(count, "mod") + " that may be missing a dependency or need a different version."
+
+    override fun modCompatibilityMissing(requiredByTitle: String, dependencyId: String): String =
+        requiredByTitle + " requires " + dependencyId + ", which is not enabled."
+
+    override fun modCompatibilityVersionMismatch(requiredByTitle: String, dependencyId: String, requiredRange: String, installedVersion: String): String =
+        requiredByTitle + " requires " + dependencyId + " " + requiredRange + ", but " + installedVersion + " is enabled."
+
+    override fun modCompatibilityCandidate(requiredByTitle: String, dependencyId: String, requiredRange: String, candidateVersion: String): String =
+        "After updating, " + requiredByTitle + " requires " + dependencyId + " " + requiredRange + ", but the new version is " + candidateVersion + "."
+
+    override fun modLaunchCheckFailed(reason: String): String = "Could not check mod compatibility before launch: " + reason
+    override val modUpdateCompatibilityTitle: String = "Check compatibility before updating"
+    override val modUpdateCompatibilityBody: String = "These installed mods may not accept the new version:"
+    override val modUpdateAnyway: String = "Update anyway"
+    override val modLaunchCompatibilityTitle: String = "Compatibility problems found before launch"
+    override val modLaunchCompatibilityBody: String = "Some mods in this instance are missing a dependency or need a different version:"
+    override val modLaunchAnyway: String = "Launch anyway"
+    override val modRollbackButton: String = "Roll back to previous version"
+    override val modRollingBack: String = "Rolling back…"
+    override val modRollbackAlreadyDone: String = "This update has already been rolled back."
+    override val modRollbackNewerUpdate: String = "Roll back the newer mod update first."
+    override fun modRollbackOldMissing(fileName: String): String = "The previous version is missing: " + fileName
+    override fun modRollbackDone(modName: String, version: String): String = "Rolled back " + modName + " to " + version + "."
+    override fun modRollbackFailed(reason: String): String = "Rollback failed: " + reason
+    override val modHistoryTitle: String = "Recent updates"
+    override fun modHistoryLoadFailed(reason: String): String = "Could not read mod update history: " + reason
+    override val modHistoryRolledBack: String = "Rolled back"
+    override fun modHistoryEntry(modName: String, fromVersion: String, toVersion: String, at: String): String =
+        modName + ": " + fromVersion + " → " + toVersion + " (" + at + ")"
 
     override fun modConflictFound(present: Int): String =
         "Found " + countOf(present, "conflict") + " already installed together; see the card below."

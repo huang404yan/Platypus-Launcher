@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Card
@@ -52,6 +53,10 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsCatalog
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsInstaller
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchArgs
+import io.github.huang404yan.platypus.core.engine.mods.ModCompatibility
+import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssue
+import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssueKind
+import io.github.huang404yan.platypus.core.engine.mods.ModScanner
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchConfig
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchPreparation
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchPlanner
@@ -142,6 +147,9 @@ internal fun LaunchPage() {
     var prep by remember { mutableStateOf<AndroidLaunchPreparation?>(null) }
     var exported by remember { mutableStateOf("") }
     var starting by remember { mutableStateOf(false) }
+    var checkingStart by remember { mutableStateOf(false) }
+    var pendingStart by remember { mutableStateOf<AndroidLaunchPreparation?>(null) }
+    var pendingStartIssues by remember { mutableStateOf<List<ModCompatibilityIssue>>(emptyList()) }
     var startNotice by remember { mutableStateOf("") }
     // 最近一次自检换出来的登录身份。界面上要如实显示这一局用的是谁 —— 用着离线号却以为
     // 自己登录着，是进服务器被踢之后才发现的，那时候已经说不清了。
@@ -390,9 +398,8 @@ internal fun LaunchPage() {
      * JVM 造不出来、主类找不到）都是用户自己改不了的系统或环境问题，
      * 一句「启动失败」等于什么都没说。
      */
-    fun startGame() {
-        val current = prep ?: run { startNotice = strings.androidLaunchSelfCheckFirst; return }
-        if (!current.ready) { startNotice = strings.androidLaunchSelfCheckNotPassed; return }
+    fun executeStart(current: AndroidLaunchPreparation) {
+        if (starting) return
         starting = true
         startNotice = ""
         scope.launch {
@@ -430,6 +437,34 @@ internal fun LaunchPage() {
                         is JvmStartResult.Failed -> outcome.message
                     },
                 )
+            }
+        }
+    }
+
+    fun startGame() {
+        val current = prep ?: run { startNotice = strings.androidLaunchSelfCheckFirst; return }
+        if (!current.ready) { startNotice = strings.androidLaunchSelfCheckNotPassed; return }
+        if (starting || checkingStart) return
+        checkingStart = true
+        pendingStart = null
+        pendingStartIssues = emptyList()
+        scope.launch {
+            try {
+                val checked = withContext(Dispatchers.IO) {
+                    runCatching { ModCompatibility.check(ModScanner.modsDir(current.env.gameDir)) }
+                }
+                val report = checked.getOrNull()
+                if (report == null) {
+                    val error = checked.exceptionOrNull()
+                    startNotice = strings.modLaunchCheckFailed(error?.message ?: error?.toString().orEmpty())
+                } else if (report.issues.isEmpty()) {
+                    executeStart(current)
+                } else {
+                    pendingStart = current
+                    pendingStartIssues = report.issues
+                }
+            } finally {
+                checkingStart = false
             }
         }
     }
@@ -852,7 +887,52 @@ internal fun LaunchPage() {
             strings.androidLaunchNativeNote,
         )
     }
+
+    val candidateStart = pendingStart
+    if (candidateStart != null && pendingStartIssues.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = {
+                pendingStart = null
+                pendingStartIssues = emptyList()
+            },
+            title = { Text(strings.modLaunchCompatibilityTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(strings.modLaunchCompatibilityBody)
+                    pendingStartIssues.forEach { issue ->
+                        Text(androidLaunchCompatibilityIssueText(strings, issue))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingStart = null
+                    pendingStartIssues = emptyList()
+                    if (!starting && !checkingStart && prep?.ready == true) executeStart(candidateStart)
+                }) { Text(strings.modLaunchAnyway) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pendingStart = null
+                    pendingStartIssues = emptyList()
+                }) { Text(strings[UiText.INSTANCE_CANCEL]) }
+            },
+        )
+    }
 }
+
+private fun androidLaunchCompatibilityIssueText(strings: UiStrings, issue: ModCompatibilityIssue): String =
+    when (issue.kind) {
+        ModCompatibilityIssueKind.MISSING_DEPENDENCY ->
+            strings.modCompatibilityMissing(issue.requiredByTitle, issue.dependencyId)
+        ModCompatibilityIssueKind.VERSION_MISMATCH ->
+            strings.modCompatibilityVersionMismatch(
+                issue.requiredByTitle,
+                issue.dependencyId,
+                issue.requiredRange,
+                issue.installedVersion.orEmpty(),
+            )
+    }
 
 /** 一行可选的身份：左边标题 + 一句说明，右边一个圆点表示选没选中。 */
 @Composable

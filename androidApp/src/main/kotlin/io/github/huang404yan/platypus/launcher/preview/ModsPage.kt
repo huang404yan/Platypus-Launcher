@@ -37,12 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.contract.GameDir
 import io.github.huang404yan.platypus.core.contract.Outcome
-import io.github.huang404yan.platypus.core.contract.mod.InstalledModFile
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
 import io.github.huang404yan.platypus.core.contract.mod.ModQuery
-import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
@@ -64,6 +61,9 @@ import io.github.huang404yan.platypus.core.engine.mods.OptionalDependency
 import io.github.huang404yan.platypus.core.engine.mods.PlannedMod
 import io.github.huang404yan.platypus.core.engine.mods.SkippedDependency
 import io.github.huang404yan.platypus.core.engine.mods.ModConflict
+import io.github.huang404yan.platypus.core.engine.mods.ModCompatibility
+import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssue
+import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssueKind
 import io.github.huang404yan.platypus.core.engine.mods.ModConflictChecker
 import io.github.huang404yan.platypus.core.engine.mods.ModConflictReport
 import io.github.huang404yan.platypus.core.engine.mods.ModEntry
@@ -73,6 +73,9 @@ import io.github.huang404yan.platypus.core.engine.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthSource
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateChecker
+import io.github.huang404yan.platypus.core.engine.mods.ModUpdateHistory
+import io.github.huang404yan.platypus.core.engine.mods.ModUpdateRecord
+import io.github.huang404yan.platypus.core.engine.mods.ModUpdateTransaction
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateResult
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateStatus
 import io.github.huang404yan.platypus.core.engine.mods.labelOf
@@ -85,6 +88,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 
 /**
@@ -140,6 +145,13 @@ internal fun ModsPage() {
     var conflictProgress by remember { mutableStateOf("") }
     var conflictError by remember { mutableStateOf("") }
     var updatingFile by remember { mutableStateOf("") }
+    var history by remember { mutableStateOf<List<ModUpdateRecord>>(emptyList()) }
+    var predictingUpdate by remember { mutableStateOf(false) }
+    var rollingBackId by remember { mutableStateOf("") }
+    var pendingUpdate by remember { mutableStateOf<ModUpdateResult?>(null) }
+    var pendingUpdateDir by remember { mutableStateOf<String?>(null) }
+    var pendingUpdateIssues by remember { mutableStateOf<List<ModCompatibilityIssue>>(emptyList()) }
+    var historyGeneration by remember { mutableStateOf(0) }
     var opError by remember { mutableStateOf("") }
     var opNotice by remember { mutableStateOf("") }
 
@@ -487,43 +499,161 @@ internal fun ModsPage() {
         }
     }
 
-    /** 把一条 OUTDATED 换成新版本。旧文件先停用而不是删掉：新版有问题还能开回来。 */
-    suspend fun updateOne(result: ModUpdateResult) {
-        val target = current ?: return
+    fun updateHistoryFile(): FsPath? {
+        val path = root.trim()
+        if (path.isEmpty()) return null
+        return AndroidServices.configFiles(parsePath(path)).modUpdates
+    }
+
+    suspend fun loadUpdateHistory() {
+        val generation = ++historyGeneration
+        val target = current
+        val file = updateHistoryFile()
+        if (target == null || file == null) {
+            history = emptyList()
+            return
+        }
+        val loaded = withContext(Dispatchers.IO) {
+            ModUpdateHistory.loadOutcome(file, target.directory)
+        }
+        if (generation != historyGeneration || current?.directory != target.directory) return
+        when (loaded) {
+            is Outcome.Ok -> history = loaded.value
+            is Outcome.Failed -> {
+                history = emptyList()
+                opError = strings.modHistoryLoadFailed(loaded.reason.message)
+            }
+            Outcome.Cancelled -> history = emptyList()
+        }
+    }
+
+    /** 把一条 OUTDATED 换成新版本。旧文件停用并记入历史，失败时事务会把盘面退回去。 */
+    suspend fun commitUpdate(result: ModUpdateResult, expectedDir: String? = null) {
+        val target = current ?: run {
+            opError = strings.androidModsPickInstanceFirst
+            return
+        }
+        if (expectedDir != null && target.directory != expectedDir) return
+        if (updatingFile.isNotBlank() || predictingUpdate || rollingBackId.isNotBlank() || checkingUpdates) return
         val latest = result.latest ?: return
-        // 项目详情没查回来时 slug 退回 project_id —— Modrinth 两种都认
-        val slug = result.project?.slug ?: result.lookup?.projectId ?: return
         updatingFile = result.fileName
         opNotice = ""
         opError = ""
         try {
-            val installed = withContext(Dispatchers.IO) {
-                installOne(flow, InstanceLayouts.of(target).gameDir, latest, strings)
+            val gameDir = InstanceLayouts.of(target).gameDir
+            val outcome = withContext(Dispatchers.IO) {
+                ModUpdateTransaction.installUpdate(
+                    flow = flow,
+                    gameDir = gameDir,
+                    old = result,
+                    latest = latest,
+                    title = result.project?.title ?: result.title,
+                    instanceDir = target.directory,
+                    historyFile = updateHistoryFile(),
+                    strings = strings,
+                )
             }
-            val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
-            val disableNote = withContext(Dispatchers.IO) {
-                // 新文件名与旧文件同名说明是同一个包，不需要停用
-                if (installed.fileName == result.fileName) {
-                    ""
-                } else {
-                    when (val renamed = ModFileOps.setEnabled(modsDir, result.fileName, false, strings)) {
-                        is Outcome.Ok -> strings.modOldDisabled(renamed.value.name)
-                        is Outcome.Failed -> strings[UiText.MOD_OLD_NOT_DISABLED] + renamed.reason.message
-                        Outcome.Cancelled -> ""
-                    }
+            when (outcome) {
+                is Outcome.Ok -> {
+                    val record = outcome.value
+                    val disableNote = record.oldDisabledFile?.let { strings.modOldDisabled(it) }.orEmpty()
+                    opNotice = strings.modUpdated(record.toVersion, record.toFile, disableNote)
+                    rescanMods()
+                    loadUpdateHistory()
+                    checkUpdates()
+                }
+                is Outcome.Failed -> {
+                    opError = strings.androidModsUpdateFailed(outcome.reason.message)
+                    rescanMods()
+                    loadUpdateHistory()
+                }
+                Outcome.Cancelled -> {
+                    rescanMods()
+                    loadUpdateHistory()
                 }
             }
-            opNotice = strings.modUpdated(installed.version, installed.fileName, disableNote)
-            updates = updates.map {
-                if (it.fileName == result.fileName) it.copy(lookup = it.lookup, latest = latest) else it
-            }
-            checkUpdates()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             opError = strings.androidModsUpdateFailed(e.message ?: e.toString())
+            rescanMods()
+            loadUpdateHistory()
         } finally {
             updatingFile = ""
+        }
+    }
+
+    suspend fun requestUpdate(result: ModUpdateResult) {
+        val target = current ?: run {
+            opError = strings.androidModsPickInstanceFirst
+            return
+        }
+        val latest = result.latest ?: return
+        if (predictingUpdate || updatingFile.isNotBlank() || rollingBackId.isNotBlank()) return
+        predictingUpdate = true
+        try {
+            val issues = withContext(Dispatchers.IO) {
+                runCatching {
+                    ModCompatibility.predictUpdate(
+                        modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir),
+                        targetFileName = result.fileName,
+                        newVersion = latest.versionNumber,
+                    ).issues
+                }.getOrDefault(emptyList())
+            }
+            if (issues.isEmpty()) {
+                predictingUpdate = false
+                commitUpdate(result, target.directory)
+            } else {
+                pendingUpdate = result
+                pendingUpdateDir = target.directory
+                pendingUpdateIssues = issues
+            }
+        } finally {
+            predictingUpdate = false
+        }
+    }
+
+    suspend fun rollbackUpdate(record: ModUpdateRecord) {
+        val target = current ?: run {
+            opError = strings.androidModsPickInstanceFirst
+            return
+        }
+        if (record.instanceDir != target.directory) return
+        if (updatingFile.isNotBlank() || predictingUpdate || rollingBackId.isNotBlank() || checkingUpdates) return
+        val file = updateHistoryFile() ?: return
+        rollingBackId = record.id
+        opNotice = ""
+        opError = ""
+        try {
+            val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
+            when (val outcome = withContext(Dispatchers.IO) {
+                ModUpdateTransaction.rollback(modsDir, record, file, strings)
+            }) {
+                is Outcome.Ok -> {
+                    opNotice = strings.modRollbackDone(outcome.value.modName, outcome.value.fromVersion)
+                    rescanMods()
+                    loadUpdateHistory()
+                    checkUpdates()
+                }
+                is Outcome.Failed -> {
+                    opError = strings.modRollbackFailed(outcome.reason.message)
+                    rescanMods()
+                    loadUpdateHistory()
+                }
+                Outcome.Cancelled -> {
+                    rescanMods()
+                    loadUpdateHistory()
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            opError = strings.modRollbackFailed(e.message ?: e.toString())
+            rescanMods()
+            loadUpdateHistory()
+        } finally {
+            rollingBackId = ""
         }
     }
 
@@ -542,6 +672,16 @@ internal fun ModsPage() {
     LaunchedEffect(installState.doneAt) {
         if (installState.doneAt > 0L) rescanMods()
     }
+
+    LaunchedEffect(current?.directory, root) {
+        history = emptyList()
+        pendingUpdate = null
+        pendingUpdateDir = null
+        pendingUpdateIssues = emptyList()
+        loadUpdateHistory()
+    }
+
+    val updateBusy = updatingFile.isNotBlank() || checkingUpdates || predictingUpdate || rollingBackId.isNotBlank()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -641,6 +781,11 @@ internal fun ModsPage() {
                                     searched = false
                                     notice = ""
                                     updates = emptyList()
+                                    pendingUpdate = null
+                                    pendingUpdateDir = null
+                                    pendingUpdateIssues = emptyList()
+                                    history = emptyList()
+                                    historyGeneration++
                                     opNotice = ""
                                     opError = ""
                                     scope.launch { rescanMods() }
@@ -885,17 +1030,28 @@ internal fun ModsPage() {
             }
         }
 
+        if (history.isNotEmpty()) {
+            item {
+                AndroidModHistoryCard(
+                    history = history,
+                    busy = updateBusy,
+                    rollingBackId = rollingBackId,
+                    onRollback = { record -> scope.launch { rollbackUpdate(record) } },
+                )
+            }
+        }
+
         val installed = snap?.let { it.scan.mods + it.scan.disabled }.orEmpty()
         items(installed, key = { it.path }) { entry ->
             val update = updates.firstOrNull { it.fileName == entry.fileName }
             InstalledModRow(
                 entry = entry,
                 update = update,
-                busy = updatingFile.isNotBlank() || checkingUpdates,
+                busy = updateBusy,
                 updating = updatingFile == entry.fileName,
                 onToggleEnabled = { enabled -> scope.launch { toggleEnabled(entry, enabled) } },
                 onDelete = { scope.launch { deleteMod(entry) } },
-                onUpdate = { result -> scope.launch { updateOne(result) } },
+                onUpdate = { result -> scope.launch { requestUpdate(result) } },
             )
         }
 
@@ -919,6 +1075,42 @@ internal fun ModsPage() {
                 )
             }
         }
+    }
+
+    val candidate = pendingUpdate
+    if (candidate != null && pendingUpdateIssues.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = {
+                pendingUpdate = null
+                pendingUpdateDir = null
+                pendingUpdateIssues = emptyList()
+            },
+            title = { Text(strings.modUpdateCompatibilityTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(strings.modUpdateCompatibilityBody)
+                    pendingUpdateIssues.forEach { issue ->
+                        Text(androidModCompatibilityIssueText(strings, issue))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val expectedDir = pendingUpdateDir
+                    pendingUpdate = null
+                    pendingUpdateDir = null
+                    pendingUpdateIssues = emptyList()
+                    scope.launch { commitUpdate(candidate, expectedDir) }
+                }) { Text(strings.modUpdateAnyway) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pendingUpdate = null
+                    pendingUpdateDir = null
+                    pendingUpdateIssues = emptyList()
+                }) { Text(strings[UiText.INSTANCE_CANCEL]) }
+            },
+        )
     }
 }
 
@@ -1329,22 +1521,75 @@ private fun progressDetail(progress: ModInstallProgress?, strings: UiStrings = U
     return strings.modsProgressDetail(progress.stage.labelOf(strings), percent)
 }
 
-/**
- * 装一份已经挑好版本的文件（更新这条路：版本在检查更新时就定了，不再查一次）。
- *
- * 与桌面端 `InstalledModsSection.installOne` 同一套理由：调用点按「成功/失败」两条路分账，
- * 失败统一转成异常，把 [Outcome] 的三态收窄成这里真正要区分的两态。
- */
-private suspend fun installOne(
-    flow: ModInstallFlow,
-    baseDir: FsPath,
-    file: ModVersionFile,
-    strings: UiStrings = UiStringsZhCn,
-): InstalledModFile {
-    return when (val done = flow.installFile(GameDir(baseDir.text), file)) {
-        is Outcome.Ok -> done.value.present.firstOrNull()
-            ?: throw java.io.IOException(strings[UiText.MOD_INSTALL_FAILED] + file.fileName)
-        is Outcome.Failed -> throw java.io.IOException(done.reason.message)
-        Outcome.Cancelled -> throw CancellationException(strings[UiText.MOD_INSTALL_CANCELLED])
+@Composable
+private fun AndroidModHistoryCard(
+    history: List<ModUpdateRecord>,
+    busy: Boolean,
+    rollingBackId: String,
+    onRollback: (ModUpdateRecord) -> Unit,
+) {
+    val strings = LocalUiStrings.current
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(
+            Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                strings.modHistoryTitle,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            history.forEach { record ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val at = SimpleDateFormat("yyyy-MM-dd HH:mm").format(Date(record.updatedAtMillis))
+                    Text(
+                        strings.modHistoryEntry(record.modName, record.fromVersion, record.toVersion, at),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (record.rolledBack) {
+                        Text(
+                            strings.modHistoryRolledBack,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (ModUpdateHistory.hasNewerUpdateToRollback(history, record)) {
+                        Text(
+                            strings.modRollbackNewerUpdate,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        OutlinedButton(
+                            onClick = { onRollback(record) },
+                            enabled = !busy,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                if (rollingBackId == record.id) strings.modRollingBack else strings.modRollbackButton,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
+
+private fun androidModCompatibilityIssueText(strings: UiStrings, issue: ModCompatibilityIssue): String =
+    when (issue.kind) {
+        ModCompatibilityIssueKind.MISSING_DEPENDENCY ->
+            strings.modCompatibilityMissing(issue.requiredByTitle, issue.dependencyId)
+        ModCompatibilityIssueKind.VERSION_MISMATCH ->
+            strings.modCompatibilityCandidate(
+                issue.requiredByTitle,
+                issue.dependencyId,
+                issue.requiredRange,
+                issue.installedVersion.orEmpty(),
+            )
+    }

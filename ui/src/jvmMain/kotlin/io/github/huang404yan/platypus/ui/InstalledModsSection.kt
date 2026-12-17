@@ -29,10 +29,7 @@ import io.github.huang404yan.platypus.core.engine.component.ComponentInventories
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
-import io.github.huang404yan.platypus.core.contract.GameDir
 import io.github.huang404yan.platypus.core.contract.Outcome
-import io.github.huang404yan.platypus.core.contract.mod.InstalledModFile
-import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
@@ -44,10 +41,16 @@ import io.github.huang404yan.platypus.core.engine.mods.ModConflictChecker
 import io.github.huang404yan.platypus.core.engine.mods.ModConflictReport
 import io.github.huang404yan.platypus.core.engine.mods.ModEntry
 import io.github.huang404yan.platypus.core.engine.mods.ModFileOps
+import io.github.huang404yan.platypus.core.engine.mods.ModCompatibility
+import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssue
+import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssueKind
 import io.github.huang404yan.platypus.core.engine.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateChecker
+import io.github.huang404yan.platypus.core.engine.mods.ModUpdateHistory
+import io.github.huang404yan.platypus.core.engine.mods.ModUpdateRecord
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateResult
+import io.github.huang404yan.platypus.core.engine.mods.ModUpdateTransaction
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateStatus
@@ -55,8 +58,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
 
 /**
  * 「这个版本装了什么模组」——启停、删除、检查更新、查冲突、搬隔离前的旧模组。
@@ -73,6 +76,7 @@ internal fun InstalledModsSection(
     instance: Instance,
     onOpenDownload: () -> Unit,
     modifier: Modifier = Modifier,
+    historyFile: FsPath? = null,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -90,9 +94,15 @@ internal fun InstalledModsSection(
     var opError by remember { mutableStateOf("") }
     var updates by remember { mutableStateOf<List<ModUpdateResult>>(emptyList()) }
     var checkingUpdates by remember { mutableStateOf(false) }
+    var updateCheckGeneration by remember { mutableStateOf(0) }
     var updateProgress by remember { mutableStateOf("") }
     var updateError by remember { mutableStateOf("") }
     var updatingFile by remember { mutableStateOf("") }
+    var history by remember(instance.directory) { mutableStateOf<List<ModUpdateRecord>>(emptyList()) }
+    var predictingUpdate by remember { mutableStateOf(false) }
+    var pendingUpdates by remember(instance.directory) { mutableStateOf<List<ModUpdateResult>?>(null) }
+    var pendingIssues by remember { mutableStateOf<List<ModCompatibilityIssue>>(emptyList()) }
+    var rollingBackId by remember { mutableStateOf("") }
     var conflictReport by remember { mutableStateOf<ModConflictReport?>(null) }
     var checkingConflicts by remember { mutableStateOf(false) }
     var conflictProgress by remember { mutableStateOf("") }
@@ -117,6 +127,23 @@ internal fun InstalledModsSection(
         // 文件集合变了（装/删/停用），上轮冲突结论就过期了：留着会指着已经删掉的模组说冲突
         conflictReport = null
         conflictProgress = ""
+    }
+
+    suspend fun loadHistory() {
+        history = if (historyFile == null) {
+            emptyList()
+        } else {
+            withContext(Dispatchers.IO) {
+                when (val loaded = ModUpdateHistory.loadOutcome(historyFile, instance.directory)) {
+                    is Outcome.Ok -> loaded.value
+                    is Outcome.Failed -> {
+                        opError = strings.modHistoryLoadFailed(loaded.reason.message)
+                        emptyList()
+                    }
+                    Outcome.Cancelled -> emptyList()
+                }
+            }
+        }
     }
 
     LaunchedEffect(instance.directory) {
@@ -181,6 +208,7 @@ internal fun InstalledModsSection(
             updateError = strings[UiText.MOD_NO_GAME_VERSION]
             return
         }
+        val generation = ++updateCheckGeneration
         checkingUpdates = true
         updateError = ""
         updateProgress = ""
@@ -191,8 +219,9 @@ internal fun InstalledModsSection(
                     gameVersion = gameVersion.trim().ifBlank { null },
                     loader = loader,
                     strings = strings,
-                ) { updateProgress = it }
+                ) { if (generation == updateCheckGeneration) updateProgress = it }
             }
+            if (generation != updateCheckGeneration) return
             updates = found
             val outdated = found.count { it.status == ModUpdateStatus.OUTDATED }
             updateProgress = if (found.isEmpty()) {
@@ -203,10 +232,12 @@ internal fun InstalledModsSection(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            updates = emptyList()
-            updateError = e.message ?: e.toString()
+            if (generation == updateCheckGeneration) {
+                updates = emptyList()
+                updateError = e.message ?: e.toString()
+            }
         } finally {
-            checkingUpdates = false
+            if (generation == updateCheckGeneration) checkingUpdates = false
         }
     }
 
@@ -242,44 +273,56 @@ internal fun InstalledModsSection(
         }
     }
 
-    /** 把一条 OUTDATED 换成新版本。旧文件先停用而不是直接删：万一新版有问题还能开回来。 */
+    /** 把一条 OUTDATED 换成新版本。旧版停用并记进历史，更新失败会撤销本次写入。 */
     suspend fun updateOne(result: ModUpdateResult) {
         val latest = result.latest ?: return
-        // 项目详情可能没查回来（网络抖一下），这时 slug 退回 project_id —— Modrinth 两种都认
-        val slug = result.project?.slug ?: result.lookup?.projectId ?: return
+        if (updatingFile.isNotBlank() || predictingUpdate || rollingBackId.isNotBlank() || checkingUpdates) return
         updatingFile = result.fileName
         opNotice = ""
         opError = ""
         try {
-            val installed = withContext(Dispatchers.IO) {
-                installOne(flow, baseDir, latest, strings)
+            val outcome = withContext(Dispatchers.IO) {
+                ModUpdateTransaction.installUpdate(
+                    flow = flow,
+                    gameDir = baseDir,
+                    old = result,
+                    latest = latest,
+                    title = result.project?.title ?: result.title,
+                    instanceDir = instance.directory,
+                    historyFile = historyFile,
+                    strings = strings,
+                )
             }
-            val modsDir = ModScanner.modsDir(baseDir)
-            val disableNote = withContext(Dispatchers.IO) {
-                // 新文件名与旧文件同名时它本来就是同一个包，不需要停用
-                if (installed.fileName == result.fileName) {
-                    ""
-                } else {
-                    when (val renamed = ModFileOps.setEnabled(modsDir, result.fileName, false, strings)) {
-                        is Outcome.Ok -> strings.modOldDisabled(renamed.value.name)
-                        is Outcome.Failed -> strings.failureLine(strings[UiText.MOD_OLD_NOT_DISABLED], renamed.reason.message)
-                        Outcome.Cancelled -> ""
+            when (outcome) {
+                is Outcome.Ok -> {
+                    val record = outcome.value
+                    val note = record.oldDisabledFile?.let { strings.modOldDisabled(it) }.orEmpty()
+                    opNotice = strings.modUpdated(record.toVersion, record.toFile, note)
+                    rescan()
+                    loadHistory()
+                    checkUpdates()
+                }
+                is Outcome.Failed -> {
+                    val label = if (outcome.reason.stage == "rename") {
+                        strings[UiText.MOD_OLD_NOT_DISABLED]
+                    } else {
+                        strings[UiText.MOD_INSTALL_FAILED]
                     }
+                    opError = strings.failureLine(label, outcome.reason.message)
+                    rescan()
+                    loadHistory()
+                }
+                Outcome.Cancelled -> {
+                    rescan()
+                    loadHistory()
                 }
             }
-            opNotice = strings.modUpdated(installed.version, installed.fileName, disableNote)
-            updates = updates.map {
-                if (it.fileName == result.fileName) {
-                    it.copy(lookup = it.lookup, latest = latest)
-                } else {
-                    it
-                }
-            }
-            checkUpdates()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             opError = strings.failureLine(strings[UiText.MOD_UPDATE_FAILED], e.message ?: e.toString())
+            rescan()
+            loadHistory()
         } finally {
             updatingFile = ""
         }
@@ -288,60 +331,153 @@ internal fun InstalledModsSection(
     /**
      * 批量更新：把勾上的那些一次性换成新版本。
      *
-     * 与 [updateOne] 的区别只有两点：条目循环着装、最后只问一次 Modrinth。
      * 单个失败不中断其余（作者撤了某个版本不该让另外九个白等），失败项报在 opError 里。
+     * 每条更新都走同一个事务，成功一条就有一条自己的回滚记录。
      */
     suspend fun updateMany(targets: List<ModUpdateResult>) {
         if (targets.isEmpty()) {
             opError = strings[UiText.MOD_NOTHING_PICKED]
             return
         }
+        if (updatingFile.isNotBlank() || predictingUpdate || rollingBackId.isNotBlank() || checkingUpdates) return
         updatingFile = "*"
         opNotice = ""
         opError = ""
         val failed = mutableListOf<String>()
         var done = 0
         try {
-            val modsDir = ModScanner.modsDir(baseDir)
             for (result in targets) {
                 val latest = result.latest ?: continue
-                val slug = result.project?.slug ?: result.lookup?.projectId ?: continue
-                val outcome = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val installed = installOne(flow, baseDir, latest, strings)
-                        // 新文件名与旧文件同名时它本来就是同一个包，不需要停用旧版
-                        if (installed.fileName != result.fileName) {
-                            // 停不掉旧版不该让这次更新算失败：新版已经装好了
-                            ModFileOps.setEnabled(modsDir, result.fileName, false, strings)
-                        }
-                        installed
+                val outcome = try {
+                    withContext(Dispatchers.IO) {
+                        ModUpdateTransaction.installUpdate(
+                            flow = flow,
+                            gameDir = baseDir,
+                            old = result,
+                            latest = latest,
+                            title = result.project?.title ?: result.title,
+                            instanceDir = instance.directory,
+                            historyFile = historyFile,
+                            strings = strings,
+                        )
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed += strings.modBatchItemFailed(result.fileName, e.message ?: strings[UiText.MOD_ONE_FAILED])
+                    continue
                 }
-                if (outcome.isSuccess) {
-                    done++
-                } else {
-                    failed += strings.modBatchItemFailed(
-                        result.fileName,
-                        outcome.exceptionOrNull()?.message ?: strings[UiText.MOD_ONE_FAILED],
-                    )
+                when (outcome) {
+                    is Outcome.Ok -> done++
+                    is Outcome.Failed ->
+                        failed += strings.modBatchItemFailed(result.fileName, outcome.reason.message)
+                    Outcome.Cancelled -> throw CancellationException(strings[UiText.MOD_INSTALL_CANCELLED])
                 }
             }
             opNotice = strings.modBatchDone(done, failed.size)
             if (failed.isNotEmpty()) {
                 opError = strings[UiText.MOD_BATCH_LIST_FAILED] + " " + failed.joinToString(strings.listSeparator())
             }
+            rescan()
+            loadHistory()
             checkUpdates()
         } catch (e: CancellationException) {
+            rescan()
+            loadHistory()
             throw e
         } catch (e: Exception) {
             opError = strings.failureLine(strings[UiText.MOD_BATCH_FAILED], e.message ?: e.toString())
+            rescan()
+            loadHistory()
         } finally {
             updatingFile = ""
         }
     }
 
+    /** 先查已装模组对目标新版的版本约束；有风险就弹确认框，不直接覆盖。 */
+    suspend fun requestUpdate(targets: List<ModUpdateResult>) {
+        if (targets.isEmpty()) {
+            opError = strings[UiText.MOD_NOTHING_PICKED]
+            return
+        }
+        if (predictingUpdate || updatingFile.isNotBlank() || rollingBackId.isNotBlank() || checkingUpdates) return
+        predictingUpdate = true
+        opNotice = ""
+        opError = ""
+        try {
+            val modsDir = ModScanner.modsDir(baseDir)
+            val issues = withContext(Dispatchers.IO) {
+                targets.flatMap { result ->
+                    val latest = result.latest ?: return@flatMap emptyList()
+                    runCatching {
+                        ModCompatibility.predictUpdate(modsDir, result.fileName, latest.versionNumber).issues
+                    }.getOrDefault(emptyList())
+                }
+            }
+            if (issues.isEmpty()) {
+                predictingUpdate = false
+                if (targets.size == 1) updateOne(targets.single()) else updateMany(targets)
+            } else {
+                pendingIssues = issues
+                pendingUpdates = targets
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            opError = strings.failureLine(strings[UiText.MOD_UPDATE_FAILED], e.message ?: e.toString())
+        } finally {
+            predictingUpdate = false
+        }
+    }
+
+    suspend fun rollback(record: ModUpdateRecord) {
+        if (record.instanceDir != instance.directory) return
+        if (rollingBackId.isNotBlank() || updatingFile.isNotBlank() || predictingUpdate || checkingUpdates) return
+        rollingBackId = record.id
+        opNotice = ""
+        opError = ""
+        try {
+            val outcome = withContext(Dispatchers.IO) {
+                ModUpdateTransaction.rollback(
+                    modsDir = ModScanner.modsDir(baseDir),
+                    record = record,
+                    historyFile = historyFile,
+                    strings = strings,
+                )
+            }
+            when (outcome) {
+                is Outcome.Ok -> {
+                    opNotice = strings.modRollbackDone(outcome.value.modName, outcome.value.fromVersion)
+                    rescan()
+                    loadHistory()
+                    checkUpdates()
+                }
+                is Outcome.Failed -> {
+                    opError = strings.modRollbackFailed(outcome.reason.message)
+                    rescan()
+                    loadHistory()
+                }
+                Outcome.Cancelled -> {
+                    rescan()
+                    loadHistory()
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            opError = strings.modRollbackFailed(e.message ?: e.toString())
+            rescan()
+            loadHistory()
+        } finally {
+            rollingBackId = ""
+        }
+    }
+
+    LaunchedEffect(instance.directory, historyFile) { loadHistory() }
+
     val outdated = updates.filter { it.status == ModUpdateStatus.OUTDATED && it.latest != null }
     val outdatedCount = outdated.size
+    val busy = updatingFile.isNotBlank() || predictingUpdate || rollingBackId.isNotBlank() || checkingUpdates
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -364,7 +500,7 @@ internal fun InstalledModsSection(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedButton(onClick = { scope.launch { checkUpdates() } }, enabled = !checkingUpdates && snapshot != null) {
+            OutlinedButton(onClick = { scope.launch { checkUpdates() } }, enabled = !checkingUpdates && snapshot != null && !busy) {
                 Text(strings[if (checkingUpdates) UiText.MOD_UPDATE_CHECKING else UiText.MOD_CHECK_UPDATES])
             }
             // 多选更新只在真查出可更新的东西时出现：平时这一行已经四个按钮，再多一个就是纯噪音。
@@ -374,7 +510,7 @@ internal fun InstalledModsSection(
                         pickMode = !pickMode
                         if (!pickMode) pickedFiles = emptySet()
                     },
-                    enabled = updatingFile.isBlank(),
+                    enabled = !busy,
                 ) {
                     Text(strings[if (pickMode) UiText.MOD_EXIT_PICK else UiText.MOD_PICK_UPDATES])
                 }
@@ -405,15 +541,15 @@ internal fun InstalledModsSection(
                         }.map { it.fileName }.toSet()
                         pickedFiles = if (pickedFiles.containsAll(updatable)) emptySet() else updatable
                     },
-                    enabled = updatingFile.isBlank(),
+                    enabled = !busy,
                 ) {
                     Text(
                         strings[if (pickedFiles.containsAll(outdated.map { it.fileName })) UiText.MOD_UNPICK_ALL else UiText.MOD_PICK_ALL],
                     )
                 }
                 Button(
-                    onClick = { scope.launch { updateMany(outdated.filter { it.fileName in pickedFiles }) } },
-                    enabled = pickedFiles.isNotEmpty() && updatingFile.isBlank(),
+                    onClick = { scope.launch { requestUpdate(outdated.filter { it.fileName in pickedFiles }) } },
+                    enabled = pickedFiles.isNotEmpty() && !busy,
                 ) {
                     Text(
                         if (updatingFile == "*") strings[UiText.MOD_UPDATING] else strings.modUpdateSelected(pickedFiles.size),
@@ -460,6 +596,14 @@ internal fun InstalledModsSection(
                 },
             )
         }
+        if (history.isNotEmpty()) {
+            ModHistoryCard(
+                history = history,
+                busy = busy,
+                rollingBackId = rollingBackId,
+                onRollback = { record -> scope.launch { rollback(record) } },
+            )
+        }
         snapshot?.takeIf { it.hasLegacy }?.let {
             LegacyModsRow(snapshot = it, onAdopt = { scope.launch { adoptLegacy() } })
         }
@@ -486,14 +630,14 @@ internal fun InstalledModsSection(
                 DisabledModsGroup(
                     entries = disabledMods,
                     updateByFile = updateByFile,
-                    busy = updatingFile.isNotBlank(),
+                    busy = busy,
                     updatingFile = updatingFile,
                     pickMode = pickMode,
                     pickedFiles = pickedFiles,
                     onTogglePicked = onPick,
                     onToggleEnabled = { entry, enabled -> scope.launch { setEnabled(entry, enabled) } },
                     onDelete = { entry -> scope.launch { deleteMod(entry) } },
-                    onUpdate = { result -> scope.launch { updateOne(result) } },
+                    onUpdate = { result -> scope.launch { requestUpdate(listOf(result)) } },
                 )
             }
             if (enabledMods.isNotEmpty()) {
@@ -507,19 +651,59 @@ internal fun InstalledModsSection(
                 ModList(
                     entries = enabledMods,
                     updateByFile = updateByFile,
-                    busy = updatingFile.isNotBlank(),
+                    busy = busy,
                     updatingFile = updatingFile,
                     pickMode = pickMode,
                     pickedFiles = pickedFiles,
                     onTogglePicked = onPick,
                     onToggleEnabled = { entry, enabled -> scope.launch { setEnabled(entry, enabled) } },
                     onDelete = { entry -> scope.launch { deleteMod(entry) } },
-                    onUpdate = { result -> scope.launch { updateOne(result) } },
+                    onUpdate = { result -> scope.launch { requestUpdate(listOf(result)) } },
                 )
             } else {
                 ModHint(strings[UiText.MOD_ALL_DISABLED_HINT])
             }
         }
+    }
+
+    pendingUpdates?.let { targets ->
+        AlertDialog(
+            onDismissRequest = {
+                pendingUpdates = null
+                pendingIssues = emptyList()
+            },
+            title = { Text(strings.modUpdateCompatibilityTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(strings.modUpdateCompatibilityBody)
+                    pendingIssues.forEach { issue ->
+                        Text(
+                            modCompatibilityIssueText(strings, issue, forCandidate = true),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingUpdates = null
+                        pendingIssues = emptyList()
+                        scope.launch {
+                            if (targets.size == 1) updateOne(targets.single()) else updateMany(targets)
+                        }
+                    },
+                ) { Text(strings.modUpdateAnyway) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingUpdates = null
+                        pendingIssues = emptyList()
+                    },
+                ) { Text(strings[UiText.INSTANCE_CANCEL]) }
+            },
+        )
     }
 }
 
@@ -808,25 +992,86 @@ private fun ConflictCard(
     }
 }
 
-/**
- * 装一份已经挑好版本的文件，拿回落地结果。
- *
- * 更新这条路版本早在检查更新时就定好了，不需要再查一次 Modrinth（查了反而会和刚才看到的
- * 版本不一致）；所以这里是「只装不查」。走的是和装新模组同一个实现，失败文案也同源。
- *
- * 失败转成异常：两个调用点都在 `runCatching` 里按「成功/失败」两条路分账，旧写法就是抛，
- * 换掉会把批量更新里「第几个失败」的统计改掉。
- */
-private suspend fun installOne(
-    flow: ModInstallFlow,
-    baseDir: FsPath,
-    file: ModVersionFile,
-    strings: UiStrings = UiStringsZhCn,
-): InstalledModFile {
-    return when (val done = flow.installFile(GameDir(baseDir.text), file)) {
-        is Outcome.Ok -> done.value.present.firstOrNull()
-            ?: throw IOException(strings[UiText.MOD_INSTALL_FAILED] + file.fileName)
-        is Outcome.Failed -> throw IOException(done.reason.message)
-        Outcome.Cancelled -> throw CancellationException(strings[UiText.MOD_INSTALL_CANCELLED])
+@Composable
+private fun ModHistoryCard(
+    history: List<ModUpdateRecord>,
+    busy: Boolean,
+    rollingBackId: String,
+    onRollback: (ModUpdateRecord) -> Unit,
+) {
+    val strings = LocalUiStrings.current
+    val timeFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm") }
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(
+            Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                strings.modHistoryTitle,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            history.forEach { record ->
+                val rolling = rollingBackId == record.id
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        strings.modHistoryEntry(
+                            record.modName,
+                            record.fromVersion,
+                            record.toVersion,
+                            timeFormat.format(Date(record.updatedAtMillis)),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (record.rolledBack) {
+                        Text(
+                            strings.modHistoryRolledBack,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (ModUpdateHistory.hasNewerUpdateToRollback(history, record)) {
+                        Text(
+                            strings.modRollbackNewerUpdate,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        OutlinedButton(onClick = { onRollback(record) }, enabled = !busy) {
+                            Text(if (rolling) strings.modRollingBack else strings.modRollbackButton)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 更新前只做可能性提示，用候选版本；启动前检查用已装版本。 */
+internal fun modCompatibilityIssueText(
+    strings: UiStrings,
+    issue: ModCompatibilityIssue,
+    forCandidate: Boolean = false,
+): String = when (issue.kind) {
+    ModCompatibilityIssueKind.MISSING_DEPENDENCY ->
+        strings.modCompatibilityMissing(issue.requiredByTitle, issue.dependencyId)
+    ModCompatibilityIssueKind.VERSION_MISMATCH -> if (forCandidate) {
+        strings.modCompatibilityCandidate(
+            issue.requiredByTitle,
+            issue.dependencyId,
+            issue.requiredRange,
+            issue.installedVersion.orEmpty(),
+        )
+    } else {
+        strings.modCompatibilityVersionMismatch(
+            issue.requiredByTitle,
+            issue.dependencyId,
+            issue.requiredRange,
+            issue.installedVersion.orEmpty(),
+        )
     }
 }

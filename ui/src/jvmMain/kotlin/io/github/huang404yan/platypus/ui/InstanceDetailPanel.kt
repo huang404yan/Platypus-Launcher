@@ -890,6 +890,7 @@ internal fun InstanceDetailPanel(
                         InstalledModsSection(
                             instance = instance,
                             onOpenDownload = { onOpenDownload(DOWNLOAD_TAB_MODS) },
+                            historyFile = backend?.configFiles?.modUpdates,
                         )
                     }
                     SETUP_PACKS -> {

@@ -34,6 +34,8 @@ data class ConfigFiles(
      * 换盘时和另外几个文件一起搬，不用单独交代。
      */
     val manifestCache: FsPath,
+    /** 模组更新记录：`<根>/platypus/mod-updates.json`，用来回滚到更新前的版本。 */
+    val modUpdates: FsPath,
 ) {
     /** 这些文件所在的目录。界面要显示「数据在哪儿」时用它，省得再拼一遍。 */
     val directory: FsPath get() = settings.parent ?: settings
@@ -51,6 +53,7 @@ data class ConfigFiles(
                 servers = dir.child("servers.json"),
                 accounts = dir.child("accounts.json"),
                 manifestCache = dir.child("manifest-cache.json"),
+                modUpdates = dir.child("mod-updates.json"),
             )
         }
     }

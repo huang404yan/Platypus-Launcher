@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -85,6 +86,9 @@ import io.github.huang404yan.platypus.core.engine.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.engine.launch.LaunchRequest
 import io.github.huang404yan.platypus.core.engine.launch.RunningGames
 import io.github.huang404yan.platypus.core.engine.loader.LoaderSupport
+import io.github.huang404yan.platypus.core.engine.mods.ModCompatibility
+import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssue
+import io.github.huang404yan.platypus.core.engine.mods.ModScanner
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRecommender
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
@@ -261,6 +265,10 @@ fun LaunchPage(
     // 已经起来的 java 进程再也拿不到句柄，只能等用户自己去任务管理器结束它。
     // 所以改成「先记下来，等 launch 返回句柄时立刻 stop()」。
     var launchCancelRequested by remember { mutableStateOf(false) }
+    var checkingModsBeforeLaunch by remember { mutableStateOf(false) }
+    var pendingLaunchInstance by remember { mutableStateOf<Instance?>(null) }
+    var pendingLaunchJava by remember { mutableStateOf<JavaRuntime?>(null) }
+    var pendingLaunchIssues by remember { mutableStateOf<List<ModCompatibilityIssue>>(emptyList()) }
 
     val logs = remember { mutableStateListOf<String>() }
     val buffer = remember { LogBuffer() }
@@ -538,10 +546,8 @@ fun LaunchPage(
      * 游戏能不能进由账号决定，登不上正版就用离线身份进，不需要为「没填 ID」额外拦一道。
      * 填 ID 是为了登正版（见设置 → 账号），不是能不能启动的前提。
      */
-    fun launchGame() {
-        launchCancelRequested = false
-        val instance = resolveLaunchInstance() ?: return
-        val java = selectedJava ?: run {
+    fun startLaunch(instance: Instance, javaOverride: JavaRuntime?) {
+        val java = javaOverride ?: selectedJava ?: run {
             // 按钮正常情况下是禁用的，但内存保存失败或并发改动仍可能走到这里：
             // 不能静默什么都不做，否则用户只会觉得「点了没反应」。
             val needMajor = GameJavaRules.requiredMajor(instance.gameVersion)
@@ -789,6 +795,42 @@ fun LaunchPage(
         }
     }
 
+    fun launchGame() {
+        if (checkingModsBeforeLaunch) return
+        launchCancelRequested = false
+        val instance = resolveLaunchInstance() ?: return
+        val java = selectedJava
+        if (java == null) {
+            startLaunch(instance, null)
+            return
+        }
+        checkingModsBeforeLaunch = true
+        scope.launch {
+            try {
+                val checked = withContext(Dispatchers.IO) {
+                    runCatching {
+                        ModCompatibility.check(ModScanner.modsDir(InstanceLayouts.of(instance).gameDir))
+                    }
+                }
+                val report = checked.getOrNull()
+                when {
+                    report == null -> {
+                        val error = checked.exceptionOrNull()
+                        phase = LaunchPhase.Failed(strings.modLaunchCheckFailed(error?.message ?: error?.toString().orEmpty()))
+                    }
+                    report.issues.isNotEmpty() -> {
+                        pendingLaunchInstance = instance
+                        pendingLaunchJava = java
+                        pendingLaunchIssues = report.issues
+                    }
+                    else -> startLaunch(instance, java)
+                }
+            } finally {
+                checkingModsBeforeLaunch = false
+            }
+        }
+    }
+
     /**
      * 结束某个实例的游戏。
      *
@@ -940,7 +982,7 @@ fun LaunchPage(
             onOpenAccountPage = onOpenAccountPage,
             // 选中的这一版已经在跑时，主按钮不能再拉一次：同一个实例起两份会互抢存档目录。
             // 这时左栏下方那颗「结束这个版本的游戏」就是这一版唯一的主动作。
-            canLaunch = selected != null && selectedJava != null && selectedRunning == null,
+            canLaunch = selected != null && selectedJava != null && selectedRunning == null && !checkingModsBeforeLaunch,
             // 「按钮是灰的，为什么」——以前只在折叠块里才看得到缺 Java，用户以为是要先填 clientId。
             blockedHint = when {
                 selected == null -> strings[UiText.LAUNCH_BLOCK_NO_SELECTION]
@@ -1339,6 +1381,44 @@ fun LaunchPage(
             }
         }
     }
+        if (pendingLaunchIssues.isNotEmpty()) {
+            AlertDialog(
+                onDismissRequest = {
+                    pendingLaunchIssues = emptyList()
+                    pendingLaunchInstance = null
+                    pendingLaunchJava = null
+                },
+                title = { Text(strings.modLaunchCompatibilityTitle) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(strings.modLaunchCompatibilityBody)
+                        pendingLaunchIssues.forEach { issue ->
+                            Text(modCompatibilityIssueText(strings, issue))
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val target = pendingLaunchInstance
+                        val java = pendingLaunchJava
+                        pendingLaunchIssues = emptyList()
+                        pendingLaunchInstance = null
+                        pendingLaunchJava = null
+                        if (target != null) {
+                            launchCancelRequested = false
+                            startLaunch(target, java)
+                        }
+                    }) { Text(strings.modLaunchAnyway) }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        pendingLaunchIssues = emptyList()
+                        pendingLaunchInstance = null
+                        pendingLaunchJava = null
+                    }) { Text(strings[UiText.INSTANCE_CANCEL]) }
+                },
+            )
+        }
         if (phase is LaunchPhase.Starting) {
             LaunchOverlay(
                 instanceName = selected?.name.orEmpty(),

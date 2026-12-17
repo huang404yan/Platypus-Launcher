@@ -5417,4 +5417,94 @@ class UiStringsTest {
         assertEquals("java-runtime-gamma x", zh.javaRuntimeJavaProblem("java-runtime-gamma", "x"))
         assertEquals("java-runtime-gamma x", en.javaRuntimeJavaProblem("java-runtime-gamma", "x"))
     }
+
+    @Test
+    fun `第一百零三批：模组兼容性、更新与回滚文案都说得出两种语言`() {
+        val zh = UiStringsZhCn
+        val en = UiStringsEnUs
+        val pairs = listOf(
+            zh.modCompatibilityTitle(3) to en.modCompatibilityTitle(3),
+            zh.modCompatibilityMissing("Iris", "sodium") to en.modCompatibilityMissing("Iris", "sodium"),
+            zh.modCompatibilityVersionMismatch("Iris", "sodium", "<0.6.0", "0.6.0") to
+                en.modCompatibilityVersionMismatch("Iris", "sodium", "<0.6.0", "0.6.0"),
+            zh.modCompatibilityCandidate("Iris", "sodium", "<0.6.0", "0.7.0") to
+                en.modCompatibilityCandidate("Iris", "sodium", "<0.6.0", "0.7.0"),
+            zh.modLaunchCheckFailed("boom") to en.modLaunchCheckFailed("boom"),
+            zh.modUpdateCompatibilityTitle to en.modUpdateCompatibilityTitle,
+            zh.modUpdateCompatibilityBody to en.modUpdateCompatibilityBody,
+            zh.modUpdateAnyway to en.modUpdateAnyway,
+            zh.modLaunchCompatibilityTitle to en.modLaunchCompatibilityTitle,
+            zh.modLaunchCompatibilityBody to en.modLaunchCompatibilityBody,
+            zh.modLaunchAnyway to en.modLaunchAnyway,
+            zh.modRollbackButton to en.modRollbackButton,
+            zh.modRollingBack to en.modRollingBack,
+            zh.modRollbackAlreadyDone to en.modRollbackAlreadyDone,
+            zh.modRollbackNewerUpdate to en.modRollbackNewerUpdate,
+            zh.modRollbackOldMissing("a.jar.disabled") to en.modRollbackOldMissing("a.jar.disabled"),
+            zh.modRollbackDone("Sodium", "0.5.13") to en.modRollbackDone("Sodium", "0.5.13"),
+            zh.modRollbackFailed("boom") to en.modRollbackFailed("boom"),
+            zh.modHistoryTitle to en.modHistoryTitle,
+            zh.modHistoryLoadFailed("boom") to en.modHistoryLoadFailed("boom"),
+            zh.modHistoryRolledBack to en.modHistoryRolledBack,
+            zh.modHistoryEntry("Sodium", "0.5.13", "0.6.0", "2026-12-17 12:00") to
+                en.modHistoryEntry("Sodium", "0.5.13", "0.6.0", "2026-12-17 12:00"),
+        )
+        // 本轮实际新增 21 个键（删去不再使用的 modRollbackNewMissing）；另有被改写的 modOldDisabled 单独断言。
+        // 本轮实际新增 22 个键（删去不再使用的 modRollbackNewMissing）；另有被改写的 modOldDisabled 单独断言。
+        assertEquals(22, pairs.size)
+        pairs.forEach { (zhText, enText) ->
+            assertTrue(zhText.isNotBlank(), "中文不能为空")
+            assertTrue(enText.isNotBlank(), "英文不能为空")
+            assertNotEquals(zhText, enText, "两语不能一样：" + zhText)
+            assertEquals(zhText.trim(), zhText, "中文首尾不能有空白：" + zhText)
+            assertEquals(enText.trim(), enText, "英文首尾不能有空白：" + enText)
+        }
+        // 参数要真的进了句子，不能只留模板。
+        assertTrue(zh.modCompatibilityTitle(3).contains("3"))
+        assertTrue(en.modCompatibilityTitle(3).contains("3"))
+        listOf("Iris", "sodium").forEach {
+            assertTrue(zh.modCompatibilityMissing("Iris", "sodium").contains(it), "中文缺前置文案缺参数 $it")
+            assertTrue(en.modCompatibilityMissing("Iris", "sodium").contains(it), "英文缺前置文案缺参数 $it")
+        }
+        val zhMismatch = zh.modCompatibilityVersionMismatch("Iris", "sodium", "<0.6.0", "0.6.0")
+        val enMismatch = en.modCompatibilityVersionMismatch("Iris", "sodium", "<0.6.0", "0.6.0")
+        listOf("Iris", "sodium", "<0.6.0", "0.6.0").forEach {
+            assertTrue(zhMismatch.contains(it), "中文版本不匹配文案缺参数 $it：$zhMismatch")
+            assertTrue(enMismatch.contains(it), "英文版本不匹配文案缺参数 $it：$enMismatch")
+        }
+        val zhCandidate = zh.modCompatibilityCandidate("Iris", "sodium", "<0.6.0", "0.7.0")
+        val enCandidate = en.modCompatibilityCandidate("Iris", "sodium", "<0.6.0", "0.7.0")
+        listOf("Iris", "sodium", "<0.6.0", "0.7.0").forEach {
+            assertTrue(zhCandidate.contains(it), "中文候选文案缺参数 $it：$zhCandidate")
+            assertTrue(enCandidate.contains(it), "英文候选文案缺参数 $it：$enCandidate")
+        }
+        assertTrue(zh.modHistoryLoadFailed("boom").contains("boom"))
+        assertTrue(en.modHistoryLoadFailed("boom").contains("boom"))
+        assertTrue(zh.modLaunchCheckFailed("boom").contains("boom"))
+        assertTrue(en.modLaunchCheckFailed("boom").contains("boom"))
+        assertTrue(zh.modRollbackOldMissing("sodium-0.5.13.jar.disabled").contains("sodium-0.5.13.jar.disabled"))
+        assertTrue(en.modRollbackOldMissing("sodium-0.5.13.jar.disabled").contains("sodium-0.5.13.jar.disabled"))
+        listOf("Sodium", "0.5.13").forEach {
+            assertTrue(zh.modRollbackDone("Sodium", "0.5.13").contains(it), "中文回滚完成文案缺 $it")
+            assertTrue(en.modRollbackDone("Sodium", "0.5.13").contains(it), "英文回滚完成文案缺 $it")
+        }
+        assertTrue(zh.modRollbackFailed("boom").contains("boom"))
+        assertTrue(en.modRollbackFailed("boom").contains("boom"))
+        val zhEntry = zh.modHistoryEntry("Sodium", "0.5.13", "0.6.0", "2026-12-17 12:00")
+        val enEntry = en.modHistoryEntry("Sodium", "0.5.13", "0.6.0", "2026-12-17 12:00")
+        listOf("Sodium", "0.5.13", "0.6.0", "2026-12-17 12:00", "→").forEach {
+            assertTrue(zhEntry.contains(it), "中文历史条目缺 $it：$zhEntry")
+            assertTrue(enEntry.contains(it), "英文历史条目缺 $it：$enEntry")
+        }
+        // modOldDisabled 是本轮改写的旧键：新文案应指向更新记录回滚，并带上改名后的文件名。
+        val zhOld = zh.modOldDisabled("sodium-0.5.13.jar.disabled")
+        val enOld = en.modOldDisabled("sodium-0.5.13.jar.disabled")
+        assertTrue(zhOld.contains("sodium-0.5.13.jar.disabled"))
+        assertTrue(enOld.contains("sodium-0.5.13.jar.disabled"))
+        assertTrue(zhOld.contains("回滚"), "中文应提到回滚：" + zhOld)
+        assertTrue(enOld.contains("roll", ignoreCase = true), "英文应提到 roll back：" + enOld)
+        assertNotEquals(zhOld, enOld)
+        assertEquals(zhOld.trim(), zhOld)
+        assertEquals(enOld.trim(), enOld)
+    }
 }
