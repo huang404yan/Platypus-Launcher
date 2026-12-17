@@ -5,7 +5,7 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
-import io.github.huang404yan.platypus.core.engine.download.DownloadSources
+import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -22,7 +22,6 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.http.Http
-import io.github.huang404yan.platypus.core.contract.http.HttpRequest
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.platform.fs.toFile
@@ -59,6 +58,8 @@ object VanillaInstaller {
         defaultConnectTimeoutMillis = CONNECT_TIMEOUT_MS,
         defaultReadTimeoutMillis = READ_TIMEOUT_MS,
     )
+
+    private val metadata: MetadataFetcher = MetadataFetcher(http)
 
     /** 一次安装要下载的全部文件，已经去重。 */
     data class InstallPlan(
@@ -222,7 +223,29 @@ object VanillaInstaller {
     ): String {
         val requested = versionId.trim()
         require(requested.isNotEmpty()) { strings.installVersionIdEmpty }
-        return fetchText(versionJsonUrls(requested, manifest), strings)
+        return fetchText(versionJsonUrlsFor(requested, manifest) { loadManifest() }, strings)
+    }
+
+    /**
+     * 调用方没带清单（一键装默认如此）或清单里没有这个版本时，先尽力拉一次清单拿官方 json 地址；
+     * 清单拉不到不拦路，仍退回 BMCLAPI 单版本接口。
+     */
+    internal suspend fun versionJsonUrlsFor(
+        id: String,
+        manifest: VersionManifest?,
+        loadManifest: suspend () -> VersionManifest,
+    ): List<String> {
+        var resolved = manifest
+        if (resolved?.find(id)?.url.isNullOrBlank() != false) {
+            resolved = try {
+                loadManifest()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                resolved
+            }
+        }
+        return versionJsonUrls(id, resolved)
     }
 
     /**
@@ -261,40 +284,15 @@ object VanillaInstaller {
         return DownloadPlanner.mirrorOf(url)
     }
 
-    private suspend fun fetchText(url: String): String = fetchText(listOf(url))
-
     /**
-     * 依次尝试每个地址，全部失败时抛 [IOException] 并列出试过的地址。
-     *
-     * 顺序受下载源偏好影响（见 [DownloadSources.orderAll]）：调用方写死的是「官方源在前」，
-     * 用户选了「优先国内镜像」时这里把镜像提到前面。文本接口（版本清单、安装器清单、
-     * 构建列表）同样会被墙住，只给文件下载做偏好、清单还走官方源是说不通的。
+     * 候选地址交给 [MetadataFetcher]：按下载源偏好排序，失败换下一个地址，可重试的失败隔一下再轮一次。
+     * 全部失败时抛 [IOException] 并列出试过的地址。
      */
-    suspend fun fetchText(urls: List<String>, strings: UiStrings = UiStringsZhCn): String {
-        // 空壳包还没填镜像根：这里一个请求都不该发，直接给用户一句能看懂的话。
-        if (!Endpoints.serviceReady()) throw IOException(Endpoints.SHELL_HINT)
-        val tried = mutableListOf<String>()
-        for (url in DownloadSources.orderAll(urls, DownloadPreference.source)) {
-            if (url.isBlank()) continue
-            tried += url
-            val text = tryFetch(url)
-            if (text != null) return text
-        }
-        throw IOException(strings.fetchAllFailed(tried.size, tried.joinToString(strings.listSeparator())))
-    }
-
-    /** 单个地址试一次；拿不到返回 null（[fetchText] 靠它换下一个镜像）。 */
-    private suspend fun tryFetch(url: String): String? {
-        val outcome = http.execute(
-            HttpRequest(
-                url = url,
-                connectTimeoutMillis = CONNECT_TIMEOUT_MS,
-                readTimeoutMillis = READ_TIMEOUT_MS,
-            ),
-        )
-        val response = (outcome as? Outcome.Ok)?.value ?: return null
-        return response.text.takeIf { response.ok }
-    }
+    suspend fun fetchText(
+        urls: List<String>,
+        strings: UiStrings = UiStringsZhCn,
+        source: DownloadSource = DownloadPreference.source,
+    ): String = metadata.fetchText(urls, strings, source)
 }
 
 /**

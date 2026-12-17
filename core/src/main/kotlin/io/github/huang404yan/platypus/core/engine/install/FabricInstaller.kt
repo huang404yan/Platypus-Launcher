@@ -52,7 +52,7 @@ object FabricInstaller {
         gameVersion: String,
         strings: UiStrings = UiStringsZhCn,
     ): List<FabricLoaderVersion> = withContext(Dispatchers.IO) {
-        val text = VanillaInstaller.fetchText(listOf(FabricMeta.loaderListUrl(gameVersion)), strings)
+        val text = VanillaInstaller.fetchText(FabricMeta.loaderListUrls(gameVersion), strings)
         when (val parsed = parseFabricLoaderVersions(text, strings)) {
             is FabricParse.Ok -> parsed.value
             is FabricParse.Failure -> throw IOException(parsed.reason)
@@ -100,7 +100,7 @@ object FabricInstaller {
             step = FabricStep.PROFILE
             onProgress(FabricProgress(FabricStep.PROFILE, strings.loaderFetchingProfile("Fabric", chosen)))
             val profileText = VanillaInstaller.fetchText(
-                listOf(FabricMeta.profileUrl(vanillaVersion, chosen)),
+                FabricMeta.profileUrls(vanillaVersion, chosen),
                 strings,
             )
             val profile = when (val parsed = parseFabricProfile(profileText, vanillaVersion, chosen, strings)) {

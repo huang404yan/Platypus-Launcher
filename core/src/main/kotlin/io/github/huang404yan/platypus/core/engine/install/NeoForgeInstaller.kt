@@ -61,7 +61,7 @@ object NeoForgeInstaller {
         gameVersion: String,
         strings: UiStrings = UiStringsZhCn,
     ): List<NeoForgeVersion> = withContext(Dispatchers.IO) {
-        val text = VanillaInstaller.fetchText(listOf(NeoForgeMeta.metadataUrl()), strings)
+        val text = VanillaInstaller.fetchText(NeoForgeMeta.metadataUrls(), strings)
         when (val parsed = parseNeoForgeMetadata(text, strings)) {
             is NeoForgeParse.Ok -> parsed.value.filter { it.minecraftVersion == gameVersion }
             is NeoForgeParse.Failure -> throw IOException(parsed.reason)

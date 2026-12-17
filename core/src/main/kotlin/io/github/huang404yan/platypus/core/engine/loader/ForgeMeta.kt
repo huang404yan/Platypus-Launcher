@@ -44,6 +44,23 @@ object ForgeMeta {
     val MAVEN_METADATA_URL: String
         get() = Endpoints.join(Endpoints.forgeMaven(), "/net/minecraftforge/forge/maven-metadata.xml")
 
+    /**
+     * maven 版本清单的候选：官方在前，BMCLAPI 镜像只作后备。
+     * 镜像比官方少十几个版本（2026-12-17 实测少 15 个），不能让它排在官方前面。
+     * 空壳包里官方根已是用户填的镜像，不再多叠一层 /maven。
+     */
+    fun mavenMetadataUrls(): List<String> {
+        val official = MAVEN_METADATA_URL
+        val bmcl = Endpoints.bmclapi()
+        val forge = Endpoints.forgeMaven()
+        val mirror = if (bmcl.isNotEmpty() && forge.isNotEmpty() && bmcl != forge) {
+            Endpoints.join(bmcl, "/maven/net/minecraftforge/forge/maven-metadata.xml")
+        } else {
+            ""
+        }
+        return listOf(official, mirror).filter { it.isNotBlank() }.distinct()
+    }
+
     /** Forge 生成的服务端/客户端入口类，用来判断装出来的版本 json 是否像样。 */
     const val MAIN_CLASS: String = "cpw.mods.bootstraplauncher.BootstrapLauncher"
 

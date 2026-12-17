@@ -310,4 +310,24 @@ class FabricMetaTest {
 
     private fun library(json: String): Library =
         VersionJsonFormat.decodeFromString(Library.serializer(), json)
+    @Test
+    fun `候选表含官方与 BMCLAPI fabric-meta 镜像`() {
+        val list = FabricMeta.loaderListUrls("1.20.1")
+        assertEquals(
+            listOf(
+                "https://meta.fabricmc.net/v2/versions/loader/1.20.1",
+                "https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader/1.20.1",
+            ),
+            list,
+        )
+        val profiles = FabricMeta.profileUrls("1.20.1", "0.16.14")
+        assertEquals(
+            listOf(
+                "https://meta.fabricmc.net/v2/versions/loader/1.20.1/0.16.14/profile/json",
+                "https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader/1.20.1/0.16.14/profile/json",
+            ),
+            profiles,
+        )
+    }
+
 }

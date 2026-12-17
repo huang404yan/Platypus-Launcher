@@ -230,4 +230,15 @@ class NeoForgeMetaTest {
             noField.delete()
         }
     }
+    @Test
+    fun `清单候选镜像在前并带官方 maven 后备`() {
+        assertEquals(
+            listOf(
+                "https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/maven-metadata.xml",
+                "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml",
+            ),
+            NeoForgeMeta.metadataUrls(),
+        )
+    }
+
 }

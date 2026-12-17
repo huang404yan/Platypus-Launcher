@@ -55,6 +55,31 @@ object FabricMeta {
     fun profileUrl(gameVersion: String, loaderVersion: String): String =
         Endpoints.join(BASE_URL, "/v2/versions/loader/" + gameVersion + "/" + loaderVersion + "/profile/json")
 
+    /** 镜像候选：空壳包里官方根已是用户填的镜像，不再多叠一层 /fabric-meta。 */
+    private fun mirrorBase(): String {
+        val bmcl = Endpoints.bmclapi()
+        if (bmcl.isEmpty() || bmcl == BASE_URL) return ""
+        return Endpoints.join(bmcl, "/fabric-meta")
+    }
+
+    /** loader 列表候选：官方地址在前，BMCLAPI 的 fabric-meta 镜像在后。 */
+    fun loaderListUrls(gameVersion: String): List<String> {
+        val official = loaderListUrl(gameVersion)
+        if (official.isEmpty()) return emptyList()
+        val mirror = mirrorBase().takeIf { it.isNotEmpty() }?.let { Endpoints.join(it, "/v2/versions/loader/" + gameVersion) }.orEmpty()
+        return listOf(official, mirror).filter { it.isNotBlank() }.distinct()
+    }
+
+    /** profile json 候选：官方地址在前，BMCLAPI 的 fabric-meta 镜像在后。 */
+    fun profileUrls(gameVersion: String, loaderVersion: String): List<String> {
+        val official = profileUrl(gameVersion, loaderVersion)
+        if (official.isEmpty()) return emptyList()
+        val mirror = mirrorBase().takeIf { it.isNotEmpty() }
+            ?.let { Endpoints.join(it, "/v2/versions/loader/" + gameVersion + "/" + loaderVersion + "/profile/json") }
+            .orEmpty()
+        return listOf(official, mirror).filter { it.isNotBlank() }.distinct()
+    }
+
     /**
      * 安装后的版本号，与 PCL 习惯一致：<原版号>-fabric-<loader 版本>。
      * 例：1.20.1-fabric-0.16.14

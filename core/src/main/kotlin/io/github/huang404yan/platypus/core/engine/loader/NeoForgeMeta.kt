@@ -66,6 +66,16 @@ object NeoForgeMeta {
     /** 版本清单地址。空壳包没填镜像根时是空串。 */
     fun metadataUrl(): String = if (NEOFORGE_MAVEN.isEmpty()) "" else NEOFORGE_MAVEN + MAVEN_METADATA_PATH
 
+    /** 官方 maven 的版本清单地址；没配官方根时是空串。 */
+    private fun officialMetadataUrl(): String {
+        val official = Endpoints.dir(Endpoints.neoForgeMaven())
+        return if (official.isEmpty()) "" else official + "releases/" + MAVEN_METADATA_PATH
+    }
+
+    /** 版本清单候选：BMCLAPI 镜像在前，官方 maven 在后（镜像挂了或超时回落到官方）。 */
+    fun metadataUrls(): List<String> =
+        listOf(metadataUrl(), officialMetadataUrl()).filter { it.isNotBlank() }.distinct()
+
     /**
      * 安装器地址。注意 NeoForge 的 maven 坐标只有一段：net/neoforged/neoforge/<版本>/。
      * 例：https://bmclapi2.bangbang93.com/maven/net/neoforged/neoforge/21.1.265/neoforge-21.1.265-installer.jar

@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -75,7 +76,10 @@ object ForgeInstaller {
             }
         }.getOrDefault(emptyList())
 
-        val metadata = runCatching { VanillaInstaller.fetchText(listOf(ForgeMeta.MAVEN_METADATA_URL), strings) }.getOrNull()
+        // 镜像清单比官方旧，固定官方在前；官方失败才退镜像，不受「优先镜像」偏好翻转。
+        val metadata = runCatching {
+            VanillaInstaller.fetchText(ForgeMeta.mavenMetadataUrls(), strings, DownloadSource.AUTO)
+        }.getOrNull()
         if (metadata != null) {
             when (val parsed = parseForgeVersions(metadata, gameVersion, promotions, strings)) {
                 is ForgeParse.Ok -> return@withContext parsed.value

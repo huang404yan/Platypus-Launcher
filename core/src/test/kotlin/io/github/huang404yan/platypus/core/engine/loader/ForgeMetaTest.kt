@@ -177,4 +177,16 @@ class ForgeMetaTest {
         assertTrue(text.contains("\"profiles\""), "要有 profiles 字段：$text")
         assertTrue(text.contains("\"version\":3"), "installer 会读 version 字段：$text")
     }
+    @Test
+    fun `maven 清单候选官方在前镜像在后 promotions 只用官方`() {
+        assertEquals(
+            listOf(
+                "https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml",
+                "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.xml",
+            ),
+            ForgeMeta.mavenMetadataUrls(),
+        )
+        assertFalse(ForgeMeta.PROMOTIONS_URL.contains("bmclapi"), "镜像 promotions 陈旧，不能进候选")
+    }
+
 }
