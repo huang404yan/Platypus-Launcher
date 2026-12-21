@@ -12,9 +12,10 @@ import kotlin.test.assertTrue
 /**
  * Legacy Fabric 元数据解析。
  *
- * 与 [FabricMeta] 同形的地方不重复验（那份已有 30 多条用例）；这里只钉三件「Legacy 与主线不一样」的
- * 事：版本目录名不能与主线撞、net.legacyfabric 的库必须落到自家 maven、官方 profile 的 id
- * 不能被当成自己的。
+ * [LegacyFabricMeta] 与主线 Fabric 各有独立的解析器；同名用例分别保留，防止一侧调整 fixture 或
+ * 解析器时丢掉另一侧的回归。这里也核对版本目录名、maven 归属与官方 profile 的识别边界。
+
+
  */
 class LegacyFabricMetaTest {
 

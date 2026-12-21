@@ -1,6 +1,5 @@
 package io.github.huang404yan.platypus.core.engine.install
 
-import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -188,16 +187,26 @@ class QuiltInstallerTest {
     }
 
     @Test
-    fun `失败时说清卡在哪一步、下一步做什么`() {
-        val failed = Outcome.Failed(
-            FailureReason(
-                stage = QuiltStep.PROFILE.name,
-                message = "拉不到 profile",
-                hint = QuiltStep.PROFILE.hintOf(),
-            ),
-        )
-        assertEquals(QuiltStep.PROFILE.name, failed.reason.stage)
-        assertEquals("拉不到 profile", failed.reason.message)
-        assertEquals(QuiltStep.PROFILE.hintOf(), failed.reason.hint)
+    fun `安装在 profile 阶段失败时带出步骤、原因与下一步建议`() = runBlocking {
+        val root = tempDir()
+        try {
+            val failed = QuiltInstaller.install(
+                gameRoot = root,
+                vanillaVersion = "1.20.1",
+                loaderVersion = "0.24.0",
+                onProgress = { progress ->
+                    if (progress.step == QuiltStep.PROFILE) {
+                        throw IllegalStateException("模拟进度回调失败")
+                    }
+                },
+            )
+            assertTrue(failed is Outcome.Failed)
+            assertEquals(QuiltStep.PROFILE.name, failed.reason.stage)
+            assertEquals("模拟进度回调失败", failed.reason.message)
+            assertEquals(QuiltStep.PROFILE.hintOf(), failed.reason.hint)
+            assertTrue(failed.reason.cause is IllegalStateException)
+        } finally {
+            LocalFiles.deleteTree(root)
+        }
     }
 }

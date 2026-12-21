@@ -43,9 +43,6 @@ data class ServerStatus(
 ) {
     /** 「play.example.com:25565」。 */
     val address: String get() = host + ":" + port
-
-    /** 「3 / 20」。 */
-    val playerText: String get() = playersOnline.toString() + " / " + playersMax
 }
 
 /**

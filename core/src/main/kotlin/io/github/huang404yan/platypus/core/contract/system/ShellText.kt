@@ -21,9 +21,6 @@ interface ShellText {
     /** 「打开浏览器」同上。 */
     val whatOpenUrl: String
 
-    /** 「复制到剪贴板」同上。 */
-    val whatCopyText: String
-
     /** 要打开的目录不在了。 */
     fun dirGone(path: String): String
 
@@ -63,7 +60,7 @@ interface ShellText {
     /** 剪贴板失败时让他手抄。 */
     val clipboardHint: String
 
-    /** 系统调用抛了异常。[what] 是上面四个动作名之一，[detail] 是系统原话或异常类名。 */
+    /** 系统调用抛了异常。[what] 是上面三个动作名之一，[detail] 是系统原话或异常类名。 */
     fun failed(what: String, detail: String): String
 
     /** 这台机器压根不支持这个动作（无头会话、远程桌面、精简版系统）。 */

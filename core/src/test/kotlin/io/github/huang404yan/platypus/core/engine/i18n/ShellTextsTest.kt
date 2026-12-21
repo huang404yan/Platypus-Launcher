@@ -27,7 +27,7 @@ class ShellTextsTest {
         val en = texts(EnUsShellText)
 
         assertEquals(zh.keys, en.keys, "两份实现的成员对不上")
-        assertEquals(25, zh.size, "接口成员数变了，测试要跟着改")
+        assertEquals(24, zh.size, "接口成员数变了，测试要跟着改")
 
         zh.forEach { (name, value) ->
             assertTrue(value.isNotBlank(), "中文的 " + name + " 是空的")

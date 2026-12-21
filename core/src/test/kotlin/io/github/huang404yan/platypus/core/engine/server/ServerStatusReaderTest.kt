@@ -31,7 +31,6 @@ class ServerStatusReaderTest {
         assertEquals(42L, status.latencyMillis)
         assertTrue(status.hasIcon)
         assertEquals("play.example.com:25565", status.address)
-        assertEquals("3 / 20", status.playerText)
     }
 
     @Test

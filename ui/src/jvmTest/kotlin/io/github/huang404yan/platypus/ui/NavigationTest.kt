@@ -89,7 +89,7 @@ class NavigationTest {
     fun `设置里没有独立的 Java 页，Java 跟在启动卡后面`() {
         val subs = PAGE_SUB_TABS.getValue(Page.SETTINGS)
         assertTrue(
-            subs.none { it.id == SETTINGS_TAB_JAVA },
+            subs.none { it.id == "java" },
             "「这个版本用哪个 Java」与「本机装了哪些 Java」是同一件事，拆两页反而要来回切",
         )
         assertEquals(SETTINGS_TAB_LAUNCH, subs.first().id)

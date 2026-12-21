@@ -1097,7 +1097,7 @@ fun LaunchPage(
                     )
                     OutlinedButton(
                         onClick = {
-                            pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText, strings = strings) { notice = it }
+                            pickDirectory(backend.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText, strings = strings) { notice = it }
                                 ?.let {
                                     rootText = it.text
                                     scope.launch { rescan() }
@@ -1281,7 +1281,7 @@ fun LaunchPage(
                 CrashCard(
                     crash = crash,
                     instanceDir = selected?.let { parsePath(it.directory) },
-                    shell = backend?.systemShell,
+                    shell = backend.systemShell,
                     onNotice = { notice = it },
                 )
             }
@@ -1312,7 +1312,7 @@ fun LaunchPage(
                             if (logQuery.isActive) UiText.LAUNCH_LOG_FILTERED else UiText.LAUNCH_LOG_ALL
                         ]
                         notice = copyToClipboard(
-                            backend?.systemShell,
+                            backend.systemShell,
                             visibleLogs.joinToString("\n"),
                             label,
                             strings,
@@ -1327,7 +1327,7 @@ fun LaunchPage(
                     enabled = visibleLogs.isNotEmpty() && selected != null,
                 ) { Text(strings[UiText.LAUNCH_EXPORT]) }
                 TextButton(
-                    onClick = { notice = openCrashDir(backend?.systemShell, selected?.let { parsePath(it.directory) }, strings) },
+                    onClick = { notice = openCrashDir(backend.systemShell, selected?.let { parsePath(it.directory) }, strings) },
                     enabled = selected != null,
                 ) { Text(strings[UiText.LAUNCH_OPEN_CRASH_DIR]) }
             }
@@ -1492,15 +1492,6 @@ private fun openCrashDir(
     val dir = CrashReports.dirOf(instanceDir)
     return shellNotice(openFolder(shell, dir, strings), strings.openedLine(dir.text), strings)
 }
-
-/**
- * 报告文件读出来给「复制全文 / 查看全文」用；读失败返回一句说明，不抛。
- * 只取前 256 KB —— 卡死循环的 mod 能把 crash-report 写到几十 MB，界面里逐行铺开会直接卡住。
- */
-private fun File.readTextSafe(strings: UiStrings = UiStringsZhCn): String = runCatching {
-    val text = readText(Charsets.UTF_8)
-    if (text.length > 256 * 1024) text.take(256 * 1024) + strings.truncatedNote() else text
-}.getOrElse { strings.failureLine(strings[UiText.LAUNCH_FAIL_READ], it.message ?: it.javaClass.simpleName) }
 
 private fun formatStamp(millis: Long): String =
     LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(millis), java.time.ZoneId.systemDefault())

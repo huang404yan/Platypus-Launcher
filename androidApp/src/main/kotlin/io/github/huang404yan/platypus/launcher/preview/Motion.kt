@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * 动效的三个时长，这一端只在这里定（桌面 ui/Motion.kt 是同一套数字）。
+ * 安卓端独立定义的三档时长；桌面端另有一套，两端的常量不共享。
  *
  * 为什么只留三档：动效一旦按处各写一个数字，同一个「出现」在不同页有不同快慢，
  * 用户会以为是卡顿。三档够覆盖所有情形 —— 小事（颜色、按下）走 FAST，

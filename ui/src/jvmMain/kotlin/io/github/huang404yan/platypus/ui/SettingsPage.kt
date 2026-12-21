@@ -86,13 +86,6 @@ const val SETTINGS_TAB_UI = "ui"
 /** 「账号」二级项的 id。 */
 const val SETTINGS_TAB_ACCOUNT = "account"
 
-/**
- * 「Java」的 id。
- *
- * 2026-11-15 起它不再是一个二级项（JavaTab 直接跟在「启动」卡片后面），但常量留着：帮助页与旧深链还得能指到它，且它作为「启动」页里那一块的锚点。
- */
-const val SETTINGS_TAB_JAVA = "java"
-
 /** 下载连接数的几个常停档位：8 条是保守值，16 条是代码里的默认，64 条是上限。 */
 private val CONNECTION_PRESETS = listOf(8, DownloadPreference.DEFAULT_CONNECTIONS, 32, DownloadPreference.MAX_CONNECTIONS)
 

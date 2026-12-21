@@ -11,8 +11,6 @@ object ZhCnShellText : ShellText {
 
     override val whatOpenUrl: String = "打开浏览器"
 
-    override val whatCopyText: String = "复制到剪贴板"
-
     override fun dirGone(path: String): String = "这个目录不在了：" + path
 
     override val dirGoneHint: String = "可能被删掉或搬走了；刷新一下列表再试。路径可以先复制出来。"

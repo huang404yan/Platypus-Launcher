@@ -1,6 +1,5 @@
 package io.github.huang404yan.platypus.core.engine.install
 
-import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
@@ -185,16 +184,26 @@ class LegacyFabricInstallerTest {
     }
 
     @Test
-    fun `失败时说清卡在哪一步、下一步做什么`() {
-        val failed = Outcome.Failed(
-            FailureReason(
-                stage = LegacyFabricStep.PROFILE.name,
-                message = "拉不到 profile",
-                hint = LegacyFabricStep.PROFILE.hintOf(),
-            ),
-        )
-        assertEquals(LegacyFabricStep.PROFILE.name, failed.reason.stage)
-        assertEquals("拉不到 profile", failed.reason.message)
-        assertEquals(LegacyFabricStep.PROFILE.hintOf(), failed.reason.hint)
+    fun `安装在 profile 阶段失败时带出步骤、原因与下一步建议`() = runBlocking {
+        val root = tempDir()
+        try {
+            val failed = LegacyFabricInstaller.install(
+                gameRoot = root,
+                vanillaVersion = "1.12.2",
+                loaderVersion = "0.16.14",
+                onProgress = { progress ->
+                    if (progress.step == LegacyFabricStep.PROFILE) {
+                        throw IllegalStateException("模拟进度回调失败")
+                    }
+                },
+            )
+            assertTrue(failed is Outcome.Failed)
+            assertEquals(LegacyFabricStep.PROFILE.name, failed.reason.stage)
+            assertEquals("模拟进度回调失败", failed.reason.message)
+            assertEquals(LegacyFabricStep.PROFILE.hintOf(), failed.reason.hint)
+            assertTrue(failed.reason.cause is IllegalStateException)
+        } finally {
+            LocalFiles.deleteTree(root)
+        }
     }
 }

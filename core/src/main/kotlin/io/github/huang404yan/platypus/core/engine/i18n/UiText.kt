@@ -1049,8 +1049,6 @@ enum class UiText {
     LAUNCH_FAIL_EXPORT,
     /** 启动页 · 没选中实例，定位不到崩溃报告目录。 */
     LAUNCH_CRASH_NO_INSTANCE,
-    /** 启动页 · 读崩溃报告失败的前缀。 */
-    LAUNCH_FAIL_READ,
     /** 启动页 · 把崩溃报告全文收起来。 */
     LAUNCH_CRASH_COLLAPSE,
     /** 启动页 · 摊开崩溃报告全文。 */

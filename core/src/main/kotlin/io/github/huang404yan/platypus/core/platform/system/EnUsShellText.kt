@@ -11,8 +11,6 @@ object EnUsShellText : ShellText {
 
     override val whatOpenUrl: String = "open the browser"
 
-    override val whatCopyText: String = "copy to the clipboard"
-
     override fun dirGone(path: String): String = "That folder is gone: " + path
 
     override val dirGoneHint: String =

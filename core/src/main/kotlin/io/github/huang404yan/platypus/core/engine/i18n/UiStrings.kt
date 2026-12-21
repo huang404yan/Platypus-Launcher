@@ -447,8 +447,6 @@ interface UiStrings {
     fun copiedLine(label: String, chars: Int): String
     /** 启动页 · 目录打开好了。 */
     fun openedLine(where: String): String
-    /** 启动页 · 崩溃报告过长时末尾那句「已截断」。 */
-    fun truncatedNote(): String
     /** 启动页 · 崩溃卡片的标题。 */
     fun crashTitle(file: String): String
     /** 启动页 · 崩溃卡片里那句结论。 */
@@ -7101,7 +7099,6 @@ object UiStringsZhCn : UiStrings {
         UiText.LAUNCH_FAIL_MKDIR -> "建不了目录："
         UiText.LAUNCH_FAIL_EXPORT -> "导出失败："
         UiText.LAUNCH_CRASH_NO_INSTANCE -> "没有选中实例，无法定位崩溃报告目录。"
-        UiText.LAUNCH_FAIL_READ -> "读取失败："
         UiText.LAUNCH_CRASH_COLLAPSE -> "收起全文"
         UiText.LAUNCH_CRASH_EXPAND -> "查看全文"
         UiText.LAUNCH_CRASH_COPY_ALL -> "复制全文"
@@ -8758,8 +8755,6 @@ object UiStringsZhCn : UiStrings {
     override fun copiedLine(label: String, chars: Int): String = "已复制" + label + "（" + chars + " 字符）"
 
     override fun openedLine(where: String): String = "已打开 " + where
-
-    override fun truncatedNote(): String = "\n…（已截断，全文见文件本身）"
 
     override fun crashTitle(file: String): String = "崩溃报告 · " + file
 
@@ -15166,7 +15161,6 @@ object UiStringsEnUs : UiStrings {
         UiText.LAUNCH_FAIL_MKDIR -> "Could not create the folder:"
         UiText.LAUNCH_FAIL_EXPORT -> "Export failed:"
         UiText.LAUNCH_CRASH_NO_INSTANCE -> "No instance selected, so the crash report folder cannot be located."
-        UiText.LAUNCH_FAIL_READ -> "Read failed:"
         UiText.LAUNCH_CRASH_COLLAPSE -> "Collapse"
         UiText.LAUNCH_CRASH_EXPAND -> "Show all"
         UiText.LAUNCH_CRASH_COPY_ALL -> "Copy all"
@@ -16729,8 +16723,6 @@ object UiStringsEnUs : UiStrings {
         "Copied " + label + " (" + countOf(chars, "character") + ")"
 
     override fun openedLine(where: String): String = "Opened " + where
-
-    override fun truncatedNote(): String = "\n… (truncated, the file itself has the rest)"
 
     override fun crashTitle(file: String): String = "Crash report · " + file
 

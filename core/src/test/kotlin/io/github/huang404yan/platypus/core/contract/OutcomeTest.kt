@@ -80,19 +80,6 @@ class OutcomeTest {
     }
 
     @Test
-    fun `orThrowWithHint 会把 hint 接在正话后面`() {
-        val withHint: Outcome<Int> = Outcome.Failed(
-            FailureReason(stage = "装陶瓦", message = "目录建不出来", hint = "换个游戏根目录"),
-        )
-        assertEquals("目录建不出来（换个游戏根目录）", assertFailsWith<IllegalStateException> { withHint.orThrowWithHint() }.message)
-        val noHint: Outcome<Int> = Outcome.Failed(FailureReason(stage = "装陶瓦", message = "目录建不出来"))
-        assertEquals("目录建不出来", assertFailsWith<IllegalStateException> { noHint.orThrowWithHint() }.message)
-        assertEquals(1, Outcome.Ok(1).orThrowWithHint())
-        val cancelled: Outcome<Int> = Outcome.Cancelled
-        assertFailsWith<CancellationException> { cancelled.orThrowWithHint() }
-    }
-
-    @Test
     fun `orEmpty 只吐列表，失败与取消都是空表`() {
         assertEquals(listOf(1, 2), Outcome.Ok(listOf(1, 2)).orEmpty())
         val failed: Outcome<List<Int>> = Outcome.Failed(FailureReason(stage = "查版本", message = "超时"))

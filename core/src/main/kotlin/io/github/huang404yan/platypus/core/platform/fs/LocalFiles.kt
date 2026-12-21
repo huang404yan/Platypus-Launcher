@@ -394,18 +394,6 @@ object LocalFiles {
         return runCatching { file.usableSpace }.getOrDefault(-1L)
     }
 
-    /** 这个位置所在的卷有多少空间；读不出来返 -1。与 [usableSpaceAt] 同一套向上找的逻辑。 */
-    fun totalSpaceAt(path: FsPath): Long {
-        var file = File(path.text)
-        var guard = 0
-        while (!file.exists() && guard < 10) {
-            file = file.parentFile ?: return -1L
-            guard++
-        }
-        if (!file.exists()) return -1L
-        return runCatching { file.totalSpace }.getOrDefault(-1L)
-    }
-
     fun lastModifiedOrZero(path: FsPath): Long =
         runCatching { File(path.text).lastModified() }.getOrDefault(0L)
 
@@ -483,66 +471,6 @@ object LocalFiles {
                         truncated = true
                         return@forEach
                     }
-                    if (entry.isFile) {
-                        files++
-                        bytes += runCatching { entry.length() }.getOrDefault(0L)
-                        val stamp = runCatching { entry.lastModified() }.getOrDefault(0L)
-                        if (stamp > last) last = stamp
-                    }
-                }
-        }
-        return TreeTotal(files = files, bytes = bytes, lastModified = last, truncated = truncated)
-    }
-
-    /**
-     * 走一遍整棵树，只在**某一段目录**上停一下（不进它的子目录），把那个目录本身也算一条。
-     *
-     * 与 [walkFiles] 的唯一区别：`descend` 对某个目录返 false 时，[walkFiles] 是整支都不进去、
-     * 连那个目录名都看不到；这里会先把「这里有这么一个目录、它多大」记下来再跳过。
-     * 「日志占了多少」这种问题要的正是这个数字 —— 用户不在乎日志里有几个子目录。
-     *
-     * [onDir] 收到的是那个目录的**绝对路径**与它整棵树的统计（走内部那遍是为了拿大小，
-     * 不为别的）。所以它比 [walkFiles] 贵，只在「要算出每个目录占多大」时用。
-     *
-     * 读不动的子项跳过、不抛；[maxFiles] 数到顶就停并把 truncated 置真（与 [measure] 同一口径）。
-     */
-    fun walkTree(
-        root: FsPath,
-        maxFiles: Int = DEFAULT_MAX_FILES,
-        descend: (FsPath) -> Boolean = { true },
-        onDir: (FsPath, TreeTotal) -> Unit,
-    ): TreeTotal {
-        val start = File(root.text)
-        if (!start.exists()) return TreeTotal()
-        if (start.isFile) {
-            val single = TreeTotal(files = 1, bytes = lengthOrZero(root), lastModified = lastModifiedOrZero(root))
-            onDir(root, single)
-            return single
-        }
-        var files = 0
-        var bytes = 0L
-        var last = 0L
-        var truncated = false
-        runCatching {
-            start.walkTopDown()
-                .onEnter { entry ->
-                    val path = FsPath(absoluteText(entry))
-                    if (entry == start) return@onEnter true
-                    if (truncated) return@onEnter false
-                    val sub = measure(path, maxFiles - files)
-                    if (sub.truncated) truncated = true
-                    files += sub.files
-                    bytes += sub.bytes
-                    if (sub.lastModified > last) last = sub.lastModified
-                    if (descend(path)) {
-                        true
-                    } else {
-                        onDir(path, sub)
-                        false
-                    }
-                }
-                .forEach { entry ->
-                    if (entry == start) return@forEach
                     if (entry.isFile) {
                         files++
                         bytes += runCatching { entry.length() }.getOrDefault(0L)
@@ -696,17 +624,6 @@ object LocalFiles {
 
     /** 文件的大小；不是文件或读不出来就是 0。 */
     fun sizeOrZero(path: FsPath): Long = runCatching { File(path.text).length() }.getOrDefault(0L)
-
-    /** 在读之前先问一句「这几个名字里谁在」。批量判断用，省得每处各拼一遍 [stat]。 */
-    fun kindsOf(paths: List<FsPath>): Map<FsPath, PathKind> = paths.associateWith { path ->
-        val file = File(path.text)
-        when {
-            file.isFile -> PathKind.FILE
-            file.isDirectory -> PathKind.DIRECTORY
-            file.exists() -> PathKind.OTHER
-            else -> PathKind.MISSING
-        }
-    }
 
     /**
      * 打开一个写入句柄。失败返 null（调用方自己决定怎么说）。

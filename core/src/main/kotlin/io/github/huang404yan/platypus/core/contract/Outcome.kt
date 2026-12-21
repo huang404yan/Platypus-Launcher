@@ -62,12 +62,6 @@ inline fun <T, R> Outcome<T>.map(transform: (T) -> R): Outcome<R> = when (this) 
     Outcome.Cancelled -> Outcome.Cancelled
 }
 
-/** 只在成功时跑 [action]，把它透传回去，方便串起来写。 */
-inline fun <T> Outcome<T>.onOk(action: (T) -> Unit): Outcome<T> {
-    if (this is Outcome.Ok) action(value)
-    return this
-}
-
 /**
  * 只在**失败**时跑 [action]。
  *
@@ -100,20 +94,6 @@ inline fun <T> Outcome<T>.getOrElse(fallback: (FailureReason) -> T): T = when (t
 fun <T> Outcome<T>.orThrow(): T = when (this) {
     is Outcome.Ok -> value
     is Outcome.Failed -> throw IllegalStateException(reason.message)
-    Outcome.Cancelled -> throw CancellationException("操作已取消")
-}
-
-/**
- * 与 [orThrow] 相同，但把 [FailureReason.hint] 也拼进消息里。
- *
- * 界面上只有一行提示的地方（装陶瓦、更新）需要它：hint 是「下一步该怎么办」，
- * 丢掉它，用户只知道失败了，不知道要不要换网络、要不要删目录重来。
- */
-fun <T> Outcome<T>.orThrowWithHint(): T = when (this) {
-    is Outcome.Ok -> value
-    is Outcome.Failed -> throw IllegalStateException(
-        reason.message + (reason.hint?.let { "（" + it + "）" } ?: ""),
-    )
     Outcome.Cancelled -> throw CancellationException("操作已取消")
 }
 
