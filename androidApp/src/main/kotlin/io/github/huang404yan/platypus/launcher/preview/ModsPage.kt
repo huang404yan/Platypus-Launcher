@@ -685,10 +685,10 @@ internal fun ModsPage() {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     strings[UiText.MODS_TITLE],
                     style = MaterialTheme.typography.headlineSmall,
@@ -705,7 +705,7 @@ internal fun ModsPage() {
         if (!granted) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                         Text(strings.androidModsNoPermissionTitle, fontWeight = FontWeight.SemiBold)
                         Text(
                             strings.androidModsNoPermissionBody,
@@ -718,7 +718,7 @@ internal fun ModsPage() {
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedTextField(
                     value = root,
                     onValueChange = { root = it },
@@ -752,7 +752,7 @@ internal fun ModsPage() {
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Text(
                     if (instances.isEmpty()) {
                         if (scanning) {
@@ -767,7 +767,7 @@ internal fun ModsPage() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (instances.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                         items(instances.sortedBy { it.loader == LoaderKind.VANILLA }, key = { instanceKey(it) }) { instance ->
                             val key = instanceKey(instance)
                             val active = key == selectedKey
@@ -790,7 +790,7 @@ internal fun ModsPage() {
                                     opError = ""
                                     scope.launch { rescanMods() }
                                 },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
                             ) {
                                 Text(
                                     instance.name + "  ·  " + instance.gameVersion +
@@ -815,7 +815,7 @@ internal fun ModsPage() {
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -837,7 +837,7 @@ internal fun ModsPage() {
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedTextField(
                     value = gameVersion,
                     onValueChange = { gameVersion = it },
@@ -857,7 +857,7 @@ internal fun ModsPage() {
         if (snap != null && snap.hasLegacy) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                         Text(
                             strings.modLegacyCount(snap.legacyCount),
                             style = MaterialTheme.typography.bodySmall,
@@ -870,7 +870,7 @@ internal fun ModsPage() {
                         )
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Space.SM),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(" ", modifier = Modifier.weight(1f))
@@ -944,7 +944,7 @@ internal fun ModsPage() {
         item {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -965,7 +965,7 @@ internal fun ModsPage() {
                     OutlinedButton(
                         onClick = { scope.launch { checkUpdates() } },
                         enabled = !checkingUpdates && !scanning,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
                     ) {
                         Text(
                             if (checkingUpdates) strings[UiText.MOD_UPDATE_CHECKING] else strings[UiText.MOD_CHECK_UPDATES],
@@ -975,7 +975,7 @@ internal fun ModsPage() {
                     OutlinedButton(
                         onClick = { scope.launch { checkConflicts() } },
                         enabled = !checkingConflicts && !scanning,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
                     ) {
                         Text(
                             if (checkingConflicts) {
@@ -1087,7 +1087,7 @@ internal fun ModsPage() {
             },
             title = { Text(strings.modUpdateCompatibilityTitle) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(strings.modUpdateCompatibilityBody)
                     pendingUpdateIssues.forEach { issue ->
                         Text(androidModCompatibilityIssueText(strings, issue))
@@ -1149,8 +1149,8 @@ private fun InstalledModRow(
     val strings = LocalUiStrings.current
     var confirmDelete by remember { mutableStateOf(false) }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Checkbox(checked = entry.enabled, onCheckedChange = { onToggleEnabled(it) })
                 Text(entry.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 if (update != null && update.status == ModUpdateStatus.OUTDATED) {
@@ -1189,7 +1189,7 @@ private fun InstalledModRow(
             entry.problem?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text("", modifier = Modifier.weight(1f))
                 if (update != null && update.status == ModUpdateStatus.OUTDATED) {
                     OutlinedButton(onClick = { onUpdate(update) }, enabled = !busy) {
@@ -1245,7 +1245,7 @@ private fun DependencyCard(
 ) {
     val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(
                 strings.androidModsDepsTitle,
                 style = MaterialTheme.typography.bodySmall,
@@ -1380,7 +1380,7 @@ private fun DependencyCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text("", modifier = Modifier.weight(1f))
                 TextButton(onClick = onDismiss, enabled = !busy) { Text(strings[UiText.MODS_DISMISS]) }
                 // 只有可选依赖时没有「装齐」这回事：留一个灰着的按钮比不留更让人疑惑
@@ -1408,7 +1408,7 @@ private fun ConflictCard(report: ModConflictReport, onDismiss: () -> Unit) {
     val potential = report.potentialConflicts
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(
                 if (present.isEmpty()) {
                     strings[UiText.MOD_CONFLICT_NONE_TITLE]
@@ -1475,7 +1475,7 @@ private fun ConflictCard(report: ModConflictReport, onDismiss: () -> Unit) {
                 )
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text("", modifier = Modifier.weight(1f))
                 TextButton(onClick = onDismiss) { Text(strings[UiText.MOD_KNOW]) }
             }
@@ -1487,8 +1487,8 @@ private fun ConflictCard(report: ModConflictReport, onDismiss: () -> Unit) {
 private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () -> Unit) {
     val strings = LocalUiStrings.current
     Card {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(project.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Text(
                     strings.androidModsDownloadCount(strings.downloadCountLabel(project.downloads)),
@@ -1502,7 +1502,7 @@ private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () ->
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     project.slug,
                     style = MaterialTheme.typography.labelSmall,
@@ -1531,8 +1531,8 @@ private fun AndroidModHistoryCard(
     val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(
-            Modifier.fillMaxWidth().padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
             Text(
                 strings.modHistoryTitle,
@@ -1542,7 +1542,7 @@ private fun AndroidModHistoryCard(
             history.forEach { record ->
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val at = SimpleDateFormat("yyyy-MM-dd HH:mm").format(Date(record.updatedAtMillis))
@@ -1567,7 +1567,7 @@ private fun AndroidModHistoryCard(
                         OutlinedButton(
                             onClick = { onRollback(record) },
                             enabled = !busy,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            contentPadding = PaddingValues(horizontal = Space.SM, vertical = Space.XS),
                         ) {
                             Text(
                                 if (rollingBackId == record.id) strings.modRollingBack else strings.modRollbackButton,

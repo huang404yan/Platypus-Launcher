@@ -520,7 +520,7 @@ internal fun LaunchPage() {
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(strings[UiText.PAGE_LAUNCH], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
@@ -537,13 +537,13 @@ internal fun LaunchPage() {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedButton(onClick = { scan() }, enabled = !busy) { Text(strings[UiText.MOD_RESCAN]) }
                 Text(
                     if (instances.isEmpty()) strings.androidLaunchNoInstancesYet else strings.androidLaunchFoundInstances(instances.size),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 12.dp),
+                    modifier = Modifier.padding(top = Space.MD),
                 )
             }
         }
@@ -557,8 +557,8 @@ internal fun LaunchPage() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { selected = instance }
-                            .padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            .padding(vertical = Space.SM),
+                        horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
                         Text(
                             if (selected?.directory == instance.directory) "●" else "○",
@@ -596,8 +596,8 @@ internal fun LaunchPage() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { javaExe = path }
-                            .padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            .padding(vertical = Space.SM),
+                        horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
                         Text(
                             if (javaExe == path) "●" else "○",
@@ -643,8 +643,8 @@ internal fun LaunchPage() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { renderer = option }
-                            .padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            .padding(vertical = Space.SM),
+                        horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
                         Text(
                             if (renderer == option) "●" else "○",
@@ -704,7 +704,7 @@ internal fun LaunchPage() {
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                     if (graphicsState.busy) {
                         OutlinedButton(onClick = { GraphicsInstallRunner.cancel() }) { Text(strings.androidLaunchGfxCancel) }
                     } else if (gfxBundle != null && !gfxReady) {
@@ -781,7 +781,7 @@ internal fun LaunchPage() {
             LaunchHint(strings.androidLaunchIdentityChangedNote)
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             Button(onClick = { prepare() }, enabled = !busy && selected != null) {
                 Text(if (busy) strings.androidLaunchSelfCheckRunning else strings.androidLaunchSelfCheckButton)
             }
@@ -790,7 +790,7 @@ internal fun LaunchPage() {
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             Button(
                 onClick = { startGame() },
                 enabled = !busy && !starting && prep?.ready == true,
@@ -805,7 +805,7 @@ internal fun LaunchPage() {
                 } else {
                     MaterialTheme.colorScheme.error
                 },
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.padding(top = Space.MD),
             )
         }
         if (startNotice.isNotBlank()) {
@@ -897,7 +897,7 @@ internal fun LaunchPage() {
             },
             title = { Text(strings.modLaunchCompatibilityTitle) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(strings.modLaunchCompatibilityBody)
                     pendingStartIssues.forEach { issue ->
                         Text(androidLaunchCompatibilityIssueText(strings, issue))
@@ -947,7 +947,7 @@ private fun IdentityRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 6.dp),
+            .padding(vertical = Space.SM),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -983,8 +983,8 @@ private fun LaunchCard(title: String, content: @Composable () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()

@@ -57,7 +57,7 @@ internal fun BatchGroupDialog(
         onDismissRequest = onDismiss,
         title = { Text(strings[UiText.GROUP_BATCH_TITLE]) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     strings[UiText.GROUP_BATCH_HINT],
                     style = MaterialTheme.typography.bodySmall,
@@ -85,7 +85,7 @@ internal fun BatchGroupDialog(
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.XS),
                 ) {
                     Text(
                         strings.groupSelectedCount(selected.size, instances.size),
@@ -105,7 +105,7 @@ internal fun BatchGroupDialog(
                         val key = instanceKey(instance)
                         val checked = key in selected
                         Row(
-                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            Modifier.fillMaxWidth().padding(vertical = Space.XS),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Checkbox(
@@ -172,7 +172,7 @@ internal fun GroupRenameDialog(
         onDismissRequest = onDismiss,
         title = { Text(strings.groupRenameTitle(group)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     strings.groupRenameHint(count),
                     style = MaterialTheme.typography.bodySmall,

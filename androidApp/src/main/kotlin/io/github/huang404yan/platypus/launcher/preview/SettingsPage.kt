@@ -251,7 +251,7 @@ internal fun SettingsPage(
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(strings[UiText.SETTINGS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
@@ -264,7 +264,7 @@ internal fun SettingsPage(
             strings.androidSettingsThemeTitle,
             strings.androidSettingsThemeHint,
         ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 LauncherTheme.entries.forEach { option ->
                     ThemeRow(
                         option = option,
@@ -285,7 +285,7 @@ internal fun SettingsPage(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(strings.androidSettingsMotionSwitch, style = MaterialTheme.typography.bodyMedium)
                     Text(
                         if (reduceMotion) strings.androidSettingsMotionOn else strings.androidSettingsMotionOff,
@@ -303,7 +303,7 @@ internal fun SettingsPage(
             strings[UiText.LANGUAGE_TITLE],
             strings[UiText.LANGUAGE_NOTE],
         ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 // 「跟随系统」那格的小字写它现在实际落在哪种语言上，否则用户看不出
                 // 眼前这段英文是选的还是跟着系统来的（桌面端同一处也是这么写的）。
                 val system = LauncherLanguage.systemDefault()
@@ -362,7 +362,7 @@ internal fun SettingsPage(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                     Button(
                         onClick = {
                             val from = parsePath(gameRoot)
@@ -415,7 +415,7 @@ internal fun SettingsPage(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(strings[UiText.SETTINGS_LAUNCH_MEMORY_AUTO], style = MaterialTheme.typography.bodyMedium)
                     Text(
                         strings.androidSettingsMemoryAutoNote(
@@ -461,7 +461,7 @@ internal fun SettingsPage(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(strings[UiText.SETTINGS_LAUNCH_ISOLATION_ON], style = MaterialTheme.typography.bodyMedium)
                     Text(
                         if (defaultIsolation) strings.androidSettingsIsolationOnNote else strings.androidSettingsIsolationOffNote,
@@ -477,7 +477,7 @@ internal fun SettingsPage(
             strings[UiText.SETTINGS_LAUNCH_LANGUAGE_TITLE],
             strings.androidSettingsLanguageHint,
         ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     // 启动器界面只有中文，能跟随的只有系统语言；这么写是为了别让人以为
                     // 「跟随」跟的是启动器界面。
@@ -507,7 +507,7 @@ internal fun SettingsPage(
                         ),
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.SM),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -535,7 +535,7 @@ internal fun SettingsPage(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(
                         strings.androidSettingsConnAutoValue(DownloadPreference.DEFAULT_CONNECTIONS),
                         style = MaterialTheme.typography.bodyMedium,
@@ -572,7 +572,7 @@ internal fun SettingsPage(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 CONNECTION_PRESETS.forEach { preset ->
                     if (preset == connections && !auto) {
                         Button(onClick = { connections = preset }, enabled = false) { Text(preset.toString()) }
@@ -587,7 +587,7 @@ internal fun SettingsPage(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             Button(onClick = { scope.launch { save() } }, enabled = loaded) {
                 Text(strings[UiText.SETTINGS_SAVE])
             }
@@ -610,7 +610,7 @@ internal fun SettingsPage(
         }
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Text(strings.androidSettingsFileWhere, fontWeight = FontWeight.SemiBold)
                 Text(
                     repoPath.ifBlank { defaultSettingsFileOf(gameRoot).text },
@@ -642,15 +642,15 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
         ),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(10.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             Row(Modifier.width(44.dp).height(26.dp)) {
                 Box(Modifier.weight(1f).fillMaxHeight().background(Color(palette.background)))
                 Box(Modifier.weight(1f).fillMaxHeight().background(Color(palette.primary)))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Text(
                     option.labelOf(strings),
                     style = MaterialTheme.typography.bodyMedium,
@@ -688,11 +688,11 @@ private fun LanguageRow(title: String, note: String, selected: Boolean, onClick:
         ),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(10.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Text(
                     title,
                     style = MaterialTheme.typography.bodyMedium,
@@ -716,7 +716,7 @@ private fun LanguageRow(title: String, note: String, selected: Boolean, onClick:
 @Composable
 private fun SettingCard(title: String, hint: String, content: @Composable () -> Unit) {
     Card {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             content()

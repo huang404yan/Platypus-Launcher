@@ -48,6 +48,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -76,6 +77,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -303,7 +305,7 @@ private fun AppShell(
         val sidebarWidth = (maxWidth * 0.17f).coerceIn(180.dp, 260.dp)
         // 留白要能躲开屏幕圆角：之前按 0.8% 算，横屏只有 7dp 左右，右边缘被圆角
         // 切掉一个「小三角」。改成 2%、下限提到 12dp，常见机身圆角（16–24dp）就盖不到框了。
-        val frameGap = (maxWidth * 0.02f).coerceIn(12.dp, 28.dp)
+        val frameGap = (maxWidth * 0.02f).coerceIn(Space.MD, Space.XXL)
         // 侧栏的色块一路铺到屏幕最左边，把前置摄像头那块盖住（FCL 就是这么做的）。
         // 所以左侧不留 inset，只避让右侧与底部：否则内容框的右边缘会被屏幕圆角、
         // 右侧挖孔或手势条切掉 —— 2026-11-14 用户报的「右边小框被屏幕遮挡」即此。
@@ -337,13 +339,15 @@ private fun AppShell(
                     .padding(frameGap)
                     .clip(RoundedCornerShape(12.dp))
                     .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(horizontal = Space.XL, vertical = Space.LG),
             ) {
                 // 换页给一点位移：没有它的时候整个内容框是一瞬间整体换掉，
                 // 眼睛要靠标题才知道点中了；有了方向感，左栏点第几项都一眼看得出来。
                 // 勾了「少动一点」时下面这个分支一帧都不跑（不建入场/退场），直接换内容。
                 val reducePageMotion = LocalReduceMotion.current
                 val pageMillis = motionMillis(Motion.BASE)
+                val pageShiftIn = with(LocalDensity.current) { Motion.SHIFT_IN.roundToPx() }
+                val pageShiftOut = with(LocalDensity.current) { Motion.SHIFT_OUT.roundToPx() }
                 AnimatedContent(
                     targetState = tab,
                     transitionSpec = {
@@ -353,8 +357,8 @@ private fun AppShell(
                         } else {
                             val forward = targetState.ordinal >= initialState.ordinal
                             val shift = if (forward) 1 else -1
-                            (fadeIn(tween(pageMillis)) + slideInHorizontally(tween(pageMillis)) { shift * it / 20 }) togetherWith
-                                (fadeOut(tween(pageMillis)) + slideOutHorizontally(tween(pageMillis)) { -shift * it / 20 })
+                            (fadeIn(tween(pageMillis)) + slideInHorizontally(tween(pageMillis)) { shift * pageShiftIn }) togetherWith
+                                (fadeOut(tween(pageMillis)) + slideOutHorizontally(tween(pageMillis)) { -shift * pageShiftOut })
                         }
                     },
                     label = "tab",
@@ -493,7 +497,7 @@ private fun SideBar(
             .windowInsetsPadding(WindowInsets.displayCutout),
     ) {
         // 品牌名固定在顶部，不跟着菜单滚。
-        Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 12.dp)) {
+        Column(Modifier.padding(start = Space.XL, end = Space.MD, top = Space.XL, bottom = Space.MD)) {
             Text(
                 text = if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH,
                 style = MaterialTheme.typography.titleLarge,
@@ -512,8 +516,8 @@ private fun SideBar(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
             Tab.entries.forEach { item ->
                 val selected = item == current
@@ -535,7 +539,7 @@ private fun SideBar(
                         // 「下载 → 服务端」与「设置 → Java」互不影响；从没选过的 Tab
                         // 取不到值，分发时那个 else 分支就已经落到第一项了。
                         .clickable { onSelect(item) }
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                        .padding(horizontal = Space.MD, vertical = Space.MD),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -559,7 +563,7 @@ private fun SideBar(
                                 .fillMaxWidth()
                                 .background(subBg, MaterialTheme.shapes.small)
                                 .clickable { onSelectSub(key) }
-                                .padding(start = 25.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
+                                .padding(start = Space.XL, end = Space.MD, top = Space.SM, bottom = Space.SM),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -587,7 +591,7 @@ private fun SideBar(
         )
 
         // 版本号与免责声明固定在底部。
-        Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 20.dp)) {
+        Column(Modifier.padding(start = Space.XL, end = Space.MD, top = Space.MD, bottom = Space.XL)) {
             Text(
                 text = "v" + Brand.version,
                 style = MaterialTheme.typography.labelSmall,
@@ -619,11 +623,11 @@ private fun SideIdentityPill(text: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .padding(horizontal = Space.MD)
+            .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = Space.MD, vertical = Space.SM),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 圆点而不是人形图标：侧栏一行只有十几 dp 高，人形在那种尺寸下糊成一团；
@@ -631,10 +635,10 @@ private fun SideIdentityPill(text: String, onClick: () -> Unit) {
         Box(
             Modifier
                 .size(6.dp)
-                .clip(RoundedCornerShape(50))
+                .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)),
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(Space.SM))
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
@@ -931,7 +935,7 @@ private fun InstancePage() {
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(strings[UiText.ANDROID_TAB_INSTANCE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
@@ -942,7 +946,7 @@ private fun InstancePage() {
 
         if (!granted) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                     Text(strings.androidInstanceNoFileAccessTitle, fontWeight = FontWeight.SemiBold)
                     Text(
                         strings.androidInstanceNoFileAccessBody,
@@ -956,7 +960,7 @@ private fun InstancePage() {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             OutlinedTextField(
                 value = root,
@@ -1037,7 +1041,7 @@ private fun InstancePage() {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Space.SM),
                         ) {
                             TextButton(onClick = { groupBySection = !groupBySection }) {
                                 Text(if (groupBySection) strings[UiText.INSTANCE_GROUP_FLAT] else strings[UiText.INSTANCE_GROUP_SECTIONED])
@@ -1055,7 +1059,7 @@ private fun InstancePage() {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Space.SM),
                         ) {
                             OutlinedButton(onClick = { batchGroupOpen = true }) { Text(strings[UiText.INSTANCE_GROUP_BATCH]) }
                             Text(
@@ -1074,7 +1078,7 @@ private fun InstancePage() {
                     }
                     LazyColumn(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
                         if (!groupBySection) {
                             items(shown, key = { instanceKey(it) }) { instance ->
@@ -1151,9 +1155,9 @@ private fun InstancePage() {
 private fun GroupHeader(name: String, count: Int, onRename: (() -> Unit)? = null) {
     val strings = LocalUiStrings.current
     Row(
-        Modifier.fillMaxWidth().padding(top = 4.dp),
+        Modifier.fillMaxWidth().padding(top = Space.XS),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.SM),
     ) {
         Text(
             if (name.isEmpty()) strings[UiText.INSTANCE_SECTION_UNGROUPED] else name,
@@ -1186,9 +1190,9 @@ private fun InstanceCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(12.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             Column(Modifier.weight(1f)) {
                 Text(instance.name, fontWeight = FontWeight.SemiBold)
@@ -1223,7 +1227,7 @@ private fun InstanceCard(
             // 星放在徽标上方：星是用户的选择，徽标是机器的事实，两者不该并成一排。
             Column(
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 PinStar(pinned = instance.pinned, onClick = onTogglePin)
                 LoaderBadge(instance.loader)
@@ -1254,8 +1258,8 @@ private fun LoaderBadge(loader: LoaderKind) {
         LoaderKind.OPTIFINE -> "OptiFine" to MaterialTheme.colorScheme.secondaryContainer
         LoaderKind.OTHER -> strings[UiText.INSTANCE_LOADER_OTHER] to MaterialTheme.colorScheme.surfaceVariant
     }
-    Surface(color = color, shape = RoundedCornerShape(6.dp)) {
-        Text(label, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
+    Surface(color = color, shape = RoundedCornerShape(4.dp)) {
+        Text(label, Modifier.padding(horizontal = Space.SM, vertical = Space.XS), style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -1267,7 +1271,7 @@ private fun AboutPage() {
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(strings[UiText.ABOUT_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
 
@@ -1287,7 +1291,7 @@ private fun AboutPage() {
         )
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 InfoRow(strings[UiText.ABOUT_VERSION_LABEL], Brand.version)
                 InfoRow(
                     strings[UiText.ABOUT_CHANNEL_LABEL],
@@ -1343,7 +1347,7 @@ private fun DownloadGuide() {
     val context = LocalContext.current
     val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(strings[UiText.ABOUT_DOWNLOAD_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
                 strings.androidAboutDownloadIntro,
@@ -1381,7 +1385,7 @@ private fun CreditsSection() {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     SelectionContainer {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             for (kind in CreditKind.entries) {
                 val group = Credits.of(kind)
                 if (group.isEmpty()) continue
@@ -1389,7 +1393,7 @@ private fun CreditsSection() {
                     strings.aboutKindGroup(kind.labelOf(strings), group.size),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = Space.XS),
                 )
                 Text(
                     creditKindExplanation(kind, strings),
@@ -1410,8 +1414,8 @@ private fun CreditCard(item: Credit) {
     val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(
-            Modifier.fillMaxWidth().padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
             Text(item.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             Text(
@@ -1457,7 +1461,7 @@ private fun DonateSection() {
     for (item in withDonate) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.XS),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1473,7 +1477,7 @@ private fun DonateSection() {
         }
     }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(strings[UiText.ABOUT_SELF_TITLE], style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             if (Brand.SELF_DONATE_URL.isBlank()) {
                 Text(

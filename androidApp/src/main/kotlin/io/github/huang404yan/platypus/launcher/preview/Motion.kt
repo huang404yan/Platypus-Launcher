@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * 动效的三个时长，这一端只在这里定（桌面 ui/Motion.kt 是同一套数字）。
@@ -41,6 +42,12 @@ internal object Motion {
 
     /** 二级项整块换掉。它承载的是「换了一层」，稍慢一点才看得出方向。 */
     const val SLOW = 240
+
+    /** 换页时新内容沿行进方向推入的固定距离。 */
+    val SHIFT_IN = 12.dp
+
+    /** 换页时旧内容退让的固定距离，比入场短一档。 */
+    val SHIFT_OUT = 8.dp
 
     /** 减速曲线：进场用它，起点快、收尾稳，看起来像「滑到位」而不是「弹出来」。 */
     val decelerate: Easing = LinearOutSlowInEasing

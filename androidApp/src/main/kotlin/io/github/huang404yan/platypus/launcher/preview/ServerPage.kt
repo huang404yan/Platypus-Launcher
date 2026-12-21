@@ -212,10 +212,10 @@ internal fun ServerPage() {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     strings[UiText.SERVER_TITLE],
                     style = MaterialTheme.typography.headlineSmall,
@@ -234,7 +234,7 @@ internal fun ServerPage() {
         if (!granted) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                         Text(strings.androidDownloadNoFileAccessTitle, fontWeight = FontWeight.SemiBold)
                         Text(
                             strings.androidDownloadNoFileAccessBody,
@@ -252,7 +252,7 @@ internal fun ServerPage() {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 OutlinedTextField(
                     value = dirText,
@@ -269,13 +269,13 @@ internal fun ServerPage() {
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Text(
                     strings[UiText.SERVER_LOADER_LABEL],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                     ANDROID_SERVER_KINDS.forEach { option ->
                         val active = option == kind
                         OutlinedButton(
@@ -317,7 +317,7 @@ internal fun ServerPage() {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 OutlinedTextField(
                     value = versionText,
@@ -343,7 +343,7 @@ internal fun ServerPage() {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 Button(onClick = { startDownload() }, enabled = !running, modifier = Modifier.weight(1f)) {
                     Text(
@@ -368,7 +368,7 @@ internal fun ServerPage() {
             if (manifest?.hasType(VersionType.SNAPSHOT) == true) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.XS),
                 ) {
                     Checkbox(
                         checked = versionScope.snapshots,
@@ -414,7 +414,7 @@ internal fun ServerPage() {
         if (visible.isNotEmpty()) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp).padding(4.dp)) {
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp).padding(Space.XS)) {
                         items(visible) { entry ->
                             ServerVersionRow(
                                 entry = entry,
@@ -462,7 +462,7 @@ internal fun ServerPage() {
         if (entries.isNotEmpty()) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                         Text(
                             strings.serverRegistryTitle(entries.size),
                             style = MaterialTheme.typography.bodyMedium,
@@ -472,7 +472,7 @@ internal fun ServerPage() {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(Space.SM),
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(entry.titleOf(), style = MaterialTheme.typography.bodyMedium)
@@ -543,7 +543,7 @@ private fun ServerStatusCard(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
     Card(colors = CardDefaults.cardColors(containerColor = container)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.SM)) {
             Text(
                 if (running) {
                     strings[UiText.SERVER_STATUS_RUNNING]
@@ -562,7 +562,7 @@ private fun ServerStatusCard(
                     progress = { progress.fraction },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp)
+                        .padding(top = Space.SM)
                         .semantics { contentDescription = strings[UiText.SERVER_PROGRESS_LABEL] },
                 )
             }
@@ -586,7 +586,7 @@ private fun ServerVersionRow(
                 MaterialTheme.shapes.small,
             )
             .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = Space.MD, vertical = Space.SM),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -599,7 +599,7 @@ private fun ServerVersionRow(
         VersionType.labelOf(entry.type, strings)?.let { label ->
             Text(
                 label,
-                modifier = Modifier.padding(end = 8.dp),
+                modifier = Modifier.padding(end = Space.SM),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.tertiary,
             )
@@ -617,7 +617,7 @@ private fun ServerVersionRow(
 private fun ServerReadyCard(summary: String, dir: String, script: String, onCopy: (String) -> Unit) {
     val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(summary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             Text(
                 strings.androidServerStartScriptLine(script),

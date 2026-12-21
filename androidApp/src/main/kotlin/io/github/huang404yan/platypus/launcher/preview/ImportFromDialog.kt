@@ -44,7 +44,7 @@ internal fun ImportFromDialog(
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 Text(
                     when {
@@ -57,9 +57,9 @@ internal fun ImportFromDialog(
                 )
                 found.forEach { (path, label) ->
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        Modifier.fillMaxWidth().padding(vertical = Space.XS),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(

@@ -48,7 +48,7 @@ internal fun GroupDialog(
         onDismissRequest = onDismiss,
         title = { Text(strings.groupDialogTitle(instanceName)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     strings[UiText.GROUP_DIALOG_HINT],
                     style = MaterialTheme.typography.bodySmall,

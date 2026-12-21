@@ -48,13 +48,13 @@ internal fun HelpPage() {
                 .width(210.dp)
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
             Text(
                 text = strings[UiText.SUB_HELP],
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier.padding(bottom = Space.SM),
             )
             chapters.forEach { item ->
                 val selected = item.id == current
@@ -66,7 +66,7 @@ internal fun HelpPage() {
                             MaterialTheme.shapes.small,
                         )
                         .clickable { current = item.id }
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                        .padding(horizontal = Space.MD, vertical = Space.SM),
                 ) {
                     Text(
                         text = item.label,
@@ -84,10 +84,10 @@ internal fun HelpPage() {
 
         Column(
             modifier = Modifier
-                .padding(start = 20.dp)
+                .padding(start = Space.XL)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             Text(
                 text = chapter.title,
@@ -108,10 +108,10 @@ internal fun HelpPage() {
                         .border(
                             1.dp,
                             MaterialTheme.colorScheme.outlineVariant,
-                            RoundedCornerShape(10.dp),
+                            RoundedCornerShape(12.dp),
                         )
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                        .padding(horizontal = Space.LG, vertical = Space.MD),
+                    verticalArrangement = Arrangement.spacedBy(Space.SM),
                 ) {
                     Text(
                         text = section.heading,
@@ -130,7 +130,7 @@ internal fun HelpPage() {
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            modifier = Modifier.padding(start = if (numbered) 10.dp else 0.dp),
+                            modifier = Modifier.padding(start = if (numbered) Space.MD else 0.dp),
                         )
                     }
                 }
@@ -140,7 +140,7 @@ internal fun HelpPage() {
                     text = chapter.note,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 16.dp),
+                    modifier = Modifier.padding(bottom = Space.LG),
                 )
             }
         }

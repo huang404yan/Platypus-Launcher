@@ -14,17 +14,17 @@
 | 界面缩放 | `core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/settings/UiScale.kt` | `normalize` / `scaleOf` / `nearestStop` 与常量 |
 | 文案 | `core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/i18n/UiText.kt`、`UiStrings.kt`、`LauncherLanguage.kt`（同目录） | 键在 `UiText`，文本在 `UiStringsZhCn` / `UiStringsEnUs` |
 | 当前语言 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/Language.kt` 的 `LocalUiStrings` | 页面从它取 `UiStrings`，不自己读设置 |
-| 动效 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/Motion.kt`、安卓 `androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/Motion.kt` | 时长只用 `Motion.FAST/BASE/SLOW`，过渡用 `motion*` 助手；桌面换页位移用 `Motion.SHIFT_IN/SHIFT_OUT`（dp） |
-| 间距（仅桌面） | `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/Space.kt` | 间距与内边距只取 `Space.XS/SM/MD/LG/XL/XXL`；控件宽高与图标尺寸不在此列 |
-| 圆角 | 本文件「布局、间距与圆角」及 `ui/src/jvmTest/kotlin/io/github/huang404yan/platypus/ui/DesignContractTest.kt` | `RoundedCornerShape` 只用 4 / 8 / 12dp；胶囊形与圆点用 `CircleShape` |
+| 动效 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/Motion.kt`、安卓 `androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/Motion.kt` | 时长只用 `Motion.FAST/BASE/SLOW`，过渡用本端 `motion*` 助手；两端换页位移各用所在端 `Motion.SHIFT_IN/SHIFT_OUT`（dp） |
+| 间距 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/Space.kt`、安卓 `androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/Space.kt` | 间距与内边距只取所在端的 `Space.XS/SM/MD/LG/XL/XXL`；控件宽高与图标尺寸不在此列 |
+| 圆角 | 本文件「布局、间距与圆角」及两端各自的 `DesignContractTest.kt`（桌面 `ui/src/jvmTest/.../ui`、安卓 `androidApp/src/test/.../launcher/preview`） | `RoundedCornerShape` 只用 4 / 8 / 12dp；胶囊形与圆点用 `CircleShape` |
 | 模式差异 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/UiMode.kt` | `UiMode` 与 `UiPolicy` 回答「这一档显示什么、动不动」 |
 
 ### 现状边界
 
 - 自定义字号阶梯 `PlatypusTypography` 只在桌面端定义；安卓端没有覆盖 `Typography`，用 Material 3 的默认角色。
 - `UiMode` / `UiPolicy` 与 `UiScale` 的接入目前只在桌面端；安卓端没有同名对象，不要把桌面端的模式或缩放分支直接照搬过去。
-- `Motion` 两端各一份，时长不完全相同：桌面 `SLOW=260`，安卓 `SLOW=240`。桌面另有 `MotionResize`、`MotionItem`、`motionIndeterminate`，安卓端当前只有 `motionMillis`、`motionTween`、`motionColorAsState`、`motionFloatAsState`、`motionDpAsState`、`MotionFade`、`MotionCrossfade`。
-- `Space.kt` 与 `DesignContractTest` 只覆盖桌面 `ui`；安卓端当前没有同名间距对象，不要引用桌面 token。
+- `Motion` 两端各一份，时长不完全相同：桌面 `SLOW=260`，安卓 `SLOW=240`。两端都有 `SHIFT_IN=12.dp`、`SHIFT_OUT=8.dp`；桌面另有 `MotionResize`、`MotionItem`、`motionIndeterminate`，安卓端当前只有 `motionMillis`、`motionTween`、`motionColorAsState`、`motionFloatAsState`、`motionDpAsState`、`MotionFade`、`MotionCrossfade`。
+- `Space.kt` 与 `DesignContractTest` 两端各一份：桌面在 `ui` 源集，安卓在 `preview` 包，同名同值但不跨源集共享。安卓的 `Space` 是 `internal`，只在本端预览端内使用。
 
 ## 颜色
 
@@ -54,7 +54,7 @@
 | labelMedium | 13 / 18 | Medium |
 | labelSmall | 12 / 17 | Medium |
 
-- 页面与组件不写 `fontSize = ...sp` 或 `lineHeight = ...sp`；现在只有 `Theme.kt` 的定义本身有。标题层级用 headline / title，正文与说明用 body，按钮、标签和短说明用 label。
+- 页面与组件不写 `fontSize = ...sp` 或 `lineHeight = ...sp`；桌面只有 `Theme.kt` 的字号阶梯定义本身有，安卓走 Material 3 默认角色，两边页面都被 `DesignContractTest` 扫描。标题层级用 headline / title，正文与说明用 body，按钮、标签和短说明用 label。
 - 字体用平台默认；只有日志、路径、哈希、代码这类等宽内容用逻辑字族 `FontFamily.Monospace`。
 - 不打包字体文件（`.ttf` / `.otf` / `.ttc` / `.woff*`），不写死商业字族（如 `Microsoft YaHei UI`、`Consolas`），不引入外部网页字体；需要新字体一律先讨论分发与许可。
 - 不靠压字号或截断来适配语言与缩放。长文案优先允许换行；数字、路径等长内容可省略显示，但完整值要有可达之处。
@@ -63,8 +63,8 @@
 
 - 桌面默认窗口 1280×820；最小逻辑尺寸 800×540dp，由 `app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/Main.kt` 按系统 DPI 与界面缩放换算出物理像素。窄窗口的 `compact` 分支按容器宽小于 1100dp 判定（`ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/App.kt`）。每页至少在默认与最小两种宽度下看一遍。
 - 整页纵向可滚动，状态横幅放在页面上方能一直看到。
-- 间距六档在 `Space.kt`（4 / 8 / 12 / 16 / 24 / 32dp）；没有单独的圆角对象，圆角按角色只取 4 / 8 / 12dp，胶囊形与圆点用 `CircleShape`。`DesignContractTest` 已守住这些规则。
-- `padding` / `spacedBy` / `PaddingValues` / `absolutePadding` 与 `Spacer` 的宽高只写 `Space.*`，`0.dp` 作为零值可保留；圆角只写 `RoundedCornerShape(4.dp/8.dp/12.dp)` 或 `CircleShape`。批量迁移必须先按调用语义分类再改，不能把控件宽高和图标尺寸当成间距替换。
+- 间距六档在本端 `Space.kt`（4 / 8 / 12 / 16 / 24 / 32dp）；没有单独的圆角对象，圆角按角色只取 4 / 8 / 12dp，胶囊形与圆点用 `CircleShape`。两端各自的 `DesignContractTest` 用同一组数字守住这些规则。
+- `padding` / `spacedBy` / `PaddingValues` / `absolutePadding` 与 `Spacer` 的宽高只写本端 `Space.*`，`0.dp` 作为零值可保留；圆角只写 `RoundedCornerShape(4.dp/8.dp/12.dp)` 或 `CircleShape`。批量迁移必须先按调用语义分类再改，不能把控件宽高和图标尺寸当成间距替换。安卓首版按移动端尺寸档位归并，静态核对不等于视觉走查。
 - 控件宽高与图标尺寸不受间距尺度约束。
 
 ## 状态与操作
@@ -92,8 +92,8 @@
 
 - 时长只用三档（毫秒）：桌面 `FAST=120`、`BASE=180`、`SLOW=260`；安卓 `FAST=120`、`BASE=180`、`SLOW=240`。细微变化（颜色、悬停、按下）用 `FAST`，常规（换页、二级项、列表变化）用 `BASE`，整页入栈用 `SLOW`。不写裸数字 `tween(250)`，不加第四档；安卓端不超过 300ms。
 - 曲线用 `Motion.standard`（对称）或 `Motion.decelerate`（进场）。
-- 换页与副页面入栈的位移只取桌面 `Motion.SHIFT_IN = 12.dp`、`Motion.SHIFT_OUT = 8.dp`，调用处按 `LocalDensity` 的 `roundToPx()` 换算；不再使用 `full / 24`、`full / 8` 这类随窗口宽度变化的位移。单测钉住两个常量且上限 16dp。
-- 过渡用 `Motion.kt` 的助手：`motionColorAsState`、`motionFloatAsState`、`motionDpAsState`、`MotionFade`、`MotionCrossfade`，桌面还有 `MotionResize`、`MotionItem`。唯一保留的裸调用是 `App.kt` 中一级页切换的 `AnimatedContent`（位移已取上面的常量）；不在其他页面直接写 `AnimatedVisibility(`、`Crossfade(`、`animate*AsState(`、`rememberInfiniteTransition(`：那样简洁档仍会建动画，白白耗性能。
+- 两端换页的位移只取所在端 `Motion.SHIFT_IN = 12.dp`、`Motion.SHIFT_OUT = 8.dp`，调用处按 `LocalDensity` 的 `roundToPx()` 换算。桌面用于一级页与副页面入栈，安卓用于一级页切换；不再使用 `full / 24`、`it / 20` 这类随容器宽度变化的分片。两端单测各自钉住两个常量且上限 16dp。
+- 过渡用所在端 `Motion.kt` 的助手：`motionColorAsState`、`motionFloatAsState`、`motionDpAsState`、`MotionFade`、`MotionCrossfade`，桌面还有 `MotionResize`、`MotionItem`。保留的裸 `AnimatedContent` 只在桌面 `App.kt` 与安卓 `MainActivity.kt`，一级页的位移已取上面的常量，安卓二级切换的淡入淡出也由 `Motion` 的时长助手包住；不在其他页面直接写 `AnimatedVisibility(`、`Crossfade(`、`animate*AsState(`、`rememberInfiniteTransition(`：那样简洁档仍会建动画，白白耗性能。
 - 简洁档（`LocalReduceMotion.current == true`）下助手直接给目标值或根本不建动画对象，不是把时长改成 1ms。这个不变量不能被破坏。
 - 不确定进度的流动高光在简洁档固定为 `0.5f`；它只是装饰，进度信息必须另有文字（阶段、已下载量等）。同理，任何状态在静止截图里也要认得出，不能只靠动效传达。
 - 唯一允许循环的动效是不确定进度；其余都短促收尾。
@@ -121,12 +121,12 @@
 - [ ] 加载 / 为空 / 失败 / 有内容区分清楚；空状态给下一步；失败说原因与下一步
 - [ ] 简洁档不建动画，完整档只用三档时长；状态不依赖动效也能认出来
 - [ ] 键盘焦点同帧可见；控件有可访问名
-- [ ] `LauncherThemeTest`、`MotionTest`、`DesignContractTest` 与 `./gradlew build` 通过；桌面 `ui` 的间距、圆角、字号直写、字面色、裸动效调用由 `DesignContractTest` 机器核对
+- [ ] `LauncherThemeTest`、`MotionTest`、桌面 `DesignContractTest` 与 `./gradlew build` 通过；安卓以 `:androidApp:testDebugUnitTest --tests io.github.huang404yan.platypus.launcher.preview.DesignContractTest` 与 `:androidApp:compileDebugKotlin` 核对。两端 `DesignContractTest` 各自检查间距、圆角、字号直写、字面色、裸动效调用，以及所在端的换页位移
 - [ ] 按 `docs/73-gongneng-zongluxian-100fen.md` 第七节第 7 条做用户视角走查
 
 ## 相关文档
 
 - `CONTRIBUTING.md` 的「界面与交互」：提交前行为准则。
 - `docs/35-jiemian-ke-yongxing.md`：可用性问题与来历。
-- `docs/76-dongxiao-yu-zhuti-fangan.md`：动效与主题方案及拍板记录。批 1 的尺度收口与批 2 的换页位移已落地，见该文第十二节；简洁档单层化等未做项仍是计划，引用前先核对代码。
+- `docs/76-dongxiao-yu-zhuti-fangan.md`：动效与主题方案及拍板记录。批 1 的尺度收口与批 2 的换页位移已落地，见该文第十二、十三节；简洁档单层化等未做项仍是计划，引用前先核对代码。
 - `docs/73-gongneng-zongluxian-100fen.md` 第七节：验收流程，第 7 条是用户视角验收。

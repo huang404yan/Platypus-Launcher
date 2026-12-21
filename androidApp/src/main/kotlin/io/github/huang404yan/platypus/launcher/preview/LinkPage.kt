@@ -84,10 +84,10 @@ internal fun LinkPage() {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(strings[UiText.ANDROID_TAB_LINK], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(
                     strings.androidLinkIntro,
@@ -98,7 +98,7 @@ internal fun LinkPage() {
         }
 
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                 Button(onClick = { scan() }, enabled = !scanning) {
                     Text(if (scanning) strings.androidLinkScanning else strings.androidLinkScan)
                 }
@@ -132,7 +132,7 @@ internal fun LinkPage() {
             current.error != null -> item {
                 val message = current.error ?: ""
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                         Text(strings.androidLinkErrorTitle, fontWeight = FontWeight.SemiBold)
                         Text(message, style = MaterialTheme.typography.bodySmall)
                     }
@@ -160,7 +160,7 @@ internal fun LinkPage() {
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedTextField(
                     value = manual,
                     onValueChange = { manual = it },
@@ -193,8 +193,8 @@ internal fun LinkPage() {
 
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                         OutlinedTextField(
                             value = portText,
                             onValueChange = { input -> portText = input.filter { it.isDigit() }.take(5) },
@@ -223,7 +223,7 @@ internal fun LinkPage() {
                             Row(
                                 Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(Space.SM),
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -245,7 +245,7 @@ internal fun LinkPage() {
 
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                     Text(strings.androidLinkWhyTitle, fontWeight = FontWeight.SemiBold)
                     Text(
                         strings.androidLinkWhyBody,
@@ -289,9 +289,9 @@ private fun scanningText(
 private fun WorldCard(world: LanWorld, onCopy: () -> Unit) {
     val strings = LocalUiStrings.current
     Card {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(world.motd, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     world.address,
                     style = MaterialTheme.typography.bodySmall,

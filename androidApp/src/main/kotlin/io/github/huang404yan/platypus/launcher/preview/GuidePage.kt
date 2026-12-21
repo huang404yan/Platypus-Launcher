@@ -185,8 +185,8 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = Space.XL, vertical = Space.LG),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(
             strings.androidGuideTitle,
@@ -234,7 +234,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Button(
@@ -288,7 +288,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
             )
             val options = remember(abi) { if (abi == null) emptyList() else AndroidGraphicsCatalog.renderersOn(abi) }
             if (abi != null) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     for (option in options) {
                         val optionBundle = AndroidGraphicsCatalog.bundleOf(option, abi)
                         OutlinedButton(
@@ -310,7 +310,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
             if (gfxBundle != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Button(
@@ -411,7 +411,7 @@ private fun GuideStep(
     GuideCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -444,8 +444,8 @@ private fun GuideCard(content: @Composable () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             content()
         }

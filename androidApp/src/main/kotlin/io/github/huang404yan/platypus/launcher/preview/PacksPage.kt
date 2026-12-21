@@ -411,10 +411,10 @@ internal fun PacksPage() {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 // 别拼 kind.label + "包"：「资源包」+「包」会变成「资源包包」（桌面端实测出来的）
                 Text(
                     packPageTitle(kind, strings),
@@ -430,13 +430,13 @@ internal fun PacksPage() {
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 PackKind.entries.forEach { option ->
                     val active = option == kind
                     OutlinedButton(
                         onClick = { if (!active) kind = option },
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.SM),
                     ) {
                         Text(
                             packPageTitle(option, strings),
@@ -456,7 +456,7 @@ internal fun PacksPage() {
         if (!granted) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                         Text(strings.androidModsNoPermissionTitle, fontWeight = FontWeight.SemiBold)
                         Text(
                             strings.androidModsNoPermissionBody,
@@ -469,7 +469,7 @@ internal fun PacksPage() {
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedTextField(
                     value = root,
                     onValueChange = { root = it },
@@ -488,7 +488,7 @@ internal fun PacksPage() {
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Text(
                     if (instances.isEmpty()) {
                         if (scanning) strings[UiText.MODS_FINDING_INSTANCES] else strings.androidModsNoInstances
@@ -499,7 +499,7 @@ internal fun PacksPage() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (instances.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                         items(instances, key = { instanceKey(it) }) { instance ->
                             val key = instanceKey(instance)
                             val active = key == selectedKey
@@ -515,7 +515,7 @@ internal fun PacksPage() {
                                     opError = ""
                                     scope.launch { rescanPacks() }
                                 },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
                             ) {
                                 Text(
                                     strings.modsInstanceChip(
@@ -547,7 +547,7 @@ internal fun PacksPage() {
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -625,7 +625,7 @@ internal fun PacksPage() {
         item {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -641,12 +641,12 @@ internal fun PacksPage() {
                 OutlinedButton(
                     onClick = { scope.launch { rescanPacks() } },
                     enabled = !scanning,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
                 ) { Text(strings[UiText.MOD_RESCAN], style = MaterialTheme.typography.labelSmall) }
                 OutlinedButton(
                     onClick = { pickLocalPack.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                     enabled = !localBusy && currentInstanceDir() != null,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
                 ) { Text(strings.androidModsLocalInstall, style = MaterialTheme.typography.labelSmall) }
             }
         }
@@ -844,14 +844,14 @@ private fun InstalledPackRow(
     val strings = LocalUiStrings.current
     var confirmDelete by remember { mutableStateOf(false) }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(checked = entry.enabled, onCheckedChange = { onToggleEnabled(it) })
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(entry.title, style = MaterialTheme.typography.bodyMedium)
                     if (position != null) {
                         Text(
@@ -882,7 +882,7 @@ private fun InstalledPackRow(
             }
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("", modifier = Modifier.weight(1f))
@@ -932,8 +932,8 @@ private fun SearchResultRow(
 ) {
     val strings = LocalUiStrings.current
     Card {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(project.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Text(
                     strings.androidModsDownloadCount(strings.downloadCountLabel(project.downloads)),
@@ -947,7 +947,7 @@ private fun SearchResultRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     project.slug,
                     style = MaterialTheme.typography.labelSmall,

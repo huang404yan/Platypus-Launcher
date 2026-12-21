@@ -74,7 +74,7 @@ private const val MAX_VISIBLE = 2
 internal fun NoticeStack(notices: List<LauncherNotice>, onOpen: (LauncherNotice) -> Unit) {
     val shown = notices.takeLast(MAX_VISIBLE)
     Column(
-        modifier = Modifier.fillMaxSize().padding(12.dp),
+        modifier = Modifier.fillMaxSize().padding(Space.MD),
         verticalArrangement = Arrangement.Bottom,
         horizontalAlignment = Alignment.End,
     ) {
@@ -92,7 +92,7 @@ private fun NoticeCard(notice: LauncherNotice, onOpen: (LauncherNotice) -> Unit)
         Notices.dismiss(notice.id)
     }
     Surface(
-        modifier = Modifier.padding(top = 8.dp).widthIn(max = 320.dp),
+        modifier = Modifier.padding(top = Space.SM).widthIn(max = 320.dp),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,
@@ -100,8 +100,8 @@ private fun NoticeCard(notice: LauncherNotice, onOpen: (LauncherNotice) -> Unit)
         onClick = { onOpen(notice) },
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(horizontal = Space.LG, vertical = Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
             Text(
                 notice.title,

@@ -109,7 +109,7 @@ internal fun DiagnosticPage() {
 
     LaunchedEffect(Unit) { refresh() }
 
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
         Text(strings[UiText.ANDROID_SUB_DIAG], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
             strings.androidDiagIntro,
@@ -117,7 +117,7 @@ internal fun DiagnosticPage() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { refresh() }, enabled = !running) {
                 Text(if (running) strings.androidDiagRunning else strings.androidDiagRedetect)
             }
@@ -141,7 +141,7 @@ internal fun DiagnosticPage() {
             )
         }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             sections.forEach { section ->
                 item { SectionHeader(section.title) }
                 items(section.rows) { row -> RowView(row) }
@@ -156,7 +156,7 @@ private fun SectionHeader(title: String) {
         title,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 8.dp),
+        modifier = Modifier.padding(top = Space.SM),
     )
 }
 
@@ -171,7 +171,7 @@ private fun RowView(row: DiagnosticRow) {
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.SM)) {
             Text(
                 row.label,
                 style = MaterialTheme.typography.bodySmall,

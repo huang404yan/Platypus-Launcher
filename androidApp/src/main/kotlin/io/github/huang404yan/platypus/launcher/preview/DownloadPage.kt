@@ -232,11 +232,11 @@ internal fun DownloadPage() {
 
     Row(
         modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.LG),
     ) {
         Column(
             modifier = Modifier.width(260.dp).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Text(
                 strings[UiText.DOWNLOADS_TITLE],
@@ -255,7 +255,7 @@ internal fun DownloadPage() {
             if (manifest?.hasType(VersionType.SNAPSHOT) == true) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.XS),
                 ) {
                     Checkbox(
                         checked = versionScope.snapshots,
@@ -301,7 +301,7 @@ internal fun DownloadPage() {
                     )
                     LazyColumn(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(Space.XS),
                     ) {
                         items(visible) { version ->
                             VersionRow(
@@ -317,7 +317,7 @@ internal fun DownloadPage() {
 
         Column(
             modifier = Modifier.weight(1f).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             Text(
                 strings.androidDownloadTargetDir,
@@ -327,7 +327,7 @@ internal fun DownloadPage() {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 OutlinedTextField(
                     value = root,
@@ -348,7 +348,7 @@ internal fun DownloadPage() {
 
             if (!granted) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                         Text(strings.androidDownloadNoFileAccessTitle, fontWeight = FontWeight.SemiBold)
                         Text(
                             strings.androidDownloadNoFileAccessBody,
@@ -367,7 +367,7 @@ internal fun DownloadPage() {
                 )
             } else {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                         Text(current.id, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
                             strings.androidDownloadTypeAndDate(current.type, current.releaseTime.take(10)),
@@ -439,8 +439,8 @@ private fun LoaderPicker(
     onVersion: (String) -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(
                 strings.androidDownloadLoaderTitle,
                 style = MaterialTheme.typography.titleSmall,
@@ -452,7 +452,7 @@ private fun LoaderPicker(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             listOf(LoaderKind.VANILLA, LoaderKind.FABRIC, LoaderKind.QUILT).forEach { option ->
                 val picked = option == kind
                 if (picked) {
@@ -488,7 +488,7 @@ private fun LoaderPicker(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                     items(versions) { item ->
                         val picked = item == version
                         if (picked) {
@@ -523,7 +523,7 @@ private fun VersionRow(version: ManifestVersion, selected: Boolean, onClick: () 
                 MaterialTheme.shapes.small,
             )
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = Space.MD, vertical = Space.SM),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -538,11 +538,11 @@ private fun VersionRow(version: ManifestVersion, selected: Boolean, onClick: () 
         VersionType.labelOf(version.type, strings)?.let { label ->
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(4.dp),
             ) {
                 Text(
                     label,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
@@ -585,7 +585,7 @@ private fun PhaseView(phase: Phase) {
                 ),
                 style = MaterialTheme.typography.bodySmall,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(Space.XS))
             Text(
                 strings.androidDownloadDownloadHint,
                 style = MaterialTheme.typography.bodySmall,

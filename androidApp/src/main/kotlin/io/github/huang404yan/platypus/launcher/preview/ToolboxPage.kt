@@ -184,7 +184,7 @@ internal fun ToolboxPage() {
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(strings[UiText.TOOLBOX_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
@@ -195,7 +195,7 @@ internal fun ToolboxPage() {
 
         if (!granted) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                     Text(strings.androidInstanceNoFileAccessTitle, fontWeight = FontWeight.SemiBold)
                     Text(
                         strings.androidInstanceNoFileAccessBody,
@@ -244,7 +244,7 @@ internal fun ToolboxPage() {
                             else strings.junkSummary(report.totalFiles, formatBytes(report.totalBytes), report.truncated),
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                             OutlinedButton(
                                 onClick = { selected?.let { rescanJunk(it) } },
                                 enabled = !scanningJunk && !cleaning,
@@ -301,7 +301,7 @@ internal fun ToolboxPage() {
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
                         Text(
                             strings.spaceSummary(formatBytes(report.totalBytes), report.truncated),
@@ -328,7 +328,7 @@ internal fun ToolboxPage() {
             onDismissRequest = { confirmClean = false },
             title = { Text(strings[UiText.TOOLBOX_CONFIRM_TITLE]) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                     Text(
                         strings.confirmBody(report.totalFiles, formatBytes(report.totalBytes)),
                         style = MaterialTheme.typography.bodyMedium,
@@ -359,7 +359,7 @@ internal fun describeClean(outcome: JunkCleanOutcome, strings: UiStrings = UiStr
 @Composable
 private fun ToolboxCard(title: String, hint: String, content: @Composable () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             content()
@@ -377,7 +377,7 @@ private fun InstancePicker(
     onPick: (Instance) -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         OutlinedButton(onClick = onToggleExpanded, modifier = Modifier.fillMaxWidth()) {
             Text(
                 selected?.let { it.gameVersion + "  ·  " + it.name.ifBlank { it.id } }
@@ -393,8 +393,8 @@ private fun InstancePicker(
                         Row(
                             Modifier.fillMaxWidth()
                                 .clickable { onPick(instance) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                .padding(horizontal = Space.MD, vertical = Space.MD),
+                            horizontalArrangement = Arrangement.spacedBy(Space.SM),
                         ) {
                             Text(
                                 if (isSelected) "●" else "○",
@@ -429,7 +429,7 @@ private fun InstancePicker(
 @Composable
 private fun JunkLine(target: JunkTarget) {
     val strings = LocalUiStrings.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
         Text(
             target.label,
             Modifier.widthIn(min = 76.dp),
@@ -451,8 +451,8 @@ private fun JunkLine(target: JunkTarget) {
 @Composable
 private fun SpaceLine(item: SpaceItem, maxBytes: Long) {
     val ratio = (item.bytes.toDouble() / maxBytes.toDouble()).coerceIn(0.0, 1.0)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(item.label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
             Text(
                 formatBytes(item.bytes),
@@ -463,14 +463,14 @@ private fun SpaceLine(item: SpaceItem, maxBytes: Long) {
         Box(
             Modifier.fillMaxWidth().height(6.dp).background(
                 MaterialTheme.colorScheme.surface,
-                RoundedCornerShape(3.dp),
+                RoundedCornerShape(4.dp),
             ),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth(ratio.toFloat().coerceIn(0.005f, 1f))
                     .height(6.dp)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(3.dp)),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(4.dp)),
             )
         }
     }

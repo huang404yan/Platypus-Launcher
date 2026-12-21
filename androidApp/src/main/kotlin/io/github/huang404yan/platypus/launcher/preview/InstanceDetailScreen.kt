@@ -325,9 +325,9 @@ internal fun InstanceDetailScreen(
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             TextButton(onClick = onBack) { Text(strings[UiText.INSTANCE_BACK]) }
             Text(instance.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
@@ -346,7 +346,7 @@ internal fun InstanceDetailScreen(
             Card {
                 Text(
                     strings[UiText.DETAIL_LOADING],
-                    Modifier.padding(14.dp),
+                    Modifier.padding(Space.LG),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -357,7 +357,7 @@ internal fun InstanceDetailScreen(
             DetailLine(strings[UiText.DETAIL_VERSION_DIR], d.versionDir.text)
             DetailLine(strings[UiText.DETAIL_GAME_ROOT], d.gameRoot.text)
             DetailLine(strings[UiText.DETAIL_SHARED_DIR], strings.androidDetailSharedDirNote)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedButton(
                     onClick = { notice = copyToClipboard(context, d.versionDir.text, strings) },
                 ) { Text(strings.androidDetailCopyInstancePath) }
@@ -456,7 +456,7 @@ internal fun InstanceDetailScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (integrity == null && !integrityChecking) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                     OutlinedButton(
                         onClick = { checkIntegrity(verifyHashes = true) },
                         enabled = !repairing,
@@ -514,7 +514,7 @@ internal fun InstanceDetailScreen(
                 report.warnings.forEach {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                     if (!report.healthy) {
                         Button(
                             onClick = { repairIntegrity() },
@@ -585,7 +585,7 @@ internal fun InstanceDetailScreen(
             ) { Text(if (deleting) strings[UiText.DETAIL_DELETING] else strings.androidDetailDeleteButton) }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
             Button(onClick = { save() }, enabled = !saving) {
                 Text(if (saving) strings[UiText.DETAIL_SAVING] else strings[UiText.DETAIL_SAVE])
             }
@@ -604,7 +604,7 @@ internal fun InstanceDetailScreen(
             onDismissRequest = { if (!deleting) deletePlan = null },
             title = { Text(strings.androidDetailDeleteTitle) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                     if (!plan.deletable) {
                         Text(plan.refusalReason, color = MaterialTheme.colorScheme.error)
                     } else {
@@ -658,7 +658,7 @@ internal fun InstanceDetailScreen(
 @Composable
 private fun DetailCard(title: String, content: @Composable () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
@@ -668,7 +668,7 @@ private fun DetailCard(title: String, content: @Composable () -> Unit) {
 /** 手机屏窄，标签固定 96dp（按比例分会让「客户端 jar」这类词挤成竖排）。 */
 @Composable
 private fun DetailLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
         Text(
             label,
             style = MaterialTheme.typography.bodySmall,
@@ -682,7 +682,7 @@ private fun DetailLine(label: String, value: String) {
 @Composable
 private fun DirLine(usage: DirUsage) {
     val strings = LocalUiStrings.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
         Text(
             usage.label,
             style = MaterialTheme.typography.bodySmall,

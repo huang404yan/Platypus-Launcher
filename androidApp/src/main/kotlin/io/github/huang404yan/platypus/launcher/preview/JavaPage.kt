@@ -133,7 +133,7 @@ internal fun JavaPage() {
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text("Java", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
@@ -181,8 +181,8 @@ internal fun JavaPage() {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(Space.MD),
+                    verticalArrangement = Arrangement.spacedBy(Space.SM),
                 ) {
                     Text(
                         strings[UiText.JAVA_NEED_CARD_TITLE],
@@ -217,7 +217,7 @@ internal fun JavaPage() {
             ) {
                 Text(
                     strings.androidJavaUnsupportedAbi(Build.SUPPORTED_ABIS.toList()),
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.padding(Space.MD),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -254,7 +254,7 @@ internal fun JavaPage() {
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             items(offers, key = { it.majorVersion }) { offer ->
                 JavaOfferRow(
@@ -312,7 +312,7 @@ private fun JavaNeedRow(
         JavaVerdict.CAN_DOWNLOAD -> MaterialTheme.colorScheme.onSurface
         JavaVerdict.NOT_AVAILABLE, JavaVerdict.UNKNOWN_NEED -> MaterialTheme.colorScheme.error
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Java " + major,
@@ -361,8 +361,8 @@ private fun JavaOfferRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {

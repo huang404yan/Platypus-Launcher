@@ -336,7 +336,7 @@ internal fun AccountPage() {
     val packagedId = ClientIds.builtin()
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(
             strings[UiText.ANDROID_SUB_ACCOUNT],
@@ -436,7 +436,7 @@ internal fun AccountPage() {
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                     Button(
                         onClick = {
                             saveClientId(idText)
@@ -469,7 +469,7 @@ internal fun AccountPage() {
                 val code = grant
                 if (code == null) {
                     Text(strings[UiText.ACCOUNT_REQUESTING_CODE], style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(Space.SM))
                     LinearProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -493,7 +493,7 @@ internal fun AccountPage() {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                         OutlinedButton(onClick = {
                             // 失败时才有话说：成功就是浏览器起来了，屏幕上已经能看见，不必再印一句。
                             shellFailure(openUrl(context, code.verificationUri, strings), strings)?.let {
@@ -595,8 +595,8 @@ internal fun AccountPage() {
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(
-                Modifier.fillMaxWidth().padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                Modifier.fillMaxWidth().padding(Space.MD),
+                verticalArrangement = Arrangement.spacedBy(Space.XS),
             ) {
                 Text(strings.androidAccountFileTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 SelectionContainer {
@@ -615,8 +615,8 @@ internal fun AccountPage() {
 private fun AccountCard(title: String, hint: String, content: @Composable () -> Unit) {
     Card {
         Column(
-            Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
@@ -642,8 +642,8 @@ private fun AccountRow(
     onForget: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(
                 account.name,
                 style = MaterialTheme.typography.bodyLarge,
@@ -673,7 +673,7 @@ private fun AccountRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.XS)) {
             if (!active) {
                 TextButton(onClick = onUse, enabled = !busy) { Text(strings[UiText.ACCOUNT_USE_THIS]) }
             }
