@@ -287,6 +287,26 @@ object NeoForgeInstaller {
         }
     }
 
+    /** 扫描磁盘上已装的 NeoForge 版本，给界面做「已安装」提示。 */
+    fun installedLoaders(gameRoot: FsPath, vanillaVersion: String): List<InstalledNeoForge> {
+        val versionsRoot = gameRoot.child("versions")
+        if (!LocalFiles.isDirectory(versionsRoot)) return emptyList()
+        return LocalFiles.childrenOrEmpty(versionsRoot)
+            .filter { LocalFiles.isDirectory(it) }
+            .mapNotNull { dir ->
+                // 装到一半的目录不算「已安装」，否则界面上会提前出现已安装提示。
+                if (InstallMark.isMarked(dir)) return@mapNotNull null
+                val json = dir.child(dir.name + ".json")
+                if (!LocalFiles.isFile(json)) return@mapNotNull null
+                val text = (LocalFiles.readText(json) as? Outcome.Ok)?.value ?: return@mapNotNull null
+                val parsed = runCatching { parseVersionJson(text) }.getOrNull() ?: return@mapNotNull null
+                if (!isNeoForgeProfile(parsed, vanillaVersion)) return@mapNotNull null
+                val version = NeoForgeMeta.loaderVersionFromId(dir.name) ?: return@mapNotNull null
+                InstalledNeoForge(versionId = dir.name, neoforgeVersion = version)
+            }
+            .sortedBy { it.neoforgeVersion }
+    }
+
     /** 建实例：gameVersion 仍是原版号，loader 标 NEOFORGE。 */
     suspend fun register(
         instances: InstanceRepository,
@@ -553,3 +573,5 @@ data class NeoForgeInstallResult(
     /** 版本目录里的 <versionId>.jar（原版 client jar 的副本），缺了它启动会崩。 */
     val clientJarFile: FsPath? = null,
 )
+
+data class InstalledNeoForge(val versionId: String, val neoforgeVersion: String)

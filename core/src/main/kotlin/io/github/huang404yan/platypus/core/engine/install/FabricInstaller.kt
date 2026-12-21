@@ -195,6 +195,28 @@ object FabricInstaller {
         }
     }
 
+    /** 扫描磁盘上已装的 Fabric 版本，给 UI 做「已安装」提示。 */
+    fun installedLoaders(gameRoot: FsPath, vanillaVersion: String): List<InstalledFabric> {
+        val versionsRoot = gameRoot.child("versions")
+        if (!LocalFiles.isDirectory(versionsRoot)) return emptyList()
+        return LocalFiles.childrenOrEmpty(versionsRoot)
+            .filter { LocalFiles.isDirectory(it) }
+            .mapNotNull { dir ->
+                // 装到一半的目录不算「已安装」，否则界面上会提前出现已安装提示。
+                if (InstallMark.isMarked(dir)) return@mapNotNull null
+                val json = dir.child("${dir.name}.json")
+                if (!LocalFiles.isFile(json)) return@mapNotNull null
+                val text = (LocalFiles.readText(json) as? Outcome.Ok)?.value ?: return@mapNotNull null
+                val parsed = runCatching { parseVersionJson(text) }.getOrNull() ?: return@mapNotNull null
+                if (parsed.inheritsFrom != vanillaVersion) return@mapNotNull null
+                val main = parsed.mainClass
+                if (!main.contains("fabricmc")) return@mapNotNull null
+                val loader = FabricMeta.loaderVersionFromId(dir.name) ?: return@mapNotNull null
+                InstalledFabric(versionId = dir.name, loaderVersion = loader)
+            }
+            .sortedBy { it.loaderVersion }
+    }
+
     /** 建实例：gameVersion 仍是原版号，loader 标 FABRIC。 */
     suspend fun register(
         instances: InstanceRepository,
@@ -282,3 +304,5 @@ data class FabricInstallResult(
 ) {
     val libraryFiles: Int get() = downloadReport.succeeded
 }
+
+data class InstalledFabric(val versionId: String, val loaderVersion: String)

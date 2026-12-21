@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.install
 
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.instance.InstallMark
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
@@ -16,7 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Quilt 安装器的离线部分：登记实例、进度换算、步骤文案与安装失败。
+ * Quilt 安装器的离线部分：扫已装版本、登记实例、进度换算。
  *
  * 联网那半（拉 loader 列表、拉 profile、下库）没有单测 —— 它和 Fabric 走的是同一批
  * HTTP 与下载代码，为一个新加载器再造一套假服务器换不来多少保障，真实链路在发版前的
@@ -25,6 +26,86 @@ import kotlin.test.assertTrue
 class QuiltInstallerTest {
 
     private fun tempDir(): FsPath = Files.createTempDirectory("platypus-quilt-test").toFile().toFsPath()
+
+    /** 造一个已装的版本目录；三个参数决定它像不像 Quilt。 */
+    private fun versionDir(root: FsPath, id: String, inheritsFrom: String, mainClass: String): FsPath {
+        val dir = root.child("versions").child(id)
+        LocalFiles.makeDirs(dir)
+        val json = "{\"id\":\"" + id + "\",\"inheritsFrom\":\"" + inheritsFrom +
+            "\",\"mainClass\":\"" + mainClass + "\",\"libraries\":[]}"
+        LocalFiles.writeText(dir.child(id + ".json"), json)
+        return dir
+    }
+
+    @Test
+    fun `扫得出本启动器自己装的 Quilt 版本`() = runBlocking {
+        val root = tempDir()
+        try {
+            versionDir(root, "1.20.1-quilt-0.24.0", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
+            val found = QuiltInstaller.installedLoaders(root, "1.20.1")
+            assertEquals(1, found.size)
+            assertEquals("1.20.1-quilt-0.24.0", found.single().versionId)
+            // 关键：id 里没有 quilt-loader 前缀，也照样要反解出 loader 版本
+            assertEquals("0.24.0", found.single().loaderVersion)
+        } finally { LocalFiles.deleteTree(root) }
+    }
+
+    @Test
+    fun `扫得出 Quilt 官方 profile 的命名`() = runBlocking {
+        val root = tempDir()
+        try {
+            versionDir(root, "quilt-loader-0.24.0-1.20.1", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
+            val found = QuiltInstaller.installedLoaders(root, "1.20.1")
+            assertEquals("0.24.0", found.single().loaderVersion)
+        } finally { LocalFiles.deleteTree(root) }
+    }
+
+    @Test
+    fun `别的游戏版本与别的加载器不会被算进来`() = runBlocking {
+        val root = tempDir()
+        try {
+            versionDir(root, "1.20.1-quilt-0.24.0", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
+            // 父版本不是 1.20.1
+            versionDir(root, "1.21.4-quilt-0.27.0", "1.21.4", "org.quiltmc.loader.impl.launch.knot.KnotClient")
+            // 父版本对上但主类不是 Quilt
+            versionDir(root, "1.20.1-fabric-0.16.0", "1.20.1", "net.fabricmc.loader.impl.launch.knot.KnotClient")
+            val found = QuiltInstaller.installedLoaders(root, "1.20.1")
+            assertEquals(listOf("1.20.1-quilt-0.24.0"), found.map { it.versionId })
+        } finally { LocalFiles.deleteTree(root) }
+    }
+
+    @Test
+    fun `扫出来的列表按 loader 版本从旧到新`() = runBlocking {
+        val root = tempDir()
+        try {
+            versionDir(root, "1.20.1-quilt-0.30.2", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
+            versionDir(root, "1.20.1-quilt-0.24.0", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
+            versionDir(root, "1.20.1-quilt-0.27.0", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
+            val found = QuiltInstaller.installedLoaders(root, "1.20.1")
+            assertEquals(listOf("0.24.0", "0.27.0", "0.30.2"), found.map { it.loaderVersion })
+        } finally { LocalFiles.deleteTree(root) }
+    }
+
+    @Test
+    fun `装到一半的目录不算已安装`() = runBlocking {
+        val root = tempDir()
+        try {
+            val dir = versionDir(root, "1.20.1-quilt-0.31.0", "1.20.1", "org.quiltmc.loader.impl.launch.knot.KnotClient")
+            assertEquals(1, QuiltInstaller.installedLoaders(root, "1.20.1").size)
+            InstallMark.mark(dir)
+            assertTrue(QuiltInstaller.installedLoaders(root, "1.20.1").isEmpty())
+            InstallMark.clear(dir)
+            assertEquals(1, QuiltInstaller.installedLoaders(root, "1.20.1").size)
+        } finally { LocalFiles.deleteTree(root) }
+    }
+    @Test
+    fun `没有 versions 目录时返回空表而不是抛异常`() {
+        val root = tempDir()
+        try {
+            assertTrue(QuiltInstaller.installedLoaders(root, "1.20.1").isEmpty())
+            assertTrue(QuiltInstaller.installedLoaders(root.child("nope"), "1.20.1").isEmpty())
+        } finally { LocalFiles.deleteTree(root) }
+    }
 
     @Test
     fun `登记实例时 loader 标成 QUILT、游戏版本仍是原版号`() = runBlocking {

@@ -739,6 +739,18 @@ interface UiStrings {
     /** 加载器那一行：这个游戏版本没有可用的它。 */
     fun downloadsLoaderNone(label: String): String
 
+    /** 从当前游戏目录读出的本地清单：正在检查。 */
+    fun downloadsLoaderInstalledChecking(label: String): String
+
+    /** 已检查且确认当前游戏目录里没有这个版本的加载器。 */
+    fun downloadsLoaderInstalledNone(label: String): String
+
+    /** 本地清单只显示前几个版本，count 是去重后的版本总数。 */
+    fun downloadsLoaderInstalledFound(label: String, sample: String, count: Int): String
+
+    /** 扫描失败，不把它和「没装过」说成同一件事。 */
+    fun downloadsLoaderInstalledFailed(label: String, detail: String): String
+
     /** 加载器那一行：选一个版本吧。 */
     fun downloadsLoaderPick(label: String): String
 
@@ -9074,6 +9086,16 @@ object UiStringsZhCn : UiStrings {
 
     override fun downloadsLoaderNone(label: String): String = "这个版本没有可用的 " + label
 
+    override fun downloadsLoaderInstalledChecking(label: String): String = "正在检查已安装的 " + label + "…"
+
+    override fun downloadsLoaderInstalledNone(label: String): String = "当前游戏目录中没有已安装的 " + label + "（此游戏版本）"
+
+    override fun downloadsLoaderInstalledFound(label: String, sample: String, count: Int): String =
+        label + " 已安装 " + count + " 个版本：" + sample + if (count > 3) " 等" else ""
+
+    override fun downloadsLoaderInstalledFailed(label: String, detail: String): String =
+        "无法检查已安装的 " + label + "：" + detail
+
     override fun downloadsLoaderPick(label: String): String = "选一个 " + label + " 版本"
 
     override fun downloadsLoaderPicked(version: String, count: Int): String =
@@ -17058,6 +17080,17 @@ object UiStringsEnUs : UiStrings {
     override fun downloadsLoaderFailed(label: String): String = "Could not load " + label + " versions"
 
     override fun downloadsLoaderNone(label: String): String = "No " + label + " for this game version"
+
+    override fun downloadsLoaderInstalledChecking(label: String): String = "Checking installed " + label + " versions…"
+
+    override fun downloadsLoaderInstalledNone(label: String): String =
+        "No installed " + label + " for this game version in this game directory"
+
+    override fun downloadsLoaderInstalledFound(label: String, sample: String, count: Int): String =
+        label + ": " + countOf(count, "installed version") + " for this game version — " + sample + if (count > 3) "…" else ""
+
+    override fun downloadsLoaderInstalledFailed(label: String, detail: String): String =
+        "Could not check installed " + label + " versions: " + detail
 
     override fun downloadsLoaderPick(label: String): String = "Pick a " + label + " version"
 

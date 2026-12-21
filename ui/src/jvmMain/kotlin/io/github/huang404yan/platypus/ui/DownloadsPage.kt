@@ -144,6 +144,8 @@ private fun LoaderPickerRow(
     onPick: (String) -> Unit,
     errorPrefix: String,
     error: String?,
+    installedNote: String?,
+    installedError: Boolean,
     /**
      * 这个加载器有没有「稳定 / 测试」的区分。没有就别渲染那个勾选框：
      * 一个永远筛不出东西的开关比没有更糟。
@@ -222,6 +224,15 @@ private fun LoaderPickerRow(
             }
         }
 
+        if (installedNote != null) {
+            Text(
+                installedNote,
+                Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (installedError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         if (expanded) {
             Card(
                 Modifier.fillMaxWidth(),
@@ -282,10 +293,12 @@ private fun FabricRow(
     onSelectedChange: (String) -> Unit,
     loading: Boolean,
     error: String?,
+    installed: InstalledLoaderState,
     stableOnly: Boolean,
     onStableOnlyChange: (Boolean) -> Unit,
 ) {
     val strings = LocalUiStrings.current
+    val installedNote = installedLoaderNote(installed, "Fabric", strings)
     LoaderPickerRow(
         enabled = enabled,
         checked = installFabric,
@@ -310,6 +323,8 @@ private fun FabricRow(
         onPick = onSelectedChange,
         errorPrefix = "Fabric",
         error = error,
+        installedNote = installedNote,
+        installedError = installed is InstalledLoaderState.Failed,
         hasStableTiers = true,
         stableOnly = stableOnly,
         onStableOnlyChange = onStableOnlyChange,
@@ -333,8 +348,10 @@ private fun ForgeRow(
     onSelectedChange: (String) -> Unit,
     loading: Boolean,
     error: String?,
+    installed: InstalledLoaderState,
 ) {
     val strings = LocalUiStrings.current
+    val installedNote = installedLoaderNote(installed, "Forge", strings)
     LoaderPickerRow(
         enabled = enabled,
         checked = installForge,
@@ -354,6 +371,8 @@ private fun ForgeRow(
         onPick = onSelectedChange,
         errorPrefix = "Forge",
         error = error,
+        installedNote = installedNote,
+        installedError = installed is InstalledLoaderState.Failed,
     )
 }
 
@@ -375,10 +394,12 @@ private fun NeoForgeRow(
     onSelectedChange: (String) -> Unit,
     loading: Boolean,
     error: String?,
+    installed: InstalledLoaderState,
     stableOnly: Boolean,
     onStableOnlyChange: (Boolean) -> Unit,
 ) {
     val strings = LocalUiStrings.current
+    val installedNote = installedLoaderNote(installed, "NeoForge", strings)
     LoaderPickerRow(
         enabled = enabled,
         checked = installNeoForge,
@@ -403,6 +424,8 @@ private fun NeoForgeRow(
         onPick = onSelectedChange,
         errorPrefix = "NeoForge",
         error = error,
+        installedNote = installedNote,
+        installedError = installed is InstalledLoaderState.Failed,
         hasStableTiers = true,
         stableOnly = stableOnly,
         onStableOnlyChange = onStableOnlyChange,
@@ -427,8 +450,10 @@ private fun QuiltRow(
     onSelectedChange: (String) -> Unit,
     loading: Boolean,
     error: String?,
+    installed: InstalledLoaderState,
 ) {
     val strings = LocalUiStrings.current
+    val installedNote = installedLoaderNote(installed, "Quilt", strings)
     LoaderPickerRow(
         enabled = enabled,
         checked = installQuilt,
@@ -448,6 +473,8 @@ private fun QuiltRow(
         onPick = onSelectedChange,
         errorPrefix = "Quilt",
         error = error,
+        installedNote = installedNote,
+        installedError = installed is InstalledLoaderState.Failed,
     )
 }
 
@@ -471,8 +498,10 @@ private fun LegacyFabricRow(
     onSelectedChange: (String) -> Unit,
     loading: Boolean,
     error: String?,
+    installed: InstalledLoaderState,
 ) {
     val strings = LocalUiStrings.current
+    val installedNote = installedLoaderNote(installed, "Legacy Fabric", strings)
     LoaderPickerRow(
         enabled = enabled,
         checked = installLegacyFabric,
@@ -492,6 +521,8 @@ private fun LegacyFabricRow(
         onPick = onSelectedChange,
         errorPrefix = "Legacy Fabric",
         error = error,
+        installedNote = installedNote,
+        installedError = installed is InstalledLoaderState.Failed,
     )
 }
 
@@ -559,6 +590,18 @@ fun DownloadsPage(
     var legacyFabricVersion by remember { mutableStateOf("") }
     var legacyFabricError by remember { mutableStateOf<String?>(null) }
     var loadingLegacyFabric by remember { mutableStateOf(false) }
+
+    var installedLoaders by remember {
+        mutableStateOf(
+            InstalledLoaderInventory(
+                fabric = InstalledLoaderState.Idle,
+                forge = InstalledLoaderState.Idle,
+                neoforge = InstalledLoaderState.Idle,
+                quilt = InstalledLoaderState.Idle,
+                legacyFabric = InstalledLoaderState.Idle,
+            ),
+        )
+    }
 
     var manifest by remember { mutableStateOf<VersionManifest?>(null) }
     var manifestError by remember { mutableStateOf<String?>(null) }
@@ -873,6 +916,29 @@ fun DownloadsPage(
         if (manifest == null) refreshManifest()
     }
 
+    // 安装中不展示旧结果；完成、失败或取消后重扫，避免把安装前的「没有」留到最后。
+    LaunchedEffect(gameDirText.trim(), versionText.trim(), phase, refreshTick) {
+        if (gameDirText.isBlank() || versionText.isBlank() || phase is InstallPhase.Running) {
+            installedLoaders = InstalledLoaderInventory(
+                fabric = InstalledLoaderState.Idle,
+                forge = InstalledLoaderState.Idle,
+                neoforge = InstalledLoaderState.Idle,
+                quilt = InstalledLoaderState.Idle,
+                legacyFabric = InstalledLoaderState.Idle,
+            )
+            return@LaunchedEffect
+        }
+        installedLoaders = InstalledLoaderInventory(
+            fabric = InstalledLoaderState.Loading,
+            forge = InstalledLoaderState.Loading,
+            neoforge = InstalledLoaderState.Loading,
+            quilt = InstalledLoaderState.Loading,
+            legacyFabric = InstalledLoaderState.Loading,
+        )
+        delay(300L)
+        installedLoaders = scanInstalledLoaders(File(gameDirText.trim()).toFsPath(), versionText.trim())
+    }
+
     // 左栏那个「↻」：重拉版本清单。tick 为 0 是首次组合，交给上面那个 effect 拉就行。
     LaunchedEffect(refreshTick) {
         if (refreshTick > 0) refreshManifest()
@@ -1011,6 +1077,7 @@ fun DownloadsPage(
             error = loaderError,
             stableOnly = fabricStableOnly,
             onStableOnlyChange = { fabricStableOnly = it },
+            installed = installedLoaders.fabric,
         )
 
         ForgeRow(
@@ -1031,6 +1098,7 @@ fun DownloadsPage(
             onSelectedChange = { forgeVersion = it },
             loading = loadingForge,
             error = forgeError,
+            installed = installedLoaders.forge,
         )
 
         NeoForgeRow(
@@ -1053,6 +1121,7 @@ fun DownloadsPage(
             error = neoforgeError,
             stableOnly = neoforgeStableOnly,
             onStableOnlyChange = { neoforgeStableOnly = it },
+            installed = installedLoaders.neoforge,
         )
 
         QuiltRow(
@@ -1073,6 +1142,7 @@ fun DownloadsPage(
             onSelectedChange = { quiltVersion = it },
             loading = loadingQuilt,
             error = quiltError,
+            installed = installedLoaders.quilt,
         )
 
         LegacyFabricRow(
@@ -1093,6 +1163,7 @@ fun DownloadsPage(
             onSelectedChange = { legacyFabricVersion = it },
             loading = loadingLegacyFabric,
             error = legacyFabricError,
+            installed = installedLoaders.legacyFabric,
         )
 
         Row(
