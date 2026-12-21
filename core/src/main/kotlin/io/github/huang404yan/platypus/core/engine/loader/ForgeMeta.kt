@@ -24,9 +24,6 @@ import kotlinx.serialization.json.jsonObject
  */
 object ForgeMeta {
 
-    /** Forge 自家 maven（带末尾斜杠）：安装器与所有 Forge 库都在这儿。空壳包里是镜像根。 */
-    val FORGE_MAVEN: String get() = Endpoints.dir(Endpoints.forgeMaven())
-
     /**
      * 版本推荐清单（4 KB 左右的小 json）。结构：
      * {"homepage":..., "promos":{"<原版号>-recommended":"<forge 版本>","<原版号>-latest":"..."}}

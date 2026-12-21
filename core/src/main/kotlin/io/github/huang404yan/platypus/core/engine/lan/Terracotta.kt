@@ -36,9 +36,6 @@ object Terracotta {
     /** 程序目录名，挂在 <gameRoot>/platypus/ 下（与启动器其它本地数据放一起）。 */
     const val DIR_NAME: String = "terracotta"
 
-    /** 解出来的可执行文件名。发行包里就是这个名字。 */
-    const val EXE_NAME: String = "terracotta.exe"
-
     /** 房间码总长度：U/ + 16 位字符 + 3 个连字符 = 21。 */
     const val CODE_LENGTH: Int = 21
 

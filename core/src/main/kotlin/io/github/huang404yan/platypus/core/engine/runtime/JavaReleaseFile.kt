@@ -75,10 +75,6 @@ object JavaReleaseFile {
     fun archOf(release: Map<String, String>): String? =
         release["OS_ARCH"]?.takeIf { it.isNotBlank() }
 
-    /** 版本全名，例如 17.0.9；界面上一行字用。 */
-    fun versionOf(release: Map<String, String>): String? =
-        release["JAVA_VERSION"]?.takeIf { it.isNotBlank() }
-
     /**
      * 架构名 → 位数。
      *

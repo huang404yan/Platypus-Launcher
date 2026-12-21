@@ -28,9 +28,6 @@ object QuiltMeta {
     /** Quilt 元数据的根，不带末尾斜杠。空壳发布包里是用户填的镜像根。 */
     val BASE_URL: String get() = Endpoints.quiltMeta()
 
-    /** Quilt 自家 maven（带末尾斜杠）。profile json 里每个库都自带 url，这里只是兜底与文档用。 */
-    val QUILT_MAVEN: String get() = Endpoints.dir(Endpoints.quiltMaven()) + "repository/release/"
-
     /** Quilt 生成的客户端入口类，用来判断 profile json 是否像样。 */
     const val MAIN_CLASS: String = "org.quiltmc.loader.impl.launch.knot.KnotClient"
 

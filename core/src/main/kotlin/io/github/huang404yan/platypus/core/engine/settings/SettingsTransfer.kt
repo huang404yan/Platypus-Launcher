@@ -13,9 +13,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
-/** 导出设置失败时用的步骤名。界面直接显示它，所以按语种给。 */
-fun stageExportSettings(strings: UiStrings = UiStringsZhCn): String = strings.settingsStageExport
-
 /** 导入设置失败时用的步骤名。 */
 fun stageImportSettings(strings: UiStrings = UiStringsZhCn): String = strings.settingsStageImport
 

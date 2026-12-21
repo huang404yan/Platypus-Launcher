@@ -29,9 +29,6 @@ data class CachedManifest(
  */
 object VersionManifestCache {
 
-    /** 缓存文件写坏时给用户看的一句话。 */
-    const val STAGE_READ: String = "读版本清单缓存"
-
     /**
      * 读缓存；文件不存在、读不出、解析不了都返回 null。
      *

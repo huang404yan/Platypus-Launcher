@@ -47,9 +47,6 @@ data class AndroidGraphicsBundle(
     fun missingIn(nativeDir: FsPath): List<AndroidGraphicsFile> =
         files.filter { !it.optional && !LocalFiles.isFile(nativeDir.child(it.name)) }
 
-    /** 自带的那一个 .so 在不在 —— 自检里「渲染库文件」查的就是它。 */
-    fun rendererLibIn(nativeDir: FsPath): FsPath = nativeDir.child(renderer.libraryName)
-
     fun isInstalled(nativeDir: FsPath): Boolean = missingIn(nativeDir).isEmpty()
 
     /** 一个文件的候选地址：主镜像在前，备用镜像与原生域跟在后面。 */

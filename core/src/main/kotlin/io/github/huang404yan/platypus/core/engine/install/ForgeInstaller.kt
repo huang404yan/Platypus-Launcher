@@ -299,26 +299,6 @@ object ForgeInstaller {
         }
     }
 
-    /** 扫描磁盘上已装的 Forge 版本，给 UI 做「已安装」提示。 */
-    fun installedLoaders(gameRoot: FsPath, vanillaVersion: String): List<InstalledForge> {
-        val versionsRoot = gameRoot.child("versions")
-        if (!LocalFiles.isDirectory(versionsRoot)) return emptyList()
-        return LocalFiles.childrenOrEmpty(versionsRoot)
-            .filter { LocalFiles.isDirectory(it) }
-            .mapNotNull { dir ->
-                // 装到一半的目录不算「已安装」，否则界面上会提前出现一条可选项。
-                if (InstallMark.isMarked(dir)) return@mapNotNull null
-                val json = dir.child(dir.name + ".json")
-                if (!LocalFiles.isFile(json)) return@mapNotNull null
-                val text = (LocalFiles.readText(json) as? Outcome.Ok)?.value ?: return@mapNotNull null
-                val parsed = runCatching { parseVersionJson(text) }.getOrNull() ?: return@mapNotNull null
-                if (!isForgeProfile(parsed, vanillaVersion)) return@mapNotNull null
-                val version = ForgeMeta.loaderVersionFromId(dir.name) ?: return@mapNotNull null
-                InstalledForge(versionId = dir.name, forgeVersion = version)
-            }
-            .sortedBy { it.forgeVersion }
-    }
-
     /** 建实例：gameVersion 仍是原版号，loader 标 FORGE。 */
     suspend fun register(
         instances: InstanceRepository,
@@ -493,5 +473,3 @@ data class ForgeInstallResult(
     /** 版本目录里的 <versionId>.jar（原版 client jar 的副本），缺了它启动会崩。 */
     val clientJarFile: FsPath? = null,
 )
-
-data class InstalledForge(val versionId: String, val forgeVersion: String)

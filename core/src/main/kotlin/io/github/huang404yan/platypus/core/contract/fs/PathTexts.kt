@@ -163,14 +163,6 @@ fun parsePath(
     return FsPath(absoluteText(cleaned, workingDir.text, rootDrive, onWindows))
 }
 
-/** [parsePath] 的伴生：先接到 [workingDir] 下面再走一遍同样的规则。 */
-fun FsPath.childPath(
-    name: String,
-    workingDir: FsPath,
-    rootDrive: String = "",
-    onWindows: Boolean = System.getProperty("os.name")?.contains("Windows", ignoreCase = true) ?: false,
-): FsPath = parsePath(text + SEPARATOR + name, workingDir, rootDrive, onWindows)
-
 /** 分隔符换成 `/`，只做这一件事。 */
 private fun normalizeSeparators(text: String): String = text.replace('\\', SEPARATOR)
 

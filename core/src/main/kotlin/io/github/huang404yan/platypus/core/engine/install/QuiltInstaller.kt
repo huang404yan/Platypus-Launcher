@@ -195,27 +195,6 @@ object QuiltInstaller {
         }
     }
 
-    /** 扫描磁盘上已装的 Quilt 版本，给 UI 做「已安装」提示与重复安装判断。 */
-    fun installedLoaders(gameRoot: FsPath, vanillaVersion: String): List<InstalledQuilt> {
-        val versionsRoot = gameRoot.child("versions")
-        if (!LocalFiles.isDirectory(versionsRoot)) return emptyList()
-        return LocalFiles.childrenOrEmpty(versionsRoot)
-            .filter { LocalFiles.isDirectory(it) }
-            .mapNotNull { dir ->
-                // 装到一半的目录不算「已安装」，否则界面上会提前出现一条可选项。
-                if (InstallMark.isMarked(dir)) return@mapNotNull null
-                val json = dir.child(dir.name + ".json")
-                if (!LocalFiles.isFile(json)) return@mapNotNull null
-                val text = (LocalFiles.readText(json) as? Outcome.Ok)?.value ?: return@mapNotNull null
-                val parsed = runCatching { parseVersionJson(text) }.getOrNull() ?: return@mapNotNull null
-                if (parsed.inheritsFrom != vanillaVersion) return@mapNotNull null
-                if (!parsed.mainClass.contains("quilt", ignoreCase = true)) return@mapNotNull null
-                val loader = QuiltMeta.loaderVersionFromId(dir.name) ?: return@mapNotNull null
-                InstalledQuilt(versionId = dir.name, loaderVersion = loader)
-            }
-            .sortedWith { a, b -> QuiltMeta.compareVersions(a.loaderVersion, b.loaderVersion) }
-    }
-
     /** 建实例：gameVersion 仍是原版号，loader 标 QUILT。 */
     suspend fun register(
         instances: InstanceRepository,
@@ -300,5 +279,3 @@ data class QuiltInstallResult(
 ) {
     val libraryFiles: Int get() = downloadReport.succeeded
 }
-
-data class InstalledQuilt(val versionId: String, val loaderVersion: String)

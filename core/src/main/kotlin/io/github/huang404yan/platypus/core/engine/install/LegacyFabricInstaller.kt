@@ -191,31 +191,6 @@ object LegacyFabricInstaller {
         }
     }
 
-    /**
-     * 扫描磁盘上已装的 Legacy Fabric 版本，给 UI 做「已安装」提示与重复安装判断。
-     *
-     * 判据是目录名里能反解出 legacyfabric 版本号 —— **不能**像 [FabricInstaller.installedLoaders] 那样看
-     * mainClass：两边入口类逐字相同（KnotClient），拿它当判据会把主线 Fabric 的实例也列进来。
-     */
-    fun installedLoaders(gameRoot: FsPath, vanillaVersion: String): List<InstalledLegacyFabric> {
-        val versionsRoot = gameRoot.child("versions")
-        if (!LocalFiles.isDirectory(versionsRoot)) return emptyList()
-        return LocalFiles.childrenOrEmpty(versionsRoot)
-            .filter { LocalFiles.isDirectory(it) }
-            .mapNotNull { dir ->
-                // 装到一半的目录不算「已安装」，否则界面上会提前出现一条可选项。
-                if (InstallMark.isMarked(dir)) return@mapNotNull null
-                val json = dir.child("${dir.name}.json")
-                if (!LocalFiles.isFile(json)) return@mapNotNull null
-                val loader = LegacyFabricMeta.loaderVersionFromId(dir.name) ?: return@mapNotNull null
-                val text = (LocalFiles.readText(json) as? Outcome.Ok)?.value ?: return@mapNotNull null
-                val parsed = runCatching { parseVersionJson(text) }.getOrNull() ?: return@mapNotNull null
-                if (parsed.inheritsFrom != vanillaVersion) return@mapNotNull null
-                InstalledLegacyFabric(versionId = dir.name, loaderVersion = loader)
-            }
-            .sortedWith { a, b -> compareLegacyFabricVersions(a.loaderVersion, b.loaderVersion) }
-    }
-
     /** 建实例：gameVersion 仍是原版号，loader 标 LEGACY_FABRIC。 */
     suspend fun register(
         instances: InstanceRepository,
@@ -303,5 +278,3 @@ data class LegacyFabricInstallResult(
 ) {
     val libraryFiles: Int get() = downloadReport.succeeded
 }
-
-data class InstalledLegacyFabric(val versionId: String, val loaderVersion: String)

@@ -178,11 +178,6 @@ fun main(args: Array<String>) {
             " libs=" + quilt.libraryFiles + " bytes=" + quilt.downloadedBytes +
             " checksumFilled=" + quilt.checksumFilled + " missing=" + quilt.checksumMissing)
 
-        // installedLoaders 也要顺带验一次：它能认出刚装的那个目录，说明反解 id 与扫描都成立
-        val detectedQuilt = QuiltInstaller.installedLoaders(gameDir.toFsPath(), gameVersion)
-        say("QUILT SCAN count=" + detectedQuilt.size)
-        detectedQuilt.forEach { say("  " + it.versionId + " loader=" + it.loaderVersion) }
-
         val detected = runBlocking { javaService.detect() }
         val j17 = detected.findExactMajor(17) ?: run {
             say("本机没有 Java 17（探测到 " + detected.size + " 个运行时），skipOrig 模式不自带补 Java；" +
