@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.UUID
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -917,4 +918,92 @@ compose.desktop {
             }
         }
     }
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 默认 check 的离线无头验收
+//
+// 每次运行使用独立目录并重新执行，成功回执绑定本次运行。四个入口只走本地文件与临时夹具，
+// 不登录、不下载、不启动游戏。联网 / 真窗口 / 性能探针仍在各自的手工任务里。
+// ─────────────────────────────────────────────────────────────────────────────
+val headlessAcceptanceRoot = layout.buildDirectory.dir("headless-acceptance")
+val headlessAcceptanceRunId = UUID.randomUUID().toString()
+val headlessAcceptanceSpecs = listOf(
+    Triple("headlessSettingsAcceptance", "settings", "SettingsSmokeKt"),
+    Triple("headlessInstanceFlowAcceptance", "instance-flow", "InstanceFlowSmokeKt"),
+    Triple("headlessDeleteAcceptance", "delete", "InstanceDeleteSmokeKt"),
+    Triple("headlessPortableAcceptance", "portable", "PortableSmokeKt"),
+)
+val headlessAcceptanceTasks = headlessAcceptanceSpecs.map { (taskName, dirName, mainName) ->
+    tasks.register<JavaExec>(taskName) {
+        group = "verification"
+        description = "默认检查：在干净目录重跑离线无头验收（$dirName）"
+        dependsOn(tasks.named("testClasses"))
+        mainClass.set("io.github.huang404yan.platypus.desktop.$mainName")
+        classpath = sourceSets["test"].runtimeClasspath
+        workingDir = rootProject.projectDir
+        jvmArgs("-Dfile.encoding=UTF-8")
+        outputs.upToDateWhen { false }
+
+        val runDir = File(headlessAcceptanceRoot.get().asFile, dirName)
+        argumentProviders.add(CommandLineArgumentProvider { listOf(runDir.absolutePath) })
+
+        doFirst {
+            val root = headlessAcceptanceRoot.get().asFile.canonicalFile
+            check(root.mkdirs() || root.isDirectory) { "无法建立验收目录：" + root }
+            val target = runDir.canonicalFile
+            check(target.parentFile == root) { "拒绝清理非专用验收目录：" + target }
+            if (target.exists()) {
+                val removed = target.deleteRecursively()
+                check(removed && !target.exists()) { "无法清空专用验收目录：" + target }
+            }
+            check(target.mkdirs()) { "无法建立专用验收目录：" + target }
+            File(root, ".started-" + dirName).writeText(headlessAcceptanceRunId)
+        }
+
+        doLast {
+            val root = headlessAcceptanceRoot.get().asFile.canonicalFile
+            val target = runDir.canonicalFile
+            check(target.parentFile == root && target.isDirectory) { "验收目录不存在或越界：" + target }
+            File(target, "accepted.token").writeText(headlessAcceptanceRunId)
+        }
+    }
+}
+
+tasks.register("verifyHeadlessAcceptance") {
+    group = "verification"
+    description = "核验四个离线无头验收都执行了本轮且成功，防止任务被跳过时 check 假绿"
+    dependsOn(headlessAcceptanceTasks)
+    outputs.upToDateWhen { false }
+
+    doLast {
+        val root = headlessAcceptanceRoot.get().asFile.canonicalFile
+        val problems = mutableListOf<String>()
+        for ((_, dirName, _) in headlessAcceptanceSpecs) {
+            val target = File(root, dirName).canonicalFile
+            if (target.parentFile != root) {
+                problems += "$dirName：验收目录越界"
+                continue
+            }
+            val started = File(root, ".started-" + dirName)
+            if (!started.isFile || started.readText().trim() != headlessAcceptanceRunId) {
+                problems += "$dirName：缺少本轮开始标记"
+            }
+            val receipt = File(target, "accepted.token")
+            if (!receipt.isFile) {
+                problems += "$dirName：缺少 accepted.token"
+            } else if (receipt.readText().trim() != headlessAcceptanceRunId) {
+                problems += "$dirName：accepted.token 不属于本轮运行"
+            }
+        }
+        check(problems.isEmpty()) {
+            "离线无头验收未完整成功（可能被跳过、提前结束或未运行）：" + problems.joinToString("；")
+        }
+        logger.lifecycle("离线无头验收 4 / 4 均已重新执行并成功；本次回执 " + headlessAcceptanceRunId)
+    }
+}
+
+tasks.named("check") {
+    dependsOn("verifyHeadlessAcceptance")
 }
