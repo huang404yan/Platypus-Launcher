@@ -5,18 +5,20 @@
 | 目录 | 产品 | 版本号规则 |
 |---|---|---|
 | `stable/` | 鸭嘴兽启动器 / Platypus Launcher（re 正式版） | `1.0.0` 起进位 |
-| `preview/` | 鸭嘴兽·孵化版 / Platypus Preview（re 测试版） | `0.x-preview.N` |
+| `preview/` | 鸭嘴兽·孵化版 / Platypus Preview（对外预览线，旧称 re 测试版） | `0.x-preview.N` |
 
 两侧各自再按平台分目录：`android/`、`windows/`、`linux/`。
 
-**正式版三端都有**（`windows/`、`linux/`、`android/`）；**测试版只有桌面端**（`windows/`、`linux/`），
+> **三档名称**：自测候选叫测试版；通过测试后留下的预发布包叫孵化版，对应 `preview/`；孵化确认无问题后才晋升正式版，对应 `stable/`。下文的「re 测试版」是 preview 产品线的旧称，指对外孵化线，不是未验证的测试候选。
+
+**正式版三端都有**（`windows/`、`linux/`、`android/`）；**对外公开的 preview 孵化包只有桌面端**（`windows/`、`linux/`），
 移动终端的孵化版（即开源版）只公开源码、不发安装包。
 
 > **`stable/` 目前应为空。** 2026-11-16 曾按 `1.0.0` 出过一批（msi / zip / apk），
 > 试用后判定问题较多、不足以作为第一个正式版，代码已退回 `0.8.0-preview.21` 继续修复，
 > 该批产物随之作废，可以删除。正式线自修复完成后重新从 `1.0.0` 起算。
 
-## 两条产品线：re 正式版、re 测试版
+## 两条产品线：re 正式版、re 孵化版（preview 对外线）
 
 自 1.0.0 起产物分为两条产品线。**发布前须确认本次发布的是哪一种。** 两条线用同一份代码，
 区别只有版本号、打几个平台、是否注入应用 ID 与服务地址。
@@ -30,9 +32,9 @@
   登录成功后持续记住，之后启动不再询问。允许离线进入游戏等同于为盗版提供明确入口，
   而「该启动器不支持盗版」是此类项目得以立足的前提。
 - 源码不随包分发，但与仓库主干为同一份代码，差别仅在于版本号与是否注入凭据。
-- 所属产品线仅由版本号判定：含 `-preview` 为测试版，不含则为正式版（见 [`Brand.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/Brand.kt) 的 `isPreview`）。
+- 所属产品线仅由版本号判定：含 `-preview` 属于 preview 孵化版线，不含则属于正式版（见 [`Brand.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/Brand.kt) 的 `isPreview`）。
 
-### 二、re 测试版（`preview/`）
+### 二、re 孵化版（`preview/`，旧称 re 测试版）
 
 - 平台：**只有桌面端**。移动终端的孵化版（即开源版）只公开源码、不发安装包 —— 安卓端本来以正式版为主，
   且很少有人改动，再发一份安装包只会让人分不清该装哪个。
@@ -43,8 +45,8 @@
 - **填过一次就一直记住**：覆盖安装、换新版本、升级都不回冲掉已填的 ID 与地址，
   这一点有专门的单测与冒烟守着（`SettingsRepositoryTest` 的 `keepUserFilled` 一组）。
 - **面向其他构建者**：这条线存在的意义是「能编译者即可发布」。任何人 fork 本仓库并按下列
-  命令构建出包，即为其自己的测试版；自己编一份带服务地址的也允许，那等于替使用它的人承担镜像流量。
-- 源码完全公开，对可任意修改的代码设置校验并无实际作用：测试版不强制正版登录，
+  命令构建出包，即为其自己的 preview 包；自己编一份带服务地址的也允许，那等于替使用它的人承担镜像流量。
+- 源码完全公开，对可任意修改的代码设置校验并无实际作用：preview 孵化线不强制正版登录，
   首次启动仅弹出一次说明窗口。
 - 发布时必须勾选 Pre-release，且不标记 Latest。
 
@@ -57,7 +59,7 @@
 ./gradlew :app-desktop:createDistributable -Pplatypus.msClientId=<你的 ID>
 ./gradlew :androidApp:assembleRelease
 
-# re 测试版（空壳，不注入 ID：版本号含 -preview，并加 shell 开关；只出桌面端）
+# re 孵化版（空壳，不注入 ID：版本号含 -preview，并加 shell 开关；只出桌面端）
 ./gradlew :app-desktop:createDistributable -Pplatypus.shell=true
 ```
 
@@ -67,29 +69,32 @@
 
 ### 禁止放入的内容
 
-**re 测试版（空壳）**不得携带私有凭据：任何随安装包分发的 ID，都等于让所有下载者共用
+**对外 preview 孵化包（空壳，旧称 re 测试版）**不得携带私有凭据：任何随安装包分发的 ID，都等于让所有下载者共用
 他人名下的应用注册，由此导致的限流、配额收紧或滥用认定，均超出获取安装包者所能处理的范围。
 仓库中该项恒为空串，取值顺序见 [`ClientIds.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/auth/ClientIds.kt)。re 正式版恰好相反：必须
 由发行方注入其自行申请的那一份，该 ID 归发行方所有，不随源码分发。
 
 两侧的实现与设计理由见 [`Endpoints.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/Endpoints.kt)（地址的统一出口）与 [`edition/`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/edition)（两条线的差异）。
 
-## 测试版不占正式版版本号
+## 孵化版不占正式版版本号
 
 `0.x-preview.N` 与 `1.0.0` 是两条独立的号段，互不占用：
 
-- 测试版可发至 `0.9-preview.N`、`0.10-preview.N`，正式版仍从 `1.0.0` 起算。
-- 正式版发布后版本号只向前推进；测试版继续停留于 `0.x-preview.N`，不会占用正式版号段。
-- 在 GitHub 发布 Release 时，测试版**必须勾选 Pre-release**，不得标记为 Latest，否则用户易将测试版误当正式版下载。
+- preview 孵化版的版本号可发至 `0.9-preview.N`、`0.10-preview.N`，正式版仍从 `1.0.0` 起算。
+- 正式版发布后版本号只向前推进；preview 孵化版继续停留于 `0.x-preview.N`，不会占用正式版号段。
+- 在 GitHub 发布 preview 孵化包时**必须勾选 Pre-release**，不得标记为 Latest，否则用户易把孵化包误当正式版下载。
 - 同一版本号不得同时出现在 `stable/` 与 `preview/` 下。
 
-## 测试留一，正式每个平台留三份历史包
+## 三档留存：测试三选一，孵化留三份，正式留三份
 
-- 自测阶段每个平台最多保留 **3 个候选包**；先验证，通过后只保留 **1 个最终包**，其余候选清理。**不得先删旧正式包再拿新包试**。
-- 每个平台（移动端、桌面端、Linux）的正式暂存最多保留 **3 份历史包**，包括新通过并晋升为正式包的那一份；保留最新三份，供后续出问题时回退。
-- Windows 同一版本、同一形态的安装包与绿色版成对交付：msi + zip 合起来占 **1 份历史包位**，清理时成对保留或成对淘汰，不拆开计数。
-- `test-artifacts/builds/` 是候选区，不占正式名额。三份候选测过、选出一份后，把它移入 `releases/<通道>/<平台>/` 成为新的正式包；正式位超过上限就淘汰最旧的完整历史包。
-- 官方发布的空壳测试版与自编带服务地址的 `-full-local-<批次>` 是不同产物，**文件名必须可区分**（见下节命名规则）；同版本号也不能覆盖或合并成一份。新旧的排序先看版本，再同版本看实际产出时间。
+留存流程分三个状态，不能把「测试版」和「孵化版」混着叫：**测试版**是还在验证、通过后成为孵化版的候选；**孵化版**是测试通过后的预发布版，确认无问题后才晋升为**正式版**。
+
+- **测试版**：自测阶段每个平台最多保留 **3 个候选包**；先验证，通过后只保留 **1 个最终测试包**，把它晋升为孵化版，其余候选清理。**不得先删旧包再拿新包试**。
+- **孵化版**：放在 `releases/preview/<平台>/`，每个平台最多保留 **3 份历史孵化包**，包括这次新晋升的那一份；已通过测试的包不直接算正式版。孵化版确认无问题后晋升正式版；孵化的历史位已满时淘汰最旧的完整历史包。
+- **正式版**：放在 `releases/stable/<平台>/`，每个平台最多保留 **3 份历史正式包**，包括刚从孵化版晋升的那一份；正式历史位已满时淘汰最旧的完整历史包。
+- Windows 同一版本、同一形态的安装包与绿色版成对交付：msi + zip 合起来占 **1 份历史包位**，清理时成对保留或成对淘汰，不拆开计数。以上名额按移动端、桌面端、Linux 分别计算，不跨平台借位。
+- `test-artifacts/builds/` 是测试候选区，不占孵化或正式名额。三份候选测过、选出一份后，把它移入 `releases/preview/<平台>/` 成为新的孵化版；不能从测试区直接移到 `stable/`。
+- 官方发布的空壳预览包与自编带服务地址的 `-full-local-<批次>` 是不同产物，**文件名必须可区分**（见下节命名规则）；同版本号也不能覆盖或合并成一份。新旧的排序先看版本，再同版本看实际产出时间。
 
 ## 命名
 
@@ -100,10 +105,10 @@ Platypus-Launcher-<ver>-win-x64.zip
 Platypus-Launcher-<ver>-linux-x64.AppImage
 ```
 
-`<ver>` 为完整版本号，含 preview 后缀时即为测试版，例如 `0.8.0-preview.1`、`1.0.0`。文件名本身已可区分正式版与测试版，无需附加其他标记。
+`<ver>` 为完整版本号，含 preview 后缀时属于 preview 孵化版线，例如 `0.8.0-preview.1`；`1.0.0` 属于正式版线。文件名本身已可区分，无需附加其他标记。
 
-**官方发布的产物一律不带附加后缀**：正式版是完整包、测试版是空壳，版本号本身就分得开。
-自己编一份带服务地址的测试版（不加 `-Pplatypus.shell=true`）时，文件名加 `-full` 后缀以区分，
+**官方发布的产物一律不带附加后缀**：正式版是完整包、对外 preview 孵化包是空壳，版本号本身就分得开。
+自己编一份带服务地址的 preview 包（不加 `-Pplatypus.shell=true`）时，文件名加 `-full` 后缀以区分，
 例如 `Platypus-Launcher-0.8.0-preview.22-win-x64-full.zip`；不加后缀的按官方口径理解为空壳。
 
 ### Windows 为两种形态，并非二选一
@@ -138,7 +143,7 @@ set PLATYPUS_WIX_DIR=D:\ruanjian\kaifa\wix314                                   
 
 本目录（除本文件外）已在 `.gitignore` 中，**仅作为本机暂存区**。对外分发通过 GitHub Releases 附件进行：仓库历史只保留源码与构建必需的文件，二进制文件一旦提交便无法从历史中移除，只会持续增大仓库体积（当前 5 个 Android 包约 60 MB，单个桌面安装包约 60 MB，一年累计可轻易超过 1 GB）。
 
-出包流程：本地构建 → 放入对应的 `<通道>/<平台>/` → 发布 Release 时上传该文件 → 新包验证通过并晋升后，正式留存超出 3 份历史包位才淘汰最旧者。测试候选区单独最多 3 个，通过后只留 1 个最终包。
+出包流程：本地构建并验证 → 测试区最多 3 个候选，通过后只留 1 个最终测试包 → 晋升到 `preview/<平台>/` 作孵化版（最多 3 份历史孵化包）→ 确认无问题后晋升到 `stable/<平台>/` 作正式版（最多 3 份历史正式包）。每次满额时淘汰对应阶段的完整历史包，不拿测试候选占正式名额。
 
 ## 不放什么
 
@@ -148,17 +153,17 @@ set PLATYPUS_WIX_DIR=D:\ruanjian\kaifa\wix314                                   
 
 ### 公开分发的包不携带他人凭据，也不携带任何隐私内容
 
-测试版（空壳）为公开分发、由他人自行构建的包，以下为硬性约束，出包前须逐条核对：
+对外 preview 孵化包（空壳）是公开分发、由他人自行构建的包，以下为硬性约束，出包前须逐条核对：
 
 - **不内置第三方 Client ID**。OAuth 的 `client_id` 并非密钥，但内置他人注册的 ID
-  等于让所有下载者共用同一份配额，并共担该 ID 随时被关闭的风险。测试版出包时既不得传入
+  等于让所有下载者共用同一份配额，并共担该 ID 随时被关闭的风险。对外 preview 孵化包出包时既不得传入
   `-Pplatypus.msClientId`，也不得设置 `PLATYPUS_MS_CLIENT_ID`，`BuildInfo.MS_CLIENT_ID` 与
   `MicrosoftEndpoints.DEFAULT_CLIENT_ID` 均须为空串，正版登录由用户自行注册
   （步骤见界面「设置 → 账号」第一张卡片，取值顺序见 [`ClientIds.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/auth/ClientIds.kt)）。
   **正式版另作处理**：由构建方在本机注册并注入，该 ID 归发行方所有，不随源码分发。
   正式版未注入 ID 时程序不会无法启动（首启弹窗可关闭，正文已写明缺少 ID），但微软登录不可用，
   因此发布正式版前必须确认 ID 确已注入。三条取值路径的优先级见 [`ClientIds.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/auth/ClientIds.kt)。
-- **测试版还须确认不含服务地址**：以 `-Pplatypus.shell=true` 出包后，
+- **对外 preview 孵化包还须确认不含服务地址**：以 `-Pplatypus.shell=true` 出包后，
   `BuildInfo.kt` 中的 `SHELL` 必须为 `true`，且包内不得残留任何内置镜像根。
   正式版相反，`SHELL` 应为 `false`（完整包，自带服务地址）。
 - **不携带任何隐私内容**：真实账号、UUID、refresh_token、本机路径与用户名、
@@ -176,7 +181,7 @@ grep -n "DEFAULT_CLIENT_ID" core/src/main/kotlin/io/github/huang404yan/platypus/
 # 第四条应输出：const val DEFAULT_CLIENT_ID = ""
 ```
 
-测试版（空壳）还须确认构建产物中该常量为空（上一条仅检查源码常量，注入值经由另一条路径）：
+对外 preview 孵化包（空壳）还须确认构建产物中该常量为空（上一条仅检查源码常量，注入值经由另一条路径）：
 
 ```bash
 # 出包后在构建目录中核对，内容应为 const val MS_CLIENT_ID: String = ""
@@ -188,4 +193,4 @@ grep -n "SHELL" core/build/generated/platypus/kotlin/io/github/huang404yan/platy
 ```
 
 若曾为调试在 IDE 或命令行中设置过 `-Pplatypus.msClientId=` 或 `PLATYPUS_MS_CLIENT_ID`，
-出包前必须清除，否则该开发用 ID 会静默进入测试版包。
+出包前必须清除，否则该开发用 ID 会静默进入对外 preview 孵化包。
