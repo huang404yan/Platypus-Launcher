@@ -2,7 +2,6 @@ package io.github.huang404yan.platypus.launcher.preview
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,7 +64,7 @@ internal fun HelpPage() {
                             if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent,
                             MaterialTheme.shapes.small,
                         )
-                        .clickable { current = item.id }
+                        .touchTargetClickable { current = item.id }
                         .padding(horizontal = Space.MD, vertical = Space.SM),
                 ) {
                     Text(

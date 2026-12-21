@@ -1,7 +1,6 @@
 package io.github.huang404yan.platypus.launcher.preview
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -522,7 +521,7 @@ private fun VersionRow(version: ManifestVersion, selected: Boolean, onClick: () 
                 if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
                 MaterialTheme.shapes.small,
             )
-            .clickable { onClick() }
+            .touchTargetClickable { onClick() }
             .padding(horizontal = Space.MD, vertical = Space.SM),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -1,7 +1,6 @@
 package io.github.huang404yan.platypus.launcher.preview
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -497,7 +496,7 @@ internal fun SettingsPage(
                     GameLanguage.CHOICES).forEach { option ->
                     val selected = option.id == gameLanguage
                     Card(
-                        modifier = Modifier.fillMaxWidth().clickable { gameLanguage = option.id },
+                        modifier = Modifier.fillMaxWidth().touchTargetClickable { gameLanguage = option.id },
                         colors = CardDefaults.cardColors(
                             containerColor = if (selected) {
                                 MaterialTheme.colorScheme.primaryContainer
@@ -632,7 +631,7 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
     val strings = LocalUiStrings.current
     val palette = paletteOf(effective)
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        modifier = Modifier.fillMaxWidth().touchTargetClickable { onClick() },
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer
@@ -678,7 +677,7 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
 @Composable
 private fun LanguageRow(title: String, note: String, selected: Boolean, onClick: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        modifier = Modifier.fillMaxWidth().touchTargetClickable { onClick() },
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer

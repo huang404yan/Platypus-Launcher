@@ -1,10 +1,11 @@
 package io.github.huang404yan.platypus.launcher.preview
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -48,15 +49,15 @@ internal fun PinStar(
     }
     val strings = LocalUiStrings.current
     val label = if (pinned) strings.androidPinUnpin else strings.androidPinPin
-    Canvas(
+    Box(
         modifier = Modifier
-            .size(size)
-            // 点击热区比图形略大：18dp 的星在手机上是很难点中的目标，
-            // 24dp 的框配上 0.46 的半径刚好够指尖。
-            .clickable(enabled = enabled, onClick = onClick)
+            .touchTargetClickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
     ) {
-        drawStar(color = color, filled = pinned)
+        Canvas(Modifier.size(size)) {
+            drawStar(color = color, filled = pinned)
+        }
     }
 }
 

@@ -16,6 +16,7 @@
 | 当前语言 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/Language.kt` 的 `LocalUiStrings` | 页面从它取 `UiStrings`，不自己读设置 |
 | 动效 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/Motion.kt`、安卓 `androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/Motion.kt` | 时长只用 `Motion.FAST/BASE/SLOW`，过渡用本端 `motion*` 助手；两端换页位移各用所在端 `Motion.SHIFT_IN/SHIFT_OUT`（dp） |
 | 间距 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/Space.kt`、安卓 `androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/Space.kt` | 间距与内边距只取所在端的 `Space.XS/SM/MD/LG/XL/XXL`；控件宽高与图标尺寸不在此列 |
+| 安卓触控目标 | `androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/TouchTargets.kt` | 自建点击走 `Modifier.touchTargetClickable(...)`；最短边至少 `TouchTarget = 48.dp` |
 | 圆角 | 本文件「布局、间距与圆角」及两端各自的 `DesignContractTest.kt`（桌面 `ui/src/jvmTest/.../ui`、安卓 `androidApp/src/test/.../launcher/preview`） | `RoundedCornerShape` 只用 4 / 8 / 12dp；胶囊形与圆点用 `CircleShape` |
 | 模式差异 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/UiMode.kt` | `UiMode` 与 `UiPolicy` 回答「这一档显示什么、动不动」 |
 
@@ -25,6 +26,7 @@
 - `UiMode` / `UiPolicy` 与 `UiScale` 的接入目前只在桌面端；安卓端没有同名对象，不要把桌面端的模式或缩放分支直接照搬过去。
 - `Motion` 两端各一份，时长不完全相同：桌面 `SLOW=260`，安卓 `SLOW=240`。两端都有 `SHIFT_IN=12.dp`、`SHIFT_OUT=8.dp`；桌面另有 `MotionResize`、`MotionItem`、`motionIndeterminate`，安卓端当前只有 `motionMillis`、`motionTween`、`motionColorAsState`、`motionFloatAsState`、`motionDpAsState`、`MotionFade`、`MotionCrossfade`。
 - `Space.kt` 与 `DesignContractTest` 两端各一份：桌面在 `ui` 源集，安卓在 `preview` 包，同名同值但不跨源集共享。安卓的 `Space` 是 `internal`，只在本端预览端内使用。
+- 48dp 的触控下限目前只管安卓的自建点击入口。Material 3 内建控件与桌面不在本次静态核对范围；桌面仍按鼠标目标验收，不套用移动端触控尺码。
 
 ## 颜色
 
@@ -66,6 +68,7 @@
 - 间距六档在本端 `Space.kt`（4 / 8 / 12 / 16 / 24 / 32dp）；没有单独的圆角对象，圆角按角色只取 4 / 8 / 12dp，胶囊形与圆点用 `CircleShape`。两端各自的 `DesignContractTest` 用同一组数字守住这些规则。
 - `padding` / `spacedBy` / `PaddingValues` / `absolutePadding` 与 `Spacer` 的宽高只写本端 `Space.*`，`0.dp` 作为零值可保留；圆角只写 `RoundedCornerShape(4.dp/8.dp/12.dp)` 或 `CircleShape`。批量迁移必须先按调用语义分类再改，不能把控件宽高和图标尺寸当成间距替换。安卓首版按移动端尺寸档位归并，静态核对不等于视觉走查。
 - 控件宽高与图标尺寸不受间距尺度约束。
+- 安卓的自建点击入口统一走 `TouchTargets.kt` 的 `Modifier.touchTargetClickable(...)`，可点击区域最短边至少 48dp。视觉图形可以保留 24dp 的星标等原尺寸，但承载点击的外层不能跟着图形缩。助手把 `clickable` 与 `sizeIn` 的 48dp 约束绑在一起；`DesignContractTest` 禁止页面绕开这个入口，并钉住宽高两个下限。
 
 ## 状态与操作
 
@@ -110,6 +113,7 @@
 | 用项目自己的四套色板 | 照搬第三方品牌、外部设计规范的颜色、字体、图标或整套样式 |
 | 平台默认字体 + 逻辑 `FontFamily.Monospace` | 打包字体文件、写死商业字族、引入外部字体 |
 | 间距用 `Space.*`，圆角只用 4 / 8 / 12dp 或 `CircleShape` | 新造间距/圆角取值，把控件宽高当间距改，或按正则批量替换 |
+| 安卓自建点击走 `touchTargetClickable`，热区最短边至少 48dp | 在页面直接写 `clickable` / `toggleable` / `selectable` / `combinedClickable`，或只放大图形却把实际热区留在 24dp |
 
 ## 验收
 
@@ -121,7 +125,7 @@
 - [ ] 加载 / 为空 / 失败 / 有内容区分清楚；空状态给下一步；失败说原因与下一步
 - [ ] 简洁档不建动画，完整档只用三档时长；状态不依赖动效也能认出来
 - [ ] 键盘焦点同帧可见；控件有可访问名
-- [ ] `LauncherThemeTest`、`MotionTest`、桌面 `DesignContractTest` 与 `./gradlew build` 通过；安卓以 `:androidApp:testDebugUnitTest --tests io.github.huang404yan.platypus.launcher.preview.DesignContractTest` 与 `:androidApp:compileDebugKotlin` 核对。两端 `DesignContractTest` 各自检查间距、圆角、字号直写、字面色、裸动效调用，以及所在端的换页位移
+- [ ] `LauncherThemeTest`、`MotionTest`、桌面 `DesignContractTest` 与 `./gradlew build` 通过；安卓以 `:androidApp:testDebugUnitTest --tests io.github.huang404yan.platypus.launcher.preview.DesignContractTest` 与 `:androidApp:compileDebugKotlin` 核对。两端 `DesignContractTest` 各自检查间距、圆角、字号直写、字面色、裸动效调用，以及所在端的换页位移；安卓另查自建点击入口是否统一保留 48dp 热区
 - [ ] 按 `docs/73-gongneng-zongluxian-100fen.md` 第七节第 7 条做用户视角走查
 
 ## 相关文档

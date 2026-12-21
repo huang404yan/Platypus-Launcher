@@ -3,7 +3,6 @@ package io.github.huang404yan.platypus.launcher.preview
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -556,7 +555,7 @@ internal fun LaunchPage() {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { selected = instance }
+                            .touchTargetClickable { selected = instance }
                             .padding(vertical = Space.SM),
                         horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
@@ -595,7 +594,7 @@ internal fun LaunchPage() {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { javaExe = path }
+                            .touchTargetClickable { javaExe = path }
                             .padding(vertical = Space.SM),
                         horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
@@ -642,7 +641,7 @@ internal fun LaunchPage() {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { renderer = option }
+                            .touchTargetClickable { renderer = option }
                             .padding(vertical = Space.SM),
                         horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
@@ -946,7 +945,7 @@ private fun IdentityRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onClick)
+            .touchTargetClickable(enabled = enabled, onClick = onClick)
             .padding(vertical = Space.SM),
         verticalAlignment = Alignment.CenterVertically,
     ) {

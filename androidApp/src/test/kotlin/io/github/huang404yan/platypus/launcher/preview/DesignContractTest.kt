@@ -53,6 +53,31 @@ class DesignContractTest {
     }
 
     @Test
+    fun `自建点击入口统一保留 48 dp 触控热区`() {
+        assertEquals(48.dp, TouchTarget)
+        val bypass = sources
+            .filter { it.name != "TouchTargets.kt" }
+            .scan(CUSTOM_CLICK)
+        assertTrue(
+            bypass.isEmpty(),
+            "自建点击入口改走 Modifier.touchTargetClickable，不在页面里直接缩热区：\n" + bypass.render(),
+        )
+        assertTrue(
+            CUSTOM_CLICK.containsMatchIn("Modifier.clickable { onClick() }") &&
+                CUSTOM_CLICK.containsMatchIn("Modifier.combinedClickable(onClick = onClick)"),
+            "扫描规则必须同时识别尾随 lambda 与显式参数，避免绕开统一入口",
+        )
+        val helper = sources.singleOrNull { it.name == "TouchTargets.kt" }?.code
+            ?: error("缺少 TouchTargets.kt，无法核对统一触控入口")
+        val hasClick = Regex("""\bclickable\s*\([^)]*\)""").containsMatchIn(helper)
+        val hasMinSize = Regex("""\bsizeIn\s*\(\s*minWidth\s*=\s*TouchTarget\s*,\s*minHeight\s*=\s*TouchTarget\s*,?\s*\)""").containsMatchIn(helper)
+        assertTrue(
+            hasClick && hasMinSize,
+            "touchTargetClickable 必须保留 clickable，并用 sizeIn 同时约束宽高为 TouchTarget，防止只留下图形大小",
+        )
+    }
+
+    @Test
     fun `圆角只用 4 8 12 或全圆`() {
         val bad = mutableListOf<Hit>()
         for (file in sources) {
@@ -165,6 +190,7 @@ class DesignContractTest {
         val DURATION_LITERAL = Regex("""\bdurationMillis\s*=\s*\d""")
         val RAW_ANIMATION = Regex("""\b(?:AnimatedVisibility|AnimatedContent|Crossfade|rememberInfiniteTransition|animateContentSize|animateItemPlacement|animateItem|animate[A-Za-z]*AsState)\s*\(""")
         val WIDTH_FRACTION_SHIFT = Regex("""\b(?:full|it)\s*/\s*(?:8|20|24)\b""")
+        val CUSTOM_CLICK = Regex("""\.\s*(?:clickable|toggleable|selectable|combinedClickable)\s*(?:\(|\{)""")
     }
 }
 

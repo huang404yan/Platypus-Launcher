@@ -23,7 +23,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -538,7 +537,7 @@ private fun SideBar(
                         // 只切一级，不动二级：subSelection 按 Tab 名分开存，
                         // 「下载 → 服务端」与「设置 → Java」互不影响；从没选过的 Tab
                         // 取不到值，分发时那个 else 分支就已经落到第一项了。
-                        .clickable { onSelect(item) }
+                        .touchTargetClickable { onSelect(item) }
                         .padding(horizontal = Space.MD, vertical = Space.MD),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -562,7 +561,7 @@ private fun SideBar(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(subBg, MaterialTheme.shapes.small)
-                                .clickable { onSelectSub(key) }
+                                .touchTargetClickable { onSelectSub(key) }
                                 .padding(start = Space.XL, end = Space.MD, top = Space.SM, bottom = Space.SM),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -626,7 +625,7 @@ private fun SideIdentityPill(text: String, onClick: () -> Unit) {
             .padding(horizontal = Space.MD)
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
-            .clickable(onClick = onClick)
+            .touchTargetClickable(onClick = onClick)
             .padding(horizontal = Space.MD, vertical = Space.SM),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1186,7 +1185,7 @@ private fun InstanceCard(
 ) {
     val strings = LocalUiStrings.current
     Card(
-        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        Modifier.fillMaxWidth().touchTargetClickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Row(

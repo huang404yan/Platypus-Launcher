@@ -1,7 +1,6 @@
 package io.github.huang404yan.platypus.launcher.preview
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -392,7 +391,7 @@ private fun InstancePicker(
                         val isSelected = selected != null && instanceKey(instance) == instanceKey(selected)
                         Row(
                             Modifier.fillMaxWidth()
-                                .clickable { onPick(instance) }
+                                .touchTargetClickable { onPick(instance) }
                                 .padding(horizontal = Space.MD, vertical = Space.MD),
                             horizontalArrangement = Arrangement.spacedBy(Space.SM),
                         ) {
