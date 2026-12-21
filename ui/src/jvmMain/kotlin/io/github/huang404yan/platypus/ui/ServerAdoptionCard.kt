@@ -126,7 +126,7 @@ internal fun ServerAdoptionCard(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(strings[UiText.ADOPT_TITLE], style = MaterialTheme.typography.bodyMedium)
             Text(
                 strings[UiText.ADOPT_INTRO],
@@ -136,7 +136,7 @@ internal fun ServerAdoptionCard(
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedTextField(
                 value = dirText,
@@ -166,7 +166,7 @@ internal fun ServerAdoptionCard(
             ) { Text(strings[UiText.ADOPT_PICK_BUTTON]) }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
             OutlinedButton(onClick = { recheck() }, enabled = enabled && !busy) { Text(strings[UiText.ADOPT_CHECK]) }
             Button(onClick = { adopt() }, enabled = enabled && !busy && found != null && dirText.isNotBlank()) {
                 Text(strings[UiText.ADOPT_ADOPT])
@@ -175,7 +175,7 @@ internal fun ServerAdoptionCard(
 
         val shown = found
         if (shown != null) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Text(
                     shown.titleOf(strings),
                     style = MaterialTheme.typography.bodyMedium,

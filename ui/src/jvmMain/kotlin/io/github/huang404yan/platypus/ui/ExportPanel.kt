@@ -191,11 +191,11 @@ internal fun ExportPanel(
 
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text(strings[UiText.EXPORT_BACK]) }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.SM))
             Text(strings[UiText.EXPORT_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         }
         Text(
@@ -207,7 +207,7 @@ internal fun ExportPanel(
         ExportCard(strings[UiText.EXPORT_FORMAT_CARD]) {
             ModpackExportFormat.entries.forEach { option ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = Space.XS),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
@@ -215,7 +215,7 @@ internal fun ExportPanel(
                         onClick = { format = option },
                         enabled = !exporting,
                     )
-                    Column(Modifier.padding(start = 4.dp)) {
+                    Column(Modifier.padding(start = Space.XS)) {
                         Text(option.labelOf(strings), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             formatNoteOf(option, strings),
@@ -236,7 +236,7 @@ internal fun ExportPanel(
             ModpackExportCategory.entries.forEach { category ->
                 val checked = category in categories
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = Space.XS),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(
@@ -246,7 +246,7 @@ internal fun ExportPanel(
                         },
                         enabled = !exporting,
                     )
-                    Column(Modifier.padding(start = 4.dp)) {
+                    Column(Modifier.padding(start = Space.XS)) {
                         Text(category.label(strings), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             category.note(strings),
@@ -306,7 +306,7 @@ internal fun ExportPanel(
                             .semantics { contentDescription = strings.exportCountingSpeech() },
                         strokeWidth = 2.dp,
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.SM))
                     Text(strings[UiText.EXPORT_COUNTING], style = MaterialTheme.typography.bodySmall)
                 }
                 snapshot == null || snapshot.count == 0 -> Text(
@@ -356,7 +356,7 @@ internal fun ExportPanel(
                 Text(if (exporting) strings[UiText.EXPORT_EXPORTING] else strings[UiText.EXPORT_CHOOSE_TARGET])
             }
             if (exporting) {
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(Space.MD))
                 CircularProgressIndicator(
                     Modifier
                         .height(18.dp)
@@ -364,12 +364,12 @@ internal fun ExportPanel(
                         .semantics { contentDescription = strings.exportWritingSpeech() },
                     strokeWidth = 2.dp,
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.SM))
                 Text(
                     progress?.let { strings.exportProgressLine(it.step, it.done, it.total) } ?: strings[UiText.EXPORT_PREPARING],
                     style = MaterialTheme.typography.bodySmall,
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.SM))
                 OutlinedButton(onClick = { job?.cancel() }) { Text(strings[UiText.EXPORT_CANCEL]) }
             }
         }
@@ -380,7 +380,7 @@ internal fun ExportPanel(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
             ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(strings[UiText.EXPORT_DONE_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(done.archive.text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     Text(
@@ -489,8 +489,8 @@ private fun ExportCard(title: String, content: @Composable () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()

@@ -49,7 +49,7 @@ internal fun GroupDialog(
         onDismissRequest = onDismiss,
         title = { Text(strings.groupDialogTitle(instanceName)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.MD)) {
                 Text(
                     strings[UiText.GROUP_DIALOG_HINT],
                     style = MaterialTheme.typography.bodySmall,
@@ -70,8 +70,8 @@ internal fun GroupDialog(
                     )
                     FlowRow(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                        verticalArrangement = Arrangement.spacedBy(Space.XS),
                     ) {
                         knownGroups.forEach { name ->
                             AssistChip(onClick = { text = name }, label = { Text(name) })

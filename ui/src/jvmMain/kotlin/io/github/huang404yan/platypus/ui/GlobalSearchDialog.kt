@@ -71,7 +71,7 @@ internal fun GlobalSearchDialog(
         onDismissRequest = onDismiss,
         title = { Text(strings[UiText.SEARCH_DLG_TITLE]) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.MD)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -99,7 +99,7 @@ internal fun GlobalSearchDialog(
                 if (hits.isNotEmpty()) {
                     LazyColumn(
                         Modifier.fillMaxWidth().heightIn(max = 380.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(Space.XS),
                     ) {
                         grouped.forEach { (kind, list) ->
                             item(key = "h:" + kind.name) {
@@ -108,7 +108,7 @@ internal fun GlobalSearchDialog(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                                    modifier = Modifier.padding(top = Space.SM, bottom = Space.XS),
                                 )
                             }
                             items(list, key = { kind.name + ":" + it.anchor + ":" + it.title }) { hit ->
@@ -140,9 +140,9 @@ private fun SearchResultRow(hit: GlobalSearch.Hit, onPick: (SearchTarget) -> Uni
                 } else {
                     MaterialTheme.colorScheme.surfaceVariant
                 },
-                RoundedCornerShape(6.dp),
+                RoundedCornerShape(8.dp),
             )
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = Space.SM, vertical = Space.SM),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

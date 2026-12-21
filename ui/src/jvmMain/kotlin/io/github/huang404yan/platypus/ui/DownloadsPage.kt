@@ -157,11 +157,11 @@ private fun LoaderPickerRow(
     // 筛之后还剩谁。没开筛选时就是原样，不做无谓的复制。
     val shown = if (stableOnly && hasStableTiers) options.filter { it.stable } else options
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         if (hasStableTiers && options.isNotEmpty()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.XS),
             ) {
                 Checkbox(
                     checked = stableOnly,
@@ -181,7 +181,7 @@ private fun LoaderPickerRow(
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             Checkbox(
                 checked = checked,
@@ -227,7 +227,7 @@ private fun LoaderPickerRow(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 240.dp).padding(4.dp)) {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 240.dp).padding(Space.XS)) {
                     items(shown, key = { it.version }) { entry ->
                         Row(
                             Modifier
@@ -244,7 +244,7 @@ private fun LoaderPickerRow(
                                     onCheckedChange(true)
                                     expanded = false
                                 }
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                                .padding(horizontal = Space.MD, vertical = Space.MD),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -892,7 +892,7 @@ fun DownloadsPage(
     // 这个 scroll 要能被 startInstall() 拿去滚回顶部 —— 所以它不能是匿名实参。
     Column(
         Modifier.fillMaxSize().verticalScroll(scroll),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(
             strings[UiText.DOWNLOADS_TITLE],
@@ -922,7 +922,7 @@ fun DownloadsPage(
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedTextField(
                 value = gameDirText,
@@ -949,7 +949,7 @@ fun DownloadsPage(
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedTextField(
                 value = versionText,
@@ -1098,7 +1098,7 @@ fun DownloadsPage(
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedTextField(
                 value = filterText,
@@ -1164,7 +1164,7 @@ fun DownloadsPage(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 // 132dp 只够露出三四行，一滚就找不到刚才那个版本了；放到 200dp 能同时看到八九行。
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 200.dp).padding(4.dp)) {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 200.dp).padding(Space.XS)) {
                     items(visible, key = { it.id }) { entry ->
                         val selected = entry.id == versionText.trim()
                         Row(
@@ -1176,7 +1176,7 @@ fun DownloadsPage(
                                     MaterialTheme.shapes.small,
                                 )
                                 .clickable(enabled = !busy) { versionText = entry.id }
-                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                                .padding(horizontal = Space.MD, vertical = Space.SM),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -1190,7 +1190,7 @@ fun DownloadsPage(
                             versionTypeLabel(entry.type, strings)?.let { label ->
                                 Text(
                                     label,
-                                    Modifier.padding(end = 8.dp),
+                                    Modifier.padding(end = Space.SM),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.tertiary,
                                 )
@@ -1227,7 +1227,7 @@ fun DownloadsPage(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 Button(onClick = { startInstall() }) { Text(strings[UiText.DOWNLOADS_RETRY_STEP]) }
                 Text(
@@ -1378,8 +1378,8 @@ private fun InstallStatusBanner(
             Modifier
                 .fillMaxWidth()
                 .then(cardResize)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = Space.MD, vertical = Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             val percent = when {
                 fraction != null -> (fraction * 100f).toInt().toString() + "%"
@@ -1389,7 +1389,7 @@ private fun InstallStatusBanner(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 Text(
                     when {
@@ -1472,7 +1472,7 @@ private fun StepList(
     states: Map<InstallStep, StepState>,
     strings: UiStrings = UiStringsZhCn,
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
         VISIBLE_STEPS.filter { states.containsKey(it) || it == currentStep }.forEach { step ->
             val state = states[step] ?: StepState.Pending
             val (mark, color) = when (state) {
@@ -1484,7 +1484,7 @@ private fun StepList(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 Text(
                     mark + " " + step.labelOf(strings),

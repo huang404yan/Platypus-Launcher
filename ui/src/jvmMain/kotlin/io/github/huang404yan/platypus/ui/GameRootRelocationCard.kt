@@ -137,7 +137,7 @@ internal fun GameRootRelocationCard(
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedTextField(
                 value = targetText,
@@ -170,7 +170,7 @@ internal fun GameRootRelocationCard(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedButton(onClick = { recheck() }, enabled = enabled && !busy) { Text(strings[UiText.SETTINGS_RELOCATE_CHECK]) }
             Button(

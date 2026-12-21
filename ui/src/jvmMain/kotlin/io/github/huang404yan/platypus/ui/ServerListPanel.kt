@@ -114,11 +114,11 @@ internal fun ServerListPanel(
 
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.SM))
             Text(
                 strings[UiText.SLIST_TITLE],
                 style = MaterialTheme.typography.headlineSmall,
@@ -145,7 +145,7 @@ internal fun ServerListPanel(
                             },
                         strokeWidth = 2.dp,
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.SM))
                     Text(strings[UiText.SLIST_READING_ELLIPSIS], style = MaterialTheme.typography.bodySmall)
                 }
                 return@ServerListCard
@@ -170,7 +170,7 @@ internal fun ServerListPanel(
                     },
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                 OutlinedButton(
                     onClick = {
                         draft = draft + ServerListEntry(name = "", ip = "")
@@ -222,9 +222,9 @@ private fun ServerListRow(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.XS),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = entry.name,
                 onValueChange = { onChange(entry.copy(name = it)) },
@@ -262,8 +262,8 @@ private fun ServerListCard(title: String, content: @Composable () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()

@@ -55,7 +55,7 @@ internal fun CopyInstanceDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(strings[UiText.COPY_TITLE]) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(instance.name.ifBlank { instance.id }, fontWeight = FontWeight.SemiBold)
                 Text(
                     instance.directory,
@@ -85,7 +85,7 @@ internal fun CopyInstanceDialog(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.XS),
                     ) {
                         RadioButton(
                             selected = scope == option,

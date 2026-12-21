@@ -99,7 +99,7 @@ internal fun ServerStatusCard(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(
                 strings[UiText.SRVSTATUS_TITLE],
                 style = MaterialTheme.typography.bodyMedium,
@@ -113,7 +113,7 @@ internal fun ServerStatusCard(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 OutlinedTextField(
                     value = addressText,

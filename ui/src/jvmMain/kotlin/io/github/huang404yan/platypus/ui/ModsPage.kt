@@ -527,7 +527,7 @@ fun ModsPage(
                     }
                 },
             ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         if (dragging) {
             DropHint(strings[UiText.MODS_DROP_HINT])
@@ -545,7 +545,7 @@ fun ModsPage(
 
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedTextField(
                 value = rootText,
@@ -660,10 +660,10 @@ private fun BrowseTab(
     onDismissDeps: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedTextField(
                 value = query,
@@ -721,7 +721,7 @@ private fun BrowseTab(
         }
 
         Card(Modifier.fillMaxWidth().weight(1f)) {
-            Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxSize().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 if (results.isEmpty()) {
                     ModHint(
                         if (searched) {
@@ -731,7 +731,7 @@ private fun BrowseTab(
                         },
                     )
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.MD)) {
                         items(results, key = { it.projectId }) { project ->
                             SearchResultRow(
                                 project = project,
@@ -760,7 +760,7 @@ private fun InstancePicker(
     onSelect: (String) -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
         Text(
             if (instances.isEmpty()) {
                 if (loading) {
@@ -775,13 +775,13 @@ private fun InstancePicker(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (instances.isNotEmpty()) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 items(instances.sortedBy { it.loader == LoaderKind.VANILLA }, key = { instanceKey(it) }) { instance ->
                     val key = instanceKey(instance)
                     val active = key == selectedKey
                     OutlinedButton(
                         onClick = { onSelect(key) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
                     ) {
                         Text(
                             strings.modsInstanceChip(
@@ -840,13 +840,13 @@ private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () ->
     // 有图的条目一眼就能认出是哪个模组，纯文字列表必须逐个读完标题才知道。
     Card {
         Row(
-            Modifier.fillMaxWidth().padding(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ModIcon(project, size = 44.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                     Text(project.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Text(
                         strings.modsDownloadCount(strings.downloadCountLabel(project.downloads)),
@@ -865,7 +865,7 @@ private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () ->
                 )
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -919,7 +919,7 @@ private fun DependencyPlanCard(
 ) {
     val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             // 只有可选依赖时不存在「保持顺序」，标题得换，否则会写成「前置依赖 · 0 个」
             if (plan.mods.isNotEmpty()) {
                 Text(
@@ -1037,7 +1037,7 @@ private fun DependencyPlanCard(
             if (step.isNotBlank()) {
                 Text(step, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text("", modifier = Modifier.weight(1f))
                 TextButton(onClick = onDismiss, enabled = !busy) { Text(strings[UiText.MODS_DISMISS]) }
                 // 只有可选依赖时没有「装齐」这回事：留一个灰着的按钮比不留更让人疑惑

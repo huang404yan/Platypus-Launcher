@@ -461,7 +461,7 @@ fun PacksPage(
                     }
                 },
             ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         if (dragging) {
             DropHint(strings.packsDropHint(kind.dirName))
@@ -478,7 +478,7 @@ fun PacksPage(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
             OutlinedTextField(
                 value = rootText,
                 onValueChange = { rootText = it },
@@ -590,7 +590,7 @@ private fun PackInstancePicker(
     onSelect: (String) -> Unit,
     strings: UiStrings = UiStringsZhCn,
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
         Text(
             if (instances.isEmpty()) {
                 if (loading) strings[UiText.MODS_FINDING_INSTANCES] else strings[UiText.MODS_NO_INSTANCES]
@@ -601,13 +601,13 @@ private fun PackInstancePicker(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (instances.isNotEmpty()) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 items(instances, key = { instanceKey(it) }) { instance ->
                     val key = instanceKey(instance)
                     val active = key == selectedKey
                     OutlinedButton(
                         onClick = { onSelect(key) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
                     ) {
                         Text(
                             instance.name + "  ·  " + instance.gameVersion +
@@ -664,8 +664,8 @@ private fun BrowsePacksTab(
     kindDirName: String,
     strings: UiStrings = UiStringsZhCn,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
             OutlinedTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -708,8 +708,8 @@ private fun BrowsePacksTab(
 
         if (results.isNotEmpty()) {
             Card(Modifier.fillMaxWidth().weight(0.45f)) {
-                Column(Modifier.fillMaxSize().padding(10.dp)) {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxSize().padding(Space.MD)) {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                         items(results, key = { it.projectId }) { project ->
                             PackSearchRow(
                                 project = project,
@@ -757,10 +757,10 @@ private fun InstalledPacksColumn(
     // 这一页只负责「扫描结果从哪来」和「点下去改哪个文件」。
     val inventory = remember(snapshot, strings) { snapshot?.let { ComponentInventories.ofPacks(it, strings) } }
     Card(modifier) {
-        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -806,7 +806,7 @@ private fun InstalledPacksColumn(
                     var draggedKey by remember { mutableStateOf<Any?>(null) }
                     var draggedOffset by remember { mutableFloatStateOf(0f) }
                     val listState = rememberLazyListState()
-                    LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                         if (current.disabled.isNotEmpty()) {
                             item(key = "disabled-group") {
                                 DisabledComponentsGroup(
@@ -895,12 +895,12 @@ private fun InstalledPacksColumn(
                                             TextButton(
                                                 onClick = { onMove(component, -1) },
                                                 enabled = index > 0,
-                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                                contentPadding = PaddingValues(horizontal = Space.SM, vertical = Space.XS),
                                             ) { Text(strings[UiText.PACKS_MOVE_UP]) }
                                             TextButton(
                                                 onClick = { onMove(component, 1) },
                                                 enabled = index < current.enabled.lastIndex,
-                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                                contentPadding = PaddingValues(horizontal = Space.SM, vertical = Space.XS),
                                             ) { Text(strings[UiText.PACKS_MOVE_DOWN]) }
                                         }
                                     },
@@ -929,13 +929,13 @@ private fun PackSearchRow(
         // 和「下载 → Mod」的 SearchResultRow 同一个形状：左边一张预览图，右边文字。
         // 光影与资源包在 Modrinth 上同样有 icon_url，以前这里只有字，看着比 Mod 页糙一截。
         Row(
-            Modifier.fillMaxWidth().padding(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
             verticalAlignment = Alignment.Top,
         ) {
             ModIcon(project, size = 44.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                     Text(project.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Text(
                         strings.modsDownloadCount(strings.downloadCountLabel(project.downloads)),
@@ -952,7 +952,7 @@ private fun PackSearchRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 3,
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                     Text(
                         project.slug,
                         style = MaterialTheme.typography.labelSmall,

@@ -112,7 +112,7 @@ internal fun MemorySlider(
     // 拖动中用手上这个连续位置画滑条、松手再回到由 valueMb 算出的位置。
     // 不这么做的话，每跳一个 128 都会把圆点重新吸到整格上，手一快就像在顿。
     var dragFraction by remember { mutableStateOf<Float?>(null) }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         Slider(
             value = dragFraction ?: settled,
             onValueChange = { raw ->
@@ -135,8 +135,8 @@ internal fun MemorySlider(
         if (!showPresets) return@Column
         FlowRow(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
             MEMORY_PRESETS_MB.forEach { preset ->
                 val reachable = preset <= upperMb
@@ -144,13 +144,13 @@ internal fun MemorySlider(
                     Button(
                         onClick = { onChange(preset) },
                         enabled = enabled && reachable,
-                        modifier = Modifier.padding(vertical = 2.dp),
+                        modifier = Modifier.padding(vertical = Space.XS),
                     ) { Text(memoryPresetLabel(preset)) }
                 } else {
                     OutlinedButton(
                         onClick = { onChange(preset) },
                         enabled = enabled && reachable,
-                        modifier = Modifier.padding(vertical = 2.dp),
+                        modifier = Modifier.padding(vertical = Space.XS),
                     ) { Text(memoryPresetLabel(preset)) }
                 }
             }

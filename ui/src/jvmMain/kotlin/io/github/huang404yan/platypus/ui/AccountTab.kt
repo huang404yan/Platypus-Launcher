@@ -367,7 +367,7 @@ internal fun AccountTab(
         title = strings[UiText.ACCOUNT_ID_STEP_TITLE],
         hint = strings[UiText.ACCOUNT_ID_STEP_HINT],
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(
                 strings[UiText.ACCOUNT_ID_STEPS_TITLE],
                 style = MaterialTheme.typography.bodyMedium,
@@ -379,7 +379,7 @@ internal fun AccountTab(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                 OutlinedButton(onClick = { openingPortal = shellNotice(openUrl(backend?.systemShell, PORTAL_URL, strings), strings[UiText.ACCOUNT_PORTAL_OPENED], strings) }) {
                     Text(strings[UiText.ACCOUNT_OPEN_PORTAL])
                 }
@@ -448,7 +448,7 @@ internal fun AccountTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                 // 按下去看明文，松手立刻恢复圆点 —— 与 PCL 自用版同一个手势。
                 // 注意这里必须在 Initial 阶段监听：Main 阶段的事件会先被 Button 自己的
                 // clickable 消费掉，detectTapGestures 里 awaitFirstDown 默认要未消费的按下，
@@ -508,7 +508,7 @@ internal fun AccountTab(
         },
         hint = strings[UiText.ACCOUNT_LOGIN_HINT],
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.MD)) {
             if (loggingIn) {
                 val code = grant
                 if (code == null) {
@@ -572,7 +572,7 @@ internal fun AccountTab(
             title = strings[UiText.ACCOUNT_EXTERNAL_TITLE],
             hint = strings[UiText.ACCOUNT_EXTERNAL_HINT],
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedTextField(
                     value = serverText,
                     onValueChange = {
@@ -596,7 +596,7 @@ internal fun AccountTab(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                     OutlinedTextField(
                         value = externalUser,
                         onValueChange = { externalUser = it },
@@ -613,7 +613,7 @@ internal fun AccountTab(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                     Button(
                         onClick = { runExternalLogin() },
                         enabled = !externalBusy && !loggingIn,
@@ -653,7 +653,7 @@ internal fun AccountTab(
         // 笼统写成「正版账号」会让用户在启动页找不到自己为什么进不去正版服。
         // 说法统一由 core 的 IdentityLabel 给（顶栏那粒与安卓侧栏用的是同一句）。
         val current = accounts.firstOrNull { AccountBootstrap.matches(it, activeUuid) }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
             Text(
                 strings.accountCurrentLine(
                     if (activeUuid.isNotBlank() && current == null) {
@@ -696,8 +696,8 @@ private fun AccountRow(
     onForget: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(
                 account.name,
                 style = MaterialTheme.typography.bodyLarge,

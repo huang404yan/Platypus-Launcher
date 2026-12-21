@@ -119,8 +119,8 @@ internal fun ComponentRow(
         ),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 左侧 5dp 竖条是「启用」标记：勾上时从 0 长到 32dp，取消时缩回去。
@@ -134,15 +134,15 @@ internal fun ComponentRow(
                 Modifier
                     .width(5.dp)
                     .height(barHeight)
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(4.dp))
                     .background(MaterialTheme.colorScheme.primary),
             )
             leading()
             ComponentIcon(component, size = 40.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -172,7 +172,7 @@ internal fun ComponentRow(
                 }
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -283,10 +283,10 @@ internal fun DisabledComponentsGroup(
     var expanded by remember { mutableStateOf(true) }
     val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -305,7 +305,7 @@ internal fun DisabledComponentsGroup(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (expanded) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
                     components.forEach { component ->
                         ComponentRow(
                             component = component,

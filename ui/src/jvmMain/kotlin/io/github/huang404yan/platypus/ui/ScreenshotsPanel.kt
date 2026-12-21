@@ -33,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
@@ -105,11 +104,11 @@ internal fun ScreenshotsPanel(
 
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.SM))
             Text(strings[UiText.SHOTS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         }
         Text(
@@ -120,7 +119,7 @@ internal fun ScreenshotsPanel(
 
         ScreenshotsCard(strings[UiText.SHOTS_DIR_TITLE]) {
             Text(dir.text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                 OutlinedButton(
                     onClick = {
                         notice = shellNotice(openFolder(backend?.systemShell, dir, strings), strings[UiText.SHOTS_DIR_OPENED], strings)
@@ -139,7 +138,7 @@ internal fun ScreenshotsPanel(
                         .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SHOTS_READING], strings) },
                     strokeWidth = 2.dp,
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.SM))
                 Text(strings[UiText.SHOTS_READING_ELLIPSIS], style = MaterialTheme.typography.bodySmall)
             }
             current == null -> Text(
@@ -173,8 +172,8 @@ internal fun ScreenshotsPanel(
                 days.forEach { day ->
                     ScreenshotsCard(strings.shotsDayHeader(day.label, day.shots.size)) {
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Space.MD),
+                            verticalArrangement = Arrangement.spacedBy(Space.MD),
                         ) {
                             day.shots.forEach { shot ->
                                 ScreenshotTile(
@@ -209,17 +208,18 @@ private fun ScreenshotTile(shot: Screenshot, onOpen: () -> Unit) {
     // 用修改时间当缓存戳：同一路径换了内容（重截同名文件）也会重新解码。
     val bitmap = rememberIconBitmap(shot.file.toFile(), shot.lastModified)
     val strings = LocalUiStrings.current
-    val shape = RoundedCornerShape(6.dp)
+    val placeholder = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    val shape = RoundedCornerShape(8.dp)
     Column(
         modifier = Modifier
             .width(THUMB_WIDTH)
             .clickable(onClick = onOpen),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.XS),
     ) {
         Box(
             modifier = Modifier
                 .size(THUMB_WIDTH, THUMB_HEIGHT)
-                .background(DarkPlaceholder, shape),
+                .background(placeholder, shape),
             contentAlignment = Alignment.Center,
         ) {
             if (bitmap != null) {
@@ -227,7 +227,7 @@ private fun ScreenshotTile(shot: Screenshot, onOpen: () -> Unit) {
                     painter = BitmapPainter(bitmap),
                     contentDescription = shot.name,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(THUMB_WIDTH, THUMB_HEIGHT).background(DarkPlaceholder, shape),
+                    modifier = Modifier.size(THUMB_WIDTH, THUMB_HEIGHT).background(placeholder, shape),
                 )
             } else {
                 Text(
@@ -253,9 +253,6 @@ private fun ScreenshotTile(shot: Screenshot, onOpen: () -> Unit) {
     }
 }
 
-/** 缩略图没读出来（或图是透明的）时的底色：比卡片深一点，边缘看得出来。 */
-private val DarkPlaceholder = Color(0xFF2B2B2B)
-
 @Composable
 private fun ScreenshotsCard(title: String, content: @Composable () -> Unit) {
     Card(
@@ -263,8 +260,8 @@ private fun ScreenshotsCard(title: String, content: @Composable () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()

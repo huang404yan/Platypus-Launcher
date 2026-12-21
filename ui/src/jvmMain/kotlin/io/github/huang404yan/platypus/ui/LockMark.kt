@@ -69,7 +69,7 @@ internal fun LockMark(
                     } else {
                         strings[UiText.LOCK_MARK_LOCK_TIP]
                     },
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.inverseOnSurface,
                 )

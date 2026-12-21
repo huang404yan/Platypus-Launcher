@@ -35,7 +35,7 @@ internal fun VersionScopeRow(
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.XS),
     ) {
         Text(
             strings[UiText.VERSION_SCOPE_LABEL],

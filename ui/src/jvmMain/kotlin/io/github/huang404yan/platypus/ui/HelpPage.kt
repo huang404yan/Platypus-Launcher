@@ -158,7 +158,7 @@ fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(strings[UiText.SUB_HELP], style = MaterialTheme.typography.headlineSmall)
         Text(
@@ -167,8 +167,8 @@ fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(
-            Modifier.fillMaxWidth().padding(vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().padding(vertical = Space.XS),
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             chapters.forEach { item ->
                 val selected = item.id == current
@@ -184,7 +184,7 @@ fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
                             MaterialTheme.shapes.small,
                         )
                         .clickable { current = item.id }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = Space.MD, vertical = Space.SM),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (selected) {
@@ -195,7 +195,7 @@ fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
                 )
             }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Space.XS))
         Text(
             chapter.title,
             style = MaterialTheme.typography.titleMedium,
@@ -214,7 +214,7 @@ fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
                 Text(goLabelOf(target, strings))
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.SM))
         Text(
             brandLineOf(strings),
             style = MaterialTheme.typography.labelSmall,
@@ -235,7 +235,7 @@ private fun HelpSectionCard(section: HelpSection) {
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(
                 section.heading,
                 style = MaterialTheme.typography.titleSmall,

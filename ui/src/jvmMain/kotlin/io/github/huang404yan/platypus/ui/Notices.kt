@@ -120,7 +120,7 @@ internal fun NoticeStack(
 ) {
     val shown = notices.takeLast(MAX_VISIBLE)
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier.fillMaxSize().padding(Space.LG),
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.Bottom,
     ) {
@@ -141,7 +141,7 @@ private fun NoticeCard(
     }
     Surface(
         modifier = Modifier
-            .padding(top = 8.dp)
+            .padding(top = Space.SM)
             .widthIn(max = 360.dp)
             // 这张卡只活六秒，眼睛正在别处的人只能靠读屏知道事情办完了。
             // liveRegion = Polite：不打断当前正在念的内容，排到后面念。
@@ -158,7 +158,7 @@ private fun NoticeCard(
         // 不做一个单独的「查看」按钮 —— 提示本来就只活六秒，多一个可点区域只会分散注意力。
         onClick = { onOpen(notice) },
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(Modifier.padding(horizontal = Space.LG, vertical = Space.MD)) {
             Text(
                 notice.title,
                 style = MaterialTheme.typography.bodyMedium,

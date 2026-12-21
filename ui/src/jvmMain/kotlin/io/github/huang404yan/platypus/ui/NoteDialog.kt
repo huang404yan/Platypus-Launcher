@@ -43,7 +43,7 @@ internal fun NoteDialog(
         onDismissRequest = onDismiss,
         title = { Text(strings.noteDialogTitle(instanceName)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.MD)) {
                 Text(
                     strings.noteDialogBody(MAX_NOTE_LENGTH),
                     style = MaterialTheme.typography.bodySmall,

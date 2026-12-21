@@ -60,12 +60,12 @@ internal fun ServerConsoleCard(
     val scope = rememberCoroutineScope()
     Card(Modifier.fillMaxWidth()) {
         Column(
-            Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 Text(
                     strings[
@@ -117,9 +117,9 @@ internal fun ServerConsoleCard(
                     Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(8.dp))
-                        .padding(10.dp),
+                        .padding(Space.MD),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                         Text(
                             serverAdviceHeadline(advices, strings),
                             style = MaterialTheme.typography.bodySmall,
@@ -141,7 +141,7 @@ internal fun ServerConsoleCard(
                     .fillMaxWidth()
                     .height(260.dp)
                     .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-                    .padding(8.dp),
+                    .padding(Space.SM),
             ) {
                 if (state.lines.isEmpty()) {
                     Text(
@@ -153,7 +153,7 @@ internal fun ServerConsoleCard(
                     AutoScrollLogList(
                         itemCount = state.lines.size,
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(Space.XS),
                     ) {
                         items(state.lines) { line ->
                             Text(
@@ -174,7 +174,7 @@ internal fun ServerConsoleCard(
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 OutlinedTextField(
                     value = input,

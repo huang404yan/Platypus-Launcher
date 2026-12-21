@@ -136,7 +136,7 @@ internal fun ModpackPage(
                     }
                 },
             ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         if (dragging) {
             DropHint(strings[UiText.MODPACK_DROP_HINT])
@@ -155,7 +155,7 @@ internal fun ModpackPage(
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedTextField(
                 value = gameDirText,
@@ -423,13 +423,13 @@ internal fun ModpackSection(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 Text(
                     strings[UiText.MODPACK_CARD_TITLE],
@@ -459,7 +459,7 @@ internal fun ModpackSection(
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.MD),
                 ) {
                     OutlinedButton(
                         onClick = {
@@ -547,7 +547,7 @@ internal fun ModpackSection(
                 if (searched && results.isNotEmpty()) {
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
                         results.forEach { project ->
                             RemotePackRow(
@@ -579,7 +579,7 @@ internal fun ModpackSection(
             }
 
             preview?.let { p ->
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(p.manifest.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     Text(
                         strings.modpackFormatLine(p.layout.kind.labelOf(strings), p.manifest.summary),
@@ -649,7 +649,7 @@ internal fun ModpackSection(
             }
 
             remoteManifest?.let { m ->
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(
                         m.name,
                         style = MaterialTheme.typography.bodyMedium,
@@ -693,7 +693,7 @@ internal fun ModpackSection(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 Button(
                     onClick = {
@@ -736,7 +736,7 @@ internal fun ModpackSection(
 
             val snapshot = progress
             if (snapshot != null) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(
                         strings.stepDetailLine(snapshot.step.labelOf(strings), snapshot.detail),
                         style = MaterialTheme.typography.bodySmall,
@@ -753,7 +753,7 @@ internal fun ModpackSection(
                 // 是半成品 —— 用户拿它进游戏会看到缺模组的报错，比在这里承认没装齐糟得多。
                 // 点过「补齐」并且补成功（repairedNow）之后，同一份结果也该亮绿灯。
                 val incomplete = !finished.outcome.complete && !repairedNow
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(
                         strings.modpackFinishedTitle(finished.outcome.instance.name, incomplete),
                         style = MaterialTheme.typography.bodyMedium,
@@ -779,7 +779,7 @@ internal fun ModpackSection(
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Space.MD),
                         ) {
                             OutlinedButton(
                                 onClick = { repairMissing(finished.outcome) },
@@ -848,7 +848,7 @@ private fun RemoteSearchRow(
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.SM),
     ) {
         androidx.compose.material3.OutlinedTextField(
             value = query,
@@ -920,11 +920,11 @@ private fun RemotePackRow(
 ) {
     Card(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().padding(10.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Text(project.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 val author = project.author?.takeIf { it.isNotBlank() }
                 Text(

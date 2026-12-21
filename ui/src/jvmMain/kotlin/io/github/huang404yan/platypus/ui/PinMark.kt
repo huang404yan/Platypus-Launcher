@@ -67,7 +67,7 @@ internal fun PinMark(
             ) {
                 Text(
                     if (pinned) strings[UiText.PIN_MARK_UNPIN_TIP] else strings[UiText.PIN_MARK_PIN_TIP],
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.inverseOnSurface,
                 )

@@ -51,7 +51,7 @@ fun AboutPage(backend: LauncherBackend? = null) {
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(strings[UiText.ABOUT_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
 
@@ -70,7 +70,7 @@ fun AboutPage(backend: LauncherBackend? = null) {
             style = MaterialTheme.typography.bodyMedium,
         )
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Space.XS))
         HorizontalDivider()
 
         InfoRow(strings[UiText.ABOUT_VERSION_LABEL], Brand.version)
@@ -96,28 +96,28 @@ fun AboutPage(backend: LauncherBackend? = null) {
         // 贴在页面上还不够 —— 得能点开，否则还要人手抄一遍。
         InfoRowLink(strings[UiText.ABOUT_REPO_LABEL], Brand.HOMEPAGE) { notice = openUrlNotice(shell, it, strings) }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Space.XS))
         DownloadGuide(strings) { notice = openUrlNotice(shell, it, strings) }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Space.XS))
         UpdateSection { notice = openUrlNotice(shell, it, strings) }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Space.XS))
         HorizontalDivider()
 
         CreditsSection(strings) { notice = openUrlNotice(shell, it, strings) }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Space.XS))
         HorizontalDivider()
 
         DonateSection(strings) { notice = openUrlNotice(shell, it, strings) }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Space.XS))
         HorizontalDivider()
 
         Text(strings[UiText.ABOUT_DISCLAIMER_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     Brand.DISCLAIMER_ZH,
                     style = MaterialTheme.typography.bodySmall,
@@ -157,7 +157,7 @@ private fun DownloadGuide(strings: UiStrings, onOpenUrl: (String) -> Unit) {
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(strings[UiText.ABOUT_DOWNLOAD_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
                 strings[UiText.ABOUT_DOWNLOAD_INTRO],
@@ -212,7 +212,7 @@ private fun CreditsSection(strings: UiStrings, onOpenUrl: (String) -> Unit) {
             strings.aboutKindGroup(kind.labelOf(strings), group.size),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = Space.XS),
         )
         Text(
             strings[
@@ -227,7 +227,7 @@ private fun CreditsSection(strings: UiStrings, onOpenUrl: (String) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 for (item in group) {
                     CreditCard(item, strings, onOpenUrl)
                 }
@@ -242,7 +242,7 @@ private fun CreditCard(item: Credit, strings: UiStrings, onOpenUrl: (String) -> 
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     item.name,
@@ -313,7 +313,7 @@ private fun DonateSection(strings: UiStrings, onOpenUrl: (String) -> Unit) {
 
     val withDonate = Credits.items.filter { it.donateUrl.isNotBlank() }
     if (withDonate.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.XS), modifier = Modifier.padding(top = Space.XS)) {
             for (item in withDonate) {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -334,10 +334,10 @@ private fun DonateSection(strings: UiStrings, onOpenUrl: (String) -> Unit) {
     }
 
     Card(
-        Modifier.fillMaxWidth().padding(top = 4.dp),
+        Modifier.fillMaxWidth().padding(top = Space.XS),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(strings[UiText.ABOUT_SELF_TITLE], style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             if (Brand.SELF_DONATE_URL.isBlank()) {
                 // 没开户就直说。留一个灰按钮或者「即将上线」都算骗点击。

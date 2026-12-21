@@ -459,7 +459,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(
             strings[UiText.SERVER_TITLE],
@@ -476,7 +476,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
 
         ServerStatusBanner(state.phase, state.progress, state.message)
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
             OutlinedTextField(
                 value = dirText,
                 onValueChange = { dirText = it },
@@ -503,8 +503,8 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         )
         FlowRow(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             ServerKind.entries.forEach { item ->
                 LoaderChip(
@@ -545,7 +545,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedTextField(
                 value = versionText,
@@ -575,7 +575,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedTextField(
                 value = filterText,
@@ -625,7 +625,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 200.dp).padding(4.dp)) {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 200.dp).padding(Space.XS)) {
                     items(visible, key = { it.id }) { entry ->
                         ServerVersionRow(
                             entry = entry,
@@ -803,7 +803,7 @@ private fun LoaderChip(label: String, selected: Boolean, enabled: Boolean, onCli
     ) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = Space.MD, vertical = Space.SM),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) {
@@ -833,11 +833,11 @@ private fun JavaPickerRow(
     onRedetect: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Text(
                 if (loading) strings[UiText.SERVER_JAVA_DETECTING] else strings[UiText.SERVER_JAVA_LABEL],
@@ -859,7 +859,7 @@ private fun JavaPickerRow(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 120.dp).padding(4.dp)) {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 120.dp).padding(Space.XS)) {
                     items(runtimes, key = { it.path }) { runtime ->
                         val isSelected = runtime.path == selected
                         Row(
@@ -874,7 +874,7 @@ private fun JavaPickerRow(
                                     MaterialTheme.shapes.small,
                                 )
                                 .clickable(enabled = enabled) { onPick(runtime.path) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = Space.MD, vertical = Space.SM),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -939,7 +939,7 @@ private fun ServerStatusBanner(
             MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = container)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.SM)) {
             Text(
                 when (phase) {
                     is ServerPhase.Running -> strings[UiText.SERVER_STATUS_RUNNING]
@@ -959,7 +959,7 @@ private fun ServerStatusBanner(
                     progress = { progress.fraction },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp)
+                        .padding(top = Space.SM)
                         .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SERVER_PROGRESS_LABEL], strings) },
                 )
             }
@@ -984,7 +984,7 @@ private fun ServerVersionRow(
                 MaterialTheme.shapes.small,
             )
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = Space.MD, vertical = Space.SM),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -996,7 +996,7 @@ private fun ServerVersionRow(
         versionTypeLabel(entry.type, strings)?.let { label ->
             Text(
                 label,
-                Modifier.padding(end = 8.dp),
+                Modifier.padding(end = Space.SM),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.tertiary,
             )
@@ -1023,7 +1023,7 @@ private fun ServerReadyCard(result: ServerInstallResult, shell: SystemShell?) {
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(
                 result.summary(strings),
                 style = MaterialTheme.typography.bodyMedium,
@@ -1053,7 +1053,7 @@ private fun ServerReadyCard(result: ServerInstallResult, shell: SystemShell?) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedButton(
                     onClick = {
                         notice = shellNotice(openFolder(shell, result.dir, strings), strings.serverOpenedPath(result.dir.text), strings)
@@ -1110,7 +1110,7 @@ private fun ServerRegistryCard(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(
                 strings.serverRegistryTitle(entries.size),
                 style = MaterialTheme.typography.bodyMedium,
@@ -1120,7 +1120,7 @@ private fun ServerRegistryCard(
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(entry.titleOf(strings), style = MaterialTheme.typography.bodyMedium)

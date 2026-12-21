@@ -106,7 +106,7 @@ fun LinkPage(
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(strings[UiText.PAGE_LINK], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
@@ -115,7 +115,7 @@ fun LinkPage(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             LinkTabChip(strings[UiText.LINK_TAB_LOCAL], tab == LINK_TAB_LOCAL) { tab = LINK_TAB_LOCAL }
             LinkTabChip(strings[UiText.LINK_TAB_SERVER], tab == LINK_TAB_SERVER) { tab = LINK_TAB_SERVER }
         }
@@ -149,9 +149,9 @@ fun LinkPage(
                         singleLine = true,
                         modifier = Modifier.width(150.dp),
                     )
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(Space.MD))
                     OutlinedButton(onClick = { addressNonce++ }) { Text(strings[UiText.LINK_PORT_RELOAD]) }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(Space.MD))
                     Text(
                         strings[UiText.LINK_PORT_NOTE],
                         style = MaterialTheme.typography.bodySmall,
@@ -222,7 +222,7 @@ fun LinkPage(
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 ) {
                     OutlinedTextField(
                         value = programPath,
@@ -299,7 +299,7 @@ fun LinkPage(
                 onJoin = onPlay,
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.SM))
     }
 }
 
@@ -439,7 +439,7 @@ private fun ServerColumn(
                 color = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                Column(Modifier.fillMaxWidth().padding(Space.MD)) {
                     val tail = console.lines.takeLast(12)
                     if (tail.isEmpty()) {
                         Text(
@@ -461,7 +461,7 @@ private fun ServerColumn(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 OutlinedTextField(
                     value = commandText,
@@ -528,7 +528,7 @@ private fun ServerRow(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(entry.titleOf(strings), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
@@ -548,7 +548,7 @@ private fun ServerRow(
                     },
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 if (running) {
                     Button(onClick = onStop) { Text(strings[UiText.LINK_STOP_SERVER]) }
                 } else {
@@ -586,7 +586,7 @@ private fun ManualJoinRow(onCopy: (String) -> Unit, onPlay: (String) -> Unit) {
             modifier = Modifier.weight(1f),
             isError = problem.isNotBlank(),
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(Space.MD))
         OutlinedButton(onClick = {
             val parsed = LanDiscovery.parseAddress(text)
             if (parsed == null) {
@@ -595,7 +595,7 @@ private fun ManualJoinRow(onCopy: (String) -> Unit, onPlay: (String) -> Unit) {
                 onCopy(parsed.text)
             }
         }) { Text(strings[UiText.LINK_ADDR_RESOLVE]) }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(Space.SM))
         Button(onClick = {
             val parsed = LanDiscovery.parseAddress(text)
             if (parsed == null) {
@@ -615,8 +615,8 @@ internal fun LinkCard(title: String, badge: String = " ", content: @Composable (
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 if (badge.isNotBlank()) {
                     Surface(
@@ -625,7 +625,7 @@ internal fun LinkCard(title: String, badge: String = " ", content: @Composable (
                     ) {
                         Text(
                             badge,
-                            Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
@@ -650,7 +650,7 @@ private fun LinkTabChip(label: String, selected: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             label,
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.padding(horizontal = Space.LG, vertical = Space.SM),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
@@ -682,7 +682,7 @@ private fun LocalAddressRow(binding: LocalBinding, port: Int, onCopy: () -> Unit
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(Space.MD))
         OutlinedButton(onClick = onCopy) { Text(strings[UiText.LINK_COPY_ADDR]) }
     }
 }
@@ -782,7 +782,7 @@ private fun OnlineCard(console: ServerConsoleState) {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !busy) {
                 Text(if (asked) strings[UiText.LINK_REFRESH] else strings[UiText.LINK_CHECK_ONLINE])
@@ -803,7 +803,7 @@ private fun OnlineCard(console: ServerConsoleState) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 // 两下确认在别处用的是「点两次」；这里踢人不可撤销但代价小（对方能重连），

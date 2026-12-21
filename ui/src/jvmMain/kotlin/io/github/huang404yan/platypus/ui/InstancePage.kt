@@ -940,14 +940,14 @@ fun InstancePage(
     // 在窄窗口下自己就会占掉大半屏，权重分完列表只剩几十像素，滚轮落在列表外就没反应。
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         // 这个页面现在是启动页压上来的副页面（PCL 的「版本选择」），
         // 所以第一行是返回而不是标题 —— 用户是从哪儿进来的要能原路回去。
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedButton(onClick = onBack, enabled = !busy) { Text(strings[UiText.INSTANCE_BACK]) }
             Text(strings[UiText.INSTANCE_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
@@ -961,7 +961,7 @@ fun InstancePage(
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedTextField(
                 value = rootText,
@@ -1046,7 +1046,7 @@ fun InstancePage(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 TextButton(onClick = { groupBySection = !groupBySection }) {
                     Text(if (groupBySection) strings[UiText.INSTANCE_GROUP_FLAT] else strings[UiText.INSTANCE_GROUP_SECTIONED])
@@ -1083,7 +1083,7 @@ fun InstancePage(
                         query = query,
                         strings = strings,
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                         if (guide != null) {
                             EmptyGuideCard(card = guide) { action ->
                                 when (action) {
@@ -1109,7 +1109,7 @@ fun InstancePage(
                     }
                 }
 
-                else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                     val warningCount = current?.warnings.orEmpty().size
                     Text(
                         strings.instanceCountLine(
@@ -1130,7 +1130,7 @@ fun InstancePage(
                         // 只收眼前这批（搜索词生效），已经登记的不动。
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Space.MD),
                         ) {
                             OutlinedButton(onClick = { registerAll(merged) }, enabled = !busy && backend != null) {
                                 Text(strings.registerAllButton(query.isNotBlank(), scannedOnly))
@@ -1186,8 +1186,8 @@ fun InstancePage(
                     if (!groupBySection) {
                         FlowRow(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Space.MD),
+                            verticalArrangement = Arrangement.spacedBy(Space.MD),
                         ) {
                             merged.forEach { card(it) }
                         }
@@ -1199,7 +1199,7 @@ fun InstancePage(
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                                 ) {
                                     Text(
                                         if (section.ungrouped) strings[UiText.INSTANCE_SECTION_UNGROUPED] else section.name,
@@ -1227,8 +1227,8 @@ fun InstancePage(
                                 }
                                 FlowRow(
                                     Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(Space.MD),
+                                    verticalArrangement = Arrangement.spacedBy(Space.MD),
                                 ) {
                                     section.instances.forEach { card(it) }
                                 }
@@ -1352,7 +1352,7 @@ private fun DeleteConfirmDialog(
         onDismissRequest = { if (!deleting) onDismiss() },
         title = { Text(strings[UiText.INSTANCE_DELETE_TITLE]) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(instance.name.ifBlank { instance.id }, fontWeight = FontWeight.SemiBold)
                 Text(
                     plan.versionDir.text,
@@ -1461,7 +1461,7 @@ private fun NewInstanceCard(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(strings[UiText.INSTANCE_NEW_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
                 strings.newCardTarget(gameDir),
@@ -1511,7 +1511,7 @@ private fun NewInstanceCard(
             when (phase) {
                 is NewPhase.Running -> {
                     val fraction = if (phase.total <= 0L) 0f else (phase.done.toDouble() / phase.total).toFloat()
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                         ProgressBar(fraction)
                         Text(
                             phase.step.labelOf(strings) +
@@ -1541,7 +1541,7 @@ private fun NewInstanceCard(
                 NewPhase.Idle -> Unit
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD), verticalAlignment = Alignment.CenterVertically) {
                 Button(
                     onClick = { onSubmit(versionText, nameText, memoryMb) },
                     enabled = !busy && gameDir.isNotBlank() && versionText.isNotBlank(),
@@ -1585,11 +1585,11 @@ private fun VersionPicker(
     // 不然用户敲完发现屏幕上没有任何一处认得他敲的字。
     val known = versions.isEmpty() || versions.any { it.id == picked }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedTextField(
                 value = selected,
@@ -1631,7 +1631,7 @@ private fun VersionPicker(
                 )
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 ) {
                     versions.take(MAX_VERSION_CHIPS).forEach { ver ->
                         FilterChip(
@@ -1716,13 +1716,13 @@ private fun InstanceCard(
         modifier.width(336.dp).height(340.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Row(
                 Modifier.fillMaxWidth().weight(1f),
                 verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(
                         instance.name,
                         style = MaterialTheme.typography.titleSmall,
@@ -1815,7 +1815,7 @@ private fun InstanceCard(
                 }
                 // 右上角一列：星在最上（收藏是「我要一直看到它」的态度，放最显眼处），
                 // 加载器徽标在下（那是这台机器的事实，不是用户的选择）。
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                     PinMark(pinned = instance.pinned, enabled = enabled, onClick = onTogglePin)
                     // 锁排在星下面：星是「我想一直看到它」，锁是「别弄坏它」，
                     // 两个都是态度而不是事实，但与星相比锁更常用「先看一眼」—— 这两格固定高度，
@@ -1829,8 +1829,8 @@ private fun InstanceCard(
             // 用 Row 会在窄卡上把最后一个按钮挤出边界。
             FlowRow(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                verticalArrangement = Arrangement.spacedBy(Space.XS),
             ) {
                 Button(onClick = onLaunch, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_LAUNCH]) }
                 OutlinedButton(onClick = onDetails, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_DETAILS]) }
@@ -1921,10 +1921,10 @@ private fun LoaderBadge(loader: LoaderKind) {
         LoaderKind.OPTIFINE -> "OptiFine" to MaterialTheme.colorScheme.secondaryContainer
         LoaderKind.OTHER -> strings[UiText.INSTANCE_LOADER_OTHER] to MaterialTheme.colorScheme.surfaceVariant
     }
-    Surface(color = color, shape = RoundedCornerShape(6.dp)) {
+    Surface(color = color, shape = RoundedCornerShape(4.dp)) {
         Text(
             label,
-            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            Modifier.padding(horizontal = Space.MD, vertical = Space.XS),
             style = MaterialTheme.typography.labelMedium,
         )
     }

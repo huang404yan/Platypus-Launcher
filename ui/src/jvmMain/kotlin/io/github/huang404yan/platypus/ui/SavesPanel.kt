@@ -215,11 +215,11 @@ internal fun SavesPanel(
 
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.SM))
             Text(strings[UiText.SAVES_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         }
         Text(
@@ -234,7 +234,7 @@ internal fun SavesPanel(
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                 OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, Saves.savesDir(gameDirPath), strings), strings[UiText.DETAIL_SAVES_DIR_OPENED], strings) }) { Text(strings[UiText.DETAIL_OPEN_SAVES_DIR]) }
                 OutlinedButton(onClick = { importBackup() }, enabled = busyText.isBlank()) { Text(strings[UiText.SAVES_IMPORT_PACK]) }
                 OutlinedButton(onClick = { notice = shellNotice(openFolder(backend?.systemShell, Saves.backupDir(gameRootPath), strings), strings[UiText.SAVES_BACKUP_DIR_OPENED], strings) }) { Text(strings[UiText.SAVES_OPEN_BACKUP_DIR]) }
@@ -251,7 +251,7 @@ internal fun SavesPanel(
                             .semantics { contentDescription = AccessibleNames.progress(strings[UiText.SAVES_READING_DIR], strings) },
                         strokeWidth = 2.dp,
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.SM))
                     Text(strings[UiText.SAVES_READING_DIR] + "…", style = MaterialTheme.typography.bodySmall)
                 }
                 snapshotValue == null || !snapshotValue.exists -> Text(
@@ -344,9 +344,9 @@ internal fun SavesPanel(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                             Text(backup.name, style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 formatTime(backup.createdAt, strings) + " · " + sizeTextOf(backup.sizeBytes) + " · " + backup.zip.name,
@@ -372,7 +372,7 @@ internal fun SavesPanel(
                         .semantics { contentDescription = AccessibleNames.progress(busyText, strings) },
                     strokeWidth = 2.dp,
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.SM))
                 Text(busyText + "…", style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -514,7 +514,7 @@ private fun WorldEditForm(
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 OutlinedTextField(
                     value = name,
@@ -527,7 +527,7 @@ private fun WorldEditForm(
                     },
                 )
                 Text(strings[UiText.SAVES_FIELD_GAMETYPE], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                     WorldSettings.GAME_TYPES.forEach { type ->
                         FilterChip(
                             selected = gameType == type,
@@ -537,7 +537,7 @@ private fun WorldEditForm(
                     }
                 }
                 Text(strings[UiText.SAVES_FIELD_DIFFICULTY], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                     WorldSettings.DIFFICULTIES.forEach { level ->
                         FilterChip(
                             selected = difficulty == level,
@@ -610,7 +610,7 @@ private fun RestoreDialog(
         onDismissRequest = onDismiss,
         title = { Text(strings.savesRestoreTitle(backup.name)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     strings.savesRestoreBody(formatTime(backup.createdAt, strings), sizeTextOf(backup.sizeBytes)),
                     style = MaterialTheme.typography.bodySmall,
@@ -667,16 +667,16 @@ private fun WorldRow(
 ) {
     val strings = LocalUiStrings.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = Space.XS),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         WorldIcon(world)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(world.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 if (world.broken) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Space.SM))
                     Text(
                         strings[UiText.SAVES_UNKNOWN_META],
                         style = MaterialTheme.typography.bodySmall,
@@ -716,7 +716,7 @@ private fun WorldIcon(world: WorldEntry) {
     val file = world.iconFile
     // world.lastModified 当时间戳：世界里截了新图，缓存要跟着换。
     val bitmap = rememberIconBitmap(file?.toFile(), world.lastModified)
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = Modifier.size(44.dp, 44.dp).background(MaterialTheme.colorScheme.surface, shape),
         contentAlignment = Alignment.Center,
@@ -753,8 +753,8 @@ private fun SavesCard(title: String, content: @Composable () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()

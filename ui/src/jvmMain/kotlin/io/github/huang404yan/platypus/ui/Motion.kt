@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * 动效的三个时长，全仓只在这里定。
@@ -46,6 +47,12 @@ object Motion {
 
     /** 副页面整页入栈出栈。它承载的是「换了一层」，稍慢一点才看得出方向。 */
     const val SLOW = 260
+
+    /** 换页时新内容沿行进方向推入的距离；用绝对 dp，不随窗口宽度变长。 */
+    val SHIFT_IN = 12.dp
+
+    /** 换页时旧内容退让、副页面回退的距离；和 SHIFT_IN 分开才能让退出快一档。 */
+    val SHIFT_OUT = 8.dp
 
     /** 减速曲线：进场用它，起点快、收尾稳，看起来像「滑到位」而不是「弹出来」。 */
     val decelerate: Easing = LinearOutSlowInEasing

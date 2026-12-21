@@ -777,7 +777,7 @@ internal fun InstanceDetailPanel(
             onDismissRequest = { if (!deletingInstance) instancePlan = null },
             title = { Text(strings[UiText.DETAIL_DELETE_INSTANCE_TITLE]) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                     Text(instance.name.ifBlank { instance.id }, fontWeight = FontWeight.SemiBold)
                     Text(
                         plan.versionDir.text,
@@ -836,7 +836,7 @@ internal fun InstanceDetailPanel(
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             TextButton(onClick = onBack) { Text(strings[UiText.DETAIL_BACK_TO_LAUNCH]) }
             Text(instance.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
@@ -864,7 +864,7 @@ internal fun InstanceDetailPanel(
         val d = details
         if (loading || d == null) {
             Card {
-                Text(strings[UiText.DETAIL_LOADING], Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
+                Text(strings[UiText.DETAIL_LOADING], Modifier.padding(Space.LG), style = MaterialTheme.typography.bodyMedium)
             }
             return@Column
         }
@@ -880,8 +880,8 @@ internal fun InstanceDetailPanel(
             Column(
                 Modifier.weight(1f).fillMaxHeight()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(start = Space.LG),
+                verticalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 when (section) {
                     SETUP_MODS -> {
@@ -914,7 +914,7 @@ internal fun InstanceDetailPanel(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                                 OutlinedButton(onClick = {
                                     notice = shellNotice(
                                         openFolder(backend?.systemShell, d.gameDir.child("resourcepacks"), strings),
@@ -1025,7 +1025,7 @@ internal fun InstanceDetailPanel(
                                 strings[UiText.DETAIL_SAVES_MODS_AT],
                                 d.gameDir.text + strings.sharedSuffix(d.isolated),
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                                 OutlinedButton(onClick = {
                                     notice = shellNotice(
                                         openFolder(backend?.systemShell, d.versionDir, strings),
@@ -1087,7 +1087,7 @@ internal fun InstanceDetailPanel(
                                 strings[UiText.DETAIL_SHARED_DIR],
                                 strings[UiText.DETAIL_SHARED_DIR_NOTE],
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                                 OutlinedButton(onClick = {
                                     notice = shellNotice(
                                         openFolder(backend?.systemShell, d.versionDir, strings),
@@ -1154,7 +1154,7 @@ internal fun InstanceDetailPanel(
                                 minLines = 3,
                                 enabled = !savingNote,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                                 OutlinedButton(onClick = { saveNote() }, enabled = !savingNote) {
                                     Text(
                                         if (savingNote) {
@@ -1219,7 +1219,7 @@ internal fun InstanceDetailPanel(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             if (integrity == null && !integrityChecking) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                                     OutlinedButton(
                                         onClick = { checkIntegrity(verifyHashes = true) },
                                         enabled = !repairing,
@@ -1293,7 +1293,7 @@ internal fun InstanceDetailPanel(
                                         color = MaterialTheme.colorScheme.error,
                                     )
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                                     if (!report.healthy) {
                                         Button(
                                             onClick = { repairIntegrity() },
@@ -1346,7 +1346,7 @@ internal fun InstanceDetailPanel(
                 if (section == SETUP_LAUNCH || section == SETUP_ADV) {
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.MD),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Button(onClick = { save() }, enabled = !saving) {
@@ -1373,7 +1373,7 @@ private fun SetupNav(
     sections: List<Pair<String, String>>,
     onPick: (String) -> Unit,
 ) {
-    Column(Modifier.width(176.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(Modifier.width(176.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
         sections.forEach { (id, label) ->
             val selected = id == current
             Row(
@@ -1382,7 +1382,7 @@ private fun SetupNav(
                     .clip(MaterialTheme.shapes.small)
                     .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.13f) else Color.Transparent)
                     .clickable(enabled = enabled) { onPick(id) }
-                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                    .padding(horizontal = Space.MD, vertical = Space.SM),
             ) {
                 Text(
                     label,
@@ -1409,7 +1409,7 @@ private fun PackContentSection(
     Text(
         strings.packListHeader(title, all.size),
         style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.padding(top = 4.dp),
+        modifier = Modifier.padding(top = Space.XS),
     )
     if (all.isEmpty()) {
         Text(
@@ -1419,7 +1419,7 @@ private fun PackContentSection(
         )
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         all.forEach { entry ->
             Card(
                 modifier = Modifier
@@ -1434,11 +1434,11 @@ private fun PackContentSection(
                 ),
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.SM),
+                    horizontalArrangement = Arrangement.spacedBy(Space.MD),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                         Text(entry.title, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                         Text(
                             strings.packMetaLine(formatBytes(entry.sizeBytes), entry.packFormat, entry.enabled),
@@ -1494,7 +1494,7 @@ private fun JavaCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 runtimes.sortedBy { it.majorVersion }.forEach { runtime ->
                     val exact = runtime.majorVersion == required
                     OutlinedButton(onClick = { onJavaPathChange(runtime.path) }, modifier = Modifier.fillMaxWidth()) {
@@ -1545,9 +1545,9 @@ private fun IsolationBody(
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Column(Modifier.fillMaxWidth(0.78f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.fillMaxWidth(0.78f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(
                 strings.isolationStateLine(effective),
                 style = MaterialTheme.typography.bodyMedium,
@@ -1577,9 +1577,9 @@ private fun IsolationBody(
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Column(Modifier.fillMaxWidth(0.78f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.fillMaxWidth(0.78f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(strings[UiText.DETAIL_ISOLATION_FOLLOW], style = MaterialTheme.typography.bodyMedium)
             Text(
                 strings.followDefaultLine(defaultIsolation),
@@ -1608,7 +1608,7 @@ private fun IsolationBody(
         )
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedButton(onClick = onMerge, enabled = !merging && !saving) {
@@ -1625,7 +1625,7 @@ private fun IsolationBody(
 @Composable
 private fun DetailCard(title: String, content: @Composable () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
@@ -1634,7 +1634,7 @@ private fun DetailCard(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun DetailLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
         Text(
             label,
             style = MaterialTheme.typography.bodySmall,
@@ -1648,7 +1648,7 @@ private fun DetailLine(label: String, value: String) {
 @Composable
 private fun DirLine(usage: DirUsage) {
     val strings = LocalUiStrings.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
         Text(
             usage.label,
             style = MaterialTheme.typography.bodySmall,

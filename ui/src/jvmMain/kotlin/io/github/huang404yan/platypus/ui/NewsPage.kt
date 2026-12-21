@@ -101,7 +101,7 @@ internal fun NewsPage(
 
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -109,7 +109,7 @@ internal fun NewsPage(
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Space.MD))
             OutlinedButton(onClick = { reload() }, enabled = !loading) {
                 Text(strings[UiText.NEWS_REFRESH])
             }
@@ -131,7 +131,7 @@ internal fun NewsPage(
                         },
                     strokeWidth = 2.dp,
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.SM))
                 Text(strings[UiText.NEWS_LOADING], style = MaterialTheme.typography.bodySmall)
             }
             current == null && failure.isNotBlank() -> NewsCard(strings[UiText.NEWS_FAIL_TITLE]) {
@@ -200,12 +200,13 @@ private fun NewsItemCard(
     strings: UiStrings,
     onOpenLink: (String) -> Unit,
 ) {
+    val placeholder = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     NewsCard(item.title) {
         if (item.hasImage) {
             val bitmap = rememberNewsImage(item.imageUrl)
-            val shape = RoundedCornerShape(6.dp)
+            val shape = RoundedCornerShape(8.dp)
             Box(
-                modifier = Modifier.fillMaxWidth().height(NEWS_IMAGE_HEIGHT).background(NewsImagePlaceholder, shape),
+                modifier = Modifier.fillMaxWidth().height(NEWS_IMAGE_HEIGHT).background(placeholder, shape),
             ) {
                 if (bitmap != null) {
                     Image(
@@ -213,7 +214,7 @@ private fun NewsItemCard(
                         // 标题已经在下面一行念出来了，图这里不重复一遍。
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().height(NEWS_IMAGE_HEIGHT).background(NewsImagePlaceholder, shape),
+                        modifier = Modifier.fillMaxWidth().height(NEWS_IMAGE_HEIGHT).background(placeholder, shape),
                     )
                 }
             }
@@ -235,9 +236,6 @@ private fun NewsItemCard(
     }
 }
 
-/** 配图没下来时的底色：和卡片拉开一点，看得出这里本该有图。 */
-private val NewsImagePlaceholder = androidx.compose.ui.graphics.Color(0xFF2B2B2B)
-
 @Composable
 private fun NewsCard(title: String, content: @Composable () -> Unit) {
     Card(
@@ -245,8 +243,8 @@ private fun NewsCard(title: String, content: @Composable () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()

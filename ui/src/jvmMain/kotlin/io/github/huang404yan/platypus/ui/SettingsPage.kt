@@ -195,7 +195,7 @@ fun SettingsPage(
 ) {
     val strings = LocalUiStrings.current
     if (backend == null) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(strings[UiText.SETTINGS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
                 strings[UiText.SETTINGS_NO_BACKEND],
@@ -208,7 +208,7 @@ fun SettingsPage(
 
     val repository = backend.settings
     if (repository == null) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(strings[UiText.SETTINGS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
                 strings[UiText.SETTINGS_NO_STORE],
@@ -1155,7 +1155,7 @@ fun SettingsPage(
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(strings[UiText.SETTINGS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
@@ -1261,7 +1261,7 @@ fun SettingsPage(
         if (subTab != SETTINGS_TAB_ACCOUNT && subTab != SETTINGS_TAB_UI &&
             subTab != SETTINGS_TAB_DOWNLOAD
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                 Button(onClick = { save() }, enabled = loaded) { Text(strings[UiText.SETTINGS_SAVE]) }
                 OutlinedButton(onClick = { resetDefaults() }, enabled = loaded) { Text(strings[UiText.SETTINGS_RESET]) }
             }
@@ -1316,7 +1316,7 @@ private fun LaunchTab(
     loaded: Boolean,
 ) {
     val strings = LocalUiStrings.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
         SettingCard(
             strings[UiText.SETTINGS_LAUNCH_ROOT_TITLE],
             strings[UiText.SETTINGS_LAUNCH_ROOT_HINT],
@@ -1324,7 +1324,7 @@ private fun LaunchTab(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 OutlinedTextField(
                     value = gameRoot,
@@ -1365,9 +1365,9 @@ private fun LaunchTab(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(strings[UiText.SETTINGS_LAUNCH_MEMORY_AUTO], style = MaterialTheme.typography.bodyMedium)
                     Text(
                         if (SystemMemory.totalMb > 0) {
@@ -1412,9 +1412,9 @@ private fun LaunchTab(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(strings[UiText.SETTINGS_LAUNCH_ISOLATION_ON], style = MaterialTheme.typography.bodyMedium)
                     Text(
                         if (defaultIsolation) {
@@ -1438,7 +1438,7 @@ private fun LaunchTab(
             strings[UiText.SETTINGS_LAUNCH_LANGUAGE_TITLE],
             strings[UiText.SETTINGS_LAUNCH_LANGUAGE_HINT],
         ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     // 启动器自己只有中文界面，没有「跟随启动器语言」这回事 —— 这一格能跟随的
                     // 只有操作系统的语言，所以文案得说清楚，否则用户会以为跟着界面走。
@@ -1455,8 +1455,8 @@ private fun LaunchTab(
                 )
                 FlowRow(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                    verticalArrangement = Arrangement.spacedBy(Space.SM),
                 ) {
                     val options = listOf(GameLanguage.Choice("", strings[UiText.SETTINGS_LAUNCH_LANGUAGE_FOLLOW])) + GameLanguage.CHOICES
                     options.forEach { choice ->
@@ -1511,7 +1511,7 @@ private fun DownloadTab(
     // 测速器本身无状态（每次测都是现连），但拿一个实例比每次 new 干净；
     // 换传输层时只动它内部的 Http 实现，这里不用改。
     val prober = remember { SourceProbe() }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
         // 空壳包才显示这一格：完整版的地址在包里写死，用户没有可填的东西。
         if (Endpoints.shell) {
             SettingCard(
@@ -1520,7 +1520,7 @@ private fun DownloadTab(
             ) {
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.MD),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedTextField(
@@ -1580,7 +1580,7 @@ private fun DownloadTab(
             }
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(
@@ -1665,9 +1665,9 @@ private fun DownloadTab(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(
                         strings.connectionsAutoTitle(DownloadPreference.DEFAULT_CONNECTIONS),
                         style = MaterialTheme.typography.bodyMedium,
@@ -1695,8 +1695,8 @@ private fun DownloadTab(
             )
             FlowRow(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                verticalArrangement = Arrangement.spacedBy(Space.XS),
             ) {
                 CONNECTION_PRESETS.forEach { preset ->
                     if (preset == connections && !auto) {
@@ -1723,8 +1723,8 @@ private fun DownloadTab(
             )
             FlowRow(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                verticalArrangement = Arrangement.spacedBy(Space.XS),
             ) {
                 for (n in LauncherSettings.MIN_PARALLEL_TASKS..LauncherSettings.MAX_PARALLEL_TASKS) {
                     if (n == parallelTasks) {
@@ -1762,7 +1762,7 @@ private fun DownloadTab(
         ) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedTextField(
@@ -1811,9 +1811,9 @@ private fun ProbeRow(result: ProbeResult, isBest: Boolean) {
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(vertical = Space.XS),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.SM),
     ) {
         Text(
             probeHostLabel(result.url, strings),
@@ -1847,9 +1847,9 @@ private fun DownloadSourceRow(
 ) {
     val strings = LocalUiStrings.current
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onSelect).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onSelect).padding(vertical = Space.SM),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Column(Modifier.weight(1f)) {
             Text(
@@ -1897,15 +1897,15 @@ private fun SavesTab(
     onKeepChange: (String) -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
         SettingCard(
             strings[UiText.SETTINGS_SAVES_TITLE],
             strings[UiText.SETTINGS_SAVES_HINT],
         ) {
             Row(
-                Modifier.fillMaxWidth().clickable { onEnabledChange(!enabled) }.padding(vertical = 4.dp),
+                Modifier.fillMaxWidth().clickable { onEnabledChange(!enabled) }.padding(vertical = Space.XS),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 Checkbox(checked = enabled, onCheckedChange = onEnabledChange)
                 Column(Modifier.weight(1f)) {
@@ -1920,7 +1920,7 @@ private fun SavesTab(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 OutlinedTextField(
                     value = hoursText,
@@ -1944,7 +1944,7 @@ private fun SavesTab(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 OutlinedTextField(
                     value = keepText,
@@ -1963,7 +1963,7 @@ private fun SavesTab(
             }
         }
         SettingCard(strings[UiText.SETTINGS_SAVES_WHEN_TITLE], strings[UiText.SETTINGS_SAVES_WHEN_HINT]) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 InfoLine(strings[UiText.SETTINGS_SAVES_WHEN_TIME], strings[UiText.SETTINGS_SAVES_WHEN_TIME_NOTE])
                 InfoLine(strings[UiText.SETTINGS_SAVES_WHEN_RULE], strings[UiText.SETTINGS_SAVES_WHEN_RULE_NOTE])
                 InfoLine(strings[UiText.SETTINGS_SAVES_WHEN_SKIP], strings[UiText.SETTINGS_SAVES_WHEN_SKIP_NOTE])
@@ -1972,7 +1972,7 @@ private fun SavesTab(
             }
         }
         SettingCard(strings[UiText.SETTINGS_SAVES_TODO_TITLE], strings[UiText.SETTINGS_SAVES_TODO_HINT]) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 InfoLine(strings[UiText.SETTINGS_SAVES_TODO_TIMER], strings[UiText.SETTINGS_SAVES_TODO_TIMER_NOTE])
                 InfoLine(strings[UiText.SETTINGS_SAVES_TODO_CLOUD], strings[UiText.SETTINGS_SAVES_TODO_CLOUD_NOTE])
                 InfoLine(strings[UiText.SETTINGS_SAVES_TODO_WHOLE], strings[UiText.SETTINGS_SAVES_TODO_WHOLE_NOTE])
@@ -2011,12 +2011,12 @@ private fun InterfaceTab(
     val strings = LocalUiStrings.current
     // 系统当前深浅色：只用来给「跟随系统」那一行显示它现在落在哪一套。
     val systemDark = isSystemInDarkTheme()
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
         SettingCard(
             strings[UiText.SETTINGS_UI_THEME_TITLE],
             strings[UiText.SETTINGS_UI_THEME_HINT],
         ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 LauncherTheme.entries.forEach { option ->
                     ThemeRow(
                         option = option,
@@ -2040,7 +2040,7 @@ private fun InterfaceTab(
             strings[UiText.SETTINGS_UI_MODE_TITLE],
             strings[UiText.SETTINGS_UI_MODE_HINT],
         ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 UiMode.entries.forEach { option ->
                     UiModeRow(
                         option = option,
@@ -2057,7 +2057,7 @@ private fun InterfaceTab(
         SettingCard(effective[UiText.LANGUAGE_TITLE], effective[UiText.LANGUAGE_NOTE]) {
             // 每一项都画成「语言自己的写法 + 它对应的 id」：只能读英文的人在
             // 一列汉字里找不到自己那一项，所以 "English" 永远写成 English。
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 LanguageRow(
                     title = effective[UiText.LANGUAGE_FOLLOW_SYSTEM],
                     // 「跟随系统」那一格要显示它现在实际落在哪种语言上，否则用户看不出
@@ -2087,11 +2087,11 @@ private fun InterfaceTab(
             strings[UiText.SETTINGS_UI_SCALE_TITLE],
             strings[UiText.SETTINGS_UI_SCALE_HINT],
         ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.MD),
                 ) {
                     Text(
                         UiScale.label(uiScalePercent),
@@ -2172,7 +2172,7 @@ private fun InterfaceTab(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(checked = trayEnabled, onCheckedChange = { onPickTrayEnabled(it) })
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(strings[UiText.SETTINGS_UI_TRAY_ON], style = MaterialTheme.typography.bodyMedium)
                     Text(
                         if (trayEnabled) {
@@ -2190,13 +2190,13 @@ private fun InterfaceTab(
             strings[UiText.SETTINGS_UI_KEYS_TITLE],
             strings[UiText.SETTINGS_UI_KEYS_HINT],
         ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 // 这张表要按当前界面语言生成，所以取的是函数结果而不是一个常量。
                 shortcutHints(LocalUiStrings.current).forEach { hint -> InfoLine(hint.combo, hint.what) }
             }
         }
         SettingCard(strings[UiText.SETTINGS_UI_TODO_TITLE], strings[UiText.SETTINGS_UI_TODO_HINT]) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 InfoLine(strings[UiText.SETTINGS_UI_TODO_FONT], strings[UiText.SETTINGS_UI_TODO_FONT_NOTE])
                 InfoLine(strings[UiText.SETTINGS_UI_TODO_NAV], strings[UiText.SETTINGS_UI_TODO_NAV_NOTE])
                 InfoLine(strings[UiText.SETTINGS_UI_TODO_I18N], strings[UiText.SETTINGS_UI_TODO_I18N_NOTE])
@@ -2226,11 +2226,11 @@ private fun LanguageRow(title: String, note: String, selected: Boolean, onClick:
         ),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(10.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Text(
                     title,
                     style = MaterialTheme.typography.bodyMedium,
@@ -2274,11 +2274,11 @@ private fun UiModeRow(option: UiMode, selected: Boolean, onClick: () -> Unit) {
         ),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(10.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
-            Column(Modifier.width(52.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.width(52.dp), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 val shown = if (option == UiMode.FULL) 4 else 2
                 repeat(4) { index ->
                     val on = index < shown
@@ -2292,12 +2292,12 @@ private fun UiModeRow(option: UiMode, selected: Boolean, onClick: () -> Unit) {
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
                                 },
-                                RoundedCornerShape(2.dp),
+                                RoundedCornerShape(4.dp),
                             ),
                     )
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Text(
                     LocalUiStrings.current.modeName(option),
                     style = MaterialTheme.typography.bodyMedium,
@@ -2347,15 +2347,15 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
         ),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(10.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             Row(Modifier.width(52.dp).height(30.dp)) {
                 Box(Modifier.weight(1f).fillMaxHeight().background(Color(palette.background)))
                 Box(Modifier.weight(1f).fillMaxHeight().background(Color(palette.primary)))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Text(
                     option.labelOf(strings),
                     style = MaterialTheme.typography.bodyMedium,
@@ -2401,7 +2401,7 @@ private fun OtherTab(
     onImport: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
         PortableCard(portableDataDir = portableDataDir, launcherDir = launcherDir)
         SettingCard(strings[UiText.SETTINGS_OTHER_FILE_TITLE], strings[UiText.SETTINGS_OTHER_FILE_HINT]) {
             Text(
@@ -2426,7 +2426,7 @@ private fun OtherTab(
             strings[UiText.SETTINGS_OTHER_MOVE_TITLE],
             strings[UiText.SETTINGS_OTHER_MOVE_HINT],
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                 OutlinedButton(onClick = onExport, enabled = loaded && !transferBusy) { Text(strings[UiText.SETTINGS_OTHER_EXPORT]) }
                 OutlinedButton(onClick = onImport, enabled = loaded && !transferBusy) { Text(strings[UiText.SETTINGS_OTHER_IMPORT]) }
             }
@@ -2486,12 +2486,12 @@ private fun PortableCard(portableDataDir: FsPath?, launcherDir: FsPath?) {
 
 @Composable
 private fun InfoLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(end = 2.dp),
+            modifier = Modifier.padding(end = Space.XS),
         )
         Text(
             value,
@@ -2508,7 +2508,7 @@ internal fun SettingCard(title: String, hint: String, content: @Composable () ->
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
                 hint,

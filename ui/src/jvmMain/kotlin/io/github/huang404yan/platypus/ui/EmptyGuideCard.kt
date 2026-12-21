@@ -38,8 +38,8 @@ internal fun EmptyGuideCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(Space.LG),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Text(
                 card.title,
@@ -52,12 +52,12 @@ internal fun EmptyGuideCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (card.steps.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     card.steps.forEachIndexed { index, step ->
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Space.SM),
                         ) {
                             // 步骤用数字而不是圆点：三步以内的顺序是有意义的（先确认目录再点扫描），
                             // 圆点会让人以为三条可以随便挑一条做。

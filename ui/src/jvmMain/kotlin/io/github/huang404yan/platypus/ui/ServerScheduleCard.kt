@@ -54,7 +54,7 @@ internal fun ServerScheduleCard(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(
                 strings[UiText.SCHED_CARD_TITLE],
                 style = MaterialTheme.typography.bodyMedium,
@@ -65,7 +65,7 @@ internal fun ServerScheduleCard(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(strings[UiText.SCHED_BACKUP_TITLE], style = MaterialTheme.typography.bodySmall)
@@ -95,7 +95,7 @@ internal fun ServerScheduleCard(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 Checkbox(
                     checked = policy.autoRestart.enabled,
@@ -124,7 +124,7 @@ internal fun ServerScheduleCard(
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 ) {
                     OutlinedTextField(
                         value = task.at,

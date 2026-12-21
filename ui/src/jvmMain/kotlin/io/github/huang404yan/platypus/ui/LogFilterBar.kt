@@ -47,10 +47,10 @@ internal fun LogFilterBar(
     onChange: (LogFilter.Query) -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LOG_LEVEL_CHOICES.forEach { level ->
@@ -73,7 +73,7 @@ internal fun LogFilterBar(
 
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LogSourcePicker(
@@ -127,7 +127,7 @@ private fun LogSourcePicker(
         }
         if (!expanded) return@Column
         Card(
-            Modifier.fillMaxWidth().padding(top = 4.dp),
+            Modifier.fillMaxWidth().padding(top = Space.XS),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
             Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
@@ -140,8 +140,8 @@ private fun LogSourcePicker(
                                 onPick(option)
                                 expanded = false
                             }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(horizontal = Space.MD, vertical = Space.MD),
+                        horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
                         Text(
                             if (isSelected) "●" else "○",

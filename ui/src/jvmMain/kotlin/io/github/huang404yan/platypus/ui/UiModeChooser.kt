@@ -95,7 +95,7 @@ internal fun UiModeChooserGate(
         onDismissRequest = {},
         title = { Text(strings[UiText.UI_MODE_CHOOSER_TITLE]) },
         text = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     strings.uiModeChooserBody(strings.modeName(UiMode.DEFAULT)),
                     style = MaterialTheme.typography.bodyMedium,
@@ -108,11 +108,11 @@ internal fun UiModeChooserGate(
                         ),
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(12.dp),
+                            Modifier.fillMaxWidth().padding(Space.MD),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Space.MD),
                         ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                                 Text(
                                     strings.modeName(mode),
                                     style = MaterialTheme.typography.titleSmall,

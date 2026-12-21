@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -484,7 +485,7 @@ fun App(
                 // 把表单挤得只剩一半。窄窗口收到 16dp，给内容让出位置。
                 val compact = LocalWindowInfo.current.containerSize.width < 1100
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().padding(if (compact) 16.dp else 24.dp),
+                    Modifier.weight(1f).fillMaxHeight().padding(if (compact) Space.LG else Space.XL),
                 ) {
                     // 换一级页时淡入 + 一点点横向位移，代替原来的硬切。
                     //
@@ -494,6 +495,8 @@ fun App(
                     //  2. 位移只有宽度的 1/24（1280 宽时约 53px ≈ 40dp 里再靠内），
                     //     方向按一级项顺序。取太大就成了「滑屏」，用户会等它滑完。
                     val pageMillis = motionMillis(Motion.BASE)
+                    val pageShiftIn = with(LocalDensity.current) { Motion.SHIFT_IN.roundToPx() }
+                    val pageShiftOut = with(LocalDensity.current) { Motion.SHIFT_OUT.roundToPx() }
                     // 勾了「少动一点」就不驱动任何过渡：AnimatedContent 这层结构留着
                     // （换页的两侧内容仍然按 targetState 渲染），但一帧动画都不跑。
                     // 见 Motion.kt 里 LocalReduceMotion 的说明 —— 把时长压到 1ms 并不省开销。
@@ -508,13 +511,13 @@ fun App(
                                 val shift = if (forward) 1 else -1
                                 (
                                     fadeIn(animationSpec = tween(pageMillis)) +
-                                        slideInHorizontally(animationSpec = tween(pageMillis)) { full ->
-                                            shift * full / 24
+                                        slideInHorizontally(animationSpec = tween(pageMillis)) {
+                                            shift * pageShiftIn
                                         }
                                     ).togetherWith(
                                     fadeOut(animationSpec = tween(pageMillis)) +
-                                        slideOutHorizontally(animationSpec = tween(pageMillis)) { full ->
-                                            -shift * full / 24
+                                        slideOutHorizontally(animationSpec = tween(pageMillis)) {
+                                            -shift * pageShiftOut
                                         },
                                 )
                             }
@@ -667,17 +670,19 @@ fun App(
             if (currentOverlay != null) lastOverlay = currentOverlay
         }
         val shownOverlay = currentOverlay ?: lastOverlay
-        // 副页面是整屏换的，位移取宽度的 1/8（1280 宽约 160px），比一级页那 1/24 明显一档，
-        // 但又不到「滑屏」的地步。时长用 SLOW：它比换页「重」一点，慢一点才像被推进来的。
+        // 副页面是整屏换的，进 12dp、出 8dp；绝对距离不随窗口变宽，也不会滑成整屏。
+        // 时长用 SLOW：它比换页「重」一点，慢一点才像被推进来的。
         val overlayMillis = motionMillis(Motion.SLOW)
+        val overlayShiftIn = with(LocalDensity.current) { Motion.SHIFT_IN.roundToPx() }
+        val overlayShiftOut = with(LocalDensity.current) { Motion.SHIFT_OUT.roundToPx() }
         // 用 MotionFade 而不是直接写 AnimatedVisibility：勾了「少动一点」时这层组件整个不建，
         // 副页面跟着 overlay 立刻进出，不跑淡入淡出也不每帧重组内容。
         MotionFade(
             visible = currentOverlay != null,
             enter = fadeIn(tween(overlayMillis)) +
-                slideInHorizontally(tween(overlayMillis)) { full -> full / 8 },
+                slideInHorizontally(tween(overlayMillis)) { overlayShiftIn },
             exit = fadeOut(tween(overlayMillis)) +
-                slideOutHorizontally(tween(overlayMillis)) { full -> full / 8 },
+                slideOutHorizontally(tween(overlayMillis)) { overlayShiftOut },
         ) {
             Surface(
                 Modifier.fillMaxSize(),
@@ -689,7 +694,7 @@ fun App(
                 val compactOverlay = LocalWindowInfo.current.containerSize.width < 1100
                 Box(
                     Modifier.fillMaxSize()
-                        .padding(if (compactOverlay) 16.dp else 24.dp),
+                        .padding(if (compactOverlay) Space.LG else Space.XL),
                 ) {
                     when (shownOverlay) {
                         null -> Unit
@@ -807,7 +812,7 @@ fun App(
                 onDismissRequest = { closeAsk = false },
                 title = { Text(strings.appCloseTitle(busyEntries.size)) },
                 text = {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                         busyEntries.forEach { entry ->
                             Text(
                                 entry.name.ifBlank { entry.gameVersion },
@@ -830,7 +835,7 @@ fun App(
                     TextButton(onClick = { closeAsk = false }) { Text(strings[UiText.APP_CLOSE_KEEP_OPEN]) }
                 },
                 dismissButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.XS)) {
                         val hide = onHideToTray
                         TextButton(onClick = {
                             closeAsk = false
@@ -868,7 +873,7 @@ fun App(
                     Text(strings.appRunningTitle(gameEntries.size, runningTasks.size))
                 },
                 text = {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                         gameEntries.forEach { entry ->
                             Column {
                                 Text(
@@ -888,7 +893,7 @@ fun App(
                         // 以为那也是能「结束」的游戏；这里的出路是去对应的页面点取消。
                         if (runningTasks.isNotEmpty()) {
                             if (gameEntries.isNotEmpty()) {
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(Space.XS))
                             }
                             Text(
                                 strings[UiText.APP_RUNNING_TASKS_HEADER],
@@ -1002,7 +1007,7 @@ private fun TopBar(
             Modifier
                 .fillMaxWidth()
                 .height(if (compact) 54.dp else 60.dp)
-                .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 6.dp),
+                .padding(horizontal = if (compact) Space.SM else Space.MD, vertical = Space.SM),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 左端：标志 + 名字。点一下收起名字，只剩标志。
@@ -1010,12 +1015,12 @@ private fun TopBar(
                 Modifier
                     .clickable { brandOpen = !brandOpen }
                     .semantics { contentDescription = AccessibleNames.brandToggle(brandOpen, strings) }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .padding(horizontal = Space.SM, vertical = Space.XS),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BrandMark(if (compact) 24.dp else 28.dp)
                 if (brandOpen) {
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.SM))
                     Column {
                         Text(
                             if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH,
@@ -1034,7 +1039,7 @@ private fun TopBar(
                     }
                 }
             }
-            Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
+            Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
             // 中间：五项权重均分，把剩下的宽度全吃掉。
             Row(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
                 Page.entries.forEach { item ->
@@ -1049,7 +1054,7 @@ private fun TopBar(
                             ) {
                                 Text(
                                     strings.pageName(item) + "  ·  " + pageShortcut(item),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.inverseOnSurface,
                                 )
@@ -1077,7 +1082,7 @@ private fun TopBar(
             // 才改显示任务数 —— 否则「1」到底是游戏还是装模组，用户看不出来。
             // 点开的那张卡里两类分开列，各自说得清。
             if (identityText.isNotBlank()) {
-                Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
+                Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
                 IdentityPill(
                     text = identityText,
                     detail = identityDetail,
@@ -1087,7 +1092,7 @@ private fun TopBar(
                 )
             }
             if (runningCount > 0 || runningTaskCount > 0) {
-                Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
+                Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
                 RunningPill(
                     runningGames = runningCount,
                     runningTasks = runningTaskCount,
@@ -1099,7 +1104,7 @@ private fun TopBar(
             // 放大镜摆在文字开关左边：它和「这一排怎么显示」不是一类事，
             // 但又在同一端 —— 五个一级项占满中间，右边这一串是「随时能用的小工具」。
             // 悬停说明里写上 Ctrl+F：不写出来没人知道有这个键。
-            Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
+            Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
             TooltipArea(
                 tooltip = {
                     Surface(
@@ -1109,7 +1114,7 @@ private fun TopBar(
                     ) {
                         Text(
                             strings[UiText.APP_SEARCH_TOOLTIP],
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.inverseOnSurface,
                         )
@@ -1121,7 +1126,7 @@ private fun TopBar(
                     Modifier
                         .clickable(onClick = onOpenSearch)
                         .semantics { contentDescription = AccessibleNames.search(strings) }
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                        .padding(horizontal = Space.SM, vertical = Space.SM),
                     contentAlignment = Alignment.Center,
                 ) {
                     SearchGlyph(
@@ -1132,12 +1137,12 @@ private fun TopBar(
             }
             // 文字开关放在这里而不是某个一级项里：它改的是「这一排怎么显示」，
             // 不是某一页的内容，塞进任何一项下面都属于找错地方。
-            Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
+            Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
             Box(
                 Modifier
                     .clickable { showLabels = !showLabels }
                     .semantics { contentDescription = AccessibleNames.labelToggle(showLabels, strings) }
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .padding(horizontal = Space.SM, vertical = Space.SM),
                 contentAlignment = Alignment.Center,
             ) {
                 LabelToggle(
@@ -1154,7 +1159,7 @@ private fun TopBar(
                 Modifier
                     .clickable { versionOpen = !versionOpen }
                     .semantics { contentDescription = AccessibleNames.versionToggle(versionOpen, strings) }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .padding(horizontal = Space.SM, vertical = Space.XS),
                 contentAlignment = Alignment.Center,
             ) {
                 if (versionOpen) {
@@ -1206,8 +1211,8 @@ private fun TopTab(
     )
     Box(
         modifier
-            .padding(horizontal = 2.dp)
-            .background(tabBackground, RoundedCornerShape(10.dp))
+            .padding(horizontal = Space.XS)
+            .background(tabBackground, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             // 文字藏起来之后这一项只剩一个自绘图形，屏幕阅读器拿到的是一片空白 ——
             // 念页名，与界面上写的那两个字一致。
@@ -1216,7 +1221,7 @@ private fun TopTab(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (showLabel) 8.dp else 0.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (showLabel) Space.SM else 0.dp),
         ) {
             TabGlyph(page = page, size = glyphSize, tint = tint)
             if (showLabel) {
@@ -1235,7 +1240,7 @@ private fun TopTab(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth(if (showLabel) 0.46f else 0.34f)
                     .height(2.5.dp)
-                    .background(accent, RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
+                    .background(accent, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
             )
         }
     }
@@ -1268,13 +1273,13 @@ private fun IdentityPill(
     val content: @Composable () -> Unit = {
         Row(
             Modifier
-                .background(background, RoundedCornerShape(10.dp))
+                .background(background, CircleShape)
                 .clickable(onClick = onClick)
                 // 悬停里那句补充说明（外置登录挂在哪个服）读屏拿不到，并进标签里。
                 .semantics { contentDescription = AccessibleNames.identityPill(text, detail, strings) }
-                .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 5.dp),
+                .padding(horizontal = if (compact) Space.SM else Space.SM, vertical = Space.XS),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
             // 一个小头像位：用一个圆点而不是图标 —— 顶栏已经有五个自绘图标了，
             // 再加一个「人」的形状会跟「设置」那个六边形在 20dp 下分不清。
@@ -1283,7 +1288,7 @@ private fun IdentityPill(
                     .size(if (compact) 6.dp else 7.dp)
                     .background(
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
-                        RoundedCornerShape(50),
+                        CircleShape,
                     ),
             )
             Text(
@@ -1310,7 +1315,7 @@ private fun IdentityPill(
                 ) {
                     Text(
                         text = detail,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.inverseOnSurface,
                     )
@@ -1342,12 +1347,12 @@ private fun RunningPill(
     val spoken = AccessibleNames.runningPill(runningGames, runningTasks, strings)
     Row(
         Modifier
-            .background(background, RoundedCornerShape(10.dp))
+            .background(background, CircleShape)
             .clickable(onClick = onClick)
             .semantics { if (spoken.isNotBlank()) contentDescription = spoken }
-            .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = 5.dp),
+            .padding(horizontal = if (compact) Space.SM else Space.SM, vertical = Space.XS),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.XS),
     ) {
         Canvas(Modifier.size(if (compact) 11.dp else 12.dp)) {
             val w = this.size.width
@@ -1624,7 +1629,7 @@ private fun SubColumn(
         Column(
             Modifier
                 .fillMaxHeight()
-                .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 12.dp),
+                .padding(horizontal = if (compact) Space.SM else Space.MD, vertical = Space.MD),
         ) {
             groups.forEach { group ->
                 // 带标题的组前面先画一行小字。只在简洁模式下出现（完整模式只有一个无标题组），
@@ -1633,7 +1638,7 @@ private fun SubColumn(
                 if (groupLabel != null) {
                     Text(
                         groupLabel,
-                        Modifier.padding(start = 10.dp, top = 10.dp, bottom = 2.dp),
+                        Modifier.padding(start = Space.MD, top = Space.MD, bottom = Space.XS),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1653,10 +1658,10 @@ private fun SubColumn(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 1.dp)
+                            .padding(vertical = Space.XS)
                             .background(rowBackground, MaterialTheme.shapes.small)
                             .clickable { onSelectSub(sub.id) }
-                            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                            .padding(start = Space.MD, end = Space.XS, top = Space.SM, bottom = Space.SM),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(

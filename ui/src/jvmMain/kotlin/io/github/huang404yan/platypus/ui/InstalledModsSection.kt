@@ -479,10 +479,10 @@ internal fun InstalledModsSection(
     val outdatedCount = outdated.size
     val busy = updatingFile.isNotBlank() || predictingUpdate || rollingBackId.isNotBlank() || checkingUpdates
 
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -524,7 +524,7 @@ internal fun InstalledModsSection(
         if (pickMode) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -674,7 +674,7 @@ internal fun InstalledModsSection(
             },
             title = { Text(strings.modUpdateCompatibilityTitle) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                     Text(strings.modUpdateCompatibilityBody)
                     pendingIssues.forEach { issue ->
                         Text(
@@ -712,7 +712,7 @@ internal fun InstalledModsSection(
 private fun LegacyModsRow(snapshot: InstanceModsSnapshot, onAdopt: () -> Unit) {
     val strings = LocalUiStrings.current
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(
                 strings.modLegacyCount(snapshot.legacyCount),
                 style = MaterialTheme.typography.bodySmall,
@@ -725,7 +725,7 @@ private fun LegacyModsRow(snapshot: InstanceModsSnapshot, onAdopt: () -> Unit) {
             )
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -762,7 +762,7 @@ private fun ModList(
     onUpdate: (ModUpdateResult) -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
         entries.forEach { entry ->
             val update = updateByFile[entry.fileName]
             // 多选只认真有新版可装的条目：勾上再一个个跳过，看着像坏了
@@ -851,10 +851,10 @@ private fun DisabledModsGroup(
     val strings = LocalUiStrings.current
     var expanded by remember { mutableStateOf(true) }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -916,7 +916,7 @@ private fun ConflictCard(
         if (expanded) list else list.take(limit)
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(
                 if (present.isEmpty()) {
                     strings[UiText.MOD_CONFLICT_NONE_TITLE]
@@ -979,7 +979,7 @@ private fun ConflictCard(
                 )
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 if (report.conflicts.size > limit) {
                     TextButton(onClick = onToggleExpanded) {
                         Text(strings.modConflictToggle(expanded, limit, report.conflicts.size))
@@ -1003,8 +1003,8 @@ private fun ModHistoryCard(
     val timeFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm") }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(
-            Modifier.fillMaxWidth().padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Text(
                 strings.modHistoryTitle,
@@ -1015,7 +1015,7 @@ private fun ModHistoryCard(
                 val rolling = rollingBackId == record.id
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(

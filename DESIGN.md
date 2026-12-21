@@ -14,7 +14,9 @@
 | 界面缩放 | `core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/settings/UiScale.kt` | `normalize` / `scaleOf` / `nearestStop` 与常量 |
 | 文案 | `core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/i18n/UiText.kt`、`UiStrings.kt`、`LauncherLanguage.kt`（同目录） | 键在 `UiText`，文本在 `UiStringsZhCn` / `UiStringsEnUs` |
 | 当前语言 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/Language.kt` 的 `LocalUiStrings` | 页面从它取 `UiStrings`，不自己读设置 |
-| 动效 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/Motion.kt`、安卓 `androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/Motion.kt` | 时长只用 `Motion.FAST/BASE/SLOW`，过渡用 `motion*` 助手 |
+| 动效 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/Motion.kt`、安卓 `androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/Motion.kt` | 时长只用 `Motion.FAST/BASE/SLOW`，过渡用 `motion*` 助手；桌面换页位移用 `Motion.SHIFT_IN/SHIFT_OUT`（dp） |
+| 间距（仅桌面） | `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/Space.kt` | 间距与内边距只取 `Space.XS/SM/MD/LG/XL/XXL`；控件宽高与图标尺寸不在此列 |
+| 圆角 | 本文件「布局、间距与圆角」及 `ui/src/jvmTest/kotlin/io/github/huang404yan/platypus/ui/DesignContractTest.kt` | `RoundedCornerShape` 只用 4 / 8 / 12dp；胶囊形与圆点用 `CircleShape` |
 | 模式差异 | 桌面 `ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/UiMode.kt` | `UiMode` 与 `UiPolicy` 回答「这一档显示什么、动不动」 |
 
 ### 现状边界
@@ -22,17 +24,18 @@
 - 自定义字号阶梯 `PlatypusTypography` 只在桌面端定义；安卓端没有覆盖 `Typography`，用 Material 3 的默认角色。
 - `UiMode` / `UiPolicy` 与 `UiScale` 的接入目前只在桌面端；安卓端没有同名对象，不要把桌面端的模式或缩放分支直接照搬过去。
 - `Motion` 两端各一份，时长不完全相同：桌面 `SLOW=260`，安卓 `SLOW=240`。桌面另有 `MotionResize`、`MotionItem`、`motionIndeterminate`，安卓端当前只有 `motionMillis`、`motionTween`、`motionColorAsState`、`motionFloatAsState`、`motionDpAsState`、`MotionFade`、`MotionCrossfade`。
+- `Space.kt` 与 `DesignContractTest` 只覆盖桌面 `ui`；安卓端当前没有同名间距对象，不要引用桌面 token。
 
 ## 颜色
 
-- 页面与组件只读 `MaterialTheme.colorScheme` 的语义角色，不自己定义页面级色值。
+- 页面与组件只读 `MaterialTheme.colorScheme` 的语义角色，不自己定义页面级色值。仅两处例外：`Theme.kt` 负责把色板注入 `colorScheme`；`SettingsPage.kt` 的主题预览需要按被预览的主题取 `Color(palette.*)`，不能用当前 `colorScheme` 代替。除此之外不得直接读 palette。
 - 主文字用 `onSurface` / `onBackground`，次要说明用 `onSurfaceVariant`；页面底色用 `background`，卡片与独立模块用 `surface` / `surfaceVariant`；主操作、选中态用 `primary`（其上的字用 `onPrimary`）；强调容器用 `primaryContainer` / `onPrimaryContainer`、`secondaryContainer` / `onSecondaryContainer`；错误与危险用 `error` / `onError` / `errorContainer` / `onErrorContainer`；分隔线与描边用 `outlineVariant` / `outline`。
 - 四套色板：`NATURAL`（深）、`PERRY`（浅）、`MOSS`（深）、`GLACIER`（浅）。`AUTO` 跟随系统：深色选 `NATURAL`，浅色选 `PERRY`。设置里存的是 id 字符串（如 `natural`），认不出的值退 `AUTO`。
 - 配色比例按 60% 背景、30% 模块、10% 强调。强调色只点在主操作、选中与关键进度上，不铺大面积。
 - 正文对比度与强调色上的文字对比度至少 4.5:1，`core/src/test/kotlin/io/github/huang404yan/platypus/core/engine/theme/LauncherThemeTest.kt` 守着。不改角色、只为眼前一处变好看去覆盖颜色。
 - 改色只改 `LauncherTheme.kt` 的 `paletteOf`；加主题要同时改枚举、色板与测试，不能只在页面里加一层 tint。
 - 不照抄任何第三方产品、品牌或外部设计规范的配色。整包换色或加第五套「XX 风格」都不接受。
-- 现状只有三类字面色例外：图片加载占位（`NewsPage.kt`、`ScreenshotsPanel.kt` 的 `#2B2B2B`）与全屏遮罩（`LaunchPage.kt` 的黑色半透明）。新代码不得扩大这个范围。
+- 桌面 `ui` 原有的三处字面色值已改成语义角色：`NewsPage.kt` 与 `ScreenshotsPanel.kt` 的图片加载占位用 `onSurface.copy(alpha = 0.12f)`，`LaunchPage.kt` 的全屏遮罩用 `scrim.copy(alpha = 0.45f)`。新代码不得新增 `Color(0x...)` 或 `Color.Black/White` 等具名色（只允许 `Transparent` / `Unspecified` 这类无彩色实例）。
 
 ## 字号与字体
 
@@ -60,8 +63,8 @@
 
 - 桌面默认窗口 1280×820；最小逻辑尺寸 800×540dp，由 `app-desktop/src/main/kotlin/io/github/huang404yan/platypus/desktop/Main.kt` 按系统 DPI 与界面缩放换算出物理像素。窄窗口的 `compact` 分支按容器宽小于 1100dp 判定（`ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/App.kt`）。每页至少在默认与最小两种宽度下看一遍。
 - 整页纵向可滚动，状态横幅放在页面上方能一直看到。
-- 现状没有集中的间距、圆角 token（没有 `Space.kt`、`Type.kt`）；不要以为已有可用的常量对象。
-- 迁移目标（见 `docs/76-dongxiao-yu-zhuti-fangan.md` 第 3.3 节，已拍板但还没全部落地，不是现状）：间距与内边距只取 4 / 8 / 12 / 16 / 24 / 32dp；圆角只取 4 / 8 / 12dp，胶囊形用全圆。新写的界面直接按这个目标来；改旧页面时遇到再改，禁止按正则一把替换——6 / 10 / 14dp 里有控件宽高，不能当间距改。
+- 间距六档在 `Space.kt`（4 / 8 / 12 / 16 / 24 / 32dp）；没有单独的圆角对象，圆角按角色只取 4 / 8 / 12dp，胶囊形与圆点用 `CircleShape`。`DesignContractTest` 已守住这些规则。
+- `padding` / `spacedBy` / `PaddingValues` / `absolutePadding` 与 `Spacer` 的宽高只写 `Space.*`，`0.dp` 作为零值可保留；圆角只写 `RoundedCornerShape(4.dp/8.dp/12.dp)` 或 `CircleShape`。批量迁移必须先按调用语义分类再改，不能把控件宽高和图标尺寸当成间距替换。
 - 控件宽高与图标尺寸不受间距尺度约束。
 
 ## 状态与操作
@@ -89,7 +92,8 @@
 
 - 时长只用三档（毫秒）：桌面 `FAST=120`、`BASE=180`、`SLOW=260`；安卓 `FAST=120`、`BASE=180`、`SLOW=240`。细微变化（颜色、悬停、按下）用 `FAST`，常规（换页、二级项、列表变化）用 `BASE`，整页入栈用 `SLOW`。不写裸数字 `tween(250)`，不加第四档；安卓端不超过 300ms。
 - 曲线用 `Motion.standard`（对称）或 `Motion.decelerate`（进场）。
-- 过渡用 `Motion.kt` 的助手：`motionColorAsState`、`motionFloatAsState`、`motionDpAsState`、`MotionFade`、`MotionCrossfade`，桌面还有 `MotionResize`、`MotionItem`。不在页面里直接写 `AnimatedVisibility(`、`Crossfade(`、`animate*AsState(`、`rememberInfiniteTransition(`：那样简洁档仍会建动画，白白耗性能。
+- 换页与副页面入栈的位移只取桌面 `Motion.SHIFT_IN = 12.dp`、`Motion.SHIFT_OUT = 8.dp`，调用处按 `LocalDensity` 的 `roundToPx()` 换算；不再使用 `full / 24`、`full / 8` 这类随窗口宽度变化的位移。单测钉住两个常量且上限 16dp。
+- 过渡用 `Motion.kt` 的助手：`motionColorAsState`、`motionFloatAsState`、`motionDpAsState`、`MotionFade`、`MotionCrossfade`，桌面还有 `MotionResize`、`MotionItem`。唯一保留的裸调用是 `App.kt` 中一级页切换的 `AnimatedContent`（位移已取上面的常量）；不在其他页面直接写 `AnimatedVisibility(`、`Crossfade(`、`animate*AsState(`、`rememberInfiniteTransition(`：那样简洁档仍会建动画，白白耗性能。
 - 简洁档（`LocalReduceMotion.current == true`）下助手直接给目标值或根本不建动画对象，不是把时长改成 1ms。这个不变量不能被破坏。
 - 不确定进度的流动高光在简洁档固定为 `0.5f`；它只是装饰，进度信息必须另有文字（阶段、已下载量等）。同理，任何状态在静止截图里也要认得出，不能只靠动效传达。
 - 唯一允许循环的动效是不确定进度；其余都短促收尾。
@@ -105,7 +109,7 @@
 | 改真源后回来核对本文件 | 把色板或字号表复制到页面里，或另造第二份 token |
 | 用项目自己的四套色板 | 照搬第三方品牌、外部设计规范的颜色、字体、图标或整套样式 |
 | 平台默认字体 + 逻辑 `FontFamily.Monospace` | 打包字体文件、写死商业字族、引入外部字体 |
-| 新界面按 4 / 8 / 12 的目标圆角与 4 的倍数间距 | 新造一套间距/圆角取值，或按正则批量替换旧值 |
+| 间距用 `Space.*`，圆角只用 4 / 8 / 12dp 或 `CircleShape` | 新造间距/圆角取值，把控件宽高当间距改，或按正则批量替换 |
 
 ## 验收
 
@@ -117,12 +121,12 @@
 - [ ] 加载 / 为空 / 失败 / 有内容区分清楚；空状态给下一步；失败说原因与下一步
 - [ ] 简洁档不建动画，完整档只用三档时长；状态不依赖动效也能认出来
 - [ ] 键盘焦点同帧可见；控件有可访问名
-- [ ] `LauncherThemeTest`、`MotionTest` 与 `./gradlew build` 通过
+- [ ] `LauncherThemeTest`、`MotionTest`、`DesignContractTest` 与 `./gradlew build` 通过；桌面 `ui` 的间距、圆角、字号直写、字面色、裸动效调用由 `DesignContractTest` 机器核对
 - [ ] 按 `docs/73-gongneng-zongluxian-100fen.md` 第七节第 7 条做用户视角走查
 
 ## 相关文档
 
 - `CONTRIBUTING.md` 的「界面与交互」：提交前行为准则。
 - `docs/35-jiemian-ke-yongxing.md`：可用性问题与来历。
-- `docs/76-dongxiao-yu-zhuti-fangan.md`：动效与主题方案及拍板记录。其中未落地的部分（`Space.kt`、动效位移常量、简洁档单层化等）是计划，不是现行实现；引用前先核对代码。
+- `docs/76-dongxiao-yu-zhuti-fangan.md`：动效与主题方案及拍板记录。批 1 的尺度收口与批 2 的换页位移已落地，见该文第十二节；简洁档单层化等未做项仍是计划，引用前先核对代码。
 - `docs/73-gongneng-zongluxian-100fen.md` 第七节：验收流程，第 7 条是用户视角验收。

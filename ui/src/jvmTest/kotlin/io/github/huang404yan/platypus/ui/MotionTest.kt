@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -117,5 +118,12 @@ class MotionTest {
             }
             assertTrue(composed > 0, "reduce=" + reduce + " 时可见内容应当组合，实际 " + composed)
         }
+    }
+
+    @Test
+    fun `位移常量不超过 16dp`() {
+        assertEquals(12.dp, Motion.SHIFT_IN)
+        assertEquals(8.dp, Motion.SHIFT_OUT)
+        assertTrue(Motion.SHIFT_IN <= 16.dp && Motion.SHIFT_OUT <= 16.dp, "换页位移必须短到不用追着看")
     }
 }

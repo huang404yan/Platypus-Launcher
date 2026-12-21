@@ -171,14 +171,14 @@ internal fun TerracottaSection(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     strings[UiText.LINK_TC_TITLE],
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(Space.MD))
                 Text(
                     when {
                         dir == null -> strings[UiText.LINK_TC_STATUS_PICK_ROOT]
@@ -245,7 +245,7 @@ internal fun TerracottaSection(
                         },
                         enabled = busy.isBlank(),
                     ) { Text(if (busy.isNotBlank()) busy else strings[UiText.LINK_TC_ACTION_INSTALL]) }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(Space.MD))
                     Text(
                         strings.linkTerracottaDownloadSize("8 MB", dir.text),
                         style = MaterialTheme.typography.bodySmall,
@@ -291,7 +291,7 @@ internal fun TerracottaSection(
                     },
                     enabled = busy.isBlank() && client != null,
                 ) { Text(strings[UiText.LINK_TC_ACTION_HOST]) }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.SM))
                 OutlinedButton(
                     onClick = {
                         run(strings[UiText.LINK_TC_BUSY_RESET]) {
@@ -305,7 +305,7 @@ internal fun TerracottaSection(
                     },
                     enabled = busy.isBlank() && state.ok,
                 ) { Text(strings[UiText.LINK_TC_ACTION_RESET]) }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.SM))
                 TextButton(
                     onClick = {
                         run(strings[UiText.LINK_TC_BUSY_SHUTDOWN]) {
@@ -318,7 +318,7 @@ internal fun TerracottaSection(
                     },
                     enabled = busy.isBlank() && state.ok,
                 ) { Text(strings[UiText.LINK_TC_ACTION_SHUTDOWN]) }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.SM))
                 OutlinedButton(
                     onClick = {
                         run(strings[UiText.LINK_TC_BUSY_UPDATE]) {
@@ -394,7 +394,7 @@ internal fun TerracottaSection(
             if (state.stage == TerracottaStages.HOST_OK && room.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(strings[UiText.LINK_TC_ROOM_CODE], style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.SM))
                     SelectionContainer {
                         Text(
                             room,
@@ -403,7 +403,7 @@ internal fun TerracottaSection(
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(Space.MD))
                     OutlinedButton(onClick = { copy(room, strings[UiText.LINK_TC_ROOM_CODE]) }) {
                         Text(strings[UiText.LINK_TC_COPY_ROOM_CODE])
                     }
@@ -415,11 +415,11 @@ internal fun TerracottaSection(
                 if (state.url.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(strings[UiText.LINK_TC_DIRECT_ADDR], style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(Space.SM))
                         SelectionContainer {
                             Text(state.url, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
                         }
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(Space.MD))
                         OutlinedButton(onClick = { copy(state.url, strings[UiText.LINK_TC_DIRECT_ADDR]) }) {
                             Text(strings[UiText.LINK_TC_COPY_DIRECT_ADDR])
                         }
@@ -434,7 +434,7 @@ internal fun TerracottaSection(
                 )
             }
 
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(Space.XS))
 
             // 加入：输入房间码
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -445,7 +445,7 @@ internal fun TerracottaSection(
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.SM))
                 Button(
                     onClick = {
                         run(strings[UiText.LINK_TC_BUSY_JOIN]) {

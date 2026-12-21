@@ -177,7 +177,7 @@ internal fun JavaTab(
     // 游戏目录变了要重读（清单里「已装」的判定靠它），侧边栏点「↻」也要重读。
     LaunchedEffect(backend, gameRoot, refreshTick) { reload() }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
         SettingCard(strings[UiText.JAVA_RUNTIME_CARD_TITLE], strings[UiText.JAVA_RUNTIME_CARD_DESC]) {
             Text(
                 strings[UiText.JAVA_RUNTIME_CARD_HINT],
@@ -212,7 +212,7 @@ internal fun JavaTab(
             }
             if (offers.isNotEmpty()) {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 260.dp).padding(4.dp)) {
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 260.dp).padding(Space.XS)) {
                         items(offers, key = { it.component }) { offer ->
                             RuntimeRow(
                                 strings = strings,
@@ -294,7 +294,7 @@ internal fun JavaTab(
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
                         Text(
                             "Java " + runtime.majorVersion,
@@ -409,7 +409,7 @@ internal fun JavaTab(
                 }
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 ) {
                     Text(
                         when (finding.level) {
@@ -444,7 +444,7 @@ internal fun JavaTab(
                     },
                 ),
             ) {
-                Text(shown, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                Text(shown, Modifier.padding(Space.MD), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -463,9 +463,9 @@ private fun RuntimeRow(
         Modifier
             .fillMaxWidth()
             .background(if (downloading) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = Space.MD, vertical = Space.SM),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Column(Modifier.weight(1f)) {
             Text(
@@ -526,9 +526,9 @@ private fun JavaNeedRow(
         JavaVerdict.NOT_AVAILABLE, JavaVerdict.UNKNOWN_NEED -> MaterialTheme.colorScheme.error
     }
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(vertical = Space.XS),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Column(Modifier.weight(1f)) {
             Text(

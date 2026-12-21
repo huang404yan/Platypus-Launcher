@@ -208,12 +208,12 @@ internal fun ServerConfigPanel(
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             OutlinedButton(onClick = onBack) { Text(strings[UiText.SERVERCFG_BACK]) }
             Text(
@@ -248,7 +248,7 @@ internal fun ServerConfigPanel(
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 ),
             ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(
                         strings[UiText.SERVERCFG_RUNNING_TITLE],
                         style = MaterialTheme.typography.bodyMedium,
@@ -284,7 +284,7 @@ internal fun ServerConfigPanel(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.padding(top = 6.dp),
+                            modifier = Modifier.padding(top = Space.SM),
                         )
                     }
                     groupFields.forEach { field ->
@@ -422,13 +422,13 @@ private fun PropertyRow(
     onChange: (String) -> Unit,
     strings: UiStrings = UiStringsZhCn,
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
         when (field.kind) {
             PropertyKind.SWITCH -> {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 ) {
                     Checkbox(
                         checked = value.equals("true", ignoreCase = true),
@@ -453,7 +453,7 @@ private fun PropertyRow(
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 ) {
                     field.options.forEach { (raw, key) ->
                         val label = strings[key]
@@ -480,7 +480,7 @@ private fun PropertyRow(
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 ) {
                     OutlinedTextField(
                         value = value,
@@ -550,7 +550,7 @@ private fun PlayerRow(
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.SM),
     ) {
         Column(Modifier.weight(1f)) {
             Text(player.name, style = MaterialTheme.typography.bodyMedium)
@@ -579,7 +579,7 @@ private fun AddPlayerDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.trim().take(16) },
@@ -591,7 +591,7 @@ private fun AddPlayerDialog(
                 )
                 if (allowLevel) {
                     Text(strings[UiText.SERVERCFG_LEVEL], style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                         (4 downTo 1).forEach { item ->
                             val selected = item == level
                             if (selected) {
@@ -627,7 +627,7 @@ private fun ConfigCard(title: String, content: @Composable () -> Unit) {
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(
                 title,
                 style = MaterialTheme.typography.bodyMedium,

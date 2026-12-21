@@ -108,10 +108,10 @@ internal fun AutoScrollLogList(
             visible = !following,
             enter = fadeIn(motionTween(Motion.FAST)),
             exit = fadeOut(motionTween(Motion.FAST)),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(Space.SM),
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 2.dp,
                 shadowElevation = 2.dp,

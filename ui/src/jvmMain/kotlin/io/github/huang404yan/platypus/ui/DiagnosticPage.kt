@@ -216,7 +216,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Text(strings[UiText.DIAG_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
@@ -225,7 +225,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             Button(onClick = { copyAll() }) { Text(strings[UiText.DIAG_COPY]) }
             OutlinedButton(
                 onClick = { scope.launch { collect(); detectJava() } },
@@ -286,7 +286,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
                     NetworkDiagnosis.Level.WARN -> MaterialTheme.colorScheme.tertiary
                     NetworkDiagnosis.Level.OK -> MaterialTheme.colorScheme.primary
                 }
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(
                         levelText(finding.level, strings) + " · " + finding.title,
                         style = MaterialTheme.typography.bodySmall,
@@ -347,13 +347,13 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             SelectionContainer {
                 Text(
                     lines.joinToString("\n"),
-                    Modifier.fillMaxWidth().padding(12.dp),
+                    Modifier.fillMaxWidth().padding(Space.MD),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.SM))
     }
 }
 
@@ -416,7 +416,7 @@ private fun DiagCard(title: String, content: @Composable () -> Unit) {
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
@@ -425,7 +425,7 @@ private fun DiagCard(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun DiagLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
         Text(
             label,
             Modifier.weight(0.36f),

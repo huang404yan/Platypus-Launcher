@@ -57,7 +57,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -199,7 +198,7 @@ fun LaunchPage(
 ) {
     val strings = LocalUiStrings.current
     if (backend == null) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(
                 strings[UiText.PAGE_LAUNCH],
                 style = MaterialTheme.typography.headlineSmall,
@@ -964,7 +963,7 @@ fun LaunchPage(
     // 照这个分法：左栏回答「现在要启动哪一个」，右栏回答「启动过程中与之后发生了什么」。
     // 浮层要盖住整页，所以外面套一层 Box；它只在「正在启动」时出现，跑起来就撤掉。
     Box(Modifier.fillMaxSize()) {
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Space.LG)) {
         LaunchSidePanel(
             selected = selected,
             busy = busy,
@@ -1008,7 +1007,7 @@ fun LaunchPage(
         )
         Column(
             Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             Text(
                 strings[UiText.PAGE_LAUNCH],
@@ -1038,8 +1037,8 @@ fun LaunchPage(
             } else {
                 FlowRow(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.MD),
+                    verticalArrangement = Arrangement.spacedBy(Space.MD),
                 ) {
                     merged.forEach { instance ->
                         val selectedKey = selected?.let { instanceKey(it) }
@@ -1080,13 +1079,13 @@ fun LaunchPage(
             if (showsDirAndJava && showAdvanced) {
                 Column(
                     Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(Space.MD),
                 ) {
                 // 目录：一处目录决定左栏能选到哪些实例，所以留在内容区顶部而不是左栏。
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.MD),
                 ) {
                     OutlinedTextField(
                         value = rootText,
@@ -1114,7 +1113,7 @@ fun LaunchPage(
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.MD),
                 ) {
                     Text(
                         strings[UiText.LAUNCH_JAVA_TITLE],
@@ -1183,7 +1182,7 @@ fun LaunchPage(
                             }
                             LazyColumn(
                                 Modifier.fillMaxWidth().heightIn(max = 110.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(Space.SM),
                             ) {
                                 items(current.runtimes, key = { it.path }) { runtime ->
                                     JavaRow(
@@ -1205,7 +1204,7 @@ fun LaunchPage(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 OutlinedTextField(
                     value = quickTarget,
@@ -1240,7 +1239,7 @@ fun LaunchPage(
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.MD),
                 ) {
                     Text(
                         strings.quickWorldLine(quickWorld),
@@ -1297,7 +1296,7 @@ fun LaunchPage(
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.XS),
             ) {
                 Text(
                     logHeaderText(logQuery, visibleLogs.size, logs.size, strings),
@@ -1357,7 +1356,7 @@ fun LaunchPage(
                 shape = RoundedCornerShape(8.dp),
             ) {
                 if (visibleLogs.isEmpty()) {
-                    Column(Modifier.fillMaxSize().padding(12.dp)) {
+                    Column(Modifier.fillMaxSize().padding(Space.MD)) {
                         Text(
                             logEmptyAfterFilterText(logQuery, strings),
                             style = MaterialTheme.typography.bodySmall,
@@ -1367,7 +1366,7 @@ fun LaunchPage(
                 } else {
                     AutoScrollLogList(
                         itemCount = visibleLogs.size,
-                        modifier = Modifier.fillMaxSize().padding(10.dp),
+                        modifier = Modifier.fillMaxSize().padding(Space.MD),
                     ) {
                         items(visibleLogs) { line ->
                             Text(
@@ -1390,7 +1389,7 @@ fun LaunchPage(
                 },
                 title = { Text(strings.modLaunchCompatibilityTitle) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                         Text(strings.modLaunchCompatibilityBody)
                         pendingLaunchIssues.forEach { issue ->
                             Text(modCompatibilityIssueText(strings, issue))
@@ -1586,8 +1585,8 @@ private fun CrashCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
             Text(
                 strings.crashTitle(crash.fileName),
@@ -1613,11 +1612,11 @@ private fun CrashCard(
                 Surface(
                     Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(8.dp),
                 ) {
                     Text(
                         strings.crashAdviceLine(crash.advice),
-                        Modifier.padding(8.dp),
+                        Modifier.padding(Space.SM),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -1630,7 +1629,7 @@ private fun CrashCard(
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.XS)) {
                 TextButton(onClick = { expanded = !expanded }) {
                     Text(
                         if (expanded) {
@@ -1663,9 +1662,9 @@ private fun CrashCard(
                 Surface(
                     Modifier.fillMaxWidth().heightIn(max = 220.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(8.dp),
                 ) {
-                    LazyColumn(Modifier.fillMaxSize().padding(8.dp)) {
+                    LazyColumn(Modifier.fillMaxSize().padding(Space.SM)) {
                         items(reportLines.size) { index ->
                             Text(
                                 reportLines[index],
@@ -1702,7 +1701,7 @@ private fun LaunchOverlay(
     // 遮罩挡住下面的按钮：这期间再点一次「启动」没有意义，PCL 也是把 IsHitTestVisible 关掉的。
     Box(
         Modifier.fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f))
             .clickable(enabled = false) {},
         contentAlignment = Alignment.Center,
     ) {
@@ -1713,8 +1712,8 @@ private fun LaunchOverlay(
             shadowElevation = 8.dp,
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.fillMaxWidth().padding(Space.XL),
+                verticalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 Text(
                     strings[UiText.LAUNCH_STARTING_GAME],
@@ -1834,18 +1833,18 @@ private fun LaunchSidePanel(
     Surface(
         Modifier.width(if (compact) 248.dp else 300.dp).fillMaxHeight(),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
     ) {
         // 这一栏分两层：上面是可变高的内容（版本名 / 身份三格 / 图示 / 启动参数），
         // 下面是钉死的「启动游戏」。以前整栏一个 Column 从头排到底，实例少的时候
         // 按钮下面空了小半屏，点启动前手指还得往下找 —— PCL 的启动按钮永远在栏底。
         Column(
-            Modifier.fillMaxHeight().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxHeight().padding(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 // 当前玩的是哪一版：这一栏不再列全部实例（那是「版本选择」副页面的事），
                 // 只显示手上这一个，点「版本选择」才展开整张清单。
@@ -1886,7 +1885,7 @@ private fun LaunchSidePanel(
                     onOpenAccountPage = onOpenAccountPage,
                 )
                 IdentityBadge(tab = identityTab)
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(Space.XS))
                 Box(
                     Modifier.fillMaxWidth().height(1.dp)
                         .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
@@ -2008,10 +2007,10 @@ private fun InstanceTile(
         ),
     ) {
         Column(
-            Modifier.fillMaxHeight().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            Modifier.fillMaxHeight().padding(horizontal = Space.LG, vertical = Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         instance.gameVersion,
@@ -2020,7 +2019,7 @@ private fun InstanceTile(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.SM))
                     LoaderTag(instance.loader)
                     Spacer(Modifier.weight(1f))
                     // 「运行中」排在「当前」前面：已经跑起来的那一版最该被一眼看到，
@@ -2031,13 +2030,13 @@ private fun InstanceTile(
                             Modifier
                                 .background(
                                     MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                    RoundedCornerShape(6.dp),
+                                    RoundedCornerShape(4.dp),
                                 )
-                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                                .padding(horizontal = Space.SM, vertical = Space.XS),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(Space.SM))
                     }
                     if (selected) {
                         Text(
@@ -2048,7 +2047,7 @@ private fun InstanceTile(
                     }
                     // 星贴在行尾：它是「我对这一版的态度」，而旁边那排徽标
                     //（运行中 / 当前）都是机器事实 —— 靠边站才不会和它们看混。
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Space.SM))
                     PinMark(pinned = instance.pinned, enabled = enabled, onClick = onTogglePin)
                 }
                 Text(
@@ -2098,7 +2097,7 @@ private fun InstanceTile(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 if (running) {
                     Button(
                         onClick = onStop,
@@ -2146,9 +2145,9 @@ private fun LoaderTag(loader: io.github.huang404yan.platypus.core.engine.instanc
         Modifier
             .background(
                 MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f),
-                RoundedCornerShape(6.dp),
+                RoundedCornerShape(4.dp),
             )
-            .padding(horizontal = 6.dp, vertical = 1.dp),
+            .padding(horizontal = Space.SM, vertical = Space.XS),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.secondary,
     )
@@ -2206,11 +2205,11 @@ private fun IdentityBadge(tab: String) {
             .fillMaxWidth()
             .background(
                 MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-                RoundedCornerShape(10.dp),
+                RoundedCornerShape(8.dp),
             )
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = Space.MD, vertical = Space.MD),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.SM),
     ) {
         Canvas(Modifier.size(60.dp)) {
             val w = size.width
@@ -2325,8 +2324,8 @@ private fun IdentityPicker(
     val microsoft = accountList.filter { !it.isYggdrasil }
     val external = accountList.filter { it.isYggdrasil }
     val shown = if (tab == IDENTITY_AUTH) external else microsoft
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             IdentityTypeCell(strings[UiText.LAUNCH_ID_TAB_MS], tab == IDENTITY_MS, enabled) { onTab(IDENTITY_MS) }
             IdentityTypeCell(strings[UiText.LAUNCH_ID_TAB_OFFLINE], tab == IDENTITY_OFFLINE, enabled) {
                 // 离线这一格是唯一「点了就生效」的：它没有可选的号，名字就是身份。
@@ -2361,7 +2360,7 @@ private fun IdentityPicker(
             Modifier
                 .fillMaxWidth()
                 .clickable(enabled = enabled, onClick = onOpenAccountPage)
-                .padding(vertical = 2.dp),
+                .padding(vertical = Space.XS),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
         )
@@ -2387,7 +2386,7 @@ private fun androidx.compose.foundation.layout.RowScope.IdentityTypeCell(
                 MaterialTheme.shapes.small,
             )
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 7.dp),
+            .padding(vertical = Space.SM),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -2416,7 +2415,7 @@ private fun IdentityRow(
         Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 3.dp),
+            .padding(vertical = Space.XS),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -2459,9 +2458,9 @@ private fun JavaRow(runtime: JavaRuntime, selected: Boolean, recommended: Boolea
         ),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(10.dp),
+            Modifier.fillMaxWidth().padding(Space.MD),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -2478,11 +2477,11 @@ private fun JavaRow(runtime: JavaRuntime, selected: Boolean, recommended: Boolea
             if (recommended) {
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(4.dp),
                 ) {
                     Text(
                         strings[UiText.DETAIL_JAVA_RECOMMENDED],
-                        Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }

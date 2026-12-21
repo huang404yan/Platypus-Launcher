@@ -45,7 +45,7 @@ internal fun ImportFromDialog(
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 Text(
                     if (scanning) {
@@ -62,7 +62,7 @@ internal fun ImportFromDialog(
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.SM),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -76,7 +76,7 @@ internal fun ImportFromDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp),
+                                modifier = Modifier.padding(top = Space.XS),
                             )
                         }
                         TextButton(onClick = { onPick(item.path) }) { Text(strings[UiText.IMPORT_FROM_USE]) }

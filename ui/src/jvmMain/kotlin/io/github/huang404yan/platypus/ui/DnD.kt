@@ -103,7 +103,7 @@ internal fun DropHint(text: String) {
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Row(Modifier.padding(horizontal = Space.MD, vertical = Space.MD)) {
             Text(
                 text,
                 style = MaterialTheme.typography.bodyMedium,
