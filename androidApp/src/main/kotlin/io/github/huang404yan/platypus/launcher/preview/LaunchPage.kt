@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
 import io.github.huang404yan.platypus.core.engine.auth.AccountSession
@@ -79,6 +84,7 @@ import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.launcher.preview.runtime.JvmBridge
 import io.github.huang404yan.platypus.launcher.preview.runtime.JvmStartResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,6 +97,67 @@ import io.github.huang404yan.platypus.core.engine.settings.defaultSettingsFileOf
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
+
+/** 启动页状态提升到这里，所在 Layer 离开组合（切 Tab）后仍保留。 */
+internal class LaunchPageState(val scope: CoroutineScope) {
+    val root = mutableStateOf(AndroidServices.gameRoot().text)
+    val instances = mutableStateOf<List<Instance>>(emptyList())
+    val selected = mutableStateOf<Instance?>(null)
+    val runtimes = mutableStateOf<List<JavaRuntime>>(emptyList())
+    val javaExe = mutableStateOf("")
+    val renderer = mutableStateOf(AndroidRenderer.DEFAULT)
+    val username = mutableStateOf(LauncherSettings.DEFAULT_OFFLINE_USERNAME)
+    val busy = mutableStateOf(false)
+    val notice = mutableStateOf("")
+    val prepValue = mutableStateOf<AndroidLaunchPreparation?>(null)
+    val prepFingerprint = mutableStateOf<String?>(null)
+    val exported = mutableStateOf("")
+    val starting = mutableStateOf(false)
+    val checkingStart = mutableStateOf(false)
+    val pendingStart = mutableStateOf<AndroidLaunchPreparation?>(null)
+    val pendingStartIssues = mutableStateOf<List<ModCompatibilityIssue>>(emptyList())
+    val startNotice = mutableStateOf("")
+    val sessionInfo = mutableStateOf<AccountSession?>(null)
+    val activeUuid = mutableStateOf("")
+    val accounts = mutableStateOf<List<StoredAccount>>(emptyList())
+    val gameLanguage = mutableStateOf("")
+    val gfxCopiedAt = mutableStateOf(0L)
+    var bootstrapped = false
+    var lastAccountRevision = AccountRevision.value
+    var lastGraphicsCopyKey: String? = null
+    var lastSelectionDir: String? = null
+    var selectionResolved = false
+
+    fun clearPreparation() {
+        prepValue.value = null
+        prepFingerprint.value = null
+        sessionInfo.value = null
+        exported.value = ""
+        pendingStart.value = null
+        pendingStartIssues.value = emptyList()
+    }
+}
+
+private fun launchInputFingerprint(
+    root: String,
+    selected: Instance?,
+    javaExe: String,
+    activeUuid: String,
+    username: String,
+    renderer: AndroidRenderer,
+    abi: String?,
+): String = listOf(
+    root.trim(),
+    selected?.directory.orEmpty(),
+    selected?.name.orEmpty(),
+    selected?.gameVersion.orEmpty(),
+    selected?.loader?.name.orEmpty(),
+    javaExe.trim(),
+    activeUuid,
+    username,
+    renderer.toString(),
+    abi.orEmpty(),
+).joinToString("\u001f")
 
 /**
  * 启动页（手机）。
@@ -125,43 +192,47 @@ import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
  */
 @Composable
 internal fun LaunchPage() {
+    val scope = rememberCoroutineScope()
+    val state = remember { LaunchPageState(scope) }
+    LaunchPage(state)
+}
+
+@Composable
+internal fun LaunchPage(state: LaunchPageState) {
     val context = LocalContext.current
     val strings = LocalUiStrings.current
-    val scope = rememberCoroutineScope()
+    val scope = state.scope
     val abi = remember { AndroidJavaCatalog.supportedAbi(Build.SUPPORTED_ABIS?.toList().orEmpty()) }
     val javaRoot = remember { context.filesDir.toFsPath().child("java") }
     val nativeRoot = remember { File(context.filesDir, "natives").toFsPath() }
     val tmpDir = remember { context.cacheDir.toFsPath() }
     val service = remember(javaRoot, abi, strings) { AndroidJavaRuntimeService(javaRoot, abi, strings = strings) }
 
-    var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
-    var instances by remember { mutableStateOf<List<Instance>>(emptyList()) }
-    var selected by remember { mutableStateOf<Instance?>(null) }
-    var runtimes by remember { mutableStateOf<List<JavaRuntime>>(emptyList()) }
-    var javaExe by remember { mutableStateOf("") }
-    var renderer by remember { mutableStateOf(AndroidRenderer.DEFAULT) }
-    var username by remember { mutableStateOf(LauncherSettings.DEFAULT_OFFLINE_USERNAME) }
-    var busy by remember { mutableStateOf(false) }
-    var notice by remember { mutableStateOf("") }
-    var prep by remember { mutableStateOf<AndroidLaunchPreparation?>(null) }
-    var exported by remember { mutableStateOf("") }
-    var starting by remember { mutableStateOf(false) }
-    var checkingStart by remember { mutableStateOf(false) }
-    var pendingStart by remember { mutableStateOf<AndroidLaunchPreparation?>(null) }
-    var pendingStartIssues by remember { mutableStateOf<List<ModCompatibilityIssue>>(emptyList()) }
-    var startNotice by remember { mutableStateOf("") }
-    // 最近一次自检换出来的登录身份。界面上要如实显示这一局用的是谁 —— 用着离线号却以为
-    // 自己登录着，是进服务器被踢之后才发现的，那时候已经说不清了。
-    var sessionInfo by remember { mutableStateOf<AccountSession?>(null) }
-    // 身份在启动页就能换：activeUuid 存的是账号的 key（没有横线的小写 UUID），
-    // 空串表示离线。换完必须重新自检 —— 令牌与 jvmArgs 都是自检那一刻的产物。
-    var activeUuid by remember { mutableStateOf("") }
-    var accounts by remember { mutableStateOf<List<StoredAccount>>(emptyList()) }
-    // 设置里选的语言，空串 = 跟随系统。真正落盘在 startGame 起 JVM 之前，
-    // 因为那是唯一一次会读 options.txt 的时机（与桌面端同一个 GameOptions）。
-    var gameLanguage by remember { mutableStateOf("") }
-    // 图形后端下载进度来自进程级单例：切走再回来还能看到下到哪儿了。
+    var root by state.root
+    var instances by state.instances
+    var selected by state.selected
+    var runtimes by state.runtimes
+    var javaExe by state.javaExe
+    var renderer by state.renderer
+    var username by state.username
+    var busy by state.busy
+    var notice by state.notice
+    var exported by state.exported
+    var starting by state.starting
+    var checkingStart by state.checkingStart
+    var pendingStart by state.pendingStart
+    var pendingStartIssues by state.pendingStartIssues
+    var startNotice by state.startNotice
+    var sessionInfo by state.sessionInfo
+    var activeUuid by state.activeUuid
+    var accounts by state.accounts
+    var gameLanguage by state.gameLanguage
+    var gfxCopiedAt by state.gfxCopiedAt
     val graphicsState = GraphicsInstallRunner.state.collectAsState().value
+
+    fun currentFingerprint(): String = launchInputFingerprint(root, selected, javaExe, activeUuid, username, renderer, abi)
+    val fingerprint = currentFingerprint()
+    val prep = state.prepValue.value.takeIf { state.prepFingerprint.value == fingerprint }
 
     /** 这个实例的 natives 目录：一个实例一份，免得两个版本互相盖掉。 */
     fun nativeDirOf(instance: Instance?): FsPath {
@@ -173,19 +244,23 @@ internal fun LaunchPage() {
     // 引导页把一套图形后端下在 natives/default（那时还没有实例）。已经有实例的人不该为
     // 此再下一次四十兆，所以第一次进到某个实例时把那份复制过来 —— 只复制，不删原件。
     val sharedNativeDir = remember(nativeRoot) { nativeRoot.child("default") }
-    var gfxCopiedAt by remember { mutableStateOf(0L) }
-    LaunchedEffect(abi, selected?.directory, graphicsState.doneAt) {
-        val bundle = AndroidGraphicsCatalog.bundleOf(renderer, abi.orEmpty()) ?: return@LaunchedEffect
-        val target = nativeDirOf(selected)
-        if (target.text == sharedNativeDir.text) return@LaunchedEffect
-        if (runCatching { bundle.isInstalled(target) }.getOrDefault(false)) return@LaunchedEffect
-        if (!runCatching { bundle.isInstalled(sharedNativeDir) }.getOrDefault(false)) return@LaunchedEffect
-        val copied = withContext(Dispatchers.IO) {
-            AndroidGraphicsInstaller.copyTo(target, sharedNativeDir, bundle)
-        }
-        if (copied > 0) {
-            notice = strings.androidLaunchGfxCopied(copied, target.text)
-            gfxCopiedAt = System.currentTimeMillis()
+    val gfxCopyKey = listOf(abi.orEmpty(), selected?.directory.orEmpty(), graphicsState.doneAt.toString(), renderer.toString()).joinToString("|")
+    LaunchedEffect(gfxCopyKey) {
+        if (state.lastGraphicsCopyKey == gfxCopyKey) return@LaunchedEffect
+        state.lastGraphicsCopyKey = gfxCopyKey
+        scope.launch {
+            val bundle = AndroidGraphicsCatalog.bundleOf(renderer, abi.orEmpty()) ?: return@launch
+            val target = nativeDirOf(selected)
+            if (target.text == sharedNativeDir.text) return@launch
+            if (runCatching { bundle.isInstalled(target) }.getOrDefault(false)) return@launch
+            if (!runCatching { bundle.isInstalled(sharedNativeDir) }.getOrDefault(false)) return@launch
+            val copied = withContext(Dispatchers.IO) {
+                AndroidGraphicsInstaller.copyTo(target, sharedNativeDir, bundle)
+            }
+            if (copied > 0) {
+                notice = strings.androidLaunchGfxCopied(copied, target.text)
+                gfxCopiedAt = System.currentTimeMillis()
+            }
         }
     }
 
@@ -211,9 +286,7 @@ internal fun LaunchPage() {
      */
     fun pickIdentity(key: String) {
         activeUuid = key
-        sessionInfo = null
-        prep = null
-        exported = " "
+        state.clearPreparation()
         scope.launch {
             val dir = File(root.trim().ifBlank { AndroidServices.gameRoot().text })
             withContext(Dispatchers.IO) { runCatching { AccountBootstrap.markActive(dir.toFsPath(), key) } }
@@ -264,6 +337,10 @@ internal fun LaunchPage() {
         }
         val exe = javaExe.trim()
         if (exe.isBlank()) { notice = strings.androidLaunchNeedRuntime; return }
+        val expectedFingerprint = currentFingerprint()
+        val gameRoot = File(root.trim().ifBlank { AndroidServices.gameRoot().text }).toFsPath()
+        val offlineName = username
+        val rendererAtStart = renderer
         busy = true
         scope.launch {
             // 换身份可能要联网（微软是刷新令牌、外置服还要下一份 authlib-injector），失败要单独说清
@@ -272,8 +349,8 @@ internal fun LaunchPage() {
             val resolved = withContext(Dispatchers.IO) {
                 runCatching {
                     AccountBootstrap.resolve(
-                        gameRoot = File(root.trim().ifBlank { AndroidServices.gameRoot().text }).toFsPath(),
-                        offlineName = username,
+                        gameRoot = gameRoot,
+                        offlineName = offlineName,
                         onStage = { text -> stage = text },
                         strings = strings,
                     )
@@ -281,7 +358,7 @@ internal fun LaunchPage() {
             }
             val session = resolved.getOrElse {
                 busy = false
-                prep = null
+                state.clearPreparation()
                 notice = strings.androidLaunchIdentityFailed(stage, describe(it, strings))
                 return@launch
             }
@@ -302,7 +379,7 @@ internal fun LaunchPage() {
                         config = AndroidLaunchConfig(
                             abi = deviceAbi,
                             androidRelease = Build.VERSION.RELEASE.orEmpty(),
-                            renderer = renderer,
+                            renderer = rendererAtStart,
                             tmpDir = tmpDir,
                             nativeDir = nativeDirOf(instance),
                         ),
@@ -311,9 +388,22 @@ internal fun LaunchPage() {
                 }
             }
             busy = false
+            if (currentFingerprint() != expectedFingerprint) {
+                state.clearPreparation()
+                return@launch
+            }
             result.fold(
-                onSuccess = { prep = it; sessionInfo = session; exported = ""; notice = it.summary(strings) },
-                onFailure = { prep = null; notice = strings.androidLaunchSelfCheckError(describe(it, strings)) },
+                onSuccess = {
+                    state.prepFingerprint.value = expectedFingerprint
+                    state.prepValue.value = it
+                    sessionInfo = session
+                    exported = ""
+                    notice = it.summary(strings)
+                },
+                onFailure = {
+                    state.clearPreparation()
+                    notice = strings.androidLaunchSelfCheckError(describe(it, strings))
+                },
             )
         }
     }
@@ -399,6 +489,10 @@ internal fun LaunchPage() {
      */
     fun executeStart(current: AndroidLaunchPreparation) {
         if (starting) return
+        if (!current.ready || state.prepValue.value !== current || state.prepFingerprint.value != currentFingerprint()) {
+            startNotice = strings.androidLaunchSelfCheckFirst
+            return
+        }
         starting = true
         startNotice = ""
         scope.launch {
@@ -453,9 +547,12 @@ internal fun LaunchPage() {
                     runCatching { ModCompatibility.check(ModScanner.modsDir(current.env.gameDir)) }
                 }
                 val report = checked.getOrNull()
+                val stillCurrent = state.prepValue.value === current && state.prepFingerprint.value == currentFingerprint()
                 if (report == null) {
                     val error = checked.exceptionOrNull()
                     startNotice = strings.modLaunchCheckFailed(error?.message ?: error?.toString().orEmpty())
+                } else if (!stillCurrent) {
+                    startNotice = strings.androidLaunchSelfCheckFirst
                 } else if (report.issues.isEmpty()) {
                     executeStart(current)
                 } else {
@@ -495,6 +592,8 @@ internal fun LaunchPage() {
     }
 
     LaunchedEffect(Unit) {
+        if (state.bootstrapped) return@LaunchedEffect
+        state.bootstrapped = true
         val store = AndroidServices.settings(parsePath(root))
         val stored = runCatching { store.load() }.getOrNull()
         username = stored?.offlineUsername ?: LauncherSettings.DEFAULT_OFFLINE_USERNAME
@@ -505,22 +604,33 @@ internal fun LaunchPage() {
     }
 
     // 账号页那边登录/切换/移除之后会 bump 一次，这里跟着把名单重读一遍。
-    // 不加这一条，用户在账号页授权成功、切回启动页看到的还是进来时那份空名单
-    // （侧栏切 Tab 不会重建页面，页面在 Tab 之间是常驻的）。
     LaunchedEffect(AccountRevision.value) {
-        if (AccountRevision.value > 0) loadIdentities()
+        val revision = AccountRevision.value
+        if (state.lastAccountRevision == revision) return@LaunchedEffect
+        state.lastAccountRevision = revision
+        if (revision > 0) loadIdentities()
     }
 
     LaunchedEffect(selected?.directory) {
-        prep = null
-        exported = ""
+        val directory = selected?.directory
+        if (state.selectionResolved && state.lastSelectionDir == directory) return@LaunchedEffect
+        state.selectionResolved = true
+        state.lastSelectionDir = directory
         if (selected != null) reloadJava(selected)
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(Space.MD),
-    ) {
+    // 自检结果只能对应生成它时的那组输入；任何输入变动都让旧结果失效。
+    LaunchedEffect(fingerprint) {
+        if (state.prepFingerprint.value != null && state.prepFingerprint.value != fingerprint) {
+            state.clearPreparation()
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Space.MD),
+        ) {
         Text(strings[UiText.PAGE_LAUNCH], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
             strings.androidLaunchHeaderNote,
@@ -551,34 +661,44 @@ internal fun LaunchPage() {
             if (instances.isEmpty()) {
                 LaunchHint(strings.androidLaunchNoSelectableInstance)
             } else {
-                instances.forEach { instance ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .touchTargetClickable { selected = instance }
-                            .padding(vertical = Space.SM),
-                        horizontalArrangement = Arrangement.spacedBy(Space.SM),
-                    ) {
-                        Text(
-                            if (selected?.directory == instance.directory) "●" else "○",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (selected?.directory == instance.directory) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                        Column {
-                            Text(instance.name, style = MaterialTheme.typography.bodyMedium)
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
+                    verticalArrangement = Arrangement.spacedBy(Space.XS),
+                ) {
+                    items(instances, key = { it.directory }) { instance ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .touchTargetClickable { selected = instance }
+                                .padding(vertical = Space.SM),
+                            horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                        ) {
                             Text(
-                                strings.androidLaunchInstanceLine(
-                                    instance.loader.name,
-                                    instance.gameVersion,
-                                    GameJavaRules.requiredMajor(instance.gameVersion),
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                if (selected?.directory == instance.directory) "●" else "○",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (selected?.directory == instance.directory) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                             )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    instance.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    strings.androidLaunchInstanceLine(
+                                        instance.loader.name,
+                                        instance.gameVersion,
+                                        GameJavaRules.requiredMajor(instance.gameVersion),
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -789,24 +909,6 @@ internal fun LaunchPage() {
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
-            Button(
-                onClick = { startGame() },
-                enabled = !busy && !starting && prep?.ready == true,
-            ) {
-                Text(if (starting) strings.androidLaunchGameRunning else strings[UiText.PAGE_LAUNCH])
-            }
-            Text(
-                if (JvmBridge.available) strings.androidLaunchJniReady else strings.androidLaunchJniMissing(JvmBridge.loadFailure),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (JvmBridge.available) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.error
-                },
-                modifier = Modifier.padding(top = Space.MD),
-            )
-        }
         if (startNotice.isNotBlank()) {
             LaunchHint(startNotice, error = startNotice != strings.androidLaunchGameExited)
         }
@@ -885,6 +987,33 @@ internal fun LaunchPage() {
         LaunchHint(
             strings.androidLaunchNativeNote,
         )
+        }
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider()
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = Space.SM),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
+                Text(
+                    if (JvmBridge.available) strings.androidLaunchJniReady else strings.androidLaunchJniMissing(JvmBridge.loadFailure),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (JvmBridge.available) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = { startGame() },
+                    enabled = !busy && !starting && !checkingStart && prep?.ready == true,
+                ) {
+                    Text(if (starting) strings.androidLaunchGameRunning else strings[UiText.PAGE_LAUNCH])
+                }
+            }
+        }
     }
 
     val candidateStart = pendingStart
@@ -907,7 +1036,9 @@ internal fun LaunchPage() {
                 TextButton(onClick = {
                     pendingStart = null
                     pendingStartIssues = emptyList()
-                    if (!starting && !checkingStart && prep?.ready == true) executeStart(candidateStart)
+                    if (!starting && !checkingStart && prep?.ready == true && state.prepValue.value === candidateStart && state.prepFingerprint.value == currentFingerprint()) {
+                        executeStart(candidateStart)
+                    }
                 }) { Text(strings.modLaunchAnyway) }
             },
             dismissButton = {

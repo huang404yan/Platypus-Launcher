@@ -46,17 +46,17 @@ import kotlinx.coroutines.withTimeoutOrNull
  * "Incompatible mods found! ... 模组 'AppleSkin' (appleskin) 2.5.2+mc1.20.1 需要 fabric-api 的 任意版本"。
  * 这不是导入器的锅（真实整合包的 files[] 里会带依赖），但验收包漏带就会假失败一次。
  *
- * 参数：<游戏目录> [整合包目录=dist/_modpack-e2e] [等主菜单毫秒=300000]
+ * 参数：<游戏目录> [整合包目录=test-artifacts/_modpack-e2e] [等主菜单毫秒=300000]
  *
  * 退出码：0 通过；2 解析失败；3 导入失败；4 产物校验失败；5 没能进主菜单。
  */
 fun main(args: Array<String>) {
-    val gameDir = File(args.getOrElse(0) { "dist/_modpack-e2e" }).absoluteFile
-    val packDir = File(args.getOrElse(1) { "dist/_modpack-e2e-packs" }).absoluteFile
+    val gameDir = File(args.getOrElse(0) { "test-artifacts/_modpack-e2e" }).absoluteFile
+    val packDir = File(args.getOrElse(1) { "test-artifacts/_modpack-e2e-packs" }).absoluteFile
     val menuTimeoutMs = args.getOrElse(2) { "300000" }.toLong()
 
     val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
-    val logDir = File("dist/_e2e-logs").apply { mkdirs() }
+    val logDir = File("test-artifacts/_e2e-logs").apply { mkdirs() }
     val report = File(logDir, "modpack-e2e-" + stamp + ".log")
     val gameLog = File(logDir, "modpack-game-" + stamp + ".log")
 

@@ -88,11 +88,11 @@ enum class UiText {
     /** 下载页二级：服务端。 */
     SUB_SERVER,
 
-    /** 设置页二级：启动。 */
+    /** 设置页二级：启动设置（默认游戏目录、内存、隔离与游戏语言）。 */
     SUB_SETTINGS_LAUNCH,
     /** 设置页二级：账号。 */
     SUB_SETTINGS_ACCOUNT,
-    /** 设置页二级：下载。 */
+    /** 设置页二级：下载设置（下载源、服务地址、并发等）。 */
     SUB_SETTINGS_DOWNLOAD,
     /** 设置页二级：存档。 */
     SUB_SETTINGS_SAVES,
@@ -220,8 +220,6 @@ enum class UiText {
     SETTINGS_NO_BACKEND,
     /** 设置页：后端有存储实现但这一格是空的时候那一条。 */
     SETTINGS_NO_STORE,
-    /** 设置页：页头下面那句「改动存成一份 JSON」。 */
-    SETTINGS_INTRO,
     /** 设置页：默认内存填的不是整数。 */
     SETTINGS_INT_MEMORY,
     /** 设置页：备份间隔填的不是整数。 */
@@ -258,8 +256,6 @@ enum class UiText {
     SETTINGS_TRAY_ON_NOTICE,
     /** 设置页：关掉托盘之后的提示。 */
     SETTINGS_TRAY_OFF_NOTICE,
-    /** 设置页：点了「填回默认值」之后的提示。 */
-    SETTINGS_RESET_FILLED,
     /** 设置页：导出设置的文件对话框标题。 */
     SETTINGS_EXPORT_TITLE,
     /** 设置页：导出失败的前缀。 */
@@ -438,22 +434,6 @@ enum class UiText {
     SETTINGS_SAVES_WHEN_RESTORE,
     /** 设置 · 存档：五条里的还原说明。 */
     SETTINGS_SAVES_WHEN_RESTORE_NOTE,
-    /** 设置 · 存档：还没做的那张卡的标题。 */
-    SETTINGS_SAVES_TODO_TITLE,
-    /** 设置 · 存档：还没做的那张卡的说明。 */
-    SETTINGS_SAVES_TODO_HINT,
-    /** 设置 · 存档：三条里的「定时」。 */
-    SETTINGS_SAVES_TODO_TIMER,
-    /** 设置 · 存档：三条里的定时说明。 */
-    SETTINGS_SAVES_TODO_TIMER_NOTE,
-    /** 设置 · 存档：三条里的「云备份」。 */
-    SETTINGS_SAVES_TODO_CLOUD,
-    /** 设置 · 存档：三条里的云备份说明。 */
-    SETTINGS_SAVES_TODO_CLOUD_NOTE,
-    /** 设置 · 存档：三条里的「整目录」。 */
-    SETTINGS_SAVES_TODO_WHOLE,
-    /** 设置 · 存档：三条里的整目录说明。 */
-    SETTINGS_SAVES_TODO_WHOLE_NOTE,
     /** 设置 · 界面：配色那张卡的标题。 */
     SETTINGS_UI_THEME_TITLE,
     /** 设置 · 界面：配色那张卡的说明。 */
@@ -478,10 +458,6 @@ enum class UiText {
     SETTINGS_UI_SCALE_RESET,
     /** 设置 · 界面：缩放只改大小不改布局的那半句。 */
     SETTINGS_UI_SCALE_SCOPE,
-    /** 设置 · 界面：动效那张卡的标题。 */
-    SETTINGS_UI_MOTION_TITLE,
-    /** 设置 · 界面：动效那张卡的说明。 */
-    SETTINGS_UI_MOTION_HINT,
     /** 设置 · 界面：简洁模式下的动效说明。 */
     SETTINGS_UI_MOTION_SIMPLE,
     /** 设置 · 界面：完整模式下的动效说明。 */
@@ -500,23 +476,7 @@ enum class UiText {
     SETTINGS_UI_KEYS_TITLE,
     /** 设置 · 界面：快捷键那张卡的说明。 */
     SETTINGS_UI_KEYS_HINT,
-    /** 设置 · 界面：还没做的那张卡的标题。 */
-    SETTINGS_UI_TODO_TITLE,
 
-    /** 「没做的不摆控件」那句说明：这一页与存档页各有一张。 */
-    SETTINGS_UI_TODO_HINT,
-    /** 设置 · 界面：三条里的「字号」。 */
-    SETTINGS_UI_TODO_FONT,
-    /** 设置 · 界面：三条里的字号说明。 */
-    SETTINGS_UI_TODO_FONT_NOTE,
-    /** 设置 · 界面：三条里的「导航」。 */
-    SETTINGS_UI_TODO_NAV,
-    /** 设置 · 界面：三条里的导航说明。 */
-    SETTINGS_UI_TODO_NAV_NOTE,
-    /** 设置 · 界面：三条里的「翻译范围」。 */
-    SETTINGS_UI_TODO_I18N,
-    /** 设置 · 界面：三条里的翻译范围说明（本批改写）。 */
-    SETTINGS_UI_TODO_I18N_NOTE,
     /** 设置 · 其他：设置文件那张卡的标题。 */
     SETTINGS_OTHER_FILE_TITLE,
     /** 设置 · 其他：设置文件那张卡的说明。 */
@@ -535,10 +495,6 @@ enum class UiText {
     SETTINGS_OTHER_IMPORT,
     /** 设置 · 其他：导入导出进行中的提示。 */
     SETTINGS_OTHER_BUSY,
-    /** 设置 · 其他：恢复默认值那张卡的标题。 */
-    SETTINGS_OTHER_RESET_TITLE,
-    /** 设置 · 其他：恢复默认值那张卡的说明。 */
-    SETTINGS_OTHER_RESET_HINT,
     /** 设置 · 其他：便携模式那张卡的标题。 */
     SETTINGS_PORTABLE_TITLE,
     /** 设置 · 其他：便携模式开着时的说明。 */
@@ -825,10 +781,6 @@ enum class UiText {
     INSTANCE_PICK,
     /** 实例页 · 重扫目录的按钮。 */
     INSTANCE_SCAN,
-    /** 实例页 · 收起新建表单的按钮。 */
-    INSTANCE_FORM_CLOSE,
-    /** 实例页 · 打开新建表单的按钮。 */
-    INSTANCE_FORM_OPEN,
     /** 实例页 · 从别的启动器找游戏目录。 */
     INSTANCE_IMPORT,
     /** 实例页 · 还原实例时选 zip 备份的对话框标题。 */
@@ -959,8 +911,6 @@ enum class UiText {
     INSTANCE_CARD_REGROUP,
     /** 实例卡片 · 只移除登记、不删文件。 */
     INSTANCE_CARD_REMOVE,
-    /** 实例卡片 · 把扫到的那条登记下来。 */
-    INSTANCE_CARD_REGISTER,
     /** 实例卡片 · 还没写过备注时那一行。 */
     INSTANCE_CARD_ADD_NOTE,
     /** 实例页 · 异常没有可读信息时的兜底。 */
@@ -1117,16 +1067,12 @@ enum class UiText {
     LAUNCH_ID_TAB_OFFLINE,
     /** 启动页 · 身份三格：第三方。 */
     LAUNCH_ID_TAB_AUTH,
-    /** 启动页 · 一个外置账号都没有。 */
-    LAUNCH_ID_EMPTY_AUTH,
     /** 启动页 · 一个微软账号都没有。 */
     LAUNCH_ID_EMPTY_MS,
     /** 启动页 · 账号行下面的小字：外置登录。 */
     LAUNCH_ID_KIND_AUTH,
     /** 启动页 · 账号行下面的小字：微软账号。 */
     LAUNCH_ID_KIND_MS,
-    /** 启动页 · 去加一个外置登录。 */
-    LAUNCH_ID_ADD_AUTH,
     /** 启动页 · 去管理账号。 */
     LAUNCH_ID_MANAGE,
     /** 启动页 · 账号行：这就是当前那个。 */
@@ -1145,8 +1091,7 @@ enum class UiText {
     LAUNCH_STAGE_STARTED,
     /** 启动页 · 阶段文字：正在停。 */
     LAUNCH_STAGE_STOPPING,
-    /** 启动页 · 阶段文字：取消已经开始。 */
-    LAUNCH_STAGE_CANCELLING,
+    LAUNCH_CANCEL_PENDING,
     /** 启动页 · 正版账号验证失败的前缀。 */
     LAUNCH_FAIL_AUTH_MS,
     /** 启动页 · 外置登录验证失败的前缀。 */
@@ -1241,10 +1186,6 @@ enum class UiText {
     LINK_ADDR_RESOLVE,
     /** 联机页 · 直接进那个按钮。 */
     LINK_ADDR_PLAY,
-    /** 联机页 · 讲「直接进」靠什么实现的那张卡。 */
-    LINK_QUICKPLAY_TITLE,
-    /** 联机页 · 用的都是游戏自带参数，不自造协议。 */
-    LINK_QUICKPLAY_INTRO,
     /** 联机页 · 后端没装配，读不到服务端登记。 */
     LINK_SERVER_NO_BACKEND,
     /** 联机页 · 读服务端登记失败的前缀。 */
@@ -1269,14 +1210,6 @@ enum class UiText {
     LINK_COMMAND_LABEL,
     /** 联机页 · 发命令那个按钮。 */
     LINK_SEND,
-    /** 联机页 · 进别人的服务器那张卡。 */
-    LINK_JOIN_OTHERS,
-    /** 联机页 · 填对方给的地址就能进。 */
-    LINK_JOIN_OTHERS_NOTE,
-    /** 联机页 · 讲自己拿脚本开的服认不出来的那张卡。 */
-    LINK_STARTBAT_TITLE,
-    /** 联机页 · 只认本启动器起的进程，接管要 RCON。 */
-    LINK_STARTBAT_NOTE,
     /** 联机页 · 后端没装配，删不了登记。 */
     LINK_FORGET_NO_BACKEND,
     /** 联机页 · 从登记里去掉失败的前缀。 */
@@ -1383,6 +1316,7 @@ enum class UiText {
     MOD_CONFLICT_SOURCE,
     /** 实例详情 · 模组区 · 有声明冲突但两个都没装。 */
     MOD_CONFLICT_NONE_TITLE,
+    MOD_CONFLICT_FLAG,
     /** 实例详情 · 模组区 · 双方都声明了不兼容。 */
     MOD_CONFLICT_MUTUAL,
     /** 实例详情 · 模组区 · 知道了，关掉冲突卡片。 */
@@ -1537,7 +1471,7 @@ enum class UiText {
     DOWNLOADS_LIST_FAILED,
     /** 下载页 · 失败后重来一次的按钮。 */
     DOWNLOADS_RETRY_STEP,
-    /** 下载页 · 重试按钮旁边那句「不会从头再来」。 */
+    /** 下载页 · 重试按钮旁边那句：按当前选择重试，已下好的会跳过。 */
     DOWNLOADS_RETRY_NOTE,
     /** 下载页 · 摘要卡的标题：这一趟卡住了。 */
     DOWNLOADS_STATUS_STUCK,
@@ -1559,6 +1493,12 @@ enum class UiText {
     DOWNLOADS_HINT_NO_VERSION,
     /** 下载页 · 加载器那一行：还没选原版版本。 */
     DOWNLOADS_LOADER_NO_GAME,
+    /** 下载页 · 还没有选中版本时的摘要。 */
+    DOWNLOADS_VERSION_NOT_SELECTED,
+    /** 下载页 · 加载器选择区的标题。 */
+    DOWNLOADS_LOADER_OPTIONAL,
+    /** 下载页 · 加载器选项里的「不装加载器」。 */
+    DOWNLOADS_LOADER_VANILLA_ONLY,
 
     // ---- 服务端页（docs/73 H3 第十二批）----
     /** 服务端页 · 另一个长任务占着槽位。 */
@@ -1603,8 +1543,6 @@ enum class UiText {
     SERVER_LIST_LOADING,
     /** 服务端页 · 版本清单没拉下来。 */
     SERVER_LIST_FAILED,
-    /** 服务端页 · 后端没装配，删不掉登记。 */
-    SERVER_NO_BACKEND_REMOVE,
     /** 服务端页 · 备份被取消。 */
     SERVER_BACKUP_CANCELLED,
     /** 服务端页 · 后端没装配，策略只在本次运行里有效。 */
@@ -1663,14 +1601,8 @@ enum class UiText {
     SERVER_START,
     /** 服务端页 · 取消下载的按钮。 */
     SERVER_CANCEL,
-    /** 服务端页 · 登记列表里的配置按钮。 */
-    SERVER_CONFIG,
     /** 服务端页 · 打开目录的按钮。 */
     SERVER_OPEN_DIR,
-    /** 服务端页 · 登记列表里的去掉按钮。 */
-    SERVER_REMOVE,
-    /** 服务端页 · 去掉按钮旁边那句「不动磁盘」。 */
-    SERVER_REMOVE_NOTE,
     /** 服务端页 · 选目录按钮右侧的省略号。 */
     SERVER_ELLIPSIS,
     /** 服务端页 · 重新探测 Java 的按钮。 */
@@ -1804,8 +1736,6 @@ enum class UiText {
     MODS_DROP_HINT,
     /** 模组页 · 页面标题。 */
     MODS_TITLE,
-    /** 模组页 · 标题下面那句说明。 */
-    MODS_PAGE_HINT,
     /** 模组页 · 游戏目录输入框的标签。 */
     MODS_GAME_DIR_LABEL,
     /** 模组页 · 选游戏目录那个对话框的标题。 */
@@ -3656,10 +3586,6 @@ enum class UiText {
     IMPORT_FROM_TITLE,
     /** 导入对话框 · 还在扫的时候那一行。 */
     IMPORT_FROM_SCANNING,
-    /** 导入对话框 · 一个目录都没扫到时的说明。 */
-    IMPORT_FROM_NONE_FOUND,
-    /** 导入对话框 · 扫到几处目录时的说明。 */
-    IMPORT_FROM_FOUND_NOTE,
     /** 导入对话框 · 每一行右边那颗按钮。 */
     IMPORT_FROM_USE,
     /** 导入对话框 · 底部那颗按钮。 */
@@ -3916,4 +3842,25 @@ enum class UiText {
     GUIDE_STEP_SWITCH_CHANNEL,
     /** 空列表引导卡 · 或者直接在版本号里手填 */
     GUIDE_STEP_TYPE_VERSION_SHORT,
+    INSTANCE_GO_DOWNLOAD,
+    INSTANCE_IMPORT_DIRECTORY,
+    INSTANCE_RESTORE_IMPORT,
+    IMPORT_FROM_SOURCE_SELECTED,
+    IMPORT_DIRECTORY_TITLE,
+    IMPORT_DIRECTORY_SCANNING,
+    IMPORT_DIRECTORY_NONE,
+    IMPORT_DIRECTORY_FOUND_NOTE,
+    LAUNCH_OFFLINE_UUID_LABEL,
+    LAUNCH_OFFLINE_UUID_HINT,
+    LAUNCH_OFFLINE_UUID_INVALID,
+    LAUNCH_EXTERNAL_INLINE_HINT,
+    LAUNCH_OFFLINE_UUID_CUSTOM,
+    LAUNCH_OFFLINE_UUID_VALUE,
+    LAUNCH_OFFLINE_UUID_COPY,
+    LAUNCH_OFFLINE_UUID_COPIED,
+    GUIDE_TITLE_LAUNCHER_FOLDER,
+    GUIDE_DETAIL_LAUNCHER_FOLDER,
+    GUIDE_ACTION_DOWNLOAD,
+    INSTANCE_CARD_DIRECT_LAUNCH,
+    INSTANCE_CARD_SAVE_LOCAL,
 }

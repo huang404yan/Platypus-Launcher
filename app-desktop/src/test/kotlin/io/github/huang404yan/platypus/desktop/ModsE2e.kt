@@ -37,7 +37,7 @@ fun main(args: Array<String>): Unit = runBlocking {
     val timeoutMs = args.getOrNull(4)?.toLongOrNull() ?: 60_000L
 
     val stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now())
-    val logDir = File(System.getProperty("user.dir"), "dist/_e2e-logs").apply { mkdirs() }
+    val logDir = File(System.getProperty("user.dir"), "test-artifacts/_e2e-logs").apply { mkdirs() }
     val log = File(logDir, "mods-e2e-" + query + "-" + stamp + ".log")
     var logHandle: java.io.PrintWriter? = null
 

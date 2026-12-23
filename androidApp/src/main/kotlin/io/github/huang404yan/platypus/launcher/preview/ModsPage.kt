@@ -3,6 +3,9 @@ package io.github.huang404yan.platypus.launcher.preview
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -619,7 +622,7 @@ internal fun ModsPage() {
             opError = strings.androidModsPickInstanceFirst
             return
         }
-        if (record.instanceDir != target.directory) return
+        if (!ModUpdateHistory.sameInstance(record.instanceDir, target.directory)) return
         if (updatingFile.isNotBlank() || predictingUpdate || rollingBackId.isNotBlank() || checkingUpdates) return
         val file = updateHistoryFile() ?: return
         rollingBackId = record.id
@@ -628,7 +631,7 @@ internal fun ModsPage() {
         try {
             val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
             when (val outcome = withContext(Dispatchers.IO) {
-                ModUpdateTransaction.rollback(modsDir, record, file, strings)
+                ModUpdateTransaction.rollback(modsDir, record, file, strings, instanceDir = target.directory)
             }) {
                 is Outcome.Ok -> {
                     opNotice = strings.modRollbackDone(outcome.value.modName, outcome.value.fromVersion)
@@ -1041,11 +1044,13 @@ internal fun ModsPage() {
             }
         }
 
-        val installed = snap?.let { it.scan.mods + it.scan.disabled }.orEmpty()
+        val installed = ModUpdateHistory.prioritizeUpdatable(snap?.let { it.scan.mods + it.scan.disabled }.orEmpty(), updates)
+        val conflictFiles = conflictReport?.let(ModConflictChecker::involvedFiles).orEmpty()
         items(installed, key = { it.path }) { entry ->
             val update = updates.firstOrNull { it.fileName == entry.fileName }
             InstalledModRow(
                 entry = entry,
+                highlighted = entry.fileName in conflictFiles,
                 update = update,
                 busy = updateBusy,
                 updating = updatingFile == entry.fileName,
@@ -1140,6 +1145,7 @@ private fun loaderOf(kind: LoaderKind): LoaderKind? = when (kind) {
 private fun InstalledModRow(
     entry: ModEntry,
     update: ModUpdateResult?,
+    highlighted: Boolean = false,
     busy: Boolean,
     updating: Boolean,
     onToggleEnabled: (Boolean) -> Unit,
@@ -1148,11 +1154,29 @@ private fun InstalledModRow(
 ) {
     val strings = LocalUiStrings.current
     var confirmDelete by remember { mutableStateOf(false) }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (highlighted) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceVariant,
+        ),
+        border = if (highlighted) BorderStroke(1.5.dp, MaterialTheme.colorScheme.error) else null,
+    ) {
         Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Checkbox(checked = entry.enabled, onCheckedChange = { onToggleEnabled(it) })
-                Text(entry.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text(
+                    entry.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (highlighted) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (highlighted) {
+                    Text(
+                        strings[UiText.MOD_CONFLICT_FLAG],
+                        modifier = Modifier.background(MaterialTheme.colorScheme.error, RoundedCornerShape(4.dp)).padding(horizontal = Space.XS),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onError,
+                    )
+                }
                 if (update != null && update.status == ModUpdateStatus.OUTDATED) {
                     Text(
                         strings.modHasNew(update.latestVersion.orEmpty()),
@@ -1244,7 +1268,9 @@ private fun DependencyCard(
     onDismiss: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
         Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(
                 strings.androidModsDepsTitle,
@@ -1407,7 +1433,12 @@ private fun ConflictCard(report: ModConflictReport, onDismiss: () -> Unit) {
     val present = report.presentConflicts
     val potential = report.potentialConflicts
 
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (present.isEmpty()) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+        ),
+        border = if (present.isEmpty()) null else BorderStroke(1.5.dp, MaterialTheme.colorScheme.error),
+    ) {
         Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(
                 if (present.isEmpty()) {

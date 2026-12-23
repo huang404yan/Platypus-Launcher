@@ -8,8 +8,8 @@ local.properties
 .DS_Store
 *.log
 
-# 本地临时构建输出
-dist/
+# 本地测试、探针与构建候选统一放这里，不进仓库；对外发布暂存只看 releases/
+test-artifacts/
 
 # 签名材料永远不进仓库
 *.jks
@@ -34,8 +34,5 @@ branding/
 # 放在仓库里会让第一次打开仓库的人以为这是产品文档，实际情况是 58 篇内部笔记。
 # README 里的图片另存了一份 assets/，不受这条影响。
 docs/
-
-# 过程产物（一次性补丁脚本、验证探针、临时日志）放这里，不进仓库。
-_tmp/
 
 .git-commit-msg.tmp

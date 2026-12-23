@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.launcher.preview
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -229,12 +232,19 @@ internal fun DownloadPage() {
         )
     }
 
-    Row(
-        modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(Space.LG),
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 600.dp
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(Space.LG),
+        ) {
+        if (!compact || selected == null) {
         Column(
-            modifier = Modifier.width(260.dp).fillMaxHeight(),
+            modifier = if (compact) {
+                Modifier.fillMaxWidth().fillMaxHeight()
+            } else {
+                Modifier.width(260.dp).fillMaxHeight()
+            },
             verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             Text(
@@ -314,10 +324,22 @@ internal fun DownloadPage() {
             }
         }
 
+        }
+
+        if (!compact || selected != null) {
         Column(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = if (compact) {
+                Modifier.fillMaxWidth().fillMaxHeight().verticalScroll(rememberScrollState())
+            } else {
+                Modifier.weight(1f).fillMaxHeight()
+            },
             verticalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
+            if (compact) {
+                OutlinedButton(onClick = { selected = null }, enabled = !busy) {
+                    Text("← " + strings[UiText.INSTANCE_BACK])
+                }
+            }
             Text(
                 strings.androidDownloadTargetDir,
                 style = MaterialTheme.typography.titleSmall,
@@ -416,6 +438,8 @@ internal fun DownloadPage() {
             }
 
             PhaseView(phase)
+        }
+        }
         }
     }
 }

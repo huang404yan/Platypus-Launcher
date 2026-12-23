@@ -6,10 +6,12 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
+import io.github.huang404yan.platypus.core.engine.instance.instanceDirectoryKey
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -111,9 +113,13 @@ object ModUpdateTransaction {
         historyFile: FsPath?,
         strings: UiStrings = UiStringsZhCn,
         nowMillis: () -> Long = { System.currentTimeMillis() },
+        instanceDir: String? = null,
     ): Outcome<ModUpdateRecord> = withContext(Dispatchers.IO) {
         if (record.rolledBack) {
             return@withContext Outcome.Failed(FailureReason(STAGE_ROLLBACK, strings.modRollbackAlreadyDone))
+        }
+        if (instanceDir != null && instanceDirectoryKey(record.instanceDir) != instanceDirectoryKey(instanceDir)) {
+            return@withContext Outcome.Failed(FailureReason(STAGE_ROLLBACK, strings.modRollbackOtherInstance))
         }
         if (historyFile != null) {
             when (val loaded = ModUpdateHistory.loadOutcome(historyFile)) {
@@ -133,37 +139,60 @@ object ModUpdateTransaction {
                 FailureReason(STAGE_ROLLBACK, strings.modRollbackOldMissing(oldDisabled)),
             )
         }
-        val newDisabled = if (LocalFiles.isFile(modsDir.child(record.toFile))) {
+        val newPresent = LocalFiles.isFile(modsDir.child(record.toFile))
+        var newDisabled = ""
+        var parked: FsPath? = null
+        if (newPresent) {
+            val safeId = record.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val archiveDir = ((historyFile?.parent ?: modsDir.parent)?.child("mod-updates-rolled-back")
+                ?: return@withContext Outcome.Failed(FailureReason(STAGE_ROLLBACK, strings.modRollbackFailed("archive directory unavailable"))))
+            val archiveFile = archiveDir.child(nowMillis().toString() + "-" + safeId).child(record.toFile)
+            val archiveParent = archiveFile.parent
+                ?: return@withContext Outcome.Failed(FailureReason(STAGE_ROLLBACK, "archive directory unavailable"))
+            when (val made = LocalFiles.makeDirs(archiveParent)) {
+                is Outcome.Ok -> {}
+                is Outcome.Failed -> return@withContext made
+                Outcome.Cancelled -> return@withContext Outcome.Cancelled
+            }
             when (val done = ModFileOps.setEnabled(modsDir, record.toFile, false, strings)) {
-                is Outcome.Ok -> done.value.name
+                is Outcome.Ok -> newDisabled = done.value.name
                 is Outcome.Failed -> return@withContext done
                 Outcome.Cancelled -> return@withContext Outcome.Cancelled
             }
-        } else {
-            ""
+            when (val moved = LocalFiles.move(modsDir.child(newDisabled), archiveFile)) {
+                is Outcome.Ok -> parked = archiveFile
+                is Outcome.Failed -> {
+                    ModFileOps.setEnabled(modsDir, newDisabled, true, strings)
+                    return@withContext moved
+                }
+                Outcome.Cancelled -> {
+                    ModFileOps.setEnabled(modsDir, newDisabled, true, strings)
+                    return@withContext Outcome.Cancelled
+                }
+            }
         }
         val oldEnabled = when (val done = ModFileOps.setEnabled(modsDir, oldDisabled, true, strings)) {
             is Outcome.Ok -> done.value.name
             is Outcome.Failed -> {
-                if (newDisabled.isNotEmpty()) ModFileOps.setEnabled(modsDir, newDisabled, true, strings)
+                restoreParked(modsDir, parked, newDisabled, strings)
                 return@withContext done
             }
             Outcome.Cancelled -> {
-                if (newDisabled.isNotEmpty()) ModFileOps.setEnabled(modsDir, newDisabled, true, strings)
+                restoreParked(modsDir, parked, newDisabled, strings)
                 return@withContext Outcome.Cancelled
             }
         }
         if (historyFile == null) {
             return@withContext Outcome.Ok(record.copy(rolledBack = true, rolledBackAtMillis = nowMillis()))
         }
-        when (val marked = ModUpdateHistory.markRolledBack(historyFile, record.id, nowMillis())) {
+        when (val marked = ModUpdateHistory.markRolledBack(historyFile, record.id, nowMillis(), record.instanceDir)) {
             is Outcome.Ok -> Outcome.Ok(marked.value)
             is Outcome.Failed -> {
-                undoRollback(modsDir, oldEnabled, newDisabled, strings)
+                undoRollback(modsDir, oldEnabled, parked, newDisabled, strings)
                 marked
             }
             Outcome.Cancelled -> {
-                undoRollback(modsDir, oldEnabled, newDisabled, strings)
+                undoRollback(modsDir, oldEnabled, parked, newDisabled, strings)
                 Outcome.Cancelled
             }
         }
@@ -174,8 +203,15 @@ object ModUpdateTransaction {
         ModFileOps.delete(modsDir, newFile, strings)
     }
 
-    private fun undoRollback(modsDir: FsPath, oldEnabledFile: String, newDisabledFile: String, strings: UiStrings) {
+    private fun restoreParked(modsDir: FsPath, parked: FsPath?, newDisabledFile: String, strings: UiStrings) {
+        if (parked == null || newDisabledFile.isEmpty()) return
+        if (LocalFiles.isFile(parked) && LocalFiles.move(parked, modsDir.child(newDisabledFile)) is Outcome.Ok) {
+            ModFileOps.setEnabled(modsDir, newDisabledFile, true, strings)
+        }
+    }
+
+    private fun undoRollback(modsDir: FsPath, oldEnabledFile: String, parked: FsPath?, newDisabledFile: String, strings: UiStrings) {
         if (ModFileOps.setEnabled(modsDir, oldEnabledFile, false, strings) !is Outcome.Ok) return
-        if (newDisabledFile.isNotEmpty()) ModFileOps.setEnabled(modsDir, newDisabledFile, true, strings)
+        restoreParked(modsDir, parked, newDisabledFile, strings)
     }
 }

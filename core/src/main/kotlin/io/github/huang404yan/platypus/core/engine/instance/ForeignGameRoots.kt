@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.engine.instance
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.normalized
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -31,6 +32,7 @@ object ForeignGameRoots {
         VANILLA,
         PRISM,
         MULTIMC,
+        SELECTED,
         ;
 
         /**
@@ -43,6 +45,7 @@ object ForeignGameRoots {
             VANILLA -> strings[UiText.IMPORT_FROM_SOURCE_VANILLA]
             PRISM -> "Prism Launcher"
             MULTIMC -> "MultiMC"
+            SELECTED -> strings[UiText.IMPORT_FROM_SOURCE_SELECTED]
         }
     }
 
@@ -133,6 +136,30 @@ object ForeignGameRoots {
                 val game = listOf(dir, dir.child("minecraft"), dir.child(".minecraft"))
                     .firstOrNull { InstanceScanner.isGameDirectory(it) } ?: continue
                 keep(out, game, root.source)
+            }
+        }
+        return out.values.toList()
+    }
+
+    /** 只检查用户选中的目录、常见游戏子目录及它的 instances 一层，不扫描无关目录树。 */
+    fun discoverAt(directory: FsPath): List<Found> {
+        val out = LinkedHashMap<String, Found>()
+        keep(out, directory, Source.SELECTED)
+        for (name in listOf(".minecraft", "minecraft")) {
+            keep(out, directory.child(name), Source.SELECTED)
+        }
+        val instances = directory.child("instances")
+        val container = when {
+            LocalFiles.isDirectory(instances) -> instances
+            directory.name.equals("instances", ignoreCase = true) -> directory
+            else -> null
+        }
+        if (container != null) {
+            for (dir in LocalFiles.childrenOrEmpty(container)) {
+                if (!LocalFiles.isDirectory(dir)) continue
+                val game = listOf(dir, dir.child("minecraft"), dir.child(".minecraft"))
+                    .firstOrNull { InstanceScanner.isGameDirectory(it) } ?: continue
+                keep(out, game, Source.SELECTED)
             }
         }
         return out.values.toList()

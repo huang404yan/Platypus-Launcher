@@ -1529,7 +1529,7 @@ val scopedKeyPrefixes = listOf(
     Triple("ANDROID_", "androidApp", "src/main/**/*.kt"),
 )
 
-// 只被别的键借去拼句子的键：它本身不进页面，从 [UiStrings] 的某个方法里取。
+// 不在 ui 里直接查、但确实被取用的键：只被别的键借去拼句子，或由 core / androidApp 取用（检查只扫 ui）。
 // TOOLBOX_CLEAN_NOTHING 就是这种 —— 清理结果一句话里「一个都没删」那条分支是它，
 // 单独要求 ui 里出现一次等于逼人在页面上多写一句没人看的话。
 val keysUsedInsideStrings = setOf(
@@ -1727,8 +1727,13 @@ val keysUsedInsideStrings = setOf(
     "ADVICE_RULE_OUT_OF_MEMORY_ACTION",
     "ADVICE_RULE_DISK_DETAIL",
     "ADVICE_RULE_DISK_ACTION",
-    // 这条只被 core 的 ForeignGameRoots.Source.labelOf(...) 取用，页面写 source.labelOf(strings)。
+    // 这三条在桌面改版后只由 androidApp 的界面取用。
+    "MODS_TITLE",
+    "IMPORT_FROM_TITLE",
+    "IMPORT_FROM_SCANNING",
+    // 这两条只被 core 的 ForeignGameRoots.Source.labelOf(...) 取用，页面写 source.labelOf(strings)。
     "IMPORT_FROM_SOURCE_VANILLA",
+    "IMPORT_FROM_SOURCE_SELECTED",
 )
 
 val checkUiTextMigration = tasks.register("checkUiTextMigration") {

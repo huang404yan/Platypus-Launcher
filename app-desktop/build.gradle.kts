@@ -40,9 +40,9 @@ tasks.test {
 // 开发期无头验收
 //
 // 把「下载 → 补 Java → 登记实例 → 启动进主菜单」整条链路在一个真实目录上跑一遍，
-// 调用的就是界面按钮背后那几个函数，只是没有鼠标点击。产物落 dist/_e2e-logs/。
+// 调用的就是界面按钮背后那几个函数，只是没有鼠标点击。产物落 test-artifacts/_e2e-logs/。
 //
-//   gradle :app-desktop:e2eInstall -Pe2eDir=dist/_test-mc/_e2e-YYYYMMDD [-Pe2eVersion=1.20.1]
+//   gradle :app-desktop:e2eInstall -Pe2eDir=test-artifacts/_test-mc/_e2e-YYYYMMDD [-Pe2eVersion=1.20.1]
 //
 // 注意：不要把宿主机 %APPDATA%/.minecraft 里已有的运行时算进来，驱动里已显式关掉
 // 全局启动器扫描，否则自动下载那段代码根本不会被走到。
@@ -59,7 +59,7 @@ tasks.register<JavaExec>("e2eInstall") {
     argumentProviders.add(
         CommandLineArgumentProvider {
             val dir = providers.gradleProperty("e2eDir").orNull
-                ?: error("缺少 -Pe2eDir=<游戏目录>（建议 dist/_test-mc/_e2e-<日期>）")
+                ?: error("缺少 -Pe2eDir=<游戏目录>（建议 test-artifacts/_test-mc/_e2e-<日期>）")
             listOf(
                 rootProject.file(dir).absolutePath,
                 providers.gradleProperty("e2eVersion").orElse("1.20.1").get(),
@@ -76,7 +76,7 @@ tasks.register<JavaExec>("e2eInstall") {
 // 验证「界面保存 → 落盘 → 重新装配读回」这条真实链路，走的是 DesktopServices.create
 // 这个唯一装配点。产物只在临时目录里，不碰用户真实的 .minecraft。
 //
-//   gradle :app-desktop:settingsSmoke -PsmokeDir=dist/_settings-smoke
+//   gradle :app-desktop:settingsSmoke -PsmokeDir=test-artifacts/_settings-smoke
 // ─────────────────────────────────────────────────────────────────────────────
 tasks.register<JavaExec>("settingsSmoke") {
     group = "verification"
@@ -89,7 +89,7 @@ tasks.register<JavaExec>("settingsSmoke") {
 
     argumentProviders.add(
         CommandLineArgumentProvider {
-            val dir = providers.gradleProperty("smokeDir").orElse("dist/_settings-smoke").get()
+            val dir = providers.gradleProperty("smokeDir").orElse("test-artifacts/_settings-smoke").get()
             listOf(rootProject.file(dir).absolutePath)
         },
     )
@@ -102,7 +102,7 @@ tasks.register<JavaExec>("settingsSmoke") {
 // 界面本身跑不了无头，但这几步都在 DesktopServices 装配出来的真实仓库上跑一遍，
 // 走的路径与界面完全相同（界面里也是调 backend.instances.save）。
 //
-//   gradle :app-desktop:instanceFlowSmoke -PinstanceDir=dist/_instance-smoke
+//   gradle :app-desktop:instanceFlowSmoke -PinstanceDir=test-artifacts/_instance-smoke
 // ─────────────────────────────────────────────────────────────────────────────
 tasks.register<JavaExec>("instanceFlowSmoke") {
     group = "verification"
@@ -115,7 +115,7 @@ tasks.register<JavaExec>("instanceFlowSmoke") {
 
     argumentProviders.add(
         CommandLineArgumentProvider {
-            val dir = providers.gradleProperty("instanceDir").orElse("dist/_instance-smoke").get()
+            val dir = providers.gradleProperty("instanceDir").orElse("test-artifacts/_instance-smoke").get()
             // 第二个参数可选：给一个真实的 .minecraft，就在它上面做一次只读认养验证。
             val real = providers.gradleProperty("instanceRealDir").orNull
             listOf(rootProject.file(dir).absolutePath) +
@@ -131,7 +131,7 @@ tasks.register<JavaExec>("instanceFlowSmoke") {
 // 临时目录里造版本目录，把两条路径都跑一遍：正常删除（存档搬家）、目录不存在、
 // 多实例共用拒绝、../ 越界拒绝、连存档一起删、只改名不递归删。
 //
-//   gradle :app-desktop:deleteSmoke -PdeleteDir=dist/_delete-smoke
+//   gradle :app-desktop:deleteSmoke -PdeleteDir=test-artifacts/_delete-smoke
 // ─────────────────────────────────────────────────────────────────────────────
 tasks.register<JavaExec>("deleteSmoke") {
     group = "verification"
@@ -144,7 +144,7 @@ tasks.register<JavaExec>("deleteSmoke") {
 
     argumentProviders.add(
         CommandLineArgumentProvider {
-            val dir = providers.gradleProperty("deleteDir").orElse("dist/_delete-smoke").get()
+            val dir = providers.gradleProperty("deleteDir").orElse("test-artifacts/_delete-smoke").get()
             listOf(rootProject.file(dir).absolutePath)
         },
     )
@@ -157,7 +157,7 @@ tasks.register<JavaExec>("deleteSmoke") {
 // 但证明不了**真实 CDN 真的配合 Range**。这个任务拿 Mojang 官方 CDN 上不可变的
 // 文件跑三件事：全新下载对 sha1、预置 10 MB 半成品后只下剩下的、坏半成品自愈。
 //
-//   gradle :app-desktop:resumeSmoke -PresumeDir=dist/_resume-smoke
+//   gradle :app-desktop:resumeSmoke -PresumeDir=test-artifacts/_resume-smoke
 //
 // 断网时不跑它就行；它不在 test 依赖链上，不会拖慢常规构建。
 // ─────────────────────────────────────────────────────────────────────────────
@@ -172,7 +172,7 @@ tasks.register<JavaExec>("resumeSmoke") {
 
     argumentProviders.add(
         CommandLineArgumentProvider {
-            val dir = providers.gradleProperty("resumeDir").orElse("dist/_resume-smoke").get()
+            val dir = providers.gradleProperty("resumeDir").orElse("test-artifacts/_resume-smoke").get()
             listOf(rootProject.file(dir).absolutePath)
         },
     )
@@ -183,9 +183,9 @@ tasks.register<JavaExec>("resumeSmoke") {
 //
 // 与 e2eInstall 走同一条 OneClickInstaller.install，只是额外给了 LoaderChoice.Fabric，
 // 也就是 DownloadsPage 勾上「顺带装 Fabric」之后执行的那条路：原版文件 → Fabric 库 →
-// 补 Java → 登记实例 → 启动进主菜单。日志落在 dist/_e2e-logs/fabric-*.log。
+// 补 Java → 登记实例 → 启动进主菜单。日志落在 test-artifacts/_e2e-logs/fabric-*.log。
 //
-//   gradle :app-desktop:fabricE2e -PfabricDir=dist/_fabric-e2e [-Pgv=1.20.1]
+//   gradle :app-desktop:fabricE2e -PfabricDir=test-artifacts/_fabric-e2e [-Pgv=1.20.1]
 //          [-PfabricLoader=0.16.14] [-PskipOrig=true] [-PinstallMod=sodium]
 //
 // skipOrig=true 时假定该目录里原版已经装好，只走 FabricInstaller 那一段。
@@ -204,7 +204,7 @@ tasks.register<JavaExec>("fabricE2e") {
     argumentProviders.add(
         CommandLineArgumentProvider {
             val dir = providers.gradleProperty("fabricDir").orNull
-                ?: error("缺少 -PfabricDir=<游戏目录>（建议 dist/_fabric-e2e）")
+                ?: error("缺少 -PfabricDir=<游戏目录>（建议 test-artifacts/_fabric-e2e）")
             listOf(
                 rootProject.file(dir).absolutePath,
                 providers.gradleProperty("gv").orElse("1.20.1").get(),
@@ -225,7 +225,7 @@ tasks.register<JavaExec>("fabricE2e") {
 // 解析 → 装原版 + Fabric（复用 OneClickInstaller）→ 下包内文件 → 解 overrides →
 // 登记实例 → 启动进主菜单。包内模组指向 Modrinth 上的真文件，sha1 真的会校验。
 //
-//   gradle :app-desktop:modpackE2e -PmodpackDir=dist/_modpack-e2e
+//   gradle :app-desktop:modpackE2e -PmodpackDir=test-artifacts/_modpack-e2e
 //
 // 退出码：0 通过 / 2 解析 / 3 导入 / 4 产物校验 / 5 没进主菜单。
 // ─────────────────────────────────────────────────────────────────────────────
@@ -240,8 +240,8 @@ tasks.register<JavaExec>("modpackE2e") {
 
     argumentProviders.add(
         CommandLineArgumentProvider {
-            val dir = providers.gradleProperty("modpackDir").orElse("dist/_modpack-e2e").get()
-            val packDir = providers.gradleProperty("modpackPackDir").orElse("dist/_modpack-e2e-packs").get()
+            val dir = providers.gradleProperty("modpackDir").orElse("test-artifacts/_modpack-e2e").get()
+            val packDir = providers.gradleProperty("modpackPackDir").orElse("test-artifacts/_modpack-e2e-packs").get()
             val timeout = providers.gradleProperty("e2eTimeoutMs").orElse("300000").get()
             listOf(
                 rootProject.file(dir).absolutePath,
@@ -257,9 +257,9 @@ tasks.register<JavaExec>("modpackE2e") {
 //
 // 与 fabricE2e 同形，只是把 LoaderChoice.Fabric 换成 LoaderChoice.Forge：
 // 原版文件 → 补 Java → 跑官方 installer（约 3 分钟）→ 登记实例 → 启动进主菜单。
-// 日志落在 dist/_e2e-logs/forge-*.log，installer 自己的日志在 <游戏目录>/forge-installers/。
+// 日志落在 test-artifacts/_e2e-logs/forge-*.log，installer 自己的日志在 <游戏目录>/forge-installers/。
 //
-//   gradle :app-desktop:forgeE2e -PforgeDir=dist/_forge-e2e [-Pgv=1.20.1]
+//   gradle :app-desktop:forgeE2e -PforgeDir=test-artifacts/_forge-e2e [-Pgv=1.20.1]
 //          [-PforgeVersion=47.4.0] [-PskipOrig=true]
 //
 // skipOrig=true 时假定该目录里原版已经装好，只走 ForgeInstaller 那一段。
@@ -276,7 +276,7 @@ tasks.register<JavaExec>("forgeE2e") {
     argumentProviders.add(
         CommandLineArgumentProvider {
             val dir = providers.gradleProperty("forgeDir").orNull
-                ?: error("缺少 -PforgeDir=<游戏目录>（建议 dist/_forge-e2e）")
+                ?: error("缺少 -PforgeDir=<游戏目录>（建议 test-artifacts/_forge-e2e）")
             listOf(
                 rootProject.file(dir).absolutePath,
                 providers.gradleProperty("gv").orElse("1.20.1").get(),
@@ -292,11 +292,11 @@ tasks.register<JavaExec>("forgeE2e") {
 // ─────────────────────────────────────────────────────────────────────────────
 // 开发期 NeoForge 验收（需要联网，安装器来自 BMCLAPI 镜像）
 //
-//   gradle :app-desktop:neoForgeE2e -PnfDir=dist/_neoforge-e2e [-Pgv=1.21.1]
+//   gradle :app-desktop:neoForgeE2e -PnfDir=test-artifacts/_neoforge-e2e [-Pgv=1.21.1]
 //          [-PneoforgeVersion=21.1.265] [-PskipOrig=true]
 //
 // skipOrig=true 时假定该目录里原版已经装好，只走 NeoForgeInstaller 那一段。
-// 日志落在 dist/_e2e-logs/neoforge-e2e-*.log（安装器自己的日志在 <游戏目录>/neoforge-installers/）。
+// 日志落在 test-artifacts/_e2e-logs/neoforge-e2e-*.log（安装器自己的日志在 <游戏目录>/neoforge-installers/）。
 // ─────────────────────────────────────────────────────────────────────────────
 tasks.register<JavaExec>("neoForgeE2e") {
     group = "verification"
@@ -310,7 +310,7 @@ tasks.register<JavaExec>("neoForgeE2e") {
     argumentProviders.add(
         CommandLineArgumentProvider {
             val dir = providers.gradleProperty("nfDir").orNull
-                ?: error("缺少 -PnfDir=<游戏目录>（建议 dist/_neoforge-e2e）")
+                ?: error("缺少 -PnfDir=<游戏目录>（建议 test-artifacts/_neoforge-e2e）")
             listOf(
                 rootProject.file(dir).absolutePath,
                 providers.gradleProperty("gv").orElse("1.21.1").get(),
@@ -330,11 +330,11 @@ tasks.register<JavaExec>("neoForgeE2e") {
 // 原版 → Quilt profile json → Quilt 库 → 补 Java → 登记实例 → 启动进主菜单。
 // 它要证明的是 Quilt 的 profile 真能起得来 —— 单测只证明解析对，证明不了库一个不缺。
 //
-//   gradle :app-desktop:quiltE2e -PquiltDir=dist/_quilt-e2e [-Pgv=1.20.1]
+//   gradle :app-desktop:quiltE2e -PquiltDir=test-artifacts/_quilt-e2e [-Pgv=1.20.1]
 //          [-PquiltLoader=0.24.0] [-PskipOrig=true]
 //
 // skipOrig=true 时假定该目录里原版已经装好，只走 QuiltInstaller 那一段。
-// 日志落在 dist/_e2e-logs/quilt-e2e-*.log。
+// 日志落在 test-artifacts/_e2e-logs/quilt-e2e-*.log。
 // ─────────────────────────────────────────────────────────────────────────────
 tasks.register<JavaExec>("quiltE2e") {
     group = "verification"
@@ -348,7 +348,7 @@ tasks.register<JavaExec>("quiltE2e") {
     argumentProviders.add(
         CommandLineArgumentProvider {
             val dir = providers.gradleProperty("quiltDir").orNull
-                ?: error("缺少 -PquiltDir=<游戏目录>（建议 dist/_quilt-e2e）")
+                ?: error("缺少 -PquiltDir=<游戏目录>（建议 test-artifacts/_quilt-e2e）")
             listOf(
                 rootProject.file(dir).absolutePath,
                 providers.gradleProperty("gv").orElse("1.20.1").get(),
@@ -364,11 +364,11 @@ tasks.register<JavaExec>("quiltE2e") {
 // ─────────────────────────────────────────────────────────────────────────────
 // 开发期 模组 验收（需要联网，走 Modrinth 公共 API）
 //
-//   gradle :app-desktop:modsE2e -PmodsDir=dist/_mods-e2e [-PmodQuery=sodium]
+//   gradle :app-desktop:modsE2e -PmodsDir=test-artifacts/_mods-e2e [-PmodQuery=sodium]
 //          [-Pgv=1.20.1] [-PmodsLoader=fabric] [-Pe2eTimeoutMs=60000]
 //
 // 真下一个模组进 <游戏目录>/mods/，再用 ModScanner 扫一遍确认元数据读得出来。
-// 日志落在 dist/_e2e-logs/mods-e2e-*.log。
+// 日志落在 test-artifacts/_e2e-logs/mods-e2e-*.log。
 // ─────────────────────────────────────────────────────────────────────────────
 tasks.register<JavaExec>("modsE2e") {
     group = "verification"
@@ -382,7 +382,7 @@ tasks.register<JavaExec>("modsE2e") {
     argumentProviders.add(
         CommandLineArgumentProvider {
             val dir = providers.gradleProperty("modsDir").orNull
-                ?: error("缺少 -PmodsDir=<游戏目录>（建议 dist/_mods-e2e）")
+                ?: error("缺少 -PmodsDir=<游戏目录>（建议 test-artifacts/_mods-e2e）")
             listOf(
                 rootProject.file(dir).absolutePath,
                 providers.gradleProperty("modQuery").orElse("sodium").get(),
@@ -397,11 +397,11 @@ tasks.register<JavaExec>("modsE2e") {
 // ─────────────────────────────────────────────────────────────────────────────
 // 开发期 模组管理验收（P2，需要联网）：启用 / 停用 / 检查更新 / 删除 一圈真跑
 //
-//   gradle :app-desktop:modUpdateE2e -PupdDir=dist/_test-mc/_nf1211/versions/neoforge-21.1.265
+//   gradle :app-desktop:modUpdateE2e -PupdDir=test-artifacts/_test-mc/_nf1211/versions/neoforge-21.1.265
 //          [-Pgv=1.21.1] [-PupdLoader=neoforge] [-PupdMod=iris]
 //
 // 默认装 iris：它有硬前置 Sodium，能顺手验证「缺前置」这条链路。
-// 跑完会把碰过的文件清干净，目录恢复原样。日志落在 dist/_e2e-logs/mod-update-e2e-*.log。
+// 跑完会把碰过的文件清干净，目录恢复原样。日志落在 test-artifacts/_e2e-logs/mod-update-e2e-*.log。
 // ─────────────────────────────────────────────────────────────────────────────
 tasks.register<JavaExec>("modUpdateE2e") {
     group = "verification"
@@ -415,7 +415,7 @@ tasks.register<JavaExec>("modUpdateE2e") {
     argumentProviders.add(
         CommandLineArgumentProvider {
             val dir = providers.gradleProperty("updDir").orNull
-                ?: error("缺少 -PupdDir=<实例目录>（建议 dist/_test-mc/_nf1211/versions/neoforge-21.1.265）")
+                ?: error("缺少 -PupdDir=<实例目录>（建议 test-artifacts/_test-mc/_nf1211/versions/neoforge-21.1.265）")
             listOf(
                 rootProject.file(dir).absolutePath,
                 providers.gradleProperty("gv").orElse("1.21.1").get(),
@@ -429,7 +429,7 @@ tasks.register<JavaExec>("modUpdateE2e") {
 // ─────────────────────────────────────────────────────────────────────────────
 // 实例隔离验收（P1）：证明游戏把存档 / 模组 / 日志写进实例自己的目录
 //
-//   gradle :app-desktop:isolationSmoke -PisoDir=dist/_test-mc/_nf1211 [-PisoInstance=neoforge-21.1.265]
+//   gradle :app-desktop:isolationSmoke -PisoDir=test-artifacts/_test-mc/_nf1211 [-PisoInstance=neoforge-21.1.265]
 //          [-PisoUser=Dev] [-Pe2eTimeoutMs=300000]
 //
 // 只启动、不装东西，所以能在已经装好的目录上反复跑。断言全在磁盘上：
@@ -447,7 +447,7 @@ tasks.register<JavaExec>("isolationSmoke") {
     argumentProviders.add(
         CommandLineArgumentProvider {
             val dir = providers.gradleProperty("isoDir").orNull
-                ?: error("缺少 -PisoDir=<游戏目录>（建议用装好的 dist/_test-mc/_nf1211）")
+                ?: error("缺少 -PisoDir=<游戏目录>（建议用装好的 test-artifacts/_test-mc/_nf1211）")
             listOf(
                 rootProject.file(dir).absolutePath,
                 providers.gradleProperty("isoInstance").orElse("").get(),
@@ -461,7 +461,7 @@ tasks.register<JavaExec>("isolationSmoke") {
 // ─────────────────────────────────────────────────────────────────────────────
 // 重复导入验收：同一个（游戏版本, 加载器）连导入两个包，必须落成两条实例
 //
-//   gradle :app-desktop:duplicateImportSmoke [-PdupDir=dist/_dup-import-smoke]
+//   gradle :app-desktop:duplicateImportSmoke [-PdupDir=test-artifacts/_dup-import-smoke]
 //          [-PdupLoader=0.15.11]
 //
 // 现场造两个 .mrpack（各带一个模组，游戏版本与 loader 版本完全相同），
@@ -479,7 +479,7 @@ tasks.register<JavaExec>("duplicateImportSmoke") {
 
     argumentProviders.add(
         CommandLineArgumentProvider {
-            val dir = providers.gradleProperty("dupDir").orElse("dist/_dup-import-smoke").get()
+            val dir = providers.gradleProperty("dupDir").orElse("test-artifacts/_dup-import-smoke").get()
             listOf(
                 rootProject.file(dir).absolutePath,
                 providers.gradleProperty("dupLoader").orElse("0.15.11").get(),
@@ -488,7 +488,7 @@ tasks.register<JavaExec>("duplicateImportSmoke") {
     )
 }
 
-// `gradle :app-desktop:portableSmoke [-PportableDir=dist/_portable-smoke]`
+// `gradle :app-desktop:portableSmoke [-PportableDir=test-artifacts/_portable-smoke]`
 //
 // 便携模式的装配点验收：造一个带 portable.txt 的启动器目录 + 一个游戏目录，走一遍
 // DesktopServices.create（含 homeDir），断言设置落在 <启动器目录>/data/platypus/ 下、
@@ -506,7 +506,7 @@ tasks.register<JavaExec>("portableSmoke") {
 
     argumentProviders.add(
         CommandLineArgumentProvider {
-            val dir = providers.gradleProperty("portableDir").orElse("dist/_portable-smoke").get()
+            val dir = providers.gradleProperty("portableDir").orElse("test-artifacts/_portable-smoke").get()
             listOf(rootProject.file(dir).absolutePath)
         },
     )
@@ -528,12 +528,12 @@ tasks.register<JavaExec>("traySmoke") {
     jvmArgs("-Dfile.encoding=UTF-8")
 }
 
-// `gradle :app-desktop:frameProbe [-PframeDir=dist/_frame-probe]`
+// `gradle :app-desktop:frameProbe [-PframeDir=test-artifacts/_frame-probe]`
 //
 // 帧时间探针：用 ImageComposeScene 无头渲染整棵界面树，统计每帧耗时。
 // 不起窗口、不需要交互桌面，能进 CI。开发期用，不进发行包。
 // ─────────────────────────────────────────────────────────────────────────────
-// `gradle :app-desktop:windowProbe [-PwindowDir=dist/_mc15 -PwindowRounds=20]`
+// `gradle :app-desktop:windowProbe [-PwindowDir=test-artifacts/_mc15 -PwindowRounds=20]`
 //
 // 真窗口探针：开真窗口跑同一棵树，判断无头探针崩掉是环境问题还是产品问题。
 // 要交互桌面；不量帧时间（真窗口里量不准），只回答「会不会崩」。
@@ -548,7 +548,7 @@ tasks.register<JavaExec>("windowProbe") {
     jvmArgs("-Dfile.encoding=UTF-8")
     argumentProviders.add(
         CommandLineArgumentProvider {
-            val dir = providers.gradleProperty("windowDir").orElse("dist/_mc15").get()
+            val dir = providers.gradleProperty("windowDir").orElse("test-artifacts/_mc15").get()
             val rounds = providers.gradleProperty("windowRounds").orElse("20").get()
             listOf(rootProject.file(dir).absolutePath, rounds)
         },
@@ -591,7 +591,7 @@ tasks.register<JavaExec>("frameProbe") {
 
     argumentProviders.add(
         CommandLineArgumentProvider {
-            val dir = providers.gradleProperty("frameDir").orElse("dist/_frame-probe").get()
+            val dir = providers.gradleProperty("frameDir").orElse("test-artifacts/_frame-probe").get()
             listOf(rootProject.file(dir).absolutePath)
         },
     )

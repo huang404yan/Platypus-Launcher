@@ -594,8 +594,13 @@ interface UiStrings {
     val modLaunchAnyway: String
     val modRollbackButton: String
     val modRollingBack: String
+    fun modOperationUpdating(title: String): String
+    fun modOperationBatch(done: Int, total: Int): String
+    val modOperationPredicting: String
+    fun modOperationRollingBack(name: String): String
     val modRollbackAlreadyDone: String
     val modRollbackNewerUpdate: String
+    val modRollbackOtherInstance: String
     fun modRollbackOldMissing(fileName: String): String
     fun modRollbackDone(modName: String, version: String): String
     fun modRollbackFailed(reason: String): String
@@ -603,6 +608,21 @@ interface UiStrings {
     fun modHistoryLoadFailed(reason: String): String
     val modHistoryRolledBack: String
     fun modHistoryEntry(modName: String, fromVersion: String, toVersion: String, at: String): String
+
+    val importCategoryPrompt: String
+    val importCategoryStandardTitle: String
+    val importCategoryStandardBody: String
+    val importCategoryAxolotlTitle: String
+    val importCategoryAxolotlBody: String
+    val importCategoryBack: String
+    val axolotlScanning: String
+    val axolotlNone: String
+    val axolotlFoundNote: String
+    val axolotlConvert: String
+    val axolotlConverting: String
+    fun axolotlImported(imported: Int, skipped: Int, links: Int): String
+    fun axolotlFailed(reason: String): String
+    fun axolotlWarnings(count: Int, sample: String): String
 
     /** 查冲突跑完：有已经装着的冲突。 */
     fun modConflictFound(present: Int): String
@@ -771,6 +791,9 @@ interface UiStrings {
 
     /** 版本清单拉到了几条。 */
     fun downloadsVersionCount(count: Int): String
+
+    /** 摘要行里已经选中的游戏版本。 */
+    fun downloadsVersionSelected(version: String): String
 
     /** 下载中多久没收到字节的那一句。 */
     fun downloadsStallSuffix(seconds: Long): String
@@ -6553,9 +6576,9 @@ object UiStringsZhCn : UiStrings {
         UiText.SUB_SHADERS -> "光影包"
         UiText.SUB_SERVER -> "服务端"
 
-        UiText.SUB_SETTINGS_LAUNCH -> "启动"
+        UiText.SUB_SETTINGS_LAUNCH -> "启动设置"
         UiText.SUB_SETTINGS_ACCOUNT -> "账号"
-        UiText.SUB_SETTINGS_DOWNLOAD -> "下载"
+        UiText.SUB_SETTINGS_DOWNLOAD -> "下载设置"
         UiText.SUB_SETTINGS_SAVES -> "存档"
         UiText.SUB_SETTINGS_UI -> "界面"
         UiText.SUB_SETTINGS_OTHER -> "其他"
@@ -6638,9 +6661,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SETTINGS_TITLE -> "设置"
         UiText.SETTINGS_NO_BACKEND -> "后端未装配：设置页需要桌面端注入设置存储实现。"
         UiText.SETTINGS_NO_STORE -> "当前后端没有提供设置存储，设置项不可用。"
-        UiText.SETTINGS_INTRO ->
-            "这里的改动会存成一份 JSON，下次打开程序还在。" +
-            "某一版要单独设内存，去那张卡片的「版本设置」改。"
         UiText.SETTINGS_INT_MEMORY -> "默认内存要填整数，单位 MB。"
         UiText.SETTINGS_INT_HOURS -> "自动备份的间隔要填整数，单位小时。"
         UiText.SETTINGS_INT_KEEP -> "自动备份的保留份数要填整数。"
@@ -6660,7 +6680,6 @@ object UiStringsZhCn : UiStrings {
             "以后点「×」会收进通知区，游戏与下载照常跑；" +
             "想彻底退出就在托盘图标上右键选「退出」。"
         UiText.SETTINGS_TRAY_OFF_NOTICE -> "以后点「×」就是直接退出，托盘图标已经卸掉。"
-        UiText.SETTINGS_RESET_FILLED -> "已填回默认值，点「保存」才生效。"
         UiText.SETTINGS_EXPORT_TITLE -> "导出设置到"
         UiText.SETTINGS_EXPORT_FAILED -> "没导成："
         UiText.SETTINGS_EXPORT_CANCELLED -> "导出被取消了，没有写任何文件。"
@@ -6786,14 +6805,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SETTINGS_SAVES_WHEN_FAIL_NOTE -> "某个世界备份失败只影响它自己，其余照备；失败时不会删它的旧备份"
         UiText.SETTINGS_SAVES_WHEN_RESTORE -> "还原"
         UiText.SETTINGS_SAVES_WHEN_RESTORE_NOTE -> "实例详情 →「存档与备份」里能看到并还原自动备份出来的 zip"
-        UiText.SETTINGS_SAVES_TODO_TITLE -> "还没做的"
-        UiText.SETTINGS_SAVES_TODO_HINT -> "没做的不摆控件。"
-        UiText.SETTINGS_SAVES_TODO_TIMER -> "定时"
-        UiText.SETTINGS_SAVES_TODO_TIMER_NOTE -> "只有「退出游戏后」这一个触发点，没有后台定时器 —— 启动器关着的时候不该在背后动文件"
-        UiText.SETTINGS_SAVES_TODO_CLOUD -> "云备份"
-        UiText.SETTINGS_SAVES_TODO_CLOUD_NOTE -> "只备到本机 platypus/saves-backup，没有上传"
-        UiText.SETTINGS_SAVES_TODO_WHOLE -> "整目录"
-        UiText.SETTINGS_SAVES_TODO_WHOLE_NOTE -> "一个世界一个 zip，不能把整个 saves/ 一次打包"
         UiText.SETTINGS_UI_THEME_TITLE -> "配色"
         UiText.SETTINGS_UI_THEME_HINT ->
             "「跟随系统」按你系统的深浅色挑：系统是深色走护眼的深色，系统是浅色走亮一点的蓝橙。" +
@@ -6816,11 +6827,6 @@ object UiStringsZhCn : UiStrings {
             "改完立刻生效并记下来，这一页没有「保存」按钮。"
         UiText.SETTINGS_UI_SCALE_RESET -> "恢复 100%"
         UiText.SETTINGS_UI_SCALE_SCOPE -> "只改大小，不改布局：简洁模式收起来的那些东西不会因为放大就露出来。"
-        UiText.SETTINGS_UI_MOTION_TITLE -> "动效"
-        UiText.SETTINGS_UI_MOTION_HINT ->
-            "动效跟着上面那档模式走：简洁模式不留过渡（它同时当性能档用），" +
-            "完整模式保留换页、副页面入栈那点过渡。原来那格「少动一点」已经去掉 —— " +
-            "两个开关叠在一起，勾哪个都看不出差别，还容易以为没生效。改完立刻生效并记下来。"
         UiText.SETTINGS_UI_MOTION_SIMPLE -> "当前：简洁模式，界面切换与提示直接到位，不跑过渡动画。"
         UiText.SETTINGS_UI_MOTION_FULL -> "当前：完整模式，换页与副页面入栈带一点过渡。"
         UiText.SETTINGS_UI_TRAY_TITLE -> "关窗口时"
@@ -6835,14 +6841,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SETTINGS_UI_KEYS_HINT ->
             "不管焦点停在哪，这些组合键都直接生效。表格是从顶栏那五项生成的，" +
             "以后加页面会自动多一行，不会出现「这里还写着旧顺序」的情况。"
-        UiText.SETTINGS_UI_TODO_TITLE -> "还没做的"
-        UiText.SETTINGS_UI_TODO_HINT -> "没做的不摆控件。"
-        UiText.SETTINGS_UI_TODO_FONT -> "字号"
-        UiText.SETTINGS_UI_TODO_FONT_NOTE -> "Material 3 默认五档，未提供整体缩放"
-        UiText.SETTINGS_UI_TODO_NAV -> "导航"
-        UiText.SETTINGS_UI_TODO_NAV_NOTE -> "左侧一级栏 + 选中项的二级项；二级项的选中状态随页面切换保留到本次运行结束"
-        UiText.SETTINGS_UI_TODO_I18N -> "翻译范围"
-        UiText.SETTINGS_UI_TODO_I18N_NOTE -> "导航、百宝箱与这一页已经是双语的；其余页面的正文仍是中文，一批一批往后搬"
         UiText.SETTINGS_OTHER_FILE_TITLE -> "设置文件"
         UiText.SETTINGS_OTHER_FILE_HINT -> "纯 JSON，可以直接用编辑器改；改坏了删掉它就会回到默认值。"
         UiText.SETTINGS_OTHER_NO_PATH -> "还没读到路径（可能是后端把设置存在别处）。"
@@ -6854,8 +6852,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SETTINGS_OTHER_EXPORT -> "导出设置…"
         UiText.SETTINGS_OTHER_IMPORT -> "导入设置…"
         UiText.SETTINGS_OTHER_BUSY -> "正在读写文件…"
-        UiText.SETTINGS_OTHER_RESET_TITLE -> "恢复默认值"
-        UiText.SETTINGS_OTHER_RESET_HINT -> "只是把输入框填回默认，要点「保存」才写进文件。"
         UiText.SETTINGS_PORTABLE_TITLE -> "便携模式"
         UiText.SETTINGS_PORTABLE_ON_HINT ->
             "这一份启动器不往系统用户目录写东西：设置、账号、实例清单都在下面这个目录里，" +
@@ -6977,7 +6973,7 @@ object UiStringsZhCn : UiStrings {
         UiText.DETAIL_JAVA_AUTO -> "没设，启动时按版本要求自动找"
         UiText.DETAIL_JAVA_RECOMMENDED -> "推荐"
         UiText.DETAIL_JAVA_PATH_LABEL -> "Java 可执行文件路径（留空 = 自动找）"
-        UiText.DETAIL_JAVA_NONE_FOUND -> "本机没探测到 Java。去「设置 → 启动」那张卡里点「下载 Java」。"
+        UiText.DETAIL_JAVA_NONE_FOUND -> "本机没探测到 Java。去「设置 → 启动设置」里点「下载 Java」。"
         UiText.DETAIL_ISOLATION_FOLLOW -> "跟随设置里的默认"
         UiText.DETAIL_AFTER_SAVE -> "改完要点下面的「保存」才生效，下次启动游戏才用新目录。"
         UiText.DETAIL_MERGING -> "正在合并…"
@@ -7000,8 +6996,6 @@ object UiStringsZhCn : UiStrings {
         UiText.INSTANCE_PICK_ROOT_TITLE -> "选择游戏目录"
         UiText.INSTANCE_PICK -> "选择…"
         UiText.INSTANCE_SCAN -> "扫描"
-        UiText.INSTANCE_FORM_CLOSE -> "收起新建"
-        UiText.INSTANCE_FORM_OPEN -> "新建实例"
         UiText.INSTANCE_IMPORT -> "从别的启动器导入…"
         UiText.INSTANCE_PICK_BACKUP -> "选一份实例备份"
         UiText.INSTANCE_RESTORING -> "还原中…"
@@ -7067,7 +7061,6 @@ object UiStringsZhCn : UiStrings {
         UiText.INSTANCE_CARD_GROUP -> "分组"
         UiText.INSTANCE_CARD_REGROUP -> "改组"
         UiText.INSTANCE_CARD_REMOVE -> "移除登记"
-        UiText.INSTANCE_CARD_REGISTER -> "登记成实例"
         UiText.INSTANCE_CARD_ADD_NOTE -> "加备注"
         UiText.INSTANCE_UNKNOWN_ERROR -> "未知错误"
         UiText.INSTANCE_LOADER_VANILLA -> "原版"
@@ -7145,11 +7138,9 @@ object UiStringsZhCn : UiStrings {
         UiText.LAUNCH_ID_TAB_MS -> "正版"
         UiText.LAUNCH_ID_TAB_OFFLINE -> "离线"
         UiText.LAUNCH_ID_TAB_AUTH -> "第三方"
-        UiText.LAUNCH_ID_EMPTY_AUTH -> "还没有外置登录的账号。去「设置 → 账号」填一个认证服务器。"
         UiText.LAUNCH_ID_EMPTY_MS -> "还没有登录过微软账号。去「设置 → 账号」加一个。"
         UiText.LAUNCH_ID_KIND_AUTH -> "外置登录"
         UiText.LAUNCH_ID_KIND_MS -> "微软账号"
-        UiText.LAUNCH_ID_ADD_AUTH -> "添加外置登录 →"
         UiText.LAUNCH_ID_MANAGE -> "管理账号 →"
         UiText.LAUNCH_ID_PICKED -> "已选"
         UiText.LAUNCH_ID_PICK -> "选这个"
@@ -7159,7 +7150,7 @@ object UiStringsZhCn : UiStrings {
         UiText.LAUNCH_STAGE_PREPARE_AUTH -> "正在准备外置登录"
         UiText.LAUNCH_STAGE_STARTED -> "已启动"
         UiText.LAUNCH_STAGE_STOPPING -> "正在停止"
-        UiText.LAUNCH_STAGE_CANCELLING -> "正在取消"
+        UiText.LAUNCH_CANCEL_PENDING -> "已请求取消：进程启动后立即结束"
         UiText.LAUNCH_FAIL_AUTH_MS -> "正版账号验证失败："
         UiText.LAUNCH_FAIL_AUTH_EXTERNAL -> "外置登录验证失败："
         UiText.LAUNCH_FAIL_AUTH_SETUP -> "外置登录准备失败："
@@ -7169,7 +7160,7 @@ object UiStringsZhCn : UiStrings {
         UiText.LAUNCH_TITLE_VERSION -> "版本"
         UiText.LAUNCH_EMPTY_ROOT_HEAD -> "这个目录里没扫到版本。点右上角「管理版本…」去下载、或者换个目录 ——"
         UiText.LAUNCH_EMPTY_ROOT_IN_PLACE -> "目录在下面的「游戏目录与 Java」里改。"
-        UiText.LAUNCH_EMPTY_ROOT_ELSEWHERE -> "目录在「设置 → 启动 → 游戏目录」里改。"
+        UiText.LAUNCH_EMPTY_ROOT_ELSEWHERE -> "目录在「设置 → 启动设置 → 游戏目录」里改。"
         UiText.LAUNCH_JAVA_MANAGED -> "启动器托管"
         UiText.HELP_INTRO -> "每一章只讲「这件事该点哪里」。想知道为什么这么设计，去看源码里的注释（那是写给改代码的人看的）。"
 
@@ -7222,10 +7213,6 @@ object UiStringsZhCn : UiStrings {
         UiText.LINK_ADDR_INVALID -> "看不懂这个地址，要么填 IP，要么填 IP:端口。"
         UiText.LINK_ADDR_RESOLVE -> "解析并复制"
         UiText.LINK_ADDR_PLAY -> "直接进"
-        UiText.LINK_QUICKPLAY_TITLE -> "「直接进」是怎么做到的"
-        UiText.LINK_QUICKPLAY_INTRO ->
-            "用的是游戏自带的 --quickPlayMultiplayer（1.20 起才有）或者老式的 --server / --port，都是官方参数。" +
-                "不自己实现协议栈：绕过游戏连进去会丢皮肤、丢会话，和大部分模组不兼容。"
         UiText.LINK_SERVER_NO_BACKEND -> "后端没装配，读不到服务端登记。"
         UiText.LINK_SERVER_READ_FAILED -> "读服务端登记失败："
         UiText.LINK_MY_SERVERS -> "我开的服务器"
@@ -7238,12 +7225,6 @@ object UiStringsZhCn : UiStrings {
         UiText.LINK_CONSOLE_EMPTY -> "刚起来，还没有输出。"
         UiText.LINK_COMMAND_LABEL -> "命令（例如 list、op 名字）"
         UiText.LINK_SEND -> "发送"
-        UiText.LINK_JOIN_OTHERS -> "进别人的服务器"
-        UiText.LINK_JOIN_OTHERS_NOTE -> "填对方给你的地址。点「直接进」会用官方参数把游戏拉起来。"
-        UiText.LINK_STARTBAT_TITLE -> "用 start.bat 自己开的服不会出现在上面"
-        UiText.LINK_STARTBAT_NOTE ->
-            "这里只认通过本启动器起的进程：命令能直进它的标准输入，输出能读到。" +
-                "自己用脚本开的服要接管，得靠 RCON 连进去 —— 那件事还没做。"
         UiText.LINK_FORGET_NO_BACKEND -> "后端没装配，删不了登记。"
         UiText.LINK_FORGET_FAILED -> "从登记里去掉失败："
         UiText.LINK_START_SERVER -> "开服"
@@ -7299,6 +7280,7 @@ object UiStringsZhCn : UiStrings {
         UiText.MOD_DISABLED_EXPLAIN -> "停用 = 文件名改成 .jar.disabled，游戏不会加载它。点条目或右边的「启用」就能恢复。"
         UiText.MOD_CONFLICT_SOURCE -> "来源是模组作者在 Modrinth 上写的「不兼容」声明，不是启动器猜的。功能重复的模组也会这么标，两个都装着不一定崩 —— 但作者这么说，出问题先从这里排查。"
         UiText.MOD_CONFLICT_NONE_TITLE -> "作者声明的模组冲突（没有两个都装着的）"
+        UiText.MOD_CONFLICT_FLAG -> "冲突"
         UiText.MOD_CONFLICT_MUTUAL -> "（双方都声明了）"
         UiText.MOD_KNOW -> "知道了"
         UiText.MOD_NEW_VERSION -> "新版"
@@ -7377,7 +7359,7 @@ object UiStringsZhCn : UiStrings {
         UiText.DOWNLOADS_LIST_LOADING -> "正在拉取版本列表…"
         UiText.DOWNLOADS_LIST_FAILED -> "拉取版本列表失败"
         UiText.DOWNLOADS_RETRY_STEP -> "重试这一步"
-        UiText.DOWNLOADS_RETRY_NOTE -> "已下好的文件会跳过，不会从头再来。"
+        UiText.DOWNLOADS_RETRY_NOTE -> "按当前目录、版本与加载器重试；已下好的文件会跳过。"
         UiText.DOWNLOADS_STATUS_STUCK -> "安装卡住了"
         UiText.DOWNLOADS_STATUS_DONE -> "装好了"
         UiText.DOWNLOADS_STATUS_RUNNING -> "正在下载安装"
@@ -7388,6 +7370,9 @@ object UiStringsZhCn : UiStrings {
         UiText.DOWNLOADS_HINT_NO_DIR -> "先填一个目标目录，比如 D:/mc-test。"
         UiText.DOWNLOADS_HINT_NO_VERSION -> "先选或手填一个版本号，比如 1.20.1。"
         UiText.DOWNLOADS_LOADER_NO_GAME -> "先选一个原版版本"
+        UiText.DOWNLOADS_VERSION_NOT_SELECTED -> "尚未选择版本"
+        UiText.DOWNLOADS_LOADER_OPTIONAL -> "加载器（可选）"
+        UiText.DOWNLOADS_LOADER_VANILLA_ONLY -> "仅原版"
         // ---- 服务端页（docs/73 H3 第十二批）----
         UiText.SERVER_BUSY -> "现在还有别的长任务在跑，等它结束再试。"
         UiText.SERVER_CANCELLED -> "已取消。已经下到一半的 server.jar 还在，再点一次会接着下。"
@@ -7416,7 +7401,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SERVER_FILTER_LABEL -> "在版本列表里过滤"
         UiText.SERVER_LIST_LOADING -> "正在拉取版本列表…"
         UiText.SERVER_LIST_FAILED -> "版本列表拉取失败"
-        UiText.SERVER_NO_BACKEND_REMOVE -> "后端没装配，删不掉登记。"
         UiText.SERVER_BACKUP_CANCELLED -> "这次备份取消了。"
         UiText.SERVER_NO_BACKEND_POLICY -> "后端没装配，策略只在本次运行里有效。"
         UiText.SERVER_POLICY_UNREGISTERED -> "这台服务端还没登记，策略先记在本次运行里。"
@@ -7449,10 +7433,7 @@ object UiStringsZhCn : UiStrings {
         UiText.SERVER_VIEW_START_SCRIPT -> "看开服脚本"
         UiText.SERVER_START -> "启动"
         UiText.SERVER_CANCEL -> "取消"
-        UiText.SERVER_CONFIG -> "配置"
         UiText.SERVER_OPEN_DIR -> "打开目录"
-        UiText.SERVER_REMOVE -> "从列表里去掉"
-        UiText.SERVER_REMOVE_NOTE -> "「从列表里去掉」只是不在这里显示，目录和里面的文件一个都不删。"
         // ---- 账号页（docs/73 H3 第十三批）----
         UiText.ACCOUNT_NO_BACKEND_LOGIN -> "当前后端没有提供登录实现，正版登录不可用。"
         UiText.ACCOUNT_NO_BACKEND_EXTERNAL -> "当前后端没有提供外置登录实现。"
@@ -7561,7 +7542,6 @@ object UiStringsZhCn : UiStrings {
         UiText.MODS_DROP_NOT_JAR -> "拖进来的不是模组：这一页只收 .jar。"
         UiText.MODS_DROP_HINT -> "松手就放进这个实例的 mods/ —— 同名不同内容的不覆盖，只提示。"
         UiText.MODS_TITLE -> "模组"
-        UiText.MODS_PAGE_HINT -> "从 Modrinth 搜一个模组，装进选中实例自己的 mods/。已装的清单在「版本设置 → Mod」里。"
         UiText.MODS_GAME_DIR_LABEL -> "游戏目录（.minecraft）"
         UiText.MODS_PICK_GAME_DIR -> "选择游戏目录"
         UiText.MODS_PICK_ELLIPSIS -> "选择…"
@@ -7854,7 +7834,7 @@ object UiStringsZhCn : UiStrings {
         UiText.NET_FINDING_ALL_FAILED_TITLE -> "所有域名都解析不出来"
         UiText.NET_FINDING_ALL_FAILED_DETAIL -> "这通常是本机 DNS 或整个网络断了，不是某个网站的问题。先确认能打开网页；能打开网页却全都解析不出来，多半是启动器所在的网络环境与浏览器不同（例如浏览器走代理、这里没走）。"
         UiText.NET_FINDING_HOST_TOGETHER_DETAIL -> "和其它域名一起失败的，属于同一次网络问题。"
-        UiText.NET_FINDING_HOST_ALONE_DETAIL -> "别的域名能解析、就这个不行：可能是域名写错了，也可能是这个域名被挡了。换一个下载源试试（设置 -> 下载 -> 优先国内镜像）。"
+        UiText.NET_FINDING_HOST_ALONE_DETAIL -> "别的域名能解析、就这个不行：可能是域名写错了，也可能是这个域名被挡了。换一个下载源试试（设置 → 下载设置 → 优先国内镜像）。"
         UiText.NET_PROXY_DIRECT_TITLE -> "直连，没走系统代理"
         UiText.NET_PROXY_DIRECT_DETAIL -> "请求直接发出去。如果这台机器其实要靠代理才能上网，这就是下载不动的原因。"
         UiText.NET_PROXY_SYSTEM_DETAIL -> "代理没起来、或者它不认 Mojang 与镜像的地址时，下载会卡在连接上。确认那个端口上的程序还活着；不需要代理的话，关掉系统代理再试。"
@@ -8283,8 +8263,6 @@ object UiStringsZhCn : UiStrings {
         UiText.ARCHIVE_RESTORE_REGISTERED -> "已经出现在列表里，点「登记」就能改内存、改 Java 设置。"
         UiText.IMPORT_FROM_TITLE -> "从别的启动器导入"
         UiText.IMPORT_FROM_SCANNING -> "正在找…"
-        UiText.IMPORT_FROM_NONE_FOUND -> "这台机器上没找到别的启动器目录。可以在上面那行点「选择…」自己指一个。（只认各系统上那几个固定位置：官方的 .minecraft、Prism 与 MultiMC 的实例目录。）"
-        UiText.IMPORT_FROM_FOUND_NOTE -> "扫到这几处游戏目录。选一个就切过去 —— 只读扫描，不动对方的文件；扫到的实例要收进鸭嘴兽，切过去之后点「全部登记」。"
         UiText.IMPORT_FROM_USE -> "用这个"
         UiText.IMPORT_FROM_CLOSE -> "关掉"
         UiText.IMPORT_FROM_SOURCE_VANILLA -> "这个系统上常见的 .minecraft"
@@ -8321,6 +8299,27 @@ object UiStringsZhCn : UiStrings {
         UiText.PIN_MARK_UNPIN_TIP -> "取消收藏"
         UiText.PIN_MARK_PIN_TIP -> "收藏（排到最前面）"
         UiText.LOG_RETURN_LATEST -> "回到最新"
+        UiText.INSTANCE_GO_DOWNLOAD -> "去下载"
+        UiText.INSTANCE_IMPORT_DIRECTORY -> "从目录导入…"
+        UiText.INSTANCE_RESTORE_IMPORT -> "导入/还原实例…"
+        UiText.IMPORT_FROM_SOURCE_SELECTED -> "所选目录"
+        UiText.IMPORT_DIRECTORY_TITLE -> "选择要导入的游戏或启动器目录"
+        UiText.IMPORT_DIRECTORY_SCANNING -> "正在识别这个目录…"
+        UiText.IMPORT_DIRECTORY_NONE -> "这个目录里没有认出游戏或多开实例。可以选游戏目录本身、它的 .minecraft、Prism/MultiMC 的 instances 目录，或 Axolotl 根目录。"
+        UiText.IMPORT_DIRECTORY_FOUND_NOTE -> "已按所选目录识别出下面的位置；只读查看，不移动对方的文件。"
+        UiText.LAUNCH_OFFLINE_UUID_LABEL -> "UUID"
+        UiText.LAUNCH_OFFLINE_UUID_HINT -> "填写 32 位十六进制，或带连字符的标准 UUID。"
+        UiText.LAUNCH_OFFLINE_UUID_INVALID -> "UUID 格式不对：需要 32 位十六进制（0-9、A-F），可带标准连字符。"
+        UiText.LAUNCH_EXTERNAL_INLINE_HINT -> "在这里填写认证服务器和账号即可登录，成功后保存账号并切到当前身份。密码不会保存。"
+        UiText.LAUNCH_OFFLINE_UUID_CUSTOM -> "自定义 UUID"
+        UiText.LAUNCH_OFFLINE_UUID_VALUE -> "当前 UUID"
+        UiText.LAUNCH_OFFLINE_UUID_COPY -> "复制 UUID"
+        UiText.LAUNCH_OFFLINE_UUID_COPIED -> "已复制"
+        UiText.GUIDE_TITLE_LAUNCHER_FOLDER -> "游戏目录已就绪"
+        UiText.GUIDE_DETAIL_LAUNCHER_FOLDER -> "这是本启动器的游戏目录，目前还没有安装版本。点下方按钮去下载。"
+        UiText.GUIDE_ACTION_DOWNLOAD -> "去下载游戏版本"
+        UiText.INSTANCE_CARD_DIRECT_LAUNCH -> "直接调用"
+        UiText.INSTANCE_CARD_SAVE_LOCAL -> "存到本启动器"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -8931,14 +8930,33 @@ object UiStringsZhCn : UiStrings {
     override val modLaunchAnyway: String = "仍然启动"
     override val modRollbackButton: String = "回滚到上一版"
     override val modRollingBack: String = "正在回滚…"
+    override fun modOperationUpdating(title: String): String = "正在更新 " + title + "…"
+    override fun modOperationBatch(done: Int, total: Int): String = "正在批量更新：已完成 " + done + " / " + total
+    override val modOperationPredicting: String = "正在检查更新前的兼容性…"
+    override fun modOperationRollingBack(name: String): String = "正在回滚 " + name + "…"
     override val modRollbackAlreadyDone: String = "这次更新已经回滚过了。"
     override val modRollbackNewerUpdate: String = "还有更新的模组更新没有回滚，先回滚那一次。"
+    override val modRollbackOtherInstance: String = "这条记录属于另一个实例，不能在这个实例里回滚。"
     override fun modRollbackOldMissing(fileName: String): String = "旧版备份不见了：" + fileName
     override fun modRollbackDone(modName: String, version: String): String = "已回滚 " + modName + " 到 " + version + "。"
     override fun modRollbackFailed(reason: String): String = "回滚失败：" + reason
     override val modHistoryTitle: String = "最近更新记录"
     override fun modHistoryLoadFailed(reason: String): String = "读模组更新记录失败：" + reason
     override val modHistoryRolledBack: String = "已回滚"
+    override val importCategoryPrompt: String = "先选对方的目录结构，再只扫描这一类，导入时不会把不同结构混在一起。"
+    override val importCategoryStandardTitle: String = "PCL、HMCL、Prism 等标准结构"
+    override val importCategoryStandardBody: String = "查找 .minecraft 的 versions，以及 Prism、MultiMC 实例里的标准游戏目录。"
+    override val importCategoryAxolotlTitle: String = "美西螈（Axolotl）"
+    override val importCategoryAxolotlBody: String = "按 meta/versions 与 profiles 结构查找，并把每个玩家配置转换成独立的 versions 版本。"
+    override val importCategoryBack: String = "返回选择类型"
+    override val axolotlScanning: String = "正在按美西螈结构查找…"
+    override val axolotlNone: String = "没有找到同时带有 meta/versions 与 profiles 的美西螈目录。"
+    override val axolotlFoundNote: String = "找到这些美西螈目录。转换只新增 versions 与 libraries/assets 目录链接，保留原 profiles，不覆盖已有版本。"
+    override val axolotlConvert: String = "转换并导入"
+    override val axolotlConverting: String = "正在转换并导入…"
+    override fun axolotlImported(imported: Int, skipped: Int, links: Int): String = "已转换 $imported 个实例，跳过 $skipped 个已有版本，新建 $links 个资源目录链接。"
+    override fun axolotlFailed(reason: String): String = "美西螈目录转换失败：$reason"
+    override fun axolotlWarnings(count: Int, sample: String): String = "另有 $count 条提示：$sample"
     override fun modHistoryEntry(modName: String, fromVersion: String, toVersion: String, at: String): String =
         modName + "：" + fromVersion + " → " + toVersion + "（" + at + "）"
 
@@ -9114,6 +9132,8 @@ object UiStringsZhCn : UiStrings {
         if (label == null) "一键安装" else "安装 " + label
 
     override fun downloadsVersionCount(count: Int): String = count.toString() + " 个版本"
+
+    override fun downloadsVersionSelected(version: String): String = "已选版本：" + version
 
     override fun downloadsStallSuffix(seconds: Long): String =
         " · 已 " + seconds + " 秒没收到数据"
@@ -13477,7 +13497,7 @@ object UiStringsZhCn : UiStrings {
     override val firstRunBodyShell: String =
         "这个是孵化版的开源空壳，里面什么也没有：不带下载与搜索服务地址，" +
             "版本清单、加载器、模组搜索、整合包都得先有个地址才拉得下来。" +
-            "先去「设置 → 下载 → 服务地址」填一个镜像根（http:// 或 https:// 开头，" +
+            "先去「设置 → 下载设置 → 服务地址」填一个镜像根（http:// 或 https:// 开头，" +
             "路径按 BMCLAPI 的布局），填完立刻生效、以后一直用。" +
             "没填之前，界面照旧能看、本机已有的实例照旧能改，" +
             "下载页与模组搜索是空的 —— 那不是坏了。"
@@ -13820,7 +13840,7 @@ object UiStringsZhCn : UiStrings {
     override val curseCancelled: String = "查询 CurseForge 已取消"
 
     override val curseForbidden: String =
-        "CurseForge 拒绝了这个 API Key（403）。去「设置 → 下载」里核对一下，" +
+        "CurseForge 拒绝了这个 API Key（403）。去「设置 → 下载设置」里核对一下，" +
             "或者去 CurseForge 开发者后台重新生成一个。"
 
     override val curseRateLimited: String = "CurseForge 限流了（429），等一会儿再导出。"
@@ -14619,9 +14639,9 @@ object UiStringsEnUs : UiStrings {
         UiText.SUB_SHADERS -> "Shaders"
         UiText.SUB_SERVER -> "Server"
 
-        UiText.SUB_SETTINGS_LAUNCH -> "Launch"
+        UiText.SUB_SETTINGS_LAUNCH -> "Launch settings"
         UiText.SUB_SETTINGS_ACCOUNT -> "Account"
-        UiText.SUB_SETTINGS_DOWNLOAD -> "Download"
+        UiText.SUB_SETTINGS_DOWNLOAD -> "Download settings"
         UiText.SUB_SETTINGS_SAVES -> "Saves"
         UiText.SUB_SETTINGS_UI -> "Interface"
         UiText.SUB_SETTINGS_OTHER -> "Other"
@@ -14710,9 +14730,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SETTINGS_TITLE -> "Settings"
         UiText.SETTINGS_NO_BACKEND -> "No backend: this page needs a settings store injected by the desktop side."
         UiText.SETTINGS_NO_STORE -> "This backend provides no settings store, so nothing here can be changed."
-        UiText.SETTINGS_INTRO ->
-            "Changes here go into a JSON file and survive a restart. " +
-            "For one version's memory, use that version's own settings instead."
         UiText.SETTINGS_INT_MEMORY -> "Default memory must be a whole number of MB."
         UiText.SETTINGS_INT_HOURS -> "The backup interval must be a whole number of hours."
         UiText.SETTINGS_INT_KEEP -> "The number of backups to keep must be a whole number."
@@ -14732,7 +14749,6 @@ object UiStringsEnUs : UiStrings {
             "From now on × hides the window into the notification area and the game and downloads keep running. " +
             "To quit for real, right-click the tray icon and choose Quit."
         UiText.SETTINGS_TRAY_OFF_NOTICE -> "From now on × quits straight away; the tray icon has been removed."
-        UiText.SETTINGS_RESET_FILLED -> "Filled back with the defaults — click Save to apply them."
         UiText.SETTINGS_EXPORT_TITLE -> "Export settings to"
         UiText.SETTINGS_EXPORT_FAILED -> "Export failed:"
         UiText.SETTINGS_EXPORT_CANCELLED -> "Export cancelled — no file was written."
@@ -14858,14 +14874,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SETTINGS_SAVES_WHEN_FAIL_NOTE -> "A failed world affects only itself and the rest still run; its older backups are never deleted on failure"
         UiText.SETTINGS_SAVES_WHEN_RESTORE -> "Restore"
         UiText.SETTINGS_SAVES_WHEN_RESTORE_NOTE -> "You can see and restore the automatic zips under instance details, Saves and backups"
-        UiText.SETTINGS_SAVES_TODO_TITLE -> "Not built yet"
-        UiText.SETTINGS_SAVES_TODO_HINT -> "Nothing is shown for what is not built."
-        UiText.SETTINGS_SAVES_TODO_TIMER -> "Timer"
-        UiText.SETTINGS_SAVES_TODO_TIMER_NOTE -> "Only the after-exit trigger, no background timer — a closed launcher should not be touching files"
-        UiText.SETTINGS_SAVES_TODO_CLOUD -> "Cloud"
-        UiText.SETTINGS_SAVES_TODO_CLOUD_NOTE -> "Local platypus/saves-backup only, nothing uploaded"
-        UiText.SETTINGS_SAVES_TODO_WHOLE -> "Whole folder"
-        UiText.SETTINGS_SAVES_TODO_WHOLE_NOTE -> "One world, one zip; saves/ as a whole cannot be packed in one go"
         UiText.SETTINGS_UI_THEME_TITLE -> "Colour scheme"
         UiText.SETTINGS_UI_THEME_HINT ->
             "Follow system picks by your system's light or dark setting: dark gets the low-glare dark scheme, light gets the brighter blue-and-orange one. " +
@@ -14888,11 +14896,6 @@ object UiStringsEnUs : UiStrings {
             "Changes apply and are recorded at once — this page has no Save button."
         UiText.SETTINGS_UI_SCALE_RESET -> "Reset to 100%"
         UiText.SETTINGS_UI_SCALE_SCOPE -> "Size only, not layout: what simple mode folds away does not reappear just because things are bigger."
-        UiText.SETTINGS_UI_MOTION_TITLE -> "Motion"
-        UiText.SETTINGS_UI_MOTION_HINT ->
-            "Motion follows the mode above: simple leaves no transitions (it doubles as the performance mode), " +
-            "full keeps the short transition on page changes and pushed sub-pages. The old motion toggle is gone — " +
-            "stacked on top of the mode it made no visible difference and looked broken. Changes apply at once."
         UiText.SETTINGS_UI_MOTION_SIMPLE -> "Current: simple mode — page changes and notices land immediately, with no transition."
         UiText.SETTINGS_UI_MOTION_FULL -> "Current: full mode — page changes and pushed sub-pages keep a short transition."
         UiText.SETTINGS_UI_TRAY_TITLE -> "When closing the window"
@@ -14907,14 +14910,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SETTINGS_UI_KEYS_HINT ->
             "These combinations work no matter where the focus is. The table is generated from the five top-level pages, " +
             "so adding a page adds a row instead of leaving an outdated list behind."
-        UiText.SETTINGS_UI_TODO_TITLE -> "Not built yet"
-        UiText.SETTINGS_UI_TODO_HINT -> "Nothing is shown as a control until it exists."
-        UiText.SETTINGS_UI_TODO_FONT -> "Type size"
-        UiText.SETTINGS_UI_TODO_FONT_NOTE -> "Material 3 offers five sizes; no separate text-only scaling"
-        UiText.SETTINGS_UI_TODO_NAV -> "Navigation"
-        UiText.SETTINGS_UI_TODO_NAV_NOTE -> "Top-level bar plus the selected page's sub-pages on the left; the sub-page selection lasts until the launcher is closed"
-        UiText.SETTINGS_UI_TODO_I18N -> "Translation scope"
-        UiText.SETTINGS_UI_TODO_I18N_NOTE -> "Navigation, the toolbox and this page are bilingual now; the rest of the pages are still Chinese and are being moved over page by page"
         UiText.SETTINGS_OTHER_FILE_TITLE -> "Settings file"
         UiText.SETTINGS_OTHER_FILE_HINT -> "Plain JSON, editable by hand; delete it and the defaults come back."
         UiText.SETTINGS_OTHER_NO_PATH -> "No path yet — the backend may keep settings somewhere else."
@@ -14926,8 +14921,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SETTINGS_OTHER_EXPORT -> "Export settings…"
         UiText.SETTINGS_OTHER_IMPORT -> "Import settings…"
         UiText.SETTINGS_OTHER_BUSY -> "Reading or writing a file…"
-        UiText.SETTINGS_OTHER_RESET_TITLE -> "Restore defaults"
-        UiText.SETTINGS_OTHER_RESET_HINT -> "Only fills the fields back in; click Save to write them to the file."
         UiText.SETTINGS_PORTABLE_TITLE -> "Portable mode"
         UiText.SETTINGS_PORTABLE_ON_HINT ->
             "This launcher writes nothing into the system user folder: settings, accounts and the instance list all live in the folder below, " +
@@ -15049,7 +15042,7 @@ object UiStringsEnUs : UiStrings {
         UiText.DETAIL_JAVA_AUTO -> "Not set; picked automatically from the version requirement at launch"
         UiText.DETAIL_JAVA_RECOMMENDED -> "Recommended"
         UiText.DETAIL_JAVA_PATH_LABEL -> "Path to the Java executable (empty = find it automatically)"
-        UiText.DETAIL_JAVA_NONE_FOUND -> "No Java was found on this machine. Use Download Java on the Settings → Launch card."
+        UiText.DETAIL_JAVA_NONE_FOUND -> "No Java was found on this machine. Use Download Java under Settings → Launch settings."
         UiText.DETAIL_ISOLATION_FOLLOW -> "Follow the default in Settings"
         UiText.DETAIL_AFTER_SAVE -> "Press Save below to apply this; the next launch uses the new folder."
         UiText.DETAIL_MERGING -> "Merging…"
@@ -15072,8 +15065,6 @@ object UiStringsEnUs : UiStrings {
         UiText.INSTANCE_PICK_ROOT_TITLE -> "Choose the game folder"
         UiText.INSTANCE_PICK -> "Choose…"
         UiText.INSTANCE_SCAN -> "Scan"
-        UiText.INSTANCE_FORM_CLOSE -> "Hide the form"
-        UiText.INSTANCE_FORM_OPEN -> "New instance"
         UiText.INSTANCE_IMPORT -> "Import from another launcher…"
         UiText.INSTANCE_PICK_BACKUP -> "Pick an instance backup"
         UiText.INSTANCE_RESTORING -> "Restoring…"
@@ -15139,7 +15130,6 @@ object UiStringsEnUs : UiStrings {
         UiText.INSTANCE_CARD_GROUP -> "Group"
         UiText.INSTANCE_CARD_REGROUP -> "Regroup"
         UiText.INSTANCE_CARD_REMOVE -> "Remove entry"
-        UiText.INSTANCE_CARD_REGISTER -> "Register as instance"
         UiText.INSTANCE_CARD_ADD_NOTE -> "Add a note"
         UiText.INSTANCE_UNKNOWN_ERROR -> "Unknown error"
         UiText.INSTANCE_LOADER_VANILLA -> "Vanilla"
@@ -15217,11 +15207,9 @@ object UiStringsEnUs : UiStrings {
         UiText.LAUNCH_ID_TAB_MS -> "Official"
         UiText.LAUNCH_ID_TAB_OFFLINE -> "Offline"
         UiText.LAUNCH_ID_TAB_AUTH -> "Third-party"
-        UiText.LAUNCH_ID_EMPTY_AUTH -> "No external accounts yet. Add an authentication server in Settings → Account."
         UiText.LAUNCH_ID_EMPTY_MS -> "No Microsoft account has been signed in. Add one in Settings → Account."
         UiText.LAUNCH_ID_KIND_AUTH -> "External login"
         UiText.LAUNCH_ID_KIND_MS -> "Microsoft account"
-        UiText.LAUNCH_ID_ADD_AUTH -> "Add external login →"
         UiText.LAUNCH_ID_MANAGE -> "Manage accounts →"
         UiText.LAUNCH_ID_PICKED -> "Selected"
         UiText.LAUNCH_ID_PICK -> "Pick this"
@@ -15231,7 +15219,7 @@ object UiStringsEnUs : UiStrings {
         UiText.LAUNCH_STAGE_PREPARE_AUTH -> "Preparing the external login"
         UiText.LAUNCH_STAGE_STARTED -> "Started"
         UiText.LAUNCH_STAGE_STOPPING -> "Stopping"
-        UiText.LAUNCH_STAGE_CANCELLING -> "Cancelling"
+        UiText.LAUNCH_CANCEL_PENDING -> "Cancel requested: the process will stop as soon as it starts"
         UiText.LAUNCH_FAIL_AUTH_MS -> "Official account check failed:"
         UiText.LAUNCH_FAIL_AUTH_EXTERNAL -> "External login check failed:"
         UiText.LAUNCH_FAIL_AUTH_SETUP -> "Could not prepare the external login:"
@@ -15241,7 +15229,7 @@ object UiStringsEnUs : UiStrings {
         UiText.LAUNCH_TITLE_VERSION -> "Versions"
         UiText.LAUNCH_EMPTY_ROOT_HEAD -> "No versions found in this folder. Use “Manage versions…” at the top right to download one, or point the folder somewhere else —"
         UiText.LAUNCH_EMPTY_ROOT_IN_PLACE -> "the folder can be changed in “Game folder and Java” below."
-        UiText.LAUNCH_EMPTY_ROOT_ELSEWHERE -> "the folder can be changed in Settings → Launch → Game folder."
+        UiText.LAUNCH_EMPTY_ROOT_ELSEWHERE -> "the folder can be changed in Settings → Launch settings → Game folder."
         UiText.LAUNCH_JAVA_MANAGED -> "Managed by the launcher"
         UiText.HELP_INTRO -> "Every chapter only says where to click. For why it is built this way, read the comments in the source — those are written for people changing the code."
 
@@ -15294,10 +15282,6 @@ object UiStringsEnUs : UiStrings {
         UiText.LINK_ADDR_INVALID -> "That address makes no sense; type an IP, or IP:port."
         UiText.LINK_ADDR_RESOLVE -> "Parse and copy"
         UiText.LINK_ADDR_PLAY -> "Join now"
-        UiText.LINK_QUICKPLAY_TITLE -> "How “Join now” works"
-        UiText.LINK_QUICKPLAY_INTRO ->
-            "It uses the game’s own --quickPlayMultiplayer (1.20 and later) or the older --server / --port — all official arguments. " +
-                "No protocol stack of our own: connecting around the game loses skins and sessions, and breaks with most mods."
         UiText.LINK_SERVER_NO_BACKEND -> "The backend is not wired up, so the server list cannot be read."
         UiText.LINK_SERVER_READ_FAILED -> "Could not read the server list:"
         UiText.LINK_MY_SERVERS -> "Servers I run"
@@ -15310,12 +15294,6 @@ object UiStringsEnUs : UiStrings {
         UiText.LINK_CONSOLE_EMPTY -> "Just started, nothing printed yet."
         UiText.LINK_COMMAND_LABEL -> "Command (for example list, or a player name for op)"
         UiText.LINK_SEND -> "Send"
-        UiText.LINK_JOIN_OTHERS -> "Join someone else’s server"
-        UiText.LINK_JOIN_OTHERS_NOTE -> "Type the address they gave you. “Join now” starts the game with the official arguments."
-        UiText.LINK_STARTBAT_TITLE -> "A server you start from start.bat will not show up above"
-        UiText.LINK_STARTBAT_NOTE ->
-            "Only processes started by this launcher are listed: commands go straight into their standard input and their output can be read. " +
-                "Taking over a server you started from a script needs RCON — that is not built yet."
         UiText.LINK_FORGET_NO_BACKEND -> "The backend is not wired up, so the entry cannot be removed."
         UiText.LINK_FORGET_FAILED -> "Could not remove it from the list:"
         UiText.LINK_START_SERVER -> "Start"
@@ -15371,6 +15349,7 @@ object UiStringsEnUs : UiStrings {
         UiText.MOD_DISABLED_EXPLAIN -> "Disabled means the file is renamed to .jar.disabled, so the game never loads it. Click the entry or press Enable on the right to restore it."
         UiText.MOD_CONFLICT_SOURCE -> "This comes from the incompatible declaration the authors wrote on Modrinth, not from a guess by the launcher. Mods that do the same thing are often marked this way and may run fine together — but since the authors say so, look here first when something breaks."
         UiText.MOD_CONFLICT_NONE_TITLE -> "Conflicts declared by the authors (none installed together)"
+        UiText.MOD_CONFLICT_FLAG -> "Conflict"
         UiText.MOD_CONFLICT_MUTUAL -> "(both sides declare it)"
         UiText.MOD_KNOW -> "Got it"
         UiText.MOD_NEW_VERSION -> "the new version"
@@ -15451,7 +15430,7 @@ object UiStringsEnUs : UiStrings {
         UiText.DOWNLOADS_LIST_LOADING -> "Loading the version list…"
         UiText.DOWNLOADS_LIST_FAILED -> "Could not load the version list"
         UiText.DOWNLOADS_RETRY_STEP -> "Retry this step"
-        UiText.DOWNLOADS_RETRY_NOTE -> "Files already downloaded are skipped, so it will not start over."
+        UiText.DOWNLOADS_RETRY_NOTE -> "Retries using the current folder, version and loader; files already downloaded are skipped."
         UiText.DOWNLOADS_STATUS_STUCK -> "Install got stuck"
         UiText.DOWNLOADS_STATUS_DONE -> "Installed"
         UiText.DOWNLOADS_STATUS_RUNNING -> "Downloading and installing"
@@ -15462,6 +15441,9 @@ object UiStringsEnUs : UiStrings {
         UiText.DOWNLOADS_HINT_NO_DIR -> "Fill in a target folder first, e.g. D:/mc-test."
         UiText.DOWNLOADS_HINT_NO_VERSION -> "Pick or type a version first, e.g. 1.20.1."
         UiText.DOWNLOADS_LOADER_NO_GAME -> "Pick a vanilla version first"
+        UiText.DOWNLOADS_VERSION_NOT_SELECTED -> "No version selected yet"
+        UiText.DOWNLOADS_LOADER_OPTIONAL -> "Loader (optional)"
+        UiText.DOWNLOADS_LOADER_VANILLA_ONLY -> "Vanilla only"
         // ---- 服务端页（docs/73 H3 第十二批）----
         UiText.SERVER_BUSY -> "Another long task is running; wait for it to finish and try again."
         UiText.SERVER_CANCELLED -> "Cancelled. The half-downloaded server.jar stays, so pressing the button again picks up where it stopped."
@@ -15490,7 +15472,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SERVER_FILTER_LABEL -> "Filter the version list"
         UiText.SERVER_LIST_LOADING -> "Loading the version list…"
         UiText.SERVER_LIST_FAILED -> "Could not load the version list"
-        UiText.SERVER_NO_BACKEND_REMOVE -> "No desktop backend, so the entry cannot be removed."
         UiText.SERVER_BACKUP_CANCELLED -> "The backup was cancelled."
         UiText.SERVER_NO_BACKEND_POLICY -> "No desktop backend, so the policy only lasts for the current run."
         UiText.SERVER_POLICY_UNREGISTERED -> "This server is not registered yet, so the policy is only kept for the current run."
@@ -15523,10 +15504,7 @@ object UiStringsEnUs : UiStrings {
         UiText.SERVER_VIEW_START_SCRIPT -> "Show the start script"
         UiText.SERVER_START -> "Start"
         UiText.SERVER_CANCEL -> "Cancel"
-        UiText.SERVER_CONFIG -> "Settings"
         UiText.SERVER_OPEN_DIR -> "Open folder"
-        UiText.SERVER_REMOVE -> "Remove from list"
-        UiText.SERVER_REMOVE_NOTE -> "“Remove from list” only hides the entry here; the folder and every file in it stay."
         // ---- 账号页（docs/73 H3 第十三批）----
         UiText.ACCOUNT_NO_BACKEND_LOGIN -> "This backend has no sign-in implementation, so a Microsoft account cannot be used."
         UiText.ACCOUNT_NO_BACKEND_EXTERNAL -> "This backend has no external sign-in implementation."
@@ -15635,7 +15613,6 @@ object UiStringsEnUs : UiStrings {
         UiText.MODS_DROP_NOT_JAR -> "That is not a mod: this page only takes .jar files."
         UiText.MODS_DROP_HINT -> "Drop to put it into this instance's mods/ — files with the same name but different content are not overwritten, only reported."
         UiText.MODS_TITLE -> "Mods"
-        UiText.MODS_PAGE_HINT -> "Search Modrinth for a mod and install it into the selected instance's own mods/ folder. Installed mods are listed under Version settings → Mod."
         UiText.MODS_GAME_DIR_LABEL -> "Game folder (.minecraft)"
         UiText.MODS_PICK_GAME_DIR -> "Choose the game folder"
         UiText.MODS_PICK_ELLIPSIS -> "Choose…"
@@ -15928,7 +15905,7 @@ object UiStringsEnUs : UiStrings {
         UiText.NET_FINDING_ALL_FAILED_TITLE -> "No hostname resolves"
         UiText.NET_FINDING_ALL_FAILED_DETAIL -> "This usually means local DNS or the whole network is down, not one site. First confirm a page opens in a browser; if it does but nothing resolves here, the launcher probably sits in a different network environment than the browser (the browser may use a proxy while this does not)."
         UiText.NET_FINDING_HOST_TOGETHER_DETAIL -> "Failed together with the other hostnames, so it is the same network problem."
-        UiText.NET_FINDING_HOST_ALONE_DETAIL -> "Other hostnames resolve but this one does not: the name may be mistyped, or it may be blocked. Try another download source (Settings -> Downloads -> prefer a domestic mirror)."
+        UiText.NET_FINDING_HOST_ALONE_DETAIL -> "Other hostnames resolve but this one does not: the name may be mistyped, or it may be blocked. Try another download source (Settings -> Download settings -> prefer a domestic mirror)."
         UiText.NET_PROXY_DIRECT_TITLE -> "Direct connection, no system proxy"
         UiText.NET_PROXY_DIRECT_DETAIL -> "Requests go straight out. If this machine actually needs a proxy to reach the internet, that is why downloads stall."
         UiText.NET_PROXY_SYSTEM_DETAIL -> "When the proxy is down or does not know Mojang and mirror addresses, downloads hang on connect. Confirm the program on that port is alive; if no proxy is needed, turn the system proxy off and retry."
@@ -16389,8 +16366,6 @@ object UiStringsEnUs : UiStrings {
         UiText.ARCHIVE_RESTORE_REGISTERED -> "It is already in the list; press Register to change its memory or Java settings."
         UiText.IMPORT_FROM_TITLE -> "Import from another launcher"
         UiText.IMPORT_FROM_SCANNING -> "Looking…"
-        UiText.IMPORT_FROM_NONE_FOUND -> "No other launcher folder on this machine. Use Choose… on the row above to point at one yourself. (Only the fixed spots per system are checked: the official .minecraft, plus the Prism and MultiMC instances folders.)"
-        UiText.IMPORT_FROM_FOUND_NOTE -> "Found these game folders. Pick one to switch over — the scan only reads, it does not touch the other launcher's files; to take the instances it found into Platypus, switch over and press Register all."
         UiText.IMPORT_FROM_USE -> "Use this"
         UiText.IMPORT_FROM_CLOSE -> "Close"
         UiText.IMPORT_FROM_SOURCE_VANILLA -> "the usual .minecraft on this system"
@@ -16427,6 +16402,27 @@ object UiStringsEnUs : UiStrings {
         UiText.PIN_MARK_UNPIN_TIP -> "Remove from favourites"
         UiText.PIN_MARK_PIN_TIP -> "Add to favourites (moves it to the top)"
         UiText.LOG_RETURN_LATEST -> "Back to the latest"
+        UiText.INSTANCE_GO_DOWNLOAD -> "Go to downloads"
+        UiText.INSTANCE_IMPORT_DIRECTORY -> "Import from folder…"
+        UiText.INSTANCE_RESTORE_IMPORT -> "Import / restore instance…"
+        UiText.IMPORT_FROM_SOURCE_SELECTED -> "Selected folder"
+        UiText.IMPORT_DIRECTORY_TITLE -> "Choose a game or launcher folder to import"
+        UiText.IMPORT_DIRECTORY_SCANNING -> "Checking this folder…"
+        UiText.IMPORT_DIRECTORY_NONE -> "No game or multi-instance folder was recognized here. Pick the game folder itself, its .minecraft, a Prism/MultiMC instances folder, or an Axolotl root."
+        UiText.IMPORT_DIRECTORY_FOUND_NOTE -> "Recognized the locations below from the folder you chose. This only reads; the other launcher's files are not moved."
+        UiText.LAUNCH_OFFLINE_UUID_LABEL -> "UUID"
+        UiText.LAUNCH_OFFLINE_UUID_HINT -> "Enter 32 hex digits, or a standard hyphenated UUID."
+        UiText.LAUNCH_OFFLINE_UUID_INVALID -> "Invalid UUID format: use 32 hex digits (0-9, A-F), optionally with standard hyphens."
+        UiText.LAUNCH_EXTERNAL_INLINE_HINT -> "Enter the auth server and account here to sign in. On success the account is saved and selected; the password is not saved."
+        UiText.LAUNCH_OFFLINE_UUID_CUSTOM -> "Custom UUID"
+        UiText.LAUNCH_OFFLINE_UUID_VALUE -> "Current UUID"
+        UiText.LAUNCH_OFFLINE_UUID_COPY -> "Copy UUID"
+        UiText.LAUNCH_OFFLINE_UUID_COPIED -> "Copied"
+        UiText.GUIDE_TITLE_LAUNCHER_FOLDER -> "Game folder is ready"
+        UiText.GUIDE_DETAIL_LAUNCHER_FOLDER -> "This is this launcher's game folder, with no installed versions yet. Use the button below to download one."
+        UiText.GUIDE_ACTION_DOWNLOAD -> "Download a game version"
+        UiText.INSTANCE_CARD_DIRECT_LAUNCH -> "Launch directly"
+        UiText.INSTANCE_CARD_SAVE_LOCAL -> "Save to this launcher"
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -16924,14 +16920,33 @@ object UiStringsEnUs : UiStrings {
     override val modLaunchAnyway: String = "Launch anyway"
     override val modRollbackButton: String = "Roll back to previous version"
     override val modRollingBack: String = "Rolling back…"
+    override fun modOperationUpdating(title: String): String = "Updating " + title + "…"
+    override fun modOperationBatch(done: Int, total: Int): String = "Batch update: " + done + " / " + total + " finished"
+    override val modOperationPredicting: String = "Checking compatibility before updating…"
+    override fun modOperationRollingBack(name: String): String = "Rolling back " + name + "…"
     override val modRollbackAlreadyDone: String = "This update has already been rolled back."
     override val modRollbackNewerUpdate: String = "Roll back the newer mod update first."
+    override val modRollbackOtherInstance: String = "This record belongs to another instance and cannot be rolled back here."
     override fun modRollbackOldMissing(fileName: String): String = "The previous version is missing: " + fileName
     override fun modRollbackDone(modName: String, version: String): String = "Rolled back " + modName + " to " + version + "."
     override fun modRollbackFailed(reason: String): String = "Rollback failed: " + reason
     override val modHistoryTitle: String = "Recent updates"
     override fun modHistoryLoadFailed(reason: String): String = "Could not read mod update history: " + reason
     override val modHistoryRolledBack: String = "Rolled back"
+    override val importCategoryPrompt: String = "Choose the other launcher's folder layout first; only that layout is scanned, so different formats are not mixed together."
+    override val importCategoryStandardTitle: String = "PCL, HMCL, Prism and other standard layouts"
+    override val importCategoryStandardBody: String = "Find versions inside .minecraft, plus standard game folders in Prism and MultiMC instances."
+    override val importCategoryAxolotlTitle: String = "Axolotl"
+    override val importCategoryAxolotlBody: String = "Search for meta/versions and profiles, then convert each player profile into its own version."
+    override val importCategoryBack: String = "Back to layout"
+    override val axolotlScanning: String = "Searching the Axolotl layout…"
+    override val axolotlNone: String = "No Axolotl folder containing both meta/versions and profiles was found."
+    override val axolotlFoundNote: String = "Axolotl folders found. Conversion only adds versions and libraries/assets directory links; original profiles are kept and existing versions are never overwritten."
+    override val axolotlConvert: String = "Convert and import"
+    override val axolotlConverting: String = "Converting and importing…"
+    override fun axolotlImported(imported: Int, skipped: Int, links: Int): String = "Converted $imported profiles, skipped $skipped existing versions, and created $links resource directory links."
+    override fun axolotlFailed(reason: String): String = "Could not convert the Axolotl folder: $reason"
+    override fun axolotlWarnings(count: Int, sample: String): String = "$count additional warnings: $sample"
     override fun modHistoryEntry(modName: String, fromVersion: String, toVersion: String, at: String): String =
         modName + ": " + fromVersion + " → " + toVersion + " (" + at + ")"
 
@@ -17111,6 +17126,8 @@ object UiStringsEnUs : UiStrings {
         if (label == null) "Install" else "Install " + label
 
     override fun downloadsVersionCount(count: Int): String = countOf(count, "version")
+
+    override fun downloadsVersionSelected(version: String): String = "Selected: " + version
 
     override fun downloadsStallSuffix(seconds: Long): String =
         " · no data for " + seconds + " s"
@@ -21929,7 +21946,7 @@ object UiStringsEnUs : UiStrings {
     override val firstRunBodyShell: String =
         "This is the open-source shell of the preview edition and comes with nothing: no download " +
             "or search service address, so version lists, loaders, mod search and modpacks all " +
-            "need an address before they can be fetched. First go to Settings → Downloads → Service " +
+            "need an address before they can be fetched. First go to Settings → Download settings → Service " +
             "address and fill in a mirror root (starting with http:// or https://, laid out like " +
             "BMCLAPI); it takes effect immediately and stays. Until then the interface still works " +
             "and existing instances can still be edited — the downloads page and mod search being " +
@@ -22301,7 +22318,7 @@ object UiStringsEnUs : UiStrings {
     override val curseCancelled: String = "The CurseForge lookup was cancelled"
 
     override val curseForbidden: String =
-        "CurseForge rejected this API key (403). Check it under Settings -> Downloads, " +
+        "CurseForge rejected this API key (403). Check it under Settings -> Download settings, " +
             "or generate a new one in the CurseForge developer dashboard."
 
     override val curseRateLimited: String = "CurseForge is rate limiting (429); export again in a moment."

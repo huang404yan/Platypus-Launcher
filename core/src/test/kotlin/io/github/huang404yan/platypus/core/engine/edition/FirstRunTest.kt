@@ -237,7 +237,7 @@ class FirstRunTest {
         val body = state.body()
         assertTrue(body.contains("空壳"), body)
         assertTrue(body.contains("服务地址"), body)
-        assertTrue(body.contains("设置 → 下载"), body)
+        assertTrue(body.contains("设置 → 下载设置 → 服务地址"), body)
     }
 
     @Test

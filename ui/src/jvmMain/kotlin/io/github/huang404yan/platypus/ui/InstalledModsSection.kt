@@ -10,6 +10,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -23,6 +24,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.component.ComponentInventories
@@ -51,6 +54,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModUpdateHistory
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateRecord
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateResult
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateTransaction
+import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateStatus
@@ -98,6 +102,9 @@ internal fun InstalledModsSection(
     var updateProgress by remember { mutableStateOf("") }
     var updateError by remember { mutableStateOf("") }
     var updatingFile by remember { mutableStateOf("") }
+    var operationTarget by remember { mutableStateOf("") }
+    var batchFinished by remember { mutableStateOf(0) }
+    var batchTotal by remember { mutableStateOf(0) }
     var history by remember(instance.directory) { mutableStateOf<List<ModUpdateRecord>>(emptyList()) }
     var predictingUpdate by remember { mutableStateOf(false) }
     var pendingUpdates by remember(instance.directory) { mutableStateOf<List<ModUpdateResult>?>(null) }
@@ -278,6 +285,7 @@ internal fun InstalledModsSection(
         val latest = result.latest ?: return
         if (updatingFile.isNotBlank() || predictingUpdate || rollingBackId.isNotBlank() || checkingUpdates) return
         updatingFile = result.fileName
+        operationTarget = result.project?.title ?: result.title
         opNotice = ""
         opError = ""
         try {
@@ -298,9 +306,10 @@ internal fun InstalledModsSection(
                     val record = outcome.value
                     val note = record.oldDisabledFile?.let { strings.modOldDisabled(it) }.orEmpty()
                     opNotice = strings.modUpdated(record.toVersion, record.toFile, note)
+                    updates = updates.filterNot { it.fileName == result.fileName }
+                    pickedFiles = pickedFiles - result.fileName
                     rescan()
                     loadHistory()
-                    checkUpdates()
                 }
                 is Outcome.Failed -> {
                     val label = if (outcome.reason.stage == "rename") {
@@ -325,6 +334,7 @@ internal fun InstalledModsSection(
             loadHistory()
         } finally {
             updatingFile = ""
+            operationTarget = ""
         }
     }
 
@@ -341,9 +351,12 @@ internal fun InstalledModsSection(
         }
         if (updatingFile.isNotBlank() || predictingUpdate || rollingBackId.isNotBlank() || checkingUpdates) return
         updatingFile = "*"
+        batchFinished = 0
+        batchTotal = targets.size
         opNotice = ""
         opError = ""
         val failed = mutableListOf<String>()
+        val succeeded = mutableListOf<String>()
         var done = 0
         try {
             for (result in targets) {
@@ -365,22 +378,28 @@ internal fun InstalledModsSection(
                     throw e
                 } catch (e: Exception) {
                     failed += strings.modBatchItemFailed(result.fileName, e.message ?: strings[UiText.MOD_ONE_FAILED])
+                    batchFinished++
                     continue
                 }
                 when (outcome) {
-                    is Outcome.Ok -> done++
+                    is Outcome.Ok -> {
+                        done++
+                        succeeded += result.fileName
+                    }
                     is Outcome.Failed ->
                         failed += strings.modBatchItemFailed(result.fileName, outcome.reason.message)
                     Outcome.Cancelled -> throw CancellationException(strings[UiText.MOD_INSTALL_CANCELLED])
                 }
+                batchFinished++
             }
             opNotice = strings.modBatchDone(done, failed.size)
             if (failed.isNotEmpty()) {
                 opError = strings[UiText.MOD_BATCH_LIST_FAILED] + " " + failed.joinToString(strings.listSeparator())
             }
+            updates = updates.filterNot { it.fileName in succeeded }
+            pickedFiles = pickedFiles - succeeded.toSet()
             rescan()
             loadHistory()
-            checkUpdates()
         } catch (e: CancellationException) {
             rescan()
             loadHistory()
@@ -391,6 +410,8 @@ internal fun InstalledModsSection(
             loadHistory()
         } finally {
             updatingFile = ""
+            batchFinished = 0
+            batchTotal = 0
         }
     }
 
@@ -431,8 +452,12 @@ internal fun InstalledModsSection(
     }
 
     suspend fun rollback(record: ModUpdateRecord) {
-        if (record.instanceDir != instance.directory) return
-        if (rollingBackId.isNotBlank() || updatingFile.isNotBlank() || predictingUpdate || checkingUpdates) return
+        if (!ModUpdateHistory.sameInstance(record.instanceDir, instance.directory)) return
+        if (rollingBackId.isNotBlank() || updatingFile.isNotBlank() || predictingUpdate) return
+        // 更新检查只是在读盘问网络；回滚先落盘，旧的检查结果作废，不再挡着回滚按钮。
+        updateCheckGeneration++
+        checkingUpdates = false
+        updateProgress = ""
         rollingBackId = record.id
         opNotice = ""
         opError = ""
@@ -443,6 +468,7 @@ internal fun InstalledModsSection(
                     record = record,
                     historyFile = historyFile,
                     strings = strings,
+                    instanceDir = instance.directory,
                 )
             }
             when (outcome) {
@@ -450,7 +476,6 @@ internal fun InstalledModsSection(
                     opNotice = strings.modRollbackDone(outcome.value.modName, outcome.value.fromVersion)
                     rescan()
                     loadHistory()
-                    checkUpdates()
                 }
                 is Outcome.Failed -> {
                     opError = strings.modRollbackFailed(outcome.reason.message)
@@ -478,6 +503,19 @@ internal fun InstalledModsSection(
     val outdated = updates.filter { it.status == ModUpdateStatus.OUTDATED && it.latest != null }
     val outdatedCount = outdated.size
     val busy = updatingFile.isNotBlank() || predictingUpdate || rollingBackId.isNotBlank() || checkingUpdates
+    val rollbackBusy = updatingFile.isNotBlank() || predictingUpdate || rollingBackId.isNotBlank()
+    val hiddenBackups = ModUpdateHistory.hiddenRollbackBackups(history)
+    val visibleEnabledCount = snapshot?.scan?.mods?.count { it.fileName !in hiddenBackups } ?: 0
+    val visibleDisabledCount = snapshot?.scan?.disabled?.count { it.fileName !in hiddenBackups } ?: 0
+    val rollingRecord = history.firstOrNull { it.id == rollingBackId }
+    val operationText = when {
+        rollingBackId.isNotBlank() -> strings.modOperationRollingBack(rollingRecord?.modName ?: "")
+        updatingFile == "*" -> strings.modOperationBatch(batchFinished, batchTotal)
+        updatingFile.isNotBlank() -> strings.modOperationUpdating(operationTarget)
+        predictingUpdate -> strings.modOperationPredicting
+        checkingUpdates -> listOf(strings[UiText.MOD_UPDATE_CHECKING], updateProgress).filter { it.isNotBlank() }.joinToString(" ")
+        else -> ""
+    }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         Row(
@@ -490,9 +528,9 @@ internal fun InstalledModsSection(
                     snapshot == null ->
                         strings[if (scanning) UiText.MOD_SCANNING else UiText.MOD_NOT_SCANNED_YET]
                     snapshot!!.scan.exists -> strings.modCountLine(
-                        snapshot!!.scan.totalCount,
-                        snapshot!!.scan.mods.size,
-                        snapshot!!.scan.disabled.size,
+                        visibleEnabledCount + visibleDisabledCount,
+                        visibleEnabledCount,
+                        visibleDisabledCount,
                     )
                     else -> strings[UiText.MOD_NO_MODS_DIR]
                 },
@@ -569,7 +607,30 @@ internal fun InstalledModsSection(
         if (adoptNotice.isNotBlank()) ModHint(adoptNotice)
         if (opNotice.isNotBlank()) ModHint(opNotice)
         if (opError.isNotBlank()) ModHint(opError, error = true)
-        if (updateProgress.isNotBlank() || updateError.isNotBlank()) {
+        if (operationText.isNotBlank()) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                Text(
+                    operationText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (updatingFile == "*" && batchTotal > 0) {
+                    LinearProgressIndicator(
+                        progress = { batchFinished.toFloat() / batchTotal.coerceAtLeast(1) },
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = AccessibleNames.progress(operationText, strings)
+                        },
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        Modifier.fillMaxWidth().semantics {
+                            contentDescription = AccessibleNames.progress(operationText, strings)
+                        },
+                    )
+                }
+            }
+        }
+        if (!checkingUpdates && !rollingBackId.isNotBlank() && !updatingFile.isNotBlank() && !predictingUpdate && (updateProgress.isNotBlank() || updateError.isNotBlank())) {
             ModHint(
                 if (updateError.isNotBlank()) {
                     strings.failureLine(strings[UiText.MOD_UPDATE_FAILED], updateError)
@@ -599,7 +660,7 @@ internal fun InstalledModsSection(
         if (history.isNotEmpty()) {
             ModHistoryCard(
                 history = history,
-                busy = busy,
+                busy = rollbackBusy,
                 rollingBackId = rollingBackId,
                 onRollback = { record -> scope.launch { rollback(record) } },
             )
@@ -612,8 +673,15 @@ internal fun InstalledModsSection(
         // 以前是 scan.mods + scan.disabled 直接拼成一条长列表，停用项天然沉底；现在拆成
         // 「已停用 N 个」分组 + 启用列表，而且分组放在启用列表**上面** —— 停用项通常只有
         // 几个、又正是用户回来要找的那几个，压在一百多个启用模组下面等于没做。
-        val enabledMods = snapshot?.scan?.mods.orEmpty()
-        val disabledMods = snapshot?.scan?.disabled.orEmpty()
+        val enabledMods = ModUpdateHistory.prioritizeUpdatable(
+            snapshot?.scan?.mods.orEmpty().filterNot { it.fileName in hiddenBackups },
+            updates,
+        )
+        val disabledMods = ModUpdateHistory.prioritizeUpdatable(
+            snapshot?.scan?.disabled.orEmpty().filterNot { it.fileName in hiddenBackups },
+            updates,
+        )
+        val conflictFiles = conflictReport?.let(ModConflictChecker::involvedFiles).orEmpty()
         if (enabledMods.isEmpty() && disabledMods.isEmpty()) {
             ModHint(
                 when {
@@ -630,6 +698,7 @@ internal fun InstalledModsSection(
                 DisabledModsGroup(
                     entries = disabledMods,
                     updateByFile = updateByFile,
+                    conflictFiles = conflictFiles,
                     busy = busy,
                     updatingFile = updatingFile,
                     pickMode = pickMode,
@@ -651,6 +720,7 @@ internal fun InstalledModsSection(
                 ModList(
                     entries = enabledMods,
                     updateByFile = updateByFile,
+                    conflictFiles = conflictFiles,
                     busy = busy,
                     updatingFile = updatingFile,
                     pickMode = pickMode,
@@ -752,6 +822,7 @@ private fun LegacyModsRow(snapshot: InstanceModsSnapshot, onAdopt: () -> Unit) {
 private fun ModList(
     entries: List<ModEntry>,
     updateByFile: Map<String, ModUpdateResult>,
+    conflictFiles: Set<String> = emptySet(),
     busy: Boolean,
     updatingFile: String,
     pickMode: Boolean,
@@ -773,6 +844,7 @@ private fun ModList(
             val updating = updatingFile == entry.fileName
             ComponentRow(
                 component = component,
+                highlighted = entry.fileName in conflictFiles,
                 busy = busy,
                 onToggleEnabled = { onToggleEnabled(entry, it) },
                 onDelete = { onDelete(entry) },
@@ -839,6 +911,7 @@ private fun ModList(
 private fun DisabledModsGroup(
     entries: List<ModEntry>,
     updateByFile: Map<String, ModUpdateResult>,
+    conflictFiles: Set<String> = emptySet(),
     busy: Boolean,
     updatingFile: String,
     pickMode: Boolean,
@@ -876,6 +949,7 @@ private fun DisabledModsGroup(
                 ModList(
                     entries = entries,
                     updateByFile = updateByFile,
+                    conflictFiles = conflictFiles,
                     busy = busy,
                     updatingFile = updatingFile,
                     pickMode = pickMode,
@@ -915,7 +989,20 @@ private fun ConflictCard(
     fun visible(list: List<ModConflict>): List<ModConflict> =
         if (expanded) list else list.take(limit)
 
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (present.isNotEmpty()) {
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            },
+        ),
+        border = if (present.isNotEmpty()) {
+            androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.error)
+        } else {
+            null
+        },
+    ) {
         Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(
                 if (present.isEmpty()) {

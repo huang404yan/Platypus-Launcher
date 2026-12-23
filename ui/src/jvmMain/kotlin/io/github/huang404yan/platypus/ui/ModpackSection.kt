@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -229,7 +230,7 @@ internal fun ModpackSection(
     val message = importState.message
 
     // 远程搜索那一段的状态。与导入阶段分开：搜索失败不该把「已装好」的结果清掉。
-    var query by remember { mutableStateOf("") }
+var query by rememberSaveable { mutableStateOf("") }
     var remoteVersion by remember { mutableStateOf(initialGameVersion.trim()) }
     var remoteLoader by remember { mutableStateOf(LoaderKind.FABRIC) }
     var searching by remember { mutableStateOf(false) }

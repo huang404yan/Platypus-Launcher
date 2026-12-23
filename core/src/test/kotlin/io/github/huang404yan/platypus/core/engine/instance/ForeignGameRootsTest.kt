@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.engine.instance
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.fs.normalized
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
@@ -132,5 +133,54 @@ class ForeignGameRootsTest {
             onMac = false,
         )
         assertEquals(emptyList(), found)
+    }
+
+    @Test
+    fun discoverAtAcceptsSelectedGameRootAndMinecraftSubdirectory() {
+        val selected = tempDir()
+        makeGameDir(selected)
+        val direct = ForeignGameRoots.discoverAt(selected)
+        assertEquals(listOf(selected.normalized().text), direct.map { it.path.normalized().text })
+        assertEquals(ForeignGameRoots.Source.SELECTED, direct.single().source)
+
+        val parent = tempDir()
+        makeGameDir(parent.child(".minecraft"))
+        val found = ForeignGameRoots.discoverAt(parent)
+        assertEquals(listOf(parent.child(".minecraft").normalized().text), found.map { it.path.normalized().text })
+        assertEquals(ForeignGameRoots.Source.SELECTED, found.single().source)
+    }
+
+    @Test
+    fun discoverAtExpandsOnlyInstancesBelowSelection() {
+        val selected = tempDir()
+        val instances = selected.child("instances")
+        makeGameDir(instances.child("pack-a").child("minecraft"))
+        makeGameDir(instances.child("pack-b"))
+        LocalFiles.makeDirs(instances.child("empty"))
+        // 无关的任意深目录、以及别的更深实例都不能被递归找出。
+        makeGameDir(selected.child("unrelated").child("nested"))
+        val found = ForeignGameRoots.discoverAt(selected)
+        assertEquals(
+            setOf(
+                instances.child("pack-a").child("minecraft").normalized().text,
+                instances.child("pack-b").normalized().text,
+            ),
+            found.map { it.path.normalized().text }.toSet(),
+        )
+        assertEquals(2, found.size)
+        assertTrue(found.all { it.source == ForeignGameRoots.Source.SELECTED })
+        assertEquals(
+            setOf(instances.child("pack-a").child("minecraft").normalized().text, instances.child("pack-b").normalized().text),
+            ForeignGameRoots.discoverAt(instances).map { it.path.normalized().text }.toSet(),
+        )
+    }
+
+    @Test
+    fun discoverAtRejectsUnrelatedOrEmptySelection() {
+        val empty = tempDir()
+        assertEquals(emptyList(), ForeignGameRoots.discoverAt(empty))
+        LocalFiles.makeDirs(empty.child("unrelated").child("nested")
+            .child("versions"))
+        assertEquals(emptyList(), ForeignGameRoots.discoverAt(empty))
     }
 }

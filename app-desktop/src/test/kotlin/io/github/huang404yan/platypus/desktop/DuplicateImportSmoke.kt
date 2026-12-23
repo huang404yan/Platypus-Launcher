@@ -41,11 +41,11 @@ import kotlin.system.exitProcess
  * 退出码：0 通过；2 造包失败；3 导入失败；4 断言失败。
  */
 fun main(args: Array<String>) {
-    val gameDir = File(args.getOrElse(0) { "dist/_dup-import-smoke" }).absoluteFile
+    val gameDir = File(args.getOrElse(0) { "test-artifacts/_dup-import-smoke" }).absoluteFile
     val packDir = File(gameDir.parentFile, "_dup-import-packs").absoluteFile
 
     val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
-    val logDir = File("dist/_e2e-logs").apply { mkdirs() }
+    val logDir = File("test-artifacts/_e2e-logs").apply { mkdirs() }
     val report = File(logDir, "dup-import-smoke-" + stamp + ".log")
 
     fun say(line: String) {

@@ -76,6 +76,8 @@ internal fun ComponentRow(
     hint: String? = null,
     /** 这一类自己才知道的一行字，拼在文件名后面。 */
     extraDetail: List<String> = emptyList(),
+    /** 作者声明不兼容的相关条目：整行加底色、边框和文字徽标，不只靠颜色区分。 */
+    highlighted: Boolean = false,
     /** 额外按钮，排在「停用」左边。 */
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
@@ -102,7 +104,9 @@ internal fun ComponentRow(
                 Modifier
             },
         ),
-        border = if (hoverAlpha > 0.01f) {
+        border = if (highlighted) {
+            androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.error)
+        } else if (hoverAlpha > 0.01f) {
             androidx.compose.foundation.BorderStroke(
                 1.dp,
                 MaterialTheme.colorScheme.outline.copy(alpha = hoverAlpha * 0.5f),
@@ -111,7 +115,9 @@ internal fun ComponentRow(
             null
         },
         colors = CardDefaults.cardColors(
-            containerColor = if (component.enabled) {
+            containerColor = if (highlighted) {
+                MaterialTheme.colorScheme.errorContainer
+            } else if (component.enabled) {
                 MaterialTheme.colorScheme.surface
             } else {
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
@@ -149,13 +155,27 @@ internal fun ComponentRow(
                         component.title,
                         style = MaterialTheme.typography.bodyMedium,
                         textDecoration = if (component.enabled) null else TextDecoration.LineThrough,
-                        color = if (component.enabled) {
+                        color = if (highlighted) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else if (component.enabled) {
                             MaterialTheme.colorScheme.onSurface
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         modifier = Modifier.weight(1f),
                     )
+                    if (highlighted) {
+                        Text(
+                            strings[UiText.MOD_CONFLICT_FLAG],
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onError,
+                            modifier = Modifier.background(
+                                MaterialTheme.colorScheme.error,
+                                RoundedCornerShape(4.dp),
+                            ).padding(horizontal = Space.XS, vertical = Space.XS),
+                        )
+                    }
                     Text(
                         formatSizeShort(component.sizeBytes),
                         style = MaterialTheme.typography.labelSmall,

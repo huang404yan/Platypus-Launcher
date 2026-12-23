@@ -253,7 +253,7 @@ internal fun InstanceDetailScreen(
             }
             // 文件没了，登记也必须跟着没：否则下次扫描会把「已登记却指向不存在的目录」留在列表里。
             withContext(Dispatchers.IO) {
-                runCatching { AndroidServices.instances(root).remove(instance.id) }
+                runCatching { AndroidServices.instances(root).remove(instance.id, instance.directory) }
             }
             deleting = false
             deletePlan = null

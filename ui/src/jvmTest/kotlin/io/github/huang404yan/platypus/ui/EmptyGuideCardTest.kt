@@ -54,11 +54,12 @@ class EmptyGuideCardTest {
             EmptyGuide.forInstance(scanned = true, isGameDirectory = false, total = 0, shown = 0, query = ""),
             EmptyGuide.forInstance(scanned = true, isGameDirectory = true, total = 0, shown = 0, query = ""),
             EmptyGuide.forInstance(scanned = true, isGameDirectory = true, total = 5, shown = 0, query = "1.7"),
+            EmptyGuide.forInstance(scanned = true, isGameDirectory = false, total = 0, shown = 0, query = "", ownedEmptyRoot = true),
             EmptyGuide.forDownload(hasManifest = false, loading = true, failed = false, total = 0, shown = 0, filter = ""),
             EmptyGuide.forDownload(hasManifest = false, loading = false, failed = true, total = 0, shown = 0, filter = ""),
             EmptyGuide.forDownload(hasManifest = true, loading = false, failed = false, total = 0, shown = 0, filter = ""),
         )
-        assertEquals(7, cards.size, "七种情形各一张，少一种就是某条路画不出来")
+        assertEquals(8, cards.size, "八种情形各一张，少一种就是某条路画不出来")
         cards.forEach { render(it) }
     }
 

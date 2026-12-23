@@ -132,7 +132,7 @@ internal fun helpChaptersZhCn(): List<HelpChapterText> = listOf(
         id = "launch",
         label = "启动",
         title = "启动、内存、额外参数",
-        intro = "启动页左栏那几格是「这次启动以谁的身份」。内存统一在「设置 → 启动」里定，某一版要单独设就去它的「版本设置」。",
+        intro = "启动页左栏那几格是「这次启动以谁的身份」。内存统一在「设置 → 启动设置」里定，某一版要单独设就去它的「版本设置」。",
         sections = listOf(
             HelpSectionText(
                 heading = "内存给多少合适",
@@ -269,7 +269,7 @@ internal fun helpChaptersZhCn(): List<HelpChapterText> = listOf(
                 lines = listOf(
                     "点了启动没反应：多半是没选实例，或者游戏目录那一行是空的。",
                     "闪一下就退出：看崩溃报告里的第一行。常见是 Java 版本不对（1.17 之后要 17 以上）或内存给小了。",
-                    "卡在「正在下载」很久：去「设置 → 下载」把下载源改成「优先国内镜像」再试。",
+                    "卡在「正在下载」很久：去「设置 → 下载设置」把下载源改成「优先国内镜像」再试。",
                     "中文显示成方块或乱码：日志已经强制用 UTF-8 读写了；游戏里的字要装中文字体资源包。",
                     "服务端起不来：先看端口预检的提示，多半是被上一个没关干净的服务端占着。",
                 ),
@@ -406,7 +406,7 @@ internal fun helpChaptersEnUs(): List<HelpChapterText> = listOf(
         id = "launch",
         label = "Launching",
         title = "Launching, memory, extra arguments",
-        intro = "The fields in the Launch page's left column say whose identity this launch uses. Memory is set once under “Settings → Launch”; override it for a single instance in that instance's “Version settings”.",
+        intro = "The fields in the Launch page's left column say whose identity this launch uses. Memory is set once under “Settings → Launch settings”; override it for a single instance in that instance's “Version settings”.",
         sections = listOf(
             HelpSectionText(
                 heading = "How much memory to give",
@@ -543,7 +543,7 @@ internal fun helpChaptersEnUs(): List<HelpChapterText> = listOf(
                 lines = listOf(
                     "Pressed Launch and nothing happened: most likely no instance selected, or the game folder row is empty.",
                     "It flashes and quits: read the first line of the crash report. Usually the Java version (17 or newer from 1.17 on) or too little memory.",
-                    "Stuck on “Downloading” for ages: switch the download source to “Prefer domestic mirrors” under “Settings → Download” and retry.",
+                    "Stuck on “Downloading” for ages: switch the download source to “Prefer domestic mirrors” under “Settings → Download settings” and retry.",
                     "Chinese text shows as boxes or mojibake: the launcher already forces UTF-8 for logs; in game you need a Chinese font resource pack.",
                     "The server will not start: check the port pre-check message first — usually an earlier server that was not shut down still holds it.",
                 ),

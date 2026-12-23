@@ -54,7 +54,7 @@ class JsonInstanceRepository(
             memoryMb = Instance.clampMemoryMb(instance.memoryMb),
             createdAt = if (instance.createdAt > 0) instance.createdAt else System.currentTimeMillis(),
         )
-        val index = current.indexOfFirst { it.id == stored.id || instanceKey(it) == instanceKey(stored) }
+        val index = current.indexOfFirst { instanceKey(it) == instanceKey(stored) }
         if (index >= 0) current[index] = stored else current += stored
         write(current.sortedBy { it.id })
     }
@@ -62,6 +62,14 @@ class JsonInstanceRepository(
     override suspend fun remove(id: String) = mutex.withLock {
         val current = read()
         val kept = current.filterNot { it.id == id }
+        if (kept.size != current.size) write(kept)
+    }
+
+    override suspend fun remove(id: String, directory: String) = mutex.withLock {
+        val key = instanceDirectoryKey(directory)
+        if (key.isEmpty()) return@withLock
+        val current = read()
+        val kept = current.filterNot { it.id == id && instanceKey(it) == key }
         if (kept.size != current.size) write(kept)
     }
 
@@ -85,7 +93,10 @@ class JsonInstanceRepository(
 
     private fun write(instances: List<Instance>) {
         val text = json.encodeToString(ListSerializer(Instance.serializer()), instances)
-        AtomicFiles.writeText(indexFile.toFile(), text)
+        val outcome = AtomicFiles.writeText(indexFile.toFile(), text)
+        if (outcome is Outcome.Failed) {
+            throw IllegalStateException(AtomicFiles.oneLine(outcome.reason), outcome.reason.cause)
+        }
     }
 
     companion object {

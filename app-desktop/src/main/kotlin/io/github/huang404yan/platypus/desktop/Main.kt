@@ -22,6 +22,7 @@ import io.github.huang404yan.platypus.core.engine.instance.PortableMode
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.ui.App
+import io.github.huang404yan.platypus.core.engine.settings.UiScale
 import io.github.huang404yan.platypus.ui.defaultGameRoot
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import org.jetbrains.skia.Image
@@ -99,6 +100,7 @@ fun main(args: Array<String>) {
         var trayReady by remember { mutableStateOf(false) }
         // 界面语言在 App 里，窗口标题与托盘要用它，所以由 App 通过 onLauncherLanguageChanged 回传上来。
         var language by remember { mutableStateOf(LauncherLanguage.systemDefault()) }
+        var uiScalePercent by remember { mutableStateOf(UiScale.DEFAULT_PERCENT) }
         val title = UiTexts.of(language).launcherBrandName(Brand.isPreview) +
             if (Brand.isPreview) " " + Brand.version else ""
         val windowRef = remember { mutableStateOf<ComposeWindow?>(null) }
@@ -131,9 +133,14 @@ fun main(args: Array<String>) {
             icon = loadWindowIcon(),
             state = windowState,
         ) {
-            LaunchedEffect(Unit) {
-                // 拖到比这还小，侧栏与表单会互相挤，不如直接卡住下限。
-                window.minimumSize = Dimension(1024, 640)
+            LaunchedEffect(uiScalePercent) {
+                // 最小逻辑尺寸 800×540dp，按系统 DPI 与界面缩放换算成物理像素。
+                val systemScale = window.graphicsConfiguration?.defaultTransform?.scaleX?.takeIf { it > 0.0 } ?: 1.0
+                val factor = systemScale * UiScale.scaleOf(uiScalePercent)
+                window.minimumSize = Dimension(
+                    (800 * factor).toInt().coerceAtLeast(640),
+                    (540 * factor).toInt().coerceAtLeast(460),
+                )
             }
             LaunchedEffect(trayWanted, title) {
                 windowRef.value = window
@@ -189,6 +196,7 @@ fun main(args: Array<String>) {
                 // 设置页那一格改了就立刻转过来：装上或卸掉图标，不用等下次开程序。
                 onTrayEnabledChanged = { trayWanted = it },
                 onLauncherLanguageChanged = { language = it },
+                onUiScaleChanged = { uiScalePercent = it },
             )
         }
     }

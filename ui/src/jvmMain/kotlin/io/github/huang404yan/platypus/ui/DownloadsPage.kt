@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,11 +42,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
@@ -123,6 +128,28 @@ private data class LoaderOption(
     val stable: Boolean = true,
 )
 
+internal val PAGE_MAX_WIDTH = 1040.dp
+
+/** 一行里选加载器；点已选中的那个等于取消（回到「仅原版」）。 */
+@Composable
+private fun LoaderChoiceChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        label,
+        Modifier
+            .background(
+                if (selected) colors.primary else colors.surfaceVariant,
+                RoundedCornerShape(8.dp),
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = Space.MD, vertical = Space.SM),
+        style = MaterialTheme.typography.bodySmall,
+        color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
 /**
  * 「顺带装某个加载器」的一行：勾选框 + 状态说明 + 版本下拉。
  *
@@ -190,12 +217,19 @@ private fun LoaderPickerRow(
                 onCheckedChange = { onCheckedChange(it) },
                 enabled = enabled,
             )
-            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 status,
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             // 这个按钮原来只是个小尺寸的文字按钮，点击区就一行字高 —— 用户抱怨
             // 「选择的框太小点不中」（2026-11-16）。改成占满 1/3 宽、最小 44dp 高，
@@ -204,7 +238,7 @@ private fun LoaderPickerRow(
                 onClick = { expanded = !expanded },
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .widthIn(min = 180.dp)
+                    .widthIn(min = 140.dp)
                     .heightIn(min = 44.dp),
                 enabled = enabled && shown.isNotEmpty(),
             ) {
@@ -531,6 +565,7 @@ private fun LegacyFabricRow(
  *
  * 解析、下载、解压都在 Dispatchers.IO 上跑，界面只读状态，不阻塞 UI 线程。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DownloadsPage(
     initialGameRoot: String?,
@@ -547,10 +582,10 @@ fun DownloadsPage(
     // 上一次失败可能已经把偏好带到官方源上了，不重置等于偷偷换了用户的设置。
     var preferredSource by remember { mutableStateOf(DownloadSource.DEFAULT) }
     var versionText by remember { mutableStateOf("") }
-    var filterText by remember { mutableStateOf("") }
+var filterText by rememberSaveable { mutableStateOf("") }
     // 版本列表显示到哪一档。默认只看正式版：清单里四百多个版本，
     // 把快照和远古版一起铺出来等于让用户自己拿过滤框猜。
-    var versionScope by remember { mutableStateOf(VersionScope()) }
+var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableStateOf(VersionScope()) }
 
     // Fabric：选中的版本变化时重新拉 loader 列表，默认落在最新 stable 上。
     var installFabric by remember { mutableStateOf(false) }
@@ -956,20 +991,38 @@ fun DownloadsPage(
     // 整页要能滚：一键装的步骤列表、进度、失败重试、整合包导入都在版本列表下面，
     // 1280x800 这种默认窗口高度下不加滚动就有半屏内容是永远看不到的。
     // 这个 scroll 要能被 startInstall() 拿去滚回顶部 —— 所以它不能是匿名实参。
-    Column(
-        Modifier.fillMaxSize().verticalScroll(scroll),
-        verticalArrangement = Arrangement.spacedBy(Space.MD),
-    ) {
-        Text(
-            strings[UiText.DOWNLOADS_TITLE],
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            strings[UiText.DOWNLOADS_SUBTITLE_HEAD] + strings[UiText.DOWNLOADS_SUBTITLE_TAIL],
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+
+    // P1-12：宽屏内容限宽居中；整页仍可滚，步骤列表在版本区下面。
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier
+                .widthIn(max = PAGE_MAX_WIDTH)
+                .fillMaxWidth()
+                .verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(Space.MD),
+        ) {
+            // P2-1：一级导航已标明位置，标题缩成一行、简介同行收起，给版本列表让出首屏。
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
+            ) {
+                Text(
+                    strings[UiText.DOWNLOADS_TITLE],
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    strings[UiText.DOWNLOADS_SUBTITLE_HEAD] + strings[UiText.DOWNLOADS_SUBTITLE_TAIL],
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+
 
         // 安装状态置顶：原来的进度、速度、失败原因都在整页最下面，一滚就看不见，
         // 用户点完「一键安装」往往以为没反应（窗口小的时候更明显）。这里只放一行摘要，
@@ -983,6 +1036,8 @@ fun DownloadsPage(
             message = message,
             finishedAtMillis = install.finishedAtMillis,
             onStart = onInstalled,
+            onRetry = { startInstall() },
+            retryNote = strings[UiText.DOWNLOADS_RETRY_NOTE],
         )
 
         Row(
@@ -1012,159 +1067,6 @@ fun DownloadsPage(
         }
         if (pickNotice.isNotBlank()) DownloadHint(pickNotice, error = true)
 
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.MD),
-        ) {
-            OutlinedTextField(
-                value = versionText,
-                onValueChange = { versionText = it },
-                modifier = Modifier.weight(1f),
-                label = { Text(strings[UiText.DOWNLOADS_VERSION_LABEL]) },
-                singleLine = true,
-                enabled = !busy,
-            )
-            // 勾了加载器就把按钮改名——用户点的是同一个动作，
-            // 但按钮文字要能对得上他心里想的那件事。
-            Button(onClick = { startInstall() }, enabled = !busy) {
-                Text(
-                    strings.downloadsInstallButton(
-                        when {
-                            installFabric -> "Fabric"
-                            installForge -> "Forge"
-                            installNeoForge -> "NeoForge"
-                            installQuilt -> "Quilt"
-                            installLegacyFabric -> "Legacy Fabric"
-                            else -> null
-                        },
-                    ),
-                )
-            }
-            if (busy) {
-                OutlinedButton(onClick = { cancelInstall() }) { Text(strings[UiText.DOWNLOADS_CANCEL]) }
-            }
-        }
-
-        // 点「一键安装」但条件没满足时（目录没填、没选版本、没选 loader）的提示。
-        // 原来它在版本列表下面，隔着几十行 —— 用户点了按钮以为坏了，所以要挪到按钮正下方。
-        // 失败态同样要显示：以前这里排除了 Failed，于是「装失败之后再点重试、这次校验又没过」
-        // 时一个字都不出现，用户只看到那块旧的红字，以为按钮是死的。
-        // 与下面失败区重复的那一句（message == failureText）交给那边用 error 色显示。
-        // 装完的那一句（describeOutcome）已经进了顶部那张卡的正文，这里再写一遍就是
-        // 「同一件事说两次」，正是 docs/62 第 3 条要去掉的那条灰字。
-        if (message.isNotBlank() && message != failureText && phase !is InstallPhase.Finished) {
-            DownloadHint(message)
-        }
-
-        FabricRow(
-            enabled = !busy,
-            installFabric = installFabric,
-            onInstallFabricChange = {
-                installFabric = it
-                if (it) {
-                    installForge = false
-                    installNeoForge = false
-                    installQuilt = false
-                    installLegacyFabric = false
-                }
-            },
-            gameVersion = versionText.trim(),
-            versions = loaderVersions,
-            selected = loaderVersion,
-            onSelectedChange = { loaderVersion = it },
-            loading = loadingLoaders,
-            error = loaderError,
-            stableOnly = fabricStableOnly,
-            onStableOnlyChange = { fabricStableOnly = it },
-            installed = installedLoaders.fabric,
-        )
-
-        ForgeRow(
-            enabled = !busy,
-            installForge = installForge,
-            onInstallForgeChange = {
-                installForge = it
-                if (it) {
-                    installFabric = false
-                    installNeoForge = false
-                    installQuilt = false
-                    installLegacyFabric = false
-                }
-            },
-            gameVersion = versionText.trim(),
-            versions = forgeVersions,
-            selected = forgeVersion,
-            onSelectedChange = { forgeVersion = it },
-            loading = loadingForge,
-            error = forgeError,
-            installed = installedLoaders.forge,
-        )
-
-        NeoForgeRow(
-            enabled = !busy,
-            installNeoForge = installNeoForge,
-            onInstallNeoForgeChange = {
-                installNeoForge = it
-                if (it) {
-                    installFabric = false
-                    installForge = false
-                    installQuilt = false
-                    installLegacyFabric = false
-                }
-            },
-            gameVersion = versionText.trim(),
-            versions = neoforgeVersions,
-            selected = neoforgeVersion,
-            onSelectedChange = { neoforgeVersion = it },
-            loading = loadingNeoForge,
-            error = neoforgeError,
-            stableOnly = neoforgeStableOnly,
-            onStableOnlyChange = { neoforgeStableOnly = it },
-            installed = installedLoaders.neoforge,
-        )
-
-        QuiltRow(
-            enabled = !busy,
-            installQuilt = installQuilt,
-            onInstallQuiltChange = {
-                installQuilt = it
-                if (it) {
-                    installFabric = false
-                    installForge = false
-                    installNeoForge = false
-                    installLegacyFabric = false
-                }
-            },
-            gameVersion = versionText.trim(),
-            versions = quiltVersions,
-            selected = quiltVersion,
-            onSelectedChange = { quiltVersion = it },
-            loading = loadingQuilt,
-            error = quiltError,
-            installed = installedLoaders.quilt,
-        )
-
-        LegacyFabricRow(
-            enabled = !busy,
-            installLegacyFabric = installLegacyFabric,
-            onInstallLegacyFabricChange = {
-                installLegacyFabric = it
-                if (it) {
-                    installFabric = false
-                    installForge = false
-                    installNeoForge = false
-                    installQuilt = false
-                }
-            },
-            gameVersion = versionText.trim(),
-            versions = legacyFabricVersions,
-            selected = legacyFabricVersion,
-            onSelectedChange = { legacyFabricVersion = it },
-            loading = loadingLegacyFabric,
-            error = legacyFabricError,
-            installed = installedLoaders.legacyFabric,
-        )
 
         Row(
             Modifier.fillMaxWidth(),
@@ -1223,7 +1125,7 @@ fun DownloadsPage(
                     EmptyGuide.Action.RETRY -> scrollScope.launch { refreshManifest() }
                     // 另外三种（扫描 / 换目录 / 新建实例）不会从下载页出，但 when 上必须列全：
                     // 以后给 Action 加成员时，这两页会立刻编译失败，而不是静默吞掉。
-                    EmptyGuide.Action.SCAN, EmptyGuide.Action.PICK_DIR, EmptyGuide.Action.CREATE,
+                    EmptyGuide.Action.SCAN, EmptyGuide.Action.PICK_DIR, EmptyGuide.Action.CREATE, EmptyGuide.Action.DOWNLOAD,
                     EmptyGuide.Action.NONE -> Unit
                 }
             }
@@ -1234,8 +1136,8 @@ fun DownloadsPage(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                // 132dp 只够露出三四行，一滚就找不到刚才那个版本了；放到 200dp 能同时看到八九行。
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 200.dp).padding(Space.XS)) {
+                // 280–320dp 能同时露出八九行，版本列表是首屏主体。
+                LazyColumn(Modifier.fillMaxWidth().heightIn(min = 280.dp, max = 320.dp).padding(Space.XS)) {
                     items(visible, key = { it.id }) { entry ->
                         val selected = entry.id == versionText.trim()
                         Row(
@@ -1277,37 +1179,203 @@ fun DownloadsPage(
             }
         }
 
-        // 失败原因留在这里（顶部摘要卡已经说了「卡在哪个步骤」，这里给完整原文与重试入口）。
-        // 用 failureText 而不是 message：message 可能已经被 hint 换成「条件没满足」那种话，
-        // 那句已经在按钮下面显示过了，这里再冒一条红色原文会让人以为安装真的失败了一次。
-        // 失败提示淡入：它在按钮正下方凭空长出来一行红字，硬切会像是布局跳了一下。
-        // 退出动画那几帧 failureText 已经是 null，字还得留着，所以自己记一份上一次的原文。
-        var lastFailure by remember { mutableStateOf("") }
-        LaunchedEffect(failureText) { if (failureText != null) lastFailure = failureText }
-        MotionFade(
-            visible = failureText != null,
-            enter = fadeIn(tween(motionMillis(Motion.BASE))),
-            exit = fadeOut(tween(motionMillis(Motion.FAST))),
+
+        // P0-9：版本列表之后是选中版本摘要 → 加载器（选中才展开该加载器选项）→ 安装。
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
-            DownloadHint(lastFailure, error = true)
+            Text(
+                if (versionText.isBlank()) {
+                    strings[UiText.DOWNLOADS_VERSION_NOT_SELECTED]
+                } else {
+                    strings.downloadsVersionSelected(versionText)
+                },
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            OutlinedTextField(
+                value = versionText,
+                onValueChange = { versionText = it },
+                modifier = Modifier.weight(1.1f),
+                label = {
+                    Text(
+                        strings[UiText.DOWNLOADS_VERSION_LABEL],
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                singleLine = true,
+                enabled = !busy,
+            )
         }
 
-        // 失败后给一个明确的下一动作：直接重来，已下好并通过 sha1 的文件会跳过。
-        // 用户不用自己判断「再点一次一键安装是不是会从头下」。
-        if (phase is InstallPhase.Failed && !busy) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.MD),
+        Text(
+            strings[UiText.DOWNLOADS_LOADER_OPTIONAL],
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
+        ) {
+            val noneSelected = !installFabric && !installForge && !installNeoForge && !installQuilt && !installLegacyFabric
+            LoaderChoiceChip(
+                label = strings[UiText.DOWNLOADS_LOADER_VANILLA_ONLY],
+                selected = noneSelected,
+                enabled = !busy,
             ) {
-                Button(onClick = { startInstall() }) { Text(strings[UiText.DOWNLOADS_RETRY_STEP]) }
-                Text(
-                    strings[UiText.DOWNLOADS_RETRY_NOTE],
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                installFabric = false
+                installForge = false
+                installNeoForge = false
+                installQuilt = false
+                installLegacyFabric = false
+            }
+            LoaderChoiceChip("Fabric", installFabric, !busy) {
+                installFabric = true
+                installForge = false
+                installNeoForge = false
+                installQuilt = false
+                installLegacyFabric = false
+            }
+            LoaderChoiceChip("Forge", installForge, !busy) {
+                installForge = true
+                installFabric = false
+                installNeoForge = false
+                installQuilt = false
+                installLegacyFabric = false
+            }
+            LoaderChoiceChip("NeoForge", installNeoForge, !busy) {
+                installNeoForge = true
+                installFabric = false
+                installForge = false
+                installQuilt = false
+                installLegacyFabric = false
+            }
+            LoaderChoiceChip("Quilt", installQuilt, !busy) {
+                installQuilt = true
+                installFabric = false
+                installForge = false
+                installNeoForge = false
+                installLegacyFabric = false
+            }
+            LoaderChoiceChip("Legacy Fabric", installLegacyFabric, !busy) {
+                installLegacyFabric = true
+                installFabric = false
+                installForge = false
+                installNeoForge = false
+                installQuilt = false
             }
         }
+
+        if (installFabric) {
+            FabricRow(
+                enabled = !busy,
+                installed = installedLoaders.fabric,
+                installFabric = installFabric,
+                onInstallFabricChange = { installFabric = it },
+                gameVersion = versionText.trim(),
+                versions = loaderVersions,
+                selected = loaderVersion,
+                onSelectedChange = { loaderVersion = it },
+                loading = loadingLoaders,
+                error = loaderError,
+                stableOnly = fabricStableOnly,
+                onStableOnlyChange = { fabricStableOnly = it },
+            )
+        } else if (installForge) {
+            ForgeRow(
+                enabled = !busy,
+                installed = installedLoaders.forge,
+                installForge = installForge,
+                onInstallForgeChange = { installForge = it },
+                gameVersion = versionText.trim(),
+                versions = forgeVersions,
+                selected = forgeVersion,
+                onSelectedChange = { forgeVersion = it },
+                loading = loadingForge,
+                error = forgeError,
+            )
+        } else if (installNeoForge) {
+            NeoForgeRow(
+                enabled = !busy,
+                installed = installedLoaders.neoforge,
+                installNeoForge = installNeoForge,
+                onInstallNeoForgeChange = { installNeoForge = it },
+                gameVersion = versionText.trim(),
+                versions = neoforgeVersions,
+                selected = neoforgeVersion,
+                onSelectedChange = { neoforgeVersion = it },
+                loading = loadingNeoForge,
+                error = neoforgeError,
+                stableOnly = neoforgeStableOnly,
+                onStableOnlyChange = { neoforgeStableOnly = it },
+            )
+        } else if (installQuilt) {
+            QuiltRow(
+                enabled = !busy,
+                installed = installedLoaders.quilt,
+                installQuilt = installQuilt,
+                onInstallQuiltChange = { installQuilt = it },
+                gameVersion = versionText.trim(),
+                versions = quiltVersions,
+                selected = quiltVersion,
+                onSelectedChange = { quiltVersion = it },
+                loading = loadingQuilt,
+                error = quiltError,
+            )
+        } else if (installLegacyFabric) {
+            LegacyFabricRow(
+                enabled = !busy,
+                installed = installedLoaders.legacyFabric,
+                installLegacyFabric = installLegacyFabric,
+                onInstallLegacyFabricChange = { installLegacyFabric = it },
+                gameVersion = versionText.trim(),
+                versions = legacyFabricVersions,
+                selected = legacyFabricVersion,
+                onSelectedChange = { legacyFabricVersion = it },
+                loading = loadingLegacyFabric,
+                error = legacyFabricError,
+            )
+        }
+
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
+        ) {
+            Button(onClick = { startInstall() }, enabled = !busy) {
+                Text(
+                    strings.downloadsInstallButton(
+                        when {
+                            installFabric -> "Fabric"
+                            installForge -> "Forge"
+                            installNeoForge -> "NeoForge"
+                            installQuilt -> "Quilt"
+                            installLegacyFabric -> "Legacy Fabric"
+                            else -> null
+                        },
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (busy) {
+                OutlinedButton(onClick = { cancelInstall() }) { Text(strings[UiText.DOWNLOADS_CANCEL]) }
+            }
+        }
+
+        // 点安装但条件没满足时的提示紧贴按钮；失败原文与重试在顶部的状态卡里。
+        if (message.isNotBlank() && message != failureText && phase !is InstallPhase.Finished) {
+            DownloadHint(message)
+        }
+
+
 
         // 分步进度：每一步一行，卡在哪一步一眼能看出来。
         // 进度条与百分比不在这里重复了 —— 顶部的摘要卡已经画了一份，两处在同一屏里
@@ -1319,7 +1387,7 @@ fun DownloadsPage(
         // 装完的那一屏只有顶部那张卡 —— 它的收尾里已经带了「去启动」。
         // 这里原来还有一张「实例已就绪」卡，与顶部那张讲同一件事，
         // 而且它排在整页最下面，窗口小的时候根本看不见（docs/62 第 3、4 条）。
-        Spacer(Modifier.weight(1f))
+        }
     }
 }
 
@@ -1341,6 +1409,8 @@ private fun InstallStatusBanner(
     message: String = "",
     finishedAtMillis: Long = 0L,
     onStart: (Instance) -> Unit = {},
+    onRetry: (() -> Unit)? = null,
+    retryNote: String = "",
 ) {
     val strings = LocalUiStrings.current
     if (phase is InstallPhase.Idle) return
@@ -1509,6 +1579,24 @@ private fun InstallStatusBanner(
                     MaterialTheme.colorScheme.onPrimaryContainer
                 },
             )
+            // 失败了：完整原因与「重试这一步」都在顶部这张卡里，不用滚到版本列表下面找。
+            if (phase is InstallPhase.Failed && onRetry != null) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.MD),
+                ) {
+                    Button(onClick = { onRetry() }) { Text(strings[UiText.DOWNLOADS_RETRY_STEP]) }
+                    if (retryNote.isNotBlank()) {
+                        Text(
+                            retryNote,
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                }
+            }
             // 装完的那 5 秒里把「装到哪、用哪个 Java」一并给出来；
             // 收起后这些还在实例详情里，不必一直占着这一屏。
             if (finished != null && !settled) {
@@ -1660,5 +1748,3 @@ private fun DownloadHint(text: String, error: Boolean = false) {
         color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
-
-

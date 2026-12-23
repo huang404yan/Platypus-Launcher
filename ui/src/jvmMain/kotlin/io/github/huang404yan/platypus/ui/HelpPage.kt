@@ -3,6 +3,10 @@ package io.github.huang404yan.platypus.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -146,6 +150,7 @@ private fun brandLineOf(strings: UiStrings): String {
  *
  * @param onGo 点「去这里」时跳页；由上层决定怎么切页、要不要开副页面。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
     // 章节选中状态放在这一页里：它是「读的时候翻到哪一章」，不是要跨页记住的东西，
@@ -154,21 +159,31 @@ fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
     val chapters = helpChapters(strings)
     var current by remember { mutableStateOf(HELP_TAB_START) }
     val chapter = helpChapterOf(current, strings)
+    // P1-12：阅读宽度限宽居中，长行不再横跨整个宽窗口。
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
         Modifier
-            .fillMaxSize()
+            .widthIn(max = PAGE_MAX_WIDTH)
+            .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Text(strings[UiText.SUB_HELP], style = MaterialTheme.typography.headlineSmall)
+        // P2-1：标题缩成一行；P1-11：导读正文用 bodyMedium。
+        Text(
+            strings[UiText.SUB_HELP],
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
         Text(
             strings[UiText.HELP_INTRO],
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(
+        // P1-10：8 个章节 chip 自动换行，窄窗口不再被裁掉右半边。
+        FlowRow(
             Modifier.fillMaxWidth().padding(vertical = Space.XS),
             horizontalArrangement = Arrangement.spacedBy(Space.SM),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
             chapters.forEach { item ->
                 val selected = item.id == current
@@ -185,7 +200,7 @@ fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
                         )
                         .clickable { current = item.id }
                         .padding(horizontal = Space.MD, vertical = Space.SM),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (selected) {
                         MaterialTheme.colorScheme.primary
@@ -221,6 +236,7 @@ fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+    }
 }
 
 /** 「去这里」按钮上的字。副页面得说清是「打开哪一页」，不能只说页面名。 */
@@ -244,8 +260,8 @@ private fun HelpSectionCard(section: HelpSection) {
             section.lines.forEach { line ->
                 Row(Modifier.fillMaxWidth()) {
                     // 「·」用普通字符而不是图标：ui 模块没有 icons 依赖，为一个列表点引一整个图标库不划算。
-                    Text("· ", style = MaterialTheme.typography.bodySmall)
-                    Text(line, style = MaterialTheme.typography.bodySmall)
+                    Text("· ", style = MaterialTheme.typography.bodyMedium)
+                    Text(line, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

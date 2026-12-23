@@ -46,6 +46,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -155,6 +157,8 @@ fun App(
     onTrayEnabledChanged: (Boolean) -> Unit = {},
     /** 界面语言变了，宿主据此换窗口标题与托盘文案（托盘不归 UI 层碰）。 */
     onLauncherLanguageChanged: (LauncherLanguage) -> Unit = {},
+    /** 界面缩放变了：宿主按系统 DPI × 界面缩放同步最小窗口尺寸。 */
+    onUiScaleChanged: (Int) -> Unit = {},
 ) {
     // 配色提到 MaterialTheme 外面：整套 ColorScheme 由它决定，改它等于换一层皮，
     // 页面代码一行都不用知道 —— 全仓库的颜色都走 MaterialTheme.colorScheme。
@@ -168,12 +172,16 @@ fun App(
     // 「收进通知区」。默认关：托盘是「以为关了其实没关」的来源，征得同意才装。
     // 这一格同样在最外层持有，因为宿主要靠它决定装不装托盘图标。
     var trayEnabled by remember { mutableStateOf(false) }
+    var topBarBrandOpen by remember { mutableStateOf(true) }
+    var topBarVersionOpen by remember { mutableStateOf(true) }
+    var topBarShowLabels by remember { mutableStateOf(true) }
 
     // 界面缩放（百分比）。初值 100 = 完全听系统的，与「还没读到设置」时的样子一致。
     //
     // 与上面几项同一个理由放在最外层：它要灌进 LocalDensity，整棵树按同一个比例缩，
     // 不是某一页自己放大字号。改它等于换一整套 dp 换算，所有页面一起重画。
     var uiScale by remember { mutableStateOf(UiScale.DEFAULT_PERCENT) }
+    LaunchedEffect(uiScale) { onUiScaleChanged(uiScale) }
 
     // 界面语言。初值按系统语言猜：设置还没读回来之前，界面已经要画出来了，
     // 这时候按系统语言画比先铺一层中文再换掉更不闪 —— 对中文用户来说两者一样，
@@ -194,6 +202,9 @@ fun App(
         uiScale = UiScale.normalize(settings.uiScalePercent)
         // 托盘开关要顺手告诉宿主：它得在窗口出来之后才知道该不该装图标。
         trayEnabled = settings.trayEnabled
+        topBarBrandOpen = settings.topBarBrandOpen
+        topBarVersionOpen = settings.topBarVersionOpen
+        topBarShowLabels = settings.topBarShowLabels
         onTrayEnabledChanged(settings.trayEnabled)
         // 下载源偏好是进程级全局量（见 DownloadPreference 的说明）：这里灌一次，
         // 之后所有新建的下载器都按它排序。设置页改的时候会就地覆写。
@@ -221,6 +232,8 @@ fun App(
     var activeIdentity by remember { mutableStateOf<StoredAccount?>(null) }
     var identityOfflineName by remember { mutableStateOf(LauncherSettings.DEFAULT_OFFLINE_USERNAME) }
     var identityTick by remember { mutableStateOf(0) }
+    val externalLogin = remember { ExternalLoginState() }
+    val pageDraftHolder = rememberSaveableStateHolder()
     LaunchedEffect(backend, identityTick) {
         val settingsRepository = backend?.settings ?: return@LaunchedEffect
         val stored = runCatching { settingsRepository.load() }.getOrNull() ?: return@LaunchedEffect
@@ -277,6 +290,7 @@ fun App(
 
         // 启动页点「版本选择 / 版本设置」时，只交一个 key，不把整个对象长期挂在这里。
         var focusKey by remember { mutableStateOf<String?>(null) }
+        var launchRequestKey by remember { mutableStateOf<String?>(null) }
 
         // 联机页点「直接进」时把地址交给启动页。存在这一层而不是启动页里：
         // 切页会把启动页整个销毁，地址跟着丢，回去就变成停在主菜单。
@@ -285,6 +299,8 @@ fun App(
         // 存档页点「进这个世界」时把目录名交给启动页。理由同 quickPlay：
         // 切页会销毁启动页，选择留不住，回去就变成停在主菜单。
         var quickPlayWorld by remember { mutableStateOf("") }
+        var quickTargetInput by remember { mutableStateOf("") }
+        var quickWorldInput by remember { mutableStateOf("") }
 
         // 每页选中了哪个二级项。存在这里而不是页面里：页面切走就被销毁了，
         // 记在页面里的话，去下载页看一眼再回来，设置页会跳回第一个 tab。
@@ -391,14 +407,13 @@ fun App(
         // 这里刻意不套 remember：lambda 读的是 page，套了 remember 就会永远读到第一次
         // 组合时那个值（stale capture），表现为「点通知没反应」。重建 lambda 的代价可以忽略。
         val goToPage: (Page) -> Unit = { target ->
-            if (page != target) subSelection.remove(target.name)
             page = target
             closeOverlay()
         }
 
         // 带着二级项跳。通知卡用这一条：整合包没装齐时说的是「去整合包页点补齐」，
         // 而「下载」页的默认二级项是「原版游戏」—— 只给 page 会把人送错地方。
-        // 指定了 sub 就不再走上面那条「换页就清空」的分支，直接把选中项写进去。
+        // 指定了 sub 就直接把选中项写进去；没指定时沿用该页上次的二级项。
         val goToPageAndSub: (Page, String) -> Unit = { target, sub ->
             subSelection[target.name] = sub
             page = target
@@ -452,6 +467,33 @@ fun App(
                 },
                 runningCount = runningCount,
                 runningTaskCount = runningTasks.size,
+                brandOpen = topBarBrandOpen,
+                versionOpen = topBarVersionOpen,
+                showLabels = topBarShowLabels,
+                onBrandOpenChange = { next ->
+                    topBarBrandOpen = next
+                    backend?.settings?.let { settingsRepository ->
+                        closeScope.launch {
+                            runCatching { withContext(Dispatchers.IO) { settingsRepository.edit { it.copy(topBarBrandOpen = next) } } }
+                        }
+                    }
+                },
+                onVersionOpenChange = { next ->
+                    topBarVersionOpen = next
+                    backend?.settings?.let { settingsRepository ->
+                        closeScope.launch {
+                            runCatching { withContext(Dispatchers.IO) { settingsRepository.edit { it.copy(topBarVersionOpen = next) } } }
+                        }
+                    }
+                },
+                onShowLabelsChange = { next ->
+                    topBarShowLabels = next
+                    backend?.settings?.let { settingsRepository ->
+                        closeScope.launch {
+                            runCatching { withContext(Dispatchers.IO) { settingsRepository.edit { it.copy(topBarShowLabels = next) } } }
+                        }
+                    }
+                },
                 // 回到启动页并关掉可能正盖着的副页面：只在顶栏点一下却还停在
                 // 「版本设置」的覆盖层上，看起来就是「点了没反应」。
                 // 先说是哪几个，再给一条「去启动页」的出路 —— 直接跳过去的话，
@@ -460,10 +502,7 @@ fun App(
                 // 放大镜：与 Ctrl+F 是同一件事，两个入口都在，谁顺手用谁。
                 onOpenSearch = { searchOpen = true },
                 onSelect = { target ->
-                    // 点的是另一个一级项才重置它自己的二级项：从「下载 / 光影包」切到「设置」，
-                    // 再点「下载」回来，应该回到「原版游戏」；而点当前这个一级项本身
-                    // （常见于想回内容区顶部）不该把二级项踢回默认。
-                    if (target != page) subSelection.remove(target.name)
+                    // 每个一级页各自保留上次的二级项，来回切换不重置。
                     page = target
                     closeOverlay()
                 },
@@ -483,9 +522,10 @@ fun App(
                 }
                 // 留白与小窗口有关：1280 宽时 24dp 只是呼吸感，1024 宽时它和左列一起
                 // 把表单挤得只剩一半。窄窗口收到 16dp，给内容让出位置。
-                val compact = LocalWindowInfo.current.containerSize.width < 1100
+                val compact = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 1100.dp }
                 Box(
                     Modifier.weight(1f).fillMaxHeight().padding(if (compact) Space.LG else Space.XL),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
                     // 换一级页时淡入 + 一点点横向位移，代替原来的硬切。
                     //
@@ -494,6 +534,43 @@ fun App(
                     //     过渡期间两帧都在画「新页」，看起来就是闪了一下而不是换过去。
                     //  2. 位移只有宽度的 1/24（1280 宽时约 53px ≈ 40dp 里再靠内），
                     //     方向按一级项顺序。取太大就成了「滑屏」，用户会等它滑完。
+                    // 启动页常驻组合树：切页只隐藏，不取消它的启动协程、不丢日志与退出卡。
+                    Box(
+                        Modifier.widthIn(max = PAGE_MAX_WIDTH).then(
+                            if (page == Page.LAUNCH) Modifier.fillMaxSize() else Modifier.size(0.dp).clipToBounds(),
+                        ),
+                    ) {
+                        LaunchPage(
+                            backend = backend,
+                            initialGameRoot = initialGameRoot,
+                            focusKey = focusKey,
+                            onFocusConsumed = { focusKey = null },
+                            launchRequestKey = launchRequestKey,
+                            onLaunchRequestHandled = { launchRequestKey = null },
+                            onInstanceSelected = { focusKey = null; quickTargetInput = ""; quickWorldInput = "" },
+                            quickPlayServer = quickPlay,
+                            quickPlayWorld = quickPlayWorld,
+                            onQuickPlayConsumed = { quickPlay = "" },
+                            onQuickPlayWorldConsumed = { quickPlayWorld = "" },
+                            quickTargetInput = quickTargetInput,
+                            onQuickTargetInputChange = { quickTargetInput = it },
+                            quickWorldInput = quickWorldInput,
+                            onQuickWorldInputChange = { quickWorldInput = it },
+                            onOpenSelect = { overlay = Overlay.InstanceSelect },
+                            onOpenSetup = { instance -> openSetup(instance) },
+                            onOpenAccountPage = {
+                                subSelection[Page.SETTINGS.name] = SETTINGS_TAB_ACCOUNT
+                                page = Page.SETTINGS
+                            },
+                            refreshTick = overlayTick,
+                            identityTick = identityTick,
+                            externalLogin = externalLogin,
+                            uiMode = uiMode,
+                            runningGames = runningGames,
+                            runningTick = runningTick,
+                            onIdentityChanged = { identityTick++ },
+                        )
+                    }
                     val pageMillis = motionMillis(Motion.BASE)
                     val pageShiftIn = with(LocalDensity.current) { Motion.SHIFT_IN.roundToPx() }
                     val pageShiftOut = with(LocalDensity.current) { Motion.SHIFT_OUT.roundToPx() }
@@ -501,8 +578,9 @@ fun App(
                     // （换页的两侧内容仍然按 targetState 渲染），但一帧动画都不跑。
                     // 见 Motion.kt 里 LocalReduceMotion 的说明 —— 把时长压到 1ms 并不省开销。
                     val reducePageMotion = LocalReduceMotion.current
-                    AnimatedContent(
+                    if (page != Page.LAUNCH) AnimatedContent(
                         targetState = page,
+                        modifier = Modifier.widthIn(max = PAGE_MAX_WIDTH).fillMaxSize(),
                         transitionSpec = {
                             if (reducePageMotion) {
                                 EnterTransition.None togetherWith ExitTransition.None
@@ -524,6 +602,7 @@ fun App(
                         },
                         label = "page",
                     ) { shown ->
+                    pageDraftHolder.SaveableStateProvider(shown.name) {
                     val sub = subTabOf(shown)
                     // tick 只在「下载」「设置」「更多」三页有意义：前两页要重读本机清单，
                     // 更多页的新闻要重拉远端；别的页面忽略它，免得切页时误触发。
@@ -535,27 +614,8 @@ fun App(
                     // 启动页另有一路信号：副页面关掉（overlayTick）时重扫登记表。
                     // 只在那时加一，不跟左列「刷新」按钮混用 —— 那个是给下载页重拉网络列表的。
                     when (shown) {
-                        Page.LAUNCH -> LaunchPage(
-                            backend = backend,
-                            initialGameRoot = initialGameRoot,
-                            focusKey = focusKey,
-                            quickPlayServer = quickPlay,
-                            quickPlayWorld = quickPlayWorld,
-                            onOpenSelect = { overlay = Overlay.InstanceSelect },
-                            onOpenSetup = { instance -> openSetup(instance) },
-                            onOpenAccountPage = {
-                                // 只切一级页的话用户会落在「设置 → 启动」上，找不到登录按钮；
-                                // 顺手把二级项也定成「账号」（帮助页那儿踩过一次同样的坑）。
-                                subSelection[Page.SETTINGS.name] = SETTINGS_TAB_ACCOUNT
-                                page = Page.SETTINGS
-                            },
-                            refreshTick = overlayTick,
-                            uiMode = uiMode,
-                            runningGames = runningGames,
-                            runningTick = runningTick,
-                            // 启动页直接换了身份：顶栏那粒要跟着变。
-                            onIdentityChanged = { identityTick++ },
-                        )
+                        // 启动页常驻在上面的 Box 里；这里再组合一份会重复启动协程。
+                        Page.LAUNCH -> Unit
                         Page.DOWNLOAD -> SubContent(sub) { shownSub -> when (shownSub) {
                             DOWNLOAD_TAB_MODS -> ModsPage(
                                 initialGameRoot = initialGameRoot,
@@ -566,7 +626,11 @@ fun App(
                                 focusInstanceKey = focusKey.orEmpty(),
                             )
                             // 整合包页没有可刷新的清单（见 Navigation.kt 里那一项的说明），不传 tick
-                            DOWNLOAD_TAB_MODPACK -> ModpackPage(initialGameRoot, backend) { page = Page.LAUNCH }
+                            DOWNLOAD_TAB_MODPACK -> ModpackPage(initialGameRoot, backend) { instance ->
+                                focusKey = instanceKey(instance)
+                                launchRequestKey = null
+                                page = Page.LAUNCH
+                            }
                             DOWNLOAD_TAB_DATAPACKS -> PacksPage(
                                 initialGameRoot = initialGameRoot,
                                 backend = backend,
@@ -591,13 +655,17 @@ fun App(
                             )
                             // 服务端不登记实例，所以没有「装完去启动」的回调
                             DOWNLOAD_TAB_SERVER -> ServerPage(initialGameRoot, backend)
-                            else -> DownloadsPage(initialGameRoot, backend, tick) { page = Page.LAUNCH }
+                            else -> DownloadsPage(initialGameRoot, backend, tick) { instance ->
+                                focusKey = instanceKey(instance)
+                                launchRequestKey = null
+                                page = Page.LAUNCH
+                            }
                         } }
                         Page.LINK -> LinkPage(initialGameRoot = initialGameRoot, backend = backend) { address ->
                             quickPlay = address
                             page = Page.LAUNCH
                         }
-                        // 设置页的「启动」二级项要刷新信号（重读本机 Java 清单），其它二级项不用
+                        // 设置页的「启动设置」二级项要刷新信号（重读本机 Java 清单），其它二级项不用
                         Page.SETTINGS -> SubContent(sub) { shownSub -> SettingsPage(
                             backend = backend,
                             subTab = shownSub,
@@ -626,6 +694,7 @@ fun App(
                             onThemeChange = { theme = it },
                             // 账号页换了身份（用这个 / 移除当前那条会自动退回离线）：顶栏跟着变。
                             onIdentityChanged = { identityTick++ },
+                            externalLogin = externalLogin,
                         ) }
                         Page.MORE -> SubContent(sub) { shownSub -> when (shownSub) {
                             MORE_TAB_NEWS -> NewsPage(backend = backend, refreshTick = tick)
@@ -649,6 +718,7 @@ fun App(
                                 }
                             }
                         } }
+                    }
                     }
                     }
                 }
@@ -691,7 +761,7 @@ fun App(
                 // 副页面以前是「铺满整块、文字从窗口左边缘起」，和主内容区那 24dp 留白
                 // 完全不是一个观感 —— 用户的原话是「离左侧有些近」。这里补上同一档留白，
                 // 窄窗口同样收到 16dp，免得表单被挤成一条。
-                val compactOverlay = LocalWindowInfo.current.containerSize.width < 1100
+                val compactOverlay = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 1100.dp }
                 Box(
                     Modifier.fillMaxSize()
                         .padding(if (compactOverlay) Space.LG else Space.XL),
@@ -703,11 +773,20 @@ fun App(
                             initialGameRoot = initialGameRoot,
                             onBack = { closeOverlay() },
                             onLaunch = { instance ->
-                                focusKey = instanceKey(instance)
+                                val key = instanceKey(instance)
+                                focusKey = key
+                                quickTargetInput = ""
+                                quickWorldInput = ""
+                                launchRequestKey = key
                                 page = Page.LAUNCH
                                 closeOverlay()
                             },
                             onOpenSetup = { instance -> openSetup(instance) },
+                            onOpenDownload = {
+                                subSelection[Page.DOWNLOAD.name] = DOWNLOAD_TAB_VANILLA
+                                page = Page.DOWNLOAD
+                                closeOverlay()
+                            },
                         )
                         is Overlay.InstanceSetup -> {
                             val instance = overlayInstance
@@ -757,7 +836,7 @@ fun App(
 
         // 首次启动挡在最前面。放在主体之后而不是之前：它是覆盖式的弹窗，
         // 底下的页面照常创建，用户在弹窗里犹豫时背景不是一片空白。
-        // 「去登录」只切一级页不够 —— 不选二级项的话用户会落在「设置 → 启动」上，
+        // 「去登录」只切一级页不够 —— 不选二级项的话用户会落在「设置 → 启动设置」上，
         // 找不到填应用 ID 的那张卡（这个问题在帮助页那儿已经踩过一次）。
         FirstRunGate(
             backend = backend,
@@ -993,15 +1072,17 @@ private fun TopBar(
     onOpenIdentity: () -> Unit = {},
     /** 点放大镜（或按 Ctrl+F）：打开全局搜索。 */
     onOpenSearch: () -> Unit = {},
+    brandOpen: Boolean = true,
+    versionOpen: Boolean = true,
+    showLabels: Boolean = true,
+    onBrandOpenChange: (Boolean) -> Unit = {},
+    onVersionOpenChange: (Boolean) -> Unit = {},
+    onShowLabelsChange: (Boolean) -> Unit = {},
 ) {
-    val compact = LocalWindowInfo.current.containerSize.width < 1100
-    // 两端默认展开：第一次打开要让人知道自己用的是哪个启动器（孵化版）。
-    var brandOpen by remember { mutableStateOf(true) }
-    var versionOpen by remember { mutableStateOf(true) }
+    val compact = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 1100.dp }
+    val tight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 720.dp }
+    val labelsVisible = showLabels && !tight
     val strings = LocalUiStrings.current
-    // 一级项的文字可以藏起来，只留图标（用户 2026-11-16 口径）。
-    // 藏起来不是为了省那点宽度，是为了让五个图标自己站成一排 —— 用熟了以后认形状比读字快。
-    var showLabels by remember { mutableStateOf(true) }
     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(
             Modifier
@@ -1011,15 +1092,20 @@ private fun TopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 左端：标志 + 名字。点一下收起名字，只剩标志。
+            if (tight) {
+                Box(Modifier.padding(horizontal = Space.SM, vertical = Space.XS), contentAlignment = Alignment.Center) {
+                    BrandMark(24.dp)
+                }
+            } else TopBarHint(AccessibleNames.brandToggle(brandOpen, strings)) {
             Row(
                 Modifier
-                    .clickable { brandOpen = !brandOpen }
+                    .clickable { onBrandOpenChange(!brandOpen) }
                     .semantics { contentDescription = AccessibleNames.brandToggle(brandOpen, strings) }
                     .padding(horizontal = Space.SM, vertical = Space.XS),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BrandMark(if (compact) 24.dp else 28.dp)
-                if (brandOpen) {
+                if (brandOpen && !tight) {
                     Spacer(Modifier.width(Space.SM))
                     Column {
                         Text(
@@ -1038,6 +1124,7 @@ private fun TopBar(
                         }
                     }
                 }
+            }
             }
             Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
             // 中间：五项权重均分，把剩下的宽度全吃掉。
@@ -1066,7 +1153,7 @@ private fun TopBar(
                         TopTab(
                             page = item,
                             selected = item == current,
-                            showLabel = showLabels,
+                            showLabel = labelsVisible,
                             glyphSize = if (compact) 18.dp else 22.dp,
                             modifier = Modifier.fillMaxSize(),
                         ) { onSelect(item) }
@@ -1137,44 +1224,76 @@ private fun TopBar(
             }
             // 文字开关放在这里而不是某个一级项里：它改的是「这一排怎么显示」，
             // 不是某一页的内容，塞进任何一项下面都属于找错地方。
+            if (!tight) {
             Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
-            Box(
-                Modifier
-                    .clickable { showLabels = !showLabels }
-                    .semantics { contentDescription = AccessibleNames.labelToggle(showLabels, strings) }
-                    .padding(horizontal = Space.SM, vertical = Space.SM),
-                contentAlignment = Alignment.Center,
-            ) {
-                LabelToggle(
-                    size = if (compact) 18.dp else 20.dp,
-                    expanded = showLabels,
-                    tint = if (showLabels) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-            Box(
-                Modifier
-                    .clickable { versionOpen = !versionOpen }
-                    .semantics { contentDescription = AccessibleNames.versionToggle(versionOpen, strings) }
-                    .padding(horizontal = Space.SM, vertical = Space.XS),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (versionOpen) {
-                    Text(
-                        "v" + Brand.version,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+            TopBarHint(AccessibleNames.labelToggle(showLabels, strings)) {
+                Box(
+                    Modifier
+                        .clickable { onShowLabelsChange(!showLabels) }
+                        .semantics { contentDescription = AccessibleNames.labelToggle(showLabels, strings) }
+                        .padding(horizontal = Space.SM, vertical = Space.SM),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LabelToggle(
+                        size = if (compact) 18.dp else 20.dp,
+                        expanded = showLabels,
+                        tint = if (showLabels) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
-                } else {
+                }
+            }
+            }
+            if (tight) {
+                Box(Modifier.padding(horizontal = Space.SM, vertical = Space.XS), contentAlignment = Alignment.Center) {
                     VersionDot(18.dp)
+                }
+            } else TopBarHint(AccessibleNames.versionToggle(versionOpen, strings)) {
+                Box(
+                    Modifier
+                        .clickable { onVersionOpenChange(!versionOpen) }
+                        .semantics { contentDescription = AccessibleNames.versionToggle(versionOpen, strings) }
+                        .padding(horizontal = Space.SM, vertical = Space.XS),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (versionOpen && !tight) {
+                        Text(
+                            "v" + Brand.version,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    } else {
+                        VersionDot(18.dp)
+                    }
                 }
             }
         }
     }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TopBarHint(text: String, content: @Composable () -> Unit) {
+    TooltipArea(
+        tooltip = {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.inverseSurface,
+                tonalElevation = 0.dp,
+            ) {
+                Text(
+                    text,
+                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                )
+            }
+        },
+        delayMillis = 520,
+    ) { content() }
 }
 
 /**
@@ -1231,6 +1350,7 @@ private fun TopTab(
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = tint,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1619,9 +1739,9 @@ private fun SubColumn(
 ) {
     val strings = LocalUiStrings.current
     // 窄窗口收到 150dp：这一列只放短标签，不需要更宽。
-    // （英文比中文长一点，但这一列的项名最短的也有 4 个字母、最长的 "Resource Packs"
-    //  也就 14 个，150dp 放得下 —— 真放不下时 Text 会省略尾巴，不会把布局顶破。）
-    val compact = LocalWindowInfo.current.containerSize.width < 1100
+    // 英文的 Download settings / Launch settings 在窄窗口里放不下时会折成两行；
+    // 行高跟着文字长，不会把布局顶破。
+    val compact = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 1100.dp }
     Surface(
         modifier = Modifier.width(if (compact) 150.dp else 176.dp).fillMaxHeight(),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),

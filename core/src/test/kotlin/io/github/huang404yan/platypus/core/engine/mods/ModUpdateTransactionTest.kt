@@ -117,6 +117,13 @@ class ModUpdateTransactionTest {
     private fun historyPath(name: String = "mod-update-history.json"): FsPath =
         File(tempDir, name).toFsPath()
 
+    private fun archiveOf(history: FsPath, record: ModUpdateRecord, at: Long): File =
+        File(File(history.text).parentFile, "mod-updates-rolled-back/$at-${record.id}/${record.toFile}")
+
+    private fun rollbackArchiveFiles(history: FsPath): List<File> =
+        File(File(history.text).parentFile, "mod-updates-rolled-back")
+            .walkTopDown().filter { it.isFile }.toList()
+
     /** 假安装器：成功时把带 [projectSlug]/[versionNumber] 的真实 jar 写进 mods，与真安装引擎落盘结果一致。 */
     private fun writingInstaller(modsDir: FsPath): FakeInstaller = FakeInstaller { _, file ->
         val target = File(modsDir.text, file.fileName)
@@ -479,7 +486,7 @@ class ModUpdateTransactionTest {
     }
 
     @Test
-    fun `rollback 成功后新版停用旧版启用并持久化回滚标记`() = runBlocking<Unit> {
+    fun `rollback 成功后新版移出 mods 旧版启用并持久化回滚标记`() = runBlocking<Unit> {
         val (gameDir, record, nullableHistory) = installForRollback("rollback-ok")
         val history = assertNotNull(nullableHistory)
         val modsDir = modsDir(gameDir)
@@ -493,17 +500,18 @@ class ModUpdateTransactionTest {
         assertEquals(record.toFile, result.toFile)
 
         assertEquals(
-            listOf("sodium-0.5.13-0.6.0.jar.disabled", "sodium-0.5.13.jar"),
+            listOf("sodium-0.5.13.jar"),
             namesIn(File(modsDir.text)),
         )
         val oldJar = File(modsDir.text, "sodium-0.5.13.jar")
-        val newDisabled = File(modsDir.text, "sodium-0.5.13-0.6.0.jar.disabled")
         assertTrue(oldJar.isFile)
-        assertTrue(newDisabled.isFile)
         assertEquals("0.5.13", jarVersion(oldJar))
-        assertEquals("0.6.0", jarVersion(newDisabled))
+        val archived = archiveOf(history, record, 222222222L)
+        assertTrue(archived.isFile, "归档里应完整保留新版：$archived")
+        assertEquals("0.6.0", jarVersion(archived))
         assertFalse(File(modsDir.text, "sodium-0.5.13.jar.disabled").exists())
         assertFalse(File(modsDir.text, "sodium-0.5.13-0.6.0.jar").exists())
+        assertFalse(File(modsDir.text, "sodium-0.5.13-0.6.0.jar.disabled").exists())
 
         val scanned = ModCompatibility.scan(modsDir)
         assertEquals(1, scanned.size)
@@ -534,7 +542,9 @@ class ModUpdateTransactionTest {
         assertEquals(UiStringsZhCn.modRollbackAlreadyDone, reason.message)
         assertEquals(listing, namesIn(File(modsDir.text)))
         assertTrue(oldBytes.contentEquals(File(modsDir.text, "sodium-0.5.13.jar").readBytes()))
-        assertEquals("0.6.0", jarVersion(File(modsDir.text, "sodium-0.5.13-0.6.0.jar.disabled")))
+        assertFalse(File(modsDir.text, "sodium-0.5.13-0.6.0.jar").exists())
+        assertFalse(File(modsDir.text, "sodium-0.5.13-0.6.0.jar.disabled").exists())
+        assertEquals("0.6.0", jarVersion(archiveOf(history, record, 3000L)))
         assertEquals(historyBefore, File(history.text).readText(Charsets.UTF_8))
         assertEquals(3000L, ModUpdateHistory.load(history).single().rolledBackAtMillis)
     }
@@ -553,6 +563,7 @@ class ModUpdateTransactionTest {
         assertEquals("0.5.13", jarVersion(File(modsDir.text, "sodium-0.5.13.jar")))
         assertFalse(File(modsDir.text, "sodium-0.5.13.jar.disabled").exists())
         assertFalse(File(modsDir.text, "sodium-0.5.13-0.6.0.jar.disabled").exists())
+        assertFalse(File(File(history.text).parentFile, "mod-updates-rolled-back").exists(), "缺新版时不应创建归档")
         val persisted = ModUpdateHistory.load(history).single()
         assertTrue(persisted.rolledBack)
         assertEquals(5000L, persisted.rolledBackAtMillis)
@@ -605,10 +616,15 @@ class ModUpdateTransactionTest {
         assertTrue(backSecond.rolledBack)
         assertEquals("0.6.0", jarVersion(File(modsDir.text, first.toFile)))
         assertFalse(File(modsDir.text, second.toFile).exists())
+        assertFalse(File(modsDir.text, second.toFile + ".disabled").exists())
+        assertEquals("0.7.0", jarVersion(archiveOf(history, second, 3000L)))
+        assertFalse(archiveOf(history, first, 4000L).exists())
         val backFirst = okRecord(ModUpdateTransaction.rollback(modsDir, first, history, nowMillis = { 4000L }))
         assertTrue(backFirst.rolledBack)
-        assertEquals(listOf("sodium.jar"), namesIn(File(modsDir.text)).filter { it.endsWith(".jar") })
+        assertEquals(listOf("sodium.jar"), namesIn(File(modsDir.text)))
         assertEquals("0.5.13", jarVersion(File(modsDir.text, "sodium.jar")))
+        assertEquals("0.6.0", jarVersion(archiveOf(history, first, 4000L)))
+        assertEquals("0.7.0", jarVersion(archiveOf(history, second, 3000L)))
         assertTrue(ModUpdateHistory.load(history).all { it.rolledBack })
     }
 
@@ -668,6 +684,7 @@ class ModUpdateTransactionTest {
         assertEquals("0.6.0", jarVersion(File(modsDir.text, "sodium-0.5.13-0.6.0.jar")))
         assertEquals("0.5.13", jarVersion(File(modsDir.text, "sodium-0.5.13.jar.disabled")))
         assertFalse(File(modsDir.text, "sodium-0.5.13-0.6.0.jar.disabled").exists())
+        assertTrue(rollbackArchiveFiles(history).isEmpty(), "恢复更新后状态时归档里不应留下新版")
         assertEquals(historyBefore, File(history.text).readText(Charsets.UTF_8))
         assertFalse(ModUpdateHistory.load(history).single().rolledBack)
     }
@@ -709,6 +726,7 @@ class ModUpdateTransactionTest {
         assertFalse(File(modsDir.text, "sodium-0.5.13-0.6.0.jar.disabled").exists())
         assertEquals("0.6.0", jarVersion(File(modsDir.text, "sodium-0.5.13-0.6.0.jar")))
         assertEquals("0.5.13", jarVersion(File(modsDir.text, "sodium-0.5.13.jar.disabled")))
+        assertTrue(rollbackArchiveFiles(otherHistory).isEmpty(), "标记失败后新版应移回 mods")
         assertEquals(historyBefore, File(otherHistory.text).readText(Charsets.UTF_8))
         assertFalse(ModUpdateHistory.load(otherHistory).single().rolledBack)
     }
@@ -738,6 +756,7 @@ class ModUpdateTransactionTest {
         assertFalse(ModUpdateHistory.load(history).single().rolledBack)
         assertNull(ModUpdateHistory.load(history).single().rolledBackAtMillis)
         assertFalse(scratchBlocker.exists(), "空 scratch 目录应被清理")
+        assertTrue(rollbackArchiveFiles(history).isEmpty(), "历史写失败后新版应移回 mods")
     }
 
     @Test
@@ -755,6 +774,7 @@ class ModUpdateTransactionTest {
         assertEquals("0.6.0", jarVersion(File(modsDir.text, record.toFile)))
         assertEquals("0.5.13", jarVersion(File(modsDir.text, assertNotNull(record.oldDisabledFile))))
         assertEquals("{not-json", historyFile.readText(Charsets.UTF_8))
+        assertTrue(rollbackArchiveFiles(history).isEmpty(), "历史损坏时不应先移动新版")
     }
 
     @Test
@@ -765,11 +785,125 @@ class ModUpdateTransactionTest {
         val result = okRecord(ModUpdateTransaction.rollback(modsDir, record, null, nowMillis = { 999L }))
         assertTrue(result.rolledBack)
         assertEquals(999L, result.rolledBackAtMillis)
-        assertEquals(
-            listOf("sodium-0.5.13-0.6.0.jar.disabled", "sodium-0.5.13.jar"),
-            namesIn(File(modsDir.text)),
-        )
+        assertEquals(listOf("sodium-0.5.13.jar"), namesIn(File(modsDir.text)))
         assertEquals("0.5.13", jarVersion(File(modsDir.text, "sodium-0.5.13.jar")))
-        assertEquals("0.6.0", jarVersion(File(modsDir.text, "sodium-0.5.13-0.6.0.jar.disabled")))
+        val archived = File(gameDir.text, "mod-updates-rolled-back/999-update-1/sodium-0.5.13-0.6.0.jar")
+        assertTrue(archived.isFile, "未配置历史文件时归档放在数据目录：$archived")
+        assertEquals("0.6.0", jarVersion(archived))
+    }
+
+    @Test
+    fun `rollback 导入实例在大小写与分隔符不同的目录写法下仍可回滚`() = runBlocking<Unit> {
+        val gameDir = newGameDir("rollback-imported-layout")
+        val mods = modsDir(gameDir)
+        writeFabricJar(File(mods.text, "sodium-0.5.13.jar"), "sodium", "0.5.13", "Sodium")
+        val history = historyPath("history-imported.json")
+        val importedDir = "C:\\Imported\\Instances\\My Pack\\versions\\1.20.1-fabric-0.16.9"
+        val record = okRecord(
+            ModUpdateTransaction.installUpdate(
+                flow = ModInstallFlow(installer = writingInstaller(mods)),
+                gameDir = gameDir,
+                old = oldResult(),
+                latest = latestFile(),
+                title = "Sodium",
+                instanceDir = importedDir,
+                historyFile = history,
+                nowMillis = { 1000L },
+                id = "imported-update",
+            ),
+        )
+        val alternate = "c:/imported/instances/my pack/versions/1.20.1-fabric-0.16.9/"
+        assertEquals(listOf(record), ModUpdateHistory.load(history, alternate))
+        val rolled = okRecord(
+            ModUpdateTransaction.rollback(
+                modsDir = mods,
+                record = record,
+                historyFile = history,
+                nowMillis = { 2000L },
+                instanceDir = alternate,
+            ),
+        )
+        assertTrue(rolled.rolledBack)
+        assertEquals("0.5.13", jarVersion(File(mods.text, "sodium-0.5.13.jar")))
+        assertEquals(listOf("sodium-0.5.13.jar"), namesIn(File(mods.text)))
+        assertEquals("0.6.0", jarVersion(archiveOf(history, record, 2000L)))
+    }
+
+    @Test
+    fun `rollback 拒绝属于另一实例的记录且不改盘和历史`() = runBlocking<Unit> {
+        val (gameDir, record, nullableHistory) = installForRollback("rollback-other-instance")
+        val history = assertNotNull(nullableHistory)
+        val mods = modsDir(gameDir)
+        val before = namesIn(File(mods.text))
+        val outcome = ModUpdateTransaction.rollback(
+            modsDir = mods,
+            record = record,
+            historyFile = history,
+            nowMillis = { 2000L },
+            instanceDir = "C:\\Imported\\OtherInstance",
+        )
+        assertEquals(UiStringsZhCn.modRollbackOtherInstance, failedReason(outcome).message)
+        assertEquals(before, namesIn(File(mods.text)))
+        assertEquals(false, ModUpdateHistory.load(history).single().rolledBack)
+    }
+
+    @Test
+    fun `rollback 不能把同 id 的另一目录记录标记为已回滚`() = runBlocking<Unit> {
+        val (gameDir, record, nullableHistory) = installForRollback("rollback-other-instance-marker")
+        val history = assertNotNull(nullableHistory)
+        val marked = ModUpdateHistory.markRolledBack(history, record.id, 3000L, "C:\\Imported\\OtherInstance")
+        assertTrue(marked is Outcome.Failed)
+        assertEquals(false, ModUpdateHistory.load(history).single().rolledBack)
+        assertEquals(record.toFile, namesIn(File(modsDir(gameDir).text)).first { it.contains("0.6.0") })
+    }
+
+    @Test
+    fun `rollback 归档后停用列表不能把新版重新启用覆盖旧版`() = runBlocking<Unit> {
+        val (gameDir, record, nullableHistory) = installForRollback("rollback-archived-not-reenabled")
+        val history = assertNotNull(nullableHistory)
+        val modsDir = modsDir(gameDir)
+        okRecord(ModUpdateTransaction.rollback(modsDir, record, history, nowMillis = { 1200L }))
+        val afterRollback = namesIn(File(modsDir.text))
+        assertEquals(listOf("sodium-0.5.13.jar"), afterRollback)
+
+        for (name in listOf(record.toFile, record.toFile + ".disabled")) {
+            val retry = ModFileOps.setEnabled(modsDir, name, true)
+            assertEquals("rename", failedReason(retry).stage)
+        }
+        assertEquals(afterRollback, namesIn(File(modsDir.text)), "点启用不能把被归档的新版重新带进 mods")
+        assertEquals("0.5.13", jarVersion(File(modsDir.text, "sodium-0.5.13.jar")))
+        assertEquals("0.6.0", jarVersion(archiveOf(history, record, 1200L)))
+        assertEquals(1200L, ModUpdateHistory.load(history).single().rolledBackAtMillis)
+    }
+
+    @Test
+    fun `rollback 归档目录被占时返回失败且不改 mods 和历史`() = runBlocking<Unit> {
+        val (gameDir, record, nullableHistory) = installForRollback("rollback-archive-blocked")
+        val history = assertNotNull(nullableHistory)
+        val modsDir = modsDir(gameDir)
+        val archiveRoot = File(File(history.text).parentFile, "mod-updates-rolled-back")
+        archiveRoot.writeText("blocker", Charsets.UTF_8)
+        val before = namesIn(File(modsDir.text))
+        val historyBefore = File(history.text).readText(Charsets.UTF_8)
+
+        val outcome = ModUpdateTransaction.rollback(modsDir, record, history, nowMillis = { 1300L })
+        assertTrue(outcome is Outcome.Failed, "归档准备失败时回滚不能报成功，实际是 $outcome")
+        assertEquals(before, namesIn(File(modsDir.text)))
+        assertEquals("0.6.0", jarVersion(File(modsDir.text, record.toFile)))
+        assertEquals("0.5.13", jarVersion(File(modsDir.text, assertNotNull(record.oldDisabledFile))))
+        assertEquals(historyBefore, File(history.text).readText(Charsets.UTF_8))
+        assertFalse(ModUpdateHistory.load(history).single().rolledBack)
+        assertEquals("blocker", archiveRoot.readText(Charsets.UTF_8))
+    }
+
+    @Test
+    fun `待回滚记录隐藏旧备份而已回滚记录不隐藏`() = runBlocking<Unit> {
+        val (_, record, _) = installForRollback("rollback-hidden-backups")
+        val pending = record.copy(id = "pending", oldDisabledFile = "pending.jar.disabled")
+        val done = record.copy(id = "done", oldDisabledFile = "done.jar.disabled", rolledBack = true, rolledBackAtMillis = 1L)
+        val legacy = record.copy(id = "legacy", oldDisabledFile = null)
+        val blank = record.copy(id = "blank", oldDisabledFile = " ")
+        assertEquals(setOf("pending.jar.disabled"), ModUpdateHistory.hiddenRollbackBackups(listOf(pending, done, legacy, blank)))
+        assertEquals(emptySet(), ModUpdateHistory.hiddenRollbackBackups(listOf(done, legacy, blank)))
     }
 }

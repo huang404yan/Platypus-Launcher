@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +39,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.guide.EmptyGuide
 import io.github.huang404yan.platypus.core.engine.instance.DeletionPlan
+import io.github.huang404yan.platypus.core.engine.instance.AxolotlImport
 import io.github.huang404yan.platypus.core.engine.instance.ForeignGameRoots
 import io.github.huang404yan.platypus.core.engine.instance.assignGroup
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -69,6 +72,7 @@ import io.github.huang404yan.platypus.core.engine.instance.ScanResult
 import io.github.huang404yan.platypus.core.engine.instance.formatBytes
 import io.github.huang404yan.platypus.core.engine.instance.groupNames
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
+import io.github.huang404yan.platypus.core.engine.instance.instanceDirectoryKey
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.missingNotice
 import io.github.huang404yan.platypus.core.engine.instance.normalizeGroupName
@@ -99,6 +103,8 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -138,9 +144,10 @@ fun InstancePage(
     onBack: () -> Unit = {},
     onLaunch: (Instance) -> Unit = {},
     onOpenSetup: (Instance) -> Unit = {},
+    onOpenDownload: () -> Unit = {},
 ) {
     var rootText by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
-    // 「设置 → 启动 → 默认内存」的那个数。新建表单的滑条从它起步 ——
+    // 「设置 → 启动设置 → 默认内存」的那个数。新建表单的滑条从它起步 ——
     // 以前表单写死 Instance.DEFAULT_MEMORY_MB，设置里改了默认值对新实例根本不生效。
     var defaultMemoryMb by remember { mutableStateOf(Instance.DEFAULT_MEMORY_MB) }
     var result by remember { mutableStateOf<ScanResult?>(null) }
@@ -152,6 +159,12 @@ fun InstancePage(
 
     var editNotice by remember { mutableStateOf("") }
 
+    /** 卡片内存松手后的乐观值：instanceKey → MB，提交完成或失败后撤掉。 */
+    var pendingMemory by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+
+    /** 内存提交与列表快照共用一把锁：写盘串行，列表快照不能越过已提交的内存值。 */
+    val memoryLock = remember { Mutex() }
+
     /** 正在确认删除的实例（null = 没有弹窗）。 */
     var deleteTarget by remember { mutableStateOf<Instance?>(null) }
     /** 弹窗里算出来的删除计划：路径、文件数、字节数、能不能删。 */
@@ -160,7 +173,7 @@ fun InstancePage(
     var deleteSavesToo by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     /** 实例列表的过滤词；空串 = 不筛。 */
-    var query by remember { mutableStateOf("") }
+var query by rememberSaveable { mutableStateOf("") }
     /** 「登记的实例目录已经不在了」那一行提示；没有摘掉任何东西就是空串。 */
     var prunedNotice by remember { mutableStateOf("") }
     /** 正在改分组的实例（null = 没开对话框）。 */
@@ -186,6 +199,10 @@ fun InstancePage(
      * 显示「正在找」，扫完再填进来 —— 而不是点下去先卡几秒、画面什么都不动。
      */
     var importScanning by remember { mutableStateOf(false) }
+    var importAxolotlFound by remember { mutableStateOf<List<FsPath>>(emptyList()) }
+    var importAxolotlScanning by remember { mutableStateOf(false) }
+    var importAxolotlConverting by remember { mutableStateOf(false) }
+    var importAxolotlMessage by remember { mutableStateOf("") }
 
     /** 「批量分组」对话框开着没有。 */
     var batchGroupOpen by remember { mutableStateOf(false) }
@@ -234,18 +251,21 @@ fun InstancePage(
         val scan = withContext(Dispatchers.IO) {
             if (text.isEmpty()) null else InstanceScanner.scan(parsePath(text), strings)
         }
-        val saved = withContext(Dispatchers.IO) {
-            if (backend == null) {
-                emptyList()
-            } else {
-                runCatching { backend.instances.list() }.getOrDefault(emptyList())
+        // 扫盘不占锁；读登记表与应用结果在锁内完成，避免把内存提交前的旧快照盖回去。
+        memoryLock.withLock {
+            val saved = withContext(Dispatchers.IO) {
+                if (backend == null) {
+                    emptyList()
+                } else {
+                    runCatching { backend.instances.list() }.getOrDefault(emptyList())
+                }
             }
+            result = scan
+            // 登记的实例可能早就在资源管理器里被删掉了，这里只摘展示、不写盘（理由见 pruneMissing）。
+            val live = liveRegistered(scan, saved)
+            registered = live.kept
+            prunedNotice = missingNotice(live.missing, strings).orEmpty()
         }
-        result = scan
-        // 登记的实例可能早就在资源管理器里被删掉了，这里只摘展示、不写盘（理由见 pruneMissing）。
-        val live = liveRegistered(scan, saved)
-        registered = live.kept
-        prunedNotice = missingNotice(live.missing, strings).orEmpty()
     }
 
     /**
@@ -254,15 +274,29 @@ fun InstancePage(
      * 先把对话框开起来显示「正在找」，再走盘 —— Prism 那种每个实例目录还得展开一层，
      * 点下去卡两三秒而画面不动，用户会以为按钮坏了。
      */
-    fun scanForeignRoots() {
+    fun pickImportDirectory() {
+        val picked = pickDirectory(
+            backend?.filePickers,
+            strings[UiText.IMPORT_DIRECTORY_TITLE],
+            rootText,
+            strings = strings,
+            onFailure = { editNotice = it },
+        ) ?: return
         importOpen = true
+        importFound = emptyList()
+        importAxolotlFound = emptyList()
+        importAxolotlMessage = ""
+        importAxolotlConverting = false
         importScanning = true
+        importAxolotlScanning = true
         scope.launch {
-            val found = withContext(Dispatchers.IO) {
-                runCatching { ForeignGameRoots.discover() }.getOrDefault(emptyList())
-            }
-            importFound = found
+            val standard = withContext(Dispatchers.IO) { runCatching { ForeignGameRoots.discoverAt(picked) } }
+            val axolotl = withContext(Dispatchers.IO) { runCatching { AxolotlImport.discoverAt(picked) } }
+            importFound = standard.getOrDefault(emptyList())
+            importAxolotlFound = axolotl.getOrDefault(emptyList()).map { it.root }
+            importAxolotlMessage = (standard.exceptionOrNull() ?: axolotl.exceptionOrNull())?.let { describe(it, strings) }.orEmpty()
             importScanning = false
+            importAxolotlScanning = false
         }
     }
 
@@ -274,9 +308,45 @@ fun InstancePage(
      */
     fun useRoot(path: FsPath) {
         importOpen = false
+        importAxolotlConverting = false
         rootText = path.text
         editNotice = strings.switchedRoot(path.text)
         scope.launch { rescan() }
+    }
+
+    fun convertAxolotlRoot(root: FsPath) {
+        if (importAxolotlConverting) return
+        importAxolotlConverting = true
+        importAxolotlMessage = ""
+        scope.launch {
+            var errorText = ""
+            val result = withContext(Dispatchers.IO) {
+                runCatching { AxolotlImport.convert(root) }
+                    .onFailure { errorText = describe(it, strings) }
+                    .getOrNull()
+            }
+            importAxolotlConverting = false
+            if (result == null) {
+                importAxolotlMessage = strings.axolotlFailed(errorText)
+                return@launch
+            }
+            when (result) {
+                is Outcome.Ok -> {
+                    val converted = result.value
+                    val summary = strings.axolotlImported(converted.importedCount, converted.skippedCount, converted.linksCreated)
+                    val warnings = converted.allWarnings
+                    val warningText = if (warnings.isEmpty()) "" else strings.axolotlWarnings(warnings.size, warnings.take(3).joinToString("; "))
+                    if (converted.importedCount > 0 || converted.skippedCount > 0) {
+                        useRoot(converted.root)
+                        if (warningText.isNotBlank()) editNotice = editNotice + " " + warningText
+                    } else {
+                        importAxolotlMessage = listOf(summary, warningText).filter { it.isNotBlank() }.joinToString(" ")
+                    }
+                }
+                is Outcome.Failed -> importAxolotlMessage = strings.axolotlFailed(result.reason.message)
+                Outcome.Cancelled -> importAxolotlMessage = strings.axolotlFailed(strings[UiText.INSTANCE_UNKNOWN_ERROR])
+            }
+        }
     }
 
     /** 把「仅扫描到」的实例登记下来：内存用默认值，Java 找主版本精确匹配的那个。 */
@@ -285,27 +355,40 @@ fun InstancePage(
             message = strings[UiText.INSTANCE_ERR_NO_REGISTRY]
             return
         }
+        // 登记只依赖登记表目录，不能等 Java 扫描：扫描会读注册表并试跑候选进程，
+        // 耗时甚至抛错都不该让用户点了保存却既没落盘也没有回话。
+        val immediate = instance.copy(
+            name = instance.name.ifBlank { instance.id },
+            memoryMb = Instance.clampMemoryMb(instance.memoryMb),
+            registered = true,
+        )
         scope.launch {
-            val javaPath = detectJavaPathFor(backend, instance.gameVersion)
-            val toSave = instance.copy(
-                name = instance.name.ifBlank { instance.id },
-                javaPath = javaPath,
-                memoryMb = Instance.clampMemoryMb(instance.memoryMb),
-                registered = true,
-            )
+            message = strings[UiText.SLIST_SAVING]
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.save(toSave) }.exceptionOrNull()
+                runCatching { backend.instances.save(immediate) }.exceptionOrNull()
             }
             if (error != null) {
                 message = strings.failureLine(strings[UiText.INSTANCE_FAIL_REGISTER], describe(error, strings))
                 return@launch
             }
-            message = if (javaPath == null) {
-                strings.registeredOneNeedsJava(instance.name, GameJavaRules.requiredMajor(instance.gameVersion).toString())
-            } else {
-                strings.registeredOne(instance.name)
-            }
+            message = strings.registeredOne(immediate.name)
             rescan()
+            // Java 探测结果只用来补全已落盘的登记；失败不推翻已经保存成功这件事。
+            val javaPath = runCatching { detectJavaPathFor(backend, instance.gameVersion) }.getOrNull()
+            if (javaPath != null && javaPath != immediate.javaPath) {
+                val enriched = immediate.copy(javaPath = javaPath)
+                val enrichError = withContext(Dispatchers.IO) {
+                    runCatching { backend.instances.save(enriched) }.exceptionOrNull()
+                }
+                if (enrichError == null) {
+                    message = strings.registeredOne(enriched.name)
+                    rescan()
+                } else {
+                    message = strings.failureLine(strings[UiText.INSTANCE_FAIL_REGISTER], describe(enrichError, strings))
+                }
+            } else if (javaPath == null) {
+                editNotice = strings.registeredOneNeedsJava(instance.name, GameJavaRules.requiredMajor(instance.gameVersion).toString())
+            }
         }
     }
 
@@ -363,38 +446,49 @@ fun InstancePage(
     /**
      * 把卡片上滑条选的内存写进实例。滑条只会给出档位里的整数，越界由 clampMemoryMb 兜底。
      *
-     * 2026-11-16：卡片的「编辑态 + 手填 MB + 保存/取消」换成了常驻的 [MemorySlider]，
-     * 所以这里不再需要 editingKey 那套进出编辑的流程 —— 点档位就直接落盘。
+     * 拖动中只改 [MemorySlider] 自己的显示，松手或点档位才进这里：先记下乐观值，再按松手顺序串行落盘。
+     * 每次提交都以仓库当前记录为底，只改内存字段，不能用拖动开始时的旧记录覆盖别处刚保存的改动。
      */
     fun saveMemoryMb(instance: Instance, memoryMb: Int) {
         if (backend == null) {
             editNotice = strings[UiText.INSTANCE_ERR_NO_REGISTRY]
             return
         }
+        val key = instanceKey(instance)
         val clamped = Instance.clampMemoryMb(memoryMb)
-        // 与启动页 saveMemory、详情页 save 同一条口径：拖回「跟随默认」的那个数就继续跟随，
-        // 拖到别处就脱离跟随。三处各判一套的话，同一个数在不同页面会得到不同的落盘结果。
-        val following = instance.memoryFollowsDefault &&
-            clamped == Instance.effectiveMemoryMb(instance, defaultMemoryMb)
-        val updated = instance.copy(
-            memoryMb = clamped,
-            registered = true,
-            memoryFollowsDefault = following,
-        )
+        val defaultMb = defaultMemoryMb
+        // 先显示新值；提交完成后才撤掉这层，期间重扫带回的旧值不会让滑条跳回去。
+        pendingMemory = pendingMemory + (key to clamped)
         scope.launch {
-            val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.save(updated) }.exceptionOrNull()
+            memoryLock.withLock {
+                val outcome = withContext(Dispatchers.IO) {
+                    runCatching {
+                        // 未登记的实例不在仓库里，第一次落盘以卡片这条扫描记录为底（save 会顺带登记）。
+                        val current = backend.instances.list().firstOrNull { instanceKey(it) == key }
+                            ?: instance
+                        val updated = withMemoryMb(current, clamped, defaultMb)
+                        backend.instances.save(updated)
+                        updated
+                    }
+                }
+                val error = outcome.exceptionOrNull()
+                if (error is CancellationException) throw error
+                if (error != null) {
+                    if (pendingMemory[key] == clamped) pendingMemory = pendingMemory - key
+                    editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_SAVE], describe(error, strings))
+                    return@withLock
+                }
+                val updated = outcome.getOrThrow()
+                val replaced = registered.map { if (instanceKey(it) == key) updated else it }
+                registered = if (replaced.any { instanceKey(it) == key }) replaced else replaced + updated
+                // 后面还排着更新的松手值时保留那一层，不能让较早完成的这次把它撤掉。
+                if (pendingMemory[key] == clamped) pendingMemory = pendingMemory - key
+                editNotice = if (updated.memoryFollowsDefault) {
+                    strings.memorySavedFollowing(clamped)
+                } else {
+                    strings.memorySaved(clamped)
+                }
             }
-            if (error != null) {
-                editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_SAVE], describe(error, strings))
-                return@launch
-            }
-            editNotice = if (following) {
-                strings.memorySavedFollowing(clamped)
-            } else {
-                strings.memorySaved(clamped)
-            }
-            rescan()
         }
     }
 
@@ -616,7 +710,7 @@ fun InstancePage(
         }
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.remove(instance.id) }.exceptionOrNull()
+                runCatching { backend.instances.remove(instance.id, instance.directory) }.exceptionOrNull()
             }
             if (error != null) {
                 message = strings.failureLine(strings[UiText.INSTANCE_FAIL_REMOVE], describe(error, strings))
@@ -777,7 +871,7 @@ fun InstancePage(
             val backendRef = backend
             if (backendRef != null) {
                 val error = withContext(Dispatchers.IO) {
-                    runCatching { backendRef.instances.remove(instance.id) }.exceptionOrNull()
+                    runCatching { backendRef.instances.remove(instance.id, instance.directory) }.exceptionOrNull()
                 }
                 if (error != null) {
                     message = strings.deleteRegistryFailed(outcome.summary(strings), describe(error, strings))
@@ -927,6 +1021,9 @@ fun InstancePage(
     val allInstances = mergeInstances(registered, result?.instances.orEmpty(), result?.libraryVersions.orEmpty())
     val merged = InstanceCatalog.search(allInstances, query)
     val scannedOnly = merged.count { !it.registered }
+    val ownedEmptyRoot = initialGameRoot != null && result?.isGameDirectory == false &&
+        allInstances.isEmpty() &&
+        instanceDirectoryKey(rootText) == instanceDirectoryKey(initialGameRoot)
     // 分段只在「按组摆」打开时算，且切的是过滤后的 merged —— 搜索词照样生效，
     // 搜「forge」时每组里只剩 forge 那几条，被筛空的组不会冒出一个空标题。
     val sections = if (groupBySection) sectionize(merged) else emptyList()
@@ -982,24 +1079,18 @@ fun InstancePage(
                 enabled = !busy,
             ) { Text(strings[UiText.INSTANCE_PICK]) }
             Button(onClick = { scope.launch { rescan() } }, enabled = !busy) { Text(strings[UiText.INSTANCE_SCAN]) }
-            Button(
-                onClick = {
-                    showForm = !showForm
-                    if (!showForm) phase = NewPhase.Idle
-                },
-                enabled = !busy && backend != null,
-            ) {
-                Text(if (showForm) strings[UiText.INSTANCE_FORM_CLOSE] else strings[UiText.INSTANCE_FORM_OPEN])
+            Button(onClick = onOpenDownload, enabled = !busy && backend != null) {
+                Text(strings[UiText.INSTANCE_GO_DOWNLOAD])
             }
             // 从 HMCL、Prism 换过来的人最卡的就是这一步：游戏文件明明在盘上，
             // 却得自己去文件管理器翻出 .minecraft 再手打一遍路径。
-            OutlinedButton(onClick = { scanForeignRoots() }, enabled = !busy) {
-                Text(strings[UiText.INSTANCE_IMPORT])
+            OutlinedButton(onClick = { pickImportDirectory() }, enabled = !busy && !importScanning) {
+                Text(strings[UiText.INSTANCE_IMPORT_DIRECTORY])
             }
             // 还原是「把一个 zip 变回一个实例」：入口必须在列表页，因为还原之前列表里
             // 还没有这条实例，用户没有别的地方可点。
             OutlinedButton(onClick = { restoreInstance() }, enabled = !busy && !restoring && backend != null) {
-                Text(if (restoring) strings[UiText.INSTANCE_RESTORING] else strings[UiText.INSTANCE_RESTORE])
+                Text(if (restoring) strings[UiText.INSTANCE_RESTORING] else strings[UiText.INSTANCE_RESTORE_IMPORT])
             }
         }
 
@@ -1082,6 +1173,7 @@ fun InstancePage(
                         shown = merged.size,
                         query = query,
                         strings = strings,
+                        ownedEmptyRoot = ownedEmptyRoot,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                         if (guide != null) {
@@ -1100,12 +1192,13 @@ fun InstancePage(
                                         phase = NewPhase.Idle
                                     }
                                     EmptyGuide.Action.CLEAR_FILTER -> query = ""
+                                    EmptyGuide.Action.DOWNLOAD -> onOpenDownload()
                                     // 下载页那两种不会从实例页出，列全是为了加枚举成员时立刻编译失败。
                                     EmptyGuide.Action.RETRY, EmptyGuide.Action.NONE -> Unit
                                 }
                             }
                         }
-                        current?.warnings.orEmpty().forEach { WarningLine(it) }
+                        if (!ownedEmptyRoot) current?.warnings.orEmpty().forEach { WarningLine(it) }
                     }
                 }
 
@@ -1296,8 +1389,13 @@ fun InstancePage(
         ImportFromDialog(
             found = importFound,
             scanning = importScanning,
-            onDismiss = { importOpen = false },
+            axolotlFound = importAxolotlFound,
+            axolotlScanning = importAxolotlScanning,
+            axolotlConverting = importAxolotlConverting,
+            axolotlMessage = importAxolotlMessage,
+            onDismiss = { if (!importAxolotlConverting) importOpen = false },
             onPick = { path -> useRoot(path) },
+            onPickAxolotl = { root -> convertAxolotlRoot(root) },
         )
     }
 
@@ -1832,7 +1930,9 @@ private fun InstanceCard(
                 horizontalArrangement = Arrangement.spacedBy(Space.SM),
                 verticalArrangement = Arrangement.spacedBy(Space.XS),
             ) {
-                Button(onClick = onLaunch, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_LAUNCH]) }
+                Button(onClick = onLaunch, enabled = enabled) {
+                    Text(strings[if (instance.registered) UiText.INSTANCE_CARD_LAUNCH else UiText.INSTANCE_CARD_DIRECT_LAUNCH])
+                }
                 OutlinedButton(onClick = onDetails, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_DETAILS]) }
                 // 复制对「已登记」和「仅扫描到」都开放：照着磁盘上那个版本目录复制，
                 // 与这条登记在不在无关（复制完新的一份会自动登记进来）。
@@ -1857,7 +1957,7 @@ private fun InstanceCard(
                         onClick = onRemove,
                     )
                 } else {
-                    OutlinedButton(onClick = onRegister, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_REGISTER]) }
+                    OutlinedButton(onClick = onRegister, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_SAVE_LOCAL]) }
                 }
             }
 

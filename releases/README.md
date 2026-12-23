@@ -39,7 +39,7 @@
 - 平台：**只有桌面端**。移动终端的孵化版（即开源版）只公开源码、不发安装包 —— 安卓端本来以正式版为主，
   且很少有人改动，再发一份安装包只会让人分不清该装哪个。
 - **对外发布的那一份是空壳**：不内置应用 ID，也不含任何下载与搜索服务地址（由 `-Pplatypus.shell=true` 构建）。
-  版本清单、加载器、模组搜索得先在「设置 → 下载 → 服务地址」填一个镜像根才有内容，填完立刻生效、以后一直用；
+  版本清单、加载器、模组搜索得先在「设置 → 下载设置 → 服务地址」填一个镜像根才有内容，填完立刻生效、以后一直用；
   没填之前界面照旧能浏览、本机已有实例照旧能改，下载页与模组搜索是空的 —— 那不是坏了。
   应用 ID 同理，自己申请一个填进「设置 → 账号」即可。
 - **填过一次就一直记住**：覆盖安装、换新版本、升级都不回冲掉已填的 ID 与地址，
@@ -71,10 +71,10 @@
 
 **对外 preview 孵化包（空壳，旧称 re 测试版）**不得携带私有凭据：任何随安装包分发的 ID，都等于让所有下载者共用
 他人名下的应用注册，由此导致的限流、配额收紧或滥用认定，均超出获取安装包者所能处理的范围。
-仓库中该项恒为空串，取值顺序见 [`ClientIds.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/auth/ClientIds.kt)。re 正式版恰好相反：必须
+仓库中该项恒为空串，取值顺序见 [`ClientIds.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/auth/ClientIds.kt)。re 正式版恰好相反：必须
 由发行方注入其自行申请的那一份，该 ID 归发行方所有，不随源码分发。
 
-两侧的实现与设计理由见 [`Endpoints.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/Endpoints.kt)（地址的统一出口）与 [`edition/`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/edition)（两条线的差异）。
+两侧的实现与设计理由见 [`Endpoints.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/Endpoints.kt)（地址的统一出口）与 [`edition/`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/edition)（两条线的差异）。
 
 ## 孵化版不占正式版版本号
 
@@ -130,8 +130,8 @@ jpackage 打包 msi 依赖 WiX Toolset 3.x 的 `candle.exe` / `light.exe`。本�
 
 ```
 # 三种方式任选其一（按优先级）
-gradle.bat -PskipWix -PwixDir=D:\ruanjian\kaifa\wix314 :app-desktop:packageMsi   # 1) 显式参数
-set PLATYPUS_WIX_DIR=D:\ruanjian\kaifa\wix314                                    # 2) 环境变量
+gradle.bat -PskipWix -PwixDir=D:\ruanjian\kaifa\gongju\wix314 :app-desktop:packageMsi   # 1) 显式参数
+set PLATYPUS_WIX_DIR=D:\ruanjian\kaifa\gongju\wix314                                    # 2) 环境变量
 # 3) candle.exe 在 PATH 里，自动查找
 ```
 
@@ -159,10 +159,10 @@ set PLATYPUS_WIX_DIR=D:\ruanjian\kaifa\wix314                                   
   等于让所有下载者共用同一份配额，并共担该 ID 随时被关闭的风险。对外 preview 孵化包出包时既不得传入
   `-Pplatypus.msClientId`，也不得设置 `PLATYPUS_MS_CLIENT_ID`，`BuildInfo.MS_CLIENT_ID` 与
   `MicrosoftEndpoints.DEFAULT_CLIENT_ID` 均须为空串，正版登录由用户自行注册
-  （步骤见界面「设置 → 账号」第一张卡片，取值顺序见 [`ClientIds.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/auth/ClientIds.kt)）。
+  （步骤见界面「设置 → 账号」第一张卡片，取值顺序见 [`ClientIds.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/auth/ClientIds.kt)）。
   **正式版另作处理**：由构建方在本机注册并注入，该 ID 归发行方所有，不随源码分发。
   正式版未注入 ID 时程序不会无法启动（首启弹窗可关闭，正文已写明缺少 ID），但微软登录不可用，
-  因此发布正式版前必须确认 ID 确已注入。三条取值路径的优先级见 [`ClientIds.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/auth/ClientIds.kt)。
+  因此发布正式版前必须确认 ID 确已注入。三条取值路径的优先级见 [`ClientIds.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/auth/ClientIds.kt)。
 - **对外 preview 孵化包还须确认不含服务地址**：以 `-Pplatypus.shell=true` 出包后，
   `BuildInfo.kt` 中的 `SHELL` 必须为 `true`，且包内不得残留任何内置镜像根。
   正式版相反，`SHELL` 应为 `false`（完整包，自带服务地址）。

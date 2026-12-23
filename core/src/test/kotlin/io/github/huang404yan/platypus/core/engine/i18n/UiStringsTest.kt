@@ -1606,8 +1606,9 @@ class UiStringsTest {
         // 整族 41 个键：两种语言都不许空，也不许两边是同一句。
         val keys = listOf(
             UiText.ARCHIVE_RESTORE_REGISTERED,
-            UiText.IMPORT_FROM_TITLE, UiText.IMPORT_FROM_SCANNING, UiText.IMPORT_FROM_NONE_FOUND,
-            UiText.IMPORT_FROM_FOUND_NOTE, UiText.IMPORT_FROM_USE, UiText.IMPORT_FROM_CLOSE,
+            UiText.IMPORT_FROM_TITLE, UiText.IMPORT_FROM_SCANNING,
+            UiText.IMPORT_DIRECTORY_NONE, UiText.IMPORT_DIRECTORY_FOUND_NOTE,
+            UiText.IMPORT_FROM_USE, UiText.IMPORT_FROM_CLOSE,
             UiText.IMPORT_FROM_SOURCE_VANILLA, UiText.SETTINGS_XFER_NOTHING,
             UiText.UI_SCALE_SAME, UiText.UI_SCALE_NOTE_SAME,
             UiText.SHELL_ACTION_OPEN_DIR, UiText.SHELL_ACTION_OPEN_FILE, UiText.SHELL_ACTION_OPEN_URL,
@@ -3261,8 +3262,8 @@ class UiStringsTest {
         }
 
         // 手机那两句与桌面不是同一段话：手机只看 .minecraft / minecraft / PojavLauncher。
-        assertNotEquals(zh.androidImportNoneFound, zh[UiText.IMPORT_FROM_NONE_FOUND])
-        assertNotEquals(zh.androidImportFoundNote, zh[UiText.IMPORT_FROM_FOUND_NOTE])
+        assertNotEquals(zh.androidImportNoneFound, zh[UiText.IMPORT_DIRECTORY_NONE])
+        assertNotEquals(zh.androidImportFoundNote, zh[UiText.IMPORT_DIRECTORY_FOUND_NOTE])
         assertTrue(zh.androidImportNoneFound.contains("PojavLauncher"))
         assertTrue(en.androidImportNoneFound.contains("PojavLauncher"))
 
@@ -3366,8 +3367,10 @@ class UiStringsTest {
             UiText.GUIDE_STEP_SWITCH_CHANNEL, UiText.GUIDE_STEP_TYPE_VERSION_SHORT,
             UiText.GUIDE_STEP_TYPE_PARTIAL, UiText.GUIDE_ACTION_CLEAR_SEARCH,
             UiText.GUIDE_STEP_TYPE_DIRECTLY, UiText.GUIDE_ACTION_CLEAR_FILTER,
+            UiText.GUIDE_TITLE_LAUNCHER_FOLDER, UiText.GUIDE_DETAIL_LAUNCHER_FOLDER,
+            UiText.GUIDE_ACTION_DOWNLOAD,
         )
-        assertEquals(31, guideKeys.size)
+        assertEquals(34, guideKeys.size)
         guideKeys.forEach {
             assertTrue(zh[it].isNotBlank(), it.name)
             assertTrue(en[it].isNotBlank(), it.name)
@@ -5448,10 +5451,13 @@ class UiStringsTest {
             zh.modHistoryRolledBack to en.modHistoryRolledBack,
             zh.modHistoryEntry("Sodium", "0.5.13", "0.6.0", "2026-12-17 12:00") to
                 en.modHistoryEntry("Sodium", "0.5.13", "0.6.0", "2026-12-17 12:00"),
+            zh.modOperationUpdating("Sodium") to en.modOperationUpdating("Sodium"),
+            zh.modOperationBatch(1, 3) to en.modOperationBatch(1, 3),
+            zh.modOperationPredicting to en.modOperationPredicting,
+            zh.modOperationRollingBack("Sodium") to en.modOperationRollingBack("Sodium"),
         )
-        // 本轮实际新增 21 个键（删去不再使用的 modRollbackNewMissing）；另有被改写的 modOldDisabled 单独断言。
-        // 本轮实际新增 22 个键（删去不再使用的 modRollbackNewMissing）；另有被改写的 modOldDisabled 单独断言。
-        assertEquals(22, pairs.size)
+        // 本轮实际新增 26 个键（删去不再使用的 modRollbackNewMissing）；另有被改写的 modOldDisabled 单独断言。
+        assertEquals(26, pairs.size)
         pairs.forEach { (zhText, enText) ->
             assertTrue(zhText.isNotBlank(), "中文不能为空")
             assertTrue(enText.isNotBlank(), "英文不能为空")
@@ -5490,6 +5496,16 @@ class UiStringsTest {
         }
         assertTrue(zh.modRollbackFailed("boom").contains("boom"))
         assertTrue(en.modRollbackFailed("boom").contains("boom"))
+        listOf(zh.modOperationUpdating("Sodium"), zh.modOperationRollingBack("Sodium")).forEach {
+            assertTrue(it.contains("Sodium"), "更新与回滚进度应显示模组名：$it")
+        }
+        listOf(en.modOperationUpdating("Sodium"), en.modOperationRollingBack("Sodium")).forEach {
+            assertTrue(it.contains("Sodium"), "英文进度应显示模组名：$it")
+        }
+        listOf("1", "3").forEach {
+            assertTrue(zh.modOperationBatch(1, 3).contains(it), "中文批量进度缺数字 $it")
+            assertTrue(en.modOperationBatch(1, 3).contains(it), "英文批量进度缺数字 $it")
+        }
         val zhEntry = zh.modHistoryEntry("Sodium", "0.5.13", "0.6.0", "2026-12-17 12:00")
         val enEntry = en.modHistoryEntry("Sodium", "0.5.13", "0.6.0", "2026-12-17 12:00")
         listOf("Sodium", "0.5.13", "0.6.0", "2026-12-17 12:00", "→").forEach {

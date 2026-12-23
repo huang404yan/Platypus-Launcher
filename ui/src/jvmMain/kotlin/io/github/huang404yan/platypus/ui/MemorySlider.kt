@@ -59,6 +59,30 @@ internal fun memorySliderUpperMb(totalMb: Int = SystemMemory.totalMb): Int {
     return reserved.coerceAtMost(Instance.MAX_MEMORY_MB)
 }
 
+/**
+ * 把滑条的连续位置换成最终要提交的内存值。
+ *
+ * 拖动过程只算这个值显示，不写仓库；松手才提交一次。
+ */
+internal fun memorySliderPick(rawFraction: Float, upperMb: Int): Int {
+    val upper = upperMb.coerceIn(Instance.MIN_MEMORY_MB, Instance.MAX_MEMORY_MB)
+    val span = (upper - Instance.MIN_MEMORY_MB).coerceAtLeast(1)
+    val fraction = if (rawFraction.isNaN()) 0f else rawFraction.coerceIn(0f, 1f)
+    return snapMemoryMb(Instance.MIN_MEMORY_MB + (fraction * span).toInt(), upper)
+}
+
+/**
+ * 以仓库当前记录为准，只改内存相关的两个字段。
+ *
+ * 拖动期间别处可能已经改了别的字段（例如备注、锁），提交时不能拿拖动开始时的整条旧记录覆盖。
+ */
+internal fun withMemoryMb(current: Instance, requestedMb: Int, defaultMemoryMb: Int): Instance {
+    val clamped = Instance.clampMemoryMb(requestedMb)
+    val following = current.memoryFollowsDefault &&
+        clamped == Instance.effectiveMemoryMb(current, defaultMemoryMb)
+    return current.copy(memoryMb = clamped, registered = true, memoryFollowsDefault = following)
+}
+
 /** 把任意 MB 吸附到 128 的整数倍并夹进 [Instance.MIN_MEMORY_MB]–[upper]。 */
 private fun snapMemoryMb(rawMb: Int, upperMb: Int): Int {
     val snapped = Math.round(rawMb.toDouble() / MEMORY_STEP_MB).toInt() * MEMORY_STEP_MB
@@ -111,25 +135,32 @@ internal fun MemorySlider(
     val settled = ((valueMb - Instance.MIN_MEMORY_MB).toFloat() / span).coerceIn(0f, 1f)
     // 拖动中用手上这个连续位置画滑条、松手再回到由 valueMb 算出的位置。
     // 不这么做的话，每跳一个 128 都会把圆点重新吸到整格上，手一快就像在顿。
+    // 拖动中的数值也只留在本地，松手才回调一次，避免每跳一格都写一次仓库。
     var dragFraction by remember { mutableStateOf<Float?>(null) }
+    var dragMb by remember { mutableStateOf<Int?>(null) }
+    val shownMb = dragMb ?: valueMb
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         Slider(
             value = dragFraction ?: settled,
             onValueChange = { raw ->
                 dragFraction = raw
-                val picked = snapMemoryMb(Instance.MIN_MEMORY_MB + (raw * span).toInt(), upperMb)
-                if (picked != valueMb) onChange(picked)
+                dragMb = memorySliderPick(raw, upperMb)
             },
-            onValueChangeFinished = { dragFraction = null },
+            onValueChangeFinished = {
+                val picked = dragMb
+                dragFraction = null
+                dragMb = null
+                if (picked != null && picked != valueMb) onChange(picked)
+            },
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            strings.memorySliderLabel(valueMb, memoryPresetLabel(valueMb)),
+            strings.memorySliderLabel(shownMb, memoryPresetLabel(shownMb)),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
         )
-        memoryPressureHint(valueMb, totalMb, strings)?.let { hint ->
+        memoryPressureHint(shownMb, totalMb, strings)?.let { hint ->
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
         if (!showPresets) return@Column

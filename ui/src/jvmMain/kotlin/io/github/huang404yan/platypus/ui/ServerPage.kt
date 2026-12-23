@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.FlowRow
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -30,11 +32,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -68,7 +72,6 @@ import java.io.File
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
-import io.github.huang404yan.platypus.core.engine.server.CommandSend
 import io.github.huang404yan.platypus.core.engine.server.ServerConsoleState
 import io.github.huang404yan.platypus.core.engine.server.ServerBackup
 import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
@@ -249,8 +252,8 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     var dirText by remember { mutableStateOf(defaultServerDir(initialGameRoot)) }
     var versionText by remember { mutableStateOf("") }
     var memoryText by remember { mutableStateOf(ServerInstaller.DEFAULT_MEMORY_MB.toString()) }
-    var filterText by remember { mutableStateOf("") }
-    var versionScope by remember { mutableStateOf(VersionScope()) }
+var filterText by rememberSaveable { mutableStateOf("") }
+var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableStateOf(VersionScope()) }
     var manifest by remember { mutableStateOf<VersionManifest?>(null) }
     var manifestError by remember { mutableStateOf<String?>(null) }
     // 用缓存时的一句说明；不是错误，列表照样能挑能装。
@@ -308,14 +311,9 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     // 本次启动用的内存。登记时写它而不是读输入框：用户装完之后可能已经改了输入框，
     // 而已经装好的那个服务端用的还是当时那个值。
     var lastMemoryMb by remember { mutableStateOf(ServerInstaller.DEFAULT_MEMORY_MB) }
-    // 配置是详情页那种「子页」：点进去、改完、返回。服务端配置永远属于某个具体目录，
-    // 脱离目录没有意义，所以不做成左栏一级导航项。
-    var configDir by remember { mutableStateOf<String?>(null) }
     var registryNotice by remember { mutableStateOf("") }
     var registryError by remember { mutableStateOf("") }
     var registeredDir by remember { mutableStateOf("") }
-    /** 哪一条服务端的「从列表里去掉」点过一下、正在等第二下（存的是 entry.id）。 */
-    var armedRemoveKey by remember { mutableStateOf<String?>(null) }
 
     // —— 备份与定时（2026-12-03 加）——
     /** 当前编辑的那份策略。进页面时从登记里读，换服务端时跟着换。 */
@@ -329,6 +327,8 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     var backupNoticeIsError by remember { mutableStateOf(false) }
     /** 每台服务端各自的保留份数。暂时跟登记里的策略无关，只影响这一台。 */
     val scheduleKeep = ServerBackup.DEFAULT_KEEP
+    /** 备份与定时的目标目录；空 = 还没明确选中，多台且无运行会话时不替用户猜第一台。 */
+    var scheduleDir by remember { mutableStateOf("") }
 
     suspend fun reloadEntries() {
         val repo = backend?.servers
@@ -346,11 +346,19 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
 
     LaunchedEffect(Unit) { reloadEntries() }
 
-    // 策略与备份份数跟着「当前这台」走。控制台的目录才是当前这台；没有会话时取第一台登记的。
-    // 两个 source 一起当 key：只跟 entries 的话，切到正在跑的那台不会刷新。
-    val scheduleDirKey = console.dir.ifBlank { entries.firstOrNull()?.directory.orEmpty() }
+    // 策略与备份份数只跟着明确的目标走：显式选过的 > 正在跑的 > 唯一一台。
+    // 多台且都没选、也没有运行中的会话时留空，不再偷偷拿 entries.firstOrNull()。
+    val scheduleEntry = entries.firstOrNull { it.directory == scheduleDir }
+        ?: entries.firstOrNull { it.directory == console.dir }
+        ?: if (console.dir.isBlank()) entries.singleOrNull() else null
+    val scheduleDirKey = scheduleEntry?.directory ?: console.dir
     LaunchedEffect(scheduleDirKey, entries) {
-        if (scheduleDirKey.isBlank()) return@LaunchedEffect
+        if (scheduleDirKey.isBlank()) {
+            schedulePolicy = ServerSchedule.Policy()
+            existingBackups = 0
+            ServerRuntime.applyPolicy(schedulePolicy)
+            return@LaunchedEffect
+        }
         val entry = entries.firstOrNull { it.directory == scheduleDirKey }
         // 登记里没有这一台（比如被人手工删了登记）时退回全关，而不是留着上一台的策略。
         schedulePolicy = entry?.schedule ?: ServerSchedule.Policy()
@@ -440,39 +448,29 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         it.id.contains(filterText.trim(), ignoreCase = true)
     }
 
-    val openConfig = configDir
-    if (openConfig != null) {
-        // 只有当正在跑的就是这个目录时才标「运行中」：跑着的可能是另一个服务端。
-        val sameDir = console.dir.replace('\\', '/').equals(openConfig.replace('\\', '/'), ignoreCase = true)
-        ServerConfigPanel(
-            dir = parsePath(openConfig),
-            running = console.running && sameDir,
-            onBack = { configDir = null },
-            // 正在跑的不是这个目录时必须拒发：命令只能进一个控制台，发错了就是把
-            // 另一个服的白名单改了。running 已经含 sameDir，这里是第二道闸。
-            onSendCommand = { command ->
-                if (console.running && sameDir) ServerRuntime.send(command, strings) else CommandSend.NotRunning
-            },
-        )
-        return
-    }
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Column(
+        Modifier.widthIn(max = PAGE_MAX_WIDTH).fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Text(
-            strings[UiText.SERVER_TITLE],
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            strings[UiText.SERVER_SUBTITLE],
-  // 这里不点域名：空壳包里所有上游都会被换成用户自己填的镜像根，写死一个站名只会让人
-  // 以为「这个站一定是通的」。具体走哪条路由 Endpoints 决定。
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
+        ) {
+            Text(
+                strings[UiText.SERVER_TITLE],
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                strings[UiText.SERVER_SUBTITLE],
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
 
         ServerStatusBanner(state.phase, state.progress, state.message)
 
@@ -542,33 +540,35 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
             )
         }
 
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.MD),
-        ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             OutlinedTextField(
                 value = versionText,
                 onValueChange = { versionText = it },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 label = { Text(strings[UiText.SERVER_VERSION_LABEL]) },
                 singleLine = true,
                 enabled = !running,
                 supportingText = { Text(versionHintOf(kind, strings)) },
             )
-            OutlinedTextField(
-                value = memoryText,
-                onValueChange = { memoryText = it.filter { ch -> ch.isDigit() }.take(5) },
-                modifier = Modifier.width(120.dp),
-                label = { Text(strings[UiText.SERVER_MEMORY_LABEL]) },
-                singleLine = true,
-                enabled = !running,
-            )
-            Button(onClick = { startDownload() }, enabled = !running) {
-                Text(if (running) strings[UiText.SERVER_DOWNLOADING] else strings[UiText.SERVER_START_DOWNLOAD])
-            }
-            if (running) {
-                OutlinedButton(onClick = { ServerRunner.cancel() }) { Text(strings[UiText.SERVER_CANCEL]) }
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
+                OutlinedTextField(
+                    value = memoryText,
+                    onValueChange = { memoryText = it.filter { ch -> ch.isDigit() }.take(5) },
+                    modifier = Modifier.width(120.dp),
+                    label = { Text(strings[UiText.SERVER_MEMORY_LABEL]) },
+                    singleLine = true,
+                    enabled = !running,
+                )
+                Button(onClick = { startDownload() }, enabled = !running) {
+                    Text(if (running) strings[UiText.SERVER_DOWNLOADING] else strings[UiText.SERVER_START_DOWNLOAD])
+                }
+                if (running) {
+                    OutlinedButton(onClick = { ServerRunner.cancel() }) { Text(strings[UiText.SERVER_CANCEL]) }
+                }
             }
         }
 
@@ -659,46 +659,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
         )
 
         if (entries.isNotEmpty()) {
-            ServerRegistryCard(
-                entries = entries,
-                onOpen = { entry ->
-                    registryNotice = shellNotice(
-                        openFolder(backend?.systemShell, parsePath(entry.directory), strings),
-                        strings.serverOpenedPath(entry.directory),
-                        strings,
-                    )
-                },
-                onStart = { entry ->
-                    // 先把这台自己的策略交给 Runtime 再起：调度循环在进程起来后立刻开始读它，
-                    // 顺序反了的话第一分钟用的是上一台（或者默认全关）的策略。
-                    ServerRuntime.applyPolicy(entry.schedule)
-                    // 直接执行目录里现成的开服脚本。Forge 的 run.bat 带着安装器生成的
-                    // 一长串参数，自己拼 java 命令只会拼错。
-                    ServerRuntime.start(entry.directory, backend?.processes, strings)
-                },
-                onConfig = { entry -> configDir = entry.directory },
-                armedRemoveKey = armedRemoveKey,
-                onArmedRemoveChange = { armedRemoveKey = it },
-                onForget = { entry ->
-                    val repo = backend?.servers
-                    if (repo == null) {
-                        registryNotice = strings[UiText.SERVER_NO_BACKEND_REMOVE]
-                    } else {
-                        javaScope.launch {
-                            runCatching { withContext(Dispatchers.IO) { repo.remove(entry.id) } }
-                                .onSuccess {
-                                    registryNotice = strings.serverForgotten(entry.titleOf(strings))
-                                    reloadEntries()
-                                }
-                                .onFailure {
-                                    registryNotice = strings.serverForgetFailed(
-                                        it.message ?: it::class.simpleName.orEmpty(),
-                                    )
-                                }
-                        }
-                    }
-                },
-            )
+            ServerRegistryCard(entries = entries)
         }
 
         // 查远端服务器：和上面那张「本机装过什么」的卡不是一件事，
@@ -715,10 +676,37 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
             )
         }
 
-        // 备份与定时：只有选中了某台服务端才有主，所以跟着控制台之后出现。
-        // 用控制台的那个目录（它才是「当前这台」），没有会话时用第一台登记的。
-        val scheduleDir = console.dir.ifBlank { entries.firstOrNull()?.directory.orEmpty() }
-        if (scheduleDir.isNotBlank()) {
+        // 备份与定时必须有明确目标：显式选过的 > 正在跑的 > 唯一一台；多台不再静默取第一台。
+        if (entries.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                val targetLabel = scheduleEntry?.let { "${it.titleOf(strings)} — ${it.directory}" }
+                    ?: scheduleDirKey.ifBlank { "—" }
+                Text(
+                    "${strings[UiText.SCHED_CARD_TITLE]}: $targetLabel",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                    verticalArrangement = Arrangement.spacedBy(Space.SM),
+                ) {
+                    entries.forEach { entry ->
+                        LoaderChip(
+                            label = entry.titleOf(strings),
+                            selected = entry.directory == scheduleDirKey,
+                            enabled = !backingUp,
+                            onClick = {
+                                scheduleDir = entry.directory
+                                backupNotice = ""
+                                backupNoticeIsError = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (scheduleDirKey.isNotBlank()) {
             ServerScheduleCard(
                 policy = schedulePolicy,
                 existingBackups = existingBackups,
@@ -730,7 +718,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                         backingUp = true
                         backupNotice = ""
                         javaScope.launch {
-                            val dir = parsePath(scheduleDir)
+                            val dir = parsePath(scheduleDirKey)
                             val result = withContext(Dispatchers.IO) {
                                 ServerBackup.backup(dir, keep = scheduleKeep, strings = strings)
                             }
@@ -761,7 +749,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                         backupNotice = strings[UiText.SERVER_NO_BACKEND_POLICY]
                         backupNoticeIsError = true
                     } else {
-                        val entry = entries.firstOrNull { it.directory == scheduleDir }
+                        val entry = entries.firstOrNull { it.directory == scheduleDirKey }
                         if (entry == null) {
                             backupNotice = strings[UiText.SERVER_POLICY_UNREGISTERED]
                             backupNoticeIsError = true
@@ -784,6 +772,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
                 },
             )
         }
+    }
     }
 }
 
@@ -1053,7 +1042,10 @@ private fun ServerReadyCard(result: ServerInstallResult, shell: SystemShell?) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
                 OutlinedButton(
                     onClick = {
                         notice = shellNotice(openFolder(shell, result.dir, strings), strings.serverOpenedPath(result.dir.text), strings)
@@ -1084,27 +1076,13 @@ private fun ServerReadyCard(result: ServerInstallResult, shell: SystemShell?) {
 
 
 /**
- * 装过的服务端列表。
+ * 已登记的服务端总览（只读）。
  *
- * 三个动作：打开目录、启动、从列表里去掉。
- *
- * 「启动」执行的是目录里现成的开服脚本，输出与命令都走下面的 [ServerConsoleCard]。
- * 早先刻意不给启动按钮，理由是「开服是长驻进程，要接控制台」——但那样等于把服务端
- * 这条线断在最后一步：装好了却还得自己去目录里双击。现在控制台补齐了，按钮就该给。
- *
- * 去掉只是不显示，不动磁盘上的任何文件 —— 这句话要写在按钮旁边，否则用户不敢点。
+ * 启动、停止、配置、打开目录、移除都在「联机 → 服务器」一栏；本页只管安装、接管与登记，
+ * 不再重复放一套管理按钮。
  */
 @Composable
-private fun ServerRegistryCard(
-    entries: List<ServerEntry>,
-    onOpen: (ServerEntry) -> Unit,
-    onStart: (ServerEntry) -> Unit,
-    onConfig: (ServerEntry) -> Unit,
-    /** 正在等第二下确认的那一条（全卡片一份），见 ConfirmArm。 */
-    armedRemoveKey: String?,
-    onArmedRemoveChange: (String?) -> Unit,
-    onForget: (ServerEntry) -> Unit,
-) {
+private fun ServerRegistryCard(entries: List<ServerEntry>) {
     val strings = LocalUiStrings.current
     Card(
         Modifier.fillMaxWidth(),
@@ -1135,24 +1113,8 @@ private fun ServerRegistryCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedButton(onClick = { onOpen(entry) }) { Text(strings[UiText.SERVER_OPEN_DIR]) }
-                    OutlinedButton(onClick = { onConfig(entry) }) { Text(strings[UiText.SERVER_CONFIG]) }
-                    Button(onClick = { onStart(entry) }) { Text(strings[UiText.SERVER_START]) }
-                    // 只删登记、不动磁盘，点错了却看不出区别，所以要二次确认（ConfirmArm）。
-                    ArmedOutlinedRemoveButton(
-                        targetKey = entry.id,
-                        armedKey = armedRemoveKey,
-                        onArmedChange = onArmedRemoveChange,
-                        plainLabel = strings[UiText.SERVER_REMOVE],
-                        onClick = { onForget(entry) },
-                    )
                 }
             }
-            Text(
-                strings[UiText.SERVER_REMOVE_NOTE],
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -1173,5 +1135,4 @@ private fun defaultServerDir(initialGameRoot: String?): String {
     val parent = root.parentFile ?: return File("mc-server").absolutePath
     return File(parent, "mc-server").absolutePath
 }
-
 

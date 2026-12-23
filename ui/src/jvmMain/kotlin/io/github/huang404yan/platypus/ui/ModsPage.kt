@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,12 +71,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 模组页：只负责「搜一个模组装进选中实例」。
+ * 模组页：页内切换搜索安装与当前实例的已装维护。
  *
- * 以前这一页有两个分栏 ——「已装」和「浏览」。已装那一半（启停、删除、检查更新、多选更新、
- * 查冲突、搬隔离前的旧模组）本质上是对某一个具体实例的维护动作，放在下载页里就得先挑一遍
- * 实例再操作，跟「版本设置」里做的事完全重复。现在它们都在「版本设置 → Mod」，这一页只剩
- * 搜索与安装。
+ * 「已装」复用版本设置里的同一块 [InstalledModsSection]，装完不用离开本页就能启停、删除、
+ * 检查更新、查冲突或搬运隔离前的旧模组；选中实例仍是两栏共用的那一份。
  *
  * 装完一个模组会顺手把它的前置依赖树递归展开（A→B→C 三层也展开），列在结果列表上面让用户
  * 点一下「一次装齐」。查不到、没适配版本、实例里已经装过的逐条说明原因 —— 不能只说「装好啦」
@@ -104,10 +106,10 @@ fun ModsPage(
     var instances by remember { mutableStateOf<List<Instance>>(emptyList()) }
     var scanError by remember { mutableStateOf("") }
     /** 选中的实例，用 instanceKey 记：切换目录后重新扫描，靠它把选择找回来。 */
-    var selectedKey by remember { mutableStateOf("") }
+var selectedKey by rememberSaveable { mutableStateOf("") }
 
-    var gameVersion by remember { mutableStateOf("") }
-    var loader by remember { mutableStateOf<LoaderKind?>(LoaderKind.FABRIC) }
+var gameVersion by rememberSaveable { mutableStateOf("") }
+var loader by rememberSaveable { mutableStateOf<LoaderKind?>(LoaderKind.FABRIC) }
 
     /**
      * 加载器是跟着哪个实例对齐的（instanceKey）。
@@ -116,7 +118,7 @@ fun ModsPage(
      * 的时候，刷一下列表不该把人家刚选的改回去；换了实例才重新对齐。
      */
     var loaderInstanceKey by remember { mutableStateOf("") }
-    var query by remember { mutableStateOf("") }
+var query by rememberSaveable { mutableStateOf("") }
 
     var results by remember { mutableStateOf<List<ModProject>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
@@ -127,6 +129,7 @@ fun ModsPage(
     var progress by remember { mutableStateOf<ModInstallProgress?>(null) }
     /** 安装结果提示。 */
     var notice by remember { mutableStateOf("") }
+    var showInstalled by remember { mutableStateOf(false) }
 
     /**
      * 装完模组后展开的前置依赖树。
@@ -504,6 +507,7 @@ fun ModsPage(
     // 拖拽只在「选好了实例、手上没活」时认：没实例时拖进来也无处可放，
     // 与其收下再弹一句「先选实例」，不如一开始就不高亮。
     val canDrop = !localBusy && instances.isNotEmpty()
+    val selectedInstance = instances.firstOrNull { instanceKey(it) == selectedKey }
 
     Column(
         Modifier
@@ -532,17 +536,6 @@ fun ModsPage(
         if (dragging) {
             DropHint(strings[UiText.MODS_DROP_HINT])
         }
-        Text(
-            strings[UiText.MODS_TITLE],
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            strings[UiText.MODS_PAGE_HINT],
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Space.MD),
@@ -605,8 +598,28 @@ fun ModsPage(
             },
         )
         if (scanError.isNotBlank()) ModHint(scanError, error = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+            if (showInstalled) {
+                OutlinedButton(onClick = { showInstalled = false }) { Text(strings[UiText.MODS_SEARCH]) }
+                Button(onClick = { showInstalled = true }) { Text(strings[UiText.PACKS_INSTALLED_TITLE]) }
+            } else {
+                Button(onClick = { showInstalled = false }) { Text(strings[UiText.MODS_SEARCH]) }
+                OutlinedButton(onClick = { showInstalled = true }) { Text(strings[UiText.PACKS_INSTALLED_TITLE]) }
+            }
+        }
 
-        BrowseTab(
+        if (showInstalled) {
+            if (selectedInstance == null) {
+                ModHint(strings[UiText.PACKS_PICK_INSTANCE_FIRST])
+            } else {
+                InstalledModsSection(
+                    instance = selectedInstance,
+                    onOpenDownload = { showInstalled = false },
+                    historyFile = backend?.configFiles?.modUpdates,
+                    modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                )
+            }
+        } else BrowseTab(
             modifier = Modifier.fillMaxWidth().weight(1f),
             query = query,
             onQueryChange = { query = it },
@@ -661,35 +674,57 @@ private fun BrowseTab(
 ) {
     val strings = LocalUiStrings.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Space.MD),
-        ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier.weight(1f),
-                label = { Text(strings[UiText.MODS_SEARCH_LABEL]) },
-                singleLine = true,
-            )
-            OutlinedTextField(
-                value = gameVersion,
-                onValueChange = onGameVersionChange,
-                modifier = Modifier.width(180.dp),
-                label = { Text(strings[UiText.MODS_GAME_VERSION_LABEL]) },
-                singleLine = true,
-            )
-            OutlinedButton(onClick = onCycleLoader) {
-                Text(strings.modsLoaderLine(loaderLabel(loader, strings)))
-            }
-            Button(onClick = onSearch, enabled = !searching) {
-                Text(
-                    if (searching) {
-                        strings[UiText.MODS_SEARCHING]
-                    } else {
-                        strings[UiText.MODS_SEARCH]
-                    },
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 560.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(strings[UiText.MODS_SEARCH_LABEL]) },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = gameVersion,
+                        onValueChange = onGameVersionChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(strings[UiText.MODS_GAME_VERSION_LABEL]) },
+                        singleLine = true,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
+                        OutlinedButton(onClick = onCycleLoader) {
+                            Text(strings.modsLoaderLine(loaderLabel(loader, strings)))
+                        }
+                        Button(onClick = onSearch, enabled = !searching) {
+                            Text(if (searching) strings[UiText.MODS_SEARCHING] else strings[UiText.MODS_SEARCH])
+                        }
+                    }
+                }
+            } else Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier.weight(1f),
+                    label = { Text(strings[UiText.MODS_SEARCH_LABEL]) },
+                    singleLine = true,
                 )
+                OutlinedTextField(
+                    value = gameVersion,
+                    onValueChange = onGameVersionChange,
+                    modifier = Modifier.width(180.dp),
+                    label = { Text(strings[UiText.MODS_GAME_VERSION_LABEL]) },
+                    singleLine = true,
+                )
+                OutlinedButton(onClick = onCycleLoader) {
+                    Text(strings.modsLoaderLine(loaderLabel(loader, strings)))
+                }
+                Button(onClick = onSearch, enabled = !searching) {
+                    Text(if (searching) strings[UiText.MODS_SEARCHING] else strings[UiText.MODS_SEARCH])
+                }
             }
         }
 

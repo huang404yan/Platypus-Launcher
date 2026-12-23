@@ -4,6 +4,7 @@ import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parent
+import io.github.huang404yan.platypus.core.engine.instance.instanceDirectoryKey
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,6 +35,27 @@ private data class ModUpdateHistoryFile(val records: List<ModUpdateRecord> = emp
 object ModUpdateHistory {
     const val MAX_RECORDS = 50
 
+    /** 已装列表里可更新（查到新版本且判定为 OUTDATED）的文件名。 */
+    fun updatableFiles(updates: List<ModUpdateResult>): Set<String> =
+        updates.asSequence()
+            .filter { it.status == ModUpdateStatus.OUTDATED && it.latest != null }
+            .map { it.fileName }
+            .toSet()
+
+    /** 只把可更新项稳定地提前，其余条目保持扫描器给的原始顺序。 */
+    fun prioritizeUpdatable(entries: List<ModEntry>, updates: List<ModUpdateResult>): List<ModEntry> {
+        val files = updatableFiles(updates)
+        if (files.isEmpty()) return entries
+        return entries.sortedBy { if (it.fileName in files) 0 else 1 }
+    }
+
+    fun sameInstance(left: String, right: String): Boolean =
+        instanceDirectoryKey(left) == instanceDirectoryKey(right)
+
+    /** 尚未回滚的记录所对应的旧版备份，不应出现在普通的手动启用列表里。 */
+    fun hiddenRollbackBackups(records: List<ModUpdateRecord>): Set<String> =
+        records.asSequence().filter { !it.rolledBack }.mapNotNull { it.oldDisabledFile }.filter { it.isNotBlank() }.toSet()
+
     private val mutex = Mutex()
     private val json = Json {
         prettyPrint = true
@@ -47,7 +69,7 @@ object ModUpdateHistory {
         mutex.withLock {
             when (val read = read(file)) {
                 is Outcome.Ok -> read.value.records
-                    .filter { instanceDir == null || it.instanceDir == instanceDir }
+                    .filter { instanceDir == null || sameInstance(it.instanceDir, instanceDir) }
                     .sortedByDescending { it.updatedAtMillis }
                     .take(limit.coerceAtLeast(0))
                 else -> emptyList()
@@ -59,7 +81,7 @@ object ModUpdateHistory {
             when (val read = read(file)) {
                 is Outcome.Ok -> Outcome.Ok(
                     read.value.records
-                        .filter { instanceDir == null || it.instanceDir == instanceDir }
+                        .filter { instanceDir == null || sameInstance(it.instanceDir, instanceDir) }
                         .sortedByDescending { it.updatedAtMillis }
                         .take(limit.coerceAtLeast(0)),
                 )
@@ -75,7 +97,7 @@ object ModUpdateHistory {
             Outcome.Cancelled -> return@withLock Outcome.Cancelled
         }
         val merged = (listOf(record) + current.records.filter { it.id != record.id })
-        val kept = merged.groupBy { it.instanceDir }.values.flatMap { group ->
+        val kept = merged.groupBy { instanceDirectoryKey(it.instanceDir) }.values.flatMap { group ->
             group.sortedByDescending { it.updatedAtMillis }.take(MAX_RECORDS)
         }.sortedByDescending { it.updatedAtMillis }
         persist(file, kept)
@@ -87,7 +109,7 @@ object ModUpdateHistory {
         while (expanded) {
             expanded = false
             for (next in records) {
-                if (next.id == record.id || next.instanceDir != record.instanceDir || next.fromFile !in reachable) continue
+                if (next.id == record.id || !sameInstance(next.instanceDir, record.instanceDir) || next.fromFile !in reachable) continue
                 if (!next.rolledBack) return true
                 if (reachable.add(next.toFile)) expanded = true
             }
@@ -95,13 +117,20 @@ object ModUpdateHistory {
         return false
     }
 
-    suspend fun markRolledBack(file: FsPath, id: String, atMillis: Long): Outcome<ModUpdateRecord> = mutex.withLock {
+    suspend fun markRolledBack(
+        file: FsPath,
+        id: String,
+        atMillis: Long,
+        instanceDir: String? = null,
+    ): Outcome<ModUpdateRecord> = mutex.withLock {
         val records = when (val read = read(file)) {
             is Outcome.Ok -> read.value.records
             is Outcome.Failed -> return@withLock read
             Outcome.Cancelled -> return@withLock Outcome.Cancelled
         }
-        val index = records.indexOfFirst { it.id == id }
+        val index = records.indexOfFirst {
+            it.id == id && (instanceDir == null || sameInstance(it.instanceDir, instanceDir))
+        }
         if (index < 0) {
             return@withLock Outcome.Failed(FailureReason("history", "update record not found: $id"))
         }

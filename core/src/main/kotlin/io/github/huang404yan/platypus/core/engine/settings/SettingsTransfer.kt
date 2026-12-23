@@ -37,6 +37,7 @@ data class SettingsExport(
     /** 导出时刻（毫秒）。只用来在界面上说明「这份是哪天导的」。 */
     val exportedAt: Long = 0L,
     val offlineUsername: String? = null,
+    val offlineUuid: String? = null,
     val defaultMemoryMb: Int? = null,
     val defaultMemoryAuto: Boolean? = null,
     val defaultIsolation: Boolean? = null,
@@ -106,6 +107,7 @@ object SettingsTransfer {
     /** 能被导出的字段名。顺序就是文件里的顺序，也是提示里的顺序；名字由 [UiStrings] 按语种给。 */
     private val PORTABLE: List<String> = listOf(
         "offlineUsername",
+        "offlineUuid",
         "defaultMemoryMb",
         "defaultMemoryAuto",
         "defaultIsolation",
@@ -153,6 +155,7 @@ object SettingsTransfer {
         val snapshot = SettingsExport(
             exportedAt = now,
             offlineUsername = settings.offlineUsername,
+            offlineUuid = settings.offlineUuid,
             defaultMemoryMb = settings.defaultMemoryMb,
             defaultMemoryAuto = settings.defaultMemoryAuto,
             defaultIsolation = settings.defaultIsolation,
@@ -260,6 +263,7 @@ object SettingsTransfer {
      */
     private fun merge(base: LauncherSettings, export: SettingsExport): LauncherSettings = base.copy(
         offlineUsername = export.offlineUsername ?: base.offlineUsername,
+        offlineUuid = export.offlineUuid ?: base.offlineUuid,
         defaultMemoryMb = export.defaultMemoryMb?.let { Instance.clampMemoryMb(it) } ?: base.defaultMemoryMb,
         defaultMemoryAuto = export.defaultMemoryAuto ?: base.defaultMemoryAuto,
         defaultIsolation = export.defaultIsolation ?: base.defaultIsolation,

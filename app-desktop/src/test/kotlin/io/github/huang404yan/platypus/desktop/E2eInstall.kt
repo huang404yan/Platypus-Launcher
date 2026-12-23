@@ -43,7 +43,7 @@ fun main(args: Array<String>) {
     val menuTimeoutMs = args.getOrElse(3) { "300000" }.toLong()
 
     val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
-    val logDir = File("dist/_e2e-logs").apply { mkdirs() }
+    val logDir = File("test-artifacts/_e2e-logs").apply { mkdirs() }
     val report = File(logDir, "e2e-" + versionId + "-" + stamp + ".log")
     val gameLog = File(logDir, "game-" + versionId + "-" + stamp + ".log")
 

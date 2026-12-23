@@ -78,7 +78,7 @@ data class SubTab(
  * 只是产物落点不同。以前 Mod 与光影资源包是两个一级页，和人「我想装点什么」的心智
  * 对不上 —— 用户得先知道那东西叫「模组」，才找得到装它的入口。
  *
- * 「设置」下的 Java 并进了「启动」：它不属于「往盘上装一份运行时」这种独立动作，
+ * 「设置」下的 Java 并进了「启动设置」：它不属于「往盘上装一份运行时」这种独立动作，
  * 而是「这个实例用哪个 Java」，和内存、窗口一样是启动参数的一部分。
  */
 val PAGE_SUB_TABS: Map<Page, List<SubTab>> = mapOf(
@@ -97,9 +97,9 @@ val PAGE_SUB_TABS: Map<Page, List<SubTab>> = mapOf(
     Page.SETTINGS to listOf(
         // 标可刷新：这一页里要读本机 Java 清单，用户重装 / 换目录后需要手动重读。
         SubTab(SETTINGS_TAB_LAUNCH, UiText.SUB_SETTINGS_LAUNCH, refreshable = true),
-        // 账号紧跟「启动」：它决定「以谁的身份进游戏」，比目录和内存更靠前。
+        // 账号紧跟「启动设置」：它决定「以谁的身份进游戏」，比目录和内存更靠前。
         SubTab(SETTINGS_TAB_ACCOUNT, UiText.SUB_SETTINGS_ACCOUNT),
-        // 下载源属于「装东西的那条路怎么走」，和外观无关，放中间。
+        // 下载源、服务地址与并发属于「装东西的那条路怎么走」，和外观无关，放中间。
         SubTab(SETTINGS_TAB_DOWNLOAD, UiText.SUB_SETTINGS_DOWNLOAD),
         // 存档自动备份：它是玩家唯一下不回来的东西，单独一项。
         SubTab(SETTINGS_TAB_SAVES, UiText.SUB_SETTINGS_SAVES),

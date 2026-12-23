@@ -443,7 +443,7 @@ internal fun InstanceDetailPanel(
             }
             // 文件没了，登记也必须跟着没，否则下次扫描会留下一条指向空路径的实例。
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.remove(instance.id) }.exceptionOrNull()
+                runCatching { backend.instances.remove(instance.id, instance.directory) }.exceptionOrNull()
             }
             deletingInstance = false
             instancePlan = null
@@ -1572,7 +1572,7 @@ private fun IsolationBody(
             enabled = canToggleIsolation && !saving && !followsDefault,
         )
     }
-    // 全局默认开关（设置 → 启动 → 新建实例默认隔离）。这一页只给「跟随」，
+    // 全局默认开关（设置 → 启动设置 → 新建实例默认隔离）。这一页只给「跟随」，
     // 真正的默认值在那儿改 —— 一个开关改所有新实例，摆在这一页会让人以为只改当前这个。
     Row(
         Modifier.fillMaxWidth(),

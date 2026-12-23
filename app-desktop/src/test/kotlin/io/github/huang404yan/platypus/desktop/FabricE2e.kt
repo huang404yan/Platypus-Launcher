@@ -61,7 +61,7 @@ fun main(args: Array<String>) {
     val installMod = args.getOrElse(6) { "" }.trim()
 
     val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
-    val logDir = File("dist/_e2e-logs").apply { mkdirs() }
+    val logDir = File("test-artifacts/_e2e-logs").apply { mkdirs() }
     val report = File(logDir, "fabric-e2e-" + gameVersion + "-" + stamp + ".log")
     val gameLog = File(logDir, "fabric-game-" + gameVersion + "-" + stamp + ".log")
 

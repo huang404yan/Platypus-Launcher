@@ -19,6 +19,7 @@ import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -408,6 +409,10 @@ object LocalFiles {
             .map { child -> FsPath(absoluteText(child)) }
     }
 
+    /** 当前系统的文件系统根。取不到就当没有，调用方继续用已知目录。 */
+    fun fileSystemRoots(): List<FsPath> =
+        runCatching { File.listRoots() }.getOrNull().orEmpty().map { it.toFsPath() }
+
     /**
      * 走一遍整棵树，把每个**文件**都列出来（目录不列）。
      *
@@ -621,6 +626,27 @@ object LocalFiles {
     /** 这个路径是不是一个符号链接（或者是它的祖先）。读不动就当不是。 */
     fun isLink(path: FsPath): Boolean =
         runCatching { Files.isSymbolicLink(File(path.text).toPath()) }.getOrDefault(false)
+
+    /** 建目录链接：Windows 用目录联接（/J，普通用户无需管理员），其他系统用符号链接。 */
+    fun createDirectoryLink(link: FsPath, target: FsPath): Boolean = runCatching {
+        if (isWindows()) {
+            val process = ProcessBuilder("cmd.exe", "/d", "/c", "mklink", "/J", File(link.text).path, File(target.text).path)
+                .redirectErrorStream(true)
+                .start()
+            process.outputStream.close()
+            val finished = process.waitFor(10, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroy()
+                return@runCatching false
+            }
+            if (process.exitValue() != 0) return@runCatching false
+            File(link.text).isDirectory
+        } else {
+            val linkPath = File(link.text).toPath()
+            Files.createSymbolicLink(linkPath, File(target.text).toPath())
+            Files.isDirectory(linkPath)
+        }
+    }.getOrDefault(false)
 
     /** 文件的大小；不是文件或读不出来就是 0。 */
     fun sizeOrZero(path: FsPath): Long = runCatching { File(path.text).length() }.getOrDefault(0L)

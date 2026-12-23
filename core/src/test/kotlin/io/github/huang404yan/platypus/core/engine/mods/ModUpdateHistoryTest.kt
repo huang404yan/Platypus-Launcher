@@ -235,4 +235,24 @@ class ModUpdateHistoryTest {
         assertEquals(before, File(historyFile.text).readText(Charsets.UTF_8))
         assertFalse(scratchBlocker.exists(), "空 scratch 目录应被清理")
     }
+
+    @Test
+    fun `Windows 路径写法不同仍按同一实例过滤和分组`() = runBlocking<Unit> {
+        val first = "C:\\Games\\Versions\\Pack"
+        val same = "c:/games/versions/pack/"
+        val other = "D:\\Games\\Versions\\Pack"
+        assertEquals(true, ModUpdateHistory.sameInstance(first, same))
+        assertEquals(false, ModUpdateHistory.sameInstance(first, other))
+        appendOk(record(id = "mine", instanceDir = first, updatedAtMillis = 100L))
+        appendOk(record(id = "other", instanceDir = other, updatedAtMillis = 200L))
+        assertEquals(listOf("mine"), ModUpdateHistory.load(historyFile, same).map { it.id })
+        assertEquals(listOf("other"), ModUpdateHistory.load(historyFile, other).map { it.id })
+
+        val missingOther = ModUpdateHistory.markRolledBack(historyFile, "mine", 300L, other)
+        assertTrue(missingOther is Outcome.Failed)
+        assertFalse(ModUpdateHistory.load(historyFile, same).single().rolledBack)
+        val marked = ModUpdateHistory.markRolledBack(historyFile, "mine", 400L, same)
+        assertTrue(marked is Outcome.Ok, "同一目录的另一种写法应能标记：" + marked)
+        assertEquals(400L, marked.value.rolledBackAtMillis)
+    }
 }

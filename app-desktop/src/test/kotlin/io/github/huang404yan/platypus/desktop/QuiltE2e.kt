@@ -57,7 +57,7 @@ fun main(args: Array<String>) {
     val skipOrig = args.getOrElse(5) { "false" }.toBoolean()
 
     val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
-    val logDir = File("dist/_e2e-logs").apply { mkdirs() }
+    val logDir = File("test-artifacts/_e2e-logs").apply { mkdirs() }
     val report = File(logDir, "quilt-e2e-" + gameVersion + "-" + stamp + ".log")
     val gameLog = File(logDir, "quilt-game-" + gameVersion + "-" + stamp + ".log")
 

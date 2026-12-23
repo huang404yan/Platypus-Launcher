@@ -9,6 +9,7 @@ import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
@@ -120,6 +121,21 @@ class InstanceRepositoryTest {
             // 坏文件不影响后续写入：save 之后能正常读回
             repo.save(instance(directory = root.child("versions/1.20.1").text))
             assertEquals(1, repo.list().size)
+        } finally {
+            LocalFiles.deleteTree(root)
+        }
+    }
+
+    @Test
+    fun saveReportsIndexWriteFailure() = runBlocking {
+        val root = tempDir()
+        try {
+            val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
+            LocalFiles.writeText(root.child("platypus"), "not a directory")
+            assertFailsWith<IllegalStateException> {
+                repo.save(instance(directory = root.child("versions/1.20.1").text))
+            }
+            assertTrue(repo.list().isEmpty())
         } finally {
             LocalFiles.deleteTree(root)
         }
@@ -258,5 +274,76 @@ class InstanceRepositoryTest {
         } finally {
             LocalFiles.deleteTree(root)
         }
+    }
+
+    @Test
+    fun sameIdDifferentDirectoriesAreBothRegistered() = runBlocking {
+        val root = tempDir()
+        try {
+            val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
+            val first = root.child("one/versions/shared").text
+            val second = root.child("two/versions/shared").text
+            repo.save(instance(id = "shared", name = "第一份", directory = first, memoryMb = 2048))
+            repo.save(instance(id = "shared", name = "第二份", directory = second, memoryMb = 4096))
+
+            val saved = repo.list()
+            assertEquals(2, saved.size)
+            assertEquals(setOf(first, second), saved.map { it.directory }.toSet())
+            assertEquals(setOf("第一份", "第二份"), saved.map { it.name }.toSet())
+        } finally {
+            LocalFiles.deleteTree(root)
+        }
+    }
+
+    @Test
+    fun sameDirectoryWrittenDifferentlyUpdatesOriginalRegistration() = runBlocking {
+        val root = tempDir()
+        try {
+            val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
+            val dir = root.child("versions/shared").text
+            repo.save(instance(id = "shared", directory = dir, memoryMb = 2048))
+            repo.save(instance(id = "renamed", name = "改名", directory = dir.replace('\\', '/').uppercase(), memoryMb = 4096))
+
+            val saved = repo.list()
+            assertEquals(1, saved.size)
+            assertEquals("renamed", saved.single().id)
+            assertEquals("改名", saved.single().name)
+            assertEquals(4096, saved.single().memoryMb)
+        } finally {
+            LocalFiles.deleteTree(root)
+        }
+    }
+
+    @Test
+    fun removingByDirectoryLeavesSameIdInOtherDirectory() = runBlocking {
+        val root = tempDir()
+        try {
+            val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(root))
+            val first = root.child("one/versions/shared").text
+            val second = root.child("two/versions/shared").text
+            repo.save(instance(id = "shared", name = "第一份", directory = first))
+            repo.save(instance(id = "shared", name = "第二份", directory = second))
+            repo.remove("shared", first.replace('\\', '/').uppercase())
+
+            assertEquals(listOf(second), repo.list().map { it.directory })
+            repo.remove("shared", second)
+            assertTrue(repo.list().isEmpty())
+        } finally {
+            LocalFiles.deleteTree(root)
+        }
+    }
+
+    @Test
+    fun mergedListKeepsSameIdFromDifferentDirectoriesInNormalizedOrder() {
+        val dir = "C:/mc/versions/shared"
+        val first = instance(id = "shared", name = "Zeta", directory = "C:\\MC\\versions\\shared")
+        val second = instance(id = "shared", name = "Alpha", directory = "D:/mc/versions/shared")
+       val merged = mergeInstances(listOf(first), listOf(second.copy(registered = false)))
+        assertEquals(2, merged.size)
+        assertEquals(setOf("Zeta", "Alpha"), merged.map { it.name }.toSet())
+        assertEquals(
+            listOf("alpha", "zeta"),
+            mergeInstances(listOf(first, second), emptyList()).map { it.name.lowercase() },
+        )
     }
 }

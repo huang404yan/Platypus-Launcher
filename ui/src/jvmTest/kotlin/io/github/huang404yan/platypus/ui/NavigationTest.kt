@@ -86,27 +86,49 @@ class NavigationTest {
     }
 
     @Test
-    fun `设置里没有独立的 Java 页，Java 跟在启动卡后面`() {
+    fun `设置里没有独立的 Java 页，Java 跟在启动设置卡后面`() {
         val subs = PAGE_SUB_TABS.getValue(Page.SETTINGS)
         assertTrue(
             subs.none { it.id == "java" },
             "「这个版本用哪个 Java」与「本机装了哪些 Java」是同一件事，拆两页反而要来回切",
         )
         assertEquals(SETTINGS_TAB_LAUNCH, subs.first().id)
-        assertEquals("启动", UiStringsZhCn.subName(subs.first()))
+        assertEquals("启动设置", UiStringsZhCn.subName(subs.first()))
     }
 
     @Test
     fun `设置里有一项账号`() {
         val subs = PAGE_SUB_TABS.getValue(Page.SETTINGS)
-        assertEquals(SETTINGS_TAB_ACCOUNT, subs[1].id, "账号紧跟「启动」：它决定「以谁的身份进游戏」")
+        assertEquals(SETTINGS_TAB_ACCOUNT, subs[1].id, "账号紧跟「启动设置」：它决定「以谁的身份进游戏」")
         assertEquals("账号", UiStringsZhCn.subName(subs[1]))
         // 账号页没有远端清单可刷新，登录状态由页面自己重读
         assertFalse(subs[1].refreshable)
     }
 
     @Test
-    fun `启动页的清单来自远端，所以可以刷新`() {
+    fun `设置里的下载配置不叫下载，与顶栏下载中心分开`() {
+        val subs = PAGE_SUB_TABS.getValue(Page.SETTINGS)
+        val download = subs.first { it.id == SETTINGS_TAB_DOWNLOAD }
+        assertEquals("下载设置", UiStringsZhCn.subName(download))
+        assertEquals("Download settings", UiTexts.of(LauncherLanguage.EN_US).subName(download))
+        assertTrue(subs.none { UiStringsZhCn.subName(it) == UiStringsZhCn.pageName(Page.DOWNLOAD) })
+    }
+
+    @Test
+    fun `设置里的启动配置不叫启动，与顶栏启动页分开`() {
+        val subs = PAGE_SUB_TABS.getValue(Page.SETTINGS)
+        val launch = subs.first { it.id == SETTINGS_TAB_LAUNCH }
+        val en = UiTexts.of(LauncherLanguage.EN_US)
+        assertEquals("启动设置", UiStringsZhCn.subName(launch))
+        assertEquals("Launch settings", en.subName(launch))
+        assertEquals("启动", UiStringsZhCn.pageName(Page.LAUNCH))
+        assertEquals("Launch", en.pageName(Page.LAUNCH))
+        assertTrue(subs.none { UiStringsZhCn.subName(it) == UiStringsZhCn.pageName(Page.LAUNCH) })
+        assertTrue(subs.none { en.subName(it) == en.pageName(Page.LAUNCH) })
+    }
+
+    @Test
+    fun `启动设置可以刷新 Java 清单`() {
         val sub = PAGE_SUB_TABS.getValue(Page.SETTINGS).first { it.id == SETTINGS_TAB_LAUNCH }
         assertTrue(sub.refreshable)
     }

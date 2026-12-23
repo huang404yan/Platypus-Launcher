@@ -27,6 +27,7 @@ class SettingsTransferTest {
 
     private val tuned = LauncherSettings(
         offlineUsername = "Steve",
+        offlineUuid = "1234567890abcdef1234567890abcdef",
         defaultMemoryMb = 8192,
         defaultMemoryAuto = false,
         defaultIsolation = false,
@@ -79,6 +80,7 @@ class SettingsTransferTest {
         val imported = ok(SettingsTransfer.import(text, LauncherSettings()))
         val merged = imported.settings
         assertEquals("Steve", merged.offlineUsername)
+        assertEquals("1234567890abcdef1234567890abcdef", merged.offlineUuid)
         assertEquals(8192, merged.defaultMemoryMb)
         assertFalse(merged.defaultMemoryAuto)
         assertFalse(merged.defaultIsolation)

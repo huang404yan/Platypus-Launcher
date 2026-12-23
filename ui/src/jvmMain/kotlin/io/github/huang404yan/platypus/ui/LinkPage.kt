@@ -2,15 +2,18 @@ package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,11 +33,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
@@ -46,6 +52,7 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import java.io.File
+import java.util.Properties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,18 +90,26 @@ fun LinkPage(
     onPlay: (String) -> Unit = {},
 ) {
     val strings = LocalUiStrings.current
-    var tab by remember { mutableStateOf(LINK_TAB_LOCAL) }
+var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
     var notice by remember { mutableStateOf(" ") }
+
+    // 端口与 exe 是界面偏好，放数据目录的 UI 文件里；core 的 LauncherSettings 没有对应字段。
+    val prefsFile = backend?.configFiles?.directory?.text?.let { File(it, LINK_PREFS_FILE) }
+    val prefs = remember(prefsFile?.absolutePath) { loadLinkPrefs(prefsFile) }
 
     // 本机地址：点「重新读取」时换一个 key 触发重算，平时不用每秒扫网卡。
     var addressNonce by remember { mutableStateOf(0) }
     val addresses = remember(addressNonce) { LocalAddresses.list() }
-    var portText by remember { mutableStateOf("25565") }
+    var portText by remember(prefsFile?.absolutePath) { mutableStateOf(prefs.port) }
     var portError by remember { mutableStateOf(" ") }
 
     // 本地程序联机：记住那个 exe，点一下就拉起来。
-    var programPath by remember { mutableStateOf(" ") }
+    var programPath by remember(prefsFile?.absolutePath) { mutableStateOf(prefs.program) }
     var programNotice by remember { mutableStateOf(" ") }
+    LaunchedEffect(prefsFile?.absolutePath, portText, programPath) {
+        val file = prefsFile ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) { saveLinkPrefs(file, portText.trim(), programPath.trim()) }
+    }
     // 起进程走组装根那一份，与游戏启动、Java 探测共用同一个实现（见 LauncherBackend.processes）。
     // 拿不到后端时这个按钮置灰：宁可少一个功能，也不让界面自己造一个出来。
     val programHost = backend?.processes
@@ -104,16 +119,29 @@ fun LinkPage(
         notice = shellNotice(copyText(backend?.systemShell, text, strings), strings.linkCopyLine(label, text), strings)
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Column(
+        Modifier.widthIn(max = PAGE_MAX_WIDTH).fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Text(strings[UiText.PAGE_LINK], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            strings[UiText.LINK_INTRO],
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.MD),
+        ) {
+            Text(
+                strings[UiText.PAGE_LINK],
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                strings[UiText.LINK_INTRO],
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             LinkTabChip(strings[UiText.LINK_TAB_LOCAL], tab == LINK_TAB_LOCAL) { tab = LINK_TAB_LOCAL }
@@ -122,6 +150,16 @@ fun LinkPage(
 
         NoticeFade(notice) { shown ->
             Text(shown, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        }
+
+        // 手动直连只有这一个入口，两栏共用同一份输入与复制逻辑。
+        LinkCard(title = strings[UiText.LINK_MANUAL_TITLE]) {
+            Text(
+                strings[UiText.LINK_MANUAL_INTRO],
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ManualJoinRow(onCopy = { copy(it, strings[UiText.LINK_DIRECT_ADDR]) }, onPlay = onPlay)
         }
 
         if (tab == LINK_TAB_LOCAL) {
@@ -276,35 +314,18 @@ fun LinkPage(
                 if (programNotice.isNotBlank()) LinkHint(programNotice)
             }
 
-            LinkCard(title = strings[UiText.LINK_MANUAL_TITLE]) {
-                Text(
-                    strings[UiText.LINK_MANUAL_INTRO],
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                ManualJoinRow(onCopy = { copy(it, strings[UiText.LINK_DIRECT_ADDR]) }, onPlay = onPlay)
-            }
-
-            LinkCard(title = strings[UiText.LINK_QUICKPLAY_TITLE]) {
-                Text(
-                    strings[UiText.LINK_QUICKPLAY_INTRO],
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         } else {
             ServerColumn(
                 backend = backend,
                 onNotice = { notice = it },
-                onJoin = onPlay,
             )
         }
-        Spacer(Modifier.height(Space.SM))
+    }
     }
 }
 
 /**
- * 「服务器」那一栏：我开的服务器 + 进别人的服务器。
+ * 「服务器」那一栏：我开的服务器 + 控制台。
  *
  * 为什么开服 / 停服放在这一页而不是「下载 → 服务端」：那页是**装**，这页是**用**。
  * 装完就不该再回去翻一遍选版本、选加载器的表。
@@ -313,7 +334,6 @@ fun LinkPage(
 private fun ServerColumn(
     backend: LauncherBackend?,
     onNotice: (String) -> Unit,
-    onJoin: (String) -> Unit,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -434,21 +454,26 @@ private fun ServerColumn(
             title = strings[UiText.LINK_CONSOLE],
             badge = if (console.running) strings[UiText.LINK_RUNNING] else strings[UiText.LINK_STOPPED],
         ) {
+            val consoleScroll = rememberScrollState()
+            LaunchedEffect(console.lines) {
+                snapshotFlow { consoleScroll.maxValue }.collect { consoleScroll.scrollTo(it) }
+            }
             Surface(
                 Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 220.dp),
                 color = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Column(Modifier.fillMaxWidth().padding(Space.MD)) {
-                    val tail = console.lines.takeLast(12)
-                    if (tail.isEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(consoleScroll).padding(Space.MD),
+                ) {
+                    if (console.lines.isEmpty()) {
                         Text(
                             strings[UiText.LINK_CONSOLE_EMPTY],
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
-                        for (line in tail) {
+                        for (line in console.lines) {
                             Text(
                                 line,
                                 style = MaterialTheme.typography.bodySmall,
@@ -491,22 +516,6 @@ private fun ServerColumn(
         OnlineCard(console = console)
     }
 
-    LinkCard(title = strings[UiText.LINK_JOIN_OTHERS]) {
-        Text(
-            strings[UiText.LINK_JOIN_OTHERS_NOTE],
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ManualJoinRow(onCopy = { onNotice(strings.linkCopyLine(strings[UiText.LINK_DIRECT_ADDR], it)) }, onPlay = onJoin)
-    }
-
-    LinkCard(title = strings[UiText.LINK_STARTBAT_TITLE]) {
-        Text(
-            strings[UiText.LINK_STARTBAT_NOTE],
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 @Composable
@@ -548,7 +557,10 @@ private fun ServerRow(
                     },
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
                 if (running) {
                     Button(onClick = onStop) { Text(strings[UiText.LINK_STOP_SERVER]) }
                 } else {
@@ -571,7 +583,7 @@ private fun ServerRow(
     }
 }
 
-/** 「手填地址 → 直接进」两栏都要用，抽出来免得写两遍。 */
+/** 「手填地址 → 直接进」：两栏共用同一个入口。 */
 @Composable
 private fun ManualJoinRow(onCopy: (String) -> Unit, onPlay: (String) -> Unit) {
     val strings = LocalUiStrings.current
@@ -838,4 +850,32 @@ internal fun kickNotice(
     CommandSend.Stdin -> strings.linkKickViaStdin(name)
     CommandSend.NotRunning -> strings.linkKickNotRunning(name)
     is CommandSend.Failed -> strings.linkKickFailed(result.reason)
+}
+
+private const val LINK_PREFS_FILE = "link-prefs.properties"
+
+private data class LocalLinkPrefs(val port: String, val program: String)
+
+private fun loadLinkPrefs(file: File?): LocalLinkPrefs {
+    if (file == null) return LocalLinkPrefs("25565", " ")
+    val props = runCatching {
+        if (file.isFile) file.inputStream().use { Properties().apply { load(it) } } else Properties()
+    }.getOrElse { Properties() }
+    val port = props.getProperty("local.port").orEmpty().trim()
+        .filter { it.isDigit() }
+        .take(5)
+        .takeIf { value -> value.toIntOrNull()?.let { it in 1..65535 } == true }
+        ?: "25565"
+    val program = props.getProperty("local.program").orEmpty().trim().ifBlank { " " }
+    return LocalLinkPrefs(port, program)
+}
+
+private fun saveLinkPrefs(file: File, port: String, program: String) {
+    runCatching {
+        file.parentFile?.mkdirs()
+        val props = Properties()
+        props.setProperty("local.port", port)
+        props.setProperty("local.program", program)
+        file.outputStream().use { props.store(it, null) }
+    }
 }

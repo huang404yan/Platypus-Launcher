@@ -80,6 +80,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -93,6 +94,8 @@ import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
 import io.github.huang404yan.platypus.core.engine.auth.IdentityLabel
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.instance.AxolotlImport
 import io.github.huang404yan.platypus.core.engine.i18n.FileTexts
 import io.github.huang404yan.platypus.core.engine.i18n.ServerPingTexts
 import io.github.huang404yan.platypus.core.engine.i18n.HttpTexts
@@ -266,6 +269,8 @@ private fun AppShell(
     onLanguageChange: (LauncherLanguage) -> Unit,
 ) {
     var tab by remember { mutableStateOf(Tab.LAUNCH) }
+    val shellScope = rememberCoroutineScope()
+    val launchState = remember(shellScope) { LaunchPageState(shellScope) }
     // 二级项记在 map 里而不是每个 Tab 一个变量：切走再切回来时还停在上次那一项，
     // 而 "下载 → 模组" 与 "设置 → Java" 互不干扰（桌面 App.kt 用的是同一套写法）。
     val subSelection = remember { mutableStateMapOf<String, String>() }
@@ -301,10 +306,11 @@ private fun AppShell(
     // 尺寸不写死：手机横屏两千多 px、平板更宽，同一套 dp 在两种屏上观感差很多。
     // 侧栏按屏宽取比例再夹在上下限之间，内容框的留白同理。
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val sidebarWidth = (maxWidth * 0.17f).coerceIn(180.dp, 260.dp)
+        val narrow = maxWidth < 720.dp
+        val sidebarWidth = if (narrow) 68.dp else (maxWidth * 0.17f).coerceIn(180.dp, 260.dp)
         // 留白要能躲开屏幕圆角：之前按 0.8% 算，横屏只有 7dp 左右，右边缘被圆角
         // 切掉一个「小三角」。改成 2%、下限提到 12dp，常见机身圆角（16–24dp）就盖不到框了。
-        val frameGap = (maxWidth * 0.02f).coerceIn(Space.MD, Space.XXL)
+        val frameGap = if (narrow) Space.SM else (maxWidth * 0.02f).coerceIn(Space.MD, Space.XXL)
         // 侧栏的色块一路铺到屏幕最左边，把前置摄像头那块盖住（FCL 就是这么做的）。
         // 所以左侧不留 inset，只避让右侧与底部：否则内容框的右边缘会被屏幕圆角、
         // 右侧挖孔或手势条切掉 —— 2026-11-14 用户报的「右边小框被屏幕遮挡」即此。
@@ -317,6 +323,7 @@ private fun AppShell(
         ) {
             SideBar(
                 width = sidebarWidth,
+                compact = narrow,
                 current = tab,
                 currentSub = sub,
                 onSelect = { tab = it },
@@ -338,7 +345,7 @@ private fun AppShell(
                     .padding(frameGap)
                     .clip(RoundedCornerShape(12.dp))
                     .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-                    .padding(horizontal = Space.XL, vertical = Space.LG),
+                    .padding(horizontal = if (narrow) Space.MD else Space.XL, vertical = if (narrow) Space.MD else Space.LG),
             ) {
                 // 换页给一点位移：没有它的时候整个内容框是一瞬间整体换掉，
                 // 眼睛要靠标题才知道点中了；有了方向感，左栏点第几项都一眼看得出来。
@@ -365,7 +372,7 @@ private fun AppShell(
                 when (shown) {
                     // 启动页做到「进游戏之前的全部准备」：挑实例与身份、挑运行时与后端、
                     // 六条自检、拼出应用内 JVM 要的完整参数表。最后那一步是 JNI 起 JVM。
-                    Tab.LAUNCH -> LaunchPage()
+                    Tab.LAUNCH -> LaunchPage(launchState)
                     Tab.INSTANCE -> InstancePage()
                     Tab.LINK -> LinkPage()
                     Tab.HELP -> HelpPage()
@@ -478,6 +485,7 @@ private val Tab.subItems: List<Pair<String, UiText>>
 @Composable
 private fun SideBar(
     width: Dp,
+    compact: Boolean,
     current: Tab,
     currentSub: String,
     onSelect: (Tab) -> Unit,
@@ -496,13 +504,19 @@ private fun SideBar(
             .windowInsetsPadding(WindowInsets.displayCutout),
     ) {
         // 品牌名固定在顶部，不跟着菜单滚。
-        Column(Modifier.padding(start = Space.XL, end = Space.MD, top = Space.XL, bottom = Space.MD)) {
+        Column(Modifier.fillMaxWidth().padding(
+            start = if (compact) Space.XS else Space.XL,
+            end = if (compact) Space.XS else Space.MD,
+            top = if (compact) Space.SM else Space.XL,
+            bottom = if (compact) Space.XS else Space.MD,
+        ), horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start) {
             Text(
                 text = if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH,
-                style = MaterialTheme.typography.titleLarge,
+                style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
             )
-            Text(
+            if (!compact) Text(
                 text = if (Brand.isPreview) Brand.PREVIEW_NAME_EN else Brand.NAME_EN,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -515,7 +529,7 @@ private fun SideBar(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Space.MD),
+                .padding(horizontal = if (compact) Space.XS else Space.MD),
             verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
             Tab.entries.forEach { item ->
@@ -538,14 +552,17 @@ private fun SideBar(
                         // 「下载 → 服务端」与「设置 → Java」互不影响；从没选过的 Tab
                         // 取不到值，分发时那个 else 分支就已经落到第一项了。
                         .touchTargetClickable { onSelect(item) }
-                        .padding(horizontal = Space.MD, vertical = Space.MD),
+                        .padding(horizontal = if (compact) Space.XS else Space.MD, vertical = if (compact) Space.SM else Space.MD),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
                 ) {
                     Text(
                         text = strings[item.textKey],
-                        style = MaterialTheme.typography.titleSmall,
+                        style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = tint,
+                        maxLines = if (compact) 2 else 1,
+                        textAlign = if (compact) TextAlign.Center else TextAlign.Start,
                     )
                 }
                 // 二级只在选中时展开：七项里只有两项有子项，全展开会让侧栏长出一倍，
@@ -562,18 +579,20 @@ private fun SideBar(
                                 .fillMaxWidth()
                                 .background(subBg, MaterialTheme.shapes.small)
                                 .touchTargetClickable { onSelectSub(key) }
-                                .padding(start = Space.XL, end = Space.MD, top = Space.SM, bottom = Space.SM),
+                                .padding(start = if (compact) Space.XS else Space.XL, end = if (compact) Space.XS else Space.MD, top = if (compact) Space.XS else Space.SM, bottom = if (compact) Space.XS else Space.SM),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
                         ) {
                             Text(
                                 text = strings[textKey],
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (childSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (childSelected) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
+                                textAlign = if (compact) TextAlign.Center else TextAlign.Start,
                             )
                         }
                     }
@@ -590,13 +609,18 @@ private fun SideBar(
         )
 
         // 版本号与免责声明固定在底部。
-        Column(Modifier.padding(start = Space.XL, end = Space.MD, top = Space.MD, bottom = Space.XL)) {
+        Column(Modifier.fillMaxWidth().padding(
+            start = if (compact) Space.XS else Space.XL,
+            end = if (compact) Space.XS else Space.MD,
+            top = if (compact) Space.XS else Space.MD,
+            bottom = if (compact) Space.SM else Space.XL,
+        ), horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start) {
             Text(
                 text = "v" + Brand.version,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
+            if (!compact) Text(
                 text = Brand.DISCLAIMER_SHORT,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -670,8 +694,13 @@ private fun InstancePage() {
     // 「从别的启动器导入」的候选与扫描态。手机上 enumerate 候选目录要判四次
     // 「这个目录存在吗」，先开对话框显示「正在找」比点下去卡两秒没反应好。
     var importOpen by remember { mutableStateOf(false) }
+    var importCategory by remember { mutableStateOf<ImportCategory?>(null) }
     var importFound by remember { mutableStateOf(emptyList<Pair<FsPath, String>>()) }
     var importScanning by remember { mutableStateOf(false) }
+    var importAxolotlFound by remember { mutableStateOf(emptyList<FsPath>()) }
+    var importAxolotlScanning by remember { mutableStateOf(false) }
+    var importAxolotlConverting by remember { mutableStateOf(false) }
+    var importAxolotlMessage by remember { mutableStateOf("") }
     // 批量分组与整组改名共用的两个开关。整组改名存组名而不是实例：
     // 段头点进来的就是这一组，存实例会在保存后拿旧快照去改已改过的那条。
     var batchGroupOpen by remember { mutableStateOf(false) }
@@ -717,7 +746,20 @@ private fun InstancePage() {
      */
     fun scanImportTargets() {
         importOpen = true
+        importCategory = null
+        importFound = emptyList()
+        importScanning = false
+        importAxolotlFound = emptyList()
+        importAxolotlScanning = false
+        importAxolotlConverting = false
+        importAxolotlMessage = ""
+    }
+
+    fun scanLegacyRoots() {
+        importCategory = ImportCategory.STANDARD
+        importFound = emptyList()
         importScanning = true
+        importAxolotlScanning = false
         scope.launch {
             val found = withContext(Dispatchers.IO) {
                 if (!granted) {
@@ -726,17 +768,83 @@ private fun InstancePage() {
                     runCatching { AndroidServices.importTargets(root.trim(), strings = strings) }.getOrDefault(emptyList())
                 }
             }
-            importFound = found
-            importScanning = false
+            if (importOpen && importCategory == ImportCategory.STANDARD) {
+                importFound = found
+                importScanning = false
+            }
+        }
+    }
+
+    fun scanAxolotlRoots() {
+        importCategory = ImportCategory.AXOLOTL
+        importAxolotlFound = emptyList()
+        importAxolotlMessage = ""
+        importAxolotlScanning = true
+        importScanning = false
+        scope.launch {
+            val found = withContext(Dispatchers.IO) {
+                if (!granted) {
+                    emptyList()
+                } else {
+                    runCatching {
+                        val storage = AndroidServices.storageRoot()
+                        val hidden = parsePath(storage.text.trimEnd('/') + "/.axolotl")
+                        AxolotlImport.discover(searchRoots = listOf(storage, hidden, parsePath(root.trim())), maxDepth = 2)
+                    }.getOrDefault(emptyList())
+                }
+            }
+            if (importOpen && importCategory == ImportCategory.AXOLOTL) {
+                importAxolotlFound = found.map { it.root }
+                importAxolotlScanning = false
+            }
         }
     }
 
     /** 切到选中的目录并重扫。只切不搬家：对方的存档留在原地还能接着用。 */
     fun useRoot(path: FsPath) {
         importOpen = false
+        importCategory = null
+        importAxolotlScanning = false
+        importAxolotlConverting = false
+        importAxolotlMessage = ""
         root = path.text
         granted = hasFileAccess(context)
         scan()
+    }
+
+    fun convertAxolotlRoot(path: FsPath) {
+        if (importAxolotlConverting) return
+        importAxolotlConverting = true
+        importAxolotlMessage = ""
+        scope.launch {
+            var errorText = ""
+            val converted = withContext(Dispatchers.IO) {
+                runCatching { AxolotlImport.convert(path) }
+                    .onFailure { errorText = it.message ?: strings[UiText.INSTANCE_UNKNOWN_ERROR] }
+                    .getOrNull()
+            }
+            importAxolotlConverting = false
+            if (converted == null) {
+                importAxolotlMessage = strings.axolotlFailed(errorText)
+                return@launch
+            }
+            when (converted) {
+                is Outcome.Ok -> {
+                    val result = converted.value
+                    val summary = strings.axolotlImported(result.importedCount, result.skippedCount, result.linksCreated)
+                    val warnings = result.allWarnings
+                    val warningText = if (warnings.isEmpty()) "" else strings.axolotlWarnings(warnings.size, warnings.take(3).joinToString("; "))
+                    if (result.importedCount > 0 || result.skippedCount > 0) {
+                        useRoot(result.root)
+                        Notices.push(summary, warningText.ifBlank { result.root.text })
+                    } else {
+                        importAxolotlMessage = listOf(summary, warningText).filter { it.isNotBlank() }.joinToString(" ")
+                    }
+                }
+                is Outcome.Failed -> importAxolotlMessage = strings.axolotlFailed(converted.reason.message)
+                Outcome.Cancelled -> importAxolotlMessage = strings.axolotlFailed(strings[UiText.INSTANCE_UNKNOWN_ERROR])
+            }
+        }
     }
 
     /**
@@ -1137,10 +1245,32 @@ private fun InstancePage() {
     }
     if (importOpen) {
         ImportFromDialog(
+            category = importCategory,
             found = importFound,
             scanning = importScanning,
-            onDismiss = { importOpen = false },
+            axolotlFound = importAxolotlFound,
+            axolotlScanning = importAxolotlScanning,
+            axolotlConverting = importAxolotlConverting,
+            axolotlMessage = importAxolotlMessage,
+            onPickCategory = { category ->
+                when (category) {
+                    ImportCategory.STANDARD -> scanLegacyRoots()
+                    ImportCategory.AXOLOTL -> scanAxolotlRoots()
+                }
+            },
+            onBack = {
+                if (!importAxolotlConverting) {
+                    importCategory = null
+                    importFound = emptyList()
+                    importScanning = false
+                    importAxolotlFound = emptyList()
+                    importAxolotlScanning = false
+                    importAxolotlMessage = ""
+                }
+            },
+            onDismiss = { if (!importAxolotlConverting) importOpen = false },
             onPick = { path -> useRoot(path) },
+            onPickAxolotl = { path -> convertAxolotlRoot(path) },
         )
     }
 }
@@ -1557,4 +1687,3 @@ internal fun openAllFilesSettings(context: Context) {
     runCatching { context.startActivity(perApp) }
         .onFailure { runCatching { context.startActivity(fallback) } }
 }
-

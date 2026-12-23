@@ -36,7 +36,7 @@ object EmptyGuide {
      * 刻意只有一颗：一张卡给两颗同等份量的按钮，用户反而要判断「哪个才是主路」。
      * 其余出路写进 [Card.steps] 的文字里。
      */
-    enum class Action { NONE, SCAN, PICK_DIR, CREATE, CLEAR_FILTER, RETRY }
+    enum class Action { NONE, SCAN, PICK_DIR, CREATE, CLEAR_FILTER, RETRY, DOWNLOAD }
 
     data class Card(
         val where: Where,
@@ -64,6 +64,7 @@ object EmptyGuide {
         shown: Int,
         query: String,
         strings: UiStrings = UiStringsZhCn,
+        ownedEmptyRoot: Boolean = false,
     ): Card? = when {
         query.isNotBlank() && total > 0 && shown == 0 -> Card(
             where = Where.INSTANCE,
@@ -89,6 +90,16 @@ object EmptyGuide {
             ),
             action = Action.SCAN,
             actionLabel = strings[UiText.GUIDE_ACTION_SCAN],
+        )
+
+        ownedEmptyRoot && total == 0 -> Card(
+            where = Where.INSTANCE,
+            reason = Reason.NO_VERSIONS,
+            title = strings[UiText.GUIDE_TITLE_LAUNCHER_FOLDER],
+            detail = strings[UiText.GUIDE_DETAIL_LAUNCHER_FOLDER],
+            steps = emptyList(),
+            action = Action.DOWNLOAD,
+            actionLabel = strings[UiText.GUIDE_ACTION_DOWNLOAD],
         )
 
         !isGameDirectory -> Card(

@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # 宿主镜像已带 Android SDK；缺的组件在这里补齐：compileSdk 37 对应 API 37.0，另需 Build-Tools 与 NDK。
+      - name: Install Android SDK packages
+        shell: pwsh
+        run: |
+          $sdkRoot = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
+          if (-not $sdkRoot) { throw 'ANDROID_HOME / ANDROID_SDK_ROOT is not set' }
+          $sdkmanager = Join-Path $sdkRoot 'cmdline-tools\latest\bin\sdkmanager.bat'
+          if (-not (Test-Path $sdkmanager)) {
+            $sdkmanager = Get-ChildItem -Path $sdkRoot -Filter sdkmanager.bat -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $sdkmanager) { throw "sdkmanager.bat not found under $sdkRoot" }
+          & $sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;28.2.13676358'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # 与 CONTRIBUTING 的提交前命令相同：静态门禁、core/ui 单测和 android 单测都包含在 check 里。
+      - name: Check
+        shell: pwsh
+        run: |
+          .\gradlew.bat --no-daemon --console=plain check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

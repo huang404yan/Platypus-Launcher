@@ -99,9 +99,12 @@ internal fun AccountTab(
     onUseAccount: (String) -> Unit,
     onUseOffline: () -> Unit,
     onSaveClientId: (String) -> Unit,
+    /** App 层与启动页共用的外置登录草稿和任务。 */
+    externalLogin: ExternalLoginState? = null,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
+    val ext = externalLogin ?: remember { ExternalLoginState() }
     val repository = backend?.accounts
     val auth = backend?.auth as? MicrosoftAccountAuth
     val external = backend?.yggdrasil
@@ -123,14 +126,6 @@ internal fun AccountTab(
     // key 一变 remember 就把它重置成 false，提示永远显示不出来（实点验证时踩到）。
     var idSaved by remember { mutableStateOf(false) }
     var openingPortal by remember { mutableStateOf("") }
-    // 外置登录（Yggdrasil）那张卡的状态。与微软那几个分开：两套流程的输入项、
-    // 失败原因、进度文案都不一样，混在一组变量里只会互相干扰。
-    var serverText by remember { mutableStateOf("") }
-    var externalUser by remember { mutableStateOf("") }
-    var externalPassword by remember { mutableStateOf("") }
-    var externalBusy by remember { mutableStateOf(false) }
-    var externalStep by remember { mutableStateOf("") }
-    var serverProblem by remember { mutableStateOf<String?>(null) }
     // Client ID 在界面上默认遮成圆点。它不是密钥（公共客户端没有 client_secret），但它是
     // 「哪个应用在替我调微软接口」的指纹，截图、录屏、共享屏幕时没必要露出来。
     // 做法照 PCL 自用版：默认遮住、按住才看明文、这个框不允许复制（粘贴照常）。
@@ -239,71 +234,11 @@ internal fun AccountTab(
 
     /** 外置登录：填地址 + 账号密码，成功后直接切换成这个账号。 */
     fun runExternalLogin() {
-        val service = external
-        if (service == null) {
-            noticeIsError = true
-            notice = strings[UiText.ACCOUNT_NO_BACKEND_EXTERNAL]
-            return
-        }
-        val problem = YggdrasilClient.apiRootProblem(serverText, strings)
-        if (problem != null) {
-            serverProblem = problem
-            noticeIsError = true
-            notice = problem
-            return
-        }
-        if (externalUser.isBlank() || externalPassword.isBlank()) {
-            noticeIsError = true
-            notice = strings[UiText.ACCOUNT_EXTERNAL_NEED_FIELDS]
-            return
-        }
-        notice = ""
-        noticeIsError = false
-        externalBusy = true
-        externalStep = strings[UiText.ACCOUNT_EXTERNAL_STEP_START]
-        loginJob = scope.launch {
-            try {
-                when (
-                    val done = service.login(
-                        serverUrl = serverText,
-                        username = externalUser.trim(),
-                        password = externalPassword,
-                        strings = strings,
-                        onProgress = { step -> externalStep = step },
-                    )
-                ) {
-                    is Outcome.Ok -> {
-                        val stored = done.value
-                        accounts = withContext(Dispatchers.IO) {
-                            repository?.let { runCatching { it.list() }.getOrNull() }.orEmpty()
-                        }
-                        // 密码用完就清掉，不在内存里留着。
-                        externalPassword = ""
-                        onUseAccount(stored.uuid)
-                        noticeIsError = false
-                        notice = strings.accountExternalLoginDone(stored.name)
-                    }
-                    is Outcome.Failed -> {
-                        noticeIsError = true
-                        notice = strings.accountExternalLoginFailed(describe(done.reason))
-                    }
-                    Outcome.Cancelled -> {
-                        notice = strings[UiText.ACCOUNT_EXTERNAL_CANCELLED]
-                        noticeIsError = false
-                    }
-                }
-            } catch (e: CancellationException) {
-                notice = strings[UiText.ACCOUNT_EXTERNAL_CANCELLED]
-                noticeIsError = false
-                throw e
-            } catch (e: Exception) {
-                noticeIsError = true
-                notice = strings.accountExternalLoginFailed(e.message ?: e.javaClass.simpleName)
-            } finally {
-                externalBusy = false
-                externalStep = ""
-                loginJob = null
+        ext.signIn(scope, external, strings, ::describe) { stored ->
+            accounts = withContext(Dispatchers.IO) {
+                repository?.let { runCatching { it.list() }.getOrNull() }.orEmpty()
             }
+            onUseAccount(stored.uuid)
         }
     }
 
@@ -573,67 +508,13 @@ internal fun AccountTab(
             hint = strings[UiText.ACCOUNT_EXTERNAL_HINT],
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                OutlinedTextField(
-                    value = serverText,
-                    onValueChange = {
-                        serverText = it
-                        serverProblem = YggdrasilClient.apiRootProblem(it, strings)
-                    },
-                    label = { Text(strings[UiText.ACCOUNT_SERVER_URL_LABEL]) },
-                    placeholder = { Text("https://littleskin.cn/api/yggdrasil") },
-                    singleLine = true,
-                    isError = serverProblem != null,
-                    supportingText = {
-                        Text(
-                            serverProblem ?: strings[UiText.ACCOUNT_SERVER_URL_HINT],
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (serverProblem != null) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
+                ExternalLoginForm(
+                    state = ext,
+                    busy = loggingIn,
+                    title = null,
+                    hint = null,
+                    onLogin = { runExternalLogin() },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
-                    OutlinedTextField(
-                        value = externalUser,
-                        onValueChange = { externalUser = it },
-                        label = { Text(strings[UiText.ACCOUNT_USER_LABEL]) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = externalPassword,
-                        onValueChange = { externalPassword = it },
-                        label = { Text(strings[UiText.ACCOUNT_PASSWORD_LABEL]) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation('●'),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
-                    Button(
-                        onClick = { runExternalLogin() },
-                        enabled = !externalBusy && !loggingIn,
-                    ) {
-                        Text(
-                            if (externalBusy) {
-                                strings[UiText.ACCOUNT_SIGNING_IN]
-                            } else {
-                                strings[UiText.ACCOUNT_SIGN_IN_SERVER]
-                            },
-                        )
-                    }
-                    if (externalBusy) {
-                        Text(
-                            externalStep.ifBlank { strings[UiText.ACCOUNT_SIGNING_IN] },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
                 // 说清「这条链路上我们还多做了什么事」：下载 authlib-injector。
                 // 不写的话用户看到进度条卡在「正在准备」会以为卡死了。
                 Text(

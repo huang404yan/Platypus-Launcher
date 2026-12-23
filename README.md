@@ -4,7 +4,7 @@
 
 # 鸭嘴兽启动器（Platypus Launcher）
 
-从零编写的 Minecraft 启动器。桌面端与安卓端共用一套界面代码，Windows、Linux 与安卓三端同步发布。
+从零编写的 Minecraft 启动器。桌面端与安卓端共用核心逻辑与启动契约，界面各自维护；Windows、Linux 与安卓三端同步发布。
 
 > **免责声明**
 >
@@ -35,20 +35,20 @@
 
 **正式版**由本项目构建并发布，功能完整、内置应用 ID。第一次打开需要登录正版账号，验证一次后长期有效。正式版不提供离线进游戏的路径：离线启动等同于盗版，本项目的立足点之一就是不做这件事。
 
-**空壳**指的是包内不带任何下载与搜索服务地址：版本清单、加载器、模组搜索都得先在「设置 → 下载 → 服务地址」填一个镜像根（BMCLAPI 布局的 `http://` / `https://` 地址）才有内容，填完立刻生效、以后一直用；没填之前界面照旧能浏览、本机已有的实例照旧能改，下载页与模组搜索是空的 —— 那不是坏了。应用 ID 同理，自己申请一个填进「设置 → 账号」即可（免费，约三分钟）。
+**空壳**指的是包内不带任何下载与搜索服务地址：版本清单、加载器、模组搜索都得先在「设置 → 下载设置 → 服务地址」填一个镜像根（BMCLAPI 布局的 `http://` / `https://` 地址）才有内容，填完立刻生效、以后一直用；没填之前界面照旧能浏览、本机已有的实例照旧能改，下载页与模组搜索是空的 —— 那不是坏了。应用 ID 同理，自己申请一个填进「设置 → 账号」即可（免费，约三分钟）。
 
 空壳形态由构建开关 `-Pplatypus.shell=true` 决定，发布出去的 re 测试版一律用它构建。自己编一份带服务地址的同样允许 —— 那等于替使用它的人承担镜像流量，编的人自己决定。开关只影响包里有没有服务地址与 ID，不影响任何功能代码。
 
 仓库包含测试版的全部源码；正式版只发布编译好的安装包。
 
-本项目不是 PCL、HMCL、Prism 的分支，仅在产品形态上参考过这几个项目，未复制任何代码，详见 `CONTRIBUTING.md`。
+本项目不是 PCL、HMCL、Prism 的分支，仅在产品形态上参考过这几个项目，未复制任何代码，详见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
 ## 需要什么
 
 | 层 | 选型 |
 |---|---|
 | 语言 | Kotlin 2.4 |
-| 界面 | Compose Multiplatform 1.12 |
+| 界面 | 桌面端 Compose Multiplatform 1.12；安卓端 Jetpack Compose |
 | 构建 | Gradle 9.9（wrapper 已带）+ Kotlin DSL |
 | JDK | 21 |
 | 许可 | Apache-2.0 |
@@ -75,27 +75,30 @@ Windows 下使用 `gradlew.bat`。首次构建约需下载 300 MB 依赖。
 
 ```
 core/            纯 Kotlin，不依赖界面，也不依赖 Android
-  instance/      实例模型（实例 = 自包含目录）
-  download/      多源下载、并发、续传、校验
-  runtime/       Java 运行时探测、推荐与下载
-  auth/          离线 / 微软 / 外置登录
-  launch/        启动计划、参数翻译、命令拼装
-  modpack/       整合包导入导出
-  loader/        加载器元数据（Quilt 的版本列表与 profile 跟别家不一样）
-  install/       一键安装流程与四种加载器的安装器
-  server/        服务端安装与控制台
-ui/              Compose Multiplatform，桌面与安卓共用
-app-desktop/     桌面端入口
-androidApp/      安卓端入口
+core/            共享核心，不依赖界面、不依赖 Android
+  contract/      平台能力的接口与数据契约
+  engine/        业务引擎：实例、下载、安装、启动、账号、文案等
+  platform/      契约的 JVM 实现：文件、进程、网络等
+ui/              桌面端 Compose Multiplatform 界面
+app-desktop/     桌面端入口与打包
+androidApp/      安卓端入口与独立 Compose 界面
 ```
 
-`GameRuntime` 是两端的分界线：桌面端实现为启动一个 java 进程，安卓端实现为应用内 JVM 加图形转译。上层只依赖该接口，因此模组、存档、整合包等页面在两端共用同一份代码。
+`GameRuntime` 是两端的分界线：桌面端实现为启动一个 java 进程，安卓端实现为应用内 JVM 加图形转译。上层只依赖该接口，共享的实例、下载、整合包等逻辑在 `core`，界面分别由 `ui/` 和 `androidApp/` 实现。
 
-两端侧栏为同一套七项：**启动 / 实例 / 下载 / 联机 / 帮助 / 设置 / 关于**。需要下载内容的入口都在「下载」下（原版与加载器、模组、光影资源包、服务端），需要预先配置一次的在「设置」下（常规、账号、Java、诊断）。安卓端二级项在侧栏内展开，桌面端常驻显示。
+两端一级入口按各自屏幕取舍，但核心任务同层可达。桌面端是顶部五项：**启动 / 下载 / 联机 / 设置 / 更多**；版本选择与版本设置是从启动页打开的副页面，下载下有原版游戏、模组、整合包、数据包、资源包、光影包、服务端七项，设置下有启动设置、账号、下载设置（下载源与服务地址）、存档、界面、其他，更多下有帮助、新闻、关于与鸣谢、诊断、百宝箱。安卓端保留左侧七项：**启动 / 实例 / 下载 / 联机 / 帮助 / 设置 / 关于**，二级项在侧栏内展开；桌面端二级项常驻左列。
 
 安卓端的应用内 JVM 已接入 `JNI_CreateJavaVM`。JRE 与图形转译库都由应用自己下载（设置里的「Java 运行时」、启动页的「图形后端」），首次打开会先过一个准备页把这两件与检查更新走一遍；进游戏之前的准备（选择身份、选择运行时、拼装参数、运行自检）可以全程走完。
 
 仍卡在最后一步：Android 10 起禁止从可写目录 `dlopen` 原生库，而 `libjvm.so` 必然解压到可写目录，这是运行层的限制，不是补几行代码能绕过的。
+
+## 开发与维护
+
+- [`CONTRIBUTING.md`](CONTRIBUTING.md)：提交前跑 `./gradlew check`（Windows 用 `gradlew.bat`），以及代码、界面与交互约定、不复制 GPL 代码。
+- [`DESIGN.md`](DESIGN.md)：色板、字号、文案、动效与缩放的真源索引。
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：CI 在 Windows runner 上用同一条 `check` 验证，并准备 Android 37 与 NDK 28.2。
+
+`docs/` 是维护者本机笔记，已被 `.gitignore` 排除、不随仓库发布；其中 `docs/README.md` 是本机笔记的索引。
 
 ## 下载
 
@@ -104,7 +107,7 @@ androidApp/      安卓端入口
 正版登录需要一个由微软分配的应用 ID。任何随安装包一起下发的 ID，都意味着所有下载者共用同一份他人名下的应用注册；一旦遭遇限流、收紧或滥用判定，拿到包的人无法自行处理：
 
 - **re 正式版**由本项目注入（`-Pplatypus.msClientId=` 或 `PLATYPUS_MS_CLIENT_ID`），下载者无需填写任何内容。
-- **re 测试版**不内置。自己申请一个（免费，约三分钟），连同镜像根地址一起填进设置即可，填过一次一直记住，覆盖安装与升级都不会冲掉。字段与取值顺序见 [`ClientIds.kt`](core/src/main/kotlin/io/github/huang404yan/platypus/core/auth/ClientIds.kt)。
+- **re 测试版**不内置。自己申请一个（免费，约三分钟），连同镜像根地址一起填进设置即可，填过一次一直记住，覆盖安装与升级都不会冲掉。字段与取值顺序见 [`ClientIds.kt`](core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/auth/ClientIds.kt)。
 
 自行构建：
 
@@ -116,7 +119,7 @@ androidApp/      安卓端入口
 ./gradlew :app-desktop:createDistributable -Pplatypus.shell=true
 ```
 
-附件命名、目录划分与出包要求见 `releases/README.md`，实现与设计理由见 [`Endpoints.kt`](core/src/main/kotlin/io/github/huang404yan/platypus/core/Endpoints.kt) 与 [`edition/`](core/src/main/kotlin/io/github/huang404yan/platypus/core/edition)。
+附件命名、目录划分与出包要求见 `releases/README.md`，实现与设计理由见 [`Endpoints.kt`](core/src/main/kotlin/io/github/huang404yan/platypus/core/Endpoints.kt) 与 [`edition/`](core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/edition)。
 
 ## 许可与贡献
 
@@ -124,6 +127,6 @@ androidApp/      安卓端入口
 
 拿本项目的一部分或全部去做你自己的东西时，请先读一遍 [`DISTRIBUTION.md`](DISTRIBUTION.md)：它说明了轻度/重度使用各自要做什么，以及**关于页里那些参考开发者的打赏入口只增不减**。它是一份说明与请求，不是许可证 —— 授权条款只有 Apache-2.0 一份。
 
-提交改动前请先阅读 `CONTRIBUTING.md`，其中最重要的一条是不复制 GPL 项目的代码。
+提交改动前请先阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md)，其中最重要的一条是不复制 GPL 项目的代码。
 
 非官方项目，与 Mojang Studios 及 Microsoft 无关联。

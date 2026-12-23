@@ -5,7 +5,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,6 +25,19 @@ import io.github.huang404yan.platypus.core.engine.theme.paletteOf
  * 没在这里写死的角色（inverseSurface、scrim、surfaceTint 之类）用 M3 的默认值：
  * 它们要么是遮罩、要么是从主色推出来的，跟着 [darkColorScheme] / [lightColorScheme] 走就够了。
  */
+private val PlatypusTypography = Typography(
+    headlineSmall = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
+    titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
+    titleSmall = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium),
+    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
+    bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 19.sp),
+    labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+    labelMedium = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
+    labelSmall = TextStyle(fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium),
+)
+
 @Composable
 fun PlatypusTheme(theme: LauncherTheme, content: @Composable () -> Unit) {
     // AUTO 在这里兜底解析：调用方多半已经把设置读出来解析过了，但从没打开过设置页
@@ -82,7 +99,7 @@ fun PlatypusTheme(theme: LauncherTheme, content: @Composable () -> Unit) {
             onErrorContainer = Color(palette.onErrorContainer),
         )
     }
-    MaterialTheme(colorScheme = scheme) {
+    MaterialTheme(colorScheme = scheme, typography = PlatypusTypography) {
         // 最外层必须自己铺一层底色，否则窗口露出的是 Swing 的默认白底：
         // 深色那套的空白处会是刺眼的白，而正文颜色来自 LocalContentColor ——
         // 没有 Surface 提供它时 Compose 退回 Color.Black，于是「白底 + 黑字」

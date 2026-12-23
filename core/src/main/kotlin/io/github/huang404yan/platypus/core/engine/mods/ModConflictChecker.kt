@@ -72,6 +72,12 @@ data class ModConflictReport(
  */
 object ModConflictChecker {
 
+    /** 冲突报告里牵涉到的本地文件名；两端已装列表用它给相关模组加高亮。 */
+    fun involvedFiles(report: ModConflictReport): Set<String> =
+        report.conflicts.flatMap { conflict ->
+            listOfNotNull(conflict.sourceFile, conflict.otherFile.takeIf { conflict.present })
+        }.toSet()
+
     /** 与检查更新共用同一批量：Modrinth 的 /version_files 一次收多少没写死，100 是社区实践里稳妥的数。 */
     const val LOOKUP_BATCH = ModUpdateChecker.LOOKUP_BATCH
 

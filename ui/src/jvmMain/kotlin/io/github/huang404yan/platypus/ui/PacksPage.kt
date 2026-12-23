@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,16 +110,16 @@ fun PacksPage(
     var instances by remember { mutableStateOf<List<Instance>>(emptyList()) }
     var scanError by remember { mutableStateOf("") }
     /** 选中的实例，用 instanceKey 记：切换目录后重新扫描，靠它把选择找回来。 */
-    var selectedKey by remember { mutableStateOf("") }
+var selectedKey by rememberSaveable { mutableStateOf("") }
     /** 搜索与安装用的游戏版本，切实例时自动带出实例自己的值。 */
-    var gameVersion by remember { mutableStateOf("") }
+var gameVersion by rememberSaveable { mutableStateOf("") }
 
     var snapshot by remember { mutableStateOf<PackScanResult?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var opNotice by remember { mutableStateOf("") }
     var opError by remember { mutableStateOf("") }
 
-    var query by remember { mutableStateOf("") }
+var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<ModProject>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf("") }
@@ -469,13 +471,8 @@ fun PacksPage(
         // 别拼 kind.label + "包"：「资源包」+「包」会变成「资源包包」（实测出来的）
         Text(
             packPageTitle(kind, strings),
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            packPageIntro(kind, strings),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
@@ -665,24 +662,46 @@ private fun BrowsePacksTab(
     strings: UiStrings = UiStringsZhCn,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier.weight(1f),
-                // 例子分开算：直接写成 a + if (…) x else y + z 会被解析成 a + (if … else (y + z))
-                label = { Text(strings.packsSearchLabel(kindLabel, packExampleOf(kind, strings))) },
-                singleLine = true,
-            )
-            OutlinedTextField(
-                value = gameVersion,
-                onValueChange = onGameVersionChange,
-                modifier = Modifier.width(180.dp),
-                label = { Text(strings[UiText.MODS_GAME_VERSION_LABEL]) },
-                singleLine = true,
-            )
-            Button(onClick = onSearch, enabled = !searching) {
-                Text(if (searching) strings[UiText.MODS_SEARCHING] else strings[UiText.MODS_SEARCH])
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 560.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(strings.packsSearchLabel(kindLabel, packExampleOf(kind, strings))) },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = gameVersion,
+                        onValueChange = onGameVersionChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(strings[UiText.MODS_GAME_VERSION_LABEL]) },
+                        singleLine = true,
+                    )
+                    Button(onClick = onSearch, enabled = !searching) {
+                        Text(if (searching) strings[UiText.MODS_SEARCHING] else strings[UiText.MODS_SEARCH])
+                    }
+                }
+            } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier.weight(1f),
+                    // 例子分开算：直接写成 a + if (…) x else y + z 会被解析成 a + (if … else (y + z))
+                    label = { Text(strings.packsSearchLabel(kindLabel, packExampleOf(kind, strings))) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = gameVersion,
+                    onValueChange = onGameVersionChange,
+                    modifier = Modifier.width(180.dp),
+                    label = { Text(strings[UiText.MODS_GAME_VERSION_LABEL]) },
+                    singleLine = true,
+                )
+                Button(onClick = onSearch, enabled = !searching) {
+                    Text(if (searching) strings[UiText.MODS_SEARCHING] else strings[UiText.MODS_SEARCH])
+                }
             }
         }
 

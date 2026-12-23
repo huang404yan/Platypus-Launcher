@@ -39,7 +39,7 @@ fun main(args: Array<String>): Unit = runBlocking {
     val slug = args.getOrNull(3)?.takeIf { it.isNotBlank() } ?: "iris"
 
     val stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now())
-    val logDir = File(System.getProperty("user.dir"), "dist/_e2e-logs").apply { mkdirs() }
+    val logDir = File(System.getProperty("user.dir"), "test-artifacts/_e2e-logs").apply { mkdirs() }
     val log = File(logDir, "mod-update-e2e-" + slug + "-" + stamp + ".log")
     val out = java.io.PrintWriter(log.writer(Charsets.UTF_8), true)
 

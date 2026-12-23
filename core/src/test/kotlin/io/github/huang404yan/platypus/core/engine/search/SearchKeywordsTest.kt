@@ -96,7 +96,7 @@ class SearchKeywordsTest {
     @Test
     fun `词表的每个英文词都能在 Modrinth 上搜到东西`() {
         // 这一条是离线检查，只保证词表内部形状对（非空、不含空格、全小写或数字/横线）。
-        // 真实命中率没法进单测（要联网），所以核对方式是 dist/_slugcheck.py 那种一次性脚本；
+        // 真实命中率没法进单测（要联网），所以核对方式是 test-artifacts/ 下那种一次性脚本；
         // 这里守住的是「不许把中文或者带空格的句子塞进 en 字段」。
         for (term in SearchKeywords.all) {
             assertTrue(term.en.none { it.isWhitespace() }, "en 不该带空格：" + term.en)

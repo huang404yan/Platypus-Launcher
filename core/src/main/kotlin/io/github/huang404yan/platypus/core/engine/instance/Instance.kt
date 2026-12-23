@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.instance
 
 import kotlinx.serialization.Serializable
+import io.github.huang404yan.platypus.core.contract.fs.normalized
 
 // 已搬进 core/contract/LoaderKind.kt：它要在契约之间传，不属于实例模块。
 // 这里留别名，引用它的五十多个文件不用改。
@@ -152,6 +153,9 @@ interface InstanceRepository {
     suspend fun find(id: String): Instance?
     suspend fun save(instance: Instance)
     suspend fun remove(id: String)
+
+    /** 只摘掉这一目录的登记；同 id 的另一目录不受影响。旧实现可只覆盖单参 [remove]。 */
+    suspend fun remove(id: String, directory: String) = remove(id)
 }
 
 /**
@@ -201,4 +205,14 @@ private val instanceOrder: Comparator<Instance> =
 
 /** 判定「同一条实例」的键：目录（归一化后的绝对路径），取不到才退回 id。 */
 fun instanceKey(instance: Instance): String =
-    instance.directory.trim().trim('"').replace('\\', '/').lowercase().ifBlank { "id:" + instance.id }
+    instanceDirectoryKey(instance.directory).ifBlank { "id:" + instance.id }
+
+/** 目录身份：不碰盘，统一路径形态与大小写，让同一目录的不同写法落到同一条。 */
+fun instanceDirectoryKey(directory: String): String {
+    val raw = directory.trim().trim('"')
+    if (raw.isBlank()) return ""
+    val normalized = runCatching {
+        io.github.huang404yan.platypus.core.platform.fs.LocalFiles.parsePath(raw).normalized().text.trimEnd('/', '\\')
+    }.getOrElse { raw }.replace('\\', '/').trimEnd('/').lowercase()
+    return if (normalized.isEmpty()) "" else normalized
+}

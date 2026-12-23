@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -33,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -58,8 +61,12 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +74,7 @@ import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
 import io.github.huang404yan.platypus.core.engine.auth.AccountFailure
 import io.github.huang404yan.platypus.core.engine.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
+import io.github.huang404yan.platypus.core.engine.auth.YggdrasilClient
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
@@ -115,7 +123,7 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
- * 启动页：选实例 → 选 Java → 起进程 → 看日志。内存不在这里调（在「设置 → 启动」里定默认值），
+ * 启动页：选实例 → 选 Java → 起进程 → 看日志。内存不在这里调（在「设置 → 启动设置」里定默认值），
  * 这一页只在启动前把生效值对齐到实例上，具体见 [resolveLaunchInstance]。
  *
  * 实例来自两处：本地登记（[io.github.huang404yan.platypus.core.engine.instance.InstanceRepository]）
@@ -135,6 +143,11 @@ fun LaunchPage(
     initialGameRoot: String?,
     /** 从实例页点「去启动」时带过来的实例键；只有它能对上时才会改变默认选中项。 */
     focusKey: String? = null,
+    onFocusConsumed: () -> Unit = {},
+    /** 从实例页点了启动的一次性请求：定位并启动后立即消费，不能粘住覆盖用户后来的选择。 */
+    launchRequestKey: String? = null,
+    onLaunchRequestHandled: () -> Unit = {},
+    onInstanceSelected: (String) -> Unit = {},
     /** 从联机页点「直接进」时带过来的服务器地址；非空就启动后直达那个世界。 */
     quickPlayServer: String = "",
     /**
@@ -144,6 +157,12 @@ fun LaunchPage(
      * 用户是看着某个世界点的启动，那才是他要的东西。
      */
     quickPlayWorld: String = "",
+    onQuickPlayConsumed: () -> Unit = {},
+    onQuickPlayWorldConsumed: () -> Unit = {},
+    quickTargetInput: String = "",
+    onQuickTargetInputChange: (String) -> Unit = {},
+    quickWorldInput: String = "",
+    onQuickWorldInputChange: (String) -> Unit = {},
     /**
      * 打开「版本选择」副页面（照 PCL 的 PageLaunchLeft 里那个「版本选择」按钮）。
      *
@@ -163,6 +182,10 @@ fun LaunchPage(
      * 用户 2026-11-16 报的那条 bug 就是这个。
      */
     refreshTick: Int = 0,
+    /** 设置账号页写身份后加一，让常驻的启动页重读账号名单。 */
+    identityTick: Int = 0,
+    /** App 层持有的外置登录草稿；与设置账号页共用同一份输入和进度。 */
+    externalLogin: ExternalLoginState? = null,
     /**
      * 「这轮运行里哪些版本还在跑」。
      *
@@ -214,6 +237,7 @@ fun LaunchPage(
     }
 
     val scope = rememberCoroutineScope()
+    val ext = externalLogin ?: remember { ExternalLoginState() }
 
     var rootText by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
     var scanned by remember { mutableStateOf<ScanResult?>(null) }
@@ -223,7 +247,7 @@ fun LaunchPage(
     var javaPhase by remember { mutableStateOf<JavaPhase>(JavaPhase.Idle) }
     var selectedJava by remember { mutableStateOf<JavaRuntime?>(null) }
 
-    // 启动页不设内存了（2026-11-16 用户定）：给多少内存在「设置 → 启动 → 默认内存」里一次定好，
+    // 启动页不设内存了（2026-11-16 用户定）：给多少内存在「设置 → 启动设置 → 默认内存」里一次定好，
     // 实例跟着那个默认值走（见 Instance.effectiveMemoryMb）；要给某一版单独设，就在卡片底部的
     // 「版本设置」里改 —— 那里和设置页写的是同一份数据，不会出现两处数不一样。
     //
@@ -236,12 +260,15 @@ fun LaunchPage(
     // 不记这个的话，每次开程序都停在按名字排第一的那个版本上。
     var lastInstanceKey by remember { mutableStateOf("") }
 
-    // 进游戏用哪个语言（设置 → 启动 → 游戏语言）。空串 = 不插手 options.txt。
+    // 进游戏用哪个语言（设置 → 启动设置 → 游戏语言）。空串 = 不插手 options.txt。
     var gameLanguage by remember { mutableStateOf("") }
 
     var username by remember { mutableStateOf("Dev") }
     // 上次从设置文件里读到的名字；启动时只有在用户改过名的情况下才回写，避免每次启动都写盘
     var savedUsername by remember { mutableStateOf("") }
+    var offlineUuid by remember { mutableStateOf("") }
+    var savedOfflineUuid by remember { mutableStateOf("") }
+    var offlineUuidCustom by remember { mutableStateOf(false) }
     // 设置里选中的账号；null = 离线模式。令牌不在这里，只有 UUID 与名字。
     var activeAccount by remember { mutableStateOf<StoredAccount?>(null) }
     // 账号文件里的全部身份。启动页要能换身份，就得人手一份名单 ——
@@ -255,6 +282,8 @@ fun LaunchPage(
     var showAdvanced by remember { mutableStateOf(false) }
     val showsDirAndJava = UiPolicy.showsGameDirAndJava(uiMode)
     var phase by remember { mutableStateOf<LaunchPhase>(LaunchPhase.Idle) }
+    /** 实例卡上点了启动：等 Java 推荐结果就绪后再真正拉起，不能拿空 Java 直接失败。 */
+    var pendingAutoLaunchKey by remember { mutableStateOf<String?>(null) }
     var stageText by remember { mutableStateOf("") }
     // 启动阶段的假进度（准备版本文件 0.05 → 解压原生库 0.15 → 起进程 0.2）。
     // 浮层上的进度条就吃这个数：它不是真实百分比，但能让「点了之后有没有动静」有个可见的回答。
@@ -290,12 +319,22 @@ fun LaunchPage(
     var startedAt by remember { mutableStateOf(0L) }
     // 退出后自动备份的结果，一行字贴在状态行下面；没有备份（关着 / 没到间隔 / 没事可做）就留空
     var autoBackupNotice by remember { mutableStateOf("") }
-    // 联机页点「直接进」带过来的地址。用户清掉（或换实例）就回到普通启动。
-    var quickTarget by remember { mutableStateOf(quickPlayServer.trim()) }
-    LaunchedEffect(quickPlayServer) { quickTarget = quickPlayServer.trim() }
-    // 存档页点「启动进这个世界」带过来的目录名。用户清掉（或换实例）就回到普通启动。
-    var quickWorld by remember { mutableStateOf(quickPlayWorld.trim()) }
-    LaunchedEffect(quickPlayWorld) { quickWorld = quickPlayWorld.trim() }
+    LaunchedEffect(quickPlayServer) {
+        val address = quickPlayServer.trim()
+        if (address.isNotEmpty()) {
+            onQuickTargetInputChange(address)
+            onQuickWorldInputChange("")
+            onQuickPlayConsumed()
+        }
+    }
+    LaunchedEffect(quickPlayWorld) {
+        val world = quickPlayWorld.trim()
+        if (world.isNotEmpty()) {
+            onQuickWorldInputChange(world)
+            onQuickTargetInputChange("")
+            onQuickPlayWorldConsumed()
+        }
+    }
     // 这个版本的版本文件认不认 --quickPlayMultiplayer（1.20 起才有）。
     // 先问清楚再给按钮，比让用户点完发现停在主菜单强。
     var quickSupported by remember { mutableStateOf(true) }
@@ -317,7 +356,7 @@ fun LaunchPage(
     }
 
     /** 扫描目录 + 读登记，登记的排在前面。 */
-    suspend fun rescan() = coroutineScope {
+    suspend fun rescan(preferredKey: String? = focusKey) = coroutineScope {
         // 每次重扫顺手对一次「还在跑」的账：进程退出事件会丢（外面杀了、启动器崩过），
         // 丢一次界面就把那一版永远画成运行中，按钮也永远停在「结束这个」上。
         // 放在这里而不是定时轮询：重扫是「用户正在看这份列表」的信号，够频、也够省。
@@ -342,7 +381,7 @@ fun LaunchPage(
             scannedResult?.instances.orEmpty(),
             scannedResult?.libraryVersions.orEmpty(),
         )
-        val focused = focusKey?.takeIf { it.isNotBlank() }?.let { key ->
+        val focused = preferredKey?.takeIf { it.isNotBlank() }?.let { key ->
             merged.firstOrNull { instanceKey(it) == key }
         }
         val previous = selected?.let { current ->
@@ -354,6 +393,7 @@ fun LaunchPage(
             merged.firstOrNull { instanceKey(it) == key }
         }
         selected = focused ?: previous ?: last ?: merged.firstOrNull()
+        if (!preferredKey.isNullOrBlank()) onFocusConsumed()
     }
 
     /** 版本 json 里声明的 javaVersion.component；读不到就返回 null，由后端按主版本推。 */
@@ -451,6 +491,7 @@ fun LaunchPage(
      * 空串 = 离线。换完不用清别的东西：令牌与 jvmArgs 都是 launchGame 里现换现拼的。
      */
     fun pickIdentity(account: StoredAccount?) {
+        ext.clearFeedback()
         activeAccount = account
         // 先告诉上层：写盘是后台协程，等它回来再通知的话，
         // 顶栏会在用户已经看到新身份之后再空一拍。
@@ -465,20 +506,39 @@ fun LaunchPage(
         }
     }
 
+    fun inlineFailureText(reason: FailureReason): String {
+        val message = reason.message.trim()
+        val hint = reason.hint?.trim().orEmpty()
+        return if (hint.isEmpty()) message else message + " " + hint
+    }
+
+    fun loginExternalInline() {
+        ext.signIn(scope, backend.yggdrasil, strings, ::inlineFailureText) { stored ->
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching { backend.accounts?.list() }.getOrNull()
+            }.orEmpty()
+            accountList = if (loaded.any { it.key == stored.key }) {
+                loaded
+            } else {
+                listOf(stored) + accountList.filterNot { it.key == stored.key }
+            }
+            pickIdentity(stored)
+        }
+    }
+
     /**
      * 启动前对齐一次内存：把生效值（跟随默认的实例读设置里的数）落到实例上。
      *
      * 为什么不是「改内存」：启动页不再有内存控件，这里只是让 -Xmx 用上当前生效的数。
      * 跟随默认的实例原样保留 memoryFollowsDefault = true —— 落盘的只是缓存值，
-     * 下次改设置它还会跟着变；写 registered = true 是因为点过启动就算登记过
-     * （扫到目录里的外部版本，PCL 也是点了启动才接管）。
+     * 下次改设置它还会跟着变。未登记的实例只直接调用，不因启动或对齐内存而写入登记索引。
      *
      * 写盘放在后台协程里，返回值立刻给 launchGame 用：等磁盘不应该是点启动的延迟。
      */
     fun resolveLaunchInstance(): Instance? {
         val target = selected ?: return null
         val effective = Instance.effectiveMemoryMb(target, defaultMemoryMb)
-        val updated = target.copy(memoryMb = effective, registered = true)
+        val updated = if (target.registered) target.copy(memoryMb = effective) else target
         selected = updated
         if (updated != target) {
             scope.launch {
@@ -558,14 +618,24 @@ fun LaunchPage(
         //（都是「读出来改一个字段再存回去」），合并成一次既少一次 IO，也不会丢字段。
         val cleanedName = normalizeOfflineUsername(username)
         username = cleanedName
+        val account = activeAccount
+        val offlineIdentity = account == null
+        val normalizedOfflineUuid = if (offlineIdentity && offlineUuidCustom) OfflineProfile.normalizeUuid(offlineUuid).orEmpty() else ""
+        if (offlineIdentity && offlineUuidCustom && normalizedOfflineUuid.isBlank()) {
+            phase = LaunchPhase.Failed(strings[UiText.LAUNCH_OFFLINE_UUID_INVALID])
+            return
+        }
+        if (offlineIdentity && offlineUuidCustom && offlineUuid != normalizedOfflineUuid) offlineUuid = normalizedOfflineUuid
         val launchedKey = instanceKey(instance)
         val renameNeeded = cleanedName != savedUsername
         val rememberKeyNeeded = launchedKey != lastInstanceKey
-        if (renameNeeded || rememberKeyNeeded) {
+        val uuidNeeded = offlineIdentity && normalizedOfflineUuid != savedOfflineUuid
+        if (renameNeeded || rememberKeyNeeded || uuidNeeded) {
             val repository = backend.settings
             if (repository != null) {
                 if (renameNeeded) savedUsername = cleanedName
                 if (rememberKeyNeeded) lastInstanceKey = launchedKey
+                if (uuidNeeded) savedOfflineUuid = normalizedOfflineUuid
                 scope.launch {
                     runCatching {
                         // 一个 edit 里同时改两格：读盘与写盘在同一把锁内，
@@ -575,12 +645,14 @@ fun LaunchPage(
                                 current.copy(
                                     offlineUsername = if (renameNeeded) cleanedName else current.offlineUsername,
                                     lastInstanceKey = if (rememberKeyNeeded) launchedKey else current.lastInstanceKey,
+                                    offlineUuid = if (uuidNeeded) normalizedOfflineUuid else current.offlineUuid,
                                 )
                             }
                         }
                     }.onFailure {
                         if (renameNeeded) savedUsername = ""
                         if (rememberKeyNeeded) lastInstanceKey = ""
+                        if (uuidNeeded) savedOfflineUuid = ""
                     }
                 }
             }
@@ -598,8 +670,10 @@ fun LaunchPage(
         startedAt = launchStartedAt
         autoBackupNotice = ""
         phase = LaunchPhase.Starting
-        val offlineSession = OfflineProfile.session(username.trim().ifBlank { "Dev" })
-        val account = activeAccount
+        val offlineSession = OfflineProfile.session(
+            username.trim().ifBlank { "Dev" },
+            customUuid = if (offlineIdentity) normalizedOfflineUuid else null,
+        )
         scope.launch {
             try {
                 // 备份策略在启动这一刻读一次：用户可能刚在设置里改过间隔，
@@ -675,10 +749,12 @@ fun LaunchPage(
                     java = java,
                     session = session,
                     jvmArgs = extraJvmArgs,
-                    quickPlayServer = quickTarget,
-                    quickPlayWorld = quickWorld,
+                    quickPlayServer = quickTargetInput,
+                    quickPlayWorld = quickWorldInput,
                     gameLanguage = gameLanguage,
                 )
+                onQuickTargetInputChange("")
+                onQuickWorldInputChange("")
                 // 事件回调来自 IO 线程，可能同时有别的实例在跑：只有「当前归属这一版」的事件
                 // 才写界面上那点状态，其余实例的只更新运行表。判断放在这里而不是各分支里，
                 // 免得将来加一种事件又漏一处。注意 Started / Exited 对每一个实例都要处理
@@ -704,10 +780,12 @@ fun LaunchPage(
                             // 而崩溃时正好不该再动磁盘。写盘失败不拦启动，也不提示：
                             // 它只影响列表排序，不影响这一局。
                             val playedAt = System.currentTimeMillis()
-                            scope.launch {
-                                runCatching {
-                                    withContext(Dispatchers.IO) {
-                                        backend.instances.save(instance.copy(lastPlayedAt = playedAt))
+                            if (instance.registered) {
+                                scope.launch {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            backend.instances.save(instance.copy(lastPlayedAt = playedAt))
+                                        }
                                     }
                                 }
                             }
@@ -795,7 +873,11 @@ fun LaunchPage(
     }
 
     fun launchGame() {
-        if (checkingModsBeforeLaunch) return
+        if (checkingModsBeforeLaunch || ext.externalBusy) return
+        if (activeAccount == null && offlineUuidCustom && OfflineProfile.normalizeUuid(offlineUuid) == null) {
+            phase = LaunchPhase.Failed(strings[UiText.LAUNCH_OFFLINE_UUID_INVALID])
+            return
+        }
         launchCancelRequested = false
         val instance = resolveLaunchInstance() ?: return
         val java = selectedJava
@@ -862,6 +944,33 @@ fun LaunchPage(
         }
     }
 
+    LaunchedEffect(launchRequestKey) {
+        val wanted = launchRequestKey?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        rescan(preferredKey = wanted)
+        if (selected?.let { instanceKey(it) } == wanted) {
+            onLaunchRequestHandled()
+            if (selectedJava != null) launchGame() else pendingAutoLaunchKey = wanted
+        } else {
+            onLaunchRequestHandled()
+            notice = strings[UiText.LAUNCH_NOT_SELECTED]
+        }
+    }
+
+    LaunchedEffect(pendingAutoLaunchKey, selectedJava, javaPhase) {
+        val wanted = pendingAutoLaunchKey ?: return@LaunchedEffect
+        if (selected?.let { instanceKey(it) } != wanted) {
+            pendingAutoLaunchKey = null
+            return@LaunchedEffect
+        }
+        if (selectedJava != null) {
+            pendingAutoLaunchKey = null
+            launchGame()
+        } else if (javaPhase is JavaPhase.Done || javaPhase is JavaPhase.Failed) {
+            pendingAutoLaunchKey = null
+            phase = LaunchPhase.Failed(strings.launchNeedsJava(GameJavaRules.requiredMajor(selected?.gameVersion.orEmpty())))
+        }
+    }
+
     LaunchedEffect(Unit) {
         // 设置先读：默认游戏目录与离线用户名都要在首次扫描、首次启动前就位。
         val repository = backend.settings
@@ -870,6 +979,9 @@ fun LaunchPage(
             if (stored != null) {
                 username = stored.offlineUsername
                 savedUsername = stored.offlineUsername
+                offlineUuid = stored.offlineUuid
+                savedOfflineUuid = stored.offlineUuid
+                offlineUuidCustom = stored.offlineUuid.isNotBlank()
                 if (rootText.isBlank() && stored.defaultGameRoot.isNotBlank()) {
                     rootText = stored.defaultGameRoot
                 }
@@ -909,14 +1021,30 @@ fun LaunchPage(
     // 副页面关掉后重扫一次：登记 / 新建 / 删除都发生在那边，这一页的 registered 需要跟上。
     // 同时把设置重读一遍：用户很可能刚在「设置 → 账号」里填了 Client ID，不重读的话
     // 启动按钮会一直灰着，非得重启程序才认。
-    LaunchedEffect(refreshTick) {
-        if (refreshTick > 0) {
+    LaunchedEffect(refreshTick, identityTick) {
+        if (refreshTick > 0 || identityTick > 0) {
             val settingsRepository = backend.settings
             if (settingsRepository != null) {
                 val stored = withContext(Dispatchers.IO) { runCatching { settingsRepository.load() }.getOrNull() }
                 if (stored != null) {
                     gameLanguage = stored.gameLanguage
                     defaultMemoryMb = MemoryDefaults.resolve(stored.defaultMemoryMb, stored.defaultMemoryAuto, SystemMemory.totalMb)
+                    val saved = withContext(Dispatchers.IO) {
+                        runCatching { backend.accounts?.list() }.getOrNull().orEmpty()
+                    }
+                    accountList = saved
+                    val wanted = stored.activeAccountUuid
+                    activeAccount = if (wanted.isBlank()) null else saved.firstOrNull { AccountBootstrap.matches(it, wanted) }
+                    identityTab = when {
+                        activeAccount == null -> IDENTITY_OFFLINE
+                        activeAccount!!.isYggdrasil -> IDENTITY_AUTH
+                        else -> IDENTITY_MS
+                    }
+                    if (activeAccount == null && offlineUuid == savedOfflineUuid && offlineUuidCustom == savedOfflineUuid.isNotBlank()) {
+                        offlineUuid = stored.offlineUuid
+                        savedOfflineUuid = stored.offlineUuid
+                        offlineUuidCustom = stored.offlineUuid.isNotBlank()
+                    }
                 }
             }
             if (rootText.isNotBlank()) rescan()
@@ -941,6 +1069,7 @@ fun LaunchPage(
     // 现在运行中不锁页面 —— 要防的只是同一个实例被起两次，那一条由侧栏按钮
     // （selectedRunning 非空时变成「结束这个」）和卡片上的运行中标记来挡。
     val busy = phase is LaunchPhase.Starting
+    val offlineUuidInvalid = activeAccount == null && offlineUuidCustom && OfflineProfile.normalizeUuid(offlineUuid) == null
 
     /** 正在跑的那批（列表用来给卡片打「运行中」标记、侧栏用来显示「共 N 个」）。 */
     val runningEntries = remember(runningTick) { runningGames.all() }
@@ -973,6 +1102,25 @@ fun LaunchPage(
             stageText = stageText,
             username = username,
             onUsernameChange = { username = it },
+            offlineUuid = offlineUuid,
+            onOfflineUuidChange = { offlineUuid = it },
+            offlineUuidCustom = offlineUuidCustom,
+            onOfflineUuidCustomChange = { checked ->
+                offlineUuidCustom = checked
+                if (checked && offlineUuid.isBlank()) {
+                    offlineUuid = OfflineProfile.uuidFor(username.trim().ifBlank { "Dev" })
+                }
+            },
+            inlineBusy = ext.externalBusy,
+            inlineExternalContent = {
+                ExternalLoginForm(
+                    state = ext,
+                    busy = busy,
+                    title = strings[UiText.ACCOUNT_EXTERNAL_TITLE],
+                    hint = strings[UiText.LAUNCH_EXTERNAL_INLINE_HINT],
+                    onLogin = { loginExternalInline() },
+                )
+            },
             accountList = accountList,
             activeAccount = activeAccount,
             onPickIdentity = { pickIdentity(it) },
@@ -981,13 +1129,15 @@ fun LaunchPage(
             onOpenAccountPage = onOpenAccountPage,
             // 选中的这一版已经在跑时，主按钮不能再拉一次：同一个实例起两份会互抢存档目录。
             // 这时左栏下方那颗「结束这个版本的游戏」就是这一版唯一的主动作。
-            canLaunch = selected != null && selectedJava != null && selectedRunning == null && !checkingModsBeforeLaunch,
+            canLaunch = selected != null && selectedJava != null && selectedRunning == null && !checkingModsBeforeLaunch && !offlineUuidInvalid && !ext.externalBusy,
             // 「按钮是灰的，为什么」——以前只在折叠块里才看得到缺 Java，用户以为是要先填 clientId。
             blockedHint = when {
                 selected == null -> strings[UiText.LAUNCH_BLOCK_NO_SELECTION]
                 // 已经跑起来的那一版不再重复说明缺什么：此刻按钮灰的原因是「它在跑」，
                 // 再讲一遍 Java 或应用 ID 会把人引到错的方向。要结束就点下面的按钮。
                 selectedRunning != null -> ""
+                offlineUuidInvalid -> strings[UiText.LAUNCH_OFFLINE_UUID_INVALID]
+                ext.externalBusy -> ext.externalStep.ifBlank { strings[UiText.ACCOUNT_SIGNING_IN] }
                 selectedJava != null -> ""
                 // 刚进页面时 Java 还在探测、自动挑选还没发生：这时说「缺 Java」是误报，先等等
                 javaPhase is JavaPhase.Detecting || javaPhase is JavaPhase.Idle -> ""
@@ -1020,7 +1170,7 @@ fun LaunchPage(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            // 实例卡片网格，照 HTML 预览的主区（dist/xin-jiagou-yulan.html 的 .grid / .icard）。
+            // 实例卡片网格。
             // 以前主区是一路往下的表单：目录、Java、直连、日志，用户点「启动」之前要先往下滚。
             // 现在主区回答「盘上有哪些版本、今天玩哪一个」，点一张卡就选定它。
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1053,7 +1203,13 @@ fun LaunchPage(
                             running = runningGames.isRunning(instanceKey(instance)),
                             enabled = !busy,
                             onClick = {
+                                val key = instanceKey(instance)
+                                if (selectedKey != key) {
+                                    onQuickTargetInputChange("")
+                                    onQuickWorldInputChange("")
+                                }
                                 selected = instance
+                                onInstanceSelected(key)
                             },
                             onOpenSetup = { onOpenSetup(instance) },
                             onStop = { stopGame(instanceKey(instance)) },
@@ -1202,20 +1358,20 @@ fun LaunchPage(
             }
             // 直连：联机页点「直接进」会填到这里，也可以手填
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 OutlinedTextField(
-                    value = quickTarget,
-                    onValueChange = { quickTarget = it.trim() },
+                    value = quickTargetInput,
+                    onValueChange = { onQuickTargetInputChange(it.trim()) },
                     modifier = Modifier.weight(1f),
                     label = { Text(strings[UiText.LAUNCH_QUICK_SERVER_LABEL]) },
                     singleLine = true,
                     enabled = !busy,
                     supportingText = {
                         Text(
-                            if (quickTarget.isBlank()) {
+                            if (quickTargetInput.isBlank()) {
                                 strings[UiText.LAUNCH_QUICK_SERVER_HINT]
                             } else {
                                 strings[UiText.LAUNCH_QUICK_SERVER_SET]
@@ -1223,37 +1379,37 @@ fun LaunchPage(
                         )
                     },
                 )
-                if (quickTarget.isNotBlank()) {
-                    OutlinedButton(onClick = { quickTarget = "" }, enabled = !busy) {
+                if (quickTargetInput.isNotBlank()) {
+                    OutlinedButton(onClick = { onQuickTargetInputChange("") }, enabled = !busy) {
                         Text(strings[UiText.INSTANCE_SEARCH_CLEAR])
                     }
                 }
             }
-            if (quickTarget.isNotBlank() && !quickSupported) {
+            if (quickTargetInput.isNotBlank() && !quickSupported) {
                 SectionHint(strings[UiText.LAUNCH_QUICK_SERVER_FALLBACK])
             }
 
             // 存档页点「启动进这个世界」带过来的选择。只在这一行说明它现在生效，
             // 给一个清空的口子 —— 否则下次点启动还会闷头进那个世界。
-            if (quickWorld.isNotBlank()) {
+            if (quickWorldInput.isNotBlank()) {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.MD),
                 ) {
                     Text(
-                        strings.quickWorldLine(quickWorld),
+                        strings.quickWorldLine(quickWorldInput),
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    OutlinedButton(onClick = { quickWorld = "" }, enabled = !busy) {
+                    OutlinedButton(onClick = { onQuickWorldInputChange("") }, enabled = !busy) {
                         Text(strings[UiText.LAUNCH_QUICK_WORLD_CLEAR])
                     }
                 }
                 if (!worldSupported) {
                     SectionHint(strings[UiText.LAUNCH_QUICK_WORLD_UNSUPPORTED])
                 }
-                if (quickTarget.isNotBlank()) {
+                if (quickTargetInput.isNotBlank()) {
                     // 两个都给的时候 core 按「存档优先」只进存档（见 LaunchPlanner.plan）。
                     // 界面上说清楚，否则用户会以为直连那栏坏了。
                     SectionHint(strings[UiText.LAUNCH_QUICK_WORLD_WINS])
@@ -1293,13 +1449,30 @@ fun LaunchPage(
             val visibleLogs = remember(logs.size, logQuery) { LogFilter.filter(logs, logQuery) }
             val logTally = remember(logs.size) { LogFilter.tally(logs) }
             val logSources = remember(logs.size) { LogFilter.sources(logs) }
+            var logsExpanded by remember { mutableStateOf(false) }
+            LaunchedEffect(logs.isNotEmpty()) { if (logs.isNotEmpty()) logsExpanded = true }
+            if (!logsExpanded) {
+                Surface(
+                    Modifier.fillMaxWidth().clickable { logsExpanded = true },
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(
+                        logHeaderText(logQuery, visibleLogs.size, logs.size, strings) + "  ▸",
+                        Modifier.padding(horizontal = Space.MD, vertical = Space.SM),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.XS),
             ) {
                 Text(
-                    logHeaderText(logQuery, visibleLogs.size, logs.size, strings),
+                    logHeaderText(logQuery, visibleLogs.size, logs.size, strings) + "  ▾",
+                    Modifier.clickable { logsExpanded = false },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1378,6 +1551,7 @@ fun LaunchPage(
                     }
                 }
             }
+            }
         }
     }
         if (pendingLaunchIssues.isNotEmpty()) {
@@ -1423,9 +1597,9 @@ fun LaunchPage(
                 instanceName = selected?.name.orEmpty(),
                 stageText = stageText,
                 fraction = stageFraction,
+                cancelPending = launchCancelRequested,
                 onCancel = {
                     launchCancelRequested = true
-                    stageText = strings[UiText.LAUNCH_STAGE_CANCELLING]
                 },
             )
         }
@@ -1686,6 +1860,7 @@ private fun LaunchOverlay(
     instanceName: String,
     stageText: String,
     fraction: Float,
+    cancelPending: Boolean,
     onCancel: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
@@ -1751,8 +1926,8 @@ private fun LaunchOverlay(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-                    Text(strings[UiText.LAUNCH_CANCEL])
+                OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth(), enabled = !cancelPending) {
+                    Text(strings[if (cancelPending) UiText.LAUNCH_CANCEL_PENDING else UiText.LAUNCH_CANCEL])
                 }
             }
         }
@@ -1802,6 +1977,12 @@ private fun LaunchSidePanel(
     stageText: String,
     username: String,
     onUsernameChange: (String) -> Unit,
+    offlineUuid: String,
+    onOfflineUuidChange: (String) -> Unit,
+    offlineUuidCustom: Boolean,
+    onOfflineUuidCustomChange: (Boolean) -> Unit,
+    inlineBusy: Boolean,
+    inlineExternalContent: @Composable () -> Unit,
     /** 账号文件里的全部身份；空表示一个都没登录过，只剩离线。 */
     accountList: List<StoredAccount>,
     /** 当前选中的那个；null = 离线模式。正版进游戏时用户名由会话决定，输入框就没意义了。 */
@@ -1820,7 +2001,7 @@ private fun LaunchSidePanel(
     onStop: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    val compact = LocalWindowInfo.current.containerSize.width < 1100
+    val compact = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 1100.dp }
     Surface(
         Modifier.width(if (compact) 248.dp else 300.dp).fillMaxHeight(),
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -1833,6 +2014,25 @@ private fun LaunchSidePanel(
             Modifier.fillMaxHeight().padding(Space.MD),
             verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
+            IdentityPicker(
+                accountList = accountList,
+                active = activeAccount,
+                enabled = !busy && !inlineBusy,
+                tab = identityTab,
+                onTab = onIdentityTab,
+                onPick = onPickIdentity,
+                onOpenAccountPage = onOpenAccountPage,
+            )
+            IdentityBadge(
+                tab = when {
+                    activeAccount == null -> IDENTITY_OFFLINE
+                    activeAccount.isYggdrasil -> IDENTITY_AUTH
+                    else -> IDENTITY_MS
+                },
+            )
+            if (!canLaunch && blockedHint.isNotBlank() && !busy) {
+                SectionHint(blockedHint, error = true)
+            }
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Space.SM),
@@ -1866,41 +2066,22 @@ private fun LaunchSidePanel(
                 // 身份三格照 PCL 的 PageLaunchLeft.xaml:43-60（正版 / 离线 / 第三方 三个 MyRadioButton）。
                 // 格子上只留三个词，解释放到下面账号行里 —— 三格回答「用哪一类身份」，
                 // 具体用哪个号在下面选，不让用户在格子上先读一遍说明书。
-                IdentityPicker(
-                    accountList = accountList,
-                    active = activeAccount,
-                    enabled = !busy,
-                    tab = identityTab,
-                    onTab = onIdentityTab,
-                    onPick = onPickIdentity,
-                    onOpenAccountPage = onOpenAccountPage,
+                OfflineIdentityFields(
+                    visible = activeAccount == null,
+                    busy = busy,
+                    username = username,
+                    onUsernameChange = onUsernameChange,
+                    offlineUuid = offlineUuid,
+                    onOfflineUuidChange = onOfflineUuidChange,
+                    offlineUuidCustom = offlineUuidCustom,
+                    onOfflineUuidCustomChange = onOfflineUuidCustomChange,
                 )
-                IdentityBadge(tab = identityTab)
                 Spacer(Modifier.height(Space.XS))
                 Box(
                     Modifier.fillMaxWidth().height(1.dp)
                         .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                 )
-            }
-            // 离线用户名挪到滚动区外面、紧挨着启动按钮（2026-11-16 用户定）：填完名字抬手就是
-            // 「启动游戏」，不用先在滚动区里找到它、填完再往下找按钮。
-            //
-            // 原来它上方还有一行「这个版本的启动参数」小标题，以及一句「给这一版 N MB…」的
-            // 内存提示 —— 小标题下面只剩这一个输入框、框本身已有「离线用户名」label，
-            // 内存那栏也已整体搬去「设置 → 启动」，两行字都是多余，一并删掉。
-            if (activeAccount == null && identityTab == IDENTITY_OFFLINE) {
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = onUsernameChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(strings[UiText.LAUNCH_OFFLINE_NAME]) },
-                    singleLine = true,
-                    enabled = !busy,
-                    supportingText = { Text(strings[UiText.LAUNCH_OFFLINE_NAME_HINT]) },
-                )
-            }
-            if (!canLaunch && blockedHint.isNotBlank() && !busy) {
-                SectionHint(blockedHint, error = true)
+                if (identityTab == IDENTITY_AUTH) inlineExternalContent()
             }
             // 大号按钮照 PCL 的 54 高：它是这一页唯一的主要动作，不该和旁边的次要按钮一样大。
             Button(
@@ -1945,7 +2126,7 @@ private fun LaunchSidePanel(
 }
 
 /**
- * 启动栏里的身份选择，照 HTML 预览（dist/xin-jiagou-yulan.html 的 .idtypes）一对一复刻：
+ * 启动栏里的身份选择：
  * 上面三个横排格子「正版 / 离线 / 第三方」，点哪一格就在下面显示那一类身份的行。
  *
  * 为什么不是「一列全摆出来」：账号多了之后这一列会长到把启动按钮挤出屏幕，
@@ -1960,9 +2141,7 @@ private fun LaunchSidePanel(
  * 为什么不用 InstancePage 里的那张 InstanceCard：那张是「管理列表」里的条目，带删文件、
  * 移除登记这些动作；启动页这张只回答「点它就用这个版本」。
  *
- * 尺寸（2026-11-16 定）：与 InstancePage 的卡片同宽同高（336 × 340dp），
- * 只把里面的动作减到「版本设置」一个 —— 用户在两个页面看到的是同一种尺寸的单位。
- * 内容区吃 weight(1f)，把「版本设置」顶到底部，所以同一行的卡片必然对齐。
+ * 启动页卡片内容少，用 300dp 宽、常规 170dp / 运行中 198dp 高；同一状态的卡片对齐。
  */
 @Composable
 private fun InstanceTile(
@@ -1981,10 +2160,11 @@ private fun InstanceTile(
     onTogglePin: () -> Unit = {},
 ) {
     val strings = LocalUiStrings.current
+    val tileHeight = if (running) 198.dp else 170.dp
     Surface(
         Modifier
-            .width(336.dp)
-            .height(340.dp)
+            .width(300.dp)
+            .height(tileHeight)
             .clickable(enabled = enabled, onClick = onClick),
         color = if (selected) {
             MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
@@ -2198,11 +2378,11 @@ private fun IdentityBadge(tab: String) {
                 MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
                 RoundedCornerShape(8.dp),
             )
-            .padding(horizontal = Space.MD, vertical = Space.MD),
+            .padding(horizontal = Space.SM, vertical = Space.SM),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Space.SM),
+        verticalArrangement = Arrangement.spacedBy(Space.XS),
     ) {
-        Canvas(Modifier.size(60.dp)) {
+        Canvas(Modifier.size(30.dp)) {
             val w = size.width
             val h = size.height
             val line = Stroke(width = w * 0.055f, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -2302,6 +2482,107 @@ private fun IdentityBadge(tab: String) {
 }
 
 @Composable
+private fun OfflineIdentityFields(
+    visible: Boolean,
+    busy: Boolean,
+    username: String,
+    onUsernameChange: (String) -> Unit,
+    offlineUuid: String,
+    onOfflineUuidChange: (String) -> Unit,
+    offlineUuidCustom: Boolean,
+    onOfflineUuidCustomChange: (Boolean) -> Unit,
+) {
+    if (!visible) return
+    val strings = LocalUiStrings.current
+    var advanced by remember { mutableStateOf(false) }
+        run {
+            OutlinedTextField(
+                value = username,
+                onValueChange = onUsernameChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(strings[UiText.LAUNCH_OFFLINE_NAME]) },
+                singleLine = true,
+                enabled = !busy,
+                supportingText = { Text(strings[UiText.LAUNCH_OFFLINE_NAME_HINT]) },
+            )
+            TextButton(onClick = { advanced = !advanced }, enabled = !busy) {
+                Text(strings[UiText.LAUNCH_OFFLINE_UUID_CUSTOM] + if (advanced) " ▾" else " ▸")
+            }
+            if (advanced) {
+            Row(
+                Modifier.fillMaxWidth().clickable(enabled = !busy) { onOfflineUuidCustomChange(!offlineUuidCustom) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
+                Checkbox(
+                    checked = offlineUuidCustom,
+                    onCheckedChange = onOfflineUuidCustomChange,
+                    enabled = !busy,
+                )
+                Text(strings[UiText.LAUNCH_OFFLINE_UUID_CUSTOM], style = MaterialTheme.typography.bodyMedium)
+            }
+            if (offlineUuidCustom) {
+                val uuidInvalid = OfflineProfile.normalizeUuid(offlineUuid) == null
+                OutlinedTextField(
+                    value = offlineUuid,
+                    onValueChange = onOfflineUuidChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(strings[UiText.LAUNCH_OFFLINE_UUID_LABEL]) },
+                    singleLine = true,
+                    enabled = !busy,
+                    isError = uuidInvalid,
+                    supportingText = {
+                        Text(strings[if (uuidInvalid) UiText.LAUNCH_OFFLINE_UUID_INVALID else UiText.LAUNCH_OFFLINE_UUID_HINT])
+                    },
+                )
+            }
+            val effectiveUuid = if (offlineUuidCustom) {
+                OfflineProfile.normalizeUuid(offlineUuid).orEmpty()
+            } else {
+                OfflineProfile.uuidFor(username.trim().ifBlank { "Dev" })
+            }
+            val clipboard = LocalClipboardManager.current
+            var uuidCopied by remember { mutableStateOf(false) }
+            LaunchedEffect(uuidCopied, effectiveUuid) {
+                if (uuidCopied) {
+                    delay(1500)
+                    uuidCopied = false
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        strings[UiText.LAUNCH_OFFLINE_UUID_VALUE],
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        effectiveUuid.ifBlank { "—" },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(effectiveUuid))
+                        uuidCopied = true
+                    },
+                    enabled = !busy && effectiveUuid.isNotBlank(),
+                ) {
+                    Text(strings[if (uuidCopied) UiText.LAUNCH_OFFLINE_UUID_COPIED else UiText.LAUNCH_OFFLINE_UUID_COPY])
+                }
+            }
+            }
+        }
+}
+
+@Composable
 private fun IdentityPicker(
     accountList: List<StoredAccount>,
     active: StoredAccount?,
@@ -2318,22 +2599,18 @@ private fun IdentityPicker(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             IdentityTypeCell(strings[UiText.LAUNCH_ID_TAB_MS], tab == IDENTITY_MS, enabled) { onTab(IDENTITY_MS) }
-            IdentityTypeCell(strings[UiText.LAUNCH_ID_TAB_OFFLINE], tab == IDENTITY_OFFLINE, enabled) {
-                // 离线这一格是唯一「点了就生效」的：它没有可选的号，名字就是身份。
-                onTab(IDENTITY_OFFLINE)
-                onPick(null)
-            }
+            IdentityTypeCell(strings[UiText.LAUNCH_ID_TAB_OFFLINE], tab == IDENTITY_OFFLINE, enabled) { onTab(IDENTITY_OFFLINE) }
             IdentityTypeCell(strings[UiText.LAUNCH_ID_TAB_AUTH], tab == IDENTITY_AUTH, enabled) { onTab(IDENTITY_AUTH) }
         }
         when {
-            tab == IDENTITY_OFFLINE -> Unit // 名字的输入框在调用方那边，紧跟着这一块画
-            shown.isEmpty() -> SectionHint(
-                if (tab == IDENTITY_AUTH) {
-                    strings[UiText.LAUNCH_ID_EMPTY_AUTH]
-                } else {
-                    strings[UiText.LAUNCH_ID_EMPTY_MS]
-                },
+            tab == IDENTITY_OFFLINE -> IdentityRow(
+                title = strings[UiText.LAUNCH_ID_OFFLINE_TITLE],
+                detail = strings[UiText.LAUNCH_ID_OFFLINE_DETAIL],
+                selected = active == null,
+                enabled = enabled,
+                onClick = { onPick(null) },
             )
+            shown.isEmpty() && tab != IDENTITY_AUTH -> SectionHint(strings[UiText.LAUNCH_ID_EMPTY_MS])
             else -> shown.forEach { account ->
                 IdentityRow(
                     title = account.name,
@@ -2346,15 +2623,17 @@ private fun IdentityPicker(
                 )
             }
         }
-        Text(
-            if (tab == IDENTITY_AUTH) strings[UiText.LAUNCH_ID_ADD_AUTH] else strings[UiText.LAUNCH_ID_MANAGE],
-            Modifier
-                .fillMaxWidth()
-                .clickable(enabled = enabled, onClick = onOpenAccountPage)
-                .padding(vertical = Space.XS),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        if (tab != IDENTITY_AUTH) {
+            Text(
+                strings[UiText.LAUNCH_ID_MANAGE],
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = enabled, onClick = onOpenAccountPage)
+                    .padding(vertical = Space.XS),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 

@@ -26,7 +26,7 @@ import java.nio.charset.StandardCharsets
  *
  * 导出的 CurseForge 包靠它对上号：manifest.json 的 files 里只写 ID，导入方自己去下。
  * 和 Modrinth 那条路有一个根本区别 —— **CurseForge 的 API 要 Key**，而 Modrinth 不要。
- * 所以这里没有内置 Key，Key 由用户自己填在「设置 → 下载」里；没填就整项功能关闭。
+ * 所以这里没有内置 Key，Key 由用户自己填在「设置 → 下载设置」里；没填就整项功能关闭。
  * 内置 Key 会随源码一起公开，轻则被刷爆额度，重则整个应用被封。
  *
  * 一条都没命中是正常结果（本地改过的 jar、自己编译的、非 CurseForge 来源），返回空表；

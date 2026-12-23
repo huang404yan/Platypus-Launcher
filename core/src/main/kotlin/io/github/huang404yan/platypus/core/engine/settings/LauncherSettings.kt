@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.engine.settings
 
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -25,6 +26,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class LauncherSettings(
     val offlineUsername: String = DEFAULT_OFFLINE_USERNAME,
+    /** 离线模式自定义 UUID；空串按用户名生成，非法手改值原样保留让界面报告。 */
+    val offlineUuid: String = "",
     val defaultGameRoot: String = "",
     val defaultMemoryMb: Int = Instance.DEFAULT_MEMORY_MB,
     /**
@@ -239,6 +242,9 @@ data class LauncherSettings(
      * 而且同时往同一个游戏目录里写文件本来就不安全。
      */
     val parallelTasks: Int = DEFAULT_PARALLEL_TASKS,
+    val topBarBrandOpen: Boolean = true,
+    val topBarVersionOpen: Boolean = true,
+    val topBarShowLabels: Boolean = true,
     /** 最近一次写盘时间（毫秒）；0 表示还没写过。 */
     val updatedAt: Long = 0L,
 ) {
@@ -267,6 +273,7 @@ data class LauncherSettings(
         /** 把设置收敛到合法范围：内存夹到区间、用户名去空白、空名回退默认值。 */
         fun normalize(raw: LauncherSettings): LauncherSettings = raw.copy(
             offlineUsername = normalizeOfflineUsername(raw.offlineUsername),
+            offlineUuid = OfflineProfile.normalizeUuid(raw.offlineUuid) ?: raw.offlineUuid.trim(),
             defaultGameRoot = raw.defaultGameRoot.trim().trim('"'),
             defaultMemoryMb = Instance.clampMemoryMb(raw.defaultMemoryMb),
             gameLanguage = raw.gameLanguage.trim().lowercase(),

@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -30,11 +30,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +57,6 @@ import io.github.huang404yan.platypus.core.engine.install.VanillaInstaller
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
-import io.github.huang404yan.platypus.core.engine.launch.GameLanguage
 import io.github.huang404yan.platypus.core.engine.launch.GameOptions
 import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
@@ -70,14 +71,13 @@ import io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf
 import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.engine.settings.SettingsTransfer
 import io.github.huang404yan.platypus.core.engine.settings.SettingsImport
-import io.github.huang404yan.platypus.core.engine.settings.normalizeOfflineUsername
-import io.github.huang404yan.platypus.core.engine.settings.usernameProblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** 「启动」二级项的 id，与 Navigation.kt 里 PAGE_SUB_TABS 的定义对应。 */
+/** 「启动设置」二级项的 id，与 Navigation.kt 里 PAGE_SUB_TABS 的定义对应。 */
 const val SETTINGS_TAB_LAUNCH = "launch"
 
 /** 「界面」二级项的 id。 */
@@ -89,7 +89,7 @@ const val SETTINGS_TAB_ACCOUNT = "account"
 /** 下载连接数的几个常停档位：8 条是保守值，16 条是代码里的默认，64 条是上限。 */
 private val CONNECTION_PRESETS = listOf(8, DownloadPreference.DEFAULT_CONNECTIONS, 32, DownloadPreference.MAX_CONNECTIONS)
 
-/** 「下载」二级项的 id：下载源偏好。 */
+/** 「下载设置」二级项的 id：下载源、服务地址与并发等下载偏好。 */
 const val SETTINGS_TAB_DOWNLOAD = "download"
 
 /** 「存档」二级项的 id：自动备份的开关、间隔与保留份数。 */
@@ -108,13 +108,11 @@ const val SETTINGS_TAB_OTHER = "other"
  * 读写都走 [io.github.huang404yan.platypus.core.engine.settings.SettingsRepository]，
  * 界面只管输入与提示，不碰文件。
  *
- * 二级导航把这一页按「改了会影响什么」拆开：启动（目录与内存）、界面（现在只有只读信息）、
- * 其他（文件位置、上次保存、填回默认值）。以前三个卡片一屏到底，用户分不清
- * 「默认内存」和「实例内存」不是一回事 —— 拆开后在「启动」里挨着目录放，
- * 说明文字就能贴着控件讲清楚。
+ * 二级导航把这一页按「改了会影响什么」拆开：启动设置（目录、内存与隔离）、下载设置、存档、
+ * 界面（主题、模式、语言、缩放、托盘）、账号、其他（文件位置与导入导出）。
  *
- * 保存按钮不在 tab 里，而在这三层外面：三个 tab 改的是同一份 JSON，
- * 分成三个保存按钮反而会出现「这个 tab 存了、那个没存」。
+ * 没有整页保存按钮：每个字段改完就单独落盘并立即生效，失败回滚该字段并给出提示。
+ * 「恢复默认」只出现在启动设置与存档页，且只重置该页自己的字段。
  */
 @Composable
 fun SettingsPage(
@@ -185,6 +183,8 @@ fun SettingsPage(
      * 以及「移除的正好是当前那条」时那次自动退回离线）。
      */
     onIdentityChanged: () -> Unit = {},
+    /** 与启动页共用的外置登录草稿和任务。 */
+    externalLogin: ExternalLoginState? = null,
 ) {
     val strings = LocalUiStrings.current
     if (backend == null) {
@@ -267,15 +267,7 @@ fun SettingsPage(
     var downloadConnections by remember { mutableStateOf(0) }
     /** 同时跑几个长任务（一键安装 / 整合包导入 / 服务端安装共用这一个上限）。 */
     var parallelTasks by remember { mutableStateOf(LauncherSettings.DEFAULT_PARALLEL_TASKS) }
-    /**
-     * 这一页读过的那份设置，**原样留着**，保存时在它上面 copy。
-     *
-     * 原来六处落盘全是 `LauncherSettings(...)` 新建，新建会把这一页不认识的字段一并
-     * 写成默认值 —— firstRunAt 与 lastInstanceKey 就是这么被冲掉的：用户在设置页点一次
-     * 「保存」，欢迎窗下次启动又弹一遍，上次玩的版本也忘了 —— 在设置页改一次配色就能
-     * 复现这两件事。
-     * 改成 copy 之后，以后再加字段不用回来挨个补。
-     */
+    /** 最近一次成功读写的设置快照：单字段提交在盘上最新值上 copy，失败时从这里回滚。 */
     var base by remember { mutableStateOf(LauncherSettings()) }
 
     /** 导出 / 导入正在读写盘：两个按钮跟着禁用，免得连点两下同时写同一个文件。 */
@@ -327,575 +319,538 @@ fun SettingsPage(
         loadedFrom = (repository as? JsonSettingsRepository)?.path.orEmpty()
     }
 
-    /**
-     * 这一下写盘允不允许把用户手填的凭据三格抹成空。
-     *
-     * 应用 ID、服务地址、CurseForge Key 只能由用户填出来，程序变不出新值，
-     * 所以 [io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository]
-     * 默认护住盘上已有的值。只有「用户亲手改过」才放行空值 —— 判断基准是 [base]，
-     * 也就是打开这一页时从盘上读到的那一份。
-     */
-    fun canClearCredentials(id: String, server: String, key: String): Boolean =
-        id != base.microsoftClientId || server != base.serverBase || key != base.curseForgeApiKey
+    /** 每次改动都只写自己那一格，串行落盘；不拿整页草稿去覆盖别的字段。 */
+    val writeSeq = remember { mutableMapOf<String, Int>() }
+    val currentStrings = rememberUpdatedState(strings)
 
-    /** 立刻要落盘的那几处（换账号、存 Client ID、换配色、换下载源）用它带上备份三格。 */
-    fun backupPolicyNow(): AutoBackupPolicy =
-        AutoBackupPolicy.parse(autoBackupEnabled, autoBackupHours, autoBackupKeep)
+    fun beginWrite(key: String): Int {
+        val next = (writeSeq[key] ?: 0) + 1
+        writeSeq[key] = next
+        return next
+    }
 
-    fun save() {
-        val parsedMemory = memoryText.trim().toIntOrNull()
-        if (parsedMemory == null) {
-            notice = strings[UiText.SETTINGS_INT_MEMORY]
-            noticeIsError = true
-            return
-        }
-        val parsedHours = autoBackupHours.trim().toIntOrNull()
-        if (parsedHours == null) {
-            notice = strings[UiText.SETTINGS_INT_HOURS]
-            noticeIsError = true
-            return
-        }
-        val parsedKeep = autoBackupKeep.trim().toIntOrNull()
-        if (parsedKeep == null) {
-            notice = strings[UiText.SETTINGS_INT_KEEP]
-            noticeIsError = true
-            return
-        }
-        val clampedHours = parsedHours.coerceIn(AutoBackupPolicy.INTERVAL_RANGE.first, AutoBackupPolicy.INTERVAL_RANGE.last)
-        val clampedKeep = parsedKeep.coerceIn(AutoBackupPolicy.KEEP_RANGE.first, AutoBackupPolicy.KEEP_RANGE.last)
-        val clamped = Instance.clampMemoryMb(parsedMemory)
-        val cleanedName = normalizeOfflineUsername(username)
-        scope.launch {
+    fun isCurrentWrite(key: String, seq: Int): Boolean = writeSeq[key] == seq
+
+    fun commit(
+        key: String,
+        failurePrefix: UiText,
+        transform: (LauncherSettings) -> LauncherSettings,
+        onSuccess: (LauncherSettings) -> Unit = {},
+        onFailure: () -> Unit = {},
+    ) {
+        val seq = beginWrite(key)
+        TaskCenter.launch {
             val result = runCatching {
-                repository.edit(
-                    keepUserFilled = !canClearCredentials(microsoftClientId, serverBase, curseForgeKey),
-                ) { current ->
-                    current.copy(
-                        offlineUsername = cleanedName,
-                        defaultGameRoot = gameRoot.trim(),
-                        // 自动时把算出来的值也写进字段：instances.json 是给人看的，
-                        // 留着一个和实际生效值不一样的老数会让人以为设置没生效。
-                        defaultMemoryMb = if (memoryAuto) autoMemoryMb else clamped,
-                        defaultMemoryAuto = memoryAuto,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                        trayEnabled = trayText,
-                uiScalePercent = scaleText,
-                        activeAccountUuid = activeAccountUuid,
-                        microsoftClientId = microsoftClientId,
-                        theme = theme.id,
-                        // uiModeText 是本页刚写进去的那份（换模式成功会回写），
-                        // 显式带上是为了「刚点完模式、没等回调就点保存」这一瞬间也不被冲回去。
-                        uiMode = uiModeText,
-                        launcherLanguage = languageText,
-                        downloadSource = downloadSource,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = clampedHours,
-                        autoBackupKeep = clampedKeep,
-                        curseForgeApiKey = curseForgeKey,
-                        serverBase = serverBase,
-                    )
+                withContext(Dispatchers.IO) {
+                    repository.edit(keepUserFilled = false) { current -> transform(current) }
                 }
             }
-            result.onSuccess { stored ->
-                username = stored.offlineUsername
-                gameRoot = stored.defaultGameRoot
-                memoryText = MemoryDefaults.resolve(
+            withContext(Dispatchers.Main) {
+                result.onSuccess { stored ->
+                    base = stored
+                    savedAt = stored.updatedAt
+                    if (isCurrentWrite(key, seq)) {
+                        noticeIsError = false
+                        notice = currentStrings.value[UiText.SETTINGS_SAVED]
+                        onSuccess(stored)
+                    }
+                }.onFailure { error ->
+                    if (isCurrentWrite(key, seq)) {
+                        onFailure()
+                        noticeIsError = true
+                        notice = currentStrings.value.failureLine(
+                            currentStrings.value[failurePrefix],
+                            error.message ?: error.javaClass.simpleName,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun commitGameRoot(submitted: String) {
+        val cleaned = submitted.trim()
+        if (cleaned == base.defaultGameRoot) {
+            if (gameRoot == submitted) gameRoot = cleaned
+            return
+        }
+        commit(
+            key = "gameRoot",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = { it.copy(defaultGameRoot = cleaned) },
+            onSuccess = { stored -> if (gameRoot == submitted) gameRoot = stored.defaultGameRoot },
+            onFailure = { if (gameRoot == submitted) gameRoot = base.defaultGameRoot },
+        )
+    }
+
+    fun commitMemory(submitted: String) {
+        if (memoryAuto) return
+        val parsed = submitted.trim().toIntOrNull() ?: return
+        val clamped = Instance.clampMemoryMb(parsed)
+        if (clamped == base.defaultMemoryMb && !base.defaultMemoryAuto) {
+            if (memoryText.trim() == submitted.trim()) memoryText = clamped.toString()
+            return
+        }
+        commit(
+            key = "memory",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = { it.copy(defaultMemoryAuto = false, defaultMemoryMb = clamped) },
+            onSuccess = { stored ->
+                val canonical = MemoryDefaults.resolve(
                     stored.defaultMemoryMb,
                     stored.defaultMemoryAuto,
                     SystemMemory.totalMb,
                 ).toString()
-                autoBackupHours = stored.autoBackupHours.toString()
-                autoBackupKeep = stored.autoBackupKeep.toString()
-                defaultIsolation = stored.defaultIsolation
-                gameLanguage = stored.gameLanguage
-                // 进程级那份也要跟着变：否则回到列表页点启动，用的还是开程序时的老默认。
-                InstanceLayouts.defaultIsolated = stored.defaultIsolation
-                savedAt = stored.updatedAt
-                noticeIsError = false
-                notice = strings.savedNote(
-                    memoryClamped = if (clamped != parsedMemory) {
+                if (memoryText.trim() == submitted.trim()) memoryText = canonical
+                notice = currentStrings.value.savedNote(
+                    memoryClamped = if (clamped != parsed) {
                         Triple(Instance.MIN_MEMORY_MB, Instance.MAX_MEMORY_MB, clamped)
                     } else {
                         null
                     },
-                    hoursClamped = if (clampedHours != parsedHours) {
-                        Triple(
-                            AutoBackupPolicy.INTERVAL_RANGE.first,
-                            AutoBackupPolicy.INTERVAL_RANGE.last,
-                            clampedHours,
-                        )
-                    } else {
-                        null
-                    },
-                    keepClamped = if (clampedKeep != parsedKeep) {
-                        Triple(AutoBackupPolicy.KEEP_RANGE.first, AutoBackupPolicy.KEEP_RANGE.last, clampedKeep)
-                    } else {
-                        null
-                    },
-                    problem = usernameProblem(stored.offlineUsername, strings),
+                    hoursClamped = null,
+                    keepClamped = null,
+                    problem = null,
                 )
-            }.onFailure {
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_SAVE_FAILED], (it.message ?: it.javaClass.simpleName))
+            },
+            onFailure = {
+                if (memoryText.trim() == submitted.trim()) {
+                    memoryText = MemoryDefaults.resolve(
+                        base.defaultMemoryMb,
+                        base.defaultMemoryAuto,
+                        SystemMemory.totalMb,
+                    ).toString()
+                }
+            },
+        )
+    }
+
+    fun commitBackupHours(submitted: String) {
+        val parsed = submitted.trim().toIntOrNull() ?: return
+        val min = AutoBackupPolicy.INTERVAL_RANGE.first
+        val max = AutoBackupPolicy.INTERVAL_RANGE.last
+        val clamped = parsed.coerceIn(min, max)
+        if (clamped == base.autoBackupHours) {
+            if (autoBackupHours.trim() == submitted.trim()) autoBackupHours = clamped.toString()
+            if (clamped != parsed) {
+                noticeIsError = false
+                notice = currentStrings.value.savedNote(
+                    memoryClamped = null,
+                    hoursClamped = Triple(min, max, clamped),
+                    keepClamped = null,
+                    problem = null,
+                )
             }
+            return
+        }
+        commit(
+            key = "backupHours",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = { it.copy(autoBackupHours = clamped) },
+            onSuccess = { stored ->
+                if (autoBackupHours.trim() == submitted.trim()) autoBackupHours = stored.autoBackupHours.toString()
+                notice = currentStrings.value.savedNote(
+                    memoryClamped = null,
+                    hoursClamped = if (clamped != parsed) Triple(min, max, clamped) else null,
+                    keepClamped = null,
+                    problem = null,
+                )
+            },
+            onFailure = {
+                if (autoBackupHours.trim() == submitted.trim()) autoBackupHours = base.autoBackupHours.toString()
+            },
+        )
+    }
+
+    fun commitBackupKeep(submitted: String) {
+        val parsed = submitted.trim().toIntOrNull() ?: return
+        val min = AutoBackupPolicy.KEEP_RANGE.first
+        val max = AutoBackupPolicy.KEEP_RANGE.last
+        val clamped = parsed.coerceIn(min, max)
+        if (clamped == base.autoBackupKeep) {
+            if (autoBackupKeep.trim() == submitted.trim()) autoBackupKeep = clamped.toString()
+            if (clamped != parsed) {
+                noticeIsError = false
+                notice = currentStrings.value.savedNote(
+                    memoryClamped = null,
+                    hoursClamped = null,
+                    keepClamped = Triple(min, max, clamped),
+                    problem = null,
+                )
+            }
+            return
+        }
+        commit(
+            key = "backupKeep",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = { it.copy(autoBackupKeep = clamped) },
+            onSuccess = { stored ->
+                if (autoBackupKeep.trim() == submitted.trim()) autoBackupKeep = stored.autoBackupKeep.toString()
+                notice = currentStrings.value.savedNote(
+                    memoryClamped = null,
+                    hoursClamped = null,
+                    keepClamped = if (clamped != parsed) Triple(min, max, clamped) else null,
+                    problem = null,
+                )
+            },
+            onFailure = {
+                if (autoBackupKeep.trim() == submitted.trim()) autoBackupKeep = base.autoBackupKeep.toString()
+            },
+        )
+    }
+
+    fun persistMemoryAuto(wantAuto: Boolean) {
+        if (wantAuto == memoryAuto) return
+        val previousAuto = memoryAuto
+        val previousText = memoryText
+        if (wantAuto) {
+            memoryAuto = true
+            memoryText = autoMemoryMb.toString()
+            commit(
+                key = "memoryAuto",
+                failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+                transform = { it.copy(defaultMemoryAuto = true, defaultMemoryMb = autoMemoryMb) },
+                onFailure = {
+                    if (memoryAuto == wantAuto) {
+                        memoryAuto = previousAuto
+                        memoryText = previousText
+                    }
+                },
+            )
+        } else {
+            memoryAuto = false
+            val manualMb = Instance.clampMemoryMb(memoryText.trim().toIntOrNull() ?: autoMemoryMb)
+            memoryText = manualMb.toString()
+            commit(
+                key = "memoryAuto",
+                failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+                transform = { it.copy(defaultMemoryAuto = false, defaultMemoryMb = manualMb) },
+                onFailure = {
+                    if (memoryAuto == wantAuto) {
+                        memoryAuto = previousAuto
+                        memoryText = previousText
+                    }
+                },
+            )
         }
     }
 
-    /**
-     * 立刻把「用哪个账号」写进设置。
-     *
-     * 不跟「保存」按钮走：账号页那两个按钮点下去就是要马上生效的，用户不会想到
-     * 还得再滚回去点一次保存。其余字段从内存里的当前值带上，避免把没保存的改动冲掉。
-     */
+    fun persistDefaultIsolation(enabled: Boolean) {
+        defaultIsolation = enabled
+        commit(
+            key = "defaultIsolation",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = { it.copy(defaultIsolation = enabled) },
+            onSuccess = { stored -> InstanceLayouts.defaultIsolated = stored.defaultIsolation },
+            onFailure = { defaultIsolation = base.defaultIsolation },
+        )
+    }
+
+    fun persistGameLanguage(picked: String) {
+        gameLanguage = picked
+        commit(
+            key = "gameLanguage",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = { it.copy(gameLanguage = picked) },
+            onFailure = { if (gameLanguage == picked) gameLanguage = base.gameLanguage },
+        )
+    }
+
+    fun persistBackupEnabled(enabled: Boolean) {
+        autoBackupEnabled = enabled
+        commit(
+            key = "backupEnabled",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = { it.copy(autoBackupEnabled = enabled) },
+            onFailure = { autoBackupEnabled = base.autoBackupEnabled },
+        )
+    }
+
     fun useAccount(uuid: String) {
         activeAccountUuid = uuid
-        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
-        scope.launch {
-            val result = runCatching {
-                repository.edit { current ->
-                    current.copy(
-                        offlineUsername = normalizeOfflineUsername(username),
-                        defaultGameRoot = gameRoot.trim(),
-                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
-                        activeAccountUuid = uuid,
-                        microsoftClientId = microsoftClientId,
-                        theme = theme.id,
-                        downloadSource = downloadSource,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = backupPolicyNow().intervalHours,
-                        autoBackupKeep = backupPolicyNow().keep,
-                        curseForgeApiKey = curseForgeKey,
-                        serverBase = serverBase,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                        trayEnabled = trayText,
-                uiScalePercent = scaleText,
-                    )
-                }
-            }
-            result.onSuccess { stored ->
-                savedAt = stored.updatedAt
-                noticeIsError = false
-                // 顶栏那粒身份要跟着变。喊在写盘成功之后：失败时设置没改，
-                // 顶栏不该先变过去再变回来。
-                onIdentityChanged()
+        commit(
+            key = "account",
+            failurePrefix = UiText.SETTINGS_FAIL_ACCOUNT,
+            transform = { it.copy(activeAccountUuid = uuid) },
+            onSuccess = { stored ->
                 notice = if (stored.activeAccountUuid.isBlank()) {
-                    strings[UiText.SETTINGS_OFFLINE_SWITCHED]
+                    currentStrings.value[UiText.SETTINGS_OFFLINE_SWITCHED]
                 } else {
-                    // 不能写「正版账号」：这里也可能是外置登录（Yggdrasil）挑的，
-                    // 两个在这台机器上的用法完全不同，说错会让人去查为什么进不去正版服。
-                    strings[UiText.SETTINGS_ACCOUNT_ACTIVE]
+                    currentStrings.value[UiText.SETTINGS_ACCOUNT_ACTIVE]
                 }
-            }.onFailure {
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_ACCOUNT], (it.message ?: it.javaClass.simpleName))
-            }
-        }
+                onIdentityChanged()
+            },
+            onFailure = { activeAccountUuid = base.activeAccountUuid },
+        )
     }
 
-    /**
-     * 立刻把 Client ID 写进设置。
-     *
-     * 和「用哪个账号」一样不跟底部「保存」按钮走：用户在账号页填完 ID 就会顺手点登录，
-     * 如果那时还没落盘，登录读到的还是空串，会报「还没有填 Client ID」——
-     * 一个刚刚明明填过的东西说他没填，比报错更让人火大。
-     */
     fun saveClientId(raw: String) {
         val cleaned = raw.trim().trim('"').trim()
         microsoftClientId = cleaned
-        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
-        scope.launch {
-            val result = runCatching {
-                repository.edit(
-                    keepUserFilled = !canClearCredentials(cleaned, serverBase, curseForgeKey),
-                ) { current ->
-                    current.copy(
-                        offlineUsername = normalizeOfflineUsername(username),
-                        defaultGameRoot = gameRoot.trim(),
-                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
-                        activeAccountUuid = activeAccountUuid,
-                        microsoftClientId = cleaned,
-                        theme = theme.id,
-                        downloadSource = downloadSource,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = backupPolicyNow().intervalHours,
-                        autoBackupKeep = backupPolicyNow().keep,
-                        curseForgeApiKey = curseForgeKey,
-                        serverBase = serverBase,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                        trayEnabled = trayText,
-                uiScalePercent = scaleText,
-                    )
-                }
-            }
-            result.onSuccess { stored ->
-                microsoftClientId = stored.microsoftClientId
-                savedAt = stored.updatedAt
-                // 成功不在这里说话：账号页点完「保存 ID」自己会提示，两处都说会重复。
-            }.onFailure {
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_CLIENT_ID], (it.message ?: it.javaClass.simpleName))
-            }
-        }
+        commit(
+            key = "clientId",
+            failurePrefix = UiText.SETTINGS_FAIL_CLIENT_ID,
+            transform = { it.copy(microsoftClientId = cleaned) },
+            onSuccess = { stored -> if (microsoftClientId == cleaned) microsoftClientId = stored.microsoftClientId },
+            onFailure = { if (microsoftClientId == cleaned) microsoftClientId = base.microsoftClientId },
+        )
     }
 
-    /**
-     * 立刻把配色写进设置并让上层换皮。
-     *
-     * 与账号、Client ID 一样不跟底部「保存」按钮走：换配色是即时反馈的事。
-     * 其余字段从内存当前值带上 —— 用户可能改了目录还没保存，不能把它冲掉。
-     */
     fun persistTheme(picked: LauncherTheme) {
-        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
-        scope.launch {
-            runCatching {
-                repository.edit { current ->
-                    current.copy(
-                        offlineUsername = normalizeOfflineUsername(username),
-                        defaultGameRoot = gameRoot.trim(),
-                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
-                        activeAccountUuid = activeAccountUuid,
-                        microsoftClientId = microsoftClientId,
-                        theme = picked.id,
-                        uiMode = uiModeText,
-                        launcherLanguage = languageText,
-                        downloadSource = downloadSource,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = backupPolicyNow().intervalHours,
-                        autoBackupKeep = backupPolicyNow().keep,
-                        curseForgeApiKey = curseForgeKey,
-                        serverBase = serverBase,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                        trayEnabled = trayText,
-                uiScalePercent = scaleText,
-                    )
-                }
-            }.onSuccess { stored ->
-                savedAt = stored.updatedAt
-                noticeIsError = false
-                // 成功不在这里说话：选中的那一行自己会打勾，界面也已经变过来了。
-            }.onFailure {
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_THEME], (it.message ?: it.javaClass.simpleName))
-            }
-        }
+        onThemeChange(picked)
+        commit(
+            key = "theme",
+            failurePrefix = UiText.SETTINGS_FAIL_THEME,
+            transform = { it.copy(theme = picked.id) },
+            onFailure = { onThemeChange(launcherThemeOf(base.theme)) },
+        )
     }
 
-    /**
-     * 立刻把界面模式写进设置并让上层重画。
-     *
-     * 与换配色同一套：这是即时反馈的事，不该等一个「保存」按钮。
-     * 其余字段从内存当前值带上，用户改了目录还没保存也不能被这一下冲掉。
-     */
-    fun persistUiMode(picked: UiMode, previous: UiMode) {
+    fun persistUiMode(picked: UiMode) {
         uiModeText = picked.id
         onUiModeChange(picked)
-        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
-        scope.launch {
-            runCatching {
-                repository.edit { current ->
-                    current.copy(
-                        offlineUsername = normalizeOfflineUsername(username),
-                        defaultGameRoot = gameRoot.trim(),
-                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
-                        activeAccountUuid = activeAccountUuid,
-                        microsoftClientId = microsoftClientId,
-                        theme = theme.id,
-                        uiMode = picked.id,
-                        launcherLanguage = languageText,
-                        downloadSource = downloadSource,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = backupPolicyNow().intervalHours,
-                        autoBackupKeep = backupPolicyNow().keep,
-                        curseForgeApiKey = curseForgeKey,
-                        serverBase = serverBase,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                        trayEnabled = trayText,
-                uiScalePercent = scaleText,
-                    )
-                }
-            }.onSuccess { stored ->
-                base = stored
-                savedAt = stored.updatedAt
-                noticeIsError = false
-            }.onFailure {
-                // 写盘失败要把界面退回去：否则用户看到的是「简洁」，重启又变回完整，
-                // 而中间没有任何提示 —— 这种不一致比不给切换更难受。
-                uiModeText = previous.id
-                onUiModeChange(previous)
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_UI_MODE], (it.message ?: it.javaClass.simpleName))
-            }
-        }
+        commit(
+            key = "uiMode",
+            failurePrefix = UiText.SETTINGS_FAIL_UI_MODE,
+            transform = { it.copy(uiMode = picked.id) },
+            onFailure = {
+                val stored = UiMode.of(base.uiMode)
+                uiModeText = stored.id
+                onUiModeChange(stored)
+            },
+        )
     }
 
-    /**
-     * 立刻换界面语言并落盘。
-     *
-     * 与换模式同一套：点一下整棵树就按新语言重画，同时写进设置 —— 下次开程序还是这套话。
-     * [picked] 为 null 表示「跟随系统」：存空串，读取方按系统语言换算。
-     *
-     * 失败要把界面退回去：不然用户看到的是英文，重启又变回中文，中间一句提示都没有。
-     * 退回的是 [base] 里那份盘上原值（可能是空串 = 跟随系统），不是「刚才那种语言」——
-     * 从「跟随系统」切到英文再失败，退回英文就与文件对不上了。
-     */
     fun persistLanguage(picked: LauncherLanguage?) {
         val stored = picked?.id.orEmpty()
         languageText = stored
         onLauncherLanguageChange(picked ?: launcherLanguageOf(""))
-        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
-        scope.launch {
-            runCatching {
-                repository.edit { current ->
-                    current.copy(
-                        offlineUsername = normalizeOfflineUsername(username),
-                        defaultGameRoot = gameRoot.trim(),
-                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
-                        activeAccountUuid = activeAccountUuid,
-                        microsoftClientId = microsoftClientId,
-                        theme = theme.id,
-                        uiMode = uiModeText,
-                        launcherLanguage = stored,
-                        downloadSource = downloadSource,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = backupPolicyNow().intervalHours,
-                        autoBackupKeep = backupPolicyNow().keep,
-                        curseForgeApiKey = curseForgeKey,
-                        serverBase = serverBase,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                        trayEnabled = trayText,
-                uiScalePercent = scaleText,
-                    )
-                }
-            }.onSuccess { saved ->
-                base = saved
-                savedAt = saved.updatedAt
-                noticeIsError = false
-            }.onFailure {
+        commit(
+            key = "language",
+            failurePrefix = UiText.SETTINGS_FAIL_LANGUAGE,
+            transform = { it.copy(launcherLanguage = stored) },
+            onFailure = {
                 languageText = base.launcherLanguage
                 onLauncherLanguageChange(launcherLanguageOf(base.launcherLanguage))
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_LANGUAGE], (it.message ?: it.javaClass.simpleName))
-            }
-        }
+            },
+        )
     }
 
-    /**
-     * 立刻把界面缩放写进设置并让上层重画。
-     *
-     * 与换模式、换语言同一套：拖一下滑条整棵树就换大小，不跟底部「保存」按钮走 ——
-     * 缩放这种事必须当场看见效果才能判断「够不够大」。
-     *
-     * 写盘失败要把滑条退回去：不然用户看到的是 130%，重启又变回 100%，
-     * 中间一句提示都没有。退回的是 [base] 里那份盘上原值。
-     */
-    fun persistUiScale(picked: Int, previous: Int) {
+    fun persistUiScale(picked: Int) {
         val cleaned = UiScale.normalize(picked)
         scaleText = cleaned
         onUiScaleChange(cleaned)
-        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
-        scope.launch {
-            runCatching {
-                repository.edit { current ->
-                    current.copy(
-                        offlineUsername = normalizeOfflineUsername(username),
-                        defaultGameRoot = gameRoot.trim(),
-                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
-                        activeAccountUuid = activeAccountUuid,
-                        microsoftClientId = microsoftClientId,
-                        theme = theme.id,
-                        uiMode = uiModeText,
-                        launcherLanguage = languageText,
-                        downloadSource = downloadSource,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = backupPolicyNow().intervalHours,
-                        autoBackupKeep = backupPolicyNow().keep,
-                        curseForgeApiKey = curseForgeKey,
-                        serverBase = serverBase,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                        trayEnabled = trayText,
-                        uiScalePercent = cleaned,
-                    )
-                }
-            }.onSuccess { stored ->
-                base = stored
-                savedAt = stored.updatedAt
-                noticeIsError = false
-                notice = ""
-            }.onFailure {
-                scaleText = UiScale.normalize(previous)
-                onUiScaleChange(UiScale.normalize(previous))
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_UI_SCALE], (it.message ?: it.javaClass.simpleName))
-            }
-        }
+        commit(
+            key = "uiScale",
+            failurePrefix = UiText.SETTINGS_FAIL_UI_SCALE,
+            transform = { it.copy(uiScalePercent = cleaned) },
+            onFailure = {
+                val previous = UiScale.normalize(base.uiScalePercent)
+                scaleText = previous
+                onUiScaleChange(previous)
+            },
+        )
     }
-    /**
-     * 立刻把「同时下几个文件」写进设置。
-     *
-     * 与换下载源同一套：这是立刻要生效的东西（下一次下载就按新数开连接），
-     * 让它等「保存」按钮的话，用户拖完滑条还得记得再按一下才真的动。
-     * 写盘失败退回原值并把提示打到顶部 —— 与 [persistUiMode] 同理，
-     * 停在新值但重启又变回去比不给调更难受。
-     */
-    fun persistConnections(picked: Int, previous: Int) {
+
+    fun persistConnections(picked: Int) {
         val cleaned = DownloadPreference.normalizeConnections(picked)
         downloadConnections = cleaned
         DownloadPreference.connections = cleaned
-        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
-        scope.launch {
-            runCatching {
-                repository.edit { current ->
-                    current.copy(
-                        offlineUsername = normalizeOfflineUsername(username),
-                        defaultGameRoot = gameRoot.trim(),
-                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
-                        activeAccountUuid = activeAccountUuid,
-                        microsoftClientId = microsoftClientId,
-                        theme = theme.id,
-                        uiMode = uiModeText,
-                        launcherLanguage = languageText,
-                        downloadSource = downloadSource,
-                        downloadConnections = cleaned,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = backupPolicyNow().intervalHours,
-                        autoBackupKeep = backupPolicyNow().keep,
-                        curseForgeApiKey = curseForgeKey,
-                        serverBase = serverBase,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                        trayEnabled = trayText,
-                uiScalePercent = scaleText,
-                    )
-                }
-            }.onSuccess { stored ->
-                base = stored
-                savedAt = stored.updatedAt
-                noticeIsError = false
-                notice = ""
-            }.onFailure {
+        commit(
+            key = "connections",
+            failurePrefix = UiText.SETTINGS_FAIL_CONNECTIONS,
+            transform = { it.copy(downloadConnections = cleaned) },
+            onFailure = {
+                val previous = DownloadPreference.normalizeConnections(base.downloadConnections)
                 downloadConnections = previous
                 DownloadPreference.connections = previous
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_CONNECTIONS], (it.message ?: it.javaClass.simpleName))
-            }
-        }
+            },
+        )
     }
 
-    /**
-     * 立刻把「同时跑几个任务」写进设置，并就地更新 TaskCenter 的上限。
-     *
-     * 这里**只改这一格**（`it.copy(parallelTasks = …)`），不像上面那几个函数把整份设置的手抄一遍 ——
-     * 抄写是「加一个字段要回来补一处」的根源，这一步不扩散那个毛病。
-     *
-     * 为什么立刻生效：用户调大这个数就是想马上再开一个任务，
-     * 要是等「保存」按钮，他按下去之后还是被拒，会以为这一格没用。
-     */
-    fun persistParallelTasks(picked: Int, previous: Int) {
+    fun persistParallelTasks(picked: Int) {
         val cleaned = LauncherSettings.normalizeParallelTasks(picked)
         parallelTasks = cleaned
         TaskCenter.parallelLimit = cleaned
-        scope.launch {
-            runCatching {
-                repository.edit { current -> current.copy(parallelTasks = cleaned) }
-            }.onSuccess { stored ->
-                base = stored
-                savedAt = stored.updatedAt
-                noticeIsError = false
-                notice = ""
-            }.onFailure {
+        commit(
+            key = "parallelTasks",
+            failurePrefix = UiText.SETTINGS_FAIL_PARALLEL,
+            transform = { it.copy(parallelTasks = cleaned) },
+            onFailure = {
+                val previous = LauncherSettings.normalizeParallelTasks(base.parallelTasks)
                 parallelTasks = previous
-                TaskCenter.parallelLimit = LauncherSettings.normalizeParallelTasks(previous)
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_PARALLEL], (it.message ?: it.javaClass.simpleName))
-            }
-        }
+                TaskCenter.parallelLimit = previous
+            },
+        )
     }
 
-    /**
-     * 立刻把「收进通知区」写进设置，并让宿主装上或卸掉托盘图标。
-     *
-     * 与动效、界面模式同一套。这里比别处多一层含义：它不只是记一个偏好，还决定了
-     * 「点右上角的 × 之后进程还在不在」。所以写盘失败一定要把开关退回原样 ——
-     * 界面上写着「已关」而实际还留着一个托盘图标，用户下次关窗口又会被收起来，
-     * 那正是这个开关要消灭的困惑。
-     */
-    fun persistTray(picked: Boolean, previous: Boolean) {
+    fun persistTray(picked: Boolean) {
         trayText = picked
         onTrayEnabledChange(picked)
-        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
-        scope.launch {
-            runCatching {
-                repository.edit { current ->
-                    current.copy(
-                        offlineUsername = normalizeOfflineUsername(username),
-                        defaultGameRoot = gameRoot.trim(),
-                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
-                        activeAccountUuid = activeAccountUuid,
-                        microsoftClientId = microsoftClientId,
-                        theme = theme.id,
-                        uiMode = uiModeText,
-                        launcherLanguage = languageText,
-                        trayEnabled = picked,
-                        downloadSource = downloadSource,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = backupPolicyNow().intervalHours,
-                        autoBackupKeep = backupPolicyNow().keep,
-                        curseForgeApiKey = curseForgeKey,
-                        serverBase = serverBase,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                    )
-                }
-            }.onSuccess { stored ->
-                base = stored
-                savedAt = stored.updatedAt
-                noticeIsError = false
-                notice = if (picked) {
-                    strings[UiText.SETTINGS_TRAY_ON_NOTICE]
-                } else {
-                    strings[UiText.SETTINGS_TRAY_OFF_NOTICE]
-                }
-            }.onFailure {
-                trayText = previous
-                onTrayEnabledChange(previous)
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_TRAY], (it.message ?: it.javaClass.simpleName))
-            }
-        }
+        commit(
+            key = "tray",
+            failurePrefix = UiText.SETTINGS_FAIL_TRAY,
+            transform = { it.copy(trayEnabled = picked) },
+            onSuccess = {
+                notice = currentStrings.value[
+                    if (picked) UiText.SETTINGS_TRAY_ON_NOTICE else UiText.SETTINGS_TRAY_OFF_NOTICE
+                ]
+            },
+            onFailure = {
+                trayText = base.trayEnabled
+                onTrayEnabledChange(base.trayEnabled)
+            },
+        )
     }
 
-    fun resetDefaults() {
-        username = LauncherSettings.DEFAULT_OFFLINE_USERNAME
+    fun pickDownloadSource(picked: DownloadSource) {
+        downloadSource = picked.id
+        DownloadPreference.source = picked
+        commit(
+            key = "downloadSource",
+            failurePrefix = UiText.SETTINGS_FAIL_SOURCE,
+            transform = { it.copy(downloadSource = picked.id) },
+            onFailure = {
+                downloadSource = base.downloadSource
+                DownloadPreference.source = DownloadSource.of(base.downloadSource)
+            },
+        )
+    }
+
+    fun saveCurseKey(raw: String) {
+        val cleaned = raw.trim().trim('"').trim()
+        curseForgeKey = cleaned
+        commit(
+            key = "curseForgeKey",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = { it.copy(curseForgeApiKey = cleaned) },
+            onSuccess = { stored ->
+                if (curseForgeKey == cleaned) curseForgeKey = stored.curseForgeApiKey
+                notice = if (cleaned.isBlank()) {
+                    currentStrings.value[UiText.SETTINGS_CURSE_CLEARED]
+                } else {
+                    currentStrings.value.curseKeySaved(cleaned.take(4))
+                }
+            },
+            onFailure = { if (curseForgeKey == cleaned) curseForgeKey = base.curseForgeApiKey },
+        )
+    }
+
+    fun saveServerBase(raw: String) {
+        val cleaned = Endpoints.normalizeBase(raw)
+        if (raw.isNotBlank() && cleaned.isBlank()) {
+            notice = currentStrings.value[UiText.SETTINGS_SERVER_BAD]
+            noticeIsError = true
+            return
+        }
+        serverBase = cleaned
+        Endpoints.setServerBase(cleaned)
+        commit(
+            key = "serverBase",
+            failurePrefix = UiText.SETTINGS_FAIL_SERVER,
+            transform = { it.copy(serverBase = cleaned) },
+            onSuccess = { stored ->
+                if (serverBase == cleaned) serverBase = stored.serverBase
+                notice = if (cleaned.isBlank()) {
+                    currentStrings.value[UiText.SETTINGS_SERVER_CLEARED]
+                } else {
+                    currentStrings.value.serverBaseSaved(cleaned)
+                }
+            },
+            onFailure = {
+                if (serverBase == cleaned) serverBase = base.serverBase
+                Endpoints.setServerBase(base.serverBase)
+            },
+        )
+    }
+
+    /** 只恢复「启动」这一页自己管的五格；账号、用户名、凭据、备份、界面一概不动。 */
+    fun resetLaunchDefaults() {
         gameRoot = ""
         memoryAuto = true
         memoryText = autoMemoryMb.toString()
         defaultIsolation = true
         gameLanguage = ""
-        activeAccountUuid = ""
-        // Client ID 刻意不跟着填回默认值：默认值是空串，而用户是从 Azure 门户抄来的，
-        // 手边没有备份就找不回来了（那个 ID 在门户里还能看到，但他得再走一遍）。
-        // 「填回默认值」的语义是「把可重建的设置恢复」，这一项不属于。
-        autoBackupEnabled = AutoBackupPolicy.DEFAULT.enabled
-        autoBackupHours = AutoBackupPolicy.DEFAULT.intervalHours.toString()
-        autoBackupKeep = AutoBackupPolicy.DEFAULT.keep.toString()
-        noticeIsError = false
-        notice = strings[UiText.SETTINGS_RESET_FILLED]
+        commit(
+            key = "launchDefaults",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = {
+                it.copy(
+                    defaultGameRoot = "",
+                    defaultMemoryAuto = true,
+                    defaultMemoryMb = autoMemoryMb,
+                    defaultIsolation = true,
+                    gameLanguage = "",
+                )
+            },
+            onSuccess = { stored ->
+                // 只填回仍是这次「恢复默认」所设值的格子，期间用户又改过的格子不覆盖。
+                if (gameRoot.isBlank()) gameRoot = stored.defaultGameRoot
+                if (memoryAuto) {
+                    memoryAuto = stored.defaultMemoryAuto
+                    memoryText = MemoryDefaults.resolve(
+                        stored.defaultMemoryMb,
+                        stored.defaultMemoryAuto,
+                        SystemMemory.totalMb,
+                    ).toString()
+                }
+                if (defaultIsolation) defaultIsolation = stored.defaultIsolation
+                if (gameLanguage.isBlank()) gameLanguage = stored.gameLanguage
+                InstanceLayouts.defaultIsolated = stored.defaultIsolation
+            },
+            onFailure = {
+                if (gameRoot.isBlank()) gameRoot = base.defaultGameRoot
+                if (memoryAuto) {
+                    memoryAuto = base.defaultMemoryAuto
+                    memoryText = MemoryDefaults.resolve(
+                        base.defaultMemoryMb,
+                        base.defaultMemoryAuto,
+                        SystemMemory.totalMb,
+                    ).toString()
+                }
+                if (defaultIsolation) defaultIsolation = base.defaultIsolation
+                if (gameLanguage.isBlank()) gameLanguage = base.gameLanguage
+            },
+        )
     }
 
-    /**
-     * 把设置导到用户挑的位置。
-     *
-     * 导的是**盘上那份**，不是这一页输入框里的草稿：用户可能刚改了几格还没点保存，
-     * 导出一份「半改不改」的设置去另一台机器，比导出旧版更容易让人困惑。
-     * 想让草稿生效就先点保存，这条写在按钮旁边那行说明里。
-     */
+    /** 只恢复「存档」这一页的自动备份开关、间隔、保留份数。 */
+    fun resetSavesDefaults() {
+        autoBackupEnabled = AutoBackupPolicy.DEFAULT.enabled
+        autoBackupHours = AutoBackupPolicy.DEFAULT_INTERVAL_HOURS.toString()
+        autoBackupKeep = AutoBackupPolicy.DEFAULT_KEEP.toString()
+        commit(
+            key = "savesDefaults",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = {
+                it.copy(
+                    autoBackupEnabled = AutoBackupPolicy.DEFAULT.enabled,
+                    autoBackupHours = AutoBackupPolicy.DEFAULT_INTERVAL_HOURS,
+                    autoBackupKeep = AutoBackupPolicy.DEFAULT_KEEP,
+                )
+            },
+            onSuccess = { stored ->
+                if (autoBackupEnabled) autoBackupEnabled = stored.autoBackupEnabled
+                if (autoBackupHours == AutoBackupPolicy.DEFAULT_INTERVAL_HOURS.toString()) {
+                    autoBackupHours = stored.autoBackupHours.toString()
+                }
+                if (autoBackupKeep == AutoBackupPolicy.DEFAULT_KEEP.toString()) {
+                    autoBackupKeep = stored.autoBackupKeep.toString()
+                }
+            },
+            onFailure = {
+                if (autoBackupEnabled) autoBackupEnabled = base.autoBackupEnabled
+                if (autoBackupHours == AutoBackupPolicy.DEFAULT_INTERVAL_HOURS.toString()) {
+                    autoBackupHours = base.autoBackupHours.toString()
+                }
+                if (autoBackupKeep == AutoBackupPolicy.DEFAULT_KEEP.toString()) {
+                    autoBackupKeep = base.autoBackupKeep.toString()
+                }
+            },
+        )
+    }
+
+    /** 把设置导到用户挑的位置；导的是盘上那份，每次改动后都与界面一致。 */
     fun exportSettings() {
         val chosen = pickSaveFile(
             pickers = backend.filePickers,
@@ -905,7 +860,6 @@ fun SettingsPage(
             startDir = desktopStartDir(),
             strings = strings,
         ) { notice = it; noticeIsError = true } ?: return
-        // 用户可以在对话框里把后缀改掉，这里按他的选择补齐 —— 与导出整合包同一套处理。
         val suffix = ".json"
         val target = if (chosen.text.endsWith(suffix, ignoreCase = true)) chosen else parsePath(chosen.text + suffix)
         transferBusy = true
@@ -932,16 +886,7 @@ fun SettingsPage(
         }
     }
 
-    /**
-     * 从用户挑的那份文件导入设置。
-     *
-     * 导入完直接落盘、并且把界面立刻改成新值 —— 不要求再点一次「保存」。
-     * 理由：用户刚说完「把设置搬过来」，最自然的期待就是搬完立刻生效；
-     * 要是还留一步，他很可能切去别的页、再回来发现没变，以为导入失败了。
-     *
-     * 文件里没写的字段保持原样（见 [SettingsTransfer.import] 的 base 语义），
-     * 所以「只导一项」的文件不会把别的设置冲回出厂值。
-     */
+    /** 从用户挑的那份文件导入并立即落盘，界面跟着变成新值；缺的字段保持原样。 */
     fun importSettings() {
         val chosen = pickOpenFile(
             pickers = backend.filePickers,
@@ -977,11 +922,7 @@ fun SettingsPage(
                         fillInputs(stored)
                         base = stored
                         savedAt = stored.updatedAt
-                        // 进程级那份也要跟着变：否则回列表页点启动，用的还是老默认。
                         InstanceLayouts.defaultIsolated = stored.defaultIsolation
-                        // 配色 / 界面模式 / 语言 / 托盘由上层持有，这里只喊一声让它重画。
-                        // 判一下「真的变了」再喊：这四项的持有方都会去动宿主（换皮、装托盘图标），
-                        // 没变也喊一遍等于每次导入都白折腾一次。
                         if (stored.theme != theme.id) onThemeChange(launcherThemeOf(stored.theme))
                         val mode = UiMode.of(stored.uiMode)
                         if (mode != uiMode) onUiModeChange(mode)
@@ -991,8 +932,6 @@ fun SettingsPage(
                         noticeIsError = false
                         notice = settingsImportText(result, strings)
                     }.onFailure {
-                        // 解析成功、写盘失败：要把这件事和「文件不对」分开说，
-                        // 否则用户会拿着一个其实没问题的文件反复重导。
                         noticeIsError = true
                         notice = strings.importSaveFailed(it.message ?: it.javaClass.simpleName)
                     }
@@ -1001,262 +940,151 @@ fun SettingsPage(
         }
     }
 
-    /**
-     * 立刻把下载源偏好写进设置，并就地更新进程级的那份。
-     *
-     * 与配色一样不跟底部「保存」按钮走：用户改完就想马上重试一次下载，
-     * 如果那时还没落盘、也没同步到 [DownloadPreference]，点了下载还是老顺序。
-     */
-    /**
-     * 存 CurseForge 的 API Key。与下载源一样是「点完立刻落盘」，不走底部保存按钮 ——
-     * 下载页本来就没有那个按钮（底部保存被 SETTINGS_TAB_DOWNLOAD 排除了）。
-     */
-    fun saveCurseKey(raw: String) {
-        val cleaned = raw.trim().trim('"').trim()
-        curseForgeKey = cleaned
-        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
-        scope.launch {
-            runCatching {
-                repository.edit(
-                    keepUserFilled = !canClearCredentials(microsoftClientId, serverBase, cleaned),
-                ) { current ->
-                    current.copy(
-                        offlineUsername = normalizeOfflineUsername(username),
-                        defaultGameRoot = gameRoot.trim(),
-                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
-                        activeAccountUuid = activeAccountUuid,
-                        microsoftClientId = microsoftClientId,
-                        theme = theme.id,
-                        downloadSource = downloadSource,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = backupPolicyNow().intervalHours,
-                        autoBackupKeep = backupPolicyNow().keep,
-                        curseForgeApiKey = cleaned,
-                        serverBase = serverBase,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                        trayEnabled = trayText,
-                uiScalePercent = scaleText,
-                    )
-                }
-            }.onSuccess {
-                savedAt = it.updatedAt
-                noticeIsError = false
-                notice = if (cleaned.isBlank()) {
-                    strings[UiText.SETTINGS_CURSE_CLEARED]
-                } else {
-                    strings.curseKeySaved(cleaned.take(4))
-                }
-            }.onFailure {
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_SAVE_FAILED], (it.message ?: it::class.simpleName ?: it::class.toString()))
-            }
-        }
+    /** 离开设置页时把还在防抖里的合法文本立即写掉，不把最后几下编辑弄丢。 */
+    fun flushPendingTexts() {
+        if (!loaded) return
+        if (gameRoot.trim() != base.defaultGameRoot) commitGameRoot(gameRoot)
+        if (!memoryAuto && memoryText.trim().toIntOrNull() != null) commitMemory(memoryText)
+        if (autoBackupHours.trim().toIntOrNull() != null) commitBackupHours(autoBackupHours)
+        if (autoBackupKeep.trim().toIntOrNull() != null) commitBackupKeep(autoBackupKeep)
     }
 
-    /**
-     * 存空壳包的镜像根。跟下载源、CurseForge Key 一样是「点完立刻落盘」，不走底部保存按钮。
-     *
-     * 存完还要就地更新 [Endpoints.serverBase]：进程里所有地址都从它拼，等到下次开程序
-     * 才生效的话，用户点完「保存」回去点下载还是空壳状态，会当成没存上。
-     */
-    fun saveServerBase(raw: String) {
-        val cleaned = Endpoints.normalizeBase(raw)
-        if (raw.isNotBlank() && cleaned.isEmpty()) {
+    val flushOnLeave = rememberUpdatedState { flushPendingTexts() }
+    DisposableEffect(Unit) {
+        onDispose { flushOnLeave.value() }
+    }
+
+    LaunchedEffect(gameRoot, loaded) {
+        if (!loaded) return@LaunchedEffect
+        val submitted = gameRoot
+        delay(450)
+        if (gameRoot != submitted) return@LaunchedEffect
+        commitGameRoot(submitted)
+    }
+
+    LaunchedEffect(memoryText, memoryAuto, loaded) {
+        if (!loaded || memoryAuto) return@LaunchedEffect
+        val submitted = memoryText
+        delay(450)
+        if (memoryAuto || memoryText != submitted) return@LaunchedEffect
+        if (submitted.trim().toIntOrNull() == null) {
+            notice = strings[UiText.SETTINGS_INT_MEMORY]
             noticeIsError = true
-            notice = strings[UiText.SETTINGS_SERVER_BAD]
-            return
+            return@LaunchedEffect
         }
-        serverBase = cleaned
-        Endpoints.setServerBase(cleaned)
-        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
-        scope.launch {
-            runCatching {
-                repository.edit(
-                    keepUserFilled = !canClearCredentials(microsoftClientId, cleaned, curseForgeKey),
-                ) { current ->
-                    current.copy(
-                        offlineUsername = normalizeOfflineUsername(username),
-                        defaultGameRoot = gameRoot.trim(),
-                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
-                        activeAccountUuid = activeAccountUuid,
-                        microsoftClientId = microsoftClientId,
-                        theme = theme.id,
-                        downloadSource = downloadSource,
-                        serverBase = cleaned,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = backupPolicyNow().intervalHours,
-                        autoBackupKeep = backupPolicyNow().keep,
-                        curseForgeApiKey = curseForgeKey,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                        trayEnabled = trayText,
-                uiScalePercent = scaleText,
-                    )
-                }
-            }.onSuccess {
-                savedAt = it.updatedAt
-                noticeIsError = false
-                notice = if (cleaned.isEmpty()) {
-                    strings[UiText.SETTINGS_SERVER_CLEARED]
-                } else {
-                    strings.serverBaseSaved(cleaned)
-                }
-            }.onFailure {
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_SERVER], (it.message ?: it::class.simpleName ?: it::class.toString()))
-            }
-        }
+        commitMemory(submitted)
     }
 
-    fun pickDownloadSource(picked: DownloadSource) {
-        downloadSource = picked.id
-        DownloadPreference.source = picked
-        val parsedMemory = memoryText.trim().toIntOrNull() ?: Instance.DEFAULT_MEMORY_MB
-        scope.launch {
-            runCatching {
-                repository.edit { current ->
-                    current.copy(
-                        offlineUsername = normalizeOfflineUsername(username),
-                        defaultGameRoot = gameRoot.trim(),
-                        defaultMemoryMb = Instance.clampMemoryMb(parsedMemory),
-                        activeAccountUuid = activeAccountUuid,
-                        microsoftClientId = microsoftClientId,
-                        theme = theme.id,
-                        downloadSource = picked.id,
-                        autoBackupEnabled = autoBackupEnabled,
-                        autoBackupHours = backupPolicyNow().intervalHours,
-                        autoBackupKeep = backupPolicyNow().keep,
-                        curseForgeApiKey = curseForgeKey,
-                        serverBase = serverBase,
-                        defaultIsolation = defaultIsolation,
-                        gameLanguage = gameLanguage,
-                        trayEnabled = trayText,
-                uiScalePercent = scaleText,
-                    )
-                }
-            }.onSuccess {
-                savedAt = it.updatedAt
-                noticeIsError = false
-                // 成功不在这里说话：选中的那一行自己会打勾。
-            }.onFailure {
-                noticeIsError = true
-                notice = strings.failureLine(strings[UiText.SETTINGS_FAIL_SOURCE], (it.message ?: it.javaClass.simpleName))
-            }
+    LaunchedEffect(autoBackupHours, loaded) {
+        if (!loaded) return@LaunchedEffect
+        val submitted = autoBackupHours
+        delay(450)
+        if (autoBackupHours != submitted) return@LaunchedEffect
+        if (submitted.trim().toIntOrNull() == null) {
+            notice = strings[UiText.SETTINGS_INT_HOURS]
+            noticeIsError = true
+            return@LaunchedEffect
         }
+        commitBackupHours(submitted)
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(Space.MD),
-    ) {
-        Text(strings[UiText.SETTINGS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            strings[UiText.SETTINGS_INTRO],
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        when (subTab) {
-            // Java 页不读写设置文件，所以下面那排「保存 / 填回默认值」对它不显示。
-            // 账号页自己落盘（点「用这个」立刻生效），不走下面那排保存。
-            SETTINGS_TAB_ACCOUNT -> AccountTab(
-                backend = backend,
-                activeUuid = activeAccountUuid,
-                clientId = microsoftClientId,
-                // 离线身份的名字取这一页手上那份（用户可能刚在「启动」二级项里改过，
-                // 还没点保存 —— 那一格与真正落盘的值在保存前必然不同，这里只是说明文字）。
-                offlineName = username,
-                onUseAccount = { useAccount(it) },
-                onUseOffline = { useAccount("") },
-                onSaveClientId = { saveClientId(it) },
-            )
-            SETTINGS_TAB_DOWNLOAD -> DownloadTab(
-                current = DownloadSource.of(downloadSource),
-                onPick = { pickDownloadSource(it) },
-                curseKey = curseForgeKey,
-                onCurseKeyChange = { curseForgeKey = it },
-                onSaveCurseKey = { saveCurseKey(it) },
-                serverBase = serverBase,
-                serviceReady = Endpoints.serviceReady(),
-                onServerBaseChange = { serverBase = it },
-                onSaveServerBase = { saveServerBase(it) },
-                connections = downloadConnections,
-                onPickConnections = { picked -> persistConnections(picked, base.downloadConnections) },
-                parallelTasks = parallelTasks,
-                onPickParallelTasks = { picked -> persistParallelTasks(picked, base.parallelTasks) },
-            )
-            SETTINGS_TAB_SAVES -> SavesTab(
-                enabled = autoBackupEnabled,
-                onEnabledChange = { autoBackupEnabled = it },
-                hoursText = autoBackupHours,
-                onHoursChange = { autoBackupHours = it },
-                keepText = autoBackupKeep,
-                onKeepChange = { autoBackupKeep = it },
-            )
-            SETTINGS_TAB_UI -> InterfaceTab(
-                theme = theme,
-                onPick = { picked ->
-                    onThemeChange(picked)
-                    persistTheme(picked)
-                },
-                uiMode = UiMode.of(uiModeText),
-                // 换模式不跟「保存」按钮走：与换配色一样是即时反馈的事。
-                onPickUiMode = { picked -> persistUiMode(picked, UiMode.of(base.uiMode)) },
-
-                // 语言那格同样即时生效：用的是上层传下来的那份（正在生效的），
-                // 而不是本页语言状态换算出来的 —— 两者正常一致，选中的打勾才对得上画面。
-                launcherLanguage = launcherLanguage,
-                languageSetting = languageText,
-                onPickLanguage = { picked -> persistLanguage(picked) },
-
-                trayEnabled = trayText,
-                uiScalePercent = scaleText,
-                onPickUiScale = { picked -> persistUiScale(picked, base.uiScalePercent) },
-                onPickTrayEnabled = { picked -> persistTray(picked, base.trayEnabled) },
-            )
-            SETTINGS_TAB_OTHER -> OtherTab(
-                loadedFrom = loadedFrom,
-                savedAt = savedAt,
-                loaded = loaded,
-                portableDataDir = backend.portableDataDir,
-                launcherDir = backend.launcherDir,
-                onResetDefaults = { resetDefaults() },
-                transferBusy = transferBusy,
-                onExport = { exportSettings() },
-                onImport = { importSettings() },
-            )
-            else -> {
-                LaunchTab(
-                    backend = backend,
-                    onNotice = { text, isError -> notice = text; noticeIsError = isError },
-                    gameRoot = gameRoot,
-                    onGameRootChange = { gameRoot = it },
-                    memoryText = memoryText,
-                    onMemoryChange = { memoryText = it },
-                    memoryAuto = memoryAuto,
-                    autoMemoryMb = autoMemoryMb,
-                    onMemoryAutoChange = { memoryAuto = it },
-                    defaultIsolation = defaultIsolation,
-                    onDefaultIsolationChange = { defaultIsolation = it },
-                    gameLanguage = gameLanguage,
-                    onGameLanguageChange = { gameLanguage = it },
-                    loaded = loaded,
-                )
-                // Java 运行时就跟着启动项放：“这个版本要用哪个 Java”与
-                // “本机装了哪些 Java”是同一件事，拆到两个二级项里反而要来回切。
-                JavaTab(backend, gameRoot, refreshTick)
-            }
+    LaunchedEffect(autoBackupKeep, loaded) {
+        if (!loaded) return@LaunchedEffect
+        val submitted = autoBackupKeep
+        delay(450)
+        if (autoBackupKeep != submitted) return@LaunchedEffect
+        if (submitted.trim().toIntOrNull() == null) {
+            notice = strings[UiText.SETTINGS_INT_KEEP]
+            noticeIsError = true
+            return@LaunchedEffect
         }
+        commitBackupKeep(submitted)
+    }
 
-        // 「界面」只改配色，点一下就已经落盘了，底部那排「保存 / 填回默认值」
-        // 对它没有意义 —— 留着反而让人以为不点保存不生效。
-        if (subTab != SETTINGS_TAB_ACCOUNT && subTab != SETTINGS_TAB_UI &&
-            subTab != SETTINGS_TAB_DOWNLOAD
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().widthIn(max = PAGE_MAX_WIDTH).align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
-                Button(onClick = { save() }, enabled = loaded) { Text(strings[UiText.SETTINGS_SAVE]) }
-                OutlinedButton(onClick = { resetDefaults() }, enabled = loaded) { Text(strings[UiText.SETTINGS_RESET]) }
+            when (subTab) {
+                SETTINGS_TAB_ACCOUNT -> AccountTab(
+                    backend = backend,
+                    activeUuid = activeAccountUuid,
+                    clientId = microsoftClientId,
+                    offlineName = username,
+                    onUseAccount = { useAccount(it) },
+                    onUseOffline = { useAccount("") },
+                    onSaveClientId = { saveClientId(it) },
+                    externalLogin = externalLogin,
+                )
+                SETTINGS_TAB_DOWNLOAD -> DownloadTab(
+                    current = DownloadSource.of(downloadSource),
+                    onPick = { pickDownloadSource(it) },
+                    curseKey = curseForgeKey,
+                    onCurseKeyChange = { curseForgeKey = it },
+                    onSaveCurseKey = { saveCurseKey(it) },
+                    serverBase = serverBase,
+                    serviceReady = Endpoints.serviceReady(),
+                    onServerBaseChange = { serverBase = it },
+                    onSaveServerBase = { saveServerBase(it) },
+                    connections = downloadConnections,
+                    onPickConnections = { persistConnections(it) },
+                    parallelTasks = parallelTasks,
+                    onPickParallelTasks = { persistParallelTasks(it) },
+                )
+                SETTINGS_TAB_SAVES -> SavesTab(
+                    enabled = autoBackupEnabled,
+                    onEnabledChange = { persistBackupEnabled(it) },
+                    hoursText = autoBackupHours,
+                    onHoursChange = { autoBackupHours = it },
+                    keepText = autoBackupKeep,
+                    onKeepChange = { autoBackupKeep = it },
+                    loaded = loaded,
+                    onResetDefaults = { resetSavesDefaults() },
+                )
+                SETTINGS_TAB_UI -> InterfaceTab(
+                    theme = theme,
+                    onPick = { persistTheme(it) },
+                    uiMode = UiMode.of(uiModeText),
+                    onPickUiMode = { persistUiMode(it) },
+                    launcherLanguage = launcherLanguage,
+                    languageSetting = languageText,
+                    onPickLanguage = { persistLanguage(it) },
+                    trayEnabled = trayText,
+                    uiScalePercent = scaleText,
+                    onPickUiScale = { persistUiScale(it) },
+                    onPickTrayEnabled = { persistTray(it) },
+                )
+                SETTINGS_TAB_OTHER -> OtherTab(
+                    loadedFrom = loadedFrom,
+                    savedAt = savedAt,
+                    loaded = loaded,
+                    portableDataDir = backend.portableDataDir,
+                    launcherDir = backend.launcherDir,
+                    transferBusy = transferBusy,
+                    onExport = { exportSettings() },
+                    onImport = { importSettings() },
+                )
+                else -> {
+                    LaunchTab(
+                        backend = backend,
+                        onNotice = { text, isError -> notice = text; noticeIsError = isError },
+                        gameRoot = gameRoot,
+                        onGameRootChange = { gameRoot = it },
+                        memoryText = memoryText,
+                        onMemoryChange = { memoryText = it },
+                        memoryAuto = memoryAuto,
+                        autoMemoryMb = autoMemoryMb,
+                        onMemoryAutoChange = { persistMemoryAuto(it) },
+                        defaultIsolation = defaultIsolation,
+                        onDefaultIsolationChange = { persistDefaultIsolation(it) },
+                        gameLanguage = gameLanguage,
+                        onGameLanguageChange = { persistGameLanguage(it) },
+                        loaded = loaded,
+                        onResetDefaults = { resetLaunchDefaults() },
+                    )
+                    JavaTab(backend, gameRoot, refreshTick)
+                }
             }
         }
 
@@ -1265,214 +1093,14 @@ fun SettingsPage(
                 shown,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (noticeIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().padding(vertical = Space.XS),
             )
         }
     }
 }
 
 /**
- * 「启动」：进游戏前要定下来的那几件事 —— 目录、内存、Java。
- *
- * 离线用户名那张卡删掉了（2026-11-15）：名字是**每一次启动**才确定的东西，
- * 跟「这一局用谁的身份」是同一件事，所以挪到启动页左栏那三格底下填。
- * 留在设置页只会让人以为得先去注册一个名字才能玩。
- *
- * 内存这一块是一条滑条、一排常用档位，外加一个「自动」开关（2026-11-16 两次改动叠出来的）。
- *
- * 先是把假的「自动分配」删了：那个开关在 core 里没有任何读取方，勾上也不会改变 -Xmx，
- * 留着只会让人以为它在起作用。后来发现「自动」这个需求本身是真的 —— 启动器发给别人用，
- * 写死 2048 MB 在 8 GB 机器上会爆、在 64 GB 机器上浪费 —— 于是换成一个**真算**的自动：
- * 取物理内存的四成，见 [io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults]。
- * 差别在于这个自动值真的会写进 defaultMemoryMb 并在启动时落到实例上，而不是一个死开关。
- *
- * 「内存优化」那个勾选框删了（同一天）：它在 core 里同样没有任何读取方，勾上不会往
- * JVM 参数里加哪怕一条 —— 一个勾了没反应的勾比没有更糟。真要做优化参数，得先让启动链
- * 认它，再回来加界面。
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LaunchTab(
-    backend: LauncherBackend?,
-    /** 这一页的临时提示：把文字与「是不是错误」一起写回上层那行 notice。 */
-    onNotice: (text: String, isError: Boolean) -> Unit,
-    gameRoot: String,
-    onGameRootChange: (String) -> Unit,
-    memoryText: String,
-    onMemoryChange: (String) -> Unit,
-    memoryAuto: Boolean,
-    autoMemoryMb: Int,
-    onMemoryAutoChange: (Boolean) -> Unit,
-    defaultIsolation: Boolean,
-    onDefaultIsolationChange: (Boolean) -> Unit,
-    gameLanguage: String,
-    onGameLanguageChange: (String) -> Unit,
-    loaded: Boolean,
-) {
-    val strings = LocalUiStrings.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
-        SettingCard(
-            strings[UiText.SETTINGS_LAUNCH_ROOT_TITLE],
-            strings[UiText.SETTINGS_LAUNCH_ROOT_HINT],
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.MD),
-            ) {
-                OutlinedTextField(
-                    value = gameRoot,
-                    onValueChange = onGameRootChange,
-                    modifier = Modifier.weight(1f),
-                    label = { Text(strings[UiText.SETTINGS_LAUNCH_ROOT_LABEL]) },
-                    singleLine = true,
-                    enabled = loaded,
-                    placeholder = { Text(strings[UiText.SETTINGS_LAUNCH_ROOT_PLACEHOLDER]) },
-                )
-                OutlinedButton(
-                    onClick = {
-                        pickDirectory(backend?.filePickers, strings[UiText.SETTINGS_LAUNCH_ROOT_PICK_TITLE], gameRoot, onFailure = { onNotice(it, true) })
-                            ?.let { onGameRootChange(it.text) }
-                    },
-                    enabled = loaded,
-                ) { Text(strings[UiText.SETTINGS_LAUNCH_PICK]) }
-            }
-        }
-
-        // 换盘单独一张卡：它不是「改个默认值」，而是一次几十 G 的文件搬运，
-        // 放在同一个卡里会让人以为填完路径再点保存就搬完了。
-        GameRootRelocationCard(
-            backend = backend,
-            currentRoot = gameRoot,
-            onRelocated = { newRoot ->
-                // 搬迁自己已经把设置写过了（见 rewriteAfterRelocation），这里只更新界面上的那一格。
-                onGameRootChange(newRoot)
-            },
-            onNotice = onNotice,
-            enabled = loaded,
-        )
-
-        SettingCard(
-            strings[UiText.SETTINGS_LAUNCH_MEMORY_TITLE],
-            strings[UiText.SETTINGS_LAUNCH_MEMORY_HINT],
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.MD),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
-                    Text(strings[UiText.SETTINGS_LAUNCH_MEMORY_AUTO], style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        if (SystemMemory.totalMb > 0) {
-                            strings.memoryAutoLine(
-                                SystemMemory.totalMb / 1024,
-                                autoMemoryMb,
-                                memoryPresetLabel(autoMemoryMb),
-                                MemoryDefaults.AUTO_PERCENT,
-                            )
-                        } else {
-                            strings.memoryNoTotalLine(autoMemoryMb)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = memoryAuto, onCheckedChange = onMemoryAutoChange, enabled = loaded)
-            }
-            MemorySlider(
-                valueMb = memoryText.trim().toIntOrNull() ?: autoMemoryMb,
-                onChange = { onMemoryChange(it.toString()) },
-                // 自动模式下这条滑条只是把算出来的数画出来，不让拖 —— 拖了就该切成手动，
-                // 而「拖一下就悄悄改掉另一个开关」比灰着更难理解。
-                enabled = loaded && !memoryAuto,
-                showPresets = !memoryAuto,
-            )
-            Text(
-                if (memoryAuto) {
-                    strings[UiText.SETTINGS_LAUNCH_MEMORY_AUTO_HINT]
-                } else {
-                    strings.memoryManualHint(Instance.MIN_MEMORY_MB, Instance.MAX_MEMORY_MB)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        SettingCard(
-            strings[UiText.SETTINGS_LAUNCH_ISOLATION_TITLE],
-            strings[UiText.SETTINGS_LAUNCH_ISOLATION_HINT],
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.MD),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
-                    Text(strings[UiText.SETTINGS_LAUNCH_ISOLATION_ON], style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        if (defaultIsolation) {
-                            strings[UiText.SETTINGS_LAUNCH_ISOLATION_ON_NOTE]
-                        } else {
-                            strings[UiText.SETTINGS_LAUNCH_ISOLATION_OFF_NOTE]
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = defaultIsolation,
-                    onCheckedChange = onDefaultIsolationChange,
-                    enabled = loaded,
-                )
-            }
-        }
-
-        SettingCard(
-            strings[UiText.SETTINGS_LAUNCH_LANGUAGE_TITLE],
-            strings[UiText.SETTINGS_LAUNCH_LANGUAGE_HINT],
-        ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                Text(
-                    // 启动器自己只有中文界面，没有「跟随启动器语言」这回事 —— 这一格能跟随的
-                    // 只有操作系统的语言，所以文案得说清楚，否则用户会以为跟着界面走。
-                    if (gameLanguage.isBlank()) {
-                        strings.gameLanguageFollowLine(
-                            GameLanguage.systemDefault(),
-                            GameLanguage.labelOf(GameLanguage.systemDefault()),
-                        )
-                    } else {
-                        strings.gameLanguageFixedLine(gameLanguage, GameLanguage.labelOf(gameLanguage))
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
-                    verticalArrangement = Arrangement.spacedBy(Space.SM),
-                ) {
-                    val options = listOf(GameLanguage.Choice("", strings[UiText.SETTINGS_LAUNCH_LANGUAGE_FOLLOW])) + GameLanguage.CHOICES
-                    options.forEach { choice ->
-                        val picked = choice.id == gameLanguage
-                        if (picked) {
-                            Button(onClick = { onGameLanguageChange(choice.id) }, enabled = loaded) {
-                                Text(choice.label)
-                            }
-                        } else {
-                            OutlinedButton(
-                                onClick = { onGameLanguageChange(choice.id) },
-                                enabled = loaded,
-                            ) { Text(choice.label) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * 「下载」：同一个文件先走哪条路。
+ * 「下载设置」：同一个文件先走哪条路。
  *
  * 只有两个选项，且两个都不是「只走一条」—— 差别只是顺序。这条取舍写在
  * DownloadSource 的 KDoc 里，界面上也照原样说给用户：选「优先国内镜像」不代表
@@ -1877,8 +1505,7 @@ private fun DownloadSourceRow(
  * 触发时机是每次游戏正常退出之后（见 [io.github.huang404yan.platypus.ui.LaunchPage]）：
  * 那时世界文件已经全部落盘，是唯一不会备到半份数据的时刻。
  *
- * 与「下载」「界面」不同，这一页的三个值要在底部点「保存」才生效 ——
- * 间隔和份数是输入框，边敲边存会把「2」当成最终值写下去（用户想敲的是 24）。
+ * 三个值都是即时保存；间隔和份数是输入框，输入停顿后才校验并写入单个字段，失败回滚。
  */
 @Composable
 private fun SavesTab(
@@ -1888,19 +1515,21 @@ private fun SavesTab(
     onHoursChange: (String) -> Unit,
     keepText: String,
     onKeepChange: (String) -> Unit,
+    loaded: Boolean,
+    onResetDefaults: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         SettingCard(
             strings[UiText.SETTINGS_SAVES_TITLE],
             strings[UiText.SETTINGS_SAVES_HINT],
         ) {
             Row(
-                Modifier.fillMaxWidth().clickable { onEnabledChange(!enabled) }.padding(vertical = Space.XS),
+                Modifier.fillMaxWidth().clickable(enabled = loaded) { onEnabledChange(!enabled) }.padding(vertical = Space.XS),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
-                Checkbox(checked = enabled, onCheckedChange = onEnabledChange)
+                Checkbox(checked = enabled, onCheckedChange = onEnabledChange, enabled = loaded)
                 Column(Modifier.weight(1f)) {
                     Text(strings[UiText.SETTINGS_SAVES_ON], style = MaterialTheme.typography.titleSmall)
                     Text(
@@ -1920,7 +1549,7 @@ private fun SavesTab(
                     onValueChange = { onHoursChange(it.filter { ch -> ch.isDigit() }.take(3)) },
                     label = { Text(strings[UiText.SETTINGS_SAVES_INTERVAL_LABEL]) },
                     singleLine = true,
-                    enabled = enabled,
+                    enabled = enabled && loaded,
                     modifier = Modifier.width(150.dp),
                 )
                 Text(
@@ -1944,7 +1573,7 @@ private fun SavesTab(
                     onValueChange = { onKeepChange(it.filter { ch -> ch.isDigit() }.take(2)) },
                     label = { Text(strings[UiText.SETTINGS_SAVES_KEEP_LABEL]) },
                     singleLine = true,
-                    enabled = enabled,
+                    enabled = enabled && loaded,
                     modifier = Modifier.width(150.dp),
                 )
                 Text(
@@ -1964,25 +1593,13 @@ private fun SavesTab(
                 InfoLine(strings[UiText.SETTINGS_SAVES_WHEN_RESTORE], strings[UiText.SETTINGS_SAVES_WHEN_RESTORE_NOTE])
             }
         }
-        SettingCard(strings[UiText.SETTINGS_SAVES_TODO_TITLE], strings[UiText.SETTINGS_SAVES_TODO_HINT]) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
-                InfoLine(strings[UiText.SETTINGS_SAVES_TODO_TIMER], strings[UiText.SETTINGS_SAVES_TODO_TIMER_NOTE])
-                InfoLine(strings[UiText.SETTINGS_SAVES_TODO_CLOUD], strings[UiText.SETTINGS_SAVES_TODO_CLOUD_NOTE])
-                InfoLine(strings[UiText.SETTINGS_SAVES_TODO_WHOLE], strings[UiText.SETTINGS_SAVES_TODO_WHOLE_NOTE])
-            }
+        OutlinedButton(onClick = onResetDefaults, enabled = loaded) {
+            Text(strings[UiText.SETTINGS_RESET])
         }
     }
 }
 
-/** 「界面」：选配色。
- *
- * 四套可选，外加一个「跟随系统」。这不是设置项没做完 —— 配色多到能调的时候，
- * 用户会先花十分钟纠结，然后所有页面的验收都要乘以主题数量。深浅各两套够让
- * 白天用的人挑一个亮的、晚上用的人挑一个不刺眼的，想要自动化就交给「跟随系统」。
- *
- * 点一下立刻生效并落盘，不跟底部「保存」按钮走：换配色是即时反馈的事，
- * 点完还要再点一次保存，中间那一眼看到的新颜色就像没生效。
- */
+/** 「界面」：配色、模式、语言等显示设置即时生效并单字段落盘，失败回滚。 */
 @Composable
 private fun InterfaceTab(
     theme: LauncherTheme,
@@ -2002,26 +1619,28 @@ private fun InterfaceTab(
     onPickTrayEnabled: (Boolean) -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    // 系统当前深浅色：只用来给「跟随系统」那一行显示它现在落在哪一套。
+    // 系统当前深浅色：只用来给「跟随系统」那一格显示它现在落在哪一套。
     val systemDark = isSystemInDarkTheme()
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         SettingCard(
             strings[UiText.SETTINGS_UI_THEME_TITLE],
             strings[UiText.SETTINGS_UI_THEME_HINT],
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                LauncherTheme.entries.forEach { option ->
-                    ThemeRow(
-                        option = option,
-                        // 「跟随系统」要显示它现在实际落在哪一套，否则用户看不出自己看到的是哪个。
-                        effective = option.resolve(systemDark),
-                        selected = option == theme,
-                        onClick = { onPick(option) },
-                    )
+                LauncherTheme.entries.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                        row.forEach { option ->
+                            ThemeRow(
+                                option = option,
+                                effective = option.resolve(systemDark),
+                                selected = option == theme,
+                                onClick = { onPick(option) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(2 - row.size) { Box(Modifier.weight(1f)) }
+                    }
                 }
-                // 标题栏在窗口那一层画，不归 Compose 管，所以单独说明它会跟着走：
-                // 用户切到深色后发现顶部也变深，才知道这是设计好的，而不是碰巧。
-                // 用 tertiary 色让它和普通说明文字区分开，不至于被当成又一段描述扫过去。
                 Text(
                     strings[UiText.SETTINGS_UI_THEME_TITLEBAR],
                     style = MaterialTheme.typography.bodySmall,
@@ -2034,48 +1653,52 @@ private fun InterfaceTab(
             strings[UiText.SETTINGS_UI_MODE_HINT],
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                UiMode.entries.forEach { option ->
-                    UiModeRow(
-                        option = option,
-                        selected = option == uiMode,
-                        onClick = { onPickUiMode(option) },
-                    )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                    UiMode.entries.forEach { option ->
+                        UiModeRow(
+                            option = option,
+                            selected = option == uiMode,
+                            onClick = { onPickUiMode(option) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
+                // 动效只由界面模式决定：简洁档不留过渡、完整档留。这里只读说明它去哪了。
+                Text(
+                    if (uiMode == UiMode.SIMPLE) {
+                        strings[UiText.SETTINGS_UI_MOTION_SIMPLE]
+                    } else {
+                        strings[UiText.SETTINGS_UI_MOTION_FULL]
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
-        // 这一张卡自己也得跟着语言变：只读英文的人在满页中文里得先找得到它，
-        // 才谈得上把界面切过去。所以卡名与说明取自同一份文案表（见 UiText.LANGUAGE_TITLE）。
+        // 卡名与说明取自语言文案表：只读英文的人也得先找得到这一张。
         val effective = LocalUiStrings.current
         val system = LauncherLanguage.systemDefault()
         SettingCard(effective[UiText.LANGUAGE_TITLE], effective[UiText.LANGUAGE_NOTE]) {
-            // 每一项都画成「语言自己的写法 + 它对应的 id」：只能读英文的人在
-            // 一列汉字里找不到自己那一项，所以 "English" 永远写成 English。
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 LanguageRow(
                     title = effective[UiText.LANGUAGE_FOLLOW_SYSTEM],
-                    // 「跟随系统」那一格要显示它现在实际落在哪种语言上，否则用户看不出
-                    // 自己眼前这段英文是选的还是跟着系统来的。这里只写语言名本身，
-                    // 不写「现在：」—— 那三个字也得翻译，而语言名已经说明白了。
                     note = system.label,
                     selected = languageSetting.isBlank(),
                     onClick = { onPickLanguage(null) },
+                    modifier = Modifier.weight(1f),
                 )
                 LauncherLanguage.entries.forEach { option ->
                     LanguageRow(
                         title = option.label,
-                        // 小字写的是存进设置的那个值：用户手改文件时能对上号。
-                        note = option.id,
+                        note = "",
                         selected = languageSetting.isNotBlank() && option == launcherLanguage,
                         onClick = { onPickLanguage(option) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
-        // 界面缩放：整棵树按同一个比例缩，不是只放大字号。
-        //
-        // 为什么不提供「跟随系统」：系统 DPI 本来就一直在起作用，这一格是叠在它
-        // 上面的额外倍数，100% 就等于完全听系统的 —— 再给一格「跟随系统」等于把
-        // 「100%」换个说法，反而让人以为选 100% 会关掉系统缩放。
+        // 界面缩放：整棵树按同一个比例缩。100% 就是完全听系统 DPI，不另给「跟随系统」。
         SettingCard(
             strings[UiText.SETTINGS_UI_SCALE_TITLE],
             strings[UiText.SETTINGS_UI_SCALE_HINT],
@@ -2093,13 +1716,10 @@ private fun InterfaceTab(
                     )
                     Text(
                         uiScaleSummary(uiScalePercent, strings),
-
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                // 滑条按「档位下标」走而不是按百分比：STOPS 是等距的，下标与百分比
-                // 一一对应，用下标能保证拖出来的值一定落在刻度上，不会出现 123%。
                 val stops = UiScale.STOPS
                 val currentIndex = stops.indexOf(UiScale.nearestStop(uiScalePercent)).coerceAtLeast(0)
                 Slider(
@@ -2139,23 +1759,6 @@ private fun InterfaceTab(
                 )
             }
         }
-        // 动效那格勾选框 2026-11-22 删掉了（用户口径 m07326：开着和关着几乎没差别，
-        // 「减少一些动画选项」）。现在动效只由上面那格界面模式决定：简洁档不留过渡、
-        // 完整档留。留一段只读的说明，是为了让找这个开关的人知道它去哪了。
-        SettingCard(
-            strings[UiText.SETTINGS_UI_MOTION_TITLE],
-            strings[UiText.SETTINGS_UI_MOTION_HINT],
-        ) {
-            Text(
-                if (uiMode == UiMode.SIMPLE) {
-                    strings[UiText.SETTINGS_UI_MOTION_SIMPLE]
-                } else {
-                    strings[UiText.SETTINGS_UI_MOTION_FULL]
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         SettingCard(
             strings[UiText.SETTINGS_UI_TRAY_TITLE],
             strings[UiText.SETTINGS_UI_TRAY_HINT],
@@ -2184,32 +1787,26 @@ private fun InterfaceTab(
             strings[UiText.SETTINGS_UI_KEYS_HINT],
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
-                // 这张表要按当前界面语言生成，所以取的是函数结果而不是一个常量。
                 shortcutHints(LocalUiStrings.current).forEach { hint -> InfoLine(hint.combo, hint.what) }
-            }
-        }
-        SettingCard(strings[UiText.SETTINGS_UI_TODO_TITLE], strings[UiText.SETTINGS_UI_TODO_HINT]) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
-                InfoLine(strings[UiText.SETTINGS_UI_TODO_FONT], strings[UiText.SETTINGS_UI_TODO_FONT_NOTE])
-                InfoLine(strings[UiText.SETTINGS_UI_TODO_NAV], strings[UiText.SETTINGS_UI_TODO_NAV_NOTE])
-                InfoLine(strings[UiText.SETTINGS_UI_TODO_I18N], strings[UiText.SETTINGS_UI_TODO_I18N_NOTE])
             }
         }
     }
 }
 
 /**
- * 一行语言选项。
- *
- * 与 [UiModeRow] 同一个造型（整行可点、选中打勾），左边不放示意图 ——
- * 语言之间的差别不在画面上，给个色块或小条只会占地方。
- * 名字用这种语言自己的写法（"English" 就写 English），小字写存进设置的那个值，
- * 用户想去文件里手改时能对上号。
+ * 语言卡里的一格：名字用这种语言自己的写法，小字只在「跟随系统」时写出当前落点。
+ * 中文、英文、日文并排，只读其中一种的人也能一眼找到自己那一格。
  */
 @Composable
-private fun LanguageRow(title: String, note: String, selected: Boolean, onClick: () -> Unit) {
+private fun LanguageRow(
+    title: String,
+    note: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        modifier = modifier.clickable { onClick() },
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer
@@ -2218,46 +1815,53 @@ private fun LanguageRow(title: String, note: String, selected: Boolean, onClick:
             },
         ),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(Space.MD),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.MD),
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.SM),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.XS),
+            ) {
                 Text(
                     title,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier.weight(1f),
                 )
+                if (selected) {
+                    Text(
+                        "✓",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            if (note.isNotBlank()) {
                 Text(
                     note,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (selected) {
-                Text(
-                    "✓",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
         }
     }
 }
 
 /**
- * 一行界面模式选项。
- *
- * 与 [ThemeRow] 同一个造型（整行可点、选中打勾），但左边不放色块 ——
- * 两档的差别不是颜色，给了色块反而像在说「简洁模式是另一套皮肤」。
- * 改成两块「次要项显示 / 收起」的小示意：上面一行实心、下面一行只有轮廓，
- * 一眼能看出「收起」指的是列表长度而不是功能多少。
+ * 界面模式的一格：两档并排，只改列表密度，不动配色或主题。
  */
 @Composable
-private fun UiModeRow(option: UiMode, selected: Boolean, onClick: () -> Unit) {
+private fun UiModeRow(
+    option: UiMode,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val strings = LocalUiStrings.current
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        modifier = modifier.clickable { onClick() },
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer
@@ -2266,49 +1870,34 @@ private fun UiModeRow(option: UiMode, selected: Boolean, onClick: () -> Unit) {
             },
         ),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(Space.MD),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.MD),
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.SM),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
-            Column(Modifier.width(52.dp), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
-                val shown = if (option == UiMode.FULL) 4 else 2
-                repeat(4) { index ->
-                    val on = index < shown
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .background(
-                                if (on) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
-                                },
-                                RoundedCornerShape(4.dp),
-                            ),
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.XS),
+            ) {
+                Text(
+                    strings.modeName(option),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier.weight(1f),
+                )
+                if (selected) {
+                    Text(
+                        "✓",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
-                Text(
-                    LocalUiStrings.current.modeName(option),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                )
-                Text(
-                    uiModeNoteOf(option, LocalUiStrings.current),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (selected) {
-                Text(
-                    "✓",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+            Text(
+                uiModeNoteOf(option, strings),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -2320,17 +1909,21 @@ internal fun uiModeNoteOf(option: UiMode, strings: UiStrings = UiStringsZhCn): S
 }
 
 /**
- * 一行配色选项：左边一块双色小样，中间名字与说明，右边选中标记。
- *
- * 小样用两格而不是一整块色：用户要判断的是「底是深的还是浅的、强调色跳不跳」，
- * 两个方块并排放比一整块纯色更有信息量。
+ * 配色卡里的一格：上面一条双色小样（底色 + 强调色），下面名字与说明，选中打勾。
+ * 两列摆放，五套配色不用一人占一整行。
  */
 @Composable
-private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: Boolean, onClick: () -> Unit) {
+private fun ThemeRow(
+    option: LauncherTheme,
+    effective: LauncherTheme,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val strings = LocalUiStrings.current
     val palette = paletteOf(effective)
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        modifier = modifier.clickable { onClick() },
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer
@@ -2339,34 +1932,41 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
             },
         ),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(Space.MD),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.MD),
+        Column(
+            Modifier.fillMaxWidth().padding(Space.SM),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
-            Row(Modifier.width(52.dp).height(30.dp)) {
-                Box(Modifier.weight(1f).fillMaxHeight().background(Color(palette.background)))
-                Box(Modifier.weight(1f).fillMaxHeight().background(Color(palette.primary)))
+            Row(
+                Modifier.fillMaxWidth().height(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.XS),
+            ) {
+                Box(Modifier.weight(1f).fillMaxHeight().background(Color(palette.background), RoundedCornerShape(4.dp)))
+                Box(Modifier.weight(1f).fillMaxHeight().background(Color(palette.primary), RoundedCornerShape(4.dp)))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.XS),
+            ) {
                 Text(
                     option.labelOf(strings),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier.weight(1f),
                 )
-                Text(
-                    themeNoteOf(option, effective, strings),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (selected) {
+                    Text(
+                        "✓",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
-            if (selected) {
-                Text(
-                    "✓",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+            Text(
+                themeNoteOf(option, effective, strings),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -2380,7 +1980,7 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
 private fun themeNoteOf(option: LauncherTheme, effective: LauncherTheme, strings: UiStrings): String =
     option.noteOf(effective, strings)
 
-/** 「其他」：文件在哪、上次什么时候存的、怎么恢复默认。 */
+/** 「其他」：文件在哪、上次什么时候存的、怎么导入导出。恢复默认只在各设置所属分页里。 */
 @Composable
 private fun OtherTab(
     loadedFrom: String,
@@ -2388,13 +1988,12 @@ private fun OtherTab(
     loaded: Boolean,
     portableDataDir: FsPath?,
     launcherDir: FsPath?,
-    onResetDefaults: () -> Unit,
     transferBusy: Boolean,
     onExport: () -> Unit,
     onImport: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         PortableCard(portableDataDir = portableDataDir, launcherDir = launcherDir)
         SettingCard(strings[UiText.SETTINGS_OTHER_FILE_TITLE], strings[UiText.SETTINGS_OTHER_FILE_HINT]) {
             Text(
@@ -2430,9 +2029,6 @@ private fun OtherTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        SettingCard(strings[UiText.SETTINGS_OTHER_RESET_TITLE], strings[UiText.SETTINGS_OTHER_RESET_HINT]) {
-            OutlinedButton(onClick = onResetDefaults, enabled = loaded) { Text(strings[UiText.SETTINGS_RESET]) }
         }
     }
 }
@@ -2501,13 +2097,15 @@ internal fun SettingCard(title: String, hint: String, content: @Composable () ->
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(
-                hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (hint.isNotBlank()) {
+                Text(
+                    hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             content()
         }
     }

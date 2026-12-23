@@ -66,6 +66,35 @@ class EmptyGuideTest {
         assertNull(EmptyGuide.forInstance(scanned = true, isGameDirectory = true, total = 3, shown = 3, query = ""))
     }
 
+    @Test
+    fun 自有空游戏目录引导下载而不是换目录() {
+        val card = assertNotNull(
+            EmptyGuide.forInstance(
+                scanned = true,
+                isGameDirectory = false,
+                total = 0,
+                shown = 0,
+                query = "",
+                ownedEmptyRoot = true,
+            ),
+        )
+        assertEquals(EmptyGuide.Reason.NO_VERSIONS, card.reason)
+        assertEquals(EmptyGuide.Action.DOWNLOAD, card.action)
+        assertEquals("去下载游戏版本", card.actionLabel)
+        assertTrue(card.detail.contains("本启动器"), "必须先说明这是自己的游戏目录")
+        assertFalse(card.title.contains("不像游戏目录"))
+        assertTrue(card.steps.isEmpty())
+    }
+
+    @Test
+    fun 非自有目录即使空也不能当成已就绪() {
+        val card = assertNotNull(
+            EmptyGuide.forInstance(scanned = true, isGameDirectory = false, total = 0, shown = 0, query = ""),
+        )
+        assertEquals(EmptyGuide.Action.PICK_DIR, card.action)
+        assertEquals(EmptyGuide.Reason.NOT_A_GAME_DIR, card.reason)
+    }
+
     // —— 下载页 ——
 
     @Test

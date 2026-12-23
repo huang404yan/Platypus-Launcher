@@ -25,7 +25,7 @@ import kotlin.system.exitProcess
  *
  * 只由 `gradle :app-desktop:deleteSmoke` 调用，不进发行包。
  *
- * 参数：<临时游戏目录>（默认 dist/_delete-smoke，由 build.gradle.kts 的 -PdeleteDir 决定）
+ * 参数：<临时游戏目录>（默认 test-artifacts/_delete-smoke，由 build.gradle.kts 的 -PdeleteDir 决定）
  *
  * 全程只在这个临时目录里造/删文件，不碰任何真实 .minecraft。
  */
