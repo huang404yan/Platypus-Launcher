@@ -2934,6 +2934,15 @@ interface UiStrings {
     /** 主框架 · 关窗询问的标题，[games] 是还在跑的游戏个数。 */
     fun appCloseTitle(games: Int): String
 
+    /** 主框架 · 还有后台下载/安装任务没跑完时的关窗标题与托盘提示，[tasks] 是个数。 */
+    fun appCloseTasksTitle(tasks: Int): String
+
+    /** 主框架 · 收进托盘后告知下载任务仍在后台继续。 */
+    fun appCloseTasksContinue(tasks: Int): String
+
+    /** 主框架 · 没有托盘、退出会中断下载任务时的说明。 */
+    val appCloseTasksNoTrayBody: String
+
     /** 主框架 · 运行中卡片的标题：[games] 个游戏、[tasks] 件长任务。 */
     fun appRunningTitle(games: Int, tasks: Int): String
 
@@ -11065,6 +11074,12 @@ object UiStringsZhCn : UiStrings {
 
     override fun appCloseTitle(games: Int): String =
         if (games == 1) "还有一个游戏在跑" else "还有 " + games + " 个游戏在跑"
+    override fun appCloseTasksTitle(tasks: Int): String =
+        "还有 " + tasks + " 个后台任务没跑完"
+    override fun appCloseTasksContinue(tasks: Int): String =
+        "已收起到托盘：" + tasks + " 个下载/安装任务仍在后台继续。双击通知区的图标回来查看进度。"
+    override val appCloseTasksNoTrayBody: String =
+        "现在退出启动器会中断这些任务，没下完的文件不会继续。要它们跑完就选「先不关」，或者在下载页取消。"
 
     override fun appRunningTitle(games: Int, tasks: Int): String = when {
         games == 0 && tasks == 0 -> this[UiText.APP_RUNNING_NONE]
@@ -19330,6 +19345,12 @@ object UiStringsEnUs : UiStrings {
 
     override fun appCloseTitle(games: Int): String =
         if (games == 1) "A game is still running" else countOf(games, "game") + " are still running"
+    override fun appCloseTasksTitle(tasks: Int): String =
+        if (tasks == 1) "1 background task is still running" else tasks.toString() + " background tasks are still running"
+    override fun appCloseTasksContinue(tasks: Int): String =
+        "Hidden to tray: " + tasks + " download/install task(s) keep running in the background. Double-click the tray icon to check progress."
+    override val appCloseTasksNoTrayBody: String =
+        "Quitting now interrupts these tasks and unfinished files will not continue. Choose Stay here to let them finish, or cancel them from the Download page."
 
     override fun appRunningTitle(games: Int, tasks: Int): String = when {
         games == 0 && tasks == 0 -> this[UiText.APP_RUNNING_NONE]

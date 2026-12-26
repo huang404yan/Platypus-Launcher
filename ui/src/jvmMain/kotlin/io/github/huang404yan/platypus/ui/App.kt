@@ -430,6 +430,8 @@ fun App(
         // 不直接杀进程 —— 用户点右上角那个 × 的意图可能只是「先把启动器收起来」，
         // 拿它当「结束游戏」会使存档停在半截。
         var closeAsk by remember { mutableStateOf(false) }
+        // 2026-12-26 回执 BF-08：没有托盘、退出会中断下载/安装任务时也先问一句。
+        var closeTasksAsk by remember { mutableStateOf(false) }
 
         // 点顶栏胶囊展开的那张卡：胶囊上只有一个数字，用户看不出是哪几个（docs/64 走查 g2）。
         var runningAsk by remember { mutableStateOf(false) }
@@ -443,7 +445,19 @@ fun App(
                 // 通知区还有图标，用户随时能叫回来；真要走托盘右键的「退出」。
                 // 反过来做（点 × 直接杀进程、托盘图标跟着消失）会让「最小化到托盘」
                 // 这个能力实际上永远用不上 —— 用户根本没有别的办法把窗口收起来。
-                onHideToTray != null -> onHideToTray(0)
+                onHideToTray != null -> {
+                    onHideToTray(0)
+                    // 2026-12-26 回执 BF-08：收进托盘后下载还在后台继续 —— 有任务时补一句说明，
+                    // 别让人以为点了 × 就把没下完的东西掐了。
+                    if (runningTasks.isNotEmpty()) {
+                        onSystemNotice?.invoke(
+                            strings.appCloseTasksTitle(runningTasks.size),
+                            strings.appCloseTasksContinue(runningTasks.size),
+                        )
+                    }
+                }
+                // 没有托盘可藏：退出会中断正在跑的下载/安装，先问一句。
+                runningTasks.isNotEmpty() -> closeTasksAsk = true
                 else -> onCloseConfirmed()
             }
         }
@@ -930,6 +944,29 @@ fun App(
                             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         ) { Text(strings[UiText.APP_CLOSE_STOP_GAMES]) }
                     }
+                },
+            )
+        }
+
+        if (closeTasksAsk) {
+            AlertDialog(
+                onDismissRequest = { closeTasksAsk = false },
+                title = { Text(strings.appCloseTasksTitle(runningTasks.size)) },
+                text = {
+                    Text(
+                        strings.appCloseTasksNoTrayBody,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { closeTasksAsk = false }) { Text(strings[UiText.APP_CLOSE_KEEP_OPEN]) }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        closeTasksAsk = false
+                        onCloseConfirmed()
+                    }) { Text(strings[UiText.APP_CLOSE_QUIT_ONLY]) }
                 },
             )
         }
