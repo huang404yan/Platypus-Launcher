@@ -620,6 +620,8 @@ enum class UiText {
     DETAIL_MEMORY_TITLE,
     /** 实例详情 · 内存这个数与启动页同一个数的说明。 */
     DETAIL_MEMORY_HINT,
+    /** 实例详情 · 内存「跟随默认」开关的标签。 */
+    DETAIL_MEMORY_FOLLOW,
     /** 实例详情 · JVM 参数输入框的标签。 */
     DETAIL_JVM_ARGS_LABEL,
     /** 实例详情 · JVM 参数交到哪、影响什么。 */

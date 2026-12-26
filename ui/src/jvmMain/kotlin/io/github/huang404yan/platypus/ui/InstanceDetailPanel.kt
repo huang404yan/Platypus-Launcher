@@ -174,6 +174,10 @@ internal fun InstanceDetailPanel(
     // 设置页的「默认内存」。勾了「跟随默认」的实例，滑条上显示的、真正进 -Xmx 的都是这个数
     // （规则见 Instance.effectiveMemoryMb）；它异步读到，所以下面还有一个 LaunchedEffect 回填。
     var defaultMemoryMb by remember { mutableStateOf(Instance.DEFAULT_MEMORY_MB) }
+    // 2026-12-26 回执 BF-13：这个字段以前只会被读，界面上没有任何地方能把它改成 true；现在给显式开关。
+    var memoryFollowsDefault by remember(instance.directory, instance.memoryFollowsDefault) {
+        mutableStateOf(instance.memoryFollowsDefault)
+    }
     var jvmArgsText by remember(instance.directory) { mutableStateOf(instance.extraJvmArgs.joinToString("\n")) }
     // 游戏参数与 JVM 参数分开两栏：合成一栏的话启动时分不清该给 java 还是给游戏，
     // 塞错不是「不生效」而是直接起不来（--width 给 java 会报「无法识别的选项」）。
@@ -684,9 +688,13 @@ internal fun InstanceDetailPanel(
         }
         // 滑条上的数和「跟随默认」时的生效值一致 → 继续保持跟随；拖到别处才脱离。
         // 与启动页 saveMemory 同一条口径，两边不能各判一套。
-        val following = instance.memoryFollowsDefault &&
-            memoryMb == Instance.effectiveMemoryMb(instance, defaultMemoryMb)
-        val updated = result.instance.copy(memoryFollowsDefault = following)
+        // 2026-12-26 BF-13：跟随与否由那个显式开关决定（不再靠「滑条值恰好等于默认值」猜）。
+        // 跟随中滑条是禁用的、显示的就是默认值，落盘时把默认值抄进 memoryMb 让文件自解释。
+        val following = memoryFollowsDefault
+        val updated = result.instance.copy(
+            memoryFollowsDefault = following,
+            memoryMb = if (following) Instance.clampMemoryMb(defaultMemoryMb) else result.instance.memoryMb,
+        )
         val memoryMb = updated.memoryMb
         saving = true
         scope.launch {
@@ -954,10 +962,38 @@ internal fun InstanceDetailPanel(
                     }
                     SETUP_LAUNCH -> {
                         DetailCard(strings[UiText.DETAIL_MEMORY_TITLE]) {
+                            // 2026-12-26 回执 BF-13：显式给「跟随默认（全局）」开关；开着时滑条只看不拖，
+                            // 显示与进 -Xmx 的都是设置里的默认内存（不再只能看 2G 的老默认）。
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Space.MD),
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                                    Text(
+                                        strings[UiText.DETAIL_MEMORY_FOLLOW],
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    Text(
+                                        strings.memorySliderLabel(defaultMemoryMb, memoryPresetLabel(defaultMemoryMb)),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = memoryFollowsDefault,
+                                    onCheckedChange = { follow ->
+                                        memoryFollowsDefault = follow
+                                        // 开：滑条立刻显示默认值；关：保留此刻的数（不弹回老值）。
+                                        if (follow) memoryMb = defaultMemoryMb
+                                    },
+                                    enabled = !saving,
+                                )
+                            }
                             MemorySlider(
                                 valueMb = memoryMb,
                                 onChange = { memoryMb = it },
-                                enabled = !saving,
+                                enabled = !saving && !memoryFollowsDefault,
                             )
                             Text(
                                 strings[UiText.DETAIL_MEMORY_HINT],
