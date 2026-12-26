@@ -113,6 +113,7 @@ internal suspend fun refreshAfterKick(refresh: suspend () -> Boolean): Boolean =
 fun LinkPage(
     initialGameRoot: String? = null,
     backend: LauncherBackend? = null,
+    serverInstallRunner: ServerInstallRunner = defaultServerInstallRunner(),
     onPlay: (String) -> Unit = {},
 ) {
     val strings = LocalUiStrings.current
@@ -347,6 +348,7 @@ var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
                 backend = backend,
                 runtime = runtime,
                 onNotice = { notice = it },
+                serverInstallRunner = serverInstallRunner,
             )
         }
     }
@@ -364,6 +366,7 @@ private fun ServerColumn(
     backend: LauncherBackend?,
     runtime: ServerRuntime,
     onNotice: (String) -> Unit,
+    serverInstallRunner: ServerInstallRunner = defaultServerInstallRunner(),
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -396,6 +399,13 @@ private fun ServerColumn(
     }
 
     LaunchedEffect(Unit) { reload() }
+
+    // 2026-12-26 BF-09：用户可能在「联机 → 服务器」这页等安装跑完 —— 装完后登记已由
+    // ServerRunner 落盘，这里跟着把列表读回来；否则一直显示「去下载 → 服务端」。
+    val installPhase = serverInstallRunner.state.collectAsState().value.phase
+    LaunchedEffect(installPhase) {
+        if (installPhase is ServerPhase.Finished) reload()
+    }
 
     val openConfig = configDir
     if (openConfig != null) {

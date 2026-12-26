@@ -183,6 +183,7 @@ class ServerPageRunnerTest {
             javaPath: String?,
             strings: UiStrings,
             preferences: DownloadPreferences,
+            registry: ServerRepository?,
         ) {
             starts += StartCall(targetDir, versionId, loader, memoryMb, manifest, javaPath, strings)
         }

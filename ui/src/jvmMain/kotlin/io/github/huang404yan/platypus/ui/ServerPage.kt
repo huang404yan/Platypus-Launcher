@@ -129,6 +129,7 @@ internal object ServerRunner : ServerInstallRunner {
         // ServerRunner 是 object，拿不到 CompositionLocal，所以语言从调用方传进来。
         strings: UiStrings,
         preferences: DownloadPreferences,
+        registry: ServerRepository?,
     ) {
         if (_state.value.phase is ServerPhase.Running) {
             hint(strings[UiText.SERVER_BUSY])
@@ -167,6 +168,18 @@ internal object ServerRunner : ServerInstallRunner {
                 ) {
                     is Outcome.Ok -> {
                         val result = done.value
+                        // 2026-12-26 BF-09：登记在下载任务里做，不依赖 ServerPage 还在不在组合里 ——
+                        // 装完之后用户可能已经切到「联机 → 服务器」，那边以前检测不到新装的服务端、
+                        // 还提示「去下载 → 服务端」。先落盘再置 Finished：页面看到 Finished 时列表已经能读到。
+                        if (registry != null) {
+                            when (val saved = persistServerRegistry(registry, serverEntryOf(result, memoryMb = memoryMb, javaPath = javaPath))) {
+                                is Outcome.Ok -> Unit
+                                is Outcome.Failed -> _state.update {
+                                    it.copy(message = strings.serverRegistrySaveFailed(saved.reason.message))
+                                }
+                                Outcome.Cancelled -> Unit
+                            }
+                        }
                         _state.update {
                             it.copy(
                                 phase = ServerPhase.Finished(result),
@@ -365,7 +378,6 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
     var lastMemoryMb by remember { mutableStateOf(ServerInstaller.DEFAULT_MEMORY_MB) }
     var registryNotice by remember { mutableStateOf("") }
     var registryError by remember { mutableStateOf("") }
-    var registeredDir by remember { mutableStateOf("") }
 
     // —— 备份与定时（2026-12-03 加）——
     /** 当前编辑的那份策略。进页面时从登记里读，换服务端时跟着换。 */
@@ -428,23 +440,10 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
 
     // 装完自动登记一次。用目录去重而不是用 id：页面切走再回来还会看到同一个 Finished，
     // 那时结果对象还是原来那个，重复登记只会把同一条覆盖成一样的内容。
+    // 2026-12-26 BF-09：自动登记已搬进 ServerRunner.start 的下载任务里（页面不在也会落盘）；
+    // 这里只在看到 Finished 时把登记列表读回来刷新页面。
     LaunchedEffect(state.phase) {
-        val finished = state.phase as? ServerPhase.Finished ?: return@LaunchedEffect
-        val repo = backend?.servers ?: return@LaunchedEffect
-        val dir = finished.result.dir.text
-        if (dir == registeredDir) return@LaunchedEffect
-        val entry = serverEntryOf(finished.result, memoryMb = lastMemoryMb, javaPath = javaPath)
-        when (val saved = persistServerRegistry(repo, entry)) {
-            is Outcome.Ok -> {
-                registeredDir = dir
-                reloadEntries()
-            }
-            is Outcome.Failed -> {
-                registryError = strings.serverRegistrySaveFailed(saved.reason.message)
-                return@LaunchedEffect
-            }
-            Outcome.Cancelled -> return@LaunchedEffect
-        }
+        if (state.phase is ServerPhase.Finished) reloadEntries()
     }
 
     suspend fun refreshManifest() {
@@ -497,6 +496,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
             javaPath = javaPath,
             strings = strings,
             preferences = downloadPrefs,
+            registry = backend?.servers,
         )
     }
 

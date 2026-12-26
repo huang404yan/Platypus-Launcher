@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.install.ServerLoader
+import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import kotlinx.coroutines.flow.StateFlow
 
@@ -25,6 +26,11 @@ interface ServerInstallRunner {
         javaPath: String? = null,
         strings: UiStrings = UiStringsZhCn,
         preferences: DownloadPreferences = DownloadPreferences(),
+        /**
+         * 装完后自动登记的仓库。给了就在下载任务里落盘（用户已经切走也照落）；
+         * 2026-12-26 BF-09：以前靠 ServerPage 的组合效应登记，人不在那页就登记不上。
+         */
+        registry: ServerRepository? = null,
     )
 
     fun cancel()

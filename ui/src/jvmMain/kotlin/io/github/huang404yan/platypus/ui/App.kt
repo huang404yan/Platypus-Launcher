@@ -670,7 +670,7 @@ fun App(
                                 page = Page.LAUNCH
                             }
                         } }
-                        Page.LINK -> LinkPage(initialGameRoot = initialGameRoot, backend = backend) { address ->
+                        Page.LINK -> LinkPage(initialGameRoot = initialGameRoot, backend = backend, serverInstallRunner = serverInstallRunner) { address ->
                             quickPlay = address
                             page = Page.LAUNCH
                         }
