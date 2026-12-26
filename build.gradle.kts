@@ -675,15 +675,77 @@ val checkEngineImports = tasks.register("checkEngineImports") {
 //
 // 白名单的 key 是「对象名.变量名」，理由必须写清三件事：它是什么、谁在写、为什么不能透传。
 // 带 private set 的 var 不要求登记：外部改不了，就不属于这条规则管的风险。
+// ---- 主源码里构造 kotlin.Result（Result.success/failure）必须登记（2026-12-26 自检补漏） ----
+// Outcome 三态是统一口径；2026-12-26 又冒出四处 Result 型 suspend 尝试助手（都先把
+// CancellationException 重抛出去，安全），但没有门禁看住 Result.success/failure 的新用法。
+// 这里把现有四个文件冻结，名单外新出现就红；新增请改用 Outcome。
+val checkResultUsage = tasks.register("checkResultUsage") {
+    group = "verification"
+    description = "主源码里 kotlin.Result 的 Result.success / Result.failure 构造点只许在冻结名单里"
+
+    val scannedModules = listOf("core", "ui", "app-desktop", "androidApp")
+    inputs.files(scannedModules.map { fileTree(it) { include("src/**/*.kt") } })
+
+    val allowed = mapOf(
+        "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/JavaTab.kt" to
+            "javaTabAttempt()：suspend 尝试助手，先重抛 CancellationException 再 Result.success/failure",
+        "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/A1Attempts.kt" to
+            "a1AttemptResult()：suspend 尝试助手，先重抛 CancellationException 再 Result.success/failure",
+        "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/AndroidLaunchFallback.kt" to
+            "androidLaunchAttempt()：suspend 尝试助手，先重抛 CancellationException 再 Result.success/failure",
+        "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/AndroidSettingsAttempt.kt" to
+            "androidSettingsAttempt()：suspend 尝试助手，先重抛 CancellationException 再 Result.success/failure",
+    )
+
+    doLast {
+        val hit = Regex("\\bResult\\s*\\.\\s*(?:success|failure)\\b")
+        val separator = File.separator
+        val testPath = separator + "src" + separator + "test" + separator
+        val jvmTestPath = separator + "src" + separator + "jvmTest" + separator
+        fun isTest(p: String) = p.contains(testPath) || p.contains(jvmTestPath)
+        val problems = mutableListOf<String>()
+        for (module in scannedModules) {
+            val root = file(module)
+            if (!root.isDirectory) continue
+            root.walkTopDown()
+                .filter { it.isFile && it.name.endsWith(".kt") }
+                .filter { !isTest(it.path) }
+                .forEach { source ->
+                    val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                    if (rel !in allowed) {
+                        source.readLines().forEachIndexed { index, line ->
+                            val trimmed = line.trim()
+                            if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) return@forEachIndexed
+                            if (hit.containsMatchIn(line)) problems += rel + ":" + (index + 1) + "  " + trimmed
+                        }
+                    }
+                }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "主源码里有 " + problems.size + " 处 kotlin.Result 构造不在冻结名单里：\n" + problems.joinToString("\n") +
+                    "\n\n统一用 Outcome 三态；真要新增 Result.success/failure，先在 build.gradle.kts 的 checkResultUsage 名单里登记并写清理由。",
+            )
+        }
+        logger.lifecycle("[result] 检查通过：主源码里 Result.success/failure 只出现在 " + allowed.size + " 个已登记文件里")
+    }
+}
+
 val checkGlobalState = tasks.register("checkGlobalState") {
     group = "verification"
-    description = "core 里能被外部写的进程级可变状态必须登记在册，每条写清写入点"
+    description = "四个模块主源码里能被外部写的进程级可变状态必须登记在册，每条写清写入点"
 
     // 不扫 contract：那里的 object 与 var 已经被 :core 的 checkContractBoundaries 全禁了，双保险没意义。
-    val scanned = fileTree(file("core")) {
-        include("src/main/**/*.kt")
-        exclude("src/main/**/contract/**")
-    }
+    // 2026-12-26 自检补漏：不只 core，四个模块主源码的进程级可变状态都在册（ui 是 jvmMain）。
+    val scanned = files(
+        fileTree(file("core")) {
+            include("src/main/**/*.kt")
+            exclude("src/main/**/contract/**")
+        },
+        fileTree(file("ui")) { include("src/jvmMain/**/*.kt") },
+        fileTree(file("app-desktop")) { include("src/main/**/*.kt") },
+        fileTree(file("androidApp")) { include("src/main/**/*.kt") },
+    )
     inputs.files(scanned)
 
     val inRegister = mapOf(
@@ -696,6 +758,44 @@ val checkGlobalState = tasks.register("checkGlobalState") {
             "新建实例默认开隔离。写入点：桌面 App.kt:219 启动块、InstanceDetailPanel.kt:215、SettingsPage.kt:545 / :800 / :926，" +
                 "安卓 Theme.kt:111、SettingsPage.kt:135 与 :170。不能透传：真正读开关的是 InstanceLayouts.of，" +
                 "它有 53 处调用（22 个文件）散在 core / 桌面 / 安卓 / 测试里，把「跟随默认」的判断留在那一处，调用点一行都不用动。",
+        "ModpackRunner.inspectJob" to
+            "整合包导入的解析（只看清单、不写盘）任务句柄，internal object ModpackRunner 的私有 var。" +
+                "写入点：ui/…/InstallRunners.kt:439 inspectJob = TaskCenter.launch；取消 :427 / :475 / :667。" +
+                "语义是「同一时刻只让一个解析任务跑」，新开先 cancel 旧的。任务活过页面、由 object 持有，透传要穿过整个导入调用链，先登记。",
+        "ModpackRunner.prepareJob" to
+            "整合包准备（解析远端、下载 .mrpack 之类）任务句柄，同上 object 的私有 var。" +
+                "写入点：InstallRunners.kt:567 / :774 prepareJob = TaskCenter.launch；完成清空 :890；取消 :558 / :667 / :765。" +
+                "和 inspectJob 一样是「进程里只准一个」，改透传要动整条调用链，先登记。",
+        "Notices.seq" to
+            "完成通知页的提示 id 自增计数器：ui 的 Notices.kt:77 与 androidApp 的 Notices.kt:49 各有一个同名 object/var（门禁按名字登记，一条覆盖两处）。" +
+                "写入点唯一：各自 push() 里 ++seq（ui/Notices.kt:86）。纯进程内单调编号，先到先得，没有可透传的上层，也不需要。",
+        "TaskCenter.parallelLimit" to
+            "桌面端长任务同时可跑的上限（internal object TaskCenter，get/set 都转发给 DefaultTaskRunner 的 Volatile 字段）。" +
+                "写入点：ui/App.kt:222 启动时灌设置、SettingsPage.kt:675 改设置时写（:683 失败回滚写 previous）。" +
+                "设置页改一处、所有任务入口都要读到，透传要穿过全部 launch/open 调用点，先登记。",
+        "WindowTheme.lastHwnd" to
+            "桌面端窗口标题栏深浅色切换的「上一次」缓存（app-desktop …/WindowTheme.kt:53，与 lastDark 一起在 :174/:175 写，:139 读来跳过重复的 DWM 调用）。" +
+                "纯桌面端的操作系统句柄缓存，不是业务状态，没有可透传的上层；只为避免每帧重复调系统接口。",
+        "WindowTheme.lastDark" to
+            "同上的「上一次深色标记」缓存（WindowTheme.kt:54，写 :175，读 :139）。随 lastHwnd 成对使用，理由相同。",
+        "DownloadJobRunner.job" to
+            "安卓客户端原版下载的当前任务句柄（androidApp …/DownloadPage.kt:740，object 内私有 var）。" +
+                "写入点：同文件 AndroidTasks.launch 赋值；取消处置 null。物件活过页面、一个 runner 只能有一个在跑，先登记。",
+        "GraphicsInstallRunner.job" to
+            "安卓图形/资源包安装的当前任务句柄（androidApp …/GraphicsJobs.kt:46 object 内私有 var）；由 AndroidTasks.launch 赋值、取消后置 null，同 object 内读写。" +
+                "一次只跑一个，透传要穿过安卓各页面。",
+        "ModInstallRunner.job" to
+            "安卓模组安装的当前任务句柄（androidApp …/InstallJobs.kt:71 object 内私有 var）。" +
+                "写入点：同文件 AndroidTasks.launch（:85 / :206 等）、取消后置 null；object 级「同时一个」，先登记。",
+        "PackInstallRunner.job" to
+            "安卓整合包安装的当前任务句柄（androidApp …/InstallJobs.kt:320 object 内私有 var）。" +
+                "写入点：同文件 :333 AndroidTasks.launch、取消后置 null；object 级「同时一个」，先登记。",
+        "ServerInstallRunner.job" to
+            "安卓服务端安装的当前任务句柄（androidApp …/InstallJobs.kt:453 object 内私有 var）。" +
+                "写入点：同文件 :467 AndroidTasks.launch、取消后置 null；object 级「同时一个」，先登记。",
+        "JavaInstallRunner.job" to
+            "安卓 Java 运行时安装的当前任务句柄（androidApp …/JavaJobs.kt:45 object 内私有 var）。" +
+                "写入点：同文件 AndroidTasks.launch / 取消后置 null；object 级「同时一个」，先登记。",
     )
 
     doLast {
@@ -745,12 +845,16 @@ val checkGlobalState = tasks.register("checkGlobalState") {
             }
         }
         val gone = inRegister.keys - seen
+        // 2026-12-26：过期登记不再只提示 —— 表里找不到对应变量的条目会让门禁红，逼着同步删账。
         if (gone.isNotEmpty()) {
-            logger.lifecycle("[globals] 登记表里这几条在代码里已经找不到了，删掉它们：" + gone.joinToString(" / "))
+            throw GradleException(
+                "checkGlobalState 登记表里有 " + gone.size + " 条在代码里已经找不到了，请从 build.gradle.kts 的 inRegister 删掉：" +
+                    gone.joinToString(" / "),
+            )
         }
         if (problems.isNotEmpty()) {
             throw GradleException(
-                "core 里有 " + problems.size + " 处没登记的进程级可变状态：\n" + problems.joinToString("\n") +
+                "四个模块主源码里有 " + problems.size + " 处没登记的进程级可变状态：\n" + problems.joinToString("\n") +
                     "\n\n全局可变状态的问题是「知识不在一个地方」：值在这，写入点散在六七个页面里，" +
                     "读代码的人看不出它什么时候变过。能改成透传就改；确实改不了（要穿十几层）就登记，" +
                     "让下一个读到它的人一眼看到全部写入点。理由见 docs/67 §零 第 3 条。",
@@ -2188,6 +2292,7 @@ subprojects {
             checkLayerBoundaries,
             checkCancellationSafety,
             checkRunCatchingSafety,
+    checkResultUsage,
             checkProcessBoundaries,
             checkEngineBoundaries,
             checkEngineImports,

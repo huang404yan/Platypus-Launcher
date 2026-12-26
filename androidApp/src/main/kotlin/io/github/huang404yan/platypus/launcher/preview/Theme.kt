@@ -99,12 +99,11 @@ internal fun PlatypusTheme(theme: LauncherTheme, content: @Composable () -> Unit
 }
 
 /**
- * 启动时把几项「进程级全局量」灌进 core 里那一个。
+ * 启动时把几项「进程级默认量」灌进 core。
  *
- * 目前两件：新建实例默认隔离（[InstanceLayouts.defaultIsolated]）、下载同时开几个连接
- * （[DownloadPreference.connections]）。与桌面 App.kt 里同一件事：用它的地方散在三十多处，
- * 判断收在 core 的一个函数里，这里只负责在开程序时灌一次。读不到就当默认值 ——
- * 与 LauncherSettings 里那两个字段的默认值一致。
+ * 目前两件：新建实例默认隔离（[InstanceLayouts.defaultIsolated]，在册全局）、下载同时开几个连接
+ * （AndroidServices.downloadPreferences.connections，B-1b 起的实例；DownloadPreference 对象只剩常量与纯函数）。
+ * 与桌面 App.kt 里同一件事：读不到就当默认值 —— 与 LauncherSettings 里那两个字段的默认值一致。
  */
 internal suspend fun applyProcessDefaults() {
     val effective = readSettingsFile() ?: return
