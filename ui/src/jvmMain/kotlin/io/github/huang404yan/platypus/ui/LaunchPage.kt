@@ -1048,7 +1048,14 @@ fun LaunchPage(
                     }
                 }
             }
-            if (rootText.isNotBlank()) rescan()
+            // 2026-12-26 BF-12：点「直接调用」时 App 同时改 launchRequestKey 并 closeOverlay（refreshTick++），
+            // 两路 LaunchedEffect 各自 rescan() 会互相覆盖选中项 —— 这一路若用旧 selected 作 previous，
+            // 会把点名的那条冲掉，随后 launchRequestKey 那一路的 selected == wanted 检查失败、不启动。
+            // 这里点名优先：跟 launchRequestKey / pendingAutoLaunchKey / focusKey 走。
+            val wanted = launchRequestKey?.takeIf { it.isNotBlank() }
+                ?: pendingAutoLaunchKey?.takeIf { it.isNotBlank() }
+                ?: focusKey
+            if (rootText.isNotBlank()) rescan(preferredKey = wanted)
         }
     }
 
