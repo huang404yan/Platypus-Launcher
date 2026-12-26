@@ -19,6 +19,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import io.github.huang404yan.platypus.core.engine.a4AttemptOrNull
 import java.security.MessageDigest
 
 /**
@@ -97,7 +98,7 @@ object ModIcons {
         )
         val target = cacheDir.child(key + ".img")
         if (LocalFiles.isFile(target) && LocalFiles.lengthOrZero(target) > 0L) return target
-        val bytes = runCatching { iconBytesOf(jar, modId) }.getOrNull() ?: return null
+        val bytes = a4AttemptOrNull { iconBytesOf(jar, modId) } ?: return null
         if (bytes.isEmpty()) return null
         return writeAtomically(target, bytes)
     }

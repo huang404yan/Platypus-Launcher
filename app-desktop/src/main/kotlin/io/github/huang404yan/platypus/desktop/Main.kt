@@ -170,6 +170,7 @@ fun main(args: Array<String>) {
             App(
                 initialGameRoot = root.ifBlank { null },
                 backend = services,
+                serverInstallRunner = services.serverInstallRunner,
                 // 标题栏在窗口这一层画，配色状态在 App 里，所以由它把当前那一格回传上来。
                 onThemeChanged = { currentTheme = it },
                 closeSignal = closeSignal,

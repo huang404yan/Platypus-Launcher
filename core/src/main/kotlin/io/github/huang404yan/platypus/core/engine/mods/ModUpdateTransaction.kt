@@ -15,6 +15,7 @@ import io.github.huang404yan.platypus.core.engine.instance.instanceDirectoryKey
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.huang404yan.platypus.core.engine.a4AttemptOrNull
 import java.util.UUID
 
 /** 一次模组更新：新包换个名字装上、旧包改名停用、写记录；任何一步失败都把盘上的改名退回去。 */
@@ -52,7 +53,7 @@ object ModUpdateTransaction {
         id: String = UUID.randomUUID().toString(),
     ): Outcome<ModUpdateRecord> = withContext(Dispatchers.IO) {
         val modsDir = ModScanner.modsDir(gameDir)
-        val oldEntry = runCatching { ModScanner.describe(modsDir.child(old.fileName), true, strings) }.getOrNull()
+        val oldEntry = a4AttemptOrNull { ModScanner.describe(modsDir.child(old.fileName), true, strings) }
         val installName = installNameFor(latest, old.fileName, modsDir)
         val target = latest.copy(fileName = installName)
         val result = when (val done = flow.installFile(GameDir(gameDir.text), target)) {

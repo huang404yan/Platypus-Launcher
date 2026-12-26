@@ -12,6 +12,7 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.install.ServerPorts
 import io.github.huang404yan.platypus.core.engine.server.RconClient
 import io.github.huang404yan.platypus.core.engine.server.ServerFiles
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -71,7 +72,8 @@ sealed interface CommandSend {
 /**
  * 进程级的服务端运行时。
  *
- * 为什么是 object 而不是页面里的 remember：服务端一跑就是几小时，用户切到实例页
+ * 由装配根创建、由界面后端接口持有唯一一份并注入界面；不放在页面里的 remember：
+ * 服务端一跑就是几小时，用户切到实例页
  * 再切回来不能把进程弄丢，也不能把已经滚过去的日志清空。
  *
  * **不自己拼 java 命令，直接执行目录里的开服脚本**：
@@ -79,10 +81,10 @@ sealed interface CommandSend {
  * Forge / NeoForge 的 `run.bat` 里带着安装器生成的一长串模块参数，自己拼只会拼错。
  * 执行脚本还顺带解决了「用户双击能开、启动器开不了」的口径不一致。
  */
-object ServerRuntime {
+class ServerRuntime {
 
     /** 日志只留最后这么多行：服务端开一天能刷几十万行，全留会把内存吃干。 */
-    private const val MAX_LINES = 600
+    private val MAX_LINES = 600
 
     private val _state = MutableStateFlow(ServerConsoleState())
     val state: StateFlow<ServerConsoleState> = _state.asStateFlow()
@@ -127,26 +129,26 @@ object ServerRuntime {
      * 值是语言无关的标记，不是给人看的字：界面上那句话由 strings.consoleChannel 按语种出，
      * 这里跟着语种变的话，比较逻辑（channel != RCON_CHANNEL_NAME）就会跟着语言一起坏。
      */
-    private const val RCON_CHANNEL = "RCON"
-    private const val STDIN_CHANNEL = "STDIN"
+    private val RCON_CHANNEL = "RCON"
+    private val STDIN_CHANNEL = "STDIN"
 
     /** 等服务端把 RCON 端口监听起来，最长等这么久。世界加载慢的服要十几秒。 */
-    private const val RCON_ATTACH_TIMEOUT_MS = 25_000L
-    private const val RCON_RETRY_MILLIS = 700L
+    private val RCON_ATTACH_TIMEOUT_MS = 25_000L
+    private val RCON_RETRY_MILLIS = 700L
 
     /** 盯退出最多盯这么久，以及多久看一眼。服务端一天能刷几十万行日志，但退出只有一次。 */
-    private const val WATCH_TIMEOUT_MILLIS = 24L * 60L * 60L * 1000L
-    private const val WATCH_POLL_MILLIS = 500L
+    private val WATCH_TIMEOUT_MILLIS = 24L * 60L * 60L * 1000L
+    private val WATCH_POLL_MILLIS = 500L
 
     /** 点「停止」之后给它自己退的时间，以及多久看一眼。 */
-    private const val STOP_GRACE_MILLIS = 15_000L
-    private const val STOP_POLL_MILLIS = 500L
+    private val STOP_GRACE_MILLIS = 15_000L
+    private val STOP_POLL_MILLIS = 500L
 
     /** 定时循环多久看一次表。一分钟一次就够：判据按分钟算，看太勤只是空转。 */
-    private const val SCHEDULE_POLL_MILLIS = 20_000L
+    private val SCHEDULE_POLL_MILLIS = 20_000L
 
     /** 到点重启时最多等它退多久。比 [STOP_GRACE_MILLIS] 多留一点，强杀之后也要时间收尸。 */
-    private const val RESTART_WAIT_MILLIS = 25_000L
+    private val RESTART_WAIT_MILLIS = 25_000L
 
     /** 连上之后的 RCON 连接；为 null 表示走标准输入。 */
     @Volatile
@@ -325,7 +327,13 @@ object ServerRuntime {
      * 界面上把通道写清楚，用户至少知道「为什么我这台机器能发命令、那台不行」。
      */
     private suspend fun attachRcon(dir: FsPath, strings: UiStrings) {
-        val settings = runCatching { RconClient.settingsOf(dir) }.getOrNull() ?: return
+        val settings = try {
+            RconClient.settingsOf(dir)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
         if (!settings.usable) {
             _state.update { it.copy(channel = STDIN_CHANNEL) }
             return
@@ -335,11 +343,11 @@ object ServerRuntime {
         while (System.currentTimeMillis() < deadline) {
             val alive = running?.isAlive() == true
             if (!alive) return
-            val client = runCatching {
+            val client = rconConnectOrNull {
                 withContext(Dispatchers.IO) {
                     RconClient(port = settings.port, password = settings.password, strings = strings).connect()
                 }
-            }.getOrNull()
+            }
             if (client != null) {
                 rcon = client
                 _state.update { it.copy(channel = RCON_CHANNEL) }

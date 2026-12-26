@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.mods.ModIcons
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import io.github.huang404yan.platypus.core.engine.a4AttemptOrNull
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 
 /**
@@ -47,7 +48,7 @@ object ComponentIcons {
         if (!LocalFiles.isFile(file)) return null
         val target = cacheDir.child(cacheKey(file, fileName) + ".img")
         if (LocalFiles.isFile(target) && LocalFiles.lengthOrZero(target) > 0L) return target
-        val bytes = runCatching { imageBytesOf(kind, file) }.getOrNull() ?: return null
+        val bytes = a4AttemptOrNull { imageBytesOf(kind, file) } ?: return null
         if (bytes.isEmpty()) return null
         return writeAtomically(target, bytes)
     }

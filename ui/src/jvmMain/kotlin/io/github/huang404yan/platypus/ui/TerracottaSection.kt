@@ -37,6 +37,7 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.lan.Terracotta
 import io.github.huang404yan.platypus.core.engine.lan.TerracottaClient
 import io.github.huang404yan.platypus.core.engine.lan.TerracottaInstaller
+import io.github.huang404yan.platypus.core.engine.lan.TerracottaRelease
 import io.github.huang404yan.platypus.core.engine.lan.TerracottaReleases
 import io.github.huang404yan.platypus.core.engine.lan.TerracottaState
 import io.github.huang404yan.platypus.core.engine.lan.TerracottaStages
@@ -74,6 +75,7 @@ internal fun TerracottaSection(
 ) {
     val scope = rememberCoroutineScope()
     val strings = LocalUiStrings.current
+    val downloadPrefs = LocalDownloadPreferences.current
 
     // 目录跟着游戏根目录走：陶瓦是「这份游戏目录的附属物」，换个目录就该重新装一份。
     val root = remember(gameRoot) {
@@ -131,11 +133,12 @@ internal fun TerracottaSection(
     // 失败（限流、断网、空壳包没配地址）只留一句原因，不打扰用户。
     LaunchedEffect(dir, installed) {
         if (!installed) return@LaunchedEffect
-        val result = withContext(Dispatchers.IO) {
-            runCatching { TerracottaReleases.fetchLatest(strings) }
+        val latest = withContext(Dispatchers.IO) { TerracottaReleases.fetchLatest(strings) }
+        val view = latestVersionView(latest)
+        if (!view.cancelled) {
+            latestVersion = view.version
+            latestProblem = view.problem
         }
-        latestVersion = result.getOrNull()?.version.orEmpty()
-        latestProblem = result.exceptionOrNull()?.message.orEmpty()
     }
 
     /**
@@ -226,6 +229,7 @@ internal fun TerracottaSection(
                                     },
                                     checkUpdate = true,
                                     strings = strings,
+                                    preferences = downloadPrefs,
                                 )
                                 when (done) {
                                     is Outcome.Ok -> {
@@ -339,6 +343,7 @@ internal fun TerracottaSection(
                                 },
                                 checkUpdate = true,
                                 strings = strings,
+                                preferences = downloadPrefs,
                             )
                             when (done) {
                                 is Outcome.Ok -> {
@@ -346,11 +351,14 @@ internal fun TerracottaSection(
                                     installed = true
                                     // 装完再问一次在线最新。不能直接把 latestVersion 写成 installedVersion ——
                                     // 查不到官方版本时 ensure 会退回内置版本，那样写会把「其实没查到」说成「已是最新」。
-                                    val fresh = withContext(Dispatchers.IO) {
-                                        runCatching { TerracottaReleases.fetchLatest(strings) }
+                                    val latest = withContext(Dispatchers.IO) {
+                                        TerracottaReleases.fetchLatest(strings)
                                     }
-                                    latestVersion = fresh.getOrNull()?.version.orEmpty()
-                                    latestProblem = fresh.exceptionOrNull()?.message.orEmpty()
+                                    val view = latestVersionView(latest)
+                                    if (!view.cancelled) {
+                                        latestVersion = view.version
+                                        latestProblem = view.problem
+                                    }
                                     Outcome.Ok(
                                         strings.linkTerracottaUpdated(
                                             installedVersion.ifBlank { strings[UiText.LINK_TC_VERSION_UNKNOWN] },
@@ -520,3 +528,15 @@ internal fun terracottaActionText(done: Outcome<String>, strings: UiStrings): St
     Outcome.Cancelled -> strings[UiText.LINK_TC_CANCELLED]
 }
 
+internal data class LatestVersionView(
+    val version: String = "",
+    val problem: String = "",
+    val cancelled: Boolean = false,
+)
+
+/** 查最新版只影响版本提示；取消时保留旧提示，不能把已经装好的那一步说成被取消。 */
+internal fun latestVersionView(latest: Outcome<TerracottaRelease>): LatestVersionView = when (latest) {
+    is Outcome.Ok -> LatestVersionView(version = latest.value.version)
+    is Outcome.Failed -> LatestVersionView(problem = latest.reason.message)
+    Outcome.Cancelled -> LatestVersionView(cancelled = true)
+}

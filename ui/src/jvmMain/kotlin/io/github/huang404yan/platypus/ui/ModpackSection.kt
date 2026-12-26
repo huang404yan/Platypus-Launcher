@@ -213,6 +213,7 @@ internal fun ModpackSection(
     initialGameVersion: String = "",
 ) {
     val strings = LocalUiStrings.current
+    val downloadPrefs = LocalDownloadPreferences.current
     var source by remember { mutableStateOf(ModpackSource.LOCAL) }
     var allowOverwrite by remember { mutableStateOf(false) }
 
@@ -279,6 +280,7 @@ var query by rememberSaveable { mutableStateOf("") }
             javaRuntimes = backend.javaRuntimes,
             instances = backend.instances,
             strings = strings,
+            preferences = downloadPrefs,
         )
     }
 
@@ -300,6 +302,7 @@ var query by rememberSaveable { mutableStateOf("") }
             javaRuntimes = backend.javaRuntimes,
             instances = backend.instances,
             strings = strings,
+            preferences = downloadPrefs,
         )
     }
 
@@ -317,7 +320,7 @@ var query by rememberSaveable { mutableStateOf("") }
             repairError = ""
             repairNotice = strings[UiText.MODPACK_REPAIR_RUNNING]
             try {
-                val done = ModpackRepair.repair(outcome.instanceDir, outcome.fileIssues) { snapshot ->
+                val done = ModpackRepair.repair(outcome.instanceDir, outcome.fileIssues, preferences = downloadPrefs) { snapshot ->
                     repairNotice = strings.modpackRepairProgress(
                         done = snapshot.completedFiles,
                         total = snapshot.totalFiles,
@@ -412,6 +415,7 @@ var query by rememberSaveable { mutableStateOf("") }
                 gameVersion = remoteVersion.trim().ifBlank { null },
                 loader = remoteLoader,
                 strings = strings,
+                preferences = downloadPrefs,
             )
             // 这两个平台的文件清单由接口直接下发，没有「先下一个包」这一步。
             ModpackSource.FTB, ModpackSource.TECHNIC -> ModpackRunner.prepareFromPlatform(source, project, strings = strings)

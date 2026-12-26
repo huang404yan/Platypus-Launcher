@@ -4,7 +4,7 @@ import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
-import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
@@ -91,7 +91,8 @@ object VanillaInstaller {
     )
 
     /** 版本清单（version_manifest_v2.json）。官方源失败时用 BMCLAPI 镜像。 */
-    suspend fun loadManifest(): VersionManifest = loadManifestDetailed().manifest
+    suspend fun loadManifest(preferences: DownloadPreferences = DownloadPreferences()): VersionManifest =
+        loadManifestDetailed(preferences = preferences).manifest
 
     /**
      * 拉版本清单，失败时退到本地缓存。
@@ -102,11 +103,14 @@ object VanillaInstaller {
      * 只有「网络确实没成」才读缓存。写缓存失败不抛：清单已经在手里了，
      * 因为存不下去而报错，等于把一次成功的加载变成失败。
      */
-    suspend fun loadManifestDetailed(cacheFile: FsPath? = null): ManifestLoad {
+    suspend fun loadManifestDetailed(
+        cacheFile: FsPath? = null,
+        preferences: DownloadPreferences = DownloadPreferences(),
+    ): ManifestLoad {
         // 空壳包里两个地址会归并成同一个（都从用户填的镜像根拼），先去重再试。
         val urls = listOf(MANIFEST_URL, MANIFEST_MIRROR_URL).filter { it.isNotBlank() }.distinct()
         try {
-            val text = fetchText(urls)
+            val text = fetchText(urls, source = preferences.source)
             val manifest = parseVersionManifest(text)
             if (cacheFile != null) VersionManifestCache.write(cacheFile, text)
             return ManifestLoad(manifest, fromCache = false, savedAtMillis = 0L)
@@ -139,6 +143,7 @@ object VanillaInstaller {
         manifest: VersionManifest? = null,
         markInstalling: Boolean = false,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ): InstallPlan {
         val requested = versionId.trim()
         require(requested.isNotEmpty()) { strings.installVersionIdEmpty }
@@ -147,7 +152,7 @@ object VanillaInstaller {
         // 断网时补装一次资源索引，都会走到这里。json 已经在 `versions/<id>/<id>.json`，
         // 没必要因为这一下没网就整个装不下去。
         val jsonText = firstOrFallback(
-            load = { loadVersionJson(requested, manifest, strings) },
+            load = { loadVersionJson(requested, manifest, strings, preferences) },
             fallback = { localVersionJson(gameDir, requested) },
         )
         val version = parseVersionJson(jsonText)
@@ -172,7 +177,7 @@ object VanillaInstaller {
 
             val index = version.assetIndex
             if (index != null && index.url.isNotBlank()) {
-                val indexText = fetchText(listOf(index.url) + mirrorsFor(index.url), strings)
+                val indexText = fetchText(listOf(index.url) + mirrorsFor(index.url), strings, source = preferences.source)
                 items += DownloadPlanner.assets(parseAssetIndex(indexText), gameDir)
             }
 
@@ -200,13 +205,14 @@ object VanillaInstaller {
     suspend fun download(
         items: List<DownloadItem>,
         parallelism: Int = HttpDownloader.DEFAULT_PARALLELISM,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (DownloadProgress) -> Unit = {},
     ): DownloadReport {
         // 先把所有目标目录建好：HttpDownloader 内部是「检查不存在 → mkdirs」，多线程同时命中同一个
         // 新目录时后到的那个 mkdirs 会返回 false，被误报成「无法创建目录」（1.20.1 实测 1/3641 命中）。
         // 这里串行预建目录，规避该竞态。
         items.mapNotNull { fsPathOf(it.target).parent }.distinct().forEach { LocalFiles.makeDirs(it) }
-        return HttpDownloader(parallelism = parallelism).download(items, onProgress)
+        return HttpDownloader(preferences = preferences, parallelism = parallelism).download(items, onProgress)
     }
 
     /**
@@ -220,10 +226,15 @@ object VanillaInstaller {
         versionId: String,
         manifest: VersionManifest? = null,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ): String {
         val requested = versionId.trim()
         require(requested.isNotEmpty()) { strings.installVersionIdEmpty }
-        return fetchText(versionJsonUrlsFor(requested, manifest) { loadManifest() }, strings)
+        return fetchText(
+            versionJsonUrlsFor(requested, manifest) { loadManifest(preferences = preferences) },
+            strings,
+            source = preferences.source,
+        )
     }
 
     /**
@@ -291,7 +302,7 @@ object VanillaInstaller {
     suspend fun fetchText(
         urls: List<String>,
         strings: UiStrings = UiStringsZhCn,
-        source: DownloadSource = DownloadPreference.source,
+        source: DownloadSource = DownloadSource.DEFAULT,
     ): String = metadata.fetchText(urls, strings, source)
 }
 

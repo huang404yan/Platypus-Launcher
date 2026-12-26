@@ -70,7 +70,7 @@ class ModpackRepairTest {
         val done = ModpackRepair.repair(
             root.toFsPath(),
             issues,
-            downloaderWriting(
+            downloader = downloaderWriting(
                 mapOf(
                     "https://example.invalid/mods/a.jar" to "alpha".toByteArray(),
                     "https://example.invalid/mods/b.jar" to "beta-beta".toByteArray(),
@@ -99,7 +99,7 @@ class ModpackRepairTest {
             )
         }
 
-        val done = ModpackRepair.repair(root.toFsPath(), issues, failing)
+        val done = ModpackRepair.repair(root.toFsPath(), issues, downloader = failing)
 
         val result = (done as? Outcome.Ok)?.value
         assertTrue(result != null, "下载失败不抛异常，折进结果：" + done)
@@ -117,7 +117,7 @@ class ModpackRepairTest {
         val done = ModpackRepair.repair(
             root.toFsPath(),
             issues,
-            downloaderWriting(mapOf("https://example.invalid/mods/a.jar" to "x".toByteArray())),
+            downloader = downloaderWriting(mapOf("https://example.invalid/mods/a.jar" to "x".toByteArray())),
         )
 
         val result = (done as? Outcome.Ok)?.value
@@ -131,7 +131,7 @@ class ModpackRepairTest {
     fun 清单条目没带下载信息时明说补不了() = runBlocking {
         val bare = listOf(ModpackFileIssue("mods/a.jar", "文件不存在"))
 
-        val done = ModpackRepair.repair(root.toFsPath(), bare, downloaderWriting(emptyMap()))
+        val done = ModpackRepair.repair(root.toFsPath(), bare, downloader = downloaderWriting(emptyMap()))
 
         val failed = done as? Outcome.Failed
         assertTrue(failed != null, "不该假装成功：" + done)

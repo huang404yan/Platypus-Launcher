@@ -161,6 +161,7 @@ internal fun InstanceDetailPanel(
 ) {
     // 这一页的文案全在这里取一次：局部函数（协程里写 notice）也要用，所以放在最前面。
     val strings = LocalUiStrings.current
+    val downloadPrefs = LocalDownloadPreferences.current
 
     var details by remember(instance.directory) { mutableStateOf<InstanceDetails?>(null) }
     var loading by remember(instance.directory) { mutableStateOf(true) }
@@ -273,10 +274,10 @@ internal fun InstanceDetailPanel(
      */
     suspend fun rescanContent(baseDir: FsPath) {
         packScan = withContext(Dispatchers.IO) {
-            runCatching { PackScanner.scan(PackKind.RESOURCE_PACK, baseDir, strings) }.getOrNull()
+            a2AttemptOrNull { PackScanner.scan(PackKind.RESOURCE_PACK, baseDir, strings) }
         }
         shaderScan = withContext(Dispatchers.IO) {
-            runCatching { PackScanner.scan(PackKind.SHADER, baseDir, strings) }.getOrNull()
+            a2AttemptOrNull { PackScanner.scan(PackKind.SHADER, baseDir, strings) }
         }
     }
 
@@ -285,7 +286,7 @@ internal fun InstanceDetailPanel(
         try {
             details = withContext(Dispatchers.IO) { InstanceDetailsLoader.load(instance, strings) }
             runtimes = withContext(Dispatchers.IO) {
-                runCatching { backend?.javaRuntimes?.detect() }.getOrNull().orEmpty()
+                loadDetectedRuntimes { backend?.javaRuntimes?.detect().orEmpty() }
             }
             val baseDir = details?.gameDir
             if (baseDir != null) {
@@ -304,9 +305,9 @@ internal fun InstanceDetailPanel(
             emptyList()
         } else {
             withContext(Dispatchers.IO) {
-                runCatching {
+                a2AttemptOrNull {
                     InstanceMigration.pending(parsePath(instance.directory))
-                }.getOrDefault(emptyList())
+                } ?: emptyList()
             }
         }
     }
@@ -508,7 +509,7 @@ internal fun InstanceDetailPanel(
             val verifyHashes = report.hashesChecked
             val outcome = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceIntegrity.repair(report, strings = strings) { progress ->
+                    InstanceIntegrity.repair(report, strings = strings, preferences = downloadPrefs) { progress ->
                         repairText = strings.repairProgress(
                             progress.completedFiles,
                             progress.totalFiles,

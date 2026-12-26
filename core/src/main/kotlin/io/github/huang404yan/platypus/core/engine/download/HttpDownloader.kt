@@ -8,6 +8,7 @@ import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.engine.a3AttemptOrNull
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
@@ -51,9 +52,9 @@ import java.util.concurrent.atomic.AtomicReference
  * - `mirrors` 在 `url` 失败后依次尝试，每个地址最多试 `retries + 1` 次。
  */
 class HttpDownloader(
-    // 默认值取进程级的下载偏好，而不是写死 DEFAULT_PARALLELISM：
-    // 用户在设置里调的「同时下几个文件」要在这里生效，而三十多处创建点不必各改一遍。
-    private val parallelism: Int = DownloadPreference.effectiveConnections(),
+    // 下载偏好由调用方显式传入：源排序与并发数都随它走，不再是进程级全局。
+    private val preferences: DownloadPreferences = DownloadPreferences(),
+    private val parallelism: Int = preferences.effectiveConnections(),
     private val retries: Int = DEFAULT_RETRIES,
     private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
     private val readTimeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
@@ -293,7 +294,7 @@ class HttpDownloader(
 
         // 候选顺序由进程级的下载源偏好决定：用户选了「优先国内镜像」时镜像排前面，
         // 否则维持「官方源在前、失败再换镜像」的老行为。
-        val ordered = DownloadSources.order(item.url, item.mirrors, DownloadPreference.source)
+        val ordered = DownloadSources.order(item.url, item.mirrors, preferences.source)
         val candidates = memo?.alive(ordered) ?: ordered
         // 空壳包里地址全是空串，候选表必然为空 —— 这时给一句「去填镜像」比「没有可用的下载地址」有用。
         if (candidates.isEmpty()) {
@@ -725,7 +726,7 @@ class HttpDownloader(
                 Outcome.Cancelled -> throw CancellationException(strings.httpDownloadSegmentCancelled)
             }
         } catch (e: Throwable) {
-            output?.let { open -> runCatching { open.close() } }
+            output?.let { open -> a3AttemptOrNull { open.close() } }
             output = null
             throw e
         }

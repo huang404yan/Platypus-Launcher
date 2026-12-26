@@ -4,6 +4,7 @@ import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -173,6 +174,7 @@ object PackInstaller {
         gameVersion: String?,
         kind: PackKind,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (PackInstallProgress) -> Unit = {},
     ): Outcome<PackInstallResult> {
         onProgress(
@@ -196,7 +198,7 @@ object PackInstaller {
                 hint = strings.packsNoMatchingFileHint,
             ),
         )
-        return installFile(instanceDir, kind, slug, chosen, strings, onProgress)
+        return installFile(instanceDir, kind, slug, chosen, strings, preferences, onProgress)
     }
 
     /** 已选中某个具体版本文件时走这里。 */
@@ -206,6 +208,7 @@ object PackInstaller {
         slug: String,
         file: ModVersionFile,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (PackInstallProgress) -> Unit = {},
     ): Outcome<PackInstallResult> {
         val dir = PackScanner.dirOf(kind, instanceDir)
@@ -243,7 +246,7 @@ object PackInstaller {
             ),
         )
         val item = DownloadItem(url = file.url, target = target.text, sha1 = file.sha1, size = file.size)
-        val report: DownloadReport = HttpDownloader(strings = strings).download(listOf(item)) { p ->
+        val report: DownloadReport = HttpDownloader(preferences = preferences, strings = strings).download(listOf(item)) { p ->
             onProgress(
                 PackInstallProgress(
                     strings.packsStageDownload,

@@ -296,6 +296,165 @@ val checkCancellationSafety = tasks.register("checkCancellationSafety") {
     }
 }
 
+// ---- suspend 函数里的 runCatching 必须在册（2026-12-23 B3） ----
+// runCatching 会把 CancellationException 当普通 Throwable 装进 Result：用户取消后，
+// 调用方拿到的是 null / 空表 / 失败，下一步还会被当成普通错误展示。普通函数里的纯本地
+// runCatching 碰不到协程取消，所以这里只冻结「最近一层函数声明带 suspend」的现有调用点：
+// 新增未登记点直接红，修掉后要从基线删账，否则按过期条目报错。
+// 已知边界：行级扫描、不是 AST；非 suspend 函数里传 launch / withContext lambda 的调用点看不到。
+val checkRunCatchingSafety = tasks.register("checkRunCatchingSafety") {
+    group = "verification"
+    description = "suspend 函数里的 runCatching 会吞取消：现存点登记在基线，新增或过期条目都会失败"
+
+    val scannedModules = listOf("core", "ui", "app-desktop", "androidApp")
+    inputs.files(scannedModules.map { fileTree(it) { include("src/**/*.kt") } })
+    val baseline = layout.projectDirectory.file("gradle/runCatching-baseline.txt")
+    inputs.file(baseline)
+
+    doLast {
+        val baselineFile = baseline.asFile
+        if (!baselineFile.isFile) {
+            throw GradleException("缺少 runCatching 基线文件：" + baselineFile.absolutePath)
+        }
+        val keySeparator = " :: "
+        fun normalized(text: String): String = text.trim().replace(Regex("""\s+"""), " ")
+
+        val baselineLines = baselineFile.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+        val malformed = baselineLines.filter {
+            val parts = it.split(keySeparator, limit = 3)
+            parts.size != 3 || parts.any { part -> part.isBlank() }
+        }
+        if (malformed.isNotEmpty()) {
+            throw GradleException(
+                "runCatching 基线格式不对（每行应为 <相对路径> :: <函数名> :: <归一化行片段>）：" + "\n" +
+                    malformed.joinToString("\n"),
+            )
+        }
+        val baselineCounts = baselineLines.groupingBy { it }.eachCount()
+
+        fun sanitizeKotlin(text: String): String {
+            val out = StringBuilder(text.length)
+            var i = 0
+            var state = 0 // 0 代码，1 行注释，2 块注释（Kotlin 允许嵌套），3 原始字符串，4 字符串，5 字符
+            var blockDepth = 0
+            while (i < text.length) {
+                val c = text[i]
+                val two = if (i + 1 < text.length) text.substring(i, i + 2) else ""
+                val three = if (i + 2 < text.length) text.substring(i, i + 3) else ""
+                if (state == 0) {
+                    when {
+                        two == "//" -> { out.append("  "); i += 2; state = 1 }
+                        two == "/*" -> { out.append("  "); i += 2; state = 2; blockDepth = 1 }
+                        three == "\"\"\"" -> { out.append("   "); i += 3; state = 3 }
+                        c == '"' -> { out.append(' '); i += 1; state = 4 }
+                        c == '\'' -> { out.append(' '); i += 1; state = 5 }
+                        else -> { out.append(c); i += 1 }
+                    }
+                } else if (state == 1) {
+                    if (c == '\n') state = 0
+                    out.append(if (c == '\n') c else ' ')
+                    i += 1
+                } else if (state == 2) {
+                    when {
+                        two == "/*" -> { out.append("  "); i += 2; blockDepth += 1 }
+                        two == "*/" -> {
+                            out.append("  "); i += 2; blockDepth -= 1
+                            if (blockDepth == 0) state = 0
+                        }
+                        else -> { out.append(if (c == '\n') c else ' '); i += 1 }
+                    }
+                } else if (state == 3) {
+                    if (three == "\"\"\"") { out.append("   "); i += 3; state = 0 }
+                    else { out.append(if (c == '\n') c else ' '); i += 1 }
+                } else {
+                    val quote = if (state == 4) '"' else '\''
+                    if (c == '\\') {
+                        out.append(' ')
+                        if (i + 1 < text.length) {
+                            out.append(if (text[i + 1] == '\n') '\n' else ' ')
+                            i += 2
+                        } else i += 1
+                    } else if (c == quote) { out.append(' '); i += 1; state = 0 }
+                    else if (c == '\n') { out.append(c); i += 1; state = 0 }
+                    else { out.append(' '); i += 1 }
+                }
+            }
+            return out.toString()
+        }
+
+        val funHead = Regex("""^\s*(?:(?:private|internal|public|protected|override|open|operator|inline|tailrec|external|suspend|abstract|actual|expect)\s+)*fun\s""")
+        val typeHead = Regex("""^\s*(?:(?:private|internal|public|abstract|open|data|sealed|enum|annotation|value|inner)\s+)*(?:class|object|interface)\s""")
+        val funName = Regex("""\bfun\s+(?:<[^>]+>\s*)?(?:\w+\.)?(\w+)\s*\(""")
+        val suspendWord = Regex("""\bsuspend\b""")
+        val runCatchingWord = Regex("""\brunCatching\b""")
+        val separator = File.separator
+        val testPath = separator + "src" + separator + "test" + separator
+        val jvmTestPath = separator + "src" + separator + "jvmTest" + separator
+        fun isTest(p: String) = p.contains(testPath) || p.contains(jvmTestPath)
+
+        val current = linkedMapOf<String, MutableList<String>>()
+        for (module in scannedModules) {
+            val root = file(module)
+            if (!root.isDirectory) continue
+            root.walkTopDown()
+                .filter { it.isFile && it.name.endsWith(".kt") }
+                .filter { !isTest(it.path) }
+                .forEach { source ->
+                    val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                    val text = source.readText()
+                    val rawLines = text.split("\n")
+                    val codeLines = sanitizeKotlin(text).split("\n")
+                    for (index in codeLines.indices) {
+                        if (!runCatchingWord.containsMatchIn(codeLines[index])) continue
+                        var probe = index
+                        var headIndex = -1
+                        while (probe >= 0) {
+                            if (funHead.containsMatchIn(codeLines[probe])) { headIndex = probe; break }
+                            if (typeHead.containsMatchIn(codeLines[probe])) break
+                            probe -= 1
+                        }
+                        if (headIndex < 0) continue
+                        val head = codeLines[headIndex]
+                        val suspend = suspendWord.containsMatchIn(head.substringBefore("fun "))
+                        if (!suspend) continue
+                        val name = funName.find(head)?.groupValues?.get(1) ?: "<unknown>"
+                        val snippet = normalized(rawLines.getOrElse(index) { "" })
+                        val key = rel + keySeparator + name + keySeparator + snippet
+                        current.getOrPut(key) { mutableListOf() }.add(rel + ":" + (index + 1))
+                    }
+                }
+        }
+
+        val currentCounts = current.mapValues { it.value.size }
+        val unregistered = currentCounts.filter { (key, count) -> count > (baselineCounts[key] ?: 0) }
+        val expired = baselineCounts.filter { (key, count) -> count > (currentCounts[key] ?: 0) }
+        if (unregistered.isNotEmpty() || expired.isNotEmpty()) {
+            val report = StringBuilder()
+            if (unregistered.isNotEmpty()) {
+                report.append("有 ").append(unregistered.size).append(" 处 suspend 函数内的 runCatching 不在基线里：\n")
+                for ((key, count) in unregistered) {
+                    report.append("  ").append(key).append("\n")
+                    report.append("      位置：").append(current.getValue(key).joinToString("、"))
+                    report.append("（基线允许 ").append(baselineCounts[key] ?: 0).append(" 条，当前 ").append(count).append(" 条）\n")
+                }
+                report.append("取消不是失败：新代码改用 Outcome 三态，或 try/catch(CancellationException) 先把取消重抛出去；不要往基线里继续登记新条目。\n")
+            }
+            if (expired.isNotEmpty()) {
+                report.append("runCatching 基线里有 ").append(expired.size).append(" 条已找不到（修掉或改写后请同步删账）：\n")
+                for ((key, count) in expired) {
+                    report.append("  ").append(key).append("（基线 ").append(count)
+                    report.append(" 条，当前 ").append(currentCounts[key] ?: 0).append(" 条）\n")
+                }
+                report.append("必须同步清理 gradle/runCatching-baseline.txt；这份表只减不增。\n")
+            }
+            throw GradleException(report.toString())
+        }
+        logger.lifecycle("[runcatching] 检查通过：suspend 函数内的 runCatching 与基线一致（" + baselineLines.size + " 条）；新增或过期都会红")
+    }
+}
+
 // 起外部程序的地方只许有一处：core/platform/process。
 //
 // 与 HTTP 那条同一个道理：各写一份的结果是「取消要不要杀进程」「输出按什么编码读」
@@ -528,95 +687,15 @@ val checkGlobalState = tasks.register("checkGlobalState") {
     inputs.files(scanned)
 
     val inRegister = mapOf(
-        "DownloadPreference.source" to
-            "所有下载的默认源（官方 / 镜像）。写入点：启动时 ui/App.kt:151 从设置灌一次，" +
-                "用户改设置 SettingsPage.kt:828、在下载页就地换源 DownloadsPage.kt:471 与 :675。" +
-                "不能透传：下载器在安装器、模组安装、整合包导入、Java 下载、服务端安装这十几层里被新建，" +
-                "每层加一个参数，漏传一处就是「设置了没用」。",
-        "DownloadPreference.connections" to
-            "同时下几个文件，0 = 自适应。写入点：ui/App.kt:153、ui/SettingsPage.kt:581（含取消时的 :613 回滚）、" +
-                "安卓 SettingsPage.kt:127 与 :162。理由同上：它是机器的默认行为，不是某次下载的参数。",
-        "ServerRuntime.running" to
-            "我们在管的那个服务端进程；null = 没有。写入点全在 core/engine/server/ServerRuntime.kt 自己：" +
-                "ServerRuntime.kt:205 拿到进程后设上、:278 盯退出收到码时清空。" +
-                "不能透传：「当前有没有在管的服务端」就是这层单例存在的理由，界面拿到的是只读的 state 流。" +
-                "这条是 2026-11-29 从 ui/ServerConsole.kt 搬进来时补登记的（搬迁前它叫 ServerRuntime.running，在 ui 层不算 core 的账）。",
-        "ServerRuntime.rcon" to
-            "连上的 RCON 连接；null = 走标准输入。写入点同样在本文件：" +
-                "ServerRuntime.kt:239 连上后设上、:329 停止时清空。" +
-                "不能透传：它是「命令该走哪条通道」的当前事实，随服务端起来与退出自己变，没有可传的调用链。",
-        "ServerRuntime.pinned" to
-            "要一支持续留在屏幕上的提示（现在只有端口绑不上这一种）。写入点：" +
-                "ServerRuntime.kt:158 开服时清空、:361 停止时清空、:374 从日志中间认出绑定失败时设上。" +
-                "不能透传：它是在 append 清空 notice 之后还要活下来的那一份，生命周期跟单次调用无关。",
-        "ServerRuntime.lastDir" to
-            "上一次起来的是哪个目录；崩溃自动重启用它把同一套参数再走一遍。写入点全在本文件：" +
-                "ServerRuntime.kt:97 在 startProcess 里设上。" +
-                "不能透传：要它活到进程退出之后（maybeAutoRestart 才读），而那时调用链已经结束了。",
-        "ServerRuntime.lastHost" to
-            "上一次起来用的进程实现，同上配套。写入点：ServerRuntime.kt:98。" +
-                "不能透传：理由同上，退出后的重启发生在协程里，手上没有原始调用参数。",
-        "ServerRuntime.policy" to
-            "这个服务端的定时与自动重启策略。写入点：ServerRuntime.kt:102（默认全关）、" +
-                "applyPolicy（界面改设置时推过来，ServerPage.kt）。读方是调度循环与 maybeAutoRestart。" +
-                "不能透传：调度循环在后台协程里跑，与界面不是同一条调用链，只能靠这里共享。",
-        "ServerRuntime.crashCount" to
-            "这个服务端连续崩了几次，退避用。写入点：ServerRuntime.kt:105 归零、maybeAutoRestart 自增、" +
-                "stop() 与 watch 正常退出时归零。" +
-                "不能透传：它要跨多次 start 存活（退避靠的就是「上一轮崩过」这件事）。",
-        "ServerRuntime.manualStop" to
-            "这一轮是不是用户点「停止」停的。写入点：ServerRuntime.kt:113 复位、startProcess 里清、" +
-                "stop() 里设 true。" +
-                "不能透传：stop 与 watch 是两条协程，中间隔着 15 秒宽限；光看退出码分不出「用户停的」与「崩了」。",
-        "ServerRuntime.lastCheckedMinute" to
-            "上次做定时检查是「今天第几分钟」。写入点：ServerRuntime.kt:116、startScheduler 与调度循环各更新一次。" +
-                "不能透传：它必须跨循环迭代累加，是调度状态本身。",
-        "ServerRuntime.scheduleJob" to
-            "定时与自动重启共用的那条协程句柄；开服时起、退出时收。写入点：ServerRuntime.kt:119 起、" +
-                "startScheduler 里换、watch 末尾取消。" +
-                "不能透传：它是「当前有没有在跑调度」的当前事实，生命周期跟着服务端进程走。",
-        "FileTextProvider.current" to
-            "文件系统失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:253 与 " +
-                "androidApp/…/MainActivity.kt:228 的 SideEffect，跟着界面语言重装。" +
-                "不能透传：LocalFiles 是 object，1490 个调用点里没有一处带着语言信息 —— " +
-                "语言是端上的设置，只有端上知道，而失败文案是在 core/platform 里拼出来的。",
-        "ServerPingTextProvider.current" to
-            "查服务器状态失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:254 与 " +
-                "androidApp/…/MainActivity.kt:229 的 SideEffect，跟着界面语言重装。" +
-                "不能透传：ping 是 contract 接口 ServerPinger 的方法，调用方只有一处且拿不到语言；" +
-                "而失败文案在 core/platform/net 里拼，那里不能反向 import engine 的 UiStrings。",
-        "HttpTextProvider.current" to
-            "网络请求失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:255 与 " +
-                "androidApp/…/MainActivity.kt:230 的 SideEffect，跟着界面语言重装。" +
-                "不能透传：JvmHttp 虽然是 class，但 16 个生产构造点全在 engine 各业务类里" +
-                "（UpdateChecker、NewsLoader、CurseForgeLookup …），它们本身都拿不到 LauncherLanguage，" +
-                "传参等于把语言一路透传下去。",
-        "ProcessTextProvider.current" to
-            "起外部程序失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:256 与 " +
-                "androidApp/…/MainActivity.kt:231 的 SideEffect，跟着界面语言重装。" +
-                "不能透传：JvmProcess 的构造点横跨 core 与 app-desktop（TerraClient、InstallerProcess、" +
-                "DesktopServices …），那些地方同样拿不到语言；而文案在 core/platform/process 里拼。",
-        "NetworkProbeTextProvider.current" to
-            "网络诊断失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:257 与 " +
-                "androidApp/…/MainActivity.kt:232 的 SideEffect，跟着界面语言重装。" +
-                "不能透传：JvmNetworkProbe 的构造点在 app-desktop 的 DesktopServices 里，" +
-                "那儿拿不到界面语言；诊断页自己虽然拿得到，但失败文案是在 core/platform/net 里拼的。",
-        "CryptoTextProvider.current" to
-            "本地加密失败文案当前用的那一份（中文 / 英文）。写入点：ui/App.kt:258 与 " +
-                "androidApp/…/MainActivity.kt:233 的 SideEffect，跟着界面语言重装。" +
-                "不能透传：LocalSecrets 是 object，唯一的调用方 AccountStore 也拿不到语言 —— " +
-                "它跑在登录流程里，语言只有端上知道。",
-        "ShellTextProvider.current" to
-            "交给操作系统去做（打开文件夹 / 文件 / 网址 / 剪贴板）与弹文件选择窗口失败时用的那一份话术" +
-                "（中文 / 英文）。写入点：ui/App.kt:260 与 androidApp/…/MainActivity.kt:235 的 SideEffect，" +
-                "跟着界面语言重装。" +
-                "不能透传：DesktopSystemShell 与 DesktopFilePickers 由 DesktopServices.create 装配，" +
-                "而那一步在 application { 之前就发生了 —— 界面语言那时还没从设置读回来，" +
-                "构造参数也只能记住那一刻的语言，切语言后不会变。",
+        "PlatformTextRegistry.current" to
+            "平台层七组失败/提示文案共用的那一份语言快照（文件、ping、HTTP、进程、网络诊断、加密、系统外壳）。" +
+                "写入点唯一：ui/App.kt 与 androidApp/…/MainActivity.kt 各在语言生效处调 LocalizedPlatformTexts.install，一次整份替换。" +
+                "默认中文；不能透传给各平台实现：调用链上没有语言信息，语言是端上的设置，" +
+                "文案在 core/platform 里拼，那里不能反向 import engine。",
         "InstanceLayouts.defaultIsolated" to
-            "新建实例默认开隔离。写入点：桌面 App.kt:160 启动块、InstanceDetailPanel.kt:176、SettingsPage.kt:348，" +
-                "安卓 Theme.kt:120、SettingsPage.kt:126 与 :161。不能透传：真正读开关的是 InstanceLayouts.of，" +
-                "它有三十多个调用点散在 core / 桌面 / 安卓 / 测试里，把「跟随默认」的判断留在那一处，调用点一行都不用动。",
+            "新建实例默认开隔离。写入点：桌面 App.kt:219 启动块、InstanceDetailPanel.kt:215、SettingsPage.kt:545 / :800 / :926，" +
+                "安卓 Theme.kt:111、SettingsPage.kt:135 与 :170。不能透传：真正读开关的是 InstanceLayouts.of，" +
+                "它有 53 处调用（22 个文件）散在 core / 桌面 / 安卓 / 测试里，把「跟随默认」的判断留在那一处，调用点一行都不用动。",
     )
 
     doLast {
@@ -2108,6 +2187,7 @@ subprojects {
         dependsOn(
             checkLayerBoundaries,
             checkCancellationSafety,
+            checkRunCatchingSafety,
             checkProcessBoundaries,
             checkEngineBoundaries,
             checkEngineImports,

@@ -8,6 +8,7 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.download.RemoteChecksums
@@ -51,8 +52,9 @@ object FabricInstaller {
     suspend fun listLoaders(
         gameVersion: String,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ): List<FabricLoaderVersion> = withContext(Dispatchers.IO) {
-        val text = VanillaInstaller.fetchText(FabricMeta.loaderListUrls(gameVersion), strings)
+        val text = VanillaInstaller.fetchText(FabricMeta.loaderListUrls(gameVersion), strings, source = preferences.source)
         when (val parsed = parseFabricLoaderVersions(text, strings)) {
             is FabricParse.Ok -> parsed.value
             is FabricParse.Failure -> throw IOException(parsed.reason)
@@ -79,6 +81,7 @@ object FabricInstaller {
         loaderVersion: String? = null,
         parallelism: Int = HttpDownloader.DEFAULT_PARALLELISM,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (FabricProgress) -> Unit = {},
     ): Outcome<FabricInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
@@ -92,7 +95,7 @@ object FabricInstaller {
                 loaderVersion
             } else {
                 onProgress(FabricProgress(FabricStep.LOADER_LIST, strings.loaderQueryingVersions()))
-                val versions = listLoaders(vanillaVersion, strings)
+                val versions = listLoaders(vanillaVersion, strings, preferences = preferences)
                 val latest = versions.firstOrNull { it.stable } ?: versions.first()
                 latest.version
             }
@@ -102,6 +105,7 @@ object FabricInstaller {
             val profileText = VanillaInstaller.fetchText(
                 FabricMeta.profileUrls(vanillaVersion, chosen),
                 strings,
+                source = preferences.source,
             )
             val profile = when (val parsed = parseFabricProfile(profileText, vanillaVersion, chosen, strings)) {
                 is FabricParse.Ok -> parsed.value
@@ -142,7 +146,7 @@ object FabricInstaller {
             // 目录先串行建好，避免 16 个并发线程同时 mkdirs 打架（HttpDownloader 里也防了一手）。
             items.mapNotNull { fsPathOf(it.target).parent }.distinct().forEach { LocalFiles.makeDirs(it) }
 
-            val report = HttpDownloader(parallelism, strings = strings).download(items) { p ->
+            val report = HttpDownloader(preferences = preferences, parallelism = parallelism, strings = strings).download(items) { p ->
                 onProgress(
                     FabricProgress(
                         step = FabricStep.LIBRARIES,

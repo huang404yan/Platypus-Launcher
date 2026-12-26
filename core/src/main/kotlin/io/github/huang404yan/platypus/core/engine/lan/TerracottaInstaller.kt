@@ -8,6 +8,7 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -59,10 +60,11 @@ object TerracottaInstaller {
         force: Boolean = false,
         checkUpdate: Boolean = false,
         strings: UiStrings = UiStringsZhCn,
-        latest: suspend () -> TerracottaRelease = { TerracottaReleases.fetchLatest(strings) },
+        preferences: DownloadPreferences = DownloadPreferences(),
+        latest: suspend () -> Outcome<TerracottaRelease> = { TerracottaReleases.fetchLatest(strings) },
     ): Outcome<FsPath> = withContext(Dispatchers.IO) {
         try {
-            Outcome.Ok(ensureOrThrow(targetDir, onProgress, force, checkUpdate, strings, latest))
+            Outcome.Ok(ensureOrThrow(targetDir, onProgress, force, checkUpdate, strings, latest, preferences))
         } catch (e: CancellationException) {
             // 取消不是失败：上层要能分清「用户点了取消」与「装坏了」。
             throw e
@@ -97,7 +99,8 @@ object TerracottaInstaller {
         force: Boolean,
         checkUpdate: Boolean,
         strings: UiStrings,
-        latest: suspend () -> TerracottaRelease,
+        latest: suspend () -> Outcome<TerracottaRelease>,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ): FsPath {
         val existing = if (force) null else Terracotta.exeOf(targetDir)
         if (existing != null && !checkUpdate) return existing
@@ -130,7 +133,7 @@ object TerracottaInstaller {
 
         val archive = targetDir.child(release.assetName + ".part")
         try {
-            download(archive, release, onProgress, strings)
+            download(archive, release, onProgress, strings, preferences)
             onProgress(Progress(strings.terracottaVerifying))
             verify(archive, release, onProgress, strings)
             onProgress(Progress(strings.terracottaExtracting))
@@ -160,27 +163,23 @@ object TerracottaInstaller {
      * 内置版本是实测能用的一份，退回去至少还能玩。进度里会说明退回了。
      */
     private suspend fun resolveRelease(
-        latest: suspend () -> TerracottaRelease,
+        latest: suspend () -> Outcome<TerracottaRelease>,
         onProgress: (Progress) -> Unit,
         strings: UiStrings,
     ): TerracottaRelease {
         val builtin = builtinRelease()
-        val fetched = try {
-            latest()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            onProgress(
-                Progress(
-                    strings.terracottaLatestUnavailable(
-                        e.message ?: e.javaClass.simpleName,
-                        builtin.version,
+        return when (val latestResult = latest()) {
+            is Outcome.Ok -> latestResult.value
+            is Outcome.Failed -> {
+                onProgress(
+                    Progress(
+                        strings.terracottaLatestUnavailable(latestResult.reason.message, builtin.version),
                     ),
-                ),
-            )
-            null
+                )
+                builtin
+            }
+            Outcome.Cancelled -> throw CancellationException(strings.terracottaReleaseCheckCancelled)
         }
-        return fetched ?: builtin
     }
 
     /** 内置常量描述的那一版：没网时也能装，SHA-512 是写死在代码里的。 */
@@ -236,13 +235,14 @@ object TerracottaInstaller {
         release: TerracottaRelease,
         onProgress: (Progress) -> Unit,
         strings: UiStrings,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ) {
         val urls = listOf(release.downloadUrl) + Terracotta.downloadUrls(release.version)
         val failures = mutableListOf<String>()
         for (url in urls.distinct()) {
             try {
                 onProgress(Progress(strings.terracottaDownloading(hostOf(url))))
-                val report = HttpDownloader(parallelism = 1, retries = 1, strings = strings).download(
+                val report = HttpDownloader(preferences = preferences, parallelism = 1, retries = 1, strings = strings).download(
                     listOf(DownloadItem(url = url, target = target.text)),
                 ) { progress ->
                     onProgress(

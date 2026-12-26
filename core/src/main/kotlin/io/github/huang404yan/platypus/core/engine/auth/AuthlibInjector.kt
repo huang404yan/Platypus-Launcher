@@ -3,7 +3,7 @@ package io.github.huang404yan.platypus.core.engine.auth
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
-import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -128,6 +128,7 @@ object AuthlibInjector {
         jar: FsPath,
         onProgress: (String) -> Unit = {},
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ): FsPath = withContext(Dispatchers.IO) {
         if (isInstalled(jar) && verify(jar, "")) {
             onProgress(strings.authlibAlreadyThere)
@@ -148,7 +149,7 @@ object AuthlibInjector {
         if (parent != null && LocalFiles.makeDirs(parent) !is Outcome.Ok) {
             throw IOException(strings.authlibMkdirFailed(parent.text))
         }
-        val report = HttpDownloader(parallelism = 1, strings = strings).download(
+        val report = HttpDownloader(preferences = preferences, parallelism = 1, strings = strings).download(
             listOf(
                 DownloadItem(
                     url = build.downloadUrl,

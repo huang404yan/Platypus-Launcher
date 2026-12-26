@@ -1,0 +1,3 @@
+# Windows checkouts may keep CRLF; diff --check should not treat it as trailing whitespace.
+*.kt whitespace=cr-at-eol
+*.kts whitespace=cr-at-eol

@@ -69,13 +69,13 @@ class HttpTextsTest {
     @Test
     fun 语言换到哪一份就装哪一份() {
         try {
-            HttpTexts.install(LauncherLanguage.EN_US)
+            LocalizedPlatformTexts.install(LauncherLanguage.EN_US)
             assertEquals(EnUsHttpText, HttpTextProvider.text)
             assertEquals(EnUsHttpText, HttpTexts.of(LauncherLanguage.EN_US))
             assertEquals(ZhCnHttpText, HttpTexts.of(LauncherLanguage.ZH_CN))
         } finally {
             // provider 是进程级单例，测完必须放回中文，否则同一次 JVM 里后面的用例看到的是英文。
-            HttpTexts.install(LauncherLanguage.ZH_CN)
+            LocalizedPlatformTexts.install(LauncherLanguage.ZH_CN)
         }
         assertEquals(ZhCnHttpText, HttpTextProvider.text)
     }

@@ -183,7 +183,7 @@ internal fun InstanceDetailScreen(
             val verifyHashes = report.hashesChecked
             val outcome = withContext(Dispatchers.IO) {
                 runCatching {
-                    InstanceIntegrity.repair(report, strings = strings) { progress ->
+                    InstanceIntegrity.repair(report, strings = strings, preferences = AndroidServices.downloadPreferences) { progress ->
                         repairText = strings.repairProgress(
                             progress.completedFiles,
                             progress.totalFiles,

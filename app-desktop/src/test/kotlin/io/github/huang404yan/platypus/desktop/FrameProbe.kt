@@ -59,7 +59,11 @@ private fun measurePass(dir: File, services: DesktopServices) {
         density = Density(1f),
         coroutineContext = kotlinx.coroutines.Dispatchers.Unconfined,
     ) {
-        App(initialGameRoot = dir.absolutePath, backend = services)
+        App(
+            initialGameRoot = dir.absolutePath,
+            backend = services,
+            serverInstallRunner = services.serverInstallRunner,
+        )
     }
 
     var clockNanos = 0L

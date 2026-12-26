@@ -8,6 +8,7 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
@@ -115,6 +116,7 @@ object ServerInstaller {
         javaPath: String? = null,
         onProgress: (ServerInstallProgress) -> Unit = {},
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ): Outcome<ServerInstallResult> = withContext(Dispatchers.IO) {
         onProgress(ServerInstallProgress(strings.serverStepPrepareDir, strings.serverProgressPrepare(targetDir.text)))
         val requested = versionId.trim()
@@ -150,20 +152,21 @@ object ServerInstaller {
                 // 逐个核心写分支只会得到四份一模一样的代码。
                 when (loader.kind.source) {
                     CoreSource.MOJANG ->
-                        installVanilla(targetDir, requested, manifest, memoryMb, reportProgress, strings)
+                        installVanilla(targetDir, requested, manifest, memoryMb, reportProgress, strings, preferences)
                     CoreSource.FABRIC ->
-                        installFabric(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress, strings)
+                        installFabric(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress, strings, preferences)
                     CoreSource.FILL -> installFill(
                         targetDir, requested, loader.kind, loader.loaderVersion, memoryMb, reportProgress, strings,
+                        preferences,
                     )
                     CoreSource.PURPUR ->
-                        installPurpur(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress, strings)
+                        installPurpur(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress, strings, preferences)
                     CoreSource.LEAVES ->
-                        installLeaves(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress, strings)
+                        installLeaves(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress, strings, preferences)
                     CoreSource.MOHIST ->
-                        installMohist(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress, strings)
+                        installMohist(targetDir, requested, loader.loaderVersion, memoryMb, reportProgress, strings, preferences)
                     CoreSource.INSTALLER ->
-                        installWithInstaller(targetDir, requested, loader, memoryMb, javaPath, reportProgress, strings)
+                        installWithInstaller(targetDir, requested, loader, memoryMb, javaPath, reportProgress, strings, preferences)
                 },
             )
         } catch (e: CancellationException) {
@@ -209,9 +212,10 @@ object ServerInstaller {
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings,
+        preferences: DownloadPreferences,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryVersionMeta(requested)))
-        val text = VanillaInstaller.loadVersionJson(requested, manifest, strings)
+        val text = VanillaInstaller.loadVersionJson(requested, manifest, strings, preferences)
         val version = parseVersionJson(text)
         val resolvedId = version.id.ifBlank { requested }
         val server = version.downloads?.server
@@ -236,6 +240,7 @@ object ServerInstaller {
         } else {
             downloaded = download(
                 strings = strings,
+                preferences = preferences,
                 url = server.url,
                 target = jar,
                 sha1 = server.sha1,
@@ -279,6 +284,7 @@ object ServerInstaller {
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings,
+        preferences: DownloadPreferences,
     ): ServerInstallResult {
         val project = kind.fillProject
             ?: stepFailed(
@@ -287,7 +293,7 @@ object ServerInstaller {
                 hint = strings.serverFailNotFillHint,
             )
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryBuilds(kind.labelOf(strings), gameVersion)))
-        val text = VanillaInstaller.fetchText(listOf(FillMeta.buildsUrl(project, gameVersion)), strings)
+        val text = VanillaInstaller.fetchText(listOf(FillMeta.buildsUrl(project, gameVersion)), strings, source = preferences.source)
         val builds = FillMeta.parseBuilds(text)
         if (builds.isEmpty()) {
             stepFailed(
@@ -312,6 +318,7 @@ object ServerInstaller {
             // 这几家只发 sha256，HttpDownloader 只认 sha1；这里按 size 下，下完自己算 sha256。
             downloaded = download(
                 strings = strings,
+                preferences = preferences,
                 url = build.url,
                 target = jar,
                 sha1 = null,
@@ -366,9 +373,10 @@ object ServerInstaller {
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings,
+        preferences: DownloadPreferences,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryBuilds("Purpur", gameVersion)))
-        val text = VanillaInstaller.fetchText(listOf(PurpurMeta.buildsUrl(gameVersion)), strings)
+        val text = VanillaInstaller.fetchText(listOf(PurpurMeta.buildsUrl(gameVersion)), strings, source = preferences.source)
         val builds = PurpurMeta.parseBuilds(text, gameVersion)
         if (builds.isEmpty()) {
             stepFailed(
@@ -382,7 +390,7 @@ object ServerInstaller {
         // md5 在构建详情里，列表接口不给。拿不到就当上游没给校验值，不因此拦下整个安装。
         val md5 = try {
             PurpurMeta.parseMd5(
-                VanillaInstaller.fetchText(listOf(PurpurMeta.buildDetailUrl(gameVersion, build.id)), strings),
+                VanillaInstaller.fetchText(listOf(PurpurMeta.buildDetailUrl(gameVersion, build.id)), strings, source = preferences.source),
             )
         } catch (e: CancellationException) {
             throw e
@@ -400,6 +408,7 @@ object ServerInstaller {
         } else {
             downloaded = download(
                 strings = strings,
+                preferences = preferences,
                 url = build.url,
                 target = jar,
                 sha1 = null,
@@ -453,9 +462,10 @@ object ServerInstaller {
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings,
+        preferences: DownloadPreferences,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryBuilds("Leaves", gameVersion)))
-        val text = VanillaInstaller.fetchText(listOf(LeavesMeta.buildsUrl(gameVersion)), strings)
+        val text = VanillaInstaller.fetchText(listOf(LeavesMeta.buildsUrl(gameVersion)), strings, source = preferences.source)
         val builds = LeavesMeta.parseBuilds(text, gameVersion)
         if (builds.isEmpty()) {
             stepFailed(
@@ -474,6 +484,7 @@ object ServerInstaller {
         } else {
             downloaded = download(
                 strings = strings,
+                preferences = preferences,
                 url = build.url,
                 target = jar,
                 sha1 = null,
@@ -527,9 +538,10 @@ object ServerInstaller {
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings,
+        preferences: DownloadPreferences,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryBuilds("Mohist", gameVersion)))
-        val text = VanillaInstaller.fetchText(listOf(MohistMeta.buildsUrl(gameVersion)), strings)
+        val text = VanillaInstaller.fetchText(listOf(MohistMeta.buildsUrl(gameVersion)), strings, source = preferences.source)
         val builds = MohistMeta.parseBuilds(text, gameVersion)
         if (builds.isEmpty()) {
             stepFailed(
@@ -548,6 +560,7 @@ object ServerInstaller {
         } else {
             downloaded = download(
                 strings = strings,
+                preferences = preferences,
                 url = build.url,
                 target = jar,
                 sha1 = null,
@@ -629,17 +642,18 @@ object ServerInstaller {
         memoryMb: Int,
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings,
+        preferences: DownloadPreferences,
     ): ServerInstallResult {
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryFabricLoaders(gameVersion)))
         val loaderVersion = if (!loaderText.isNullOrBlank()) {
             loaderText.trim()
         } else {
-            val loaders = FabricInstaller.listLoaders(gameVersion, strings)
+            val loaders = FabricInstaller.listLoaders(gameVersion, strings, preferences = preferences)
             val latest = loaders.firstOrNull { it.stable } ?: loaders.first()
             latest.version
         }
         onProgress(ServerInstallProgress(strings.serverStepResolveVersion, strings.serverProgressQueryInstallerVersions))
-        val installerText = VanillaInstaller.fetchText(listOf(FabricServer.installerListUrl()), strings)
+        val installerText = VanillaInstaller.fetchText(listOf(FabricServer.installerListUrl()), strings, source = preferences.source)
         val installerVersion = FabricServer.parseInstallerVersion(installerText)
             ?: stepFailed(
                 stage = strings.serverStepResolveVersion,
@@ -657,6 +671,7 @@ object ServerInstaller {
         } else {
             downloaded = download(
                 strings = strings,
+                preferences = preferences,
                 url = url,
                 target = jar,
                 sha1 = null,
@@ -695,6 +710,7 @@ object ServerInstaller {
         javaPath: String?,
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings,
+        preferences: DownloadPreferences,
     ): ServerInstallResult {
         val java = javaPath?.trim().orEmpty()
         if (java.isBlank()) {
@@ -710,10 +726,10 @@ object ServerInstaller {
         val chosen = if (!loader.loaderVersion.isNullOrBlank()) {
             loader.loaderVersion.trim()
         } else if (isForge) {
-            val versions = ForgeInstaller.listVersions(gameVersion, strings)
+            val versions = ForgeInstaller.listVersions(gameVersion, strings, preferences = preferences)
             (versions.firstOrNull { it.recommended } ?: versions.first()).version
         } else {
-            val versions = NeoForgeInstaller.listVersions(gameVersion)
+            val versions = NeoForgeInstaller.listVersions(gameVersion, preferences = preferences)
             (pickNeoForgeForMinecraft(versions, gameVersion) ?: versions.first()).version
         }
 
@@ -737,6 +753,7 @@ object ServerInstaller {
         } else {
             download(
                 strings = strings,
+                preferences = preferences,
                 url = installerUrl,
                 target = installer,
                 sha1 = null,
@@ -939,6 +956,7 @@ object ServerInstaller {
         detail: String,
         onProgress: (ServerInstallProgress) -> Unit,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ): Long {
         onProgress(ServerInstallProgress(step, detail, size))
         val item = DownloadItem(
@@ -948,7 +966,7 @@ object ServerInstaller {
             size = size,
             mirrors = mirrors,
         )
-        val report: DownloadReport = HttpDownloader(strings = strings).download(listOf(item)) { p: DownloadProgress ->
+        val report: DownloadReport = HttpDownloader(preferences = preferences, strings = strings).download(listOf(item)) { p: DownloadProgress ->
             onProgress(
                 ServerInstallProgress(
                     step,

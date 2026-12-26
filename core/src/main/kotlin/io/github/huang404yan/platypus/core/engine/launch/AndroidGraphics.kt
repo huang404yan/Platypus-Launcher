@@ -1,7 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.launch
 
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
-import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog
 import kotlinx.coroutines.Dispatchers
@@ -281,6 +281,7 @@ object AndroidGraphicsInstaller {
         bundle: AndroidGraphicsBundle,
         onProgress: (AndroidGraphicsProgress) -> Unit = {},
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ): AndroidGraphicsResult = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
         val total = bundle.totalBytes
@@ -303,7 +304,7 @@ object AndroidGraphicsInstaller {
         }
 
         onProgress(AndroidGraphicsProgress(strings.androidGfxStepDownload, bundle.summary(strings), total, 0L))
-        val downloader = HttpDownloader(parallelism = DownloadPreference.effectiveConnections(), strings = strings)
+        val downloader = HttpDownloader(preferences = preferences, parallelism = preferences.effectiveConnections(), strings = strings)
         val report = downloader.download(items) { progress ->
             onProgress(
                 AndroidGraphicsProgress(

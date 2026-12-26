@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.desktop.runtime
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -25,8 +26,21 @@ import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+internal suspend fun <T> loadRuntimeOrInstallFailure(
+    read: suspend () -> T,
+    describe: (Throwable) -> String,
+): T =
+    try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        throw JavaRuntimeInstallException(describe(e), e)
+    }
 
 /**
  * 从 Mojang 官方 runtime 清单装一个 JRE 到 <runtimeRoot>/<component>。
@@ -56,6 +70,8 @@ class MojangJavaRuntimeInstaller(
     private val runtimeRootOverride: FsPath? = null,
     /** 界面语言：失败原因会原样进 FailureReason，得跟着界面语言走。 */
     private val strings: UiStrings = UiStringsZhCn,
+    /** 下载偏好（源排序 + 并发数），由装配根注入。 */
+    private val preferences: DownloadPreferences = DownloadPreferences(),
 ) {
 
     /** 上次失败的原因，供 UI 直接展示（成功时为 null）。 */
@@ -85,22 +101,28 @@ class MojangJavaRuntimeInstaller(
             return@withContext existing
         }
 
-        val index = runCatching { parseRuntimeIndex(fetchText(indexUrl), strings) }
-            .getOrElse {
-                lastFailure = strings.javaRuntimeIndexFetchFailed(it.message.orEmpty())
-                throw JavaRuntimeInstallException(lastFailure!!, it)
-            }
+        val index = loadRuntimeOrInstallFailure(
+            read = { parseRuntimeIndex(fetchText(indexUrl), strings) },
+            describe = { error ->
+                val message = strings.javaRuntimeIndexFetchFailed(error.message.orEmpty())
+                lastFailure = message
+                message
+            },
+        )
         val entry = index.find(platform, resolved)
             ?: throw JavaRuntimeInstallException(
                 strings.javaRuntimeIndexMissing(platform, resolved, major),
             )
 
         onProgress(0.02f)
-        val manifest = runCatching { fetchText(entry.manifestUrl) }
-            .getOrElse {
-                lastFailure = strings.javaRuntimeManifestFetchFailed(resolved, it.message.orEmpty())
-                throw JavaRuntimeInstallException(lastFailure!!, it)
-            }
+        val manifest = loadRuntimeOrInstallFailure(
+            read = { fetchText(entry.manifestUrl) },
+            describe = { error ->
+                val message = strings.javaRuntimeManifestFetchFailed(resolved, error.message.orEmpty())
+                lastFailure = message
+                message
+            },
+        )
         val plan = planRuntimeManifest(manifest, resolved, runtimeDir, platform, strings)
         runtimePlanProblem(resolved, plan, strings)?.let {
             lastFailure = it
@@ -109,7 +131,7 @@ class MojangJavaRuntimeInstaller(
 
         plan.directories.forEach { LocalFiles.makeDirs(FsPath(it)) }
         onProgress(0.05f)
-        val report = HttpDownloader(parallelism = parallelism, strings = strings).download(plan.files) { progress ->
+        val report = HttpDownloader(preferences = preferences, parallelism = parallelism, strings = strings).download(plan.files) { progress ->
             onProgress(scale(progress, plan))
         }
         if (!report.ok) {
@@ -139,11 +161,14 @@ class MojangJavaRuntimeInstaller(
      */
     suspend fun loadIndex(): JavaRuntimeIndex = withContext(Dispatchers.IO) {
         lastFailure = null
-        runCatching { parseRuntimeIndex(fetchText(indexUrl), strings) }
-            .getOrElse {
-                lastFailure = strings.javaRuntimeIndexFetchFailed(it.message ?: it.javaClass.simpleName)
-                throw JavaRuntimeInstallException(lastFailure!!, it)
-            }
+        loadRuntimeOrInstallFailure(
+            read = { parseRuntimeIndex(fetchText(indexUrl), strings) },
+            describe = { error ->
+                val message = strings.javaRuntimeIndexFetchFailed(error.message ?: error.javaClass.simpleName)
+                lastFailure = message
+                message
+            },
+        )
     }
 
     /** 组件 id：优先用版本 json 里的，其次按主版本兜底。 */

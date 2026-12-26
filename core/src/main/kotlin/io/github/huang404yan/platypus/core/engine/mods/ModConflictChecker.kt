@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -145,9 +146,25 @@ object ModConflictChecker {
      *
      * 与检查更新一样，单个文件读不了只记进 [ModConflictReport.failures]；
      * 网络整体失败才抛异常（否则会给出「没有冲突」这种假好消息）。
+     * 换名是可选的文案步骤：普通失败退回 project_id，取消则原样上抛。
      */
     suspend fun check(
         modsDir: FsPath,
+        strings: UiStrings = UiStringsZhCn,
+        onProgress: (String) -> Unit = {},
+    ): ModConflictReport = checkWith(
+        modsDir = modsDir,
+        postJson = { url, body, httpStrings -> ModrinthHttp.postJson(url, body, httpStrings) },
+        resolveProjects = { ids, projectStrings -> ModUpdateChecker.resolveProjects(ids, projectStrings) },
+        strings = strings,
+        onProgress = onProgress,
+    )
+
+    /** [check] 的可注入版本，postJson / resolveProjects 只供单测替换。 */
+    internal suspend fun checkWith(
+        modsDir: FsPath,
+        postJson: suspend (url: String, body: String, strings: UiStrings) -> String,
+        resolveProjects: suspend (ids: List<String>, strings: UiStrings) -> Map<String, ModProject>,
         strings: UiStrings = UiStringsZhCn,
         onProgress: (String) -> Unit = {},
     ): ModConflictReport = withContext(Dispatchers.IO) {
@@ -170,7 +187,7 @@ object ModConflictChecker {
         onProgress(strings.modConflictLookupFiles(locals.size))
         val lookups = mutableMapOf<String, ModVersionLookup>()
         for (batch in ModUpdateChecker.batches(locals)) {
-            val body = ModrinthHttp.postJson(
+            val body = postJson(
                 ModrinthMeta.versionFilesUrl(),
                 ModUpdateChecker.versionFilesBody(batch.map { it.sha1 }),
                 strings,
@@ -187,7 +204,13 @@ object ModConflictChecker {
             .distinct()
         onProgress(strings.modConflictQueryProjects(wanted.size))
         // 查不到名字只影响文案（会退回显示 project_id），不该让整轮冲突检查失败
-        val projects = runCatching { ModUpdateChecker.resolveProjects(wanted, strings) }.getOrNull().orEmpty()
+        val projects = try {
+            resolveProjects(wanted, strings)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyMap()
+        }
 
         val conflicts = cross(locals, lookups, projects)
         ModConflictReport(

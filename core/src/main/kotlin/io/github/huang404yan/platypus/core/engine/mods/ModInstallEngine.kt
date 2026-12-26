@@ -13,6 +13,7 @@ import io.github.huang404yan.platypus.core.contract.mod.ModInstaller as ModInsta
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.Downloader
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
@@ -39,7 +40,8 @@ import java.io.IOException
  * 默认实现读整个文件，几百 MB 的整合包场景下这仍然是本地 IO，比重新下载便宜得多。
  */
 class ModInstallEngine(
-    private val downloader: Downloader = HttpDownloader(),
+    private val preferences: DownloadPreferences = DownloadPreferences(),
+    private val downloader: Downloader = HttpDownloader(preferences = preferences),
     private val hashOf: (FsPath) -> String = { ModUpdateChecker.sha1Of(it) },
     private val dirOf: (GameDir) -> FsPath = { fsPathOf(it.path) },
     private val strings: UiStrings = UiStringsZhCn,

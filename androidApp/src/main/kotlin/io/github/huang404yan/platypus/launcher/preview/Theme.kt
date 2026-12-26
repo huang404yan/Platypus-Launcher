@@ -18,6 +18,7 @@ import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf
 import io.github.huang404yan.platypus.core.engine.theme.paletteOf
 import java.io.File
+import kotlinx.coroutines.CancellationException
 
 /**
  * 把 [LauncherTheme] 的色值套到 Material 3 上（桌面端 `ui/.../Theme.kt` 的同形副本）。
@@ -106,10 +107,10 @@ internal fun PlatypusTheme(theme: LauncherTheme, content: @Composable () -> Unit
  * 与 LauncherSettings 里那两个字段的默认值一致。
  */
 internal suspend fun applyProcessDefaults() {
-    val effective = runCatching { AndroidServices.settingsOf() }.getOrNull() ?: return
+    val effective = readSettingsFile() ?: return
     InstanceLayouts.defaultIsolated = effective.defaultIsolation
     // 0 表示「自动」，核心那份会把它折算成代码里的默认并发数。
-    DownloadPreference.connections = DownloadPreference.normalizeConnections(effective.downloadConnections)
+    AndroidServices.downloadPreferences.connections = DownloadPreference.normalizeConnections(effective.downloadConnections)
 }
 
 /**
@@ -119,7 +120,7 @@ internal suspend fun applyProcessDefaults() {
  * 准备界面里。
  */
 internal suspend fun androidGuideNeeded(): Boolean {
-    val settings = runCatching { AndroidServices.settingsOf() }.getOrNull() ?: return false
+    val settings = readSettingsFile() ?: return false
     return AndroidSetup.needed(settings)
 }
 
@@ -143,4 +144,22 @@ internal suspend fun readReduceMotion(): Boolean = readSettingsFile()?.reduceMot
  * 「走两跳找设置文件」这件事已经收进 [AndroidServices.settingsOf]，这里只剩一层容错。
  */
 internal suspend fun readSettingsFile(): LauncherSettings? =
-    runCatching { AndroidServices.settingsOf() }.getOrNull()
+    readSettingsSafely { AndroidServices.settingsOf() }
+
+internal suspend fun readSettingsSafely(load: suspend () -> LauncherSettings): LauncherSettings? =
+    try {
+        load()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+internal suspend fun guideNeededOrFalse(read: suspend () -> Boolean): Boolean =
+    try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }

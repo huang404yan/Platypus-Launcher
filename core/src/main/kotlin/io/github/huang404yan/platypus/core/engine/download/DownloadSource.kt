@@ -47,59 +47,43 @@ enum class DownloadSource(val id: String) {
 }
 
 /**
- * 进程级的下载源偏好。
+ * 下载偏好：源排序 + 同时下几个文件。
  *
- * 做成全局可变量而不是一路透传：下载偏好不是「这一次下载的参数」，而是「这台机器上
- * 所有下载的默认行为」，用户改一次就该对之后每一次安装生效。把它从界面传到下载器要
- * 穿过十几层调用（安装器、模组安装、整合包导入、Java 下载、服务端安装……），
- * 每一层都加一个参数，漏传一处就是「设置了没用」。
- *
- * 写入时机只有两处：启动时从设置文件读一次、用户在设置页改一次。读它的是每次
- * 新建的 [HttpDownloader]，@Volatile 保证换值之后新起的下载立刻看到新值。
+ * 由装配根创建一份，经调用链显式传进各个安装器与 [HttpDownloader]；设置页改的就是这份实例。
+ * `@Volatile` 保证换值之后新起的下载立刻看到新值。单测可自造一份，互不影响。
+ */
+class DownloadPreferences(
+    source: DownloadSource = DownloadSource.DEFAULT,
+    connections: Int = 0,
+) {
+    @Volatile
+    var source: DownloadSource = source
+
+    /** 同时下几个文件。**0 表示自适应**，交给 [effectiveConnections] 换算。 */
+    @Volatile
+    var connections: Int = DownloadPreference.normalizeConnections(connections)
+
+    fun effectiveConnections(): Int = DownloadPreference.effectiveConnections(connections)
+}
+
+/**
+ * [DownloadPreferences] 的常量与纯换算（没有状态）。
  */
 object DownloadPreference {
-    @Volatile
-    var source: DownloadSource = DownloadSource.DEFAULT
-
-    /**
-     * 同时下几个文件。**0 表示自适应**，交给 [effectiveConnections] 换算。
-     *
-     * 2026-11-21 从设置页开放：以前这个数是 [HttpDownloader.DEFAULT_PARALLELISM] 里写死的 16，
-     * 用户嫌慢或者嫌把家里路由器打满都只能改代码。放出来的同时留了一个上限，
-     * 理由见 [MAX_CONNECTIONS]。
-     *
-     * 与 [source] 一样是进程级全局量：它描述的是「这台机器上所有下载的默认行为」，
-     * 不是某一次下载的参数。一路透传要穿十几层，漏传一处就是「设置了没用」。
-     */
-    @Volatile
-    var connections: Int = 0
-
     /** 「自动」时实际用的条数，与 [HttpDownloader.DEFAULT_PARALLELISM] 同一个数。 */
     const val DEFAULT_CONNECTIONS: Int = HttpDownloader.DEFAULT_PARALLELISM
 
     /** 允许用户填的最小值。1 就是串行，慢但不占带宽。 */
     const val MIN_CONNECTIONS: Int = 1
 
-    /**
-     * 允许用户填的最大值。
-     *
-     * 卡在 64 而不是随他填：并发连接不是「越大越快」——单文件下载的带宽上限在链路上，
-     * 文件级并发只是把等待时间摊开；开到几百条只会让镜像或 CDN 把这一批请求当抓取限流，
-     * 结果比 16 条还慢。PCL 之类启动器的上限也在这个量级。
-     */
+    /** 允许用户填的最大值（理由见 docs/49 与设置页说明）。 */
     const val MAX_CONNECTIONS: Int = 64
 
     /** 用户填的那个数收敛到合法范围；0 与负数都当「自适应」。 */
     fun normalizeConnections(raw: Int): Int = raw.coerceIn(0, MAX_CONNECTIONS)
 
-    /**
-     * 这次下载实际用几条连接。
-     *
-     * 「自适应」不走系统探测：探测要真下几个文件量吞吐，代价比下载本身还大，
-     * 而 16 条在绝大多数链路上已经够用（见 [HttpDownloader.DEFAULT_PARALLELISM] 的说明）。
-     * 所以 0 就退回那个默认值，用户嫌慢自己去设置里调大。
-     */
-    fun effectiveConnections(): Int =
+    /** 这个设置实际用几条连接；0 = 自适应，退回默认值。 */
+    fun effectiveConnections(connections: Int): Int =
         if (connections <= 0) DEFAULT_CONNECTIONS else connections.coerceIn(MIN_CONNECTIONS, MAX_CONNECTIONS)
 }
 

@@ -4,7 +4,6 @@ import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
-import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.download.DownloadSources
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -27,7 +26,7 @@ class MetadataFetcher(
     suspend fun fetchText(
         urls: List<String>,
         strings: UiStrings = UiStringsZhCn,
-        source: DownloadSource = DownloadPreference.source,
+        source: DownloadSource = DownloadSource.DEFAULT,
     ): String {
         if (!Endpoints.serviceReady()) throw IOException(Endpoints.SHELL_HINT)
         var active = DownloadSources.orderAll(urls, source)
@@ -37,7 +36,7 @@ class MetadataFetcher(
             val retry = mutableListOf<String>()
             for (url in active) {
                 tried += url
-                when (val result = attempt(url)) {
+                when (val result = attempt(url, strings)) {
                     is Attempt.Ok -> return result.text
                     Attempt.Retryable -> retry += url
                     Attempt.Fatal -> Unit
@@ -50,7 +49,7 @@ class MetadataFetcher(
         throw IOException(strings.fetchAllFailed(tried.size, tried.joinToString(strings.listSeparator())))
     }
 
-    private suspend fun attempt(url: String): Attempt {
+    private suspend fun attempt(url: String, strings: UiStrings): Attempt {
         val request = HttpRequest(
             url = url,
             connectTimeoutMillis = connectTimeoutMillis,
@@ -67,7 +66,7 @@ class MetadataFetcher(
                 }
             }
             is Outcome.Failed -> Attempt.Retryable
-            Outcome.Cancelled -> throw CancellationException()
+            Outcome.Cancelled -> throw CancellationException(strings.metadataFetchCancelled)
         }
     }
 

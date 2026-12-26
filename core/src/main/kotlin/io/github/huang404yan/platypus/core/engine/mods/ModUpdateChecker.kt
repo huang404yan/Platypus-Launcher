@@ -1,13 +1,15 @@
 package io.github.huang404yan.platypus.core.engine.mods
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
-import io.github.huang404yan.platypus.core.contract.orEmpty
+import io.github.huang404yan.platypus.core.contract.mod.ModSource
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -136,20 +138,25 @@ object ModUpdateChecker {
     /**
      * 完整一轮：扫本地 jar → 反查 → 问最新 → 出结论。
      *
-     * 不抛异常到界面层以外的范围：单个文件读不了只记在 [ModUpdateResult.note] 里，
-     * 网络层失败才整体抛出（否则用户会看到「全部已是最新」这种假好消息）。
+     * 单个文件读不了只记在 [ModUpdateResult.note] 里，不挡其它文件。
+     * 反查或版本查询失败返回 [Outcome.Failed]，不能压成空列表冒充「没有兼容版本」；
+     * 取消以 CancellationException 原样向上冒，不吞成结果。
      */
     suspend fun check(
         modsDir: FsPath,
         gameVersion: String?,
         loader: LoaderKind,
         strings: UiStrings = UiStringsZhCn,
+        source: ModSource = ModrinthSource(strings),
+        postJson: suspend (url: String, body: String, strings: UiStrings) -> String = { url, body, httpStrings ->
+            ModrinthHttp.postJson(url, body, httpStrings)
+        },
         onProgress: (String) -> Unit = {},
-    ): List<ModUpdateResult> = withContext(Dispatchers.IO) {
+    ): Outcome<List<ModUpdateResult>> = withContext(Dispatchers.IO) {
         val jars = LocalFiles.childrenOrEmpty(modsDir)
             .filter { LocalFiles.isFile(it) && it.name.endsWith(".jar", ignoreCase = true) }
             .sortedBy { it.name.lowercase() }
-        if (jars.isEmpty()) return@withContext emptyList()
+        if (jars.isEmpty()) return@withContext Outcome.Ok(emptyList())
 
         onProgress(strings.modUpdateReadingFiles(jars.size))
         val failures = mutableListOf<String>()
@@ -165,40 +172,63 @@ object ModUpdateChecker {
         onProgress(strings.modUpdateLookingUp(locals.size))
         val lookups = mutableMapOf<String, ModVersionLookup>()
         for (batch in batches(locals)) {
-            val body = ModrinthHttp.postJson(
-                ModrinthMeta.versionFilesUrl(),
-                versionFilesBody(batch.map { it.sha1 }),
-                strings,
-            )
+            val body = try {
+                postJson(ModrinthMeta.versionFilesUrl(), versionFilesBody(batch.map { it.sha1 }), strings)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@withContext Outcome.Failed(
+                    FailureReason(
+                        stage = STAGE_LOOKUP,
+                        message = e.message?.takeIf { it.isNotBlank() } ?: strings.modUpdateUnknownReason,
+                        cause = e,
+                    ),
+                )
+            }
             val parsed = ModrinthMeta.parseVersionFiles(body)
             lookups += parsed.getOrNull()
-                ?: throw IOException(
-                    strings.modUpdateLookupParseFailed(parsed.reasonOrNull() ?: strings.modUpdateUnknownReason),
+                ?: return@withContext Outcome.Failed(
+                    FailureReason(
+                        stage = STAGE_LOOKUP,
+                        message = strings.modUpdateLookupParseFailed(parsed.reasonOrNull() ?: strings.modUpdateUnknownReason),
+                    ),
                 )
         }
 
         val known = locals.mapNotNull { lookups[it.sha1] }
         onProgress(strings.modUpdateQueryingLatest(known.size))
-        val projects = resolveProjects(known.map { it.projectId }.distinct(), strings)
+        val projects = when (val found = source.projects(known.map { it.projectId }.distinct())) {
+            is Outcome.Ok -> found.value
+            // 项目名只影响标题，查不到时退回文件名/项目 id，不挡版本结论
+            is Outcome.Failed -> emptyMap()
+            Outcome.Cancelled -> return@withContext Outcome.Cancelled
+        }
 
-        locals.map { local ->
+        val results = mutableListOf<ModUpdateResult>()
+        for (local in locals) {
             val note = failures.firstOrNull { it.contains(local.fileName) }
             val lookup = lookups[local.sha1]
             if (lookup == null) {
-                return@map ModUpdateResult(local.fileName, local.sha1, note = note)
+                results += ModUpdateResult(local.fileName, local.sha1, note = note)
+                continue
             }
             val project = projects[lookup.projectId]
             val slug = project?.slug ?: lookup.projectId
-            val latest = runCatching {
-                ModrinthMeta.pickBest(source.versionsOf(slug, gameVersion, loader).orEmpty())
-            }.getOrNull()
-            ModUpdateResult(local.fileName, local.sha1, lookup, latest, project, note)
+            when (val found = source.versionsOf(slug, gameVersion, loader)) {
+                is Outcome.Ok -> {
+                    val latest = ModrinthMeta.pickBest(found.value)
+                    results += ModUpdateResult(local.fileName, local.sha1, lookup, latest, project, note)
+                }
+                is Outcome.Failed -> return@withContext found
+                Outcome.Cancelled -> return@withContext Outcome.Cancelled
+            }
         }
+        Outcome.Ok(results)
     }
 
 
-    /** 查版本用的来源。构造不发请求，放在 object 里不占什么。 */
-    private val source = ModrinthSource()
+    /** 查找失败时带上这一步的名字，界面与日志都能直接读出来。 */
+    const val STAGE_LOOKUP = "mod-update-lookup"
 
     /** 批量把 project_id 换成人能看懂的项目（slug + 标题）。查不到就返回空表，不影响主流程。 */
     suspend fun resolveProjects(ids: List<String>, strings: UiStrings = UiStringsZhCn): Map<String, ModProject> = withContext(Dispatchers.IO) {

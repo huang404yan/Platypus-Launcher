@@ -1,12 +1,21 @@
 package io.github.huang404yan.platypus.core.engine.lan
 
 import io.github.huang404yan.platypus.core.Endpoints
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpBinary
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.contract.http.HttpResponse
+import io.github.huang404yan.platypus.core.contract.http.HttpStreamResult
+import io.github.huang404yan.platypus.core.contract.http.ProbeReading
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import kotlinx.coroutines.CancellationException
 import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -15,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -27,8 +37,15 @@ import kotlin.test.assertTrue
 class TerracottaReleaseTest {
 
     private val root: FsPath = Files.createTempDirectory("platypus-terracotta-release-test").toFile().toFsPath()
+    private val lookupUrl: String = "https://mirror.example/repos/burningtnt/Terracotta/releases/latest"
 
     private fun textOf(file: FsPath): String = (LocalFiles.readText(file) as? Outcome.Ok)?.value.orEmpty()
+
+    private fun lookup(http: Http, apiUrl: String = lookupUrl): Outcome<TerracottaRelease> =
+        kotlinx.coroutines.runBlocking { TerracottaReleases.fetchLatest(http, apiUrl, UiStringsZhCn) }
+
+    private fun failed(done: Outcome<*>): Outcome.Failed =
+        done as? Outcome.Failed ?: throw AssertionError("本该失败，实际是 " + done)
 
     @AfterTest
     fun tearDown() {
@@ -178,7 +195,7 @@ class TerracottaReleaseTest {
                 root,
                 onProgress = { p -> steps += p.step },
                 checkUpdate = true,
-                latest = { TerracottaInstaller.builtinRelease() },
+                latest = { Outcome.Ok(TerracottaInstaller.builtinRelease()) },
             )
         }
         val exe = when (done) {
@@ -227,7 +244,7 @@ class TerracottaReleaseTest {
         val done = kotlinx.coroutines.runBlocking {
             TerracottaInstaller.ensure(
                 root.child("blocked").child("terracotta"),
-                latest = { TerracottaInstaller.builtinRelease() },
+                latest = { Outcome.Ok(TerracottaInstaller.builtinRelease()) },
             )
         }
         val failed = done as? Outcome.Failed ?: throw AssertionError("本该失败，实际是 " + done)
@@ -245,9 +262,144 @@ class TerracottaReleaseTest {
             TerracottaInstaller.ensure(
                 root,
                 checkUpdate = true,
-                latest = { TerracottaInstaller.builtinRelease() },
+                latest = { Outcome.Ok(TerracottaInstaller.builtinRelease()) },
             )
         }
         assertTrue(done is Outcome.Ok, "本来就在、版本也对，该是 Ok")
     }
+
+    // ── 最新版查询的失败与取消 ─────────────────────────────────────
+
+    @Test
+    fun `查最新版成功时解析出版本并按契约发请求`() {
+        val http = FakeHttp { Outcome.Ok(HttpResponse(200, latestJson)) }
+        val done = lookup(http)
+        val ok = done as? Outcome.Ok ?: throw AssertionError("本该成功，实际是 " + done)
+        assertEquals("0.4.2", ok.value.version)
+        assertEquals("v0.4.2", ok.value.tag)
+        assertEquals(TerracottaReleases.assetNameOf("0.4.2"), ok.value.assetName)
+        val request = http.requests.single()
+        assertEquals(lookupUrl, request.url)
+        assertEquals("application/vnd.github+json", request.headers["Accept"])
+        assertEquals(10_000, request.connectTimeoutMillis)
+        assertEquals(15_000, request.readTimeoutMillis)
+    }
+
+    @Test
+    fun `底层 HTTP 失败的理由原样透传`() {
+        val reason = FailureReason(stage = "terracotta-http", message = "连接被重置")
+        val done = lookup(FakeHttp { Outcome.Failed(reason) })
+        assertSame(reason, failed(done).reason)
+    }
+
+    @Test
+    fun `底层返回 Cancelled 时查询结果仍是 Cancelled`() {
+        val done = lookup(FakeHttp { Outcome.Cancelled })
+        assertSame(Outcome.Cancelled, done)
+    }
+
+    @Test
+    fun `底层抛 Cancelled 时查询原样抛出`() {
+        val thrown = assertFailsWith<CancellationException> {
+            lookup(FakeHttp { throw CancellationException("用户取消") })
+        }
+        assertEquals("用户取消", thrown.message)
+    }
+
+    @Test
+    fun `非 200 状态各有对应的人话失败`() {
+        val strings = UiStringsZhCn
+        val cases = listOf(
+            403 to strings.terracottaReleaseRateLimited(403),
+            429 to strings.terracottaReleaseRateLimited(429),
+            404 to strings.terracottaReleasePageGone,
+            500 to strings.terracottaReleaseUnexpectedStatus(500),
+        )
+        for ((status, expected) in cases) {
+            val done = lookup(FakeHttp { Outcome.Ok(HttpResponse(status)) })
+            val failed = failed(done)
+            assertEquals(TerracottaReleases.STAGE_LOOKUP, failed.reason.stage, "status=" + status)
+            assertEquals(expected, failed.reason.message, "status=" + status)
+        }
+    }
+
+    @Test
+    fun `200 响应不是合法发行信息时是 Failed 而不是抛`() {
+        val bodies = listOf("<html>not json</html>", "{\"tag_name\":{}}")
+        for (body in bodies) {
+            val done = lookup(FakeHttp { Outcome.Ok(HttpResponse(200, body)) })
+            val failed = failed(done)
+            assertEquals(TerracottaReleases.STAGE_LOOKUP, failed.reason.stage, body)
+            assertTrue(failed.reason.message.isNotBlank(), body)
+            assertTrue(failed.reason.cause != null, "要把原始解析异常留在 cause 里：" + body)
+        }
+    }
+
+    @Test
+    fun `接口地址为空时不发请求并说清原因`() {
+        val http = FakeHttp { error("地址为空不该发请求") }
+        val failed = failed(lookup(http, apiUrl = "  "))
+        assertEquals(TerracottaReleases.STAGE_LOOKUP, failed.reason.stage)
+        assertEquals(UiStringsZhCn.terracottaReleaseNoGitHub, failed.reason.message)
+        assertTrue(http.requests.isEmpty(), "不该拿空地址碰网络")
+    }
+
+    @Test
+    fun `查询失败退回内置版本并说明原因`() {
+        LocalFiles.writeText(root.child("terracotta.exe"), "x")
+        LocalFiles.writeText(root.child(".installed-version"), Terracotta.VERSION + "\n")
+        val steps = mutableListOf<String>()
+        val done = kotlinx.coroutines.runBlocking {
+            TerracottaInstaller.ensure(
+                root,
+                onProgress = { p -> steps += p.step },
+                checkUpdate = true,
+                latest = { Outcome.Failed(FailureReason("terracotta-release-lookup", "GitHub 限流了")) },
+            )
+        }
+        assertTrue(done is Outcome.Ok, "查不到最新版时内置版本仍可继续：" + done)
+        assertTrue(
+            steps.any { it.contains("GitHub 限流了") && it.contains(Terracotta.VERSION) },
+            "进度里要说清退回了哪一版：" + steps,
+        )
+        assertFalse(LocalFiles.childrenOrEmpty(root).any { it.name.endsWith(".part") }, "不该留下半截文件")
+    }
+
+    @Test
+    fun `装之前查最新版被取消时原样抛出不装成失败`() {
+        val thrown = assertFailsWith<CancellationException> {
+            kotlinx.coroutines.runBlocking {
+                TerracottaInstaller.ensure(
+                    root,
+                    checkUpdate = true,
+                    latest = { Outcome.Cancelled },
+                )
+            }
+        }
+        assertEquals(UiStringsZhCn.terracottaReleaseCheckCancelled, thrown.message)
+        assertNull(LocalFiles.readText(root.child(".installed-version")) as? Outcome.Ok, "取消时不该落已装版本")
+    }
+}
+
+private class FakeHttp(
+    private val respond: suspend (HttpRequest) -> Outcome<HttpResponse>,
+) : Http {
+    val requests: MutableList<HttpRequest> = mutableListOf()
+
+    override suspend fun execute(request: HttpRequest): Outcome<HttpResponse> {
+        requests += request
+        return respond(request)
+    }
+
+    override suspend fun download(request: HttpRequest, maxBytes: Long): Outcome<HttpBinary> =
+        error("这条测试不该下载")
+
+    override suspend fun probe(request: HttpRequest, maxBytes: Long): Outcome<ProbeReading> =
+        error("这条测试不该测速")
+
+    override suspend fun stream(
+        request: HttpRequest,
+        onStart: suspend (Int, Map<String, String>) -> Boolean,
+        onChunk: suspend (ByteArray, Int) -> Boolean,
+    ): Outcome<HttpStreamResult> = error("这条测试不该流式下载")
 }

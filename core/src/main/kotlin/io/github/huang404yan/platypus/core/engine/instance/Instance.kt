@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.engine.instance
 
 import kotlinx.serialization.Serializable
 import io.github.huang404yan.platypus.core.contract.fs.normalized
+import kotlinx.coroutines.CancellationException
 
 // 已搬进 core/contract/LoaderKind.kt：它要在契约之间传，不属于实例模块。
 // 这里留别名，引用它的五十多个文件不用改。
@@ -216,3 +217,13 @@ fun instanceDirectoryKey(directory: String): String {
     }.getOrElse { raw }.replace('\\', '/').trimEnd('/').lowercase()
     return if (normalized.isEmpty()) "" else normalized
 }
+
+/** 读取已登记实例；取消原样上抛，普通读失败按各页旧口径降级为空表。 */
+suspend fun loadRegisteredInstances(list: suspend () -> List<Instance>): List<Instance> =
+    try {
+        list()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }

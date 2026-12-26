@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.engine.install.ServerEntry
@@ -53,6 +54,8 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import java.io.File
 import java.util.Properties
+import io.github.huang404yan.platypus.core.engine.install.ServerRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,6 +70,29 @@ import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
 /** 联机页的两栏。 */
 internal const val LINK_TAB_LOCAL = "local"
 internal const val LINK_TAB_SERVER = "server"
+
+internal suspend fun forgetRegisteredServer(repo: ServerRepository, id: String): Outcome<Unit> =
+    try {
+        withContext(Dispatchers.IO) { repo.remove(id) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Outcome.Failed(
+            FailureReason(
+                stage = "link-registry",
+                message = e.message ?: e.javaClass.simpleName,
+            ),
+        )
+    }
+
+internal suspend fun refreshAfterKick(refresh: suspend () -> Boolean): Boolean =
+    try {
+        refresh()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
 
 /**
  * 联机页，两栏：**本地联机** 与 **服务器**。
@@ -90,6 +116,8 @@ fun LinkPage(
     onPlay: (String) -> Unit = {},
 ) {
     val strings = LocalUiStrings.current
+    // 运行时由装配根经 LauncherBackend 注入；backend 为空（预览/无后端渲染）时本次组合自建一份。
+    val runtime = remember(backend) { backend?.serverRuntime ?: ServerRuntime() }
 var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
     var notice by remember { mutableStateOf(" ") }
 
@@ -317,6 +345,7 @@ var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
         } else {
             ServerColumn(
                 backend = backend,
+                runtime = runtime,
                 onNotice = { notice = it },
             )
         }
@@ -333,11 +362,12 @@ var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
 @Composable
 private fun ServerColumn(
     backend: LauncherBackend?,
+    runtime: ServerRuntime,
     onNotice: (String) -> Unit,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
-    val console = ServerRuntime.state.collectAsState().value
+    val console = runtime.state.collectAsState().value
     var entries by remember { mutableStateOf<List<ServerEntry>>(emptyList()) }
     var error by remember { mutableStateOf(" ") }
     var configDir by remember { mutableStateOf<String?>(null) }
@@ -352,14 +382,17 @@ private fun ServerColumn(
             return
         }
         error = " "
-        entries = runCatching { withContext(Dispatchers.IO) { repo.list() } }
-            .getOrElse {
+        when (val loaded = loadServerRegistry(repo)) {
+            is Outcome.Ok -> entries = loaded.value
+            is Outcome.Failed -> {
                 error = strings.failureLine(
                     strings[UiText.LINK_SERVER_READ_FAILED],
-                    it.message ?: it.javaClass.simpleName,
+                    loaded.reason.message,
                 )
-                emptyList()
+                entries = emptyList()
             }
+            Outcome.Cancelled -> return
+        }
     }
 
     LaunchedEffect(Unit) { reload() }
@@ -373,7 +406,7 @@ private fun ServerColumn(
             // 第二道闸：命令只进当前这个目录对应的那个控制台。
             onSendCommand = { command ->
                 if (console.running && sameDir(console.dir, openConfig)) {
-                    ServerRuntime.send(command, strings)
+                    runtime.send(command, strings)
                 } else {
                     CommandSend.NotRunning
                 }
@@ -397,8 +430,8 @@ private fun ServerColumn(
                     entry = entry,
                     running = console.running && sameDir(console.dir, entry.directory),
                     busy = console.starting,
-                    onStart = { ServerRuntime.start(entry.directory, backend?.processes, strings) },
-                    onStop = { ServerRuntime.stop(strings) },
+                    onStart = { runtime.start(entry.directory, backend?.processes, strings) },
+                    onStop = { runtime.stop(strings) },
                     onConfig = { configDir = entry.directory },
                     onOpenDir = {
                         onNotice(
@@ -417,19 +450,18 @@ private fun ServerColumn(
                             onNotice(strings[UiText.LINK_FORGET_NO_BACKEND])
                         } else {
                             scope.launch {
-                                val failure = runCatching {
-                                    withContext(Dispatchers.IO) { repo.remove(entry.id) }
-                                }.exceptionOrNull()
-                                if (failure != null) {
-                                    onNotice(
+                                when (val removed = forgetRegisteredServer(repo, entry.id)) {
+                                    is Outcome.Ok -> {
+                                        onNotice(strings.linkForgotServer(entry.titleOf(strings)))
+                                        reload()
+                                    }
+                                    is Outcome.Failed -> onNotice(
                                         strings.failureLine(
                                             strings[UiText.LINK_FORGET_FAILED],
-                                            failure.message ?: failure.javaClass.simpleName,
+                                            removed.reason.message,
                                         ),
                                     )
-                                } else {
-                                    onNotice(strings.linkForgotServer(entry.titleOf(strings)))
-                                    reload()
+                                    Outcome.Cancelled -> return@launch
                                 }
                             }
                         }
@@ -502,7 +534,7 @@ private fun ServerColumn(
                         val sent = commandText
                         commandText = " "
                         scope.launch {
-                            val result = ServerRuntime.send(sent, strings)
+                            val result = runtime.send(sent, strings)
                             onNotice(commandNotice(sent, result, strings))
                         }
                     },
@@ -513,7 +545,7 @@ private fun ServerColumn(
     }
 
     if (console.running) {
-        OnlineCard(console = console)
+        OnlineCard(console = console, runtime = runtime)
     }
 
 }
@@ -723,7 +755,7 @@ internal fun sameDir(a: String, b: String): Boolean = runCatching {
  * 别人的服务器也不可能给你踢人的权限。这一点在卡片里直说，不让用户以为是漏做了。
  */
 @Composable
-private fun OnlineCard(console: ServerConsoleState) {
+private fun OnlineCard(console: ServerConsoleState, runtime: ServerRuntime) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     var players by remember(console.dir) { mutableStateOf<List<String>>(emptyList()) }
@@ -736,7 +768,7 @@ private fun OnlineCard(console: ServerConsoleState) {
 
     suspend fun refresh(): Boolean {
         busy = true
-        val result = ServerRuntime.send("list", strings)
+        val result = runtime.send("list", strings)
         busy = false
         return when (result) {
             is CommandSend.Rcon -> when (val parsed = ServerOnline.parseList(result.reply)) {
@@ -778,11 +810,11 @@ private fun OnlineCard(console: ServerConsoleState) {
             return
         }
         busy = true
-        val result = ServerRuntime.send(command, strings)
+        val result = runtime.send(command, strings)
         busy = false
         // 踢完立刻重问一次：踢没踢掉、还剩谁，看回执而不是猜。
         // 顺序不能反 —— refresh() 会改写 note，先写再看，成功与否都把「踢了谁」这句留下。
-        val refreshed = runCatching { refresh() }.getOrDefault(false)
+        val refreshed = refreshAfterKick { refresh() }
         val notice = kickNotice(name, result, strings)
         note = if (refreshed) notice else strings.linkRosterNote(notice)
     }

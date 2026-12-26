@@ -133,7 +133,7 @@ internal fun SettingsPage(
         connections = DownloadPreference.normalizeConnections(settings.downloadConnections)
         // 进程级镜像：起 JVM 前手机这边也是先读设置再灌进去，这里顺手对齐一次。
         InstanceLayouts.defaultIsolated = settings.defaultIsolation
-        DownloadPreference.connections = connections
+        AndroidServices.downloadPreferences.connections = connections
         loaded = true
     }
 
@@ -168,7 +168,7 @@ internal fun SettingsPage(
             gameLanguage = saved.gameLanguage
             connections = DownloadPreference.normalizeConnections(saved.downloadConnections)
             InstanceLayouts.defaultIsolated = saved.defaultIsolation
-            DownloadPreference.connections = connections
+            AndroidServices.downloadPreferences.connections = connections
             memoryAuto = saved.defaultMemoryAuto
             memoryMb = MemoryDefaults.resolve(saved.defaultMemoryMb, saved.defaultMemoryAuto, deviceTotalMemoryMb(context))
                 .toString()
@@ -190,7 +190,7 @@ internal fun SettingsPage(
         onThemeChange(picked)
         val store = repo ?: return
         scope.launch {
-            runCatching {
+            androidSettingsAttempt {
                 withContext(Dispatchers.IO) { store.edit { it.copy(theme = picked.id) } }
             }.onSuccess { stored ->
                 base = stored
@@ -211,7 +211,7 @@ internal fun SettingsPage(
         onReduceMotionChange(want)
         val store = repo ?: return
         scope.launch {
-            runCatching {
+            androidSettingsAttempt {
                 withContext(Dispatchers.IO) { store.edit { it.copy(reduceMotion = want) } }
             }.onSuccess {
                 base = it
@@ -233,7 +233,7 @@ internal fun SettingsPage(
         onLanguageChange(picked ?: launcherLanguageOf(""))
         val store = repo ?: return
         scope.launch {
-            runCatching {
+            androidSettingsAttempt {
                 withContext(Dispatchers.IO) { store.edit { it.copy(launcherLanguage = stored) } }
             }.onSuccess {
                 // 成功不弹提示：整页的字已经换成新语言了，那本身就是反馈。

@@ -196,10 +196,10 @@ internal fun DownloadPage() {
         if (loaderKind == LoaderKind.VANILLA) return@LaunchedEffect
         loadingLoaders = true
         val result = withContext(Dispatchers.IO) {
-            runCatching {
+            a1AttemptResult {
                 when (loaderKind) {
-                    LoaderKind.FABRIC -> FabricInstaller.listLoaders(version, strings).map { it.version to it.stable }
-                    else -> QuiltInstaller.listLoaders(version, strings).map { it.version to true }
+                    LoaderKind.FABRIC -> FabricInstaller.listLoaders(version, strings, preferences = AndroidServices.downloadPreferences).map { it.version to it.stable }
+                    else -> QuiltInstaller.listLoaders(version, strings, preferences = AndroidServices.downloadPreferences).map { it.version to true }
                 }
             }
         }
@@ -803,6 +803,7 @@ internal object DownloadJobRunner {
                             gameRoot = gameDir,
                             vanillaVersion = vanillaVersion,
                             loaderVersion = pick.version.ifBlank { null },
+                            preferences = AndroidServices.downloadPreferences,
                         ) { progress ->
                             _phase.value = Phase.Loader(
                                 label = label,
@@ -832,6 +833,7 @@ internal object DownloadJobRunner {
                             gameRoot = gameDir,
                             vanillaVersion = vanillaVersion,
                             loaderVersion = pick.version.ifBlank { null },
+                            preferences = AndroidServices.downloadPreferences,
                         ) { progress ->
                             _phase.value = Phase.Loader(
                                 label = label,
@@ -895,7 +897,7 @@ internal object DownloadJobRunner {
                     return
                 }
             }
-            val downloader = HttpDownloader(strings = strings)
+            val downloader = HttpDownloader(preferences = AndroidServices.downloadPreferences, strings = strings)
 
             val base = buildList {
                 DownloadPlanner.clientJar(version, gameDir)?.let(::add)
@@ -914,7 +916,7 @@ internal object DownloadJobRunner {
                     return
                 }
                 withContext(Dispatchers.IO) {
-                    runCatching { parseAssetIndex(File(index.target).readText()) }.getOrNull()
+                    a1AttemptOrNull { parseAssetIndex(File(index.target).readText()) }
                 }
             }
 

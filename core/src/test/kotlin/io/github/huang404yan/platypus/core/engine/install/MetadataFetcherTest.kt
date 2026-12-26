@@ -9,6 +9,7 @@ import io.github.huang404yan.platypus.core.contract.http.HttpResponse
 import io.github.huang404yan.platypus.core.contract.http.HttpStreamResult
 import io.github.huang404yan.platypus.core.contract.http.ProbeReading
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -103,12 +104,23 @@ class MetadataFetcherTest {
     fun `取消原样抛出且不重试`() = runBlocking {
         val http = FakeHttp { _ -> Outcome.Cancelled }
         val pauses = mutableListOf<Long>()
-        assertFailsWith<CancellationException> {
+        val thrown = assertFailsWith<CancellationException> {
             MetadataFetcher(http, pause = { pauses += it })
                 .fetchText(listOf(official), UiStringsZhCn, DownloadSource.AUTO)
         }
+        assertEquals(UiStringsZhCn.metadataFetchCancelled, thrown.message)
         assertEquals(1, http.requests.size)
         assertTrue(pauses.isEmpty())
+    }
+
+    @Test
+    fun `取消文案随传入语言切换`() = runBlocking {
+        val http = FakeHttp { _ -> Outcome.Cancelled }
+        val thrown = assertFailsWith<CancellationException> {
+            MetadataFetcher(http, pause = {})
+                .fetchText(listOf(official), UiStringsEnUs, DownloadSource.AUTO)
+        }
+        assertEquals("Metadata fetch cancelled", thrown.message)
     }
 
     @Test

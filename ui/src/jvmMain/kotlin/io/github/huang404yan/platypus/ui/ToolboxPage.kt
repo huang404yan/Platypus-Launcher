@@ -52,6 +52,7 @@ import io.github.huang404yan.platypus.core.engine.instance.SpaceItem
 import io.github.huang404yan.platypus.core.engine.instance.SpaceReport
 import io.github.huang404yan.platypus.core.engine.instance.formatBytes
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
+import io.github.huang404yan.platypus.core.engine.instance.loadRegisteredInstances
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
@@ -98,9 +99,9 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
     /** 读实例清单：已登记的 + 磁盘上扫描到的。和启动页用的是同一个合并口径。 */
     suspend fun loadInstances(root: FsPath) {
         val registered = withContext(Dispatchers.IO) {
-            runCatching { backend?.instances?.list() }.getOrNull().orEmpty()
+            loadRegisteredInstances { backend?.instances?.list().orEmpty() }
         }
-        val scan = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root, strings) }.getOrNull() }
+        val scan = withContext(Dispatchers.IO) { a2SuspendAttemptOrNull { InstanceScanner.scan(root, strings) } }
         // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
         val live = pruneMissing(registered, scan?.versionNames, scan?.root)
         val merged = mergeInstances(

@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.normalized
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.engine.auth.AccountRepository
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.auth.JsonAccountRepository
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -47,6 +48,13 @@ import java.io.File
  * 每个页面各调一次 `defaultGameRoot()` 的成本完全一样，没有多出来。
  */
 internal object AndroidServices {
+
+    /**
+     * 下载偏好（源排序 + 并发数）。全进程一份：设置页改的就是它，各下载入口显式传进来。
+     *
+     * 安卓没有桌面那样的实例组合根（见类注释），这一份挂在进程级服务对象上，与仓库工厂同址。
+     */
+    val downloadPreferences: DownloadPreferences = DownloadPreferences()
 
     /**
      * 外部存储根（`/storage/emulated/0`）。

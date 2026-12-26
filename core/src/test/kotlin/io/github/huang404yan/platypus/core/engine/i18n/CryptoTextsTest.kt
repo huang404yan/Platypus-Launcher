@@ -42,13 +42,13 @@ class CryptoTextsTest {
     @Test
     fun 语言换到哪一份就装哪一份() {
         try {
-            CryptoTexts.install(LauncherLanguage.EN_US)
+            LocalizedPlatformTexts.install(LauncherLanguage.EN_US)
             assertEquals(EnUsCryptoText, CryptoTextProvider.text)
             assertEquals(EnUsCryptoText, CryptoTexts.of(LauncherLanguage.EN_US))
             assertEquals(ZhCnCryptoText, CryptoTexts.of(LauncherLanguage.ZH_CN))
         } finally {
             // provider 是进程级单例，测完必须放回中文，否则同一次 JVM 里后面的用例看到的是英文。
-            CryptoTexts.install(LauncherLanguage.ZH_CN)
+            LocalizedPlatformTexts.install(LauncherLanguage.ZH_CN)
         }
         assertEquals(ZhCnCryptoText, CryptoTextProvider.text)
     }

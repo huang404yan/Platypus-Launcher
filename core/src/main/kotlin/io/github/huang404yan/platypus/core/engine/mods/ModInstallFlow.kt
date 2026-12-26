@@ -12,6 +12,7 @@ import io.github.huang404yan.platypus.core.contract.mod.ModInstaller
 import io.github.huang404yan.platypus.core.contract.mod.ModSource
 import io.github.huang404yan.platypus.core.contract.mod.ModVersionFile
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
@@ -53,8 +54,9 @@ data class ModInstallOutcome(
  * 三个依赖都从构造参数进来，单测塞假的就能把「查不到版本」「装失败」这些分支走完。
  */
 class ModInstallFlow(
+    private val preferences: DownloadPreferences = DownloadPreferences(),
     private val source: ModSource = ModrinthSource(),
-    private val installer: ModInstaller = ModInstallEngine(),
+    private val installer: ModInstaller = ModInstallEngine(preferences = preferences),
     private val pick: (List<ModVersionFile>) -> ModVersionFile? = { ModrinthMeta.pickBest(it) },
 ) {
 

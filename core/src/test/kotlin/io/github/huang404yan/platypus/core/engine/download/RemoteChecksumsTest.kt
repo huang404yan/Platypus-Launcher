@@ -2,13 +2,23 @@ package io.github.huang404yan.platypus.core.engine.download
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.http.Http
+import io.github.huang404yan.platypus.core.contract.http.HttpBinary
+import io.github.huang404yan.platypus.core.contract.http.HttpRequest
+import io.github.huang404yan.platypus.core.contract.http.HttpResponse
+import io.github.huang404yan.platypus.core.contract.http.HttpStreamResult
+import io.github.huang404yan.platypus.core.contract.http.ProbeReading
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import java.io.IOException
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -200,5 +210,42 @@ class RemoteChecksumsTest {
         assertTrue(result.items.isEmpty())
         assertEquals(0, result.filled)
         assertEquals(0, result.stillMissing)
+    }
+
+    @Test
+    fun `sha1 与体积查询遇取消都原样抛出`() = runBlocking<Unit> {
+        val checksums = RemoteChecksums(ThrowingHttp(CancellationException("用户取消")))
+        assertFailsWith<CancellationException> { checksums.sha1Of("http://127.0.0.1/a.jar") }
+        assertFailsWith<CancellationException> { checksums.sizeOf("http://127.0.0.1/a.jar") }
+    }
+
+    @Test
+    fun `可补全查询的普通异常仍降级为拿不到`() = runBlocking<Unit> {
+        val checksums = RemoteChecksums(ThrowingHttp(IOException("网络断了")))
+        assertNull(checksums.sha1Of("http://127.0.0.1/a.jar"))
+        assertEquals(-1L, checksums.sizeOf("http://127.0.0.1/a.jar"))
+    }
+
+    @Test
+    fun `批量补全遇取消不会被当成补不到`() = runBlocking<Unit> {
+        val checksums = RemoteChecksums(ThrowingHttp(CancellationException("用户取消")))
+        val item = DownloadItem(url = "http://127.0.0.1/a.jar", target = "/tmp/a.jar")
+        assertFailsWith<CancellationException> { checksums.enrichWithStats(listOf(item)) }
+    }
+
+    private class ThrowingHttp(private val failure: Exception) : Http {
+        override suspend fun execute(request: HttpRequest): Outcome<HttpResponse> = throw failure
+
+        override suspend fun download(request: HttpRequest, maxBytes: Long): Outcome<HttpBinary> =
+            error("测试替身不应下载")
+
+        override suspend fun probe(request: HttpRequest, maxBytes: Long): Outcome<ProbeReading> =
+            error("测试替身不应测速")
+
+        override suspend fun stream(
+            request: HttpRequest,
+            onStart: suspend (Int, Map<String, String>) -> Boolean,
+            onChunk: suspend (ByteArray, Int) -> Boolean,
+        ): Outcome<HttpStreamResult> = error("测试替身不应流式读取")
     }
 }

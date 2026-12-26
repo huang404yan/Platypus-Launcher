@@ -1,22 +1,10 @@
 package io.github.huang404yan.platypus.core.platform.crypto
 
 import io.github.huang404yan.platypus.core.contract.crypto.CryptoText
+import io.github.huang404yan.platypus.core.platform.i18n.PlatformTextRegistry
 
-/**
- * 当前该用哪一份 [CryptoText]。
- *
- * 为什么不把它做成 [LocalSecrets] 的参数：[LocalSecrets] 是 object，调用方是
- * engine 的 `AccountStore`，那里拿不到界面语言（语言是端上的设置）。端上装语言处调用 [install]。
- */
+/** 当前进程用的本地加密文案；随 [PlatformTextRegistry] 的整份快照切换，默认中文。 */
 object CryptoTextProvider {
-
-    @Volatile
-    private var current: CryptoText? = null
-
     val text: CryptoText
-        get() = current ?: ZhCnCryptoText
-
-    fun install(text: CryptoText) {
-        current = text
-    }
+        get() = PlatformTextRegistry.crypto
 }

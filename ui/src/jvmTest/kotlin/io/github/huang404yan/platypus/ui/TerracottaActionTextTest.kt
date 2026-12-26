@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.lan.TerracottaInstaller
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -62,5 +63,31 @@ class TerracottaActionTextTest {
         val cancelled = terracottaActionText(Outcome.Cancelled, strings)
         val failed = terracottaActionText(failed("陶瓦没装成。"), strings)
         assertTrue(cancelled != failed, "取消和失败说成了同一句话：" + cancelled)
+    }
+
+    @Test
+    fun `查到最新版时给出版本号且没有失败提示`() {
+        val view = latestVersionView(Outcome.Ok(TerracottaInstaller.builtinRelease()))
+        assertEquals(TerracottaInstaller.builtinRelease().version, view.version)
+        assertEquals("", view.problem)
+        assertFalse(view.cancelled)
+    }
+
+    @Test
+    fun `查不到最新版时清掉旧版本号并保留原因`() {
+        val view = latestVersionView(
+            Outcome.Failed(FailureReason("terracotta-release-lookup", "网络断了")),
+        )
+        assertEquals("", view.version)
+        assertEquals("网络断了", view.problem)
+        assertFalse(view.cancelled)
+    }
+
+    @Test
+    fun `查询取消时既不写失败也不清掉旧提示`() {
+        val view = latestVersionView(Outcome.Cancelled)
+        assertTrue(view.cancelled)
+        assertEquals("", view.version)
+        assertEquals("", view.problem)
     }
 }

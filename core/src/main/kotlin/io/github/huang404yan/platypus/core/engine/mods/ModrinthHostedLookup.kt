@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.engine.mods
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackExport
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -39,7 +40,11 @@ object ModrinthHostedLookup {
     /** 给导出层用的适配器。 */
     fun asHostedLookup(strings: UiStrings = UiStringsZhCn): ModpackExport.HostedLookup =
         ModpackExport.HostedLookup { hashes ->
-            runCatching { lookup(hashes, strings) }.getOrElse { error ->
+            try {
+                lookup(hashes, strings)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (error: Exception) {
                 throw IOException(error.message ?: strings.modrinthUnreachable, error)
             }
         }

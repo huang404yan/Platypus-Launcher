@@ -69,13 +69,13 @@ class ServerPingTextsTest {
     @Test
     fun 语言换到哪一份就装哪一份() {
         try {
-            ServerPingTexts.install(LauncherLanguage.EN_US)
+            LocalizedPlatformTexts.install(LauncherLanguage.EN_US)
             assertEquals(EnUsServerPingText, ServerPingTextProvider.text)
             assertEquals(EnUsServerPingText, ServerPingTexts.of(LauncherLanguage.EN_US))
             assertEquals(ZhCnServerPingText, ServerPingTexts.of(LauncherLanguage.ZH_CN))
         } finally {
             // provider 是进程级单例，测完必须放回中文，否则同一次 JVM 里后面的用例看到的是英文。
-            ServerPingTexts.install(LauncherLanguage.ZH_CN)
+            LocalizedPlatformTexts.install(LauncherLanguage.ZH_CN)
         }
         assertEquals(ZhCnServerPingText, ServerPingTextProvider.text)
     }

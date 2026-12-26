@@ -7,6 +7,7 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -197,6 +198,7 @@ object OneClickInstaller {
          */
         duplicateIfExists: Boolean = false,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (StepProgress) -> Unit = {},
     ): Outcome<InstallOutcome> = withContext(Dispatchers.IO) {
         // 装的过程中版本目录会陆续冒出半成品 json（原版一次、加载器一次），
@@ -228,7 +230,7 @@ object OneClickInstaller {
             // ① 解析版本元数据（会把 <game>/versions/<id>/<id>.json 写盘）
             onProgress(StepProgress(InstallStep.PLANNING, strings.oneClickParsingMeta(versionId)))
             val plan = try {
-                VanillaInstaller.plan(gameDir, versionId, manifest, markInstalling = true)
+                VanillaInstaller.plan(gameDir, versionId, manifest, markInstalling = true, preferences = preferences)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -266,7 +268,7 @@ object OneClickInstaller {
                 ),
             )
             val report = try {
-                VanillaInstaller.download(plan.items) { snapshot ->
+                VanillaInstaller.download(plan.items, preferences = preferences) { snapshot ->
                     // 续传过的文件单独说一句，用户才知道不是从头再下一遍。
                     val resumed = if (snapshot.resumedFiles > 0) {
                         strings.oneClickResumed(snapshot.resumedFiles, snapshot.resumedBytes / 1024L / 1024L)
@@ -372,6 +374,7 @@ object OneClickInstaller {
                         gameRoot = gameDir,
                         vanillaVersion = plan.versionId,
                         loaderVersion = wanted.takeIf { it.isNotEmpty() },
+                        preferences = preferences,
                     ) { p ->
                         onProgress(
                             StepProgress(
@@ -411,6 +414,7 @@ object OneClickInstaller {
                         javaPath = java.path,
                         forgeVersion = wanted.takeIf { it.isNotEmpty() },
                         strings = strings,
+                        preferences = preferences,
                     ) { p ->
                         onProgress(
                             StepProgress(
@@ -452,6 +456,7 @@ object OneClickInstaller {
                         javaPath = java.path,
                         neoforgeVersion = wanted.takeIf { it.isNotEmpty() },
                         strings = strings,
+                        preferences = preferences,
                     ) { p ->
                         onProgress(
                             StepProgress(
@@ -490,6 +495,7 @@ object OneClickInstaller {
                         gameRoot = gameDir,
                         vanillaVersion = plan.versionId,
                         loaderVersion = wanted.takeIf { it.isNotEmpty() },
+                        preferences = preferences,
                     ) { p ->
                         onProgress(
                             StepProgress(
@@ -528,6 +534,7 @@ object OneClickInstaller {
                         gameRoot = gameDir,
                         vanillaVersion = plan.versionId,
                         loaderVersion = wanted.takeIf { it.isNotEmpty() },
+                        preferences = preferences,
                     ) { p ->
                         onProgress(
                             StepProgress(

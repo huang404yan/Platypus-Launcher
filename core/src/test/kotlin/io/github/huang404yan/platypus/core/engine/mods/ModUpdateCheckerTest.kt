@@ -1,11 +1,20 @@
 package io.github.huang404yan.platypus.core.engine.mods
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.mod.ModQuery
+import io.github.huang404yan.platypus.core.contract.mod.ModSource
+import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import java.io.IOException
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -166,5 +175,170 @@ class ModUpdateCheckerTest {
             project = ModProject("sodium", "   ", "", null, 0L, "proj1"),
         )
         assertEquals("sodium.jar", result.title)
+    }
+
+    private fun jarWithSha(dir: File, name: String = "sodium-1.0.jar", text: String = "abc"): String =
+        ModUpdateChecker.sha1Of(write(dir, name, text).toFsPath())
+
+    private fun lookupBody(sha1: String, version: String = "0.5.11", projectId: String = "proj1"): String =
+        "{\"$sha1\":{\"project_id\":\"$projectId\",\"version_number\":\"$version\"," +
+            "\"files\":[{\"primary\":true,\"filename\":\"sodium-$version.jar\"}]}}"
+
+    private class FakeModSource(
+        private val versionsResult: suspend (String) -> Outcome<List<ModVersionFile>> = { Outcome.Ok(emptyList()) },
+        private val projectsResult: suspend (List<String>) -> Outcome<Map<String, ModProject>> = { Outcome.Ok(emptyMap()) },
+    ) : ModSource {
+        override suspend fun search(query: ModQuery): Outcome<List<ModProject>> = Outcome.Ok(emptyList())
+
+        override suspend fun versionsOf(
+            slug: String,
+            gameVersion: String?,
+            loader: LoaderKind,
+        ): Outcome<List<ModVersionFile>> = versionsResult(slug)
+
+        override suspend fun projects(ids: List<String>): Outcome<Map<String, ModProject>> = projectsResult(ids)
+    }
+
+    @Test
+    fun `没有 jar 时不发请求且成功返回空列表`() = runBlocking {
+        val dir = tempDir("check-empty")
+        val done = ModUpdateChecker.check(
+            dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+            postJson = { _, _, _ -> error("空目录不该发查找请求") },
+        )
+        assertEquals(Outcome.Ok(emptyList<ModUpdateResult>()), done)
+    }
+
+    @Test
+    fun `查找请求失败返回失败而不是空列表`() = runBlocking {
+        val dir = tempDir("check-lookup-io")
+        jarWithSha(dir)
+        val done = ModUpdateChecker.check(
+            dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+            source = FakeModSource(),
+            postJson = { _, _, _ -> throw IOException("网络断了") },
+        )
+        val failed = assertIs<Outcome.Failed>(done)
+        assertEquals(ModUpdateChecker.STAGE_LOOKUP, failed.reason.stage)
+        assertEquals("网络断了", failed.reason.message)
+    }
+
+    @Test
+    fun `查找响应解析不了时返回失败`() = runBlocking {
+        val dir = tempDir("check-lookup-parse")
+        jarWithSha(dir)
+        val done = ModUpdateChecker.check(
+            dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+            source = FakeModSource(),
+            postJson = { _, _, _ -> "不是 JSON" },
+        )
+        val failed = assertIs<Outcome.Failed>(done)
+        assertEquals(ModUpdateChecker.STAGE_LOOKUP, failed.reason.stage)
+        assertTrue(failed.reason.message.isNotBlank())
+    }
+
+    @Test
+    fun `查找请求被取消时原样抛出而不是失败`() = runBlocking {
+        val dir = tempDir("check-lookup-cancel")
+        jarWithSha(dir)
+        val thrown = assertFailsWith<CancellationException> {
+            ModUpdateChecker.check(
+                dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+                source = FakeModSource(),
+                postJson = { _, _, _ -> throw CancellationException("查找被取消") },
+            )
+        }
+        assertEquals("查找被取消", thrown.message)
+    }
+
+    @Test
+    fun `版本查询失败返回失败而不是没有兼容版本`() = runBlocking {
+        val dir = tempDir("check-versions-failed")
+        val sha = jarWithSha(dir)
+        val reason = FailureReason(stage = "versions", message = "版本接口暂时不可用", hint = "稍后重试")
+        val done = ModUpdateChecker.check(
+            dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+            source = FakeModSource(versionsResult = { Outcome.Failed(reason) }),
+            postJson = { _, _, _ -> lookupBody(sha) },
+        )
+        val failed = assertIs<Outcome.Failed>(done)
+        assertEquals(reason, failed.reason)
+    }
+
+    @Test
+    fun `版本查询时取消原样抛出而不是变成失败或空结果`() = runBlocking {
+        val dir = tempDir("check-versions-cancel")
+        val sha = jarWithSha(dir)
+        val thrown = assertFailsWith<CancellationException> {
+            ModUpdateChecker.check(
+                dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+                source = FakeModSource(versionsResult = { throw CancellationException("版本查询被取消") }),
+                postJson = { _, _, _ -> lookupBody(sha) },
+            )
+        }
+        assertEquals("版本查询被取消", thrown.message)
+    }
+
+    @Test
+    fun `来源返回已取消时检查结果也原样透传`() = runBlocking {
+        val dir = tempDir("check-versions-cancelled")
+        val sha = jarWithSha(dir)
+        val done = ModUpdateChecker.check(
+            dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+            source = FakeModSource(versionsResult = { Outcome.Cancelled }),
+            postJson = { _, _, _ -> lookupBody(sha) },
+        )
+        assertTrue(done === Outcome.Cancelled)
+    }
+
+    @Test
+    fun `来源明确返回空列表时才算没有兼容版本`() = runBlocking {
+        val dir = tempDir("check-no-compatible")
+        val sha = jarWithSha(dir)
+        val done = ModUpdateChecker.check(
+            dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+            source = FakeModSource(versionsResult = { Outcome.Ok(emptyList()) }),
+            postJson = { _, _, _ -> lookupBody(sha) },
+        )
+        val results = assertIs<Outcome.Ok<List<ModUpdateResult>>>(done).value
+        assertEquals(1, results.size)
+        assertEquals(ModUpdateStatus.NO_COMPATIBLE_VERSION, results[0].status)
+    }
+
+    @Test
+    fun `正常路径仍给出可更新结论`() = runBlocking {
+        val dir = tempDir("check-outdated")
+        val sha = jarWithSha(dir)
+        val project = ModProject("sodium", "Sodium", "渲染优化", "jellysquid3", 250_000_000L, "proj1")
+        val done = ModUpdateChecker.check(
+            dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+            source = FakeModSource(
+                versionsResult = { Outcome.Ok(listOf(latest("0.6.0"))) },
+                projectsResult = { Outcome.Ok(mapOf("proj1" to project)) },
+            ),
+            postJson = { _, _, _ -> lookupBody(sha) },
+        )
+        val results = assertIs<Outcome.Ok<List<ModUpdateResult>>>(done).value
+        assertEquals(1, results.size)
+        assertEquals(ModUpdateStatus.OUTDATED, results[0].status)
+        assertEquals("Sodium", results[0].title)
+        assertEquals("0.6.0", results[0].latestVersion)
+    }
+
+    @Test
+    fun `项目名查询失败时退回文件名且不影响版本结论`() = runBlocking {
+        val dir = tempDir("check-projects-failed")
+        val sha = jarWithSha(dir)
+        val done = ModUpdateChecker.check(
+            dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+            source = FakeModSource(
+                versionsResult = { Outcome.Ok(listOf(latest("0.6.0"))) },
+                projectsResult = { Outcome.Failed(FailureReason("projects", "项目接口挂了")) },
+            ),
+            postJson = { _, _, _ -> lookupBody(sha) },
+        )
+        val results = assertIs<Outcome.Ok<List<ModUpdateResult>>>(done).value
+        assertEquals(ModUpdateStatus.OUTDATED, results[0].status)
+        assertEquals("sodium-1.0.jar", results[0].title)
     }
 }

@@ -59,13 +59,13 @@ class NetworkProbeTextsTest {
     @Test
     fun 语言换到哪一份就装哪一份() {
         try {
-            NetworkProbeTexts.install(LauncherLanguage.EN_US)
+            LocalizedPlatformTexts.install(LauncherLanguage.EN_US)
             assertEquals(EnUsNetworkProbeText, NetworkProbeTextProvider.text)
             assertEquals(EnUsNetworkProbeText, NetworkProbeTexts.of(LauncherLanguage.EN_US))
             assertEquals(ZhCnNetworkProbeText, NetworkProbeTexts.of(LauncherLanguage.ZH_CN))
         } finally {
             // provider 是进程级单例，测完必须放回中文，否则同一次 JVM 里后面的用例看到的是英文。
-            NetworkProbeTexts.install(LauncherLanguage.ZH_CN)
+            LocalizedPlatformTexts.install(LauncherLanguage.ZH_CN)
         }
         assertEquals(ZhCnNetworkProbeText, NetworkProbeTextProvider.text)
     }

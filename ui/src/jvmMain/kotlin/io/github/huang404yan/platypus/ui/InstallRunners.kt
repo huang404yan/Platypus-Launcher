@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.contract.FailureReason
@@ -120,6 +121,7 @@ internal object OneClickRunner {
         javaRuntimes: JavaRuntimeService,
         instances: InstanceRepository,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ) {
         if (_state.value.phase is InstallPhase.Running) {
             // 以前这里是静默 return：按钮点下去毫无变化，用户只会以为程序死了。
@@ -150,6 +152,7 @@ internal object OneClickRunner {
                     // 与存档被悄悄换掉；加载器算出的版本 id 是定死的，不复制就必然撞车。
                     duplicateIfExists = true,
                     strings = strings,
+                    preferences = preferences,
                 ) { step -> onStep(step, startedAt) }
                 when (done) {
                     is Outcome.Ok -> {
@@ -463,6 +466,7 @@ internal object ModpackRunner {
         javaRuntimes: JavaRuntimeService,
         instances: InstanceRepository,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ) {
         if (_state.value.phase is ImportPhase.Running) {
             hint(strings[UiText.INSTALL_BUSY_HINT])
@@ -486,6 +490,7 @@ internal object ModpackRunner {
                         memoryMb = memoryMb,
                         allowOverwriteUserData = allowOverwrite,
                         strings = strings,
+                        preferences = preferences,
                     ) { step ->
                         _state.update { current ->
                             current.copy(
@@ -653,6 +658,7 @@ internal object ModpackRunner {
         javaRuntimes: JavaRuntimeService,
         instances: InstanceRepository,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ) {
         if (_state.value.phase is ImportPhase.Running) {
             hint(strings[UiText.INSTALL_BUSY_HINT])
@@ -676,6 +682,7 @@ internal object ModpackRunner {
                         // 按空内容传，界面显示 0 个，而不是编一个数出来。
                         content = ModpackContent(0, 0, emptyList()),
                         strings = strings,
+                        preferences = preferences,
                     ) { step ->
                         _state.update { current ->
                             current.copy(
@@ -753,6 +760,7 @@ internal object ModpackRunner {
         gameVersion: String?,
         loader: LoaderKind,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ) {
         prepareJob?.cancel()
         _state.update {
@@ -799,7 +807,7 @@ internal object ModpackRunner {
                 val picked = ModrinthMeta.pickBest(versions) ?: versions.first()
                 _state.update { it.copy(preparingDetail = strings.importDownloading(picked.fileName)) }
                 val local = when (
-                    val fetched = ModpackBrowser.download(picked, ModpackBrowser.defaultCacheDir(), strings = strings) { p ->
+                    val fetched = ModpackBrowser.download(picked, ModpackBrowser.defaultCacheDir(), strings = strings, preferences = preferences) { p ->
                         // p.step 是 core 侧的阶段名（不跟语言变），进度这一行按包名说给用户看。
                         _state.update {
                             it.copy(

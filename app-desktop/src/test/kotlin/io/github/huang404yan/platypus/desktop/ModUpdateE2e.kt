@@ -16,6 +16,7 @@ import io.github.huang404yan.platypus.core.engine.mods.labelOf
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -109,11 +110,23 @@ fun main(args: Array<String>): Unit = runBlocking {
         if (entry == null) return@runBlocking exitWith(out, 3)
 
         say("CHECK UPDATES")
-        val updates = try {
+        val updates = when (val done = try {
             ModUpdateChecker.check(modsDir, gameVersion, loader) { say("  " + it) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             say("RESULT 检查更新失败：" + (e.message ?: e.toString()))
             return@runBlocking exitWith(out, 6)
+        }) {
+            is Outcome.Ok -> done.value
+            is Outcome.Failed -> {
+                say("RESULT 检查更新失败：" + done.reason.message)
+                return@runBlocking exitWith(out, 6)
+            }
+            Outcome.Cancelled -> {
+                say("RESULT 检查更新被取消")
+                return@runBlocking exitWith(out, 3)
+            }
         }
         updates.forEach {
             say("  " + it.fileName + " -> " + it.status + " current=" + it.currentVersion +

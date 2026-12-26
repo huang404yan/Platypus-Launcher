@@ -69,7 +69,7 @@ internal object ModInstallRunner {
     val state: StateFlow<ModInstallState> = _state.asStateFlow()
 
     private var job: TaskJob? = null
-    private val flow = ModInstallFlow()
+    private val flow = ModInstallFlow(AndroidServices.downloadPreferences)
 
     fun start(
         instanceDir: File,
@@ -212,6 +212,7 @@ internal object ModInstallRunner {
                         onStep = { step -> _state.update { it.copy(message = step) } },
                         onProgress = { p: ModInstallProgress -> _state.update { it.copy(progress = p) } },
                         strings = strings,
+                        preferences = AndroidServices.downloadPreferences,
                     )
                 }
                 val done = outcome.installed
@@ -338,6 +339,7 @@ internal object PackInstallRunner {
                         gameVersion,
                         kind,
                         strings = strings,
+                        preferences = AndroidServices.downloadPreferences,
                     ) { p: PackInstallProgress ->
                         _state.update { it.copy(progress = p) }
                     }
@@ -474,6 +476,7 @@ internal object ServerInstallRunner {
                             onProgress = { p: ServerInstallProgress ->
                                 _state.update { it.copy(progress = p, message = p.detail.ifBlank { it.message }) }
                             },
+                            preferences = AndroidServices.downloadPreferences,
                         )
                     }
                 ) {

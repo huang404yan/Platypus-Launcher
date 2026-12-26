@@ -50,7 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.download.DownloadSources
 import io.github.huang404yan.platypus.core.engine.guide.EmptyGuide
@@ -575,6 +575,7 @@ fun DownloadsPage(
     onInstalled: (Instance) -> Unit = {},
 ) {
     val strings = LocalUiStrings.current
+    val downloadPrefs = LocalDownloadPreferences.current
     var gameDirText by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
     // 设置里指定的默认内存；一键装按它登记新实例，用户装完还能在启动页单独改
     var defaultMemoryMb by remember { mutableStateOf(Instance.DEFAULT_MEMORY_MB) }
@@ -673,7 +674,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         manifestNotice = ""
         withContext(Dispatchers.IO) {
             try {
-                val loaded = VanillaInstaller.loadManifestDetailed(backend?.configFiles?.manifestCache)
+                val loaded = VanillaInstaller.loadManifestDetailed(backend?.configFiles?.manifestCache, preferences = downloadPrefs)
                 manifest = loaded.manifest
                 if (loaded.fromCache) {
                     manifestNotice = VersionManifestCache.cachedManifestHint(loaded.savedAtMillis, strings)
@@ -697,7 +698,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
     fun startInstall() {
         scrollScope.launch { scroll.animateScrollTo(0) }
         // 每次都从用户设置的那个源开始试：上一次失败可能已经把偏好带到官方源上了。
-        DownloadPreference.source = preferredSource
+        downloadPrefs.source = preferredSource
         // 后端先取出来：下面每条分支都要用它，也省得编译器在 when 之后还以为它可能为 null。
         val ready = backend
         if (ready == null) {
@@ -761,6 +762,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
             javaRuntimes = ready.javaRuntimes,
             instances = ready.instances,
             strings = strings,
+            preferences = downloadPrefs,
         )
     }
 
@@ -775,7 +777,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         loaderError = null
         try {
             withContext(Dispatchers.IO) {
-                val versions = FabricInstaller.listLoaders(gameVersion, strings)
+                val versions = FabricInstaller.listLoaders(gameVersion, strings, preferences = downloadPrefs)
                 loaderVersions = versions
                 val preferred = versions.firstOrNull { it.stable } ?: versions.firstOrNull()
                 loaderVersion = preferred?.version.orEmpty()
@@ -805,7 +807,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         quiltError = null
         try {
             withContext(Dispatchers.IO) {
-                val versions = QuiltInstaller.listLoaders(gameVersion, strings)
+                val versions = QuiltInstaller.listLoaders(gameVersion, strings, preferences = downloadPrefs)
                 quiltVersions = versions
                 // 清单按构建时间排，不能取第一个；latestGrown 按版本号挑最高的正式版。
                 quiltVersion = QuiltMeta.latestGrown(versions)?.version.orEmpty()
@@ -832,7 +834,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         legacyFabricError = null
         try {
             withContext(Dispatchers.IO) {
-                val versions = LegacyFabricInstaller.listLoaders(gameVersion, strings)
+                val versions = LegacyFabricInstaller.listLoaders(gameVersion, strings, preferences = downloadPrefs)
                 legacyFabricVersions = versions
                 // 清单与 Fabric 同构，带 stable 标记，取第一个 stable 的。
                 val preferred = versions.firstOrNull { it.stable } ?: versions.firstOrNull()
@@ -860,7 +862,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         forgeError = null
         try {
             withContext(Dispatchers.IO) {
-                val versions = ForgeInstaller.listVersions(gameVersion, strings)
+                val versions = ForgeInstaller.listVersions(gameVersion, strings, preferences = downloadPrefs)
                 forgeVersions = versions
                 // 默认落在推荐版；没有推荐的版本（新版本刚发时常见）才用最新。
                 val preferred = versions.firstOrNull { it.recommended }
@@ -891,7 +893,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         neoforgeError = null
         try {
             withContext(Dispatchers.IO) {
-                val versions = NeoForgeInstaller.listVersions(gameVersion)
+                val versions = NeoForgeInstaller.listVersions(gameVersion, preferences = downloadPrefs)
                 neoforgeVersions = versions
                 // 默认落在清单里最新的稳定版：与 Fabric 一样，用户大多数时候要的是「能跑的最新」。
                 val preferred = versions.lastOrNull { it.stable } ?: versions.lastOrNull()
@@ -945,7 +947,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                 // 一次安装里镜像失败会自动退到官方源，那个退让会留在 DownloadPreference 上；
                 // 不重置的话，「重试」这一下的起点已经不是用户设置的那个源了。
                 preferredSource = DownloadSource.of(stored.downloadSource)
-                DownloadPreference.source = preferredSource
+                downloadPrefs.source = preferredSource
             }
         }
         if (manifest == null) refreshManifest()

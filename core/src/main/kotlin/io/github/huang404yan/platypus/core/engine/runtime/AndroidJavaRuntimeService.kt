@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -45,6 +46,7 @@ class AndroidJavaRuntimeService(
     private val installer: AndroidJreInstaller = DefaultAndroidJreInstaller,
     /** 界面语言。构造参数而非方法参数：这个类由端上 remember 一次就活到页面销毁，语言变了会重建。 */
     private val strings: UiStrings = UiStringsZhCn,
+    private val preferences: DownloadPreferences = DownloadPreferences(),
 ) : JavaRuntimeService {
 
     /** 已经装好、看起来能用的那几套，按主版本升序。 */
@@ -131,7 +133,7 @@ class AndroidJavaRuntimeService(
             )
         onProgress(0f)
         val home = try {
-            installer.install(javaRoot, offer, strings) { progress -> onProgress(progress.fraction) }
+            installer.install(javaRoot, offer, strings, preferences) { progress -> onProgress(progress.fraction) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -270,6 +272,7 @@ fun interface AndroidJreInstaller {
         targetRoot: FsPath,
         offer: AndroidJavaPackage,
         strings: UiStrings,
+        preferences: DownloadPreferences,
         onProgress: (AndroidJavaProgress) -> Unit,
     ): FsPath
 }
@@ -280,6 +283,7 @@ object DefaultAndroidJreInstaller : AndroidJreInstaller {
         targetRoot: FsPath,
         offer: AndroidJavaPackage,
         strings: UiStrings,
+        preferences: DownloadPreferences,
         onProgress: (AndroidJavaProgress) -> Unit,
-    ): FsPath = AndroidJavaInstaller.install(targetRoot, offer, strings, onProgress)
+    ): FsPath = AndroidJavaInstaller.install(targetRoot, offer, strings, preferences, onProgress)
 }

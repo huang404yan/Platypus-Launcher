@@ -51,6 +51,7 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
+import io.github.huang404yan.platypus.core.engine.instance.loadRegisteredInstances
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.engine.mods.LocalInstaller
@@ -105,6 +106,7 @@ fun PacksPage(
 ) {
     val scope = rememberCoroutineScope()
     val strings = LocalUiStrings.current
+    val downloadPrefs = LocalDownloadPreferences.current
 
     var rootText by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
     var instances by remember { mutableStateOf<List<Instance>>(emptyList()) }
@@ -148,9 +150,9 @@ var query by rememberSaveable { mutableStateOf("") }
             return emptyList()
         }
         val root = parsePath(rootText)
-        val scanned = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root) }.getOrNull() }
+        val scanned = withContext(Dispatchers.IO) { a2SuspendAttemptOrNull { InstanceScanner.scan(root) } }
         val registered = withContext(Dispatchers.IO) {
-            runCatching { backend?.instances?.list() }.getOrNull().orEmpty()
+            loadRegisteredInstances { backend?.instances?.list().orEmpty() }
         }
         scanError = when {
             scanned == null -> strings.modsScanUnreadable(root.text)
@@ -180,7 +182,7 @@ var query by rememberSaveable { mutableStateOf("") }
         scanning = true
         try {
             val dir = InstanceLayouts.of(target).gameDir
-            val scanned = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir, strings) }.getOrNull() }
+            val scanned = withContext(Dispatchers.IO) { a2SuspendAttemptOrNull { PackScanner.scan(kind, dir, strings) } }
             // 资源包的顺序由游戏的 options.txt 说了算，扫描器只按文件名排。
             // 不在这里按游戏那份顺序重排，用户进游戏调过的优先级在启动器里就看不见了 ——
             // 界面显示的与游戏实际加载的对不上，比不显示顺序更糟。
@@ -188,7 +190,7 @@ var query by rememberSaveable { mutableStateOf("") }
                 scanned == null -> null
                 kind != PackKind.RESOURCE_PACK -> scanned
                 else -> {
-                    val keys = withContext(Dispatchers.IO) { runCatching { PackOrder.readKeys(dir) }.getOrNull() }
+                    val keys = withContext(Dispatchers.IO) { a2SuspendAttemptOrNull { PackOrder.readKeys(dir) } }
                     scanned.copy(packs = PackOrder.sort(scanned.packs, keys))
                 }
             }
@@ -320,6 +322,7 @@ var query by rememberSaveable { mutableStateOf("") }
                 gameVersion.trim().ifBlank { null },
                 kind,
                 strings = strings,
+                preferences = downloadPrefs,
             ) {
                 progress = it
             }) {
@@ -395,7 +398,7 @@ var query by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) {
         val repository = backend?.settings
         if (repository != null) {
-            val stored = withContext(Dispatchers.IO) { runCatching { repository.load() }.getOrNull() }
+            val stored = withContext(Dispatchers.IO) { a2SuspendAttemptOrNull { repository.load() } }
             if (stored != null && initialGameRoot.isNullOrBlank() && stored.defaultGameRoot.isNotBlank()) {
                 rootText = stored.defaultGameRoot
             }

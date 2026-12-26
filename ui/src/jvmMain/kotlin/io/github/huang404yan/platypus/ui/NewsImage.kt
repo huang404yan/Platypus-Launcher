@@ -5,9 +5,19 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.loadImageBitmap
 import io.github.huang404yan.platypus.core.engine.news.NewsLoader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
+
+internal suspend fun <T> loadNewsOrNull(read: suspend () -> T?): T? =
+    try {
+        withContext(Dispatchers.IO) { read() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
 
 /**
  * 新闻配图：从远端取回来再解码，解完留在内存里。
@@ -35,11 +45,9 @@ internal object NewsImages {
     suspend fun load(url: String): ImageBitmap? {
         if (url.isBlank()) return null
         if (cache.has(url)) return cache.peek(url)
-        val decoded = withContext(Dispatchers.IO) {
-            runCatching {
-                val bytes = NewsLoader.image(url)
-                if (bytes == null) null else ByteArrayInputStream(bytes).use { loadImageBitmap(it) }
-            }.getOrNull()
+        val decoded: ImageBitmap? = loadNewsOrNull {
+            val bytes = NewsLoader.image(url)
+            if (bytes == null) null else ByteArrayInputStream(bytes).use { loadImageBitmap(it) }
         }
         cache.put(url, decoded)
         return decoded

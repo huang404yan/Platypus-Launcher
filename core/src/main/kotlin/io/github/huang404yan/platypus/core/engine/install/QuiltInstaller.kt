@@ -7,6 +7,7 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.download.RemoteChecksums
@@ -55,8 +56,9 @@ object QuiltInstaller {
     suspend fun listLoaders(
         gameVersion: String,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ): List<QuiltLoaderVersion> = withContext(Dispatchers.IO) {
-        val text = VanillaInstaller.fetchText(listOf(QuiltMeta.loaderListUrl(gameVersion)), strings)
+        val text = VanillaInstaller.fetchText(listOf(QuiltMeta.loaderListUrl(gameVersion)), strings, source = preferences.source)
         when (val parsed = parseQuiltLoaderVersions(text, strings)) {
             is QuiltParse.Ok -> parsed.value
             is QuiltParse.Failure -> throw IOException(parsed.reason)
@@ -79,6 +81,7 @@ object QuiltInstaller {
         loaderVersion: String? = null,
         parallelism: Int = HttpDownloader.DEFAULT_PARALLELISM,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (QuiltProgress) -> Unit = {},
     ): Outcome<QuiltInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
@@ -92,7 +95,7 @@ object QuiltInstaller {
                 loaderVersion.trim()
             } else {
                 onProgress(QuiltProgress(QuiltStep.LOADER_LIST, strings.loaderQueryingVersions()))
-                val versions = listLoaders(vanillaVersion, strings)
+                val versions = listLoaders(vanillaVersion, strings, preferences = preferences)
                 val latest = QuiltMeta.latestGrown(versions)
                     ?: throw IOException(strings.loaderNoVersionForGame("Quilt", vanillaVersion))
                 latest.version
@@ -103,6 +106,7 @@ object QuiltInstaller {
             val profileText = VanillaInstaller.fetchText(
                 listOf(QuiltMeta.profileUrl(vanillaVersion, chosen)),
                 strings,
+                source = preferences.source,
             )
             val profile = when (val parsed = parseQuiltProfile(profileText, vanillaVersion, chosen, strings)) {
                 is QuiltParse.Ok -> parsed.value
@@ -143,7 +147,7 @@ object QuiltInstaller {
             // 目录先串行建好，避免多个并发线程同时 mkdirs 打架（HttpDownloader 里也防了一手）。
             items.mapNotNull { fsPathOf(it.target).parent }.distinct().forEach { LocalFiles.makeDirs(it) }
 
-            val report = HttpDownloader(parallelism, strings = strings).download(items) { p ->
+            val report = HttpDownloader(preferences = preferences, parallelism = parallelism, strings = strings).download(items) { p ->
                 onProgress(
                     QuiltProgress(
                         step = QuiltStep.LIBRARIES,

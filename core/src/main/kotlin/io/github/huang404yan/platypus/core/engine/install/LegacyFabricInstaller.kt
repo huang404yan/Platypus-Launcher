@@ -7,6 +7,7 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.download.RemoteChecksums
@@ -53,8 +54,9 @@ object LegacyFabricInstaller {
     suspend fun listLoaders(
         gameVersion: String,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ): List<LegacyFabricLoaderVersion> = withContext(Dispatchers.IO) {
-        val text = VanillaInstaller.fetchText(listOf(LegacyFabricMeta.loaderListUrl(gameVersion)), strings)
+        val text = VanillaInstaller.fetchText(listOf(LegacyFabricMeta.loaderListUrl(gameVersion)), strings, source = preferences.source)
         when (val parsed = parseLegacyFabricLoaderVersions(text, strings)) {
             is LegacyFabricParse.Ok -> parsed.value
             is LegacyFabricParse.Failure -> throw IOException(parsed.reason)
@@ -76,6 +78,7 @@ object LegacyFabricInstaller {
         loaderVersion: String? = null,
         parallelism: Int = HttpDownloader.DEFAULT_PARALLELISM,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (LegacyFabricProgress) -> Unit = {},
     ): Outcome<LegacyFabricInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
@@ -89,7 +92,7 @@ object LegacyFabricInstaller {
                 loaderVersion
             } else {
                 onProgress(LegacyFabricProgress(LegacyFabricStep.LOADER_LIST, strings.loaderQueryingVersions()))
-                val versions = listLoaders(vanillaVersion, strings)
+                val versions = listLoaders(vanillaVersion, strings, preferences = preferences)
                 val latest = versions.firstOrNull { it.stable } ?: versions.first()
                 latest.version
             }
@@ -99,6 +102,7 @@ object LegacyFabricInstaller {
             val profileText = VanillaInstaller.fetchText(
                 listOf(LegacyFabricMeta.profileUrl(vanillaVersion, chosen)),
                 strings,
+                source = preferences.source,
             )
             val profile = when (val parsed = parseLegacyFabricProfile(profileText, vanillaVersion, chosen, strings)) {
                 is LegacyFabricParse.Ok -> parsed.value
@@ -138,7 +142,7 @@ object LegacyFabricInstaller {
             // 目录先串行建好，避免 16 个并发线程同时 mkdirs 打架（HttpDownloader 里也防了一手）。
             items.mapNotNull { fsPathOf(it.target).parent }.distinct().forEach { LocalFiles.makeDirs(it) }
 
-            val report = HttpDownloader(parallelism, strings = strings).download(items) { p ->
+            val report = HttpDownloader(preferences = preferences, parallelism = parallelism, strings = strings).download(items) { p ->
                 onProgress(
                     LegacyFabricProgress(
                         step = LegacyFabricStep.LIBRARIES,

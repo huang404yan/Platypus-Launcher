@@ -1,5 +1,8 @@
 package io.github.huang404yan.platypus.core.engine.mods
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import kotlin.test.Test
@@ -63,6 +66,18 @@ class CurseForgeLookupTest {
     @Test
     fun `指纹是空的就不用发请求`() = runBlocking {
         assertEquals(emptyMap(), CurseForgeLookup.lookup("a-valid-looking-api-key-0000", emptyList()))
+    }
+
+    @Test
+    fun `导出适配器在已取消的协程里不把取消包成 IOException`() = runBlocking {
+        val adapter = CurseForgeLookup.asCurseLookup("a-valid-looking-api-key-0000")
+        var thrown: Throwable? = null
+        val job = launch {
+            coroutineContext[Job]?.cancel()
+            thrown = runCatching { adapter.lookup(listOf(123L)) }.exceptionOrNull()
+        }
+        job.join()
+        assertTrue(thrown is CancellationException, thrown.toString())
     }
 
     @Test

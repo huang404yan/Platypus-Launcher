@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.platform.system
 
 import io.github.huang404yan.platypus.core.contract.system.ShellText
 
-/** 英文那一份。由端上在语言生效处经 [ShellTextProvider.install] 装上。 */
+/** 英文那一份。由 engine 的 LocalizedPlatformTexts 统一装入。 */
 object EnUsShellText : ShellText {
 
     override val whatOpenDirectory: String = "open the folder"

@@ -66,6 +66,7 @@ internal object GraphicsInstallRunner {
                             _state.update { it.copy(progress = progress, message = progress.step + " " + progress.detail) }
                         },
                         strings = strings,
+                        preferences = AndroidServices.downloadPreferences,
                     )
                 }
                 _state.update {

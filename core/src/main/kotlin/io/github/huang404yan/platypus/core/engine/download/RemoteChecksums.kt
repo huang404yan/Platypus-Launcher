@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.download
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -23,32 +24,55 @@ import io.github.huang404yan.platypus.core.platform.http.JvmHttp
  * 十六进制，有的仓库会带上文件名，所以按空白切第一段）。体积用 HEAD 读 Content-Length；
  * HEAD 被拒或没给长度时，退化成 "Range: bytes=0-0" 从 Content-Range 里取总长。
  *
- * 所有方法都不抛异常：拿不到就返回 null / -1，让下载器按原来的宽松逻辑走。
+ * 调用方取消时原样抛出 `CancellationException`；其余拿不到的情况返回 null / -1，让下载器按原来的宽松逻辑走。
  * 补不到校验信息最多是少一层保险，不应该让整个安装失败。
  */
-class RemoteChecksums(
-    private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
-    private val readTimeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
-    private val userAgent: String = DEFAULT_USER_AGENT,
+class RemoteChecksums private constructor(
+    private val connectTimeoutMs: Int,
+    private val readTimeoutMs: Int,
+    private val userAgent: String,
+    private val http: Http,
 ) {
+    constructor(
+        connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
+        readTimeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
+        userAgent: String = DEFAULT_USER_AGENT,
+    ) : this(
+        connectTimeoutMs,
+        readTimeoutMs,
+        userAgent,
+        JvmHttp(
+            userAgent = userAgent,
+            defaultConnectTimeoutMillis = connectTimeoutMs,
+            defaultReadTimeoutMillis = readTimeoutMs,
+        ),
+    )
 
-    /** 发请求走统一的那一层。 */
-    private val http: Http = JvmHttp(
-        userAgent = userAgent,
-        defaultConnectTimeoutMillis = connectTimeoutMs,
-        defaultReadTimeoutMillis = readTimeoutMs,
+    internal constructor(http: Http) : this(
+        DEFAULT_CONNECT_TIMEOUT_MS,
+        DEFAULT_READ_TIMEOUT_MS,
+        DEFAULT_USER_AGENT,
+        http,
     )
 
     /** 拉 "<url>.sha1"；拿不到或不是合法 sha1 返回 null。 */
-    suspend fun sha1Of(url: String): String? = runCatching {
-        val text = getText(url.trimEnd('/') + SHA1_SUFFIX) ?: return@runCatching null
+    suspend fun sha1Of(url: String): String? = try {
+        val text = getText(url.trimEnd('/') + SHA1_SUFFIX) ?: return null
         parseSha1(text)
-    }.getOrNull()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
 
     /** 探测远端文件体积；探测不出来返回 -1。 */
-    suspend fun sizeOf(url: String): Long = runCatching {
+    suspend fun sizeOf(url: String): Long = try {
         headContentLength(url) ?: probeSizeByRange(url) ?: -1L
-    }.getOrDefault(-1L)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        -1L
+    }
 
     /**
      * 给缺项补 sha1 / size，已有的不覆盖。

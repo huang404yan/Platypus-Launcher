@@ -63,7 +63,11 @@ fun main(args: Array<String>) {
     SwingUtilities.invokeAndWait {
         val p = ComposePanel()
         p.setContent {
-            App(initialGameRoot = dir.absolutePath, backend = services)
+            App(
+                initialGameRoot = dir.absolutePath,
+                backend = services,
+                serverInstallRunner = services.serverInstallRunner,
+            )
         }
         val f = JFrame("window probe")
         f.defaultCloseOperation = JFrame.DISPOSE_ON_CLOSE

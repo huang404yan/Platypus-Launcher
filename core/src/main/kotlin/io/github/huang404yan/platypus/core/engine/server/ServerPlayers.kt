@@ -138,23 +138,32 @@ object ServerPlayers {
      * 让界面能说「网络不通，这个 UUID 可能不对」。
      */
     suspend fun lookup(name: String, strings: UiStrings = UiStringsZhCn): PlayerLookup {
+        return lookupWith(name, strings, http)
+    }
+
+    internal suspend fun lookupWith(name: String, strings: UiStrings, http: Http): PlayerLookup {
         val cleaned = name.trim()
         if (cleaned.isEmpty()) throw IllegalArgumentException(strings.serverPlayerNameEmpty)
         if (cleaned.length > 16) throw IllegalArgumentException(strings.serverPlayerNameTooLong)
         if (!cleaned.all(::isNameChar)) {
             throw IllegalArgumentException(strings.serverPlayerNameBadChars)
         }
-        val online = runCatching { lookupMojang(cleaned, strings) }
-        val uuid = online.getOrNull()
-        return when {
-            uuid != null -> PlayerLookup(cleaned, uuid, PlayerLookupKind.MOJANG)
-            online.isSuccess -> PlayerLookup(cleaned, OfflineProfile.uuidFor(cleaned), PlayerLookupKind.OFFLINE)
-            else -> PlayerLookup(cleaned, OfflineProfile.uuidFor(cleaned), PlayerLookupKind.ASSUMED_OFFLINE)
+        val uuid = try {
+            lookupMojang(cleaned, strings, http)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return PlayerLookup(cleaned, OfflineProfile.uuidFor(cleaned), PlayerLookupKind.ASSUMED_OFFLINE)
+        }
+        return if (uuid == null) {
+            PlayerLookup(cleaned, OfflineProfile.uuidFor(cleaned), PlayerLookupKind.OFFLINE)
+        } else {
+            PlayerLookup(cleaned, uuid, PlayerLookupKind.MOJANG)
         }
     }
 
-    /** 查到了返回带横线的标准 UUID；接口明确说没有这个人返回 null；网络错抛异常。 */
-    private suspend fun lookupMojang(name: String, strings: UiStrings): String? {
+    /** 查到了返回带横线的标准 UUID；接口明确说没有这个人返回 null；查询失败或响应无效抛异常。 */
+    private suspend fun lookupMojang(name: String, strings: UiStrings, http: Http): String? {
         val outcome = http.execute(
             HttpRequest(
                 url = MOJANG_LOOKUP + name,
@@ -169,16 +178,15 @@ object ServerPlayers {
             Outcome.Cancelled -> throw CancellationException(strings.serverPlayerLookupCancelled)
         }
         return when (response.status) {
-            in 200..299 -> {
-                val id = runCatching {
-                    json.parseToJsonElement(response.text).let { element ->
-                        element.jsonObject["id"]?.toString()?.trim('\"')
-                    }
-                }.getOrNull()
-                if (id.isNullOrBlank()) null else dashUuid(id)
-            }
             // 204 是「没有这个人」，404 是老接口的写法，两个都算明确否定。
             204, 404 -> null
+            in 200..299 -> {
+                val id = json.parseToJsonElement(response.text).let { element ->
+                    element.jsonObject["id"]?.toString()?.trim('\"')
+                }
+                if (id.isNullOrBlank()) throw IllegalStateException(strings.serverPlayerLookupStatus(response.status))
+                dashUuid(id)
+            }
             else -> throw IllegalStateException(strings.serverPlayerLookupStatus(response.status))
         }
     }

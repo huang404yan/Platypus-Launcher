@@ -9,6 +9,10 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
@@ -269,6 +273,46 @@ class ModpackExportTest {
     }
 
     @Test
+    fun `CurseForge 核对抛出取消时导出原样上抛且不写包`() = runBlocking {
+        write("mods/sodium.jar", "sodium-bytes")
+        val target = root.child("curse-cancel.zip")
+        val cancelled = CancellationException("导出被取消")
+        val thrown = runCatching {
+            ModpackExport.export(
+                instance = instance(),
+                target = target,
+                options = ModpackExportOptions(format = ModpackExportFormat.CURSE),
+                curseLookup = ModpackExport.CurseLookup { throw cancelled },
+            )
+        }.exceptionOrNull()
+        assertTrue(thrown is CancellationException, thrown.toString())
+        assertEquals(cancelled.message, thrown.message)
+        assertFalse(LocalFiles.isFile(target), "取消后不该留下半个包")
+    }
+
+    @Test
+    fun `CurseForge 查询挂起时取消导出不会继续写包`() = runBlocking {
+        write("mods/sodium.jar", "sodium-bytes")
+        val target = root.child("curse-job-cancel.zip")
+        val entered = CompletableDeferred<Unit>()
+        val job = launch {
+            ModpackExport.export(
+                instance = instance(),
+                target = target,
+                options = ModpackExportOptions(format = ModpackExportFormat.CURSE),
+                curseLookup = ModpackExport.CurseLookup {
+                    entered.complete(Unit)
+                    CompletableDeferred<Map<Long, Pair<Int, Int>>>().await()
+                },
+            )
+        }
+        entered.await()
+        job.cancelAndJoin()
+        assertTrue(job.isCancelled)
+        assertFalse(LocalFiles.isFile(target), "取消后不该留下半个包")
+    }
+
+    @Test
     fun `MCBBS 包的清单里不写 files 列表`() = runBlocking {
         write("mods/sodium.jar")
         val lookup = ModpackExport.CurseLookup { mapOf(123L to (1 to 2)) }
@@ -366,6 +410,46 @@ class ModpackExportTest {
         assertEquals(0, result.hosted)
         assertTrue(result.warnings.any { it.contains("连不上 Modrinth") }, result.warnings.toString())
         assertTrue(entriesOf(target).contains("overrides/mods/sodium.jar"))
+    }
+
+    @Test
+    fun `Modrinth 核对抛出取消时导出原样上抛且不写包`() = runBlocking {
+        write("mods/sodium.jar", "sodium-bytes")
+        val target = root.child("hosted-cancel.mrpack")
+        val cancelled = CancellationException("导出被取消")
+        val thrown = runCatching {
+            ModpackExport.export(
+                instance = instance(),
+                target = target,
+                options = ModpackExportOptions(format = ModpackExportFormat.MRPACK),
+                hostedLookup = ModpackExport.HostedLookup { throw cancelled },
+            )
+        }.exceptionOrNull()
+        assertTrue(thrown is CancellationException, thrown.toString())
+        assertEquals(cancelled.message, thrown.message)
+        assertFalse(LocalFiles.isFile(target), "取消后不该留下半个包")
+    }
+
+    @Test
+    fun `Modrinth 查询挂起时取消导出不会继续写包`() = runBlocking {
+        write("mods/sodium.jar", "sodium-bytes")
+        val target = root.child("hosted-job-cancel.mrpack")
+        val entered = CompletableDeferred<Unit>()
+        val job = launch {
+            ModpackExport.export(
+                instance = instance(),
+                target = target,
+                options = ModpackExportOptions(format = ModpackExportFormat.MRPACK),
+                hostedLookup = ModpackExport.HostedLookup {
+                    entered.complete(Unit)
+                    CompletableDeferred<Map<String, List<String>>>().await()
+                },
+            )
+        }
+        entered.await()
+        job.cancelAndJoin()
+        assertTrue(job.isCancelled)
+        assertFalse(LocalFiles.isFile(target), "取消后不该留下半个包")
     }
 
     @Test

@@ -6102,6 +6102,9 @@ interface UiStrings {
     /** 所有地址都拉取失败，count 是地址数，urls 是地址清单。 */
     fun fetchAllFailed(count: Int, urls: String): String
 
+    /** 拉取版本元数据时被取消（MetadataFetcher 兜底分支用）。 */
+    val metadataFetchCancelled: String
+
     // ---- 服务端登记（第九十四批）----
 
     /** 登记服务端失败时卡住的阶段名。 */
@@ -14240,6 +14243,8 @@ object UiStringsZhCn : UiStrings {
 
     override fun fetchAllFailed(count: Int, urls: String): String =
         "拉取失败（已尝试 " + count + " 个地址）：" + urls
+
+    override val metadataFetchCancelled: String = "元数据拉取已取消"
 
     // ---- 服务端登记（第九十四批）----
 
@@ -22741,6 +22746,8 @@ object UiStringsEnUs : UiStrings {
 
     override fun fetchAllFailed(count: Int, urls: String): String =
         "Fetching failed (tried " + count + " addresses): " + urls
+
+    override val metadataFetchCancelled: String = "Metadata fetch cancelled"
 
     // ---- 服务端登记（第九十四批）----
 

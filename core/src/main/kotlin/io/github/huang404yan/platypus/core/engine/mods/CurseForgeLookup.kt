@@ -88,10 +88,14 @@ object CurseForgeLookup {
             out
         }
 
-    /** 给导出层用的适配器。网络错统一包成 IOException，导出那边只看这一种。 */
+    /** 给导出层用的适配器。网络错统一包成 IOException；取消原样上抛。 */
     fun asCurseLookup(apiKey: String, strings: UiStrings = UiStringsZhCn): ModpackExport.CurseLookup =
         ModpackExport.CurseLookup { fingerprints ->
-            runCatching { lookup(apiKey, fingerprints, strings) }.getOrElse { error ->
+            try {
+                lookup(apiKey, fingerprints, strings)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (error: Exception) {
                 throw IOException(error.message ?: strings.curseReasonMissing, error)
             }
         }

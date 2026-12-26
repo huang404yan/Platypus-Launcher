@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.core.engine.instance
 
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
@@ -182,11 +183,12 @@ object InstanceIntegrity {
     suspend fun repair(
         report: IntegrityReport,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (DownloadProgress) -> Unit = {},
     ): DownloadReport {
         val items = report.files.filter { it.state != IntegrityState.OK }.map { it.item }
         if (items.isEmpty()) return DownloadReport(succeeded = 0, failures = emptyList())
-        return HttpDownloader(strings = strings).download(items, onProgress)
+        return HttpDownloader(preferences = preferences, strings = strings).download(items, onProgress)
     }
 
     /** 判断单个文件。大小先用（省一次读盘），对得上才去算 sha1。 */

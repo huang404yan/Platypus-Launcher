@@ -1,0 +1,15 @@
+# suspend 函数内遗留 runCatching 的冻结基线（checkRunCatchingSafety）。
+#
+# runCatching 会把 CancellationException 装进 Result.failure：用户点了取消，调用方拿到的是
+# null / 空表 / 失败，下一步还会当成普通错误展示。本表不是推荐写法：新代码改用 Outcome 三态，
+# 或 try/catch(CancellationException) 先把取消重抛出去，不要往这里新增条目。
+#
+# 只登记四个模块主源码里「最近的函数声明带 suspend」的 runCatching 行，口径与
+# checkCancellationSafety 一致；普通函数里的纯本地 runCatching 不在范围内。
+# 已知边界：行级扫描、不是 AST，看不到非 suspend 函数里 launch / withContext lambda 中的调用点。
+#
+# 格式：<相对路径> :: <函数名> :: <归一化行片段>（按整行匹配，行号漂移不影响）。
+# 改了那一行、挪了函数名或删掉调用点，都要同步改这张表。
+# 这份表只减不增：未登记的新增点会红，已不存在的留存条目也会红。
+#
+ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/LaunchPage.kt :: javaComponentOf :: runCatching {

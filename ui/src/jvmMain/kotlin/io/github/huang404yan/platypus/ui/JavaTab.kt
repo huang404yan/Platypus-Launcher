@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
@@ -44,11 +45,56 @@ import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeOffer
 import io.github.huang404yan.platypus.core.engine.runtime.JavaVerdict
 import io.github.huang404yan.platypus.core.engine.runtime.ManagedJava
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+
+internal data class JavaTabData(
+    val offers: List<JavaRuntimeOffer>,
+    val detected: List<JavaRuntime>,
+    val owned: List<Instance>,
+)
+
+internal suspend fun <T> javaTabAttempt(read: suspend () -> T): Result<T> =
+    try {
+        Result.success(read())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+internal suspend fun loadJavaTabData(
+    catalog: suspend () -> List<JavaRuntimeOffer>,
+    detect: suspend () -> List<JavaRuntime>,
+    listOwned: suspend () -> List<Instance>,
+): Outcome<JavaTabData> = withContext(Dispatchers.IO) {
+    try {
+        val offers = catalog()
+        val local = detect()
+        val owned = try {
+            listOwned()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 实例读失败不该连带整页报错：没有实例列表就只是少一张卡。
+            emptyList()
+        }
+        Outcome.Ok(JavaTabData(offers, local, owned))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Outcome.Failed(
+            FailureReason(
+                stage = "java-tab",
+                message = e.message ?: e.javaClass.simpleName,
+            ),
+        )
+    }
+}
 
 /**
  * 「设置 → Java」：让用户自己挑一份 Java 下回来。
@@ -116,25 +162,27 @@ internal fun JavaTab(
         }
         loading = true
         catalogError = ""
-        val result = runCatching {
-            withContext(Dispatchers.IO) {
-                val catalog = backend.javaRuntimes.catalog(strings)
-                val local = backend.javaRuntimes.detect()
-                // 实例读失败不该连带整页报错：没有实例列表就只是少一张卡。
-                val owned = runCatching { backend.instances.list() }.getOrDefault(emptyList())
-                Triple(catalog, local, owned)
+        try {
+            val result = loadJavaTabData(
+                catalog = { backend.javaRuntimes.catalog(strings) },
+                detect = { backend.javaRuntimes.detect() },
+                listOwned = { backend.instances.list() },
+            )
+            when (result) {
+                is Outcome.Ok -> {
+                    val data = result.value
+                    offers = data.offers
+                    detected = data.detected
+                    instances = data.owned
+                    if (data.offers.isEmpty()) {
+                        catalogError = strings[UiText.JAVA_CATALOG_EMPTY]
+                    }
+                }
+                is Outcome.Failed -> catalogError = strings.javaCatalogFailed(result.reason.message)
+                Outcome.Cancelled -> return
             }
-        }
-        loading = false
-        result.onSuccess { (list, local, owned) ->
-            offers = list
-            detected = local
-            instances = owned
-            if (list.isEmpty()) {
-                catalogError = strings[UiText.JAVA_CATALOG_EMPTY]
-            }
-        }.onFailure {
-            catalogError = strings.javaCatalogFailed(it.message ?: it.javaClass.simpleName)
+        } finally {
+            loading = false
         }
     }
 
@@ -266,7 +314,7 @@ internal fun JavaTab(
                     scope.launch {
                         detecting = true
                         // 点了「重新探测」就得真去探，不能 30 秒内的缓存糊弄过去。
-                        runCatching {
+                        javaTabAttempt {
                             withContext(Dispatchers.IO) { backend.javaRuntimes.detect(useCache = false) }
                         }
                             .onSuccess { detected = it }
@@ -347,7 +395,7 @@ internal fun JavaTab(
                             if (backend == null) return@TextButton
                             deleting = doomed.path
                             scope.launch {
-                                val removed = runCatching {
+                                val removed = javaTabAttempt {
                                     withContext(Dispatchers.IO) { backend.javaRuntimes.remove(doomed, strings) }
                                 }
                                 deleting = ""

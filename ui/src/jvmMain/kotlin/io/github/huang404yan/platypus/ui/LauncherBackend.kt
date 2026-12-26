@@ -14,6 +14,8 @@ import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.launch.GameRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
+import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
 import io.github.huang404yan.platypus.core.engine.settings.SettingsRepository
 
 /**
@@ -113,6 +115,21 @@ interface LauncherBackend {
      * 就把按钮置灰并说明原因，而不是偷偷退回自己造一个。
      */
     val processes: ProcessHost? get() = null
+
+    /**
+     * 服务端控制台运行时（开服 / 停服 / 命令通道）。
+     *
+     * 由装配根创建并持有唯一一份，界面从后端取用，不再有进程级单例。
+     * 给默认 null：只关心其它页面的假后端不用跟着实现。
+     */
+    val serverRuntime: ServerRuntime? get() = null
+
+    /**
+     * 下载偏好（源排序 + 并发数）。整个程序一份，界面从后端取出来显式传给下载入口。
+     *
+     * 后端没给（预览 / 只装了一半的测试后端）时为 null，页面自己现造一份。
+     */
+    val downloadPreferences: DownloadPreferences? get() = null
 
     /**
      * 交给操作系统去做的那三件小事：打开文件夹、打开网址、复制到剪贴板。

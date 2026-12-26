@@ -77,14 +77,9 @@ import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
 import io.github.huang404yan.platypus.core.engine.auth.IdentityLabel
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
-import io.github.huang404yan.platypus.core.engine.i18n.FileTexts
-import io.github.huang404yan.platypus.core.engine.i18n.ServerPingTexts
-import io.github.huang404yan.platypus.core.engine.i18n.HttpTexts
-import io.github.huang404yan.platypus.core.engine.i18n.ProcessTexts
-import io.github.huang404yan.platypus.core.engine.i18n.NetworkProbeTexts
-import io.github.huang404yan.platypus.core.engine.i18n.CryptoTexts
-import io.github.huang404yan.platypus.core.engine.i18n.ShellTexts
+import io.github.huang404yan.platypus.core.engine.i18n.LocalizedPlatformTexts
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -159,6 +154,8 @@ fun App(
     onLauncherLanguageChanged: (LauncherLanguage) -> Unit = {},
     /** 界面缩放变了：宿主按系统 DPI × 界面缩放同步最小窗口尺寸。 */
     onUiScaleChanged: (Int) -> Unit = {},
+    /** 服务端下载链；桌面宿主从组合根传入，测试可注入假实现。 */
+    serverInstallRunner: ServerInstallRunner = defaultServerInstallRunner(),
 ) {
     // 配色提到 MaterialTheme 外面：整套 ColorScheme 由它决定，改它等于换一层皮，
     // 页面代码一行都不用知道 —— 全仓库的颜色都走 MaterialTheme.colorScheme。
@@ -188,11 +185,14 @@ fun App(
     // 对非中文用户来说则少一次整屏文字跳变。
     var launcherLanguage by remember { mutableStateOf(LauncherLanguage.systemDefault()) }
 
+    // 下载偏好（源排序 + 并发数）由装配根经 LauncherBackend 注入；后端为空（预览）时本次组合自建一份。
+    val downloadPrefs = remember(backend) { backend?.downloadPreferences ?: DownloadPreferences() }
+
     // 只在最外层读一次设置。放这里而不是每页各读一次：切页会重建页面，
     // 每页各读会让主题在切换瞬间闪一下，而且同一份文件被反复解析。
     LaunchedEffect(backend) {
         val repository = backend?.settings ?: return@LaunchedEffect
-        val settings = runCatching { repository.load() }.getOrNull() ?: return@LaunchedEffect
+        val settings = settingsLoadOrNull { repository.load() } ?: return@LaunchedEffect
         theme = runCatching { launcherThemeOf(settings.theme) }.getOrDefault(LauncherTheme.AUTO)
         // 没存过（空串）就是默认档（简洁），见 UiMode.of 与 UiMode.DEFAULT。
         uiMode = UiMode.of(settings.uiMode)
@@ -206,11 +206,10 @@ fun App(
         topBarVersionOpen = settings.topBarVersionOpen
         topBarShowLabels = settings.topBarShowLabels
         onTrayEnabledChanged(settings.trayEnabled)
-        // 下载源偏好是进程级全局量（见 DownloadPreference 的说明）：这里灌一次，
-        // 之后所有新建的下载器都按它排序。设置页改的时候会就地覆写。
-        DownloadPreference.source = DownloadSource.of(settings.downloadSource)
-        // 同时下几个文件同理：进程级全局量，开程序灌一次，设置页改完就地覆写。
-        DownloadPreference.connections = DownloadPreference.normalizeConnections(settings.downloadConnections)
+        // 下载偏好由装配根创建一份（经 LauncherBackend 注入）、整棵树经 CompositionLocal 共享：
+        // 这里灌一次，之后所有下载入口都显式拿它。设置页改的时候会就地覆写同一份实例。
+        downloadPrefs.source = DownloadSource.of(settings.downloadSource)
+        downloadPrefs.connections = DownloadPreference.normalizeConnections(settings.downloadConnections)
         // 空壳包的镜像根同理：所有地址都从 Endpoints.serverBase 拼，开程序时灌一次，
         // 设置页改完就地覆写。完整版这个字段恒为空串，setServerBase 也只会存空。
         Endpoints.setServerBase(settings.serverBase)
@@ -236,12 +235,12 @@ fun App(
     val pageDraftHolder = rememberSaveableStateHolder()
     LaunchedEffect(backend, identityTick) {
         val settingsRepository = backend?.settings ?: return@LaunchedEffect
-        val stored = runCatching { settingsRepository.load() }.getOrNull() ?: return@LaunchedEffect
+        val stored = settingsLoadOrNull { settingsRepository.load() } ?: return@LaunchedEffect
         identityOfflineName = stored.offlineUsername
         val wanted = stored.activeAccountUuid
         // 没有账号存储的后端（安装器只装配了一半）就按离线显示，不额外报错：
         // 顶栏是常驻的，它不该因为一个可选依赖缺失而变成一块红字。
-        val all = backend.accounts?.let { runCatching { it.list() }.getOrNull() }.orEmpty()
+        val all = backend.accounts?.let { settingsLoadOrNull { it.list() } }.orEmpty()
         activeIdentity = if (wanted.isBlank()) null else all.firstOrNull { AccountBootstrap.matches(it, wanted) }
     }
 
@@ -268,16 +267,11 @@ fun App(
         val baseDensity = LocalDensity.current
         // 平台层的失败文案拿不到 CompositionLocal（它们在 core/platform 里，调它们的是后台线程），
         // 所以按当前语言装一次，换语言时跟着重装。
-        SideEffect { FileTexts.install(launcherLanguage) }
-        SideEffect { ServerPingTexts.install(launcherLanguage) }
-        SideEffect { HttpTexts.install(launcherLanguage) }
-        SideEffect { ProcessTexts.install(launcherLanguage) }
-        SideEffect { NetworkProbeTexts.install(launcherLanguage) }
-        SideEffect { CryptoTexts.install(launcherLanguage) }
-        SideEffect { ShellTexts.install(launcherLanguage) }
+        SideEffect { LocalizedPlatformTexts.install(launcherLanguage) }
         CompositionLocalProvider(
             LocalReduceMotion provides UiPolicy.reducesMotion(uiMode),
             LocalUiStrings provides UiTexts.of(launcherLanguage),
+            LocalDownloadPreferences provides downloadPrefs,
             LocalDensity provides Density(
                 density = baseDensity.density * UiScale.scaleOf(uiScale),
                 fontScale = baseDensity.fontScale,
@@ -474,7 +468,7 @@ fun App(
                     topBarBrandOpen = next
                     backend?.settings?.let { settingsRepository ->
                         closeScope.launch {
-                            runCatching { withContext(Dispatchers.IO) { settingsRepository.edit { it.copy(topBarBrandOpen = next) } } }
+                            settingsEditOrIgnore { withContext(Dispatchers.IO) { settingsRepository.edit { it.copy(topBarBrandOpen = next) } } }
                         }
                     }
                 },
@@ -482,7 +476,7 @@ fun App(
                     topBarVersionOpen = next
                     backend?.settings?.let { settingsRepository ->
                         closeScope.launch {
-                            runCatching { withContext(Dispatchers.IO) { settingsRepository.edit { it.copy(topBarVersionOpen = next) } } }
+                            settingsEditOrIgnore { withContext(Dispatchers.IO) { settingsRepository.edit { it.copy(topBarVersionOpen = next) } } }
                         }
                     }
                 },
@@ -490,7 +484,7 @@ fun App(
                     topBarShowLabels = next
                     backend?.settings?.let { settingsRepository ->
                         closeScope.launch {
-                            runCatching { withContext(Dispatchers.IO) { settingsRepository.edit { it.copy(topBarShowLabels = next) } } }
+                            settingsEditOrIgnore { withContext(Dispatchers.IO) { settingsRepository.edit { it.copy(topBarShowLabels = next) } } }
                         }
                     }
                 },
@@ -654,7 +648,7 @@ fun App(
                                 focusInstanceKey = focusKey.orEmpty(),
                             )
                             // 服务端不登记实例，所以没有「装完去启动」的回调
-                            DOWNLOAD_TAB_SERVER -> ServerPage(initialGameRoot, backend)
+                            DOWNLOAD_TAB_SERVER -> ServerPage(initialGameRoot, backend, serverInstallRunner)
                             else -> DownloadsPage(initialGameRoot, backend, tick) { instance ->
                                 focusKey = instanceKey(instance)
                                 launchRequestKey = null

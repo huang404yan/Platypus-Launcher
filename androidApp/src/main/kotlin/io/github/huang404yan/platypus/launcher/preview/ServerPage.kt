@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.engine.install.ServerEntry
 import io.github.huang404yan.platypus.core.engine.install.ServerInstaller
 import io.github.huang404yan.platypus.core.engine.install.ServerKind
@@ -83,6 +84,20 @@ private val ANDROID_SERVER_KINDS = listOf(ServerKind.VANILLA, ServerKind.PAPER, 
 private const val SERVER_MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 private const val SERVER_USER_AGENT = "PlatypusLauncher/0.1 (+https://github.com/huang404yan/Platypus-Launcher)"
 
+internal suspend fun loadAndroidServerRegistry(repo: ServerRepository): Outcome<List<ServerEntry>> =
+    try {
+        Outcome.Ok(withContext(Dispatchers.IO) { repo.list() })
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Outcome.Failed(
+            FailureReason(
+                stage = "android-server-registry",
+                message = e.message ?: e.toString(),
+            ),
+        )
+    }
+
 @Composable
 internal fun ServerPage() {
     val context = LocalContext.current
@@ -122,12 +137,17 @@ internal fun ServerPage() {
         AndroidServices.servers(parsePath(root.trim().ifBlank { AndroidServices.gameRoot().text }), strings)
 
     suspend fun reloadEntries() {
-        registryError = ""
-        entries = runCatching { withContext(Dispatchers.IO) { repoOf().list() } }
-            .getOrElse {
-                registryError = strings.serverRegistryReadFailed(it.message ?: it.toString())
-                emptyList()
+        when (val loaded = loadAndroidServerRegistry(repoOf())) {
+            is Outcome.Ok -> {
+                entries = loaded.value
+                registryError = ""
             }
+            is Outcome.Failed -> {
+                registryError = strings.serverRegistryReadFailed(loaded.reason.message)
+                entries = emptyList()
+            }
+            Outcome.Cancelled -> return
+        }
     }
 
     suspend fun refreshManifest() {

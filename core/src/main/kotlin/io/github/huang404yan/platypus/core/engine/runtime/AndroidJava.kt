@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -347,6 +348,7 @@ object AndroidJavaInstaller {
         targetRoot: FsPath,
         offer: AndroidJavaPackage,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (AndroidJavaProgress) -> Unit = {},
     ): FsPath = withContext(Dispatchers.IO) {
         val home = homeOf(targetRoot, offer)
@@ -369,7 +371,7 @@ object AndroidJavaInstaller {
                 0L,
             ),
         )
-        val downloader = HttpDownloader(parallelism = 2, strings = strings)
+        val downloader = HttpDownloader(preferences = preferences, parallelism = 2, strings = strings)
         val report = downloader.download(
             listOf(
                 DownloadItem(

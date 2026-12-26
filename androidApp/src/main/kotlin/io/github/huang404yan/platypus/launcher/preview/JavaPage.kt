@@ -93,7 +93,7 @@ internal fun JavaPage() {
     }
 
     // 认版本、认完整性的那一层；abi 为 null 时它自己会给空表。
-    val service = remember(javaRoot, abi, strings) { AndroidJavaRuntimeService(javaRoot, abi, strings = strings) }
+    val service = remember(javaRoot, abi, strings) { AndroidJavaRuntimeService(javaRoot, abi, strings = strings, preferences = AndroidServices.downloadPreferences) }
 
     var offers by remember { mutableStateOf<List<AndroidJavaPackage>>(emptyList()) }
     var removing by remember { mutableStateOf<AndroidJavaPackage?>(null) }

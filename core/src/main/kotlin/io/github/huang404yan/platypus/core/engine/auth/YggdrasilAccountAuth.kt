@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 
 /**
  * 外置登录的 [AccountAuth] 实现。
@@ -20,13 +21,15 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 class YggdrasilAccountAuth(
     private val gameRoot: FsPath,
     private val repository: AccountRepository? = null,
+    /** 下载 authlib-injector 时的源偏好。由装配根注入。 */
+    private val preferences: DownloadPreferences = DownloadPreferences(),
     /**
      * 下载 authlib-injector 的入口，抽成参数是为了单测不联网。
      *
      * 默认实现走 [AuthlibInjector.ensure]（先官方源、失败退 BMCLAPI）。
      */
     private val ensureJar: suspend (FsPath, (String) -> Unit, UiStrings) -> FsPath = { jar, onProgress, strings ->
-        AuthlibInjector.ensure(jar, onProgress, strings)
+        AuthlibInjector.ensure(jar, onProgress, strings, preferences)
     },
 ) : AccountAuth {
 
@@ -50,7 +53,7 @@ class YggdrasilAccountAuth(
     ): Outcome<StoredAccount> = withContext(Dispatchers.IO) {
         onProgress(strings.yggStageConfirmServer)
         val client = YggdrasilClient(serverUrl, strings = strings)
-        val metadata = runCatching { client.metadata() }.getOrNull()
+        val metadata = readAuthOrFallback<YggdrasilMetadata?>(null) { client.metadata() }
         onProgress(
             if (metadata != null && metadata.serverName.isNotBlank()) {
                 strings.yggStageLoginTo(metadata.serverName)
@@ -103,7 +106,7 @@ class YggdrasilAccountAuth(
             val refreshed = client.refresh(account.refreshToken, account.clientToken)
             // 令牌轮换过就回存：服务端可能把旧的作废了，不回存下次登录就失败。
             if (refreshed.accessToken != account.refreshToken || refreshed.clientToken != account.clientToken) {
-                runCatching {
+                readAuthOrFallback(Unit) {
                     repository?.save(
                         account.copy(
                             refreshToken = refreshed.accessToken,
@@ -112,6 +115,7 @@ class YggdrasilAccountAuth(
                             name = refreshed.profile.name,
                         ),
                     )
+                    Unit
                 }
             }
             refreshed.toSession()
@@ -137,7 +141,7 @@ class YggdrasilAccountAuth(
             throw YggdrasilException(strings.yggErrNoServer)
         }
         val jar = ensureJar(AuthlibInjector.jarOf(gameRoot), onProgress, strings)
-        val metadata = runCatching { YggdrasilClient(root, strings = strings).metadata() }.getOrNull()
+        val metadata = readAuthOrFallback<YggdrasilMetadata?>(null) { YggdrasilClient(root, strings = strings).metadata() }
         val args = AuthlibInjector.jvmArgs(jar, root, metadata)
         if (args.isEmpty()) {
             throw YggdrasilException(strings.yggErrNoArgs(root))

@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.platform.net
 
 import io.github.huang404yan.platypus.core.contract.net.NetworkProbeText
 
-/** 英文那一份。由端上在语言生效处经 [NetworkProbeTextProvider.install] 装上。 */
+/** 英文那一份。由 engine 的 LocalizedPlatformTexts 统一装入。 */
 object EnUsNetworkProbeText : NetworkProbeText {
 
     override val stageResolveHost: String = "Resolve the name"

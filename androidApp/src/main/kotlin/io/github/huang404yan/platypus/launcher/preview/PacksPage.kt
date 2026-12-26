@@ -46,6 +46,7 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
+import io.github.huang404yan.platypus.core.engine.instance.loadRegisteredInstances
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.engine.mods.LocalInstaller
@@ -136,10 +137,8 @@ internal fun PacksPage() {
         if (path.isEmpty() || !granted) return
         val dir = parsePath(path)
         val scanned = withContext(Dispatchers.IO) {
-            val registered = runCatching {
-                AndroidServices.instances(dir).list()
-            }.getOrNull().orEmpty()
-            runCatching { InstanceScanner.scan(dir) }.getOrNull()?.let { scan ->
+            val registered = loadRegisteredInstances { AndroidServices.instances(dir).list() }
+            a1AttemptOrNull { InstanceScanner.scan(dir) }?.let { scan ->
                 // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
                 val live = pruneMissing(registered, scan.versionNames, scan.root)
                 scan.copy(instances = mergeInstances(live.kept, scan.instances, scan.libraryVersions))
@@ -172,14 +171,14 @@ internal fun PacksPage() {
         }
         scanning = true
         try {
-            val scanned = withContext(Dispatchers.IO) { runCatching { PackScanner.scan(kind, dir, strings) }.getOrNull() }
+            val scanned = withContext(Dispatchers.IO) { a1SuspendAttemptOrNull { PackScanner.scan(kind, dir, strings) } }
             // 资源包的顺序由游戏 options.txt 说了算，扫描器只按文件名排；
             // 不按那份顺序重排，用户进游戏调过的优先级在启动器里就看不见（桌面端同一处逻辑）。
             snapshot = when {
                 scanned == null -> null
                 kind != PackKind.RESOURCE_PACK -> scanned
                 else -> {
-                    val keys = withContext(Dispatchers.IO) { runCatching { PackOrder.readKeys(dir) }.getOrNull() }
+                    val keys = withContext(Dispatchers.IO) { a1SuspendAttemptOrNull { PackOrder.readKeys(dir) } }
                     scanned.copy(packs = PackOrder.sort(scanned.packs, keys))
                 }
             }

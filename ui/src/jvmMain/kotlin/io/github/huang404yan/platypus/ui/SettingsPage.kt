@@ -187,6 +187,7 @@ fun SettingsPage(
     externalLogin: ExternalLoginState? = null,
 ) {
     val strings = LocalUiStrings.current
+    val downloadPrefs = LocalDownloadPreferences.current
     if (backend == null) {
         Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(strings[UiText.SETTINGS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
@@ -655,7 +656,7 @@ fun SettingsPage(
     fun persistConnections(picked: Int) {
         val cleaned = DownloadPreference.normalizeConnections(picked)
         downloadConnections = cleaned
-        DownloadPreference.connections = cleaned
+        downloadPrefs.connections = cleaned
         commit(
             key = "connections",
             failurePrefix = UiText.SETTINGS_FAIL_CONNECTIONS,
@@ -663,7 +664,7 @@ fun SettingsPage(
             onFailure = {
                 val previous = DownloadPreference.normalizeConnections(base.downloadConnections)
                 downloadConnections = previous
-                DownloadPreference.connections = previous
+                downloadPrefs.connections = previous
             },
         )
     }
@@ -705,14 +706,14 @@ fun SettingsPage(
 
     fun pickDownloadSource(picked: DownloadSource) {
         downloadSource = picked.id
-        DownloadPreference.source = picked
+        downloadPrefs.source = picked
         commit(
             key = "downloadSource",
             failurePrefix = UiText.SETTINGS_FAIL_SOURCE,
             transform = { it.copy(downloadSource = picked.id) },
             onFailure = {
                 downloadSource = base.downloadSource
-                DownloadPreference.source = DownloadSource.of(base.downloadSource)
+                downloadPrefs.source = DownloadSource.of(base.downloadSource)
             },
         )
     }

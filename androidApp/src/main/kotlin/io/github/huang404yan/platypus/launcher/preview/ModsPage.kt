@@ -48,6 +48,7 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
+import io.github.huang404yan.platypus.core.engine.instance.loadRegisteredInstances
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -116,7 +117,7 @@ internal fun ModsPage() {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     val source = remember(strings) { ModrinthSource(strings) }
-    val flow = remember { ModInstallFlow() }
+    val flow = remember { ModInstallFlow(AndroidServices.downloadPreferences) }
 
     var granted by rememberFileAccessState(context)
     var root by remember { mutableStateOf(AndroidServices.gameRoot().text) }
@@ -182,13 +183,12 @@ internal fun ModsPage() {
         val path = root.trim()
         if (path.isEmpty() || !granted) return
         val scanned = withContext(Dispatchers.IO) {
-            runCatching { InstanceScanner.scan(parsePath(path), strings) }.getOrNull()
+            a1AttemptOrNull { InstanceScanner.scan(parsePath(path), strings) }
         }
         // 模组页先前只列扫描结果、完全没读登记表，于是「已登记但目录里没有 json」的实例
         // 在这里看不到。合并的口径要跟实例页一致，否则同一个目录在两边是不同的两套列表。
         val registered = withContext(Dispatchers.IO) {
-            runCatching { AndroidServices.instances(parsePath(path)).list() }
-                .getOrNull().orEmpty()
+            loadRegisteredInstances { AndroidServices.instances(parsePath(path)).list() }
         }
         // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
         val live = pruneMissing(registered, scanned?.versionNames, scanned?.root)
@@ -223,7 +223,7 @@ internal fun ModsPage() {
         }
         scanning = true
         try {
-            snapshot = withContext(Dispatchers.IO) { runCatching { InstanceMods.scan(target, strings) }.getOrNull() }
+            snapshot = withContext(Dispatchers.IO) { a1SuspendAttemptOrNull { InstanceMods.scan(target, strings) } }
             if (gameVersion.isBlank() && target.gameVersion.isNotBlank()) gameVersion = target.gameVersion
         } finally {
             scanning = false
@@ -306,7 +306,7 @@ internal fun ModsPage() {
         val target = current ?: return
         notice = ""
         val result = withContext(Dispatchers.IO) {
-            runCatching { InstanceMods.adoptLegacy(target, strings = strings) }.getOrElse { e ->
+            a1AttemptOrElse({ InstanceMods.adoptLegacy(target, strings = strings) }) { e ->
                 notice = strings[UiText.MOD_ADOPT_FAILED] + (e.message ?: e.toString())
                 null
             }
@@ -442,7 +442,7 @@ internal fun ModsPage() {
         opNotice = ""
         opError = ""
         try {
-            val found = withContext(Dispatchers.IO) {
+            val done = withContext(Dispatchers.IO) {
                 ModUpdateChecker.check(
                     modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir),
                     gameVersion = gameVersion.trim().ifBlank { null },
@@ -450,12 +450,23 @@ internal fun ModsPage() {
                     strings = strings,
                 ) { opNotice = it }
             }
-            updates = found
-            val outdated = found.count { it.status == ModUpdateStatus.OUTDATED }
-            opNotice = if (found.isEmpty()) {
-                strings[UiText.MOD_NOTHING_TO_CHECK]
-            } else {
-                strings.modUpdateCountDone(found.size, outdated)
+            when (done) {
+                is Outcome.Ok -> {
+                    val found = done.value
+                    updates = found
+                    val outdated = found.count { it.status == ModUpdateStatus.OUTDATED }
+                    opNotice = if (found.isEmpty()) {
+                        strings[UiText.MOD_NOTHING_TO_CHECK]
+                    } else {
+                        strings.modUpdateCountDone(found.size, outdated)
+                    }
+                }
+                is Outcome.Failed -> {
+                    updates = emptyList()
+                    opNotice = ""
+                    opError = done.reason.message
+                }
+                Outcome.Cancelled -> Unit
             }
         } catch (e: CancellationException) {
             throw e
@@ -596,13 +607,13 @@ internal fun ModsPage() {
         predictingUpdate = true
         try {
             val issues = withContext(Dispatchers.IO) {
-                runCatching {
+                a1AttemptOrNull {
                     ModCompatibility.predictUpdate(
                         modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir),
                         targetFileName = result.fileName,
                         newVersion = latest.versionNumber,
                     ).issues
-                }.getOrDefault(emptyList())
+                } ?: emptyList()
             }
             if (issues.isEmpty()) {
                 predictingUpdate = false

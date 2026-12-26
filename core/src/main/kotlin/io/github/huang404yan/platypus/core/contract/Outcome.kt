@@ -22,7 +22,16 @@ sealed interface Outcome<out T> {
     /** 没做成。[reason] 说清卡在哪一步、为什么、下一步该怎么办。 */
     data class Failed(val reason: FailureReason) : Outcome<Nothing>
 
-    /** 用户中途取消，或者宿主被关掉。既不是成功也不是失败，界面要回到空闲态。 */
+    /**
+     * 用户中途取消，或者宿主被关掉。既不是成功也不是失败，界面要回到空闲态。
+     *
+     * 不携带取消原因（例如 `Job.cancel(reason)` 的 reason）；需要保留原始原因的链路
+     * 应让 [CancellationException] 继续上抛，不要先折成本状态再重建。
+     *
+     * 确实必须从本状态重建 [CancellationException] 时，message 用本地化的取消文案
+     * （例如 `UiStrings` 里的取消条目），不要留空或写英文短串；下游日志若需要诊断原因，
+     * 应在上游让原始异常继续上抛，而不是靠重建补回来。
+     */
     data object Cancelled : Outcome<Nothing>
 }
 
@@ -100,9 +109,10 @@ fun <T> Outcome<T>.orThrow(): T = when (this) {
 /**
  * 失败与取消都退成空表。
  *
- * 只该用在「本来就可能什么都没有」的读操作上：更新检查拿不到版本号，
- * 结果就是「没有可更新的」，与「查不了」对用户是同一件事。写操作别用 ——
- * 那会把一次真的失败说成「零个」。[getOrElse] 不行，它拿不到列表类型。
+ * 只该用在「本来就可能什么都没有」的读操作上：例如列一个可选目录，
+ * 目录不存在与目录为空对用户是同一件事。更新检查这类「查不了 ≠ 没有更新」的
+ * 链路别用，要把失败交给调用方；写操作也别用 —— 那会把一次真的失败说成「零个」。
+ * [getOrElse] 不行，它拿不到列表类型。
  */
 fun <T> Outcome<List<T>>.orEmpty(): List<T> = when (this) {
     is Outcome.Ok -> value

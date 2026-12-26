@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.Downloader
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -59,7 +60,8 @@ object ModpackRepair {
     suspend fun repair(
         instanceDir: FsPath,
         issues: List<ModpackFileIssue>,
-        downloader: Downloader = HttpDownloader(),
+        preferences: DownloadPreferences = DownloadPreferences(),
+        downloader: Downloader = HttpDownloader(preferences = preferences),
         strings: UiStrings = UiStringsZhCn,
         onProgress: (DownloadProgress) -> Unit = {},
     ): Outcome<Result> = withContext(Dispatchers.IO) {

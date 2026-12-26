@@ -169,7 +169,7 @@ class AndroidJavaRuntimeServiceTest {
         val counting = AndroidJavaRuntimeService(
             root,
             abi = "arm64-v8a",
-            installer = { _, _, _, _ -> installs++; root.child("unused") },
+            installer = { _, _, _, _, _ -> installs++; root.child("unused") },
         )
         val done = kotlinx.coroutines.runBlocking { counting.ensure(17) }
         val runtime = (done as? Outcome.Ok)?.value ?: error("应该拿到盘上那一份，实际是 " + done)
@@ -183,7 +183,7 @@ class AndroidJavaRuntimeServiceTest {
         val fake = AndroidJavaRuntimeService(
             root,
             abi = "arm64-v8a",
-            installer = { target, offer, _, onProgress ->
+            installer = { target, offer, _, _, onProgress ->
                 installed += offer.majorVersion
                 onProgress(AndroidJavaProgress("完成", "fake", 1L, 1L))
                 makeJre(target.child("jre" + offer.majorVersion + "-" + offer.abi), version = "21.0.1")
@@ -207,7 +207,7 @@ class AndroidJavaRuntimeServiceTest {
 
     @Test
     fun `要一个上游没发过的版本时说清能下哪些`() {
-        val fake = AndroidJavaRuntimeService(root, abi = "x86", installer = { _, _, _, _ -> root.child("unused") })
+        val fake = AndroidJavaRuntimeService(root, abi = "x86", installer = { _, _, _, _, _ -> root.child("unused") })
         // jre25 没有 32 位 x86 的包。
         val done = kotlinx.coroutines.runBlocking { fake.download(25, null) }
         val failed = done as? Outcome.Failed ?: error("应该是失败，实际是 " + done)
@@ -220,7 +220,7 @@ class AndroidJavaRuntimeServiceTest {
         val fake = AndroidJavaRuntimeService(
             root,
             abi = "arm64-v8a",
-            installer = { _, _, _, _ -> throw java.io.IOException("连不上") },
+            installer = { _, _, _, _, _ -> throw java.io.IOException("连不上") },
         )
         val done = kotlinx.coroutines.runBlocking { fake.download(17, null) }
         val failed = done as? Outcome.Failed ?: error("应该是失败，实际是 " + done)

@@ -29,7 +29,7 @@ import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
  *
  * 为什么要有这一条：RCON 的回执上限是「连接 3 秒 + 回执 5 秒」，而两处「发送」按钮的回调
  * 原本就在 AWT 事件线程上同步等。服务端不回包时实测界面冻住 4705ms —— 用户看到的是
- * 「点了没反应，过一会儿才刷出五个字」。修法是把等待挪进协程（[ServerRuntime.send] 变成
+ * 「点了没反应，过一会儿才刷出五个字」。修法是把等待挪进协程（[runtime.send] 变成
  * suspend），这条测试就盯着那件事：命令照旧要等，但等的时候事件线程必须能跑。
  *
  * 为什么用一个自造的假 RCON：真服务端要下载几十 MB、启动几十秒，而这里要验的不是
@@ -38,13 +38,15 @@ import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
  */
 class ServerCommandThreadingTest {
 
+    private val runtime = ServerRuntime()
+
     private val isWindows: Boolean
         get() = System.getProperty("os.name").orEmpty().lowercase().contains("win")
 
     @AfterTest
     fun tearDown() {
-        ServerRuntime.stop()
-        waitUntil(20_000) { !ServerRuntime.state.value.running && !ServerRuntime.isProcessAlive() }
+        runtime.stop()
+        waitUntil(20_000) { !runtime.state.value.running && !runtime.isProcessAlive() }
     }
 
     @Test
@@ -73,10 +75,10 @@ class ServerCommandThreadingTest {
                 "enable-rcon=true\r\nrcon.port=" + rcon.port + "\r\nrcon.password=pw123\r\n",
                 Charsets.UTF_8,
             )
-            ServerRuntime.start(dir.absolutePath, JvmProcess())
+            runtime.start(dir.absolutePath, JvmProcess())
             assertTrue(
-                waitUntil(25_000) { ServerRuntime.state.value.channel == "RCON" },
-                "没接上 RCON，channel=" + ServerRuntime.state.value.channel,
+                waitUntil(25_000) { runtime.state.value.channel == "RCON" },
+                "没接上 RCON，channel=" + runtime.state.value.channel,
             )
 
             // 与产品里的写法一致：界面线程只 launch，等待落在协程里。派发器必须用 Swing，
@@ -87,7 +89,7 @@ class ServerCommandThreadingTest {
             try {
                 SwingUtilities.invokeLater {
                     host.launch {
-                        runCatching { ServerRuntime.send("list") }
+                        runCatching { runtime.send("list") }
                         done.countDown()
                     }
                 }
@@ -103,8 +105,8 @@ class ServerCommandThreadingTest {
             } finally {
                 host.cancel()
             }
-            ServerRuntime.stop()
-            waitUntil(20_000) { !ServerRuntime.state.value.running && !ServerRuntime.isProcessAlive() }
+            runtime.stop()
+            waitUntil(20_000) { !runtime.state.value.running && !runtime.isProcessAlive() }
             runCatching { dir.deleteRecursively() }
         }
     }

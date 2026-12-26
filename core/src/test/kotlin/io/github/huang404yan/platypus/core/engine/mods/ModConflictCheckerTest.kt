@@ -1,8 +1,18 @@
 package io.github.huang404yan.platypus.core.engine.mods
 
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
+import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -29,6 +39,27 @@ class ModConflictCheckerTest {
 
     private fun project(id: String, title: String) =
         ModProject(slug = id.lowercase(), title = title, projectId = id)
+
+    private fun tempMods(name: String): File =
+        Files.createTempDirectory("platypus-conflict-" + name).toFile().also { it.deleteOnExit() }
+
+    private fun jarWithSha(dir: File, text: String = "abc"): String {
+        val f = File(dir, "sodium-1.0.jar")
+        f.writeText(text, Charsets.UTF_8)
+        return ModUpdateChecker.sha1Of(f.toFsPath())
+    }
+
+    private fun versionFilesBody(
+        sha: String,
+        projectId: String = "proj1",
+        incompatible: List<String> = emptyList(),
+    ): String {
+        val dependencies = incompatible.joinToString(",") {
+            "{\"project_id\":\"$it\",\"dependency_type\":\"incompatible\"}"
+        }
+        return "{\"$sha\":{\"project_id\":\"$projectId\",\"version_number\":\"1.0\"," +
+            "\"dependencies\":[$dependencies],\"files\":[{\"primary\":true,\"filename\":\"sodium-1.0.jar\"}]}}"
+    }
 
     @Test
     fun `两边都装着的冲突会被标成已存在`() {
@@ -206,5 +237,86 @@ class ModConflictCheckerTest {
         )
         assertEquals(1, conflicts.size)
         assertEquals("a.jar", conflicts.single().sourceFile)
+    }
+
+    @Test
+    fun `项目名查询被取消时整轮冲突检查原样抛出`() = runBlocking {
+        val dir = tempMods("projects-cancel")
+        val sha = jarWithSha(dir)
+        val thrown = assertFailsWith<CancellationException> {
+            ModConflictChecker.checkWith(
+                modsDir = dir.toFsPath(),
+                postJson = { _, _, _ -> versionFilesBody(sha, incompatible = listOf("other1")) },
+                resolveProjects = { _, _ -> throw CancellationException("项目名查询被取消") },
+            )
+        }
+        assertEquals("项目名查询被取消", thrown.message)
+    }
+
+    @Test
+    fun `项目名查询挂起时取消不会返回冲突报告`() = runBlocking {
+        val dir = tempMods("projects-job-cancel")
+        val sha = jarWithSha(dir)
+        val entered = CompletableDeferred<Unit>()
+        var report: ModConflictReport? = null
+        var thrown: Throwable? = null
+        val job = launch {
+            try {
+                report = ModConflictChecker.checkWith(
+                    modsDir = dir.toFsPath(),
+                    postJson = { _, _, _ -> versionFilesBody(sha, incompatible = listOf("other1")) },
+                    resolveProjects = { _, _ ->
+                        entered.complete(Unit)
+                        CompletableDeferred<Map<String, ModProject>>().await()
+                    },
+                )
+            } catch (e: Throwable) {
+                thrown = e
+            }
+        }
+        entered.await()
+        job.cancelAndJoin()
+        assertTrue(thrown is CancellationException, thrown.toString())
+        assertEquals(null, report)
+    }
+
+    @Test
+    fun `项目名查询普通失败仍退回项目 ID 且保留冲突`() = runBlocking {
+        val dir = tempMods("projects-failed")
+        val sha = jarWithSha(dir)
+        val report = ModConflictChecker.checkWith(
+            modsDir = dir.toFsPath(),
+            postJson = { _, _, _ -> versionFilesBody(sha, incompatible = listOf("other1")) },
+            resolveProjects = { _, _ -> throw IOException("项目接口挂了") },
+        )
+        assertEquals(1, report.conflicts.size)
+        val conflict = report.conflicts.single()
+        assertEquals("sodium-1.0.jar", conflict.sourceTitle)
+        assertEquals("other1", conflict.otherLabel)
+        assertFalse(conflict.present)
+        assertEquals(1, report.scanned)
+        assertEquals(1, report.recognized)
+    }
+
+    @Test
+    fun `项目名查询成功时把双方 id 都换成标题`() = runBlocking {
+        val dir = tempMods("projects-named")
+        val sha = jarWithSha(dir)
+        var asked: List<String> = emptyList()
+        val report = ModConflictChecker.checkWith(
+            modsDir = dir.toFsPath(),
+            postJson = { _, _, _ -> versionFilesBody(sha, incompatible = listOf("other1")) },
+            resolveProjects = { ids, _ ->
+                asked = ids
+                mapOf(
+                    "proj1" to project("proj1", "Sodium"),
+                    "other1" to project("other1", "Other Mod"),
+                )
+            },
+        )
+        assertEquals(listOf("proj1", "other1"), asked)
+        val conflict = report.conflicts.single()
+        assertEquals("Sodium", conflict.sourceTitle)
+        assertEquals("Other Mod", conflict.otherLabel)
     }
 }

@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.platform.http
 
 import io.github.huang404yan.platypus.core.contract.http.HttpText
 
-/** 英文那一份。由端上在语言生效处经 [HttpTextProvider.install] 装上。 */
+/** 英文那一份。由 engine 的 LocalizedPlatformTexts 统一装入。 */
 object EnUsHttpText : HttpText {
 
     override val stageRequest: String = "Network request"

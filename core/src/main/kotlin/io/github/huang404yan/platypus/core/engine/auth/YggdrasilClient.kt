@@ -203,10 +203,10 @@ class YggdrasilClient(
         }
     }
 
-    /** 主动作废令牌（退出登录时用）。失败不抛：服务端不认就算了，本地照样删。 */
+    /** 主动作废令牌（退出登录时用）。普通失败不抛（取消除外）：服务端不认就算了，本地照样删。 */
     suspend fun invalidate(accessToken: String, clientToken: String = "") {
         if (accessToken.isBlank()) return
-        runCatching {
+        readAuthOrFallback(Unit) {
             withContext(Dispatchers.IO) {
                 val body = buildJsonObject {
                     put("accessToken", accessToken)

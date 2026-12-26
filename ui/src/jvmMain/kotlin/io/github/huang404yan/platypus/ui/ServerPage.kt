@@ -40,8 +40,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.install.ServerInstallProgress
@@ -86,7 +89,7 @@ import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
  * [Finished] 与 [Failed] 分开而不是靠一句 message：下载成功之后要给出可点的东西
  * （打开目录、看开服脚本），失败时则要留住「卡在哪一步」。
  */
-internal sealed interface ServerPhase {
+sealed interface ServerPhase {
     data object Idle : ServerPhase
     data object Running : ServerPhase
     data class Finished(val result: ServerInstallResult) : ServerPhase
@@ -94,7 +97,7 @@ internal sealed interface ServerPhase {
 }
 
 /** 服务端页在界面上的全部可读状态。 */
-internal data class ServerState(
+data class ServerState(
     val phase: ServerPhase = ServerPhase.Idle,
     val progress: ServerInstallProgress? = null,
     val message: String = "",
@@ -106,25 +109,26 @@ internal data class ServerState(
  * 和 [OneClickRunner] 同一个理由：页面里的 rememberCoroutineScope 会随页面离开组合树
  * 被取消。服务端 jar 有几十 MB，装到一半切去看实例就得从头再来一次。
  */
-internal object ServerRunner {
+internal object ServerRunner : ServerInstallRunner {
 
     // 槽位被占时那句人话走 UiText.SERVER_BUSY，与一键安装那边保持同一种说法。
 
     private val _state = MutableStateFlow(ServerState())
-    val state: StateFlow<ServerState> = _state.asStateFlow()
+    override val state: StateFlow<ServerState> = _state.asStateFlow()
 
     // 作用域与槽位都交给 TaskCenter：原来这里自己建过一个后台作用域，
     // 与一键安装、整合包导入那两份一字不差，并发上限也就各自写死了一遍。
     /** 同一时间只跑一个；正在跑时再点按钮说一句人话。 */
-    fun start(
+    override fun start(
         targetDir: FsPath,
         versionId: String,
         loader: ServerLoader,
         memoryMb: Int,
         manifest: VersionManifest?,
-        javaPath: String? = null,
+        javaPath: String?,
         // ServerRunner 是 object，拿不到 CompositionLocal，所以语言从调用方传进来。
-        strings: UiStrings = UiStringsZhCn,
+        strings: UiStrings,
+        preferences: DownloadPreferences,
     ) {
         if (_state.value.phase is ServerPhase.Running) {
             hint(strings[UiText.SERVER_BUSY])
@@ -158,6 +162,7 @@ internal object ServerRunner {
                             }
                         },
                         strings = strings,
+                        preferences = preferences,
                     )
                 ) {
                     is Outcome.Ok -> {
@@ -215,16 +220,46 @@ internal object ServerRunner {
         }
     }
 
-    fun cancel() {
+    override fun cancel() {
         if (_state.value.phase !is ServerPhase.Running) return
         TaskCenter.cancel(TaskCenter.SERVER)
     }
 
     /** 输入校验没过时只改一句话，不动阶段。 */
-    fun hint(text: String) {
+    override fun hint(text: String) {
         _state.update { it.copy(message = text) }
     }
 }
+
+private const val SERVER_REGISTRY_STAGE = "server-registry"
+
+internal suspend fun loadServerRegistry(repo: ServerRepository): Outcome<List<ServerEntry>> =
+    try {
+        Outcome.Ok(withContext(Dispatchers.IO) { repo.list() })
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Outcome.Failed(
+            FailureReason(
+                stage = SERVER_REGISTRY_STAGE,
+                message = e.message ?: e.javaClass.simpleName,
+            ),
+        )
+    }
+
+internal suspend fun persistServerRegistry(repo: ServerRepository, entry: ServerEntry): Outcome<Unit> =
+    try {
+        withContext(Dispatchers.IO) { repo.save(entry) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Outcome.Failed(
+            FailureReason(
+                stage = SERVER_REGISTRY_STAGE,
+                message = e.message ?: e.javaClass.simpleName,
+            ),
+        )
+    }
 
 /**
  * 「下载 / 服务端」页：下一个能直接开的服务端，并把它变成双击能开的样子。
@@ -240,13 +275,30 @@ internal object ServerRunner {
  * 服务端不登记实例、不装 Java、也不共享 versions/ 布局，共用只会两边都变成 if。
  */
 @Composable
-fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null) {
+fun ServerPage(
+    initialGameRoot: String? = null,
+    backend: LauncherBackend? = null,
+    serverInstallRunner: ServerInstallRunner = defaultServerInstallRunner(),
+) {
+    ServerPageContent(initialGameRoot, backend, serverInstallRunner, initialManifest = null)
+}
+
+@Composable
+internal fun ServerPageContent(
+    initialGameRoot: String? = null,
+    backend: LauncherBackend? = null,
+    serverInstallRunner: ServerInstallRunner = defaultServerInstallRunner(),
+    initialManifest: VersionManifest? = null,
+) {
     val strings = LocalUiStrings.current
-    val state = ServerRunner.state.collectAsState().value
+    val downloadPrefs = LocalDownloadPreferences.current
+    // 运行时由装配根经 LauncherBackend 注入；backend 为空（预览/无后端渲染）时本次组合自建一份。
+    val runtime = remember(backend) { backend?.serverRuntime ?: ServerRuntime() }
+    val state = serverInstallRunner.state.collectAsState().value
     val running = state.phase is ServerPhase.Running
     // 服务端的运行态是另一条流：下载安装是一次性任务，开服是长驻进程，
     // 两者的生命周期与「能不能重复点」完全不同。
-    val console = ServerRuntime.state.collectAsState().value
+    val console = runtime.state.collectAsState().value
 
     // 默认落在游戏目录旁边的 server/，不和 .minecraft 混在一起
     var dirText by remember { mutableStateOf(defaultServerDir(initialGameRoot)) }
@@ -254,7 +306,7 @@ fun ServerPage(initialGameRoot: String? = null, backend: LauncherBackend? = null
     var memoryText by remember { mutableStateOf(ServerInstaller.DEFAULT_MEMORY_MB.toString()) }
 var filterText by rememberSaveable { mutableStateOf("") }
 var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableStateOf(VersionScope()) }
-    var manifest by remember { mutableStateOf<VersionManifest?>(null) }
+    var manifest by remember { mutableStateOf(initialManifest) }
     var manifestError by remember { mutableStateOf<String?>(null) }
     // 用缓存时的一句说明；不是错误，列表照样能挑能装。
     var manifestNotice by remember { mutableStateOf("") }
@@ -336,12 +388,17 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
             registryError = strings[UiText.SERVER_NO_BACKEND_REGISTRY]
             return
         }
-        registryError = ""
-        entries = runCatching { withContext(Dispatchers.IO) { repo.list() } }
-            .getOrElse {
-                registryError = strings.serverRegistryReadFailed(it.message ?: it::class.simpleName.orEmpty())
-                emptyList()
+        when (val loaded = loadServerRegistry(repo)) {
+            is Outcome.Ok -> {
+                entries = loaded.value
+                registryError = ""
             }
+            is Outcome.Failed -> {
+                entries = emptyList()
+                registryError = strings.serverRegistryReadFailed(loaded.reason.message)
+            }
+            Outcome.Cancelled -> return
+        }
     }
 
     LaunchedEffect(Unit) { reloadEntries() }
@@ -356,7 +413,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         if (scheduleDirKey.isBlank()) {
             schedulePolicy = ServerSchedule.Policy()
             existingBackups = 0
-            ServerRuntime.applyPolicy(schedulePolicy)
+            runtime.applyPolicy(schedulePolicy)
             return@LaunchedEffect
         }
         val entry = entries.firstOrNull { it.directory == scheduleDirKey }
@@ -366,7 +423,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
             ServerBackup.backupsOf(parsePath(scheduleDirKey)).size
         }
         // 正在跑的那台要把策略推给 Runtime，调度循环读的是它手上那份。
-        ServerRuntime.applyPolicy(schedulePolicy)
+        runtime.applyPolicy(schedulePolicy)
     }
 
     // 装完自动登记一次。用目录去重而不是用 id：页面切走再回来还会看到同一个 Finished，
@@ -377,13 +434,17 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         val dir = finished.result.dir.text
         if (dir == registeredDir) return@LaunchedEffect
         val entry = serverEntryOf(finished.result, memoryMb = lastMemoryMb, javaPath = javaPath)
-        val error = runCatching { withContext(Dispatchers.IO) { repo.save(entry) } }.exceptionOrNull()
-        if (error != null) {
-            registryError = strings.serverRegistrySaveFailed(error.message ?: error::class.simpleName.orEmpty())
-            return@LaunchedEffect
+        when (val saved = persistServerRegistry(repo, entry)) {
+            is Outcome.Ok -> {
+                registeredDir = dir
+                reloadEntries()
+            }
+            is Outcome.Failed -> {
+                registryError = strings.serverRegistrySaveFailed(saved.reason.message)
+                return@LaunchedEffect
+            }
+            Outcome.Cancelled -> return@LaunchedEffect
         }
-        registeredDir = dir
-        reloadEntries()
     }
 
     suspend fun refreshManifest() {
@@ -392,7 +453,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         manifestNotice = ""
         withContext(Dispatchers.IO) {
             try {
-                val loaded = VanillaInstaller.loadManifestDetailed(backend?.configFiles?.manifestCache)
+                val loaded = VanillaInstaller.loadManifestDetailed(backend?.configFiles?.manifestCache, preferences = downloadPrefs)
                 manifest = loaded.manifest
                 if (loaded.fromCache) {
                     manifestNotice = VersionManifestCache.cachedManifestHint(loaded.savedAtMillis, strings)
@@ -409,25 +470,25 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
     fun startDownload() {
         val dir = dirText.trim()
         if (dir.isEmpty()) {
-            ServerRunner.hint(strings[UiText.SERVER_HINT_NO_DIR])
+            serverInstallRunner.hint(strings[UiText.SERVER_HINT_NO_DIR])
             return
         }
         val id = versionText.trim()
         if (id.isEmpty()) {
-            ServerRunner.hint(strings[UiText.SERVER_HINT_NO_VERSION])
+            serverInstallRunner.hint(strings[UiText.SERVER_HINT_NO_VERSION])
             return
         }
         val memory = memoryText.trim().toIntOrNull()?.takeIf { it in 512..32768 }
         if (memory == null) {
-            ServerRunner.hint(strings[UiText.SERVER_HINT_BAD_MEMORY])
+            serverInstallRunner.hint(strings[UiText.SERVER_HINT_BAD_MEMORY])
             return
         }
         if (kind.needsInstaller && javaPath.isNullOrBlank()) {
-            ServerRunner.hint(strings.serverNeedsJavaHint(kind.labelOf(strings)))
+            serverInstallRunner.hint(strings.serverNeedsJavaHint(kind.labelOf(strings)))
             return
         }
         lastMemoryMb = memory
-        ServerRunner.start(
+        serverInstallRunner.start(
             targetDir = parsePath(dir),
             versionId = id,
             loader = ServerLoader(kind = kind, loaderVersion = loaderVersion.trim().ifBlank { null }),
@@ -435,6 +496,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
             manifest = manifest,
             javaPath = javaPath,
             strings = strings,
+            preferences = downloadPrefs,
         )
     }
 
@@ -567,7 +629,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                     Text(if (running) strings[UiText.SERVER_DOWNLOADING] else strings[UiText.SERVER_START_DOWNLOAD])
                 }
                 if (running) {
-                    OutlinedButton(onClick = { ServerRunner.cancel() }) { Text(strings[UiText.SERVER_CANCEL]) }
+                    OutlinedButton(onClick = { serverInstallRunner.cancel() }) { Text(strings[UiText.SERVER_CANCEL]) }
                 }
             }
         }
@@ -671,8 +733,8 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         if (console.dir.isNotBlank()) {
             ServerConsoleCard(
                 state = console,
-                onStop = { ServerRuntime.stop(strings) },
-                onSend = { ServerRuntime.send(it, strings) },
+                onStop = { runtime.stop(strings) },
+                onSend = { runtime.send(it, strings) },
             )
         }
 
@@ -763,7 +825,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                                     backupNoticeIsError = true
                                 } else {
                                     // 正在跑的话，调度循环读的是 Runtime 里那份，得同步过去。
-                                    ServerRuntime.applyPolicy(next)
+                                    runtime.applyPolicy(next)
                                     reloadEntries()
                                 }
                             }
@@ -1135,4 +1197,3 @@ private fun defaultServerDir(initialGameRoot: String?): String {
     val parent = root.parentFile ?: return File("mc-server").absolutePath
     return File(parent, "mc-server").absolutePath
 }
-

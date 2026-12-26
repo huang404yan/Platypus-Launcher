@@ -1,7 +1,13 @@
 package io.github.huang404yan.platypus.core.engine.mods
 
+import io.github.huang404yan.platypus.core.contract.FailureReason
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -53,18 +59,22 @@ class ModDependencyResolverTest {
         val projectCalls = mutableListOf<List<String>>()
         val versionCalls = mutableListOf<String>()
         var failProjects = false
+        var cancelProjects = false
         var failVersionsFor: Set<String> = emptySet()
+        var cancelVersionsFor: Set<String> = emptySet()
 
-        override suspend fun projects(ids: List<String>): Map<String, ModProject> {
+        override suspend fun projects(ids: List<String>): Outcome<Map<String, ModProject>> {
             projectCalls += ids
-            if (failProjects) throw IOException("连不上 Modrinth")
-            return projects.filterKeys { it in ids }
+            if (cancelProjects) return Outcome.Cancelled
+            if (failProjects) return Outcome.Failed(FailureReason("test", "连不上 Modrinth"))
+            return Outcome.Ok(projects.filterKeys { it in ids })
         }
 
-        override suspend fun versionsOf(slug: String): List<ModVersionFile> {
+        override suspend fun versionsOf(slug: String): Outcome<List<ModVersionFile>> {
             versionCalls += slug
-            if (slug in failVersionsFor) throw IOException("读 " + slug + " 失败")
-            return versions[slug].orEmpty()
+            if (slug in cancelVersionsFor) return Outcome.Cancelled
+            if (slug in failVersionsFor) return Outcome.Failed(FailureReason("test", "读 " + slug + " 失败"))
+            return Outcome.Ok(versions[slug].orEmpty())
         }
     }
 
@@ -780,4 +790,171 @@ class ModDependencyResolverTest {
         }
         assertEquals(ModDependencyResolver.MAX_OPTIONAL, optional.size)
     }
+
+    @Test
+    fun `必需树查项目名被取消时原样上抛`() = kotlinx.coroutines.runBlocking {
+        val source = FakeSource(projects = emptyMap(), versions = emptyMap()).also { it.cancelProjects = true }
+        val thrown = assertFailsWith<CancellationException> {
+            ModDependencyResolver.solve(
+                roots = listOf(DependencyRoot("P1", "sodium", "Sodium", file("sodium", deps = listOf("P2")))),
+                source = source,
+            )
+        }
+        assertEquals(UiStringsZhCn.modrinthRequestCancelled, thrown.message)
+    }
+
+    @Test
+    fun `依赖查询取消沿用传入语言的取消文案`() = kotlinx.coroutines.runBlocking {
+        val source = FakeSource(projects = emptyMap(), versions = emptyMap()).also { it.cancelProjects = true }
+        val thrown = assertFailsWith<CancellationException> {
+            ModDependencyResolver.solve(
+                roots = listOf(DependencyRoot("P1", "sodium", "Sodium", file("sodium", deps = listOf("P2")))),
+                source = source,
+                strings = UiStringsEnUs,
+            )
+        }
+        assertEquals(UiStringsEnUs.modrinthRequestCancelled, thrown.message)
+    }
+
+    @Test
+    fun `冲突声明查项目名被取消时原样上抛`() {
+        kotlinx.coroutines.runBlocking {
+            val source = FakeSource(projects = emptyMap(), versions = emptyMap()).also { it.cancelProjects = true }
+            assertFailsWith<CancellationException> {
+                ModDependencyResolver.solve(
+                    roots = listOf(DependencyRoot("P1", "sodium", "Sodium", file("sodium", incompatible = listOf("P9")))),
+                    source = source,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `内置依赖查项目名被取消时原样上抛`() {
+        kotlinx.coroutines.runBlocking {
+            val source = FakeSource(projects = emptyMap(), versions = emptyMap()).also { it.cancelProjects = true }
+            assertFailsWith<CancellationException> {
+                ModDependencyResolver.solve(
+                    roots = listOf(DependencyRoot("P1", "sodium", "Sodium", file("sodium", embedded = listOf("P9")))),
+                    source = source,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `可选依赖查项目名被取消时原样上抛`() {
+        kotlinx.coroutines.runBlocking {
+            val source = FakeSource(projects = emptyMap(), versions = emptyMap()).also { it.cancelProjects = true }
+            assertFailsWith<CancellationException> {
+                ModDependencyResolver.suggestOptional("Root", listOf("P2"), source)
+            }
+        }
+    }
+
+    @Test
+    fun `补齐根时项目查询被取消时原样上抛`() {
+        kotlinx.coroutines.runBlocking {
+            val source = FakeSource(projects = emptyMap(), versions = emptyMap()).also { it.cancelProjects = true }
+            assertFailsWith<CancellationException> { ModDependencyResolver.rootsOf(listOf("P2"), source) }
+        }
+    }
+
+    @Test
+    fun `必需树的版本查询被取消时不会记成跳过`() = kotlinx.coroutines.runBlocking {
+        val source = FakeSource(
+            projects = mapOf("P2" to project("P2", "bad-lib", "Bad")),
+            versions = emptyMap(),
+        ).also { it.cancelVersionsFor = setOf("bad-lib") }
+        val thrown = assertFailsWith<CancellationException> {
+            ModDependencyResolver.solve(
+                roots = listOf(DependencyRoot("P1", "sodium", "Sodium", file("sodium", deps = listOf("P2")))),
+                source = source,
+            )
+        }
+        assertEquals(UiStringsZhCn.modrinthRequestCancelled, thrown.message)
+    }
+
+    @Test
+    fun `可选依赖查版本被取消时原样上抛`() {
+        kotlinx.coroutines.runBlocking {
+            val source = FakeSource(
+                projects = mapOf("P2" to project("P2", "sodium", "Sodium")),
+                versions = emptyMap(),
+            ).also { it.cancelVersionsFor = setOf("sodium") }
+            assertFailsWith<CancellationException> {
+                ModDependencyResolver.suggestOptional("Root", listOf("P2"), source)
+            }
+        }
+    }
+
+    @Test
+    fun `补齐根时版本查询被取消时原样上抛`() {
+        kotlinx.coroutines.runBlocking {
+            val source = FakeSource(
+                projects = mapOf("P2" to project("P2", "sodium", "Sodium")),
+                versions = emptyMap(),
+            ).also { it.cancelVersionsFor = setOf("sodium") }
+            assertFailsWith<CancellationException> { ModDependencyResolver.rootsOf(listOf("P2"), source) }
+        }
+    }
+
+    @Test
+    fun `已装查询的哈希阶段被取消不会当成没有 jar`() = kotlinx.coroutines.runBlocking {
+        val thrown = assertFailsWith<CancellationException> {
+            ModDependencyResolver.installedProjectIdsFor(
+                jars = emptyList(),
+                hashAll = { throw CancellationException("哈希被取消") },
+                postJson = { _, _ -> error("不该走到网络") },
+            )
+        }
+        assertEquals("哈希被取消", thrown.message)
+    }
+
+    @Test
+    fun `已装查询的哈希阶段普通失败仍降级为空集合`() = kotlinx.coroutines.runBlocking {
+        val ids = ModDependencyResolver.installedProjectIdsFor(
+            jars = emptyList(),
+            hashAll = { throw IOException("读不了 jar") },
+            postJson = { _, _ -> error("不该走到网络") },
+        )
+        assertTrue(ids.isEmpty())
+    }
+
+    @Test
+    fun `已装查询的反查阶段被取消不会当成没有已装`() = kotlinx.coroutines.runBlocking {
+        val thrown = assertFailsWith<CancellationException> {
+            ModDependencyResolver.installedProjectIdsFor(
+                jars = emptyList(),
+                hashAll = { listOf(local("a.jar", "abc")) },
+                postJson = { _, _ -> throw CancellationException("反查被取消") },
+            )
+        }
+        assertEquals("反查被取消", thrown.message)
+    }
+
+    @Test
+    fun `已装查询的反查阶段普通失败仍降级为空集合`() = kotlinx.coroutines.runBlocking {
+        val ids = ModDependencyResolver.installedProjectIdsFor(
+            jars = emptyList(),
+            hashAll = { listOf(local("a.jar", "abc")) },
+            postJson = { _, _ -> throw IOException("反查失败") },
+        )
+        assertTrue(ids.isEmpty())
+    }
+
+    @Test
+    fun `已装查询正常路径返回反查命中的项目`() = kotlinx.coroutines.runBlocking {
+        val ids = ModDependencyResolver.installedProjectIdsFor(
+            jars = emptyList(),
+            hashAll = { listOf(local("a.jar", "abc")) },
+            postJson = { _, _ ->
+                "{\"abc\":{\"project_id\":\"proj1\",\"version_number\":\"1.0\"," +
+                    "\"files\":[{\"primary\":true,\"filename\":\"a.jar\"}]}}"
+            },
+        )
+        assertEquals(setOf("proj1"), ids)
+    }
+
+    private fun local(name: String, sha: String) = LocalModFile(name, fsPathOf(name), sha)
 }

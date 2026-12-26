@@ -8,6 +8,7 @@ import io.github.huang404yan.platypus.core.contract.process.ProcessRequest
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.process.JvmProcess
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.runtime.JavaCandidatePaths
@@ -72,6 +73,8 @@ class DesktopJavaRuntimeService(
      * 「挂 Job 杀进程、按行读、编码兜底」那些细节只该在 platform 里有一份。
      */
     private val host: ProcessHost = JvmProcess(),
+    /** 下载偏好（源排序 + 并发数），由装配根注入。 */
+    private val downloadPreferences: DownloadPreferences = DownloadPreferences(),
 ) : JavaRuntimeService {
 
     private val windows: Boolean = System.getProperty("os.name").orEmpty().lowercase().contains("win")
@@ -192,7 +195,7 @@ class DesktopJavaRuntimeService(
                 hint = strings.javaEnsureNoLauncherHint,
             ),
         )
-        val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root), strings = strings)
+        val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root), strings = strings, preferences = downloadPreferences)
         val java = try {
             installer.ensure(major, component) { fraction -> onProgress(0.15f + 0.85f * fraction) }
         } catch (e: CancellationException) {
@@ -242,7 +245,7 @@ class DesktopJavaRuntimeService(
             return emptyList()
         }
         val index = try {
-            MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root), strings = strings).loadIndex()
+            MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root), strings = strings, preferences = downloadPreferences).loadIndex()
         } catch (e: JavaRuntimeInstallException) {
             lastCatalogError = e.message
             return emptyList()
@@ -283,7 +286,7 @@ class DesktopJavaRuntimeService(
                 hint = strings.javaEnsureNoLauncherHint,
             ),
         )
-        val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root), strings = strings)
+        val installer = MojangJavaRuntimeInstaller(root, runtimeRootOverride = ManagedJava.rootOf(root), strings = strings, preferences = downloadPreferences)
         val java = try {
             installer.ensure(major, component, onProgress)
         } catch (e: CancellationException) {

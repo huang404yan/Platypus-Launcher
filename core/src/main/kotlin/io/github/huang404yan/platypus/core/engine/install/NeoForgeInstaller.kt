@@ -5,8 +5,10 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.a3AttemptOrNull
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -60,8 +62,9 @@ object NeoForgeInstaller {
     suspend fun listVersions(
         gameVersion: String,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ): List<NeoForgeVersion> = withContext(Dispatchers.IO) {
-        val text = VanillaInstaller.fetchText(NeoForgeMeta.metadataUrls(), strings)
+        val text = VanillaInstaller.fetchText(NeoForgeMeta.metadataUrls(), strings, source = preferences.source)
         when (val parsed = parseNeoForgeMetadata(text, strings)) {
             is NeoForgeParse.Ok -> parsed.value.filter { it.minecraftVersion == gameVersion }
             is NeoForgeParse.Failure -> throw IOException(parsed.reason)
@@ -82,6 +85,7 @@ object NeoForgeInstaller {
         javaPath: String,
         neoforgeVersion: String? = null,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (NeoForgeProgress) -> Unit = {},
     ): Outcome<NeoForgeInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
@@ -94,7 +98,7 @@ object NeoForgeInstaller {
                 neoforgeVersion.trim()
             } else {
                 onProgress(NeoForgeProgress(step, strings.installerLookupVersions("NeoForge", vanillaVersion)))
-                val all = listVersions(vanillaVersion)
+                val all = listVersions(vanillaVersion, preferences = preferences)
                 if (all.isEmpty()) {
                     throw IOException(strings.neoforgeNoRelease(vanillaVersion))
                 }
@@ -107,10 +111,10 @@ object NeoForgeInstaller {
             val versionJsonFile = versionDir.child(versionId + ".json")
 
             // 已经装过就直接复用：installer 跑一次要好几分钟，重复装同一版本没有意义。
-            val existing = runCatching {
-                val text = (LocalFiles.readText(versionJsonFile) as? Outcome.Ok)?.value ?: return@runCatching null
-                parseVersionJson(text)
-            }.getOrNull()
+            val existing = a3AttemptOrNull {
+                val text = (LocalFiles.readText(versionJsonFile) as? Outcome.Ok)?.value
+                if (text != null) parseVersionJson(text) else null
+            }
             if (existing != null && isNeoForgeProfile(existing, vanillaVersion)) {
                 onProgress(NeoForgeProgress(step, strings.installerAlreadyInstalled(versionId)))
                 step = NeoForgeStep.CLIENT_JAR
@@ -154,7 +158,7 @@ object NeoForgeInstaller {
                     size = -1L,
                     mirrors = emptyList(),
                 )
-                val report = HttpDownloader(strings = strings).download(listOf(item)) { p ->
+                val report = HttpDownloader(preferences = preferences, strings = strings).download(listOf(item)) { p ->
                     onProgress(
                         NeoForgeProgress(
                             step = NeoForgeStep.INSTALLER,
@@ -206,7 +210,7 @@ object NeoForgeInstaller {
             // installer 的 Downloader 见到文件存在且 sha1 相符就打印 Checksum valid 并跳过，
             // 一个网络请求都不发。详见 NeoForgeInstallProfile 的注释。
             step = NeoForgeStep.PREPARE_LIBS
-            val preparedBytes = prepareLibraries(gameRoot, installer, strings) { progress ->
+            val preparedBytes = prepareLibraries(gameRoot, installer, strings, preferences) { progress ->
                 onProgress(progress)
             }
 
@@ -346,6 +350,7 @@ object NeoForgeInstaller {
         gameRoot: FsPath,
         installer: FsPath,
         strings: UiStrings,
+        preferences: DownloadPreferences,
         onProgress: (NeoForgeProgress) -> Unit,
     ): Long {
         val libraries = NeoForgeInstallProfile.libraries(installer)
@@ -386,7 +391,7 @@ object NeoForgeInstaller {
             ),
         )
 
-        val report = HttpDownloader(strings = strings).download(items) { progress ->
+        val report = HttpDownloader(preferences = preferences, strings = strings).download(items) { progress ->
             onProgress(
                 NeoForgeProgress(
                     step = NeoForgeStep.PREPARE_LIBS,

@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import java.net.DatagramPacket
 import java.net.InetAddress
 import java.net.MulticastSocket
+import io.github.huang404yan.platypus.core.engine.a4AttemptOrNull
 import java.net.SocketTimeoutException
 
 /**
@@ -166,8 +167,8 @@ object LanDiscovery {
                 error = describe(e, strings),
             )
         } finally {
-            runCatching { socket?.leaveGroup(InetAddress.getByName(GROUP)) }
-            runCatching { socket?.close() }
+            a4AttemptOrNull { socket?.leaveGroup(InetAddress.getByName(GROUP)) }
+            a4AttemptOrNull { socket?.close() }
         }
     }
 

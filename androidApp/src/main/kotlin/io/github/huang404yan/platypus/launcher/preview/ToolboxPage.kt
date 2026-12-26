@@ -51,6 +51,7 @@ import io.github.huang404yan.platypus.core.engine.instance.SpaceItem
 import io.github.huang404yan.platypus.core.engine.instance.SpaceReport
 import io.github.huang404yan.platypus.core.engine.instance.formatBytes
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
+import io.github.huang404yan.platypus.core.engine.instance.loadRegisteredInstances
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import java.io.File
@@ -98,10 +99,9 @@ internal fun ToolboxPage() {
 
     suspend fun loadInstances(root: FsPath) {
         val registered = withContext(Dispatchers.IO) {
-            runCatching { AndroidServices.instances(root).list() }
-                .getOrNull().orEmpty()
+            loadRegisteredInstances { AndroidServices.instances(root).list() }
         }
-        val scan = withContext(Dispatchers.IO) { runCatching { InstanceScanner.scan(root, strings) }.getOrNull() }
+        val scan = withContext(Dispatchers.IO) { a1SuspendAttemptOrNull { InstanceScanner.scan(root, strings) } }
         // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
         val live = pruneMissing(registered, scan?.versionNames, scan?.root)
         val merged = mergeInstances(live.kept, scan?.instances.orEmpty(), scan?.libraryVersions.orEmpty())

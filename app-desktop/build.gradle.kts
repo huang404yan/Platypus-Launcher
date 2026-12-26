@@ -23,10 +23,12 @@ dependencies {
     // 只在 app-desktop 里用，不进 core / ui（那两块不该知道宿主是什么系统）。
     implementation(libs.jna)
 
-    // 只有开发期无头验收（src/test）用得到，不进发行包。
+    // 只有开发期无头验收与 JUnit 单测用得到，不进发行包。
     testImplementation(project(":ui"))
     testImplementation(project(":core"))
     testImplementation(libs.kotlinx.coroutines.swing)
+    testImplementation(kotlin("test"))
+    testImplementation(kotlin("test-junit"))
 }
 
 // src/test 是无头冒烟（main 入口，由下面的 JavaExec 任务按需启动），没有 JUnit 测试。

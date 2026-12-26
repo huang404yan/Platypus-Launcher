@@ -48,6 +48,7 @@ import io.github.huang404yan.platypus.core.engine.auth.Session
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
+import io.github.huang404yan.platypus.core.engine.instance.loadRegisteredInstances
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsBundle
@@ -206,7 +207,7 @@ internal fun LaunchPage(state: LaunchPageState) {
     val javaRoot = remember { context.filesDir.toFsPath().child("java") }
     val nativeRoot = remember { File(context.filesDir, "natives").toFsPath() }
     val tmpDir = remember { context.cacheDir.toFsPath() }
-    val service = remember(javaRoot, abi, strings) { AndroidJavaRuntimeService(javaRoot, abi, strings = strings) }
+    val service = remember(javaRoot, abi, strings) { AndroidJavaRuntimeService(javaRoot, abi, strings = strings, preferences = AndroidServices.downloadPreferences) }
 
     var root by state.root
     var instances by state.instances
@@ -269,10 +270,10 @@ internal fun LaunchPage(state: LaunchPageState) {
         scope.launch {
             val dir = File(root.trim().ifBlank { AndroidServices.gameRoot().text })
             val pair = withContext(Dispatchers.IO) {
-                runCatching {
+                androidLaunchOrFailure({ " " to emptyList() }) {
                     val stored = AccountBootstrap.settings(dir.toFsPath())
                     (stored?.activeAccountUuid.orEmpty()) to AccountBootstrap.list(dir.toFsPath())
-                }.getOrDefault(" " to emptyList())
+                }
             }
             activeUuid = pair.first
             accounts = pair.second
@@ -289,7 +290,7 @@ internal fun LaunchPage(state: LaunchPageState) {
         state.clearPreparation()
         scope.launch {
             val dir = File(root.trim().ifBlank { AndroidServices.gameRoot().text })
-            withContext(Dispatchers.IO) { runCatching { AccountBootstrap.markActive(dir.toFsPath(), key) } }
+            withContext(Dispatchers.IO) { androidLaunchOrFailure({ Unit }) { AccountBootstrap.markActive(dir.toFsPath(), key) } }
             // 写盘之后再喊：侧栏那粒「我现在是谁」和本页都订阅这个计数器，
             // 先喊会把它们读回旧值（markActive 还没落盘），界面上闪一下再变回来。
             AccountRevision.bump()
@@ -301,9 +302,9 @@ internal fun LaunchPage(state: LaunchPageState) {
         busy = true
         scope.launch {
             val list = withContext(Dispatchers.IO) {
-                val registered = runCatching {
+                val registered = loadRegisteredInstances {
                     AndroidServices.instances(dir).list()
-                }.getOrNull().orEmpty()
+                }
                 val scan = InstanceScanner.scan(dir, strings)
                 // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。
                 val live = pruneMissing(registered, scan.versionNames, scan.root)
@@ -319,7 +320,7 @@ internal fun LaunchPage(state: LaunchPageState) {
     fun reloadJava(prefer: Instance?) {
         scope.launch {
             val list = withContext(Dispatchers.IO) {
-                runCatching { service.installedRuntimes() }.getOrDefault(emptyList())
+                androidLaunchOrFailure({ emptyList<JavaRuntime>() }) { service.installedRuntimes() }
             }
             runtimes = list
             // 只认完全相等的主版本：1.16.5 跑在 Java 17 上是直接崩，不是慢一点。
@@ -347,7 +348,7 @@ internal fun LaunchPage(state: LaunchPageState) {
             // 是这一步 —— 混进「自检本身出错了」里，用户会跑去查图形库。
             var stage = ""
             val resolved = withContext(Dispatchers.IO) {
-                runCatching {
+                androidLaunchAttempt {
                     AccountBootstrap.resolve(
                         gameRoot = gameRoot,
                         offlineName = offlineName,
@@ -457,7 +458,7 @@ internal fun LaunchPage(state: LaunchPageState) {
      * 备份失败不抛 —— 游戏已经跑完了，不该因为备份把成功的那一局说成失败。
      */
     suspend fun autoBackup(preparation: AndroidLaunchPreparation): String {
-        return runCatching {
+        return androidLaunchOrFailure({ strings.autoBackupFailed(it.message ?: it.javaClass.simpleName) }) {
             val gameRoot = parsePath(root.trim().ifBlank { AndroidServices.gameRoot().text })
             val stored = AndroidServices.settings(gameRoot).load()
             val policy: AutoBackupPolicy = LauncherSettings.policyOf(stored)
@@ -477,7 +478,7 @@ internal fun LaunchPage(state: LaunchPageState) {
                     else -> ""
                 }
             }
-        }.getOrElse { strings.autoBackupFailed(it.message ?: it.javaClass.simpleName) }
+        }
     }
 
     /**
@@ -595,7 +596,7 @@ internal fun LaunchPage(state: LaunchPageState) {
         if (state.bootstrapped) return@LaunchedEffect
         state.bootstrapped = true
         val store = AndroidServices.settings(parsePath(root))
-        val stored = runCatching { store.load() }.getOrNull()
+        val stored = androidLaunchAttempt { store.load() }.getOrNull()
         username = stored?.offlineUsername ?: LauncherSettings.DEFAULT_OFFLINE_USERNAME
         gameLanguage = stored?.gameLanguage.orEmpty()
         loadIdentities()

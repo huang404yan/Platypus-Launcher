@@ -28,24 +28,26 @@ import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
  */
 class ServerConsoleTest {
 
+    private val runtime = ServerRuntime()
+
     private val dir: File = Files.createTempDirectory("platypus-server-test").toFile()
 
     @AfterTest
     fun tearDown() {
-        ServerRuntime.stop()
+        runtime.stop()
         // stop() 是异步的：它发出 stop 命令后由另一个协程等着进程退出。不等它落定就删目录、
         // 让下一条测试开始，会出现「上一条的进程还活着 → start() 在 running 时直接 return →
         // 这一条什么都没发生」的假失败（实测过一次：整跑挂、单跑过）。
-        waitUntil(20_000) { !ServerRuntime.state.value.running && !ServerRuntime.isProcessAlive() }
+        waitUntil(20_000) { !runtime.state.value.running && !runtime.isProcessAlive() }
         runCatching { dir.deleteRecursively() }
     }
 
     @BeforeTest
     fun waitIdle() {
         // 双保险：单例的运行状态可能被上一条或别的测试类留着。
-        if (ServerRuntime.state.value.running || ServerRuntime.state.value.starting) {
-            ServerRuntime.stop()
-            waitUntil(20_000) { !ServerRuntime.state.value.running && !ServerRuntime.isProcessAlive() }
+        if (runtime.state.value.running || runtime.state.value.starting) {
+            runtime.stop()
+            waitUntil(20_000) { !runtime.state.value.running && !runtime.isProcessAlive() }
         }
     }
 
@@ -72,32 +74,32 @@ class ServerConsoleTest {
             ),
         )
 
-        ServerRuntime.start(dir.absolutePath, JvmProcess())
-        assertTrue(waitUntil(8000) { ServerRuntime.state.value.running }, "进程没有进入 running")
+        runtime.start(dir.absolutePath, JvmProcess())
+        assertTrue(waitUntil(8000) { runtime.state.value.running }, "进程没有进入 running")
         assertTrue(
-            waitUntil(8000) { ServerRuntime.state.value.lines.any { it.contains("[BOOT]") } },
-            "没读到启动输出，实际日志：" + ServerRuntime.state.value.lines,
+            waitUntil(8000) { runtime.state.value.lines.any { it.contains("[BOOT]") } },
+            "没读到启动输出，实际日志：" + runtime.state.value.lines,
         )
 
-        runBlocking { ServerRuntime.send("list") }
+        runBlocking { runtime.send("list") }
         assertTrue(
-            waitUntil(8000) { ServerRuntime.state.value.lines.any { it.contains("[ECHO] list") } },
-            "命令没有被服务端读到，实际日志：" + ServerRuntime.state.value.lines,
+            waitUntil(8000) { runtime.state.value.lines.any { it.contains("[ECHO] list") } },
+            "命令没有被服务端读到，实际日志：" + runtime.state.value.lines,
         )
 
-        ServerRuntime.stop()
+        runtime.stop()
         // stop() 先写 stop，脚本回显「停止」那句后 pause；pump 读到那句会补回车放行，
         // 所以这里能等到进程真的退出 —— 这条同时验证了 pause 不会被挂住。
-        assertTrue(waitUntil(15000) { !ServerRuntime.state.value.running }, "停止后状态没有回落")
-        assertFalse(ServerRuntime.isProcessAlive(), "进程还在")
+        assertTrue(waitUntil(15000) { !runtime.state.value.running }, "停止后状态没有回落")
+        assertFalse(runtime.isProcessAlive(), "进程还在")
     }
 
     @Test
     fun `没有 eula 时拒绝启动并说明原因`() {
         writeScript(listOf("@echo off", "echo should-not-run"))
-        ServerRuntime.start(dir.absolutePath, JvmProcess())
+        runtime.start(dir.absolutePath, JvmProcess())
         // 拒绝是同步发生的，不需要等
-        val state = ServerRuntime.state.value
+        val state = runtime.state.value
         assertFalse(state.running, "没有 eula 却启动了")
         assertTrue(state.notice.contains("EULA"), "没有给出 EULA 提示，实际：" + state.notice)
     }
@@ -105,8 +107,8 @@ class ServerConsoleTest {
     @Test
     fun `目录里没有脚本时给出可操作的提示`() {
         writeEula()
-        ServerRuntime.start(dir.absolutePath, JvmProcess())
-        val state = ServerRuntime.state.value
+        runtime.start(dir.absolutePath, JvmProcess())
+        val state = runtime.state.value
         assertFalse(state.running, "没有脚本却启动了")
         assertTrue(state.notice.contains("开服脚本"), "提示不对，实际：" + state.notice)
     }
@@ -121,13 +123,13 @@ class ServerConsoleTest {
             socket.reuseAddress = false
             socket.bind(InetSocketAddress(0), 1)
             File(dir, "server.properties").writeText("server-port=" + socket.localPort + "\n", Charsets.UTF_8)
-            ServerRuntime.start(dir.absolutePath, JvmProcess())
+            runtime.start(dir.absolutePath, JvmProcess())
             // 预检在后台线程里做（要跑 netstat 查占用者），所以要等它出结论。
             assertTrue(
-                waitUntil(8000) { ServerRuntime.state.value.notice.isNotBlank() },
+                waitUntil(8000) { runtime.state.value.notice.isNotBlank() },
                 "没有给出任何提示",
             )
-            val state = ServerRuntime.state.value
+            val state = runtime.state.value
             assertFalse(state.running, "端口被占还照样起进程了")
             assertFalse(state.starting, "预检完还停在「正在启动」")
             assertTrue(state.notice.contains(socket.localPort.toString()), "提示里没写端口号：" + state.notice)
@@ -154,13 +156,13 @@ class ServerConsoleTest {
                 "exit /b 1",
             ),
         )
-        ServerRuntime.start(dir.absolutePath, JvmProcess())
+        runtime.start(dir.absolutePath, JvmProcess())
         // 关键点：说明是在日志中间认出来的，后面还会继续刷行；那些行不许把说明顶掉。
         assertTrue(
-            waitUntil(8000) { ServerRuntime.state.value.lines.any { it.contains("又一行普通日志") } },
-            "脚本没跑完，实际日志：" + ServerRuntime.state.value.lines,
+            waitUntil(8000) { runtime.state.value.lines.any { it.contains("又一行普通日志") } },
+            "脚本没跑完，实际日志：" + runtime.state.value.lines,
         )
-        val notice = ServerRuntime.state.value.notice
+        val notice = runtime.state.value.notice
         assertTrue(notice.contains("server-port"), "说明被后面的日志擦掉了，实际：" + notice)
     }
 

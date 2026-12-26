@@ -73,6 +73,7 @@ import io.github.huang404yan.platypus.core.engine.instance.formatBytes
 import io.github.huang404yan.platypus.core.engine.instance.groupNames
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.instanceDirectoryKey
+import io.github.huang404yan.platypus.core.engine.instance.loadRegisteredInstances
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.missingNotice
 import io.github.huang404yan.platypus.core.engine.instance.normalizeGroupName
@@ -232,6 +233,7 @@ var query by rememberSaveable { mutableStateOf("") }
     var noteTarget by remember { mutableStateOf<Instance?>(null) }
 
     val strings = LocalUiStrings.current
+    val downloadPrefs = LocalDownloadPreferences.current
     val scope = rememberCoroutineScope()
 
     /**
@@ -257,7 +259,7 @@ var query by rememberSaveable { mutableStateOf("") }
                 if (backend == null) {
                     emptyList()
                 } else {
-                    runCatching { backend.instances.list() }.getOrDefault(emptyList())
+                    loadRegisteredInstances { backend.instances.list() }
                 }
             }
             result = scan
@@ -952,7 +954,7 @@ var query by rememberSaveable { mutableStateOf("") }
                 }
 
                 val manifest = withContext(Dispatchers.IO) {
-                    runCatching { VanillaInstaller.loadManifest() }.getOrNull()
+                    runCatching { VanillaInstaller.loadManifest(downloadPrefs) }.getOrNull()
                 }
                 when (
                     val done = OneClickInstaller.install(
@@ -964,6 +966,7 @@ var query by rememberSaveable { mutableStateOf("") }
                         memoryMb = memoryMb,
                         instanceName = displayName,
                         strings = strings,
+                        preferences = downloadPrefs,
                     ) { step: StepProgress ->
                         phase = NewPhase.Running(step.step, step.detail, step.done, step.total)
                     }
@@ -1517,6 +1520,7 @@ private fun NewInstanceCard(
     onSubmit: (versionId: String, name: String, memoryMb: Int) -> Unit,
 ) {
     val strings = LocalUiStrings.current
+    val downloadPrefs = LocalDownloadPreferences.current
     var versionText by remember { mutableStateOf("") }
     var nameText by remember { mutableStateOf("") }
     var memoryMb by remember(defaultMemoryMb) { mutableStateOf(Instance.clampMemoryMb(defaultMemoryMb)) }
@@ -1538,7 +1542,7 @@ private fun NewInstanceCard(
         manifestNotice = ""
         scope.launch {
             try {
-                val loaded = withContext(Dispatchers.IO) { VanillaInstaller.loadManifestDetailed(manifestCache) }
+                val loaded = withContext(Dispatchers.IO) { VanillaInstaller.loadManifestDetailed(manifestCache, preferences = downloadPrefs) }
                 manifest = loaded.manifest
                 if (loaded.fromCache) {
                     manifestNotice = VersionManifestCache.cachedManifestHint(loaded.savedAtMillis, strings)
@@ -1980,7 +1984,7 @@ private fun InstanceCard(
 private suspend fun detectJavaPathFor(backend: LauncherBackend, gameVersion: String): String? =
     withContext(Dispatchers.IO) {
         val required = GameJavaRules.requiredMajor(gameVersion)
-        val runtimes = runCatching { backend.javaRuntimes.detect() }.getOrDefault(emptyList())
+        val runtimes = loadDetectedRuntimes { backend.javaRuntimes.detect() }
         runtimes.findExactMajor(required)?.path
     }
 

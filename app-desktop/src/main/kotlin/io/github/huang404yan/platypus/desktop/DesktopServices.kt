@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.desktop
 
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.auth.AccountAuth
 import io.github.huang404yan.platypus.core.engine.auth.AccountRepository
 import io.github.huang404yan.platypus.core.engine.auth.JsonAccountRepository
@@ -12,6 +13,7 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.engine.launch.GameRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
+import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.net.NetworkProbe
@@ -32,6 +34,8 @@ import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
 import io.github.huang404yan.platypus.desktop.system.DesktopFilePickers
 import io.github.huang404yan.platypus.desktop.system.DesktopSystemShell
 import io.github.huang404yan.platypus.ui.LauncherBackend
+import io.github.huang404yan.platypus.ui.ServerInstallRunner
+import io.github.huang404yan.platypus.ui.defaultServerInstallRunner
 
 /**
  * 桌面侧的服务装配（组合根）。
@@ -77,6 +81,10 @@ class DesktopServices private constructor(
      * 共用一份不牵动任何行为。
      */
     override val processes: ProcessHost,
+    /** 服务端控制台运行时。整个程序一份，界面从 [LauncherBackend.serverRuntime] 取。 */
+    override val serverRuntime: ServerRuntime,
+    /** 下载偏好（源排序 + 并发数）。整个程序一份，界面从 [LauncherBackend.downloadPreferences] 取。 */
+    override val downloadPreferences: DownloadPreferences,
     /**
      * 交给操作系统去做的那三件小事：打开文件夹、打开网址、复制到剪贴板。
      *
@@ -112,6 +120,8 @@ class DesktopServices private constructor(
 
     /** 查远端服务器状态。实现见 [JvmServerPinger]。 */
     override val serverPinger: ServerPinger,
+    /** 服务端下载链；不属于 [LauncherBackend] 的能力。 */
+    val serverInstallRunner: ServerInstallRunner,
 ) : LauncherBackend {
 
     companion object {
@@ -178,8 +188,9 @@ class DesktopServices private constructor(
             val settingsRepository = JsonSettingsRepository(configFiles.settings)
             // 起进程的实现先建一份，三个用处（Java 探测、游戏启动、联机页拉 exe）共用。
             val processes = JvmProcess()
+            val downloadPreferences = DownloadPreferences()
             return DesktopServices(
-                javaRuntimes = DesktopJavaRuntimeService(gameRoot = gameRoot, launcherDir = launcherDir, host = processes),
+                javaRuntimes = DesktopJavaRuntimeService(gameRoot = gameRoot, launcherDir = launcherDir, host = processes, downloadPreferences = downloadPreferences),
                 gameRuntime = DesktopGameRuntime(host = processes),
                 instances = JsonInstanceRepository(instanceIndex ?: configFiles.instances),
                 settings = settingsRepository,
@@ -199,11 +210,14 @@ class DesktopServices private constructor(
                 yggdrasil = YggdrasilAccountAuth(
                     gameRoot = dataRoot(gameRoot, homeDir),
                     repository = accountRepository,
+                    preferences = downloadPreferences,
                 ),
                 portableDataDir = homeDir,
                 // 与四个仓库用的是同一份，界面拿它显示「数据在哪儿」就不会和实际落盘位置分叉。
                 configFiles = configFiles,
                 processes = processes,
+                serverRuntime = ServerRuntime(),
+                downloadPreferences = downloadPreferences,
                 // 与 processes 同理：无状态，一份就够。
                 systemShell = DesktopSystemShell(),
                 // 与 systemShell 同理：无状态，一份就够。
@@ -214,6 +228,7 @@ class DesktopServices private constructor(
                 // 与 systemShell 同理：无状态，一份就够。
                 networkProbe = JvmNetworkProbe(),
                 serverPinger = JvmServerPinger(),
+                serverInstallRunner = defaultServerInstallRunner(),
             )
         }
 

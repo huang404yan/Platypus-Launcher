@@ -85,7 +85,8 @@ internal fun InstalledModsSection(
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     /** 装单份文件走的流程（只装、不查版本：更新这条路上版本早定好了）。 */
-    val flow = remember { ModInstallFlow() }
+    val downloadPrefs = LocalDownloadPreferences.current
+    val flow = remember(downloadPrefs) { ModInstallFlow(downloadPrefs) }
     /** 这个实例实际读写的游戏目录：关掉版本隔离时是游戏根目录那份 mods/。 */
     val baseDir = remember(instance.directory, instance.isolated) { InstanceLayouts.of(instance).gameDir }
     val gameVersion = instance.gameVersion
@@ -126,7 +127,7 @@ internal fun InstalledModsSection(
         scanning = true
         try {
             snapshot = withContext(Dispatchers.IO) {
-                runCatching { InstanceMods.scan(instance, strings) }.getOrNull()
+                a2AttemptOrNull { InstanceMods.scan(instance, strings) }
             }
         } finally {
             scanning = false
@@ -160,7 +161,7 @@ internal fun InstalledModsSection(
     suspend fun adoptLegacy() {
         adoptNotice = ""
         val result: LegacyAdoptResult? = withContext(Dispatchers.IO) {
-            runCatching { InstanceMods.adoptLegacy(instance, strings = strings) }.getOrElse { e ->
+            a2AttemptOrElse({ InstanceMods.adoptLegacy(instance, strings = strings) }) { e ->
                 adoptNotice = strings.failureLine(strings[UiText.MOD_ADOPT_FAILED], e.message ?: e.toString())
                 null
             }
@@ -220,7 +221,7 @@ internal fun InstalledModsSection(
         updateError = ""
         updateProgress = ""
         try {
-            val found = withContext(Dispatchers.IO) {
+            val done = withContext(Dispatchers.IO) {
                 ModUpdateChecker.check(
                     modsDir = ModScanner.modsDir(baseDir),
                     gameVersion = gameVersion.trim().ifBlank { null },
@@ -229,12 +230,23 @@ internal fun InstalledModsSection(
                 ) { if (generation == updateCheckGeneration) updateProgress = it }
             }
             if (generation != updateCheckGeneration) return
-            updates = found
-            val outdated = found.count { it.status == ModUpdateStatus.OUTDATED }
-            updateProgress = if (found.isEmpty()) {
-                strings[UiText.MOD_NOTHING_TO_CHECK]
-            } else {
-                strings.modUpdateCountDone(found.size, outdated)
+            when (done) {
+                is Outcome.Ok -> {
+                    val found = done.value
+                    updates = found
+                    val outdated = found.count { it.status == ModUpdateStatus.OUTDATED }
+                    updateProgress = if (found.isEmpty()) {
+                        strings[UiText.MOD_NOTHING_TO_CHECK]
+                    } else {
+                        strings.modUpdateCountDone(found.size, outdated)
+                    }
+                }
+                is Outcome.Failed -> {
+                    updates = emptyList()
+                    updateProgress = ""
+                    updateError = done.reason.message
+                }
+                Outcome.Cancelled -> Unit
             }
         } catch (e: CancellationException) {
             throw e
@@ -430,9 +442,9 @@ internal fun InstalledModsSection(
             val issues = withContext(Dispatchers.IO) {
                 targets.flatMap { result ->
                     val latest = result.latest ?: return@flatMap emptyList()
-                    runCatching {
+                    a2AttemptOrNull {
                         ModCompatibility.predictUpdate(modsDir, result.fileName, latest.versionNumber).issues
-                    }.getOrDefault(emptyList())
+                    } ?: emptyList()
                 }
             }
             if (issues.isEmpty()) {

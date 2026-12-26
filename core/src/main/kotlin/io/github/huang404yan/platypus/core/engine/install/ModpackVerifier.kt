@@ -4,6 +4,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.sibling
+import io.github.huang404yan.platypus.core.engine.a3AttemptOrNull
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackFile
@@ -102,7 +103,7 @@ object ModpackVerifier {
             }
             // 大小未知时没有别的证据可用，只能读一遍算 sha1。
             if (file.size <= 0L && !file.sha1.isNullOrBlank()) {
-                val digest = runCatching { ModUpdateChecker.sha1Of(target) }.getOrNull()
+                val digest = a3AttemptOrNull { ModUpdateChecker.sha1Of(target) }
                 if (digest == null) {
                     issues += ModpackFileIssue(file.path, strings.modpackVerifyUnreadable, file)
                 } else if (!digest.equals(file.sha1, ignoreCase = true)) {

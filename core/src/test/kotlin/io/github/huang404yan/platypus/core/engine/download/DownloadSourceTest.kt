@@ -94,27 +94,18 @@ class DownloadSourceTest {
 
     @Test
     fun `连接数没调过时按代码里的默认走`() {
-        // DownloadPreference 是进程级全局量，其它用例可能改过它，进出各归零一次。
-        val original = DownloadPreference.connections
-        DownloadPreference.connections = 0
-        try {
-            assertEquals(DownloadPreference.DEFAULT_CONNECTIONS, DownloadPreference.effectiveConnections())
-        } finally {
-            DownloadPreference.connections = original
-        }
+        val prefs = DownloadPreferences()
+        assertEquals(0, prefs.connections)
+        assertEquals(DownloadPreference.DEFAULT_CONNECTIONS, prefs.effectiveConnections())
     }
 
     @Test
     fun `调过就按调过的数开连接`() {
-        val original = DownloadPreference.connections
-        try {
-            DownloadPreference.connections = 8
-            assertEquals(8, DownloadPreference.effectiveConnections())
-            DownloadPreference.connections = DownloadPreference.MAX_CONNECTIONS
-            assertEquals(DownloadPreference.MAX_CONNECTIONS, DownloadPreference.effectiveConnections())
-        } finally {
-            DownloadPreference.connections = original
-        }
+        val prefs = DownloadPreferences()
+        prefs.connections = 8
+        assertEquals(8, prefs.effectiveConnections())
+        prefs.connections = DownloadPreference.MAX_CONNECTIONS
+        assertEquals(DownloadPreference.MAX_CONNECTIONS, prefs.effectiveConnections())
     }
 
     @Test

@@ -5,7 +5,9 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.a3AttemptOrNull
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -64,22 +66,41 @@ object ForgeInstaller {
     suspend fun listVersions(
         gameVersion: String,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
+    ): List<ForgeVersion> = listVersionsWith(gameVersion, strings, preferences = preferences) { urls, httpStrings, source ->
+        VanillaInstaller.fetchText(urls, httpStrings, source)
+    }
+
+    /** [listVersions] 的可注入版本，fetchText 只供单测替换。 */
+    internal suspend fun listVersionsWith(
+        gameVersion: String,
+        strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
+        fetchText: suspend (urls: List<String>, strings: UiStrings, source: DownloadSource) -> String,
     ): List<ForgeVersion> = withContext(Dispatchers.IO) {
-        val promotions = runCatching {
+        val promotions = try {
             when (val parsed = parseForgePromotions(
-                VanillaInstaller.fetchText(listOf(ForgeMeta.PROMOTIONS_URL), strings),
+                fetchText(listOf(ForgeMeta.PROMOTIONS_URL), strings, preferences.source),
                 gameVersion,
                 strings,
             )) {
                 is ForgeParse.Ok -> parsed.value
                 is ForgeParse.Failure -> emptyList()
             }
-        }.getOrDefault(emptyList())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
 
         // 镜像清单比官方旧，固定官方在前；官方失败才退镜像，不受「优先镜像」偏好翻转。
-        val metadata = runCatching {
-            VanillaInstaller.fetchText(ForgeMeta.mavenMetadataUrls(), strings, DownloadSource.AUTO)
-        }.getOrNull()
+        val metadata = try {
+            fetchText(ForgeMeta.mavenMetadataUrls(), strings, DownloadSource.AUTO)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
         if (metadata != null) {
             when (val parsed = parseForgeVersions(metadata, gameVersion, promotions, strings)) {
                 is ForgeParse.Ok -> return@withContext parsed.value
@@ -110,6 +131,7 @@ object ForgeInstaller {
         javaPath: String,
         forgeVersion: String? = null,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (ForgeProgress) -> Unit = {},
     ): Outcome<ForgeInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
@@ -122,7 +144,7 @@ object ForgeInstaller {
                 forgeVersion.trim()
             } else {
                 onProgress(ForgeProgress(ForgeStep.VERSIONS, strings.installerLookupVersions("Forge", vanillaVersion)))
-                val versions = listVersions(vanillaVersion)
+                val versions = listVersions(vanillaVersion, preferences = preferences)
                 (versions.firstOrNull { it.recommended }
                     ?: versions.firstOrNull { it.latest }
                     ?: versions.first()).version
@@ -133,10 +155,10 @@ object ForgeInstaller {
             val versionJsonFile = versionDir.child(versionId + ".json")
 
             // 已经装过就直接复用：installer 跑一次三分钟，重复装同一版本没有任何意义。
-            val existing = runCatching {
-                val text = (LocalFiles.readText(versionJsonFile) as? Outcome.Ok)?.value ?: return@runCatching null
-                parseVersionJson(text)
-            }.getOrNull()
+            val existing = a3AttemptOrNull {
+                val text = (LocalFiles.readText(versionJsonFile) as? Outcome.Ok)?.value
+                if (text != null) parseVersionJson(text) else null
+            }
             if (existing != null && isForgeProfile(existing, vanillaVersion)) {
                 onProgress(ForgeProgress(step, strings.installerAlreadyInstalled(versionId)))
                 // 跳过安装也要补 jar：老版本装出来的目录里只有 json（这是 0.8.0 之前的 bug），
@@ -183,7 +205,7 @@ object ForgeInstaller {
                     size = -1L,
                     mirrors = emptyList(),
                 )
-                val report = HttpDownloader(strings = strings).download(listOf(item)) { p ->
+                val report = HttpDownloader(preferences = preferences, strings = strings).download(listOf(item)) { p ->
                     onProgress(
                         ForgeProgress(
                             step = ForgeStep.INSTALLER,

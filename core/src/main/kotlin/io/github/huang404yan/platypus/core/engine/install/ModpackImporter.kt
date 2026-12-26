@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -233,6 +234,7 @@ object ModpackImporter {
         memoryMb: Int = Instance.DEFAULT_MEMORY_MB,
         allowOverwriteUserData: Boolean = false,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (ModpackProgress) -> Unit = {},
     ): Outcome<ModpackImportOutcome> = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
@@ -259,6 +261,7 @@ object ModpackImporter {
             startedAt = startedAt,
             warnings = warnings,
             strings = strings,
+            preferences = preferences,
             onProgress = onProgress,
         )
     }
@@ -281,6 +284,7 @@ object ModpackImporter {
         memoryMb: Int = Instance.DEFAULT_MEMORY_MB,
         content: ModpackContent = ModpackContent(0, 0, emptyList()),
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (ModpackProgress) -> Unit = {},
     ): Outcome<ModpackImportOutcome> = withContext(Dispatchers.IO) {
         importManifest(
@@ -296,6 +300,7 @@ object ModpackImporter {
             startedAt = System.currentTimeMillis(),
             warnings = mutableListOf(),
             strings = strings,
+            preferences = preferences,
             onProgress = onProgress,
         )
     }
@@ -320,6 +325,7 @@ object ModpackImporter {
         startedAt: Long,
         warnings: MutableList<String>,
         strings: UiStrings,
+        preferences: DownloadPreferences,
         onProgress: (ModpackProgress) -> Unit,
     ): Outcome<ModpackImportOutcome> {
         warnings += manifest.warnings
@@ -350,6 +356,7 @@ object ModpackImporter {
                 // 直接装进老目录会让两个包的 mods/ 与 saves/ 挤在一起（表现为覆盖或「导入完只剩一条」）。
                 duplicateIfExists = true,
                 strings = strings,
+                preferences = preferences,
             ) { step ->
                 if (step.step == InstallStep.IDLE || step.step == InstallStep.DONE) return@install
                 val detail = strings.stepDetailLine(step.step.labelOf(strings), step.detail)
@@ -412,7 +419,7 @@ object ModpackImporter {
                 ),
             )
             val report = try {
-                HttpDownloader(strings = strings).download(items) { snapshot ->
+                HttpDownloader(preferences = preferences, strings = strings).download(items) { snapshot ->
                     downloadedBytes = snapshot.completedBytes
                     onProgress(
                         ModpackProgress(

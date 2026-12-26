@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.platform.process
 
 import io.github.huang404yan.platypus.core.contract.process.ProcessText
 
-/** 英文那一份。由端上在语言生效处经 [ProcessTextProvider.install] 装上。 */
+/** 英文那一份。由 engine 的 LocalizedPlatformTexts 统一装入。 */
 object EnUsProcessText : ProcessText {
 
     override val stageStartProcess: String = "Start the program"

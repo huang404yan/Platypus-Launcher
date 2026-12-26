@@ -27,6 +27,10 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.GameRootRelocation
+import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
+import io.github.huang404yan.platypus.core.engine.install.ServerRepository
+import io.github.huang404yan.platypus.core.engine.settings.SettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -110,11 +114,25 @@ internal fun GameRootRelocationCard(
                         return@launch
                     }
                     val rewrote = withContext(Dispatchers.IO) {
-                        rewriteAfterRelocation(backend, from, to, strings)
+                        rewriteAfterRelocation(
+                            settingsRepo = backend?.settings,
+                            instanceRepo = backend?.instances,
+                            serverRepo = backend?.servers,
+                            oldRoot = from,
+                            newRoot = to,
+                            strings = strings,
+                        )
                     }
-                    if (rewrote is Outcome.Failed) {
-                        onNotice(strings.relocateRewriteFailed(rewrote.reason.message, to), true)
-                        return@launch
+                    when (rewrote) {
+                        is Outcome.Failed -> {
+                            onNotice(strings.relocateRewriteFailed(rewrote.reason.message, to), true)
+                            return@launch
+                        }
+                        Outcome.Cancelled -> {
+                            onNotice(strings[UiText.SETTINGS_RELOCATE_CANCELLED], false)
+                            return@launch
+                        }
+                        is Outcome.Ok -> Unit
                     }
                     onRelocated(to)
                     onNotice(
@@ -229,21 +247,22 @@ internal fun GameRootRelocationCard(
  * 所以它们天然不受影响；真有人把服务端放进游戏目录时才会跟着改。
  */
 internal suspend fun rewriteAfterRelocation(
-    backend: LauncherBackend?,
+    settingsRepo: SettingsRepository?,
+    instanceRepo: InstanceRepository?,
+    serverRepo: ServerRepository?,
     oldRoot: String,
     newRoot: String,
     strings: UiStrings = UiStringsZhCn,
 ): Outcome<Unit> {
-    val settingsRepo = backend?.settings
     if (settingsRepo != null) {
-        val written = runCatching {
+        try {
             settingsRepo.edit { current ->
                 val moved = GameRootRelocation.relocatePathText(oldRoot, newRoot, current.defaultGameRoot)
                 current.copy(defaultGameRoot = moved ?: newRoot.trim())
             }
-        }
-        val failure = written.exceptionOrNull()
-        if (failure != null) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (failure: Exception) {
             return Outcome.Failed(
                 FailureReason(
                     stage = strings.relocateStageCopy,
@@ -254,16 +273,23 @@ internal suspend fun rewriteAfterRelocation(
             )
         }
     }
-    val instanceRepo = backend?.instances
     if (instanceRepo != null) {
-        val all = runCatching { instanceRepo.list() }.getOrDefault(emptyList())
+        val all = try {
+            instanceRepo.list()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
         val moved = GameRootRelocation.relocateInstances(oldRoot, newRoot, all)
         for (instance in moved) {
             val before = all.firstOrNull { it.id == instance.id }
             if (before == null || before.directory == instance.directory) continue
-            val saved = runCatching { instanceRepo.save(instance) }
-            val failure = saved.exceptionOrNull()
-            if (failure != null) {
+            try {
+                instanceRepo.save(instance)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (failure: Exception) {
                 return Outcome.Failed(
                     FailureReason(
                         stage = strings.relocateStageCopy,
@@ -276,14 +302,21 @@ internal suspend fun rewriteAfterRelocation(
             }
         }
     }
-    val serverRepo = backend?.servers
     if (serverRepo != null) {
-        val servers = runCatching { serverRepo.list() }.getOrDefault(emptyList())
+        val servers = try {
+            serverRepo.list()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
         for (server in servers) {
             val moved = GameRootRelocation.relocatePathText(oldRoot, newRoot, server.directory) ?: continue
-            val saved = runCatching { serverRepo.save(server.copy(directory = moved)) }
-            val failure = saved.exceptionOrNull()
-            if (failure != null) {
+            val saved = try {
+                serverRepo.save(server.copy(directory = moved))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (failure: Exception) {
                 return Outcome.Failed(
                     FailureReason(
                         stage = strings.relocateStageCopy,
@@ -293,6 +326,17 @@ internal suspend fun rewriteAfterRelocation(
                         ),
                     ),
                 )
+            }
+            when (saved) {
+                is Outcome.Ok -> Unit
+                is Outcome.Failed -> return Outcome.Failed(
+                    FailureReason(
+                        stage = strings.relocateStageCopy,
+                        message = strings.relocateServerFailed(server.name, saved.reason.message),
+                        hint = saved.reason.hint,
+                    ),
+                )
+                Outcome.Cancelled -> return Outcome.Cancelled
             }
         }
     }

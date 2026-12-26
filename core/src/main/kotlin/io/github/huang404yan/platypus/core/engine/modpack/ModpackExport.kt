@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parent
 import io.github.huang404yan.platypus.core.contract.fs.relativeTo
+import io.github.huang404yan.platypus.core.engine.a3AttemptOrNull
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
@@ -295,14 +296,17 @@ object ModpackExport {
         if (resolved.format == ModpackExportFormat.MRPACK && hostedLookup != null) {
             val hashed = hashEntries(entries, strings, onProgress)
             onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_CHECK_MODRINTH], 0, 0))
-            val urlsBySha1 = runCatching { hostedLookup.lookup(hashed.map { it.second }) }
-                .getOrElse { error ->
-                    warnings += strings.exportLookupFailed(
-                        "Modrinth",
-                        error.message ?: strings[UiText.EXPORT_NETWORK_DOWN],
-                    )
-                    emptyMap()
-                }
+            val urlsBySha1 = try {
+                hostedLookup.lookup(hashed.map { it.second })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (error: Exception) {
+                warnings += strings.exportLookupFailed(
+                    "Modrinth",
+                    error.message ?: strings[UiText.EXPORT_NETWORK_DOWN],
+                )
+                emptyMap()
+            }
             for ((entry, sha1, sha512) in hashed) {
                 val urls = urlsBySha1[sha1].orEmpty().filter { it.startsWith("http", ignoreCase = true) }
                 if (urls.isEmpty()) {
@@ -333,21 +337,24 @@ object ModpackExport {
             onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_FINGERPRINT], 0, packaged.size))
             val byPath = linkedMapOf<String, Long>()
             packaged.forEachIndexed { index, entry ->
-                runCatching { CurseForgeFingerprint.of(entry.file, strings) }
-                    .onSuccess { byPath[entry.path] = it }
+                a3AttemptOrNull { CurseForgeFingerprint.of(entry.file, strings) }
+                    ?.let { byPath[entry.path] = it }
                 if (index % 20 == 0) {
                     onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_FINGERPRINT], index, packaged.size))
                 }
             }
             onProgress(ModpackExportProgress(strings[UiText.EXPORT_STEP_CHECK_CURSEFORGE], 0, 0))
-            val ids = runCatching { curseLookup.lookup(byPath.values.toList()) }
-                .getOrElse { error ->
-                    warnings += strings.exportLookupFailed(
-                        "CurseForge",
-                        error.message ?: strings[UiText.EXPORT_NETWORK_DOWN],
-                    )
-                    emptyMap()
-                }
+            val ids = try {
+                curseLookup.lookup(byPath.values.toList())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (error: Exception) {
+                warnings += strings.exportLookupFailed(
+                    "CurseForge",
+                    error.message ?: strings[UiText.EXPORT_NETWORK_DOWN],
+                )
+                emptyMap()
+            }
             for ((_, fingerprint) in byPath) {
                 val pair = ids[fingerprint] ?: continue
                 curseFiles += ModpackCurseFile(fingerprint, pair.first, pair.second)

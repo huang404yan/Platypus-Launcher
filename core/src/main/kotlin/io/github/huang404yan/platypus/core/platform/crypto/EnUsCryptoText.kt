@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.platform.crypto
 
 import io.github.huang404yan.platypus.core.contract.crypto.CryptoText
 
-/** 英文那一份。由端上在语言生效处经 [CryptoTextProvider.install] 装上。 */
+/** 英文那一份。由 engine 的 LocalizedPlatformTexts 统一装入。 */
 object EnUsCryptoText : CryptoText {
 
     override val stageReadKey: String = "Read the key"

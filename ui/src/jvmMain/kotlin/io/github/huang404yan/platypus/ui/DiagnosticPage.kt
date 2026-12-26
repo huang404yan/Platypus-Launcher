@@ -45,9 +45,40 @@ import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+internal data class DiagnosticSnapshot(
+    val crash: CrashReport?,
+    val settingsPath: String,
+    val instanceCount: Int,
+    val accounts: List<StoredAccount>,
+)
+
+private suspend fun <T> diagnosticOr(fallback: T, read: suspend () -> T): T =
+    try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        fallback
+    }
+
+internal suspend fun loadDiagnosticSnapshot(
+    readCrash: suspend () -> CrashReport?,
+    readSettingsRoot: suspend () -> String?,
+    countInstances: suspend () -> Int,
+    listAccounts: suspend () -> List<StoredAccount>,
+): DiagnosticSnapshot = withContext(Dispatchers.IO) {
+    DiagnosticSnapshot(
+        crash = diagnosticOr<CrashReport?>(null, readCrash),
+        settingsPath = diagnosticOr<String?>("", readSettingsRoot).orEmpty(),
+        instanceCount = diagnosticOr(0, countInstances),
+        accounts = diagnosticOr(emptyList(), listAccounts),
+    )
+}
 
 /**
  * 诊断页（顶栏「更多 → 诊断」）。
@@ -76,18 +107,16 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
 
     suspend fun collect() {
         val root = parsePath(gameRoot)
-        crash = withContext(Dispatchers.IO) {
-            runCatching { CrashReports.read(root, strings = strings) }.getOrNull()
-        }
-        settingsPath = withContext(Dispatchers.IO) {
-            runCatching { backend?.settings?.load()?.defaultGameRoot }.getOrNull().orEmpty()
-        }
-        instances = withContext(Dispatchers.IO) {
-            runCatching { backend?.instances?.list()?.size ?: 0 }.getOrDefault(0)
-        }
-        accounts = withContext(Dispatchers.IO) {
-            runCatching { backend?.accounts?.list() }.getOrNull().orEmpty()
-        }
+        val snapshot = loadDiagnosticSnapshot(
+            readCrash = { CrashReports.read(root, strings = strings) },
+            readSettingsRoot = { backend?.settings?.load()?.defaultGameRoot },
+            countInstances = { backend?.instances?.list()?.size ?: 0 },
+            listAccounts = { backend?.accounts?.list().orEmpty() },
+        )
+        crash = snapshot.crash
+        settingsPath = snapshot.settingsPath
+        instances = snapshot.instanceCount
+        accounts = snapshot.accounts
     }
 
     fun detectJava() {

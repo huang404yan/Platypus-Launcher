@@ -44,11 +44,11 @@ object AccountBootstrap {
     fun repository(gameRoot: FsPath): JsonAccountRepository = JsonAccountRepository(indexFile(gameRoot))
 
     suspend fun settings(gameRoot: FsPath): LauncherSettings? =
-        runCatching { JsonSettingsRepository(settingsFile(gameRoot)).load() }.getOrNull()
+        readAuthOrFallback<LauncherSettings?>(null) { JsonSettingsRepository(settingsFile(gameRoot)).load() }
 
     /** 磁盘上登记的账号；读不出来一律当空表，界面上显示「还没有登录过」。 */
     suspend fun list(gameRoot: FsPath): List<StoredAccount> =
-        runCatching { repository(gameRoot).list() }.getOrNull().orEmpty()
+        readAuthOrFallback<List<StoredAccount>>(emptyList()) { repository(gameRoot).list() }
 
     /**
      * 设置里记的那一串能不能对上这条账号。

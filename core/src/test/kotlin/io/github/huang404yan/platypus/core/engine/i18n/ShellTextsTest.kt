@@ -57,13 +57,13 @@ class ShellTextsTest {
     @Test
     fun 语言换到哪一份就装哪一份() {
         try {
-            ShellTexts.install(LauncherLanguage.EN_US)
+            LocalizedPlatformTexts.install(LauncherLanguage.EN_US)
             assertEquals(EnUsShellText, ShellTextProvider.text)
             assertEquals(EnUsShellText, ShellTexts.of(LauncherLanguage.EN_US))
             assertEquals(ZhCnShellText, ShellTexts.of(LauncherLanguage.ZH_CN))
         } finally {
             // provider 是进程级单例，测完必须放回中文，否则同一次 JVM 里后面的用例看到的是英文。
-            ShellTexts.install(LauncherLanguage.ZH_CN)
+            LocalizedPlatformTexts.install(LauncherLanguage.ZH_CN)
         }
         assertEquals(ZhCnShellText, ShellTextProvider.text)
     }

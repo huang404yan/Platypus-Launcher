@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -157,6 +158,7 @@ object ModpackBrowser {
         file: ModVersionFile,
         cacheDir: FsPath,
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (ModpackDownloadProgress) -> Unit = {},
     ): Outcome<FsPath> {
         val fileName = localFileNameOf(file.fileName) ?: return Outcome.Failed(
@@ -178,7 +180,7 @@ object ModpackBrowser {
         val target = cacheDir.child(fileName)
         onProgress(ModpackDownloadProgress(strings.modpackBrowserStageDownload, fileName, total = file.size))
         val item = DownloadItem(url = file.url, target = target.text, sha1 = file.sha1, size = file.size)
-        val report: DownloadReport = HttpDownloader().download(listOf(item)) { p ->
+        val report: DownloadReport = HttpDownloader(preferences = preferences).download(listOf(item)) { p ->
             onProgress(
                 ModpackDownloadProgress(
                     step = strings.modpackBrowserStageDownload,

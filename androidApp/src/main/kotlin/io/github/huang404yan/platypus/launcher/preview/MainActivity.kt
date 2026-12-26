@@ -96,13 +96,7 @@ import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.instance.AxolotlImport
-import io.github.huang404yan.platypus.core.engine.i18n.FileTexts
-import io.github.huang404yan.platypus.core.engine.i18n.ServerPingTexts
-import io.github.huang404yan.platypus.core.engine.i18n.HttpTexts
-import io.github.huang404yan.platypus.core.engine.i18n.ProcessTexts
-import io.github.huang404yan.platypus.core.engine.i18n.NetworkProbeTexts
-import io.github.huang404yan.platypus.core.engine.i18n.CryptoTexts
-import io.github.huang404yan.platypus.core.engine.i18n.ShellTexts
+import io.github.huang404yan.platypus.core.engine.i18n.LocalizedPlatformTexts
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -167,7 +161,7 @@ class MainActivity : ComponentActivity() {
                 theme = readThemePreference()
                 // 隔离默认值与下载连接数同样是进程级全局量，开程序时灌一次；设置页改完会就地覆写。
                 applyProcessDefaults()
-                guideNeeded = runCatching { androidGuideNeeded() }.getOrDefault(false)
+                guideNeeded = guideNeededOrFalse { androidGuideNeeded() }
             }
             // PlatypusTheme 自己已经铺了一层 background 色的 Surface：这里再包一层
             // 默认取 surface 的 Surface 会把那层盖住（浅色那套 surface 是纯白，
@@ -230,13 +224,7 @@ private fun AppRoot(theme: LauncherTheme, onThemeChange: (LauncherTheme) -> Unit
     }
     // 平台层的失败文案拿不到 CompositionLocal（它们在 core/platform 里，调它们的是后台线程），
     // 所以按当前语言装一次，换语言时跟着重装。
-    SideEffect { FileTexts.install(language) }
-    SideEffect { ServerPingTexts.install(language) }
-    SideEffect { HttpTexts.install(language) }
-    SideEffect { ProcessTexts.install(language) }
-    SideEffect { NetworkProbeTexts.install(language) }
-    SideEffect { CryptoTexts.install(language) }
-    SideEffect { ShellTexts.install(language) }
+    SideEffect { LocalizedPlatformTexts.install(language) }
     CompositionLocalProvider(
         LocalReduceMotion provides reduceMotion,
         LocalUiStrings provides UiTexts.of(language),

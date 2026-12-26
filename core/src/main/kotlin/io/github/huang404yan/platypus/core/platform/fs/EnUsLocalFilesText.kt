@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.platform.fs
 
 import io.github.huang404yan.platypus.core.contract.fs.LocalFilesText
 
-/** 英文那一份。由端上在语言生效处经 [FileTextProvider.install] 装上。 */
+/** 英文那一份。由 engine 的 LocalizedPlatformTexts 统一装入。 */
 object EnUsLocalFilesText : LocalFilesText {
 
     override fun pathNotReadable(path: String): String = "No permission to look at this path: " + path

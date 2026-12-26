@@ -81,6 +81,7 @@ import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.instance.ScanResult
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
+import io.github.huang404yan.platypus.core.engine.instance.loadRegisteredInstances
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.engine.launch.CrashReport
@@ -368,7 +369,7 @@ fun LaunchPage(
             if (text.isEmpty()) null else InstanceScanner.scan(parsePath(text), strings)
         }
         val saved = async(Dispatchers.IO) {
-            runCatching { backend.instances.list() }.getOrDefault(emptyList())
+            loadRegisteredInstances { backend.instances.list() }
         }
         val scannedResult = result.await()
         val savedList = saved.await()
@@ -423,8 +424,7 @@ fun LaunchPage(
             backend.javaRuntimes.ensureRuntime(major, null, strings) { fraction ->
                 javaPhase = JavaPhase.Installing(fraction, strings.javaDownloadLine(major))
             }
-            val refreshed = runCatching { backend.javaRuntimes.detect(useCache = false) }
-                .getOrDefault(emptyList())
+            val refreshed = loadDetectedRuntimes { backend.javaRuntimes.detect(useCache = false) }
             javaPhase = JavaPhase.Done(refreshed)
         }
     }
@@ -443,6 +443,8 @@ fun LaunchPage(
                 // 这是「探一次」的显式动作（打开启动器 / 点重新探测），绕开缓存：
                 // 用户在这个页面上最常问的就是「我刚装的 Java 怎么没出来」。
                 backend.javaRuntimes.detect(useCache = false)
+            } catch (e: CancellationException) {
+                throw e
             } catch (t: Throwable) {
                 // 探测失败不能当成「没有 Java」，原文要原样带到界面上
                 javaPhase = JavaPhase.Failed(t.message ?: t.javaClass.simpleName, duringInstall = false)
@@ -464,8 +466,7 @@ fun LaunchPage(
             }) {
                 is Outcome.Ok -> {
                     // 刚下完，必须看盘上新状态，不能拿缓存里的旧列表把这一份盖掉。
-                    val refreshed = runCatching { backend.javaRuntimes.detect(useCache = false) }
-                        .getOrDefault(emptyList())
+                    val refreshed = loadDetectedRuntimes { backend.javaRuntimes.detect(useCache = false) }
                     javaPhase = JavaPhase.Done(refreshed)
                     selectedJava = result.value
                 }
@@ -477,8 +478,7 @@ fun LaunchPage(
                     )
                 }
                 Outcome.Cancelled -> {
-                    val fallback = runCatching { backend.javaRuntimes.detect(useCache = false) }
-                        .getOrDefault(emptyList())
+                    val fallback = loadDetectedRuntimes { backend.javaRuntimes.detect(useCache = false) }
                     javaPhase = JavaPhase.Done(fallback)
                 }
             }

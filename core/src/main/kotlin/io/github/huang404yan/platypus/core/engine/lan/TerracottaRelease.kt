@@ -10,6 +10,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.http.Http
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -58,6 +59,9 @@ object TerracottaReleases {
 
     const val OWNER: String = "burningtnt"
     const val REPO: String = "Terracotta"
+
+    /** 查官方最新版失败时放进 `FailureReason.stage` 的标记。 */
+    const val STAGE_LOOKUP: String = "terracotta-release-lookup"
 
     /** 我们只会用 windows-x86_64 这个包；macOS / Linux 包在同一个 release 里，挑的时候要看名字。 */
     private const val ASSET_SUFFIX: String = "-windows-x86_64-pkg.tar.gz"
@@ -142,16 +146,23 @@ object TerracottaReleases {
     }
 
     /**
-     * 联网查最新版。空壳包没填镜像根时直接抛 —— 由 [TerracottaInstaller] 退回内置版本。
+     * 联网查最新版。空壳包没填镜像根、断网、限流、返回格式不对都算查询失败，
+     * 由调用方决定退回内置版本还是让用户重试；取消原样抛出或返回，不能翻成失败。
      */
-    suspend fun fetchLatest(strings: UiStrings = UiStringsZhCn): TerracottaRelease {
-        val url = latestApiUrl()
-        if (url.isBlank()) {
-            throw IOException(strings.terracottaReleaseNoGitHub)
+    suspend fun fetchLatest(strings: UiStrings = UiStringsZhCn): Outcome<TerracottaRelease> =
+        fetchLatest(http, latestApiUrl(), strings)
+
+    internal suspend fun fetchLatest(
+        http: Http,
+        apiUrl: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<TerracottaRelease> {
+        if (apiUrl.isBlank()) {
+            return failedLookup(strings.terracottaReleaseNoGitHub)
         }
         val outcome = http.execute(
             HttpRequest(
-                url = url,
+                url = apiUrl,
                 headers = mapOf("Accept" to "application/vnd.github+json"),
                 connectTimeoutMillis = CONNECT_TIMEOUT_MS,
                 readTimeoutMillis = READ_TIMEOUT_MS,
@@ -159,19 +170,30 @@ object TerracottaReleases {
         )
         val response = when (outcome) {
             is Outcome.Ok -> outcome.value
-            is Outcome.Failed -> throw IOException(outcome.reason.message, outcome.reason.cause)
-            Outcome.Cancelled -> throw CancellationException(strings.terracottaReleaseCheckCancelled)
+            is Outcome.Failed -> return Outcome.Failed(outcome.reason)
+            Outcome.Cancelled -> return Outcome.Cancelled
         }
-        val text = when {
-            response.status == 200 -> response.text
-            response.status == 403 || response.status == 429 -> throw IOException(
-                strings.terracottaReleaseRateLimited(response.status),
-            )
-            response.status == 404 -> throw IOException(strings.terracottaReleasePageGone)
-            else -> throw IOException(strings.terracottaReleaseUnexpectedStatus(response.status))
+        if (response.status != 200) {
+            val message = when (response.status) {
+                403, 429 -> strings.terracottaReleaseRateLimited(response.status)
+                404 -> strings.terracottaReleasePageGone
+                else -> strings.terracottaReleaseUnexpectedStatus(response.status)
+            }
+            return failedLookup(message)
         }
-        return parse(text, strings)
+        return try {
+            Outcome.Ok(parse(response.text, strings))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            failedLookup(e.message?.takeIf { it.isNotBlank() } ?: strings.terracottaReleaseNotJson, e)
+        } catch (e: IllegalArgumentException) {
+            failedLookup(e.message?.takeIf { it.isNotBlank() } ?: strings.terracottaReleaseNotJson, e)
+        }
     }
+
+    private fun failedLookup(message: String, cause: Throwable? = null): Outcome.Failed =
+        Outcome.Failed(FailureReason(stage = STAGE_LOOKUP, message = message, cause = cause))
 
     private const val USER_AGENT: String = "Platypus-Launcher"
 

@@ -6,6 +6,7 @@ import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.mod.ModSource
+import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -130,13 +131,16 @@ data class DependencyRoot(
  *
  * 抽成接口是为了单测能塞假数据：真实现要联网，而递归、去重、深度上限这些逻辑
  * 恰恰是最容易写错、又最不需要真的连 Modrinth 才能验证的部分。
+ *
+ * 查不到（[Outcome.Failed]）由调用方按既有规则降级：项目名退回 id、版本查不到记进跳过区。
+ * [Outcome.Cancelled] 不是查不到，必须转回 [CancellationException] 原样上抛。
  */
 interface ModDependencySource {
     /** project_id 批量换 slug / 标题。 */
-    suspend fun projects(ids: List<String>): Map<String, ModProject>
+    suspend fun projects(ids: List<String>): Outcome<Map<String, ModProject>>
 
     /** 某个模组在当前游戏版本 + 加载器下的版本文件（新的在前）。 */
-    suspend fun versionsOf(slug: String): List<ModVersionFile>
+    suspend fun versionsOf(slug: String): Outcome<List<ModVersionFile>>
 }
 
 /**
@@ -151,27 +155,11 @@ class ModrinthDependencySource(
     private val source: ModSource = ModrinthSource(),
 ) : ModDependencySource {
 
-    override suspend fun projects(ids: List<String>): Map<String, ModProject> =
-        source.projects(ids).orThrow(STAGE_PROJECTS)
+    override suspend fun projects(ids: List<String>): Outcome<Map<String, ModProject>> =
+        source.projects(ids)
 
-    override suspend fun versionsOf(slug: String): List<ModVersionFile> =
-        source.versionsOf(slug, gameVersion, loader).orThrow(STAGE_VERSIONS)
-
-    /**
-     * [ModSource] 用 [Outcome] 说话，这层接口用异常说话（它是求解器内部的窄接口）。
-     * 转换只做一件事：把失败原因原样端出去，别让「查不到前置」只剩一句「空列表」。
-     * 取消照旧原样抛，不包成异常。
-     */
-    private fun <T> Outcome<T>.orThrow(stage: String): T = when (this) {
-        is Outcome.Ok -> value
-        is Outcome.Failed -> throw IOException(reason.message)
-        Outcome.Cancelled -> throw CancellationException(stage + " cancelled")
-    }
-
-    private companion object {
-        const val STAGE_PROJECTS = "projects"
-        const val STAGE_VERSIONS = "versions"
-    }
+    override suspend fun versionsOf(slug: String): Outcome<List<ModVersionFile>> =
+        source.versionsOf(slug, gameVersion, loader)
 }
 
 data class FailedMod(val mod: PlannedMod, val reason: String)
@@ -208,6 +196,23 @@ object ModDependencyResolver {
 
     /** 一次最多列多少个可选依赖。它们不下载，但每个都要查一次版本，同样得封顶。 */
     const val MAX_OPTIONAL = 24
+
+    /**
+     * 项目名只是提示用的附属信息：查不到退回 id，取消要原样上抛。
+     *
+     * 生产实现（[ModrinthDependencySource]）在取消时直接抛 `CancellationException`，
+     * 这里重建只兜底返回 [Outcome.Cancelled] 的实现；文案统一取本地化取消条目，
+     * 不再用英文短串。
+     */
+    private suspend fun ModDependencySource.projectsOrEmpty(
+        ids: List<String>,
+        strings: UiStrings = UiStringsZhCn,
+    ): Map<String, ModProject> =
+        when (val found = projects(ids)) {
+            is Outcome.Ok -> found.value
+            is Outcome.Failed -> emptyMap()
+            Outcome.Cancelled -> throw CancellationException(strings.modrinthRequestCancelled)
+        }
 
     /**
      * 展开依赖树。只查询、不下载、不写盘，所以可以先给用户看计划再决定装不装。
@@ -265,7 +270,7 @@ object ModDependencyResolver {
             queue.clear()
             val ids = level.map { it.projectId }.distinct()
             onStep(strings.modsDepParsingRequired(ids.size))
-            val projects = runCatching { source.projects(ids) }.getOrNull().orEmpty()
+            val projects = source.projectsOrEmpty(ids, strings)
 
             for (request in level) {
                 if (plan.size >= MAX_MODS) {
@@ -298,16 +303,16 @@ object ModDependencyResolver {
                     continue
                 }
 
-                val versions: List<ModVersionFile> = try {
-                    source.versionsOf(slug)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    skipped += SkippedDependency(
-                        request.projectId, title,
-                        strings.modsDepVersionLookupFailed(e.message ?: strings.modsDepNetworkError()), request.requiredBy,
-                    )
-                    continue
+                val versions: List<ModVersionFile> = when (val found = source.versionsOf(slug)) {
+                    is Outcome.Ok -> found.value
+                    is Outcome.Failed -> {
+                        skipped += SkippedDependency(
+                            request.projectId, title,
+                            strings.modsDepVersionLookupFailed(found.reason.message.ifBlank { strings.modsDepNetworkError() }), request.requiredBy,
+                        )
+                        continue
+                    }
+                    Outcome.Cancelled -> throw CancellationException(strings.modrinthRequestCancelled)
                 }
                 val file = ModrinthMeta.pickBest(versions)
                 if (file == null) {
@@ -398,7 +403,7 @@ object ModDependencyResolver {
         if (declaredBy.isEmpty()) return emptyList()
         val ids = declaredBy.keys.toList()
         onStep(strings.modsDepCheckingBlocking(ids.size))
-        val projects = runCatching { source.projects(ids) }.getOrNull().orEmpty()
+        val projects = source.projectsOrEmpty(ids, strings)
         val plannedIds = mods.mapNotNull { it.projectId.takeIf { id -> id.isNotBlank() } }.toSet()
         val result = ids.map { id ->
             val project = projects[id]
@@ -555,7 +560,7 @@ object ModDependencyResolver {
         if (picked.isEmpty()) return emptyList()
         val ids = picked.map { it.first }.distinct()
         onStep(strings.modsDepParsingOptional(ids.size))
-        val projects = runCatching { source.projects(ids) }.getOrNull().orEmpty()
+        val projects = source.projectsOrEmpty(ids, strings)
         val result = mutableListOf<OptionalDependency>()
         for ((projectId, suggestedBy) in picked) {
             if (projectId in installedProjectIds) continue
@@ -564,12 +569,10 @@ object ModDependencyResolver {
             // 必需树里已经有了：再列一遍等于让用户以为还缺东西
             if (slug.lowercase() in plannedSlugs) continue
             if (result.any { it.slug.equals(slug, ignoreCase = true) }) continue
-            val versions: List<ModVersionFile> = try {
-                source.versionsOf(slug)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                continue
+            val versions: List<ModVersionFile> = when (val found = source.versionsOf(slug)) {
+                is Outcome.Ok -> found.value
+                is Outcome.Failed -> continue
+                Outcome.Cancelled -> throw CancellationException(strings.modrinthRequestCancelled)
             }
             val file = ModrinthMeta.pickBest(versions) ?: continue
             result += OptionalDependency(
@@ -615,7 +618,7 @@ object ModDependencyResolver {
         if (bundledBy.isEmpty()) return emptyList()
         val ids = bundledBy.keys.toList()
         onStep(strings.modsDepCheckingEmbedded(ids.size))
-        val projects = runCatching { source.projects(ids) }.getOrNull().orEmpty()
+        val projects = source.projectsOrEmpty(ids, strings)
         val result = ids.mapNotNull { id ->
             val project = projects[id]
             val slug = project?.slug?.takeIf { it.isNotBlank() }.orEmpty()
@@ -655,7 +658,7 @@ object ModDependencyResolver {
         val ids = projectIds.map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (ids.isEmpty()) return emptyList<DependencyRoot>() to emptyList()
         onStep(strings.modsDepQueryingMods(ids.size))
-        val projects = runCatching { source.projects(ids) }.getOrNull().orEmpty()
+        val projects = source.projectsOrEmpty(ids, strings)
         val roots = mutableListOf<DependencyRoot>()
         val skipped = mutableListOf<SkippedDependency>()
         for (id in ids) {
@@ -663,13 +666,13 @@ object ModDependencyResolver {
             // 查不到项目时退回用 project_id 当 slug：Modrinth 的 /project/{id}/version 也认
             val slug = project?.slug?.takeIf { it.isNotBlank() } ?: id
             val title = project?.title?.takeIf { it.isNotBlank() } ?: slug
-            val versions: List<ModVersionFile> = try {
-                source.versionsOf(slug)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                skipped += SkippedDependency(id, title, strings.modsDepVersionLookupFailed(e.message ?: strings.modsDepNetworkError()))
-                continue
+            val versions: List<ModVersionFile> = when (val found = source.versionsOf(slug)) {
+                is Outcome.Ok -> found.value
+                is Outcome.Failed -> {
+                    skipped += SkippedDependency(id, title, strings.modsDepVersionLookupFailed(found.reason.message.ifBlank { strings.modsDepNetworkError() }))
+                    continue
+                }
+                Outcome.Cancelled -> throw CancellationException(strings.modrinthRequestCancelled)
             }
             val file = ModrinthMeta.pickBest(versions)
             if (file == null) {
@@ -701,8 +704,9 @@ object ModDependencyResolver {
         onStep: (String) -> Unit = {},
         onProgress: (ModInstallProgress) -> Unit = {},
         strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
         installOne: suspend (PlannedMod) -> Unit = { mod ->
-            installOneFile(gameDir, mod.file, onProgress, strings)
+            installOneFile(gameDir, mod.file, onProgress, strings, preferences)
         },
     ): DependencyInstallOutcome {
         val installed = mutableListOf<PlannedMod>()
@@ -727,16 +731,14 @@ object ModDependencyResolver {
         file: ModVersionFile,
         onProgress: (ModInstallProgress) -> Unit,
         strings: UiStrings,
+        preferences: DownloadPreferences = DownloadPreferences(),
     ) {
-        when (val done = flow.installFile(GameDir(gameDir.text), file, onProgress)) {
+        when (val done = ModInstallFlow(preferences = preferences).installFile(GameDir(gameDir.text), file, onProgress)) {
             is Outcome.Ok -> Unit
             is Outcome.Failed -> throw IOException(done.reason.message)
-            Outcome.Cancelled -> throw CancellationException("install cancelled")
+            Outcome.Cancelled -> throw CancellationException(strings.modsInstallCancelled(file.fileName))
         }
     }
-
-    /** 默认安装器。构造它不发请求、不碰盘，放在 object 里不会多花什么。 */
-    private val flow = ModInstallFlow()
 
     /**
      * 实例里已经装了哪些模组（按 Modrinth 的 project_id 算）。
@@ -746,24 +748,47 @@ object ModDependencyResolver {
      * 自己给的主键。
      *
      * 网络失败返回空集合而不是抛：算不出「已装什么」只会导致多装一份，不该让整个安装失败。
+     * 取消不是网络失败：算哈希或反查被取消时原样上抛，不能冒充「一个都没装」。
      */
     suspend fun installedProjectIds(modsDir: FsPath, strings: UiStrings = UiStringsZhCn): Set<String> = withContext(Dispatchers.IO) {
         val jars = LocalFiles.childrenOrEmpty(modsDir)
             .filter { LocalFiles.isFile(it) && it.name.endsWith(".jar", ignoreCase = true) }
         if (jars.isEmpty()) return@withContext emptySet()
-        val locals = runCatching { ModUpdateChecker.hashAll(jars) }.getOrNull().orEmpty()
-        if (locals.isEmpty()) return@withContext emptySet()
+        installedProjectIdsFor(
+            jars = jars,
+            hashAll = { ModUpdateChecker.hashAll(it, strings) },
+            postJson = { url, body -> ModrinthHttp.postJson(url, body, strings) },
+        )
+    }
+
+    /** 拆分出来只为了单测能稳定让哈希与反查分别取消，正常调用走 [installedProjectIds]。 */
+    internal suspend fun installedProjectIdsFor(
+        jars: List<FsPath>,
+        hashAll: suspend (List<FsPath>) -> List<LocalModFile>,
+        postJson: suspend (String, String) -> String,
+    ): Set<String> {
+        val locals = try {
+            hashAll(jars)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+        if (locals.isEmpty()) return emptySet()
         val ids = mutableSetOf<String>()
         for (batch in ModUpdateChecker.batches(locals)) {
-            val body = runCatching {
-                ModrinthHttp.postJson(
+            val body = try {
+                postJson(
                     ModrinthMeta.versionFilesUrl(),
                     ModUpdateChecker.versionFilesBody(batch.map { it.sha1 }),
-                    strings,
                 )
-            }.getOrNull() ?: continue
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                continue
+            }
             ModrinthMeta.parseVersionFiles(body).getOrNull()?.values?.forEach { ids += it.projectId }
         }
-        ids
+        return ids
     }
 }

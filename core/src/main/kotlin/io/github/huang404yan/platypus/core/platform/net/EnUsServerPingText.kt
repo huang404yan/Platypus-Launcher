@@ -2,7 +2,7 @@ package io.github.huang404yan.platypus.core.platform.net
 
 import io.github.huang404yan.platypus.core.contract.net.ServerPingText
 
-/** 英文那一份。 */
+/** 英文那一份。由 engine 的 LocalizedPlatformTexts 统一装入。 */
 object EnUsServerPingText : ServerPingText {
 
     override fun addressEmpty(): String = "The server address is empty."

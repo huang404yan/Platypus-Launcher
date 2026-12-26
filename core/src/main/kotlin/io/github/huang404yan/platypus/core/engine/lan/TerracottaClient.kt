@@ -23,6 +23,7 @@ import java.io.RandomAccessFile
 import java.net.URLEncoder
 import java.nio.file.Files
 import kotlin.io.path.createTempFile
+import io.github.huang404yan.platypus.core.engine.a4AttemptOrNull
 import kotlin.io.path.deleteIfExists
 
 /**
@@ -121,7 +122,7 @@ class TerracottaClient(
             val deadline = System.currentTimeMillis() + startTimeoutMillis
             while (System.currentTimeMillis() < deadline) {
                 delay(POLL_MILLIS)
-                val text = runCatching { Files.readString(portFile) }.getOrNull()
+                val text = a4AttemptOrNull { Files.readString(portFile) }
                 if (text.isNullOrBlank()) continue
                 val parsed = Terracotta.parsePort(text) ?: continue
                 if (alive(parsed)) {
@@ -133,7 +134,7 @@ class TerracottaClient(
         } catch (e: IOException) {
             return -1
         } finally {
-            runCatching { portFile.deleteIfExists() }
+            a4AttemptOrNull { portFile.deleteIfExists() }
         }
     }
 

@@ -52,6 +52,7 @@ import io.github.huang404yan.platypus.core.engine.server.RconClient
 import io.github.huang404yan.platypus.core.engine.server.ServerPlayers
 import io.github.huang404yan.platypus.core.engine.server.ServerProperties
 import io.github.huang404yan.platypus.core.engine.server.ServerPropertiesView
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -181,6 +182,8 @@ internal fun ServerConfigPanel(
                         error = true,
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 speak(strings.serverConfigAddFailed(e.message ?: e::class.simpleName.orEmpty()), error = true)
             } finally {
