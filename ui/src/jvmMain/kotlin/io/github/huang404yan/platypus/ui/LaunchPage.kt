@@ -96,6 +96,7 @@ import io.github.huang404yan.platypus.core.engine.launch.RunningGames
 import io.github.huang404yan.platypus.core.engine.loader.LoaderSupport
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibility
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssue
+import io.github.huang404yan.platypus.core.engine.mods.ModFileOps
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRecommender
@@ -1575,17 +1576,48 @@ fun LaunchPage(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        val target = pendingLaunchInstance
-                        val java = pendingLaunchJava
-                        pendingLaunchIssues = emptyList()
-                        pendingLaunchInstance = null
-                        pendingLaunchJava = null
-                        if (target != null) {
-                            launchCancelRequested = false
-                            startLaunch(target, java)
-                        }
-                    }) { Text(strings.modLaunchAnyway) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.XS)) {
+                        // 2026-12-26 回执 BF-04：给「启动并禁用冲突模组」一条路 —— 把报出兼容性问题的
+                        // 模组（requiredByFile）改名成 .jar.disabled 再启动，失败就停下来说原因。
+                        TextButton(onClick = {
+                            val target = pendingLaunchInstance ?: return@TextButton
+                            val java = pendingLaunchJava
+                            val issues = pendingLaunchIssues
+                            pendingLaunchIssues = emptyList()
+                            pendingLaunchInstance = null
+                            pendingLaunchJava = null
+                            val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
+                            val names = issues.map { it.requiredByFile }.filter { it.isNotBlank() }.distinct()
+                            scope.launch {
+                                val failed = withContext(Dispatchers.IO) {
+                                    names.firstNotNullOfOrNull { name ->
+                                        when (val r = ModFileOps.setEnabled(modsDir, name, false, strings)) {
+                                            is Outcome.Ok -> null
+                                            is Outcome.Failed -> name to r.reason.message
+                                            Outcome.Cancelled -> name to strings[UiText.INSTANCE_CANCEL]
+                                        }
+                                    }
+                                }
+                                if (failed != null) {
+                                    phase = LaunchPhase.Failed(strings.modLaunchDisableFailed(failed.first, failed.second))
+                                } else {
+                                    launchCancelRequested = false
+                                    startLaunch(target, java)
+                                }
+                            }
+                        }) { Text(strings.modLaunchDisableAndStart) }
+                        TextButton(onClick = {
+                            val target = pendingLaunchInstance
+                            val java = pendingLaunchJava
+                            pendingLaunchIssues = emptyList()
+                            pendingLaunchInstance = null
+                            pendingLaunchJava = null
+                            if (target != null) {
+                                launchCancelRequested = false
+                                startLaunch(target, java)
+                            }
+                        }) { Text(strings.modLaunchAnyway) }
+                    }
                 },
                 dismissButton = {
                     TextButton(onClick = {

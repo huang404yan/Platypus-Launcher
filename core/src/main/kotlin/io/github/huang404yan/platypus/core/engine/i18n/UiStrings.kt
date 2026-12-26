@@ -592,6 +592,8 @@ interface UiStrings {
     val modLaunchCompatibilityTitle: String
     val modLaunchCompatibilityBody: String
     val modLaunchAnyway: String
+    val modLaunchDisableAndStart: String
+    fun modLaunchDisableFailed(mod: String, reason: String): String
     val modRollbackButton: String
     val modRollingBack: String
     fun modOperationUpdating(title: String): String
@@ -8930,6 +8932,8 @@ object UiStringsZhCn : UiStrings {
     override val modLaunchCompatibilityTitle: String = "启动前发现兼容性问题"
     override val modLaunchCompatibilityBody: String = "这个实例里有模组缺少前置或版本不匹配："
     override val modLaunchAnyway: String = "仍然启动"
+    override val modLaunchDisableAndStart: String = "启动并禁用冲突模组"
+    override fun modLaunchDisableFailed(mod: String, reason: String): String = "禁用 " + mod + " 失败：" + reason + "。没有启动。"
     override val modRollbackButton: String = "回滚到上一版"
     override val modRollingBack: String = "正在回滚…"
     override fun modOperationUpdating(title: String): String = "正在更新 " + title + "…"
@@ -16921,6 +16925,8 @@ object UiStringsEnUs : UiStrings {
     override val modLaunchCompatibilityTitle: String = "Compatibility problems found before launch"
     override val modLaunchCompatibilityBody: String = "Some mods in this instance are missing a dependency or need a different version:"
     override val modLaunchAnyway: String = "Launch anyway"
+    override val modLaunchDisableAndStart: String = "Disable conflicting mods and start"
+    override fun modLaunchDisableFailed(mod: String, reason: String): String = "Could not disable " + mod + ": " + reason + ". Nothing was started."
     override val modRollbackButton: String = "Roll back to previous version"
     override val modRollingBack: String = "Rolling back…"
     override fun modOperationUpdating(title: String): String = "Updating " + title + "…"
