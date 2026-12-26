@@ -522,6 +522,43 @@ def parse_checks(repo: Path):
             "visible_in_check": "checkGlobalState" in out["root_check_wiring"].get("targets", []),
         }
 
+    # checkRunCatchingSafety (2026-12-23 B3)
+    tb = task_block(raw, masked, "checkRunCatchingSafety")
+    if tb:
+        rb = tb["raw_block"]
+        modules = []
+        sm = re.search(r"val\s+scannedModules\s*=\s*listOf\(([^)]*)\)", rb)
+        if sm:
+            modules = re.findall(r"\"([\w-]+)\"", sm.group(1))
+        glob_inc = re.search(r"include\(\"([^\"]+)\"\)", rb)
+        baseline_rel = None
+        bm = re.search(r"gradle/([A-Za-z0-9_.-]+)\"", rb)
+        if bm:
+            baseline_rel = "gradle/" + bm.group(1)
+        baseline_entries = []
+        if baseline_rel is not None:
+            bfile = repo / baseline_rel
+            if bfile.is_file():
+                for line in read_text(bfile).splitlines():
+                    t = line.strip()
+                    if t and not t.startswith("#"):
+                        baseline_entries.append(t)
+        out["tasks"]["checkRunCatchingSafety"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_modules": modules,
+            "source_include_glob": glob_inc.group(1) if glob_inc else None,
+            "baseline_file": baseline_rel,
+            "baseline_entries": len(baseline_entries),
+            "baseline_keys": baseline_entries,
+            "fails_on_unregistered": "unregistered" in rb,
+            "fails_on_expired": "expired" in rb,
+            "only_suspend_functions": "suspendWord" in rb,
+            "visible_in_check": "checkRunCatchingSafety" in out["root_check_wiring"].get("targets", []),
+        }
+
     # Gradle-script references to runCatching / Outcome / Result
     refs = []
     for f in gradle_files(repo):
@@ -533,11 +570,6 @@ def parse_checks(repo: Path):
             if re.search(r"\b(?:runCatching|Outcome|Result)\b", line):
                 in_code = (i - 1 < len(masked_lines)) and bool(re.search(r"\b(?:runCatching|Outcome|Result)\b", masked_lines[i - 1]))
                 refs.append({"file": relpath(repo, f), "line": i, "in_code": in_code, "text": line.strip()[:240]})
-    out["failure_contract_in_gradle_scripts"] = {
-        "token_references": refs,
-        "machine_gate_for_runCatching_Outcome_Result_usage": False,
-        "note": "No registered Gradle task name matches runCatching/outcome/result (case-insensitive); see registered_task_names below.",
-    }
     task_names = []
     for f in gradle_files(repo):
         fraw = read_text(f)
@@ -545,6 +577,11 @@ def parse_checks(repo: Path):
             task_names.append({"name": m.group(1), "file": relpath(repo, f), "line": line_number(fraw, m.start())})
     out["registered_task_names"] = task_names
     out["failure_related_registered_task_names"] = sorted({t["name"] for t in task_names if re.search(r"runcatching|outcome|result", t["name"], re.I)})
+    out["failure_contract_in_gradle_scripts"] = {
+        "token_references": refs,
+        "machine_gate_for_runCatching_Outcome_Result_usage": bool(out["failure_related_registered_task_names"]),
+        "note": "True when a registered Gradle task name mentions runCatching/Outcome/Result (case-insensitive); see failure_related_registered_task_names. checkRunCatchingSafety freezes suspend-scope runCatching call sites in gradle/runCatching-baseline.txt (unregistered or expired entries fail); it is not a blanket ban on runCatching/Outcome/Result tokens.",
+    }
     return out
 
 
