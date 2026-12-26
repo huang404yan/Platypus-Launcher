@@ -1571,9 +1571,13 @@ private fun InstallStatusBanner(
                 !isError && finished == null -> IndeterminateBar()
                 else -> Unit
             }
+            // 2026-12-26 回执 BF-05：进度/速度/源这些字每半秒都在变长变短，折行一换就像在左右晃。
+            // 限死一行、放不下用省略号，文字不再重排。
             Text(
                 text,
                 Modifier.fillMaxWidth(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (isError) {
                     MaterialTheme.colorScheme.onErrorContainer
@@ -1667,18 +1671,15 @@ private fun StepList(
 }
 
 /**
- * 「现在走哪个源」的一行字，例如「镜像 bmclapi2.bangbang93.com」。
+ * 「现在走哪个源」的一行字，只报类别：「镜像」或「官方源」。
  *
- * 只报类别与主机名：完整 URL 太长，会把状态摘要挤成两行；用户要分辨的也只是
- * 「还在用国内镜像」还是「已经退到官方源了」。主机名认不出来时就只说类别。
+ * 2026-12-26 回执 BF-06：用户只要知道是官方还是镜像，不需要主机名 —— 完整主机名
+ * 把状态摘要撑长、每一跳还变宽变窄。
  */
-internal fun downloadSourceLabel(url: String, strings: UiStrings = UiStringsZhCn): String {
-    val kind = strings[
+internal fun downloadSourceLabel(url: String, strings: UiStrings = UiStringsZhCn): String =
+    strings[
         if (DownloadSources.isMirror(url)) UiText.DOWNLOADS_SOURCE_MIRROR else UiText.DOWNLOADS_SOURCE_OFFICIAL
     ]
-    val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty()
-    return if (host.isBlank()) kind else kind + " " + host
-}
 
 private fun formatProgressDetail(step: StepProgress, strings: UiStrings = UiStringsZhCn): String = when (step.step) {
     InstallStep.DOWNLOADING -> if (step.totalReliable) {

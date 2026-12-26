@@ -65,14 +65,14 @@ class FormatHelpersTest {
     }
 
     @Test
-    fun `当前下载源报出镜像还是官方源`() {
-        // 界面那行「正在下载 · 镜像 bmclapi2.bangbang93.com」就靠这个函数。
-        assertEquals("镜像 bmclapi2.bangbang93.com", downloadSourceLabel("https://bmclapi2.bangbang93.com/version/1.20.1/client"))
-        assertEquals("官方源 piston-data.mojang.com", downloadSourceLabel("https://piston-data.mojang.com/v1/objects/abcd/client.jar"))
+    fun `当前下载源只报镜像还是官方源，不报主机名`() {
+        // BF-06：界面那行「正在下载 · 镜像」只报类别，主机名不出现（摘要不再被撑长）。
+        assertEquals("镜像", downloadSourceLabel("https://bmclapi2.bangbang93.com/version/1.20.1/client"))
+        assertEquals("官方源", downloadSourceLabel("https://piston-data.mojang.com/v1/objects/abcd/client.jar"))
     }
 
     @Test
-    fun `认不出的地址只说类别不报主机名`() {
+    fun `认不出的地址也只说类别`() {
         assertEquals("官方源", downloadSourceLabel("并不像一个地址"))
         assertEquals("官方源", downloadSourceLabel(""))
     }

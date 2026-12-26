@@ -1542,8 +1542,12 @@ fun LaunchPage(
                         modifier = Modifier.fillMaxSize().padding(Space.MD),
                     ) {
                         items(visibleLogs) { line ->
+                            // 2026-12-26 回执 BF-14：日志长短不一，折行一变整块就在左右晃；
+                            // 一行一条、放不下省略号，不再重排。
                             Text(
                                 line,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontFamily = FontFamily.Monospace,
                             )
