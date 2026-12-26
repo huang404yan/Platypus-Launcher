@@ -705,28 +705,13 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         if (registryError.isNotBlank()) ServerHint(registryError, error = true)
         if (registryNotice.isNotBlank()) ServerHint(registryNotice)
 
-        // 接管已有服务器：放在登记卡之前 —— 手上什么都没登记的人第一眼该看到的是这条路，
-        // 而不是一个空列表。
-        ServerAdoptionCard(
-            backend = backend,
-            enabled = true,
-            onAdopted = {
-                // reloadEntries 本身是 suspend，这里借 javaScope 起一个协程。
-                javaScope.launch { reloadEntries() }
-            },
-            onNotice = { text, isError ->
-                registryNotice = text
-                registryError = if (isError) text else ""
-            },
-        )
+        // 2026-12-26 BF-17：「接管已有服务器」卡搬到「联机 → 服务器」（LinkPage.ServerColumn）。
 
         if (entries.isNotEmpty()) {
             ServerRegistryCard(entries = entries)
         }
 
-        // 查远端服务器：和上面那张「本机装过什么」的卡不是一件事，
-        // 所以是独立一张，放在登记卡与控制台之间。
-        ServerStatusCard(pinger = backend?.serverPinger)
+        // 2026-12-26 BF-17：「搜索服务器（查远端服务器）」卡搬到「联机 → 服务器」（LinkPage.ServerColumn）。
 
         // 只要有活动会话（正在跑，或者跑过一次刚停下）就显示控制台：
         // 排查「为什么没开起来」全靠这段输出，收起来等于让人回去双击脚本。

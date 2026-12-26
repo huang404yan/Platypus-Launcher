@@ -491,6 +491,15 @@ private fun ServerColumn(
         }
     }
 
+    // 2026-12-26 BF-17：这两张卡从「下载 → 服务端」搬来 —— 那页是「装」，这两件事是「用」。
+    ServerAdoptionCard(
+        backend = backend,
+        enabled = true,
+        onAdopted = { scope.launch { reload() } },
+        onNotice = { text, _ -> onNotice(text) },
+    )
+    ServerStatusCard(pinger = backend?.serverPinger)
+
     if (console.running || console.lines.isNotEmpty()) {
         LinkCard(
             title = strings[UiText.LINK_CONSOLE],
