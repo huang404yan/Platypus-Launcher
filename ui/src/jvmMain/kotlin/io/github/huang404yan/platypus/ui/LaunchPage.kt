@@ -2739,11 +2739,17 @@ private fun IdentityRow(
                 )
             }
         }
-        Text(
-            if (selected) strings[UiText.LAUNCH_ID_PICKED] else strings[UiText.LAUNCH_ID_PICK],
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // 2026-12-26 BF-11：回执「选择按钮会跟着动」——「选这个」和「已选」字数不同，右边那格
+        // 一选中就变窄、左缘跟着缩。给它一个固定宽度的槽位并右对齐，选中时按钮不再位移。
+        Box(Modifier.width(48.dp), contentAlignment = Alignment.CenterEnd) {
+            Text(
+                if (selected) strings[UiText.LAUNCH_ID_PICKED] else strings[UiText.LAUNCH_ID_PICK],
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
