@@ -5,14 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -209,8 +206,10 @@ internal fun ServerConfigPanel(
     var pendingAddWhitelist by remember { mutableStateOf(false) }
     var pendingAddOp by remember { mutableStateOf(false) }
 
+    // 本面板只从 LinkPage 的整页滚动列里渲染：这里再挂一层 verticalScroll 会拿到无界高度，
+    // 点「配置」时 Compose 抛「Vertically scrollable component was measured with an infinity maximum height constraints」。
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         Row(
