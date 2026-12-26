@@ -559,6 +559,34 @@ def parse_checks(repo: Path):
             "visible_in_check": "checkRunCatchingSafety" in out["root_check_wiring"].get("targets", []),
         }
 
+    # checkResultUsage (2026-12-26): kotlin.Result 构造点冻结名单
+    tb = task_block(raw, masked, "checkResultUsage")
+    if tb:
+        rb = tb["raw_block"]
+        mb = tb["masked_block"]
+        modules = []
+        sm = re.search(r"val\s+scannedModules\s*=\s*listOf\(([^)]*)\)", rb)
+        if sm:
+            modules = re.findall(r"\"([\w-]+)\"", sm.group(1))
+        allowed = []
+        am = re.search(r"val\s+allowed\s*=\s*mapOf\s*\(", rb)
+        if am:
+            p_open = rb.find("(", am.end() - 1)
+            p_close = balanced_end(mb, p_open, "(", ")")
+            if p_close > p_open:
+                reg_src = rb[p_open:p_close]
+                allowed = re.findall(r"\"([^\"]+\.kt)\"\s+to\b", reg_src)
+        out["tasks"]["checkResultUsage"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_modules": modules,
+            "allowed_files": allowed,
+            "allowed_count": len(allowed),
+            "visible_in_check": "checkResultUsage" in out["root_check_wiring"].get("targets", []),
+        }
+
     # Gradle-script references to runCatching / Outcome / Result
     refs = []
     for f in gradle_files(repo):
