@@ -451,7 +451,7 @@ class HttpDownloaderTest {
     }
 
     @Test
-    fun `同一批次里连着失败的地址会被跳过`() = runBlocking {
+    fun `同一批次里成功过的镜像会粘住，不再每个文件都撞一遍坏的主地址`() = runBlocking {
         val bytes = bodies.getValue("/a.txt")
         val sha1 = sha1(bytes)
         // 一个地址只跑一路，保证四个文件依次进行：并发时大家会在「还没失败过」的时刻一起冲上去。
@@ -470,9 +470,10 @@ class HttpDownloaderTest {
         val report = serial.download(items)
 
         assertTrue(report.ok, "镜像应把四个都下下来：" + report.failures)
-        // 连着失败三次之后，第四个文件不该再去撞那个地址 —— 每撞一次就是一次十几秒的超时。
+        // BF-07：第一个文件主地址挂掉、镜像成功后，镜像在这一批里粘住 —— 后面三个直接走镜像，
+        // 不再每个文件都去撞一次坏地址（每撞一次就是一次十几秒的超时，还让速度忽快忽慢）。
         // hitsByPath 记的是路径（不含主机端口），所以这里也用路径查。
-        assertEquals(3, hitsByPath["/dead.txt"]?.get() ?: 0)
+        assertEquals(1, hitsByPath["/dead.txt"]?.get() ?: 0)
         assertEquals(4, hitsByPath["/mirror/a.txt"]?.get() ?: 0)
     }
 

@@ -261,8 +261,17 @@ class HttpDownloader(
             failures.computeIfAbsent(url) { AtomicInteger(0) }.incrementAndGet()
         }
 
+        private val lastGood = AtomicReference<String?>(null)
+
+        /** 这一批里最近成功过的地址排到最前：一次成功之后，后面的文件不再来回换源（回执 BF-07）。 */
+        fun prefer(candidates: List<String>): List<String> {
+            val good = lastGood.get() ?: return candidates
+            return if (good in candidates) listOf(good) + candidates.filter { it != good } else candidates
+        }
+
         fun succeeded(url: String) {
             failures.remove(url)
+            lastGood.set(url)
         }
     }
 
@@ -295,7 +304,10 @@ class HttpDownloader(
         // 候选顺序由进程级的下载源偏好决定：用户选了「优先国内镜像」时镜像排前面，
         // 否则维持「官方源在前、失败再换镜像」的老行为。
         val ordered = DownloadSources.order(item.url, item.mirrors, preferences.source)
-        val candidates = memo?.alive(ordered) ?: ordered
+        // 回执 BF-07：同一批里刚成功过的地址优先 —— 避免每个文件都从官方源重新试、
+        // 在官方与镜像之间来回切，速度一会儿快一会儿慢。
+        val alive = memo?.alive(ordered) ?: ordered
+        val candidates = memo?.prefer(alive) ?: alive
         // 空壳包里地址全是空串，候选表必然为空 —— 这时给一句「去填镜像」比「没有可用的下载地址」有用。
         if (candidates.isEmpty()) {
             return FetchOutcome(
