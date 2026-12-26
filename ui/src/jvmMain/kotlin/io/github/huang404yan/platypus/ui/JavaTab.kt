@@ -267,6 +267,9 @@ internal fun JavaTab(
                                 offer = offer,
                                 busy = installing.isNotBlank(),
                                 downloading = installing == offer.component,
+                                // 2026-12-26 回执 BF-16：本机探测到同一主版本的 Java 时，下载按钮让位给
+                                //「本机已有」提示，避免重复下载一份。
+                                hasLocal = detected.any { it.majorVersion == offer.majorVersion },
                                 onDownload = { download(offer) },
                             )
                         }
@@ -505,6 +508,7 @@ private fun RuntimeRow(
     offer: JavaRuntimeOffer,
     busy: Boolean,
     downloading: Boolean,
+    hasLocal: Boolean,
     onDownload: () -> Unit,
 ) {
     Row(
@@ -541,6 +545,12 @@ private fun RuntimeRow(
         } else if (offer.installed) {
             Text(
                 strings[UiText.JAVA_INSTALLED],
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } else if (hasLocal) {
+            Text(
+                strings[UiText.JAVA_LOCAL_PREFERRED],
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
             )

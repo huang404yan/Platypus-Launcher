@@ -3002,6 +3002,9 @@ enum class UiText {
     /** Java 页 · 已装标记。 */
     JAVA_INSTALLED,
 
+    /** Java 页 · 本机已有同一主版本的 Java 时，清单行用这句话代替下载按钮。 */
+    JAVA_LOCAL_PREFERRED,
+
     /** Java 页 · 下载按钮。 */
     JAVA_DOWNLOAD,
 
