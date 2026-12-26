@@ -1,7 +1,5 @@
 package io.github.huang404yan.platypus.ui
 
-import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
-import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,14 +44,13 @@ class UiModeTest {
     }
 
     @Test
-    fun `简洁模式不丢任何一个二级项`() {
+    fun `简洁模式不丢任何一个二级项，顺序也不变`() {
         Page.entries.forEach { page ->
             val full = UiPolicy.subTabs(page, UiMode.FULL).map { it.id }
             val simple = UiPolicy.subTabs(page, UiMode.SIMPLE).map { it.id }
-            // 比集合不比顺序：简洁模式会把后几项挪到「更多」那一组下面，
-            // 摊平之后顺序确实变了 —— 要钉住的是「一项都不能少」，不是「顺序不许动」。
-            assertEquals(full.size, simple.size, page.name + " 在简洁模式下少项了")
-            assertEquals(full.toSet(), simple.toSet(), page.name + " 的二级项对不上")
+            // 2026-12-26 回执 BF-01 / BF-02：简洁模式不再把后几项挪到「更多」下面、
+            // 也不再重排 —— 两项的列表必须逐位相同（一项都不能少、顺序也不能动）。
+            assertEquals(full, simple, page.name + " 在简洁模式下少项了或顺序变了")
         }
     }
 
@@ -66,39 +63,42 @@ class UiModeTest {
     }
 
     @Test
-    fun `简洁模式把不常用的项收进更多，常用项仍在上面`() {
-        val groups = UiPolicy.subTabGroups(Page.DOWNLOAD, UiMode.SIMPLE)
-        assertEquals(2, groups.size)
-        assertEquals(null, groups[0].textKey)
-        // 组标题也是查表来的：这里钉住「确实有标题」与中文下那句话，
-        // 具体文字在 UiStrings 里，翻译时改那边。
-        assertEquals("更多", UiTexts.of(LauncherLanguage.ZH_CN).groupName(groups[1]))
-        // 原版与模组是「装个什么」的两条主路，必须留在上面
-        assertEquals(listOf(DOWNLOAD_TAB_VANILLA, DOWNLOAD_TAB_MODS, DOWNLOAD_TAB_MODPACK, DOWNLOAD_TAB_RESOURCEPACKS), groups[0].tabs.map { it.id })
-        assertEquals(listOf(DOWNLOAD_TAB_DATAPACKS, DOWNLOAD_TAB_SHADERS, DOWNLOAD_TAB_SERVER), groups[1].tabs.map { it.id })
-    }
-
-    @Test
-    fun `设置页简洁模式把下载存档与其他收起来`() {
-        val groups = UiPolicy.subTabGroups(Page.SETTINGS, UiMode.SIMPLE)
-        assertEquals(listOf(SETTINGS_TAB_LAUNCH, SETTINGS_TAB_ACCOUNT, SETTINGS_TAB_UI), groups[0].tabs.map { it.id })
-        assertEquals(listOf(SETTINGS_TAB_DOWNLOAD, SETTINGS_TAB_SAVES, SETTINGS_TAB_OTHER), groups[1].tabs.map { it.id })
-    }
-
-    @Test
-    fun `启动联机更多这三页没有可收的项`() {
-        // 启动与联机本来就没有二级项；更多下面三项都是「出了问题才去」，没有主次
-        listOf(Page.LAUNCH, Page.LINK, Page.MORE).forEach { page ->
+    fun `简洁模式也不再分组、不再加更多标题`() {
+        Page.entries.forEach { page ->
             val groups = UiPolicy.subTabGroups(page, UiMode.SIMPLE)
             assertEquals(1, groups.size, page.name + " 不该分组")
+            assertEquals(null, groups[0].textKey, page.name + " 不该再有分组标题")
+            assertEquals(UiPolicy.subTabs(page, UiMode.FULL).map { it.id }, groups[0].tabs.map { it.id })
         }
     }
 
     @Test
-    fun `收起来的判定只在简洁模式成立`() {
-        assertTrue(UiPolicy.isNested(Page.DOWNLOAD, UiMode.SIMPLE, DOWNLOAD_TAB_SERVER))
-        assertFalse(UiPolicy.isNested(Page.DOWNLOAD, UiMode.FULL, DOWNLOAD_TAB_SERVER))
-        assertFalse(UiPolicy.isNested(Page.DOWNLOAD, UiMode.SIMPLE, DOWNLOAD_TAB_MODS))
+    fun `下载页的二级项保持完整模式的原始顺序`() {
+        val simple = UiPolicy.subTabGroups(Page.DOWNLOAD, UiMode.SIMPLE).single().tabs.map { it.id }
+        assertEquals(
+            listOf(
+                DOWNLOAD_TAB_VANILLA, DOWNLOAD_TAB_MODS, DOWNLOAD_TAB_MODPACK,
+                DOWNLOAD_TAB_DATAPACKS, DOWNLOAD_TAB_RESOURCEPACKS, DOWNLOAD_TAB_SHADERS, DOWNLOAD_TAB_SERVER,
+            ),
+            simple,
+        )
+    }
+
+    @Test
+    fun `设置页的二级项保持完整模式的原始顺序`() {
+        val simple = UiPolicy.subTabGroups(Page.SETTINGS, UiMode.SIMPLE).single().tabs.map { it.id }
+        assertEquals(
+            listOf(SETTINGS_TAB_LAUNCH, SETTINGS_TAB_ACCOUNT, SETTINGS_TAB_DOWNLOAD, SETTINGS_TAB_SAVES, SETTINGS_TAB_UI, SETTINGS_TAB_OTHER),
+            simple,
+        )
+    }
+
+    @Test
+    fun `启动联机更多这三页也没有分组标题`() {
+        listOf(Page.LAUNCH, Page.LINK, Page.MORE).forEach { page ->
+            val groups = UiPolicy.subTabGroups(page, UiMode.SIMPLE)
+            assertEquals(1, groups.size, page.name + " 不该分组")
+        }
     }
 
     @Test

@@ -46,7 +46,7 @@ enum class UiMode(val id: String, val textKey: UiText) {
  * 左列二级项的一组。
  *
  * [textKey] 为空表示这组平铺、不加小标题；非空时左列会先画一行灰字小标题再画这组。
- * 简洁模式靠它把不常用的项收在「更多类型」下面 —— 收起而不是删掉，功能入口始终在。
+ * 现在两档都是无标题平铺（2026-12-26 BF-01/02 起不再分「更多」组）。
  */
 data class SubTabGroup(val textKey: UiText?, val tabs: List<SubTab>)
 
@@ -61,45 +61,21 @@ data class SubTabGroup(val textKey: UiText?, val tabs: List<SubTab>)
  */
 object UiPolicy {
 
-    /** 设置页里收进「更多设置」的那几项（简洁模式用）。 */
-    private val SIMPLE_NESTED_SETTINGS =
-        listOf(SETTINGS_TAB_DOWNLOAD, SETTINGS_TAB_SAVES, SETTINGS_TAB_OTHER)
-
-    /** 下载页里收进「更多类型」的那几项（简洁模式用）。 */
-    private val SIMPLE_NESTED_DOWNLOADS =
-        listOf(DOWNLOAD_TAB_DATAPACKS, DOWNLOAD_TAB_SHADERS, DOWNLOAD_TAB_SERVER)
-
     /**
      * 左列的二级项分组。
      *
-     * 完整模式只有一个无标题的组（与以前一样平铺）；简洁模式按 [isNested] 拆成两段，
-     * 第二段带小标题。拆出来的项**仍在同一个列表里**，选中态、刷新按钮、默认项全不变。
+     * 完整模式只有一个无标题的组（平铺）。简洁模式也保持同一份列表、同一个原顺序 ——
+     * 2026-12-26 回执 BF-01 / BF-02：之前的简洁分组把原顺序打乱了（资源包被挪到数据包前面），
+     * 而「更多」那行灰字小标题被用户读成了一个入口。简洁模式不再重排、不再加标题。
      */
     fun subTabGroups(page: Page, mode: UiMode): List<SubTabGroup> {
         val all = PAGE_SUB_TABS[page].orEmpty()
-        if (mode == UiMode.FULL || all.isEmpty()) return listOf(SubTabGroup(null, all))
-        val nested = nestedIds(page, mode)
-        if (nested.isEmpty()) return listOf(SubTabGroup(null, all))
-        val (main, more) = all.partition { it.id !in nested }
-        // 「更多类型 / 更多设置」用同一个标题：用户不需要分清它在哪个页面，
-        // 只需要知道「常用的在上面，其余的在下面」。
-        return listOf(SubTabGroup(null, main), SubTabGroup(UiText.GROUP_MORE, more))
+        return listOf(SubTabGroup(null, all))
     }
 
     /** [subTabGroups] 摊平后的结果：简洁模式必须覆盖完整模式的每一项，一项都不能少。 */
     fun subTabs(page: Page, mode: UiMode): List<SubTab> =
         subTabGroups(page, mode).flatMap { it.tabs }
-
-    /** 这一项在简洁模式下是否要被收进「更多」。 */
-    fun isNested(page: Page, mode: UiMode, subId: String): Boolean =
-        mode == UiMode.SIMPLE && subId in nestedIds(page, mode)
-
-    private fun nestedIds(page: Page, mode: UiMode): Set<String> = when {
-        mode != UiMode.SIMPLE -> emptySet()
-        page == Page.DOWNLOAD -> SIMPLE_NESTED_DOWNLOADS.toSet()
-        page == Page.SETTINGS -> SIMPLE_NESTED_SETTINGS.toSet()
-        else -> emptySet()
-    }
 
     /**
      * 版本设置页显示哪几节。

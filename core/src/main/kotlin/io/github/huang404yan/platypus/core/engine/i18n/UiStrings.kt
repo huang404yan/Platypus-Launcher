@@ -6592,8 +6592,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SUB_DIAG -> "诊断"
         UiText.SUB_TOOLBOX -> "百宝箱"
 
-        UiText.GROUP_MORE -> "更多"
-
         UiText.MODE_FULL -> "完整"
         UiText.MODE_SIMPLE -> "简洁"
 
@@ -6753,7 +6751,7 @@ object UiStringsZhCn : UiStrings {
         UiText.SETTINGS_DL_PROBE_FOOTNOTE ->
             "测出来的数只代表刚才那一下：镜像会按 IP 限速，" +
             "不同时段能差十倍。真要判断，隔一会儿再测一次看看是不是同一个结论。"
-        UiText.SETTINGS_DL_CONN_TITLE -> "同时下几个文件"
+        UiText.SETTINGS_DL_CONN_TITLE -> "下载并发（同时下几个文件）"
         UiText.SETTINGS_DL_CONN_AUTO_HINT -> "跟着代码里那套默认走。单独调过之后想退回，把上面开关打开就行。"
         UiText.SETTINGS_DL_CONN_SCOPE ->
             "这一项只管「同时下几个文件」。单个文件内部的分段不开放调整：" +
@@ -13267,7 +13265,7 @@ object UiStringsZhCn : UiStrings {
         "trayEnabled" -> "关窗口收进通知区"
         "uiScalePercent" -> "界面缩放"
         "downloadSource" -> "下载源"
-        "downloadConnections" -> "同时下几个文件"
+        "downloadConnections" -> "下载并发"
         "parallelTasks" -> "同时跑几个长任务"
         "autoBackupEnabled" -> "自动备份"
         "autoBackupHours" -> "自动备份间隔"
@@ -14657,8 +14655,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SUB_DIAG -> "Diagnostics"
         UiText.SUB_TOOLBOX -> "Toolbox"
 
-        UiText.GROUP_MORE -> "More"
-
         UiText.MODE_FULL -> "Full"
         UiText.MODE_SIMPLE -> "Simple"
 
@@ -14824,7 +14820,7 @@ object UiStringsEnUs : UiStrings {
         UiText.SETTINGS_DL_PROBE_FOOTNOTE ->
             "These numbers describe that one moment: a mirror throttles per IP, and different hours can differ tenfold. " +
             "To be sure, run the test again later and see whether the conclusion holds."
-        UiText.SETTINGS_DL_CONN_TITLE -> "Files at once"
+        UiText.SETTINGS_DL_CONN_TITLE -> "Download concurrency (files at once)"
         UiText.SETTINGS_DL_CONN_AUTO_HINT -> "Follows the default baked into the code. To go back after tuning by hand, switch the toggle on."
         UiText.SETTINGS_DL_CONN_SCOPE ->
             "This one only covers how many files run at once. Splitting a single file is not adjustable: " +
@@ -21683,7 +21679,7 @@ object UiStringsEnUs : UiStrings {
         "trayEnabled" -> "Keep running in the notification area when the window closes"
         "uiScalePercent" -> "Interface scale"
         "downloadSource" -> "Download source"
-        "downloadConnections" -> "Files downloaded at once"
+        "downloadConnections" -> "Download concurrency"
         "parallelTasks" -> "Long tasks running at once"
         "autoBackupEnabled" -> "Automatic backups"
         "autoBackupHours" -> "Backup interval"
