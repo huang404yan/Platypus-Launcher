@@ -97,6 +97,7 @@ import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.engine.settings.UiScale
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 import io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf
@@ -976,14 +977,34 @@ fun App(
                             )
                             runningTasks.forEach { task ->
                                 val progress = task.progress
-                                Text(
-                                    if (progress != null && progress.known) {
-                                        strings.appTaskProgress(task.title, (progress.fraction * 100).toInt())
-                                    } else {
-                                        task.title
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                                ) {
+                                    Text(
+                                        if (progress != null && progress.known) {
+                                            strings.appTaskProgress(task.title, (progress.fraction * 100).toInt())
+                                        } else {
+                                            task.title
+                                        },
+                                        Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    // 2026-12-26 回执 BF-15：每个后台任务直接给「取消」与「去这一页」，
+                                    // 不必自己猜去哪个页面找取消按钮。
+                                    TextButton(onClick = { TaskCenter.cancelTask(task.id) }) {
+                                        Text(strings[UiText.APP_RUNNING_TASK_CANCEL])
+                                    }
+                                    TextButton(onClick = {
+                                        runningAsk = false
+                                        when (task.kind) {
+                                            TaskKind.MODPACK -> goToPageAndSub(Page.DOWNLOAD, DOWNLOAD_TAB_MODPACK)
+                                            TaskKind.SERVER -> goToPageAndSub(Page.DOWNLOAD, DOWNLOAD_TAB_SERVER)
+                                            else -> goToPage(Page.DOWNLOAD)
+                                        }
+                                    }) { Text(strings[UiText.APP_RUNNING_TASK_OPEN]) }
+                                }
                             }
                             Text(
                                 strings[UiText.APP_RUNNING_CANCEL_HINT],

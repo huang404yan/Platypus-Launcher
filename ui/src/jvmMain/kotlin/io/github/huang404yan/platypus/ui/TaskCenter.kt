@@ -120,6 +120,9 @@ internal object TaskCenter {
         runner.cancel(taskId)
     }
 
+    /** 按任务 id 取消（后台任务卡里每行一个的「取消」按钮用它，不依赖槽位 key）。 */
+    fun cancelTask(taskId: TaskId) = runner.cancel(taskId)
+
     /** 退出应用时把还在跑的统统掐掉，别让 JVM 卡在非 daemon 的 IO 上。 */
     fun cancelAll() = runner.cancelAll()
 

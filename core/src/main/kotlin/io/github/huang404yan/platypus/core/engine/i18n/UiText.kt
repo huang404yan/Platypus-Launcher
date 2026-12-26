@@ -3243,6 +3243,10 @@ enum class UiText {
     APP_RUNNING_TASKS_HEADER,
     /** 主框架 · 运行中卡片：长任务去哪儿取消。 */
     APP_RUNNING_CANCEL_HINT,
+    /** 主框架 · 运行中卡片：每个长任务那一行的取消按钮。 */
+    APP_RUNNING_TASK_CANCEL,
+    /** 主框架 · 运行中卡片：跳到这个任务所在页面。 */
+    APP_RUNNING_TASK_OPEN,
     /** 主框架 · 运行中卡片：去启动页结束游戏。 */
     APP_RUNNING_GO_LAUNCH,
     /** 主框架 · 运行中卡片：只有长任务时的确认按钮。 */

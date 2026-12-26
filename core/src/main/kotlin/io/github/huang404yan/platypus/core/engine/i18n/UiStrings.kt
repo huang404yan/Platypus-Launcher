@@ -8122,7 +8122,9 @@ object UiStringsZhCn : UiStrings {
         UiText.APP_RUNNING_NONE -> "现在没有在跑的东西"
         UiText.APP_RUNNING_TASKS_HEADER -> "后台任务"
         UiText.APP_RUNNING_CANCEL_HINT ->
-            "取消要去对应的页面：装模组在「下载 → 模组」，整合包在「下载 → 整合包」，服务端在「联机」。"
+            "每个后台任务右边可以直接「取消」，或者点「去这一页」看它在哪一页跑；游戏在「去启动页」里结束。"
+        UiText.APP_RUNNING_TASK_CANCEL -> "取消"
+        UiText.APP_RUNNING_TASK_OPEN -> "去这一页"
         UiText.APP_RUNNING_GO_LAUNCH -> "去启动页"
         UiText.APP_RUNNING_OK -> "知道了"
         UiText.APP_RUNNING_LATER -> "先不看"
@@ -16218,8 +16220,9 @@ object UiStringsEnUs : UiStrings {
         UiText.APP_RUNNING_NONE -> "Nothing is running right now"
         UiText.APP_RUNNING_TASKS_HEADER -> "Background tasks"
         UiText.APP_RUNNING_CANCEL_HINT ->
-            "Cancel from the page that started it: mods under \u201cDownload \u2192 Mods\u201d, modpacks under " +
-                "\u201cDownload \u2192 Modpacks\u201d, servers under \u201cMultiplayer\u201d."
+            "Use Cancel on a background task\u2019s row to stop it, or Open page to jump to where it runs; games are stopped from Go to Launch."
+        UiText.APP_RUNNING_TASK_CANCEL -> "Cancel"
+        UiText.APP_RUNNING_TASK_OPEN -> "Open page"
         UiText.APP_RUNNING_GO_LAUNCH -> "Go to Launch"
         UiText.APP_RUNNING_OK -> "Got it"
         UiText.APP_RUNNING_LATER -> "Not now"
