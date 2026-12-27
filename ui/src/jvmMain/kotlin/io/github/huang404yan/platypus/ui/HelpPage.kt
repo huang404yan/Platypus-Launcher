@@ -201,7 +201,6 @@ fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
                         .clickable { current = item.id }
                         .padding(horizontal = Space.MD, vertical = Space.SM),
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (selected) {
                         MaterialTheme.colorScheme.primary
                     } else {

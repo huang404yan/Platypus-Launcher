@@ -454,7 +454,6 @@ var query by rememberSaveable { mutableStateOf("") }
                     ) {
                         Text(
                             label,
-                            fontWeight = if (source == value) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
                 }

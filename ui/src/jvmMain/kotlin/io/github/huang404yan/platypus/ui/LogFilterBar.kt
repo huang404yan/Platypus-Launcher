@@ -152,7 +152,6 @@ private fun LogSourcePicker(
                             if (option.isBlank()) strings[UiText.LOG_SOURCE_ALL_OPTION] else option,
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
                 }

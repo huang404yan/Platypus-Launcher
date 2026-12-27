@@ -841,7 +841,6 @@ private fun LoaderChip(label: String, selected: Boolean, enabled: Boolean, onCli
             label,
             modifier = Modifier.padding(horizontal = Space.MD, vertical = Space.SM),
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) {
                 MaterialTheme.colorScheme.primary
             } else {
@@ -917,7 +916,6 @@ private fun JavaPickerRow(
                                 "Java " + runtime.majorVersion,
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                             )
                             Text(
                                 runtime.path,
@@ -1027,7 +1025,6 @@ private fun ServerVersionRow(
             entry.id,
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
         versionTypeLabel(entry.type, strings)?.let { label ->
             Text(

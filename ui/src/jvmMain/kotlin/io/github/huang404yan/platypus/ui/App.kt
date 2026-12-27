@@ -1399,7 +1399,6 @@ private fun TopTab(
                 Text(
                     text = strings.pageName(page),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = tint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1840,7 +1839,6 @@ private fun SubColumn(
                             strings.subName(sub),
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (active) {
                                 MaterialTheme.colorScheme.primary
                             } else {

@@ -1477,7 +1477,6 @@ private fun DownloadSourceRow(
             Text(
                 option.labelOf(strings),
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
             Text(
@@ -1486,12 +1485,15 @@ private fun DownloadSourceRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (selected) {
-            Text(
-                "✓",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+        // 2026-12-27 BF-11：✓ 的槽位常驻 —— 选中才出现会把左边文字挤窄、整行跟着晃
+        Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) {
+            if (selected) {
+                Text(
+                    "✓",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
     }
 }
@@ -1828,15 +1830,17 @@ private fun LanguageRow(
                 Text(
                     title,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     modifier = Modifier.weight(1f),
                 )
-                if (selected) {
-                    Text(
-                        "✓",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                // 2026-12-27 BF-11：✓ 的槽位常驻 —— 选中才出现会把左边文字挤窄、整行跟着晃
+                Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) {
+                    if (selected) {
+                        Text(
+                            "✓",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
             if (note.isNotBlank()) {
@@ -1883,15 +1887,17 @@ private fun UiModeRow(
                 Text(
                     strings.modeName(option),
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     modifier = Modifier.weight(1f),
                 )
-                if (selected) {
-                    Text(
-                        "✓",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                // 2026-12-27 BF-11：✓ 的槽位常驻 —— 选中才出现会把左边文字挤窄、整行跟着晃
+                Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) {
+                    if (selected) {
+                        Text(
+                            "✓",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
             Text(
@@ -1952,15 +1958,17 @@ private fun ThemeRow(
                 Text(
                     option.labelOf(strings),
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     modifier = Modifier.weight(1f),
                 )
-                if (selected) {
-                    Text(
-                        "✓",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                // 2026-12-27 BF-11：✓ 的槽位常驻 —— 选中才出现会把左边文字挤窄、整行跟着晃
+                Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) {
+                    if (selected) {
+                        Text(
+                            "✓",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
             Text(

@@ -613,7 +613,6 @@ private fun PackInstancePicker(
                             instance.name + "  ·  " + instance.gameVersion +
                                 if (instance.loader == LoaderKind.VANILLA) "  " + strings[UiText.INSTANCE_LOADER_VANILLA] else "  " + loaderLabelOf(instance.loader, strings),
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (active) {
                                 MaterialTheme.colorScheme.primary
                             } else {

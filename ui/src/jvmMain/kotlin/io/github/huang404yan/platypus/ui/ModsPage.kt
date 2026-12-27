@@ -832,7 +832,6 @@ private fun InstancePicker(
                                 },
                             ),
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (active) {
                                 MaterialTheme.colorScheme.primary
                             } else {

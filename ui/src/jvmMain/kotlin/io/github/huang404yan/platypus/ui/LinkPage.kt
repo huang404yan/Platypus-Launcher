@@ -715,7 +715,6 @@ private fun LinkTabChip(label: String, selected: Boolean, onClick: () -> Unit) {
             label,
             Modifier.padding(horizontal = Space.LG, vertical = Space.SM),
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
     }
 }

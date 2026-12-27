@@ -296,7 +296,6 @@ private fun LoaderPickerRow(
                                 entry.version,
                                 Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (entry.selected) FontWeight.SemiBold else FontWeight.Normal,
                             )
                             Text(
                                 entry.tag,
@@ -1158,7 +1157,6 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                                 entry.id,
                                 Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             )
                             // 勾了测试版或远古版之后列表里就混着四种类型了，
                             // 不标出来用户分不清 1.21.4 和 26w01a 哪个能日常玩。

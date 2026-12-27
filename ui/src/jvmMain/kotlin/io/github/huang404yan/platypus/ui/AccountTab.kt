@@ -582,7 +582,6 @@ private fun AccountRow(
             Text(
                 account.name,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
             )
             if (active) {
                 Text(
