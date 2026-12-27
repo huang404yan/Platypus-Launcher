@@ -945,8 +945,31 @@ fun LaunchPage(
         }
     }
 
+    /**
+     * 把这里选定/扫描的目录记成「上次用的那个」：跟实例页共用同一份 settings.defaultGameRoot，
+     * 两边任何一处改了，另一边刷新时都跟过来。
+     */
+    fun rememberGameRoot(root: String) {
+        val cleaned = root.trim()
+        if (cleaned.isEmpty()) return
+        val repository = backend.settings ?: return
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { repository.edit { it.copy(defaultGameRoot = cleaned) } }
+            }
+        }
+    }
+
     LaunchedEffect(launchRequestKey) {
         val wanted = launchRequestKey?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        // 从设置里把「上次用的游戏目录」（settings.defaultGameRoot）同步过来：实例页切了目录会写这份设置，
+        // 启动页不跟着读的话，还拿旧目录去扫，点名要的实例扫不到，只会显示「还没选版本」。
+        // （不能写成带 runCatching 的局部 suspend 函数：checkRunCatchingSafety 会把它算成违规。）
+        backend.settings?.let { repository ->
+            val stored = withContext(Dispatchers.IO) { runCatching { repository.load() }.getOrNull() }
+            val saved = stored?.defaultGameRoot?.trim().orEmpty()
+            if (saved.isNotBlank() && saved != rootText.trim()) rootText = saved
+        }
         rescan(preferredKey = wanted)
         if (selected?.let { instanceKey(it) } == wanted) {
             onLaunchRequestHandled()
@@ -983,8 +1006,9 @@ fun LaunchPage(
                 offlineUuid = stored.offlineUuid
                 savedOfflineUuid = stored.offlineUuid
                 offlineUuidCustom = stored.offlineUuid.isNotBlank()
-                if (rootText.isBlank() && stored.defaultGameRoot.isNotBlank()) {
-                    rootText = stored.defaultGameRoot
+                val savedRoot = stored.defaultGameRoot.trim()
+                if (savedRoot.isNotBlank() && savedRoot != rootText.trim()) {
+                    rootText = savedRoot
                 }
                 defaultMemoryMb = MemoryDefaults.resolve(stored.defaultMemoryMb, stored.defaultMemoryAuto, SystemMemory.totalMb)
                 gameLanguage = stored.gameLanguage
@@ -1028,6 +1052,8 @@ fun LaunchPage(
             if (settingsRepository != null) {
                 val stored = withContext(Dispatchers.IO) { runCatching { settingsRepository.load() }.getOrNull() }
                 if (stored != null) {
+                    val savedRoot = stored.defaultGameRoot.trim()
+                    if (savedRoot.isNotBlank() && savedRoot != rootText.trim()) rootText = savedRoot
                     gameLanguage = stored.gameLanguage
                     defaultMemoryMb = MemoryDefaults.resolve(stored.defaultMemoryMb, stored.defaultMemoryAuto, SystemMemory.totalMb)
                     val saved = withContext(Dispatchers.IO) {
@@ -1264,12 +1290,13 @@ fun LaunchPage(
                             pickDirectory(backend.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText, strings = strings) { notice = it }
                                 ?.let {
                                     rootText = it.text
+                                    rememberGameRoot(it.text)
                                     scope.launch { rescan() }
                                 }
                         },
                         enabled = !busy,
                     ) { Text(strings[UiText.INSTANCE_PICK]) }
-                    Button(onClick = { scope.launch { rescan() } }, enabled = !busy) {
+                    Button(onClick = { rememberGameRoot(rootText); scope.launch { rescan() } }, enabled = !busy) {
                         Text(strings[UiText.INSTANCE_SCAN])
                     }
                 }

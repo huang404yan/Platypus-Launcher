@@ -271,6 +271,24 @@ var query by rememberSaveable { mutableStateOf("") }
     }
 
     /**
+     * 把用户在这里选定的游戏目录写成「上次用的那个」（settings.defaultGameRoot）。
+     *
+     * 启动页有自己的 rootText；不记这份设置的话，在版本管理里切了目录再点「直接调用」，
+     * 启动页还拿着旧目录去扫，点名要的实例根本不在列表里 —— 点下去只会显示「还没选版本」。
+     * 启动页重新读设置时会跟着切过来（见 LaunchPage 的 refreshTick / launchRequestKey）。
+     */
+    fun rememberRoot(root: String) {
+        val cleaned = root.trim()
+        if (cleaned.isEmpty() || backend == null) return
+        val repository = backend.settings ?: return
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { repository.edit { it.copy(defaultGameRoot = cleaned) } }
+            }
+        }
+    }
+
+    /**
      * 找本机其它启动器的游戏目录。
      *
      * 先把对话框开起来显示「正在找」，再走盘 —— Prism 那种每个实例目录还得展开一层，
@@ -312,6 +330,7 @@ var query by rememberSaveable { mutableStateOf("") }
         importOpen = false
         importAxolotlConverting = false
         rootText = path.text
+        rememberRoot(path.text)
         editNotice = strings.switchedRoot(path.text)
         scope.launch { rescan() }
     }
@@ -1010,7 +1029,9 @@ var query by rememberSaveable { mutableStateOf("") }
             val stored = withContext(Dispatchers.IO) {
                 runCatching { repository.load() }.getOrNull()
             }
-            if (stored != null && initialGameRoot.isNullOrBlank() && stored.defaultGameRoot.isNotBlank()) {
+            // 「上次用的游戏目录」（settings.defaultGameRoot）优先于启动时的 initialGameRoot：
+            // 用户切过目录之后，再打开这一页该看到的是上次那个，不是被重置回默认。
+            if (stored != null && stored.defaultGameRoot.isNotBlank()) {
                 rootText = stored.defaultGameRoot
             }
             if (stored != null) {
@@ -1076,12 +1097,13 @@ var query by rememberSaveable { mutableStateOf("") }
                     pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText, strings = strings) { editNotice = it }
                         ?.let {
                             rootText = it.text
+                            rememberRoot(it.text)
                             scope.launch { rescan() }
                         }
                 },
                 enabled = !busy,
             ) { Text(strings[UiText.INSTANCE_PICK]) }
-            Button(onClick = { scope.launch { rescan() } }, enabled = !busy) { Text(strings[UiText.INSTANCE_SCAN]) }
+            Button(onClick = { rememberRoot(rootText); scope.launch { rescan() } }, enabled = !busy) { Text(strings[UiText.INSTANCE_SCAN]) }
             Button(onClick = onOpenDownload, enabled = !busy && backend != null) {
                 Text(strings[UiText.INSTANCE_GO_DOWNLOAD])
             }

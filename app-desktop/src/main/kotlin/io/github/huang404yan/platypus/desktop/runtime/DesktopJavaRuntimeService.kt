@@ -142,9 +142,9 @@ class DesktopJavaRuntimeService(
         val roots = runtimeRoots
         val seen = LinkedHashMap<String, JavaRuntime>()
         for (item in probed.filterNotNull()) {
-            val key = JavaCandidatePaths.normalizeKey(
-                item.home ?: File(item.runtime.path).parentFile?.parentFile?.path ?: item.runtime.path,
-            )
+            // 快捷方式 / junction 会把同一份 JDK 变成两条不同字符串的路径（如 D:/…/java/25 → D:/…/yunxing/java/25）：
+            // 逻辑上是同一份，得先把路径解析成规范路径再当去重键，只比字面会把它认成两个 Java。
+            val key = javaHomeKey(item.home, item.runtime.path)
             if (!seen.containsKey(key)) {
                 val ours = ManagedJava.homeIn(item.runtime.path, roots) != null
                 seen[key] = if (ours && !item.runtime.managed) item.runtime.copy(managed = true) else item.runtime
@@ -516,4 +516,26 @@ class DesktopJavaRuntimeService(
         /** 形如 "    JavaHome    REG_SZ    C:\Program Files\Java\jdk-17"。 */
         val RegistryValueLine = Regex("""^\s+(\S+)\s+REG_(?:SZ|EXPAND_SZ)\s+(.+?)\s*$""")
     }
+}
+
+/**
+ * 已探测运行时去重用的键：java.home（拿不到就用可执行文件的上两级）→ 规范路径 → 小写正斜杠。
+ *
+ * [canonical] 默认走 File.canonicalPath（会解析快捷方式 / junction）；把它做成参数，
+ * 单测不用真造链接也能验「两条别名路径归到同一个键」。
+ */
+internal fun javaHomeKey(
+    home: String?,
+    executablePath: String,
+    canonical: (String) -> String = ::canonicalJavaPath,
+): String {
+    val raw = home ?: File(executablePath).parentFile?.parentFile?.path ?: executablePath
+    return JavaCandidatePaths.normalizeKey(canonical(raw))
+}
+
+private fun canonicalJavaPath(path: String): String = try {
+    File(path).canonicalPath
+} catch (_: Throwable) {
+    // 解析不了就按原样比：宁可少去重，也不能因为一条坏路径把这份 Java 丢掉。
+    path
 }
