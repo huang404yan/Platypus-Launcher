@@ -60,6 +60,7 @@ import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.launch.GameOptions
 import io.github.huang404yan.platypus.core.engine.saves.AutoBackupPolicy
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.UiFont
 import io.github.huang404yan.platypus.core.engine.settings.UiScale
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
@@ -175,6 +176,10 @@ fun SettingsPage(
     uiScalePercent: Int = UiScale.DEFAULT_PERCENT,
     /** 用户拖了缩放滑条：上层立刻重画，同时这一页把它写进设置。 */
     onUiScaleChange: (Int) -> Unit = {},
+    /** 当前界面字体：[UiFont.SYSTEM] 跟随系统，[UiFont.BUILTIN] 内置思源黑体。 */
+    uiFont: String = UiFont.SYSTEM,
+    /** 用户换了界面字体：上层立刻重画，同时这一页把它写进设置。 */
+    onUiFontChange: (String) -> Unit = {},
     /**
      * 这一页把「这一局用谁」改掉了。
      *
@@ -264,6 +269,8 @@ fun SettingsPage(
     var trayText by remember { mutableStateOf(false) }
     /** 这一页手上那份界面缩放百分比。与 [trayText] 同理。 */
     var scaleText by remember { mutableStateOf(UiScale.DEFAULT_PERCENT) }
+    /** 这一页手上的界面字体。与 [scaleText] 同理：上层那份正在生效，这份是要写进文件的。 */
+    var fontText by remember { mutableStateOf(UiFont.SYSTEM) }
     /** 同时下几个文件；0 = 自适应（交给 [DownloadPreference.effectiveConnections] 换算）。 */
     var downloadConnections by remember { mutableStateOf(0) }
     /** 同时跑几个长任务（一键安装 / 整合包导入 / 服务端安装共用这一个上限）。 */
@@ -307,6 +314,7 @@ fun SettingsPage(
         languageText = settings.launcherLanguage
         trayText = settings.trayEnabled
         scaleText = UiScale.normalize(settings.uiScalePercent)
+        fontText = UiFont.normalize(settings.uiFont)
         downloadConnections = DownloadPreference.normalizeConnections(settings.downloadConnections)
         parallelTasks = LauncherSettings.normalizeParallelTasks(settings.parallelTasks)
     }
@@ -649,6 +657,22 @@ fun SettingsPage(
                 val previous = UiScale.normalize(base.uiScalePercent)
                 scaleText = previous
                 onUiScaleChange(previous)
+            },
+        )
+    }
+
+    fun persistUiFont(picked: String) {
+        val cleaned = UiFont.normalize(picked)
+        fontText = cleaned
+        onUiFontChange(cleaned)
+        commit(
+            key = "uiFont",
+            failurePrefix = UiText.SETTINGS_FAIL_UI_FONT,
+            transform = { it.copy(uiFont = cleaned) },
+            onFailure = {
+                val previous = UiFont.normalize(base.uiFont)
+                fontText = previous
+                onUiFontChange(previous)
             },
         )
     }
@@ -1054,6 +1078,8 @@ fun SettingsPage(
                     trayEnabled = trayText,
                     uiScalePercent = scaleText,
                     onPickUiScale = { persistUiScale(it) },
+                    uiFont = fontText,
+                    onPickUiFont = { persistUiFont(it) },
                     onPickTrayEnabled = { persistTray(it) },
                 )
                 SETTINGS_TAB_OTHER -> OtherTab(
@@ -1619,6 +1645,9 @@ private fun InterfaceTab(
     /** 正在生效的界面缩放百分比：滑条停在哪看它。 */
     uiScalePercent: Int,
     onPickUiScale: (Int) -> Unit,
+    /** 正在生效的界面字体：[UiFont.SYSTEM] 或 [UiFont.BUILTIN]。 */
+    uiFont: String,
+    onPickUiFont: (String) -> Unit,
     onPickTrayEnabled: (Boolean) -> Unit,
 ) {
     val strings = LocalUiStrings.current
@@ -1759,6 +1788,27 @@ private fun InterfaceTab(
                     uiScaleNote(uiScalePercent, strings) + strings[UiText.SETTINGS_UI_SCALE_SCOPE],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        SettingCard(
+            strings[UiText.SETTINGS_UI_FONT_TITLE],
+            strings[UiText.SETTINGS_UI_FONT_HINT],
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                LanguageRow(
+                    title = strings[UiText.SETTINGS_UI_FONT_SYSTEM],
+                    note = strings[UiText.SETTINGS_UI_FONT_SYSTEM_NOTE],
+                    selected = uiFont == UiFont.SYSTEM,
+                    onClick = { onPickUiFont(UiFont.SYSTEM) },
+                    modifier = Modifier.weight(1f),
+                )
+                LanguageRow(
+                    title = strings[UiText.SETTINGS_UI_FONT_BUILTIN],
+                    note = strings[UiText.SETTINGS_UI_FONT_BUILTIN_NOTE],
+                    selected = uiFont == UiFont.BUILTIN,
+                    onClick = { onPickUiFont(UiFont.BUILTIN) },
+                    modifier = Modifier.weight(1f),
                 )
             }
         }

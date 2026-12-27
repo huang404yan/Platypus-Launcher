@@ -8,6 +8,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
@@ -38,8 +39,32 @@ private val PlatypusTypography = Typography(
     labelSmall = TextStyle(fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium),
 )
 
+private fun typographyWithFamily(base: Typography, family: FontFamily?): Typography {
+    if (family == null) return base
+    return base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = family),
+        displayMedium = base.displayMedium.copy(fontFamily = family),
+        displaySmall = base.displaySmall.copy(fontFamily = family),
+        headlineLarge = base.headlineLarge.copy(fontFamily = family),
+        headlineMedium = base.headlineMedium.copy(fontFamily = family),
+        headlineSmall = base.headlineSmall.copy(fontFamily = family),
+        titleLarge = base.titleLarge.copy(fontFamily = family),
+        titleMedium = base.titleMedium.copy(fontFamily = family),
+        titleSmall = base.titleSmall.copy(fontFamily = family),
+        bodyLarge = base.bodyLarge.copy(fontFamily = family),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family),
+        bodySmall = base.bodySmall.copy(fontFamily = family),
+        labelLarge = base.labelLarge.copy(fontFamily = family),
+        labelMedium = base.labelMedium.copy(fontFamily = family),
+        labelSmall = base.labelSmall.copy(fontFamily = family),
+    )
+}
+
+/**
+ * @param fontFamily null = 跟随系统字体；选了内置思源黑体时由 [uiFontFamily] 给出来。
+ */
 @Composable
-fun PlatypusTheme(theme: LauncherTheme, content: @Composable () -> Unit) {
+fun PlatypusTheme(theme: LauncherTheme, fontFamily: FontFamily? = null, content: @Composable () -> Unit) {
     // AUTO 在这里兜底解析：调用方多半已经把设置读出来解析过了，但从没打开过设置页
     // 的用户拿到的就是 AUTO，得按系统当前的深浅色挑一套。
     val resolved = theme.resolve(isSystemInDarkTheme())
@@ -99,7 +124,7 @@ fun PlatypusTheme(theme: LauncherTheme, content: @Composable () -> Unit) {
             onErrorContainer = Color(palette.onErrorContainer),
         )
     }
-    MaterialTheme(colorScheme = scheme, typography = PlatypusTypography) {
+    MaterialTheme(colorScheme = scheme, typography = typographyWithFamily(PlatypusTypography, fontFamily)) {
         // 最外层必须自己铺一层底色，否则窗口露出的是 Swing 的默认白底：
         // 深色那套的空白处会是刺眼的白，而正文颜色来自 LocalContentColor ——
         // 没有 Surface 提供它时 Compose 退回 Color.Black，于是「白底 + 黑字」

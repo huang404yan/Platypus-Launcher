@@ -6839,6 +6839,16 @@ object UiStringsZhCn : UiStrings {
             "改完立刻生效并记下来，这一页没有「保存」按钮。"
         UiText.SETTINGS_UI_SCALE_RESET -> "恢复 100%"
         UiText.SETTINGS_UI_SCALE_SCOPE -> "只改大小，不改布局：简洁模式收起来的那些东西不会因为放大就露出来。"
+        UiText.SETTINGS_UI_FONT_TITLE -> "界面字体"
+        UiText.SETTINGS_UI_FONT_HINT ->
+            "界面用哪套字。「跟随系统字体」用你机器自己装的那些，外观随各机器不同；" +
+            "「内置」是随包附带的思源黑体（Noto Sans SC，SIL OFL 1.1 开源许可），离线可用、每台机器看起来都一样。" +
+            "改完立刻生效并记下来，没有「保存」按钮。"
+        UiText.SETTINGS_UI_FONT_SYSTEM -> "跟随系统字体"
+        UiText.SETTINGS_UI_FONT_SYSTEM_NOTE -> "用系统当前默认的中文字体，外观随各机器不同"
+        UiText.SETTINGS_UI_FONT_BUILTIN -> "内置 · 思源黑体"
+        UiText.SETTINGS_UI_FONT_BUILTIN_NOTE -> "Noto Sans SC · 随包附带 · SIL OFL 1.1"
+        UiText.SETTINGS_FAIL_UI_FONT -> "界面字体没能存下来："
         UiText.SETTINGS_UI_MOTION_SIMPLE -> "当前：简洁模式，界面切换与提示直接到位，不跑过渡动画。"
         UiText.SETTINGS_UI_MOTION_FULL -> "当前：完整模式，换页与副页面入栈带一点过渡。"
         UiText.SETTINGS_UI_TRAY_TITLE -> "关窗口时"
@@ -13289,6 +13299,7 @@ object UiStringsZhCn : UiStrings {
         "reduceMotion" -> "减少动画"
         "trayEnabled" -> "关窗口收进通知区"
         "uiScalePercent" -> "界面缩放"
+        "uiFont" -> "界面字体"
         "downloadSource" -> "下载源"
         "downloadConnections" -> "下载并发"
         "parallelTasks" -> "同时跑几个长任务"
@@ -14922,6 +14933,16 @@ object UiStringsEnUs : UiStrings {
             "Changes apply and are recorded at once — this page has no Save button."
         UiText.SETTINGS_UI_SCALE_RESET -> "Reset to 100%"
         UiText.SETTINGS_UI_SCALE_SCOPE -> "Size only, not layout: what simple mode folds away does not reappear just because things are bigger."
+        UiText.SETTINGS_UI_FONT_TITLE -> "Interface font"
+        UiText.SETTINGS_UI_FONT_HINT ->
+            "Which typeface the interface uses. Follow system uses the fonts your machine already has, so it varies from machine to machine; " +
+            "Built-in is the bundled Noto Sans SC (SIL OFL 1.1), works offline and looks the same everywhere. " +
+            "Changes apply and are recorded at once — there is no Save button."
+        UiText.SETTINGS_UI_FONT_SYSTEM -> "Follow system font"
+        UiText.SETTINGS_UI_FONT_SYSTEM_NOTE -> "Uses the system default CJK typeface; looks different on each machine"
+        UiText.SETTINGS_UI_FONT_BUILTIN -> "Built-in · Noto Sans SC"
+        UiText.SETTINGS_UI_FONT_BUILTIN_NOTE -> "Bundled with the launcher · SIL OFL 1.1"
+        UiText.SETTINGS_FAIL_UI_FONT -> "Could not save the interface font:"
         UiText.SETTINGS_UI_MOTION_SIMPLE -> "Current: simple mode — page changes and notices land immediately, with no transition."
         UiText.SETTINGS_UI_MOTION_FULL -> "Current: full mode — page changes and pushed sub-pages keep a short transition."
         UiText.SETTINGS_UI_TRAY_TITLE -> "When closing the window"
@@ -21716,6 +21737,7 @@ object UiStringsEnUs : UiStrings {
         "reduceMotion" -> "Reduce motion"
         "trayEnabled" -> "Keep running in the notification area when the window closes"
         "uiScalePercent" -> "Interface scale"
+        "uiFont" -> "Interface font"
         "downloadSource" -> "Download source"
         "downloadConnections" -> "Download concurrency"
         "parallelTasks" -> "Long tasks running at once"

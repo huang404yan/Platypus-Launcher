@@ -95,6 +95,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModEntry
 import io.github.huang404yan.platypus.core.engine.search.ModIndex
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.UiFont
 import io.github.huang404yan.platypus.core.engine.settings.UiScale
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.task.TaskKind
@@ -186,6 +187,9 @@ fun App(
     // 对非中文用户来说则少一次整屏文字跳变。
     var launcherLanguage by remember { mutableStateOf(LauncherLanguage.systemDefault()) }
 
+    // 界面字体：空串/旧配置 = 跟随系统；内置思源黑体由 UiFonts 给 FontFamily。
+    var uiFont by remember { mutableStateOf(UiFont.SYSTEM) }
+
     // 下载偏好（源排序 + 并发数）由装配根经 LauncherBackend 注入；后端为空（预览）时本次组合自建一份。
     val downloadPrefs = remember(backend) { backend?.downloadPreferences ?: DownloadPreferences() }
 
@@ -201,6 +205,7 @@ fun App(
         launcherLanguage = launcherLanguageOf(settings.launcherLanguage)
         // 界面缩放：认不出的值（手改坏了、老版本没有这一项）一律退回 100%。
         uiScale = UiScale.normalize(settings.uiScalePercent)
+        uiFont = UiFont.normalize(settings.uiFont)
         // 托盘开关要顺手告诉宿主：它得在窗口出来之后才知道该不该装图标。
         trayEnabled = settings.trayEnabled
         topBarBrandOpen = settings.topBarBrandOpen
@@ -248,7 +253,7 @@ fun App(
     LaunchedEffect(theme) { onThemeChanged(theme) }
     LaunchedEffect(launcherLanguage) { onLauncherLanguageChanged(launcherLanguage) }
 
-    PlatypusTheme(theme) {
+    PlatypusTheme(theme, uiFontFamily(uiFont)) {
         // 动效喂给整棵树：各处动画统一走 Motion.kt 里的助手（motionColorAsState /
         // motionFloatAsState / motionDpAsState / MotionFade / MotionCrossfade），这里一关，
         // 它们直接给目标值、整层不建，不是把时长拨快，不用逐个页面加判断。
@@ -692,6 +697,8 @@ fun App(
                             // 写盘由设置页自己负责。
                             uiScalePercent = uiScale,
                             onUiScaleChange = { uiScale = it },
+                            uiFont = uiFont,
+                            onUiFontChange = { uiFont = it },
                             // 点了就立刻通知宿主：装上或卸掉托盘图标，比等下次开程序直接。
                             onTrayEnabledChange = {
                                 trayEnabled = it

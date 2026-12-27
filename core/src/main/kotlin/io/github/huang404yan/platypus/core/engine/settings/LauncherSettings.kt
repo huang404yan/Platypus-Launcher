@@ -224,6 +224,11 @@ data class LauncherSettings(
      */
     val uiScalePercent: Int = UiScale.DEFAULT_PERCENT,
     /**
+     * 界面字体：[UiFont.SYSTEM]（默认，跟随系统）或 [UiFont.BUILTIN]（内置思源黑体）。
+     * 认不出的值（手改坏了、老版本没有这一项）一律退回跟随系统。
+     */
+    val uiFont: String = UiFont.SYSTEM,
+    /**
      * 同时下几个文件；0 表示自适应。
      *
      * 只影响「一次装多少个文件并发下」，不影响单个文件内部的分段（那个上限是
@@ -286,6 +291,7 @@ data class LauncherSettings(
             downloadConnections = DownloadPreference.normalizeConnections(raw.downloadConnections),
             parallelTasks = normalizeParallelTasks(raw.parallelTasks),
             uiScalePercent = UiScale.normalize(raw.uiScalePercent),
+            uiFont = UiFont.normalize(raw.uiFont),
             serverBase = Endpoints.normalizeBase(raw.serverBase),
             curseForgeApiKey = raw.curseForgeApiKey.trim().trim('"').trim(),
             lastInstanceKey = raw.lastInstanceKey.trim(),

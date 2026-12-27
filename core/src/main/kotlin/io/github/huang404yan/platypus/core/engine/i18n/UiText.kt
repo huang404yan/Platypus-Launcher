@@ -455,6 +455,20 @@ enum class UiText {
     SETTINGS_UI_SCALE_RESET,
     /** 设置 · 界面：缩放只改大小不改布局的那半句。 */
     SETTINGS_UI_SCALE_SCOPE,
+    /** 设置 · 界面：界面字体那张卡的标题。 */
+    SETTINGS_UI_FONT_TITLE,
+    /** 设置 · 界面：界面字体那张卡的说明。 */
+    SETTINGS_UI_FONT_HINT,
+    /** 设置 · 界面：跟随系统字体这一格。 */
+    SETTINGS_UI_FONT_SYSTEM,
+    /** 设置 · 界面：跟随系统字体那一格的注。 */
+    SETTINGS_UI_FONT_SYSTEM_NOTE,
+    /** 设置 · 界面：内置思源黑体这一格。 */
+    SETTINGS_UI_FONT_BUILTIN,
+    /** 设置 · 界面：内置思源黑体那一格的注。 */
+    SETTINGS_UI_FONT_BUILTIN_NOTE,
+    /** 设置 · 界面：界面字体落盘失败的前缀。 */
+    SETTINGS_FAIL_UI_FONT,
     /** 设置 · 界面：简洁模式下的动效说明。 */
     SETTINGS_UI_MOTION_SIMPLE,
     /** 设置 · 界面：完整模式下的动效说明。 */

@@ -48,6 +48,7 @@ data class SettingsExport(
     val reduceMotion: Boolean? = null,
     val trayEnabled: Boolean? = null,
     val uiScalePercent: Int? = null,
+    val uiFont: String? = null,
     val downloadSource: String? = null,
     val downloadConnections: Int? = null,
     val parallelTasks: Int? = null,
@@ -118,6 +119,7 @@ object SettingsTransfer {
         "reduceMotion",
         "trayEnabled",
         "uiScalePercent",
+        "uiFont",
         "downloadSource",
         "downloadConnections",
         "parallelTasks",
@@ -166,6 +168,7 @@ object SettingsTransfer {
             reduceMotion = settings.reduceMotion,
             trayEnabled = settings.trayEnabled,
             uiScalePercent = settings.uiScalePercent,
+            uiFont = settings.uiFont,
             downloadSource = settings.downloadSource,
             downloadConnections = settings.downloadConnections,
             parallelTasks = settings.parallelTasks,
@@ -274,6 +277,7 @@ object SettingsTransfer {
         reduceMotion = export.reduceMotion ?: base.reduceMotion,
         trayEnabled = export.trayEnabled ?: base.trayEnabled,
         uiScalePercent = export.uiScalePercent?.let { UiScale.normalize(it) } ?: base.uiScalePercent,
+        uiFont = export.uiFont?.let { UiFont.normalize(it) } ?: base.uiFont,
         downloadSource = export.downloadSource ?: base.downloadSource,
         downloadConnections = export.downloadConnections
             ?.let { DownloadPreference.normalizeConnections(it) }
