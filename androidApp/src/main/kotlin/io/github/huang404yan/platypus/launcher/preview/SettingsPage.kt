@@ -53,6 +53,7 @@ import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.engine.theme.paletteOf
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.UiFont
 import io.github.huang404yan.platypus.core.engine.settings.normalizeOfflineUsername
 import io.github.huang404yan.platypus.core.engine.settings.usernameProblem
 import kotlinx.coroutines.CancellationException
@@ -86,6 +87,8 @@ internal fun SettingsPage(
     onReduceMotionChange: (Boolean) -> Unit = {},
     language: LauncherLanguage = LauncherLanguage.systemDefault(),
     onLanguageChange: (LauncherLanguage) -> Unit = {},
+    uiFont: String = UiFont.SYSTEM,
+    onUiFontChange: (String) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val strings = LocalUiStrings.current
@@ -246,6 +249,23 @@ internal fun SettingsPage(
         }
     }
 
+    /** 换界面字体：立刻生效 + 立刻落盘，理由同 [pickLanguage]。 */
+    fun pickUiFont(picked: String) {
+        val cleaned = UiFont.normalize(picked)
+        onUiFontChange(cleaned)
+        val store = repo ?: return
+        scope.launch {
+            androidSettingsAttempt {
+                withContext(Dispatchers.IO) { store.edit { it.copy(uiFont = cleaned) } }
+            }.onSuccess {
+                base = it
+            }.onFailure {
+                onUiFontChange(UiFont.normalize(base.uiFont))
+                status = strings[UiText.SETTINGS_FAIL_UI_FONT] + (it.message ?: it.javaClass.simpleName)
+            }
+        }
+    }
+
     LaunchedEffect(Unit) { load() }
 
     Column(
@@ -321,6 +341,26 @@ internal fun SettingsPage(
                         onClick = { pickLanguage(option) },
                     )
                 }
+            }
+        }
+
+        SettingCard(
+            strings[UiText.SETTINGS_UI_FONT_TITLE],
+            strings[UiText.SETTINGS_UI_FONT_HINT],
+        ) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                LanguageRow(
+                    title = strings[UiText.SETTINGS_UI_FONT_SYSTEM],
+                    note = strings[UiText.SETTINGS_UI_FONT_SYSTEM_NOTE],
+                    selected = UiFont.normalize(uiFont) == UiFont.SYSTEM,
+                    onClick = { pickUiFont(UiFont.SYSTEM) },
+                )
+                LanguageRow(
+                    title = strings[UiText.SETTINGS_UI_FONT_BUILTIN],
+                    note = strings[UiText.SETTINGS_UI_FONT_BUILTIN_NOTE],
+                    selected = UiFont.normalize(uiFont) == UiFont.BUILTIN,
+                    onClick = { pickUiFont(UiFont.BUILTIN) },
+                )
             }
         }
 

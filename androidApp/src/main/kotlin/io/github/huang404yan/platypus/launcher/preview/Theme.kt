@@ -3,20 +3,27 @@ package io.github.huang404yan.platypus.launcher.preview
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.setup.AndroidSetup
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.settings.UiFont
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.core.engine.theme.launcherThemeOf
 import io.github.huang404yan.platypus.core.engine.theme.paletteOf
+import io.github.huang404yan.platypus.launcher.preview.R
 import java.io.File
 import kotlinx.coroutines.CancellationException
 
@@ -27,8 +34,45 @@ import kotlinx.coroutines.CancellationException
  * 再往里塞 Compose 的 ColorScheme 就等于让 core 拖上 Compose。色值本身在 core 的
  * [io.github.huang404yan.platypus.core.engine.theme.ThemeColors] 里，这里只做「Long 转 Color」。
  */
+/** 随包附带的思源黑体（Noto Sans SC，SIL OFL 1.1），Regular / Medium / Bold 三个字重。 */
+private val BuiltinFontFamily: FontFamily by lazy {
+    FontFamily(
+        Font(R.font.noto_sans_sc_regular, FontWeight.Normal, FontStyle.Normal),
+        Font(R.font.noto_sans_sc_medium, FontWeight.Medium, FontStyle.Normal),
+        Font(R.font.noto_sans_sc_bold, FontWeight.Bold, FontStyle.Normal),
+    )
+}
+
+/** 选到系统时返回 null：Typography 不设 fontFamily 即走系统默认字体。 */
+internal fun uiFontFamily(uiFont: String): FontFamily? =
+    if (UiFont.normalize(uiFont) == UiFont.BUILTIN) BuiltinFontFamily else null
+
+private fun typographyWithFamily(base: Typography, family: FontFamily?): Typography {
+    if (family == null) return base
+    return base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = family),
+        displayMedium = base.displayMedium.copy(fontFamily = family),
+        displaySmall = base.displaySmall.copy(fontFamily = family),
+        headlineLarge = base.headlineLarge.copy(fontFamily = family),
+        headlineMedium = base.headlineMedium.copy(fontFamily = family),
+        headlineSmall = base.headlineSmall.copy(fontFamily = family),
+        titleLarge = base.titleLarge.copy(fontFamily = family),
+        titleMedium = base.titleMedium.copy(fontFamily = family),
+        titleSmall = base.titleSmall.copy(fontFamily = family),
+        bodyLarge = base.bodyLarge.copy(fontFamily = family),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family),
+        bodySmall = base.bodySmall.copy(fontFamily = family),
+        labelLarge = base.labelLarge.copy(fontFamily = family),
+        labelMedium = base.labelMedium.copy(fontFamily = family),
+        labelSmall = base.labelSmall.copy(fontFamily = family),
+    )
+}
+
+/**
+ * @param fontFamily null = 跟随系统字体；选了内置思源黑体时由 [uiFontFamily] 给出来。
+ */
 @Composable
-internal fun PlatypusTheme(theme: LauncherTheme, content: @Composable () -> Unit) {
+internal fun PlatypusTheme(theme: LauncherTheme, fontFamily: FontFamily? = null, content: @Composable () -> Unit) {
     // AUTO 在这里兜底解析：没打开过设置页的用户拿到的就是 AUTO，得按系统当前的深浅色挑一套。
     val resolved = theme.resolve(isSystemInDarkTheme())
     val palette = paletteOf(resolved)
@@ -87,7 +131,7 @@ internal fun PlatypusTheme(theme: LauncherTheme, content: @Composable () -> Unit
             onErrorContainer = Color(palette.onErrorContainer),
         )
     }
-    MaterialTheme(colorScheme = scheme) {
+    MaterialTheme(colorScheme = scheme, typography = typographyWithFamily(Typography(), fontFamily)) {
         // 最外层必须自己铺一层底色，否则窗口露出的是 Swing 的默认白底：
         // 深色那套的空白处会是刺眼的白，而正文颜色来自 LocalContentColor ——
         // 没有 Surface 提供它时 Compose 退回 Color.Black，于是「白底 + 黑字」
@@ -136,6 +180,10 @@ internal suspend fun readThemePreference(): LauncherTheme {
  * 读失败时把界面变死板比偶尔多晃一下更让人困惑。
  */
 internal suspend fun readReduceMotion(): Boolean = readSettingsFile()?.reduceMotion ?: false
+
+/** 启动时读一次界面字体（[UiFont.SYSTEM] / [UiFont.BUILTIN]）。读不到或认不出都当跟随系统。 */
+internal suspend fun readUiFontPreference(): String =
+    UiFont.normalize(readSettingsFile()?.uiFont ?: UiFont.SYSTEM)
 
 /**
  * 读一次实际生效的设置，读不到就当没有。三个调用点都只关心其中一格。
