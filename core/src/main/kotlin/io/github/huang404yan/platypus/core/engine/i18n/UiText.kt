@@ -986,6 +986,10 @@ enum class UiText {
     LAUNCH_COPY,
     /** 启动页 · 导出日志到文件。 */
     LAUNCH_EXPORT,
+    /** 启动页 · 清空日志显示。 */
+    LAUNCH_LOG_CLEAR,
+    /** 启动页 · 日志已清空。 */
+    LAUNCH_LOG_CLEARED,
     /** 启动页 · 打开崩溃报告目录。 */
     LAUNCH_OPEN_CRASH_DIR,
     /** 启动页 · 没选中实例，导不出去。 */

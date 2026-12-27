@@ -786,7 +786,9 @@ fun App(
                                 focusKey = key
                                 quickTargetInput = ""
                                 quickWorldInput = ""
-                                launchRequestKey = key
+                                // 「直接调用」是扫描到的未登记实例：只把它带到主页并选中，不自动启动。
+                                // 「去启动」是已登记实例，照旧一点就启动。
+                                launchRequestKey = if (instance.registered) key else null
                                 page = Page.LAUNCH
                                 closeOverlay()
                             },

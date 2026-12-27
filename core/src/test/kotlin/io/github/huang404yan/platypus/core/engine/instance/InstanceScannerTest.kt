@@ -310,4 +310,20 @@ class InstanceScannerTest {
         }
     }
 
+
+    @Test
+    fun `扫到的新实例默认跟随全局内存`() {
+        val root = tempDir()
+        try {
+            writeVersion(root, "1.21.4", """{"id":"1.21.4","type":"release"}""")
+            val scanned = InstanceScanner.scan(root).instances.single()
+            assertTrue(scanned.memoryFollowsDefault)
+            // 生效值取全局默认（夹进区间），不是构造时的 2048。
+            assertEquals(8192, Instance.effectiveMemoryMb(scanned, 8192))
+            assertEquals(4096, Instance.effectiveMemoryMb(scanned, 4096))
+        } finally {
+            LocalFiles.deleteTree(root)
+        }
+    }
+
 }

@@ -1535,6 +1535,15 @@ fun LaunchPage(
                     enabled = visibleLogs.isNotEmpty() && selected != null,
                 ) { Text(strings[UiText.LAUNCH_EXPORT]) }
                 TextButton(
+                    onClick = {
+                        // 只清这一页显示的日志；磁盘上的日志文件要清走 → 工具箱「清理游戏垃圾」。
+                        logs.clear()
+                        logQuery = LogFilter.Query()
+                        notice = strings[UiText.LAUNCH_LOG_CLEARED]
+                    },
+                    enabled = logs.isNotEmpty(),
+                ) { Text(strings[UiText.LAUNCH_LOG_CLEAR]) }
+                TextButton(
                     onClick = { notice = openCrashDir(backend.systemShell, selected?.let { parsePath(it.directory) }, strings) },
                     enabled = selected != null,
                 ) { Text(strings[UiText.LAUNCH_OPEN_CRASH_DIR]) }

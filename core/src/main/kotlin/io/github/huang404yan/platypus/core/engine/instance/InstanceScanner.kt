@@ -154,6 +154,8 @@ object InstanceScanner {
             loader = loader,
             loaderVersion = loaderVersion,
             directory = versionDir.text,
+            // 新扫到的实例默认「跟随全局」内存，别再固定 2G。
+            memoryFollowsDefault = true,
         )
     }
 

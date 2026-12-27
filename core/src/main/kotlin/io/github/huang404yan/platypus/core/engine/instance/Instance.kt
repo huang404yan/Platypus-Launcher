@@ -19,6 +19,7 @@ typealias LoaderKind = io.github.huang404yan.platypus.core.contract.LoaderKind
  *   为 true 时 [memoryMb] 总被读成设置里的默认值，实例自己不存独立的数；用户在这个实例上
  *   拖过滑条才变成 false。默认 false 是为了不改变旧数据的意思：老实例里那个数是用户
  *   亲手选的（或当初的默认值），不能因为加了这一版就集体跳到新的默认内存上。
+ *   新扫描到 / 从目录导入的实例在构造处显式给 true（跟随全局），见 InstanceScanner / LocalInstance。
  * @param isolated 这个实例的存档 / 模组 / 配置是「自己一份」还是「和同目录下别的版本共用」。
  *   默认 true（等于旧行为：--gameDir 指 <gameRoot>/versions/<id>）。设成 false 时
  *   --gameDir 指回 <gameRoot>，所有版本共用 <gameRoot>/mods、saves、options.txt ——
