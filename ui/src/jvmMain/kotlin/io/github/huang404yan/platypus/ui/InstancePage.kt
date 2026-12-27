@@ -89,7 +89,7 @@ import io.github.huang404yan.platypus.core.engine.version.VersionScope
 import io.github.huang404yan.platypus.core.engine.version.VersionType
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
-import io.github.huang404yan.platypus.core.engine.runtime.findExactMajor
+import io.github.huang404yan.platypus.core.engine.runtime.findPreferredJava
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -419,7 +419,7 @@ var query by rememberSaveable { mutableStateOf("") }
             var failed = 0
             var firstError = ""
             pending.forEach { instance ->
-                val javaPath = runtimes.findExactMajor(GameJavaRules.requiredMajor(instance.gameVersion))?.path
+                val javaPath = runtimes.findPreferredJava(GameJavaRules.requiredMajor(instance.gameVersion))?.path
                 val toSave = instance.copy(
                     name = instance.name.ifBlank { instance.id },
                     javaPath = javaPath,
@@ -1980,12 +1980,12 @@ private fun InstanceCard(
     }
 }
 
-/** 探测一次本机 Java，挑主版本精确匹配的那个；没有就返回 null，由界面提示去补。 */
+/** 探测一次本机 Java，挑主版本精确匹配的那个（本地优先）；没有就返回 null，由界面提示去补。 */
 private suspend fun detectJavaPathFor(backend: LauncherBackend, gameVersion: String): String? =
     withContext(Dispatchers.IO) {
         val required = GameJavaRules.requiredMajor(gameVersion)
         val runtimes = loadDetectedRuntimes { backend.javaRuntimes.detect() }
-        runtimes.findExactMajor(required)?.path
+        runtimes.findPreferredJava(required)?.path
     }
 
 private fun describe(error: Throwable, strings: UiStrings = UiStringsZhCn): String =

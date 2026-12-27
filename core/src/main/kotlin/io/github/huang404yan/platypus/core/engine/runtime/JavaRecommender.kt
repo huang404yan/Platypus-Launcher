@@ -52,8 +52,9 @@ data class JavaRecommendation(
  * 两条刻意的规则：
  * - **只认主版本完全相等**（沿用 [findExactMajor]）。1.16.5 的 Forge 在 Java 16+ 上会直接崩，
  *   「差一点也能凑合」在这里是不成立的。
- * - **同为该主版本时托管的那份优先**。系统装的 JDK 会被上游更新、也可能被别的程序卸掉；
- *   启动器自己下的那份删得掉、也不会被牵连。用户仍可在列表里改选。
+ * - **同为该主版本时本机自己装的那份优先**（见 [findPreferredJava]）。用户机器上已有的 JDK
+ *   直接拿来用，不因为启动器也下过一份同版本的就改用托管的那份；托管的那份留着备用。
+ *   用户仍可在列表里改选。
  */
 object JavaRecommender {
 
@@ -67,9 +68,7 @@ object JavaRecommender {
             return JavaRecommendation(installedMajors = majors, verdict = JavaVerdict.UNKNOWN_NEED)
         }
 
-        val exact = runtimes
-            .filter { it.majorVersion == requiredMajor }
-            .minByOrNull { if (it.managed) 0 else 1 }
+        val exact = runtimes.findPreferredJava(requiredMajor)
         if (exact != null) {
             return JavaRecommendation(
                 requiredMajor = requiredMajor,

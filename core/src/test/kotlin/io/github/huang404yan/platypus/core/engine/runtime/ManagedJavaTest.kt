@@ -145,4 +145,17 @@ class ManagedJavaTest {
     fun `没有托管根就不给删`() {
         assertFalse(ManagedJava.removable(runtime("D:/x/java/java-runtime-gamma/bin/java.exe"), emptyList()))
     }
+
+    @Test
+    fun `标了托管但路径在系统 JDK 里也不给删`() = withTempDir { dir ->
+        val roots = listOf(ManagedJava.rootOf(dir))
+        assertFalse(ManagedJava.removable(runtime("C:/Program Files/Java/jdk-17/bin/java.exe", managed = true), roots))
+    }
+
+    @Test
+    fun `本地 Java 不在托管根里就没有删除按钮`() = withTempDir { dir ->
+        val roots = listOf(ManagedJava.rootOf(dir), ManagedJava.legacyRootOf(dir))
+        val local = runtime("D:/ruanjian/kaifa/java/25.0.5.0.3/bin/java.exe", managed = false)
+        assertFalse(ManagedJava.removable(local, roots))
+    }
 }

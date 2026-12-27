@@ -43,7 +43,8 @@ class JavaRecommenderTest {
     }
 
     @Test
-    fun managedRuntimeIsPreferredWithinSameMajor() {
+    fun localRuntimeIsPreferredWithinSameMajor() {
+        // 本机自己装的那份优先：本地有就不下、也不用托管的那份（2026-12-27 用户要求）。
         val result = JavaRecommender.recommend(
             requiredMajor = 21,
             runtimes = listOf(
@@ -51,7 +52,8 @@ class JavaRecommenderTest {
                 runtime(21, managed = true, path = "/launcher/java/21/bin/java"),
             ),
         )
-        assertEquals("/launcher/java/21/bin/java", result.runtime?.path)
+        assertEquals("/system/jdk21/bin/java", result.runtime?.path)
+        assertTrue(result.runtime?.managed == false)
     }
 
     @Test

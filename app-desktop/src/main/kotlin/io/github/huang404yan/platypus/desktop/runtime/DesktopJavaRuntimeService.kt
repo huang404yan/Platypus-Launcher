@@ -22,7 +22,7 @@ import io.github.huang404yan.platypus.core.engine.runtime.javaExecutableInRuntim
 import io.github.huang404yan.platypus.core.engine.runtime.runtimePlatform
 import io.github.huang404yan.platypus.core.engine.runtime.JavaSearchEnv
 import io.github.huang404yan.platypus.core.engine.runtime.ManagedJava
-import io.github.huang404yan.platypus.core.engine.runtime.findExactMajor
+import io.github.huang404yan.platypus.core.engine.runtime.findPreferredJava
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -182,7 +182,7 @@ class DesktopJavaRuntimeService(
         // 这里必须绕开缓存：用户点「自动补 Java」时刚被缓存住的列表里多半没有这一份，
         // 拿缓存顶就等于「点了没反应」。
         val all = detect(useCache = false)
-        all.findExactMajor(major)?.let {
+        all.findPreferredJava(major)?.let {
             onProgress(1f)
             return Outcome.Ok(it)
         }
@@ -258,10 +258,10 @@ class DesktopJavaRuntimeService(
                 .firstOrNull { LocalFiles.isFile(it) }
             managed?.text
         }
-        // 本机别处已装同主版本时补上「已装」，但路径显示托管那份的优先。
+        // 本机别处已装同主版本时补上「已装」；同主版本时本地那份优先（findPreferredJava）。
         return offers.map { offer ->
             if (offer.installed) return@map offer
-            val local = detected.findExactMajor(offer.majorVersion) ?: return@map offer
+            val local = detected.findPreferredJava(offer.majorVersion) ?: return@map offer
             offer.copy(installed = true, installedPath = local.path)
         }
     }

@@ -37,4 +37,15 @@ class RuntimeSelectionTest {
         val all = listOf(runtime(17, "D:/a/bin/java.exe"), runtime(17, "D:/b/bin/java.exe"))
         assertEquals("D:/a/bin/java.exe", all.findExactMajor(17)?.path, "同主版本时取先探测到的那个")
     }
+
+
+    @Test
+    fun `同主版本时本机自己装的那份优先于启动器下载的`() {
+        val managed = JavaRuntime(path = "D:/launcher/java/java-runtime-gamma/bin/java.exe", majorVersion = 17, managed = true)
+        val local = JavaRuntime(path = "D:/jdk-17/bin/java.exe", majorVersion = 17, managed = false)
+        assertEquals("D:/jdk-17/bin/java.exe", listOf(managed, local).findPreferredJava(17)?.path)
+        assertEquals("D:/jdk-17/bin/java.exe", listOf(local, managed).findPreferredJava(17)?.path)
+        assertEquals("D:/launcher/java/java-runtime-gamma/bin/java.exe", listOf(managed).findPreferredJava(17)?.path)
+        assertNull(listOf(managed, local).findPreferredJava(8))
+    }
 }

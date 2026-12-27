@@ -10956,7 +10956,7 @@ object UiStringsZhCn : UiStrings {
         "Java " + major + " 有 " + count + " 份"
 
     override fun javaDiagDuplicateDetail(): String =
-        "用不着都留着；启动器会优先用自己下的那份。多出来的可以在设置 → Java 里删掉（托管的才行）。"
+        "用不着都留着；启动器会优先用本机自己装的那份，没有时才用托管的那份。多出来的可以在设置 → Java 里删掉（托管的才行）。"
 
     override fun javaDiagHealthyTitle(count: Int): String = "找到 " + count + " 份 Java，都能用"
 
@@ -19212,8 +19212,8 @@ object UiStringsEnUs : UiStrings {
         countOf(count, "copy") + " of Java " + major
 
     override fun javaDiagDuplicateDetail(): String =
-        "You do not need to keep them all; the launcher prefers the one it downloaded. " +
-            "Remove the extras in Settings → Java (managed ones only)."
+        "You do not need to keep them all; the launcher prefers the one already installed on this machine, " +
+            "and falls back to the one it downloaded. Remove the extras in Settings → Java (managed ones only)."
 
     override fun javaDiagHealthyTitle(count: Int): String =
         "Found " + countOf(count, "Java runtime") + ", all usable"

@@ -25,7 +25,7 @@ import io.github.huang404yan.platypus.core.engine.loader.NeoForgeMeta
 import io.github.huang404yan.platypus.core.engine.loader.QuiltMeta
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
-import io.github.huang404yan.platypus.core.engine.runtime.findExactMajor
+import io.github.huang404yan.platypus.core.engine.runtime.findPreferredJava
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -323,7 +323,7 @@ object OneClickInstaller {
             } catch (e: Exception) {
                 return@withContext failed(InstallStep.JAVA_CHECK, strings.oneClickJavaProbeFailed(describe(e, strings)), e)
             }
-            val existing = local.findExactMajor(requiredMajor)
+            val existing = local.findPreferredJava(requiredMajor)
             val javaInstalled = existing == null
             val java = if (existing != null) {
                 existing

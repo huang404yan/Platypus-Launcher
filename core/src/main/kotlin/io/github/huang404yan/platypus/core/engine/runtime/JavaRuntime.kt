@@ -125,6 +125,16 @@ data class JavaRuntimeOffer(
 fun List<JavaRuntime>.findExactMajor(major: Int): JavaRuntime? = firstOrNull { it.majorVersion == major }
 
 /**
+ * 在精确匹配 [major] 的几份里挑「用哪一份」：本机自己装的那份优先于启动器下载的。
+ *
+ * 用户机器上已有的 JDK 直接拿来用，不因为启动器手里还有一份同主版本的托管运行时
+ * 就改用托管的 —— 本地那份不归启动器管，卸载启动器也动不到它。没有本地那份时
+ * 才轮到托管的；同为本地（或同为托管）时按探测顺序取第一个（[findExactMajor] 的口径）。
+ */
+fun List<JavaRuntime>.findPreferredJava(major: Int): JavaRuntime? =
+    filter { it.majorVersion == major }.minByOrNull { if (it.managed) 1 else 0 }
+
+/**
  * 游戏版本 → 所需 Java 主版本。
  *
  * 规则来自 Mojang 对各版本的运行时要求（最低要求，不是「最高能跑」）：
