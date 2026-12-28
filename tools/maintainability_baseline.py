@@ -648,6 +648,87 @@ def parse_checks(repo: Path):
             "visible_in_check": "checkEngineBoundaries" in out["root_check_wiring"].get("targets", []),
         }
 
+    # checkEngineImports (2026-12-28): engine 不许直接碰文件流/网络/进程，白名单文件除外
+    tb = task_block(raw, masked, "checkEngineImports")
+    if tb:
+        rb = tb["raw_block"]
+        inc = [m.group(1) for m in re.finditer(r"include\(\"([^\"]+)\"\)", rb)]
+        allowed_files = sorted(set(re.findall(r'"([\w/]+\.kt)"\s+to\b', rb)))
+        markers = sorted(set(re.findall(r'contains\("([^"]+)"\)', rb)))
+        imp_prefixes = sorted(set(s for s in re.findall(r'startsWith\("([^"]+)"\)', rb) if s.startswith("import ")))
+        net_symbols = re.findall(r'symbol\s*!=\s*"(\w+)"', rb)
+        out["tasks"]["checkEngineImports"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_root": "core" if 'file("core")' in rb else None,
+            "include_globs": inc,
+            "allowed_low_level_files": allowed_files,
+            "allowed_low_level_count": len(allowed_files),
+            "forbidden_markers": markers,
+            "forbidden_import_prefixes": imp_prefixes,
+            "allowed_net_import_symbols": net_symbols,
+            "visible_in_check": "checkEngineImports" in out["root_check_wiring"].get("targets", []),
+        }
+
+    # checkCoreLayout (2026-12-28): core 顶层只许三个区与三张常量表
+    tb = task_block(raw, masked, "checkCoreLayout")
+    if tb:
+        rb = tb["raw_block"]
+        pkg_m = re.search(r'val\s+corePkg\s*=\s*"([^"]+)"', rb)
+        main_m = re.search(r'val\s+mainDir\s*=\s*file\("([^"]+)"\s*\+\s*corePkg\)', rb)
+        test_m = re.search(r'val\s+testDir\s*=\s*file\("([^"]+)"\s*\+\s*corePkg\)', rb)
+        dirs_m = re.search(r'val\s+allowedDirs\s*=\s*setOf\(([^)]*)\)', rb)
+        files_m = re.search(r'val\s+allowedFiles\s*=\s*setOf\(([^)]*)\)', rb)
+        out["tasks"]["checkCoreLayout"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "core_package_prefix": pkg_m.group(1) if pkg_m else None,
+            "main_source_prefix": main_m.group(1) if main_m else None,
+            "test_source_prefix": test_m.group(1) if test_m else None,
+            "allowed_top_level_dirs": re.findall(r'"([^"]+)"', dirs_m.group(1)) if dirs_m else [],
+            "allowed_top_level_files": re.findall(r'"([^"]+)"', files_m.group(1)) if files_m else [],
+            "checks_test_dirs": "testDir.listFiles()" in rb,
+            "visible_in_check": "checkCoreLayout" in out["root_check_wiring"].get("targets", []),
+        }
+
+    # checkPlatformAccess (2026-12-28): 端上不许直接 import core/platform
+    tb = task_block(raw, masked, "checkPlatformAccess")
+    if tb:
+        rb = tb["raw_block"]
+        mb = tb["masked_block"]
+        modules = []
+        sm = re.search(r'val\s+scanned\s*=\s*listOf\(([^)]*)\)', rb)
+        if sm:
+            modules = re.findall(r'"([\w-]+)"', sm.group(1))
+        prefix_m = re.search(r'val\s+prefix\s*=\s*"([^"]+)"', rb)
+        allowed_suffixes = []
+        am = re.search(r'val\s+allowed\s*=\s*listOf\(([^)]*)\)', rb)
+        if am:
+            allowed_suffixes = re.findall(r'"([^"]+)"', am.group(1))
+        allowed_files = []
+        fm = re.search(r'val\s+allowedFiles\s*=\s*listOf\s*\(', rb)
+        if fm:
+            p_open = rb.find("(", fm.end() - 1)
+            p_close = balanced_end(mb, p_open, "(", ")")
+            if p_close > p_open:
+                allowed_files = re.findall(r'"([^"]+\.kt)"', rb[p_open:p_close + 1])
+        out["tasks"]["checkPlatformAccess"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_modules": modules,
+            "forbidden_import_prefix": prefix_m.group(1) if prefix_m else None,
+            "allowed_import_suffixes": allowed_suffixes,
+            "allowed_files": allowed_files,
+            "allowed_count": len(allowed_files),
+            "visible_in_check": "checkPlatformAccess" in out["root_check_wiring"].get("targets", []),
+        }
+
     # checkRuntimeModules (2026-12-28): 打包运行时 modules 必须含物理内存探测所需模块
     tb = task_block(raw, masked, "checkRuntimeModules")
     if tb:

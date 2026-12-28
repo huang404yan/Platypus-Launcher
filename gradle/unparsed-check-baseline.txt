@@ -1,9 +1,6 @@
 # 已接进根 check、但 tools/maintainability_baseline.py 还没有细节解析块的门禁（只减不增）。
 # 新增门禁要同步 parser；没同步前不能只登记了事。解析补齐后从本清单删掉对应行。
 # 本清单与真实接线不一致（未登记的未解析目标，或清单里已过期）时，脚本退出码 1。
-checkEngineImports
-checkCoreLayout
-checkPlatformAccess
 checkSystemShellAccess
 checkFilePickerAccess
 checkUiTextMigration
