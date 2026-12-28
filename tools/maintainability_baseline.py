@@ -609,6 +609,25 @@ def parse_checks(repo: Path):
             "visible_in_check": "checkRuntimeModules" in out["root_check_wiring"].get("targets", []),
         }
 
+    # checkMaintainabilityBaseline (2026-12-28): Gradle Exec 跑本脚本做接线/解析对账
+    tb = task_block(raw, masked, "checkMaintainabilityBaseline")
+    if tb:
+        rb = tb["raw_block"]
+        script_m = re.search(r"\"(tools/maintainability_baseline\.py)\"", raw)
+        baseline_m = re.search(r"\"(gradle/unparsed-check-baseline\.txt)\"", raw)
+        report_m = re.search(r"\"([^\"]*maintainability-baseline\.json)\"", raw)
+        out["tasks"]["checkMaintainabilityBaseline"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "script_file": script_m.group(1) if script_m else None,
+            "baseline_file": baseline_m.group(1) if baseline_m else None,
+            "report_file": report_m.group(1) if report_m else None,
+            "always_runs": "upToDateWhen { false }" in rb,
+            "visible_in_check": "checkMaintainabilityBaseline" in out["root_check_wiring"].get("targets", []),
+        }
+
     wired_targets = out["root_check_wiring"].get("targets", [])
     out["unparsed_root_check_targets"] = [t for t in wired_targets if t not in out["tasks"]]
 
@@ -788,7 +807,7 @@ METHODOLOGY = {
     },
     "gradle_facts": {
         "scope": "build.gradle.kts, core/ui/app-desktop/androidApp build.gradle.kts.",
-"rule": "Task blocks and registered keys are parsed from the Kotlin DSL source; masked text is used for brace/paren balance; raw text is used only to read string literals. checkCancellationSafety fields are derived from its block text; checkGlobalState keys from the inRegister mapOf keys; checkRuntimeModules fields come from its required modules list and the scanned desktop build path. unparsed_root_check_targets lists root check dependsOn targets that have no parsed task block; they must match gradle/unparsed-check-baseline.txt. A target absent from that list is reported under checks.unparsed_root_check_baseline.unregistered, an entry that is parsed or no longer wired under .expired, and either condition makes the script exit 1 after writing the JSON.",
+"rule": "Task blocks and registered keys are parsed from the Kotlin DSL source; masked text is used for brace/paren balance; raw text is used only to read string literals. checkCancellationSafety fields are derived from its block text; checkGlobalState keys from the inRegister mapOf keys; checkRuntimeModules fields come from its required modules list and the scanned desktop build path; checkMaintainabilityBaseline fields come from its script/baseline/report paths. unparsed_root_check_targets lists root check dependsOn targets that have no parsed task block; they must match gradle/unparsed-check-baseline.txt. A target absent from that list is reported under checks.unparsed_root_check_baseline.unregistered, an entry that is parsed or no longer wired under .expired, and either condition makes the script exit 1 after writing the JSON.",
     },
 }
 

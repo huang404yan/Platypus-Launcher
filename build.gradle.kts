@@ -813,6 +813,27 @@ val checkRuntimeModules = tasks.register("checkRuntimeModules") {
     }
 }
 
+// ---- 维护性基线对账：根 check 接线与解析器/未解析清单不一致即失败（2026-12-28） ----
+val maintainabilityBaselinePython = providers.gradleProperty("maintainabilityPython").orElse("python")
+val maintainabilityBaselineScript = layout.projectDirectory.file("tools/maintainability_baseline.py")
+val maintainabilityBaselineList = layout.projectDirectory.file("gradle/unparsed-check-baseline.txt")
+val maintainabilityBaselineReport = layout.buildDirectory.file("reports/maintainability-baseline.json")
+val checkMaintainabilityBaseline = tasks.register<Exec>("checkMaintainabilityBaseline") {
+    group = "verification"
+    description = "维护性基线对账：tools/maintainability_baseline.py 与根 check 接线/未解析清单不一致即失败"
+    commandLine(
+        maintainabilityBaselinePython.get(),
+        "-B",
+        maintainabilityBaselineScript.asFile.absolutePath,
+        "--out",
+        maintainabilityBaselineReport.get().asFile.absolutePath,
+    )
+    inputs.file(maintainabilityBaselineScript)
+    inputs.file(maintainabilityBaselineList)
+    outputs.file(maintainabilityBaselineReport)
+    outputs.upToDateWhen { false }
+}
+
 val checkGlobalState = tasks.register("checkGlobalState") {
     group = "verification"
     description = "四个模块主源码里能被外部写的进程级可变状态必须登记在册，每条写清写入点"
@@ -2391,6 +2412,7 @@ subprojects {
             checkNoticeCredits,
             checkDependencyLicenses,
             checkRuntimeModules,
+            checkMaintainabilityBaseline,
         )
     }
 }
