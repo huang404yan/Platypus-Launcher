@@ -900,6 +900,80 @@ def parse_checks(repo: Path):
             "visible_in_check": "checkAccessibleNames" in out["root_check_wiring"].get("targets", []),
         }
 
+    # checkDonateLinks (2026-12-28): 参考开发者打赏入口只增不减，且有分发指南
+    tb = task_block(raw, masked, "checkDonateLinks")
+    if tb:
+        rb = tb["raw_block"]
+        files = {}
+        for key in ("credits", "distribution", "aboutDesktop", "aboutAndroid"):
+            fm = re.search(r'val\s+' + key + r'\s*=\s*file\("([^"]+)"\)', rb)
+            files[key] = fm.group(1) if fm else None
+        donate_names = [m.group(1) for m in re.finditer(r'"([^"]+)"\s+to\s+"https?://[^"]+"', rb)]
+        out["tasks"]["checkDonateLinks"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "credits_file": files["credits"],
+            "distribution_file": files["distribution"],
+            "about_desktop_file": files["aboutDesktop"],
+            "about_android_file": files["aboutAndroid"],
+            "required_donate_entries": donate_names,
+            "required_count": len(donate_names),
+            "requires_homepage_link": "InfoRowLink" in rb,
+            "requires_donate_section": "DonateSection" in rb,
+            "requires_credits_filter": "Credits.items.filter" in rb,
+            "visible_in_check": "checkDonateLinks" in out["root_check_wiring"].get("targets", []),
+        }
+
+    # checkNoticeCredits (2026-12-28): NOTICE 的设计参考段必须列全 Credits.kt 的 REFERENCE 致谢
+    tb = task_block(raw, masked, "checkNoticeCredits")
+    if tb:
+        rb = tb["raw_block"]
+        notice_m = re.search(r'val\s+notice\s*=\s*file\("([^"]+)"\)', rb)
+        credits_m = re.search(r'val\s+credits\s*=\s*file\("([^"]+)"\)', rb)
+        ref_m = re.search(r'val\s+refs\s*=\s*Regex\("((?:[^"\\]|\\.)*)"\)', rb)
+        out["tasks"]["checkNoticeCredits"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "notice_file": notice_m.group(1) if notice_m else None,
+            "credits_file": credits_m.group(1) if credits_m else None,
+            "notice_section_marker": "== 设计参考" if "== 设计参考" in rb else None,
+            "reference_regex": ref_m.group(1) if ref_m else None,
+            "visible_in_check": "checkNoticeCredits" in out["root_check_wiring"].get("targets", []),
+        }
+
+    # checkDependencyLicenses (2026-12-28): 第三方依赖许可证必须在白名单内，并产出 SBOM
+    tb = task_block(raw, masked, "checkDependencyLicenses")
+    if tb:
+        rb = tb["raw_block"]
+        la = re.search(r'val\s+licenseAllowlistFile\s*=\s*file\("([^"]+)"\)', raw)
+        sd = re.search(r'val\s+licenseSbomDir\s*=\s*layout\.buildDirectory\.dir\("([^"]+)"\)', raw)
+        modules = []
+        mm = re.search(r'val\s+licenseSbomModules\s*=\s*linkedMapOf\s*\(', raw)
+        if mm:
+            p_open = raw.find("(", mm.end() - 1)
+            p_close = balanced_end(masked, p_open, "(", ")")
+            if p_close > p_open:
+                for tm in re.finditer(r'"([:\w-]+)"\s+to\s+"([\w-]+)"', raw[p_open:p_close + 1]):
+                    modules.append({"module": tm.group(1), "configuration": tm.group(2)})
+        out["tasks"]["checkDependencyLicenses"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "allowlist_file": la.group(1) if la else None,
+            "sbom_dir": sd.group(1) if sd else None,
+            "sbom_modules": modules,
+            "sbom_module_count": len(modules),
+            "sbom_outputs": [n for n in ("THIRD-PARTY.txt", "THIRD-PARTY.json") if n in rb],
+            "fails_on_empty_collection": "collected == 0" in rb,
+            "uses_coordinate_overrides": "byCoordinates" in rb,
+            "visible_in_check": "checkDependencyLicenses" in out["root_check_wiring"].get("targets", []),
+        }
+
     # checkRuntimeModules (2026-12-28): 打包运行时 modules 必须含物理内存探测所需模块
     tb = task_block(raw, masked, "checkRuntimeModules")
     if tb:
