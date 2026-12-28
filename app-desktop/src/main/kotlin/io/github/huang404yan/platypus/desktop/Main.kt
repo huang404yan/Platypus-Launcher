@@ -40,7 +40,10 @@ fun main(args: Array<String>) {
     // 便携模式：启动器目录下有 portable.txt（或环境变量 PLATYPUS_PORTABLE=1）时，
     // 设置、账号、实例索引全落在 <启动器目录>/data 下，不往系统用户目录写。
     // 目录建不出来（只读介质、Program Files 无写权限）就当没开，退回常规位置。
-    val launcherDir = installDir()?.toFsPath()
+    val launcherRoot = installDir()
+    // Windows 隐藏属性不进 zip：每次解压 / 安装后的首次启动都补一遍。
+    hidePackagedDirs(launcherRoot)
+    val launcherDir = launcherRoot?.toFsPath()
     val portableHome = PortableMode.dataDir(launcherDir)
     if (portableHome != null) {
         println("[portable] 便携模式，数据目录 = " + portableHome.text)
