@@ -13,6 +13,8 @@ import io.github.huang404yan.platypus.core.contract.http.HttpStreamResult
 import io.github.huang404yan.platypus.core.contract.http.ProbeReading
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -140,6 +142,8 @@ class JvmHttp(
                     val read = input.read(chunk)
                     if (read < 0) break
                     if (read == 0) continue
+                    // 阻塞读不响应协程取消：每读一块查一次，取消后下一块就到头。
+                    currentCoroutineContext().ensureActive()
                     total += read
                     if (!through { onChunk(chunk, read) }) {
                         stopped = true

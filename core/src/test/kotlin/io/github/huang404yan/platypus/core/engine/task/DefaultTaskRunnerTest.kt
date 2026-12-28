@@ -8,6 +8,7 @@ import io.github.huang404yan.platypus.core.contract.task.TaskPhase
 import io.github.huang404yan.platypus.core.contract.task.TaskProgress
 import io.github.huang404yan.platypus.core.contract.task.TaskSpec
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -42,7 +43,14 @@ class DefaultTaskRunnerTest {
     }
 
     private suspend fun awaitIdle() {
-        withTimeout(5_000) { runner.tasks.first { list -> list.none { it.running } } }
+        // 取消会第一时间把快照标成 Cancelled，槽位则要等协程真正收尾。
+        withTimeout(5_000) {
+            while (true) {
+                val list = runner.tasks.value
+                if (list.none { it.running } && list.none { runner.isBusy(it.key) }) break
+                delay(5)
+            }
+        }
     }
 
     private fun spec(
@@ -124,6 +132,17 @@ class DefaultTaskRunnerTest {
         assertEquals(TaskPhase.Done, done.phase)
         assertNull(done.progress, "进终态之后进度要清掉，界面不该再画进度条")
         assertTrue(done.finishedAtMillis > 0L, "终态要记完成时刻")
+    }
+
+    @Test
+    fun `取消一发出快照立刻不再算在跑`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        val id = assertNotNull(runner.start(spec("snap") { gate.await(); Outcome.Ok(Unit) }))
+        runner.cancel(id)
+        val snap = runner.tasks.value.first { it.id == id }
+        assertEquals(TaskPhase.Cancelled, snap.phase, "取消后快照要马上是 Cancelled")
+        assertTrue(!snap.running, "不等协程收尾，快照就不再是 running（胶囊/弹窗按它过滤）")
+        awaitIdle()
     }
 
     @Test

@@ -1023,33 +1023,57 @@ fun App(
                             )
                             runningTasks.forEach { task ->
                                 val progress = task.progress
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
-                                ) {
-                                    Text(
-                                        if (progress != null && progress.known) {
-                                            strings.appTaskProgress(task.title, (progress.fraction * 100).toInt())
-                                        } else {
-                                            task.title
-                                        },
-                                        Modifier.weight(1f),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                    // 2026-12-26 回执 BF-15：每个后台任务直接给「取消」与「去这一页」，
-                                    // 不必自己猜去哪个页面找取消按钮。
-                                    TextButton(onClick = { TaskCenter.cancelTask(task.id) }) {
-                                        Text(strings[UiText.APP_RUNNING_TASK_CANCEL])
-                                    }
-                                    TextButton(onClick = {
-                                        runningAsk = false
-                                        when (task.kind) {
-                                            TaskKind.MODPACK -> goToPageAndSub(Page.DOWNLOAD, DOWNLOAD_TAB_MODPACK)
-                                            TaskKind.SERVER -> goToPageAndSub(Page.DOWNLOAD, DOWNLOAD_TAB_SERVER)
-                                            else -> goToPage(Page.DOWNLOAD)
+                                // 取消不可回头：先展开二级菜单（确认取消 / 取消并删除 / 返回），防手滑。
+                                var askCancel by remember(task.id) { mutableStateOf(false) }
+                                val taskLabel = if (progress != null && progress.known) {
+                                    strings.appTaskProgress(task.title, (progress.fraction * 100).toInt())
+                                } else {
+                                    task.title
+                                }
+                                if (askCancel) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Text(taskLabel, style = MaterialTheme.typography.bodyMedium)
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                                        ) {
+                                            TextButton(onClick = {
+                                                TaskCenter.cancelTask(task.id)
+                                                askCancel = false
+                                            }) { Text(strings[UiText.APP_RUNNING_TASK_CANCEL_CONFIRM]) }
+                                            TextButton(onClick = {
+                                                TaskCenter.cancelAndDismiss(task.id)
+                                                askCancel = false
+                                            }) { Text(strings[UiText.APP_RUNNING_TASK_CANCEL_AND_DELETE]) }
+                                            TextButton(onClick = { askCancel = false }) {
+                                                Text(strings[UiText.APP_RUNNING_TASK_CANCEL_BACK])
+                                            }
                                         }
-                                    }) { Text(strings[UiText.APP_RUNNING_TASK_OPEN]) }
+                                    }
+                                } else {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                                    ) {
+                                        Text(
+                                            taskLabel,
+                                            Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                        TextButton(onClick = { askCancel = true }) {
+                                            Text(strings[UiText.APP_RUNNING_TASK_CANCEL])
+                                        }
+                                        TextButton(onClick = {
+                                            runningAsk = false
+                                            when (task.kind) {
+                                                TaskKind.MODPACK -> goToPageAndSub(Page.DOWNLOAD, DOWNLOAD_TAB_MODPACK)
+                                                TaskKind.SERVER -> goToPageAndSub(Page.DOWNLOAD, DOWNLOAD_TAB_SERVER)
+                                                else -> goToPage(Page.DOWNLOAD)
+                                            }
+                                        }) { Text(strings[UiText.APP_RUNNING_TASK_OPEN]) }
+                                    }
                                 }
                             }
                             Text(

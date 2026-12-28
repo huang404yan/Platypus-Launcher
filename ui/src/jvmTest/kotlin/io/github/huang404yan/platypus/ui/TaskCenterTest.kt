@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.contract.task.TaskPhase
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -40,7 +41,15 @@ class TaskCenterTest {
     }
 
     private suspend fun awaitIdle() {
-        withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
+        // 取消现在会第一时间把快照标成 Cancelled，但槽位要等协程真正收尾才还。
+        // 空闲 = 没有在跑的，也没有还占着槽位的。
+        withTimeout(5_000) {
+            while (true) {
+                val list = TaskCenter.tasks.value
+                if (list.none { it.running } && list.none { TaskCenter.isBusy(it.key) }) break
+                delay(5)
+            }
+        }
     }
 
     private fun runningKeys(): List<String> = TaskCenter.running().map { it.key }
@@ -175,6 +184,20 @@ class TaskCenterTest {
         assertEquals("整合包", fallback.title, "没给标题时要退回种类名")
         empty.complete(Unit)
         awaitIdle()
+    }
+
+    @Test
+    fun `取消并删除把这条任务从列表里抹掉`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        assertTrue(TaskCenter.open(TaskCenter.ONE_CLICK, title = "取消并删除用例") { gate.await() })
+        val task = TaskCenter.tasks.value.last { it.key == TaskCenter.ONE_CLICK }
+        TaskCenter.cancelAndDismiss(task.id)
+        assertTrue(
+            TaskCenter.tasks.value.none { it.id == task.id },
+            "取消并删除之后列表里不该再有这条记录",
+        )
+        awaitIdle()
+        assertFalse(TaskCenter.isBusy(TaskCenter.ONE_CLICK), "取消永远要把槽位还回来")
     }
 
     @Test
