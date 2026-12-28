@@ -1,8 +1,12 @@
 package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.contract.task.TaskFailure
+import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.launch.CrashReport
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -136,5 +140,55 @@ class DiagnosticPageSnapshotTest {
             )
         }
         assertEquals("diagnostic-accounts-cancelled", thrown.message)
+    }
+
+    @Test
+    fun 快照带最近失败且读取失败降级为空但其余仍读取() = runBlocking {
+        val failure = TaskFailure(kind = TaskKind.ONE_CLICK, title = "装 1.21", stage = "下载", message = "连不上", atMillis = 1L)
+        val ok = loadDiagnosticSnapshot(
+            readCrash = { crash },
+            readSettingsRoot = { "D:/mc" },
+            countInstances = { 2 },
+            listAccounts = { emptyList() },
+            readFailures = { listOf(failure) },
+        )
+        assertEquals(listOf(failure), ok.failures)
+        val broken = loadDiagnosticSnapshot(
+            readCrash = { crash },
+            readSettingsRoot = { "D:/mc" },
+            countInstances = { 2 },
+            listAccounts = { emptyList() },
+            readFailures = { throw IOException("failures broken") },
+        )
+        assertTrue(broken.failures.isEmpty())
+        assertEquals(2, broken.instanceCount)
+    }
+
+    @Test
+    fun 诊断文本带最近失败行且中英句式正确() {
+        val failure = TaskFailure(
+            kind = TaskKind.ONE_CLICK,
+            title = "装 1.21",
+            stage = "下载",
+            message = "连不上",
+            cause = "java.net.SocketTimeoutException: Read timed out",
+            hint = "换个镜像试试",
+            atMillis = 0L,
+        )
+        val zh = diagnosticLines("D:/mc", emptyList(), emptyList(), 0, null, "", failures = listOf(failure))
+        assertTrue(
+            zh.any { it == "最近任务失败：一键安装 · 装 1.21 · 下载：连不上 · java.net.SocketTimeoutException: Read timed out · 换个镜像试试" },
+            zh.joinToString("\n"),
+        )
+        assertTrue(zh.none { it == "最近任务失败：无" }, "有失败时不该再说没有")
+        val none = diagnosticLines("D:/mc", emptyList(), emptyList(), 0, null, "")
+        assertTrue(none.any { it == "最近任务失败：无" }, none.joinToString("\n"))
+        val en = diagnosticLines("D:/mc", emptyList(), emptyList(), 0, null, "", strings = UiStringsEnUs, failures = listOf(failure))
+        assertTrue(
+            en.any { it == "Recent task failure: One-click install · 装 1.21 · 下载: 连不上 · java.net.SocketTimeoutException: Read timed out · 换个镜像试试" },
+            en.joinToString("\n"),
+        )
+        val enNone = diagnosticLines("D:/mc", emptyList(), emptyList(), 0, null, "", strings = UiStringsEnUs)
+        assertTrue(enNone.any { it == "Recent task failures: none" }, enNone.joinToString("\n"))
     }
 }

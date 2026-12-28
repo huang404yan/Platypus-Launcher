@@ -39,12 +39,18 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.task.TaskFailure
 import io.github.huang404yan.platypus.core.contract.net.HostResolution
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
+import io.github.huang404yan.platypus.core.engine.task.labelOf
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import java.io.File
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,6 +61,7 @@ internal data class DiagnosticSnapshot(
     val settingsPath: String,
     val instanceCount: Int,
     val accounts: List<StoredAccount>,
+    val failures: List<TaskFailure> = emptyList(),
 )
 
 private suspend fun <T> diagnosticOr(fallback: T, read: suspend () -> T): T =
@@ -71,12 +78,14 @@ internal suspend fun loadDiagnosticSnapshot(
     readSettingsRoot: suspend () -> String?,
     countInstances: suspend () -> Int,
     listAccounts: suspend () -> List<StoredAccount>,
+    readFailures: suspend () -> List<TaskFailure> = { emptyList() },
 ): DiagnosticSnapshot = withContext(Dispatchers.IO) {
     DiagnosticSnapshot(
         crash = diagnosticOr<CrashReport?>(null, readCrash),
         settingsPath = diagnosticOr<String?>("", readSettingsRoot).orEmpty(),
         instanceCount = diagnosticOr(0, countInstances),
         accounts = diagnosticOr(emptyList(), listAccounts),
+        failures = diagnosticOr(emptyList(), readFailures),
     )
 }
 
@@ -98,6 +107,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
     var accounts by remember { mutableStateOf<List<StoredAccount>>(emptyList()) }
     var instances by remember { mutableStateOf(0) }
     var crash by remember { mutableStateOf<CrashReport?>(null) }
+    var failures by remember { mutableStateOf<List<TaskFailure>>(emptyList()) }
     var settingsPath by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var bundling by remember { mutableStateOf(false) }
@@ -112,8 +122,10 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             readSettingsRoot = { backend?.settings?.load()?.defaultGameRoot },
             countInstances = { backend?.instances?.list()?.size ?: 0 },
             listAccounts = { backend?.accounts?.list().orEmpty() },
+            readFailures = { TaskCenter.recentFailures.value },
         )
         crash = snapshot.crash
+        failures = snapshot.failures
         settingsPath = snapshot.settingsPath
         instances = snapshot.instanceCount
         accounts = snapshot.accounts
@@ -213,7 +225,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
                             instance = picked,
                             javaRuntimes = runtimes,
                             accountLines = accounts.map { strings.diagAccountName(it.name, it.kind) },
-                            diagnosis = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath, strings),
+                            diagnosis = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath, strings, failures = TaskCenter.recentFailures.value),
                         ),
                         strings,
                     )
@@ -232,7 +244,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
         detectJava()
     }
 
-    val lines = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath, strings) +
+    val lines = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath, strings, failures = failures) +
         networkDiagnosisLines(netReport, strings)
 
     fun copyAll() {
@@ -400,6 +412,7 @@ fun diagnosticLines(
     crash: CrashReport?,
     settingsPath: String,
     strings: UiStrings = UiStringsZhCn,
+    failures: List<TaskFailure> = emptyList(),
 ): List<String> {
     val out = mutableListOf<String>()
     val launcherName = if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH
@@ -436,7 +449,30 @@ fun diagnosticLines(
         // 结论也要贴进去：别人看这段文字，最先想知道的不是异常类名，是「这人试过什么」。
         if (crash.advice.isNotBlank()) out += strings.diagCrashAdviceLine(crash.advice)
     }
+    if (failures.isEmpty()) {
+        out += strings.diagTaskFailuresNoneLine()
+    } else {
+        failures.asReversed().forEach { failure ->
+            out += strings.diagTaskFailureLine(
+                time = formatFailureTime(failure.atMillis),
+                kind = failure.kind.labelOf(strings),
+                title = failure.title,
+                stage = failure.stage,
+                message = failure.message,
+                detail = listOfNotNull(
+                    failure.cause?.takeIf { it.isNotBlank() },
+                    failure.hint?.takeIf { it.isNotBlank() },
+                ).joinToString(" · "),
+            )
+        }
+    }
     return out
+}
+
+private fun formatFailureTime(epochMillis: Long): String {
+    if (epochMillis <= 0L) return ""
+    return LocalDateTime.ofInstant(Instant.ofEpochMilli(epochMillis), ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
 }
 
 @Composable

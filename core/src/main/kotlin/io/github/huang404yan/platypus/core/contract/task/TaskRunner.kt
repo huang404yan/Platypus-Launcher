@@ -30,6 +30,12 @@ interface TaskRunner {
     val tasks: StateFlow<List<TaskSnapshot>>
 
     /**
+     * 最近失败的任务，按发生顺序（旧→新），只留最近若干条（由实现定）。
+     * 取消与成功不进来；条目与 [tasks] 的生命周期无关，用户点「知道了」也不会清掉。
+     */
+    val recentFailures: StateFlow<List<TaskFailure>>
+
+    /**
      * 占一个名额并把 [spec] 丢到后台跑。
      *
      * @return 拿到名额返回 [TaskId]；名额已满、或同一个 [TaskSpec.key] 还在跑，返回 **null** 且什么都不做。
@@ -136,6 +142,18 @@ data class TaskSnapshot(
     val running: Boolean get() = phase is TaskPhase.Queued || phase is TaskPhase.Running
     val finished: Boolean get() = !running
 }
+
+/** 最近一次任务失败的摘要，给诊断页与诊断包用；进程内保留，不落盘、不跨重启。 */
+data class TaskFailure(
+    val kind: TaskKind,
+    val title: String,
+    val stage: String,
+    val message: String,
+    /** 原始异常的类名与消息，用来在日志或代码里搜；没有原始异常时为 null。 */
+    val cause: String? = null,
+    val hint: String? = null,
+    val atMillis: Long = 0L,
+)
 
 /** 任务句柄。只用它来取消，不拿它读状态（状态一律走 [TaskRunner.tasks]）。 */
 @JvmInline

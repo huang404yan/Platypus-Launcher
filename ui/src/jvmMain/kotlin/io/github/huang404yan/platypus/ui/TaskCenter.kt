@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.task.TaskId
+import io.github.huang404yan.platypus.core.contract.task.TaskFailure
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.contract.task.TaskSnapshot
@@ -58,6 +59,9 @@ internal object TaskCenter {
      * 只想知道「现在有几个在跑」用 [running]；画任务卡、胶囊用这一份。
      */
     val tasks: StateFlow<List<TaskSnapshot>> get() = runner.tasks
+
+    /** 最近失败的任务摘要（诊断页用）；与任务列表无关，dismiss 不会清。 */
+    val recentFailures: StateFlow<List<TaskFailure>> get() = runner.recentFailures
 
     /**
      * 同一时刻最多允许几个长任务。

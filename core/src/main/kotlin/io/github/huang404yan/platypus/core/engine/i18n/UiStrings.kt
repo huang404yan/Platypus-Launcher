@@ -2512,6 +2512,12 @@ interface UiStrings {
     /** 诊断文本 · 崩溃结论。 */
     fun diagCrashAdviceLine(advice: String): String
 
+    /** 诊断文本 · 没有任务失败记录。 */
+    fun diagTaskFailuresNoneLine(): String
+
+    /** 诊断文本 · 一条最近任务失败：时间、种类、标题、步骤、原因、异常与建议。 */
+    fun diagTaskFailureLine(time: String, kind: String, title: String, stage: String, message: String, detail: String): String
+
     /** 诊断页 · 探测 Java 失败的通知。 */
     fun diagDetectFailed(reason: String): String
 
@@ -10664,6 +10670,10 @@ object UiStringsZhCn : UiStrings {
     override fun diagCrashNoneLine() = "最近崩溃：没有 crash-reports"
     override fun diagCrashLine(file: String, description: String, exception: String) = "最近崩溃：" + file + (if (description.isEmpty()) "" else " · " + description) + (if (exception.isEmpty()) "" else " · " + exception)
     override fun diagCrashAdviceLine(advice: String) = "崩溃结论：" + advice
+    override fun diagTaskFailuresNoneLine() = "最近任务失败：无"
+    override fun diagTaskFailureLine(time: String, kind: String, title: String, stage: String, message: String, detail: String) =
+        "最近任务失败：" + (if (time.isEmpty()) "" else time + " · ") + kind + " · " + title + " · " + stage + "：" + message +
+            (if (detail.isEmpty()) "" else " · " + detail)
     override fun diagDetectFailed(reason: String) = "探测 Java 失败：" + reason
     override fun diagExportDone(entries: Int, path: String) = "已导出 " + entries + " 个文件到 " + path
     override fun diagExportFailed(reason: String) = "导出失败：" + reason
@@ -18637,6 +18647,10 @@ object UiStringsEnUs : UiStrings {
     override fun diagCrashNoneLine() = "Latest crash: no crash-reports"
     override fun diagCrashLine(file: String, description: String, exception: String) = "Latest crash: " + file + (if (description.isEmpty()) "" else " · " + description) + (if (exception.isEmpty()) "" else " · " + exception)
     override fun diagCrashAdviceLine(advice: String) = "Crash verdict: " + advice
+    override fun diagTaskFailuresNoneLine() = "Recent task failures: none"
+    override fun diagTaskFailureLine(time: String, kind: String, title: String, stage: String, message: String, detail: String) =
+        "Recent task failure: " + (if (time.isEmpty()) "" else time + " · ") + kind + " · " + title + " · " + stage + ": " + message +
+            (if (detail.isEmpty()) "" else " · " + detail)
     override fun diagDetectFailed(reason: String) = "Java detection failed: " + reason
     override fun diagExportDone(entries: Int, path: String) = "Exported " + countOf(entries, "file") + " to " + path
     override fun diagExportFailed(reason: String) = "Export failed: " + reason

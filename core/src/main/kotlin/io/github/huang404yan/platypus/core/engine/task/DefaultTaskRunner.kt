@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.engine.task
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.task.TaskId
+import io.github.huang404yan.platypus.core.contract.task.TaskFailure
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.contract.task.TaskPhase
@@ -58,6 +59,10 @@ class DefaultTaskRunner(
     private val _tasks = MutableStateFlow<List<TaskSnapshot>>(emptyList())
 
     override val tasks: StateFlow<List<TaskSnapshot>> = _tasks.asStateFlow()
+
+    private val _recentFailures = MutableStateFlow<List<TaskFailure>>(emptyList())
+
+    override val recentFailures: StateFlow<List<TaskFailure>> = _recentFailures.asStateFlow()
 
     override val parallelLimit: Int get() = limit
 
@@ -150,8 +155,14 @@ class DefaultTaskRunner(
             is Outcome.Ok -> update(id) {
                 it.copy(phase = TaskPhase.Done, progress = null, finishedAtMillis = finishedAt)
             }
-            is Outcome.Failed -> update(id) {
-                it.copy(phase = TaskPhase.Failed(outcome.reason), progress = null, finishedAtMillis = finishedAt)
+            is Outcome.Failed -> {
+                val wasCancelled = synchronized(lock) {
+                    _tasks.value.firstOrNull { it.id == id }?.phase == TaskPhase.Cancelled
+                }
+                if (!wasCancelled) recordFailure(spec, outcome.reason, finishedAt)
+                update(id) {
+                    it.copy(phase = TaskPhase.Failed(outcome.reason), progress = null, finishedAtMillis = finishedAt)
+                }
             }
             Outcome.Cancelled -> update(id) {
                 it.copy(phase = TaskPhase.Cancelled, progress = null, finishedAtMillis = finishedAt)
@@ -164,6 +175,27 @@ class DefaultTaskRunner(
             val next = _tasks.value.map { if (it.id == id) change(it) else it }
             _tasks.value = next
         }
+    }
+
+    private fun recordFailure(spec: TaskSpec, reason: FailureReason, atMillis: Long) {
+        val failure = TaskFailure(
+            kind = spec.kind,
+            title = spec.title.take(MAX_TEXT_LENGTH),
+            stage = reason.stage.take(MAX_TEXT_LENGTH),
+            message = reason.message.take(MAX_TEXT_LENGTH),
+            cause = reason.cause?.let { describeThrowable(it).take(MAX_TEXT_LENGTH) },
+            hint = reason.hint?.take(MAX_TEXT_LENGTH),
+            atMillis = atMillis,
+        )
+        synchronized(lock) {
+            _recentFailures.value = (_recentFailures.value + failure).takeLast(MAX_RECENT_FAILURES)
+        }
+    }
+
+    private fun describeThrowable(cause: Throwable): String {
+        val name = cause::class.qualifiedName ?: cause::class.simpleName ?: "Throwable"
+        val message = cause.message?.takeIf { it.isNotBlank() } ?: return name
+        return name + ": " + message
     }
 
     /**
@@ -187,5 +219,10 @@ class DefaultTaskRunner(
                 else it.copy(phase = TaskPhase.Cancelled, progress = null, finishedAtMillis = now())
             }
         }
+    }
+
+    private companion object {
+        const val MAX_RECENT_FAILURES = 5
+        const val MAX_TEXT_LENGTH = 500
     }
 }

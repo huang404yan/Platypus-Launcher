@@ -873,6 +873,19 @@ class UiStringsTest {
         // 崩溃那几行：没填的部分不许留个裸分隔符。
         assertEquals("最近崩溃：a.txt", zh.diagCrashLine("a.txt", "", ""))
         assertEquals("Latest crash: a.txt", en.diagCrashLine("a.txt", "", ""))
+        assertEquals("最近任务失败：无", zh.diagTaskFailuresNoneLine())
+        assertEquals("Recent task failures: none", en.diagTaskFailuresNoneLine())
+        assertEquals(
+            "最近任务失败：t · 下载 · 标题 · 步骤：原因 · 细节",
+            zh.diagTaskFailureLine("t", "下载", "标题", "步骤", "原因", "细节"),
+        )
+        assertEquals(
+            "Recent task failure: t · 下载 · 标题 · 步骤: 原因 · 细节",
+            en.diagTaskFailureLine("t", "下载", "标题", "步骤", "原因", "细节"),
+        )
+        // 时间或细节为空时不留裸分隔符。
+        assertEquals("最近任务失败：下载 · 标题 · 步骤：原因", zh.diagTaskFailureLine("", "下载", "标题", "步骤", "原因", ""))
+        assertEquals("Recent task failure: 下载 · 标题 · 步骤: 原因", en.diagTaskFailureLine("", "下载", "标题", "步骤", "原因", ""))
         assertEquals("/jdk · 启动器托管", zh.diagJavaValue("/jdk", "", true))
         assertEquals("/jdk · managed by the launcher", en.diagJavaValue("/jdk", "", true))
         assertEquals("Steve（微软）", zh.diagAccountName("Steve", "微软"))

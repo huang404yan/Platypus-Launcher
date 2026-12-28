@@ -231,4 +231,72 @@ class DefaultTaskRunnerTest {
         second.complete(Unit)
         awaitIdle()
     }
+
+    @Test
+    fun `失败任务记进最近失败，带步骤原因异常与建议`() = runBlocking<Unit> {
+        assertNotNull(
+            runner.start(
+                spec("fail-log", kind = TaskKind.ONE_CLICK, title = "装 1.21") {
+                    Outcome.Failed(
+                        FailureReason(
+                            stage = "下载",
+                            message = "连不上",
+                            cause = IllegalStateException("socket down"),
+                            hint = "换个镜像试试",
+                        ),
+                    )
+                },
+            ),
+        )
+        awaitIdle()
+        val failure = runner.recentFailures.value.single()
+        assertEquals(TaskKind.ONE_CLICK, failure.kind)
+        assertEquals("装 1.21", failure.title)
+        assertEquals("下载", failure.stage)
+        assertEquals("连不上", failure.message)
+        assertTrue(failure.cause.orEmpty().contains("IllegalStateException"), failure.cause.orEmpty())
+        assertTrue(failure.cause.orEmpty().contains("socket down"), failure.cause.orEmpty())
+        assertEquals("换个镜像试试", failure.hint)
+        assertTrue(failure.atMillis > 0L)
+    }
+
+    @Test
+    fun `抛异常的任务也记进最近失败，异常类名带得出来`() = runBlocking<Unit> {
+        assertNotNull(runner.start(spec("throw-log") { throw IllegalStateException("模拟失败") }))
+        awaitIdle()
+        val failure = runner.recentFailures.value.single()
+        assertEquals("模拟失败", failure.message)
+        assertTrue(failure.cause.orEmpty().contains("IllegalStateException"), failure.cause.orEmpty())
+    }
+
+    @Test
+    fun `成功与取消不进最近失败，dismiss 也不清失败记录`() = runBlocking<Unit> {
+        val okId = assertNotNull(runner.start(spec("ok-log") { Outcome.Ok(Unit) }))
+        awaitIdle()
+        val gate = CompletableDeferred<Unit>()
+        val cancelId = assertNotNull(runner.start(spec("cancel-log") { gate.await(); Outcome.Ok(Unit) }))
+        runner.cancel(cancelId)
+        awaitIdle()
+        assertTrue(runner.recentFailures.value.isEmpty(), "成功与取消都不该记成失败")
+
+        val failId = assertNotNull(
+            runner.start(spec("fail-dismiss") { Outcome.Failed(FailureReason("下载", "连不上")) }),
+        )
+        awaitIdle()
+        runner.dismiss(failId)
+        runner.dismiss(okId)
+        assertEquals(1, runner.recentFailures.value.size, "点知道了只摘任务行，不丢失败摘要")
+    }
+
+    @Test
+    fun `最近失败最多留五条，最旧的挤出去`() = runBlocking<Unit> {
+        for (i in 1..6) {
+            assertNotNull(
+                runner.start(spec("fail-$i") { Outcome.Failed(FailureReason(stage = "下载", message = "错 $i")) }),
+                "第 $i 条失败任务要能启动",
+            )
+            awaitIdle()
+        }
+        assertEquals(listOf("错 2", "错 3", "错 4", "错 5", "错 6"), runner.recentFailures.value.map { it.message })
+    }
 }
