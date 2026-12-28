@@ -7,7 +7,9 @@ import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
 import io.github.huang404yan.platypus.core.contract.http.HttpStreamResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -393,5 +395,70 @@ class JvmHttpTest {
         assertNotNull(cancelled, "取消该从阻塞读里抛出来；实际 outcome=" + outcome + " 等了 " + elapsedMs + " ms")
         assertNull(outcome, "取消后不该再返回 Outcome")
         assertTrue(elapsedMs < 2_000L, "取消该立即断开阻塞读，实际等了 " + elapsedMs + " ms")
+    }
+
+    /**
+     * 让桩服务发 1 字节后挂住 5 秒；客户端在阻塞读期间取消，必须立刻抛取消而不是等到服务端放手。
+     */
+    private suspend fun assertCancelWhileBlocked(path: String, call: suspend () -> Any?) = coroutineScope {
+        val release = CountDownLatch(1)
+        val sent = CountDownLatch(1)
+        server.createContext(path) { exchange ->
+            exchange.sendResponseHeaders(200, 0)
+            exchange.responseBody.use { body ->
+                body.write('x'.code)
+                body.flush()
+                sent.countDown()
+                release.await(5, TimeUnit.SECONDS)
+            }
+        }
+        var cancelled: CancellationException? = null
+        val worker = launch(Dispatchers.IO) {
+            try {
+                call()
+            } catch (e: CancellationException) {
+                cancelled = e
+            }
+        }
+        try {
+            assertTrue(sent.await(5, TimeUnit.SECONDS), "桩要先把首字节发出去")
+            // 等客户端真的走进下一次阻塞读，避免它抢在取消前读完首块就自己返回。
+            kotlinx.coroutines.delay(150)
+            val startedAt = System.nanoTime()
+            worker.cancel()
+            worker.join()
+            val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
+            assertNotNull(cancelled, "取消该从阻塞读里抛出来，实际等了 " + elapsedMs + " ms")
+            assertTrue(elapsedMs < 2_500L, "取消后该立刻断开阻塞读，实际等了 " + elapsedMs + " ms")
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun `execute 取消会立即返回，不等阻塞读醒来`() = runBlocking<Unit> {
+        assertCancelWhileBlocked("/hang-execute") {
+            http.execute(HttpRequest(url = url("/hang-execute"), readTimeoutMillis = 10_000))
+        }
+    }
+
+    @Test
+    fun `download 取消会立即返回，不等阻塞读醒来`() = runBlocking<Unit> {
+        assertCancelWhileBlocked("/hang-download") {
+            http.download(
+                request = HttpRequest(url = url("/hang-download"), readTimeoutMillis = 10_000),
+                maxBytes = 1024L * 1024L,
+            )
+        }
+    }
+
+    @Test
+    fun `probe 取消会立即返回，不等阻塞读醒来`() = runBlocking<Unit> {
+        assertCancelWhileBlocked("/hang-probe") {
+            http.probe(
+                request = HttpRequest(url = url("/hang-probe"), readTimeoutMillis = 10_000),
+                maxBytes = 1024L * 1024L,
+            )
+        }
     }
 }

@@ -12,12 +12,15 @@ import io.github.huang404yan.platypus.core.contract.http.HttpResponse
 import io.github.huang404yan.platypus.core.contract.http.HttpStreamResult
 import io.github.huang404yan.platypus.core.contract.http.ProbeReading
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.DisposableHandle
+import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Proxy
@@ -57,7 +60,7 @@ class JvmHttp(
                 ),
             )
         }
-        return withContext(Dispatchers.IO) { send(url, request) }
+        return awaitBlocking { connection -> send(url, request, connection) }
     }
 
     override suspend fun download(request: HttpRequest, maxBytes: Long): Outcome<HttpBinary> {
@@ -71,7 +74,7 @@ class JvmHttp(
                 ),
             )
         }
-        return withContext(Dispatchers.IO) { receive(url, request, maxBytes) }
+        return awaitBlocking { connection -> receive(url, request, maxBytes, connection) }
     }
 
     override suspend fun probe(request: HttpRequest, maxBytes: Long): Outcome<ProbeReading> {
@@ -85,7 +88,7 @@ class JvmHttp(
                 ),
             )
         }
-        return withContext(Dispatchers.IO) { readSome(url, request, maxBytes) }
+        return awaitBlocking { connection -> readSome(url, request, maxBytes, connection) }
     }
 
     override suspend fun stream(
@@ -103,8 +106,75 @@ class JvmHttp(
                 ),
             )
         }
-        return withContext(Dispatchers.IO) { pour(url, request, onStart, onChunk) }
+        return awaitBlocking { connection -> pour(url, request, onStart, onChunk, connection) }
     }
+
+    /** 当前连接的可变引用：取消路径在后台拿它断开连接。 */
+    private class ConnectionRef {
+        @Volatile
+        var current: HttpURLConnection? = null
+
+        @Volatile
+        var reader: Thread? = null
+    }
+
+    /** disconnect 在别的线程里可能一直等读锁，统一丢到独立线程，绝不让取消方陪着等。 */
+    private fun disconnectInBackground(connection: ConnectionRef) {
+        if (connection.current == null) return
+        Thread({ disconnectQuietly(connection.current) }, "platypus-http-disconnect").apply {
+            isDaemon = true
+        }.start()
+    }
+
+    private fun disconnectQuietly(connection: HttpURLConnection?) {
+        try {
+            connection?.disconnect()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * 把整段阻塞 HTTP 调用挪到独立的 IO 协程里；调用方协程被取消时立刻以 CancellationException 返回。
+     * HttpURLConnection 的阻塞读不能跨线程可靠打断：disconnect() 会等读锁（实测最多 5s），
+     * 所以取消后后台那次请求读到数据、超时或被断开后自己在 finally 里收尾。
+     */
+    @OptIn(DelicateCoroutinesApi::class)
+    private suspend fun <O> awaitBlocking(block: suspend (ConnectionRef) -> O): O {
+        val connection = ConnectionRef()
+        val deferred = GlobalScope.async(Dispatchers.IO) {
+            connection.reader = Thread.currentThread()
+            block(connection)
+        }
+        return try {
+            deferred.await()
+        } catch (e: CancellationException) {
+            deferred.cancel()
+            disconnectInBackground(connection)
+            throw e
+        }
+    }
+
+    /**
+     * 流式读取里的取消钩子：阻塞在 input.read 上时循环里的 ensureActive 来不及执行。
+     * 同一线程（回调里自己取消）直接断开；别的线程（外部取消）丢到后台，不拖住取消方。
+     * 用 onCancelling 钩子：普通的 invokeOnCompletion 要等协程进入完成态，阻塞读不结束就等不到。
+     */
+    @OptIn(InternalCoroutinesApi::class)
+    private suspend fun disconnectOnCancel(ref: ConnectionRef): DisposableHandle? =
+        currentCoroutineContext()[Job]?.invokeOnCompletion(
+            onCancelling = true,
+            invokeImmediately = true,
+        ) { cause ->
+            if (cause is CancellationException) {
+                if (Thread.currentThread() == ref.reader) {
+                    disconnectQuietly(ref.current)
+                } else {
+                    disconnectInBackground(ref)
+                }
+            }
+        }
 
     /**
      * 边读边交出去。
@@ -116,33 +186,18 @@ class JvmHttp(
      * 上层于是换个镜像重试一个永远失败的操作（磁盘满了、摘要算法不对）。
      * 所以先用 [CallbackFailure] 把它标出来，在最外层原样扔回去。
      */
-    @OptIn(InternalCoroutinesApi::class)
     private suspend fun pour(
         url: String,
         request: HttpRequest,
         onStart: suspend (status: Int, headers: Map<String, String>) -> Boolean,
         onChunk: suspend (chunk: ByteArray, length: Int) -> Boolean,
+        connection: ConnectionRef,
     ): Outcome<HttpStreamResult> {
-        var connection: HttpURLConnection? = null
-        // 服务端不再发下一块时 input.read 会一直阻塞，循环里的 ensureActive 来不及执行；
-        // 取消时直接断开连接，让阻塞的读以 IOException 返回，再由下面先重抛取消。
-        // 用 onCancelling 钩子：普通的 invokeOnCompletion 要等协程进入完成态，阻塞读不结束就等不到。
-        val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion(
-            onCancelling = true,
-            invokeImmediately = true,
-        ) { cause ->
-            if (cause is CancellationException) {
-                try {
-                    connection?.disconnect()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                }
-            }
-        }
+        val cancelHandle = disconnectOnCancel(connection)
         return try {
             val opened = open(url, request)
-            connection = opened
+            connection.current = opened
+            currentCoroutineContext().ensureActive()
             val status = opened.responseCode
             val headers = headersOf(opened)
             if (!through { onStart(status, headers) }) {
@@ -185,7 +240,7 @@ class JvmHttp(
             Outcome.Failed(reasonFor(url, e, e.message ?: e::class.simpleName))
         } finally {
             cancelHandle?.dispose()
-            connection?.disconnect()
+            connection.current?.disconnect()
         }
     }
 
@@ -208,13 +263,18 @@ class JvmHttp(
      * 测出来的速度是带宽，不是响应。所以是边读边数，到了就跳出循环、关流、断开。
      * 字节也不留在内存里，测速只关心「读到了多少」。
      */
-    private fun readSome(url: String, request: HttpRequest, maxBytes: Long): Outcome<ProbeReading> {
+    private suspend fun readSome(
+        url: String,
+        request: HttpRequest,
+        maxBytes: Long,
+        connection: ConnectionRef,
+    ): Outcome<ProbeReading> {
         val startedAt = System.nanoTime()
         fun elapsed(): Long = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(1L)
-        var connection: HttpURLConnection? = null
         return try {
             val opened = open(url, request)
-            connection = opened
+            connection.current = opened
+            currentCoroutineContext().ensureActive()
             val status = opened.responseCode
             if (status !in 200..299) {
                 // 404/403 对测速是「这条路上没有这个文件」，算一次正常读数，不读错误页。
@@ -227,16 +287,18 @@ class JvmHttp(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
             Outcome.Failed(reasonFor(url, e, e.message))
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             Outcome.Failed(reasonFor(url, e, e.message ?: e::class.simpleName))
         } finally {
-            connection?.disconnect()
+            connection.current?.disconnect()
         }
     }
 
     /** 读到 [limit] 或流结束为止，返回读到的字节数。**不缓存**，测速不看内容。 */
-    private fun drain(input: java.io.InputStream, limit: Long): Long {
+    private suspend fun drain(input: java.io.InputStream, limit: Long): Long {
         var total = 0L
         val chunk = ByteArray(16 * 1024)
         input.use {
@@ -244,17 +306,23 @@ class JvmHttp(
                 val want = minOf(chunk.size.toLong(), limit - total).toInt()
                 val read = it.read(chunk, 0, want)
                 if (read < 0) break
+                currentCoroutineContext().ensureActive()
                 total += read
             }
         }
         return total
     }
 
-    private fun receive(url: String, request: HttpRequest, maxBytes: Long): Outcome<HttpBinary> {
-        var connection: HttpURLConnection? = null
+    private suspend fun receive(
+        url: String,
+        request: HttpRequest,
+        maxBytes: Long,
+        connection: ConnectionRef,
+    ): Outcome<HttpBinary> {
         return try {
             val opened = open(url, request)
-            connection = opened
+            connection.current = opened
+            currentCoroutineContext().ensureActive()
             val status = opened.responseCode
             val stream = if (status in 200..299) opened.inputStream else opened.errorStream
             val bytes = stream?.use { readBytes(it, maxBytes, url) } ?: ByteArray(0)
@@ -262,16 +330,18 @@ class JvmHttp(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
             Outcome.Failed(reasonFor(url, e, e.message))
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             Outcome.Failed(reasonFor(url, e, e.message ?: e::class.simpleName))
         } finally {
-            connection?.disconnect()
+            connection.current?.disconnect()
         }
     }
 
     /** 读字节流；超过 [maxBytes] 就抛，别让一张图把内存吃光。 */
-    private fun readBytes(input: java.io.InputStream, maxBytes: Long, url: String): ByteArray {
+    private suspend fun readBytes(input: java.io.InputStream, maxBytes: Long, url: String): ByteArray {
         val limit = if (maxBytes > 0L) maxBytes else DEFAULT_MAX_BYTES
         val buffer = java.io.ByteArrayOutputStream()
         val chunk = ByteArray(16 * 1024)
@@ -279,6 +349,7 @@ class JvmHttp(
         while (true) {
             val read = input.read(chunk)
             if (read < 0) break
+            currentCoroutineContext().ensureActive()
             total += read
             if (total > limit) throw IOException(text.contentTooLarge(limit, url))
             buffer.write(chunk, 0, read)
@@ -286,20 +357,26 @@ class JvmHttp(
         return buffer.toByteArray()
     }
 
-    private fun send(url: String, request: HttpRequest): Outcome<HttpResponse> {
-        var connection: HttpURLConnection? = null
+    private suspend fun send(
+        url: String,
+        request: HttpRequest,
+        connection: ConnectionRef,
+    ): Outcome<HttpResponse> {
         return try {
             val opened = open(url, request)
-            connection = opened
+            connection.current = opened
+            currentCoroutineContext().ensureActive()
             Outcome.Ok(read(opened, request))
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
             Outcome.Failed(reasonFor(url, e, e.message))
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             Outcome.Failed(reasonFor(url, e, e.message ?: e::class.simpleName))
         } finally {
-            connection?.disconnect()
+            connection.current?.disconnect()
         }
     }
 
@@ -330,13 +407,27 @@ class JvmHttp(
     }
 
     /** 读响应。**非 2xx 也是正常结果**，不在这里抛：调用方要能自己判 404/204。 */
-    private fun read(connection: HttpURLConnection, request: HttpRequest): HttpResponse {
+    private suspend fun read(connection: HttpURLConnection, request: HttpRequest): HttpResponse {
         val status = connection.responseCode
         val text = if (request.method == HttpMethod.HEAD) {
             ""
         } else {
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (stream == null) {
+                ""
+            } else {
+                stream.bufferedReader(Charsets.UTF_8).use { reader ->
+                    val out = StringBuilder()
+                    val buffer = CharArray(8 * 1024)
+                    while (true) {
+                        val n = reader.read(buffer)
+                        if (n < 0) break
+                        currentCoroutineContext().ensureActive()
+                        out.append(buffer, 0, n)
+                    }
+                    out.toString()
+                }
+            }
         }
         return HttpResponse(status = status, text = text, headers = headersOf(connection))
     }
