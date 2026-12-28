@@ -587,6 +587,67 @@ def parse_checks(repo: Path):
             "visible_in_check": "checkResultUsage" in out["root_check_wiring"].get("targets", []),
         }
 
+    # checkLayerBoundaries (2026-12-28): 桌面/移动线不互引、core 不反引端上、长任务作用域只许一处
+    tb = task_block(raw, masked, "checkLayerBoundaries")
+    if tb:
+        rb = tb["raw_block"]
+        modules = []
+        sm = re.search(r"val\s+scanned\s*=\s*listOf\(([^)]*)\)", rb)
+        if sm:
+            modules = re.findall(r"\"([\w-]+)\"", sm.group(1))
+        prefixes = sorted(set(re.findall(r"\"(io\.github\.huang404yan\.platypus\.[\w.]+|android\.)\"\s+to\b", rb)))
+        scope_root_m = re.search(r"val\s+uiMain\s*=\s*file\(\"([^\"]+)\"\)", rb)
+        scope_allowed = []
+        sam = re.search(r"val\s+scopeAllowed\s*=\s*(emptySet<[^>]*>|setOf\(([^)]*)\))", rb)
+        if sam:
+            scope_allowed = re.findall(r"\"([^\"]+)\"", sam.group(1))
+        out["tasks"]["checkLayerBoundaries"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_modules": modules,
+            "forbidden_import_prefixes": prefixes,
+            "long_task_scope_scan_root": scope_root_m.group(1) if scope_root_m else None,
+            "long_task_scope_allowed": scope_allowed,
+            "long_task_scope_marker": "CoroutineScope(SupervisorJob" if "CoroutineScope(SupervisorJob" in rb else None,
+            "visible_in_check": "checkLayerBoundaries" in out["root_check_wiring"].get("targets", []),
+        }
+
+    # checkProcessBoundaries (2026-12-28): engine/contract 不许自己起进程
+    tb = task_block(raw, masked, "checkProcessBoundaries")
+    if tb:
+        rb = tb["raw_block"]
+        inc = [m.group(1) for m in re.finditer(r"include\(\"([^\"]+)\"\)", rb)]
+        markers = re.findall(r'\.contains\("([^"]+)"\)', rb)
+        out["tasks"]["checkProcessBoundaries"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_root": "core" if 'file("core")' in rb else None,
+            "include_globs": inc,
+            "forbidden_markers": markers,
+            "visible_in_check": "checkProcessBoundaries" in out["root_check_wiring"].get("targets", []),
+        }
+
+    # checkEngineBoundaries (2026-12-28): engine/contract 不许自己 new File
+    tb = task_block(raw, masked, "checkEngineBoundaries")
+    if tb:
+        rb = tb["raw_block"]
+        inc = [m.group(1) for m in re.finditer(r"include\(\"([^\"]+)\"\)", rb)]
+        fm = re.search(r'val\s+fileCall\s*=\s*Regex\("((?:[^"\\]|\\.)*)"\)', rb)
+        out["tasks"]["checkEngineBoundaries"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_root": "core" if 'file("core")' in rb else None,
+            "include_globs": inc,
+            "forbidden_call_regex": fm.group(1) if fm else None,
+            "visible_in_check": "checkEngineBoundaries" in out["root_check_wiring"].get("targets", []),
+        }
+
     # checkRuntimeModules (2026-12-28): 打包运行时 modules 必须含物理内存探测所需模块
     tb = task_block(raw, masked, "checkRuntimeModules")
     if tb:
