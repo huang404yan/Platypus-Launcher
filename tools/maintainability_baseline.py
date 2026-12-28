@@ -612,6 +612,25 @@ def parse_checks(repo: Path):
     wired_targets = out["root_check_wiring"].get("targets", [])
     out["unparsed_root_check_targets"] = [t for t in wired_targets if t not in out["tasks"]]
 
+    # 未解析目标必须与本清单一致；不一致时 main 写盘后返回非零。
+    baseline_rel = "gradle/unparsed-check-baseline.txt"
+    baseline_path = repo / baseline_rel
+    baseline_entries = []
+    if baseline_path.is_file():
+        for line in read_text(baseline_path).splitlines():
+            t = line.strip()
+            if t and not t.startswith("#"):
+                baseline_entries.append(t)
+    known = set(baseline_entries)
+    unparsed_set = set(out["unparsed_root_check_targets"])
+    out["unparsed_root_check_baseline"] = {
+        "file": baseline_rel,
+        "entries": len(baseline_entries),
+        "registered": baseline_entries,
+        "unregistered": [t for t in out["unparsed_root_check_targets"] if t not in known],
+        "expired": [t for t in baseline_entries if t not in unparsed_set],
+    }
+
     # Gradle-script references to runCatching / Outcome / Result
     refs = []
     for f in gradle_files(repo):
@@ -769,7 +788,7 @@ METHODOLOGY = {
     },
     "gradle_facts": {
         "scope": "build.gradle.kts, core/ui/app-desktop/androidApp build.gradle.kts.",
-"rule": "Task blocks and registered keys are parsed from the Kotlin DSL source; masked text is used for brace/paren balance; raw text is used only to read string literals. checkCancellationSafety fields are derived from its block text; checkGlobalState keys from the inRegister mapOf keys; checkRuntimeModules fields come from its required modules list and the scanned desktop build path. unparsed_root_check_targets lists root check dependsOn targets that have no parsed task block.",
+"rule": "Task blocks and registered keys are parsed from the Kotlin DSL source; masked text is used for brace/paren balance; raw text is used only to read string literals. checkCancellationSafety fields are derived from its block text; checkGlobalState keys from the inRegister mapOf keys; checkRuntimeModules fields come from its required modules list and the scanned desktop build path. unparsed_root_check_targets lists root check dependsOn targets that have no parsed task block; they must match gradle/unparsed-check-baseline.txt. A target absent from that list is reported under checks.unparsed_root_check_baseline.unregistered, an entry that is parsed or no longer wired under .expired, and either condition makes the script exit 1 after writing the JSON.",
     },
 }
 
@@ -901,6 +920,16 @@ def main(argv=None):
         print("wrote " + str(out) + " (" + str(len(text.encode("utf-8"))) + " bytes)")
     else:
         sys.stdout.write(text)
+    baseline = payload.get("checks", {}).get("unparsed_root_check_baseline", {})
+    unregistered = baseline.get("unregistered", [])
+    expired = baseline.get("expired", [])
+    if unregistered or expired:
+        print("error: 根 check 接线与 tools/maintainability_baseline.py 的解析结果不一致：", file=sys.stderr)
+        if unregistered:
+            print("  未解析且未登记进 gradle/unparsed-check-baseline.txt：" + "、".join(unregistered), file=sys.stderr)
+        if expired:
+            print("  gradle/unparsed-check-baseline.txt 已过期（已解析或不再接线）：" + "、".join(expired), file=sys.stderr)
+        return 1
     return 0
 
 
