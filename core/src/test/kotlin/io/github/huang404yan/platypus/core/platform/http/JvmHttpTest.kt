@@ -6,6 +6,10 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.http.HttpMethod
 import io.github.huang404yan.platypus.core.contract.http.HttpRequest
 import io.github.huang404yan.platypus.core.contract.http.HttpStreamResult
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
@@ -310,5 +314,45 @@ class JvmHttpTest {
             "回调的异常该原样穿出来，实际 " + thrown,
         )
         assertEquals("磁盘满了", thrown.message)
+    }
+
+    @Test
+    fun `stream 在回调里取消后，下一块就不继续读`() = runBlocking<Unit> {
+        val blockSize = 1024
+        val totalBlocks = 64
+        server.createContext("/trickle") { exchange ->
+            exchange.sendResponseHeaders(200, 0)
+            exchange.responseBody.use { body ->
+                val block = ByteArray(blockSize) { 'x'.code.toByte() }
+                runCatching {
+                    repeat(totalBlocks) {
+                        body.write(block)
+                        body.flush()
+                        Thread.sleep(50)
+                    }
+                }
+            }
+        }
+        var received = 0L
+        var cancelled: CancellationException? = null
+        var outcome: Outcome<HttpStreamResult>? = null
+        val worker = launch {
+            try {
+                outcome = http.stream(
+                    request = HttpRequest(url("/trickle"), readTimeoutMillis = 5_000),
+                    onChunk = { _, length ->
+                        received += length
+                        currentCoroutineContext()[Job]?.cancel()
+                        true
+                    },
+                )
+            } catch (e: CancellationException) {
+                cancelled = e
+            }
+        }
+        worker.join()
+        assertNotNull(cancelled, "取消该从读循环里抛出来；实际 outcome=" + outcome + " received=" + received)
+        assertNull(outcome, "取消后不该再返回 Outcome")
+        assertTrue(received <= 3L * blockSize, "取消后该很快停下，实际读了 " + received + " / " + (blockSize * totalBlocks))
     }
 }
