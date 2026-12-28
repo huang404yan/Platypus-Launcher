@@ -7,6 +7,7 @@ import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.contract.task.TaskPhase
 import io.github.huang404yan.platypus.core.contract.task.TaskProgress
 import io.github.huang404yan.platypus.core.contract.task.TaskSpec
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -298,5 +299,61 @@ class DefaultTaskRunnerTest {
             awaitIdle()
         }
         assertEquals(listOf("错 2", "错 3", "错 4", "错 5", "错 6"), runner.recentFailures.value.map { it.message })
+    }
+
+    @Test
+    fun `取消后吞掉取消返回成功，终态仍是已取消`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        val id = assertNotNull(
+            runner.start(
+                spec("late-ok") {
+                    try {
+                        gate.await()
+                    } catch (e: CancellationException) {
+                        // 任务方吞掉取消，照样返回成功。
+                    }
+                    Outcome.Ok(Unit)
+                },
+            ),
+        )
+        withTimeout(5_000) {
+            runner.tasks.first { list -> list.any { it.id == id && it.phase is TaskPhase.Running } }
+        }
+        runner.cancel(id)
+        awaitIdle()
+        assertEquals(
+            TaskPhase.Cancelled,
+            runner.tasks.value.first { it.id == id }.phase,
+            "取消是终态，迟到的成功不能改写它",
+        )
+        assertTrue(runner.recentFailures.value.isEmpty(), "成功不该记进失败")
+    }
+
+    @Test
+    fun `取消后返回失败，终态仍是已取消且不进最近失败`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        val id = assertNotNull(
+            runner.start(
+                spec("late-fail") {
+                    try {
+                        gate.await()
+                    } catch (e: CancellationException) {
+                        // 任务方没把取消继续抛出去，而是返回自己的失败结论。
+                    }
+                    Outcome.Failed(FailureReason("下载", "迟到的失败"))
+                },
+            ),
+        )
+        withTimeout(5_000) {
+            runner.tasks.first { list -> list.any { it.id == id && it.phase is TaskPhase.Running } }
+        }
+        runner.cancel(id)
+        awaitIdle()
+        assertEquals(
+            TaskPhase.Cancelled,
+            runner.tasks.value.first { it.id == id }.phase,
+            "取消是终态，迟到的失败不能改写它",
+        )
+        assertTrue(runner.recentFailures.value.isEmpty(), "已经取消的任务不该进最近失败")
     }
 }

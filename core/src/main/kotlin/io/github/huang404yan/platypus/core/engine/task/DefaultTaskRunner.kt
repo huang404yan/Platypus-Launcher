@@ -133,9 +133,9 @@ class DefaultTaskRunner(
     override fun isBusy(key: String): Boolean = synchronized(lock) { byKey.containsKey(key) }
 
     private suspend fun body(spec: TaskSpec, id: TaskId) {
-        update(id) { it.copy(phase = TaskPhase.Running) }
+        update(id) { if (it.finished) it else it.copy(phase = TaskPhase.Running) }
         val outcome = try {
-            spec.action { progress -> update(id) { it.copy(progress = progress) } }
+            spec.action { progress -> update(id) { if (it.finished) it else it.copy(progress = progress) } }
         } catch (e: CancellationException) {
             // 取消不是失败：往上抛让协程正常结束，终态在 forget 里落。
             throw e
@@ -151,21 +151,25 @@ class DefaultTaskRunner(
             )
         }
         val finishedAt = now()
+        // 终态不可改写：取消先落地时，迟到的成功/失败只能收尾，不能覆盖快照。
         when (outcome) {
             is Outcome.Ok -> update(id) {
-                it.copy(phase = TaskPhase.Done, progress = null, finishedAtMillis = finishedAt)
+                if (it.finished) it
+                else it.copy(phase = TaskPhase.Done, progress = null, finishedAtMillis = finishedAt)
             }
             is Outcome.Failed -> {
-                val wasCancelled = synchronized(lock) {
-                    _tasks.value.firstOrNull { it.id == id }?.phase == TaskPhase.Cancelled
+                val alreadyFinished = synchronized(lock) {
+                    _tasks.value.firstOrNull { it.id == id }?.finished == true
                 }
-                if (!wasCancelled) recordFailure(spec, outcome.reason, finishedAt)
+                if (!alreadyFinished) recordFailure(spec, outcome.reason, finishedAt)
                 update(id) {
-                    it.copy(phase = TaskPhase.Failed(outcome.reason), progress = null, finishedAtMillis = finishedAt)
+                    if (it.finished) it
+                    else it.copy(phase = TaskPhase.Failed(outcome.reason), progress = null, finishedAtMillis = finishedAt)
                 }
             }
             Outcome.Cancelled -> update(id) {
-                it.copy(phase = TaskPhase.Cancelled, progress = null, finishedAtMillis = finishedAt)
+                if (it.finished) it
+                else it.copy(phase = TaskPhase.Cancelled, progress = null, finishedAtMillis = finishedAt)
             }
         }
     }
