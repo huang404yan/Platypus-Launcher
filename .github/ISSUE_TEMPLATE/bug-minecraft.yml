@@ -1,0 +1,106 @@
+name: Minecraft 崩溃或启动失败
+description: 游戏无法启动、启动后崩溃、卡在加载或日志报错时用
+title: "[Minecraft] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请删掉日志与诊断包里的账号密码、令牌、不想公开的路径或服务器地址。
+        崩溃请尽量附上游戏日志、crash-report 或诊断包，三者有其一就够定位大部分问题。
+  - type: input
+    id: version
+    attributes:
+      label: 启动器版本
+      description: 窗口标题或「关于」页里显示的完整版本号
+      placeholder: 0.8.0-preview.28
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: 来源或 commit
+      description: 官方预览版写「官方预览版」；本地包、自编译或其它来源写清提交号或包名
+      placeholder: 官方预览版 / 26d9b07f / 本地 full-local-1228e
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Minecraft 版本与加载器
+      description: 如 1.20.1 / Forge 47.4.29 / Fabric 0.15.11 / 原版
+      placeholder: 1.20.1 / Forge 47.4.29
+    validations:
+      required: true
+  - type: input
+    id: java
+    attributes:
+      label: Java 版本与路径
+      description: 版本设置里的 Java 或诊断页显示的那一项；不确定就写「不确定」
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统
+      options:
+        - Windows 10
+        - Windows 11
+        - Linux
+        - Android
+        - 其它（在下面补充）
+    validations:
+      required: true
+  - type: dropdown
+    id: when
+    attributes:
+      label: 出在什么时候
+      options:
+        - 点启动后没有窗口
+        - 启动后加载到一半退出
+        - 进入主菜单或世界后崩溃
+        - 其他（在下面补充）
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从打开启动器到出问题的每一步；有没有装模组或改过设置也写清楚
+      placeholder: |
+        1. 打开……
+        2. 选择……
+        3. 点击启动，……
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 有报错就贴原文，方便直接搜代码
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 日志、crash-report 或诊断包
+      description: 游戏日志、crash-report 或诊断页导出的诊断包；没有就写「无法获取」并说明原因
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截图、模组列表或其它补充
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已检查日志、诊断包与截图，不含账号密码、令牌等不想公开的内容
+          required: true
