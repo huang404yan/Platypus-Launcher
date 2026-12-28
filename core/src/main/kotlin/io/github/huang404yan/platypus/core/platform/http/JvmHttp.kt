@@ -13,6 +13,8 @@ import io.github.huang404yan.platypus.core.contract.http.HttpStreamResult
 import io.github.huang404yan.platypus.core.contract.http.ProbeReading
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
@@ -114,6 +116,7 @@ class JvmHttp(
      * 上层于是换个镜像重试一个永远失败的操作（磁盘满了、摘要算法不对）。
      * 所以先用 [CallbackFailure] 把它标出来，在最外层原样扔回去。
      */
+    @OptIn(InternalCoroutinesApi::class)
     private suspend fun pour(
         url: String,
         request: HttpRequest,
@@ -121,6 +124,22 @@ class JvmHttp(
         onChunk: suspend (chunk: ByteArray, length: Int) -> Boolean,
     ): Outcome<HttpStreamResult> {
         var connection: HttpURLConnection? = null
+        // 服务端不再发下一块时 input.read 会一直阻塞，循环里的 ensureActive 来不及执行；
+        // 取消时直接断开连接，让阻塞的读以 IOException 返回，再由下面先重抛取消。
+        // 用 onCancelling 钩子：普通的 invokeOnCompletion 要等协程进入完成态，阻塞读不结束就等不到。
+        val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion(
+            onCancelling = true,
+            invokeImmediately = true,
+        ) { cause ->
+            if (cause is CancellationException) {
+                try {
+                    connection?.disconnect()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
+        }
         return try {
             val opened = open(url, request)
             connection = opened
@@ -159,10 +178,13 @@ class JvmHttp(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
             Outcome.Failed(reasonFor(url, e, e.message))
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             Outcome.Failed(reasonFor(url, e, e.message ?: e::class.simpleName))
         } finally {
+            cancelHandle?.dispose()
             connection?.disconnect()
         }
     }

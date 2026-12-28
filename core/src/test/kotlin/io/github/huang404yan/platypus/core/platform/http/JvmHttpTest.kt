@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -354,5 +356,42 @@ class JvmHttpTest {
         assertNotNull(cancelled, "取消该从读循环里抛出来；实际 outcome=" + outcome + " received=" + received)
         assertNull(outcome, "取消后不该再返回 Outcome")
         assertTrue(received <= 3L * blockSize, "取消后该很快停下，实际读了 " + received + " / " + (blockSize * totalBlocks))
+    }
+
+    @Test
+    fun `stream 取消会断开阻塞中的读，不等服务端再发一块`() = runBlocking<Unit> {
+        val release = CountDownLatch(1)
+        server.createContext("/hang") { exchange ->
+            exchange.sendResponseHeaders(200, 0)
+            exchange.responseBody.use { body ->
+                body.write('x'.code)
+                body.flush()
+                release.await(5, TimeUnit.SECONDS)
+            }
+        }
+        var cancelled: CancellationException? = null
+        var outcome: Outcome<HttpStreamResult>? = null
+        var received = 0L
+        val startedAt = System.nanoTime()
+        val worker = launch {
+            try {
+                outcome = http.stream(
+                    request = HttpRequest(url("/hang"), readTimeoutMillis = 10_000),
+                    onChunk = { _, length ->
+                        received += length
+                        currentCoroutineContext()[Job]?.cancel()
+                        true
+                    },
+                )
+            } catch (e: CancellationException) {
+                cancelled = e
+            }
+        }
+        worker.join()
+        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
+        release.countDown()
+        assertNotNull(cancelled, "取消该从阻塞读里抛出来；实际 outcome=" + outcome + " 等了 " + elapsedMs + " ms")
+        assertNull(outcome, "取消后不该再返回 Outcome")
+        assertTrue(elapsedMs < 2_000L, "取消该立即断开阻塞读，实际等了 " + elapsedMs + " ms")
     }
 }
