@@ -16,7 +16,9 @@ class JvmFileSystemTest {
 
     private val fs = JvmFileSystem()
 
-    private fun tempDir(): File = Files.createTempDirectory("platypus-fs-test").toFile()
+    // GitHub 的 Windows runner 上 %TEMP% 是 8.3 短名（…\RUNNER~1\…），fs.resolve 的 canonicalFile 会展开成长名；
+    // 临时目录先规范掉，期望值才不会拿短名去跟长名比（CI 上 `resolve 把点点折掉` 就栽在这）。
+    private fun tempDir(): File = Files.createTempDirectory("platypus-fs-test").toFile().canonicalFile
 
     private fun path(file: File): FsPath = FsPath(file.absolutePath.replace('\\', '/'))
 
