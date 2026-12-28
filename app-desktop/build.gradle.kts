@@ -893,6 +893,10 @@ compose.desktop {
             targetFormats(*hostTargets.toTypedArray())
 
             packageName = brand.nameEn
+            // 物理内存探测靠 java.lang.management / com.sun.management.OperatingSystemMXBean。
+            // jlink 的精简运行时默认不带这两个模块，缺了 SystemMemory.totalMb 恒为 0，
+            // 内存默认值就退成 2 GB（用户实测 2026-12-28）。
+            modules("java.management", "jdk.management")
             // jpackage 只接受纯数字版本（主.次.修订），preview 后缀不能进包版本。
             packageVersion = fullVersion.substringBefore("-")
             description =
