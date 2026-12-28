@@ -14,21 +14,21 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
-import java.util.Collections
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** 失败后点「重试这一步」必须真的重新进入 Running，不能只改一句提示。 */
+/**
+ * 失败后点「重试这一步」必须真的重新跑一遍（attempt 递增、TaskCenter 启一条新任务），不能只改一句提示。
+ * 不断言能采到瞬时的 Running：StateFlow 会合并中间值，CPU 紧时 collector 可能只看到 Failed。
+ */
 class OneClickRetryTest {
 
     @BeforeTest
@@ -46,13 +46,9 @@ class OneClickRetryTest {
     }
 
     @Test
-    fun `失败后重试会重新进入 Running`() = runBlocking<Unit> {
+    fun `失败后重试会真正重新跑一遍`() = runBlocking<Unit> {
         val root = createTempDirectory("platypus-retry-").toFile()
         File(root, "game/versions").mkdirs()
-        val phases = Collections.synchronizedList(mutableListOf<InstallPhase>())
-        val collector = launch(Dispatchers.Default) {
-            OneClickRunner.state.collect { phases.add(it.phase) }
-        }
         try {
             fun start() = OneClickRunner.start(
                 gameDir = File(root, "game").toFsPath(),
@@ -65,35 +61,33 @@ class OneClickRetryTest {
                 strings = UiStringsZhCn,
                 preferences = DownloadPreferences(),
             )
-            start()
-            withTimeout(10_000) { OneClickRunner.state.first { it.phase is InstallPhase.Failed } }
-            withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
-            val before = phases.size
+            val baseline = OneClickRunner.state.value
+            val firstAttempt = if (baseline.phase is InstallPhase.Failed) baseline.attempt + 1 else 1
             start()
             withTimeout(10_000) {
-                while (true) {
-                    val seen = synchronized(phases) { phases.toList() }
-                    if (seen.size > before && seen.drop(before).any { it is InstallPhase.Running }) break
-                    delay(5)
-                }
+                OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == firstAttempt }
             }
-            withTimeout(10_000) { OneClickRunner.state.first { it.phase is InstallPhase.Failed } }
-            assertTrue(true)
+            withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
+            val taskIdsBefore = TaskCenter.tasks.value.map { it.id }.toSet()
+            start()
+            withTimeout(10_000) {
+                OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == firstAttempt + 1 }
+            }
+            withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
+            assertTrue(
+                TaskCenter.tasks.value.any { it.id !in taskIdsBefore && it.key == TaskCenter.ONE_CLICK },
+                "重试要启一条新的一键装任务，不能只改提示",
+            )
         } finally {
-            collector.cancel()
             TaskCenter.cancelAll()
             root.deleteRecursively()
         }
     }
 
     @Test
-    fun `刚看到 Failed 立刻重试也能进入 Running`() = runBlocking<Unit> {
+    fun `刚看到 Failed 立刻重试也能重新跑一遍`() = runBlocking<Unit> {
         val root = createTempDirectory("platypus-retry-race-").toFile()
         File(root, "game/versions").mkdirs()
-        val phases = Collections.synchronizedList(mutableListOf<InstallPhase>())
-        val collector = launch(Dispatchers.Default) {
-            OneClickRunner.state.collect { phases.add(it.phase) }
-        }
         try {
             fun start() = OneClickRunner.start(
                 gameDir = File(root, "game").toFsPath(),
@@ -106,30 +100,33 @@ class OneClickRetryTest {
                 strings = UiStringsZhCn,
                 preferences = DownloadPreferences(),
             )
+            val baseline = OneClickRunner.state.value
+            val firstAttempt = if (baseline.phase is InstallPhase.Failed) baseline.attempt + 1 else 1
             start()
-            withTimeout(10_000) { OneClickRunner.state.first { it.phase is InstallPhase.Failed } }
-            val before = phases.size
+            withTimeout(10_000) {
+                OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == firstAttempt }
+            }
+            val taskIdsBefore = TaskCenter.tasks.value.map { it.id }.toSet()
             // 不等 TaskCenter 的完成回调：UI 上重试按钮在 Failed 那一帧就已经能点了。
             start()
-            val retryRan = try {
-                withTimeout(2_000) {
-                    while (true) {
-                        val seen = synchronized(phases) { phases.toList() }
-                        if (seen.size > before && seen.drop(before).any { it is InstallPhase.Running }) break
-                        delay(2)
-                    }
+            val retried = try {
+                withTimeout(5_000) {
+                    OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == firstAttempt + 1 }
+                    true
                 }
-                true
-            } catch (e: Exception) {
+            } catch (e: TimeoutCancellationException) {
                 false
             }
-            if (!retryRan) {
+            if (!retried) {
                 val now = OneClickRunner.state.value
-                throw AssertionError("立刻重试没有重新进入 Running：phase=" + now.phase + " message=" + now.message)
+                throw AssertionError("立刻重试没有重新跑一遍：phase=" + now.phase + " attempt=" + now.attempt + " message=" + now.message)
             }
-            withTimeout(10_000) { OneClickRunner.state.first { it.phase is InstallPhase.Failed } }
+            withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
+            assertTrue(
+                TaskCenter.tasks.value.any { it.id !in taskIdsBefore && it.key == TaskCenter.ONE_CLICK },
+                "立刻重试也要启一条新的任务",
+            )
         } finally {
-            collector.cancel()
             TaskCenter.cancelAll()
             root.deleteRecursively()
         }
