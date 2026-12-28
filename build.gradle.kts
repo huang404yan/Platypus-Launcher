@@ -731,6 +731,88 @@ val checkResultUsage = tasks.register("checkResultUsage") {
     }
 }
 
+// ---- 桌面打包运行时必须带上物理内存探测所需模块（2026-12-28，1228a 回归） ----
+// 缺 java.management / jdk.management 时 jlink 精简运行时里 ManagementFactory 不可用，
+// SystemMemory.detect() 得 0，内存默认值退回 2GB（用户 2026-12-28 实测）。打包配置不会被单测覆盖，
+// 所以在这里拦：app-desktop/build.gradle.kts 的 nativeDistributions { } 里 modules(...) 必须列全。
+val checkRuntimeModules = tasks.register("checkRuntimeModules") {
+    group = "verification"
+    description = "桌面打包运行时的 modules(...) 必须包含物理内存探测所需的 java.management / jdk.management"
+
+    val desktopBuild = file("app-desktop/build.gradle.kts")
+    inputs.file(desktopBuild)
+
+    doLast {
+        val source = desktopBuild.readText()
+        val header = "nativeDistributions {"
+        val start = source.indexOf(header)
+        if (start < 0) {
+            throw GradleException("app-desktop/build.gradle.kts 里找不到 nativeDistributions 块，物理内存探测所需的模块清单无法核对")
+        }
+        var depth = 0
+        var end = -1
+        var inLineComment = false
+        var inBlockComment = false
+        var inString = false
+        var i = start + header.length - 1
+        while (i < source.length) {
+            val c = source[i]
+            val next = if (i + 1 < source.length) source[i + 1] else '\u0000'
+            if (inLineComment) {
+                if (c == '\n') inLineComment = false
+            } else if (inBlockComment) {
+                if (c == '*' && next == '/') {
+                    inBlockComment = false
+                    i++
+                }
+            } else if (inString) {
+                if (c == '\\' && i + 1 < source.length) {
+                    i++
+                } else if (c == '"') {
+                    inString = false
+                }
+            } else {
+                when {
+                    c == '/' && next == '/' -> {
+                        inLineComment = true
+                        i++
+                    }
+                    c == '/' && next == '*' -> {
+                        inBlockComment = true
+                        i++
+                    }
+                    c == '"' -> inString = true
+                    c == '{' -> depth++
+                    c == '}' -> {
+                        depth--
+                        if (depth == 0) {
+                            end = i
+                            break
+                        }
+                    }
+                }
+            }
+            i++
+        }
+        if (end < 0) throw GradleException("app-desktop/build.gradle.kts 的 nativeDistributions 块没有正确闭合")
+        val block = source.substring(start, end + 1)
+        val declared = Regex("\\bmodules\\s*\\(([^)]*)\\)")
+            .findAll(block)
+            .flatMap { Regex("\"([^\"]+)\"").findAll(it.groupValues[1]).map { m -> m.groupValues[1] } }
+            .toSet()
+        val required = listOf("java.management", "jdk.management")
+        val missing = required.filter { it !in declared }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "nativeDistributions 的 modules(...) 缺少 " + missing.joinToString(" / ") +
+                    "；缺了它打包后的精简运行时读不到物理内存，内存默认值会退回 2GB。" +
+                    "声明点：app-desktop/build.gradle.kts 的 nativeDistributions { modules(...) }；当前声明：" + declared.joinToString(", "),
+            )
+        }
+        logger.lifecycle("[runtime-modules] 检查通过：打包运行时 modules 包含 " + required.joinToString(" / "))
+    }
+}
+
 val checkGlobalState = tasks.register("checkGlobalState") {
     group = "verification"
     description = "四个模块主源码里能被外部写的进程级可变状态必须登记在册，每条写清写入点"
@@ -2308,6 +2390,7 @@ subprojects {
             checkDonateLinks,
             checkNoticeCredits,
             checkDependencyLicenses,
+            checkRuntimeModules,
         )
     }
 }
