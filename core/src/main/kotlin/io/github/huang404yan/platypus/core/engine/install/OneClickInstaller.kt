@@ -275,10 +275,17 @@ object OneClickInstaller {
                     } else {
                         ""
                     }
+                    // 还没从网络读到第一个字节：这段时间在核对盘上已有的文件（逐个 sha1），
+                    // 界面只写「已完成 N / M 个文件」看着像卡住 —— 这一阶段明说在扫描。
+                    val detail = if (snapshot.lastByteAtMillis == 0L) {
+                        strings.oneClickScanningExisting(snapshot.completedFiles, snapshot.totalFiles)
+                    } else {
+                        strings.oneClickDownloadProgress(snapshot.completedFiles, snapshot.totalFiles) + resumed
+                    }
                     onProgress(
                         StepProgress(
                             InstallStep.DOWNLOADING,
-                            strings.oneClickDownloadProgress(snapshot.completedFiles, snapshot.totalFiles) + resumed,
+                            detail,
                             done = snapshot.completedBytes,
                             total = snapshot.totalBytes,
                             // 有体积未知的文件时分母不全，界面改用文件数而不是百分比

@@ -2196,6 +2196,9 @@ interface UiStrings {
     /** 一键装 · 下载进度。 */
     fun oneClickDownloadProgress(done: Int, total: Int): String
 
+    /** 一键装 · 还没从网络读到第一个字节，正在核对盘上已有的文件。 */
+    fun oneClickScanningExisting(done: Int, total: Int): String
+
     /** 一键装 · 下载中断。 */
     fun oneClickDownloadInterrupted(reason: String): String
 
@@ -10421,6 +10424,9 @@ object UiStringsZhCn : UiStrings {
     override fun oneClickDownloadProgress(done: Int, total: Int): String =
         "已完成 " + done + " / " + total + " 个文件"
 
+    override fun oneClickScanningExisting(done: Int, total: Int): String =
+        "正在扫描未完成文件…（已确认 " + done + " / " + total + "）"
+
     override fun oneClickDownloadInterrupted(reason: String): String = "下载中断：" + reason
 
     override val oneClickDownloadInterruptedHint: String = "检查网络或换一个下载源再试。"
@@ -18423,6 +18429,9 @@ object UiStringsEnUs : UiStrings {
 
     override fun oneClickDownloadProgress(done: Int, total: Int): String =
         "Downloaded " + done + " / " + total + " files"
+
+    override fun oneClickScanningExisting(done: Int, total: Int): String =
+        "Scanning unfinished files… (" + done + " / " + total + " checked)"
 
     override fun oneClickDownloadInterrupted(reason: String): String = "Download interrupted: " + reason
 

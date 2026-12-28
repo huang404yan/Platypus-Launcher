@@ -5,7 +5,9 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.install.InstallStep
 import io.github.huang404yan.platypus.core.engine.install.LoaderChoice
+import io.github.huang404yan.platypus.core.engine.install.StepProgress
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
@@ -161,6 +163,28 @@ class OneClickRetryTest {
             TaskCenter.cancelAll()
             root.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `取消之后晚到的进度不会再写回状态`() = runBlocking<Unit> {
+        val field = OneClickRunner::class.java.getDeclaredField("_state")
+        field.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val flow = field.get(OneClickRunner) as kotlinx.coroutines.flow.MutableStateFlow<OneClickState>
+        flow.value = OneClickState(phase = InstallPhase.Running, currentStep = InstallStep.DOWNLOADING)
+        OneClickRunner.cancel(UiStringsZhCn)
+        val afterCancel = OneClickRunner.state.value
+        assertTrue(afterCancel.phase is InstallPhase.Idle, "取消后应当是 Idle")
+        // 取消时在途的下载回调晚到一拍：不许把「已完成 N / M 个文件」与步骤列表写回去。
+        OneClickRunner.onStep(
+            StepProgress(InstallStep.DOWNLOADING, "已完成 158 / 5481 个文件", done = 158L, total = 5481L),
+            System.currentTimeMillis(),
+        )
+        val afterLate = OneClickRunner.state.value
+        assertTrue(afterLate.phase is InstallPhase.Idle, "晚到进度不该改阶段")
+        assertTrue(afterLate.currentStep == InstallStep.IDLE, "晚到进度不该把底部步骤列表叫回来")
+        assertTrue(afterLate.progress == null, "晚到进度不该写回 progress")
+        kotlin.test.assertEquals(afterCancel.message, afterLate.message, "取消提示不该被进度文案覆盖")
     }
 
     private object NoJava : JavaRuntimeService {

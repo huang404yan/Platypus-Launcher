@@ -203,6 +203,7 @@ internal object OneClickRunner {
             } catch (e: Exception) {
                 val reason = e.message ?: (e::class.simpleName ?: strings[UiText.INSTANCE_UNKNOWN_ERROR])
                 _state.update { current ->
+                    if (current.phase !is InstallPhase.Running) return@update current
                     val step = current.currentStep.takeIf { it != InstallStep.IDLE } ?: InstallStep.PLANNING
                     current.copy(
                         phase = InstallPhase.Failed(step, reason),
@@ -259,6 +260,8 @@ internal object OneClickRunner {
      */
     private fun failAt(reason: FailureReason, strings: UiStrings) {
         _state.update { current ->
+            // 用户已经点了取消（phase 回到 Idle）之后才到的失败不配再亮红卡。
+            if (current.phase !is InstallPhase.Running) return@update current
             val step = InstallStep.fromName(reason.stage)
                 ?: current.currentStep.takeIf { it != InstallStep.IDLE }
                 ?: InstallStep.PLANNING
@@ -272,10 +275,13 @@ internal object OneClickRunner {
         }
     }
 
-    private fun onStep(step: StepProgress, startedAt: Long) {
+    internal fun onStep(step: StepProgress, startedAt: Long) {
         // 速度采样放在 update 外面：update 的 lambda 在竞争时会重跑，重复采样会算错间隔。
         val sampled = if (step.step == InstallStep.DOWNLOADING) meter.sample(step.done) else -1L
         _state.update { current ->
+            // 取消之后可能还有几拍在途的进度回调；它们会把 step/progress 写回去，
+            // 于是页面底部「已完成 N / M 个文件」在取消后又冒出来。不是 Running 就不收。
+            if (current.phase !is InstallPhase.Running) return@update current
             var states = current.stepStates
             var active = current.currentStep
             if (step.step != active) {
