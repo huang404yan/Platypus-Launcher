@@ -729,6 +729,105 @@ def parse_checks(repo: Path):
             "visible_in_check": "checkPlatformAccess" in out["root_check_wiring"].get("targets", []),
         }
 
+    # checkSystemShellAccess (2026-12-28): 端上不许自己调系统外壳（Desktop/AWT/Intent/剪贴板）
+    tb = task_block(raw, masked, "checkSystemShellAccess")
+    if tb:
+        rb = tb["raw_block"]
+        mb = tb["masked_block"]
+        modules = []
+        sm = re.search(r'val\s+scanned\s*=\s*listOf\(([^)]*)\)', rb)
+        if sm:
+            modules = re.findall(r'"([\w-]+)"', sm.group(1))
+        allowed_files = []
+        am = re.search(r'val\s+allowedFiles\s*=\s*listOf\(([^)]*)\)', rb)
+        if am:
+            allowed_files = re.findall(r'"([^"]+\.kt)"', am.group(1))
+        patterns = []
+        pm = re.search(r'val\s+patterns\s*=\s*listOf\s*\(', rb)
+        if pm:
+            p_open = rb.find("(", pm.end() - 1)
+            p_close = balanced_end(mb, p_open, "(", ")")
+            if p_close > p_open:
+                patterns = re.findall(r'Regex\("((?:[^"\\]|\\.)*)"\)', rb[p_open:p_close + 1])
+        out["tasks"]["checkSystemShellAccess"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_modules": modules,
+            "allowed_files": allowed_files,
+            "allowed_count": len(allowed_files),
+            "forbidden_patterns": patterns,
+            "visible_in_check": "checkSystemShellAccess" in out["root_check_wiring"].get("targets", []),
+        }
+
+    # checkFilePickerAccess (2026-12-28): 端上不许自己弹文件选择窗口
+    tb = task_block(raw, masked, "checkFilePickerAccess")
+    if tb:
+        rb = tb["raw_block"]
+        mb = tb["masked_block"]
+        modules = []
+        sm = re.search(r'val\s+scanned\s*=\s*listOf\(([^)]*)\)', rb)
+        if sm:
+            modules = re.findall(r'"([\w-]+)"', sm.group(1))
+        allowed_files = []
+        am = re.search(r'val\s+allowedFiles\s*=\s*listOf\(([^)]*)\)', rb)
+        if am:
+            allowed_files = re.findall(r'"([^"]+\.kt)"', am.group(1))
+        patterns = []
+        pm = re.search(r'val\s+patterns\s*=\s*listOf\s*\(', rb)
+        if pm:
+            p_open = rb.find("(", pm.end() - 1)
+            p_close = balanced_end(mb, p_open, "(", ")")
+            if p_close > p_open:
+                patterns = re.findall(r'Regex\("((?:[^"\\]|\\.)*)"\)', rb[p_open:p_close + 1])
+        out["tasks"]["checkFilePickerAccess"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_modules": modules,
+            "allowed_files": allowed_files,
+            "allowed_count": len(allowed_files),
+            "forbidden_patterns": patterns,
+            "visible_in_check": "checkFilePickerAccess" in out["root_check_wiring"].get("targets", []),
+        }
+
+    # checkUiTextMigration (2026-12-28): 搬过 i18n 的页面不许退回中文字面量、声明键必须被引用
+    tb = task_block(raw, masked, "checkUiTextMigration")
+    if tb:
+        rb = tb["raw_block"]
+        modules = re.findall(r'fileTree\("([\w-]+)"\)', rb)
+        ui_text_m = re.search(r'"(core/src/[^"]*UiText\.kt)"', rb)
+        pages = []
+        pm = re.search(r'val\s+migratedUiPages\s*=\s*listOf\s*\(', raw)
+        if pm:
+            p_open = raw.find("(", pm.end() - 1)
+            p_close = balanced_end(masked, p_open, "(", ")")
+            if p_close > p_open:
+                pages = re.findall(r'"([^"]+\.kt)"', raw[p_open:p_close + 1])
+        scoped = []
+        sm = re.search(r'val\s+scopedKeyPrefixes\s*=\s*listOf\s*\(', raw)
+        if sm:
+            p_open = raw.find("(", sm.end() - 1)
+            p_close = balanced_end(masked, p_open, "(", ")")
+            if p_close > p_open:
+                for tm in re.finditer(r'Triple\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)', raw[p_open:p_close + 1]):
+                    scoped.append({"prefix": tm.group(1), "module": tm.group(2), "pattern": tm.group(3)})
+        out["tasks"]["checkUiTextMigration"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_modules": modules,
+            "ui_text_file": ui_text_m.group(1) if ui_text_m else None,
+            "migrated_pages": pages,
+            "migrated_page_count": len(pages),
+            "scoped_key_prefixes": scoped,
+            "scoped_key_prefix_count": len(scoped),
+            "visible_in_check": "checkUiTextMigration" in out["root_check_wiring"].get("targets", []),
+        }
+
     # checkRuntimeModules (2026-12-28): 打包运行时 modules 必须含物理内存探测所需模块
     tb = task_block(raw, masked, "checkRuntimeModules")
     if tb:
