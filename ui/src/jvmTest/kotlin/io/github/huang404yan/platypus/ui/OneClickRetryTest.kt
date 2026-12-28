@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.install.InstallStep
 import io.github.huang404yan.platypus.core.engine.install.LoaderChoice
 import io.github.huang404yan.platypus.core.engine.install.StepProgress
@@ -185,6 +186,26 @@ class OneClickRetryTest {
         assertTrue(afterLate.currentStep == InstallStep.IDLE, "晚到进度不该把底部步骤列表叫回来")
         assertTrue(afterLate.progress == null, "晚到进度不该写回 progress")
         kotlin.test.assertEquals(afterCancel.message, afterLate.message, "取消提示不该被进度文案覆盖")
+    }
+
+    @Test
+    fun `从任务胶囊侧取消后一键装状态也回到 Idle`() = runBlocking<Unit> {
+        val field = OneClickRunner::class.java.getDeclaredField("_state")
+        field.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val flow = field.get(OneClickRunner) as kotlinx.coroutines.flow.MutableStateFlow<OneClickState>
+        flow.value = OneClickState(
+            phase = InstallPhase.Running,
+            currentStep = InstallStep.DOWNLOADING,
+            progress = StepProgress(InstallStep.DOWNLOADING, "已完成 158 / 5481 个文件", done = 158L, total = 5481L),
+            message = "已完成 158 / 5481 个文件",
+        )
+        OneClickRunner.settleCancelled(UiStringsZhCn)
+        val s = OneClickRunner.state.value
+        assertTrue(s.phase is InstallPhase.Idle, "取消后阶段要回 Idle，否则下载页一直显示正在下载安装")
+        assertTrue(s.currentStep == InstallStep.IDLE, "步骤列表要隐藏")
+        assertTrue(s.progress == null, "进度要清空")
+        kotlin.test.assertEquals(UiStringsZhCn[UiText.INSTALL_CANCELED_NOTE], s.message, "要换成取消说明")
     }
 
     private object NoJava : JavaRuntimeService {

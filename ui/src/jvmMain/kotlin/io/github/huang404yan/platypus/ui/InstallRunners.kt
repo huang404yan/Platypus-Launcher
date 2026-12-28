@@ -190,15 +190,12 @@ internal object OneClickRunner {
                     is Outcome.Failed -> failAt(done.reason, strings)
 
                     // 取消不弹红字：界面回到「没在跑」，已经下好的文件留着下次接着用。
-                    Outcome.Cancelled -> _state.update {
-                        it.copy(
-                            phase = InstallPhase.Idle,
-                            currentStep = InstallStep.IDLE,
-                            progress = null,
-                        )
-                    }
+                    Outcome.Cancelled -> settleCancelled(strings)
                 }
             } catch (e: CancellationException) {
+                // 取消也可能从顶栏任务胶囊（TaskCenter.cancelTask）过来，那条路不走 OneClickRunner.cancel。
+                // 不把状态收回 Idle 的话，下载页会一直显示「正在下载安装」、一键安装按钮灰着点不了。
+                settleCancelled(strings)
                 throw e
             } catch (e: Exception) {
                 val reason = e.message ?: (e::class.simpleName ?: strings[UiText.INSTANCE_UNKNOWN_ERROR])
@@ -244,6 +241,23 @@ internal object OneClickRunner {
                 progress = null,
                 message = strings[UiText.INSTALL_CANCELED_NOTE],
             )
+        }
+    }
+
+    /** 任务被从 TaskCenter 那侧取消（胶囊弹窗 / 取消并删除）时，一键装状态也要回到 Idle。 */
+    internal fun settleCancelled(strings: UiStrings) {
+        _state.update { current ->
+            if (current.phase is InstallPhase.Running) {
+                current.copy(
+                    phase = InstallPhase.Idle,
+                    currentStep = InstallStep.IDLE,
+                    speedBytesPerSecond = 0L,
+                    progress = null,
+                    message = strings[UiText.INSTALL_CANCELED_NOTE],
+                )
+            } else {
+                current
+            }
         }
     }
 
