@@ -1039,6 +1039,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
             onStart = onInstalled,
             onRetry = { startInstall() },
             retryNote = strings[UiText.DOWNLOADS_RETRY_NOTE],
+            attempt = install.attempt,
         )
 
         Row(
@@ -1411,6 +1412,7 @@ private fun InstallStatusBanner(
     onStart: (Instance) -> Unit = {},
     onRetry: (() -> Unit)? = null,
     retryNote: String = "",
+    attempt: Int = 1,
 ) {
     val strings = LocalUiStrings.current
     if (phase is InstallPhase.Idle) return
@@ -1583,6 +1585,14 @@ private fun InstallStatusBanner(
                     MaterialTheme.colorScheme.onPrimaryContainer
                 },
             )
+            // 重试瞬间又以同一句话失败时，单靠文案看不出「又试了」；次数一出来就能看见。
+            if (phase is InstallPhase.Failed && attempt > 1) {
+                Text(
+                    strings.downloadsRetryAttempt(attempt),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
             // 失败了：完整原因与「重试这一步」都在顶部这张卡里，不用滚到版本列表下面找。
             if (phase is InstallPhase.Failed && onRetry != null) {
                 Row(

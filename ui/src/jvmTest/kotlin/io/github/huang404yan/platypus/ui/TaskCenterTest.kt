@@ -163,7 +163,8 @@ class TaskCenterTest {
         // 不许变成空白行，退回种类名。
         val gate = CompletableDeferred<Unit>()
         assertTrue(TaskCenter.open(TaskCenter.ONE_CLICK, title = "安装 1.21.4") { gate.await() })
-        val titled = TaskCenter.tasks.value.first { it.key == TaskCenter.ONE_CLICK }
+        // 历史列表只增不减：取最新那条才是这次刚开的（前面的测试可能也用过 ONE_CLICK 槽位）。
+        val titled = TaskCenter.tasks.value.last { it.key == TaskCenter.ONE_CLICK }
         assertEquals("安装 1.21.4", titled.title)
         gate.complete(Unit)
         awaitIdle()

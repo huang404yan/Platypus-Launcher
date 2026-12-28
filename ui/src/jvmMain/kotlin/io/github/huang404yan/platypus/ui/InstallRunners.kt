@@ -92,6 +92,12 @@ internal data class OneClickState(
     val elapsedMs: Long = 0L,
     /** 给用户看的一句话：成功摘要、失败原因、取消说明，或输入校验提示。 */
     val message: String = "",
+    /** 第几次尝试。每点一次「一键安装 / 重试这一步」加一；回到 Idle 后从 1 重数。
+     *
+     * 为什么要有：重试如果瞬间又以同一句话失败，新状态与旧的 Failed 值相等，StateFlow
+     * 按相等去重、Compose 不会重组 —— 界面看起来完全没反应。带上次数，状态一定会变。
+     */
+    val attempt: Int = 1,
     /**
      * 这次装完的时刻（毫秒），0 表示还没装完。
      *
@@ -130,12 +136,14 @@ internal object OneClickRunner {
         }
         meter.reset()
         val startedAt = System.currentTimeMillis()
-        val opened = TaskCenter.open(TaskCenter.ONE_CLICK, title = strings.installTaskTitle(versionId), strings = strings) {
+        val block: suspend () -> Unit = block@{
             // 置状态的顺序与搬迁前一致：先亮成 Running，再往里走。
+            val previous = _state.value
             _state.value = OneClickState(
                 phase = InstallPhase.Running,
                 currentStep = InstallStep.PLANNING,
                 message = strings.installParsingVersion(versionId),
+                attempt = if (previous.phase is InstallPhase.Failed) previous.attempt + 1 else 1,
             )
             try {
                 val done = OneClickInstaller.install(
@@ -205,9 +213,18 @@ internal object OneClickRunner {
                 }
             }
         }
+        var opened = TaskCenter.open(TaskCenter.ONE_CLICK, title = strings.installTaskTitle(versionId), strings = strings, block = block)
+        if (!opened && _state.value.phase is InstallPhase.Failed) {
+            // 上一趟刚写成 Failed、槽位还挂在它收尾的那一小段（毫秒级）：等它释放再开一次。
+            // 不等的话 open 返回 false 只改 message，顶部「重试这一步」看不出任何变化（用户报过）。
+            val deadline = System.currentTimeMillis() + 1_500L
+            while (!opened && TaskCenter.isBusy(TaskCenter.ONE_CLICK) && System.currentTimeMillis() < deadline) {
+                Thread.sleep(2L)
+                opened = TaskCenter.open(TaskCenter.ONE_CLICK, title = strings.installTaskTitle(versionId), strings = strings, block = block)
+            }
+        }
         if (!opened) {
-            // 理论上到不了：同一 id 在跑时 phase 已经是 Running，上面那关就拦住了。
-            // 真到了说明状态与槽位对不上，说出来比静默失败强。
+            // 其它情况（真的有别的长任务占着名额）才提示忙。
             hint(strings[UiText.INSTALL_BUSY_HINT])
         }
     }

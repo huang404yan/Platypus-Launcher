@@ -132,6 +132,37 @@ class OneClickRetryTest {
         }
     }
 
+    @Test
+    fun `瞬间重复失败时状态与上次不同，界面才会刷新`() = runBlocking<Unit> {
+        val root = createTempDirectory("platypus-retry-attempt-").toFile()
+        File(root, "game/versions").mkdirs()
+        try {
+            fun start() = OneClickRunner.start(
+                gameDir = File(root, "game").toFsPath(),
+                versionId = "",
+                memoryMb = Instance.DEFAULT_MEMORY_MB,
+                loader = LoaderChoice.Vanilla,
+                manifest = null,
+                javaRuntimes = NoJava,
+                instances = NoInstances,
+                strings = UiStringsZhCn,
+                preferences = DownloadPreferences(),
+            )
+            start()
+            withTimeout(10_000) { OneClickRunner.state.first { it.phase is InstallPhase.Failed } }
+            val first = OneClickRunner.state.value
+            withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
+            start()
+            withTimeout(10_000) { OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == first.attempt + 1 } }
+            val second = OneClickRunner.state.value
+            if (second == first) throw AssertionError("两次失败状态相等，StateFlow 不会发出，Compose 不会重组")
+            kotlin.test.assertEquals(first.attempt + 1, second.attempt)
+        } finally {
+            TaskCenter.cancelAll()
+            root.deleteRecursively()
+        }
+    }
+
     private object NoJava : JavaRuntimeService {
         override suspend fun detect(): List<JavaRuntime> = emptyList()
         override suspend fun ensure(major: Int, strings: UiStrings, onProgress: (Float) -> Unit): Outcome<JavaRuntime> =

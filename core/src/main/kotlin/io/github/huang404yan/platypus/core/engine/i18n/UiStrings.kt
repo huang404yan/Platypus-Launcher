@@ -813,6 +813,9 @@ interface UiStrings {
     /** 摘要卡正文：卡在哪一步、原因是什么。 */
     fun downloadsFailedLine(step: String, detail: String): String
 
+    /** 摘要卡里的一行：这是第几次尝试。重复失败时靠它让用户看见「确实又试了」。 */
+    fun downloadsRetryAttempt(count: Int): String
+
     /** 摘要卡正文：装完了，实例已经能启动。 */
     fun downloadsFinishedLine(name: String): String
 
@@ -9180,6 +9183,8 @@ object UiStringsZhCn : UiStrings {
     override fun downloadsFailedLine(step: String, detail: String): String =
         "卡在「" + step + "」：" + detail
 
+    override fun downloadsRetryAttempt(count: Int): String = "第 " + count + " 次尝试"
+
     override fun downloadsFinishedLine(name: String): String = "安装完成：" + name + " 已就绪"
 
     override fun downloadsGameDirLine(path: String): String = "游戏目录 " + path
@@ -17197,6 +17202,8 @@ object UiStringsEnUs : UiStrings {
 
     override fun downloadsFailedLine(step: String, detail: String): String =
         "Stuck at \u201C" + step + "\u201D: " + detail
+
+    override fun downloadsRetryAttempt(count: Int): String = "Attempt " + count
 
     override fun downloadsFinishedLine(name: String): String = name + " is ready."
 
