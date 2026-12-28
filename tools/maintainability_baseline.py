@@ -828,6 +828,78 @@ def parse_checks(repo: Path):
             "visible_in_check": "checkUiTextMigration" in out["root_check_wiring"].get("targets", []),
         }
 
+    # checkServerConsoleSplit (2026-12-28): 服务端控制台界面文件不许出现状态流/协程/进程
+    tb = task_block(raw, masked, "checkServerConsoleSplit")
+    if tb:
+        rb = tb["raw_block"]
+        mb = tb["masked_block"]
+        inc = [m.group(1) for m in re.finditer(r'include\("([^"]+)"\)', rb)]
+        exc = [m.group(1) for m in re.finditer(r'exclude\("([^"]+)"\)', rb)]
+        patterns = []
+        pm = re.search(r'val\s+patterns\s*=\s*listOf\s*\(', rb)
+        if pm:
+            p_open = rb.find("(", pm.end() - 1)
+            p_close = balanced_end(mb, p_open, "(", ")")
+            if p_close > p_open:
+                patterns = re.findall(r'Regex\("((?:[^"\\]|\\.)*)"\)', rb[p_open:p_close + 1])
+        out["tasks"]["checkServerConsoleSplit"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_root": "ui" if 'file("ui")' in rb else None,
+            "include_globs": inc,
+            "exclude_globs": exc,
+            "forbidden_patterns": patterns,
+            "visible_in_check": "checkServerConsoleSplit" in out["root_check_wiring"].get("targets", []),
+        }
+
+    # checkUiStringsPassed (2026-12-28): 界面层调用带 strings 默认参的助手函数必须显式传
+    tb = task_block(raw, masked, "checkUiStringsPassed")
+    if tb:
+        rb = tb["raw_block"]
+        modules = re.findall(r'fileTree\("([\w-]+)"\)', rb)
+        roots_m = re.search(r'for\s*\(root\s+in\s+listOf\(([^)]*)\)\)', rb)
+        scan_roots = re.findall(r'"([^"]+)"', roots_m.group(1)) if roots_m else []
+        sd_m = re.search(r'val\s+stringDefault\s*=\s*Regex\("((?:[^"\\]|\\.)*)"\)', rb)
+        out["tasks"]["checkUiStringsPassed"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_modules": modules,
+            "scan_roots": scan_roots,
+            "string_default_regex": sd_m.group(1) if sd_m else None,
+            "fails_on_empty_scan": ("fnCount == 0 || callCount == 0" in rb),
+            "visible_in_check": "checkUiStringsPassed" in out["root_check_wiring"].get("targets", []),
+        }
+
+    # checkAccessibleNames (2026-12-28): 可点图形与进度条必须有 contentDescription
+    tb = task_block(raw, masked, "checkAccessibleNames")
+    if tb:
+        rb = tb["raw_block"]
+        modules = []
+        sm = re.search(r'val\s+scanned\s*=\s*listOf\(([^)]*)\)', rb)
+        if sm:
+            modules = re.findall(r'"([\w-]+)"', sm.group(1))
+        targets = []
+        tm = re.search(r'val\s+targets\s*=\s*listOf\(([^)]*)\)', rb)
+        if tm:
+            targets = re.findall(r'"([^"]+)"', tm.group(1))
+        marker_m = re.search(r'val\s+nameMarker\s*=\s*"([^"]+)"', rb)
+        window_m = re.search(r'val\s+window\s*=\s*(\d+)', rb)
+        out["tasks"]["checkAccessibleNames"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_modules": modules,
+            "targets": targets,
+            "name_marker": marker_m.group(1) if marker_m else None,
+            "lookahead_window": int(window_m.group(1)) if window_m else None,
+            "visible_in_check": "checkAccessibleNames" in out["root_check_wiring"].get("targets", []),
+        }
+
     # checkRuntimeModules (2026-12-28): 打包运行时 modules 必须含物理内存探测所需模块
     tb = task_block(raw, masked, "checkRuntimeModules")
     if tb:
