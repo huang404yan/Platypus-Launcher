@@ -587,6 +587,31 @@ def parse_checks(repo: Path):
             "visible_in_check": "checkResultUsage" in out["root_check_wiring"].get("targets", []),
         }
 
+    # checkRuntimeModules (2026-12-28): 打包运行时 modules 必须含物理内存探测所需模块
+    tb = task_block(raw, masked, "checkRuntimeModules")
+    if tb:
+        rb = tb["raw_block"]
+        desktop_build = None
+        dm = re.search(r"file\(\s*\"([^\"]+)\"\s*\)", rb)
+        if dm:
+            desktop_build = dm.group(1)
+        required_modules = []
+        rm = re.search(r"val\s+required\s*=\s*listOf\(([^)]*)\)", rb)
+        if rm:
+            required_modules = re.findall(r"\"([\w.]+)\"", rm.group(1))
+        out["tasks"]["checkRuntimeModules"] = {
+            "file": "build.gradle.kts",
+            "start_line": tb["start_line"],
+            "end_line": tb["end_line"],
+            "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
+            "scanned_file": desktop_build,
+            "required_modules": required_modules,
+            "visible_in_check": "checkRuntimeModules" in out["root_check_wiring"].get("targets", []),
+        }
+
+    wired_targets = out["root_check_wiring"].get("targets", [])
+    out["unparsed_root_check_targets"] = [t for t in wired_targets if t not in out["tasks"]]
+
     # Gradle-script references to runCatching / Outcome / Result
     refs = []
     for f in gradle_files(repo):
@@ -744,7 +769,7 @@ METHODOLOGY = {
     },
     "gradle_facts": {
         "scope": "build.gradle.kts, core/ui/app-desktop/androidApp build.gradle.kts.",
-        "rule": "Task blocks and registered keys are parsed from the Kotlin DSL source; masked text is used for brace/paren balance; raw text is used only to read string literals. checkCancellationSafety fields are derived from its block text; checkGlobalState keys from the inRegister mapOf keys.",
+"rule": "Task blocks and registered keys are parsed from the Kotlin DSL source; masked text is used for brace/paren balance; raw text is used only to read string literals. checkCancellationSafety fields are derived from its block text; checkGlobalState keys from the inRegister mapOf keys; checkRuntimeModules fields come from its required modules list and the scanned desktop build path. unparsed_root_check_targets lists root check dependsOn targets that have no parsed task block.",
     },
 }
 
