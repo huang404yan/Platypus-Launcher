@@ -2446,3 +2446,10 @@ subprojects {
         targetCompatibility = JavaVersion.VERSION_17.toString()
     }
 }
+
+// 根目录直接 `gradlew manualTasks` 即可查手工验收任务与 -P 参数，不必记模块前缀。
+tasks.register("manualTasks") {
+    group = "help"
+    description = "列出手工 JavaExec 验收任务及其 -P 参数（不执行）"
+    dependsOn(":app-desktop:manualTasks")
+}
