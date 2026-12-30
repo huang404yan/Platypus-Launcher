@@ -2338,9 +2338,10 @@ val checkAccessibleNames = tasks.register("checkAccessibleNames") {
         val window = 12
         val problems = mutableListOf<String>()
         for (module in scanned) {
-            val root = file(module)
-            if (!root.isDirectory) continue
-            root.walkTopDown()
+            val srcRoot = file(module).resolve("src")
+            if (!srcRoot.isDirectory) continue
+            // 只扫源码：build/generated 会被并行任务边写边删，walk 到一半会 FileNotFoundException。
+            srcRoot.walkTopDown()
                 .filter {
                     it.isFile && it.name.endsWith(".kt") &&
                         !it.invariantSeparatorsPath.contains("/src/test/") &&

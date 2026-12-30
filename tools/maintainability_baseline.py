@@ -894,6 +894,7 @@ def parse_checks(repo: Path):
             "end_line": tb["end_line"],
             "description": (re.search(r"description\s*=\s*\"([^\"]*)\"", rb) or [None, ""])[1],
             "scanned_modules": modules,
+            "scan_under_src": (".resolve(\"src\")" in rb and "root.walkTopDown()" not in rb),
             "targets": targets,
             "name_marker": marker_m.group(1) if marker_m else None,
             "lookahead_window": int(window_m.group(1)) if window_m else None,
