@@ -490,4 +490,35 @@ class DefaultTaskRunnerTest {
         )
         assertTrue(runner.recentFailures.value.isEmpty(), "取消不算失败")
     }
+
+    @Test
+    fun `cancel 先标取消再取消协程，同步吞取消返回成功也不会写成 Done`() = runBlocking<Unit> {
+        val unconfined = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val isolated = DefaultTaskRunner(scope = unconfined, initialParallelLimit = 1)
+        try {
+            val id = assertNotNull(
+                isolated.start(
+                    spec("cancel-unconfined-ok") {
+                        try {
+                            awaitCancellation()
+                        } catch (e: CancellationException) {
+                            // 在 Unconfined 上，job.cancel() 会同步跑完这里并返回成功。
+                        }
+                        Outcome.Ok(Unit)
+                    },
+                ),
+            )
+            withTimeout(5_000) {
+                isolated.tasks.first { list -> list.any { it.id == id && it.phase is TaskPhase.Running } }
+            }
+            isolated.cancel(id)
+            assertEquals(
+                TaskPhase.Cancelled,
+                isolated.tasks.value.first { it.id == id }.phase,
+                "取消必须先于协程恢复落到快照上",
+            )
+        } finally {
+            unconfined.cancel()
+        }
+    }
 }
