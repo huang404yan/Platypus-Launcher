@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.ui
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -7,6 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.ui.ConfirmArm
 import kotlinx.coroutines.delay
@@ -55,6 +59,7 @@ internal fun ArmedOutlinedRemoveButton(
  * 文字兜一个最小宽度：「移除」和「确认移除？」差三个字，不兜的话点下去按钮变宽，
  * 右边并排的按钮整排跟着挪 —— 手指还没抬起来位置就变了。88dp 够放下五个汉字，
  * 也比最长的「从列表里去掉」略宽一点，换字的时候不会跳。
+ * 英文等更长的标签由实际测量补齐，这里只是下限。
  */
 private val MinLabelWidth = 88.dp
 
@@ -86,10 +91,23 @@ private fun ArmedRemoveButtonCore(
     }
 
     val strings = LocalUiStrings.current
+    // 最小宽按两端真实标签量出来：中文有 88dp 兜底，英文「Remove from list」这类长标签
+    // 点下换成确认文案时也不会收窄，旁边按钮不会跟着挪。
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val armedText = ConfirmArm.label(targetKey, targetKey, plainLabel, strings)
+    val labelMinWidth = with(LocalDensity.current) {
+        maxOf(
+            MinLabelWidth,
+            measurer.measure(AnnotatedString(plainLabel), labelStyle).size.width.toDp(),
+            measurer.measure(AnnotatedString(armedText), labelStyle).size.width.toDp(),
+        )
+    }
     val label: @Composable () -> Unit = {
         Text(
             ConfirmArm.label(armedKey, targetKey, plainLabel, strings),
-            Modifier.widthIn(min = MinLabelWidth),
+            Modifier.widthIn(min = labelMinWidth),
+            style = labelStyle,
         )
     }
     val tapped: () -> Unit = {

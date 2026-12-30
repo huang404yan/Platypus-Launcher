@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -836,11 +835,11 @@ internal fun ModsPage() {
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text(strings.androidModsSearchLabel) },
                     singleLine = true,
                 )
@@ -862,14 +861,13 @@ internal fun ModsPage() {
                 OutlinedTextField(
                     value = gameVersion,
                     onValueChange = { gameVersion = it },
-                    modifier = Modifier.width(140.dp),
+                    modifier = Modifier.weight(1f),
                     label = { Text(strings.androidModsGameVersionLabel) },
                     singleLine = true,
                 )
                 Button(
                     onClick = { scope.launch { search() } },
                     enabled = !searching,
-                    modifier = Modifier.weight(1f),
                 ) { Text(if (searching) strings[UiText.MODS_SEARCHING] else strings[UiText.MODS_SEARCH]) }
             }
         }

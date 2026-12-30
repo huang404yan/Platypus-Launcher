@@ -1003,11 +1003,10 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                 .verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
-            // P2-1：一级导航已标明位置，标题缩成一行、简介同行收起，给版本列表让出首屏。
-            Row(
+            // 标题一行、简介另起一行占满宽，800dp 英文副标题不再被标题挤成两行截断。
+            Column(
                 Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.MD),
+                verticalArrangement = Arrangement.spacedBy(Space.XS),
             ) {
                 Text(
                     strings[UiText.DOWNLOADS_TITLE],
@@ -1016,7 +1015,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                 )
                 Text(
                     strings[UiText.DOWNLOADS_SUBTITLE_HEAD] + strings[UiText.DOWNLOADS_SUBTITLE_TAIL],
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
