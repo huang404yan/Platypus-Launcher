@@ -98,13 +98,13 @@ class DefaultTaskRunner(
         // 取消不在这里摘登记：协程真的结束时完成回调会摘。先摘的话，
         // 下面这段等待期间它还在写界面状态，就成了「已取消但还在动」。
         val job = synchronized(lock) { handlers[id] } ?: return
-        job.cancel()
-        // 快照立刻进 Cancelled：顶栏胶囊 / 任务弹窗都按 running 过滤。
-        // 阻塞中的下载读循环要等下一块数据才看得见取消；不快照先变，用户点了取消还看着「1 个在跑」。
+        // 快照先于 job.cancel() 进 Cancelled：否则吞掉取消后直接返回成功的任务可能
+        // 在 job.cancel() 之后、这里 update 之前把 Done 写进去，取消就成了 Done。
         update(id) {
             if (it.finished) it
             else it.copy(phase = TaskPhase.Cancelled, progress = null, finishedAtMillis = now())
         }
+        job.cancel()
     }
 
     override fun cancelAll() {
