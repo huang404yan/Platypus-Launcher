@@ -1080,19 +1080,19 @@ var query by rememberSaveable { mutableStateOf("") }
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Row(
+        OutlinedTextField(
+            value = rootText,
+            onValueChange = { rootText = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(strings[UiText.INSTANCE_ROOT_LABEL]) },
+            singleLine = true,
+            enabled = !busy,
+        )
+        FlowRow(
             Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
-            OutlinedTextField(
-                value = rootText,
-                onValueChange = { rootText = it },
-                modifier = Modifier.weight(1f),
-                label = { Text(strings[UiText.INSTANCE_ROOT_LABEL]) },
-                singleLine = true,
-                enabled = !busy,
-            )
             OutlinedButton(
                 onClick = {
                     pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_PICK_ROOT_TITLE], rootText, strings = strings) { editNotice = it }

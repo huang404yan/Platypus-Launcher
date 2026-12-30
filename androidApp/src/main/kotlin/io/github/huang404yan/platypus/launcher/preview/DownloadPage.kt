@@ -339,7 +339,7 @@ internal fun DownloadPage() {
         ) {
             if (compact) {
                 OutlinedButton(onClick = { selected = null }, enabled = !busy) {
-                    Text("← " + strings[UiText.INSTANCE_BACK])
+                    Text(strings[UiText.INSTANCE_BACK])
                 }
             }
             Text(

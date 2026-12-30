@@ -732,36 +732,42 @@ internal fun ModsPage() {
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedTextField(
                     value = root,
                     onValueChange = { root = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text(strings.androidModsGameDirLabel) },
                     singleLine = true,
                 )
-                Button(
-                    onClick = {
-                        granted = hasFileAccess(context)
-                        scope.launch { rescan() }
-                    },
-                    enabled = !scanning && root.isNotBlank(),
-                ) { Text(if (scanning) strings.androidModsScanning else strings[UiText.NEWS_REFRESH]) }
-                OutlinedButton(
-                    onClick = { pickLocalMod.launch(arrayOf("application/java-archive", "application/octet-stream", "*/*")) },
-                    enabled = !localBusy && current != null,
-                ) { Text(if (localBusy) strings.androidModsCopying else strings.androidModsLocalInstall) }
-            }
-            if (localBusy) {
-                Text(
-                    if (localCopying.isBlank()) {
-                        strings[UiText.MODS_COPYING_PLAIN]
-                    } else {
-                        strings.modsCopying(localCopying)
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                    Button(
+                        onClick = {
+                            granted = hasFileAccess(context)
+                            scope.launch { rescan() }
+                        },
+                        enabled = !scanning && root.isNotBlank(),
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = Space.SM),
+                    ) { Text(if (scanning) strings.androidModsScanning else strings[UiText.NEWS_REFRESH]) }
+                    OutlinedButton(
+                        onClick = { pickLocalMod.launch(arrayOf("application/java-archive", "application/octet-stream", "*/*")) },
+                        enabled = !localBusy && current != null,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = Space.SM),
+                    ) { Text(if (localBusy) strings.androidModsCopying else strings.androidModsLocalInstall) }
+                }
+                if (localBusy) {
+                    Text(
+                        if (localCopying.isBlank()) {
+                            strings[UiText.MODS_COPYING_PLAIN]
+                        } else {
+                            strings.modsCopying(localCopying)
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
