@@ -117,9 +117,9 @@ val checkLayerBoundaries = tasks.register("checkLayerBoundaries") {
 
         for ((who, modules, forbidden) in rules) {
             for (module in modules) {
-                val root = file(module)
-                if (!root.isDirectory) continue
-                root.walkTopDown()
+                val srcRoot = file(module).resolve("src")
+                if (!srcRoot.isDirectory) continue
+                srcRoot.walkTopDown()
                     .filter { it.isFile && it.name.endsWith(".kt") && it.path.contains("${File.separator}src${File.separator}") }
                     .forEach { source ->
                         val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
@@ -221,9 +221,9 @@ val checkCancellationSafety = tasks.register("checkCancellationSafety") {
             lines[line].indexOfFirst { c -> c != ' ' }
 
         for (module in scanned) {
-            val root = file(module)
-            if (!root.isDirectory) continue
-            root.walkTopDown()
+            val srcRoot = file(module).resolve("src")
+            if (!srcRoot.isDirectory) continue
+            srcRoot.walkTopDown()
                 .filter { it.isFile && it.name.endsWith(".kt") }
                 // 主源码可以是 src/main、src/jvmMain（ui 是 KMP 结构）—— 排除测试目录比枚举主源码目录稳。
                 .filter { !isTest(it.path) }
@@ -396,9 +396,9 @@ val checkRunCatchingSafety = tasks.register("checkRunCatchingSafety") {
 
         val current = linkedMapOf<String, MutableList<String>>()
         for (module in scannedModules) {
-            val root = file(module)
-            if (!root.isDirectory) continue
-            root.walkTopDown()
+            val srcRoot = file(module).resolve("src")
+            if (!srcRoot.isDirectory) continue
+            srcRoot.walkTopDown()
                 .filter { it.isFile && it.name.endsWith(".kt") }
                 .filter { !isTest(it.path) }
                 .forEach { source ->
@@ -705,9 +705,9 @@ val checkResultUsage = tasks.register("checkResultUsage") {
         fun isTest(p: String) = p.contains(testPath) || p.contains(jvmTestPath)
         val problems = mutableListOf<String>()
         for (module in scannedModules) {
-            val root = file(module)
-            if (!root.isDirectory) continue
-            root.walkTopDown()
+            val srcRoot = file(module).resolve("src")
+            if (!srcRoot.isDirectory) continue
+            srcRoot.walkTopDown()
                 .filter { it.isFile && it.name.endsWith(".kt") }
                 .filter { !isTest(it.path) }
                 .forEach { source ->
@@ -1071,9 +1071,9 @@ val checkPlatformAccess = tasks.register("checkPlatformAccess") {
         )
         val problems = mutableListOf<String>()
         for (module in scanned) {
-            val root = file(module)
-            if (!root.isDirectory) continue
-            root.walkTopDown()
+            val srcRoot = file(module).resolve("src")
+            if (!srcRoot.isDirectory) continue
+            srcRoot.walkTopDown()
                 // 与 inputs 同一口径：src 下除测试以外的 .kt 都算端上代码。
                 .filter {
                     it.isFile && it.name.endsWith(".kt") &&
@@ -1530,9 +1530,9 @@ val checkSystemShellAccess = tasks.register("checkSystemShellAccess") {
         )
         val problems = mutableListOf<String>()
         for (module in scanned) {
-            val root = file(module)
-            if (!root.isDirectory) continue
-            root.walkTopDown()
+            val srcRoot = file(module).resolve("src")
+            if (!srcRoot.isDirectory) continue
+            srcRoot.walkTopDown()
                 .filter {
                     it.isFile && it.name.endsWith(".kt") &&
                         !it.invariantSeparatorsPath.contains("/src/test/") &&
@@ -1596,9 +1596,9 @@ val checkFilePickerAccess = tasks.register("checkFilePickerAccess") {
         )
         val problems = mutableListOf<String>()
         for (module in scanned) {
-            val root = file(module)
-            if (!root.isDirectory) continue
-            root.walkTopDown()
+            val srcRoot = file(module).resolve("src")
+            if (!srcRoot.isDirectory) continue
+            srcRoot.walkTopDown()
                 .filter {
                     it.isFile && it.name.endsWith(".kt") &&
                         !it.invariantSeparatorsPath.contains("/src/test/") &&
