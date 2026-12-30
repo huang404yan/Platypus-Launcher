@@ -11,6 +11,7 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.HttpDownloader
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.install.InstallOutcome
 import io.github.huang404yan.platypus.core.engine.install.InstallStep
 import io.github.huang404yan.platypus.core.engine.install.OneClickInstaller
 import io.github.huang404yan.platypus.core.engine.instance.InstallMark
@@ -29,6 +30,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.InetSocketAddress
 import java.security.MessageDigest
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
@@ -40,6 +42,8 @@ private const val MAIN = "io.github.huang404yan.platypus.core.engine.fault.DiskF
 private const val MB = 1024L * 1024L
 private const val CHUNK = 64 * 1024
 private const val BIG_LIBS = 600
+private const val PW_INSTALL_LIBS = 3
+private const val PW_INSTALL_LIB_BYTES = 4 * 1024 * 1024
 private const val POWER_PAYLOAD_SIZE = 8 * 1024 * 1024
 private const val POWER_DOWNLOAD_SIZE = 6 * 1024 * 1024
 
@@ -211,35 +215,35 @@ private fun scenarioTaskStore(root: File): Boolean {
     return loadedA && kept && !partLeft && ok2
 }
 
-private fun verifyInstall(game: File): Int {
+private fun verifyInstall(game: File, versionId: String, expectedName: String, expectedLibs: Int): Int {
     return try {
         val gameDir = game.toFsPath()
         val repository: InstanceRepository = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(gameDir))
         val instances = runBlocking { repository.list() }
-        val instance = instances.firstOrNull { it.id == "offline-big" }
+        val instance = instances.firstOrNull { it.id == versionId }
             ?: error("实例不在登记表里：" + instances.map { it.id })
-        if (instance.name != "diskfull-big") error("实例名不符：${instance.name}")
+        if (instance.name != expectedName) error("实例名不符：${instance.name}")
         if (!instance.registered) error("实例未标记 registered")
-        val versionDir = File(game, "versions/offline-big")
-        val jsonFile = File(versionDir, "offline-big.json")
+        val versionDir = File(game, "versions/$versionId")
+        val jsonFile = File(versionDir, "$versionId.json")
         if (!jsonFile.isFile) error("版本 json 不存在")
         val parsed = parseVersionJson(jsonFile.readText(Charsets.UTF_8))
-        if (parsed.id != "offline-big") error("版本 json id 不符：${parsed.id}")
-        val clientJar = File(versionDir, "offline-big.jar")
+        if (parsed.id != versionId) error("版本 json id 不符：${parsed.id}")
+        val clientJar = File(versionDir, "$versionId.jar")
         if (!clientJar.isFile) error("客户端 jar 不存在")
         if (sha1(clientJar.readBytes()) != parsed.downloads?.client?.sha1) error("客户端 jar sha1 不符")
         val libs = parsed.libraries
-        if (libs.size != BIG_LIBS) error("库数量不符：${libs.size}")
+        if (libs.size != expectedLibs) error("库数量不符：${libs.size}")
         for (lib in libs) {
             val artifact = lib.downloads?.artifact ?: error("库缺少 artifact")
             val rel = artifact.path ?: error("库缺少 path")
-            val f = File(game, "libraries/$rel")
-            if (!f.isFile) error("库 jar 不存在：$rel")
-            if (sha1(f.readBytes()) != artifact.sha1) error("库 sha1 不符：$rel")
+            val jar = File(game, "libraries/$rel")
+            if (!jar.isFile) error("库 jar 不存在：$rel")
+            if (sha1(jar.readBytes()) != artifact.sha1) error("库 sha1 不符：$rel")
         }
         val assetIndex = File(game, "assets/indexes/empty.json")
         if (!(assetIndex.isFile && assetIndex.readText() == "{}")) error("资源索引不对")
-        if (InstallMark.isMarked(gameDir.child("versions").child("offline-big"))) error("安装标记未撤")
+        if (InstallMark.isMarked(gameDir.child("versions").child(versionId))) error("安装标记未撤")
         val leftovers = game.walkTopDown().filter { it.isFile && it.name.endsWith(".part") }.toList()
         if (leftovers.isNotEmpty()) error("残留 .part：" + leftovers.map { it.name })
         println("[diskfull-probe] RESTART_OK instance=${instance.id} name=${instance.name} libs=${libs.size} client=${clientJar.length()} parts=0")
@@ -397,8 +401,149 @@ private fun powerDownloadLoop(dir: File): Int {
     return 0
 }
 
+private class PwInstallFixture(
+    val server: HttpServer,
+    val pool: ExecutorService,
+    val baseUrl: String,
+) {
+    fun stop() {
+        server.stop(0)
+        pool.shutdownNow()
+    }
+}
+
+private fun pwLibBody(index: Int): ByteArray =
+    ByteArray(PW_INSTALL_LIB_BYTES) { ((it * (index * 2 + 17) + 3 + index) % 251).toByte() }
+
+private fun pwClientBody(): ByteArray = ByteArray(512 * 1024) { ((it * 31 + 1) % 251).toByte() }
+
+private fun startPwInstallFixture(delayMs: Long): PwInstallFixture {
+    val clientBytes = pwClientBody()
+    val libBodies = (0 until PW_INSTALL_LIBS).map { pwLibBody(it) }
+    val emptyBytes = "{}".toByteArray(Charsets.UTF_8)
+    val clientSha = sha1(clientBytes)
+    val emptySha = sha1(emptyBytes)
+    val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    val pool = Executors.newFixedThreadPool(16)
+    server.executor = pool
+    val baseUrl = "http://127.0.0.1:${server.address.port}"
+    val libEntries = libBodies.mapIndexed { i, b ->
+        "{\"name\":\"probe.pw:lib$i:1.0\",\"downloads\":{\"artifact\":{\"sha1\":\"${sha1(b)}\",\"size\":${b.size},\"url\":\"$baseUrl/pw/lib-$i.jar\",\"path\":\"probe/pw/lib$i/1.0/lib$i-1.0.jar\"}}}"
+    }.joinToString(",")
+    val json = "{\"id\":\"offline-pw\",\"type\":\"release\",\"mainClass\":\"net.minecraft.client.main.Main\",\"assets\":\"\"," +
+        "\"assetIndex\":{\"id\":\"empty\",\"sha1\":\"$emptySha\",\"size\":2,\"url\":\"$baseUrl/assets/empty.json\"}," +
+        "\"downloads\":{\"client\":{\"sha1\":\"$clientSha\",\"size\":${clientBytes.size},\"url\":\"$baseUrl/client.jar\"}}," +
+        "\"libraries\":[$libEntries],\"javaVersion\":{\"component\":\"jre17\",\"majorVersion\":17}}"
+    server.createContext("/") { exchange ->
+        val path = exchange.requestURI.path
+        when {
+            path == "/version-pw.json" -> respond(exchange, json.toByteArray(Charsets.UTF_8), 0L)
+            path == "/client.jar" -> respond(exchange, clientBytes, delayMs)
+            path == "/assets/empty.json" -> respond(exchange, emptyBytes, 0L)
+            path.startsWith("/pw/lib-") && path.endsWith(".jar") -> {
+                val idx = path.removePrefix("/pw/lib-").removeSuffix(".jar").toIntOrNull() ?: -1
+                if (idx in libBodies.indices) {
+                    respond(exchange, libBodies[idx], delayMs)
+                } else {
+                    val body = "not found".toByteArray(Charsets.UTF_8)
+                    exchange.sendResponseHeaders(404, body.size.toLong())
+                    exchange.responseBody.use { it.write(body) }
+                }
+            }
+            else -> {
+                val body = "not found".toByteArray(Charsets.UTF_8)
+                exchange.sendResponseHeaders(404, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+        }
+    }
+    server.start()
+    return PwInstallFixture(server, pool, baseUrl)
+}
+
+private fun installPw(game: File, baseUrl: String, onStep: (InstallStep) -> Unit): Outcome<InstallOutcome> = runBlocking {
+    OneClickInstaller.install(
+        gameDir = game.toFsPath(),
+        versionId = "offline-pw",
+        javaRuntimes = stubJava(),
+        instances = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(game.toFsPath())),
+        manifest = VersionManifest(versions = listOf(ManifestVersion(id = "offline-pw", type = "release", url = "$baseUrl/version-pw.json"))),
+        instanceName = "pw-install",
+        memoryMb = 1024,
+        strings = UiStringsZhCn,
+        preferences = DownloadPreferences(),
+        onProgress = { onStep(it.step) },
+    )
+}
+
 private fun childMain(args: List<String>): Int = when (args.getOrNull(0)) {
-    "verify-install" -> verifyInstall(File(args[1]))
+    "verify-install" -> verifyInstall(File(args[1]), "offline-big", "diskfull-big", BIG_LIBS)
+    "verify-pw-install" -> verifyInstall(File(args[1]), "offline-pw", "pw-install", PW_INSTALL_LIBS)
+    "power-install" -> {
+        val game = File(args[1]).apply { mkdirs() }
+        val fixture = startPwInstallFixture(60L)
+        try {
+            val steps = mutableListOf<InstallStep>()
+            val outcome = installPw(game, fixture.baseUrl) { steps += it }
+            when (outcome) {
+                is Outcome.Failed -> {
+                    println("[diskfull-probe] power-install failed step=${outcome.reason.stage} message=${outcome.reason.message}")
+                    3
+                }
+                Outcome.Cancelled -> {
+                    println("[diskfull-probe] power-install cancelled")
+                    4
+                }
+                is Outcome.Ok -> {
+                    println("[diskfull-probe] power-install completed before cut steps=${steps.distinct()}")
+                    0
+                }
+            }
+        } finally {
+            fixture.stop()
+        }
+    }
+    "inspect-pw-install" -> {
+        val game = File(args[1])
+        val versionDir = File(game, "versions/offline-pw")
+        val gameDirPath = game.toFsPath()
+        val repo = JsonInstanceRepository(JsonInstanceRepository.defaultIndexFile(gameDirPath))
+        val ids = runBlocking { repo.list().map { it.id } }
+        val marked = InstallMark.isMarked(gameDirPath.child("versions").child("offline-pw"))
+        val libsPresent = (0 until PW_INSTALL_LIBS).count { i ->
+            File(game, "libraries/probe/pw/lib$i/1.0/lib$i-1.0.jar").isFile
+        }
+        val parts = game.walkTopDown().filter { it.isFile && it.name.endsWith(".part") }
+            .map { it.relativeTo(game).path + ":" + it.length() }.toList()
+        println("[diskfull-probe] inspect-pw-install versionDir=${versionDir.isDirectory} json=${File(versionDir, "offline-pw.json").isFile} client=${File(versionDir, "offline-pw.jar").isFile} marked=$marked registered=${ids.size} ids=$ids libsPresent=$libsPresent/$PW_INSTALL_LIBS parts=${parts.size} partDetails=$parts")
+        0
+    }
+    "resume-pw-install" -> {
+        val game = File(args[1])
+        val fixture = startPwInstallFixture(2L)
+        try {
+            val steps = mutableListOf<InstallStep>()
+            val started = System.nanoTime()
+            val outcome = installPw(game, fixture.baseUrl) { steps += it }
+            val elapsed = (System.nanoTime() - started) / 1_000_000
+            when (outcome) {
+                is Outcome.Failed -> {
+                    println("[diskfull-probe] resume-pw-install failed elapsedMs=$elapsed step=${outcome.reason.stage} message=${outcome.reason.message}")
+                    3
+                }
+                Outcome.Cancelled -> {
+                    println("[diskfull-probe] resume-pw-install cancelled elapsedMs=$elapsed")
+                    4
+                }
+                is Outcome.Ok -> {
+                    println("[diskfull-probe] resume-pw-install ok elapsedMs=$elapsed steps=${steps.distinct()}")
+                    verifyInstall(game, "offline-pw", "pw-install", PW_INSTALL_LIBS)
+                }
+            }
+        } finally {
+            fixture.stop()
+        }
+    }
     "power-atomic" -> {
         val dir = File(args[1]).apply { mkdirs() }
         val target = File(dir, "state.bin")
