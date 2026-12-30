@@ -382,11 +382,11 @@ internal fun SavesScreen(
                         enabled = !savingPolicy,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                     OutlinedTextField(
                         value = hoursText,
                         onValueChange = { hoursText = it },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         label = { Text(strings[UiText.SETTINGS_SAVES_INTERVAL_LABEL]) },
                         singleLine = true,
                         enabled = !savingPolicy && applied.enabled,
@@ -394,7 +394,7 @@ internal fun SavesScreen(
                     OutlinedTextField(
                         value = keepText,
                         onValueChange = { keepText = it },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         label = { Text(strings[UiText.SETTINGS_SAVES_KEEP_LABEL]) },
                         singleLine = true,
                         enabled = !savingPolicy && applied.enabled,

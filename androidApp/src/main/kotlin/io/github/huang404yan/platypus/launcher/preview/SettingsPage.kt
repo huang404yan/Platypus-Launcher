@@ -402,7 +402,7 @@ internal fun SettingsPage(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                     Button(
                         onClick = {
                             val from = parsePath(gameRoot)

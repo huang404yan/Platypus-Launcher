@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -902,7 +903,10 @@ internal fun LaunchPage(state: LaunchPageState) {
             LaunchHint(strings.androidLaunchIdentityChangedNote)
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
+        ) {
             Button(onClick = { prepare() }, enabled = !busy && selected != null) {
                 Text(if (busy) strings.androidLaunchSelfCheckRunning else strings.androidLaunchSelfCheckButton)
             }
