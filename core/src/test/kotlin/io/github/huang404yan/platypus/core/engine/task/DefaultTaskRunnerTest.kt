@@ -7,6 +7,7 @@ import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.contract.task.TaskPhase
 import io.github.huang404yan.platypus.core.contract.task.TaskProgress
 import io.github.huang404yan.platypus.core.contract.task.TaskSpec
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -362,6 +363,40 @@ class DefaultTaskRunnerTest {
             "取消是终态，迟到的失败不能改写它",
         )
         assertTrue(runner.recentFailures.value.isEmpty(), "已经取消的任务不该进最近失败")
+    }
+
+    @Test
+    fun `取消并 dismiss 后迟到的失败不进最近失败`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        val allowLateOutcome = CountDownLatch(1)
+        val id = assertNotNull(
+            runner.start(
+                spec("late-fail-dismissed") {
+                    try {
+                        gate.await()
+                    } catch (e: CancellationException) {
+                        // 取消已被吞掉；阻塞住这段非挂起收尾，用户可以把任务行 dismiss 掉。
+                        allowLateOutcome.await()
+                    }
+                    Outcome.Failed(FailureReason("下载", "迟到的失败"))
+                },
+            ),
+        )
+        withTimeout(5_000) {
+            runner.tasks.first { list -> list.any { it.id == id && it.phase is TaskPhase.Running } }
+        }
+        runner.cancel(id)
+        runner.dismiss(id)
+        try {
+            assertTrue(runner.tasks.value.none { it.id == id }, "取消后用户可以把任务行摘掉")
+            assertTrue(runner.isBusy("late-fail-dismissed"), "协程还没收尾时槽位仍被占着")
+        } finally {
+            allowLateOutcome.countDown()
+        }
+        withTimeout(5_000) {
+            while (runner.isBusy("late-fail-dismissed")) delay(5)
+        }
+        assertTrue(runner.recentFailures.value.isEmpty(), "已经取消并摘掉的任务不该进最近失败")
     }
 
     @Test

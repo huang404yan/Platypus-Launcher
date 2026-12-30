@@ -176,20 +176,23 @@ class DefaultTaskRunner(
                 if (it.finished) it
                 else it.copy(phase = TaskPhase.Done, progress = null, finishedAtMillis = finishedAt)
             }
-            is Outcome.Failed -> {
-                val alreadyFinished = synchronized(lock) {
-                    _tasks.value.firstOrNull { it.id == id }?.finished == true
-                }
-                if (!alreadyFinished) recordFailure(spec, outcome.reason, finishedAt)
-                update(id) {
-                    if (it.finished) it
-                    else it.copy(phase = TaskPhase.Failed(outcome.reason), progress = null, finishedAtMillis = finishedAt)
-                }
-            }
+            is Outcome.Failed -> completeFailed(id, spec, outcome.reason, finishedAt)
             Outcome.Cancelled -> update(id) {
                 if (it.finished) it
                 else it.copy(phase = TaskPhase.Cancelled, progress = null, finishedAtMillis = finishedAt)
             }
+        }
+    }
+
+    /** 终态与失败摘要同一把锁写入：快照已被取消或摘掉时不得再记失败。 */
+    private fun completeFailed(id: TaskId, spec: TaskSpec, reason: FailureReason, atMillis: Long) {
+        synchronized(lock) {
+            val current = _tasks.value.firstOrNull { it.id == id } ?: return
+            if (current.finished) return
+            _tasks.value = _tasks.value.map {
+                if (it.id == id) current.copy(phase = TaskPhase.Failed(reason), progress = null, finishedAtMillis = atMillis) else it
+            }
+            recordFailure(spec, reason, atMillis)
         }
     }
 
