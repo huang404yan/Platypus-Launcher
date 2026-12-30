@@ -1015,3 +1015,46 @@ tasks.register("verifyHeadlessAcceptance") {
 tasks.named("check") {
     dependsOn("verifyHeadlessAcceptance")
 }
+
+// 手工验收任务缺参数时各自会报「缺少 -P...」；这里从本文件的任务块实时解析出一份总清单，
+// 省得维护者逐个试或另维护一份会过期的参数表。
+tasks.register("manualTasks") {
+    group = "help"
+    description = "列出手工 JavaExec 验收任务及其 -P 参数（不执行）"
+    val sourceFile = layout.projectDirectory.file("build.gradle.kts").asFile
+    doLast {
+        val lines = sourceFile.readLines(Charsets.UTF_8)
+        val head = Regex("^tasks\\.register<JavaExec>\\(\"([^\"]+)\"\\)\\s*\\{")
+        val prop = Regex("gradleProperty\\(\"([^\"]+)\"\\)")
+        var index = 0
+        var found = 0
+        println("手工 JavaExec 验收任务（不执行）：")
+        while (index < lines.size) {
+            val match = head.find(lines[index]) ?: run { index++; continue }
+            val name = match.groupValues[1]
+            val block = mutableListOf<String>()
+            index++
+            while (index < lines.size && lines[index] != "}") {
+                block += lines[index]
+                index++
+            }
+            index++
+            val text = block.joinToString("\n")
+            val description = block.firstOrNull { it.trimStart().startsWith("description = \"") }
+                ?.trim()?.removePrefix("description = \"")?.removeSuffix("\"").orEmpty()
+            val properties = prop.findAll(text).map { it.groupValues[1] }.distinct().toList()
+            val required = properties.filter { p -> Regex("-P" + p + "(?![A-Za-z0-9])").containsMatchIn(text) }
+            val optional = properties.filter { it !in required }
+            println(name + " — " + description)
+            if (required.isNotEmpty()) println("  必填: " + required.joinToString(" ") { "-P$it=<值>" })
+            if (optional.isNotEmpty()) {
+                println("  可选: " + optional.joinToString(" ") { p ->
+                    val default = Regex("gradleProperty\\(\"$p\"\\)\\.orElse\\(\"([^\"]*)\"\\)").find(text)?.groupValues?.get(1)
+                    if (default != null) "-P$p（默认 $default）" else "-P$p"
+                })
+            }
+            found++
+        }
+        println("共 $found 个手工 JavaExec 任务")
+    }
+}
