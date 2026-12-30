@@ -463,8 +463,9 @@ tasks.register<JavaExec>("isolationSmoke") {
 // ─────────────────────────────────────────────────────────────────────────────
 // 重复导入验收：同一个（游戏版本, 加载器）连导入两个包，必须落成两条实例
 //
-//   gradle :app-desktop:duplicateImportSmoke [-PdupDir=test-artifacts/_dup-import-smoke]
+//   gradle :app-desktop:duplicateImportSmoke [-PdupDir=test-artifacts/_dup-import-smoke-<时间戳>]
 //          [-PdupLoader=0.15.11]
+// 验收目录不能复用：versions/ 里已有内容会立即以退出码 5 失败，请换新的 -PdupDir。
 //
 // 现场造两个 .mrpack（各带一个模组，游戏版本与 loader 版本完全相同），
 // 连续导入两次，断言第二个落在带 _2 后缀的新目录里、两边 mods/ 互不污染、

@@ -38,7 +38,7 @@ import kotlin.system.exitProcess
  *
  * 参数：<游戏目录>（不存在就建）  [等待时间无关参数一律不带]
  *
- * 退出码：0 通过；2 造包失败；3 导入失败；4 断言失败。
+ * 退出码：0 通过；2 造包失败；3 导入失败；4 断言失败；5 验收目录不干净。
  */
 fun main(args: Array<String>) {
     val gameDir = File(args.getOrElse(0) { "test-artifacts/_dup-import-smoke" }).absoluteFile
@@ -57,6 +57,11 @@ fun main(args: Array<String>) {
     say("gameDir=" + gameDir.absolutePath)
     say("packDir=" + packDir.path)
     gameDir.mkdirs()
+    val versionsDir = File(gameDir, "versions")
+    if (versionsDir.listFiles()?.isNotEmpty() == true) {
+        say("REFUSE: 验收目录里已有版本或实例，请换一个新的 -PdupDir 再跑：" + versionsDir.absolutePath)
+        exitProcess(5)
+    }
     packDir.mkdirs()
 
     // ── 造两个包：内置文件各不相同，装完一眼就能看出有没有串 ──
