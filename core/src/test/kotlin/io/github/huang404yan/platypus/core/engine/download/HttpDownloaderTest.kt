@@ -357,6 +357,21 @@ class HttpDownloaderTest {
     }
 
     @Test
+    fun `目标被目录占住时写盘失败报告错误且不破坏目录`() = runBlocking {
+        val targetDir = File(tmpDir, "occupied").apply { mkdirs() }
+        val bytes = bodies.getValue("/a.txt")
+        val report = downloader.download(
+            listOf(DownloadItem(url("/a.txt"), targetDir.path, sha1 = sha1(bytes), size = bytes.size.toLong())),
+        )
+
+        assertFalse(report.ok, "目标位置写不进去时应报告失败")
+        assertEquals(1, report.failures.size)
+        assertTrue(targetDir.isDirectory, "已有目录不能被目标文件覆盖")
+        assertEquals(0, targetDir.listFiles()?.size ?: 0, "目录里不应多出半成品")
+        assertTrue(File(targetDir.path + ".part").isFile, "转正失败时 .part 应保留供下次续传")
+    }
+
+    @Test
     fun `目标文件已存在时顺手清掉同名 part 文件`() = runBlocking {
         val bytes = bodies.getValue("/a.txt")
         File(target("a.txt")).writeBytes(bytes)
