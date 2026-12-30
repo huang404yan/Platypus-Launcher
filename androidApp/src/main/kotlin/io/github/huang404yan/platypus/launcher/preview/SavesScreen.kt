@@ -284,6 +284,24 @@ internal fun SavesScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (busyText.isNotBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    Modifier
+                        .size(16.dp)
+                        .semantics { contentDescription = AccessibleNames.progress(busyText, strings) },
+                    strokeWidth = 2.dp,
+                )
+                Text("  " + busyText + "…", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (notice.isNotBlank()) {
+            Text(
+                notice,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (noticeIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+            )
+        }
 
         SavesCard(strings[UiText.SAVES_SECTION_DIR]) {
             Text(
@@ -465,24 +483,6 @@ internal fun SavesScreen(
             }
         }
 
-        if (busyText.isNotBlank()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(
-                    Modifier
-                        .size(16.dp)
-                        .semantics { contentDescription = AccessibleNames.progress(busyText, strings) },
-                    strokeWidth = 2.dp,
-                )
-                Text("  " + busyText + "…", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        if (notice.isNotBlank()) {
-            Text(
-                notice,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (noticeIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
-            )
-        }
     }
 
     pendingDelete?.let { doomed ->

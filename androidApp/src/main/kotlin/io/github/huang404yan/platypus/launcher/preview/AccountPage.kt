@@ -350,6 +350,13 @@ internal fun AccountPage() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (notice.isNotBlank()) {
+            Text(
+                notice,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (noticeIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+        }
 
         // 当前身份摆在最上面：这一页最主要的用途就是「换人」，
         // 而换之前得先能确认现在是谁。文案与桌面端、侧栏同源（core 的 IdentityLabel），
@@ -585,14 +592,6 @@ internal fun AccountPage() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-
-        if (notice.isNotBlank()) {
-            Text(
-                notice,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (noticeIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            )
         }
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {

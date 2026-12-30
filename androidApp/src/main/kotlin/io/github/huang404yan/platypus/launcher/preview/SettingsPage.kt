@@ -279,6 +279,9 @@ internal fun SettingsPage(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (status.isNotBlank()) {
+            Text(status, style = MaterialTheme.typography.bodySmall)
+        }
 
         SettingCard(
             strings.androidSettingsThemeTitle,
@@ -652,10 +655,6 @@ internal fun SettingsPage(
                 },
                 enabled = loaded,
             ) { Text(strings[UiText.SETTINGS_RESET]) }
-        }
-
-        if (status.isNotBlank()) {
-            Text(status, style = MaterialTheme.typography.bodySmall)
         }
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
