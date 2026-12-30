@@ -144,3 +144,21 @@ val checkContractBoundaries = tasks.register("checkContractBoundaries") {
 }
 
 tasks.named("check") { dependsOn(checkContractBoundaries) }
+
+// 并发下载基线探针（开发期手工任务，不进 check、不设阈值）：
+//   gradlew :core:downloadProbe -PdownloadProbePasses=5
+tasks.register<JavaExec>("downloadProbe") {
+    group = "verification"
+    description = "本地 HttpServer 并发下载基线：1/4/16/64 并发各跑 N 遍，打印耗时与吞吐（开发期用）"
+    dependsOn(tasks.named("testClasses"))
+    mainClass.set("io.github.huang404yan.platypus.core.engine.download.DownloadProbeKt")
+    classpath = sourceSets["test"].runtimeClasspath
+    workingDir = rootProject.projectDir
+    jvmArgs("-Dfile.encoding=UTF-8")
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            val passes = providers.gradleProperty("downloadProbePasses").orNull
+            if (passes.isNullOrBlank()) emptyList() else listOf(passes)
+        },
+    )
+}
