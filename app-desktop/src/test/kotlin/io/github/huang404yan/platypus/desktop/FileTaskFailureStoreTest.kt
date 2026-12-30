@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.desktop
 
 import io.github.huang404yan.platypus.core.contract.task.TaskFailure
 import io.github.huang404yan.platypus.core.contract.task.TaskKind
+import io.github.huang404yan.platypus.core.engine.task.FileTaskFailureStore
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -16,7 +17,7 @@ class FileTaskFailureStoreTest {
             block(file)
         } finally {
             file.delete()
-            File(file.parentFile, file.name + ".tmp").delete()
+            File(file.parentFile, file.name + ".part").delete()
         }
     }
 
@@ -53,5 +54,16 @@ class FileTaskFailureStoreTest {
     fun missingFileLoadsEmpty() = withTempFile { file ->
         file.delete()
         assertTrue(FileTaskFailureStore(file).load().isEmpty())
+    }
+
+    @Test
+    fun saveTwiceReplacesExistingFileAndLeavesNoPartFile() = withTempFile { file ->
+        val store = FileTaskFailureStore(file)
+        val first = TaskFailure(kind = TaskKind.OTHER, title = "T", stage = "下载", message = "旧", atMillis = 1L)
+        val second = TaskFailure(kind = TaskKind.OTHER, title = "T", stage = "下载", message = "新", atMillis = 2L)
+        store.save(listOf(first))
+        store.save(listOf(second))
+        assertEquals(listOf(second), store.load())
+        assertTrue(!File(file.parentFile, file.name + ".part").exists())
     }
 }

@@ -14,6 +14,7 @@ import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepositor
 import io.github.huang404yan.platypus.core.engine.launch.GameRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
+import io.github.huang404yan.platypus.core.engine.task.FileTaskFailureStore
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.net.NetworkProbe

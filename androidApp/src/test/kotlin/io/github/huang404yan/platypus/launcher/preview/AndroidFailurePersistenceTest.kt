@@ -16,7 +16,7 @@ class AndroidFailurePersistenceTest {
         } finally {
             AndroidTasks.init(null)
             file.delete()
-            File(file.parentFile, file.name + ".tmp").delete()
+            File(file.parentFile, file.name + ".part").delete()
         }
     }
 

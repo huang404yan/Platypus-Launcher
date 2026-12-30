@@ -4,7 +4,7 @@ import io.github.huang404yan.platypus.core.contract.task.TaskFailure
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.engine.task.DefaultTaskRunner
-import io.github.huang404yan.platypus.core.engine.task.TaskFailureCodec
+import io.github.huang404yan.platypus.core.engine.task.FileTaskFailureStore
 import java.io.File
 
 /**
@@ -28,16 +28,15 @@ internal object AndroidTasks {
     private val failureStore = FailureStore()
 
     private class FailureStore {
-        var file: File? = null
+        var store: FileTaskFailureStore? = null
     }
 
     /** 启动时（建界面之前）读回上次进程的最近失败；之后每次上报顺手落盘。 */
     fun init(failuresFile: File?) {
         synchronized(failureStore) {
-            failureStore.file = failuresFile
-            val loaded = failuresFile?.takeIf { it.isFile }?.let { file ->
-                runCatching { TaskFailureCodec.decode(file.readText(Charsets.UTF_8)) }.getOrDefault(emptyList())
-            }.orEmpty()
+            val store = failuresFile?.let(::FileTaskFailureStore)
+            failureStore.store = store
+            val loaded = runCatching { store?.load() }.getOrNull().orEmpty()
             runner.replaceRecentFailures(loaded)
         }
     }
@@ -68,16 +67,8 @@ internal object AndroidTasks {
             ),
         )
         synchronized(failureStore) {
-            val file = failureStore.file ?: return
-            runCatching {
-                file.parentFile?.mkdirs()
-                val tmp = File(file.parentFile, file.name + ".tmp")
-                tmp.writeText(TaskFailureCodec.encode(runner.recentFailures.value), Charsets.UTF_8)
-                if (!tmp.renameTo(file)) {
-                    file.writeText(tmp.readText(Charsets.UTF_8), Charsets.UTF_8)
-                    tmp.delete()
-                }
-            }
+            val store = failureStore.store ?: return
+            runCatching { store.save(runner.recentFailures.value) }
         }
     }
 }
