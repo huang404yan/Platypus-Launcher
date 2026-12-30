@@ -962,11 +962,7 @@ internal fun ModsPage() {
         }
 
         item {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Space.SM),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     when {
                         snap == null -> strings.androidModsPickInstanceFirst
@@ -979,32 +975,35 @@ internal fun ModsPage() {
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
                 )
                 if (snap != null) {
-                    OutlinedButton(
-                        onClick = { scope.launch { checkUpdates() } },
-                        enabled = !checkingUpdates && !scanning,
-                        contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
-                    ) {
-                        Text(
-                            if (checkingUpdates) strings[UiText.MOD_UPDATE_CHECKING] else strings[UiText.MOD_CHECK_UPDATES],
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = { scope.launch { checkConflicts() } },
-                        enabled = !checkingConflicts && !scanning,
-                        contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
-                    ) {
-                        Text(
-                            if (checkingConflicts) {
-                                strings[UiText.MOD_CONFLICT_CHECKING]
-                            } else {
-                                strings[UiText.MOD_CHECK_CONFLICTS]
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                        )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                        OutlinedButton(
+                            onClick = { scope.launch { checkUpdates() } },
+                            enabled = !checkingUpdates && !scanning,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
+                        ) {
+                            Text(
+                                if (checkingUpdates) strings[UiText.MOD_UPDATE_CHECKING] else strings[UiText.MOD_CHECK_UPDATES],
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { scope.launch { checkConflicts() } },
+                            enabled = !checkingConflicts && !scanning,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
+                        ) {
+                            Text(
+                                if (checkingConflicts) {
+                                    strings[UiText.MOD_CONFLICT_CHECKING]
+                                } else {
+                                    strings[UiText.MOD_CHECK_CONFLICTS]
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
                     }
                 }
             }

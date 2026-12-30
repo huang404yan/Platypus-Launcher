@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -530,26 +531,25 @@ internal fun InstalledModsSection(
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-        Row(
+        Text(
+            when {
+                snapshot == null ->
+                    strings[if (scanning) UiText.MOD_SCANNING else UiText.MOD_NOT_SCANNED_YET]
+                snapshot!!.scan.exists -> strings.modCountLine(
+                    visibleEnabledCount + visibleDisabledCount,
+                    visibleEnabledCount,
+                    visibleDisabledCount,
+                )
+                else -> strings[UiText.MOD_NO_MODS_DIR]
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Space.MD),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
         ) {
-            Text(
-                when {
-                    snapshot == null ->
-                        strings[if (scanning) UiText.MOD_SCANNING else UiText.MOD_NOT_SCANNED_YET]
-                    snapshot!!.scan.exists -> strings.modCountLine(
-                        visibleEnabledCount + visibleDisabledCount,
-                        visibleEnabledCount,
-                        visibleDisabledCount,
-                    )
-                    else -> strings[UiText.MOD_NO_MODS_DIR]
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
             OutlinedButton(onClick = { scope.launch { checkUpdates() } }, enabled = !checkingUpdates && snapshot != null && !busy) {
                 Text(strings[if (checkingUpdates) UiText.MOD_UPDATE_CHECKING else UiText.MOD_CHECK_UPDATES])
             }

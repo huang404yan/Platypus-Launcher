@@ -825,7 +825,7 @@ internal fun LaunchPage(state: LaunchPageState) {
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                     if (graphicsState.busy) {
                         OutlinedButton(onClick = { GraphicsInstallRunner.cancel() }) { Text(strings.androidLaunchGfxCancel) }
                     } else if (gfxBundle != null && !gfxReady) {
