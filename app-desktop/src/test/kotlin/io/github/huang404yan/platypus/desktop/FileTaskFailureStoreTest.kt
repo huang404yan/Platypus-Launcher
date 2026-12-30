@@ -1,0 +1,57 @@
+package io.github.huang404yan.platypus.desktop
+
+import io.github.huang404yan.platypus.core.contract.task.TaskFailure
+import io.github.huang404yan.platypus.core.contract.task.TaskKind
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class FileTaskFailureStoreTest {
+
+    private fun withTempFile(block: (File) -> Unit) {
+        val file = Files.createTempFile("platypus-desktop-task-failures-", ".json").toFile()
+        try {
+            block(file)
+        } finally {
+            file.delete()
+            File(file.parentFile, file.name + ".tmp").delete()
+        }
+    }
+
+    @Test
+    fun saveThenLoadRoundTripsInOrder() = withTempFile { file ->
+        val store = FileTaskFailureStore(file)
+        val failures = listOf(
+            TaskFailure(
+                kind = TaskKind.JAVA,
+                title = "Java 21",
+                stage = "下载",
+                message = "连不上",
+                cause = "java.io.IOException: 断了",
+                hint = "重试",
+                atMillis = 1_700_000_000_000L,
+            ),
+            TaskFailure(kind = TaskKind.GRAPHICS, title = "渲染器", stage = "安装", message = "缺文件", atMillis = 2L),
+        )
+        store.save(failures)
+        assertEquals(failures, store.load())
+    }
+
+    @Test
+    fun corruptFileLoadsEmptyAndCanSaveAgain() = withTempFile { file ->
+        val store = FileTaskFailureStore(file)
+        file.writeText("{not json", Charsets.UTF_8)
+        assertTrue(store.load().isEmpty())
+        val failure = TaskFailure(kind = TaskKind.OTHER, title = "T", stage = "下载", message = "新的错", atMillis = 3L)
+        store.save(listOf(failure))
+        assertEquals(listOf(failure), store.load())
+    }
+
+    @Test
+    fun missingFileLoadsEmpty() = withTempFile { file ->
+        file.delete()
+        assertTrue(FileTaskFailureStore(file).load().isEmpty())
+    }
+}

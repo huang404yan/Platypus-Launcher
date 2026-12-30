@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.net.NetworkProbe
 import io.github.huang404yan.platypus.core.contract.net.ServerPinger
 import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
+import io.github.huang404yan.platypus.core.contract.task.TaskFailureStore
 import io.github.huang404yan.platypus.core.contract.system.FilePickers
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
 import io.github.huang404yan.platypus.core.engine.auth.AccountAuth
@@ -101,6 +102,9 @@ interface LauncherBackend {
      * 给默认 null：只关心实例与运行时的假后端不用为了实现它跟着改。
      */
     val configFiles: ConfigFiles? get() = null
+
+    /** 最近任务失败的落盘存储；给默认 null 的假后端（预览）保持进程内内存。 */
+    val taskFailures: TaskFailureStore? get() = null
 
     /**
      * 起外部程序的那个口子。

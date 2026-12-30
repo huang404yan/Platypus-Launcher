@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
@@ -226,6 +227,15 @@ fun App(
         // 长任务并发同理：进程级全局量，开程序灌一次，设置页改完就地覆写。
         // 灌的是 TaskCenter 的上限 —— 一键安装、整合包导入、服务端安装三处共用这一个数。
         TaskCenter.parallelLimit = LauncherSettings.normalizeParallelTasks(settings.parallelTasks)
+    }
+
+    // 最近任务失败落盘：有存储的后端（桌面正式装配）启动恢复，之后每次变化写回；预览/假后端保持进程内。
+    LaunchedEffect(backend) {
+        val store = backend?.taskFailures ?: return@LaunchedEffect
+        TaskCenter.restoreRecentFailures(runCatching { store.load() }.getOrDefault(emptyList()))
+        TaskCenter.recentFailures.collect { failures ->
+            runCatching { store.save(failures) }
+        }
     }
 
     // 这一局用谁。顶栏每一页都要显示它 —— 用户在下载页装模组、在实例页改设置时

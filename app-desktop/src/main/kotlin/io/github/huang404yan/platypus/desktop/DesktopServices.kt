@@ -22,6 +22,7 @@ import io.github.huang404yan.platypus.core.contract.process.ProcessHost
 import io.github.huang404yan.platypus.core.platform.net.JvmNetworkProbe
 import io.github.huang404yan.platypus.core.platform.net.JvmServerPinger
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
+import io.github.huang404yan.platypus.core.contract.task.TaskFailureStore
 import io.github.huang404yan.platypus.core.contract.system.FilePickers
 import io.github.huang404yan.platypus.core.contract.system.SystemShell
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -36,6 +37,7 @@ import io.github.huang404yan.platypus.desktop.system.DesktopSystemShell
 import io.github.huang404yan.platypus.ui.LauncherBackend
 import io.github.huang404yan.platypus.ui.ServerInstallRunner
 import io.github.huang404yan.platypus.ui.defaultServerInstallRunner
+import java.io.File
 
 /**
  * 桌面侧的服务装配（组合根）。
@@ -73,6 +75,8 @@ class DesktopServices private constructor(
      * 界面要显示「数据在哪儿」时也拿它，而不是自己拼。
      */
     override val configFiles: ConfigFiles,
+    /** 最近任务失败落盘（配置目录 task-failures.json），启动恢复、变化写回。 */
+    override val taskFailures: TaskFailureStore,
     /**
      * 起外部程序的口子。
      *
@@ -215,6 +219,7 @@ class DesktopServices private constructor(
                 portableDataDir = homeDir,
                 // 与四个仓库用的是同一份，界面拿它显示「数据在哪儿」就不会和实际落盘位置分叉。
                 configFiles = configFiles,
+                taskFailures = FileTaskFailureStore(File(configFiles.directory.text, "task-failures.json")),
                 processes = processes,
                 serverRuntime = ServerRuntime(),
                 downloadPreferences = downloadPreferences,

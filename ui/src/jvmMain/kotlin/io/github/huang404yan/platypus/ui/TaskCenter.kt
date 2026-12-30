@@ -63,6 +63,11 @@ internal object TaskCenter {
     /** 最近失败的任务摘要（诊断页用）；与任务列表无关，dismiss 不会清。 */
     val recentFailures: StateFlow<List<TaskFailure>> get() = runner.recentFailures
 
+    /** 启动时把上次落盘的最近失败装回内存；空表等同于没有历史。 */
+    fun restoreRecentFailures(items: List<TaskFailure>) {
+        runner.replaceRecentFailures(items)
+    }
+
     /**
      * 同一时刻最多允许几个长任务。
      *
