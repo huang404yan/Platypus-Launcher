@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -1140,7 +1141,10 @@ internal fun InstanceDetailPanel(
                                 strings[UiText.DETAIL_SHARED_DIR],
                                 strings[UiText.DETAIL_SHARED_DIR_NOTE],
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(Space.MD),
+                                verticalArrangement = Arrangement.spacedBy(Space.SM),
+                            ) {
                                 OutlinedButton(onClick = {
                                     notice = shellNotice(
                                         openFolder(backend?.systemShell, d.versionDir, strings),
@@ -1763,4 +1767,3 @@ private fun DirLine(usage: DirUsage) {
         )
     }
 }
-

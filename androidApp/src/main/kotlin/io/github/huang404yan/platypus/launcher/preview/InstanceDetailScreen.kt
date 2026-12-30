@@ -348,7 +348,7 @@ internal fun InstanceDetailScreen(
             Card {
                 Text(
                     strings[UiText.DETAIL_LOADING],
-                    Modifier.padding(Space.LG),
+                    Modifier.padding(Space.MD),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -666,7 +666,7 @@ internal fun InstanceDetailScreen(
 @Composable
 private fun DetailCard(title: String, content: @Composable () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
