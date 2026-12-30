@@ -6,7 +6,6 @@ import io.github.huang404yan.platypus.core.engine.nbt.ServerList
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
-import io.github.huang404yan.platypus.core.engine.nbt.ServerListEntry
 import io.github.huang404yan.platypus.core.engine.server.ServerStatusReader
 
 /**
@@ -21,10 +20,6 @@ internal fun serverListSummary(list: ServerList, strings: UiStrings = UiStringsZ
     } else {
         strings.serverListCount(list.servers.size)
     }
-
-/** 列表里的一行：名字为空时只说地址，不显示一个空荡荡的分隔点。 */
-internal fun serverListEntryText(entry: ServerListEntry): String =
-    if (entry.name.isBlank()) entry.ip else entry.name + " · " + entry.ip
 
 /**
  * 写盘结果压成一句话。
@@ -50,10 +45,4 @@ internal fun serverListAddressProblem(ip: String, strings: UiStrings = UiStrings
         return strings[UiText.SLIST_ADDR_BROKEN]
     }
     return null
-}
-
-/** 加一条之前把地址补成原版那种写法：没写端口的补 25565。 */
-internal fun serverListNormalizeAddress(ip: String): String {
-    val parsed = ServerStatusReader.parseAddress(ip) ?: return ip.trim()
-    return parsed.first + ":" + parsed.second
 }

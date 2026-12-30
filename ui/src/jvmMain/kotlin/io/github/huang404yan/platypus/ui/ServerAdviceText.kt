@@ -36,12 +36,3 @@ internal fun serverAdviceLine(
     advice: ServerAdvice.Advice,
     strings: UiStrings = UiStringsZhCn,
 ): String = advice.title(strings) + " · " + advice.detail + " → " + advice.action
-
-/** 整段横幅文本，一行标题加每条一行；没认出原因时是空列表。 */
-internal fun serverAdviceLines(
-    advices: List<ServerAdvice.Advice>,
-    strings: UiStrings = UiStringsZhCn,
-): List<String> {
-    if (advices.isEmpty()) return emptyList()
-    return listOf(serverAdviceHeadline(advices, strings)) + advices.map { serverAdviceLine(it, strings) }
-}

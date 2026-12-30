@@ -15,7 +15,6 @@ class ServerAdviceTextTest {
     fun noAdviceMeansNoHeadline() {
         // 空串而不是「一切正常」：调用方靠它决定画不画横幅。
         assertEquals("", serverAdviceHeadline(emptyList()))
-        assertTrue(serverAdviceLines(emptyList()).isEmpty())
     }
 
     @Test
@@ -38,17 +37,6 @@ class ServerAdviceTextTest {
     fun eachLineCarriesTitleDetailAndAction() {
         val line = serverAdviceLine(advice(ServerAdvice.Kind.PORT_IN_USE, "端口被占着。", "换一个端口。"))
         assertEquals("端口被占 · 端口被占着。 → 换一个端口。", line)
-    }
-
-    @Test
-    fun linesAreHeadlineThenOnePerAdvice() {
-        val lines = serverAdviceLines(
-            listOf(advice(ServerAdvice.Kind.EULA), advice(ServerAdvice.Kind.DISK)),
-        )
-        assertEquals(3, lines.size)
-        assertTrue(lines[0].contains("2 个原因"), lines[0])
-        assertTrue(lines[1].startsWith("EULA 没同意 · "), lines[1])
-        assertTrue(lines[2].startsWith("写不进磁盘 · "), lines[2])
     }
 
     @Test

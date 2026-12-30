@@ -28,16 +28,6 @@ class ServerListTextTest {
     }
 
     @Test
-    fun entryWithANameShowsBoth() {
-        assertEquals("朋友的服 · play.example.com:25565", serverListEntryText(ServerListEntry("朋友的服", "play.example.com:25565")))
-    }
-
-    @Test
-    fun entryWithoutANameDoesNotShowADanglingSeparator() {
-        assertEquals("play.example.com:25565", serverListEntryText(ServerListEntry("", "play.example.com:25565")))
-    }
-
-    @Test
     fun savedNoticeNamesTheFile() {
         val text = serverListNotice(Outcome.Ok(FsPath("D:/game/servers.dat")))
         assertTrue(text.contains("servers.dat"))
@@ -79,21 +69,4 @@ class ServerListTextTest {
         assertTrue(serverListAddressProblem("::1") != null)
     }
 
-    @Test
-    fun missingPortIsFilledIn() {
-        assertEquals("play.example.com:25565", serverListNormalizeAddress("play.example.com"))
-        assertEquals("play.example.com:25566", serverListNormalizeAddress("play.example.com:25566"))
-    }
-
-    @Test
-    fun aBareHostGetsTheDefaultPortEvenIfItIsNotADottedName() {
-        // 中文域名、内网短名都算合法主机名，不能因为「长得不像域名」就拒掉。
-        assertEquals("乱七八糟:25565", serverListNormalizeAddress("乱七八糟"))
-    }
-
-    @Test
-    fun anEmptyAddressStaysEmpty() {
-        assertEquals("", serverListNormalizeAddress(""))
-        assertEquals("", serverListNormalizeAddress("   "))
-    }
 }
