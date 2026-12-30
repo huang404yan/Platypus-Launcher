@@ -7,6 +7,7 @@ import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
@@ -339,6 +340,20 @@ class HttpDownloaderTest {
         assertTrue(second.ok, "续传应成功：${second.failures}")
         assertTrue(File(target("b.txt")).readBytes().contentEquals(bytes), "续传后内容必须完整正确")
         assertTrue(hits.get() - before <= 2, "第二次只应发一次请求（最多两次，含重定向）")
+    }
+
+    @Test
+    fun `所有地址都连不上时报告失败且不留目标文件`() = runBlocking {
+        // 拿一个当前没人监听的本地端口，模拟启动器完全离线 / 下载源不可达。
+        val deadPort = ServerSocket(0).use { it.localPort }
+        val report = downloader.download(
+            listOf(DownloadItem(url = "http://127.0.0.1:$deadPort/a.txt", target = target("offline.bin"))),
+        )
+
+        assertFalse(report.ok, "连不上时应报告失败")
+        assertEquals(1, report.failures.size)
+        assertFalse(File(target("offline.bin")).exists(), "失败时不应留下目标文件")
+        assertFalse(File(target("offline.bin") + ".part").exists(), "无法连接时不应留下 .part")
     }
 
     @Test
