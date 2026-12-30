@@ -699,6 +699,55 @@ val checkResultUsage = tasks.register("checkResultUsage") {
 
     doLast {
         val hit = Regex("\\bResult\\s*\\.\\s*(?:success|failure)\\b")
+        fun sanitizeKotlin(text: String): String {
+            val out = StringBuilder(text.length)
+            var i = 0
+            var state = 0 // 0 代码，1 行注释，2 块注释（可嵌套），3 原始字符串，4 字符串，5 字符
+            var blockDepth = 0
+            while (i < text.length) {
+                val c = text[i]
+                val two = if (i + 1 < text.length) text.substring(i, i + 2) else ""
+                val three = if (i + 2 < text.length) text.substring(i, i + 3) else ""
+                if (state == 0) {
+                    when {
+                        two == "//" -> { out.append("  "); i += 2; state = 1 }
+                        two == "/*" -> { out.append("  "); i += 2; state = 2; blockDepth = 1 }
+                        three == "\"\"\"" -> { out.append("   "); i += 3; state = 3 }
+                        c == '"' -> { out.append(' '); i += 1; state = 4 }
+                        c == '\'' -> { out.append(' '); i += 1; state = 5 }
+                        else -> { out.append(c); i += 1 }
+                    }
+                } else if (state == 1) {
+                    if (c == '\n') state = 0
+                    out.append(if (c == '\n') c else ' ')
+                    i += 1
+                } else if (state == 2) {
+                    when {
+                        two == "/*" -> { out.append("  "); i += 2; blockDepth += 1 }
+                        two == "*/" -> {
+                            out.append("  "); i += 2; blockDepth -= 1
+                            if (blockDepth == 0) state = 0
+                        }
+                        else -> { out.append(if (c == '\n') c else ' '); i += 1 }
+                    }
+                } else if (state == 3) {
+                    if (three == "\"\"\"") { out.append("   "); i += 3; state = 0 }
+                    else { out.append(if (c == '\n') c else ' '); i += 1 }
+                } else {
+                    val quote = if (state == 4) '"' else '\''
+                    if (c == '\\') {
+                        out.append(' ')
+                        if (i + 1 < text.length) {
+                            out.append(if (text[i + 1] == '\n') '\n' else ' ')
+                            i += 2
+                        } else i += 1
+                    } else if (c == quote) { out.append(' '); i += 1; state = 0 }
+                    else if (c == '\n') { out.append(c); i += 1; state = 0 }
+                    else { out.append(' '); i += 1 }
+                }
+            }
+            return out.toString()
+        }
         val separator = File.separator
         val testPath = separator + "src" + separator + "test" + separator
         val jvmTestPath = separator + "src" + separator + "jvmTest" + separator
@@ -713,10 +762,12 @@ val checkResultUsage = tasks.register("checkResultUsage") {
                 .forEach { source ->
                     val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
                     if (rel !in allowed) {
-                        source.readLines().forEachIndexed { index, line ->
-                            val trimmed = line.trim()
-                            if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) return@forEachIndexed
-                            if (hit.containsMatchIn(line)) problems += rel + ":" + (index + 1) + "  " + trimmed
+                        val rawLines = source.readLines()
+                        val codeLines = sanitizeKotlin(source.readText()).split("\n")
+                        for (index in codeLines.indices) {
+                            if (!hit.containsMatchIn(codeLines[index])) continue
+                            val raw = rawLines.getOrElse(index) { "" }.trim()
+                            problems += rel + ":" + (index + 1) + "  " + raw
                         }
                     }
                 }
