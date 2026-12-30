@@ -82,4 +82,31 @@ class DiagnosticTaskFailuresTest {
         assertTrue(text.contains("Java 21"), text)
         assertTrue(text.contains("连不上"), text)
     }
+
+    @Test
+    fun freshFailuresReplaceStaleSectionAtCopyTime() {
+        val stale = DiagnosticSection(stringsTitle(), listOf(DiagnosticRow(stringsTitle(), "无")))
+        val other = DiagnosticSection("App", listOf(DiagnosticRow("version", "1")))
+        val failure = TaskFailure(
+            kind = TaskKind.JAVA,
+            title = "Java 21",
+            stage = "下载",
+            message = "连不上",
+            atMillis = 1_700_000_000_000L,
+        )
+        val fresh = withFreshTaskFailures(listOf(other, stale), listOf(failure), UiStringsZhCn)
+        assertEquals(listOf("App", "最近任务失败"), fresh.map { it.title })
+        assertTrue(fresh[1].rows.any { it.value.contains("连不上") }, fresh[1].rows.toString())
+        assertTrue(fresh[1].rows.none { it.value == "无" }, fresh[1].rows.toString())
+    }
+
+    @Test
+    fun freshFailuresAppendSectionWhenOldSnapshotHadNone() {
+        val other = DiagnosticSection("App", listOf(DiagnosticRow("version", "1")))
+        val fresh = withFreshTaskFailures(listOf(other), emptyList(), UiStringsZhCn)
+        assertEquals(listOf("App", "最近任务失败"), fresh.map { it.title })
+        assertEquals("无", fresh[1].rows.single().value)
+    }
+
+    private fun stringsTitle(): String = UiStringsZhCn.androidDiagSectionTaskFailures
 }

@@ -114,6 +114,18 @@ internal fun taskFailureSection(failures: List<TaskFailure>, strings: UiStrings 
     return DiagnosticSection(strings.androidDiagSectionTaskFailures, rows)
 }
 
+internal fun withFreshTaskFailures(
+    sections: List<DiagnosticSection>,
+    failures: List<TaskFailure>,
+    strings: UiStrings = UiStringsZhCn,
+): List<DiagnosticSection> {
+    val fresh = taskFailureSection(failures, strings)
+    if (sections.any { it.title == strings.androidDiagSectionTaskFailures }) {
+        return sections.map { if (it.title == strings.androidDiagSectionTaskFailures) fresh else it }
+    }
+    return sections + fresh
+}
+
 private fun formatTaskFailureTime(epochMillis: Long): String {
     if (epochMillis <= 0L) return ""
     return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(epochMillis))
@@ -154,7 +166,11 @@ internal fun DiagnosticPage() {
                 Text(if (running) strings.androidDiagRunning else strings.androidDiagRedetect)
             }
             OutlinedButton(
-                onClick = { notice = copyToClipboard(context, Diagnostics.toText(sections, strings), strings) },
+                onClick = {
+                    val fresh = withFreshTaskFailures(sections, AndroidTasks.runner.recentFailures.value, strings)
+                    sections = fresh
+                    notice = copyToClipboard(context, Diagnostics.toText(fresh, strings), strings)
+                },
                 enabled = sections.isNotEmpty(),
             ) {
                 Text(strings[UiText.DIAG_COPY])
