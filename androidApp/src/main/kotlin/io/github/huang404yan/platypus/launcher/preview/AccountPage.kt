@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.launcher.preview
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -674,7 +675,10 @@ private fun AccountRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.XS)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Space.XS),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
+        ) {
             if (!active) {
                 TextButton(onClick = onUse, enabled = !busy) { Text(strings[UiText.ACCOUNT_USE_THIS]) }
             }

@@ -854,12 +854,22 @@ internal fun InstanceDetailPanel(
             horizontalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
             TextButton(onClick = onBack) { Text(strings[UiText.DETAIL_BACK_TO_LAUNCH]) }
-            Text(instance.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-            Text(
-                strings.gameLine(instance.gameVersion, instance.loaderVersion),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    instance.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    strings.gameLine(instance.gameVersion, instance.loaderVersion),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             // 锁就摆在标题右边：用户在这里点保存被挡下来时，视线本来就落在这附近，
             // 提示语说「点右上角的锁」才找得到东西。
             if (locked) {
