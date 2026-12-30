@@ -1105,7 +1105,7 @@ var query by rememberSaveable { mutableStateOf("") }
                 enabled = !busy,
             ) { Text(strings[UiText.INSTANCE_PICK]) }
             Button(onClick = { rememberRoot(rootText); scope.launch { rescan() } }, enabled = !busy) { Text(strings[UiText.INSTANCE_SCAN]) }
-            Button(onClick = onOpenDownload, enabled = !busy && backend != null) {
+            OutlinedButton(onClick = onOpenDownload, enabled = !busy && backend != null) {
                 Text(strings[UiText.INSTANCE_GO_DOWNLOAD])
             }
             // 从 HMCL、Prism 换过来的人最卡的就是这一步：游戏文件明明在盘上，
