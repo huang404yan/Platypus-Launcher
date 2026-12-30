@@ -1871,6 +1871,9 @@ val scopedKeyPrefixes = listOf(
 // 单独要求 ui 里出现一次等于逼人在页面上多写一句没人看的话。
 val keysUsedInsideStrings = setOf(
     "TOOLBOX_CLEAN_NOTHING",
+    // 服务端运行器迁入 core 后这两句只在 ServerRunner 里取用，界面不直接写键。
+    "SERVER_BUSY",
+    "SERVER_CANCELLED",
     // 主框架这一条只在 appRunningTitle(...) 的「什么都没在跑」分支里取，页面上没有单独一行。
     "APP_RUNNING_NONE",
     // 备份与定时卡这一条只在 schedRestartSummary(...) 的「不限次数」分支里取，页面上没有单独一行。

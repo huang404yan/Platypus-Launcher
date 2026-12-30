@@ -1,4 +1,4 @@
-package io.github.huang404yan.platypus.ui
+package io.github.huang404yan.platypus.core.engine.server
 
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
@@ -14,6 +14,7 @@ import io.github.huang404yan.platypus.core.engine.install.ServerInstaller.Server
 import io.github.huang404yan.platypus.core.engine.install.ServerLoader
 import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.install.serverEntryOf
+import io.github.huang404yan.platypus.core.engine.task.TaskCenter
 import io.github.huang404yan.platypus.core.engine.task.labelOf
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import kotlinx.coroutines.CancellationException
@@ -27,7 +28,7 @@ import kotlinx.coroutines.withContext
 /**
  * 服务端下载/安装这条链的窄入口。
  *
- * 页面只认这份状态与动作；真实实现由桌面组合根装配，测试可以注入假实现。
+ * 页面只认这份状态与动作；真实实现由 core 提供，测试可以注入假实现。
  */
 interface ServerInstallRunner {
     val state: StateFlow<ServerState>
@@ -84,7 +85,7 @@ data class ServerState(
  * 和 [OneClickRunner] 同一个理由：页面里的 rememberCoroutineScope 会随页面离开组合树
  * 被取消。服务端 jar 有几十 MB，装到一半切去看实例就得从头再来一次。
  */
-internal object ServerRunner : ServerInstallRunner {
+object ServerRunner : ServerInstallRunner {
 
     // 槽位被占时那句人话走 UiText.SERVER_BUSY，与一键安装那边保持同一种说法。
 
@@ -221,7 +222,7 @@ internal object ServerRunner : ServerInstallRunner {
 
 private const val SERVER_REGISTRY_STAGE = "server-registry"
 
-internal suspend fun loadServerRegistry(repo: ServerRepository): Outcome<List<ServerEntry>> =
+suspend fun loadServerRegistry(repo: ServerRepository): Outcome<List<ServerEntry>> =
     try {
         Outcome.Ok(withContext(Dispatchers.IO) { repo.list() })
     } catch (e: CancellationException) {
@@ -235,7 +236,7 @@ internal suspend fun loadServerRegistry(repo: ServerRepository): Outcome<List<Se
         )
     }
 
-internal suspend fun persistServerRegistry(repo: ServerRepository, entry: ServerEntry): Outcome<Unit> =
+suspend fun persistServerRegistry(repo: ServerRepository, entry: ServerEntry): Outcome<Unit> =
     try {
         withContext(Dispatchers.IO) { repo.save(entry) }
     } catch (e: CancellationException) {
@@ -248,3 +249,6 @@ internal suspend fun persistServerRegistry(repo: ServerRepository, entry: Server
             ),
         )
     }
+
+private fun describeFailure(message: String, hint: String?): String =
+    if (hint.isNullOrBlank()) message else message + " " + hint

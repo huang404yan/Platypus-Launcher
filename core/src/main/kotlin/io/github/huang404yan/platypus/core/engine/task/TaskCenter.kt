@@ -1,4 +1,4 @@
-package io.github.huang404yan.platypus.ui
+package io.github.huang404yan.platypus.core.engine.task
 
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.task.TaskId
@@ -10,8 +10,6 @@ import io.github.huang404yan.platypus.core.contract.task.TaskSnapshot
 import io.github.huang404yan.platypus.core.contract.task.TaskSpec
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
-import io.github.huang404yan.platypus.core.engine.task.DefaultTaskRunner
-import io.github.huang404yan.platypus.core.engine.task.labelOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -37,7 +35,7 @@ import kotlinx.coroutines.withContext
  * 到上限时 [open] 返回 false，调用方负责说一句人话 —— 老代码是静默 return，
  * 用户看到的只是按钮没反应。
  */
-internal object TaskCenter {
+object TaskCenter {
 
     /** 一键安装占的槽位。 */
     const val ONE_CLICK = "one-click"

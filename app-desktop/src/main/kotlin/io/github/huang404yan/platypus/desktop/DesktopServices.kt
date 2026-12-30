@@ -36,8 +36,8 @@ import io.github.huang404yan.platypus.desktop.runtime.DesktopJavaRuntimeService
 import io.github.huang404yan.platypus.desktop.system.DesktopFilePickers
 import io.github.huang404yan.platypus.desktop.system.DesktopSystemShell
 import io.github.huang404yan.platypus.ui.LauncherBackend
-import io.github.huang404yan.platypus.ui.ServerInstallRunner
-import io.github.huang404yan.platypus.ui.defaultServerInstallRunner
+import io.github.huang404yan.platypus.core.engine.server.ServerInstallRunner
+import io.github.huang404yan.platypus.core.engine.server.defaultServerInstallRunner
 import java.io.File
 
 /**
