@@ -25,6 +25,7 @@ import io.github.huang404yan.platypus.core.engine.modpack.ModpackMeta
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackOverrides
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackParse
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
+import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
 import java.io.ByteArrayOutputStream
@@ -235,6 +236,8 @@ object ModpackImporter {
         allowOverwriteUserData: Boolean = false,
         strings: UiStrings = UiStringsZhCn,
         preferences: DownloadPreferences = DownloadPreferences(),
+        /** 离线夹具/镜像清单：给了就透传给 OneClickInstaller，空则保持原行为（联网拉清单）。 */
+        versionManifest: VersionManifest? = null,
         onProgress: (ModpackProgress) -> Unit = {},
     ): Outcome<ModpackImportOutcome> = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
@@ -263,6 +266,7 @@ object ModpackImporter {
             strings = strings,
             preferences = preferences,
             onProgress = onProgress,
+            versionManifest = versionManifest,
         )
     }
 
@@ -285,6 +289,8 @@ object ModpackImporter {
         content: ModpackContent = ModpackContent(0, 0, emptyList()),
         strings: UiStrings = UiStringsZhCn,
         preferences: DownloadPreferences = DownloadPreferences(),
+        /** 离线夹具/镜像清单：给了就透传给 OneClickInstaller，空则保持原行为（联网拉清单）。 */
+        versionManifest: VersionManifest? = null,
         onProgress: (ModpackProgress) -> Unit = {},
     ): Outcome<ModpackImportOutcome> = withContext(Dispatchers.IO) {
         importManifest(
@@ -302,6 +308,7 @@ object ModpackImporter {
             strings = strings,
             preferences = preferences,
             onProgress = onProgress,
+            versionManifest = versionManifest,
         )
     }
 
@@ -326,6 +333,7 @@ object ModpackImporter {
         warnings: MutableList<String>,
         strings: UiStrings,
         preferences: DownloadPreferences,
+        versionManifest: VersionManifest? = null,
         onProgress: (ModpackProgress) -> Unit,
     ): Outcome<ModpackImportOutcome> {
         warnings += manifest.warnings
@@ -349,6 +357,7 @@ object ModpackImporter {
                 versionId = manifest.gameVersion,
                 javaRuntimes = javaRuntimes,
                 instances = instances,
+                manifest = versionManifest,
                 memoryMb = memoryMb,
                 instanceName = manifest.name,
                 loader = choice,
