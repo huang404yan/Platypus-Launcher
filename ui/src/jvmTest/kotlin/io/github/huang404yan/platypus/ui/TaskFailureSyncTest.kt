@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.task.TaskFailureStore
 import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -28,6 +29,12 @@ class TaskFailureSyncTest {
         }
     }
 
+    private suspend fun awaitCondition(condition: () -> Boolean) {
+        withTimeout(5_000) {
+            while (!condition()) delay(10)
+        }
+    }
+
     @Test
     fun restoresSavedFailuresAndPersistsNewOnes() = runBlocking<Unit> {
         TaskCenter.cancelAll()
@@ -37,11 +44,11 @@ class TaskFailureSyncTest {
         val job = launch(Dispatchers.Default) { TaskCenter.syncRecentFailures(store) }
         try {
             withTimeout(5_000) { TaskCenter.recentFailures.first { it == listOf(old) } }
-            withTimeout(5_000) { store.saved.first { it == listOf(old) } }
+            awaitCondition { store.saved.any { it == listOf(old) } }
             TaskCenter.parallelLimit = 1
             assertTrue(TaskCenter.open("sync-test", title = "同步测试失败") { error("boom") })
             withTimeout(5_000) { TaskCenter.recentFailures.first { list -> list.size == 2 } }
-            withTimeout(5_000) { store.saved.first { list -> list.size == 2 && list.last().title == "同步测试失败" } }
+            awaitCondition { store.saved.any { list -> list.size == 2 && list.last().title == "同步测试失败" } }
             assertEquals(listOf("旧失败", "boom"), store.saved.last().map { it.message })
         } finally {
             job.cancelAndJoin()
@@ -62,9 +69,9 @@ class TaskFailureSyncTest {
         }
         val job = launch(Dispatchers.Default) { TaskCenter.syncRecentFailures(store) }
         try {
-            withTimeout(5_000) { store.saved.first { it.isEmpty() } }
+            awaitCondition { store.saved.any { it.isEmpty() } }
             assertTrue(TaskCenter.open("sync-test-2", title = "同步测试失败2") { error("boom2") })
-            withTimeout(5_000) { store.saved.first { list -> list.any { it.title == "同步测试失败2" } } }
+            awaitCondition { store.saved.any { list -> list.any { it.title == "同步测试失败2" } } }
         } finally {
             job.cancelAndJoin()
             TaskCenter.cancelAll()

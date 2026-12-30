@@ -36,15 +36,17 @@ import kotlin.system.exitProcess
  *
  * 这里不启动游戏：要验的是「导入不覆盖」，启动链路另有 modpackE2e 盯着。
  *
- * 参数：<游戏目录>（不存在就建）  [等待时间无关参数一律不带]
- *
- * 退出码：0 通过；2 造包失败；3 导入失败；4 断言失败；5 验收目录不干净。
- */
-fun main(args: Array<String>) {
-    val gameDir = File(args.getOrElse(0) { "test-artifacts/_dup-import-smoke" }).absoluteFile
-    val packDir = File(gameDir.parentFile, "_dup-import-packs").absoluteFile
+ * 参数：<游戏目录>（可选；留空时用 test-artifacts/_dup-import-smoke-<时间戳>） [loader 版本]
+*
+* 退出码：0 通过；2 造包失败；3 导入失败；4 断言失败；5 验收目录不干净。
+*/
+internal fun resolveSmokeGameDir(raw: String, stamp: String): File =
+    (raw.takeIf { it.isNotBlank() }?.let(::File) ?: File("test-artifacts/_dup-import-smoke-$stamp")).absoluteFile
 
+fun main(args: Array<String>) {
     val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+    val gameDir = resolveSmokeGameDir(args.getOrNull(0).orEmpty(), stamp)
+    val packDir = File(gameDir.parentFile, "_dup-import-packs").absoluteFile
     val logDir = File("test-artifacts/_e2e-logs").apply { mkdirs() }
     val report = File(logDir, "dup-import-smoke-" + stamp + ".log")
 

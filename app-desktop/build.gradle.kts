@@ -465,7 +465,8 @@ tasks.register<JavaExec>("isolationSmoke") {
 //
 //   gradle :app-desktop:duplicateImportSmoke [-PdupDir=test-artifacts/_dup-import-smoke-<时间戳>]
 //          [-PdupLoader=0.15.11]
-// 验收目录不能复用：versions/ 里已有内容会立即以退出码 5 失败，请换新的 -PdupDir。
+// 省略 -PdupDir 时默认用 test-artifacts/_dup-import-smoke-<时间戳>，不复用旧目录；
+// 显式传入的验收目录不能复用：versions/ 里已有内容会立即以退出码 5 失败。
 //
 // 现场造两个 .mrpack（各带一个模组，游戏版本与 loader 版本完全相同），
 // 连续导入两次，断言第二个落在带 _2 后缀的新目录里、两边 mods/ 互不污染、
@@ -482,9 +483,9 @@ tasks.register<JavaExec>("duplicateImportSmoke") {
 
     argumentProviders.add(
         CommandLineArgumentProvider {
-            val dir = providers.gradleProperty("dupDir").orElse("test-artifacts/_dup-import-smoke").get()
+            val dir = providers.gradleProperty("dupDir").orNull
             listOf(
-                rootProject.file(dir).absolutePath,
+                dir?.let { rootProject.file(it).absolutePath }.orEmpty(),
                 providers.gradleProperty("dupLoader").orElse("0.15.11").get(),
             )
         },
