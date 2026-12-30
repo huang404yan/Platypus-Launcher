@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -2765,7 +2766,12 @@ private fun IdentityPicker(
     val external = accountList.filter { it.isYggdrasil }
     val shown = if (tab == IDENTITY_AUTH) external else microsoft
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+        // 英文 Third-party 在窄列里折两行时，三格高度按最高那格拉齐，不再一格高一格矮。
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(Space.SM),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             IdentityTypeCell(strings[UiText.LAUNCH_ID_TAB_MS], tab == IDENTITY_MS, enabled) { onTab(IDENTITY_MS) }
             IdentityTypeCell(strings[UiText.LAUNCH_ID_TAB_OFFLINE], tab == IDENTITY_OFFLINE, enabled) { onTab(IDENTITY_OFFLINE) }
             IdentityTypeCell(strings[UiText.LAUNCH_ID_TAB_AUTH], tab == IDENTITY_AUTH, enabled) { onTab(IDENTITY_AUTH) }
@@ -2815,6 +2821,7 @@ private fun androidx.compose.foundation.layout.RowScope.IdentityTypeCell(
     Box(
         Modifier
             .weight(1f)
+            .fillMaxHeight()
             .background(
                 if (selected) {
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
@@ -2830,6 +2837,7 @@ private fun androidx.compose.foundation.layout.RowScope.IdentityTypeCell(
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
             color = if (selected) {
                 MaterialTheme.colorScheme.primary
             } else {
