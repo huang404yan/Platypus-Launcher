@@ -2,6 +2,8 @@ package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -24,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
@@ -1433,6 +1438,7 @@ private fun SetupNav(
 }
 
 /** 一个资源包 / 光影列表。空的就明说，别留一段空白让人以为没扫。 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PackContentSection(
     title: String,
@@ -1476,17 +1482,43 @@ private fun PackContentSection(
                     horizontalArrangement = Arrangement.spacedBy(Space.MD),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
-                        Text(entry.title, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    val metaLine = strings.packMetaLine(formatBytes(entry.sizeBytes), entry.packFormat, entry.enabled)
+                    TooltipArea(
+                        modifier = Modifier.weight(1f),
+                        tooltip = {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.inverseSurface,
+                                tonalElevation = 0.dp,
+                            ) {
+                                Text(
+                                    text = entry.title + "\n" + metaLine,
+                                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                                )
+                            }
+                        },
+                        delayMillis = 520,
+                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                         Text(
-                            strings.packMetaLine(formatBytes(entry.sizeBytes), entry.packFormat, entry.enabled),
+                            entry.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            metaLine,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         entry.problem?.let {
                             Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                         }
+                    }
                     }
                     TextButton(onClick = { onDelete(entry) }, enabled = enabled) {
                         Text(strings[UiText.DETAIL_DELETE], style = MaterialTheme.typography.labelSmall)
@@ -1501,6 +1533,7 @@ private fun PackContentSection(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun JavaCard(
     required: Int,
     javaPath: String,
@@ -1535,17 +1568,37 @@ private fun JavaCard(
             Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 runtimes.sortedBy { it.majorVersion }.forEach { runtime ->
                     val exact = runtime.majorVersion == required
+                    val label = strings.javaRuntimeButton(
+                        runtime.majorVersion,
+                        runtime.vendor?.takeIf { it.isNotBlank() },
+                        exact,
+                        runtime.path,
+                    )
+                    TooltipArea(
+                        tooltip = {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.inverseSurface,
+                                tonalElevation = 0.dp,
+                            ) {
+                                Text(
+                                    text = label,
+                                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                                )
+                            }
+                        },
+                        delayMillis = 520,
+                    ) {
                     OutlinedButton(onClick = { onJavaPathChange(runtime.path) }, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            strings.javaRuntimeButton(
-                                runtime.majorVersion,
-                                runtime.vendor?.takeIf { it.isNotBlank() },
-                                exact,
-                                runtime.path,
-                            ),
+                            label,
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                    }
                     }
                 }
             }
@@ -1700,5 +1753,4 @@ private fun DirLine(usage: DirUsage) {
         )
     }
 }
-
 

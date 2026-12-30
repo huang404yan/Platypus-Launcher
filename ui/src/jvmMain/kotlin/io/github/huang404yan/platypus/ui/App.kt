@@ -1547,27 +1547,25 @@ private fun IdentityPill(
             )
         }
     }
-    if (detail.isBlank()) {
-        content()
-    } else {
-        TooltipArea(
-            tooltip = {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.inverseSurface,
-                    tonalElevation = 0.dp,
-                ) {
-                    Text(
-                        text = detail,
-                        modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.inverseOnSurface,
-                    )
-                }
-            },
-            delayMillis = 520,
-        ) { content() }
-    }
+    // 名字被省略号截断时，悬停要看得到完整名字；详情（服务器/UUID）有就一起显示。
+    val tip = if (detail.isBlank()) text else text + "\n" + detail
+    TooltipArea(
+        tooltip = {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.inverseSurface,
+                tonalElevation = 0.dp,
+            ) {
+                Text(
+                    text = tip,
+                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                )
+            }
+        },
+        delayMillis = 520,
+    ) { content() }
 }
 
 @Composable
