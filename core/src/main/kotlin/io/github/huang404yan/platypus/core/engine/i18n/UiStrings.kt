@@ -6361,6 +6361,9 @@ interface UiStrings {
     /** 兜底的任务种类名。 */
     val taskKindOther: String
 
+    /** 后台任务（不走任务快照，没有自己的标题）在最近失败里的名字。 */
+    val taskBackstageTitle: String
+
     /** 任务抛异常又没带消息、连类名都取不到时的保底一句。 */
     val taskUnknownError: String
 
@@ -14487,6 +14490,8 @@ object UiStringsZhCn : UiStrings {
     override val taskKindInstanceCopy: String = "复制实例"
 
     override val taskKindOther: String = "任务"
+
+    override val taskBackstageTitle: String = "后台任务"
 
     override val taskUnknownError: String = "未知错误"
 
@@ -23041,6 +23046,8 @@ object UiStringsEnUs : UiStrings {
     override val taskKindInstanceCopy: String = "Copy instance"
 
     override val taskKindOther: String = "Task"
+
+    override val taskBackstageTitle: String = "Background task"
 
     override val taskUnknownError: String = "Unknown error"
 

@@ -9,10 +9,17 @@ import io.github.huang404yan.platypus.core.contract.task.TaskProgress
 import io.github.huang404yan.platypus.core.contract.task.TaskSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -355,5 +362,40 @@ class DefaultTaskRunnerTest {
             "取消是终态，迟到的失败不能改写它",
         )
         assertTrue(runner.recentFailures.value.isEmpty(), "已经取消的任务不该进最近失败")
+    }
+
+    @Test
+    fun `backstage 抛异常记入最近失败且不打穿作用域`() = runBlocking<Unit> {
+        val uncaught = mutableListOf<Throwable>()
+        val scope = CoroutineScope(
+            SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
+                synchronized(uncaught) { uncaught.add(e) }
+            },
+        )
+        val isolated = DefaultTaskRunner(scope = scope, now = { 1_700_000_000_000L })
+        try {
+            val job = isolated.backstage { throw IllegalStateException("后台炸了") }
+            withTimeout(5_000) { job.join() }
+            assertTrue(synchronized(uncaught) { uncaught.isEmpty() }, "异常不该打穿到作用域处理器：" + uncaught)
+            val failure = isolated.recentFailures.value.singleOrNull() ?: throw AssertionError("后台异常要记进最近失败")
+            assertEquals(TaskKind.OTHER, failure.kind)
+            assertEquals("后台任务", failure.title)
+            assertEquals("后台任务", failure.stage)
+            assertEquals("后台炸了", failure.message)
+            assertTrue(failure.cause.orEmpty().contains("IllegalStateException"), "异常类名要带出来，实际 " + failure.cause)
+            assertTrue(failure.cause.orEmpty().contains("后台炸了"), "异常消息要带出来，实际 " + failure.cause)
+            assertEquals(1_700_000_000_000L, failure.atMillis)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `backstage 取消不记失败`() = runBlocking<Unit> {
+        val job = runner.backstage { awaitCancellation() }
+        yield()
+        job.cancel()
+        withTimeout(5_000) { job.join() }
+        assertTrue(runner.recentFailures.value.isEmpty(), "取消不算失败")
     }
 }

@@ -121,7 +121,26 @@ class DefaultTaskRunner(
     }
 
     override fun backstage(block: suspend () -> Unit): TaskJob {
-        val job = scope.launch { block() }
+        val job = scope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // 后台任务没有页面状态机替它接异常：记下来，不让它打穿到作用域（Android 上会崩进程）。
+                val title = strings.taskBackstageTitle
+                recordFailure(
+                    TaskFailure(
+                        kind = TaskKind.OTHER,
+                        title = title,
+                        stage = title,
+                        message = (e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: strings.taskUnknownError)).take(MAX_TEXT_LENGTH),
+                        cause = describeThrowable(e).take(MAX_TEXT_LENGTH),
+                        atMillis = now(),
+                    ),
+                )
+            }
+        }
         return object : TaskJob {
             override suspend fun join() = job.join()
             override fun cancel() {
@@ -182,15 +201,20 @@ class DefaultTaskRunner(
     }
 
     private fun recordFailure(spec: TaskSpec, reason: FailureReason, atMillis: Long) {
-        val failure = TaskFailure(
-            kind = spec.kind,
-            title = spec.title.take(MAX_TEXT_LENGTH),
-            stage = reason.stage.take(MAX_TEXT_LENGTH),
-            message = reason.message.take(MAX_TEXT_LENGTH),
-            cause = reason.cause?.let { describeThrowable(it).take(MAX_TEXT_LENGTH) },
-            hint = reason.hint?.take(MAX_TEXT_LENGTH),
-            atMillis = atMillis,
+        recordFailure(
+            TaskFailure(
+                kind = spec.kind,
+                title = spec.title.take(MAX_TEXT_LENGTH),
+                stage = reason.stage.take(MAX_TEXT_LENGTH),
+                message = reason.message.take(MAX_TEXT_LENGTH),
+                cause = reason.cause?.let { describeThrowable(it).take(MAX_TEXT_LENGTH) },
+                hint = reason.hint?.take(MAX_TEXT_LENGTH),
+                atMillis = atMillis,
+            ),
         )
+    }
+
+    private fun recordFailure(failure: TaskFailure) {
         synchronized(lock) {
             _recentFailures.value = (_recentFailures.value + failure).takeLast(MAX_RECENT_FAILURES)
         }

@@ -5536,4 +5536,10 @@ class UiStringsTest {
         assertEquals(zhOld.trim(), zhOld)
         assertEquals(enOld.trim(), enOld)
     }
+
+    @Test
+    fun `后台任务标题中英各一句`() {
+        assertEquals("后台任务", UiStringsZhCn.taskBackstageTitle)
+        assertEquals("Background task", UiStringsEnUs.taskBackstageTitle)
+    }
 }
