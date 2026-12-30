@@ -331,7 +331,7 @@ internal fun InstanceDetailScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             TextButton(onClick = onBack) { Text(strings[UiText.INSTANCE_BACK]) }
-            Text(instance.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(instance.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         }
         Text(
             strings.androidDetailGameLine(

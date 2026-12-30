@@ -273,7 +273,7 @@ internal fun SavesScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
-            Text(strings[UiText.SAVES_TITLE], style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(strings[UiText.SAVES_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         }
         Text(
             strings.androidSavesScopeLine(
