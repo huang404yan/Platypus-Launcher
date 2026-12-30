@@ -4,12 +4,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -430,12 +430,15 @@ internal fun PacksPage() {
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
                 PackKind.entries.forEach { option ->
                     val active = option == kind
                     OutlinedButton(
                         onClick = { if (!active) kind = option },
-                        modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.SM),
                     ) {
                         Text(
@@ -547,11 +550,11 @@ internal fun PacksPage() {
         }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     label = {
                         Text(
                             strings.androidPacksSearchLabel(
@@ -565,7 +568,7 @@ internal fun PacksPage() {
                 OutlinedTextField(
                     value = gameVersion,
                     onValueChange = { gameVersion = it },
-                    modifier = Modifier.width(130.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text(strings.androidModsGameVersionLabel) },
                     singleLine = true,
                 )
@@ -623,11 +626,7 @@ internal fun PacksPage() {
         }
 
         item {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Space.SM),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     if (snapshot == null) {
                         strings[UiText.PACKS_INSTALLED_TITLE]
@@ -636,18 +635,21 @@ internal fun PacksPage() {
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
                 )
-                OutlinedButton(
-                    onClick = { scope.launch { rescanPacks() } },
-                    enabled = !scanning,
-                    contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
-                ) { Text(strings[UiText.MOD_RESCAN], style = MaterialTheme.typography.labelSmall) }
-                OutlinedButton(
-                    onClick = { pickLocalPack.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                    enabled = !localBusy && currentInstanceDir() != null,
-                    contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
-                ) { Text(strings.androidModsLocalInstall, style = MaterialTheme.typography.labelSmall) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                    OutlinedButton(
+                        onClick = { scope.launch { rescanPacks() } },
+                        enabled = !scanning,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
+                    ) { Text(strings[UiText.MOD_RESCAN], style = MaterialTheme.typography.labelSmall) }
+                    OutlinedButton(
+                        onClick = { pickLocalPack.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                        enabled = !localBusy && currentInstanceDir() != null,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = Space.MD, vertical = Space.XS),
+                    ) { Text(strings.androidModsLocalInstall, style = MaterialTheme.typography.labelSmall) }
+                }
             }
         }
         snapshot?.let {
