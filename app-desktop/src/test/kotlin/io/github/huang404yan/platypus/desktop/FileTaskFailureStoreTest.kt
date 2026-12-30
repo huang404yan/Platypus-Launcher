@@ -66,4 +66,22 @@ class FileTaskFailureStoreTest {
         assertEquals(listOf(second), store.load())
         assertTrue(!File(file.parentFile, file.name + ".part").exists())
     }
+
+    @Test
+    fun saveFailureDoesNotThrowOrLeavePartFile() {
+        val root = Files.createTempDirectory("platypus-desktop-task-failures-dir-").toFile()
+        val target = File(root, "task-failures.json")
+        try {
+            assertTrue(target.mkdirs())
+            val store = FileTaskFailureStore(target)
+            store.save(listOf(TaskFailure(kind = TaskKind.OTHER, title = "T", stage = "下载", message = "写不进", atMillis = 1L)))
+            assertTrue(target.isDirectory)
+            assertTrue(store.load().isEmpty())
+            assertTrue(!File(root, target.name + ".part").exists())
+        } finally {
+            target.delete()
+            File(root, target.name + ".part").delete()
+            root.delete()
+        }
+    }
 }
