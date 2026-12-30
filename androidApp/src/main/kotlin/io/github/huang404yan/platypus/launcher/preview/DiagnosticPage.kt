@@ -63,9 +63,11 @@ import java.util.Date
 import java.util.Locale
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.task.TaskFailure
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
+import io.github.huang404yan.platypus.core.engine.task.labelOf
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -86,6 +88,36 @@ import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 internal data class DiagnosticRow(val label: String, val value: String, val ok: Boolean? = null)
 
 internal data class DiagnosticSection(val title: String, val rows: List<DiagnosticRow>)
+
+internal fun taskFailureSection(failures: List<TaskFailure>, strings: UiStrings = UiStringsZhCn): DiagnosticSection {
+    if (failures.isEmpty()) {
+        return DiagnosticSection(
+            strings.androidDiagSectionTaskFailures,
+            listOf(DiagnosticRow(strings.androidDiagSectionTaskFailures, strings.androidDiagTaskFailuresNone)),
+        )
+    }
+    val rows = failures.asReversed().map { failure ->
+        DiagnosticRow(
+            label = strings.androidDiagTaskFailureLabel(
+                time = formatTaskFailureTime(failure.atMillis),
+                kind = failure.kind.labelOf(strings),
+                title = failure.title,
+                stage = failure.stage,
+            ),
+            value = listOfNotNull(
+                failure.message.takeIf { it.isNotBlank() },
+                failure.cause?.takeIf { it.isNotBlank() },
+                failure.hint?.takeIf { it.isNotBlank() },
+            ).joinToString(" · "),
+        )
+    }
+    return DiagnosticSection(strings.androidDiagSectionTaskFailures, rows)
+}
+
+private fun formatTaskFailureTime(epochMillis: Long): String {
+    if (epochMillis <= 0L) return ""
+    return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(epochMillis))
+}
 
 @Composable
 internal fun DiagnosticPage() {
@@ -225,6 +257,7 @@ internal object Diagnostics {
         sections += network(strings)
         sections += graphics(strings)
         sections += launchPreparation(context, strings)
+        sections += taskFailureSection(AndroidTasks.runner.recentFailures.value, strings)
         sections += gameDirectories(strings)
         sections.toList()
     }

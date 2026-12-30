@@ -36,6 +36,12 @@ interface TaskRunner {
     val recentFailures: StateFlow<List<TaskFailure>>
 
     /**
+     * 外部自己接住并转成页面状态的失败也记进 [recentFailures]（安卓各任务不走 [start]，
+     * 失败由各自页面收住后上报）；与 [start]/[backstage] 的失败共用同一份记录与条数上限。
+     */
+    fun recordFailure(failure: TaskFailure)
+
+    /**
      * 占一个名额并把 [spec] 丢到后台跑。
      *
      * @return 拿到名额返回 [TaskId]；名额已满、或同一个 [TaskSpec.key] 还在跑，返回 **null** 且什么都不做。

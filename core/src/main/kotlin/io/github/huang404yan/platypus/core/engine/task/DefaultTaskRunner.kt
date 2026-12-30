@@ -217,7 +217,7 @@ class DefaultTaskRunner(
         )
     }
 
-    private fun recordFailure(failure: TaskFailure) {
+    override fun recordFailure(failure: TaskFailure) {
         synchronized(lock) {
             _recentFailures.value = (_recentFailures.value + failure).takeLast(MAX_RECENT_FAILURES)
         }

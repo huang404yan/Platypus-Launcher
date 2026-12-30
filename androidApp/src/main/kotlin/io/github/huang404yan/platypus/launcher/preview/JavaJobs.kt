@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.launcher.preview
 
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
+import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
@@ -85,6 +86,13 @@ internal object JavaInstallRunner {
                 }
                 throw e
             } catch (e: Exception) {
+                AndroidTasks.recordFailure(
+                    kind = TaskKind.JAVA,
+                    title = offer.label,
+                    stage = strings.androidTaskStageDownload,
+                    message = e.message ?: e.toString(),
+                    cause = e,
+                )
                 _state.update {
                     it.copy(
                         busy = false,

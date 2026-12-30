@@ -4,6 +4,7 @@ import io.github.huang404yan.platypus.core.contract.GameDir
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
+import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.install.ServerInstallProgress
@@ -94,6 +95,16 @@ internal object ModInstallRunner {
                     ) { p: ModInstallProgress -> _state.update { it.copy(progress = p) } }
                 }
                 if (done !is Outcome.Ok) {
+                    if (done is Outcome.Failed) {
+                        AndroidTasks.recordFailure(
+                            kind = TaskKind.OTHER,
+                            title = title,
+                            stage = done.reason.stage,
+                            message = done.reason.message,
+                            cause = done.reason.cause,
+                            hint = done.reason.hint,
+                        )
+                    }
                     val why = if (done is Outcome.Failed) done.reason.message else strings.androidInstallCancelledWord
                     _state.update {
                         it.copy(
@@ -175,6 +186,13 @@ internal object ModInstallRunner {
                 }
                 throw e
             } catch (e: Exception) {
+                AndroidTasks.recordFailure(
+                    kind = TaskKind.OTHER,
+                    title = title,
+                    stage = strings.androidTaskStageInstall,
+                    message = e.message ?: e.toString(),
+                    cause = e,
+                )
                 _state.update {
                     it.copy(
                         busySlug = "",
@@ -217,6 +235,14 @@ internal object ModInstallRunner {
                 }
                 val done = outcome.installed
                 val failed = outcome.failed
+                if (failed.isNotEmpty()) {
+                    AndroidTasks.recordFailure(
+                        kind = TaskKind.OTHER,
+                        title = strings.androidInstallDepsTitle,
+                        stage = strings.androidInstallDepsTitle,
+                        message = failed.joinToString(" · ") { it.mod.title + ": " + it.reason },
+                    )
+                }
                 val text = buildString {
                     if (done.isNotEmpty()) {
                         append(strings.androidInstallDepsInstalled(done.map { it.title }))
@@ -268,6 +294,13 @@ internal object ModInstallRunner {
                 }
                 throw e
             } catch (e: Exception) {
+                AndroidTasks.recordFailure(
+                    kind = TaskKind.OTHER,
+                    title = strings.androidInstallDepsTitle,
+                    stage = strings.androidTaskStageInstall,
+                    message = e.message ?: e.toString(),
+                    cause = e,
+                )
                 _state.update {
                     it.copy(
                         busySlug = "",
@@ -369,14 +402,24 @@ internal object PackInstallRunner {
                             )
                         }
                     }
-                    is Outcome.Failed -> _state.update {
-                        it.copy(
-                            busySlug = "",
-                            progress = null,
-                            message = strings.androidInstallFailed(title, done.reason.message),
-                            failed = true,
-                            doneAt = System.currentTimeMillis(),
+                    is Outcome.Failed -> {
+                        AndroidTasks.recordFailure(
+                            kind = TaskKind.MODPACK,
+                            title = title,
+                            stage = done.reason.stage,
+                            message = done.reason.message,
+                            cause = done.reason.cause,
+                            hint = done.reason.hint,
                         )
+                        _state.update {
+                            it.copy(
+                                busySlug = "",
+                                progress = null,
+                                message = strings.androidInstallFailed(title, done.reason.message),
+                                failed = true,
+                                doneAt = System.currentTimeMillis(),
+                            )
+                        }
                     }
                     Outcome.Cancelled -> _state.update {
                         it.copy(
@@ -400,6 +443,13 @@ internal object PackInstallRunner {
                 }
                 throw e
             } catch (e: Exception) {
+                AndroidTasks.recordFailure(
+                    kind = TaskKind.MODPACK,
+                    title = title,
+                    stage = strings.androidTaskStageInstall,
+                    message = e.message ?: e.toString(),
+                    cause = e,
+                )
                 _state.update {
                     it.copy(
                         busySlug = "",
@@ -499,21 +549,31 @@ internal object ServerInstallRunner {
                         }
                     }
 
-                    is Outcome.Failed -> _state.update {
-                        val hint = done.reason.hint?.trim().orEmpty()
-                        it.copy(
-                            busy = false,
-                            progress = null,
-                            message = strings.androidServerInstallFailed(
-                                if (hint.isEmpty()) {
-                                    done.reason.message
-                                } else {
-                                    done.reason.message + " " + hint
-                                },
-                            ),
-                            failed = true,
-                            doneAt = System.currentTimeMillis(),
+                    is Outcome.Failed -> {
+                        AndroidTasks.recordFailure(
+                            kind = TaskKind.SERVER,
+                            title = versionId,
+                            stage = done.reason.stage,
+                            message = done.reason.message,
+                            cause = done.reason.cause,
+                            hint = done.reason.hint,
                         )
+                        _state.update {
+                            val hint = done.reason.hint?.trim().orEmpty()
+                            it.copy(
+                                busy = false,
+                                progress = null,
+                                message = strings.androidServerInstallFailed(
+                                    if (hint.isEmpty()) {
+                                        done.reason.message
+                                    } else {
+                                        done.reason.message + " " + hint
+                                    },
+                                ),
+                                failed = true,
+                                doneAt = System.currentTimeMillis(),
+                            )
+                        }
                     }
 
                     // 实际 install 遇到取消是直接抛，这个分支只为穷尽三态。
@@ -539,6 +599,13 @@ internal object ServerInstallRunner {
                 }
                 throw e
             } catch (e: Exception) {
+                AndroidTasks.recordFailure(
+                    kind = TaskKind.SERVER,
+                    title = versionId,
+                    stage = strings.androidTaskStageInstall,
+                    message = e.message ?: e.toString(),
+                    cause = e,
+                )
                 _state.update {
                     it.copy(
                         busy = false,

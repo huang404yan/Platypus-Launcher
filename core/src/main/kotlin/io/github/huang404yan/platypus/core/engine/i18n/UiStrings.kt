@@ -3571,6 +3571,12 @@ interface UiStrings {
 
     fun androidInstallDepsFailed(why: String): String
 
+    /** 安卓任务失败摘要的阶段名：安装。 */
+    val androidTaskStageInstall: String
+
+    /** 安卓任务失败摘要的阶段名：下载。 */
+    val androidTaskStageDownload: String
+
     /** 光影 / 资源包装好时那条浮卡正文：「已放进 I，size。」 */
     fun androidPackInstallDoneBody(instance: String, size: String): String
 
@@ -3604,6 +3610,9 @@ interface UiStrings {
     val androidDiagSectionGraphics: String
     val androidDiagSectionLaunch: String
     val androidDiagSectionGameDirs: String
+    val androidDiagSectionTaskFailures: String
+    val androidDiagTaskFailuresNone: String
+    fun androidDiagTaskFailureLabel(time: String, kind: String, title: String, stage: String): String
     val androidDiagYes: String
     val androidDiagNo: String
     val androidDiagGranted: String
@@ -11677,6 +11686,10 @@ object UiStringsZhCn : UiStrings {
 
     override fun androidInstallDepsFailed(why: String): String = "装前置失败：" + why
 
+    override val androidTaskStageInstall: String = "安装"
+
+    override val androidTaskStageDownload: String = "下载"
+
     override fun androidPackInstallDoneBody(instance: String, size: String): String =
         "已放进 " + instance + "，" + size + "。"
 
@@ -12179,6 +12192,13 @@ object UiStringsZhCn : UiStrings {
     override val androidDiagSectionLaunch: String = "启动准备（安卓）"
 
     override val androidDiagSectionGameDirs: String = "游戏目录"
+
+    override val androidDiagSectionTaskFailures: String = "最近任务失败"
+
+    override val androidDiagTaskFailuresNone: String = "无"
+
+    override fun androidDiagTaskFailureLabel(time: String, kind: String, title: String, stage: String): String =
+        listOf(time, kind, title, stage).filter { it.isNotBlank() }.joinToString(" · ")
 
     override val androidDiagYes: String = "是"
 
@@ -20012,6 +20032,10 @@ object UiStringsEnUs : UiStrings {
 
     override fun androidInstallDepsFailed(why: String): String = "Could not install dependencies: " + why
 
+    override val androidTaskStageInstall: String = "Install"
+
+    override val androidTaskStageDownload: String = "Download"
+
     override fun androidPackInstallDoneBody(instance: String, size: String): String =
         "Put into " + instance + ", " + size + "."
 
@@ -20550,6 +20574,13 @@ object UiStringsEnUs : UiStrings {
     override val androidDiagSectionLaunch: String = "Launch preparation (Android)"
 
     override val androidDiagSectionGameDirs: String = "Game directories"
+
+    override val androidDiagSectionTaskFailures: String = "Recent task failures"
+
+    override val androidDiagTaskFailuresNone: String = "None"
+
+    override fun androidDiagTaskFailureLabel(time: String, kind: String, title: String, stage: String): String =
+        listOf(time, kind, title, stage).filter { it.isNotBlank() }.joinToString(" · ")
 
     override val androidDiagYes: String = "Yes"
 

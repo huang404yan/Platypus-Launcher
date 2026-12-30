@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
+import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailureText
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
@@ -748,7 +749,17 @@ internal object DownloadJobRunner {
     ) {
         val current = _phase.value
         if (busy(current)) return
-        job = AndroidTasks.launch { run(target, gameDir.toFsPath(), pick, strings) }
+        job = AndroidTasks.launch {
+            run(target, gameDir.toFsPath(), pick, strings)
+            val failed = _phase.value as? Phase.Failed ?: return@launch
+            AndroidTasks.recordFailure(
+                kind = TaskKind.OTHER,
+                title = target.id.ifBlank { "Minecraft" },
+                stage = strings.androidTaskStageDownload,
+                message = failed.message,
+                hint = failed.details.joinToString(" · ").takeIf { it.isNotBlank() },
+            )
+        }
     }
 
     private fun busy(current: Phase): Boolean =

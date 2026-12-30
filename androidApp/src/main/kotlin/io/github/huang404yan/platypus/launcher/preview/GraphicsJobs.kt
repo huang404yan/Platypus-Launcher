@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.launcher.preview
 
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
+import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsBundle
@@ -69,6 +70,14 @@ internal object GraphicsInstallRunner {
                         preferences = AndroidServices.downloadPreferences,
                     )
                 }
+                if (!result.ok) {
+                    AndroidTasks.recordFailure(
+                        kind = TaskKind.GRAPHICS,
+                        title = label,
+                        stage = strings.androidTaskStageInstall,
+                        message = strings.androidGfxIncomplete(label, result.badFiles),
+                    )
+                }
                 _state.update {
                     it.copy(
                         busy = false,
@@ -94,6 +103,13 @@ internal object GraphicsInstallRunner {
                 }
                 throw e
             } catch (e: Exception) {
+                AndroidTasks.recordFailure(
+                    kind = TaskKind.GRAPHICS,
+                    title = label,
+                    stage = strings.androidTaskStageInstall,
+                    message = e.message ?: e.toString(),
+                    cause = e,
+                )
                 _state.update {
                     it.copy(
                         busy = false,

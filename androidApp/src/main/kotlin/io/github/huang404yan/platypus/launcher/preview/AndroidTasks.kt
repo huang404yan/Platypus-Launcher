@@ -1,6 +1,8 @@
 package io.github.huang404yan.platypus.launcher.preview
 
+import io.github.huang404yan.platypus.core.contract.task.TaskFailure
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
+import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.engine.task.DefaultTaskRunner
 
 /**
@@ -22,4 +24,29 @@ internal object AndroidTasks {
     val runner: DefaultTaskRunner = DefaultTaskRunner(initialParallelLimit = 3)
 
     fun launch(block: suspend () -> Unit): TaskJob = runner.backstage(block)
+
+    /** 安卓各 Runner 自己接住失败并写进页面状态、不上抛给 [launch]，这里补一份诊断用摘要。 */
+    fun recordFailure(
+        title: String,
+        stage: String,
+        message: String,
+        kind: TaskKind = TaskKind.OTHER,
+        cause: Throwable? = null,
+        hint: String? = null,
+    ) {
+        runner.recordFailure(
+            TaskFailure(
+                kind = kind,
+                title = title,
+                stage = stage,
+                message = message,
+                cause = cause?.let { e ->
+                    val text = e.message?.takeIf { it.isNotBlank() }
+                    if (text == null) e::class.java.name else e::class.java.name + ": " + text
+                },
+                hint = hint,
+                atMillis = System.currentTimeMillis(),
+            ),
+        )
+    }
 }

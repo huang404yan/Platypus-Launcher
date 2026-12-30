@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.engine.task
 
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.contract.task.TaskFailure
 import io.github.huang404yan.platypus.core.contract.task.TaskId
 import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.contract.task.TaskPhase
@@ -307,6 +308,29 @@ class DefaultTaskRunnerTest {
             awaitIdle()
         }
         assertEquals(listOf("错 2", "错 3", "错 4", "错 5", "错 6"), runner.recentFailures.value.map { it.message })
+    }
+
+    @Test
+    fun `外部上报的失败进最近失败且只留最近五条`() = runBlocking<Unit> {
+        for (i in 1..6) {
+            runner.recordFailure(
+                TaskFailure(
+                    kind = TaskKind.JAVA,
+                    title = "Java $i",
+                    stage = "下载",
+                    message = "外部错 $i",
+                    cause = "java.io.IOException: 断了",
+                    hint = "重试",
+                    atMillis = 1_700_000_000_000L + i,
+                ),
+            )
+        }
+        val kept = runner.recentFailures.value
+        assertEquals(listOf("外部错 2", "外部错 3", "外部错 4", "外部错 5", "外部错 6"), kept.map { it.message })
+        assertEquals(TaskKind.JAVA, kept.last().kind)
+        assertEquals("Java 6", kept.last().title)
+        assertEquals("java.io.IOException: 断了", kept.last().cause)
+        assertEquals("重试", kept.last().hint)
     }
 
     @Test
