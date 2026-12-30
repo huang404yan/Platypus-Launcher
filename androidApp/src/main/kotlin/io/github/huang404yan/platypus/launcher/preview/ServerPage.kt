@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.launcher.preview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -490,19 +491,18 @@ internal fun ServerPage() {
                             fontWeight = FontWeight.SemiBold,
                         )
                         entries.forEach { entry ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(Space.SM),
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(entry.titleOf(), style = MaterialTheme.typography.bodyMedium)
-                                    Text(
-                                        entry.directory,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                                Text(entry.titleOf(), style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    entry.directory,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                FlowRow(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                                    verticalArrangement = Arrangement.spacedBy(Space.SM),
+                                ) {
                                 OutlinedButton(
                                     onClick = { registryNotice = copyToClipboard(context, entry.directory, strings) },
                                 ) { Text(strings.androidServerCopyPath) }
@@ -530,6 +530,7 @@ internal fun ServerPage() {
                                         }
                                     },
                                 )
+                                }
                             }
                         }
                         Text(

@@ -11,6 +11,7 @@ import android.opengl.GLES20
 import android.os.Build
 import android.os.Environment
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -225,14 +226,27 @@ private fun RowView(row: DiagnosticRow) {
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.SM)) {
-            Text(
-                row.label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(150.dp),
-            )
-            Text(row.value, style = MaterialTheme.typography.bodySmall, color = color, modifier = Modifier.weight(1f))
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.SM)) {
+            if (maxWidth < 300.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                    Text(
+                        row.label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(row.value, style = MaterialTheme.typography.bodySmall, color = color)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        row.label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.width(150.dp),
+                    )
+                    Text(row.value, style = MaterialTheme.typography.bodySmall, color = color, modifier = Modifier.weight(1f))
+                }
+            }
         }
     }
 }

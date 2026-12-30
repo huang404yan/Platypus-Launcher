@@ -5,6 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -611,12 +612,22 @@ internal fun SettingsPage(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 CONNECTION_PRESETS.forEach { preset ->
                     if (preset == connections && !auto) {
-                        Button(onClick = { connections = preset }, enabled = false) { Text(preset.toString()) }
+                        Button(
+                            onClick = { connections = preset },
+                            enabled = false,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = Space.SM),
+                        ) { Text(preset.toString()) }
                     } else {
-                        OutlinedButton(onClick = { connections = preset }, enabled = loaded) { Text(preset.toString()) }
+                        OutlinedButton(
+                            onClick = { connections = preset },
+                            enabled = loaded,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = Space.SM),
+                        ) { Text(preset.toString()) }
                     }
                 }
             }
