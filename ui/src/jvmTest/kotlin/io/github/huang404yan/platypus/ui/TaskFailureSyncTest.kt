@@ -39,6 +39,8 @@ class TaskFailureSyncTest {
     fun restoresSavedFailuresAndPersistsNewOnes() = runBlocking<Unit> {
         TaskCenter.cancelAll()
         withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
+        val previousFailures = TaskCenter.recentFailures.value
+        val previousLimit = TaskCenter.parallelLimit
         val old = TaskFailure(kind = TaskKind.JAVA, title = "旧", stage = "下载", message = "旧失败", atMillis = 1L)
         val store = FakeStore(listOf(old))
         val job = launch(Dispatchers.Default) { TaskCenter.syncRecentFailures(store) }
@@ -54,7 +56,8 @@ class TaskFailureSyncTest {
             job.cancelAndJoin()
             TaskCenter.cancelAll()
             withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
-            TaskCenter.restoreRecentFailures(emptyList())
+            TaskCenter.parallelLimit = previousLimit
+            TaskCenter.restoreRecentFailures(previousFailures)
         }
     }
 
@@ -62,6 +65,8 @@ class TaskFailureSyncTest {
     fun loadFailureStartsEmptyAndStillSavesNewOnes() = runBlocking<Unit> {
         TaskCenter.cancelAll()
         withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
+        val previousFailures = TaskCenter.recentFailures.value
+        val previousLimit = TaskCenter.parallelLimit
         val store = object : TaskFailureStore {
             val saved = CopyOnWriteArrayList<List<TaskFailure>>()
             override fun load(): List<TaskFailure> = error("坏文件")
@@ -76,7 +81,8 @@ class TaskFailureSyncTest {
             job.cancelAndJoin()
             TaskCenter.cancelAll()
             withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
-            TaskCenter.restoreRecentFailures(emptyList())
+            TaskCenter.parallelLimit = previousLimit
+            TaskCenter.restoreRecentFailures(previousFailures)
         }
     }
 }

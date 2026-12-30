@@ -47,4 +47,20 @@ class TaskFailureCodecTest {
         assertNull(only.hint)
         assertEquals(0L, only.atMillis)
     }
+
+    @Test
+    fun mixedArrayKeepsValidEntriesAndSkipsNonObjectOrMissingMessage() {
+        val decoded = TaskFailureCodec.decode(
+            "[null, 123, {\"title\":\"缺消息\"}, " +
+                "{\"kind\":\"ONE_CLICK\",\"title\":\"T\",\"stage\":\"S\",\"message\":\"M\",\"atMillis\":\"77\"}, " +
+                "{\"message\":\"only\"}]",
+        )
+        assertEquals(2, decoded.size)
+        assertEquals(TaskKind.ONE_CLICK, decoded[0].kind)
+        assertEquals("M", decoded[0].message)
+        assertEquals(77L, decoded[0].atMillis)
+        assertEquals("only", decoded[1].message)
+        assertEquals("", decoded[1].title)
+        assertEquals("", decoded[1].stage)
+    }
 }
