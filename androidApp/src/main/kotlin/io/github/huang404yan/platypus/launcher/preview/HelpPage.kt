@@ -127,7 +127,6 @@ internal fun HelpPage() {
                             Text(
                                 text = item.label,
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
@@ -173,7 +172,6 @@ internal fun HelpPage() {
                             Text(
                                 text = item.label,
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.primary
                                 } else {

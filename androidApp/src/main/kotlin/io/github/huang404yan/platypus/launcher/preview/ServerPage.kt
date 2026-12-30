@@ -308,7 +308,6 @@ internal fun ServerPage() {
                             Text(
                                 option.label,
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (active) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
@@ -615,7 +614,6 @@ private fun ServerVersionRow(
             entry.id,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
         VersionType.labelOf(entry.type, strings)?.let { label ->

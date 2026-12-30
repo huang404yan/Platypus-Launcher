@@ -820,7 +820,6 @@ internal fun ModsPage() {
                                             "  " + loaderLabel(instance.loader, strings)
                                         }),
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (active) {
                                         MaterialTheme.colorScheme.primary
                                     } else {

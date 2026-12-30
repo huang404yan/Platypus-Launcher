@@ -139,13 +139,13 @@ private fun LoaderChoiceChip(label: String, selected: Boolean, enabled: Boolean,
         label,
         Modifier
             .background(
-                if (selected) colors.primary else colors.surfaceVariant,
+                if (selected) colors.primary.copy(alpha = 0.12f) else colors.surfaceVariant,
                 RoundedCornerShape(8.dp),
             )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = Space.MD, vertical = Space.SM),
         style = MaterialTheme.typography.bodySmall,
-        color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+        color = if (selected) colors.primary else colors.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -1146,7 +1146,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                             Modifier
                                 .fillMaxWidth()
                                 .background(
-                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                                     else Color.Transparent,
                                     MaterialTheme.shapes.small,
                                 )

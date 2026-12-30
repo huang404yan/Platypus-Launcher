@@ -444,7 +444,6 @@ internal fun PacksPage() {
                         Text(
                             packPageTitle(option, strings),
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (active) {
                                 MaterialTheme.colorScheme.primary
                             } else {
@@ -531,7 +530,6 @@ internal fun PacksPage() {
                                         },
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (active) {
                                         MaterialTheme.colorScheme.primary
                                     } else {

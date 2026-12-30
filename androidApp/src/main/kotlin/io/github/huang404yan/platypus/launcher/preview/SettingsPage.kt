@@ -554,7 +554,6 @@ internal fun SettingsPage(
                                 option.label,
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             )
                             if (selected) {
                                 Text("✓", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
@@ -704,7 +703,6 @@ private fun ThemeRow(option: LauncherTheme, effective: LauncherTheme, selected: 
                 Text(
                     option.labelOf(strings),
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 )
                 Text(
                     // 文案在 core 的 LauncherTheme.noteOf 里，桌面与安卓共用一份；以前两边各写一遍，早就漂了。
@@ -746,7 +744,6 @@ private fun LanguageRow(title: String, note: String, selected: Boolean, onClick:
                 Text(
                     title,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 )
                 if (note.isNotBlank()) {
                     Text(

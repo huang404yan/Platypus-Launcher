@@ -565,7 +565,6 @@ private fun VersionRow(version: ManifestVersion, selected: Boolean, onClick: () 
         Text(
             text = version.id,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )

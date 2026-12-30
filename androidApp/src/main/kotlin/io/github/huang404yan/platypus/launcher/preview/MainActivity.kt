@@ -566,7 +566,6 @@ private fun SideBar(
                     Text(
                         text = strings[item.textKey],
                         style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = tint,
                         maxLines = if (compact) 2 else 1,
                         textAlign = if (compact) TextAlign.Center else TextAlign.Start,
@@ -593,7 +592,6 @@ private fun SideBar(
                             Text(
                                 text = strings[textKey],
                                 style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (childSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (childSelected) {
                                     MaterialTheme.colorScheme.primary
                                 } else {

@@ -642,7 +642,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
 @Composable
 private fun LoaderChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val background = if (selected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
     } else {
         Color.Transparent
     }
@@ -717,7 +717,7 @@ private fun JavaPickerRow(
                                 .fillMaxWidth()
                                 .background(
                                     if (isSelected) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                                     } else {
                                         Color.Transparent
                                     },
@@ -829,7 +829,7 @@ private fun ServerVersionRow(
         Modifier
             .fillMaxWidth()
             .background(
-                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent,
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent,
                 MaterialTheme.shapes.small,
             )
             .clickable(enabled = enabled, onClick = onClick)

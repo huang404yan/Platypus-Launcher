@@ -707,7 +707,7 @@ internal fun LinkCard(title: String, badge: String = " ", content: @Composable (
 private fun LinkTabChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         color = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
         } else {
             MaterialTheme.colorScheme.surfaceVariant
         },
@@ -718,6 +718,7 @@ private fun LinkTabChip(label: String, selected: Boolean, onClick: () -> Unit) {
             label,
             Modifier.padding(horizontal = Space.LG, vertical = Space.SM),
             style = MaterialTheme.typography.bodyMedium,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
