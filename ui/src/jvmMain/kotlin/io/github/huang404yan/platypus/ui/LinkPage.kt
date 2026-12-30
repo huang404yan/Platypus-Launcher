@@ -156,19 +156,18 @@ var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
         Modifier.widthIn(max = PAGE_MAX_WIDTH).fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Row(
+        Column(
             Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
         ) {
             Text(
                 strings[UiText.PAGE_LINK],
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 strings[UiText.LINK_INTRO],
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,

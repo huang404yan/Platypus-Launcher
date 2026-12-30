@@ -536,6 +536,11 @@ var query by rememberSaveable { mutableStateOf("") }
             ),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
+        Text(
+            strings[UiText.MODS_TITLE],
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
         if (dragging) {
             DropHint(strings[UiText.MODS_DROP_HINT])
         }

@@ -1010,7 +1010,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
             ) {
                 Text(
                     strings[UiText.DOWNLOADS_TITLE],
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(

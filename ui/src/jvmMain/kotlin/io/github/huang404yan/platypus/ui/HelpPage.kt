@@ -171,7 +171,7 @@ fun HelpPage(onGo: (NavTarget) -> Unit = {}) {
         // P2-1：标题缩成一行；P1-11：导读正文用 bodyMedium。
         Text(
             strings[UiText.SUB_HELP],
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
         )
         Text(

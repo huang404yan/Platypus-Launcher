@@ -474,7 +474,7 @@ var query by rememberSaveable { mutableStateOf("") }
         // 别拼 kind.label + "包"：「资源包」+「包」会变成「资源包包」（实测出来的）
         Text(
             packPageTitle(kind, strings),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
         )
 
