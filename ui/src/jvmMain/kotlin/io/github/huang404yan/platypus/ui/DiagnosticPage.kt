@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,7 +108,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
     var accounts by remember { mutableStateOf<List<StoredAccount>>(emptyList()) }
     var instances by remember { mutableStateOf(0) }
     var crash by remember { mutableStateOf<CrashReport?>(null) }
-    var failures by remember { mutableStateOf<List<TaskFailure>>(emptyList()) }
+    val failures by TaskCenter.recentFailures.collectAsState()
     var settingsPath by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var bundling by remember { mutableStateOf(false) }
@@ -122,10 +123,8 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             readSettingsRoot = { backend?.settings?.load()?.defaultGameRoot },
             countInstances = { backend?.instances?.list()?.size ?: 0 },
             listAccounts = { backend?.accounts?.list().orEmpty() },
-            readFailures = { TaskCenter.recentFailures.value },
         )
         crash = snapshot.crash
-        failures = snapshot.failures
         settingsPath = snapshot.settingsPath
         instances = snapshot.instanceCount
         accounts = snapshot.accounts
