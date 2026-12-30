@@ -180,3 +180,15 @@ tasks.register<JavaExec>("killProbe") {
         },
     )
 }
+
+// 离线一键安装→落盘→新进程读回探针（开发期手工任务，不进 check；只连本机 127.0.0.1）：
+//   gradlew :core:installProbe
+tasks.register<JavaExec>("installProbe") {
+    group = "verification"
+    description = "离线 OneClickInstaller 验收：本地 HttpServer 夹具 → 落盘 → 新子 JVM 读回（开发期用）"
+    dependsOn(tasks.named("testClasses"))
+    mainClass.set("io.github.huang404yan.platypus.core.engine.install.OfflineInstallProbeKt")
+    classpath = sourceSets["test"].runtimeClasspath
+    workingDir = rootProject.projectDir
+    jvmArgs("-Dfile.encoding=UTF-8")
+}
