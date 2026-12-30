@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.edition.FirstRun
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,7 +63,7 @@ internal fun UiModeChooserGate(
             return@LaunchedEffect
         }
         val settings = withContext(Dispatchers.IO) {
-            runCatching { repository.load() }.getOrNull()
+            runCancellableCatching { repository.load() }.getOrNull()
         } ?: run {
             showing = false
             return@LaunchedEffect
@@ -80,7 +81,7 @@ internal fun UiModeChooserGate(
         scope.launch {
             // 写不进去也把弹窗收掉：一个写不进去的设置文件不该把人卡在欢迎页。
             // 代价是下次开还会问一遍，比「进不去」好 —— 与首次运行那扇门同一个取舍。
-            runCatching {
+            runCancellableCatching {
                 repository?.edit { it.copy(uiMode = mode.id) }
             }
             showing = false

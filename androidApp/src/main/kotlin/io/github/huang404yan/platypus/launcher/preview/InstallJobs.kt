@@ -19,6 +19,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModrinthDependencySource
 import io.github.huang404yan.platypus.core.engine.packs.PackInstallProgress
 import io.github.huang404yan.platypus.core.engine.packs.PackInstaller
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -122,7 +123,7 @@ internal object ModInstallRunner {
                 // 装完顺手把四类依赖查齐：装之前不知道用户会装哪个版本，装完才有这份文件，
                 // 而这张表就挂在 outcome.chosen 上。查不到不算安装失败，只是没提示。
                 val deps = withContext(Dispatchers.IO) {
-                    runCatching {
+                    runCancellableCatching {
                         ModDependencyResolver.planFor(
                             root = outcome.chosen,
                             title = title,

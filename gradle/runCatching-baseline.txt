@@ -6,7 +6,10 @@
 #
 # 只登记四个模块主源码里「最近的函数声明带 suspend」的 runCatching 行，口径与
 # checkCancellationSafety 一致；普通函数里的纯本地 runCatching 不在范围内。
-# 已知边界：行级扫描、不是 AST，看不到非 suspend 函数里 launch / withContext lambda 中的调用点。
+# 2026-12-30 起也扫协程 builder 的 lambda（非 suspend 函数里传入的 launch / withContext /
+# LaunchedEffect 等）：lambda 内的存量点已改用 runCancellableCatching（core/engine/CancellableCatching.kt，
+# 先重抛 CancellationException 再收普通失败），不再往本表登记。
+# 已知边界：行级扫描、不是 AST；多行参数签名的 builder 调用与同一行内联的 catch 看不到。
 #
 # 格式：<相对路径> :: <函数名> :: <归一化行片段>（按整行匹配，行号漂移不影响）。
 # 改了那一行、挪了函数名或删掉调用点，都要同步改这张表。

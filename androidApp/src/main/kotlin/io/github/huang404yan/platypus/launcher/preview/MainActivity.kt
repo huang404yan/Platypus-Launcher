@@ -118,6 +118,7 @@ import io.github.huang404yan.platypus.core.engine.instance.lastPlayedText
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.sectionize
 import io.github.huang404yan.platypus.core.engine.instance.withGroup
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.engine.settings.UiFont
 import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
@@ -290,7 +291,7 @@ private fun AppShell(
     LaunchedEffect(AccountRevision.value) {
         val dir = File(AndroidServices.gameRoot().text)
         val snapshot = withContext(Dispatchers.IO) {
-            runCatching {
+            runCancellableCatching {
                 val stored = AccountBootstrap.settings(dir.toFsPath())
                 Triple(
                     stored?.offlineUsername.orEmpty(),
@@ -721,7 +722,7 @@ private fun InstancePage() {
                 val dir = parsePath(path)
                 // 扫描结果 + 本启动器登记过的实例合并：同一条目录以登记的那份为准，
                 // 这样改过的内存与 Java 路径不会在下次扫描时被打回默认值。
-                val registered = runCatching {
+                val registered = runCancellableCatching {
                     AndroidServices.instances(dir).list()
                 }.getOrNull().orEmpty()
                 val scanned = InstanceScanner.scan(dir, strings)
@@ -771,7 +772,7 @@ private fun InstancePage() {
                 if (!granted) {
                     emptyList()
                 } else {
-                    runCatching { AndroidServices.importTargets(root.trim(), strings = strings) }.getOrDefault(emptyList())
+                    runCancellableCatching { AndroidServices.importTargets(root.trim(), strings = strings) }.getOrDefault(emptyList())
                 }
             }
             if (importOpen && importCategory == ImportCategory.STANDARD) {
@@ -792,7 +793,7 @@ private fun InstancePage() {
                 if (!granted) {
                     emptyList()
                 } else {
-                    runCatching {
+                    runCancellableCatching {
                         val storage = AndroidServices.storageRoot()
                         val hidden = parsePath(storage.text.trimEnd('/') + "/.axolotl")
                         AxolotlImport.discover(searchRoots = listOf(storage, hidden, parsePath(root.trim())), maxDepth = 2)
@@ -825,7 +826,7 @@ private fun InstancePage() {
         scope.launch {
             var errorText = ""
             val converted = withContext(Dispatchers.IO) {
-                runCatching { AxolotlImport.convert(path) }
+                runCancellableCatching { AxolotlImport.convert(path) }
                     .onFailure { errorText = it.message ?: strings[UiText.INSTANCE_UNKNOWN_ERROR] }
                     .getOrNull()
             }
@@ -881,7 +882,7 @@ private fun InstancePage() {
             withContext(Dispatchers.IO) {
                 val repo = AndroidServices.instances(parsePath(root))
                 targets.forEach { instance ->
-                    val error = runCatching { repo.save(instance) }.exceptionOrNull()
+                    val error = runCancellableCatching { repo.save(instance) }.exceptionOrNull()
                     if (error != null) {
                         failed++
                         if (firstError.isEmpty()) firstError = error.message.orEmpty()
@@ -923,7 +924,7 @@ private fun InstancePage() {
             withContext(Dispatchers.IO) {
                 val repo = AndroidServices.instances(parsePath(root))
                 targets.forEach { instance ->
-                    val error = runCatching { repo.save(instance) }.exceptionOrNull()
+                    val error = runCancellableCatching { repo.save(instance) }.exceptionOrNull()
                     if (error != null) {
                         failed++
                         if (firstError.isEmpty()) firstError = error.message.orEmpty()
@@ -967,7 +968,7 @@ private fun InstancePage() {
         selected = selected?.let { if (instanceKey(it) == instanceKey(updated)) updated else it }
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     AndroidServices.instances(parsePath(root)).save(updated)
                 }.isSuccess
             }
@@ -1004,7 +1005,7 @@ private fun InstancePage() {
         groupTarget = null
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     AndroidServices.instances(parsePath(root)).save(updated)
                 }.isSuccess
             }

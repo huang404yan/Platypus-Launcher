@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.auth.AccountBootstrap
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.auth.ClientIds
 import io.github.huang404yan.platypus.core.engine.auth.DeviceCodeGrant
@@ -131,7 +132,7 @@ internal fun AccountPage() {
     fun useAccount(uuid: String) {
         scope.launch {
             val failure = withContext(Dispatchers.IO) {
-                runCatching { AccountBootstrap.markActive(gameRoot.toFsPath(), uuid) }.exceptionOrNull()
+                runCancellableCatching { AccountBootstrap.markActive(gameRoot.toFsPath(), uuid) }.exceptionOrNull()
             }
             if (failure != null) {
                 noticeIsError = true
@@ -150,7 +151,7 @@ internal fun AccountPage() {
         scope.launch {
             val cleaned = raw.trim().trim('"').trim()
             val failure = withContext(Dispatchers.IO) {
-                runCatching { AccountBootstrap.saveClientId(gameRoot.toFsPath(), cleaned) }.exceptionOrNull()
+                runCancellableCatching { AccountBootstrap.saveClientId(gameRoot.toFsPath(), cleaned) }.exceptionOrNull()
             }
             if (failure != null) {
                 noticeIsError = true

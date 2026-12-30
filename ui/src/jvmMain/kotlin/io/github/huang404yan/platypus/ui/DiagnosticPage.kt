@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.task.TaskCenter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -139,6 +140,8 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             runtimes = try {
                 // 诊断页是「现在到底有什么」的地方，一律现探。
                 service.detect(useCache = false)
+            } catch (e: CancellationException) {
+                throw e
             } catch (t: Throwable) {
                 notice = strings.diagDetectFailed(t.message ?: t.javaClass.simpleName)
                 emptyList()
@@ -211,9 +214,9 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
         bundling = true
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
-                runCatching {
-                    val stored = runCatching { backend?.settings?.load() }.getOrNull()
-                    val listed = runCatching { backend?.instances?.list() }.getOrNull().orEmpty()
+                runCancellableCatching {
+                    val stored = runCancellableCatching { backend?.settings?.load() }.getOrNull()
+                    val listed = runCancellableCatching { backend?.instances?.list() }.getOrNull().orEmpty()
                     // 多个实例时挑最近玩过的那个：来报问题的几乎都是刚崩的那一个，
                     // 而诊断页这一层不知道用户刚才玩的是哪个。
                     val picked = listed.maxByOrNull { it.lastPlayedAt } ?: listed.firstOrNull()

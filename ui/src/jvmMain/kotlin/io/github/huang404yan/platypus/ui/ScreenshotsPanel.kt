@@ -45,6 +45,7 @@ import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.formatBytes
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.screenshots.Screenshot
 import io.github.huang404yan.platypus.core.engine.screenshots.ScreenshotSnapshot
 import io.github.huang404yan.platypus.core.engine.screenshots.Screenshots
@@ -92,7 +93,7 @@ internal fun ScreenshotsPanel(
         scope.launch {
             loading = true
             snapshot = withContext(Dispatchers.IO) {
-                runCatching { Screenshots.scan(gameDir, strings) }.getOrNull()
+                runCancellableCatching { Screenshots.scan(gameDir, strings) }.getOrNull()
             }
             loading = false
         }

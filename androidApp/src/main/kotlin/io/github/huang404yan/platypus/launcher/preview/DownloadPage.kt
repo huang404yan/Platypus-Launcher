@@ -56,6 +56,7 @@ import io.github.huang404yan.platypus.core.engine.install.QuiltInstaller
 import io.github.huang404yan.platypus.core.engine.install.QuiltStep
 import io.github.huang404yan.platypus.core.engine.install.VersionJsonWriter
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
@@ -171,7 +172,7 @@ internal fun DownloadPage() {
 
     LaunchedEffect(Unit) {
         val loaded = withContext(Dispatchers.IO) {
-            runCatching { CatalogState.Ready(parseVersionManifest(fetchText(MANIFEST_URL, strings))) }
+            runCancellableCatching { CatalogState.Ready(parseVersionManifest(fetchText(MANIFEST_URL, strings))) }
                 .getOrElse { CatalogState.Failed(describe(it, strings)) }
         }
         catalog = loaded

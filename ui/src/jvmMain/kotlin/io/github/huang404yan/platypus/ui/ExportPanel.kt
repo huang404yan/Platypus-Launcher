@@ -52,6 +52,7 @@ import io.github.huang404yan.platypus.core.engine.modpack.ModpackExportProgress
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackExportResult
 import io.github.huang404yan.platypus.core.engine.mods.CurseForgeLookup
 import io.github.huang404yan.platypus.core.engine.mods.ModrinthHostedLookup
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -115,7 +116,7 @@ internal fun ExportPanel(
     LaunchedEffect(gameDir, categories) {
         scanning = true
         preview = withContext(Dispatchers.IO) {
-            runCatching { ExportPreview.of(ModpackExport.collect(gameDir, options)) }.getOrNull()
+            runCancellableCatching { ExportPreview.of(ModpackExport.collect(gameDir, options)) }.getOrNull()
         }
         scanning = false
     }
@@ -141,7 +142,7 @@ internal fun ExportPanel(
                         // CurseForge 那条要 API Key，从设置里读；没填就传 null（files 列表留空，
                         // 文件照样全打进包里 —— 这是正常结果，不是失败）。
                         curseLookup = if (format == ModpackExportFormat.CURSE) {
-                            val key = runCatching { backend?.settings?.load() }.getOrNull()?.curseForgeApiKey.orEmpty()
+                            val key = runCancellableCatching { backend?.settings?.load() }.getOrNull()?.curseForgeApiKey.orEmpty()
                             if (key.isBlank()) null else CurseForgeLookup.asCurseLookup(key, strings)
                         } else {
                             null

@@ -42,6 +42,7 @@ import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.install.ModpackImportOutcome
 import io.github.huang404yan.platypus.core.engine.install.ModpackImporter
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.install.ModpackPreview
 import io.github.huang404yan.platypus.core.engine.install.ModpackProgress
@@ -96,7 +97,7 @@ internal fun ModpackPage(
     LaunchedEffect(Unit) {
         val repository = backend?.settings
         if (repository != null) {
-            val stored = withContext(Dispatchers.IO) { runCatching { repository.load() }.getOrNull() }
+            val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() }
             if (stored != null) {
                 if (initialGameRoot.isNullOrBlank() && stored.defaultGameRoot.isNotBlank()) {
                     gameDirText = stored.defaultGameRoot

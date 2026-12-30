@@ -61,6 +61,7 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceDeleter
 import io.github.huang404yan.platypus.core.engine.instance.InstanceSection
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -282,7 +283,7 @@ var query by rememberSaveable { mutableStateOf("") }
         if (cleaned.isEmpty() || backend == null) return
         val repository = backend.settings ?: return
         scope.launch {
-            runCatching {
+            runCancellableCatching {
                 withContext(Dispatchers.IO) { repository.edit { it.copy(defaultGameRoot = cleaned) } }
             }
         }
@@ -310,8 +311,8 @@ var query by rememberSaveable { mutableStateOf("") }
         importScanning = true
         importAxolotlScanning = true
         scope.launch {
-            val standard = withContext(Dispatchers.IO) { runCatching { ForeignGameRoots.discoverAt(picked) } }
-            val axolotl = withContext(Dispatchers.IO) { runCatching { AxolotlImport.discoverAt(picked) } }
+            val standard = withContext(Dispatchers.IO) { runCancellableCatching { ForeignGameRoots.discoverAt(picked) } }
+            val axolotl = withContext(Dispatchers.IO) { runCancellableCatching { AxolotlImport.discoverAt(picked) } }
             importFound = standard.getOrDefault(emptyList())
             importAxolotlFound = axolotl.getOrDefault(emptyList()).map { it.root }
             importAxolotlMessage = (standard.exceptionOrNull() ?: axolotl.exceptionOrNull())?.let { describe(it, strings) }.orEmpty()
@@ -342,7 +343,7 @@ var query by rememberSaveable { mutableStateOf("") }
         scope.launch {
             var errorText = ""
             val result = withContext(Dispatchers.IO) {
-                runCatching { AxolotlImport.convert(root) }
+                runCancellableCatching { AxolotlImport.convert(root) }
                     .onFailure { errorText = describe(it, strings) }
                     .getOrNull()
             }
@@ -386,7 +387,7 @@ var query by rememberSaveable { mutableStateOf("") }
         scope.launch {
             message = strings[UiText.SLIST_SAVING]
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.save(immediate) }.exceptionOrNull()
+                runCancellableCatching { backend.instances.save(immediate) }.exceptionOrNull()
             }
             if (error != null) {
                 message = strings.failureLine(strings[UiText.INSTANCE_FAIL_REGISTER], describe(error, strings))
@@ -395,11 +396,11 @@ var query by rememberSaveable { mutableStateOf("") }
             message = strings.registeredOne(immediate.name)
             rescan()
             // Java 探测结果只用来补全已落盘的登记；失败不推翻已经保存成功这件事。
-            val javaPath = runCatching { detectJavaPathFor(backend, instance.gameVersion) }.getOrNull()
+            val javaPath = runCancellableCatching { detectJavaPathFor(backend, instance.gameVersion) }.getOrNull()
             if (javaPath != null && javaPath != immediate.javaPath) {
                 val enriched = immediate.copy(javaPath = javaPath)
                 val enrichError = withContext(Dispatchers.IO) {
-                    runCatching { backend.instances.save(enriched) }.exceptionOrNull()
+                    runCancellableCatching { backend.instances.save(enriched) }.exceptionOrNull()
                 }
                 if (enrichError == null) {
                     message = strings.registeredOne(enriched.name)
@@ -432,7 +433,7 @@ var query by rememberSaveable { mutableStateOf("") }
         if (pending.isEmpty()) return
         scope.launch {
             val runtimes = withContext(Dispatchers.IO) {
-                runCatching { backend.javaRuntimes.detect() }.getOrDefault(emptyList())
+                runCancellableCatching { backend.javaRuntimes.detect() }.getOrDefault(emptyList())
             }
             var ok = 0
             var failed = 0
@@ -446,7 +447,7 @@ var query by rememberSaveable { mutableStateOf("") }
                     registered = true,
                 )
                 val error = withContext(Dispatchers.IO) {
-                    runCatching { backend.instances.save(toSave) }.exceptionOrNull()
+                    runCancellableCatching { backend.instances.save(toSave) }.exceptionOrNull()
                 }
                 if (error == null) {
                     ok++
@@ -483,7 +484,7 @@ var query by rememberSaveable { mutableStateOf("") }
         scope.launch {
             memoryLock.withLock {
                 val outcome = withContext(Dispatchers.IO) {
-                    runCatching {
+                    runCancellableCatching {
                         // 未登记的实例不在仓库里，第一次落盘以卡片这条扫描记录为底（save 会顺带登记）。
                         val current = backend.instances.list().firstOrNull { instanceKey(it) == key }
                             ?: instance
@@ -529,7 +530,7 @@ var query by rememberSaveable { mutableStateOf("") }
         val updated = instance.copy(pinned = !instance.pinned, registered = true)
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.save(updated) }.exceptionOrNull()
+                runCancellableCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
                 editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_PIN], describe(error, strings))
@@ -558,7 +559,7 @@ var query by rememberSaveable { mutableStateOf("") }
         val updated = instance.copy(locked = !instance.locked, registered = true)
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.save(updated) }.exceptionOrNull()
+                runCancellableCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
                 editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_LOCK], describe(error, strings))
@@ -592,7 +593,7 @@ var query by rememberSaveable { mutableStateOf("") }
         if (updated.note == instance.note) return
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.save(updated) }.exceptionOrNull()
+                runCancellableCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
                 editNotice = strings.failureLine(strings[UiText.INSTANCE_FAIL_NOTE], describe(error, strings))
@@ -625,7 +626,7 @@ var query by rememberSaveable { mutableStateOf("") }
         }
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.save(updated) }.exceptionOrNull()
+                runCancellableCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             groupTarget = null
             if (error != null) {
@@ -668,7 +669,7 @@ var query by rememberSaveable { mutableStateOf("") }
             var firstError = ""
             withContext(Dispatchers.IO) {
                 targets.forEach { instance ->
-                    val error = runCatching { backend.instances.save(instance) }.exceptionOrNull()
+                    val error = runCancellableCatching { backend.instances.save(instance) }.exceptionOrNull()
                     if (error != null) {
                         failed++
                         if (firstError.isEmpty()) firstError = describe(error, strings)
@@ -707,7 +708,7 @@ var query by rememberSaveable { mutableStateOf("") }
             var firstError = ""
             withContext(Dispatchers.IO) {
                 targets.forEach { instance ->
-                    val error = runCatching { backend.instances.save(instance) }.exceptionOrNull()
+                    val error = runCancellableCatching { backend.instances.save(instance) }.exceptionOrNull()
                     if (error != null) {
                         failed++
                         if (firstError.isEmpty()) firstError = describe(error, strings)
@@ -731,7 +732,7 @@ var query by rememberSaveable { mutableStateOf("") }
         }
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.remove(instance.id, instance.directory) }.exceptionOrNull()
+                runCancellableCatching { backend.instances.remove(instance.id, instance.directory) }.exceptionOrNull()
             }
             if (error != null) {
                 message = strings.failureLine(strings[UiText.INSTANCE_FAIL_REMOVE], describe(error, strings))
@@ -770,7 +771,7 @@ var query by rememberSaveable { mutableStateOf("") }
                 is Outcome.Ok -> {
                     val made = done.value
                     val error = withContext(Dispatchers.IO) {
-                        runCatching { backendRef.instances.save(made.instance) }.exceptionOrNull()
+                        runCancellableCatching { backendRef.instances.save(made.instance) }.exceptionOrNull()
                     }
                     message = restoreResultText(made, strings) +
                         if (error == null) "" else strings.filesKeptNotRegistered(describe(error, strings))
@@ -818,7 +819,7 @@ var query by rememberSaveable { mutableStateOf("") }
                     val made = done.value
                     val registered = backendRef?.let { repo ->
                         val error = withContext(Dispatchers.IO) {
-                            runCatching { repo.instances.save(made.instance) }.exceptionOrNull()
+                            runCancellableCatching { repo.instances.save(made.instance) }.exceptionOrNull()
                         }
                         if (error == null) "" else strings.filesKeptNotRegistered(describe(error, strings))
                     }.orEmpty()
@@ -892,7 +893,7 @@ var query by rememberSaveable { mutableStateOf("") }
             val backendRef = backend
             if (backendRef != null) {
                 val error = withContext(Dispatchers.IO) {
-                    runCatching { backendRef.instances.remove(instance.id, instance.directory) }.exceptionOrNull()
+                    runCancellableCatching { backendRef.instances.remove(instance.id, instance.directory) }.exceptionOrNull()
                 }
                 if (error != null) {
                     message = strings.deleteRegistryFailed(outcome.summary(strings), describe(error, strings))
@@ -973,7 +974,7 @@ var query by rememberSaveable { mutableStateOf("") }
                 }
 
                 val manifest = withContext(Dispatchers.IO) {
-                    runCatching { VanillaInstaller.loadManifest(downloadPrefs) }.getOrNull()
+                    runCancellableCatching { VanillaInstaller.loadManifest(downloadPrefs) }.getOrNull()
                 }
                 when (
                     val done = OneClickInstaller.install(
@@ -1027,7 +1028,7 @@ var query by rememberSaveable { mutableStateOf("") }
         val repository = backend?.settings
         if (repository != null) {
             val stored = withContext(Dispatchers.IO) {
-                runCatching { repository.load() }.getOrNull()
+                runCancellableCatching { repository.load() }.getOrNull()
             }
             // 「上次用的游戏目录」（settings.defaultGameRoot）优先于启动时的 initialGameRoot：
             // 用户切过目录之后，再打开这一页该看到的是上次那个，不是被重置回默认。

@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.task.TaskCenter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -321,7 +322,7 @@ fun SettingsPage(
     }
     LaunchedEffect(Unit) {
         val settings = withContext(Dispatchers.IO) {
-            runCatching { repository.load() }.getOrDefault(LauncherSettings())
+            runCancellableCatching { repository.load() }.getOrDefault(LauncherSettings())
         }
         fillInputs(settings)
         base = settings
@@ -350,7 +351,7 @@ fun SettingsPage(
     ) {
         val seq = beginWrite(key)
         TaskCenter.launch {
-            val result = runCatching {
+            val result = runCancellableCatching {
                 withContext(Dispatchers.IO) {
                     repository.edit(keepUserFilled = false) { current -> transform(current) }
                 }
@@ -891,7 +892,7 @@ fun SettingsPage(
         transferBusy = true
         scope.launch {
             val snapshot = withContext(Dispatchers.IO) {
-                runCatching { repository.load() }.getOrElse { base }
+                runCancellableCatching { repository.load() }.getOrElse { base }
             }
             val done = withContext(Dispatchers.IO) { SettingsTransfer.exportTo(target, snapshot, strings = strings) }
             transferBusy = false
@@ -924,7 +925,7 @@ fun SettingsPage(
         transferBusy = true
         scope.launch {
             val current = withContext(Dispatchers.IO) {
-                runCatching { repository.load() }.getOrElse { base }
+                runCancellableCatching { repository.load() }.getOrElse { base }
             }
             val done = withContext(Dispatchers.IO) { SettingsTransfer.importFrom(chosen, current, strings = strings) }
             when (done) {
@@ -941,7 +942,7 @@ fun SettingsPage(
                 is Outcome.Ok -> {
                     val result = done.value
                     val saved = withContext(Dispatchers.IO) {
-                        runCatching { repository.save(result.settings) }
+                        runCancellableCatching { repository.save(result.settings) }
                     }
                     transferBusy = false
                     saved.onSuccess { stored ->

@@ -26,6 +26,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.server.ServerAdoption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -102,7 +103,7 @@ internal fun ServerAdoptionCard(
                         directory = result.detected.dir.text,
                         memoryMb = if (result.detected.memoryMb > 0) result.detected.memoryMb else 4096,
                     )
-                    val saved = withContext(Dispatchers.IO) { runCatching { repo.save(entry) }.exceptionOrNull() }
+                    val saved = withContext(Dispatchers.IO) { runCancellableCatching { repo.save(entry) }.exceptionOrNull() }
                     if (saved != null) {
                         onNotice(
                             strings.adoptSaveFailed(saved.message ?: saved.javaClass.simpleName),

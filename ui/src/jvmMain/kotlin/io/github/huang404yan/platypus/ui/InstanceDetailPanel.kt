@@ -71,6 +71,7 @@ import io.github.huang404yan.platypus.core.engine.packs.PackFileOps
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.packs.PackScanResult
 import io.github.huang404yan.platypus.core.engine.packs.PackScanner
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRecommender
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
@@ -210,7 +211,7 @@ internal fun InstanceDetailPanel(
 
     LaunchedEffect(instance.directory) {
         val repository = backend?.settings ?: return@LaunchedEffect
-        val stored = withContext(Dispatchers.IO) { runCatching { repository.load() }.getOrNull() }
+        val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() }
         if (stored != null) {
             val fallback = MemoryDefaults.resolve(stored.defaultMemoryMb, stored.defaultMemoryAuto, SystemMemory.totalMb)
             defaultMemoryMb = fallback
@@ -326,7 +327,7 @@ internal fun InstanceDetailPanel(
         notice = ""
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     InstanceMigration.merge(parsePath(instance.directory), strings = strings)
                 }
             }
@@ -341,7 +342,7 @@ internal fun InstanceDetailPanel(
             }
             // 合并完再算一次：这时列表应当空了，按钮也就该消失了。
             pendingDirs = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     InstanceMigration.pending(parsePath(instance.directory))
                 }.getOrDefault(emptyList())
             }
@@ -407,7 +408,7 @@ internal fun InstanceDetailPanel(
         notice = ""
         deletingInstance = true
         scope.launch {
-            val todos = runCatching { backend?.instances?.list() }.getOrNull().orEmpty()
+            val todos = runCancellableCatching { backend?.instances?.list() }.getOrNull().orEmpty()
             val plan = withContext(Dispatchers.IO) {
                 InstanceDeleter.inspect(
                     gameRoot = gameRoot,
@@ -448,7 +449,7 @@ internal fun InstanceDetailPanel(
             }
             // 文件没了，登记也必须跟着没，否则下次扫描会留下一条指向空路径的实例。
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.remove(instance.id, instance.directory) }.exceptionOrNull()
+                runCancellableCatching { backend.instances.remove(instance.id, instance.directory) }.exceptionOrNull()
             }
             deletingInstance = false
             instancePlan = null
@@ -477,7 +478,7 @@ internal fun InstanceDetailPanel(
         integrityProgress = 0 to 0
         scope.launch {
             val report = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     InstanceIntegrity.inspect(instance, verifyHashes = verifyHashes, strings = strings) { done, total ->
                         integrityProgress = done to total
                     }
@@ -512,7 +513,7 @@ internal fun InstanceDetailPanel(
         scope.launch {
             val verifyHashes = report.hashesChecked
             val outcome = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     InstanceIntegrity.repair(report, strings = strings, preferences = downloadPrefs) { progress ->
                         repairText = strings.repairProgress(
                             progress.completedFiles,
@@ -541,7 +542,7 @@ internal fun InstanceDetailPanel(
                 strings.repairDoneWithFailures(DownloadFailureText.describe(result.failures, strings = strings))
             }
             val again = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     InstanceIntegrity.inspect(instance, verifyHashes = verifyHashes, strings = strings) { done, total ->
                         integrityProgress = done to total
                     }
@@ -573,7 +574,7 @@ internal fun InstanceDetailPanel(
         savingNote = true
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.save(updated) }.exceptionOrNull()
+                runCancellableCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             savingNote = false
             if (error != null) {
@@ -643,7 +644,7 @@ internal fun InstanceDetailPanel(
         togglingLock = true
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.save(instance.copy(locked = target)) }.exceptionOrNull()
+                runCancellableCatching { backend.instances.save(instance.copy(locked = target)) }.exceptionOrNull()
             }
             togglingLock = false
             if (error != null) {
@@ -699,7 +700,7 @@ internal fun InstanceDetailPanel(
         saving = true
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.save(updated) }.exceptionOrNull()
+                runCancellableCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             saving = false
             if (error != null) {

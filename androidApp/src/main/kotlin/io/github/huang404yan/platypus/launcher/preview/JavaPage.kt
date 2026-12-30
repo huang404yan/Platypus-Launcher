@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaInstaller
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaPackage
@@ -117,11 +118,11 @@ internal fun JavaPage() {
 
     LaunchedEffect(state.doneAt) {
         reload()
-        detected = runCatching { service.detect() }.getOrDefault(emptyList())
+        detected = runCancellableCatching { service.detect() }.getOrDefault(emptyList())
         // 光说「装了哪几份」还不够：用户真正要回答的是「我这几个版本够不够跑」。
         // 实例列表从游戏目录里读，读不到就整块不画，不拿空表冒充「一个版本都没有」。
         instances = withContext(Dispatchers.IO) {
-            runCatching {
+            runCancellableCatching {
                 val scan = InstanceScanner.scan(parsePath(AndroidServices.gameRoot().text), strings)
                 val registered = AndroidServices.instances(scan.root).list()
                 // 登记的实例可能早就在资源管理器里被删了，只摘展示、不写盘（理由见 pruneMissing）。

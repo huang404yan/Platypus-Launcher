@@ -74,6 +74,7 @@ import io.github.huang404yan.platypus.core.engine.launch.GameOptions
 import io.github.huang404yan.platypus.core.engine.launch.LaunchRequest
 import io.github.huang404yan.platypus.core.engine.launch.LaunchPlanner
 import io.github.huang404yan.platypus.core.engine.launch.NativesExtractor
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaRuntimeService
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
@@ -253,8 +254,8 @@ internal fun LaunchPage(state: LaunchPageState) {
             val bundle = AndroidGraphicsCatalog.bundleOf(renderer, abi.orEmpty()) ?: return@launch
             val target = nativeDirOf(selected)
             if (target.text == sharedNativeDir.text) return@launch
-            if (runCatching { bundle.isInstalled(target) }.getOrDefault(false)) return@launch
-            if (!runCatching { bundle.isInstalled(sharedNativeDir) }.getOrDefault(false)) return@launch
+            if (runCancellableCatching { bundle.isInstalled(target) }.getOrDefault(false)) return@launch
+            if (!runCancellableCatching { bundle.isInstalled(sharedNativeDir) }.getOrDefault(false)) return@launch
             val copied = withContext(Dispatchers.IO) {
                 AndroidGraphicsInstaller.copyTo(target, sharedNativeDir, bundle)
             }
@@ -364,7 +365,7 @@ internal fun LaunchPage(state: LaunchPageState) {
                 return@launch
             }
             val result = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     val runtime = JavaRuntime(
                         path = exe,
                         majorVersion = GameJavaRules.requiredMajor(instance.gameVersion),
@@ -415,7 +416,7 @@ internal fun LaunchPage(state: LaunchPageState) {
         busy = true
         scope.launch {
             val text = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     val result = NativesExtractor.extract(plan.nativeArchives, target, strings)
                     strings.androidLaunchExtracted(result.extracted, target.text, result.warnings)
                 }.getOrElse { strings.androidLaunchExtractFailed(describe(it, strings)) }
@@ -431,7 +432,7 @@ internal fun LaunchPage(state: LaunchPageState) {
         busy = true
         scope.launch {
             val text = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     // 用的是自检那一刻的令牌。自检没换过身份（sessionInfo 为空）时打不了码，
                     // 那就如实写出来 —— 参数表本身得是真的（[LaunchPlanner.dumpCommandLine] 在
                     // 令牌为空时原样写，与这里的老做法一致）。
@@ -511,7 +512,7 @@ internal fun LaunchPage(state: LaunchPageState) {
                 }
             }
             val outcome = withContext(Dispatchers.IO) {
-                runCatching { JvmBridge.start(current, strings) }
+                runCancellableCatching { JvmBridge.start(current, strings) }
                     .getOrElse { JvmStartResult.Failed(strings.androidLaunchStartThrew(describe(it, strings))) }
             }
             // 正常退出才自动备份：进程非零退出、或者 JVM 没起来时，存档可能正处在
@@ -545,7 +546,7 @@ internal fun LaunchPage(state: LaunchPageState) {
         scope.launch {
             try {
                 val checked = withContext(Dispatchers.IO) {
-                    runCatching { ModCompatibility.check(ModScanner.modsDir(current.env.gameDir)) }
+                    runCancellableCatching { ModCompatibility.check(ModScanner.modsDir(current.env.gameDir)) }
                 }
                 val report = checked.getOrNull()
                 val stillCurrent = state.prepValue.value === current && state.prepFingerprint.value == currentFingerprint()
@@ -576,12 +577,12 @@ internal fun LaunchPage(state: LaunchPageState) {
         busy = true
         scope.launch {
             val text = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     val input = context.contentResolver.openInputStream(uri)
-                        ?: return@runCatching strings.androidLaunchNoInputStream
+                        ?: return@runCancellableCatching strings.androidLaunchNoInputStream
                     val copied = input.use { source -> AndroidGraphicsInstaller.saveLibrary(target, source) }
                     if (copied is Outcome.Failed) {
-                        return@runCatching strings.androidLaunchWriteIntoFailed(copied.reason.message)
+                        return@runCancellableCatching strings.androidLaunchWriteIntoFailed(copied.reason.message)
                     }
                     val bytes = (copied as? Outcome.Ok)?.value ?: 0L
                     strings.androidLaunchLibraryCopied(target.text, bytes)

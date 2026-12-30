@@ -65,6 +65,7 @@ import io.github.huang404yan.platypus.core.engine.loader.LegacyFabricLoaderVersi
 import io.github.huang404yan.platypus.core.engine.loader.NeoForgeVersion
 import io.github.huang404yan.platypus.core.engine.loader.QuiltLoaderVersion
 import io.github.huang404yan.platypus.core.engine.loader.QuiltMeta
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import io.github.huang404yan.platypus.core.engine.version.VersionScope
@@ -936,7 +937,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         // 设置里的默认游戏目录与默认内存先读，避免用户每次都要重填目录、装出来的实例内存是写死的
         val repository = backend?.settings
         if (repository != null) {
-            val stored = withContext(Dispatchers.IO) { runCatching { repository.load() }.getOrNull() }
+            val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() }
             if (stored != null) {
                 if (initialGameRoot.isNullOrBlank() && stored.defaultGameRoot.isNotBlank()) {
                     gameDirText = stored.defaultGameRoot

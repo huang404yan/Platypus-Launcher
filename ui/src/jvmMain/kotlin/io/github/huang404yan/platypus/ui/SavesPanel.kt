@@ -47,6 +47,7 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.map
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -129,7 +130,7 @@ internal fun SavesPanel(
     LaunchedEffect(gameDir) {
         policy = backend?.settings?.let { repository ->
             withContext(Dispatchers.IO) {
-                runCatching { LauncherSettings.policyOf(repository.load()) }.getOrNull()
+                runCancellableCatching { LauncherSettings.policyOf(repository.load()) }.getOrNull()
             }
         } ?: AutoBackupPolicy.DEFAULT
     }
@@ -142,8 +143,8 @@ internal fun SavesPanel(
     fun reload() {
         scope.launch {
             loading = true
-            val scanned = withContext(Dispatchers.IO) { runCatching { Saves.scan(gameDirPath, strings) }.getOrNull() }
-            val listed = withContext(Dispatchers.IO) { runCatching { Saves.backups(gameRootPath) }.getOrDefault(emptyList()) }
+            val scanned = withContext(Dispatchers.IO) { runCancellableCatching { Saves.scan(gameDirPath, strings) }.getOrNull() }
+            val listed = withContext(Dispatchers.IO) { runCancellableCatching { Saves.backups(gameRootPath) }.getOrDefault(emptyList()) }
             snapshot = scanned
             backups = listed
             loading = false
@@ -480,7 +481,7 @@ private fun WorldEditDialog(
     val strings = LocalUiStrings.current
     var loaded by remember(world.dir.text) { mutableStateOf<WorldSettings?>(null) }
     LaunchedEffect(world.dir.text) {
-        loaded = withContext(Dispatchers.IO) { runCatching { WorldEdit.read(world.dir, strings) }.getOrNull() }
+        loaded = withContext(Dispatchers.IO) { runCancellableCatching { WorldEdit.read(world.dir, strings) }.getOrNull() }
     }
     val initial = loaded
     if (initial == null) {

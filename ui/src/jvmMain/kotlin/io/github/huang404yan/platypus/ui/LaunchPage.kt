@@ -98,6 +98,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModCompatibility
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssue
 import io.github.huang404yan.platypus.core.engine.mods.ModFileOps
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRecommender
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
@@ -348,13 +349,13 @@ fun LaunchPage(
         // 放在组合线程里会让「切实例」这一下卡一帧。
         // 两个开关读的是同一个文件，合并成一次读取：分成两个 LaunchedEffect 会各读一遍。
         val version = withContext(Dispatchers.IO) {
-            runCatching {
+            runCancellableCatching {
                 val json = File(File(instance.directory), File(instance.directory).name + ".json")
                 if (!json.isFile) null else parseVersionJson(json.readText())
             }.getOrNull()
         }
-        quickSupported = version == null || runCatching { LaunchArguments.supportsQuickPlay(version) }.getOrDefault(true)
-        worldSupported = version == null || runCatching { LaunchArguments.supportsQuickPlaySingleplayer(version) }.getOrDefault(true)
+        quickSupported = version == null || runCancellableCatching { LaunchArguments.supportsQuickPlay(version) }.getOrDefault(true)
+        worldSupported = version == null || runCancellableCatching { LaunchArguments.supportsQuickPlaySingleplayer(version) }.getOrDefault(true)
     }
 
     /** 扫描目录 + 读登记，登记的排在前面。 */
@@ -501,7 +502,7 @@ fun LaunchPage(
         val repository = backend.settings
         if (repository == null) return
         scope.launch {
-            runCatching {
+            runCancellableCatching {
                 withContext(Dispatchers.IO) { repository.edit { it.copy(activeAccountUuid = value) } }
             }
         }
@@ -516,7 +517,7 @@ fun LaunchPage(
     fun loginExternalInline() {
         ext.signIn(scope, backend.yggdrasil, strings, ::inlineFailureText) { stored ->
             val loaded = withContext(Dispatchers.IO) {
-                runCatching { backend.accounts?.list() }.getOrNull()
+                runCancellableCatching { backend.accounts?.list() }.getOrNull()
             }.orEmpty()
             accountList = if (loaded.any { it.key == stored.key }) {
                 loaded
@@ -543,8 +544,8 @@ fun LaunchPage(
         selected = updated
         if (updated != target) {
             scope.launch {
-                runCatching { backend.instances.save(updated) }
-                val saved = runCatching { backend.instances.list() }.getOrDefault(emptyList())
+                runCancellableCatching { backend.instances.save(updated) }
+                val saved = runCancellableCatching { backend.instances.list() }.getOrDefault(emptyList())
                 registered = saved
             }
         }
@@ -565,7 +566,7 @@ fun LaunchPage(
         selected = selected?.let { if (it.id == updated.id) updated else it }
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching { backend.instances.save(updated) }.exceptionOrNull()
+                runCancellableCatching { backend.instances.save(updated) }.exceptionOrNull()
             }
             if (error != null) {
                 notice = strings.failureLine(strings[UiText.INSTANCE_FAIL_PIN], error.message ?: error.javaClass.simpleName)
@@ -638,7 +639,7 @@ fun LaunchPage(
                 if (rememberKeyNeeded) lastInstanceKey = launchedKey
                 if (uuidNeeded) savedOfflineUuid = normalizedOfflineUuid
                 scope.launch {
-                    runCatching {
+                    runCancellableCatching {
                         // 一个 edit 里同时改两格：读盘与写盘在同一把锁内，
                         // 中间不会有人插进来把刚写的用户名冲掉。
                         withContext(Dispatchers.IO) {
@@ -680,7 +681,7 @@ fun LaunchPage(
                 // 备份策略在启动这一刻读一次：用户可能刚在设置里改过间隔，
                 // 每次启动重读比缓存到进程里更不容易出现「改了没生效」。
                 val backupPolicy = withContext(Dispatchers.IO) {
-                    runCatching { backend.settings?.load() }
+                    runCancellableCatching { backend.settings?.load() }
                         .getOrNull()
                         ?.let { LauncherSettings.policyOf(it) }
                         ?: AutoBackupPolicy.DEFAULT
@@ -783,7 +784,7 @@ fun LaunchPage(
                             val playedAt = System.currentTimeMillis()
                             if (instance.registered) {
                                 scope.launch {
-                                    runCatching {
+                                    runCancellableCatching {
                                         withContext(Dispatchers.IO) {
                                             backend.instances.save(instance.copy(lastPlayedAt = playedAt))
                                         }
@@ -814,7 +815,7 @@ fun LaunchPage(
                                 // 事件回调本来就在 IO 线程，这里同步读一次崩溃报告（最多 256 KB）即可，
                                 // 不额外开协程：退出这一刻界面正等着出结论，异步读会让卡片晚一拍才出现。
                                 // 两道闸：退出码为 0 说明游戏自己退干净了；报告还得比本次启动新。
-                                val crash = if (event.code == 0) null else runCatching {
+                                val crash = if (event.code == 0) null else runCancellableCatching {
                                     CrashReports.read(parsePath(instance.directory), strings = strings)
                                         ?.takeIf { it.modifiedAt >= startedAt - CRASH_MTIME_SLACK_MS }
                                 }.getOrNull()
@@ -856,13 +857,15 @@ fun LaunchPage(
                 // 用户在浮层上点了「取消启动」：进程这时才拿到句柄，立刻停它。
                 if (launchCancelRequested) {
                     launchCancelRequested = false
-                    runCatching { started.stop() }
+                    runCancellableCatching { started.stop() }
                     runningGames.remove(launchedKey)
                     handle = null
                     stageText = ""
                     stageFraction = 0f
                     if (phase is LaunchPhase.Running) phase = LaunchPhase.Idle
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (t: Throwable) {
                 // 启动失败也要摘表：进程根本没起来，留在表里会让界面一直显示「运行中」。
                 runningGames.remove(launchedKey)
@@ -890,7 +893,7 @@ fun LaunchPage(
         scope.launch {
             try {
                 val checked = withContext(Dispatchers.IO) {
-                    runCatching {
+                    runCancellableCatching {
                         ModCompatibility.check(ModScanner.modsDir(InstanceLayouts.of(instance).gameDir))
                     }
                 }
@@ -926,7 +929,7 @@ fun LaunchPage(
             // 表里没有但它还在这页手里（例如登记之前就失败了）：兜底把本地句柄停掉。
             val current = handle ?: return
             scope.launch {
-                runCatching { current.stop() }
+                runCancellableCatching { current.stop() }
                 handle = null
                 if (phase !is LaunchPhase.Exited) phase = LaunchPhase.Idle
             }
@@ -934,7 +937,7 @@ fun LaunchPage(
         }
         if (logOwnerKey == targetKey) stageText = strings[UiText.LAUNCH_STAGE_STOPPING]
         scope.launch {
-            runCatching { entry.handle.stop() }
+            runCancellableCatching { entry.handle.stop() }
             // 进程可能自己先退了（Exited 里已经摘过），这里再摘一次是无害的幂等操作。
             runningGames.remove(targetKey)
             if (logOwnerKey == targetKey) {
@@ -954,7 +957,7 @@ fun LaunchPage(
         if (cleaned.isEmpty()) return
         val repository = backend.settings ?: return
         scope.launch {
-            runCatching {
+            runCancellableCatching {
                 withContext(Dispatchers.IO) { repository.edit { it.copy(defaultGameRoot = cleaned) } }
             }
         }
@@ -966,7 +969,7 @@ fun LaunchPage(
         // 启动页不跟着读的话，还拿旧目录去扫，点名要的实例扫不到，只会显示「还没选版本」。
         // （不能写成带 runCatching 的局部 suspend 函数：checkRunCatchingSafety 会把它算成违规。）
         backend.settings?.let { repository ->
-            val stored = withContext(Dispatchers.IO) { runCatching { repository.load() }.getOrNull() }
+            val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() }
             val saved = stored?.defaultGameRoot?.trim().orEmpty()
             if (saved.isNotBlank() && saved != rootText.trim()) rootText = saved
         }
@@ -999,7 +1002,7 @@ fun LaunchPage(
         // 设置先读：默认游戏目录与离线用户名都要在首次扫描、首次启动前就位。
         val repository = backend.settings
         if (repository != null) {
-            val stored = withContext(Dispatchers.IO) { runCatching { repository.load() }.getOrNull() }
+            val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() }
             if (stored != null) {
                 username = stored.offlineUsername
                 savedUsername = stored.offlineUsername
@@ -1018,7 +1021,7 @@ fun LaunchPage(
                 val repositoryOfAccounts = backend.accounts
                 if (repositoryOfAccounts != null) {
                     val all = withContext(Dispatchers.IO) {
-                        runCatching { repositoryOfAccounts.list() }.getOrNull().orEmpty()
+                        runCancellableCatching { repositoryOfAccounts.list() }.getOrNull().orEmpty()
                     }
                     accountList = all
                     activeAccount = if (wanted.isBlank()) {
@@ -1050,14 +1053,14 @@ fun LaunchPage(
         if (refreshTick > 0 || identityTick > 0) {
             val settingsRepository = backend.settings
             if (settingsRepository != null) {
-                val stored = withContext(Dispatchers.IO) { runCatching { settingsRepository.load() }.getOrNull() }
+                val stored = withContext(Dispatchers.IO) { runCancellableCatching { settingsRepository.load() }.getOrNull() }
                 if (stored != null) {
                     val savedRoot = stored.defaultGameRoot.trim()
                     if (savedRoot.isNotBlank() && savedRoot != rootText.trim()) rootText = savedRoot
                     gameLanguage = stored.gameLanguage
                     defaultMemoryMb = MemoryDefaults.resolve(stored.defaultMemoryMb, stored.defaultMemoryAuto, SystemMemory.totalMb)
                     val saved = withContext(Dispatchers.IO) {
-                        runCatching { backend.accounts?.list() }.getOrNull().orEmpty()
+                        runCancellableCatching { backend.accounts?.list() }.getOrNull().orEmpty()
                     }
                     accountList = saved
                     val wanted = stored.activeAccountUuid

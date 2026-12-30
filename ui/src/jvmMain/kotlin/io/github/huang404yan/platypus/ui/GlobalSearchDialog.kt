@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.mods.ModEntry
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.search.GlobalSearch
 
 /**
@@ -65,7 +66,7 @@ internal fun GlobalSearchDialog(
     val grouped = remember(hits) { GlobalSearch.group(hits) }
     val focus = remember { FocusRequester() }
     // 打开就把光标放进输入框：浮层存在的唯一目的就是打字，再点一下才给焦点是多余的一步。
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { runCancellableCatching { focus.requestFocus() } }
 
     AlertDialog(
         onDismissRequest = onDismiss,

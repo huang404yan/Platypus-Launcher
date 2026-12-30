@@ -22,6 +22,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModEntry
 import io.github.huang404yan.platypus.core.engine.mods.ModIcons
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +50,7 @@ internal fun ModIcon(project: ModProject, size: Dp = 40.dp) {
     val file by produceState<FsPath?>(initialValue = null, project.iconUrl) {
         value = withContext(Dispatchers.IO) {
             if (project.iconUrl.isBlank()) null
-            else runCatching { ModIcons.fetch(project.iconUrl, iconCacheDir, strings) }.getOrNull()
+            else runCancellableCatching { ModIcons.fetch(project.iconUrl, iconCacheDir, strings) }.getOrNull()
         }
     }
     IconBox(file = file, title = project.title, size = size)
@@ -60,7 +61,7 @@ internal fun ModIcon(project: ModProject, size: Dp = 40.dp) {
 internal fun ModIcon(entry: ModEntry, size: Dp = 40.dp) {
     val file by produceState<FsPath?>(initialValue = null, entry.path, entry.sizeBytes) {
         value = withContext(Dispatchers.IO) {
-            runCatching { ModIcons.fromJar(fsPathOf(entry.path), entry.modId, iconCacheDir) }.getOrNull()
+            runCancellableCatching { ModIcons.fromJar(fsPathOf(entry.path), entry.modId, iconCacheDir) }.getOrNull()
         }
     }
     IconBox(file = file, title = entry.title, size = size)

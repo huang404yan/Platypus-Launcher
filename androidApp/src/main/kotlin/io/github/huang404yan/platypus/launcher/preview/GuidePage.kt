@@ -40,6 +40,7 @@ import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsCatalog
 import io.github.huang404yan.platypus.core.engine.launch.AndroidRenderer
 import io.github.huang404yan.platypus.core.engine.launch.megabytes
 import io.github.huang404yan.platypus.core.engine.launch.labelOf
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaCatalog
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaPackage
 import io.github.huang404yan.platypus.core.engine.runtime.AndroidJavaRuntimeService
@@ -159,7 +160,7 @@ internal fun FirstRunGuideScreen(onDone: () -> Unit) {
         finishing = true
         scope.launch {
             withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     val repo = AndroidServices.settings()
                     val settings = repo.load()
                     if (AndroidSetup.needed(settings)) {

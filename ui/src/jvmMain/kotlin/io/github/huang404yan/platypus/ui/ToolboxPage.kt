@@ -57,6 +57,7 @@ import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -123,7 +124,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         if (scanningJunk) return
         scanningJunk = true
         scope.launch {
-            junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
+            junk = withContext(Dispatchers.IO) { runCancellableCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
             scanningJunk = false
         }
     }
@@ -138,7 +139,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         val data = backend?.portableDataDir
         scope.launch {
             space = withContext(Dispatchers.IO) {
-                runCatching { SpaceAnalyzer.analyze(root, dataDir = data, strings = strings) }.getOrNull()
+                runCancellableCatching { SpaceAnalyzer.analyze(root, dataDir = data, strings = strings) }.getOrNull()
             }
             analyzing = false
         }
@@ -150,7 +151,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         // 首屏就把空间分析跑起来：这一页的信息是「看一眼」的性质，不该还要按一次。
         analyzing = true
         space = withContext(Dispatchers.IO) {
-            runCatching { SpaceAnalyzer.analyze(root, dataDir = backend?.portableDataDir, strings = strings) }.getOrNull()
+            runCancellableCatching { SpaceAnalyzer.analyze(root, dataDir = backend?.portableDataDir, strings = strings) }.getOrNull()
         }
         analyzing = false
     }
@@ -161,7 +162,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         junk = null
         if (instance != null) {
             scanningJunk = true
-            junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
+            junk = withContext(Dispatchers.IO) { runCancellableCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
             scanningJunk = false
         }
     }
@@ -179,7 +180,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
                     // 用户会怀疑刚才那一下到底删没删。
                     val instance = selected
                     if (instance != null) {
-                        junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
+                        junk = withContext(Dispatchers.IO) { runCancellableCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
                     }
                     reanalyze()
                 }

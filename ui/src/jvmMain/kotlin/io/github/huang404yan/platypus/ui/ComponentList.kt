@@ -44,6 +44,7 @@ import io.github.huang404yan.platypus.core.engine.component.ComponentIcons
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.engine.component.ComponentKind
@@ -246,7 +247,7 @@ internal fun ComponentRow(
 internal fun ComponentIcon(component: Component, size: Dp = 40.dp) {
     val file by produceState<FsPath?>(initialValue = null, component.path, component.sizeBytes) {
         value = withContext(Dispatchers.IO) {
-            runCatching {
+            runCancellableCatching {
                 ComponentIcons.iconOf(
                     kind = component.kind,
                     file = fsPathOf(component.path),

@@ -134,6 +134,8 @@ internal fun ServerConfigPanel(
                 view = written.second
                 dirty = false
                 speak(strings.serverConfigSaved(written.first.text, running))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 speak(strings.serverConfigSaveFailed(e.message ?: e::class.simpleName.orEmpty()), error = true)
             } finally {
@@ -197,6 +199,8 @@ internal fun ServerConfigPanel(
                 reload()
                 val command = "whitelist remove " + player.name
                 speak(strings.serverConfigWhitelistRemoved(player.name, running) + (if (running) deliver(command) else ""))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 speak(strings.serverConfigWhitelistRemoveFailed(e.message ?: e::class.simpleName.orEmpty()), error = true)
             }
@@ -354,6 +358,8 @@ internal fun ServerConfigPanel(
                                         strings.serverConfigOpRemoved(player.name) +
                                             (if (running) deliver(command) else strings[UiText.SERVERCFG_NEXT_START]),
                                     )
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     speak(strings.serverConfigOpRemoveFailed(e.message ?: e::class.simpleName.orEmpty()), error = true)
                                 }

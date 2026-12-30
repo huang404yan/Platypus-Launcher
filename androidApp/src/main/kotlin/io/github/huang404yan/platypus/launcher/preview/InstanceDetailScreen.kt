@@ -47,6 +47,7 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceIntegrity
 import io.github.huang404yan.platypus.core.engine.instance.IntegrityReport
 import io.github.huang404yan.platypus.core.engine.instance.IntegrityState
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
@@ -124,7 +125,7 @@ internal fun InstanceDetailScreen(
     LaunchedEffect(instance.directory, gameRoot) {
         val settingsRoot = File(gameRoot.trim().ifBlank { AndroidServices.gameRoot().text })
         val stored = withContext(Dispatchers.IO) {
-            runCatching {
+            runCancellableCatching {
                 AndroidServices.settings(settingsRoot.toFsPath()).load()
             }.getOrNull()
         } ?: return@LaunchedEffect
@@ -155,7 +156,7 @@ internal fun InstanceDetailScreen(
         integrityProgress = 0 to 0
         scope.launch {
             val report = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     InstanceIntegrity.inspect(instance, verifyHashes = verifyHashes, strings = strings) { done, total ->
                         integrityProgress = done to total
                     }
@@ -182,7 +183,7 @@ internal fun InstanceDetailScreen(
         scope.launch {
             val verifyHashes = report.hashesChecked
             val outcome = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     InstanceIntegrity.repair(report, strings = strings, preferences = AndroidServices.downloadPreferences) { progress ->
                         repairText = strings.repairProgress(
                             progress.completedFiles,
@@ -208,7 +209,7 @@ internal fun InstanceDetailScreen(
                 strings.repairDoneWithFailures(DownloadFailureText.describe(result.failures, strings = strings))
             }
             val again = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     InstanceIntegrity.inspect(instance, verifyHashes = verifyHashes, strings = strings) { done, total ->
                         integrityProgress = done to total
                     }
@@ -253,7 +254,7 @@ internal fun InstanceDetailScreen(
             }
             // 文件没了，登记也必须跟着没：否则下次扫描会把「已登记却指向不存在的目录」留在列表里。
             withContext(Dispatchers.IO) {
-                runCatching { AndroidServices.instances(root).remove(instance.id, instance.directory) }
+                runCancellableCatching { AndroidServices.instances(root).remove(instance.id, instance.directory) }
             }
             deleting = false
             deletePlan = null
@@ -295,7 +296,7 @@ internal fun InstanceDetailScreen(
         saving = true
         scope.launch {
             val error = withContext(Dispatchers.IO) {
-                runCatching {
+                runCancellableCatching {
                     AndroidServices.instances(root).save(updated)
                 }.exceptionOrNull()
             }

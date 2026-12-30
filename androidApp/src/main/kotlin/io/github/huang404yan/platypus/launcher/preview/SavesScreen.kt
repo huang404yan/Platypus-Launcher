@@ -49,6 +49,7 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
 import io.github.huang404yan.platypus.core.contract.fs.name
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.map
@@ -133,9 +134,9 @@ internal fun SavesScreen(
     fun reload() {
         scope.launch {
             loading = true
-            val scanned = withContext(Dispatchers.IO) { runCatching { Saves.scan(gameDirPath, strings) }.getOrNull() }
+            val scanned = withContext(Dispatchers.IO) { runCancellableCatching { Saves.scan(gameDirPath, strings) }.getOrNull() }
             val listed = withContext(Dispatchers.IO) {
-                runCatching { Saves.backups(rootDirPath) }.getOrDefault(emptyList())
+                runCancellableCatching { Saves.backups(rootDirPath) }.getOrDefault(emptyList())
             }
             snapshot = scanned
             backups = listed
@@ -145,7 +146,7 @@ internal fun SavesScreen(
 
     LaunchedEffect(instance.directory) {
         val stored = withContext(Dispatchers.IO) {
-            runCatching { settings.load() }.getOrNull()
+            runCancellableCatching { settings.load() }.getOrNull()
         }
         val loaded = stored?.let { LauncherSettings.policyOf(it) } ?: AutoBackupPolicy.DEFAULT
         policy = loaded

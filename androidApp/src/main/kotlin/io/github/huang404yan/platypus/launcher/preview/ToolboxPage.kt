@@ -54,6 +54,7 @@ import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.loadRegisteredInstances
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.pruneMissing
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -117,7 +118,7 @@ internal fun ToolboxPage() {
         if (scanningJunk) return
         scanningJunk = true
         scope.launch {
-            junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
+            junk = withContext(Dispatchers.IO) { runCancellableCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
             scanningJunk = false
         }
     }
@@ -128,7 +129,7 @@ internal fun ToolboxPage() {
         val root = parsePath(gameRoot)
         scope.launch {
             space = withContext(Dispatchers.IO) {
-                runCatching { SpaceAnalyzer.analyze(root, dataDir = dataDir, strings = strings) }.getOrNull()
+                runCancellableCatching { SpaceAnalyzer.analyze(root, dataDir = dataDir, strings = strings) }.getOrNull()
             }
             analyzing = false
         }
@@ -141,7 +142,7 @@ internal fun ToolboxPage() {
         // 首屏就把空间分析跑起来：这一页是「看一眼」的性质，不该还要按一次按钮。
         analyzing = true
         space = withContext(Dispatchers.IO) {
-            runCatching { SpaceAnalyzer.analyze(root, dataDir = dataDir, strings = strings) }.getOrNull()
+            runCancellableCatching { SpaceAnalyzer.analyze(root, dataDir = dataDir, strings = strings) }.getOrNull()
         }
         analyzing = false
     }
@@ -152,7 +153,7 @@ internal fun ToolboxPage() {
         junk = null
         if (instance != null && granted) {
             scanningJunk = true
-            junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
+            junk = withContext(Dispatchers.IO) { runCancellableCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
             scanningJunk = false
         }
     }
@@ -168,7 +169,7 @@ internal fun ToolboxPage() {
                     notice = describeClean(done.value, strings)
                     val instance = selected
                     if (instance != null) {
-                        junk = withContext(Dispatchers.IO) { runCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
+                        junk = withContext(Dispatchers.IO) { runCancellableCatching { JunkCleaner.scan(instance, strings) }.getOrNull() }
                     }
                     reanalyze()
                 }

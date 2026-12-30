@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.ui
 
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.server.defaultServerInstallRunner
 import io.github.huang404yan.platypus.core.engine.server.ServerInstallRunner
 import io.github.huang404yan.platypus.core.engine.task.TaskCenter
@@ -201,7 +202,7 @@ fun App(
     LaunchedEffect(backend) {
         val repository = backend?.settings ?: return@LaunchedEffect
         val settings = settingsLoadOrNull { repository.load() } ?: return@LaunchedEffect
-        theme = runCatching { launcherThemeOf(settings.theme) }.getOrDefault(LauncherTheme.AUTO)
+        theme = runCancellableCatching { launcherThemeOf(settings.theme) }.getOrDefault(LauncherTheme.AUTO)
         // 没存过（空串）就是默认档（简洁），见 UiMode.of 与 UiMode.DEFAULT。
         uiMode = UiMode.of(settings.uiMode)
         // 界面语言同理：空串 = 跟随系统，认不出的值也退跟随系统（见 LauncherLanguage.resolve）。
@@ -343,15 +344,15 @@ fun App(
             if (!searchOpen) return@LaunchedEffect
             searchLoading = true
             val loaded = withContext(Dispatchers.IO) {
-                val stored = backend?.settings?.let { runCatching { it.load() }.getOrNull() }
-                val registered = runCatching { backend?.instances?.list() }.getOrNull().orEmpty()
+                val stored = backend?.settings?.let { runCancellableCatching { it.load() }.getOrNull() }
+                val registered = runCancellableCatching { backend?.instances?.list() }.getOrNull().orEmpty()
                 val rootText = stored?.defaultGameRoot?.takeIf { it.isNotBlank() }
                     ?: initialGameRoot?.takeIf { it.isNotBlank() }
                     ?: defaultGameRoot()
                 val scanned = if (rootText.isBlank()) {
                     null
                 } else {
-                    runCatching { InstanceScanner.scan(parsePath(rootText), strings) }.getOrNull()
+                    runCancellableCatching { InstanceScanner.scan(parsePath(rootText), strings) }.getOrNull()
                 }
                 val merged = mergeInstances(
                     registered,
@@ -953,7 +954,7 @@ fun App(
                                 closeAsk = false
                                 closeScope.launch {
                                     busyEntries.forEach { entry ->
-                                        runCatching { entry.handle.stop() }
+                                        runCancellableCatching { entry.handle.stop() }
                                         runningGames.remove(entry.key)
                                     }
                                     onCloseConfirmed()

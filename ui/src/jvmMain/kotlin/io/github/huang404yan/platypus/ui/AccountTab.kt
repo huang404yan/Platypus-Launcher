@@ -51,6 +51,7 @@ import io.github.huang404yan.platypus.core.engine.auth.YggdrasilClient
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -157,7 +158,7 @@ internal fun AccountTab(
     LaunchedEffect(repository) {
         loading = true
         accounts = withContext(Dispatchers.IO) {
-            repository?.let { runCatching { it.list() }.getOrNull() }.orEmpty()
+            repository?.let { runCancellableCatching { it.list() }.getOrNull() }.orEmpty()
         }
         loading = false
     }
@@ -165,7 +166,7 @@ internal fun AccountTab(
     fun reload() {
         scope.launch {
             accounts = withContext(Dispatchers.IO) {
-                repository?.let { runCatching { it.list() }.getOrNull() }.orEmpty()
+                repository?.let { runCancellableCatching { it.list() }.getOrNull() }.orEmpty()
             }
         }
     }
@@ -200,7 +201,7 @@ internal fun AccountTab(
                     is Outcome.Ok -> {
                         val stored = done.value
                         accounts = withContext(Dispatchers.IO) {
-                            repository?.let { runCatching { it.list() }.getOrNull() }.orEmpty()
+                            repository?.let { runCancellableCatching { it.list() }.getOrNull() }.orEmpty()
                         }
                         // 刚登录的账号默认就是接下来要用的那个 —— 用户点「登录」的意图就是这个。
                         onUseAccount(stored.uuid)
@@ -236,7 +237,7 @@ internal fun AccountTab(
     fun runExternalLogin() {
         ext.signIn(scope, external, strings, ::describe) { stored ->
             accounts = withContext(Dispatchers.IO) {
-                repository?.let { runCatching { it.list() }.getOrNull() }.orEmpty()
+                repository?.let { runCancellableCatching { it.list() }.getOrNull() }.orEmpty()
             }
             onUseAccount(stored.uuid)
         }

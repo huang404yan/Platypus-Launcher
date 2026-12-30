@@ -630,6 +630,8 @@ class HttpDownloader(
                 output.fd.sync()
             }
             true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }

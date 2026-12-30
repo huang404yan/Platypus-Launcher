@@ -165,6 +165,88 @@ val checkLayerBoundaries = tasks.register("checkLayerBoundaries") {
     }
 }
 
+// 协程 builder 的尾随 lambda 是 suspend 上下文：非 suspend 函数里传进去的 catch / runCatching 一样能吞取消。
+// 只认同一行里的 builder 调用（参数可同行），多行参数签名不在行级扫描范围内。
+val coroutineLambdaStart = Regex("""\b(launch|async|withContext|coroutineScope|supervisorScope|flow|channelFlow|callbackFlow|produce|actor|runBlocking|LaunchedEffect)\b[^{};\n]*\{""")
+
+fun coroutineLambdaRanges(lines: List<String>): List<IntRange> {
+    val ranges = mutableListOf<IntRange>()
+    val declarationHead = Regex("""^\s*(?:(?:private|internal|public|protected|override|open|operator|inline|tailrec|external|suspend|abstract|actual|expect)\s+)*fun\s+(?:<[^>]+>\s*)?(?:[\w.]+\.)?(?:launch|async|withContext|coroutineScope|supervisorScope|flow|channelFlow|callbackFlow|produce|actor|runBlocking|LaunchedEffect)\s*\(""")
+    for (i in lines.indices) {
+        // 函数名恰好叫 launch / flow 的声明头不是 lambda 调用
+        if (declarationHead.containsMatchIn(lines[i])) continue
+        val match = coroutineLambdaStart.find(lines[i]) ?: continue
+        val open = lines[i].indexOf('{', match.range.first)
+        if (open < 0) continue
+        var depth = 0
+        var end = -1
+        var j = i
+        while (j < lines.size && end < 0) {
+            val segment = if (j == i) lines[j].substring(open) else lines[j]
+            for (c in segment) {
+                if (c == '{') depth++
+                else if (c == '}') {
+                    depth--
+                    if (depth == 0) { end = j; break }
+                }
+            }
+            j++
+        }
+        if (end >= 0) ranges += i..end
+    }
+    return ranges
+}
+
+// 注释与字符串字面量先抹成空格（保留换行）：扫描取消/runCatching 时不能把注释里的字形当调用。
+fun sanitizeKotlinSource(text: String): String {
+    val out = StringBuilder(text.length)
+    var i = 0
+    var state = 0 // 0 代码，1 行注释，2 块注释（可嵌套），3 原始字符串，4 字符串，5 字符
+    var blockDepth = 0
+    while (i < text.length) {
+        val c = text[i]
+        val two = if (i + 1 < text.length) text.substring(i, i + 2) else ""
+        val three = if (i + 2 < text.length) text.substring(i, i + 3) else ""
+        if (state == 0) {
+            when {
+                two == "//" -> { out.append("  "); i += 2; state = 1 }
+                two == "/*" -> { out.append("  "); i += 2; state = 2; blockDepth = 1 }
+                three == "\"\"\"" -> { out.append("   "); i += 3; state = 3 }
+                c == '"' -> { out.append(' '); i += 1; state = 4 }
+                c == '\'' -> { out.append(' '); i += 1; state = 5 }
+                else -> { out.append(c); i += 1 }
+            }
+        } else if (state == 1) {
+            if (c == '\n') state = 0
+            out.append(if (c == '\n') c else ' ')
+            i += 1
+        } else if (state == 2) {
+            when {
+                two == "/*" -> { out.append("  "); i += 2; blockDepth += 1 }
+                two == "*/" -> {
+                    out.append("  "); i += 2; blockDepth -= 1
+                    if (blockDepth == 0) state = 0
+                }
+                else -> { out.append(if (c == '\n') c else ' '); i += 1 }
+            }
+        } else if (state == 3) {
+            if (three == "\"\"\"") { out.append("   "); i += 3; state = 0 }
+            else { out.append(if (c == '\n') c else ' '); i += 1 }
+        } else {
+            val quote = if (state == 4) '"' else '\''
+            if (c == '\\') {
+                out.append(' ')
+                if (i + 1 < text.length) {
+                    out.append(if (text[i + 1] == '\n') '\n' else ' ')
+                    i += 2
+                } else i += 1
+            } else if (c == quote) { out.append(' '); i += 1; state = 0 }
+            else if (c == '\n') { out.append(c); i += 1; state = 0 }
+            else { out.append(' '); i += 1 }
+        }
+    }
+    return out.toString()
+}
 // ---- suspend 上下文里的取消必须放行（docs/67 §三 的机器化，2026-11-24） ----
 //
 // Outcome 把「取消」单独立成一态，前提是取消信号能一路冒到最上面。可 Kotlin 里
@@ -229,7 +311,8 @@ val checkCancellationSafety = tasks.register("checkCancellationSafety") {
                 .filter { !isTest(it.path) }
                 .forEach { source ->
                     val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
-                    val lines = source.readLines()
+                    val lines = sanitizeKotlinSource(source.readText()).split("\n")
+                    val lambdaRanges = coroutineLambdaRanges(lines)
                     val catches = lines.mapIndexedNotNull { index, line ->
                         val hit = catchHead.find(line) ?: return@mapIndexedNotNull null
                         Triple(index, hit.groupValues[1], hit.groupValues[2].substringAfterLast('.'))
@@ -266,19 +349,24 @@ val checkCancellationSafety = tasks.register("checkCancellationSafety") {
                         if (!guarded && body.contains("throw " + variable)) guarded = true
                         if (guarded) return@forEachIndexed
 
-                        // 只认 suspend 函数里的：普通函数里 catch Exception 碰不到取消
-                        var suspend = false
+                        // suspend 函数里的 catch 要放行取消；非 suspend 函数里，若它写在协程 builder 的
+                        // lambda 中（launch / withContext / LaunchedEffect 等），lambda 内仍是 suspend
+                        // 上下文，同样要放行。定义在 lambda 里的局部非 suspend 函数不算。
+                        var suspendFun = false
+                        var funIndex = -1
                         var probe = index - 1
                         while (probe >= 0) {
                             val text = lines[probe]
                             if (funHead.containsMatchIn(text) && !text.trim().startsWith("//")) {
-                                suspend = text.contains("suspend")
+                                funIndex = probe
+                                suspendFun = text.contains("suspend")
                                 break
                             }
                             if (typeHead.containsMatchIn(text)) break
                             probe--
                         }
-                        if (!suspend) return@forEachIndexed
+                        val inCoroutineLambda = lambdaRanges.any { index in it && (funIndex < 0 || funIndex <= it.first) }
+                        if (!suspendFun && !inCoroutineLambda) return@forEachIndexed
 
                         problems += rel + ":" + (index + 1) + "  这个 catch (" + variable + ": " + type + ") 会吞掉取消"
                     }
@@ -301,10 +389,12 @@ val checkCancellationSafety = tasks.register("checkCancellationSafety") {
 // 调用方拿到的是 null / 空表 / 失败，下一步还会被当成普通错误展示。普通函数里的纯本地
 // runCatching 碰不到协程取消，所以这里只冻结「最近一层函数声明带 suspend」的现有调用点：
 // 新增未登记点直接红，修掉后要从基线删账，否则按过期条目报错。
-// 已知边界：行级扫描、不是 AST；非 suspend 函数里传 launch / withContext lambda 的调用点看不到。
+// 2026-12-30 起也认协程 builder 的 lambda（launch / async / withContext / LaunchedEffect 等）：
+// 非 suspend 函数里传进去的 lambda 仍是 suspend 上下文。定义在 lambda 里的局部非 suspend 函数不算。
+// 已知边界：行级扫描、不是 AST；多行参数签名的 builder 调用看不到。
 val checkRunCatchingSafety = tasks.register("checkRunCatchingSafety") {
     group = "verification"
-    description = "suspend 函数里的 runCatching 会吞取消：现存点登记在基线，新增或过期条目都会失败"
+    description = "suspend 上下文（suspend 函数或协程 lambda）里的 runCatching 会吞取消：现存点登记在基线，新增或过期条目都会失败"
 
     val scannedModules = listOf("core", "ui", "app-desktop", "androidApp")
     inputs.files(scannedModules.map { fileTree(it) { include("src/**/*.kt") } })
@@ -406,6 +496,7 @@ val checkRunCatchingSafety = tasks.register("checkRunCatchingSafety") {
                     val text = source.readText()
                     val rawLines = text.split("\n")
                     val codeLines = sanitizeKotlin(text).split("\n")
+                    val lambdaRanges = coroutineLambdaRanges(codeLines)
                     for (index in codeLines.indices) {
                         if (!runCatchingWord.containsMatchIn(codeLines[index])) continue
                         var probe = index
@@ -415,11 +506,15 @@ val checkRunCatchingSafety = tasks.register("checkRunCatchingSafety") {
                             if (typeHead.containsMatchIn(codeLines[probe])) break
                             probe -= 1
                         }
-                        if (headIndex < 0) continue
-                        val head = codeLines[headIndex]
-                        val suspend = suspendWord.containsMatchIn(head.substringBefore("fun "))
-                        if (!suspend) continue
-                        val name = funName.find(head)?.groupValues?.get(1) ?: "<unknown>"
+                        var suspend = false
+                        var name = "<lambda>"
+                        if (headIndex >= 0) {
+                            val head = codeLines[headIndex]
+                            suspend = suspendWord.containsMatchIn(head.substringBefore("fun "))
+                            name = funName.find(head)?.groupValues?.get(1) ?: "<unknown>"
+                        }
+                        val inCoroutineLambda = lambdaRanges.any { index in it && (headIndex < 0 || headIndex <= it.first) }
+                        if (!suspend && !inCoroutineLambda) continue
                         val snippet = normalized(rawLines.getOrElse(index) { "" })
                         val key = rel + keySeparator + name + keySeparator + snippet
                         current.getOrPut(key) { mutableListOf() }.add(rel + ":" + (index + 1))
@@ -433,7 +528,7 @@ val checkRunCatchingSafety = tasks.register("checkRunCatchingSafety") {
         if (unregistered.isNotEmpty() || expired.isNotEmpty()) {
             val report = StringBuilder()
             if (unregistered.isNotEmpty()) {
-                report.append("有 ").append(unregistered.size).append(" 处 suspend 函数内的 runCatching 不在基线里：\n")
+                report.append("有 ").append(unregistered.size).append(" 处 suspend 上下文（suspend 函数或协程 lambda）内的 runCatching 不在基线里：\n")
                 for ((key, count) in unregistered) {
                     report.append("  ").append(key).append("\n")
                     report.append("      位置：").append(current.getValue(key).joinToString("、"))
@@ -451,7 +546,7 @@ val checkRunCatchingSafety = tasks.register("checkRunCatchingSafety") {
             }
             throw GradleException(report.toString())
         }
-        logger.lifecycle("[runcatching] 检查通过：suspend 函数内的 runCatching 与基线一致（" + baselineLines.size + " 条）；新增或过期都会红")
+        logger.lifecycle("[runcatching] 检查通过：suspend 上下文（suspend 函数与协程 lambda）内的 runCatching 与基线一致（" + baselineLines.size + " 条）；新增或过期都会红")
     }
 }
 
@@ -695,6 +790,8 @@ val checkResultUsage = tasks.register("checkResultUsage") {
             "androidLaunchAttempt()：suspend 尝试助手，先重抛 CancellationException 再 Result.success/failure",
         "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/AndroidSettingsAttempt.kt" to
             "androidSettingsAttempt()：suspend 尝试助手，先重抛 CancellationException 再 Result.success/failure",
+        "core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/CancellableCatching.kt" to
+            "runCancellableCatching()：内联尝试助手，先重抛 CancellationException 再 Result.success/failure",
     )
 
     doLast {

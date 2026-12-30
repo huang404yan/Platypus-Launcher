@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.edition.FirstRun
 import io.github.huang404yan.platypus.core.engine.edition.FirstRunState
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,7 +52,7 @@ internal fun FirstRunGate(
 
     LaunchedEffect(repository, accounts) {
         if (repository == null) return@LaunchedEffect
-        val settings = runCatching { repository.load() }.getOrNull() ?: return@LaunchedEffect
+        val settings = runCancellableCatching { repository.load() }.getOrNull() ?: return@LaunchedEffect
         // 账号只在真的要判的时候才读：孵化版根本用不上，多一次磁盘读只是拖慢启动。
         val edition = io.github.huang404yan.platypus.core.engine.edition.Edition.current()
         var signedIn = false
@@ -59,7 +60,7 @@ internal fun FirstRunGate(
         var loaded = true
         if (edition == io.github.huang404yan.platypus.core.engine.edition.Edition.FORMAL) {
             val list = withContext(Dispatchers.IO) {
-                runCatching { accounts?.list() }.getOrNull()
+                runCancellableCatching { accounts?.list() }.getOrNull()
             }
             // null 表示读失败（仓库没装配或文件坏了）：当成「还不知道」而不是「没有账号」，
             // 免得把一句读盘错误变成一堵登录墙。
@@ -92,8 +93,8 @@ internal fun FirstRunGate(
         scope.launch {
             // 落盘失败也把弹窗收掉：一个写不进去的设置文件不该让程序停在欢迎页。
             // 代价是下次启动还会弹一次，比「打不开」好。
-            runCatching {
-                val store = repository ?: return@runCatching
+            runCancellableCatching {
+                val store = repository ?: return@runCancellableCatching
                 // 只有「还没记过」才写：已经记过的别把时间戳往后推，
                 // 那会让「首次运行是什么时候」变成「最后一次有人点过这里」。
                 store.edit { current ->
