@@ -933,6 +933,7 @@ private fun SearchResultRow(
     onInstall: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
+    var descExpanded by remember { mutableStateOf(false) }
     Card {
         Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
@@ -943,11 +944,13 @@ private fun SearchResultRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            // 点简介展开/收起，长简介不再只能看前两行。
             Text(
                 project.description,
+                modifier = Modifier.touchTargetClickable { descExpanded = !descExpanded },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = if (descExpanded) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {

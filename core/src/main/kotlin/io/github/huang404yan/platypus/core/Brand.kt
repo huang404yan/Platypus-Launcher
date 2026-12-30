@@ -53,4 +53,8 @@ object Brand {
     /** 一句话短版，放主界面底部那种很窄的位置。 */
     const val DISCLAIMER_SHORT: String =
         "非官方 Minecraft 启动器，与 Mojang Studios 及 Microsoft 无关联。"
+
+    /** 短版英文，英文界面侧栏页脚用（与 [DISCLAIMER_SHORT] 对应）。 */
+    const val DISCLAIMER_SHORT_EN: String =
+        "Unofficial Minecraft launcher, not affiliated with Mojang Studios or Microsoft."
 }

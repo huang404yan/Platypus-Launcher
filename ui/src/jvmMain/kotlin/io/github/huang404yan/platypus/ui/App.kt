@@ -91,6 +91,7 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.i18n.LocalizedPlatformTexts
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
@@ -1945,7 +1946,7 @@ private fun SubColumn(
             }
             }
             Text(
-                Brand.DISCLAIMER_SHORT,
+                if (strings === UiStringsEnUs) Brand.DISCLAIMER_SHORT_EN else Brand.DISCLAIMER_SHORT,
                 Modifier.padding(horizontal = if (compact) Space.SM else Space.MD, vertical = Space.MD),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
