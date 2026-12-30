@@ -5,13 +5,16 @@ import io.github.huang404yan.platypus.core.contract.task.TaskId
 import io.github.huang404yan.platypus.core.contract.task.TaskFailure
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.contract.task.TaskKind
+import io.github.huang404yan.platypus.core.contract.task.TaskFailureStore
 import io.github.huang404yan.platypus.core.contract.task.TaskSnapshot
 import io.github.huang404yan.platypus.core.contract.task.TaskSpec
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.task.DefaultTaskRunner
 import io.github.huang404yan.platypus.core.engine.task.labelOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 
 /**
  * 桌面端长任务的**槽位**中心：一件事只在这里决定「现在能不能开跑、跑起来以后归谁管」。
@@ -66,6 +69,26 @@ internal object TaskCenter {
     /** 启动时把上次落盘的最近失败装回内存；空表等同于没有历史。 */
     fun restoreRecentFailures(items: List<TaskFailure>) {
         runner.replaceRecentFailures(items)
+    }
+
+    /** 启动恢复后持续把最近失败变化写回存储；读失败按空表继续，不让坏文件阻断启动。 */
+    suspend fun syncRecentFailures(store: TaskFailureStore) {
+        val loaded = try {
+            store.load()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        restoreRecentFailures(loaded)
+        recentFailures.collect { failures ->
+            try {
+                store.save(failures)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
     }
 
     /**
