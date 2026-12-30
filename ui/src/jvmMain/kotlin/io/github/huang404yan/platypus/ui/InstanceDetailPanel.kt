@@ -1744,7 +1744,7 @@ private fun DetailLine(label: String, value: String) {
             label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth(0.18f),
+            modifier = Modifier.width(96.dp),
         )
         Text(value, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
     }
@@ -1758,7 +1758,7 @@ private fun DirLine(usage: DirUsage) {
             usage.label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth(0.18f),
+            modifier = Modifier.width(96.dp),
         )
         Text(
             strings.dirUsageLine(usage.exists, usage.fileCount, formatBytes(usage.bytes)),
