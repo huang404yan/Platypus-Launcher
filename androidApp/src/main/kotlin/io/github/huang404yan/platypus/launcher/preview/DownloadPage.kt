@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -481,9 +482,19 @@ private fun LoaderPicker(
             listOf(LoaderKind.VANILLA, LoaderKind.FABRIC, LoaderKind.QUILT).forEach { option ->
                 val picked = option == kind
                 if (picked) {
-                    Button(onClick = {}, enabled = false) { Text(loaderLabelOf(option, strings)) }
+                    Button(
+                        onClick = {},
+                        enabled = false,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = Space.SM),
+                    ) { Text(loaderLabelOf(option, strings)) }
                 } else {
-                    OutlinedButton(onClick = { if (enabled) onKind(option) }, enabled = enabled) {
+                    OutlinedButton(
+                        onClick = { if (enabled) onKind(option) },
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = Space.SM),
+                    ) {
                         Text(loaderLabelOf(option, strings))
                     }
                 }

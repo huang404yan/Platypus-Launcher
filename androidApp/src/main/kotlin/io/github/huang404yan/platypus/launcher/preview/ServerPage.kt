@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.launcher.preview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -301,6 +302,7 @@ internal fun ServerPage() {
                             onClick = { if (!active) { kind = option; loaderVersion = "" } },
                             modifier = Modifier.weight(1f),
                             enabled = !running,
+                            contentPadding = PaddingValues(horizontal = Space.SM),
                         ) {
                             Text(
                                 option.label,

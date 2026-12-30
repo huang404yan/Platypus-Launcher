@@ -461,7 +461,10 @@ internal fun InstanceDetailScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (integrity == null && !integrityChecking) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Space.MD),
+                    verticalArrangement = Arrangement.spacedBy(Space.SM),
+                ) {
                     OutlinedButton(
                         onClick = { checkIntegrity(verifyHashes = true) },
                         enabled = !repairing,
