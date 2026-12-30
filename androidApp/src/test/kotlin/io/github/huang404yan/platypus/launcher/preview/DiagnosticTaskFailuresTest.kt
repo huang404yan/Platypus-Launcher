@@ -62,4 +62,24 @@ class DiagnosticTaskFailuresTest {
         assertTrue(section.rows.single().label.contains("Java"), section.rows.single().label)
         assertTrue(section.rows.single().label.contains("Pack"), section.rows.single().label)
     }
+
+    @Test
+    fun toTextIncludesTaskFailureSection() {
+        val section = taskFailureSection(
+            listOf(
+                TaskFailure(
+                    kind = TaskKind.JAVA,
+                    title = "Java 21",
+                    stage = "下载",
+                    message = "连不上",
+                    atMillis = 1_700_000_000_000L,
+                ),
+            ),
+            UiStringsZhCn,
+        )
+        val text = Diagnostics.toText(listOf(section), UiStringsZhCn)
+        assertTrue(text.contains("[最近任务失败]"), text)
+        assertTrue(text.contains("Java 21"), text)
+        assertTrue(text.contains("连不上"), text)
+    }
 }
