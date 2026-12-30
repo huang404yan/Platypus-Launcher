@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -136,6 +137,7 @@ internal fun DiagnosticPage() {
     val strings = LocalUiStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val failures by AndroidTasks.runner.recentFailures.collectAsState()
 
     var sections by remember { mutableStateOf<List<DiagnosticSection>>(emptyList()) }
     var running by remember { mutableStateOf(false) }
@@ -152,6 +154,10 @@ internal fun DiagnosticPage() {
     }
 
     LaunchedEffect(Unit) { refresh() }
+    // 页面停留期间后台任务失败时，段落跟着内存摘要最新值刷新，不用再手动点「重新检测」。
+    LaunchedEffect(failures) {
+        if (sections.isNotEmpty()) sections = withFreshTaskFailures(sections, failures, strings)
+    }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
         Text(strings[UiText.ANDROID_SUB_DIAG], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)

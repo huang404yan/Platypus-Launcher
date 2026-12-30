@@ -521,4 +521,17 @@ class DefaultTaskRunnerTest {
             unconfined.cancel()
         }
     }
+
+    @Test
+    fun `replaceRecentFailures 只保留最近五条`() {
+        runner.replaceRecentFailures(
+            (1..7).map { i ->
+                TaskFailure(kind = TaskKind.OTHER, title = "T$i", stage = "S", message = "外部 $i", atMillis = i.toLong())
+            },
+        )
+        assertEquals(
+            listOf("外部 3", "外部 4", "外部 5", "外部 6", "外部 7"),
+            runner.recentFailures.value.map { it.message },
+        )
+    }
 }
