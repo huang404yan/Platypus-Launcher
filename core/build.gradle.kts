@@ -162,3 +162,21 @@ tasks.register<JavaExec>("downloadProbe") {
         },
     )
 }
+
+// 真实杀进程恢复探针（开发期手工任务，不进 check；只在系统临时目录操作）：
+//   gradlew :core:killProbe -PkillProbeRounds=3
+tasks.register<JavaExec>("killProbe") {
+    group = "verification"
+    description = "子进程 kill 恢复探针：原子写 / 下载续传 / 任务失败表，新 JVM 验证（开发期用）"
+    dependsOn(tasks.named("testClasses"))
+    mainClass.set("io.github.huang404yan.platypus.core.engine.fault.KillProbeKt")
+    classpath = sourceSets["test"].runtimeClasspath
+    workingDir = rootProject.projectDir
+    jvmArgs("-Dfile.encoding=UTF-8")
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            val rounds = providers.gradleProperty("killProbeRounds").orNull
+            if (rounds.isNullOrBlank()) emptyList() else listOf(rounds)
+        },
+    )
+}

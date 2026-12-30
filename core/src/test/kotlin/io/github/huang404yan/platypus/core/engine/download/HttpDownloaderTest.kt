@@ -528,6 +528,49 @@ class HttpDownloaderTest {
         assertEquals(before, hits.get(), "反斜杠路径的已存在文件也应命中跳过")
     }
 
+    @Test
+    fun `part 被目录占住时打开落盘文件失败归为磁盘错误`() = runBlocking {
+        val bytes = bodies.getValue("/a.txt")
+        val partDir = File(target("a.txt") + ".part").apply { mkdirs() }
+        val report = downloader.download(
+            listOf(DownloadItem(url("/a.txt"), target("a.txt"), sha1 = sha1(bytes), size = bytes.size.toLong())),
+        )
+        assertFalse(report.ok, "落盘文件打不开时应报告失败")
+        assertEquals(1, report.failures.size)
+        assertEquals(DownloadFailureKind.DISK, report.failures[0].kind, "写盘失败不能当成网络错误")
+        assertTrue(partDir.isDirectory, ".part 占位目录不应被当成文件删掉")
+    }
+
+    @Test
+    fun `半成品内容损坏时首次判内容失败并清掉，第二次从头下完`() = runBlocking {
+        val bytes = bodies.getValue("/b.txt")
+        val part = File(target("b.txt") + ".part")
+        part.writeBytes(ByteArray(100 * 1024) { 0x55 })
+        val item = DownloadItem(url("/b.txt"), target("b.txt"), sha1 = sha1(bytes), size = bytes.size.toLong())
+
+        val first = downloader.download(listOf(item))
+        assertFalse(first.ok, "半成品损坏时首次应失败")
+        assertEquals(DownloadFailureKind.CONTENT, first.failures[0].kind)
+        assertFalse(File(target("b.txt")).exists(), "校验失败不应留下目标文件")
+        assertFalse(part.exists(), "内容已确定坏了，.part 应删掉重来")
+
+        val second = downloader.download(listOf(item))
+        assertTrue(second.ok, "第二次应从零下完：${second.failures}")
+        assertTrue(File(target("b.txt")).readBytes().contentEquals(bytes))
+    }
+
+    @Test
+    fun `半成品被截断后从已有长度续传而不是重下`() = runBlocking {
+        val bytes = bodies.getValue("/b.txt")
+        File(target("b.txt") + ".part").writeBytes(bytes.copyOfRange(0, 80 * 1024))
+        val report = downloader.download(
+            listOf(DownloadItem(url("/b.txt"), target("b.txt"), sha1 = sha1(bytes), size = bytes.size.toLong())),
+        )
+        assertTrue(report.ok, "截断的半成品应能续传成功：${report.failures}")
+        assertTrue(File(target("b.txt")).readBytes().contentEquals(bytes))
+        assertTrue(rangeRequests.any { it.startsWith((80 * 1024).toString() + "-") }, "应发 Range 从 80KB 起续传，实际 $rangeRequests")
+    }
+
     /** 去掉探针用的 `0-0` 与续传用的开区间，只留分段请求的闭区间。 */
     private fun closedRanges(): List<String> =
         rangeRequests.filter { it != "0-0" && it.substringAfter("-", "").isNotBlank() }

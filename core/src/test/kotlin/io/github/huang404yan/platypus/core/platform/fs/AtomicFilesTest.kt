@@ -63,19 +63,32 @@ class AtomicFilesTest {
     }
 
     @Test
-    fun `写不进去时原文件一个字节都不动`() {
+    fun `目标是目录时写失败且不留半成品`() {
         val dir = tempDir()
-        val target = File(dir, "a.txt")
-        ok(AtomicFiles.writeText(target, "原来的"))
         // 把目标变成目录：同一个位置既当文件又当目录，写入必然失败。
         val blocked = File(dir, "locked.txt")
         assertTrue(blocked.mkdirs())
         val done = AtomicFiles.writeText(blocked, "写不进去")
         assertTrue(done is Outcome.Failed, "写进一个目录必须失败：" + done)
         assertTrue(reason(done).contains("写不进这个文件"), reason(done))
-        // 失败之后不留 .part，目录里只有那个同名目录本身。
+        // 失败之后不留 .part，目标仍是那个空目录。
         assertFalse(File(dir, "locked.txt" + AtomicFiles.TEMP_SUFFIX).exists())
-        assertEquals("原来的", target.readText())
+        assertTrue(blocked.isDirectory)
+        assertEquals(0, blocked.listFiles()?.size ?: 0)
+    }
+
+    @Test
+    fun `写临时文件失败时已有目标一个字节都不动`() {
+        val dir = tempDir()
+        val target = File(dir, "a.txt")
+        ok(AtomicFiles.writeText(target, "原来的"))
+        // 占住临时文件路径（空目录），写临时文件必然失败；目标文件此时仍是好的。
+        val blockedTemp = File(dir, "a.txt" + AtomicFiles.TEMP_SUFFIX)
+        assertTrue(blockedTemp.mkdirs(), "占位目录应能建出来")
+        val done = AtomicFiles.writeText(target, "新的内容")
+        assertTrue(done is Outcome.Failed, "临时文件写不出来必须失败：" + done)
+        assertEquals("原来的", target.readText(), "失败后原文件必须保持原字节")
+        assertFalse(blockedTemp.exists(), "失败后不应留下临时占位")
     }
 
     @Test

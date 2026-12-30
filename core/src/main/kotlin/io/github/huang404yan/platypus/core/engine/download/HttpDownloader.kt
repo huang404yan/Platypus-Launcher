@@ -406,6 +406,9 @@ class HttpDownloader(
         // 与 rejection 成对出现：服务器不给（4xx/5xx、不认断点）是 SERVER，
         // 盘上那份半成品读不全则是 CONTENT。这两个原因用户要做的事完全不同。
         var rejectionKind = DownloadFailureKind.SERVER
+        // 写盘/刷盘失败要单独记下：流式读的兜底会把普通 IOException 都当成网络问题，
+        // 磁盘满或文件被占用时换镜像重试没有意义。
+        var diskError: Exception? = null
 
         val request = HttpRequest(
             url = url,
@@ -463,7 +466,12 @@ class HttpDownloader(
                     return@start false
                 }
                 // 续传要拿到整个文件的 sha1，得先把磁盘上已有的字节补喂进摘要
-                val fed = digestFile(part, digest)
+                val fed = try {
+                    digestFile(part, digest)
+                } catch (e: Exception) {
+                    diskError = e
+                    throw e
+                }
                 if (fed != base) {
                     removePart(part)
                     rejectionKind = DownloadFailureKind.CONTENT
@@ -482,13 +490,23 @@ class HttpDownloader(
             // 真的开不了就地重试一次：这里在 onStart 里，没法回传 Failed/Cancelled，
             // 抛出去只会让这条地址被判失败、整个文件跟着红。
             part.parent?.let { LocalFiles.ensureDirs(it) }
-            sink = openSink(part, append)
+            sink = try {
+                openSink(part, append)
+            } catch (e: Exception) {
+                diskError = e
+                throw e
+            }
             true
         }
 
         val onChunk: suspend (ByteArray, Int) -> Boolean = { buffer, length ->
             val open = sink ?: throw IOException(strings.httpDownloadNotReady(part.text))
-            open.write(buffer, 0, length)
+            try {
+                open.write(buffer, 0, length)
+            } catch (e: Exception) {
+                diskError = e
+                throw e
+            }
             digest.update(buffer, 0, length)
             received += length
             charged += length
@@ -518,7 +536,12 @@ class HttpDownloader(
                 }
             }
 
-            closeSink()
+            try {
+                closeSink()
+            } catch (e: Exception) {
+                diskError = e
+                throw e
+            }
 
             // onStart 里已经判死的（非 2xx、续传起点对不上、半成品读不全）：
             // 那时只来得及挂个理由并让 stream 停手，原因在这里说清楚。
@@ -561,10 +584,11 @@ class HttpDownloader(
             throw e
         } catch (e: Exception) {
             dropSink()
-            // 网络类异常一律保留 .part：下次同一个文件会自动续上
+            val disk = diskError
+            // 网络/磁盘失败都保留 .part 供续传，但性质要分开：写盘失败换镜像重试不会变好。
             FetchOutcome(
-                rollback(onBytes, charged, strings.httpDownloadFailedWith(e.message ?: e::class.simpleName ?: strings.httpDownloadFailed)),
-                DownloadFailureKind.NETWORK,
+                rollback(onBytes, charged, strings.httpDownloadFailedWith((disk ?: e).message ?: (disk ?: e)::class.simpleName ?: strings.httpDownloadFailed)),
+                if (disk != null) DownloadFailureKind.DISK else DownloadFailureKind.NETWORK,
             )
         }
     }
