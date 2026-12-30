@@ -55,6 +55,7 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.download.DownloadSources
 import io.github.huang404yan.platypus.core.engine.guide.EmptyGuide
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
@@ -1014,7 +1015,8 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    strings[UiText.DOWNLOADS_SUBTITLE_HEAD] + strings[UiText.DOWNLOADS_SUBTITLE_TAIL],
+                    strings[UiText.DOWNLOADS_SUBTITLE_HEAD] + (if (strings === UiStringsEnUs) " " else "") +
+                        strings[UiText.DOWNLOADS_SUBTITLE_TAIL],
                     modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
