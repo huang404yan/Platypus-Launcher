@@ -18,6 +18,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -1868,11 +1870,15 @@ private fun SubColumn(
         modifier = Modifier.width(if (compact) 150.dp else 176.dp).fillMaxHeight(),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
     ) {
-        Column(
-            Modifier
-                .fillMaxHeight()
-                .padding(horizontal = if (compact) Space.SM else Space.MD, vertical = Space.MD),
-        ) {
+        Column(Modifier.fillMaxHeight()) {
+            // 项多或界面放大到 150% 时一列放不下：标签区自己可滚，页脚钉在底部，
+            // 否则「光影包／服务端」「其他」会被高度裁掉且滚不到。
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = if (compact) Space.SM else Space.MD, vertical = Space.MD),
+            ) {
             groups.forEach { group ->
                 // 带标题的组前面先画一行小字。只在简洁模式下出现（完整模式只有一个无标题组），
                 // 作用是告诉用户「下面这几项还在，只是不常点」。
@@ -1937,9 +1943,10 @@ private fun SubColumn(
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
+            }
             Text(
                 Brand.DISCLAIMER_SHORT,
+                Modifier.padding(horizontal = if (compact) Space.SM else Space.MD, vertical = Space.MD),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
