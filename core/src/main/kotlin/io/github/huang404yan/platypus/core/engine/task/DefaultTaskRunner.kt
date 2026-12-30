@@ -223,6 +223,13 @@ class DefaultTaskRunner(
         }
     }
 
+    /** 启动时把上次落盘的最近失败装回内存；仍只保留实现自己的上限。 */
+    fun replaceRecentFailures(items: List<TaskFailure>) {
+        synchronized(lock) {
+            _recentFailures.value = items.takeLast(MAX_RECENT_FAILURES)
+        }
+    }
+
     private fun describeThrowable(cause: Throwable): String {
         val name = cause::class.qualifiedName ?: cause::class.simpleName ?: "Throwable"
         val message = cause.message?.takeIf { it.isNotBlank() } ?: return name

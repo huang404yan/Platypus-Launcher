@@ -4,6 +4,8 @@ import io.github.huang404yan.platypus.core.contract.task.TaskFailure
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.engine.task.DefaultTaskRunner
+import io.github.huang404yan.platypus.core.engine.task.TaskFailureCodec
+import java.io.File
 
 /**
  * 安卓端的任务作用域。
@@ -22,6 +24,23 @@ import io.github.huang404yan.platypus.core.engine.task.DefaultTaskRunner
  */
 internal object AndroidTasks {
     val runner: DefaultTaskRunner = DefaultTaskRunner(initialParallelLimit = 3)
+
+    private val failureStore = FailureStore()
+
+    private class FailureStore {
+        var file: File? = null
+    }
+
+    /** 启动时（建界面之前）读回上次进程的最近失败；之后每次上报顺手落盘。 */
+    fun init(failuresFile: File?) {
+        synchronized(failureStore) {
+            failureStore.file = failuresFile
+            val loaded = failuresFile?.takeIf { it.isFile }?.let { file ->
+                runCatching { TaskFailureCodec.decode(file.readText(Charsets.UTF_8)) }.getOrDefault(emptyList())
+            }.orEmpty()
+            runner.replaceRecentFailures(loaded)
+        }
+    }
 
     fun launch(block: suspend () -> Unit): TaskJob = runner.backstage(block)
 
@@ -48,5 +67,17 @@ internal object AndroidTasks {
                 atMillis = System.currentTimeMillis(),
             ),
         )
+        synchronized(failureStore) {
+            val file = failureStore.file ?: return
+            runCatching {
+                file.parentFile?.mkdirs()
+                val tmp = File(file.parentFile, file.name + ".tmp")
+                tmp.writeText(TaskFailureCodec.encode(runner.recentFailures.value), Charsets.UTF_8)
+                if (!tmp.renameTo(file)) {
+                    file.writeText(tmp.readText(Charsets.UTF_8), Charsets.UTF_8)
+                    tmp.delete()
+                }
+            }
+        }
     }
 }

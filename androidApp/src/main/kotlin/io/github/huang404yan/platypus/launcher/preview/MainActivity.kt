@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AndroidTasks.init(File(filesDir, "recent-task-failures.json"))
         enableEdgeToEdge()
         // 启动器该占满整屏：顶上那条时间/信号/电量、底下手势条平时不该一直挂着。
         // 藏起来但不锁死 —— 从屏幕边缘下滑仍能临时叫出来（BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE），
