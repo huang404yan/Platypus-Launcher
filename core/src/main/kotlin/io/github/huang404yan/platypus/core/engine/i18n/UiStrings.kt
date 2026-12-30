@@ -411,6 +411,10 @@ interface UiStrings {
     // ---- 启动页（docs/73 H3 第六批）----
     /** 启动页 · 主按钮是灰的，因为还没选好 Java。 */
     fun launchNeedsJava(major: Int): String
+    /** 启动页 · 这次到主菜单比同配置的历史中位慢。 */
+    fun launchSlowerThanUsual(sample: String, usual: String): String
+    /** 诊断页 · 最近一次启动记录（时间 + 摘要）。 */
+    fun diagLaunchRecordLine(time: String, summary: String): String
     /** 启动页 · 静默准备 Java 时的阶段文字。 */
     fun javaPrepareLine(major: Int): String
     /** 启动页 · 正在下载 Java。 */
@@ -8780,6 +8784,11 @@ object UiStringsZhCn : UiStrings {
     override fun launchNeedsJava(major: Int): String =
         "还没选 Java：本机没有 Java " + major + "，先点「自动补 Java " + major + "」，或在列表里选一个。"
 
+    override fun launchSlowerThanUsual(sample: String, usual: String): String =
+        "这次进主菜单用了 " + sample + "，平时约 " + usual + "，比平时慢。"
+
+    override fun diagLaunchRecordLine(time: String, summary: String): String = "最近启动：" + time + " · " + summary
+
     override fun javaPrepareLine(major: Int): String = "本机还没有 Java，正在自动准备 Java " + major
 
     override fun javaDownloadLine(major: Int): String = "正在下载 Java " + major
@@ -16800,6 +16809,11 @@ object UiStringsEnUs : UiStrings {
 
     override fun launchNeedsJava(major: Int): String =
         "No Java picked yet: this machine has no Java " + major + ". Press “Install Java " + major + "” first, or pick one in the list."
+
+    override fun launchSlowerThanUsual(sample: String, usual: String): String =
+        "Reached the main menu in " + sample + " this time (usually about " + usual + ") - slower than usual."
+
+    override fun diagLaunchRecordLine(time: String, summary: String): String = "Recent launch: " + time + " · " + summary
 
     override fun javaPrepareLine(major: Int): String = "No Java on this machine yet, preparing Java " + major + " automatically"
 

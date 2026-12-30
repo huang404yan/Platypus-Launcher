@@ -37,6 +37,7 @@ import io.github.huang404yan.platypus.core.engine.launch.CrashReport
 import io.github.huang404yan.platypus.core.engine.launch.CrashReports
 import io.github.huang404yan.platypus.core.engine.launch.DiagnosticBundle
 import io.github.huang404yan.platypus.core.engine.launch.DiagnosticFacts
+import io.github.huang404yan.platypus.core.engine.launch.LaunchRecord
 import io.github.huang404yan.platypus.core.engine.diagnosis.NetworkDiagnosis
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -110,6 +111,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
     var accounts by remember { mutableStateOf<List<StoredAccount>>(emptyList()) }
     var instances by remember { mutableStateOf(0) }
     var crash by remember { mutableStateOf<CrashReport?>(null) }
+    var launchHistory by remember { mutableStateOf<List<LaunchRecord>>(emptyList()) }
     val failures by TaskCenter.recentFailures.collectAsState()
     var settingsPath by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
@@ -130,6 +132,9 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
         settingsPath = snapshot.settingsPath
         instances = snapshot.instanceCount
         accounts = snapshot.accounts
+        launchHistory = withContext(Dispatchers.IO) {
+            runCancellableCatching { backend?.launchHistory?.load().orEmpty() }.getOrDefault(emptyList())
+        }
     }
 
     fun detectJava() {
@@ -228,7 +233,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
                             instance = picked,
                             javaRuntimes = runtimes,
                             accountLines = accounts.map { strings.diagAccountName(it.name, it.kind) },
-                            diagnosis = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath, strings, failures = TaskCenter.recentFailures.value),
+                            diagnosis = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath, strings, failures = TaskCenter.recentFailures.value, launchRecords = launchHistory),
                         ),
                         strings,
                     )
@@ -247,7 +252,7 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
         detectJava()
     }
 
-    val lines = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath, strings, failures = failures) +
+    val lines = diagnosticLines(gameRoot, runtimes, accounts, instances, crash, settingsPath, strings, failures = failures, launchRecords = launchHistory) +
         networkDiagnosisLines(netReport, strings)
 
     fun copyAll() {
@@ -416,6 +421,7 @@ fun diagnosticLines(
     settingsPath: String,
     strings: UiStrings = UiStringsZhCn,
     failures: List<TaskFailure> = emptyList(),
+    launchRecords: List<LaunchRecord> = emptyList(),
 ): List<String> {
     val out = mutableListOf<String>()
     val launcherName = if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH
@@ -469,7 +475,35 @@ fun diagnosticLines(
             )
         }
     }
+    launchRecords.takeLast(3).forEach { record ->
+        out += strings.diagLaunchRecordLine(
+            formatFailureTime(record.startedAtMillis),
+            launchRecordSummary(record),
+        )
+    }
     return out
+}
+
+private fun formatLaunchSeconds(ms: Long): String =
+    String.format(java.util.Locale.ROOT, "%.1fs", ms / 1000.0)
+
+private fun launchRecordSummary(record: LaunchRecord): String {
+    val loader = listOfNotNull(
+        record.loader.takeIf { it.isNotBlank() },
+        record.loaderVersion?.takeIf { it.isNotBlank() },
+    ).joinToString(" ")
+    return listOfNotNull(
+        record.instanceName.ifBlank { record.instanceKey },
+        record.gameVersion.ifBlank { "?" },
+        loader.ifBlank { null },
+        "Java " + record.javaMajor,
+        record.memoryMb.toString() + " MB",
+        "mods " + record.modCount,
+        record.prepareMs?.let { "prepare " + formatLaunchSeconds(it) },
+        if (record.reachedMenu) record.menuMs?.let { "menu " + formatLaunchSeconds(it) } ?: "menu" else "no menu",
+        record.totalMs?.let { "total " + formatLaunchSeconds(it) } ?: "running",
+        "exit " + (record.exitCode?.toString() ?: "-"),
+    ).joinToString(" · ")
 }
 
 private fun formatFailureTime(epochMillis: Long): String {

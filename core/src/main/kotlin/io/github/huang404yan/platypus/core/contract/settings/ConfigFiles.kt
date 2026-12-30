@@ -36,6 +36,8 @@ data class ConfigFiles(
     val manifestCache: FsPath,
     /** 模组更新记录：`<根>/platypus/mod-updates.json`，用来回滚到更新前的版本。 */
     val modUpdates: FsPath,
+    /** 启动耗时记录：`<根>/platypus/launch-history.json`，每实例保留最近若干条。 */
+    val launchHistory: FsPath,
 ) {
     /** 这些文件所在的目录。界面要显示「数据在哪儿」时用它，省得再拼一遍。 */
     val directory: FsPath get() = settings.parent ?: settings
@@ -54,6 +56,7 @@ data class ConfigFiles(
                 accounts = dir.child("accounts.json"),
                 manifestCache = dir.child("manifest-cache.json"),
                 modUpdates = dir.child("mod-updates.json"),
+                launchHistory = dir.child("launch-history.json"),
             )
         }
     }

@@ -12,6 +12,8 @@ import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.JsonInstanceRepository
 import io.github.huang404yan.platypus.core.engine.launch.GameRuntime
+import io.github.huang404yan.platypus.core.engine.launch.FileLaunchHistoryStore
+import io.github.huang404yan.platypus.core.engine.launch.LaunchHistoryStore
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
 import io.github.huang404yan.platypus.core.engine.task.FileTaskFailureStore
@@ -78,6 +80,8 @@ class DesktopServices private constructor(
     override val configFiles: ConfigFiles,
     /** 最近任务失败落盘（配置目录 task-failures.json），启动恢复、变化写回。 */
     override val taskFailures: TaskFailureStore,
+    /** 启动耗时记录（配置目录 launch-history.json），每实例保留最近若干条。 */
+    override val launchHistory: LaunchHistoryStore,
     /**
      * 起外部程序的口子。
      *
@@ -221,6 +225,7 @@ class DesktopServices private constructor(
                 // 与四个仓库用的是同一份，界面拿它显示「数据在哪儿」就不会和实际落盘位置分叉。
                 configFiles = configFiles,
                 taskFailures = FileTaskFailureStore(File(configFiles.directory.text, "task-failures.json")),
+                launchHistory = FileLaunchHistoryStore(File(configFiles.launchHistory.text)),
                 processes = processes,
                 serverRuntime = ServerRuntime(),
                 downloadPreferences = downloadPreferences,

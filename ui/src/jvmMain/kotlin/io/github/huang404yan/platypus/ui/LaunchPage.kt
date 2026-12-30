@@ -89,6 +89,8 @@ import io.github.huang404yan.platypus.core.engine.launch.CrashReports
 import io.github.huang404yan.platypus.core.engine.launch.GameHandle
 import io.github.huang404yan.platypus.core.engine.launch.LaunchArguments
 import io.github.huang404yan.platypus.core.engine.launch.LaunchDiagnosis
+import io.github.huang404yan.platypus.core.engine.launch.LaunchRecord
+import io.github.huang404yan.platypus.core.engine.launch.evaluateLaunchBaseline
 import io.github.huang404yan.platypus.core.engine.launch.LogFilter
 import io.github.huang404yan.platypus.core.engine.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.engine.launch.LaunchRequest
@@ -669,6 +671,7 @@ fun LaunchPage(
         // 别的实例的事件不再写它们 —— 两路日志混成一列，读起来就是一份谁都不是的东西。
         logOwnerKey = launchedKey
         val launchStartedAt = System.currentTimeMillis()
+        val launchStartedNanos = System.nanoTime()
         startedAt = launchStartedAt
         autoBackupNotice = ""
         phase = LaunchPhase.Starting
@@ -677,7 +680,18 @@ fun LaunchPage(
             customUuid = if (offlineIdentity) normalizedOfflineUuid else null,
         )
         scope.launch {
+            // 本次启动的菜单时刻与模组数只属于这一次：多实例时界面日志只归属最后一个，
+            // 但每次启动的耗时记录要完整，所以这些局部状态故意不挂在界面归属上。
+            val launchTail = ArrayDeque<String>()
+            var processStartedNanos: Long? = null
+            var firstMenuNanos: Long? = null
+            var modCount = 0
             try {
+                modCount = withContext(Dispatchers.IO) {
+                    runCancellableCatching {
+                        ModScanner.scan(InstanceLayouts.of(instance).gameDir, strings).mods.size
+                    }.getOrDefault(0)
+                }
                 // 备份策略在启动这一刻读一次：用户可能刚在设置里改过间隔，
                 // 每次启动重读比缓存到进程里更不容易出现「改了没生效」。
                 val backupPolicy = withContext(Dispatchers.IO) {
@@ -772,6 +786,7 @@ fun LaunchPage(
                             }
                         }
                         is LaunchEvent.Started -> {
+                            processStartedNanos = System.nanoTime()
                             if (ownsUi) {
                                 stageText = strings[UiText.LAUNCH_STAGE_STARTED]
                                 stageFraction = 1f
@@ -793,13 +808,24 @@ fun LaunchPage(
                             }
                         }
                         is LaunchEvent.LogLine -> {
+                            // 每个实例各自留一份尾部日志判断是否到主菜单：界面只归属最后一个实例，
+                            // 但每次启动的耗时记录不能在多实例同时跑时漏掉菜单时刻。
+                            if (firstMenuNanos == null) {
+                                launchTail.addLast(event.text)
+                                while (launchTail.size > 1_000) launchTail.removeFirst()
+                                val marker = event.text.contains("Setting user:", ignoreCase = true) ||
+                                    event.text.contains("Narrator library", ignoreCase = true)
+                                if (marker && LaunchDiagnosis.reachedMenu(launchTail.toList())) {
+                                    firstMenuNanos = System.nanoTime()
+                                }
+                            }
                             // buffer 只给归属者用：它喂的是「这次启动有没有到主菜单」与崩溃归因，
                             // 别的实例的行混进来，这份归因就不再是这一次的。
                             if (ownsUi) {
                                 buffer.add(event.text)
                                 logs.add(event.text)
                                 if (logs.size > MAX_VISIBLE_LINES) logs.removeAt(0)
-                                if (!menuReached && LaunchDiagnosis.reachedMenu(listOf(event.text))) {
+                                if (!menuReached && firstMenuNanos != null) {
                                     menuReached = true
                                 }
                             }
@@ -808,6 +834,44 @@ fun LaunchPage(
                             // 先摘运行表：不管这一页现在盯着谁，这个进程都确实没了。
                             // 「结束这个」按钮、卡片上的运行中标记都靠它。
                             runningGames.remove(launchedKey)
+                            // 每次启动退出都记一条耗时记录（不只当前页归属的那一版）：读历史→比基线→追加写盘；
+                            // 记录失败不拦退出，也不影响界面。
+                            backend.launchHistory?.let { store ->
+                                val exitedNanos = System.nanoTime()
+                                val startedBase = launchStartedNanos
+                                val processBase = processStartedNanos ?: startedBase
+                                val reachedAtExit = firstMenuNanos != null || LaunchDiagnosis.reachedMenu(launchTail.toList())
+                                val record = LaunchRecord(
+                                    platform = "desktop",
+                                    instanceKey = launchedKey,
+                                    instanceName = instance.name,
+                                    gameVersion = instance.gameVersion,
+                                    loader = instance.loader.name,
+                                    loaderVersion = instance.loaderVersion,
+                                    javaMajor = java.majorVersion,
+                                    javaVendor = java.vendor,
+                                    javaArch = java.arch,
+                                    memoryMb = Instance.effectiveMemoryMb(instance, defaultMemoryMb),
+                                    modCount = modCount,
+                                    startedAtMillis = launchStartedAt,
+                                    prepareMs = processStartedNanos?.let { (it - startedBase) / 1_000_000 },
+                                    menuMs = firstMenuNanos?.let { (it - processBase) / 1_000_000 },
+                                    menuAtMillis = firstMenuNanos?.let { launchStartedAt + (it - startedBase) / 1_000_000 },
+                                    exitedAtMillis = System.currentTimeMillis(),
+                                    totalMs = (exitedNanos - startedBase) / 1_000_000,
+                                    reachedMenu = reachedAtExit,
+                                    exitCode = event.code,
+                                )
+                                val prior = runCancellableCatching { store.load() }.getOrDefault(emptyList())
+                                val verdict = evaluateLaunchBaseline(prior, record)
+                                runCancellableCatching { store.append(record) }
+                                if (ownsUi && verdict != null && verdict.slower) {
+                                    notice = strings.launchSlowerThanUsual(
+                                        formatDuration(verdict.sampleMs, strings),
+                                        formatDuration(verdict.medianMs, strings),
+                                    )
+                                }
+                            }
                             // 退出的不是现在盯着的那一版：界面状态（状态行、崩溃卡片、自动备份）
                             // 都不该被它改掉 —— 那会让用户以为正在玩的那个崩了。
                             if (ownsUi) {
@@ -869,6 +933,28 @@ fun LaunchPage(
             } catch (t: Throwable) {
                 // 启动失败也要摘表：进程根本没起来，留在表里会让界面一直显示「运行中」。
                 runningGames.remove(launchedKey)
+                backend.launchHistory?.let { store ->
+                    val record = LaunchRecord(
+                        platform = "desktop",
+                        instanceKey = launchedKey,
+                        instanceName = instance.name,
+                        gameVersion = instance.gameVersion,
+                        loader = instance.loader.name,
+                        loaderVersion = instance.loaderVersion,
+                        javaMajor = java.majorVersion,
+                        javaVendor = java.vendor,
+                        javaArch = java.arch,
+                        memoryMb = Instance.effectiveMemoryMb(instance, defaultMemoryMb),
+                        modCount = modCount,
+                        startedAtMillis = launchStartedAt,
+                        prepareMs = processStartedNanos?.let { (it - launchStartedNanos) / 1_000_000 },
+                        exitedAtMillis = System.currentTimeMillis(),
+                        totalMs = (System.nanoTime() - launchStartedNanos) / 1_000_000,
+                        reachedMenu = false,
+                        exitCode = null,
+                    )
+                    scope.launch(Dispatchers.IO) { runCancellableCatching { store.append(record) } }
+                }
                 if (logOwnerKey == launchedKey) {
                     phase = LaunchPhase.Failed(t.message ?: t.javaClass.simpleName)
                 }

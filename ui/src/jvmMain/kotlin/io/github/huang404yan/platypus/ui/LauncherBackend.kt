@@ -14,6 +14,7 @@ import io.github.huang404yan.platypus.core.engine.auth.YggdrasilAccountAuth
 import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.launch.GameRuntime
+import io.github.huang404yan.platypus.core.engine.launch.LaunchHistoryStore
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
@@ -105,6 +106,9 @@ interface LauncherBackend {
 
     /** 最近任务失败的落盘存储；给默认 null 的假后端（预览）保持进程内内存。 */
     val taskFailures: TaskFailureStore? get() = null
+
+    /** 启动耗时记录；给默认 null 的假后端不记录（预览/旧后端不受影响）。 */
+    val launchHistory: LaunchHistoryStore? get() = null
 
     /**
      * 起外部程序的那个口子。

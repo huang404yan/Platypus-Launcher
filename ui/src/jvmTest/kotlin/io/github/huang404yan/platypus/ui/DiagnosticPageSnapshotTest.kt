@@ -5,6 +5,7 @@ import io.github.huang404yan.platypus.core.contract.task.TaskFailure
 import io.github.huang404yan.platypus.core.contract.task.TaskKind
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.launch.CrashReport
+import io.github.huang404yan.platypus.core.engine.launch.LaunchRecord
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import java.io.IOException
@@ -190,5 +191,44 @@ class DiagnosticPageSnapshotTest {
         )
         val enNone = diagnosticLines("D:/mc", emptyList(), emptyList(), 0, null, "", strings = UiStringsEnUs)
         assertTrue(enNone.any { it == "Recent task failures: none" }, enNone.joinToString("\n"))
+    }
+
+    @Test
+    fun 诊断文本带最近启动记录且中英句式正确() {
+        val record = LaunchRecord(
+            instanceKey = "demo",
+            instanceName = "Demo",
+            gameVersion = "1.20.1",
+            loader = "FABRIC",
+            loaderVersion = "0.16.0",
+            javaMajor = 17,
+            memoryMb = 4096,
+            modCount = 12,
+            startedAtMillis = 0L,
+            prepareMs = 500L,
+            menuMs = 12_300L,
+            totalMs = 45_600L,
+            reachedMenu = true,
+            exitCode = 0,
+        )
+        val zh = diagnosticLines("D:/mc", emptyList(), emptyList(), 0, null, "", launchRecords = listOf(record))
+        assertTrue(
+            zh.any {
+                it.startsWith("最近启动：") && it.contains("Demo") && it.contains("1.20.1") &&
+                    it.contains("FABRIC 0.16.0") && it.contains("Java 17") && it.contains("4096 MB") &&
+                    it.contains("mods 12") && it.contains("menu 12.3s") && it.contains("total 45.6s") && it.contains("exit 0")
+            },
+            zh.joinToString("\n"),
+        )
+        val en = diagnosticLines("D:/mc", emptyList(), emptyList(), 0, null, "", strings = UiStringsEnUs, launchRecords = listOf(record))
+        assertTrue(
+            en.any { it.startsWith("Recent launch: ") && it.contains("Demo") && it.contains("menu 12.3s") && it.contains("total 45.6s") },
+            en.joinToString("\n"),
+        )
+        val noMenu = diagnosticLines(
+            "D:/mc", emptyList(), emptyList(), 0, null, "",
+            launchRecords = listOf(record.copy(reachedMenu = false, menuMs = null, exitCode = null)),
+        )
+        assertTrue(noMenu.any { it.contains("no menu") && it.contains("exit -") }, noMenu.joinToString("\n"))
     }
 }
