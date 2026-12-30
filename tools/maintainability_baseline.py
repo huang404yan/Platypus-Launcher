@@ -1016,6 +1016,24 @@ def parse_checks(repo: Path):
             "visible_in_check": "checkMaintainabilityBaseline" in out["root_check_wiring"].get("targets", []),
         }
 
+    # 源码门禁必须只在 src 下 walkTopDown：整模块扫描会踩到并行生成/删除的 build/generated（2026-12-30）
+    src_walk_gates = []
+    for name in out["root_check_wiring"].get("targets", []):
+        tb = task_block(raw, masked, name)
+        if not tb:
+            continue
+        rb = tb["raw_block"]
+        if "walkTopDown()" not in rb:
+            continue
+        bounded = (".resolve(\"src\")" in rb) and ("root.walkTopDown()" not in rb)
+        if name in out["tasks"] and isinstance(out["tasks"][name], dict):
+            out["tasks"][name]["scan_under_src"] = bounded
+        src_walk_gates.append({"task": name, "scan_under_src": bounded})
+    out["source_walk_gates"] = {
+        "bounded_to_src": [g["task"] for g in src_walk_gates if g["scan_under_src"]],
+        "unbounded": [g["task"] for g in src_walk_gates if not g["scan_under_src"]],
+    }
+
     wired_targets = out["root_check_wiring"].get("targets", [])
     out["unparsed_root_check_targets"] = [t for t in wired_targets if t not in out["tasks"]]
 
@@ -1195,7 +1213,7 @@ METHODOLOGY = {
     },
     "gradle_facts": {
         "scope": "build.gradle.kts, core/ui/app-desktop/androidApp build.gradle.kts.",
-"rule": "Task blocks and registered keys are parsed from the Kotlin DSL source; masked text is used for brace/paren balance; raw text is used only to read string literals. checkCancellationSafety fields are derived from its block text; checkGlobalState keys from the inRegister mapOf keys; checkRuntimeModules fields come from its required modules list and the scanned desktop build path; checkMaintainabilityBaseline fields come from its script/baseline/report paths. unparsed_root_check_targets lists root check dependsOn targets that have no parsed task block; they must match gradle/unparsed-check-baseline.txt. A target absent from that list is reported under checks.unparsed_root_check_baseline.unregistered, an entry that is parsed or no longer wired under .expired, and either condition makes the script exit 1 after writing the JSON.",
+"rule": "Task blocks and registered keys are parsed from the Kotlin DSL source; masked text is used for brace/paren balance; raw text is used only to read string literals. checkCancellationSafety fields are derived from its block text; checkGlobalState keys from the inRegister mapOf keys; checkRuntimeModules fields come from its required modules list and the scanned desktop build path; checkMaintainabilityBaseline fields come from its script/baseline/report paths. Any root-check task whose block calls walkTopDown() gets scan_under_src, true only if the block resolves \"src\" and never calls root.walkTopDown(); checks.source_walk_gates lists bounded_to_src and unbounded, and any unbounded task makes the script exit 1 after writing the JSON. unparsed_root_check_targets lists root check dependsOn targets that have no parsed task block; they must match gradle/unparsed-check-baseline.txt. A target absent from that list is reported under checks.unparsed_root_check_baseline.unregistered, an entry that is parsed or no longer wired under .expired, and either condition makes the script exit 1 after writing the JSON.",
     },
 }
 
@@ -1330,12 +1348,15 @@ def main(argv=None):
     baseline = payload.get("checks", {}).get("unparsed_root_check_baseline", {})
     unregistered = baseline.get("unregistered", [])
     expired = baseline.get("expired", [])
-    if unregistered or expired:
+    unbounded_walks = payload.get("checks", {}).get("source_walk_gates", {}).get("unbounded", [])
+    if unregistered or expired or unbounded_walks:
         print("error: 根 check 接线与 tools/maintainability_baseline.py 的解析结果不一致：", file=sys.stderr)
         if unregistered:
             print("  未解析且未登记进 gradle/unparsed-check-baseline.txt：" + "、".join(unregistered), file=sys.stderr)
         if expired:
             print("  gradle/unparsed-check-baseline.txt 已过期（已解析或不再接线）：" + "、".join(expired), file=sys.stderr)
+        if unbounded_walks:
+            print("  源码门禁仍在整模块 walkTopDown()，必须改为 file(module).resolve(\"src\").walkTopDown()：" + "、".join(unbounded_walks), file=sys.stderr)
         return 1
     return 0
 
