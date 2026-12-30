@@ -148,12 +148,18 @@ class OneClickRetryTest {
                 strings = UiStringsZhCn,
                 preferences = DownloadPreferences(),
             )
+            val before = OneClickRunner.state.value
+            val firstAttempt = if (before.phase is InstallPhase.Failed) before.attempt + 1 else 1
             start()
-            withTimeout(10_000) { OneClickRunner.state.first { it.phase is InstallPhase.Failed } }
+            withTimeout(10_000) {
+                OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == firstAttempt }
+            }
             val first = OneClickRunner.state.value
             withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
             start()
-            withTimeout(10_000) { OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == first.attempt + 1 } }
+            withTimeout(10_000) {
+                OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == firstAttempt + 1 }
+            }
             val second = OneClickRunner.state.value
             if (second == first) throw AssertionError("两次失败状态相等，StateFlow 不会发出，Compose 不会重组")
             kotlin.test.assertEquals(first.attempt + 1, second.attempt)
