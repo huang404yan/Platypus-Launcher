@@ -193,6 +193,24 @@ tasks.register<JavaExec>("installProbe") {
     jvmArgs("-Dfile.encoding=UTF-8")
 }
 
+// 真实小卷 ENOSPC / 断电恢复探针（开发期手工任务，不进 check；只在 <=256MB 小卷目录操作）：
+//   gradlew :core:diskFullProbe -PdiskFullTarget=F:\\pt_enospc
+tasks.register<JavaExec>("diskFullProbe") {
+    group = "verification"
+    description = "真实小卷 ENOSPC 与断电恢复探针：AtomicFiles/HttpDownloader/FileTaskFailureStore/OneClickInstaller（开发期用）"
+    dependsOn(tasks.named("testClasses"))
+    mainClass.set("io.github.huang404yan.platypus.core.engine.fault.DiskFullProbeKt")
+    classpath = sourceSets["test"].runtimeClasspath
+    workingDir = rootProject.projectDir
+    jvmArgs("-Dfile.encoding=UTF-8")
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            val target = providers.gradleProperty("diskFullTarget").orNull
+            if (target.isNullOrBlank()) emptyList() else listOf(target)
+        },
+    )
+}
+
 // 离线 mrpack 导入探针（开发期手工任务，不进 check；只连本机 127.0.0.1）：
 //   gradlew :core:modpackProbe
 tasks.register<JavaExec>("modpackProbe") {
