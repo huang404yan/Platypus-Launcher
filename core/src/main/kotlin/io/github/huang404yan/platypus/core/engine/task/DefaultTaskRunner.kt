@@ -108,8 +108,8 @@ class DefaultTaskRunner(
     }
 
     override fun cancelAll() {
-        val jobs = synchronized(lock) { handlers.values.toList() }
-        jobs.forEach { it.cancel() }
+        val ids = synchronized(lock) { handlers.keys.toList() }
+        ids.forEach { cancel(it) }
     }
 
     override fun dismiss(id: TaskId) {

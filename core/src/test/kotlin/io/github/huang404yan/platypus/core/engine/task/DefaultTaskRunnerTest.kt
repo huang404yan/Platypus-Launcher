@@ -398,4 +398,37 @@ class DefaultTaskRunnerTest {
         withTimeout(5_000) { job.join() }
         assertTrue(runner.recentFailures.value.isEmpty(), "取消不算失败")
     }
+
+    @Test
+    fun `cancelAll 和 cancel 一样立刻标取消，吞掉取消返成功也不改写`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        val id = assertNotNull(
+            runner.start(
+                spec("cancel-all-late-ok") {
+                    try {
+                        gate.await()
+                    } catch (e: CancellationException) {
+                        // 任务方吞掉取消照样返回成功。
+                    }
+                    Outcome.Ok(Unit)
+                },
+            ),
+        )
+        withTimeout(5_000) {
+            runner.tasks.first { list -> list.any { it.id == id && it.phase is TaskPhase.Running } }
+        }
+        runner.cancelAll()
+        assertEquals(
+            TaskPhase.Cancelled,
+            runner.tasks.value.first { it.id == id }.phase,
+            "cancelAll 要像 cancel 一样立刻把快照标成已取消",
+        )
+        awaitIdle()
+        assertEquals(
+            TaskPhase.Cancelled,
+            runner.tasks.value.first { it.id == id }.phase,
+            "取消后迟到的成功不能改写终态",
+        )
+        assertTrue(runner.recentFailures.value.isEmpty(), "取消不算失败")
+    }
 }
