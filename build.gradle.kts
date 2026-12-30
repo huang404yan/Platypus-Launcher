@@ -887,7 +887,7 @@ val checkMaintainabilityBaseline = tasks.register<Exec>("checkMaintainabilityBas
 
 val checkGlobalState = tasks.register("checkGlobalState") {
     group = "verification"
-    description = "四个模块主源码里能被外部写的进程级可变状态必须登记在册，每条写清写入点"
+    description = "四个模块主源码里能被外部写的进程级可变状态（var 与 val 可变容器）必须登记在册，每条写清写入点"
 
     // 不扫 contract：那里的 object 与 var 已经被 :core 的 checkContractBoundaries 全禁了，双保险没意义。
     // 2026-12-26 自检补漏：不只 core，四个模块主源码的进程级可变状态都在册（ui 是 jvmMain）。
@@ -927,6 +927,13 @@ val checkGlobalState = tasks.register("checkGlobalState") {
             "桌面端长任务同时可跑的上限（internal object TaskCenter，get/set 都转发给 DefaultTaskRunner 的 Volatile 字段）。" +
                 "写入点：ui/App.kt:222 启动时灌设置、SettingsPage.kt:675 改设置时写（:683 失败回滚写 previous）。" +
                 "设置页改一处、所有任务入口都要读到，透传要穿过全部 launch/open 调用点，先登记。",
+        "TaskCenter.opened" to
+            "桌面长任务槽位 key 到 TaskId 的对照（core …/task/TaskCenter.kt，object 内私有 LinkedHashMap）。" +
+                "写入点：TaskCenter 的 open/cancel/launch 一族；所有桌面长任务入口共用同一份槽位映射，" +
+                "与 TaskCenter 同生命周期，等 runner 进组装根后随 TaskCenter 一起删。",
+        "FtbModpacks.detailCache" to
+            "FTB 整合包资料进程内缓存（core …/modpack/FtbModpacks.kt，object 内私有 HashMap）。" +
+                "写入点：详情查询后 put；只加速重复搜索，进程退出即失效不落盘；透传要穿过整条 FTB 搜索/详情链，先登记。",
         "WindowTheme.lastHwnd" to
             "桌面端窗口标题栏深浅色切换的「上一次」缓存（app-desktop …/WindowTheme.kt:53，与 lastDark 一起在 :174/:175 写，:139 读来跳过重复的 DWM 调用）。" +
                 "纯桌面端的操作系统句柄缓存，不是业务状态，没有可透传的上层；只为避免每帧重复调系统接口。",
@@ -960,6 +967,8 @@ val checkGlobalState = tasks.register("checkGlobalState") {
         val objectNamed = Regex("""(?:^|\s)object\s+(\w+)""")
         val companion = Regex("""(?:^|\s)companion\s+object""")
         val varDecl = Regex("""(?:^|\s)(?:private\s+|internal\s+|public\s+)?var\s+(\w+)\s*[:=]""")
+        val valDecl = Regex("""(?:^|\s)(?:private\s+|internal\s+|public\s+)?val\s+(\w+)\s*(?::[^=]+)?=\s*(.*)$""")
+        val valMutableRhs = Regex("""^(?:mutableListOf|mutableMapOf|mutableSetOf|LinkedHashMap|ConcurrentHashMap|HashMap|ArrayDeque|mutableMap|mutableList|mutableSet)\b""")
         scanned.forEach { source ->
             val rel = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
             val lines = source.readLines()
@@ -991,6 +1000,20 @@ val checkGlobalState = tasks.register("checkGlobalState") {
                                     "\n      → 要么改成参数透传 / 构造注入，要么加进 build.gradle.kts 的 checkGlobalState 登记表，" +
                                     "并写清「它是什么、谁在写、为什么不能透传」。"
                             }
+                        }
+                    }
+                    val vv = valDecl.find(trimmed)
+                    if (vv != null && stack.isNotEmpty() && depth == stack.last().second &&
+                        valMutableRhs.containsMatchIn(vv.groupValues[2].trim())
+                    ) {
+                        val name = stack.last().first + "." + vv.groupValues[1]
+                        seen += name
+                        if (name !in inRegister) {
+                            problems += rel + ":" + (index + 1) + "  " + trimmed +
+                                "\n      → 这个 object 的 val 是可变容器：进程级状态会被任何调用悄悄改掉，" +
+                                "且看不出谁在什么时候改的。" +
+                                "\n      → 要么改成参数透传 / 构造注入，要么加进 build.gradle.kts 的 checkGlobalState 登记表，" +
+                                "并写清「它是什么、谁在写、为什么不能透传」。"
                         }
                     }
                 }
