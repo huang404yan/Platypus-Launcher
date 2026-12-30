@@ -20,6 +20,7 @@ import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -70,7 +71,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -1223,8 +1226,23 @@ private fun TopBar(
             }
             Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
             // 中间：五项权重均分，把剩下的宽度全吃掉。
-            Row(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
-                Page.entries.forEach { item ->
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                val glyph = if (compact) 18.dp else 22.dp
+                val measurer = rememberTextMeasurer()
+                val tabLabelsVisible = labelsVisible && topBarLabelsFit(
+                    availableWidth = maxWidth,
+                    labelWidths = Page.entries.map { item ->
+                        with(LocalDensity.current) {
+                            measurer.measure(
+                                AnnotatedString(strings.pageName(item)),
+                                MaterialTheme.typography.titleMedium,
+                            ).size.width.toDp()
+                        }
+                    },
+                    glyphSize = glyph,
+                )
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    Page.entries.forEach { item ->
                     // 悬停给一句「这项叫什么 + 快捷键」：文字藏起来时只看图标认不全，
                     // 而快捷键不写出来，没人会知道它存在。
                     TooltipArea(
@@ -1248,10 +1266,11 @@ private fun TopBar(
                         TopTab(
                             page = item,
                             selected = item == current,
-                            showLabel = labelsVisible,
-                            glyphSize = if (compact) 18.dp else 22.dp,
+                            showLabel = tabLabelsVisible,
+                            glyphSize = glyph,
                             modifier = Modifier.fillMaxSize(),
                         ) { onSelect(item) }
+                    }
                     }
                 }
             }
@@ -1400,6 +1419,17 @@ private fun TopBarHint(text: String, content: @Composable () -> Unit) {
  * 底部那条高亮是给「选中」加第二层信号的 —— 只有底色的话，在深色主题里
  * primary 的 12% 透明度和 surfaceVariant 差别很小，一眼看不出来点在哪一项上。
  */
+/**
+ * 顶栏五个一级项均分后放不放得下「图标 + 间距 + 页名 + 两侧内边距」。
+ * 只要有一条放不下就整排只留图标（悬停提示与读屏名已有），避免半排有字半排没字。
+ */
+internal fun topBarLabelsFit(availableWidth: Dp, labelWidths: List<Dp>, glyphSize: Dp): Boolean {
+    if (labelWidths.isEmpty()) return false
+    val perTab = availableWidth / labelWidths.size.toFloat()
+    val need = glyphSize + Space.SM + Space.XS * 2
+    return labelWidths.all { need + it <= perTab }
+}
+
 @Composable
 private fun TopTab(
     page: Page,

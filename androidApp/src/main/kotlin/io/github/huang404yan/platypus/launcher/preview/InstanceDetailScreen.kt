@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.launcher.preview
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -358,7 +359,10 @@ internal fun InstanceDetailScreen(
             DetailLine(strings[UiText.DETAIL_VERSION_DIR], d.versionDir.text)
             DetailLine(strings[UiText.DETAIL_GAME_ROOT], d.gameRoot.text)
             DetailLine(strings[UiText.DETAIL_SHARED_DIR], strings.androidDetailSharedDirNote)
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
                 OutlinedButton(
                     onClick = { notice = copyToClipboard(context, d.versionDir.text, strings) },
                 ) { Text(strings.androidDetailCopyInstancePath) }

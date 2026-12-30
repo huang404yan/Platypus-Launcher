@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -290,7 +291,10 @@ internal fun SavesScreen(
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
                 OutlinedButton(
                     onClick = { notice = copyToClipboard(context, Saves.savesDir(gameDirPath).text, strings) },
                 ) { Text(strings.androidSavesCopySavesPath) }
