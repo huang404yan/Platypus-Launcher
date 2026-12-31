@@ -654,9 +654,10 @@ fun App(
                                 // 「装的是什么」和「这个版本装了什么」是同一件事的两头：
                                 // 从详情页跳过来时带上那个实例，用户不用再选一遍。
                                 focusInstanceKey = focusKey.orEmpty(),
+                                uiMode = uiMode,
                             )
                             // 整合包页没有可刷新的清单（见 Navigation.kt 里那一项的说明），不传 tick
-                            DOWNLOAD_TAB_MODPACK -> ModpackPage(initialGameRoot, backend) { instance ->
+                            DOWNLOAD_TAB_MODPACK -> ModpackPage(initialGameRoot, backend, uiMode = uiMode) { instance ->
                                 focusKey = instanceKey(instance)
                                 launchRequestKey = null
                                 page = Page.LAUNCH
@@ -667,6 +668,7 @@ fun App(
                                 kind = PackKind.DATAPACK,
                                 refreshTick = tick,
                                 focusInstanceKey = focusKey.orEmpty(),
+                                uiMode = uiMode,
                             )
                             DOWNLOAD_TAB_RESOURCEPACKS -> PacksPage(
                                 initialGameRoot = initialGameRoot,
@@ -674,6 +676,7 @@ fun App(
                                 kind = PackKind.RESOURCE_PACK,
                                 refreshTick = tick,
                                 focusInstanceKey = focusKey.orEmpty(),
+                                uiMode = uiMode,
                             )
                             DOWNLOAD_TAB_SHADERS -> PacksPage(
                                 initialGameRoot = initialGameRoot,
@@ -682,6 +685,7 @@ fun App(
                                 refreshTick = tick,
                                 // 详情页「去下载光影」跳过来时带上那个实例
                                 focusInstanceKey = focusKey.orEmpty(),
+                                uiMode = uiMode,
                             )
                             // 服务端不登记实例，所以没有「装完去启动」的回调
                             DOWNLOAD_TAB_SERVER -> ServerPage(initialGameRoot, backend, serverInstallRunner)

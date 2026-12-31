@@ -1,12 +1,15 @@
 package io.github.huang404yan.platypus.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -94,6 +97,8 @@ fun ModsPage(
      * 就白点了。找不到就按原来的规则退到第一个，不影响从侧栏直接进来的人。
      */
     focusInstanceKey: String = "",
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
+    uiMode: UiMode = UiMode.DEFAULT,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -544,113 +549,137 @@ var query by rememberSaveable { mutableStateOf("") }
         if (dragging) {
             DropHint(strings[UiText.MODS_DROP_HINT])
         }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Space.MD),
-        ) {
-            OutlinedTextField(
-                value = rootText,
-                onValueChange = { rootText = it },
-                modifier = Modifier.weight(1f),
-                label = { Text(strings[UiText.MODS_GAME_DIR_LABEL]) },
-                singleLine = true,
-            )
-            OutlinedButton(
-                onClick = {
-                    pickDirectory(backend?.filePickers, strings[UiText.MODS_PICK_GAME_DIR], rootText, strings = strings) { notice = it }
-                        ?.let {
-                            rootText = it.text
-                            scope.launch { rescanInstances(); syncSearchContext() }
-                        }
-                },
-            ) { Text(strings[UiText.MODS_PICK_ELLIPSIS]) }
-            OutlinedButton(
-                onClick = {
-                    val picked = pickOpenFile(
-                        pickers = backend?.filePickers,
-                        title = strings[UiText.MODS_PICK_JAR],
-                        extensions = listOf("jar"),
-                        strings = strings,
-                    ) { notice = it }
-                    if (picked != null) scope.launch { installLocal(listOf(picked)) }
-                },
-                enabled = !localBusy && instances.isNotEmpty(),
-            ) { Text(strings[UiText.MODS_INSTALL_FROM_FILE]) }
-        }
-        if (localBusy) {
-            ModHint(
-                if (localCopying.isBlank()) {
-                    strings[UiText.MODS_COPYING_PLAIN]
-                } else {
-                    strings.modsCopying(localCopying)
-                },
-            )
-        }
-
-        InstancePicker(
-            instances = instances,
-            selectedKey = selectedKey,
-            loading = instances.isEmpty() && scanError.isBlank(),
-            onSelect = {
-                selectedKey = it
-                // 换实例等于换游戏版本，之前自动带出的版本要跟着换；
-                // 用户手填过的内容在这里没法分辨，直接按新实例重置更可预期。
-                gameVersion = ""
-                // 换实例要重新对齐加载器，见 syncSearchContext 的说明
-                loaderInstanceKey = ""
-                results = emptyList()
-                searched = false
-                notice = ""
-                depPlan = null
-                syncSearchContext()
-            },
-        )
-        if (scanError.isNotBlank()) ModHint(scanError, error = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
-            if (showInstalled) {
-                OutlinedButton(onClick = { showInstalled = false }) { Text(strings[UiText.MODS_SEARCH]) }
-                Button(onClick = { showInstalled = true }) { Text(strings[UiText.PACKS_INSTALLED_TITLE]) }
-            } else {
-                Button(onClick = { showInstalled = false }) { Text(strings[UiText.MODS_SEARCH]) }
-                OutlinedButton(onClick = { showInstalled = true }) { Text(strings[UiText.PACKS_INSTALLED_TITLE]) }
+        // 3b 铺开（docs/76 批 3b + docs/94 R6）：按职责分三个分区，完整档卡片承载、
+        // 简洁档单层加分隔线。
+        SectionBlock(uiMode) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
+            ) {
+                OutlinedTextField(
+                    value = rootText,
+                    onValueChange = { rootText = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text(strings[UiText.MODS_GAME_DIR_LABEL]) },
+                    singleLine = true,
+                )
+                OutlinedButton(
+                    onClick = {
+                        pickDirectory(backend?.filePickers, strings[UiText.MODS_PICK_GAME_DIR], rootText, strings = strings) { notice = it }
+                            ?.let {
+                                rootText = it.text
+                                scope.launch { rescanInstances(); syncSearchContext() }
+                            }
+                    },
+                ) { Text(strings[UiText.MODS_PICK_ELLIPSIS]) }
+                OutlinedButton(
+                    onClick = {
+                        val picked = pickOpenFile(
+                            pickers = backend?.filePickers,
+                            title = strings[UiText.MODS_PICK_JAR],
+                            extensions = listOf("jar"),
+                            strings = strings,
+                        ) { notice = it }
+                        if (picked != null) scope.launch { installLocal(listOf(picked)) }
+                    },
+                    enabled = !localBusy && instances.isNotEmpty(),
+                ) { Text(strings[UiText.MODS_INSTALL_FROM_FILE]) }
             }
-        }
-
-        if (showInstalled) {
-            if (selectedInstance == null) {
-                ModHint(strings[UiText.PACKS_PICK_INSTANCE_FIRST])
-            } else {
-                InstalledModsSection(
-                    instance = selectedInstance,
-                    onOpenDownload = { showInstalled = false },
-                    historyFile = backend?.configFiles?.modUpdates,
-                    modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            if (localBusy) {
+                ModHint(
+                    if (localCopying.isBlank()) {
+                        strings[UiText.MODS_COPYING_PLAIN]
+                    } else {
+                        strings.modsCopying(localCopying)
+                    },
                 )
             }
-        } else BrowseTab(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            query = query,
-            onQueryChange = { query = it },
-            onFeedback = { openSearchFeedback(shell = backend?.systemShell, strings = strings, onNotice = { notice = it }) },
-            gameVersion = gameVersion,
-            onGameVersionChange = { gameVersion = it },
-            loader = loader,
-            onCycleLoader = { loader = nextLoader(loader) },
-            searching = searching,
-            onSearch = { scope.launch { search() } },
-            searchError = searchError,
-            notice = notice,
-            installingSlug = installingSlug,
-            progress = progress,
-            results = results,
-            searched = searched,
-            onInstall = { project -> scope.launch { install(project) } },
-            depPlan = depPlan,
-            depStep = depStep,
-            depsInstalling = depsInstalling,
-            onInstallDeps = { scope.launch { installDependencies() } },
-            onDismissDeps = { depPlan = null },
-        )
+        }
+        if (uiMode == UiMode.SIMPLE) {
+            // 简洁档的分区界线：完整档靠卡片底色分界，不画线（与启动页侧栏同口径）。
+            Box(
+                Modifier.fillMaxWidth().height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            )
+        }
+
+
+        SectionBlock(uiMode) {
+            InstancePicker(
+                instances = instances,
+                selectedKey = selectedKey,
+                loading = instances.isEmpty() && scanError.isBlank(),
+                onSelect = {
+                    selectedKey = it
+                    // 换实例等于换游戏版本，之前自动带出的版本要跟着换；
+                    // 用户手填过的内容在这里没法分辨，直接按新实例重置更可预期。
+                    gameVersion = ""
+                    // 换实例要重新对齐加载器，见 syncSearchContext 的说明
+                    loaderInstanceKey = ""
+                    results = emptyList()
+                    searched = false
+                    notice = ""
+                    depPlan = null
+                    syncSearchContext()
+                },
+            )
+            if (scanError.isNotBlank()) ModHint(scanError, error = true)
+        }
+        if (uiMode == UiMode.SIMPLE) {
+            // 简洁档的分区界线：完整档靠卡片底色分界，不画线（与启动页侧栏同口径）。
+            Box(
+                Modifier.fillMaxWidth().height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            )
+        }
+
+        SectionBlock(uiMode) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                if (showInstalled) {
+                    OutlinedButton(onClick = { showInstalled = false }) { Text(strings[UiText.MODS_SEARCH]) }
+                    Button(onClick = { showInstalled = true }) { Text(strings[UiText.PACKS_INSTALLED_TITLE]) }
+                } else {
+                    Button(onClick = { showInstalled = false }) { Text(strings[UiText.MODS_SEARCH]) }
+                    OutlinedButton(onClick = { showInstalled = true }) { Text(strings[UiText.PACKS_INSTALLED_TITLE]) }
+                }
+            }
+
+            if (showInstalled) {
+                if (selectedInstance == null) {
+                    ModHint(strings[UiText.PACKS_PICK_INSTANCE_FIRST])
+                } else {
+                    InstalledModsSection(
+                        instance = selectedInstance,
+                        onOpenDownload = { showInstalled = false },
+                        historyFile = backend?.configFiles?.modUpdates,
+                        modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                    )
+                }
+            } else BrowseTab(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                query = query,
+                onQueryChange = { query = it },
+                onFeedback = { openSearchFeedback(shell = backend?.systemShell, strings = strings, onNotice = { notice = it }) },
+                gameVersion = gameVersion,
+                onGameVersionChange = { gameVersion = it },
+                loader = loader,
+                onCycleLoader = { loader = nextLoader(loader) },
+                searching = searching,
+                onSearch = { scope.launch { search() } },
+                searchError = searchError,
+                notice = notice,
+                installingSlug = installingSlug,
+                progress = progress,
+                results = results,
+                searched = searched,
+                onInstall = { project -> scope.launch { install(project) } },
+                depPlan = depPlan,
+                depStep = depStep,
+                depsInstalling = depsInstalling,
+                onInstallDeps = { scope.launch { installDependencies() } },
+                onDismissDeps = { depPlan = null },
+            )
+        }
     }
 }
 

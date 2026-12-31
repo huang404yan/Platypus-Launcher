@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,6 +85,8 @@ import io.github.huang404yan.platypus.core.contract.fs.parent
 internal fun ModpackPage(
     initialGameRoot: String? = null,
     backend: LauncherBackend? = null,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
+    uiMode: UiMode = UiMode.DEFAULT,
     onImported: (Instance) -> Unit = {},
 ) {
     val strings = LocalUiStrings.current
@@ -154,40 +157,54 @@ internal fun ModpackPage(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.MD),
-        ) {
-            OutlinedTextField(
-                value = gameDirText,
-                onValueChange = { gameDirText = it },
-                modifier = Modifier.weight(1f),
-                label = { Text(strings[UiText.MODPACK_GAME_DIR_LABEL]) },
-                singleLine = true,
+        // 3b 铺开（docs/76 批 3b + docs/94 R6）：目录行单独成区，完整档卡片承载、
+        // 简洁档单层加分隔线。
+        SectionBlock(uiMode) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.MD),
+            ) {
+                OutlinedTextField(
+                    value = gameDirText,
+                    onValueChange = { gameDirText = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text(strings[UiText.MODPACK_GAME_DIR_LABEL]) },
+                    singleLine = true,
+                )
+                OutlinedButton(
+                    onClick = {
+                        pickDirectory(
+                            pickers = backend?.filePickers,
+                            title = strings[UiText.MODPACK_PICK_GAME_DIR],
+                            initial = gameDirText,
+                            strings = strings,
+                        ) { ModpackRunner.hint(it) }
+                            ?.let { gameDirText = it.text }
+                    },
+                    enabled = !running,
+                ) { Text(strings[UiText.MODPACK_PICK_ELLIPSIS]) }
+            }
+        }
+        if (uiMode == UiMode.SIMPLE) {
+            // 简洁档的分区界线：完整档靠卡片底色分界，不画线（与启动页侧栏同口径）。
+            Box(
+                Modifier.fillMaxWidth().height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
             )
-            OutlinedButton(
-                onClick = {
-                    pickDirectory(
-                        pickers = backend?.filePickers,
-                        title = strings[UiText.MODPACK_PICK_GAME_DIR],
-                        initial = gameDirText,
-                        strings = strings,
-                    ) { ModpackRunner.hint(it) }
-                        ?.let { gameDirText = it.text }
-                },
-                enabled = !running,
-            ) { Text(strings[UiText.MODPACK_PICK_ELLIPSIS]) }
         }
 
-        ModpackSection(
-            enabled = !running,
-            gameDir = gameDirText,
-            defaultMemoryMb = defaultMemoryMb,
-            backend = backend,
-            onImported = onImported,
-            initialGameVersion = versionSeed,
-        )
+
+        // 导入区自带整块容器卡，不再包一层分区卡（R6「卡片里不再放卡片」）。
+            ModpackSection(
+                enabled = !running,
+                gameDir = gameDirText,
+                defaultMemoryMb = defaultMemoryMb,
+                backend = backend,
+                onImported = onImported,
+                initialGameVersion = versionSeed,
+            )
+
     }
 }
 

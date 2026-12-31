@@ -1,6 +1,7 @@
 package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -103,6 +105,8 @@ fun PacksPage(
      * 只在当前选择落空时用它 —— 用户自己挑过别的实例之后，不能每刷一次就被拽回去。
      */
     focusInstanceKey: String = "",
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
+    uiMode: UiMode = UiMode.DEFAULT,
 ) {
     val scope = rememberCoroutineScope()
     val strings = LocalUiStrings.current
@@ -478,103 +482,127 @@ var query by rememberSaveable { mutableStateOf("") }
             fontWeight = FontWeight.SemiBold,
         )
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
-            OutlinedTextField(
-                value = rootText,
-                onValueChange = { rootText = it },
-                modifier = Modifier.weight(1f),
-                label = { Text(strings[UiText.MODS_GAME_DIR_LABEL]) },
-                singleLine = true,
-            )
-            OutlinedButton(
-                onClick = {
-                    pickDirectory(backend?.filePickers, strings[UiText.MODS_PICK_GAME_DIR], rootText, strings = strings) { notice = it }
-                        ?.let {
-                            rootText = it.text
-                            scope.launch { rescanInstances(); rescanPacks() }
-                        }
-                },
-            ) { Text(strings[UiText.MODS_PICK_ELLIPSIS]) }
-            OutlinedButton(
-                onClick = {
-                    val picked = pickOpenFile(
-                        pickers = backend?.filePickers,
-                        title = strings.packsPickFile(kind.labelOf(strings)),
-                        extensions = listOf("zip"),
-                        strings = strings,
-                    ) { opError = it }
-                    if (picked != null) scope.launch { installLocal(listOf(picked)) }
-                },
-                enabled = !scanning && !localBusy && currentInstanceDir() != null,
-            ) { Text(strings[UiText.MODS_INSTALL_FROM_FILE]) }
-            // 重扫按钮在左栏「下载 / 光影包」或「资源包」那一项上（↻）；这里不再放第二个入口。
-            if (localBusy) {
-                Text(
-                    if (localCopying.isBlank()) strings[UiText.MODS_COPYING_PLAIN] else strings.modsCopying(localCopying),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // 3b 铺开（docs/76 批 3b + docs/94 R6）：按职责分三个分区，完整档卡片承载、
+        // 简洁档单层加分隔线。
+        SectionBlock(uiMode) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
+                OutlinedTextField(
+                    value = rootText,
+                    onValueChange = { rootText = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text(strings[UiText.MODS_GAME_DIR_LABEL]) },
+                    singleLine = true,
                 )
-            }
-            if (scanning) {
-                Text(
-                    strings[UiText.PACKS_SCANNING],
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                OutlinedButton(
+                    onClick = {
+                        pickDirectory(backend?.filePickers, strings[UiText.MODS_PICK_GAME_DIR], rootText, strings = strings) { notice = it }
+                            ?.let {
+                                rootText = it.text
+                                scope.launch { rescanInstances(); rescanPacks() }
+                            }
+                    },
+                ) { Text(strings[UiText.MODS_PICK_ELLIPSIS]) }
+                OutlinedButton(
+                    onClick = {
+                        val picked = pickOpenFile(
+                            pickers = backend?.filePickers,
+                            title = strings.packsPickFile(kind.labelOf(strings)),
+                            extensions = listOf("zip"),
+                            strings = strings,
+                        ) { opError = it }
+                        if (picked != null) scope.launch { installLocal(listOf(picked)) }
+                    },
+                    enabled = !scanning && !localBusy && currentInstanceDir() != null,
+                ) { Text(strings[UiText.MODS_INSTALL_FROM_FILE]) }
+                // 重扫按钮在左栏「下载 / 光影包」或「资源包」那一项上（↻）；这里不再放第二个入口。
+                if (localBusy) {
+                    Text(
+                        if (localCopying.isBlank()) strings[UiText.MODS_COPYING_PLAIN] else strings.modsCopying(localCopying),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (scanning) {
+                    Text(
+                        strings[UiText.PACKS_SCANNING],
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
+        if (uiMode == UiMode.SIMPLE) {
+            // 简洁档的分区界线：完整档靠卡片底色分界，不画线（与启动页侧栏同口径）。
+            Box(
+                Modifier.fillMaxWidth().height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            )
+        }
 
-        PackInstancePicker(
-            instances = instances,
-            selectedKey = selectedKey,
-            loading = scanning,
-            onSelect = {
-                selectedKey = it
-                gameVersion = ""
-                results = emptyList()
-                searched = false
-                notice = ""
-                searchError = ""
-                scope.launch { rescanPacks() }
-            },
-            strings = strings,
-        )
-        if (scanError.isNotBlank()) PackHint(scanError, error = true)
 
-        BrowsePacksTab(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            kind = kind,
-            kindLabel = kind.labelOf(strings),
-            query = query,
-            onQueryChange = { query = it },
-            onFeedback = { openSearchFeedback(shell = backend?.systemShell, strings = strings, onNotice = { notice = it }) },
-            gameVersion = gameVersion,
-            onGameVersionChange = { gameVersion = it },
-            searching = searching,
-            onSearch = { scope.launch { search() } },
-            searchError = searchError,
-            notice = notice,
-            installingSlug = installingSlug,
-            progress = progress,
-            results = results,
-            searched = searched,
-            onInstall = { project -> scope.launch { install(project) } },
-            installedModifier = null,
-            snapshot = current,
-            opNotice = opNotice,
-            opError = opError,
-            onRefresh = { scope.launch { rescanPacks() } },
-            onToggleEnabled = { component, enabled -> scope.launch { setEnabled(component, enabled) } },
-            onDelete = { component -> scope.launch { deletePack(component) } },
-            // 只有资源包有顺序可言；光影与数据包传 null，那一列按钮就不出现。
-            onMove = if (kind == PackKind.RESOURCE_PACK) {
-                { component, delta -> scope.launch { movePack(component, delta) } }
-            } else {
-                null
-            },
-            kindDirName = kind.dirName,
-            strings = strings,
-        )
+        SectionBlock(uiMode) {
+            PackInstancePicker(
+                instances = instances,
+                selectedKey = selectedKey,
+                loading = scanning,
+                onSelect = {
+                    selectedKey = it
+                    gameVersion = ""
+                    results = emptyList()
+                    searched = false
+                    notice = ""
+                    searchError = ""
+                    scope.launch { rescanPacks() }
+                },
+                strings = strings,
+            )
+            if (scanError.isNotBlank()) PackHint(scanError, error = true)
+        }
+        if (uiMode == UiMode.SIMPLE) {
+            // 简洁档的分区界线：完整档靠卡片底色分界，不画线（与启动页侧栏同口径）。
+            Box(
+                Modifier.fillMaxWidth().height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            )
+        }
+
+        SectionBlock(uiMode) {
+
+            BrowsePacksTab(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                kind = kind,
+                kindLabel = kind.labelOf(strings),
+                query = query,
+                onQueryChange = { query = it },
+                onFeedback = { openSearchFeedback(shell = backend?.systemShell, strings = strings, onNotice = { notice = it }) },
+                gameVersion = gameVersion,
+                onGameVersionChange = { gameVersion = it },
+                searching = searching,
+                onSearch = { scope.launch { search() } },
+                searchError = searchError,
+                notice = notice,
+                installingSlug = installingSlug,
+                progress = progress,
+                results = results,
+                searched = searched,
+                onInstall = { project -> scope.launch { install(project) } },
+                installedModifier = null,
+                snapshot = current,
+                opNotice = opNotice,
+                opError = opError,
+                onRefresh = { scope.launch { rescanPacks() } },
+                onToggleEnabled = { component, enabled -> scope.launch { setEnabled(component, enabled) } },
+                onDelete = { component -> scope.launch { deletePack(component) } },
+                // 只有资源包有顺序可言；光影与数据包传 null，那一列按钮就不出现。
+                onMove = if (kind == PackKind.RESOURCE_PACK) {
+                    { component, delta -> scope.launch { movePack(component, delta) } }
+                } else {
+                    null
+                },
+                kindDirName = kind.dirName,
+                strings = strings,
+            )
+        }
     }
 }
 
