@@ -298,6 +298,15 @@ internal fun helpChaptersZhCn(): List<HelpChapterText> = listOf(
                     "不想要哪个功能留下的东西，删对应的子目录即可 —— 启动器下次用到时会自己再建。",
                 ),
             ),
+            HelpSectionText(
+                heading = "被杀毒软件误报怎么办",
+                lines = listOf(
+                    "安装包只从官方 GitHub Releases 页下载。网盘、群文件、二手转贴来的包没有官方哈希可对，别人改过的「破解版」更不能用。",
+                    "官方发布页附有 SHA256SUMS；更新页上也会直接展示当前版本 zip 的哈希，点一下就能复制，和官方页公布的值对一下就知道包有没有被换过。",
+                    "杀毒软件报毒，多半是把「往游戏进程注入启动参数」这类启动器的常规行为误判成了风险。可以按各家软件的流程把启动器目录加进白名单，或把它作为误报提交给杀毒厂商复核。",
+                    "要是哈希对不上，或者杀毒报的是真实威胁，先删掉这份安装包，再到官方仓库开 issue 问。",
+                ),
+            ),
         ),
     ),
 )
@@ -570,6 +579,15 @@ internal fun helpChaptersEnUs(): List<HelpChapterText> = listOf(
                     "Every setting lives under platypus/ in the game folder: the account list, the instance list and the settings all sit there — deleting it resets everything.",
                     "The auth jar (authlib-injector) and the Terracotta program live there too, and only appear once installed.",
                     "To get rid of what a feature left behind, delete its subfolder — the launcher recreates it the next time it is needed.",
+                ),
+            ),
+            HelpSectionText(
+                heading = "When your antivirus flags the launcher",
+                lines = listOf(
+                    "Download installers only from the official GitHub Releases page. Packages from file-sharing sites, chat groups or reposts carry no official hash to check against, and repacked \"cracked\" builds are worse still.",
+                    "The official release page ships a SHA256SUMS file, and the Update page shows the current zip's hash directly — tap it to copy and compare it with the published value to confirm the package was not swapped.",
+                    "Antivirus warnings usually misread what launchers routinely do, such as injecting launch parameters into the game process. Add the launcher folder to your antivirus allowlist, or report it to the vendor as a false positive for review.",
+                    "If the hash does not match, or the antivirus reports a real threat, delete that package first and ask in the official repository's issue tracker.",
                 ),
             ),
         ),
