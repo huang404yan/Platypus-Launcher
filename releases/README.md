@@ -5,7 +5,7 @@
 | 目录 | 产品 | 版本号规则 |
 |---|---|---|
 | `re/` | 鸭嘴兽·孵化版（`0.x-preview.N`，旧称 re 测试版）与正式版（`1.0.0` 起进位）；**两条线同住一个目录，按文件名里的版本号区分**（含 `-preview` 为孵化线） |
-| `test/` | 测试版：自测候选、本地测试包（如 `-localtest-<日期>`），验证通过后晋升进 `re/` |
+| `test/` | 测试版：自测候选、本地测试包（命名 `Platypus-Launcher-<版本>.<K>-…`，见下文命名节），验证通过后晋升进 `re/` |
 
 各自再按平台分目录：`android/`、`windows/`、`linux/`。
 
@@ -110,6 +110,20 @@ Platypus-Launcher-<ver>-linux-x64.AppImage
 **官方发布的产物一律不带附加后缀**：正式版是完整包、对外 preview 孵化包是空壳，版本号本身就分得开。
 自己编一份带服务地址的 preview 包（不加 `-Pplatypus.shell=true`）时，文件名加 `-full` 后缀以区分，
 例如 `Platypus-Launcher-0.8.0-preview.22-win-x64-full.zip`；不加后缀的按官方口径理解为空壳。
+
+### 测试版命名：版本号后追加测试序号（仅文件名，2026-12-31 定）
+
+测试版（`test/` 里的自测/本地测试包）文件名在当前发布版本号后追加 `.K` 递增：
+
+```
+Platypus-Launcher-0.8.0-preview.28.1-win-x64.zip
+Platypus-Launcher-0.8.0-preview.28.2-win-x64.zip
+```
+
+- `K` 从 1 递增，**同一发布版本周期内不重置**（28 出多少个测试包就累到 28.K；下一个发布版本 `0.8.0-preview.29` 之后从 `29.1` 重新计）。
+- **仅文件名**：版本号单真源（根 `build.gradle.kts`）与包内 `BuildInfo.VERSION` 不动，窗口标题仍显示 `0.8.0-preview.28`；防呆靠解压目录与文件名里的序号，防止拿旧包测新修复误判「改了没生效」。
+- 测试序号**不占发布号段**：不打 tag、不发 Release，正式发布仍从干净的 `preview.N+1` 连号。
+- 测试版只出桌面端（与孵化线口径一致）；`-full` 后缀与 `.K` 序号可并用（如 `…-preview.28.1-win-x64-full.zip`）。
 
 ### Windows 为两种形态，并非二选一
 
