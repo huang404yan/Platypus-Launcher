@@ -6165,6 +6165,12 @@ interface UiStrings {
     /** 所有地址都拉取失败，count 是地址数，urls 是地址清单。 */
     fun fetchAllFailed(count: Int, urls: String): String
 
+    /** 整次拉取超过总预算被掐断（单次请求没超时，是整体等太久）。 */
+    val metadataFetchTimeout: String
+
+    /** 全部地址都被确定性拒绝时，附带最后一次收到的 HTTP 状态码。 */
+    fun fetchLastHttpStatus(status: Int): String
+
     /** 官方直连拿到的版本 json 与清单条目的 sha1 对不上。versionId 是版本号。 */
     fun installVersionJsonChecksumMismatch(versionId: String): String
 
@@ -14406,6 +14412,12 @@ object UiStringsZhCn : UiStrings {
 
     override fun fetchAllFailed(count: Int, urls: String): String =
         "拉取失败（已尝试 " + count + " 个地址）：" + urls
+
+    override val metadataFetchTimeout: String =
+        "拉取超时（整体等待已达上限），请检查网络或稍后重试"
+
+    override fun fetchLastHttpStatus(status: Int): String =
+        "最后收到 HTTP " + status
 
     override fun installVersionJsonChecksumMismatch(versionId: String): String =
         "版本 " + versionId + " 的 json 与官方清单里的 sha1 对不上，这份文件不会被使用。"
@@ -23009,6 +23021,12 @@ object UiStringsEnUs : UiStrings {
 
     override fun fetchAllFailed(count: Int, urls: String): String =
         "Fetching failed (tried " + count + " addresses): " + urls
+
+    override val metadataFetchTimeout: String =
+        "Fetching timed out (overall wait limit reached); check your network and retry later"
+
+    override fun fetchLastHttpStatus(status: Int): String =
+        "last HTTP status " + status
 
     override fun installVersionJsonChecksumMismatch(versionId: String): String =
         "The version json for " + versionId + " does not match the sha1 in the official manifest; it will not be used."

@@ -94,6 +94,17 @@ class ServerKindsTest {
     }
 
     @Test
+    fun `Purpur 列表对 404 文本与空构建返回空列表`() {
+        // 版本不被 Purpur 支持时上游回 404 错误体；不是 JSON 就该给空列表，由上层说清原因。
+        assertTrue(PurpurMeta.parseBuilds("{\"error\":\"version not found\"}", "1.6.4").isEmpty())
+        assertTrue(PurpurMeta.parseBuilds("Not Found", "1.6.4").isEmpty())
+        // 版本存在但一个构建都没有：同样空。
+        assertTrue(PurpurMeta.parseBuilds("{\"builds\":{\"latest\":\"0\",\"all\":[]}}", "1.20.1").isEmpty())
+        // builds 字段缺失（上游改版）：退化成空，不崩。
+        assertTrue(PurpurMeta.parseBuilds("{}", "1.20.1").isEmpty())
+    }
+
+    @Test
     fun `Purpur 的 md5 在构建详情里 单独解析`() {
         assertEquals("0c1d2f", PurpurMeta.parseMd5("{\"md5\":\"0c1d2f\"}"))
         assertEquals("", PurpurMeta.parseMd5("not json"), "字段丢了就退化成不校验，不能崩")

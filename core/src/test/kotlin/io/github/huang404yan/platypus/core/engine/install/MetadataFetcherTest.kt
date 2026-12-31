@@ -78,7 +78,10 @@ class MetadataFetcherTest {
         }
         assertEquals(1, http.requests.size)
         assertTrue(pauses.isEmpty())
-        assertEquals(UiStringsZhCn.fetchAllFailed(1, official), error.message)
+        assertEquals(
+            UiStringsZhCn.fetchAllFailed(1, official) + " " + UiStringsZhCn.fetchLastHttpStatus(404),
+            error.message,
+        )
     }
 
     @Test
@@ -163,7 +166,38 @@ class MetadataFetcherTest {
         assertTrue(req.connectTimeoutMillis < 15_000)
     }
 
-    private class FakeHttp(private val answer: (HttpRequest) -> Outcome<HttpResponse>) : Http {
+    @Test
+    fun `总预算超时兜底折成明确报错`() = runBlocking {
+        val http = FakeHttp { _ -> kotlinx.coroutines.delay(10_000); Outcome.Ok(HttpResponse(status = 200, text = "太迟了")) }
+        val error = assertFailsWith<IOException> {
+            MetadataFetcher(http, totalTimeoutMillis = 200L, pause = { })
+                .fetchText(listOf(official), UiStringsZhCn, DownloadSource.AUTO)
+        }
+        assertEquals(UiStringsZhCn.metadataFetchTimeout, error.message)
+    }
+
+    @Test
+    fun `超时文案随传入语言切换`() = runBlocking {
+        val http = FakeHttp { _ -> kotlinx.coroutines.delay(10_000); Outcome.Ok(HttpResponse(status = 200, text = "late")) }
+        val error = assertFailsWith<IOException> {
+            MetadataFetcher(http, totalTimeoutMillis = 200L, pause = { })
+                .fetchText(listOf(official), UiStringsEnUs, DownloadSource.AUTO)
+        }
+        assertEquals(UiStringsEnUs.metadataFetchTimeout, error.message)
+    }
+
+    @Test
+    fun `可重试失败全败不带状态码`() = runBlocking {
+        val http = FakeHttp { _ -> Outcome.Failed(FailureReason("超时", "connect timed out")) }
+        val error = assertFailsWith<IOException> {
+            MetadataFetcher(http, pause = { })
+                .fetchText(listOf(official), UiStringsZhCn, DownloadSource.AUTO)
+        }
+        assertEquals(UiStringsZhCn.fetchAllFailed(1, official), error.message)
+    }
+
+    // answer 用 suspend 函数类型：超时兜底用例里要在应答前 delay；普通非挂起 lambda 也能传进来。
+    private class FakeHttp(private val answer: suspend (HttpRequest) -> Outcome<HttpResponse>) : Http {
         val requests = CopyOnWriteArrayList<HttpRequest>()
 
         override suspend fun execute(request: HttpRequest): Outcome<HttpResponse> {
