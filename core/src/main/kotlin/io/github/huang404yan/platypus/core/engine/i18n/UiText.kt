@@ -2168,6 +2168,15 @@ enum class UiText {
     /** 启动页 · 正版账号 UUID 的复制按钮。 */
     LAUNCH_ID_UUID_COPY,
 
+    /** 账号页 · 登录中把短码复制进剪贴板的按钮。 */
+    ACCOUNT_COPY_CODE,
+
+    /** 账号页 · 登录中重新打开验证网页的按钮。 */
+    ACCOUNT_REOPEN_BROWSER,
+
+    /** 账号页 · 清空自注册微软 Client ID 的按钮。 */
+    ACCOUNT_CLIENT_ID_CLEAR,
+
     /** 设置 · 内存显示单位的三个选项。 */
     SETTINGS_MEMORY_UNIT_AUTO,
     SETTINGS_MEMORY_UNIT_MB,

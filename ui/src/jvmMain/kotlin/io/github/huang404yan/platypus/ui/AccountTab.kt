@@ -194,7 +194,22 @@ internal fun AccountTab(
                 when (
                     val done = auth.login(
                         strings = strings,
-                        onCode = { code -> grant = code },
+                        onCode = { code ->
+                            grant = code
+                            // 短码一到自动复制、浏览器自动打开（2026-12-31 走查反馈：少抄一步）。
+                            // 短码本来就是要抄进浏览器的，不算敏感内容，直接进系统剪贴板。
+                            runCatching {
+                                java.awt.Toolkit.getDefaultToolkit().systemClipboard
+                                    .setContents(java.awt.datatransfer.StringSelection(code.userCode), null)
+                            }
+                            code.verificationUri.takeIf { it.isNotBlank() }?.let {
+                                notice = shellNotice(
+                                    openUrl(backend?.systemShell, it, strings),
+                                    strings[UiText.ACCOUNT_PORTAL_OPENED],
+                                    strings,
+                                )
+                            }
+                        },
                         onTick = { seconds -> remaining = seconds },
                     )
                 ) {
@@ -421,6 +436,11 @@ internal fun AccountTab(
                     },
                     enabled = idProblem == null && MicrosoftAuth.normalizeClientId(idText) != clientId,
                 ) { Text(strings[UiText.ACCOUNT_SAVE_ID]) }
+                if (idText.isNotBlank()) {
+                    OutlinedButton(onClick = { idText = ""; onSaveClientId("") }) {
+                        Text(strings[UiText.ACCOUNT_CLIENT_ID_CLEAR])
+                    }
+                }
                 if (idText != clientId) {
                     OutlinedButton(onClick = { idText = clientId }) { Text(strings[UiText.ACCOUNT_REVERT]) }
                 }
@@ -462,11 +482,25 @@ internal fun AccountTab(
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
                     )
-                    Text(
-                        code.verificationUri.ifBlank { "https://www.microsoft.com/link" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                java.awt.Toolkit.getDefaultToolkit().systemClipboard
+                                    .setContents(java.awt.datatransfer.StringSelection(code.userCode), null)
+                            }
+                        }) { Text(strings[UiText.ACCOUNT_COPY_CODE]) }
+                        OutlinedButton(onClick = {
+                            notice = shellNotice(
+                                openUrl(
+                                    backend?.systemShell,
+                                    code.verificationUri.ifBlank { "https://www.microsoft.com/link" },
+                                    strings,
+                                ),
+                                strings[UiText.ACCOUNT_PORTAL_OPENED],
+                                strings,
+                            )
+                        }) { Text(strings[UiText.ACCOUNT_REOPEN_BROWSER]) }
+                    }
                     Text(
                         strings.accountCodeRemaining(remaining),
                         style = MaterialTheme.typography.bodySmall,
