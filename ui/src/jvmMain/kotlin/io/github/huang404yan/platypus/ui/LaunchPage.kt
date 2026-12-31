@@ -11,7 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,7 +63,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -1283,9 +1281,11 @@ fun LaunchPage(
             onLaunch = { launchGame() },
             onStop = { stopGame() },
         )
+        // 右列各区块之间用 LG（24dp）：标题/版本区/折叠块/直连/日志是不同职责的块，
+        // 12dp 挤在一起分不出区（2026-12-31 真窗口走查反馈「有间隙会好一些」）。
         Column(
             Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Space.MD),
+            verticalArrangement = Arrangement.spacedBy(Space.LG),
         ) {
             Text(
                 strings[UiText.PAGE_LAUNCH],
@@ -2241,22 +2241,14 @@ private fun LaunchSidePanel(
             if (!canLaunch && blockedHint.isNotBlank() && !busy) {
                 SectionHint(blockedHint, error = true)
             }
-            // 中段可滚动；内容比视口矮时把剩余高度均匀摊到块与块之间（SpaceEvenly），
-            // 不再堆成一整块空白（2026-12-31 真窗口走查反馈）。外层 onSizeChanged 量出
-            // 视口高，inner defaultMinSize 兜底：内容更矮时中段撑满、留白均匀；
-            // 更高时 inner 高度 = 内容高、SpaceEvenly 无剩余，照旧滚动。weight 在
-            // 滚动容器里拿不到，所以用这个两段式而不是 weight。
-            var sideViewportPx by remember { mutableStateOf(0) }
+            // 中段可滚动，内容顶部对齐：块与块之间固定 MD 间隙，剩余空白全部
+            // 沉到账号块与底部启动按钮之间。之前试过 SpaceEvenly 把留白摊进
+            // 块间（含第一块上方），内容少的空状态里「还没选版本」上方反而
+            // 出现一大段空白，比集中沉底更难看（2026-12-31 真窗口走查反馈）。
             Column(
-                Modifier.weight(1f).onSizeChanged { sideViewportPx = it.height }
-                    .verticalScroll(rememberScrollState()),
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
-                Column(
-                    Modifier.fillMaxWidth().defaultMinSize(
-                        minHeight = with(LocalDensity.current) { sideViewportPx.toDp() },
-                    ),
-                    verticalArrangement = Arrangement.SpaceEvenly,
-                ) {
                     // 中段按 R6 分成两个分区：版本信息、账号（离线字段 / 第三方表单）。
                     // SpaceEvenly 的均匀留白摊在分区之间，分区内部靠 SideSection 的
                     // spacedBy(SM) 固定间隔，内容比视口高时照旧滚动。
@@ -2320,7 +2312,6 @@ private fun LaunchSidePanel(
                             inlineExternalContent()
                         }
                     }
-                }
             }
             // 大号按钮照 PCL 的 54 高：它是这一页唯一的主要动作，不该和旁边的次要按钮一样大。
             Button(
