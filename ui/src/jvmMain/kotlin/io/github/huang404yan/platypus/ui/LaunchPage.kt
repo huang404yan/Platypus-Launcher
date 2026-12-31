@@ -107,7 +107,10 @@ import io.github.huang404yan.platypus.core.engine.mods.ModCompatibility
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssue
 import io.github.huang404yan.platypus.core.engine.mods.ModFileOps
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
+import io.github.huang404yan.platypus.core.engine.auth.DeviceCodeGrant
+import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAccountAuth
 import io.github.huang404yan.platypus.core.engine.runCancellableCatching
+import kotlinx.coroutines.Job
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRecommender
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
@@ -514,6 +517,71 @@ fun LaunchPage(
         scope.launch {
             runCancellableCatching {
                 withContext(Dispatchers.IO) { repository.edit { it.copy(activeAccountUuid = value) } }
+            }
+        }
+    }
+
+    // —— 微软直登（2026-12-31 走查拍板：点启动页按钮就地跑设备码，不跳设置页）——
+    var msLoggingIn by remember { mutableStateOf(false) }
+    var msGrant by remember { mutableStateOf<DeviceCodeGrant?>(null) }
+    var msRemaining by remember { mutableStateOf(0) }
+    var msLoginJob by remember { mutableStateOf<Job?>(null) }
+    val msAuth = backend?.auth as? MicrosoftAccountAuth
+
+    fun cancelMicrosoftLogin() {
+        msLoginJob?.cancel()
+        msLoginJob = null
+        msLoggingIn = false
+        msGrant = null
+    }
+
+    fun loginMicrosoft() {
+        val auth = msAuth
+        if (auth == null) {
+            notice = strings[UiText.ACCOUNT_NO_BACKEND_LOGIN]
+            return
+        }
+        if (msLoggingIn) return
+        notice = ""
+        msLoggingIn = true
+        msGrant = null
+        msRemaining = 0
+        msLoginJob = scope.launch {
+            try {
+                when (
+                    val done = auth.login(
+                        strings = strings,
+                        onCode = { code ->
+                            msGrant = code
+                            // 短码一到自动复制、浏览器自动打开（口径与账号页一致）。
+                            runCatching {
+                                java.awt.Toolkit.getDefaultToolkit().systemClipboard
+                                    .setContents(java.awt.datatransfer.StringSelection(code.userCode), null)
+                            }
+                            code.verificationUri.takeIf { it.isNotBlank() }?.let {
+                                notice = shellNotice(
+                                    openUrl(backend?.systemShell, it, strings),
+                                    strings[UiText.ACCOUNT_PORTAL_OPENED],
+                                    strings,
+                                )
+                            }
+                        },
+                        onTick = { msRemaining = it },
+                    )
+                ) {
+                    is Outcome.Ok -> {
+                        pickIdentity(done.value)
+                        notice = strings.accountLoginDone(false, done.value.name)
+                    }
+                    is Outcome.Failed -> {
+                        notice = strings.accountLoginFailed(false, done.reason.message)
+                    }
+                    Outcome.Cancelled -> return@launch
+                }
+            } finally {
+                msLoggingIn = false
+                msLoginJob = null
+                msGrant = null
             }
         }
     }
@@ -1262,6 +1330,13 @@ fun LaunchPage(
             onIdentityTab = { identityTab = it },
             shell = backend?.systemShell,
             onSideNotice = { notice = it },
+            msLogin = MicrosoftLoginUiState(
+                loggingIn = msLoggingIn,
+                grant = msGrant,
+                remaining = msRemaining,
+                onLogin = { loginMicrosoft() },
+                onCancel = { cancelMicrosoftLogin() },
+            ),
             onOpenAccountPage = onOpenAccountPage,
             // 选中的这一版已经在跑时，主按钮不能再拉一次：同一个实例起两份会互抢存档目录。
             // 这时左栏下方那颗「结束这个版本的游戏」就是这一版唯一的主动作。
@@ -2185,6 +2260,15 @@ private fun SideScrollIndicator(scrollState: ScrollState, modifier: Modifier = M
     }
 }
 
+/** 启动页微软直登的运行状态与动作；null（预览渲染）时登录按钮退回跳账号页。 */
+internal class MicrosoftLoginUiState(
+    val loggingIn: Boolean,
+    val grant: DeviceCodeGrant?,
+    val remaining: Int,
+    val onLogin: () -> Unit,
+    val onCancel: () -> Unit,
+)
+
 @Composable
 private fun LaunchSidePanel(
     /** 两档渲染差异（docs/94 R6）：完整档卡片承载分区、简洁档分隔线。 */
@@ -2224,6 +2308,8 @@ private fun LaunchSidePanel(
     shell: SystemShell? = null,
     /** 启动页提示条：复制结果的一行反馈走这里。 */
     onSideNotice: (String) -> Unit = {},
+    /** 微软直登状态；null 时「登录微软账号」按钮退回跳账号页。 */
+    msLogin: MicrosoftLoginUiState? = null,
 ) {
     val strings = LocalUiStrings.current
     val compact = rememberCompactWindow()
@@ -2249,6 +2335,7 @@ private fun LaunchSidePanel(
                 onOpenAccountPage = onOpenAccountPage,
                 shell = shell,
                 notice = onSideNotice,
+                msLogin = msLogin,
             )
             IdentityBadge(
                 tab = when {
@@ -2317,11 +2404,61 @@ private fun LaunchSidePanel(
                         // 跳账号页发起，账号的增删改名仍在设置 → 账号。
                         if (activeAccount == null && identityTab == IDENTITY_MS) {
                             Button(
-                                onClick = onOpenAccountPage,
-                                enabled = !busy && !inlineBusy,
+                                onClick = msLogin?.onLogin ?: onOpenAccountPage,
+                                enabled = (!busy && !inlineBusy) && msLogin?.loggingIn != true,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(strings[UiText.LAUNCH_ID_MS_LOGIN], style = MaterialTheme.typography.bodyMedium)
+                            }
+                            // 直登的短码卡就地显示（2026-12-31 走查拍板「可直接登录」）：
+                            // 点按钮不出页，短码、复制、重开浏览器、倒计时全在这块。
+                            val grant = msLogin?.grant
+                            if (msLogin?.loggingIn == true) {
+                                if (grant == null) {
+                                    SectionHint(strings[UiText.ACCOUNT_REQUESTING_CODE])
+                                } else {
+                                    Text(
+                                        strings[UiText.ACCOUNT_ENTER_CODE],
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        grant.userCode,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace,
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                                        OutlinedButton(onClick = {
+                                            runCatching {
+                                                java.awt.Toolkit.getDefaultToolkit().systemClipboard
+                                                    .setContents(java.awt.datatransfer.StringSelection(grant.userCode), null)
+                                            }
+                                            onSideNotice(shellNotice(Outcome.Ok(Unit), strings[UiText.ACCOUNT_COPY_CODE], strings))
+                                        }) { Text(strings[UiText.ACCOUNT_COPY_CODE]) }
+                                        OutlinedButton(onClick = {
+                                            onSideNotice(
+                                                shellNotice(
+                                                    openUrl(
+                                                        shell,
+                                                        grant.verificationUri.ifBlank { "https://www.microsoft.com/link" },
+                                                        strings,
+                                                    ),
+                                                    strings[UiText.ACCOUNT_PORTAL_OPENED],
+                                                    strings,
+                                                ),
+                                            )
+                                        }) { Text(strings[UiText.ACCOUNT_REOPEN_BROWSER]) }
+                                    }
+                                    Text(
+                                        strings.accountCodeRemaining(msLogin.remaining),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    OutlinedButton(onClick = msLogin.onCancel) {
+                                        Text(strings[UiText.ACCOUNT_CANCEL_LOGIN])
+                                    }
+                                }
                             }
                         }
                         // 身份三格照 PCL 的 PageLaunchLeft.xaml:43-60（正版 / 离线 / 第三方 三个 MyRadioButton）。
@@ -2869,6 +3006,7 @@ private fun IdentityPicker(
     shell: SystemShell? = null,
     /** 复制结果的一行反馈写进启动页的提示条。 */
     notice: (String) -> Unit = {},
+    msLogin: MicrosoftLoginUiState? = null,
 ) {
     val strings = LocalUiStrings.current
     val microsoft = accountList.filter { !it.isYggdrasil }
