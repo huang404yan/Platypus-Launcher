@@ -28,7 +28,21 @@
 
 - 平台：**桌面端 + 移动终端**，三端齐全。
 - 完整包：下载、加载器安装、模组搜索、联机均已包含，自带服务地址，装完即可联网。
-- 内置微软应用 ID（`-Pplatypus.msClientId=` 或 `PLATYPUS_MS_CLIENT_ID`），下载者无需填写任何内容。
+- 内置微软应用 ID 与 CurseForge API Key（`-Pplatypus.msClientId=` / `-Pplatypus.cfApiKey=` 或对应环境变量，均以 AES-256-GCM 密文进包，明文不在包内），下载者无需填写任何内容。
+- **出包分工（2026-12-31 用户定）**：正式版由用户手动打包（`dist/build-release.cmd`，凭据存 LobsterSec 保险箱：`sec vault set platypus-ms-client-id` / `sec vault set platypus-cf-api-key`，脚本每次构建读取、用完即清，不落盘明文）；孵化版由智能体打包，不注入凭据。
+
+  正式版出包三步（用户手动）：
+
+  1. 一次性存入凭据（值不落盘明文，复制后可用 `-FromClipboard` 免手打）：
+
+     ```
+     sec vault set platypus-ms-client-id
+     sec vault set platypus-cf-api-key      （可选：不内置则导 CurseForge 包时用户自己填）
+     ```
+
+  2. 双击 `dist/build-release.cmd`（或命令行 `build-release.ps1 -Menu 1..5 -Apply`）选构建目标；可多选，如 `-Menu 1,4` = 桌面绿色版 + 移动端 APK。
+  3. 输一次保险箱口令；脚本取出两条值经环境变量传给 Gradle，构建完即清——口令与明文不落盘、
+     不回显、不进日志，包内只留 AES-256-GCM 密文。dry-run（不加 `-Apply`）不读保险箱。
 - 首次启动要求登录正版账号，**验证一次后长期有效**（PCL-CE、HMCL 均为同一口径）：
   登录成功后持续记住，之后启动不再询问。允许离线进入游戏等同于为盗版提供明确入口，
   而「该启动器不支持盗版」是此类项目得以立足的前提。
@@ -173,7 +187,7 @@ set PLATYPUS_WIX_DIR=D:\ruanjian\kaifa\gongju\wix314                            
 
 - **不内置第三方 Client ID**。OAuth 的 `client_id` 并非密钥，但内置他人注册的 ID
   等于让所有下载者共用同一份配额，并共担该 ID 随时被关闭的风险。对外 preview 孵化包出包时既不得传入
-  `-Pplatypus.msClientId`，也不得设置 `PLATYPUS_MS_CLIENT_ID`，`BuildInfo.MS_CLIENT_ID` 与
+  `-Pplatypus.msClientId`，也不得设置 `PLATYPUS_MS_CLIENT_ID`，`BuildInfo.MS_CLIENT_SEALED` 与
   `MicrosoftEndpoints.DEFAULT_CLIENT_ID` 均须为空串，正版登录由用户自行注册
   （步骤见界面「设置 → 账号」第一张卡片，取值顺序见 [`ClientIds.kt`](../core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/auth/ClientIds.kt)）。
   **正式版另作处理**：由构建方在本机注册并注入，该 ID 归发行方所有，不随源码分发。
@@ -200,8 +214,8 @@ grep -n "DEFAULT_CLIENT_ID" core/src/main/kotlin/io/github/huang404yan/platypus/
 对外 preview 孵化包（空壳）还须确认构建产物中该常量为空（上一条仅检查源码常量，注入值经由另一条路径）：
 
 ```bash
-# 出包后在构建目录中核对，内容应为 const val MS_CLIENT_ID: String = ""
-grep -n "MS_CLIENT_ID" core/build/generated/platypus/kotlin/io/github/huang404yan/platypus/core/BuildInfo.kt
+# 出包后在构建目录中核对：未注入时 MS_CLIENT_SEALED / KEY_A / KEY_B / KEY_C 四个常量均应为 ""
+grep -n "MS_CLIENT_SEALED\|MS_CLIENT_KEY" core/build/generated/platypus/kotlin/io/github/huang404yan/platypus/core/BuildInfo.kt
 # 确认环境变量未残留于 shell（Windows 的 set 与 bash 的 env 均需检查）
 env | grep PLATYPUS_MS_CLIENT_ID    # 应无输出
 # 空壳包：此行应输出 true
