@@ -1,10 +1,14 @@
 package io.github.huang404yan.platypus.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
@@ -125,5 +129,193 @@ class MotionTest {
         assertEquals(12.dp, Motion.SHIFT_IN)
         assertEquals(8.dp, Motion.SHIFT_OUT)
         assertTrue(Motion.SHIFT_IN <= 16.dp && Motion.SHIFT_OUT <= 16.dp, "换页位移必须短到不用追着看")
+    }
+
+    // ── 简洁档零动画覆盖（docs/76 8.1 第 7 条）：八个助手每个一条，测的是「有没有建动画」 ──
+
+    @Test
+    fun `不留动效时时长折到1毫秒`() {
+        var millis = -1
+        var specMillis = -1
+        var clock = 0L
+        val scene = ImageComposeScene(20, 20, Density(1f)) {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                millis = motionMillis(Motion.BASE)
+                specMillis = motionTween<Float>(Motion.BASE).durationMillis
+            }
+        }
+        try {
+            clock += frameNanos
+            scene.render(clock)
+        } finally {
+            scene.close()
+        }
+        assertEquals(1, millis, "不留动效时时长要折到 1ms，不能原样透传")
+        assertEquals(1, specMillis, "spec 也要折到 1ms，兜底处不能漏")
+    }
+
+    @Test
+    fun `不留动效时颜色过渡第一帧就是目标色`() {
+        val target = mutableStateOf(Color.Red)
+        var seen: Color = Color.Unspecified
+        var clock = 0L
+        val scene = ImageComposeScene(20, 20, Density(1f)) {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                seen = motionColorAsState(target.value, label = "probe").value
+            }
+        }
+        try {
+            clock += frameNanos
+            scene.render(clock)
+            assertEquals(Color.Red, seen)
+            target.value = Color.Blue
+            clock += frameNanos
+            scene.render(clock)
+            assertEquals(Color.Blue, seen, "不留动效就不该有过渡帧")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun `不留动效时尺寸过渡第一帧就是目标值`() {
+        val target = mutableStateOf(4.dp)
+        var seen = (-1).dp
+        var clock = 0L
+        val scene = ImageComposeScene(20, 20, Density(1f)) {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                seen = motionDpAsState(target.value, label = "probe").value
+            }
+        }
+        try {
+            clock += frameNanos
+            scene.render(clock)
+            assertEquals(4.dp, seen)
+            target.value = 16.dp
+            clock += frameNanos
+            scene.render(clock)
+            assertEquals(16.dp, seen, "不留动效就不该有过渡帧")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun `不留动效时交叉淡入直接画新内容`() {
+        val target = mutableStateOf(1)
+        var seen = -1
+        var clock = 0L
+        val scene = ImageComposeScene(20, 20, Density(1f)) {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                MotionCrossfade(target.value, label = "probe") { seen = it }
+            }
+        }
+        try {
+            clock += frameNanos
+            scene.render(clock)
+            assertEquals(1, seen)
+            target.value = 2
+            clock += frameNanos
+            scene.render(clock)
+            assertEquals(2, seen, "不留动效时第一帧就该画新内容，不跑交叉淡入")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun `不留动效时不挂尺寸动画`() {
+        var got: Modifier? = null
+        var clock = 0L
+        val scene = ImageComposeScene(20, 20, Density(1f)) {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                got = MotionResize()
+            }
+        }
+        try {
+            clock += frameNanos
+            scene.render(clock)
+        } finally {
+            scene.close()
+        }
+        assertEquals(Modifier, got, "不留动效就该是空 Modifier，不挂 animateContentSize")
+    }
+
+    @Test
+    fun `不留动效时不确定高光停在中间不动`() {
+        var seen = -1f
+        var clock = 0L
+        val scene = ImageComposeScene(20, 20, Density(1f)) {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                seen = motionIndeterminate(label = "probe")
+            }
+        }
+        try {
+            repeat(5) {
+                clock += frameNanos
+                scene.render(clock)
+            }
+        } finally {
+            scene.close()
+        }
+        assertEquals(0.5f, seen, "不留动效就不该建无限动画，高光停在 0.5")
+    }
+
+    @Test
+    fun `不留动效时列表项不挂增删动画`() {
+        var got: Modifier? = null
+        var clock = 0L
+        val scene = ImageComposeScene(20, 20, Density(1f)) {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    item {
+                        // item 的 content 挂在 LazyItemScope 上，正好拿到真实作用域。
+                        got = MotionItem()
+                    }
+                }
+            }
+        }
+        try {
+            clock += frameNanos
+            scene.render(clock)
+        } finally {
+            scene.close()
+        }
+        assertEquals(Modifier, got, "不留动效就该是空 Modifier，不挂 animateItem")
+    }
+
+    // ── 秒数文本判档（docs/76 8.1 第 8 条）──
+
+    @Test
+    fun `不留动效时不确定条给秒数文本，留动效时为空`() {
+        var seen: String? = "unset"
+        var clock = 0L
+        val scene = ImageComposeScene(20, 20, Density(1f)) {
+            CompositionLocalProvider(LocalReduceMotion provides true) {
+                seen = indeterminateText(5L) { "已用 " + it + " 秒" }
+            }
+        }
+        try {
+            clock += frameNanos
+            scene.render(clock)
+        } finally {
+            scene.close()
+        }
+        assertEquals("已用 5 秒", seen, "高光停了，改用文字告诉用户还在下")
+
+        var seenAnimated: String? = "unset"
+        var clockAnimated = 0L
+        val sceneAnimated = ImageComposeScene(20, 20, Density(1f)) {
+            CompositionLocalProvider(LocalReduceMotion provides false) {
+                seenAnimated = indeterminateText(5L) { "已用 " + it + " 秒" }
+            }
+        }
+        try {
+            clockAnimated += frameNanos
+            sceneAnimated.render(clockAnimated)
+        } finally {
+            sceneAnimated.close()
+        }
+        assertEquals(null, seenAnimated, "留动效时高光在动，不叠秒数文本")
     }
 }

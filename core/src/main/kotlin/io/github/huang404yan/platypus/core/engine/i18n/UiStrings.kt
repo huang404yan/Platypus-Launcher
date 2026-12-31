@@ -804,6 +804,9 @@ interface UiStrings {
     /** 下载中多久没收到字节的那一句。 */
     fun downloadsStallSuffix(seconds: Long): String
 
+    /** 不确定进度条（总进度未知）在简洁档下的秒数行：每 1 秒换一次字。 */
+    fun downloadsIndeterminateSeconds(seconds: Long): String
+
     /** 摘要卡正文：正在干什么、进度细节、速度、源、停顿、已用多久。 */
     fun downloadsRunningLine(
         step: String,
@@ -9221,6 +9224,9 @@ object UiStringsZhCn : UiStrings {
     override fun downloadsStallSuffix(seconds: Long): String =
         " · 已 " + seconds + " 秒没收到数据"
 
+    override fun downloadsIndeterminateSeconds(seconds: Long): String =
+        "已用 " + seconds + " 秒"
+
     override fun downloadsRunningLine(
         step: String,
         detail: String,
@@ -17286,6 +17292,9 @@ object UiStringsEnUs : UiStrings {
 
     override fun downloadsStallSuffix(seconds: Long): String =
         " · no data for " + seconds + " s"
+
+    override fun downloadsIndeterminateSeconds(seconds: Long): String =
+        "elapsed " + seconds + " s"
 
     override fun downloadsRunningLine(
         step: String,

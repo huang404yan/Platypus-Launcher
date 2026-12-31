@@ -223,6 +223,21 @@ fun motionIndeterminate(millis: Int = INDETERMINATE_MILLIS, label: String): Floa
 const val INDETERMINATE_MILLIS = 1200
 
 /**
+ * 不确定进度条的秒数文本（简洁档专用反馈）。
+ *
+ * 不留动效时高光不建无限动画、停在原地，用户分不清「卡住」与「在下」——
+ * 改用每 1 秒换一次的秒数文字告诉用户「还在下」（docs/76 拍板 2：换字一次
+ * 只是一次文本重组，且截到任何一帧都认得出在下，不违反「反馈不依赖时间」）。
+ * 留动效时返回 null：高光自己在动，不必再叠一行字。
+ *
+ * 秒数由调用方步进（LaunchedEffect + delay(1000)，跟着页面可见性走），
+ * 这里只负责判档与取字。
+ */
+@Composable
+fun indeterminateText(seconds: Long, text: (Long) -> String): String? =
+    if (LocalReduceMotion.current) text(seconds) else null
+
+/**
  * 列表项增删挪位的动画。不留动效时不挂 `animateItem`。
  *
  * `animateItem` 没有接收 spec 的入口，给它 0ms 会让它在中间帧上闪一下，所以只能整条不挂。

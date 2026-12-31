@@ -1654,7 +1654,7 @@ private fun InstallStatusBanner(
                 // 装完先走满 100%，停 5 秒再收掉：停一下是让「满了」这件事被看见。
                 doneBar -> ProgressBar(1f)
                 fraction != null -> ProgressBar(fraction)
-                !isError && finished == null -> IndeterminateBar()
+                !isError && finished == null -> IndeterminateBar(elapsedMs)
                 else -> Unit
             }
             // 2026-12-26 回执 BF-05：进度/速度/源这些字每半秒都在变长变短，折行一换就像在左右晃。
@@ -1792,27 +1792,50 @@ private fun formatProgressDetail(step: StepProgress, strings: UiStrings = UiStri
  *
  * 用途是跑 Forge / NeoForge 安装器那种阶段——它是外部 java 子进程，只吐日志不报
  * 总进度，只能证明「还在动」。没有这条，界面几十分钟一动不动，用户以为卡死了。
+ *
+ * 简洁档（docs/76 拍板 2）：高光不建无限动画、停在原地，分不清「卡住」与「在下」，
+ * 改在条下放一行每秒换一次的秒数文字。秒数跟页面可见性走：本页撤出组合树时
+ * effect 自动取消，不在后台每秒重组。
  */
 @Composable
-private fun IndeterminateBar() {
-    // 简洁档不留动效时这条不许再跑：它是个无限循环动画，是下载页上最扎眼的动效。
-    // 判断收在 Motion.kt 的 motionIndeterminate 里，这里只调它。
-    val position = motionIndeterminate(label = "indeterminate")
+private fun IndeterminateBar(elapsedMs: Long) {
+    val strings = LocalUiStrings.current
+    var seconds by remember { mutableStateOf(elapsedMs / 1000L) }
+    if (LocalReduceMotion.current) {
+        // 安装器回调一次就把基准校回真实已用时间，两次回调之间本地每秒 +1。
+        LaunchedEffect(elapsedMs) {
+            seconds = elapsedMs / 1000L
+            while (true) {
+                delay(1000L)
+                seconds++
+            }
+        }
+    }
+    val secondsText = indeterminateText(seconds) { strings.downloadsIndeterminateSeconds(it) }
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .height(8.dp)
             .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small),
     ) {
-        // 高光宽 35%，起点在 [0, 65%] 之间来回 —— 用实测宽度算，别写死 dp。
-        val highlight = maxWidth * 0.35f
-        val travel = maxWidth - highlight
-        Box(
-            Modifier
-                .width(highlight)
-                .fillMaxHeight()
-                .offset(x = travel * position)
-                .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small),
+        if (secondsText == null) {
+            // 高光宽 35%，起点在 [0, 65%] 之间来回 —— 用实测宽度算，别写死 dp。
+            val highlight = maxWidth * 0.35f
+            val travel = maxWidth - highlight
+            Box(
+                Modifier
+                    .width(highlight)
+                    .fillMaxHeight()
+                    .offset(x = travel * motionIndeterminate(label = "indeterminate"))
+                    .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small),
+            )
+        }
+    }
+    if (secondsText != null) {
+        Text(
+            secondsText,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
 }
