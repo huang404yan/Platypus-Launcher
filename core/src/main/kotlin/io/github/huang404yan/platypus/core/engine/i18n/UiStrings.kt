@@ -9298,7 +9298,8 @@ object UiStringsZhCn : UiStrings {
     override fun serverStartScriptLine(name: String): String =
         "开服脚本：" + name + "（双击就能开）"
 
-    override fun serverMemoryLine(mb: Int): String = "内存 " + mb + " MB"
+    override fun serverMemoryLine(mb: Int): String =
+        "内存 " + mb + " MB" + memoryGbSuffix(mb, "（", "）")
 
     override fun serverRegistryTitle(count: Int): String = "装过的服务端（" + count + "）"
 
@@ -17357,7 +17358,8 @@ object UiStringsEnUs : UiStrings {
     override fun serverStartScriptLine(name: String): String =
         "Start script: " + name + " (double-click it to start)"
 
-    override fun serverMemoryLine(mb: Int): String = "Memory " + mb + " MB"
+    override fun serverMemoryLine(mb: Int): String =
+        "Memory " + mb + " MB" + memoryGbSuffix(mb, " (", ")")
 
     override fun serverRegistryTitle(count: Int): String = "Installed servers (" + count + ")"
 
@@ -23228,6 +23230,22 @@ object UiTexts {
  * 只给 [UiStringsZhCn]/[UiStringsEnUs] 的 downloadCountLabel 用；数字怎么排是这一层的事，
  * 调用方只把原始数值传进来。
  */
+/**
+ * 内存值的 GB 换算尾巴：≥1024 MB 时给「6.3 GB」这样的双单位显示（2026-12-31 走查反馈，
+ * 有人习惯 GB 有人习惯 MB —— 两个都给，谁也不用换算）。返回含括号对的完整尾巴，
+ * 不足 1024 MB 返回空串。
+ */
+internal fun memoryGbSuffix(mb: Int, open: String, close: String): String {
+    if (mb < 1024) return ""
+    val oneDecimal = (mb * 10 / 1024.0).let { Math.round(it) / 10.0 }
+    val text = if (oneDecimal % 1.0 == 0.0) {
+        java.util.Locale.ROOT.let { String.format(it, "%.0f", oneDecimal) }
+    } else {
+        java.util.Locale.ROOT.let { String.format(it, "%.1f", oneDecimal) }
+    }
+    return open + text + " GB" + close
+}
+
 private fun trimCount(value: Double): String {
     val rounded = (value * 10).toLong() / 10.0
     return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
