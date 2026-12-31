@@ -663,6 +663,15 @@ interface UiStrings {
     /** 冲突卡片的「展开全部 / 只看前几条」。 */
     fun modConflictToggle(expanded: Boolean, limit: Int, total: Int): String
 
+    /** 冲突卡片的「停用 {title}」按钮。 */
+    fun modConflictDisable(title: String): String
+
+    /** 停用冲突里的一侧失败时说明卡在哪。 */
+    fun modConflictDisableFailed(title: String, reason: String): String
+
+    /** 补装前置时求解阶段就排不进计划的那几项。 */
+    fun modMissingSkipped(detail: String): String
+
     /** 存档页副标题：这一页读写的目录在哪、备份落在哪。 */
     fun savesScopeLine(dir: String, isolated: Boolean): String
 
@@ -7389,6 +7398,7 @@ object UiStringsZhCn : UiStrings {
         UiText.MOD_NOTHING_TO_CHECK -> "没有可检查的 .jar（停用的模组不算）。"
         UiText.MOD_CONFLICT_NOTHING -> "mods/ 里没有启用的 .jar，没什么可查的。"
         UiText.MOD_CONFLICT_POTENTIAL_ONLY -> "两个都装着的不兼容没发现；另有作者提到但没装的，列在卡片里。"
+        UiText.MOD_LAUNCH_INSTALL_MISSING -> "补装前置"
         UiText.MOD_OLD_NOT_DISABLED -> "旧版没停用："
         UiText.MOD_ADOPT_FAILED -> "搬模组失败："
         UiText.MOD_ONE_FAILED -> "失败"
@@ -9117,6 +9127,13 @@ object UiStringsZhCn : UiStrings {
 
     override fun modConflictToggle(expanded: Boolean, limit: Int, total: Int): String =
         if (expanded) "只看前 " + limit + " 条" else "展开全部 " + total + " 条"
+
+    override fun modConflictDisable(title: String): String = "停用 " + title
+
+    override fun modConflictDisableFailed(title: String, reason: String): String =
+        "停用 " + title + " 失败：" + reason
+
+    override fun modMissingSkipped(detail: String): String = "跳过：" + detail
 
     override fun savesScopeLine(dir: String, isolated: Boolean): String =
         "这里的读写目标是 " + dir +
@@ -15569,6 +15586,7 @@ object UiStringsEnUs : UiStrings {
         UiText.MOD_NOTHING_TO_CHECK -> "No .jar to check (disabled mods do not count)."
         UiText.MOD_CONFLICT_NOTHING -> "There is no enabled .jar in mods/, so there is nothing to check."
         UiText.MOD_CONFLICT_POTENTIAL_ONLY -> "No incompatible pair is installed together; the ones the authors mention but you have not installed are listed in the card."
+        UiText.MOD_LAUNCH_INSTALL_MISSING -> "Install dependencies"
         UiText.MOD_OLD_NOT_DISABLED -> "The old version was not disabled:"
         UiText.MOD_ADOPT_FAILED -> "Copying the mods failed:"
         UiText.MOD_ONE_FAILED -> "failed"
@@ -17219,6 +17237,13 @@ object UiStringsEnUs : UiStrings {
 
     override fun modConflictToggle(expanded: Boolean, limit: Int, total: Int): String =
         if (expanded) "Show first " + limit + " only" else "Show all " + total
+
+    override fun modConflictDisable(title: String): String = "Disable " + title
+
+    override fun modConflictDisableFailed(title: String, reason: String): String =
+        "Could not disable " + title + ": " + reason
+
+    override fun modMissingSkipped(detail: String): String = "Skipped: " + detail
 
     override fun savesScopeLine(dir: String, isolated: Boolean): String =
         "This page reads and writes " + dir +

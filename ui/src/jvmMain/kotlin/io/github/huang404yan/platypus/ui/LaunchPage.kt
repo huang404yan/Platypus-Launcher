@@ -106,8 +106,11 @@ import io.github.huang404yan.platypus.core.engine.launch.RunningGames
 import io.github.huang404yan.platypus.core.engine.loader.LoaderSupport
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibility
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssue
+import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssueKind
 import io.github.huang404yan.platypus.core.engine.mods.ModFileOps
+import io.github.huang404yan.platypus.core.engine.mods.ModQuickFix
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
+import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.auth.DeviceCodeGrant
 import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAccountAuth
 import io.github.huang404yan.platypus.core.engine.runCancellableCatching
@@ -258,6 +261,7 @@ fun LaunchPage(
 
     val scope = rememberCoroutineScope()
     val ext = externalLogin ?: remember { ExternalLoginState() }
+    val downloadPrefs = LocalDownloadPreferences.current
 
     var rootText by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
     // 最近一次从设置里读到的全局目录：直调临时切了目录时，提示行拿它比对（见 LAUNCH_DIRECT_ROOT_NOTE）。
@@ -319,6 +323,9 @@ fun LaunchPage(
     var pendingLaunchInstance by remember { mutableStateOf<Instance?>(null) }
     var pendingLaunchJava by remember { mutableStateOf<JavaRuntime?>(null) }
     var pendingLaunchIssues by remember { mutableStateOf<List<ModCompatibilityIssue>>(emptyList()) }
+    var fixingMissingDeps by remember { mutableStateOf(false) }
+    var missingFixStatus by remember { mutableStateOf("") }
+    var missingFixFailed by remember { mutableStateOf(false) }
 
     val logs = remember { mutableStateListOf<String>() }
     val buffer = remember { LogBuffer() }
@@ -1084,12 +1091,91 @@ fun LaunchPage(
                         pendingLaunchInstance = instance
                         pendingLaunchJava = java
                         pendingLaunchIssues = report.issues
+                        missingFixStatus = ""
+                        missingFixFailed = false
                     }
                     else -> startLaunch(instance, java)
                 }
             } finally {
                 checkingModsBeforeLaunch = false
             }
+        }
+    }
+
+    /**
+     * 启动前兼容性弹窗里的「补装前置」：把这一项缺的依赖当根，走依赖树的求解与安装链。
+     * 装完重查兼容性：全部解决就接着启动，还剩问题就留在弹窗里如实显示。
+     */
+    suspend fun installMissingDependencies(dependencyIds: List<String>) {
+        val target = pendingLaunchInstance ?: return
+        val java = pendingLaunchJava
+        if (fixingMissingDeps) return
+        val ids = dependencyIds.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (ids.isEmpty()) return
+        fixingMissingDeps = true
+        missingFixFailed = false
+        missingFixStatus = strings[UiText.MODS_DEP_RESOLVING]
+        try {
+            val gameDir = InstanceLayouts.of(target).gameDir
+            val modsDir = ModScanner.modsDir(gameDir)
+            val loader = target.loader
+                .takeIf { it != LoaderKind.VANILLA && it != LoaderKind.OTHER } ?: LoaderKind.FABRIC
+            val result = withContext(Dispatchers.IO) {
+                ModQuickFix.installMissing(
+                    gameDir = gameDir,
+                    dependencyIds = ids,
+                    gameVersion = target.gameVersion.trim().ifBlank { null },
+                    loader = loader,
+                    strings = strings,
+                    preferences = downloadPrefs,
+                    onStep = { step -> missingFixStatus = step },
+                )
+            }
+            when (result) {
+                is Outcome.Ok -> {
+                    val fix = result.value
+                    val summary = ModQuickFix.describeFix(fix, strings)
+                    missingFixFailed = fix.failed.isNotEmpty()
+                    val checked = withContext(Dispatchers.IO) {
+                        runCancellableCatching { ModCompatibility.check(modsDir) }
+                    }
+                    val report = checked.getOrNull()
+                    if (report == null) {
+                        val error = checked.exceptionOrNull()
+                        missingFixFailed = true
+                        missingFixStatus = listOf(summary, strings.modLaunchCheckFailed(error?.message ?: error?.toString().orEmpty()))
+                            .filter { it.isNotBlank() }
+                            .joinToString(" ")
+                        return
+                    }
+                    pendingLaunchIssues = report.issues
+                    missingFixStatus = summary
+                    if (report.issues.isEmpty()) {
+                        pendingLaunchIssues = emptyList()
+                        pendingLaunchInstance = null
+                        pendingLaunchJava = null
+                        missingFixStatus = ""
+                        missingFixFailed = false
+                        notice = summary
+                        launchCancelRequested = false
+                        startLaunch(target, java)
+                    }
+                }
+                is Outcome.Failed -> {
+                    missingFixFailed = true
+                    missingFixStatus = strings.modsDepsInstallFailed(result.reason.message)
+                }
+                Outcome.Cancelled -> {
+                    missingFixStatus = strings[UiText.MOD_INSTALL_CANCELLED]
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            missingFixFailed = true
+            missingFixStatus = strings.modsDepsInstallFailed(e.message ?: e.toString())
+        } finally {
+            fixingMissingDeps = false
         }
     }
 
@@ -1830,16 +1916,47 @@ fun LaunchPage(
         if (pendingLaunchIssues.isNotEmpty()) {
             AlertDialog(
                 onDismissRequest = {
+                    if (fixingMissingDeps) return@AlertDialog
                     pendingLaunchIssues = emptyList()
                     pendingLaunchInstance = null
                     pendingLaunchJava = null
+                    missingFixStatus = ""
+                    missingFixFailed = false
                 },
                 title = { Text(strings.modLaunchCompatibilityTitle) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                         Text(strings.modLaunchCompatibilityBody)
                         pendingLaunchIssues.forEach { issue ->
-                            Text(modCompatibilityIssueText(strings, issue))
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                            ) {
+                                Text(
+                                    modCompatibilityIssueText(strings, issue),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (issue.kind == ModCompatibilityIssueKind.MISSING_DEPENDENCY) {
+                                    TextButton(
+                                        onClick = {
+                                            scope.launch { installMissingDependencies(listOf(issue.dependencyId)) }
+                                        },
+                                        enabled = !fixingMissingDeps,
+                                    ) { Text(strings[UiText.MOD_LAUNCH_INSTALL_MISSING]) }
+                                }
+                            }
+                        }
+                        if (missingFixStatus.isNotBlank()) {
+                            Text(
+                                missingFixStatus,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (missingFixFailed) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
                         }
                     }
                 },
@@ -1847,13 +1964,15 @@ fun LaunchPage(
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.XS)) {
                         // 2026-12-26 回执 BF-04：给「启动并禁用冲突模组」一条路 —— 把报出兼容性问题的
                         // 模组（requiredByFile）改名成 .jar.disabled 再启动，失败就停下来说原因。
-                        TextButton(onClick = {
+                        TextButton(enabled = !fixingMissingDeps, onClick = {
                             val target = pendingLaunchInstance ?: return@TextButton
                             val java = pendingLaunchJava
                             val issues = pendingLaunchIssues
                             pendingLaunchIssues = emptyList()
                             pendingLaunchInstance = null
                             pendingLaunchJava = null
+                            missingFixStatus = ""
+                            missingFixFailed = false
                             val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
                             val names = issues.map { it.requiredByFile }.filter { it.isNotBlank() }.distinct()
                             scope.launch {
@@ -1874,12 +1993,14 @@ fun LaunchPage(
                                 }
                             }
                         }) { Text(strings.modLaunchDisableAndStart) }
-                        TextButton(onClick = {
+                        TextButton(enabled = !fixingMissingDeps, onClick = {
                             val target = pendingLaunchInstance
                             val java = pendingLaunchJava
                             pendingLaunchIssues = emptyList()
                             pendingLaunchInstance = null
                             pendingLaunchJava = null
+                            missingFixStatus = ""
+                            missingFixFailed = false
                             if (target != null) {
                                 launchCancelRequested = false
                                 startLaunch(target, java)
@@ -1888,10 +2009,12 @@ fun LaunchPage(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = {
+                    TextButton(enabled = !fixingMissingDeps, onClick = {
                         pendingLaunchIssues = emptyList()
                         pendingLaunchInstance = null
                         pendingLaunchJava = null
+                        missingFixStatus = ""
+                        missingFixFailed = false
                     }) { Text(strings[UiText.INSTANCE_CANCEL]) }
                 },
             )

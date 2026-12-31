@@ -1369,6 +1369,8 @@ enum class UiText {
     MOD_CONFLICT_NOTHING,
     /** 实例详情 · 模组区 · 没发现两个都装着的不兼容。 */
     MOD_CONFLICT_POTENTIAL_ONLY,
+    /** 启动前兼容性弹窗 · 缺前置那一项的一键补装按钮。 */
+    MOD_LAUNCH_INSTALL_MISSING,
     /** 实例详情 · 模组区 · 旧版没能停用的前缀。 */
     MOD_OLD_NOT_DISABLED,
     /** 实例详情 · 模组区 · 搬模组失败的前缀。 */

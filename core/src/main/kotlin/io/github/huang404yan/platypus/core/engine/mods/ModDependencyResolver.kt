@@ -3,6 +3,7 @@ package io.github.huang404yan.platypus.core.engine.mods
 import io.github.huang404yan.platypus.core.contract.GameDir
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
+import io.github.huang404yan.platypus.core.contract.mod.ModQuery
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.mod.ModSource
@@ -141,6 +142,12 @@ interface ModDependencySource {
 
     /** 某个模组在当前游戏版本 + 加载器下的版本文件（新的在前）。 */
     suspend fun versionsOf(slug: String): Outcome<List<ModVersionFile>>
+
+    /**
+     * 缺前置时手里往往只有 modId，不一定等于 Modrinth 的 slug。
+     * 默认原样返回；真实来源会用搜索把 modId 对上项目 slug，查不到也原样返回，让后续按既有规则降级。
+     */
+    suspend fun resolveSlug(modId: String): String = modId
 }
 
 /**
@@ -160,6 +167,26 @@ class ModrinthDependencySource(
 
     override suspend fun versionsOf(slug: String): Outcome<List<ModVersionFile>> =
         source.versionsOf(slug, gameVersion, loader)
+
+    override suspend fun resolveSlug(modId: String): String {
+        val id = modId.trim()
+        if (id.isEmpty()) return id
+        val found = when (val result = source.search(ModQuery(text = id, gameVersion = gameVersion?.takeIf { it.isNotBlank() }, loader = loader, limit = 5))) {
+            is Outcome.Ok -> result.value
+            is Outcome.Failed -> return id
+            Outcome.Cancelled -> throw CancellationException()
+        }
+        if (found.isEmpty()) return id
+        val exact = found.firstOrNull { it.slug.equals(id, ignoreCase = true) || it.projectId.equals(id, ignoreCase = true) }
+        if (exact != null) return exact.slug.ifBlank { id }
+        val wanted = id.lowercase().filter { it.isLetterOrDigit() }
+        if (wanted.isEmpty()) return id
+        val prefixed = found.filter {
+            val slug = it.slug.lowercase().filter { ch -> ch.isLetterOrDigit() }
+            slug.isNotEmpty() && (slug.startsWith(wanted) || wanted.startsWith(slug))
+        }
+        return prefixed.singleOrNull()?.slug?.takeIf { it.isNotBlank() } ?: id
+    }
 }
 
 data class FailedMod(val mod: PlannedMod, val reason: String)
