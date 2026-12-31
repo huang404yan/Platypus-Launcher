@@ -68,12 +68,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.huang404yan.platypus.core.contract.fs.parsePath
+import io.github.huang404yan.platypus.core.contract.fs.PathStat
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.server.CommandSend
 import io.github.huang404yan.platypus.core.engine.server.OnlineParse
 import io.github.huang404yan.platypus.core.engine.server.OnlinePlayers
 import io.github.huang404yan.platypus.core.engine.server.ServerConsoleState
 import io.github.huang404yan.platypus.core.engine.server.ServerOnline
+import io.github.huang404yan.platypus.core.engine.server.ServerFiles
 import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
+import io.github.huang404yan.platypus.core.engine.server.ServerScriptConsent
 
 /** 联机页的两栏。 */
 internal const val LINK_TAB_LOCAL = "local"
@@ -430,6 +434,62 @@ private fun ServerColumn(
         if (stored != null) memoryUnit = stored.memoryDisplayUnit
     }
 
+    // —— 外来开服脚本首启确认（2026-12-31 安全批 P0-1）——
+    // 外来整合包目录里自带的 start.bat / run.sh 会被原样执行，每个目录第一次经界面
+    // 启动前先弹一次行内确认（LinkPage 的既有确认惯例与「从列表去掉」同一套：行内
+    // 展开而不是另起 Dialog）。确认过的键持久化在 LauncherSettings.confirmedServerDirs。
+    /** 正在等「首启确认」的那一台；null = 没有等确认的。 */
+    var confirmPending by remember { mutableStateOf<ServerEntry?>(null) }
+    /** 进页时从设置读一次的已确认键集合；确认成功后与盘上各加一份。 */
+    var confirmedDirs by remember { mutableStateOf<List<String>>(emptyList()) }
+    /** 等确认那台的脚本摘要（大小+修改时间）；后台取，取不到是 null。 */
+    var confirmStat by remember { mutableStateOf<PathStat?>(null) }
+    LaunchedEffect(Unit) {
+        val repository = backend?.settings ?: return@LaunchedEffect
+        val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() }
+        if (stored != null) confirmedDirs = stored.confirmedServerDirs
+    }
+
+    fun requestStart(entry: ServerEntry) {
+        // 没有开服脚本：不弹确认，走「没有脚本」的既有报错路径；确认过的直接放行。
+        if (ServerFiles.scriptOf(parsePath(entry.directory)) == null ||
+            !ServerScriptConsent.needsConfirm(entry.directory, confirmedDirs)
+        ) {
+            runtime.start(entry.directory, backend?.processes, strings)
+            return
+        }
+        confirmPending = entry
+        confirmStat = null
+        scope.launch {
+            val stat = withContext(Dispatchers.IO) {
+                runCancellableCatching { ServerFiles.scriptStat(parsePath(entry.directory)) }.getOrNull()
+            }
+            // 用户可能已经点了取消换台机器等：只认还在等的那一条。
+            if (confirmPending?.id == entry.id) confirmStat = stat
+        }
+    }
+
+    fun confirmAndStart(entry: ServerEntry) {
+        confirmPending = null
+        confirmStat = null
+        scope.launch {
+            val repository = backend?.settings
+            confirmedDirs = if (repository == null) {
+                // 预览后端没有设置存储：只在本次会话内记住，不落盘。
+                ServerScriptConsent.confirmedKeys(entry.directory, confirmedDirs)
+            } else {
+                withContext(Dispatchers.IO) {
+                    runCancellableCatching {
+                        repository.edit {
+                            it.copy(confirmedServerDirs = ServerScriptConsent.confirmedKeys(entry.directory, it.confirmedServerDirs))
+                        }
+                    }.getOrNull()?.confirmedServerDirs ?: confirmedDirs
+                }
+            }
+            runtime.start(entry.directory, backend?.processes, strings)
+        }
+    }
+
     suspend fun reload() {
         val repo = backend?.servers
         if (repo == null) {
@@ -495,7 +555,11 @@ private fun ServerColumn(
                     entry = entry,
                     running = console.running && sameDir(console.dir, entry.directory),
                     busy = console.starting,
-                    onStart = { runtime.start(entry.directory, backend?.processes, strings) },
+                    confirmPending = confirmPending?.id == entry.id,
+                    confirmStat = if (confirmPending?.id == entry.id) confirmStat else null,
+                    onConfirmStart = { confirmAndStart(entry) },
+                    onCancelConfirm = { confirmPending = null; confirmStat = null },
+                    onStart = { requestStart(entry) },
                     onStop = { runtime.stop(strings) },
                     onConfig = { configDir = entry.directory },
                     onOpenDir = {
@@ -730,6 +794,12 @@ private fun ServerRow(
     entry: ServerEntry,
     running: Boolean,
     busy: Boolean,
+    /** 这一条正在等「外来脚本首启确认」。 */
+    confirmPending: Boolean,
+    /** 等确认那台的脚本摘要；后台取，取不到是 null。 */
+    confirmStat: PathStat?,
+    onConfirmStart: () -> Unit,
+    onCancelConfirm: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onConfig: () -> Unit,
@@ -786,8 +856,62 @@ private fun ServerRow(
                     onClick = onForget,
                 )
             }
+            if (confirmPending) {
+                // 行内首启确认（与「从列表去掉」的两段确认同一套习惯）：把要执行的
+                // 脚本路径与文件摘要（大小+修改时间）摆出来，用户点头才放行。
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                    Text(
+                        strings[UiText.LINK_SCRIPT_CONFIRM_TITLE],
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        strings[UiText.LINK_SCRIPT_CONFIRM_BODY],
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val stat = confirmStat
+                    if (stat != null) {
+                        Text(
+                            stat.path.text,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            strings.serverScriptStatLine(
+                                stat.path.name,
+                                scriptBytesText(stat.bytes),
+                                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                                    .format(java.util.Date(stat.lastModified)),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            strings[UiText.LINK_SCRIPT_CONFIRM_NO_STAT],
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                        Button(onClick = onConfirmStart) { Text(strings[UiText.LINK_SCRIPT_CONFIRM_START]) }
+                        OutlinedButton(onClick = onCancelConfirm) { Text(strings[UiText.LINK_SCRIPT_CONFIRM_NOT_NOW]) }
+                    }
+                }
+            }
         }
     }
+}
+
+/**
+ * 字节数给用户看：KB、MB 进位。首启确认框只用一次，到 0.1 一位小数就够。
+ */
+private fun scriptBytesText(bytes: Long): String = when {
+    bytes >= 1024L * 1024L -> "%.1f MB".format(bytes / 1024.0 / 1024.0)
+    bytes >= 1024L -> "%.1f KB".format(bytes / 1024.0)
+    else -> "$bytes B"
 }
 
 /** 「手填地址 → 直接进」：两栏共用同一个入口。 */

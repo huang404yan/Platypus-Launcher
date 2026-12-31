@@ -82,6 +82,9 @@ interface UiStrings {
     /** 设置页 · 其他：上次保存的时刻。 */
     fun lastSavedAt(stamp: String): String
 
+    /** 联机页 · 外来目录首启确认：脚本那一行（名字、大小、上次修改）。 */
+    fun serverScriptStatLine(name: String, sizeText: String, modifiedText: String): String
+
     /** 设置 · 启动：自动内存那一行，说明本机物理内存算出来是多少。 */
     fun memoryAutoLine(totalGb: Int, autoMb: Int, preset: String, percent: Int): String
 
@@ -6777,6 +6780,8 @@ object UiStringsZhCn : UiStrings {
             "版本清单就取 /mc/game/version_manifest_v2.json，资源文件取 /<前两位>/<sha1>。" +
             "也就是说填的人要自备一个能代理这些上游站的镜像，不填就什么都下载不了。"
         UiText.SETTINGS_DL_SERVER_MISSING -> "现在还没填，所以下载页与模组搜索都是空的 —— 这不是坏了。"
+        UiText.SETTINGS_DL_SERVER_PLAIN_HTTP ->
+            "注意：这是明文 http 地址，下载内容可能在途中被篡改。仅建议在可信的内网镜像上这么填。"
         UiText.SETTINGS_DL_SOURCE_TITLE -> "下载源"
         UiText.SETTINGS_DL_SOURCE_HINT ->
             "影响所有下载：游戏本体、模组、整合包、Java、服务端。" +
@@ -7292,6 +7297,12 @@ object UiStringsZhCn : UiStrings {
         UiText.LINK_CONFIG -> "配置"
         UiText.LINK_DIR -> "目录"
         UiText.LINK_FROM_LIST -> "从列表去掉"
+        UiText.LINK_SCRIPT_CONFIRM_TITLE -> "首次启动前请确认"
+        UiText.LINK_SCRIPT_CONFIRM_BODY ->
+            "这个目录不是启动器生成的，里面的开服脚本会被原样执行。请确认目录与脚本是你自己放进去的，再点确认。"
+        UiText.LINK_SCRIPT_CONFIRM_START -> "确认并启动"
+        UiText.LINK_SCRIPT_CONFIRM_NOT_NOW -> "先不启动"
+        UiText.LINK_SCRIPT_CONFIRM_NO_STAT -> "读不到脚本信息。可以先去目录里核对，或稍后再试。"
         UiText.LINK_PLAYERS -> "在线玩家"
         UiText.LINK_CHECK_ONLINE -> "看谁在线"
         UiText.LINK_REFRESH -> "刷新"
@@ -8462,6 +8473,9 @@ object UiStringsZhCn : UiStrings {
         "服务地址已保存：" + base + "。下载与搜索从这一刻起走它。"
 
     override fun lastSavedAt(stamp: String): String = "上次保存：" + stamp
+
+    override fun serverScriptStatLine(name: String, sizeText: String, modifiedText: String): String =
+        "脚本 " + name + "（" + sizeText + "，上次修改 " + modifiedText + "）"
 
     override fun memoryAutoLine(totalGb: Int, autoMb: Int, preset: String, percent: Int): String =
         "本机物理内存约 " + totalGb + " GB，自动值 " + autoMb + " MB（" + preset + "，" + percent + "%）。"
@@ -14921,7 +14935,9 @@ object UiStringsEnUs : UiStrings {
             "The rule: this root replaces every official host and follows the BMCLAPI layout. Given https://mirror.example.com, " +
             "the version manifest comes from /mc/game/version_manifest_v2.json and assets from /<first two chars>/<sha1>. " +
             "In other words you bring your own mirror that proxies those upstreams; leave it empty and nothing can be downloaded."
-        UiText.SETTINGS_DL_SERVER_MISSING -> "Nothing is filled in yet, so the download page and mod search are empty — that is expected, not a fault."
+        UiText.SETTINGS_DL_SERVER_MISSING -> "Nothing is filled in yet, so the download page and mod search are empty — this is not a malfunction."
+        UiText.SETTINGS_DL_SERVER_PLAIN_HTTP ->
+            "This is a plain-text http address; downloads could be tampered with in transit. Only fill it in for a mirror you trust on a trusted internal network."
         UiText.SETTINGS_DL_SOURCE_TITLE -> "Download source"
         UiText.SETTINGS_DL_SOURCE_HINT ->
             "Applies to every download: the game itself, mods, modpacks, Java, servers. " +
@@ -15437,6 +15453,13 @@ object UiStringsEnUs : UiStrings {
         UiText.LINK_CONFIG -> "Settings"
         UiText.LINK_DIR -> "Folder"
         UiText.LINK_FROM_LIST -> "Remove from list"
+        UiText.LINK_SCRIPT_CONFIRM_TITLE -> "Confirm before first start"
+        UiText.LINK_SCRIPT_CONFIRM_BODY ->
+            "This directory was not created by the launcher, and its start script will run as-is. " +
+            "Make sure you put the directory and the script here yourself before confirming."
+        UiText.LINK_SCRIPT_CONFIRM_START -> "Confirm and start"
+        UiText.LINK_SCRIPT_CONFIRM_NOT_NOW -> "Not now"
+        UiText.LINK_SCRIPT_CONFIRM_NO_STAT -> "Could not read the script details. Check the directory yourself, or try again later."
         UiText.LINK_PLAYERS -> "Players online"
         UiText.LINK_CHECK_ONLINE -> "Who is online"
         UiText.LINK_REFRESH -> "Refresh"
@@ -16644,6 +16667,9 @@ object UiStringsEnUs : UiStrings {
         "Service address saved: " + base + ". Downloads and search use it from now on."
 
     override fun lastSavedAt(stamp: String): String = "Last saved: " + stamp
+
+    override fun serverScriptStatLine(name: String, sizeText: String, modifiedText: String): String =
+        "Script " + name + " (" + sizeText + ", last modified " + modifiedText + ")"
 
     override fun memoryAutoLine(totalGb: Int, autoMb: Int, preset: String, percent: Int): String =
         "This machine has about " + totalGb + " GB of RAM, so the automatic value is " + autoMb +

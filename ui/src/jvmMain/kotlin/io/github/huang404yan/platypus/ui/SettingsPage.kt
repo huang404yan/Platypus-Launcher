@@ -1220,6 +1220,14 @@ private fun DownloadTab(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // 明文 http 只提醒不拦：内网镜像走 http 是正当场景，但篡改风险要说在明面上。
+                if (Endpoints.isPlaintextBase(serverBase)) {
+                    Text(
+                        strings[UiText.SETTINGS_DL_SERVER_PLAIN_HTTP],
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 if (!serviceReady) {
                     Text(
                         strings[UiText.SETTINGS_DL_SERVER_MISSING],

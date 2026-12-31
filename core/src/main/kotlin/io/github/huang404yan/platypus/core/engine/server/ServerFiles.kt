@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.engine.server
 
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.PathStat
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.install.ServerInstaller
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
@@ -38,6 +39,16 @@ object ServerFiles {
     /** 目录里那个能开服的脚本；一个都没有就是 null。 */
     fun scriptOf(dir: FsPath, windows: Boolean = isWindows()): FsPath? =
         scriptNames(windows).map { dir.child(it) }.firstOrNull { LocalFiles.isFile(it) }
+
+    /**
+     * 开服脚本的文件摘要（在不在、多大、上次改于何时）。
+     *
+     * 给「外来目录首次开服确认」那一步用：只报属性**不读内容**——内容既没必要读，
+     * 还会把脚本里的字带进界面，多一条提示注入的路。stat 不到（脚本刚好被删）返回
+     * null，调用方按「没有开服脚本」的既有路径处理。
+     */
+    fun scriptStat(dir: FsPath, windows: Boolean = isWindows()): PathStat? =
+        scriptOf(dir, windows)?.let { (LocalFiles.stat(it) as? Outcome.Ok)?.value }
 
     /** 这个目录在不在。服务端目录不存在时界面上那句话与「没装服务端」是两回事。 */
     fun isDirectory(dir: FsPath): Boolean = LocalFiles.isDirectory(dir)

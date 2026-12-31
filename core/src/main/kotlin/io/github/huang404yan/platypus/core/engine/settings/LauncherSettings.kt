@@ -252,6 +252,18 @@ data class LauncherSettings(
      * 而且同时往同一个游戏目录里写文件本来就不安全。
      */
     val parallelTasks: Int = DEFAULT_PARALLEL_TASKS,
+    /**
+     * 已经确认过「里面的开服脚本可以执行」的服务端目录（键是
+     * [io.github.huang404yan.platypus.core.engine.server.ServerScriptConsent.keyOf]
+     * 的规范化路径，2026-12-31 加）。
+     *
+     * 外来整合包自带的开服脚本点「开服」会被原样执行，每个目录第一次经界面启动前
+     * 要弹一次确认；用户点过「确认并启动」的目录记进这一格，下次不再弹。键用规范化
+     * 路径：同一目录换写法（反斜杠与 /、末尾斜杠）还是同一条；目录删掉重建（路径
+     * 相同）也仍然算确认过——脚本是哪个文件都不变，重弹一次只添堵。老 settings.json
+     * 没有这一格，反序列化取空列表，等于全部目录重新确认一次。
+     */
+    val confirmedServerDirs: List<String> = emptyList(),
     val topBarBrandOpen: Boolean = true,
     val topBarVersionOpen: Boolean = true,
     val topBarShowLabels: Boolean = true,

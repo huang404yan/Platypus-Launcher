@@ -100,6 +100,16 @@ object Endpoints {
     }
 
     /**
+     * 用户填的镜像根是不是明文 http（http:// 开头，大小写不敏感）。
+     *
+     * 对归一化之后的值判断而不是对原文判断：原文可能带引号、带空白，只有归一化才
+     * 是「保存之后真正生效的样子」。https 与空串都不是明文。只提示、不阻止保存
+     * 也不阻断下载——内网镜像走 http 是正当场景。
+     */
+    fun isPlaintextBase(raw: String): Boolean =
+        normalizeBase(raw).startsWith("http://", ignoreCase = true)
+
+    /**
      * 空壳版没填地址时，这一句给用户看。界面直接拿去显示，不要各写一份。
      */
     const val SHELL_HINT: String =

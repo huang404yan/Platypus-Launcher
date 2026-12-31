@@ -333,6 +333,8 @@ enum class UiText {
     SETTINGS_DL_SERVER_CONVENTION,
     /** 设置 · 下载：还没填地址时的红字说明。 */
     SETTINGS_DL_SERVER_MISSING,
+    /** 设置 · 下载：镜像根填了明文 http 时的常驻警告。 */
+    SETTINGS_DL_SERVER_PLAIN_HTTP,
     /** 设置 · 下载：下载源那张卡的标题。 */
     SETTINGS_DL_SOURCE_TITLE,
     /** 设置 · 下载：下载源那张卡的说明。 */
@@ -1242,6 +1244,16 @@ enum class UiText {
     LINK_DIR,
     /** 联机页 · 把一台服务端从列表里去掉的按钮。 */
     LINK_FROM_LIST,
+    /** 联机页 · 外来目录首启确认的标题。 */
+    LINK_SCRIPT_CONFIRM_TITLE,
+    /** 联机页 · 外来目录首启确认的说明。 */
+    LINK_SCRIPT_CONFIRM_BODY,
+    /** 联机页 · 外来目录首启确认的「确认并启动」按钮。 */
+    LINK_SCRIPT_CONFIRM_START,
+    /** 联机页 · 外来目录首启确认的「先不启动」按钮。 */
+    LINK_SCRIPT_CONFIRM_NOT_NOW,
+    /** 联机页 · 读不到脚本摘要时的一句。 */
+    LINK_SCRIPT_CONFIRM_NO_STAT,
     /** 联机页 · 在线玩家那张卡。 */
     LINK_PLAYERS,
     /** 联机页 · 还没问过时的按钮：看谁在线。 */

@@ -39,6 +39,15 @@ class EndpointsTest {
     }
 
     @Test
+    fun `明文镜像根判定`() {
+        assertTrue(Endpoints.isPlaintextBase("http://intra.local:8080"))
+        assertTrue(Endpoints.isPlaintextBase("  \"HTTP://Mirror.Example\"  "))
+        assertFalse(Endpoints.isPlaintextBase("https://mirror.example.com"))
+        assertFalse(Endpoints.isPlaintextBase(""))
+        assertFalse(Endpoints.isPlaintextBase("not a url"))
+    }
+
+    @Test
     fun `镜像根要 http 或 https 开头`() {
         assertEquals("", Endpoints.normalizeBase("mirror.example.com"))
         assertEquals("", Endpoints.normalizeBase("ftp://mirror.example.com"))
