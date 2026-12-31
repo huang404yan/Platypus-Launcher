@@ -8445,6 +8445,8 @@ object UiStringsZhCn : UiStrings {
         UiText.GUIDE_DETAIL_LAUNCHER_FOLDER -> "这是本启动器的游戏目录，目前还没有安装版本。点下方按钮去下载。"
         UiText.GUIDE_ACTION_DOWNLOAD -> "去下载游戏版本"
         UiText.INSTANCE_CARD_DIRECT_LAUNCH -> "直接调用"
+        UiText.INSTANCE_DIRECT_LAUNCH_NOTE ->
+            "「直接调用」是临时玩这一趟：本次启动临时切到该实例所在目录，全局游戏目录不变，关掉启动器不保留；想长期留下这个实例，先点卡片上的「存到本启动器」。"
         UiText.INSTANCE_CARD_SAVE_LOCAL -> "存到本启动器"
     }
 
@@ -16664,6 +16666,8 @@ object UiStringsEnUs : UiStrings {
         UiText.GUIDE_DETAIL_LAUNCHER_FOLDER -> "This is this launcher's game folder, with no installed versions yet. Use the button below to download one."
         UiText.GUIDE_ACTION_DOWNLOAD -> "Download a game version"
         UiText.INSTANCE_CARD_DIRECT_LAUNCH -> "Launch directly"
+        UiText.INSTANCE_DIRECT_LAUNCH_NOTE ->
+            "\"Launch directly\" is for a one-off play: this launch temporarily switches to that instance's folder, the global game folder stays unchanged, and nothing is kept after closing the launcher; to keep the instance around, use \"Save to this launcher\" on the card first."
         UiText.INSTANCE_CARD_SAVE_LOCAL -> "Save to this launcher"
     }
 

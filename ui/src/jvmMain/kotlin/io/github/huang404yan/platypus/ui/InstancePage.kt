@@ -1260,6 +1260,7 @@ var query by rememberSaveable { mutableStateOf("") }
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        Hint(strings[UiText.INSTANCE_DIRECT_LAUNCH_NOTE])
                     }
                     if (prunedNotice.isNotBlank()) Hint(prunedNotice)
                     if (editNotice.isNotBlank()) Hint(editNotice)

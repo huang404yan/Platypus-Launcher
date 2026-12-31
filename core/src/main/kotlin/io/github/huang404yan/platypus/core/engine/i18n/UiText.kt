@@ -822,6 +822,8 @@ enum class UiText {
     INSTANCE_REGISTER_ALL_FILTERED,
     /** 实例页 · 登记之后能做什么。 */
     INSTANCE_REGISTER_ALL_HINT,
+    /** 实例页 · 「直接调用」只是临时玩这一趟的说明。 */
+    INSTANCE_DIRECT_LAUNCH_NOTE,
     /** 实例页 · 分段里「没归过类」那一段的标题。 */
     INSTANCE_SECTION_UNGROUPED,
     /** 实例页 · 整组改名的按钮。 */
