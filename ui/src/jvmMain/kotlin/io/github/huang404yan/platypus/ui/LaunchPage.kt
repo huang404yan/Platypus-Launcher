@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -2735,8 +2736,17 @@ private fun OfflineIdentityFields(
                 enabled = !busy,
                 supportingText = { Text(strings[UiText.LAUNCH_OFFLINE_NAME_HINT]) },
             )
-            TextButton(onClick = { advanced = !advanced }, enabled = !busy) {
-                Text(strings[UiText.LAUNCH_OFFLINE_UUID_CUSTOM] + if (advanced) " ▾" else " ▸")
+            // 折叠入口收紧凑：默认 TextButton 的垂直内边距会撑出约 40dp 行高，
+            // 它在这列里只是个次级开关，收到 XS 让行与行贴齐（2026-12-31 走查反馈「可缩小些」）。
+            TextButton(
+                onClick = { advanced = !advanced },
+                enabled = !busy,
+                contentPadding = PaddingValues(horizontal = Space.SM, vertical = Space.XS),
+            ) {
+                Text(
+                    strings[UiText.LAUNCH_OFFLINE_UUID_CUSTOM] + if (advanced) " ▾" else " ▸",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
             if (advanced) {
             Row(
