@@ -54,6 +54,7 @@ import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.memoryDisplayText
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.install.ServerInstallProgress
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
@@ -137,10 +138,12 @@ internal fun ServerPageContent(
     // 服务端内存默认跟随设置页的全局内存（按本机物理内存自动算）；输入框仍可独立改，
     // 只影响本次安装（2026-12-31 走查反馈：这个框大多数人不会填）。
     var memoryText by remember { mutableStateOf(ServerInstaller.DEFAULT_MEMORY_MB.toString()) }
+    var memoryUnit by remember { mutableStateOf("AUTO") }
     LaunchedEffect(Unit) {
         val repository = backend?.settings ?: return@LaunchedEffect
         val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() } ?: return@LaunchedEffect
         memoryText = MemoryDefaults.resolve(stored.defaultMemoryMb, stored.defaultMemoryAuto, SystemMemory.totalMb).toString()
+        memoryUnit = stored.memoryDisplayUnit
     }
 var filterText by rememberSaveable { mutableStateOf("") }
 var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableStateOf(VersionScope()) }
@@ -532,7 +535,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         // 2026-12-26 BF-17：「接管已有服务器」卡搬到「联机 → 服务器」（LinkPage.ServerColumn）。
 
         if (entries.isNotEmpty()) {
-            ServerRegistryCard(entries = entries)
+            ServerRegistryCard(entries = entries, memoryUnit = memoryUnit)
         }
 
         // 2026-12-26 BF-17：「搜索服务器（查远端服务器）」卡搬到「联机 → 服务器」（LinkPage.ServerColumn）。
@@ -950,7 +953,7 @@ private fun ServerReadyCard(result: ServerInstallResult, shell: SystemShell?) {
  * 不再重复放一套管理按钮。
  */
 @Composable
-private fun ServerRegistryCard(entries: List<ServerEntry>) {
+private fun ServerRegistryCard(entries: List<ServerEntry>, memoryUnit: String) {
     val strings = LocalUiStrings.current
     Card(
         Modifier.fillMaxWidth(),
@@ -977,7 +980,7 @@ private fun ServerRegistryCard(entries: List<ServerEntry>) {
                         )
                     }
                     Text(
-                        strings.serverMemoryLine(entry.memoryMb),
+                        memoryDisplayText(entry.memoryMb, memoryUnit, strings),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

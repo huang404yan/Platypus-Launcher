@@ -2168,6 +2168,11 @@ enum class UiText {
     /** 启动页 · 正版账号 UUID 的复制按钮。 */
     LAUNCH_ID_UUID_COPY,
 
+    /** 设置 · 内存显示单位的三个选项。 */
+    SETTINGS_MEMORY_UNIT_AUTO,
+    SETTINGS_MEMORY_UNIT_MB,
+    SETTINGS_MEMORY_UNIT_GB,
+
     /** 服务端配置 · 内存行标签。 */
     SERVERCFG_MEMORY_LABEL,
 

@@ -7715,6 +7715,9 @@ object UiStringsZhCn : UiStrings {
         UiText.SERVERPLAYER_LEVEL_3 -> "3 · 能踢人、封人"
         UiText.SERVERPLAYER_LEVEL_4 -> "4 · 全部权限"
         UiText.LAUNCH_ID_UUID_COPY -> "复制 UUID"
+        UiText.SETTINGS_MEMORY_UNIT_AUTO -> "自动（大值带 GB）"
+        UiText.SETTINGS_MEMORY_UNIT_MB -> "MB"
+        UiText.SETTINGS_MEMORY_UNIT_GB -> "GB"
         UiText.SERVERCFG_BACK -> "← 返回服务端"
         UiText.SERVERCFG_MEMORY_LABEL -> "内存（MB，512–32768）"
         UiText.SERVERCFG_MEMORY_APPLY -> "应用内存"
@@ -15850,6 +15853,9 @@ object UiStringsEnUs : UiStrings {
         UiText.SERVERPLAYER_LEVEL_3 -> "3 · Can kick and ban"
         UiText.SERVERPLAYER_LEVEL_4 -> "4 · Full permissions"
         UiText.LAUNCH_ID_UUID_COPY -> "Copy UUID"
+        UiText.SETTINGS_MEMORY_UNIT_AUTO -> "Auto (GB for large values)"
+        UiText.SETTINGS_MEMORY_UNIT_MB -> "MB"
+        UiText.SETTINGS_MEMORY_UNIT_GB -> "GB"
         UiText.SERVERCFG_BACK -> "← Back to servers"
         UiText.SERVERCFG_MEMORY_LABEL -> "Memory (MB, 512–32768)"
         UiText.SERVERCFG_MEMORY_APPLY -> "Apply memory"
@@ -23241,13 +23247,26 @@ object UiTexts {
  */
 internal fun memoryGbSuffix(mb: Int, open: String, close: String): String {
     if (mb < 1024) return ""
+    return open + memoryGbNumber(mb) + " GB" + close
+}
+
+private fun memoryGbNumber(mb: Int): String {
     val oneDecimal = (mb * 10 / 1024.0).let { Math.round(it) / 10.0 }
-    val text = if (oneDecimal % 1.0 == 0.0) {
-        java.util.Locale.ROOT.let { String.format(it, "%.0f", oneDecimal) }
+    return if (oneDecimal % 1.0 == 0.0) {
+        String.format(java.util.Locale.ROOT, "%.0f", oneDecimal)
     } else {
-        java.util.Locale.ROOT.let { String.format(it, "%.1f", oneDecimal) }
+        String.format(java.util.Locale.ROOT, "%.1f", oneDecimal)
     }
-    return open + text + " GB" + close
+}
+
+/**
+ * 按显示单位偏好格式化内存值：AUTO = 跟随 [UiStrings.serverMemoryLine]（大值带 GB 尾巴），
+ * MB / GB = 固定一种单位（2026-12-31 走查反馈：有人只认 GB 有人只认 MB，做成设置项）。
+ */
+fun memoryDisplayText(mb: Int, unit: String, strings: UiStrings): String = when (unit.uppercase()) {
+    "MB" -> mb.toString() + " MB"
+    "GB" -> memoryGbNumber(mb) + " GB"
+    else -> strings.serverMemoryLine(mb)
 }
 
 private fun trimCount(value: Double): String {

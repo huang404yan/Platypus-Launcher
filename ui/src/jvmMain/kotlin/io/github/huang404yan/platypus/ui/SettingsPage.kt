@@ -225,6 +225,8 @@ fun SettingsPage(
     var username by remember { mutableStateOf(LauncherSettings.DEFAULT_OFFLINE_USERNAME) }
     var gameRoot by remember { mutableStateOf("") }
     var memoryText by remember { mutableStateOf(Instance.DEFAULT_MEMORY_MB.toString()) }
+    /** 内存显示单位偏好：AUTO（大值带 GB 尾巴）/ MB / GB，写进设置。 */
+    var memoryUnitText by remember { mutableStateOf("AUTO") }
     /**
      * 默认内存用「自动（按物理内存算）」还是用手上这个数。
      *
@@ -294,6 +296,7 @@ fun SettingsPage(
         username = settings.offlineUsername
         gameRoot = settings.defaultGameRoot
         memoryAuto = settings.defaultMemoryAuto
+        memoryUnitText = settings.memoryDisplayUnit
         defaultIsolation = settings.defaultIsolation
         gameLanguage = settings.gameLanguage
         memoryText = MemoryDefaults.resolve(
@@ -792,6 +795,20 @@ fun SettingsPage(
     }
 
     /** 只恢复「启动」这一页自己管的五格；账号、用户名、凭据、备份、界面一概不动。 */
+    /** 单位偏好一格提交：三选一按钮点下去就写盘，与 memoryAuto 同一套回滚口径。 */
+    fun persistMemoryUnit(picked: String) {
+        if (memoryUnitText == picked) return
+        val previous = memoryUnitText
+        memoryUnitText = picked
+        commit(
+            key = "memoryUnit",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = { it.copy(memoryDisplayUnit = picked) },
+            onSuccess = { stored -> memoryUnitText = stored.memoryDisplayUnit },
+            onFailure = { memoryUnitText = previous },
+        )
+    }
+
     fun resetLaunchDefaults() {
         gameRoot = ""
         memoryAuto = true
@@ -808,6 +825,7 @@ fun SettingsPage(
                     defaultMemoryMb = autoMemoryMb,
                     defaultIsolation = true,
                     gameLanguage = "",
+                    memoryDisplayUnit = "AUTO",
                 )
             },
             onSuccess = { stored ->
@@ -1105,6 +1123,8 @@ fun SettingsPage(
                         memoryAuto = memoryAuto,
                         autoMemoryMb = autoMemoryMb,
                         onMemoryAutoChange = { persistMemoryAuto(it) },
+                        memoryUnit = memoryUnitText,
+                        onMemoryUnitChange = { persistMemoryUnit(it) },
                         defaultIsolation = defaultIsolation,
                         onDefaultIsolationChange = { persistDefaultIsolation(it) },
                         gameLanguage = gameLanguage,

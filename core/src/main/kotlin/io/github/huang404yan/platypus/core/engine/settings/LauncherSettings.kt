@@ -58,6 +58,11 @@ data class LauncherSettings(
      */
     val defaultIsolation: Boolean = true,
     /**
+     * 内存值怎么显示（2026-12-31 加）：AUTO = 1024 MB 以上自动带 GB 换算尾巴，
+     * MB / GB = 固定一种单位。写进设置而不是跟着语言走 —— 这是个人习惯，不是语言习惯。
+     */
+    val memoryDisplayUnit: String = "AUTO",
+    /**
      * 进游戏用哪个语言；空串表示跟随系统（2026-11-16 加）。
      *
      * 存的是 Minecraft 的 options.txt 里 lang: 那一行的值（zh_cn、en_us…），

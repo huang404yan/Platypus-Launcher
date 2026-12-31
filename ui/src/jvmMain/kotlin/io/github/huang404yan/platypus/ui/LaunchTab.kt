@@ -52,6 +52,9 @@ internal fun LaunchTab(
     memoryAuto: Boolean,
     autoMemoryMb: Int,
     onMemoryAutoChange: (Boolean) -> Unit,
+    /** 内存值显示单位偏好（AUTO / MB / GB），只管显示，不影响写入的数。 */
+    memoryUnit: String,
+    onMemoryUnitChange: (String) -> Unit,
     defaultIsolation: Boolean,
     onDefaultIsolationChange: (Boolean) -> Unit,
     gameLanguage: String,
@@ -138,6 +141,25 @@ internal fun LaunchTab(
                 enabled = loaded && !memoryAuto,
                 showPresets = !memoryAuto,
             )
+            // 显示单位三选一（2026-12-31 走查反馈）：习惯 GB 与习惯 MB 的人各选各的。
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
+                listOf(
+                    "AUTO" to UiText.SETTINGS_MEMORY_UNIT_AUTO,
+                    "MB" to UiText.SETTINGS_MEMORY_UNIT_MB,
+                    "GB" to UiText.SETTINGS_MEMORY_UNIT_GB,
+                ).forEach { (raw, key) ->
+                    if (memoryUnit == raw) {
+                        Button(onClick = { }, enabled = false) { Text(strings[key]) }
+                    } else {
+                        OutlinedButton(onClick = { onMemoryUnitChange(raw) }, enabled = loaded) {
+                            Text(strings[key])
+                        }
+                    }
+                }
+            }
             Text(
                 if (memoryAuto) {
                     strings[UiText.SETTINGS_LAUNCH_MEMORY_AUTO_HINT]
