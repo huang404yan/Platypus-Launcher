@@ -50,6 +50,8 @@ import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
+import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
@@ -132,7 +134,14 @@ internal fun ServerPageContent(
     // 默认落在游戏目录旁边的 server/，不和 .minecraft 混在一起
     var dirText by remember { mutableStateOf(defaultServerDir(initialGameRoot)) }
     var versionText by remember { mutableStateOf("") }
+    // 服务端内存默认跟随设置页的全局内存（按本机物理内存自动算）；输入框仍可独立改，
+    // 只影响本次安装（2026-12-31 走查反馈：这个框大多数人不会填）。
     var memoryText by remember { mutableStateOf(ServerInstaller.DEFAULT_MEMORY_MB.toString()) }
+    LaunchedEffect(Unit) {
+        val repository = backend?.settings ?: return@LaunchedEffect
+        val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() } ?: return@LaunchedEffect
+        memoryText = MemoryDefaults.resolve(stored.defaultMemoryMb, stored.defaultMemoryAuto, SystemMemory.totalMb).toString()
+    }
 var filterText by rememberSaveable { mutableStateOf("") }
 var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableStateOf(VersionScope()) }
     var manifest by remember { mutableStateOf(initialManifest) }
