@@ -1260,6 +1260,8 @@ fun LaunchPage(
             onPickIdentity = { pickIdentity(it) },
             identityTab = identityTab,
             onIdentityTab = { identityTab = it },
+            shell = backend?.systemShell,
+            onSideNotice = { notice = it },
             onOpenAccountPage = onOpenAccountPage,
             // 选中的这一版已经在跑时，主按钮不能再拉一次：同一个实例起两份会互抢存档目录。
             // 这时左栏下方那颗「结束这个版本的游戏」就是这一版唯一的主动作。
@@ -2218,6 +2220,10 @@ private fun LaunchSidePanel(
     blockedHint: String,
     onLaunch: () -> Unit,
     onStop: () -> Unit,
+    /** 复制 UUID 走系统剪贴板；预览渲染为 null 时按钮不出。 */
+    shell: SystemShell? = null,
+    /** 启动页提示条：复制结果的一行反馈走这里。 */
+    onSideNotice: (String) -> Unit = {},
 ) {
     val strings = LocalUiStrings.current
     val compact = rememberCompactWindow()
@@ -2241,6 +2247,8 @@ private fun LaunchSidePanel(
                 onTab = onIdentityTab,
                 onPick = onPickIdentity,
                 onOpenAccountPage = onOpenAccountPage,
+                shell = shell,
+                notice = onSideNotice,
             )
             IdentityBadge(
                 tab = when {
@@ -2857,6 +2865,10 @@ private fun IdentityPicker(
     onTab: (String) -> Unit,
     onPick: (StoredAccount?) -> Unit,
     onOpenAccountPage: () -> Unit,
+    /** 复制走系统剪贴板用；预览渲染时为 null，复制按钮不出。 */
+    shell: SystemShell? = null,
+    /** 复制结果的一行反馈写进启动页的提示条。 */
+    notice: (String) -> Unit = {},
 ) {
     val strings = LocalUiStrings.current
     val microsoft = accountList.filter { !it.isYggdrasil }
@@ -2891,6 +2903,32 @@ private fun IdentityPicker(
                     selected = active != null && active.key == account.key,
                     enabled = enabled,
                     onClick = { onPick(account) },
+                )
+            }
+        }
+        // 正版账号亮出 UUID 并给复制（2026-12-31 走查反馈：开白名单的正版服进不去，
+        // 服主按 UUID 加人才有效 —— 名字查不到的时候 UUID 是唯一凭证）。
+        if (active != null && !active.isYggdrasil) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
+                Text(
+                    active.uuid,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    strings[UiText.LAUNCH_ID_UUID_COPY],
+                    Modifier
+                        .clickable(enabled = enabled && shell != null) {
+                            notice(copyToClipboard(shell, active.uuid, strings[UiText.LAUNCH_ID_UUID_COPY]))
+                        },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }

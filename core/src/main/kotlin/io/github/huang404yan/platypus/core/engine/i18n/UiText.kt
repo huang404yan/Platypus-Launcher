@@ -2165,6 +2165,9 @@ enum class UiText {
     /** 服务端配置 · 返回按钮。 */
     SERVERCFG_BACK,
 
+    /** 启动页 · 正版账号 UUID 的复制按钮。 */
+    LAUNCH_ID_UUID_COPY,
+
     /** 服务端配置 · 内存行标签。 */
     SERVERCFG_MEMORY_LABEL,
 
