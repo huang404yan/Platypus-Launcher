@@ -612,6 +612,8 @@ var filterText by rememberSaveable { mutableStateOf("") }
     // 版本列表显示到哪一档。默认只看正式版：清单里四百多个版本，
     // 把快照和远古版一起铺出来等于让用户自己拿过滤框猜。
 var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableStateOf(VersionScope()) }
+    // 版本列表展开态：从列表点了版本就收起，页面收紧到加载器与安装按钮（2026-12-31 走查反馈）。
+    var versionListExpanded by rememberSaveable { mutableStateOf(true) }
 
     // Fabric：选中的版本变化时重新拉 loader 列表，默认落在最新 stable 上。
     var installFabric by remember { mutableStateOf(false) }
@@ -1176,7 +1178,20 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                     }
                 }
 
-                if (visible.isNotEmpty()) {
+                if (visible.isNotEmpty() && !versionListExpanded) {
+                    // 收起态：一颗按钮写当前选中，点它重新展开列表（口径照加载器的收起按钮）。
+                    OutlinedButton(
+                        onClick = { versionListExpanded = true },
+                        modifier = Modifier.widthIn(min = 140.dp).heightIn(min = 44.dp),
+                        enabled = !busy,
+                    ) {
+                        Text(
+                            if (versionText.isBlank()) strings[UiText.DOWNLOADS_VERSION_NOT_SELECTED]
+                            else strings.downloadsVersionButton(versionText.trim()),
+                            maxLines = 1,
+                        )
+                    }
+                } else if (visible.isNotEmpty()) {
                     // R6「卡片里不再放卡片」：分区已是卡片/单层，列表底只留 surfaceVariant 填充。
                     Box(
                         Modifier.fillMaxWidth()
@@ -1194,7 +1209,10 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                                             else Color.Transparent,
                                             MaterialTheme.shapes.small,
                                         )
-                                        .clickable(enabled = !busy) { versionText = entry.id }
+                                        .clickable(enabled = !busy) {
+                                            versionText = entry.id
+                                            versionListExpanded = false
+                                        }
                                         .padding(horizontal = Space.MD, vertical = Space.SM),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -1409,18 +1427,19 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                             .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                     )
                 }
-                SectionBlock(uiMode) {
-                    // 分步进度：每一步一行，卡在哪一步一眼能看出来。
-                    // 进度条与百分比不在这里重复了 —— 顶部的摘要卡已经画了一份，两处在同一屏里
-                    // 显示同一个百分比只会让人怀疑哪个才是真的。
-                    if (currentStep != InstallStep.IDLE) {
+                // 分步进度：每一步一行，卡在哪一步一眼能看出来。
+                // 进度条与百分比不在这里重复了 —— 顶部的摘要卡已经画了一份，两处在同一屏里
+                // 显示同一个百分比只会让人怀疑哪个才是真的。
+                // 没在安装时整块不画：空闲的分区卡在完整档就是一条白条（2026-12-31 走查反馈）。
+                if (currentStep != InstallStep.IDLE) {
+                    SectionBlock(uiMode) {
                         StepList(currentStep = currentStep, states = stepStates, strings = strings)
                     }
-
-                    // 装完的那一屏只有顶部那张卡 —— 它的收尾里已经带了「去启动」。
-                    // 这里原来还有一张「实例已就绪」卡，与顶部那张讲同一件事，
-                    // 而且它排在整页最下面，窗口小的时候根本看不见（docs/62 第 3、4 条）。
                 }
+
+                // 装完的那一屏只有顶部那张卡 —— 它的收尾里已经带了「去启动」。
+                // 这里原来还有一张「实例已就绪」卡，与顶部那张讲同一件事，
+                // 而且它排在整页最下面，窗口小的时候根本看不见（docs/62 第 3、4 条）。
             }
 
             // 主按钮钉底常驻（PCL 惯例，启动页「启动游戏」同款）：选完版本不用一路
