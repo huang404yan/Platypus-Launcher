@@ -685,7 +685,7 @@ fun App(
                             )
                             // 服务端不登记实例，所以没有「装完去启动」的回调
                             DOWNLOAD_TAB_SERVER -> ServerPage(initialGameRoot, backend, serverInstallRunner)
-                            else -> DownloadsPage(initialGameRoot, backend, tick) { instance ->
+                            else -> DownloadsPage(initialGameRoot, backend, tick, uiMode = uiMode) { instance ->
                                 focusKey = instanceKey(instance)
                                 launchRequestKey = null
                                 page = Page.LAUNCH
