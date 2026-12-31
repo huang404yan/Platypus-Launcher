@@ -443,7 +443,7 @@ object ServerInstaller {
                 "Purpur",
                 strings.coreBuildLabel(build.id.toString(), build.channel),
                 gameVersion,
-            ) + if (md5.isBlank()) strings.serverNoteNoChecksum() else "",
+            ) + if (md5.isBlank()) strings.serverNoteNoChecksum() else strings.serverNoteMd5(),
             onProgress = onProgress,
         )
     }

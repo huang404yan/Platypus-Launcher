@@ -948,6 +948,9 @@ interface UiStrings {
     /** Purpur 的上游不给校验值，收尾时要说清楚这一趟没核对。 */
     fun serverNoteNoChecksum(): String
 
+    /** Purpur 只发 MD5；核对过也要说明核对方式，免得用户以为没验。 */
+    fun serverNoteMd5(): String
+
     /** Mohist 是混合端，第一次开服慢，得提前说一句。 */
     fun serverNoteMohistHybrid(): String
 
@@ -9374,6 +9377,8 @@ object UiStringsZhCn : UiStrings {
 
     override fun serverNoteNoChecksum(): String = "上游没给校验值，这一次没核对文件完整性。"
 
+    override fun serverNoteMd5(): String = "本次以上游提供的 MD5 核对过文件完整性。"
+
     override fun serverNoteMohistHybrid(): String = "Mohist 是混合端，第一次开服会比纯服务端慢，它在展开模组。"
 
     override fun adoptionSummary(title: String, evidence: String, backup: String, backedUp: Boolean): String =
@@ -17472,6 +17477,9 @@ object UiStringsEnUs : UiStrings {
 
     override fun serverNoteNoChecksum(): String =
         " The upstream published no checksum, so this download was not verified."
+
+    override fun serverNoteMd5(): String =
+        " Integrity verified against the upstream MD5."
 
     override fun serverNoteMohistHybrid(): String =
         " Mohist is a hybrid server; the first start is slower than a pure server because it unpacks the mods."
