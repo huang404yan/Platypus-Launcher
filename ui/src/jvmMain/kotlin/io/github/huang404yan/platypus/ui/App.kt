@@ -552,7 +552,7 @@ fun App(
                 }
                 // 留白与小窗口有关：1280 宽时 24dp 只是呼吸感，1024 宽时它和左列一起
                 // 把表单挤得只剩一半。窄窗口收到 16dp，给内容让出位置。
-                val compact = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 1100.dp }
+                val compact = rememberCompactWindow()
                 Box(
                     Modifier.weight(1f).fillMaxHeight().padding(if (compact) Space.LG else Space.XL),
                     contentAlignment = Alignment.TopCenter,
@@ -793,7 +793,7 @@ fun App(
                 // 副页面以前是「铺满整块、文字从窗口左边缘起」，和主内容区那 24dp 留白
                 // 完全不是一个观感 —— 用户的原话是「离左侧有些近」。这里补上同一档留白，
                 // 窄窗口同样收到 16dp，免得表单被挤成一条。
-                val compactOverlay = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 1100.dp }
+                val compactOverlay = rememberCompactWindow()
                 Box(
                     Modifier.fillMaxSize()
                         .padding(if (compactOverlay) Space.LG else Space.XL),
@@ -1180,7 +1180,7 @@ private fun TopBar(
     onVersionOpenChange: (Boolean) -> Unit = {},
     onShowLabelsChange: (Boolean) -> Unit = {},
 ) {
-    val compact = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 1100.dp }
+    val compact = rememberCompactWindow()
     val tight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 720.dp }
     val labelsVisible = showLabels && !tight
     val strings = LocalUiStrings.current
@@ -1232,18 +1232,23 @@ private fun TopBar(
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                 val glyph = if (compact) 18.dp else 22.dp
                 val measurer = rememberTextMeasurer()
-                val tabLabelsVisible = labelsVisible && topBarLabelsFit(
-                    availableWidth = maxWidth,
-                    labelWidths = Page.entries.map { item ->
-                        with(LocalDensity.current) {
-                            measurer.measure(
-                                AnnotatedString(strings.pageName(item)),
-                                MaterialTheme.typography.titleMedium,
-                            ).size.width.toDp()
-                        }
-                    },
-                    glyphSize = glyph,
-                )
+                val labelWidths = Page.entries.map { item ->
+                    with(LocalDensity.current) {
+                        measurer.measure(
+                            AnnotatedString(strings.pageName(item)),
+                            MaterialTheme.typography.titleMedium,
+                        ).size.width.toDp()
+                    }
+                }
+                // 顶栏文字↔图标翻转也加滞回（2026-12-31 抖动反馈）：拖拽经过
+                // 临界宽度时普通布尔判定会来回翻。现在放不下立即藏；要恢复文字
+                // 得富余出 24dp 仍放得下才行，中间保持原状态。
+                var labelsFit by remember { mutableStateOf(true) }
+                val fitsNow = topBarLabelsFit(maxWidth, labelWidths, glyph)
+                val fitsWithSlack = topBarLabelsFit(maxWidth + 24.dp, labelWidths, glyph)
+                if (!labelsFit && fitsWithSlack) labelsFit = true
+                if (labelsFit && !fitsNow) labelsFit = false
+                val tabLabelsVisible = labelsVisible && labelsFit
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     Page.entries.forEach { item ->
                     // 悬停给一句「这项叫什么 + 快捷键」：文字藏起来时只看图标认不全，
@@ -1866,7 +1871,7 @@ private fun SubColumn(
     // 窄窗口收到 150dp：这一列只放短标签，不需要更宽。
     // 英文的 Download settings / Launch settings 在窄窗口里放不下时会折成两行；
     // 行高跟着文字长，不会把布局顶破。
-    val compact = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 1100.dp }
+    val compact = rememberCompactWindow()
     Surface(
         modifier = Modifier.width(if (compact) 150.dp else 176.dp).fillMaxHeight(),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),

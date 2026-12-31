@@ -2210,7 +2210,7 @@ private fun LaunchSidePanel(
     onStop: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    val compact = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 1100.dp }
+    val compact = rememberCompactWindow()
     Surface(
         Modifier.width(if (compact) 248.dp else 300.dp).fillMaxHeight(),
         color = MaterialTheme.colorScheme.surfaceVariant,
