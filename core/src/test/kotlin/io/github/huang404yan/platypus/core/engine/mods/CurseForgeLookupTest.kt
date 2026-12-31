@@ -55,6 +55,13 @@ class CurseForgeLookupTest {
     }
 
     @Test
+    fun `注入优先用户填的兜底：仓库构建里内置恒为空串`() {
+        assertEquals("user-key-1234567890", CurseForgeLookup.resolve(" user-key-1234567890 "))
+        assertEquals("", CurseForgeLookup.resolve(""))
+        assertEquals("", CurseForgeLookup.resolve("   "))
+    }
+
+    @Test
     fun `没填 Key 时不发请求而是直接说清楚`() {
         val error = runCatching {
             runBlocking { CurseForgeLookup.lookup("", listOf(123L)) }

@@ -1,3 +1,9 @@
+import java.security.SecureRandom
+import java.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -29,6 +35,41 @@ val msClientIdValue = providers.gradleProperty("platypus.msClientId")
     .getOrElse("")
     .trim()
 
+// CurseForge API Key 同一条路：**不进仓库**，正式版打包的人用 -Pplatypus.cfApiKey=…
+// 或环境变量 PLATYPUS_CF_API_KEY 传进来，加密后写进构建产物；孵化版与仓库源码恒为空串，
+// 用户在「设置 → 下载」里自己填（见 core/engine/mods/CurseForgeLookup.kt）。密文注入后
+// 「内置 Key 会随源码公开」的顾虑不再成立，但源码里依旧没有，只有包里有密文。
+val cfApiKeyValue = providers.gradleProperty("platypus.cfApiKey")
+    .orElse(providers.environmentVariable("PLATYPUS_CF_API_KEY"))
+    .getOrElse("")
+    .trim()
+
+// 正式版把注入的 ID 以 AES-256-GCM 密文写进 BuildInfo，包里不留明文（grep、反编译
+// 常量池都搜不到）。解密密钥同样必须随包带，但拆成三段随机掩码分别存放，运行时重组
+// —— 离线包做不到「不带上钥匙」，这是能做到的最高强度：算法与账号令牌同级
+// （core/platform/crypto/LocalSecrets，sealed: 格式），明文只在运行时取值器里短暂存在。
+data class SealedClient(val sealed: String, val keyA: String, val keyB: String, val keyC: String)
+
+fun sealSecret(plain: String): SealedClient {
+    if (plain.isEmpty()) return SealedClient("", "", "", "")
+    val rng = SecureRandom()
+    val key = ByteArray(32).also { rng.nextBytes(it) }
+    val iv = ByteArray(12).also { rng.nextBytes(it) }
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+    val body = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+    val b64 = Base64.getEncoder()
+    val a = ByteArray(32).also { rng.nextBytes(it) }
+    val b = ByteArray(32).also { rng.nextBytes(it) }
+    val c = ByteArray(32) { (key[it].toInt() xor a[it].toInt() xor b[it].toInt()).toByte() }
+    return SealedClient(
+        sealed = "sealed:" + b64.encodeToString(iv + body),
+        keyA = b64.encodeToString(a),
+        keyB = b64.encodeToString(b),
+        keyC = b64.encodeToString(c),
+    )
+}
+
 // 空壳发布包开关：默认完整（本机调试、自用构建都走完整版），
 // 只有出「开源版对外发布包」时才加 -Pplatypus.shell=。。。 见下方注释。
 // 为什么用构建开关而不是运行期判 Edition：空壳要保证**包里根本不含**可用的下载地址，
@@ -47,22 +88,56 @@ val generateBuildInfo = tasks.register("generateBuildInfo") {
     inputs.property("version", versionValue)
     inputs.property("group", groupValue)
     inputs.property("msClientId", clientIdValue)
+    inputs.property("cfApiKey", cfApiKeyValue)
     inputs.property("shell", shell.toString())
     outputs.dir(buildInfoDir)
     doLast {
+        val sealedClient = sealSecret(clientIdValue)
+        val sealedCf = sealSecret(cfApiKeyValue)
         val file = buildInfoDir.get().file("io/github/huang404yan/platypus/core/BuildInfo.kt").asFile
         file.parentFile.mkdirs()
         file.writeText(
             """
             package io.github.huang404yan.platypus.core
 
+            import io.github.huang404yan.platypus.core.platform.crypto.BuildSeal
+
             /** 由 Gradle 生成，请勿手改；改版本只改根 build.gradle.kts 的 version。 */
             object BuildInfo {
                 const val VERSION: String = "$versionValue"
                 const val GROUP: String = "$groupValue"
 
-                /** 这个包自带的微软应用 ID；空串表示没带（孵化版就是空串）。 */
-                const val MS_CLIENT_ID: String = "$clientIdValue"
+                /**
+                 * 这个包自带的微软应用 ID，AES-256-GCM 密文（sealed: 开头，与账号令牌
+                 * 同一格式）；空串表示没带（仓库源码、孵化版就是空串）。明文不进包，
+                 * 只有 [msClientId] 现场解出。
+                 */
+                const val MS_CLIENT_SEALED: String = "${sealedClient.sealed}"
+
+                /** 解密材料的三段随机掩码（Base64）；单独任何一段都不是完整密钥。 */
+                const val MS_CLIENT_KEY_A: String = "${sealedClient.keyA}"
+                const val MS_CLIENT_KEY_B: String = "${sealedClient.keyB}"
+                const val MS_CLIENT_KEY_C: String = "${sealedClient.keyC}"
+
+                /** 这个包自带的微软应用 ID；空串表示没带。每次现解，明文不驻留。 */
+                val msClientId: String
+                    get() = BuildSeal.open(MS_CLIENT_SEALED, MS_CLIENT_KEY_A, MS_CLIENT_KEY_B, MS_CLIENT_KEY_C)
+
+                /**
+                 * 这个包自带的 CurseForge API Key，同样 AES-256-GCM 密文；空串表示没带。
+                 * 正式版注入后，导出 CurseForge 包的文件归属核对开箱即用；孵化版仍是空串，
+                 * 用户在「设置 → 下载」里自己填。
+                 */
+                const val CF_API_KEY_SEALED: String = "${sealedCf.sealed}"
+
+                /** 解密材料的三段随机掩码（Base64）；单独任何一段都不是完整密钥。 */
+                const val CF_API_KEY_A: String = "${sealedCf.keyA}"
+                const val CF_API_KEY_B: String = "${sealedCf.keyB}"
+                const val CF_API_KEY_C: String = "${sealedCf.keyC}"
+
+                /** 这个包自带的 CurseForge API Key；空串表示没带。每次现解，明文不驻留。 */
+                val cfApiKey: String
+                    get() = BuildSeal.open(CF_API_KEY_SEALED, CF_API_KEY_A, CF_API_KEY_B, CF_API_KEY_C)
 
                 /**
                  * 空壳包：默认没有任何可用的下载/搜索服务地址，用户得自己去设置里填一个镜像根地址。

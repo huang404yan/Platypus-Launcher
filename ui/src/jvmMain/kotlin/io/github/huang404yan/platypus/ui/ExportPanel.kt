@@ -145,7 +145,8 @@ internal fun ExportPanel(
                         // 文件照样全打进包里 —— 这是正常结果，不是失败）。
                         curseLookup = if (format == ModpackExportFormat.CURSE) {
                             val key = runCancellableCatching { backend?.settings?.load() }.getOrNull()?.curseForgeApiKey.orEmpty()
-                            if (key.isBlank()) null else CurseForgeLookup.asCurseLookup(key, strings)
+                            val effective = CurseForgeLookup.resolve(key)
+                            if (effective.isBlank()) null else CurseForgeLookup.asCurseLookup(effective, strings)
                         } else {
                             null
                         },

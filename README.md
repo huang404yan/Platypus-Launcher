@@ -106,7 +106,7 @@ androidApp/      安卓端入口与独立 Compose 界面
 
 正版登录需要一个由微软分配的应用 ID。任何随安装包一起下发的 ID，都意味着所有下载者共用同一份他人名下的应用注册；一旦遭遇限流、收紧或滥用判定，拿到包的人无法自行处理：
 
-- **re 正式版**由本项目注入（`-Pplatypus.msClientId=` 或 `PLATYPUS_MS_CLIENT_ID`），下载者无需填写任何内容。
+- **re 正式版**由本项目注入微软应用 ID 与 CurseForge API Key（`-Pplatypus.msClientId=` / `-Pplatypus.cfApiKey=`，以 AES-256-GCM 密文进包），下载者无需填写任何内容。
 - **re 测试版**不内置。自己申请一个（免费，约三分钟），连同镜像根地址一起填进设置即可，填过一次一直记住，覆盖安装与升级都不会冲掉。字段与取值顺序见 [`ClientIds.kt`](core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/auth/ClientIds.kt)。
 
 自行构建：

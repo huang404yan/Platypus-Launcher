@@ -20,8 +20,9 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
  * 注册的应用」。两者同时存在时用注入的，否则正式版用户的登录会打到他填的 ID 上，
  * 而正式版并没有要求他填过。
  *
- * 反过来，**任何一份都不进仓库**：仓库里 [BuildInfo.MS_CLIENT_ID] 恒为空串，构建方在
- * 自己的机器上注入。这与 PCL / PCL-CE / HMCL 的做法一致 —— 公共 ID 随包发出去，
+ * 反过来，**任何一份都不进仓库**：仓库里 [BuildInfo.msClientId] 恒为空串，构建方在
+ * 自己的机器上注入（正式版注入的也是 AES-256-GCM 密文，解密见 BuildSeal）。这与
+ * PCL / PCL-CE / HMCL 的做法一致 —— 公共 ID 随包发出去，
  * 等于所有下载者共用一份别人名下的应用注册。
  */
 object ClientIds {
@@ -39,7 +40,7 @@ object ClientIds {
      * 缓存一次之后单测之间会互相污染。
      */
     fun builtin(): String {
-        val compiled = MicrosoftAuth.normalizeClientId(BuildInfo.MS_CLIENT_ID)
+        val compiled = MicrosoftAuth.normalizeClientId(BuildInfo.msClientId)
         if (compiled.isNotEmpty()) return compiled
         val fromProperty = System.getProperty(PROPERTY_NAME).orEmpty()
         if (fromProperty.isNotBlank()) return MicrosoftAuth.normalizeClientId(fromProperty)

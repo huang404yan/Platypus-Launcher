@@ -113,7 +113,8 @@ data class FirstRunState(
     /**
      * 这一份包没带微软应用 ID 时要补的那句话，带了就是空串。
      *
-     * 正式版由构建方把 ID 编进 `BuildInfo.MS_CLIENT_ID`，下载的人不用填；但仓库里那一份
+     * 正式版由构建方把 ID 密进 `BuildInfo.msClientId`（AES-256-GCM 密文，明文不进包），
+ * 下载的人不用填；但仓库里那一份
      * 永远是空串（见 [ClientIds]），谁从源码自己编一份正式版就会缺 ID。那句话只在缺的时候出现，
      * 免得对着一个已经能直接登录的包讲「去填一个 ID」。
      */

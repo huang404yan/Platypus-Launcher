@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.engine.mods
 
+import io.github.huang404yan.platypus.core.BuildInfo
 import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.engine.modpack.ModpackExport
 import kotlinx.coroutines.Dispatchers
@@ -26,8 +27,10 @@ import java.nio.charset.StandardCharsets
  *
  * 导出的 CurseForge 包靠它对上号：manifest.json 的 files 里只写 ID，导入方自己去下。
  * 和 Modrinth 那条路有一个根本区别 —— **CurseForge 的 API 要 Key**，而 Modrinth 不要。
- * 所以这里没有内置 Key，Key 由用户自己填在「设置 → 下载设置」里；没填就整项功能关闭。
- * 内置 Key 会随源码一起公开，轻则被刷爆额度，重则整个应用被封。
+ * Key 两条路：正式版由构建方以 AES-256-GCM 密文注入（[BuildInfo.cfApiKey]，明文不进包、
+ * 不进仓库），开箱即用；孵化版与仓库源码恒为空串，Key 由用户自己填在「设置 → 下载设置」
+ * 里，没填就整项功能关闭。曾经不做内置的理由是「内置 Key 会随源码一起公开」，密文注入后
+ * 这条不再成立 —— 源码里依旧没有，只有包里有密文。
  *
  * 一条都没命中是正常结果（本地改过的 jar、自己编译的、非 CurseForge 来源），返回空表；
  * 网络或接口出错则抛 IOException。Key 不对（403）单独说一句，别让用户以为是网络问题。
@@ -87,6 +90,16 @@ object CurseForgeLookup {
             }
             out
         }
+
+    /**
+     * 到底用哪个 Key：包里注入的（正式版）优先，其次用户在设置里填的。
+     * 每次现读不缓存，与 [io.github.huang404yan.platypus.core.engine.auth.ClientIds] 同一口径。
+     */
+    fun resolve(userValue: String): String {
+        val builtin = BuildInfo.cfApiKey.trim()
+        if (builtin.isNotEmpty()) return builtin
+        return userValue.trim()
+    }
 
     /** 给导出层用的适配器。网络错统一包成 IOException；取消原样上抛。 */
     fun asCurseLookup(apiKey: String, strings: UiStrings = UiStringsZhCn): ModpackExport.CurseLookup =
