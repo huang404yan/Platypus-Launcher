@@ -708,16 +708,8 @@ private fun ServerColumn(
     }
     if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
 
-    // 2026-12-26 BF-17：这两张卡从「下载 → 服务端」搬来 —— 那页是「装」，这两件事是「用」。
-    ServerAdoptionCard(
-        backend = backend,
-        enabled = true,
-        onAdopted = { scope.launch { reload() } },
-        onNotice = { text, _ -> onNotice(text) },
-    )
-    ServerStatusCard(pinger = backend?.serverPinger)
-    if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-
+    // 控制台紧随「我的服务器」：正在开服时排查输出是第一件事，压在页底没人看得见
+    // （2026-12-31 走查反馈）；接管与查状态是低频动作，排在它后面。
     if (console.running || console.lines.isNotEmpty()) {
         LinkCard(
             title = strings[UiText.LINK_CONSOLE],
@@ -781,6 +773,16 @@ private fun ServerColumn(
             }
         }
     }
+    if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+
+    // 2026-12-26 BF-17：这两张卡从「下载 → 服务端」搬来 —— 那页是「装」，这两件事是「用」。
+    ServerAdoptionCard(
+        backend = backend,
+        enabled = true,
+        onAdopted = { scope.launch { reload() } },
+        onNotice = { text, _ -> onNotice(text) },
+    )
+    ServerStatusCard(pinger = backend?.serverPinger)
 
     if (console.running) {
         if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()

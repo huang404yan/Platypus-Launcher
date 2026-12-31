@@ -63,7 +63,7 @@ internal fun UpdateSection(
                     if (latest != null) {
                         UpdateUiState.Available(latest, done.value.zipSha256)
                     } else {
-                        UpdateUiState.UpToDate
+                        UpdateUiState.UpToDate(done.value.zipSha256)
                     }
                 }
                 is Outcome.Failed -> UpdateUiState.Failed(describe(done.reason, strings))
@@ -80,7 +80,7 @@ internal fun UpdateSection(
             Text(strings[UiText.UPDATE_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
                 when (state) {
-                    UpdateUiState.Idle, UpdateUiState.UpToDate -> strings[UiText.UPDATE_STATUS_UP_TO_DATE]
+                    UpdateUiState.Idle, is UpdateUiState.UpToDate -> strings[UiText.UPDATE_STATUS_UP_TO_DATE]
                     UpdateUiState.Checking -> strings[UiText.UPDATE_STATUS_CHECKING]
                     is UpdateUiState.Available -> strings[UiText.UPDATE_STATUS_AVAILABLE]
                     is UpdateUiState.Failed -> strings[UiText.UPDATE_STATUS_FAILED]
@@ -107,11 +107,20 @@ internal fun UpdateSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            UpdateUiState.UpToDate -> Text(
+            is UpdateUiState.UpToDate -> Text(
                 strings.updateUpToDate(Brand.version),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            is UpdateUiState.UpToDate -> {
+                // 已是最新版也摆哈希：下载前对官方页自查不该等「有更新」才看得到（走查反馈）。
+                Text(
+                    strings.updateUpToDate(Brand.version),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                officialZipHash(current.zipSha256, strings)
+            }
 
             is UpdateUiState.Failed -> Text(
                 current.message,
@@ -156,30 +165,7 @@ internal fun UpdateSection(
                         Text(strings[UiText.UPDATE_OPEN_RELEASES])
                     }
                 }
-                // 官方 SHA256SUMS 里的 zip 哈希：只展示，让用户能和官方页公布值对上。
-                // 清单拉不到就说明「暂无」，不当作错误。
-                when (val hash = current.zipSha256) {
-                    null -> Text(
-                        strings[UiText.UPDATE_HASH_NONE],
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    else -> {
-                        val clipboard = LocalClipboardManager.current
-                        var copied by remember(hash) { mutableStateOf(false) }
-                        TextButton(
-                            onClick = {
-                                clipboard.setText(AnnotatedString(hash))
-                                copied = true
-                            },
-                        ) {
-                            Text(
-                                if (copied) strings.updateHashCopied() else strings.updateHashClickToCopy(hash.take(8)),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                    }
-                }
+                officialZipHash(current.zipSha256, strings)
             }
         }
 
@@ -207,9 +193,36 @@ internal fun UpdateSection(
 private sealed interface UpdateUiState {
     data object Idle : UpdateUiState
     data object Checking : UpdateUiState
-    data object UpToDate : UpdateUiState
+    data class UpToDate(val zipSha256: String? = null) : UpdateUiState
     data class Available(val release: ReleaseInfo, val zipSha256: String? = null) : UpdateUiState
     data class Failed(val message: String) : UpdateUiState
+}
+
+/** 官方 SHA256SUMS 里的 zip 哈希：只展示，让用户能和官方页公布值对上；清单拉不到就说明「暂无」，不当作错误。 */
+@Composable
+private fun officialZipHash(hash: String?, strings: UiStrings) {
+    when (hash) {
+        null -> Text(
+            strings[UiText.UPDATE_HASH_NONE],
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        else -> {
+            val clipboard = LocalClipboardManager.current
+            var copied by remember(hash) { mutableStateOf(false) }
+            TextButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(hash))
+                    copied = true
+                },
+            ) {
+                Text(
+                    if (copied) strings.updateHashCopied() else strings.updateHashClickToCopy(hash.take(8)),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
 }
 
 /** 发布说明通常很长，这里只留开头几行，剩下的去发布页看。 */
