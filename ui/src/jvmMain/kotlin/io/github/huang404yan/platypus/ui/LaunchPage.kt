@@ -2325,8 +2325,11 @@ private fun LaunchSidePanel(
                         // 身份三格照 PCL 的 PageLaunchLeft.xaml:43-60（正版 / 离线 / 第三方 三个 MyRadioButton）。
                         // 格子上只留三个词，解释放到下面账号行里 —— 三格回答「用哪一类身份」，
                         // 具体用哪个号在下面选，不让用户在格子上先读一遍说明书。
+                        // 离线字段只在「离线」格显示：正版与第三方身份的 UUID 分别
+                        // 由微软 / 第三方服发放，用户无权改，摆出来只会误导
+                        // （2026-12-31 真窗口走查用户拍板）。
                         OfflineIdentityFields(
-                            visible = activeAccount == null,
+                            visible = activeAccount == null && identityTab == IDENTITY_OFFLINE,
                             busy = busy,
                             username = username,
                             onUsernameChange = onUsernameChange,
@@ -2775,11 +2778,12 @@ private fun OfflineIdentityFields(
             TextButton(
                 onClick = { advanced = !advanced },
                 enabled = !busy,
+                modifier = Modifier.height(24.dp),
                 contentPadding = PaddingValues(horizontal = Space.SM, vertical = Space.XS),
             ) {
                 Text(
                     strings[UiText.LAUNCH_OFFLINE_UUID_CUSTOM] + if (advanced) " ▾" else " ▸",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                 )
             }
             if (advanced) {
