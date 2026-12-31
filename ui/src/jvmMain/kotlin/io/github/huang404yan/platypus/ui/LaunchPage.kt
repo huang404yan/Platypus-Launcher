@@ -132,6 +132,7 @@ import androidx.compose.ui.semantics.semantics
 import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
@@ -1124,8 +1125,10 @@ fun LaunchPage(
                     }
                     // 初始格跟着当前身份走：用着外置号就落在「第三方」格，没登录就落在「离线」格。
                     // 不能死落在「正版」：一个外置账号用户打开启动页，就看不见自己正在用的那个号。
+                    // 例外：正式版没登录过就落「正版」——正式版面向正版用户，默认要正版登录
+                    // 才能用（2026-12-31 用户定）；孵化版仍落离线，方便直接开玩。
                     identityTab = when {
-                        activeAccount == null -> IDENTITY_OFFLINE
+                        activeAccount == null -> if (Brand.isPreview) IDENTITY_OFFLINE else IDENTITY_MS
                         activeAccount!!.isYggdrasil -> IDENTITY_AUTH
                         else -> IDENTITY_MS
                     }
@@ -1159,7 +1162,7 @@ fun LaunchPage(
                     val wanted = stored.activeAccountUuid
                     activeAccount = if (wanted.isBlank()) null else saved.firstOrNull { AccountBootstrap.matches(it, wanted) }
                     identityTab = when {
-                        activeAccount == null -> IDENTITY_OFFLINE
+                        activeAccount == null -> if (Brand.isPreview) IDENTITY_OFFLINE else IDENTITY_MS
                         activeAccount!!.isYggdrasil -> IDENTITY_AUTH
                         else -> IDENTITY_MS
                     }
@@ -2762,7 +2765,6 @@ private fun OfflineIdentityFields(
 ) {
     if (!visible) return
     val strings = LocalUiStrings.current
-    var advanced by remember { mutableStateOf(false) }
         run {
             OutlinedTextField(
                 value = username,
@@ -2773,20 +2775,8 @@ private fun OfflineIdentityFields(
                 enabled = !busy,
                 supportingText = { Text(strings[UiText.LAUNCH_OFFLINE_NAME_HINT]) },
             )
-            // 折叠入口收紧凑：默认 TextButton 的垂直内边距会撑出约 40dp 行高，
-            // 它在这列里只是个次级开关，收到 XS 让行与行贴齐（2026-12-31 走查反馈「可缩小些」）。
-            TextButton(
-                onClick = { advanced = !advanced },
-                enabled = !busy,
-                modifier = Modifier.height(24.dp),
-                contentPadding = PaddingValues(horizontal = Space.SM, vertical = Space.XS),
-            ) {
-                Text(
-                    strings[UiText.LAUNCH_OFFLINE_UUID_CUSTOM] + if (advanced) " ▾" else " ▸",
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
-            if (advanced) {
+            // 勾选即展开（2026-12-31 走查拍板）：去掉「自定义 UUID ▸」折叠入口，
+            // 勾上勾选框直接出现自定义输入与复制；不勾就不显示这些内容。
             Row(
                 Modifier.fillMaxWidth().clickable(enabled = !busy) { onOfflineUuidCustomChange(!offlineUuidCustom) },
                 verticalAlignment = Alignment.CenterVertically,
@@ -2813,7 +2803,6 @@ private fun OfflineIdentityFields(
                         Text(strings[if (uuidInvalid) UiText.LAUNCH_OFFLINE_UUID_INVALID else UiText.LAUNCH_OFFLINE_UUID_HINT])
                     },
                 )
-            }
             val effectiveUuid = if (offlineUuidCustom) {
                 OfflineProfile.normalizeUuid(offlineUuid).orEmpty()
             } else {
@@ -2893,7 +2882,18 @@ private fun IdentityPicker(
                 enabled = enabled,
                 onClick = { onPick(null) },
             )
-            shown.isEmpty() && tab != IDENTITY_AUTH -> SectionHint(strings[UiText.LAUNCH_ID_EMPTY_MS])
+            shown.isEmpty() && tab != IDENTITY_AUTH -> {
+                SectionHint(strings[UiText.LAUNCH_ID_EMPTY_MS])
+                // 主页直接给登录入口（2026-12-31 用户拍板：正版登录在主页显示，
+                // 账号的增删改名仍在设置 → 账号）：登录是设备码流程，跳账号页发起。
+                Button(
+                    onClick = onOpenAccountPage,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(strings[UiText.LAUNCH_ID_MS_LOGIN], style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             else -> shown.forEach { account ->
                 IdentityRow(
                     title = account.name,

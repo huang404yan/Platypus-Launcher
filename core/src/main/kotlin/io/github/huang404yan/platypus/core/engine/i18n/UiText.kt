@@ -1086,6 +1086,7 @@ enum class UiText {
     LAUNCH_ID_TAB_AUTH,
     /** 启动页 · 一个微软账号都没有。 */
     LAUNCH_ID_EMPTY_MS,
+    LAUNCH_ID_MS_LOGIN,
     /** 启动页 · 账号行下面的小字：外置登录。 */
     LAUNCH_ID_KIND_AUTH,
     /** 启动页 · 账号行下面的小字：微软账号。 */
