@@ -125,7 +125,9 @@ object UpdateChecker {
         val newest = pickNewest(releases, currentVersion)
         val latest = newest?.takeIf { compareVersions(it.version, currentVersion) > 0 }
         // 哈希清单拉取失败不算失败：更新提示照常，只是哈希区显示「暂无」。
-        val zipSha256 = latest?.let { fetchZipSha256(it) }
+        // 已是最新时也拉：对账目标退到候选里最新的那个发布（通常就是自己这版），
+        // 否则 UpToDate 分支的哈希区永远是「暂无」，摆出来也没有意义。
+        val zipSha256 = (latest ?: newest)?.let { fetchZipSha256(it) }
         Outcome.Ok(
             UpdateCheckResult(
                 currentVersion = currentVersion,

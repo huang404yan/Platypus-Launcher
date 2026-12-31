@@ -107,13 +107,10 @@ internal fun UpdateSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            is UpdateUiState.UpToDate -> Text(
-                strings.updateUpToDate(Brand.version),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             is UpdateUiState.UpToDate -> {
                 // 已是最新版也摆哈希：下载前对官方页自查不该等「有更新」才看得到（走查反馈）。
+                // 注意 when 里只能有这一个 UpToDate 分支：前一批提交里旧分支没删，
+                // 新分支排在后面永远匹配不上，哈希区就「完全不显示」了。
                 Text(
                     strings.updateUpToDate(Brand.version),
                     style = MaterialTheme.typography.bodySmall,
