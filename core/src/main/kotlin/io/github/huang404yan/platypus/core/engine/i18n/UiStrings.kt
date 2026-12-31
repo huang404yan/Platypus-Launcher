@@ -6162,6 +6162,9 @@ interface UiStrings {
     /** 所有地址都拉取失败，count 是地址数，urls 是地址清单。 */
     fun fetchAllFailed(count: Int, urls: String): String
 
+    /** 官方直连拿到的版本 json 与清单条目的 sha1 对不上。versionId 是版本号。 */
+    fun installVersionJsonChecksumMismatch(versionId: String): String
+
     /** 拉取版本元数据时被取消（MetadataFetcher 兜底分支用）。 */
     val metadataFetchCancelled: String
 
@@ -14398,6 +14401,9 @@ object UiStringsZhCn : UiStrings {
 
     override fun fetchAllFailed(count: Int, urls: String): String =
         "拉取失败（已尝试 " + count + " 个地址）：" + urls
+
+    override fun installVersionJsonChecksumMismatch(versionId: String): String =
+        "版本 " + versionId + " 的 json 与官方清单里的 sha1 对不上，这份文件不会被使用。"
 
     override val metadataFetchCancelled: String = "元数据拉取已取消"
 
@@ -22995,6 +23001,9 @@ object UiStringsEnUs : UiStrings {
 
     override fun fetchAllFailed(count: Int, urls: String): String =
         "Fetching failed (tried " + count + " addresses): " + urls
+
+    override fun installVersionJsonChecksumMismatch(versionId: String): String =
+        "The version json for " + versionId + " does not match the sha1 in the official manifest; it will not be used."
 
     override val metadataFetchCancelled: String = "Metadata fetch cancelled"
 

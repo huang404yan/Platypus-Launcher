@@ -27,7 +27,20 @@ class MetadataFetcher(
         urls: List<String>,
         strings: UiStrings = UiStringsZhCn,
         source: DownloadSource = DownloadSource.DEFAULT,
-    ): String {
+    ): String = fetchTextFrom(urls, strings, source).text
+
+    /** 一次文本拉取的结果：实际命中哪个地址、文本是什么。要校验内容的调用方需要地址来决定这份文本可不可信。 */
+    data class FetchedText(
+        val url: String,
+        val text: String,
+    )
+
+    /** 与 [fetchText] 相同的地址轮换与重试逻辑，只是把实际命中的地址一并带回来。 */
+    suspend fun fetchTextFrom(
+        urls: List<String>,
+        strings: UiStrings = UiStringsZhCn,
+        source: DownloadSource = DownloadSource.DEFAULT,
+    ): FetchedText {
         if (!Endpoints.serviceReady()) throw IOException(Endpoints.SHELL_HINT)
         var active = DownloadSources.orderAll(urls, source)
         val tried = LinkedHashSet<String>()
@@ -37,7 +50,7 @@ class MetadataFetcher(
             for (url in active) {
                 tried += url
                 when (val result = attempt(url, strings)) {
-                    is Attempt.Ok -> return result.text
+                    is Attempt.Ok -> return FetchedText(url, result.text)
                     Attempt.Retryable -> retry += url
                     Attempt.Fatal -> Unit
                 }

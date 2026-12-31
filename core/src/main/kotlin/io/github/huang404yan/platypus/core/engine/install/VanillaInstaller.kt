@@ -27,6 +27,7 @@ import io.github.huang404yan.platypus.core.platform.fs.fsPathOf
 import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.http.JvmHttp
 import java.io.IOException
+import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -230,22 +231,32 @@ object VanillaInstaller {
     ): String {
         val requested = versionId.trim()
         require(requested.isNotEmpty()) { strings.installVersionIdEmpty }
-        return fetchText(
-            versionJsonUrlsFor(requested, manifest) { loadManifest(preferences = preferences) },
-            strings,
-            source = preferences.source,
-        )
+        val source = versionJsonSourceFor(requested, manifest) { loadManifest(preferences = preferences) }
+        val fetched = metadata.fetchTextFrom(source.urls, strings, source = preferences.source)
+        verifyVersionJsonSha1(requested, source.expectedSha1, source.officialUrl, fetched.url, fetched.text, strings)
+        return fetched.text
     }
 
     /**
-     * 调用方没带清单（一键装默认如此）或清单里没有这个版本时，先尽力拉一次清单拿官方 json 地址；
-     * 清单拉不到不拦路，仍退回 BMCLAPI 单版本接口。
+     * 版本 json 的下载候选与官方校验值。
+     *
+     * [expectedSha1] 是清单条目自带的 sha1 —— version_manifest_v2 里每个版本都写着
+     * 它指向的那个 json 文件的哈希；[officialUrl] 是清单条目的官方地址。镜像与
+     * BMCLAPI 兜底会改写 json 里的下载地址，字面与官方必然不同，所以只有命中
+     * 官方地址的那份才可信地校验 sha1。
      */
-    internal suspend fun versionJsonUrlsFor(
+    internal data class VersionJsonSource(
+        val urls: List<String>,
+        val expectedSha1: String?,
+        val officialUrl: String?,
+    )
+
+    /** 调用方没带清单（一键装默认如此）或清单里没有这个版本时，先尽力拉一次清单拿官方 json 地址；清单拉不到不拦路，仍退回 BMCLAPI 单版本接口。 */
+    internal suspend fun versionJsonSourceFor(
         id: String,
         manifest: VersionManifest?,
         loadManifest: suspend () -> VersionManifest,
-    ): List<String> {
+    ): VersionJsonSource {
         var resolved = manifest
         if (resolved?.find(id)?.url.isNullOrBlank() != false) {
             resolved = try {
@@ -256,7 +267,41 @@ object VanillaInstaller {
                 resolved
             }
         }
-        return versionJsonUrls(id, resolved)
+        val entry = resolved?.find(id)
+        return VersionJsonSource(
+            urls = versionJsonUrls(id, resolved),
+            expectedSha1 = entry?.sha1?.takeIf { it.isNotBlank() },
+            officialUrl = entry?.url?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    internal suspend fun versionJsonUrlsFor(
+        id: String,
+        manifest: VersionManifest?,
+        loadManifest: suspend () -> VersionManifest,
+    ): List<String> = versionJsonSourceFor(id, manifest, loadManifest).urls
+
+    /**
+     * 官方直连的版本 json 要与清单条目的 sha1 对上。镜像与 BMCLAPI 兜底会改写
+     * json 里的下载地址，字面与官方不同，只对命中官方地址的那份校验；
+     * 清单条目没给 sha1 时维持现状不拦。
+     */
+    internal fun verifyVersionJsonSha1(
+        versionId: String,
+        expected: String?,
+        officialUrl: String?,
+        fetchedUrl: String,
+        text: String,
+        strings: UiStrings,
+    ) {
+        if (expected.isNullOrBlank() || officialUrl.isNullOrBlank() || fetchedUrl != officialUrl) return
+        val actual = runCatching {
+            MessageDigest.getInstance("SHA-1").digest(text.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+        }.getOrNull() ?: return
+        if (!actual.equals(expected, ignoreCase = true)) {
+            throw IOException(strings.installVersionJsonChecksumMismatch(versionId))
+        }
     }
 
     /**

@@ -1,7 +1,9 @@
 package io.github.huang404yan.platypus.core.engine.install
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.version.parseVersionManifest
 import java.io.IOException
+import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -67,6 +69,42 @@ class VanillaInstallerMetadataTest {
         assertFailsWith<CancellationException> {
             VanillaInstaller.versionJsonUrlsFor("1.20.1", null) { throw CancellationException("stop") }
         }
+        Unit
+    }
+
+    @Test
+    fun `版本json来源带出清单条目的sha1与官方地址`() = runBlocking {
+        val manifest = parseVersionManifest(
+            "{\"versions\":[{\"id\":\"1.20.1\",\"type\":\"release\",\"url\":\"$officialUrl\",\"sha1\":\"abc123\"}]}",
+        )
+        val source = VanillaInstaller.versionJsonSourceFor("1.20.1", manifest) {
+            throw AssertionError("不该再拉清单")
+        }
+        assertEquals("abc123", source.expectedSha1)
+        assertEquals(officialUrl, source.officialUrl)
+    }
+
+    @Test
+    fun `官方直连的版本json与清单sha1对不上时报错`() {
+        val jsonText = "{\"id\":\"1.20.1\"}"
+        val realSha1 = MessageDigest.getInstance("SHA-1").digest(jsonText.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        // 官方地址命中且哈希吻合：放行。
+        VanillaInstaller.verifyVersionJsonSha1("1.20.1", realSha1, officialUrl, officialUrl, jsonText, UiStringsZhCn)
+        // 官方地址命中但哈希对不上：报错，报错里带版本号。
+        val e = assertFailsWith<IOException> {
+            VanillaInstaller.verifyVersionJsonSha1("1.20.1", "deadbeef", officialUrl, officialUrl, jsonText, UiStringsZhCn)
+        }
+        assertTrue("1.20.1" in e.message.orEmpty(), "报错要带版本号：" + e.message)
+    }
+
+    @Test
+    fun `镜像与BMCL兜底命中时不校验sha1`() {
+        val jsonText = "{\"id\":\"1.20.1\"}"
+        // 命中的不是官方地址（镜像或 BMCLAPI 兜底会改写 json 内容）：不校验。
+        VanillaInstaller.verifyVersionJsonSha1("1.20.1", "deadbeef", officialUrl, bmclVersionUrl, jsonText, UiStringsZhCn)
+        // 清单条目没给 sha1：维持现状不拦。
+        VanillaInstaller.verifyVersionJsonSha1("1.20.1", null, officialUrl, officialUrl, jsonText, UiStringsZhCn)
         Unit
     }
 }
