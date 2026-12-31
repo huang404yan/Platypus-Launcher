@@ -1076,6 +1076,7 @@ fun SettingsPage(
                     onPickConnections = { persistConnections(it) },
                     parallelTasks = parallelTasks,
                     onPickParallelTasks = { persistParallelTasks(it) },
+                    uiMode = uiMode,
                 )
                 SETTINGS_TAB_SAVES -> SavesTab(
                     enabled = autoBackupEnabled,
@@ -1086,6 +1087,7 @@ fun SettingsPage(
                     onKeepChange = { autoBackupKeep = it },
                     loaded = loaded,
                     onResetDefaults = { resetSavesDefaults() },
+                    uiMode = uiMode,
                 )
                 SETTINGS_TAB_UI -> InterfaceTab(
                     theme = theme,
@@ -1101,6 +1103,7 @@ fun SettingsPage(
                     uiFont = fontText,
                     onPickUiFont = { persistUiFont(it) },
                     onPickTrayEnabled = { persistTray(it) },
+                    mode = uiMode,
                 )
                 SETTINGS_TAB_OTHER -> OtherTab(
                     loadedFrom = loadedFrom,
@@ -1111,6 +1114,7 @@ fun SettingsPage(
                     transferBusy = transferBusy,
                     onExport = { exportSettings() },
                     onImport = { importSettings() },
+                    uiMode = uiMode,
                 )
                 else -> {
                     LaunchTab(
@@ -1170,6 +1174,8 @@ private fun DownloadTab(
     onPickConnections: (Int) -> Unit,
     parallelTasks: Int,
     onPickParallelTasks: (Int) -> Unit,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
+    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     // 测速结果只活在这一页里：它是「这会儿哪条快」的现场快照，
@@ -1220,10 +1226,12 @@ private fun DownloadTab(
                     )
                 }
             }
+            if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         }
         SettingCard(
             strings[UiText.SETTINGS_DL_SOURCE_TITLE],
             strings[UiText.SETTINGS_DL_SOURCE_HINT],
+            uiMode = uiMode,
         ) {
             DownloadSource.entries.forEach { option ->
                 DownloadSourceRow(
@@ -1233,9 +1241,11 @@ private fun DownloadTab(
                 )
             }
         }
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_DL_PROBE_TITLE],
             strings[UiText.SETTINGS_DL_PROBE_HINT],
+            uiMode = uiMode,
         ) {
             val candidates = remember(serverBase) {
                 if (Endpoints.shell) {
@@ -1326,9 +1336,11 @@ private fun DownloadTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_DL_CONN_TITLE],
             strings.connectionsHint(DownloadPreference.MAX_CONNECTIONS),
+            uiMode = uiMode,
         ) {
             val auto = connections <= 0
             val effective = if (auto) DownloadPreference.DEFAULT_CONNECTIONS else connections
@@ -1382,9 +1394,11 @@ private fun DownloadTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_DL_PAR_TITLE],
             strings.parallelHint(LauncherSettings.DEFAULT_PARALLEL_TASKS),
+            uiMode = uiMode,
         ) {
             Text(
                 strings.parallelNowLine(parallelTasks),
@@ -1410,9 +1424,11 @@ private fun DownloadTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_DL_MIRROR_TITLE],
             strings[UiText.SETTINGS_DL_MIRROR_HINT],
+            uiMode = uiMode,
         ) {
             Text(
                 if (Endpoints.shell) {
@@ -1426,9 +1442,11 @@ private fun DownloadTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_DL_CURSE_TITLE],
             strings[UiText.SETTINGS_DL_CURSE_HINT],
+            uiMode = uiMode,
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -1568,12 +1586,15 @@ private fun SavesTab(
     onKeepChange: (String) -> Unit,
     loaded: Boolean,
     onResetDefaults: () -> Unit,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
+    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         SettingCard(
             strings[UiText.SETTINGS_SAVES_TITLE],
             strings[UiText.SETTINGS_SAVES_HINT],
+            uiMode = uiMode,
         ) {
             Row(
                 Modifier.fillMaxWidth().clickable(enabled = loaded) { onEnabledChange(!enabled) }.padding(vertical = Space.XS),
@@ -1635,6 +1656,7 @@ private fun SavesTab(
                 )
             }
         }
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(strings[UiText.SETTINGS_SAVES_WHEN_TITLE], strings[UiText.SETTINGS_SAVES_WHEN_HINT]) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 InfoLine(strings[UiText.SETTINGS_SAVES_WHEN_TIME], strings[UiText.SETTINGS_SAVES_WHEN_TIME_NOTE])
@@ -1671,6 +1693,8 @@ private fun InterfaceTab(
     uiFont: String,
     onPickUiFont: (String) -> Unit,
     onPickTrayEnabled: (Boolean) -> Unit,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。与上面那个 uiMode（设置项当前值）不同。 */
+    mode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     // 系统当前深浅色：只用来给「跟随系统」那一格显示它现在落在哪一套。
@@ -1679,6 +1703,7 @@ private fun InterfaceTab(
         SettingCard(
             strings[UiText.SETTINGS_UI_THEME_TITLE],
             strings[UiText.SETTINGS_UI_THEME_HINT],
+            uiMode = mode,
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 LauncherTheme.entries.chunked(2).forEach { row ->
@@ -1702,9 +1727,11 @@ private fun InterfaceTab(
                 )
             }
         }
+        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_UI_MODE_TITLE],
             strings[UiText.SETTINGS_UI_MODE_HINT],
+            uiMode = mode,
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
@@ -1729,10 +1756,11 @@ private fun InterfaceTab(
                 )
             }
         }
+        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         // 卡名与说明取自语言文案表：只读英文的人也得先找得到这一张。
         val effective = LocalUiStrings.current
         val system = LauncherLanguage.systemDefault()
-        SettingCard(effective[UiText.LANGUAGE_TITLE], effective[UiText.LANGUAGE_NOTE]) {
+        SettingCard(effective[UiText.LANGUAGE_TITLE], effective[UiText.LANGUAGE_NOTE], uiMode = mode) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 LanguageRow(
                     title = effective[UiText.LANGUAGE_FOLLOW_SYSTEM],
@@ -1752,10 +1780,12 @@ private fun InterfaceTab(
                 }
             }
         }
+        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         // 界面缩放：整棵树按同一个比例缩。100% 就是完全听系统 DPI，不另给「跟随系统」。
         SettingCard(
             strings[UiText.SETTINGS_UI_SCALE_TITLE],
             strings[UiText.SETTINGS_UI_SCALE_HINT],
+            uiMode = mode,
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Row(
@@ -1813,9 +1843,11 @@ private fun InterfaceTab(
                 )
             }
         }
+        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_UI_FONT_TITLE],
             strings[UiText.SETTINGS_UI_FONT_HINT],
+            uiMode = mode,
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 LanguageRow(
@@ -1834,9 +1866,11 @@ private fun InterfaceTab(
                 )
             }
         }
+        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_UI_TRAY_TITLE],
             strings[UiText.SETTINGS_UI_TRAY_HINT],
+            uiMode = mode,
         ) {
             Row(
                 Modifier.fillMaxWidth().clickable { onPickTrayEnabled(!trayEnabled) },
@@ -1857,9 +1891,11 @@ private fun InterfaceTab(
                 }
             }
         }
+        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_UI_KEYS_TITLE],
             strings[UiText.SETTINGS_UI_KEYS_HINT],
+            uiMode = mode,
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 shortcutHints(LocalUiStrings.current).forEach { hint -> InfoLine(hint.combo, hint.what) }
@@ -2072,11 +2108,14 @@ private fun OtherTab(
     transferBusy: Boolean,
     onExport: () -> Unit,
     onImport: () -> Unit,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
+    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-        PortableCard(portableDataDir = portableDataDir, launcherDir = launcherDir)
-        SettingCard(strings[UiText.SETTINGS_OTHER_FILE_TITLE], strings[UiText.SETTINGS_OTHER_FILE_HINT]) {
+        PortableCard(portableDataDir = portableDataDir, launcherDir = launcherDir, uiMode = uiMode)
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        SettingCard(strings[UiText.SETTINGS_OTHER_FILE_TITLE], strings[UiText.SETTINGS_OTHER_FILE_HINT], uiMode = uiMode) {
             Text(
                 if (loadedFrom.isBlank()) strings[UiText.SETTINGS_OTHER_NO_PATH] else loadedFrom,
                 style = MaterialTheme.typography.bodySmall,
@@ -2095,9 +2134,11 @@ private fun OtherTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_OTHER_MOVE_TITLE],
             strings[UiText.SETTINGS_OTHER_MOVE_HINT],
+            uiMode = uiMode,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                 OutlinedButton(onClick = onExport, enabled = loaded && !transferBusy) { Text(strings[UiText.SETTINGS_OTHER_EXPORT]) }
@@ -2121,12 +2162,13 @@ private fun OtherTab(
  * 继而以为「设置丢了」。这里把真实路径摆出来，附带切换办法。
  */
 @Composable
-private fun PortableCard(portableDataDir: FsPath?, launcherDir: FsPath?) {
+private fun PortableCard(portableDataDir: FsPath?, launcherDir: FsPath?, uiMode: UiMode = UiMode.FULL) {
     val strings = LocalUiStrings.current
     if (portableDataDir != null) {
         SettingCard(
             strings[UiText.SETTINGS_PORTABLE_TITLE],
             strings[UiText.SETTINGS_PORTABLE_ON_HINT],
+            uiMode = uiMode,
         ) {
             InfoLine(strings[UiText.SETTINGS_PORTABLE_DATA_DIR], portableDataDir.text)
             Text(
@@ -2140,6 +2182,7 @@ private fun PortableCard(portableDataDir: FsPath?, launcherDir: FsPath?) {
     SettingCard(
         strings[UiText.SETTINGS_PORTABLE_TITLE],
         strings[UiText.SETTINGS_PORTABLE_OFF_HINT],
+        uiMode = uiMode,
     ) {
         Text(
             strings[UiText.SETTINGS_PORTABLE_OFF_NOW],
@@ -2173,12 +2216,15 @@ private fun InfoLine(label: String, value: String) {
 
 /** 设置页各二级项共用的一张卡片；「Java」页在别的文件里也要用，所以是 internal。 */
 @Composable
-internal fun SettingCard(title: String, hint: String, content: @Composable () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+internal fun SettingCard(
+    title: String,
+    hint: String,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片承载、简洁档单层（分区界线由调用方画）。默认完整档：账号/启动/Java 等别页调用点还没接两档化，不传即保持卡片承载。 */
+    uiMode: UiMode = UiMode.FULL,
+    content: @Composable () -> Unit,
+) {
+    if (uiMode == UiMode.SIMPLE) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             if (hint.isNotBlank()) {
                 Text(
@@ -2189,5 +2235,31 @@ internal fun SettingCard(title: String, hint: String, content: @Composable () ->
             }
             content()
         }
+    } else {
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                if (hint.isNotBlank()) {
+                    Text(
+                        hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                content()
+            }
+        }
     }
+}
+
+/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与 LinkPage 同款）。 */
+@Composable
+private fun SimpleSectionDivider() {
+    Box(
+        Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    )
 }

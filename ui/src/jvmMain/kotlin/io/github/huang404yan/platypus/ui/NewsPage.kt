@@ -69,6 +69,8 @@ private val NEWS_IMAGE_HEIGHT = 132.dp
 internal fun NewsPage(
     backend: LauncherBackend? = null,
     refreshTick: Int = 0,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
+    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -134,7 +136,7 @@ internal fun NewsPage(
                 Spacer(Modifier.width(Space.SM))
                 Text(strings[UiText.NEWS_LOADING], style = MaterialTheme.typography.bodySmall)
             }
-            current == null && failure.isNotBlank() -> NewsCard(strings[UiText.NEWS_FAIL_TITLE]) {
+            current == null && failure.isNotBlank() -> NewsCard(strings[UiText.NEWS_FAIL_TITLE], uiMode = uiMode) {
                 Text(failure, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 Text(
                     strings[UiText.NEWS_FAIL_NOTE],
@@ -142,14 +144,14 @@ internal fun NewsPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            current == null -> NewsCard(strings[UiText.NEWS_FAIL_TITLE]) {
+            current == null -> NewsCard(strings[UiText.NEWS_FAIL_TITLE], uiMode = uiMode) {
                 Text(
                     strings[UiText.NEWS_FAIL_RETRY],
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            current.isEmpty -> NewsCard(strings[UiText.NEWS_EMPTY_TITLE]) {
+            current.isEmpty -> NewsCard(strings[UiText.NEWS_EMPTY_TITLE], uiMode = uiMode) {
                 Text(
                     strings[UiText.NEWS_EMPTY_NOTE],
                     style = MaterialTheme.typography.bodyMedium,
@@ -162,10 +164,12 @@ internal fun NewsPage(
                     Text(failure, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 val thisYear = remember { Year.now().value }
-                current.items.forEach { item ->
+                current.items.forEachIndexed { index, item ->
+                    if (uiMode == UiMode.SIMPLE && index > 0) SimpleSectionDivider()
                     NewsItemCard(
                         item = item,
                         thisYear = thisYear,
+                        uiMode = uiMode,
                         strings = strings,
                         onOpenLink = { url ->
                             notice = shellNotice(
@@ -199,9 +203,10 @@ private fun NewsItemCard(
     thisYear: Int,
     strings: UiStrings,
     onOpenLink: (String) -> Unit,
+    uiMode: UiMode = UiMode.FULL,
 ) {
     val placeholder = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    NewsCard(item.title) {
+    NewsCard(item.title, uiMode = uiMode) {
         if (item.hasImage) {
             val bitmap = rememberNewsImage(item.imageUrl)
             val shape = RoundedCornerShape(8.dp)
@@ -237,17 +242,38 @@ private fun NewsItemCard(
 }
 
 @Composable
-private fun NewsCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(Space.MD),
-            verticalArrangement = Arrangement.spacedBy(Space.SM),
-        ) {
+private fun NewsCard(
+    title: String,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片承载、简洁档单层（分区界线由调用方画）。 */
+    uiMode: UiMode = UiMode.FULL,
+    content: @Composable () -> Unit,
+) {
+    if (uiMode == UiMode.SIMPLE) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
+    } else {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(
+                modifier = Modifier.padding(Space.MD),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                content()
+            }
+        }
     }
+}
+
+/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与 LinkPage 同款）。 */
+@Composable
+private fun SimpleSectionDivider() {
+    Box(
+        Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    )
 }
