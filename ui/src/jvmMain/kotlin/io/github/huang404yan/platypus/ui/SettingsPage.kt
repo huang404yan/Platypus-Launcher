@@ -1061,6 +1061,7 @@ fun SettingsPage(
                     onUseOffline = { useAccount("") },
                     onSaveClientId = { saveClientId(it) },
                     externalLogin = externalLogin,
+                    uiMode = uiMode,
                 )
                 SETTINGS_TAB_DOWNLOAD -> DownloadTab(
                     current = DownloadSource.of(downloadSource),
@@ -1135,8 +1136,9 @@ fun SettingsPage(
                         onGameLanguageChange = { persistGameLanguage(it) },
                         loaded = loaded,
                         onResetDefaults = { resetLaunchDefaults() },
+                        uiMode = uiMode,
                     )
-                    JavaTab(backend, gameRoot, refreshTick)
+                    JavaTab(backend, gameRoot, refreshTick, uiMode = uiMode)
                 }
             }
         }

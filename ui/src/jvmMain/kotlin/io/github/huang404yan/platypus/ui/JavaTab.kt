@@ -2,10 +2,12 @@ package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -117,6 +119,8 @@ internal fun JavaTab(
     gameRoot: String,
     refreshTick: Int = 0,
     launcherDir: FsPath? = backend?.launcherDir,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。默认完整档：未传即保持旧渲染。 */
+    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -226,7 +230,7 @@ internal fun JavaTab(
     LaunchedEffect(backend, gameRoot, refreshTick) { reload() }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
-        SettingCard(strings[UiText.JAVA_RUNTIME_CARD_TITLE], strings[UiText.JAVA_RUNTIME_CARD_DESC]) {
+        SettingCard(strings[UiText.JAVA_RUNTIME_CARD_TITLE], strings[UiText.JAVA_RUNTIME_CARD_DESC], uiMode = uiMode) {
             Text(
                 strings[UiText.JAVA_RUNTIME_CARD_HINT],
                 style = MaterialTheme.typography.bodySmall,
@@ -278,9 +282,11 @@ internal fun JavaTab(
             }
         }
 
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.JAVA_NEED_CARD_TITLE],
             strings[UiText.JAVA_NEED_CARD_DESC],
+            uiMode = uiMode,
         ) {
             if (instances.isEmpty()) {
                 Text(
@@ -310,7 +316,8 @@ internal fun JavaTab(
             }
         }
 
-        SettingCard(strings[UiText.JAVA_DETECTED_CARD_TITLE], strings[UiText.JAVA_DETECTED_CARD_DESC]) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        SettingCard(strings[UiText.JAVA_DETECTED_CARD_TITLE], strings[UiText.JAVA_DETECTED_CARD_DESC], uiMode = uiMode) {
             OutlinedButton(
                 onClick = {
                     if (backend == null) return@OutlinedButton
@@ -443,9 +450,11 @@ internal fun JavaTab(
                 strings = strings,
             )
         }
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.JAVA_DIAG_CARD_TITLE],
             strings[UiText.JAVA_DIAG_CARD_DESC],
+            uiMode = uiMode,
         ) {
             Text(
                 javaDiagnosisCounts(diagnosis, strings) + "　" + diagnosis.headline(strings),
@@ -499,6 +508,15 @@ internal fun JavaTab(
             }
         }
     }
+}
+
+/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与 SettingsPage 同款，跨文件不可见只好各复制一份）。 */
+@Composable
+private fun SimpleSectionDivider() {
+    Box(
+        Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    )
 }
 
 /** 表里的一行：Java 主版本 + 官方版本号 + 已装标记或下载按钮。 */

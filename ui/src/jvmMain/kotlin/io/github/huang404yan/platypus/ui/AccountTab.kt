@@ -1,11 +1,14 @@
 package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -102,6 +105,8 @@ internal fun AccountTab(
     onSaveClientId: (String) -> Unit,
     /** App 层与启动页共用的外置登录草稿和任务。 */
     externalLogin: ExternalLoginState? = null,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。默认完整档：未传即保持旧渲染。 */
+    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -317,6 +322,7 @@ internal fun AccountTab(
     if (packagedId.isEmpty()) SettingCard(
         title = strings[UiText.ACCOUNT_ID_STEP_TITLE],
         hint = strings[UiText.ACCOUNT_ID_STEP_HINT],
+        uiMode = uiMode,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(
@@ -456,6 +462,8 @@ internal fun AccountTab(
         }
     }
 
+    // 首卡（填 ID）只在孵化版显示：它在时登录卡前要画界线，不在时登录卡自己就是首卡。
+    if (uiMode == UiMode.SIMPLE && packagedId.isEmpty()) SimpleSectionDivider()
     SettingCard(
         title = if (packagedId.isNotEmpty()) {
             strings[UiText.ACCOUNT_LOGIN_TITLE_PACKAGED]
@@ -463,6 +471,7 @@ internal fun AccountTab(
             strings[UiText.ACCOUNT_LOGIN_TITLE]
         },
         hint = strings[UiText.ACCOUNT_LOGIN_HINT],
+        uiMode = uiMode,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Space.MD)) {
             if (loggingIn) {
@@ -538,9 +547,11 @@ internal fun AccountTab(
     }
 
     if (external != null) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             title = strings[UiText.ACCOUNT_EXTERNAL_TITLE],
             hint = strings[UiText.ACCOUNT_EXTERNAL_HINT],
+            uiMode = uiMode,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 ExternalLoginForm(
@@ -564,6 +575,7 @@ internal fun AccountTab(
     SettingCard(
         title = strings[UiText.ACCOUNT_OFFLINE_TITLE],
         hint = strings[UiText.ACCOUNT_OFFLINE_HINT],
+        uiMode = uiMode,
     ) {
         // 当前选中的是哪种账号，这里要说准：外置登录也是「有账号」，
         // 笼统写成「正版账号」会让用户在启动页找不到自己为什么进不去正版服。
@@ -597,6 +609,15 @@ internal fun AccountTab(
             color = if (noticeIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
         )
     }
+}
+
+/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与 SettingsPage 同款，跨文件不可见只好各复制一份）。 */
+@Composable
+private fun SimpleSectionDivider() {
+    Box(
+        Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    )
 }
 
 @Composable

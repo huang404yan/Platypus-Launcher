@@ -2,7 +2,9 @@ package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.task.TaskCenter
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -103,7 +105,12 @@ internal suspend fun loadDiagnosticSnapshot(
  * 动手改东西的地方各有各的页面，混在一起会让人不敢点。
  */
 @Composable
-fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = null) {
+fun DiagnosticPage(
+    backend: LauncherBackend? = null,
+    initialGameRoot: String? = null,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。默认完整档：未传即保持旧渲染。 */
+    uiMode: UiMode = UiMode.FULL,
+) {
     val strings = LocalUiStrings.current
     var gameRoot by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
     var runtimes by remember { mutableStateOf<List<JavaRuntime>>(emptyList()) }
@@ -293,14 +300,15 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             )
         }
 
-        DiagCard(strings[UiText.DIAG_SECTION_SYSTEM]) {
+        DiagCard(strings[UiText.DIAG_SECTION_SYSTEM], uiMode = uiMode) {
             DiagLine(strings[UiText.DIAG_LABEL_LAUNCHER], (if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH) + " " + Brand.version)
             DiagLine(strings[UiText.DIAG_SECTION_SYSTEM], System.getProperty("os.name") + " " + System.getProperty("os.arch"))
             DiagLine(strings[UiText.DIAG_LABEL_JAVA_SELF], System.getProperty("java.version") + " · " + System.getProperty("java.vendor"))
             DiagLine(strings[UiText.DIAG_LABEL_USER_HOME], System.getProperty("user.home").orEmpty())
         }
 
-        DiagCard(strings[UiText.DIAG_SECTION_GAME_ROOT]) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        DiagCard(strings[UiText.DIAG_SECTION_GAME_ROOT], uiMode = uiMode) {
             DiagLine(strings[UiText.DIAG_LABEL_ROOT], gameRoot)
             DiagLine(
                 strings[UiText.DIAG_LABEL_IS_GAME_DIR],
@@ -310,7 +318,8 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             if (settingsPath.isNotBlank()) DiagLine(strings[UiText.DIAG_LABEL_SETTINGS_ROOT], settingsPath)
         }
 
-        DiagCard(strings[UiText.DIAG_SECTION_JAVA]) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        DiagCard(strings[UiText.DIAG_SECTION_JAVA], uiMode = uiMode) {
             if (runtimes.isEmpty()) {
                 DiagLine(
                     strings[UiText.DIAG_LABEL_RESULT],
@@ -326,7 +335,8 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             }
         }
 
-        DiagCard(strings[UiText.DIAG_SECTION_NET]) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        DiagCard(strings[UiText.DIAG_SECTION_NET], uiMode = uiMode) {
             DiagLine(strings[UiText.DIAG_LABEL_HEADLINE], netReport.headline(strings))
             if (netReport.findings.isNotEmpty()) DiagLine(strings[UiText.DIAG_LABEL_COUNTS], networkDiagnosisCounts(netReport, strings))
             netReport.findings.forEach { finding ->
@@ -362,7 +372,8 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             }
         }
 
-        DiagCard(strings[UiText.DIAG_SECTION_ACCOUNT]) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        DiagCard(strings[UiText.DIAG_SECTION_ACCOUNT], uiMode = uiMode) {
             if (accounts.isEmpty()) {
                 DiagLine(strings[UiText.DIAG_LABEL_RESULT], strings[UiText.DIAG_ACCOUNT_NONE])
             } else {
@@ -375,7 +386,8 @@ fun DiagnosticPage(backend: LauncherBackend? = null, initialGameRoot: String? = 
             }
         }
 
-        DiagCard(strings[UiText.DIAG_SECTION_CRASH]) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        DiagCard(strings[UiText.DIAG_SECTION_CRASH], uiMode = uiMode) {
             val found = crash
             if (found == null) {
                 DiagLine(strings[UiText.DIAG_LABEL_RESULT], strings[UiText.DIAG_CRASH_NONE])
@@ -513,16 +525,32 @@ private fun formatFailureTime(epochMillis: Long): String {
 }
 
 @Composable
-private fun DiagCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+private fun DiagCard(title: String, uiMode: UiMode = UiMode.FULL, content: @Composable () -> Unit) {
+    if (uiMode == UiMode.SIMPLE) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
+    } else {
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                content()
+            }
+        }
     }
+}
+
+/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与 SettingsPage 同款，跨文件不可见只好各复制一份）。 */
+@Composable
+private fun SimpleSectionDivider() {
+    Box(
+        Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    )
 }
 
 @Composable

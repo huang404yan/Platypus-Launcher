@@ -734,9 +734,9 @@ fun App(
                         ) }
                         Page.MORE -> SubContent(sub) { shownSub -> when (shownSub) {
                             MORE_TAB_NEWS -> NewsPage(backend = backend, refreshTick = tick, uiMode = uiMode)
-                            MORE_TAB_ABOUT -> AboutPage(backend = backend)
-                            MORE_TAB_DIAG -> DiagnosticPage(backend = backend, initialGameRoot = initialGameRoot)
-                            MORE_TAB_TOOLBOX -> ToolboxPage(backend = backend, initialGameRoot = initialGameRoot)
+                            MORE_TAB_ABOUT -> AboutPage(backend = backend, uiMode = uiMode)
+                            MORE_TAB_DIAG -> DiagnosticPage(backend = backend, initialGameRoot = initialGameRoot, uiMode = uiMode)
+                            MORE_TAB_TOOLBOX -> ToolboxPage(backend = backend, initialGameRoot = initialGameRoot, uiMode = uiMode)
                             else -> HelpPage(uiMode = uiMode) { target ->
                                 // 「去这里」要既切页又选中那一页的二级项：只切页的话，
                                 // 用户会落在默认的二级项上，还是找不到说明里说的那个入口。

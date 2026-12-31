@@ -80,7 +80,12 @@ import kotlinx.coroutines.withContext
  * 这一页只负责把数字算好递进去。
  */
 @Composable
-fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = null) {
+fun ToolboxPage(
+    backend: LauncherBackend? = null,
+    initialGameRoot: String? = null,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。默认完整档：未传即保持旧渲染。 */
+    uiMode: UiMode = UiMode.FULL,
+) {
     val strings = LocalUiStrings.current
     var gameRoot by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
     var instances by remember { mutableStateOf<List<Instance>>(emptyList()) }
@@ -220,6 +225,7 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         ToolboxCard(
             title = strings[UiText.TOOLBOX_JUNK_TITLE],
             hint = strings[UiText.TOOLBOX_JUNK_HINT],
+            uiMode = uiMode,
         ) {
             if (instances.isEmpty()) {
                 Text(
@@ -285,9 +291,11 @@ fun ToolboxPage(backend: LauncherBackend? = null, initialGameRoot: String? = nul
         }
 
         // ② 空间分析
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         ToolboxCard(
             title = strings[UiText.TOOLBOX_SPACE_TITLE],
             hint = strings[UiText.TOOLBOX_SPACE_HINT],
+            uiMode = uiMode,
         ) {
             Text(
                 strings.rootPath(gameRoot),
@@ -391,17 +399,34 @@ internal fun describeClean(outcome: JunkCleanOutcome, strings: UiStrings = UiStr
     strings.cleanResult(outcome.deletedFiles, formatBytes(outcome.freedBytes), outcome.failedFiles)
 
 @Composable
-private fun ToolboxCard(title: String, hint: String, content: @Composable () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+private fun ToolboxCard(title: String, hint: String, uiMode: UiMode = UiMode.FULL, content: @Composable () -> Unit) {
+    if (uiMode == UiMode.SIMPLE) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             content()
         }
+    } else {
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                content()
+            }
+        }
     }
+}
+
+/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与 SettingsPage 同款，跨文件不可见只好各复制一份）。 */
+@Composable
+private fun SimpleSectionDivider() {
+    Box(
+        Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    )
 }
 
 /**

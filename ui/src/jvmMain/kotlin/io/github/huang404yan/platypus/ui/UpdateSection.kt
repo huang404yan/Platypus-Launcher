@@ -42,7 +42,11 @@ import kotlinx.coroutines.launch
  * 多数是想看版本号，网络不通不该妨碍他。
  */
 @Composable
-internal fun UpdateSection(onOpenUrl: (String) -> Unit = {}) {
+internal fun UpdateSection(
+    /** 两档渲染差异（docs/94 R6）：完整档卡片承载、简洁档单层。默认完整档：未传即保持旧渲染。 */
+    uiMode: UiMode = UiMode.FULL,
+    onOpenUrl: (String) -> Unit = {},
+) {
     var state by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
     val scope = rememberCoroutineScope()
     val strings = LocalUiStrings.current
@@ -65,102 +69,107 @@ internal fun UpdateSection(onOpenUrl: (String) -> Unit = {}) {
 
     LaunchedEffect(Unit) { check() }
 
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(strings[UiText.UPDATE_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    val body: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(strings[UiText.UPDATE_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                when (state) {
+                    UpdateUiState.Idle, UpdateUiState.UpToDate -> strings[UiText.UPDATE_STATUS_UP_TO_DATE]
+                    UpdateUiState.Checking -> strings[UiText.UPDATE_STATUS_CHECKING]
+                    is UpdateUiState.Available -> strings[UiText.UPDATE_STATUS_AVAILABLE]
+                    is UpdateUiState.Failed -> strings[UiText.UPDATE_STATUS_FAILED]
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = when (state) {
+                    is UpdateUiState.Available -> MaterialTheme.colorScheme.primary
+                    is UpdateUiState.Failed -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+
+        when (val current = state) {
+            UpdateUiState.Idle -> Text(
+                strings[UiText.UPDATE_IDLE],
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            UpdateUiState.Checking -> Text(
+                strings.updateChecking(Brand.version),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            UpdateUiState.UpToDate -> Text(
+                strings.updateUpToDate(Brand.version),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            is UpdateUiState.Failed -> Text(
+                current.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+
+            is UpdateUiState.Available -> {
+                val release = current.release
                 Text(
-                    when (state) {
-                        UpdateUiState.Idle, UpdateUiState.UpToDate -> strings[UiText.UPDATE_STATUS_UP_TO_DATE]
-                        UpdateUiState.Checking -> strings[UiText.UPDATE_STATUS_CHECKING]
-                        is UpdateUiState.Available -> strings[UiText.UPDATE_STATUS_AVAILABLE]
-                        is UpdateUiState.Failed -> strings[UiText.UPDATE_STATUS_FAILED]
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = when (state) {
-                        is UpdateUiState.Available -> MaterialTheme.colorScheme.primary
-                        is UpdateUiState.Failed -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-
-            when (val current = state) {
-                UpdateUiState.Idle -> Text(
-                    strings[UiText.UPDATE_IDLE],
+                    strings.updateAvailable(release.version, Brand.version),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-
-                UpdateUiState.Checking -> Text(
-                    strings.updateChecking(Brand.version),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                UpdateUiState.UpToDate -> Text(
-                    strings.updateUpToDate(Brand.version),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                is UpdateUiState.Failed -> Text(
-                    current.message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-
-                is UpdateUiState.Available -> {
-                    val release = current.release
+                if (release.publishedAt.isNotBlank()) {
                     Text(
-                        strings.updateAvailable(release.version, Brand.version),
-                        style = MaterialTheme.typography.bodySmall,
+                        strings.updatePublishedOn(release.publishedAt.substringBefore('T')),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (release.publishedAt.isNotBlank()) {
-                        Text(
-                            strings.updatePublishedOn(release.publishedAt.substringBefore('T')),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                }
+                if (release.body.isNotBlank()) {
+                    Text(
+                        summarize(release.body, strings),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                    val msi = release.assetWith("msi")
+                    if (msi != null) {
+                        Button(onClick = { onOpenUrl(msi.downloadUrl) }) {
+                            Text(strings.updateDownloadMsi(sizeText(msi.size, strings)))
+                        }
                     }
-                    if (release.body.isNotBlank()) {
-                        Text(
-                            summarize(release.body, strings),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    val zip = release.assetWith("zip")
+                    if (zip != null) {
+                        OutlinedButton(onClick = { onOpenUrl(zip.downloadUrl) }) {
+                            Text(strings[UiText.UPDATE_DOWNLOAD_ZIP])
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
-                        val msi = release.assetWith("msi")
-                        if (msi != null) {
-                            Button(onClick = { onOpenUrl(msi.downloadUrl) }) {
-                                Text(strings.updateDownloadMsi(sizeText(msi.size, strings)))
-                            }
-                        }
-                        val zip = release.assetWith("zip")
-                        if (zip != null) {
-                            OutlinedButton(onClick = { onOpenUrl(zip.downloadUrl) }) {
-                                Text(strings[UiText.UPDATE_DOWNLOAD_ZIP])
-                            }
-                        }
-                        OutlinedButton(onClick = { onOpenUrl(release.htmlUrl.ifBlank { Brand.HOMEPAGE }) }) {
-                            Text(strings[UiText.UPDATE_OPEN_RELEASES])
-                        }
+                    OutlinedButton(onClick = { onOpenUrl(release.htmlUrl.ifBlank { Brand.HOMEPAGE }) }) {
+                        Text(strings[UiText.UPDATE_OPEN_RELEASES])
                     }
                 }
             }
+        }
 
-            TextButton(onClick = { check() }, enabled = state != UpdateUiState.Checking) {
-                Text(if (state is UpdateUiState.Available) strings[UiText.UPDATE_CHECK_AGAIN] else strings[UiText.UPDATE_CHECK_NOW])
-            }
-            Text(
-                strings[UiText.UPDATE_SELF_REPLACE_NOTE],
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        TextButton(onClick = { check() }, enabled = state != UpdateUiState.Checking) {
+            Text(if (state is UpdateUiState.Available) strings[UiText.UPDATE_CHECK_AGAIN] else strings[UiText.UPDATE_CHECK_NOW])
+        }
+        Text(
+            strings[UiText.UPDATE_SELF_REPLACE_NOTE],
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (uiMode == UiMode.SIMPLE) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) { body() }
+    } else {
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) { body() }
         }
     }
 }
@@ -191,4 +200,3 @@ private fun sizeText(bytes: Long, strings: UiStrings): String = when {
     bytes >= 1024L -> String.format("%.0f KB", bytes / 1024.0)
     else -> bytes.toString() + " B"
 }
-

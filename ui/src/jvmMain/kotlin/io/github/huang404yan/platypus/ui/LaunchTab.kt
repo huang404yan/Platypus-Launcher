@@ -1,11 +1,14 @@
 package io.github.huang404yan.platypus.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -15,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
@@ -61,12 +65,15 @@ internal fun LaunchTab(
     onGameLanguageChange: (String) -> Unit,
     loaded: Boolean,
     onResetDefaults: () -> Unit,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。默认完整档：未传即保持旧渲染。 */
+    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         SettingCard(
             strings[UiText.SETTINGS_LAUNCH_ROOT_TITLE],
             strings[UiText.SETTINGS_LAUNCH_ROOT_HINT],
+            uiMode = uiMode,
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -94,6 +101,7 @@ internal fun LaunchTab(
 
         // 换盘单独一张卡：它不是「改个默认值」，而是一次几十 G 的文件搬运，
         // 放在同一个卡里会让人以为填完路径再点保存就搬完了。
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         GameRootRelocationCard(
             backend = backend,
             currentRoot = gameRoot,
@@ -103,11 +111,14 @@ internal fun LaunchTab(
             },
             onNotice = onNotice,
             enabled = loaded,
+            uiMode = uiMode,
         )
 
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_LAUNCH_MEMORY_TITLE],
             strings[UiText.SETTINGS_LAUNCH_MEMORY_HINT],
+            uiMode = uiMode,
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -174,6 +185,7 @@ internal fun LaunchTab(
         SettingCard(
             strings[UiText.SETTINGS_LAUNCH_ISOLATION_TITLE],
             strings[UiText.SETTINGS_LAUNCH_ISOLATION_HINT],
+            uiMode = uiMode,
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -203,6 +215,7 @@ internal fun LaunchTab(
         SettingCard(
             strings[UiText.SETTINGS_LAUNCH_LANGUAGE_TITLE],
             strings[UiText.SETTINGS_LAUNCH_LANGUAGE_HINT],
+            uiMode = uiMode,
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
@@ -246,4 +259,13 @@ internal fun LaunchTab(
             Text(strings[UiText.SETTINGS_RESET])
         }
     }
+}
+
+/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与 SettingsPage 同款，跨文件不可见只好各复制一份）。 */
+@Composable
+private fun SimpleSectionDivider() {
+    Box(
+        Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    )
 }
