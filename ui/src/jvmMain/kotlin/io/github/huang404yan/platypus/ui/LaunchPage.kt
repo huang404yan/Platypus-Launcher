@@ -1291,10 +1291,14 @@ fun LaunchPage(
         )
         // 右列各区块之间用 LG（24dp）：标题/版本区/折叠块/直连/日志是不同职责的块，
         // 12dp 挤在一起分不出区（2026-12-31 真窗口走查反馈「有间隙会好一些」）。
-        Column(
-            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Space.LG),
-        ) {
+        // 右列容器（2026-12-31 走查「来个边框或卡片…平均一下当前完整模式」）：
+        // 完整档套一张与左栏对称的 surfaceVariant 卡让左右视觉平衡；简洁档维持
+        // 单层无底（R6 两档口径，docs/76）。
+        val rightBody: @Composable (Modifier) -> Unit = { mod ->
+            Column(
+                mod.fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Space.LG),
+            ) {
             Text(
                 strings[UiText.PAGE_LAUNCH],
                 style = MaterialTheme.typography.headlineSmall,
@@ -1702,6 +1706,18 @@ fun LaunchPage(
                 }
             }
             }
+        }
+        }
+        if (uiMode == UiMode.FULL) {
+            Surface(
+                Modifier.weight(1f).fillMaxHeight(),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                rightBody(Modifier.fillMaxHeight().padding(Space.MD))
+            }
+        } else {
+            rightBody(Modifier.weight(1f))
         }
     }
         if (pendingLaunchIssues.isNotEmpty()) {
