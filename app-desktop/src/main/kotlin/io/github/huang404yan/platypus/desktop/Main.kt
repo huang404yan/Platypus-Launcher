@@ -1,6 +1,5 @@
 package io.github.huang404yan.platypus.desktop
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,7 +19,6 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiTexts
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.instance.PortableMode
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
-import io.github.huang404yan.platypus.core.engine.theme.LauncherTheme
 import io.github.huang404yan.platypus.ui.App
 import io.github.huang404yan.platypus.core.engine.settings.UiScale
 import io.github.huang404yan.platypus.ui.defaultGameRoot
@@ -87,10 +85,6 @@ fun main(args: Array<String>) {
         // 点右上角那个 × 只是「提出关窗」，不直接退：还有游戏在跑的时候要先问一句
         // （见 App 的 closeSignal）。真正退出的入口只有一个 —— onCloseConfirmed。
         var closeSignal by remember { mutableStateOf(0) }
-        // 用户在设置里选的那一格配色；AUTO 表示跟着系统走。标题栏要用它算深浅色，
-        // 而配色状态在 App 内部，所以由 App 通过 onThemeChanged 回传上来。
-        var currentTheme by remember { mutableStateOf(LauncherTheme.AUTO) }
-
         // 托盘：默认**不装**。设置里那个「收进通知区」打开之后才装，装上了关窗口才是收起来。
         //
         // 默认关是 2026-11-22 用户定的口径：「关了就是彻底关闭」。原来只要系统支持就一律装上，
@@ -154,28 +148,25 @@ fun main(args: Array<String>) {
                 // 否则用户关了开关、点了 ×，窗口还是被收起来 —— 那等于开关没生效。
                 trayReady = if (trayWanted) tray.install(loadTrayBytes(), title) else { tray.dispose(); false }
             }
-            // 标题栏跟着界面实际用哪套配色走：不跟的话，界面切成深色、顶部还是浅灰白那条，
-            // 接缝很扎眼，用户会当成没生效。
-            //
-            // 「跟随系统」时会随系统深浅色一起变；显式选了某一套就按那一套的深浅固定。
-            // Win10 上这个属性有只能单向生效的先例（见 WindowTheme 顶部），所以这里不假设
-            // 一次调用就成功：applyDarkTitleBar 自己会回读，失败时等一帧再试一次。
-            val systemDark = isSystemInDarkTheme()
-            LaunchedEffect(currentTheme, systemDark) {
-                val dark = currentTheme.resolve(systemDark).isDark
+            // 标题栏按版本固定，不随配色切换（2026-11-14 定案；2026-12-31 真窗口走查
+            // 复测确认跟随配色会闪丢标题与最小/全屏/关闭按钮，恢复定案）。
+            // Win10 上 DWM 的深色属性只能单向生效，强行重绘就是那阵闪动，
+            // 见 WindowTheme 顶部与 guzhang-anli/dwm-biaotilan-qiehuan-buchonghui。
+            // 所以只在启动时设一次：正式版深色（默认自然原色），孵化版浅色（默认特工蓝橙）。
+            // 启动时机常赶在窗口 peer 建好之前，失败时等一帧重试一次。
+            LaunchedEffect(Unit) {
+                val dark = !Brand.isPreview
                 var applied = WindowTheme.applyDarkTitleBar(window, dark)
                 if (!applied) {
                     kotlinx.coroutines.delay(250)
                     applied = WindowTheme.applyDarkTitleBar(window, dark)
                 }
-                println("[ui] title bar dark=$dark applied=$applied theme=" + currentTheme.id)
+                println("[ui] title bar dark=$dark applied=$applied (per-version fixed)")
             }
             App(
                 initialGameRoot = root.ifBlank { null },
                 backend = services,
                 serverInstallRunner = services.serverInstallRunner,
-                // 标题栏在窗口这一层画，配色状态在 App 里，所以由它把当前那一格回传上来。
-                onThemeChanged = { currentTheme = it },
                 closeSignal = closeSignal,
                 onCloseConfirmed = { exitApplication() },
                 // 托盘装上了才给这条回调：给了就意味着「×」不再是退出。

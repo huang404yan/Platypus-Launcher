@@ -6851,8 +6851,8 @@ object UiStringsZhCn : UiStrings {
             "手动选过就记住你的选择，不再看系统。" +
             "改完立刻生效并记下来，这一页没有「保存」按钮。"
         UiText.SETTINGS_UI_THEME_TITLEBAR ->
-            "窗口标题栏跟着当前这套配色换深浅：深色配色配深色标题栏，" +
-            "浅色配色配浅色，切完立刻跟上。"
+            "标题栏颜色由版本决定：孵化版浅色、正式版深色，启动时就定下。" +
+            "切换配色只改界面内容，标题栏不动。"
         UiText.SETTINGS_UI_MODE_TITLE -> "界面模式"
         UiText.SETTINGS_UI_MODE_HINT ->
             "两档看的是一份东西，只是收起来多少不一样。简洁模式把不常用的二级项收进「更多」，" +
@@ -14975,8 +14975,8 @@ object UiStringsEnUs : UiStrings {
             "Once you pick one by hand, that choice sticks regardless of the system. " +
             "Changes apply and are recorded at once — this page has no Save button."
         UiText.SETTINGS_UI_THEME_TITLEBAR ->
-            "The window title bar follows the scheme: dark schemes get a dark bar, " +
-            "light ones a light bar, and it catches up the moment you switch."
+            "The title bar color is fixed per build: light for preview, dark for official. " +
+            "Switching the scheme only changes the content, not the title bar."
         UiText.SETTINGS_UI_MODE_TITLE -> "Interface mode"
         UiText.SETTINGS_UI_MODE_HINT ->
             "Both modes show the same things, only folded differently. Simple tucks the rarely used sub-pages into More " +

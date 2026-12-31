@@ -435,7 +435,7 @@ enum class UiText {
     SETTINGS_UI_THEME_TITLE,
     /** 设置 · 界面：配色那张卡的说明。 */
     SETTINGS_UI_THEME_HINT,
-    /** 设置 · 界面：标题栏跟着换深浅的说明。 */
+    /** 设置 · 界面：标题栏按版本固定的说明。 */
     SETTINGS_UI_THEME_TITLEBAR,
     /** 设置 · 界面：界面模式那张卡的标题。 */
     SETTINGS_UI_MODE_TITLE,
