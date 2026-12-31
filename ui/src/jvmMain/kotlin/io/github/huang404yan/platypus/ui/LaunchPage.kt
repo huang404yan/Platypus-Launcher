@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1220,6 +1221,7 @@ fun LaunchPage(
     Box(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Space.LG)) {
         LaunchSidePanel(
+            mode = uiMode,
             selected = selected,
             busy = busy,
             running = selectedRunning != null,
@@ -2137,8 +2139,43 @@ private fun StatusLine(phase: LaunchPhase, stageText: String, menuReached: Boole
  * 实例列表用 weight(1f) 吃掉剩余高度：实例多的时候这一栏自己滚，不会把启动按钮挤出屏幕 ——
  * 按钮必须永远在看得见的地方。
  */
+/**
+ * 左栏中段的分区承载（docs/94 R6，docs/76 的分区承载口径）：
+ * 完整档给每类元素一张 surface 卡——页面 background → 左栏 surfaceVariant → 卡片
+ * surface 正好走满三层底色；简洁档单层不铺底，块与块之间由调用方画一条
+ * 1dp outlineVariant 分隔线分界。两档差异只写在这一个组件里。
+ */
+@Composable
+private fun SideSection(
+    mode: UiMode,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (mode == UiMode.FULL) {
+        Card(
+            modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.small,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Column(
+                Modifier.padding(Space.MD),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
+                content = content,
+            )
+        }
+    } else {
+        Column(
+            modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Space.SM),
+            content = content,
+        )
+    }
+}
+
 @Composable
 private fun LaunchSidePanel(
+    /** 两档渲染差异（docs/94 R6）：完整档卡片承载分区、简洁档分隔线。 */
+    mode: UiMode,
     /** 当前选中的实例；null = 还没选（这一栏只剩「版本选择」可用）。 */
     selected: Instance?,
     busy: Boolean,
@@ -2220,56 +2257,69 @@ private fun LaunchSidePanel(
                     ),
                     verticalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    // 当前玩的是哪一版：这一栏不再列全部实例（那是「版本选择」副页面的事），
-                    // 只显示手上这一个，点「版本选择」才展开整张清单。
-                    // 块与块之间垫一颗固定 SM 间隔：SpaceEvenly 的均匀留白是「额外」的，
-                    // 内容比视口高（第三方登录表单）时 arrangement 没有剩余，靠它保底不贴脸。
-                    Text(
-                        if (selected == null) strings[UiText.LAUNCH_NOT_SELECTED] else selected.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.height(Space.SM))
-                    Text(
-                        if (selected == null) {
-                            strings[UiText.LAUNCH_NOT_SELECTED_HINT]
-                        } else {
-                            strings.leftVersionLine(
-                                selected.gameVersion,
-                                selected.loader.name,
-                                selected.loaderVersion?.takeIf { it.isNotBlank() },
+                    // 中段按 R6 分成两个分区：版本信息、账号（离线字段 / 第三方表单）。
+                    // SpaceEvenly 的均匀留白摊在分区之间，分区内部靠 SideSection 的
+                    // spacedBy(SM) 固定间隔，内容比视口高时照旧滚动。
+                    SideSection(mode) {
+                        // 当前玩的是哪一版：这一栏不再列全部实例（那是「版本选择」副页面的事），
+                        // 只显示手上这一个，点「版本选择」才展开整张清单。
+                        Text(
+                            if (selected == null) strings[UiText.LAUNCH_NOT_SELECTED] else selected.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                        Text(
+                            if (selected == null) {
+                                strings[UiText.LAUNCH_NOT_SELECTED_HINT]
+                            } else {
+                                strings.leftVersionLine(
+                                    selected.gameVersion,
+                                    selected.loader.name,
+                                    selected.loaderVersion?.takeIf { it.isNotBlank() },
+                                )
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        // 认出来却装不了的加载器（现在只有 LiteLoader），在版本号下面补一句。
+                        // 不补的话，用户会照着「游戏 1.12.2 · LITELOADER」去下载页找安装入口，
+                        // 而下载页里根本没有 —— 找不到按钮时他默认是自己没看见，不会想到是没做。
+                        // 文案在 core 的 LoaderSupport 里，与详情页那张卡同源，两处不会说岔。
+                        selected?.loader?.let { LoaderSupport.sideHintOf(it, strings) }?.let { SectionHint(it) }
+                    }
+                    if (mode == UiMode.SIMPLE) {
+                        // 简洁档的分界线：SpaceEvenly 把剩余高度摊到三段之间，
+                        // 这条线正好落在两块中间。完整档靠卡片底色分界，不画线。
+                        Box(
+                            Modifier.fillMaxWidth().height(1.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                        )
+                    }
+                    SideSection(mode) {
+                        // 身份三格照 PCL 的 PageLaunchLeft.xaml:43-60（正版 / 离线 / 第三方 三个 MyRadioButton）。
+                        // 格子上只留三个词，解释放到下面账号行里 —— 三格回答「用哪一类身份」，
+                        // 具体用哪个号在下面选，不让用户在格子上先读一遍说明书。
+                        OfflineIdentityFields(
+                            visible = activeAccount == null,
+                            busy = busy,
+                            username = username,
+                            onUsernameChange = onUsernameChange,
+                            offlineUuid = offlineUuid,
+                            onOfflineUuidChange = onOfflineUuidChange,
+                            offlineUuidCustom = offlineUuidCustom,
+                            onOfflineUuidCustomChange = onOfflineUuidCustomChange,
+                        )
+                        if (identityTab == IDENTITY_AUTH) {
+                            // 第三方登录表单与离线字段是两类东西，中间一条线分开；
+                            // 没有第三方表单时不画，避免一条孤线挂在那。
+                            Box(
+                                Modifier.fillMaxWidth().height(1.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                             )
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    // 认出来却装不了的加载器（现在只有 LiteLoader），在版本号下面补一句。
-                    // 不补的话，用户会照着「游戏 1.12.2 · LITELOADER」去下载页找安装入口，
-                    // 而下载页里根本没有 —— 找不到按钮时他默认是自己没看见，不会想到是没做。
-                    // 文案在 core 的 LoaderSupport 里，与详情页那张卡同源，两处不会说岔。
-                    selected?.loader?.let { LoaderSupport.sideHintOf(it, strings) }?.let { SectionHint(it) }
-                    Spacer(Modifier.height(Space.SM))
-                    // 身份三格照 PCL 的 PageLaunchLeft.xaml:43-60（正版 / 离线 / 第三方 三个 MyRadioButton）。
-                    // 格子上只留三个词，解释放到下面账号行里 —— 三格回答「用哪一类身份」，
-                    // 具体用哪个号在下面选，不让用户在格子上先读一遍说明书。
-                    OfflineIdentityFields(
-                        visible = activeAccount == null,
-                        busy = busy,
-                        username = username,
-                        onUsernameChange = onUsernameChange,
-                        offlineUuid = offlineUuid,
-                        onOfflineUuidChange = onOfflineUuidChange,
-                        offlineUuidCustom = offlineUuidCustom,
-                        onOfflineUuidCustomChange = onOfflineUuidCustomChange,
-                    )
-                    Spacer(Modifier.height(Space.SM))
-                    Box(
-                        Modifier.fillMaxWidth().height(1.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                    )
-                    Spacer(Modifier.height(Space.SM))
-                    if (identityTab == IDENTITY_AUTH) inlineExternalContent()
+                            inlineExternalContent()
+                        }
+                    }
                 }
             }
             // 大号按钮照 PCL 的 54 高：它是这一页唯一的主要动作，不该和旁边的次要按钮一样大。
