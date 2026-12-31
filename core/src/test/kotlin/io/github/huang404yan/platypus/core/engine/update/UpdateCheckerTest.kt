@@ -177,4 +177,33 @@ class UpdateCheckerTest {
         assertTrue(reason.message.contains("500"))
         assertTrue(reason.hint!!.contains("发布页"))
     }
+
+    @Test
+    fun `SHA256SUMS 正常行解析出文件名与哈希`() {
+        val h64 = "a".repeat(64)
+        val h2 = "b".repeat(64)
+        val text = h64 + "  Platypus-0.8.0.zip\n" + h2 + " *Platypus-0.8.0.msi\n"
+        val sums = UpdateChecker.parseSha256Sums(text)
+        assertEquals(2, sums.size)
+        assertEquals(h64, sums["Platypus-0.8.0.zip"])
+        assertEquals(h2, sums["Platypus-0.8.0.msi"])
+    }
+
+    @Test
+    fun `SHA256SUMS 缺文件名与坏哈希的行跳过`() {
+        // 缺文件名；hash 只有 63 位；hash 带非十六进制字符；只有名字没 hash；空行。
+        val text = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n" +
+            "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  broken.zip\n" +
+            "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg  not-hex.zip\n" +
+            "only-name-no-hash.zip\n" +
+            "\n"
+        assertEquals(0, UpdateChecker.parseSha256Sums(text).size)
+    }
+
+    @Test
+    fun `SHA256SUMS 哈希统一成小写`() {
+        val u = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        val sums = UpdateChecker.parseSha256Sums(u + "  x.zip")
+        assertEquals(u.lowercase(), sums["x.zip"])
+    }
 }

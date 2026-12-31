@@ -2609,6 +2609,12 @@ interface UiStrings {
     /** 结果页末段：Java 版本、这次是不是新下的、内存，以及总用时。 */
     fun installOutcomeTail(javaMajor: Int, javaInstalled: Boolean, memoryMb: Int, duration: String): String
 
+    /**
+     * 结果页补的那句：这一批有 [count] 个文件没带哈希、只按大小核对过。
+     * 0 个时不该被叫到 —— 调用方负责跳过。
+     */
+    fun installUnverifiedHashes(count: Int): String
+
     /** 整合包导入的任务名。 */
     fun importTaskTitle(name: String): String
 
@@ -3030,6 +3036,15 @@ interface UiStrings {
 
     /** 检查更新卡 · 发布说明被截断时补的那一句，[head] 是留下的开头、[count] 是被省掉的行数。 */
     fun updateMoreLines(head: String, count: Int): String
+
+    /**
+     * 检查更新卡 · 官方 SHA256SUMS 里 .zip 的哈希那一行，[short] 是前 8 位；
+     * 点它复制完整哈希。
+     */
+    fun updateHashClickToCopy(short: String): String
+
+    /** 检查更新卡 · 完整哈希已复制进剪贴板的那句。 */
+    fun updateHashCopied(): String
 
     /** 接管卡 · 检查成功那句，[title] 是认出来的核心名。 */
     fun adoptRecognized(title: String): String
@@ -8227,6 +8242,7 @@ object UiStringsZhCn : UiStrings {
         UiText.UPDATE_SELF_REPLACE_NOTE ->
             "启动器不会自己把自己换掉：下载安装都交给你，装完再打开就是新版。"
         UiText.UPDATE_SIZE_UNKNOWN -> "大小未知"
+        UiText.UPDATE_HASH_NONE -> "暂无校验清单"
         UiText.ADOPT_NEED_DIR -> "先选一个已有的服务端目录。"
         UiText.ADOPT_CHECK_CANCELLED -> "这次检查取消了。"
         UiText.ADOPT_NO_BACKEND -> "后端没装配，接管后无法登记。"
@@ -10829,6 +10845,9 @@ object UiStringsZhCn : UiStrings {
             (if (javaInstalled) "（这次新下的）" else "（本机已有）") +
             "，内存 " + memoryMb + " MB（可在启动页改），用时 " + duration
 
+    override fun installUnverifiedHashes(count: Int): String =
+        "；本次有 " + count + " 个文件未提供哈希校验，仅核对了大小"
+
     /** 整合包导入的任务名。 */
     override fun importTaskTitle(name: String): String = "导入 " + name
 
@@ -11239,6 +11258,11 @@ object UiStringsZhCn : UiStrings {
 
     override fun updateMoreLines(head: String, count: Int): String =
         head + "\n（还有 " + count + " 行，去发布页看全部）"
+
+    override fun updateHashClickToCopy(short: String): String =
+        "SHA256 前 8 位：" + short + "…（点击复制完整值）"
+
+    override fun updateHashCopied(): String = "已复制完整 SHA256"
 
     override fun adoptRecognized(title: String): String = "认出来了：" + title + "。"
 
@@ -16409,6 +16433,7 @@ object UiStringsEnUs : UiStrings {
             "The launcher never replaces itself: downloading and installing are up to you; " +
                 "reopen it after installing to run the new version."
         UiText.UPDATE_SIZE_UNKNOWN -> "Size unknown"
+        UiText.UPDATE_HASH_NONE -> "No checksum list yet"
         UiText.ADOPT_NEED_DIR -> "Pick an existing server folder first."
         UiText.ADOPT_CHECK_CANCELLED -> "The check was cancelled."
         UiText.ADOPT_NO_BACKEND -> "The backend is not wired up, so adopting cannot be recorded."
@@ -18857,6 +18882,9 @@ object UiStringsEnUs : UiStrings {
             (if (javaInstalled) " (downloaded this time)" else " (already on this machine)") +
             ", " + memoryMb + " MB of memory (change it on the launch page), " + duration + " elapsed"
 
+    override fun installUnverifiedHashes(count: Int): String =
+        "; " + count + " file(s) had no checksum and were verified by size only"
+
     /** 整合包导入的任务名。 */
     override fun importTaskTitle(name: String): String = "Import " + name
 
@@ -19591,6 +19619,11 @@ object UiStringsEnUs : UiStrings {
 
     override fun updateMoreLines(head: String, count: Int): String =
         head + "\n(" + countOf(count, "more line") + "; see the release page for all of it)"
+
+    override fun updateHashClickToCopy(short: String): String =
+        "SHA256 starts with " + short + "\u2026 (click to copy the full value)"
+
+    override fun updateHashCopied(): String = "Full SHA256 copied"
 
     override fun adoptRecognized(title: String): String = "Recognised: " + title + "."
 

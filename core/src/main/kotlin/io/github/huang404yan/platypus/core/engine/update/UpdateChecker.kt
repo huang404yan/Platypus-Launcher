@@ -58,6 +58,11 @@ data class UpdateCheckResult(
     val latest: ReleaseInfo? = null,
     /** 候选里最新的一个（可能等于当前版本，也可能没有）。 */
     val newestSeen: ReleaseInfo? = null,
+    /**
+     * 最新版 .zip 在官方 SHA256SUMS.txt 里的哈希；清单拉不到或没对上文件就为 null。
+     * 只拿来给用户和官方公布值对账 —— 这里不装包，也不拿它自动校验任何东西。
+     */
+    val zipSha256: String? = null,
 ) {
     val hasUpdate: Boolean get() = latest != null
 }
@@ -118,11 +123,15 @@ object UpdateChecker {
         }
         val releases = parseReleases(body)
         val newest = pickNewest(releases, currentVersion)
+        val latest = newest?.takeIf { compareVersions(it.version, currentVersion) > 0 }
+        // 哈希清单拉取失败不算失败：更新提示照常，只是哈希区显示「暂无」。
+        val zipSha256 = latest?.let { fetchZipSha256(it) }
         Outcome.Ok(
             UpdateCheckResult(
                 currentVersion = currentVersion,
-                latest = newest?.takeIf { compareVersions(it.version, currentVersion) > 0 },
+                latest = latest,
                 newestSeen = newest,
+                zipSha256 = zipSha256,
             ),
         )
     }
@@ -156,6 +165,59 @@ object UpdateChecker {
                 }.orEmpty(),
             )
         }
+    }
+
+    /**
+     * 解析 GNU sha256sum 格式的清单文本：`<64 位十六进制> <文件名>`（hash 后是两个空格、
+     * 或一个空格加 `*`）。缺文件名、hash 不是 64 位十六进制的坏行直接跳过，
+     * 一行坏了不能把整份清单作废。
+     */
+    fun parseSha256Sums(text: String): Map<String, String> {
+        val validHash = Regex("^[0-9a-fA-F]{64}$")
+        val result = mutableMapOf<String, String>()
+        for (raw in text.lineSequence()) {
+            val line = raw.trim()
+            if (line.isEmpty()) continue
+            val split = line.indexOfFirst { it.isWhitespace() }
+            if (split <= 0) continue
+            val hash = line.substring(0, split)
+            val name = line.substring(split + 1).trim().removePrefix("*").trim()
+            if (!validHash.matches(hash) || name.isEmpty()) continue
+            result[name] = hash.lowercase()
+        }
+        return result
+    }
+
+    /**
+     * 拉 [release] 的 SHA256SUMS 附件并取出 .zip 的哈希。
+     * 任何一步拿不到（没挂附件、网络坏了、里面没有 zip 条目）都返回 null，
+     * 让界面显示「暂无校验清单」，而不是把检查更新判成失败。
+     */
+    private suspend fun fetchZipSha256(release: ReleaseInfo): String? {
+        val sumsUrl = release.assets
+            .firstOrNull {
+                it.name.equals("SHA256SUMS.txt", ignoreCase = true) ||
+                    it.name.equals("SHA256SUMS", ignoreCase = true)
+            }
+            ?.downloadUrl
+            ?: return null
+        val text = runCatching {
+            val outcome = http.execute(
+                HttpRequest(
+                    url = sumsUrl,
+                    headers = mapOf("Accept" to "text/plain"),
+                    connectTimeoutMillis = CONNECT_TIMEOUT_MS,
+                    readTimeoutMillis = READ_TIMEOUT_MS,
+                ),
+            )
+            val response = (outcome as? Outcome.Ok)?.value ?: return null
+            if (!response.ok) return null
+            response.text
+        }.getOrNull() ?: return null
+        val sums = parseSha256Sums(text)
+        val zipName = release.assetWith("zip")?.name
+        return zipName?.let { sums[it] }
+            ?: sums.entries.firstOrNull { it.key.endsWith(".zip", ignoreCase = true) }?.value
     }
 
     /**

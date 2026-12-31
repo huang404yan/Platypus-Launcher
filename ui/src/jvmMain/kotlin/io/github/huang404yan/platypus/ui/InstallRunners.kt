@@ -371,6 +371,10 @@ internal object OneClickRunner {
                 duration = formatDuration(outcome.elapsedMs, strings),
             ),
         )
+        // 降级到只按大小核对的文件数不是零时补一句：用户得知道这批里哪些没有哈希可对。
+        if (outcome.downloadReport.unverifiedHashes > 0) {
+            append(strings.installUnverifiedHashes(outcome.downloadReport.unverifiedHashes))
+        }
     }
 }
 

@@ -143,6 +143,8 @@ class HttpDownloaderTest {
 
         assertTrue(report.ok, "不应有失败：${report.failures}")
         assertEquals(3, report.succeeded)
+        // 三件里只有 c.txt 没给 sha1：其余两件强校验，不计入。
+        assertEquals(1, report.unverifiedHashes)
         assertEquals("alpha-content", File(target("a.txt")).readText())
         assertTrue(File(target("b.txt")).readBytes().contentEquals(bodies.getValue("/b.txt")))
         assertEquals("gamma", File(target("c.txt")).readText())
@@ -164,6 +166,25 @@ class HttpDownloaderTest {
         assertTrue(report.ok)
         assertEquals(1, report.succeeded)
         assertEquals(before, hits.get(), "已存在的文件不应再发请求")
+    }
+
+    @Test
+    fun `无哈希的文件跳过下载时也计入未校验数`() = runBlocking {
+        val bytes = bodies.getValue("/c.txt")
+        val file = File(target("c.txt")).apply { writeBytes(bytes) }
+
+        // 已存在且大小一致：直接跳过。没有 sha1 可对，与真正下载成功的同等待遇。
+        val report = downloader.download(
+            listOf(DownloadItem(url("/c.txt"), file.path, size = bytes.size.toLong())),
+        )
+        val withHash = downloader.download(
+            listOf(DownloadItem(url("/a.txt"), target("a2.txt"), sha1 = sha1(bodies.getValue("/a.txt")))),
+        )
+
+        assertTrue(report.ok)
+        assertEquals(1, report.unverifiedHashes)
+        assertTrue(withHash.ok)
+        assertEquals(0, withHash.unverifiedHashes)
     }
 
     @Test

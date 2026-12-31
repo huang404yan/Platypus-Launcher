@@ -73,6 +73,11 @@ data class DownloadFailure(
 data class DownloadReport(
     val succeeded: Int,
     val failures: List<DownloadFailure>,
+    /**
+     * 这批里成功落地但**没有 sha1 可对**的文件数：它们只核对过大小。
+     * 界面用它补一句「未校验哈希」的提示；默认 0 让只关心成败的调用方一行不改。
+     */
+    val unverifiedHashes: Int = 0,
 ) {
     val ok: Boolean get() = failures.isEmpty()
 }

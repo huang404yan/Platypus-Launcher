@@ -3414,6 +3414,8 @@ enum class UiText {
     UPDATE_SELF_REPLACE_NOTE,
     /** 检查更新卡 · 体积读不出来时的占位。 */
     UPDATE_SIZE_UNKNOWN,
+    /** 检查更新卡 · SHA256SUMS 清单拉不到时的占位。 */
+    UPDATE_HASH_NONE,
 
     // ---- 接管已有服务器卡（docs/73 H3 第三十三批）----
 

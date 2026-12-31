@@ -21,6 +21,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.contract.FailureReason
@@ -58,7 +60,11 @@ internal fun UpdateSection(
             state = when (val done = UpdateChecker.check(strings = strings)) {
                 is Outcome.Ok -> {
                     val latest = done.value.latest
-                    if (latest != null) UpdateUiState.Available(latest) else UpdateUiState.UpToDate
+                    if (latest != null) {
+                        UpdateUiState.Available(latest, done.value.zipSha256)
+                    } else {
+                        UpdateUiState.UpToDate
+                    }
                 }
                 is Outcome.Failed -> UpdateUiState.Failed(describe(done.reason, strings))
                 // 用户切走页面不是一次失败：什么都不写，下次进来会重新查
@@ -150,6 +156,30 @@ internal fun UpdateSection(
                         Text(strings[UiText.UPDATE_OPEN_RELEASES])
                     }
                 }
+                // 官方 SHA256SUMS 里的 zip 哈希：只展示，让用户能和官方页公布值对上。
+                // 清单拉不到就说明「暂无」，不当作错误。
+                when (val hash = current.zipSha256) {
+                    null -> Text(
+                        strings[UiText.UPDATE_HASH_NONE],
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    else -> {
+                        val clipboard = LocalClipboardManager.current
+                        var copied by remember(hash) { mutableStateOf(false) }
+                        TextButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(hash))
+                                copied = true
+                            },
+                        ) {
+                            Text(
+                                if (copied) strings.updateHashCopied() else strings.updateHashClickToCopy(hash.take(8)),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -178,7 +208,7 @@ private sealed interface UpdateUiState {
     data object Idle : UpdateUiState
     data object Checking : UpdateUiState
     data object UpToDate : UpdateUiState
-    data class Available(val release: ReleaseInfo) : UpdateUiState
+    data class Available(val release: ReleaseInfo, val zipSha256: String? = null) : UpdateUiState
     data class Failed(val message: String) : UpdateUiState
 }
 

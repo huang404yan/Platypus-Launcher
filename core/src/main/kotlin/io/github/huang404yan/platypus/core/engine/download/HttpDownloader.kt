@@ -84,6 +84,8 @@ class HttpDownloader(
         val unknownSizeFiles = items.count { it.size <= 0 }
         val completedFiles = AtomicInteger(0)
         val completedBytes = AtomicLong(0)
+        // 其中只有大小可核（sha1 没给）的文件数：下载报告里带出去，界面好补一句「未校验哈希」。
+        val unverifiedFiles = AtomicInteger(0)
         // 其中「接着上次没下完的部分」有多少：只是给界面一个「真的在续传」的凭据
         val resumedFiles = AtomicInteger(0)
         val resumedBytes = AtomicLong(0)
@@ -132,6 +134,7 @@ class HttpDownloader(
                     if (isUpToDate(item)) {
                         completedBytes.addAndGet(existingBytes(item))
                         completedFiles.incrementAndGet()
+                        if (item.sha1.isNullOrBlank()) unverifiedFiles.incrementAndGet()
                         emit(force = true)
                         return@withPermit
                     }
@@ -152,6 +155,7 @@ class HttpDownloader(
                     val reason = outcome.reason
                     if (reason == null) {
                         completedFiles.incrementAndGet()
+                        if (item.sha1.isNullOrBlank()) unverifiedFiles.incrementAndGet()
                         if (outcome.resumedBytes > 0) {
                             resumedFiles.incrementAndGet()
                             resumedBytes.addAndGet(outcome.resumedBytes)
@@ -165,7 +169,7 @@ class HttpDownloader(
         }.awaitAll()
 
         emit(force = true)
-        DownloadReport(succeeded = completedFiles.get(), failures = failures.toList())
+        DownloadReport(succeeded = completedFiles.get(), failures = failures.toList(), unverifiedHashes = unverifiedFiles.get())
     }
 
     /** 目标已存在且能通过校验：省掉这次下载。顺手把没用的半成品清掉。 */
