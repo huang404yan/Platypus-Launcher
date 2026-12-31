@@ -28,8 +28,8 @@
 
 - 平台：**桌面端 + 移动终端**，三端齐全。
 - 完整包：下载、加载器安装、模组搜索、联机均已包含，自带服务地址，装完即可联网。
-- 内置微软应用 ID 与 CurseForge API Key（`-Pplatypus.msClientId=` / `-Pplatypus.cfApiKey=` 或对应环境变量，均以 AES-256-GCM 密文进包，明文不在包内），下载者无需填写任何内容。
-- **出包分工（2026-12-31 用户定）**：正式版由用户手动打包（`dist/build-release.cmd`，凭据存 LobsterSec 保险箱：`sec vault set platypus-ms-client-id` / `sec vault set platypus-cf-api-key`，脚本每次构建读取、用完即清，不落盘明文）；孵化版由智能体打包，不注入凭据。
+- 内置微软应用 ID（`-Pplatypus.msClientId=` 或 `PLATYPUS_MS_CLIENT_ID`，以 AES-256-GCM 密文进包，明文不在包内），下载者无需填写任何内容；CurseForge API Key 不内置（2027-01-01 定为用户自持），需要的用户在「设置 → 下载」里填自己申请的那一个（导出 CurseForge 格式包时用来对号，不填也能导出但 files 列表留空）。
+- **出包分工（2026-12-31 用户定）**：正式版由用户手动打包（`dist/build-release.cmd`，凭据存 LobsterSec 保险箱：`sec vault set platypus-ms-client-id`，脚本每次构建读取、用完即清，不落盘明文）；孵化版由智能体打包，不注入凭据。
 
   正式版出包三步（用户手动）：
 
@@ -37,11 +37,10 @@
 
      ```
      sec vault set platypus-ms-client-id
-     sec vault set platypus-cf-api-key      （可选：不内置则导 CurseForge 包时用户自己填）
      ```
 
   2. 双击 `dist/build-release.cmd`（或命令行 `build-release.ps1 -Menu 1..5 -Apply`）选构建目标；可多选，如 `-Menu 1,4` = 桌面绿色版 + 移动端 APK。
-  3. 输一次保险箱口令；脚本取出两条值经环境变量传给 Gradle，构建完即清——口令与明文不落盘、
+  3. 输一次保险箱口令；脚本取出这条值经环境变量传给 Gradle，构建完即清——口令与明文不落盘、
      不回显、不进日志，包内只留 AES-256-GCM 密文。dry-run（不加 `-Apply`）不读保险箱。
 - 首次启动要求登录正版账号，**验证一次后长期有效**（PCL-CE、HMCL 均为同一口径）：
   登录成功后持续记住，之后启动不再询问。允许离线进入游戏等同于为盗版提供明确入口，

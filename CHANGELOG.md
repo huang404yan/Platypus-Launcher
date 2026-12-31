@@ -51,7 +51,7 @@ GitHub Release 的说明也从这里取对应小节。
 ### 多了什么
 
 - **正式版注入的应用 ID 改为包内 AES-256-GCM 密文**：以前 `-Pplatypus.msClientId` 注入的 ID 以明文常量躺在 `BuildInfo` 里，拿到包的人反编译常量池就能搜出来。现在构建期用 AES-256-GCM（与账号令牌同级，`sealed:` 同格式）加密后写进 `BuildInfo.MS_CLIENT_SEALED`，解密密钥拆成三段随机掩码分别存放，运行时经 `BuildSeal` 重组解出。离线包的钥匙必须随身带，这一层防不住「有心人重组密钥」，防的是 grep 与反编译直接出明文；孵化版与仓库源码不受影响，注入值仍为空串。
-- **一键出包脚本**：`dist/build-release.ps1` 菜单选桌面绿色版 / msi / 桌面全套 / 移动端 APK / 全部。凭据改从 LobsterSec 保险箱读取（`platypus-ms-client-id` 必填、`platypus-cf-api-key` 可选，均不回显、不经命令行），经环境变量传给 Gradle；口令只问一次、用完即清、不落盘明文。同日从「`local.properties` 存明文」迁移而来：`local.properties` 不再存任何凭据，仅剩 `sdk.dir`。
+- **一键出包脚本**：`dist/build-release.ps1` 菜单选桌面绿色版 / msi / 桌面全套 / 移动端 APK / 全部。凭据改从 LobsterSec 保险箱读取（`platypus-ms-client-id` 必填，不回显、不经命令行），经环境变量传给 Gradle；口令只问一次、用完即清、不落盘明文。CurseForge API Key 不内置（用户自持，在设置里填自己申请的）。同日从「`local.properties` 存明文」迁移而来：`local.properties` 不再存任何凭据，仅剩 `sdk.dir`。
 
 ### 修了什么
 
@@ -66,7 +66,7 @@ GitHub Release 的说明也从这里取对应小节。
 
 ### 校验
 
-- 加密注入批次：假 ID 与假 CF Key 实跑 `:core:generateBuildInfo`，生成文件明文残留=false、两个 `sealed:` 常量=true；`:core:test` 199 套 / 2462 例 failures=0 errors=0（新增 `BuildSealTest` 5 例与 `CurseForgeLookup.resolve` 用例）
+- 加密注入批次：假 ID 实跑 `:core:generateBuildInfo`，生成文件明文残留=false、`sealed:` 常量=true；`:core:test` 199 套 / 2462 例 failures=0 errors=0（新增 `BuildSealTest` 5 例）
 - 批次 11–21 每批全量 `gradlew.bat --no-daemon check --rerun-tasks` EXIT:0；收口（批次 21 后）95/95 executed，265 套 / 2918 例（core 194/2429、ui 52/386、app-desktop 6/18、androidApp 13/85），失败 / 错误 / 跳过 0/0/0。
 - 无头探针 A–X 共 24 轮（800×540 / 800×503 中英、1024×640、1280×820、完整模式、80–150% 缩放、四主题、实例数据场景）逐条实拍复核；日志与取证目录 `caogao/platypus/H19-*`、`caogao/platypus/H19-probe/`。
 

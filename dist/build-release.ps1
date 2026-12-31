@@ -9,11 +9,11 @@
       2) D:\ruanjian\kaifa\gongju\wix314\bin\candle.exe 存在（msi 需要）；
       3) LobsterSec 保险箱里已存好凭据（一次性，用 sec.cmd 或 vault.ps1 set，值不落盘明文）：
            sec vault set platypus-ms-client-id     （值 = 微软应用 ID，必填）
-           sec vault set platypus-cf-api-key      （值 = CurseForge API Key，可选）
          也可用 -FromClipboard：复制后 sec vault set platypus-ms-client-id -FromClipboard。
-         出包时脚本问一次保险箱口令，取出两条值经环境变量传给 Gradle，构建期以
+         出包时脚本问一次保险箱口令，取出这条值经环境变量传给 Gradle，构建期以
          AES-256-GCM 密文写进包内（core/platform/crypto/BuildSeal.kt）；口令与明文
          不落盘、不回显、不进日志，脚本结束即清。
+         CurseForge API Key 不内置、也不经本脚本：用户自己在设置的「下载 → CurseForge Key」里填。
     会改动什么：在 core / app-desktop / androidApp 的 build 目录产出构建物；
     包体写入 releases\test\<平台>\（按出包规则先入测试档，验证通过后再晋升）。
     失败时的表现：对应步骤日志在 dist\_rel-*.log，脚本打印日志尾部并以退出码 2 结束；
@@ -48,7 +48,6 @@ $Gradle   = 'D:\ruanjian\kaifa\gongju\gradle\9.9.0\bin\gradle.bat'
 $WixDir   = 'D:\ruanjian\kaifa\gongju\wix314'
 $SecVault = 'D:\ruanjian\zhinengti\security\bin\vault.ps1'
 $IdName   = "platypus-ms-client-id"
-$CfName   = "platypus-cf-api-key"
 
 function Fail([string]$Message, [int]$Code) {
     Write-Host "[x] $Message" -ForegroundColor Red
@@ -185,7 +184,7 @@ try {
     if ($wantZip) { Write-Host ("    产物 -> " + $zipOut) }
     if ($wantMsi) { Write-Host ("    产物 -> " + $msiOut) }
     if ($wantApk) { Write-Host ("    产物 -> " + $apkOut) }
-    Write-Step '凭据将从 LobsterSec 保险箱读取：platypus-ms-client-id（必填）、platypus-cf-api-key（可选）。'
+    Write-Step '凭据将从 LobsterSec 保险箱读取：platypus-ms-client-id（必填）。'
     if (-not $Apply) {
         Write-Step 'dry-run：未执行任何构建、未读保险箱。确认无误后加 -Apply 重跑。'
         exit $exitOk
@@ -202,20 +201,12 @@ try {
             Fail ('保险箱里没有 platypus-ms-client-id（必填）。先运行: sec vault set platypus-ms-client-id') $exitArg
         }
         Write-Step ("已从保险箱读取注入 ID（长度 " + $id.Length + "，不回显）")
-        $cfKey = Read-VaultEntry $CfName
-        if ($cfKey -eq "") {
-            Write-Step '保险箱里没有 platypus-cf-api-key（可选）：正式版将不内置 CurseForge Key。'
-        } else {
-            Write-Step ("已从保险箱读取 CurseForge Key（长度 " + $cfKey.Length + "，不回显）")
-        }
 
-        # --- 真正的构建：密钥经环境变量传给 Gradle，结束必须清除 ---
+        # --- 真正的构建：凭据经环境变量传给 Gradle，结束必须清除 ---
         $env:PLATYPUS_MS_CLIENT_ID = $id
-        if ($cfKey -ne "") { $env:PLATYPUS_CF_API_KEY = $cfKey }
         foreach ($s in $plan) { Invoke-Build $s.Name $s.Cmd $s.Log }
     } finally {
         Remove-Item Env:PLATYPUS_MS_CLIENT_ID -ErrorAction SilentlyContinue
-        Remove-Item Env:PLATYPUS_CF_API_KEY -ErrorAction SilentlyContinue
         Remove-Item Env:LOBSTER_VAULT_PASS -ErrorAction SilentlyContinue
     }
 
@@ -263,7 +254,6 @@ catch {
     Write-Host ("[x] " + $_.Exception.Message) -ForegroundColor Red
     Write-Host ("    位置: " + $_.InvocationInfo.PositionMessage) -ForegroundColor DarkGray
     Remove-Item Env:PLATYPUS_MS_CLIENT_ID -ErrorAction SilentlyContinue
-    Remove-Item Env:PLATYPUS_CF_API_KEY -ErrorAction SilentlyContinue
     Remove-Item Env:LOBSTER_VAULT_PASS -ErrorAction SilentlyContinue
     exit $exitRun
 }
