@@ -962,6 +962,8 @@ enum class UiText {
     LAUNCH_ADV_EXPAND,
     /** 启动页 · 收起「游戏目录与 Java」这一块。 */
     LAUNCH_ADV_COLLAPSE,
+    /** 启动页 · 直调临时切到被调实例的游戏根：说明全局目录未动。 */
+    LAUNCH_DIRECT_ROOT_NOTE,
     /** 启动页 · Java 运行时那一行的小标题。 */
     LAUNCH_JAVA_TITLE,
     /** 启动页 · 正在补 Java 的按钮。 */

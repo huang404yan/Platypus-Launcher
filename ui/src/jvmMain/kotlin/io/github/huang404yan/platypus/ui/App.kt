@@ -307,6 +307,7 @@ fun App(
         // 启动页点「版本选择 / 版本设置」时，只交一个 key，不把整个对象长期挂在这里。
         var focusKey by remember { mutableStateOf<String?>(null) }
         var launchRequestKey by remember { mutableStateOf<String?>(null) }
+        var directLaunchRoot by remember { mutableStateOf<String?>(null) }
 
         // 联机页点「直接进」时把地址交给启动页。存在这一层而不是启动页里：
         // 切页会把启动页整个销毁，地址跟着丢，回去就变成停在主菜单。
@@ -577,6 +578,8 @@ fun App(
                             onFocusConsumed = { focusKey = null },
                             launchRequestKey = launchRequestKey,
                             onLaunchRequestHandled = { launchRequestKey = null },
+                            directLaunchRoot = directLaunchRoot,
+                            onDirectRootConsumed = { directLaunchRoot = null },
                             onInstanceSelected = { focusKey = null; quickTargetInput = ""; quickWorldInput = "" },
                             quickPlayServer = quickPlay,
                             quickPlayWorld = quickPlayWorld,
@@ -808,13 +811,15 @@ fun App(
                             backend = backend,
                             initialGameRoot = initialGameRoot,
                             onBack = { closeOverlay() },
-                            onLaunch = { instance ->
+                            onLaunch = { instance, root ->
                                 val key = instanceKey(instance)
                                 focusKey = key
                                 quickTargetInput = ""
                                 quickWorldInput = ""
                                 // 「直接调用」是扫描到的未登记实例：只把它带到主页并选中，不自动启动。
                                 // 「去启动」是已登记实例，照旧一点就启动。
+                                // 直调把实例页此刻扫到的游戏根一并带出：启动页只临时切过去，不写全局目录。
+                                directLaunchRoot = root
                                 launchRequestKey = if (instance.registered) key else null
                                 page = Page.LAUNCH
                                 closeOverlay()

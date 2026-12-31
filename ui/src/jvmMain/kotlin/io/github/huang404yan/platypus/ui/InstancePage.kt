@@ -144,7 +144,7 @@ fun InstancePage(
     backend: LauncherBackend?,
     initialGameRoot: String?,
     onBack: () -> Unit = {},
-    onLaunch: (Instance) -> Unit = {},
+    onLaunch: (Instance, String) -> Unit = { _, _ -> },
     onOpenSetup: (Instance) -> Unit = {},
     onOpenDownload: () -> Unit = {},
 ) {
@@ -274,9 +274,9 @@ var query by rememberSaveable { mutableStateOf("") }
     /**
      * 把用户在这里选定的游戏目录写成「上次用的那个」（settings.defaultGameRoot）。
      *
-     * 启动页有自己的 rootText；不记这份设置的话，在版本管理里切了目录再点「直接调用」，
-     * 启动页还拿着旧目录去扫，点名要的实例根本不在列表里 —— 点下去只会显示「还没选版本」。
-     * 启动页重新读设置时会跟着切过来（见 LaunchPage 的 refreshTick / launchRequestKey）。
+     * 只认「扫描」「选目录」「导入后切换」这类用户明说换目录的动作。「直接调用」不在这条路上：
+     * 它把这里扫到的根目录（rootText）一并交给 App 带给启动页，启动页只临时切过去，全局目录不动
+     * （见 LaunchPage 的 directLaunchRoot）。
      */
     fun rememberRoot(root: String) {
         val cleaned = root.trim()
@@ -1281,7 +1281,7 @@ var query by rememberSaveable { mutableStateOf("") }
                                 onToggleLock = { toggleLock(instance) },
                                 onGroup = { groupTarget = instance },
                                 onRegister = { register(instance) },
-                                onLaunch = { onLaunch(instance) },
+                                onLaunch = { onLaunch(instance, rootText.trim()) },
                                 onRemove = { removeRegistration(instance) },
                                 armedRemoveKey = armedRemoveKey,
                                 onArmedRemoveChange = { armedRemoveKey = it },

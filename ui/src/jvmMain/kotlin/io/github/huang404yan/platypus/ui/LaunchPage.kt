@@ -87,6 +87,7 @@ import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.instance.ScanResult
+import io.github.huang404yan.platypus.core.engine.instance.instanceDirectoryKey
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.loadRegisteredInstances
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
@@ -163,6 +164,9 @@ fun LaunchPage(
     /** 从实例页点了启动的一次性请求：定位并启动后立即消费，不能粘住覆盖用户后来的选择。 */
     launchRequestKey: String? = null,
     onLaunchRequestHandled: () -> Unit = {},
+    /** 「直接调用」带来的游戏根目录：一次性切过去，不写全局设置；用后立即消费清空。 */
+    directLaunchRoot: String? = null,
+    onDirectRootConsumed: () -> Unit = {},
     onInstanceSelected: (String) -> Unit = {},
     /** 从联机页点「直接进」时带过来的服务器地址；非空就启动后直达那个世界。 */
     quickPlayServer: String = "",
@@ -256,6 +260,8 @@ fun LaunchPage(
     val ext = externalLogin ?: remember { ExternalLoginState() }
 
     var rootText by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
+    // 最近一次从设置里读到的全局目录：直调临时切了目录时，提示行拿它比对（见 LAUNCH_DIRECT_ROOT_NOTE）。
+    var settingsRoot by remember { mutableStateOf("") }
     var scanned by remember { mutableStateOf<ScanResult?>(null) }
     var registered by remember { mutableStateOf<List<Instance>>(emptyList()) }
     var selected by remember { mutableStateOf<Instance?>(null) }
@@ -369,6 +375,15 @@ fun LaunchPage(
         }
         quickSupported = version == null || runCancellableCatching { LaunchArguments.supportsQuickPlay(version) }.getOrDefault(true)
         worldSupported = version == null || runCancellableCatching { LaunchArguments.supportsQuickPlaySingleplayer(version) }.getOrDefault(true)
+    }
+
+    // 直调带来的目录：一次性切过去，不写全局设置。必须先于下面两处启动效果声明——
+    // 它们读设置、决定要不要跟全局目录走时，这里已把 rootText 就位；App 层收货即清空，
+    // 之后的刷新与改目录都回到全局为准（见 directLaunchRoot）。
+    LaunchedEffect(directLaunchRoot) {
+        val direct = directLaunchRoot?.trim()?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        if (instanceDirectoryKey(direct) != instanceDirectoryKey(rootText.trim())) rootText = direct
+        onDirectRootConsumed()
     }
 
     /** 扫描目录 + 读登记，登记的排在前面。 */
@@ -1127,13 +1142,19 @@ fun LaunchPage(
 
     LaunchedEffect(launchRequestKey) {
         val wanted = launchRequestKey?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-        // 从设置里把「上次用的游戏目录」（settings.defaultGameRoot）同步过来：实例页切了目录会写这份设置，
-        // 启动页不跟着读的话，还拿旧目录去扫，点名要的实例扫不到，只会显示「还没选版本」。
-        // （不能写成带 runCatching 的局部 suspend 函数：checkRunCatchingSafety 会把它算成违规。）
-        backend.settings?.let { repository ->
-            val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() }
-            val saved = stored?.defaultGameRoot?.trim().orEmpty()
-            if (saved.isNotBlank() && saved != rootText.trim()) rootText = saved
+        // 直调在本次请求里带了目录：rootText 已由 directLaunchRoot 那个效果切过去，
+        // 不再跟全局设置走，否则会把直调目录盖回去。
+        val directRoot = directLaunchRoot?.trim()?.takeIf { it.isNotBlank() }
+        if (directRoot == null) {
+            // 从设置里把「上次用的游戏目录」（settings.defaultGameRoot）同步过来：实例页切了目录会写这份设置，
+            // 启动页不跟着读的话，还拿旧目录去扫，点名要的实例扫不到，只会显示「还没选版本」。
+            // （不能写成带 runCatching 的局部 suspend 函数：checkRunCatchingSafety 会把它算成违规。）
+            backend.settings?.let { repository ->
+                val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() }
+                val saved = stored?.defaultGameRoot?.trim().orEmpty()
+                settingsRoot = saved
+                if (saved.isNotBlank() && saved != rootText.trim()) rootText = saved
+            }
         }
         rescan(preferredKey = wanted)
         if (selected?.let { instanceKey(it) } == wanted) {
@@ -1172,6 +1193,7 @@ fun LaunchPage(
                 savedOfflineUuid = stored.offlineUuid
                 offlineUuidCustom = stored.offlineUuid.isNotBlank()
                 val savedRoot = stored.defaultGameRoot.trim()
+                settingsRoot = savedRoot
                 if (savedRoot.isNotBlank() && savedRoot != rootText.trim()) {
                     rootText = savedRoot
                 }
@@ -1220,7 +1242,9 @@ fun LaunchPage(
                 val stored = withContext(Dispatchers.IO) { runCancellableCatching { settingsRepository.load() }.getOrNull() }
                 if (stored != null) {
                     val savedRoot = stored.defaultGameRoot.trim()
-                    if (savedRoot.isNotBlank() && savedRoot != rootText.trim()) rootText = savedRoot
+                    settingsRoot = savedRoot
+                    // 直调请求在场时目录由它定（见 directLaunchRoot），不跟全局，防把临时目录盖回去。
+                    if (directLaunchRoot?.trim().isNullOrBlank() && savedRoot.isNotBlank() && savedRoot != rootText.trim()) rootText = savedRoot
                     gameLanguage = stored.gameLanguage
                     defaultMemoryMb = MemoryDefaults.resolve(stored.defaultMemoryMb, stored.defaultMemoryAuto, SystemMemory.totalMb)
                     val saved = withContext(Dispatchers.IO) {
@@ -1448,6 +1472,16 @@ fun LaunchPage(
                         },
                     )
                 }
+            }
+
+            // 直调把目录临时切到了被调实例所在的游戏根：说清楚这是本次的事，全局没动；
+            // 目录与全局一致（用户切回来/刷新拉回）时这行就不出现。
+            if (settingsRoot.isNotBlank() && instanceDirectoryKey(rootText.trim()) != instanceDirectoryKey(settingsRoot)) {
+                Text(
+                    strings[UiText.LAUNCH_DIRECT_ROOT_NOTE],
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (showsDirAndJava && showAdvanced) {
                 Column(
