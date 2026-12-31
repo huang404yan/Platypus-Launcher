@@ -61,6 +61,7 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
 import io.github.huang404yan.platypus.core.engine.loader.FabricLoaderVersion
+import io.github.huang404yan.platypus.core.engine.loader.isStableLoaderRelease
 import io.github.huang404yan.platypus.core.engine.loader.ForgeVersion
 import io.github.huang404yan.platypus.core.engine.loader.LegacyFabricLoaderVersion
 import io.github.huang404yan.platypus.core.engine.loader.NeoForgeVersion
@@ -351,9 +352,9 @@ private fun FabricRow(
         options = versions.map {
             LoaderOption(
                 version = it.version,
-                tag = if (it.stable) "stable" else "beta",
+                tag = if (it.stable || isStableLoaderRelease(it.version)) "stable" else "beta",
                 selected = it.version == selected,
-                stable = it.stable,
+                stable = it.stable || isStableLoaderRelease(it.version),
             )
         },
         onPick = onSelectedChange,
@@ -487,6 +488,8 @@ private fun QuiltRow(
     loading: Boolean,
     error: String?,
     installed: InstalledLoaderState,
+    stableOnly: Boolean,
+    onStableOnlyChange: (Boolean) -> Unit,
 ) {
     val strings = LocalUiStrings.current
     val installedNote = installedLoaderNote(installed, "Quilt", strings)
@@ -504,13 +507,21 @@ private fun QuiltRow(
             else -> strings.downloadsLoaderPicked(selected, versions.size)
         },
         options = versions.map {
-            LoaderOption(version = it.version, tag = it.labelOf(strings), selected = it.version == selected)
+            LoaderOption(
+                version = it.version,
+                tag = if (it.isRelease) "stable" else "beta",
+                selected = it.version == selected,
+                stable = it.isRelease,
+            )
         },
         onPick = onSelectedChange,
         errorPrefix = "Quilt",
         error = error,
         installedNote = installedNote,
         installedError = installed is InstalledLoaderState.Failed,
+        hasStableTiers = true,
+        stableOnly = stableOnly,
+        onStableOnlyChange = onStableOnlyChange,
     )
 }
 
@@ -535,6 +546,8 @@ private fun LegacyFabricRow(
     loading: Boolean,
     error: String?,
     installed: InstalledLoaderState,
+    stableOnly: Boolean,
+    onStableOnlyChange: (Boolean) -> Unit,
 ) {
     val strings = LocalUiStrings.current
     val installedNote = installedLoaderNote(installed, "Legacy Fabric", strings)
@@ -552,13 +565,21 @@ private fun LegacyFabricRow(
             else -> strings.downloadsLoaderPicked(selected, versions.size)
         },
         options = versions.map {
-            LoaderOption(version = it.version, tag = it.labelOf(strings), selected = it.version == selected)
+            LoaderOption(
+                version = it.version,
+                tag = if (it.stable || isStableLoaderRelease(it.version)) "stable" else "beta",
+                selected = it.version == selected,
+                stable = it.stable || isStableLoaderRelease(it.version),
+            )
         },
         onPick = onSelectedChange,
         errorPrefix = "Legacy Fabric",
         error = error,
         installedNote = installedNote,
         installedError = installed is InstalledLoaderState.Failed,
+        hasStableTiers = true,
+        stableOnly = stableOnly,
+        onStableOnlyChange = onStableOnlyChange,
     )
 }
 
@@ -594,8 +615,8 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
 
     // Fabric：选中的版本变化时重新拉 loader 列表，默认落在最新 stable 上。
     var installFabric by remember { mutableStateOf(false) }
-    // 「只看稳定版」默认开着：绝大多数人要的是能跑的那个，而不是刚推上去的 beta。
-    var fabricStableOnly by remember { mutableStateOf(true) }
+    // 「只看稳定版」默认关：发布者行为不一，稳定判定难免有错漏，全列出来让用户自己挑。
+    var fabricStableOnly by remember { mutableStateOf(false) }
     var loaderVersions by remember { mutableStateOf<List<FabricLoaderVersion>>(emptyList()) }
     var loaderVersion by remember { mutableStateOf("") }
     var loaderError by remember { mutableStateOf<String?>(null) }
@@ -611,7 +632,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
 
     // NeoForge：一次能列出几十个真实版本号，同样与上面两个互斥。
     var installNeoForge by remember { mutableStateOf(false) }
-    var neoforgeStableOnly by remember { mutableStateOf(true) }
+    var neoforgeStableOnly by remember { mutableStateOf(false) }
     var neoforgeVersions by remember { mutableStateOf<List<NeoForgeVersion>>(emptyList()) }
     var neoforgeVersion by remember { mutableStateOf("") }
     var neoforgeError by remember { mutableStateOf<String?>(null) }
@@ -623,6 +644,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
     var quiltVersion by remember { mutableStateOf("") }
     var quiltError by remember { mutableStateOf<String?>(null) }
     var loadingQuilt by remember { mutableStateOf(false) }
+    var quiltStableOnly by remember { mutableStateOf(false) }
 
     // Legacy Fabric：同样「原版之上叠一层」，与上面四个两两互斥。
     var installLegacyFabric by remember { mutableStateOf(false) }
@@ -630,6 +652,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
     var legacyFabricVersion by remember { mutableStateOf("") }
     var legacyFabricError by remember { mutableStateOf<String?>(null) }
     var loadingLegacyFabric by remember { mutableStateOf(false) }
+    var legacyFabricStableOnly by remember { mutableStateOf(false) }
 
     var installedLoaders by remember {
         mutableStateOf(
@@ -1359,6 +1382,8 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                         onSelectedChange = { quiltVersion = it },
                         loading = loadingQuilt,
                         error = quiltError,
+                        stableOnly = quiltStableOnly,
+                        onStableOnlyChange = { quiltStableOnly = it },
                     )
                 } else if (installLegacyFabric) {
                     LegacyFabricRow(
@@ -1372,6 +1397,8 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                         onSelectedChange = { legacyFabricVersion = it },
                         loading = loadingLegacyFabric,
                         error = legacyFabricError,
+                        stableOnly = legacyFabricStableOnly,
+                        onStableOnlyChange = { legacyFabricStableOnly = it },
                     )
                 }
             }

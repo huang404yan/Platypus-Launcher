@@ -76,15 +76,8 @@ object QuiltMeta {
     private val PatternOfficial = Regex("quilt[-_]loader[-_](\\d+\\.\\d+(?:\\.\\d+)?" + PreTag + ")")
     private val PatternOwn = Regex(".*-quilt-(\\d+\\.\\d+(?:\\.\\d+)?" + PreTag + ")$")
 
-    /** 预发布后缀；Quilt 的版本号形如 0.24.0 与 0.20.0-beta.9。 */
-    private val PreReleaseMarks = listOf("-beta", "-alpha", "-rc", "-pre", "-snapshot")
-
     /** 这个 loader 版本是不是正式版（不含 beta / alpha / rc / pre / snapshot 标记）。 */
-    fun isRelease(version: String): Boolean {
-        val lower = version.trim().lowercase()
-        if (lower.isEmpty()) return false
-        return PreReleaseMarks.none { lower.contains(it) }
-    }
+    fun isRelease(version: String): Boolean = isStableLoaderRelease(version)
 
     /** 三段数字加可选预发布后缀解析出来的结果。 */
     private class ParsedVersion(
