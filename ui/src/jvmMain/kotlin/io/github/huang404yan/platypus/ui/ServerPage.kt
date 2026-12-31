@@ -6,6 +6,8 @@ import io.github.huang404yan.platypus.core.engine.server.defaultServerInstallRun
 import io.github.huang404yan.platypus.core.engine.server.ServerPhase
 import io.github.huang404yan.platypus.core.engine.server.ServerState
 import io.github.huang404yan.platypus.core.engine.server.ServerInstallRunner
+import io.github.huang404yan.platypus.core.engine.server.ServerFiles
+import io.github.huang404yan.platypus.core.engine.server.ServerScriptConsent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -203,9 +205,26 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
     }
 
     val javaScope = rememberCoroutineScope()
+    val installScope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         if (javaList.isEmpty()) detectJava()
     }
+
+    // —— 覆盖重装确认（2027-01-01 走查反馈）——
+    // 目录里已有一套服务端时，再装就是把 server.jar 换掉：先弹一次行内确认（与
+    // LinkPage 开服脚本首启确认同一套结构），点过「确认覆盖重装」的目录记进
+    // LauncherSettings.confirmedServerInstallDirs，之后重装不再弹。键的规范化复用
+    // ServerScriptConsent.keyOf，但集合单独一格：脚本执行确认与覆盖确认不能互相顶替。
+    var overwritePending by remember { mutableStateOf(false) }
+    var overwriteEvidence by remember { mutableStateOf<List<String>>(emptyList()) }
+    var confirmedInstallDirs by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        val repository = backend?.settings ?: return@LaunchedEffect
+        val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() }
+        if (stored != null) confirmedInstallDirs = stored.confirmedServerInstallDirs
+    }
+    // 换了目录，等确认的那份证据就不作数：把面板撤掉，别让用户对着新目录确认旧目录的事。
+    LaunchedEffect(dirText) { overwritePending = false }
 
     // 装过的服务端登记：进页面先读一次，装完再刷新
     var entries by remember { mutableStateOf<List<ServerEntry>>(emptyList()) }
@@ -264,26 +283,31 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         loadingManifest = false
     }
 
-    fun startDownload() {
+    /** 点「开始下载」与点「确认覆盖重装」共用的校验；过了返回 (目录, 版本, 内存)，没过只改提示语。 */
+    fun validatedInstall(): Triple<String, String, Int>? {
         val dir = dirText.trim()
         if (dir.isEmpty()) {
             serverInstallRunner.hint(strings[UiText.SERVER_HINT_NO_DIR])
-            return
+            return null
         }
         val id = versionText.trim()
         if (id.isEmpty()) {
             serverInstallRunner.hint(strings[UiText.SERVER_HINT_NO_VERSION])
-            return
+            return null
         }
         val memory = memoryText.trim().toIntOrNull()?.takeIf { it in 512..32768 }
         if (memory == null) {
             serverInstallRunner.hint(strings[UiText.SERVER_HINT_BAD_MEMORY])
-            return
+            return null
         }
         if (kind.needsInstaller && javaPath.isNullOrBlank()) {
             serverInstallRunner.hint(strings.serverNeedsJavaHint(kind.labelOf(strings)))
-            return
+            return null
         }
+        return Triple(dir, id, memory)
+    }
+
+    fun beginInstall(dir: String, id: String, memory: Int) {
         lastMemoryMb = memory
         serverInstallRunner.start(
             targetDir = parsePath(dir),
@@ -296,6 +320,40 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
             preferences = downloadPrefs,
             registry = backend?.servers,
         )
+    }
+
+    fun startDownload() {
+        val (dir, id, memory) = validatedInstall() ?: return
+        // 目录里已有一套服务端（server.jar / libraries / 开服脚本 / eula.txt）且这个目录
+        // 没确认过覆盖：先停下弹确认，不让「换个版本重装」悄悄把上一次的服务端换掉。
+        val evidence = ServerFiles.existingServerEvidence(parsePath(dir))
+        if (evidence.isNotEmpty() && ServerScriptConsent.needsConfirm(dir, confirmedInstallDirs)) {
+            overwriteEvidence = evidence
+            overwritePending = true
+            return
+        }
+        beginInstall(dir, id, memory)
+    }
+
+    fun confirmAndInstall() {
+        val (dir, id, memory) = validatedInstall() ?: return
+        overwritePending = false
+        installScope.launch {
+            val repository = backend?.settings
+            confirmedInstallDirs = if (repository == null) {
+                // 预览后端没有设置存储：只在本次会话内记住，不落盘。
+                ServerScriptConsent.confirmedKeys(dir, confirmedInstallDirs)
+            } else {
+                withContext(Dispatchers.IO) {
+                    runCancellableCatching {
+                        repository.edit {
+                            it.copy(confirmedServerInstallDirs = ServerScriptConsent.confirmedKeys(dir, it.confirmedServerInstallDirs))
+                        }
+                    }.getOrNull()?.confirmedServerInstallDirs ?: confirmedInstallDirs
+                }
+            }
+            beginInstall(dir, id, memory)
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -447,6 +505,36 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                 }
                 if (running) {
                     OutlinedButton(onClick = { serverInstallRunner.cancel() }) { Text(strings[UiText.SERVER_CANCEL]) }
+                }
+            }
+            if (overwritePending) {
+                // 行内覆盖确认（与 LinkPage 开服脚本首启确认同一套结构）：
+                // 目录里已有一套服务端，重装会覆盖，摆出证据、用户点头才放行。
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                    Text(
+                        strings[UiText.SERVER_OVERWRITE_CONFIRM_TITLE],
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        strings[UiText.SERVER_OVERWRITE_CONFIRM_BODY],
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        strings.serverOverwriteFiles(overwriteEvidence.take(2)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
+                        Button(onClick = { confirmAndInstall() }, enabled = !running) {
+                            Text(strings[UiText.SERVER_OVERWRITE_CONFIRM_YES])
+                        }
+                        OutlinedButton(onClick = { overwritePending = false }) {
+                            Text(strings[UiText.SERVER_OVERWRITE_CONFIRM_NO])
+                        }
+                    }
                 }
             }
         }

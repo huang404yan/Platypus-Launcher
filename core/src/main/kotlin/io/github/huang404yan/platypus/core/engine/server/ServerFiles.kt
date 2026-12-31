@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.engine.server
 
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.contract.fs.PathStat
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.install.ServerInstaller
@@ -49,6 +50,23 @@ object ServerFiles {
      */
     fun scriptStat(dir: FsPath, windows: Boolean = isWindows()): PathStat? =
         scriptOf(dir, windows)?.let { (LocalFiles.stat(it) as? Outcome.Ok)?.value }
+
+    /**
+     * 目录里已有的可识别服务端内容，按说服力排（界面取前两条点名给用户看）。
+     *
+     * 给「重装覆盖确认」用：目录里已有 server.jar、开服脚本、libraries、eula.txt
+     * 任何一样，再装就是往一套现成的服务端上覆盖写文件 —— 以前这里不问，换个版本
+     * 重装就把上一次下载的 server.jar 直接换掉了（2027-01-01 走查反馈）。只读不改盘。
+     */
+    fun existingServerEvidence(dir: FsPath): List<String> = buildList {
+        if (LocalFiles.isFile(dir.child(ServerInstaller.JAR_NAME))) add(ServerInstaller.JAR_NAME)
+        if (LocalFiles.isDirectory(dir.child("libraries"))) add("libraries")
+        scriptOf(dir)?.let { add(it.name) }
+        if (LocalFiles.isFile(dir.child(EULA_FILE_NAME))) add(EULA_FILE_NAME)
+    }
+
+    /** 这个目录是否已有可识别的服务端内容（见 [existingServerEvidence]）。 */
+    fun hasServerContent(dir: FsPath): Boolean = existingServerEvidence(dir).isNotEmpty()
 
     /** 这个目录在不在。服务端目录不存在时界面上那句话与「没装服务端」是两回事。 */
     fun isDirectory(dir: FsPath): Boolean = LocalFiles.isDirectory(dir)

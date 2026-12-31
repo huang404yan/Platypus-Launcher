@@ -1569,6 +1569,14 @@ enum class UiText {
     SERVER_DOWNLOADING,
     /** 服务端页 · 空闲时按钮上的字。 */
     SERVER_START_DOWNLOAD,
+    /** 服务端页 · 目录已有服务端文件时，覆盖重装确认的标题。 */
+    SERVER_OVERWRITE_CONFIRM_TITLE,
+    /** 服务端页 · 覆盖重装确认的说明。 */
+    SERVER_OVERWRITE_CONFIRM_BODY,
+    /** 服务端页 · 覆盖重装确认的「继续」按钮。 */
+    SERVER_OVERWRITE_CONFIRM_YES,
+    /** 服务端页 · 覆盖重装确认的「取消」按钮。 */
+    SERVER_OVERWRITE_CONFIRM_NO,
     /** 服务端页 · 版本列表过滤框的标签。 */
     SERVER_FILTER_LABEL,
     /** 服务端页 · 正在拉版本清单。 */

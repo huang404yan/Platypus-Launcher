@@ -954,6 +954,9 @@ interface UiStrings {
     /** Mohist 是混合端，第一次开服慢，得提前说一句。 */
     fun serverNoteMohistHybrid(): String
 
+    /** 「已有文件：server.jar、eula.txt」—— 覆盖重装确认里点名目录里已有的哪几样。 */
+    fun serverOverwriteFiles(names: List<String>): String
+
     /** 「接管了 Paper 1.20.1 196，识别依据：……；原开服脚本已备份为 start.bat.before-platypus」 */
     fun adoptionSummary(title: String, evidence: String, backup: String, backedUp: Boolean): String
 
@@ -7497,6 +7500,10 @@ object UiStringsZhCn : UiStrings {
         UiText.SERVER_MEMORY_LABEL -> "内存 MB"
         UiText.SERVER_DOWNLOADING -> "下载中…"
         UiText.SERVER_START_DOWNLOAD -> "开始下载"
+        UiText.SERVER_OVERWRITE_CONFIRM_TITLE -> "该目录已有服务端文件"
+        UiText.SERVER_OVERWRITE_CONFIRM_BODY -> "重新安装会重新下载并覆盖其中的同名文件（如 server.jar）；存档与配置不会被动。确认继续吗？"
+        UiText.SERVER_OVERWRITE_CONFIRM_YES -> "确认覆盖重装"
+        UiText.SERVER_OVERWRITE_CONFIRM_NO -> "暂不安装"
         UiText.SERVER_FILTER_LABEL -> "在版本列表里过滤"
         UiText.SERVER_LIST_LOADING -> "正在拉取版本列表…"
         UiText.SERVER_LIST_FAILED -> "版本列表拉取失败"
@@ -9385,6 +9392,7 @@ object UiStringsZhCn : UiStrings {
     override fun serverNoteNoChecksum(): String = "上游没给校验值，这一次没核对文件完整性。"
 
     override fun serverNoteMd5(): String = "本次以上游提供的 MD5 核对过文件完整性。"
+    override fun serverOverwriteFiles(names: List<String>): String = "已有文件：" + names.joinToString("、")
 
     override fun serverNoteMohistHybrid(): String = "Mohist 是混合端，第一次开服会比纯服务端慢，它在展开模组。"
 
@@ -15679,6 +15687,11 @@ object UiStringsEnUs : UiStrings {
         UiText.SERVER_MEMORY_LABEL -> "Memory (MB)"
         UiText.SERVER_DOWNLOADING -> "Downloading…"
         UiText.SERVER_START_DOWNLOAD -> "Download"
+        UiText.SERVER_OVERWRITE_CONFIRM_TITLE -> "This folder already has server files"
+        UiText.SERVER_OVERWRITE_CONFIRM_BODY ->
+            "Reinstalling downloads again and overwrites the files with the same names (such as server.jar); worlds and settings are left alone. Continue?"
+        UiText.SERVER_OVERWRITE_CONFIRM_YES -> "Overwrite and reinstall"
+        UiText.SERVER_OVERWRITE_CONFIRM_NO -> "Not now"
         UiText.SERVER_FILTER_LABEL -> "Filter the version list"
         UiText.SERVER_LIST_LOADING -> "Loading the version list…"
         UiText.SERVER_LIST_FAILED -> "Could not load the version list"
@@ -17496,6 +17509,9 @@ object UiStringsEnUs : UiStrings {
 
     override fun serverNoteMd5(): String =
         " Integrity verified against the upstream MD5."
+
+    override fun serverOverwriteFiles(names: List<String>): String =
+        "Found files: " + names.joinToString(", ")
 
     override fun serverNoteMohistHybrid(): String =
         " Mohist is a hybrid server; the first start is slower than a pure server because it unpacks the mods."

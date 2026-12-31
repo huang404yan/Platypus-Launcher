@@ -264,6 +264,18 @@ data class LauncherSettings(
      * 没有这一格，反序列化取空列表，等于全部目录重新确认一次。
      */
     val confirmedServerDirs: List<String> = emptyList(),
+    /**
+     * 已经确认过「重装可以覆盖里面已有的服务端」的目录（键是
+     * [io.github.huang404yan.platypus.core.engine.server.ServerScriptConsent.keyOf]
+     * 的规范化路径，2027-01-01 加）。
+     *
+     * 「下载 → 服务端」往一个已有服务端文件的目录里再装，以前是直接覆盖写盘；
+     * 现在第一次要先弹一次行内确认，点过「确认覆盖重装」的目录记进这一格，
+     * 之后重装不再弹 —— 重装更新是常态，不该每趟都拦。与 [confirmedServerDirs]
+     * 分开记：那边确认的是「这个目录的脚本可以执行」，这边是「这个目录可以覆盖」，
+     * 混用一格会让一边的确认把另一边的安全确认也一并跳过去。
+     */
+    val confirmedServerInstallDirs: List<String> = emptyList(),
     val topBarBrandOpen: Boolean = true,
     val topBarVersionOpen: Boolean = true,
     val topBarShowLabels: Boolean = true,
