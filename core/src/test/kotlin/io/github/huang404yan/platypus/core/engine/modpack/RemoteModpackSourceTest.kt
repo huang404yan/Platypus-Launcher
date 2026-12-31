@@ -269,6 +269,19 @@ class RemoteModpackSourceTest {
     }
 
     @Test
+    fun `Technic 老包 164 仍判 Forge 走 Forge 安装链`() {
+        // Tekkit 这类 1.6.4 时代的包：平台层连加载器版本都不给，但 loader 必须是 FORGE，
+        // 导入流程据此走 ForgeInstaller——不该落到 Fabric 分支。
+        val json = """{"minecraft":"1.6.4","forge":null,"java":"","memory":0,
+             "mods":[{"name":"a","version":"1","md5":"d41d8cd98f00b204e9800998ecf8427e",
+               "url":"https://m.example/mods/a/a-1.zip","filesize":1}]}"""
+        val manifest = assertNotNull(TechnicModpacks.parseManifest(json, "tekkkitmain", "1.2.0"))
+        assertEquals("1.6.4", manifest.gameVersion)
+        assertEquals(LoaderKind.FORGE, manifest.loader)
+        assertNull(manifest.loaderVersion)
+    }
+
+    @Test
     fun `Technic 的文件落在 mods 目录下`() {
         val json = """{"minecraft":"1.7.10","mods":[{"name":"a","version":"1","url":"https://m.example/mods/a/a-1.zip","filesize":1}]}"""
         val manifest = assertNotNull(TechnicModpacks.parseManifest(json, "tekkit", "1.0"))

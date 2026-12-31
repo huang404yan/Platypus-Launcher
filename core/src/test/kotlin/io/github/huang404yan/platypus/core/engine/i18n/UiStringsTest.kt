@@ -820,6 +820,9 @@ class UiStringsTest {
                 }
             }
             must("stepDetailLine", strings.stepDetailLine("下载游戏文件", "2.3 GB / 6.1 GB"), "下载游戏文件", "2.3 GB / 6.1 GB")
+            // detail 与步骤名相同（Forge 校验步骤的老毛病）或为空时，只显示步骤名一遍。
+            assertEquals("校验安装结果", strings.stepDetailLine("校验安装结果", "校验安装结果"))
+            assertEquals("校验安装结果", strings.stepDetailLine("校验安装结果", ""))
             must("loaderFailedLine", strings.loaderFailedLine("Fabric", "写版本文件", "磁盘满了"), "Fabric", "写版本文件", "磁盘满了")
             must("gameInstallFailedLine", strings.gameInstallFailedLine("下载游戏文件", "连接超时"), "下载游戏文件", "连接超时")
             must("stepStuckLine", strings.stepStuckLine("安装 Fabric 加载器", "连接超时"), "安装 Fabric 加载器", "连接超时")

@@ -7159,7 +7159,7 @@ object UiStringsZhCn : UiStrings {
         UiText.INSTANCE_STEP_DOWNLOADING -> "下载游戏文件"
         UiText.INSTANCE_STEP_JAVA_CHECK -> "检查 Java 运行时"
         UiText.INSTANCE_STEP_JAVA_INSTALL -> "下载 Java 运行时"
-        UiText.INSTANCE_STEP_LOADER -> "安装 Fabric 加载器"
+        UiText.INSTANCE_STEP_LOADER -> "安装加载器"
         UiText.INSTANCE_STEP_REGISTERING -> "登记实例"
         UiText.INSTANCE_STEP_DONE -> "完成"
         UiText.LAUNCH_ERR_NO_BACKEND -> "后端未装配：启动页需要桌面端注入 Java 探测与游戏运行实现。"
@@ -10722,8 +10722,10 @@ object UiStringsZhCn : UiStrings {
         if (host.isEmpty()) this[UiText.IDENTITY_DETAIL_EXTERNAL_MISSING] else "外置登录：" + host
     override fun identityDetailMicrosoft(uuid: String): String = "正版账号 UUID " + uuid
 
+    // detail 为空、或与步骤名一模一样时只显示步骤名：Forge 的「校验安装结果」步骤
+    // 以前 detail 也传同一句，叠两层后界面出现「校验安装结果：校验安装结果」。
     override fun stepDetailLine(stepLabel: String, detail: String): String =
-        stepLabel + "：" + detail
+        if (detail.isBlank() || detail == stepLabel) stepLabel else stepLabel + "：" + detail
 
     override fun loaderFailedLine(loader: String, stepLabel: String, message: String): String =
         loader + " " + stepLabel + "失败：" + message
@@ -15335,7 +15337,7 @@ object UiStringsEnUs : UiStrings {
         UiText.INSTANCE_STEP_DOWNLOADING -> "Downloading game files"
         UiText.INSTANCE_STEP_JAVA_CHECK -> "Checking the Java runtime"
         UiText.INSTANCE_STEP_JAVA_INSTALL -> "Downloading a Java runtime"
-        UiText.INSTANCE_STEP_LOADER -> "Installing the Fabric loader"
+        UiText.INSTANCE_STEP_LOADER -> "Installing the loader"
         UiText.INSTANCE_STEP_REGISTERING -> "Registering the instance"
         UiText.INSTANCE_STEP_DONE -> "Done"
         UiText.LAUNCH_ERR_NO_BACKEND -> "The desktop backend is not wired up: the launch page needs Java detection and a game runtime."
@@ -18771,8 +18773,9 @@ object UiStringsEnUs : UiStrings {
         else "Mind the level: the op command grants level " + configured +
         " from server.properties, while the level " + chosen + " you picked in the dialog only goes into ops.json. To use it, change Operator permission level to " + chosen + " and restart."
 
+    // Mirrors the zh rule: empty or duplicate detail collapses to the step name alone.
     override fun stepDetailLine(stepLabel: String, detail: String): String =
-        stepLabel + ": " + detail
+        if (detail.isBlank() || detail == stepLabel) stepLabel else stepLabel + ": " + detail
 
     override fun loaderFailedLine(loader: String, stepLabel: String, message: String): String =
         loader + " failed at " + stepLabel + ": " + message
