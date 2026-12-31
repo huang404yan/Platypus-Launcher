@@ -141,6 +141,16 @@ Platypus-Launcher-0.8.0-preview.28.2-win-x64.zip
 - 测试序号**不占发布号段**：不打 tag、不发 Release，正式发布仍从干净的 `preview.N+1` 连号。
 - 测试版只出桌面端（与孵化线口径一致）；`-full` 后缀与 `.K` 序号可并用（如 `…-preview.28.1-win-x64-full.zip`）。
 
+### 测试包一键出包与验证（2027-01-01 加 `dist/build-test.ps1`）
+
+```
+dist\build-test.cmd -Seq 26 -Symbols "BuildSeal" -Apply
+```
+
+- 默认 dry-run（不加 `-Apply` 只打印计划）；`-Seq` 缺省取现有最大序号 +1；`-Keep` 默认 3；`-WaitSec` 默认 15。
+- `-Apply` 依次跑 `:app-desktop:createDistributable :app-desktop:aotCache`（`-PskipWix`）→ `tar` 打 `releases\test\windows\Platypus-Launcher-<版本>.<Seq>-win-x64.zip` → sha256 → 解包到 `dist\_test-unpack-<Seq>` → 扫 `-Symbols` 在 core/ui jar 的 `.class` 字节里是否命中（0 即失败）→ 启动解包 exe 等窗口标题含「鸭嘴兽」→ 超 `-Keep` 的最旧测试包走回收站 → 解包目录与日志也走回收站。
+- 任一步失败即停并保留 `dist\_test-build-<Seq>.log` 与解包目录；退出码 0 成功 / 1 参数环境 / 2 执行失败。
+
 ### Windows 为两种形态，并非二选一
 
 jpackage 在 Windows 上只能产出 **msi 安装包** 或 **app-image 目录**，两者均需交付：
