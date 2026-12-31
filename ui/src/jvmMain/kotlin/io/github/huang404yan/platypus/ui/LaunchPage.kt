@@ -2183,39 +2183,6 @@ private fun SideScrollIndicator(scrollState: ScrollState, modifier: Modifier = M
     }
 }
 
-/**
- * 左栏中段的分区承载（docs/94 R6，docs/76 的分区承载口径）：
- * 完整档给每类元素一张 surface 卡——页面 background → 左栏 surfaceVariant → 卡片
- * surface 正好走满三层底色；简洁档单层不铺底，块与块之间由调用方画一条
- * 1dp outlineVariant 分隔线分界。两档差异只写在这一个组件里。
- */
-@Composable
-private fun SideSection(
-    mode: UiMode,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    if (mode == UiMode.FULL) {
-        Card(
-            modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.small,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
-            Column(
-                Modifier.padding(Space.MD),
-                verticalArrangement = Arrangement.spacedBy(Space.SM),
-                content = content,
-            )
-        }
-    } else {
-        Column(
-            modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Space.SM),
-            content = content,
-        )
-    }
-}
-
 @Composable
 private fun LaunchSidePanel(
     /** 两档渲染差异（docs/94 R6）：完整档卡片承载分区、简洁档分隔线。 */
@@ -2300,7 +2267,7 @@ private fun LaunchSidePanel(
                     // 中段按 R6 分成两个分区：版本信息、账号（离线字段 / 第三方表单）。
                     // SpaceEvenly 的均匀留白摊在分区之间，分区内部靠 SideSection 的
                     // spacedBy(SM) 固定间隔，内容比视口高时照旧滚动。
-                    SideSection(mode) {
+                    SectionBlock(mode) {
                         // 当前玩的是哪一版：这一栏不再列全部实例（那是「版本选择」副页面的事），
                         // 只显示手上这一个，点「版本选择」才展开整张清单。
                         Text(
@@ -2336,7 +2303,7 @@ private fun LaunchSidePanel(
                                 .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                         )
                     }
-                    SideSection(mode) {
+                    SectionBlock(mode) {
                         // 正版格未登录：登录入口放在中段账号区（2026-12-31 走查拍板
                         // 「移到这」），不在顶部身份选择器里；登录是设备码流程，
                         // 跳账号页发起，账号的增删改名仍在设置 → 账号。
