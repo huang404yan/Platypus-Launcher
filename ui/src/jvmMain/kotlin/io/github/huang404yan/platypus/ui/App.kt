@@ -688,14 +688,14 @@ fun App(
                                 uiMode = uiMode,
                             )
                             // 服务端不登记实例，所以没有「装完去启动」的回调
-                            DOWNLOAD_TAB_SERVER -> ServerPage(initialGameRoot, backend, serverInstallRunner)
+                            DOWNLOAD_TAB_SERVER -> ServerPage(initialGameRoot, backend, serverInstallRunner, uiMode = uiMode)
                             else -> DownloadsPage(initialGameRoot, backend, tick, uiMode = uiMode) { instance ->
                                 focusKey = instanceKey(instance)
                                 launchRequestKey = null
                                 page = Page.LAUNCH
                             }
                         } }
-                        Page.LINK -> LinkPage(initialGameRoot = initialGameRoot, backend = backend, serverInstallRunner = serverInstallRunner) { address ->
+                        Page.LINK -> LinkPage(initialGameRoot = initialGameRoot, backend = backend, serverInstallRunner = serverInstallRunner, uiMode = uiMode) { address ->
                             quickPlay = address
                             page = Page.LAUNCH
                         }

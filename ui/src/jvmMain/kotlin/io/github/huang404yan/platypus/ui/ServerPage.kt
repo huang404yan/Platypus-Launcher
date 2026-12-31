@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -111,8 +112,10 @@ fun ServerPage(
     initialGameRoot: String? = null,
     backend: LauncherBackend? = null,
     serverInstallRunner: ServerInstallRunner = defaultServerInstallRunner(),
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
+    uiMode: UiMode = UiMode.DEFAULT,
 ) {
-    ServerPageContent(initialGameRoot, backend, serverInstallRunner, initialManifest = null)
+    ServerPageContent(initialGameRoot, backend, serverInstallRunner, initialManifest = null, uiMode = uiMode)
 }
 
 @Composable
@@ -121,6 +124,7 @@ internal fun ServerPageContent(
     backend: LauncherBackend? = null,
     serverInstallRunner: ServerInstallRunner = defaultServerInstallRunner(),
     initialManifest: VersionManifest? = null,
+    uiMode: UiMode = UiMode.DEFAULT,
 ) {
     val strings = LocalUiStrings.current
     val downloadPrefs = LocalDownloadPreferences.current
@@ -329,6 +333,9 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
 
         ServerStatusBanner(state.phase, state.progress, state.message)
 
+        // 3b 铺开（docs/76 批 3b + docs/94 R6）：按职责分两个分区（安装配置 / 版本列表），
+        // 完整档卡片承载、简洁档单层加分隔线；横幅与装完提示自带样式，留在分区外。
+        SectionBlock(uiMode) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
             OutlinedTextField(
                 value = dirText,
@@ -346,6 +353,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                 enabled = !running,
             ) { Text(strings[UiText.SERVER_ELLIPSIS]) }
         }
+            if (dirError.isNotBlank()) ServerHint(dirError, error = true)
 
         // 加载器：选完版本再选加载器。十一种一排放不下，用 FlowRow 折行；
         // 标题单独一行，免得折行之后第二行从「加载器」两个字下面开始，看着像没对齐。
@@ -442,6 +450,16 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                 }
             }
         }
+        }
+        if (uiMode == UiMode.SIMPLE) {
+            // 简洁档的分区界线：完整档靠卡片底色分界，不画线（与启动页侧栏同口径）。
+            Box(
+                Modifier.fillMaxWidth().height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            )
+        }
+
+        SectionBlock(uiMode) {
 
         Row(
             Modifier.fillMaxWidth(),
@@ -479,8 +497,6 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         }
         if (manifestNotice.isNotBlank()) ServerHint(manifestNotice)
 
-        if (dirError.isNotBlank()) ServerHint(dirError, error = true)
-
         if (kind.isProxy) {
             ServerHint(
                 strings.serverProxyHint(if (kind == ServerKind.VELOCITY) "3.4.0" else "1.20"),
@@ -492,9 +508,10 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         }
 
         if (visible.isNotEmpty()) {
-            Card(
-                Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            // R6「卡片里不再放卡片」：分区已是卡片/单层，列表底只留 surfaceVariant 填充。
+            Box(
+                Modifier.fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small),
             ) {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 200.dp).padding(Space.XS)) {
                     items(visible, key = { it.id }) { entry ->
@@ -507,6 +524,8 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                     }
                 }
             }
+        }
+
         }
 
         (state.phase as? ServerPhase.Finished)?.let { ServerReadyCard(it.result, backend?.systemShell) }
