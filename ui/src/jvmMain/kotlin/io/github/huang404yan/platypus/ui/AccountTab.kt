@@ -489,7 +489,7 @@ internal fun AccountTab(
                                     .setContents(java.awt.datatransfer.StringSelection(code.userCode), null)
                             }
                         }) { Text(strings[UiText.ACCOUNT_COPY_CODE]) }
-                        OutlinedButton(onClick = {
+                        TextButton(onClick = {
                             notice = shellNotice(
                                 openUrl(
                                     backend?.systemShell,
@@ -507,7 +507,7 @@ internal fun AccountTab(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                OutlinedButton(onClick = { loginJob?.cancel() }) { Text(strings[UiText.ACCOUNT_CANCEL_LOGIN]) }
+                TextButton(onClick = { loginJob?.cancel() }) { Text(strings[UiText.ACCOUNT_CANCEL_LOGIN]) }
             } else {
                 Button(onClick = { startLogin() }) { Text(strings[UiText.ACCOUNT_SIGN_IN]) }
             }

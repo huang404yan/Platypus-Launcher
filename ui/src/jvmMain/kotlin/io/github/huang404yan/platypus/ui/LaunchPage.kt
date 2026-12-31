@@ -2429,14 +2429,14 @@ private fun LaunchSidePanel(
                                         fontFamily = FontFamily.Monospace,
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
-                                        OutlinedButton(onClick = {
+                                        TextButton(onClick = {
                                             runCatching {
                                                 java.awt.Toolkit.getDefaultToolkit().systemClipboard
                                                     .setContents(java.awt.datatransfer.StringSelection(grant.userCode), null)
                                             }
                                             onSideNotice(shellNotice(Outcome.Ok(Unit), strings[UiText.ACCOUNT_COPY_CODE], strings))
                                         }) { Text(strings[UiText.ACCOUNT_COPY_CODE]) }
-                                        OutlinedButton(onClick = {
+                                        TextButton(onClick = {
                                             onSideNotice(
                                                 shellNotice(
                                                     openUrl(
@@ -2455,7 +2455,7 @@ private fun LaunchSidePanel(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    OutlinedButton(onClick = msLogin.onCancel) {
+                                    TextButton(onClick = msLogin.onCancel) {
                                         Text(strings[UiText.ACCOUNT_CANCEL_LOGIN])
                                     }
                                 }

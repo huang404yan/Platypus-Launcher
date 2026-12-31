@@ -7719,7 +7719,7 @@ object UiStringsZhCn : UiStrings {
         UiText.SERVERPLAYER_LEVEL_4 -> "4 · 全部权限"
         UiText.LAUNCH_ID_UUID_COPY -> "复制 UUID"
         UiText.ACCOUNT_COPY_CODE -> "复制短码"
-        UiText.ACCOUNT_REOPEN_BROWSER -> "重新打开浏览器"
+        UiText.ACCOUNT_REOPEN_BROWSER -> "重开浏览器"
         UiText.ACCOUNT_CLIENT_ID_CLEAR -> "清空"
         UiText.SETTINGS_MEMORY_UNIT_AUTO -> "自动（大值带 GB）"
         UiText.SETTINGS_MEMORY_UNIT_MB -> "MB"
