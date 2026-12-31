@@ -9,10 +9,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -2141,6 +2145,30 @@ private fun StatusLine(phase: LaunchPhase, stageText: String, menuReached: Boole
  * 按钮必须永远在看得见的地方。
  */
 /**
+ * 左栏中段的滚动指示条：视口比内容矮时画在右缘（无交互，仅提示能滚），
+ * 长度与位置按滚动进度；内容没超出视口时不画。桌面没有默认滚动条，
+ * 窗口矮时「自定义 UUID」这类折叠入口被裁掉，用户会当成功能失效
+ * （2026-12-31 真窗口走查反馈）。
+ */
+@Composable
+private fun SideScrollIndicator(scrollState: ScrollState, modifier: Modifier = Modifier) {
+    if (scrollState.maxValue <= 0) return
+    BoxWithConstraints(modifier.fillMaxHeight().width(3.dp)) {
+        val range = scrollState.maxValue.coerceAtLeast(1)
+        val thumbFraction = scrollState.viewportSize.toFloat() / (scrollState.viewportSize + range)
+        val offsetFraction = scrollState.value.toFloat() / range
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .offset(y = maxHeight * offsetFraction * (1f - thumbFraction))
+                .height(maxHeight * thumbFraction)
+                .background(MaterialTheme.colorScheme.outlineVariant, CircleShape),
+        )
+    }
+}
+
+/**
  * 左栏中段的分区承载（docs/94 R6，docs/76 的分区承载口径）：
  * 完整档给每类元素一张 surface 卡——页面 background → 左栏 surfaceVariant → 卡片
  * surface 正好走满三层底色；简洁档单层不铺底，块与块之间由调用方画一条
@@ -2246,10 +2274,14 @@ private fun LaunchSidePanel(
             // 沉到账号块与底部启动按钮之间。之前试过 SpaceEvenly 把留白摊进
             // 块间（含第一块上方），内容少的空状态里「还没选版本」上方反而
             // 出现一大段空白，比集中沉底更难看（2026-12-31 真窗口走查反馈）。
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Space.MD),
-            ) {
+            // 右缘加滚动指示条：桌面无默认滚动条，窗口矮时账号卡被裁掉一截，
+            // 「自定义 UUID」这类折叠入口看不见会被当成功能失效（同日反馈）。
+            val sideScroll = rememberScrollState()
+            Box(Modifier.weight(1f)) {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(sideScroll),
+                    verticalArrangement = Arrangement.spacedBy(Space.MD),
+                ) {
                     // 中段按 R6 分成两个分区：版本信息、账号（离线字段 / 第三方表单）。
                     // SpaceEvenly 的均匀留白摊在分区之间，分区内部靠 SideSection 的
                     // spacedBy(SM) 固定间隔，内容比视口高时照旧滚动。
@@ -2313,6 +2345,8 @@ private fun LaunchSidePanel(
                             inlineExternalContent()
                         }
                     }
+                }
+                SideScrollIndicator(sideScroll, Modifier.align(Alignment.CenterEnd))
             }
             // 大号按钮照 PCL 的 54 高：它是这一页唯一的主要动作，不该和旁边的次要按钮一样大。
             Button(
@@ -2745,7 +2779,7 @@ private fun OfflineIdentityFields(
             ) {
                 Text(
                     strings[UiText.LAUNCH_OFFLINE_UUID_CUSTOM] + if (advanced) " ▾" else " ▸",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.labelMedium,
                 )
             }
             if (advanced) {
