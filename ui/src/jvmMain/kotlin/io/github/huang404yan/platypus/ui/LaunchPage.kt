@@ -2325,6 +2325,18 @@ private fun LaunchSidePanel(
                         )
                     }
                     SideSection(mode) {
+                        // 正版格未登录：登录入口放在中段账号区（2026-12-31 走查拍板
+                        // 「移到这」），不在顶部身份选择器里；登录是设备码流程，
+                        // 跳账号页发起，账号的增删改名仍在设置 → 账号。
+                        if (activeAccount == null && identityTab == IDENTITY_MS) {
+                            Button(
+                                onClick = onOpenAccountPage,
+                                enabled = !busy && !inlineBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(strings[UiText.LAUNCH_ID_MS_LOGIN], style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
                         // 身份三格照 PCL 的 PageLaunchLeft.xaml:43-60（正版 / 离线 / 第三方 三个 MyRadioButton）。
                         // 格子上只留三个词，解释放到下面账号行里 —— 三格回答「用哪一类身份」，
                         // 具体用哪个号在下面选，不让用户在格子上先读一遍说明书。
@@ -2782,10 +2794,13 @@ private fun OfflineIdentityFields(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
+                // 勾选框绘制缩到 20dp：M3 默认触控目标会把行撑到 48dp 高，
+                // 用户要求 UUID 区整体缩小一半（2026-12-31 走查反馈）。
                 Checkbox(
                     checked = offlineUuidCustom,
                     onCheckedChange = onOfflineUuidCustomChange,
                     enabled = !busy,
+                    modifier = Modifier.size(20.dp),
                 )
                 Text(strings[UiText.LAUNCH_OFFLINE_UUID_CUSTOM], style = MaterialTheme.typography.bodyMedium)
             }
@@ -2841,8 +2856,13 @@ private fun OfflineIdentityFields(
                         uuidCopied = true
                     },
                     enabled = !busy && effectiveUuid.isNotBlank(),
+                    modifier = Modifier.height(24.dp),
+                    contentPadding = PaddingValues(horizontal = Space.SM, vertical = Space.XS),
                 ) {
-                    Text(strings[if (uuidCopied) UiText.LAUNCH_OFFLINE_UUID_COPIED else UiText.LAUNCH_OFFLINE_UUID_COPY])
+                    Text(
+                        strings[if (uuidCopied) UiText.LAUNCH_OFFLINE_UUID_COPIED else UiText.LAUNCH_OFFLINE_UUID_COPY],
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                 }
             }
             }
@@ -2882,18 +2902,7 @@ private fun IdentityPicker(
                 enabled = enabled,
                 onClick = { onPick(null) },
             )
-            shown.isEmpty() && tab != IDENTITY_AUTH -> {
-                SectionHint(strings[UiText.LAUNCH_ID_EMPTY_MS])
-                // 主页直接给登录入口（2026-12-31 用户拍板：正版登录在主页显示，
-                // 账号的增删改名仍在设置 → 账号）：登录是设备码流程，跳账号页发起。
-                Button(
-                    onClick = onOpenAccountPage,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(strings[UiText.LAUNCH_ID_MS_LOGIN], style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+            shown.isEmpty() && tab != IDENTITY_AUTH -> SectionHint(strings[UiText.LAUNCH_ID_EMPTY_MS])
             else -> shown.forEach { account ->
                 IdentityRow(
                     title = account.name,
