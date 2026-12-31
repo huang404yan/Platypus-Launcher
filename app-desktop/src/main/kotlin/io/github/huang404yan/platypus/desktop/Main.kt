@@ -35,6 +35,14 @@ import java.io.File
  * 再小就没法并排放下侧栏与表单了——各页面自己还有滚动兜底。
  */
 fun main(args: Array<String>) {
+    // 渲染后端可由环境变量 PLATYPUS_RENDER 覆盖（SOFTWARE / DIRECT3D / OPENGL），
+    // 须在第一个 Skia 场景建立前设置。默认不设，走 compose 的 DIRECT3D。
+    // 背景：CMP-8055（Direct3D 在 resize 后随机缩放内容）——窗口缩放一次后
+    // 所有按钮悬停/点击都出现内容错位抖动，布局层修复无效，只能换后端绕过。
+    System.getenv("PLATYPUS_RENDER")?.takeIf { it.isNotBlank() }?.let {
+        System.setProperty("skiko.renderApi", it)
+        println("[render] skiko.renderApi=$it (from PLATYPUS_RENDER)")
+    }
     // 便携模式：启动器目录下有 portable.txt（或环境变量 PLATYPUS_PORTABLE=1）时，
     // 设置、账号、实例索引全落在 <启动器目录>/data 下，不往系统用户目录写。
     // 目录建不出来（只读介质、Program Files 无写权限）就当没开，退回常规位置。
