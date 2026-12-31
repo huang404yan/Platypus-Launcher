@@ -2147,6 +2147,9 @@ enum class UiText {
     /** 服务端配置 · 网络不通，先按离线规则算。 */
     SERVERPLAYER_KIND_ASSUMED_OFFLINE,
 
+    /** 输入的就是 UUID 本身，跳过查询直接采用。 */
+    SERVERPLAYER_KIND_UUID,
+
     /** 服务端配置 · 1 级管理员。 */
     SERVERPLAYER_LEVEL_1,
 

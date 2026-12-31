@@ -53,7 +53,10 @@ enum class PlayerLookupKind(val key: UiText) {
     OFFLINE(UiText.SERVERPLAYER_KIND_OFFLINE),
 
     /** 网络不通，按离线规则算 —— 这一条必须提示，因为正版服里大概率是错的。 */
-    ASSUMED_OFFLINE(UiText.SERVERPLAYER_KIND_ASSUMED_OFFLINE);
+    ASSUMED_OFFLINE(UiText.SERVERPLAYER_KIND_ASSUMED_OFFLINE),
+
+    /** 输入的就是 UUID 本身：跳过查询直接采用，名字留空等玩家上线后服务端自补。 */
+    UUID_INPUT(UiText.SERVERPLAYER_KIND_UUID);
 
     fun labelOf(strings: UiStrings = UiStringsZhCn): String = strings[key]
 }
@@ -144,6 +147,9 @@ object ServerPlayers {
     internal suspend fun lookupWith(name: String, strings: UiStrings, http: Http): PlayerLookup {
         val cleaned = name.trim()
         if (cleaned.isEmpty()) throw IllegalArgumentException(strings.serverPlayerNameEmpty)
+        // UUID 直用（2026-12-31 拍板）：36 位带横线或 32 位十六进制都认，跳过 Mojang 查询。
+        // 名字留空 —— 玩家上线后服务端自己把名字补进 json。
+        uuidOf(cleaned)?.let { return PlayerLookup("", it, PlayerLookupKind.UUID_INPUT) }
         if (cleaned.length > 16) throw IllegalArgumentException(strings.serverPlayerNameTooLong)
         if (!cleaned.all(::isNameChar)) {
             throw IllegalArgumentException(strings.serverPlayerNameBadChars)
@@ -160,6 +166,16 @@ object ServerPlayers {
         } else {
             PlayerLookup(cleaned, uuid, PlayerLookupKind.MOJANG)
         }
+    }
+
+    /** 输入串是不是 UUID：36 位带横线或 32 位纯十六进制都算；返回标准化（带横线小写）形式。 */
+    private fun uuidOf(text: String): String? {
+        val lower = text.lowercase()
+        if (lower.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))) return lower
+        val hex = lower.replace("-", "")
+        if (!hex.matches(Regex("[0-9a-f]{32}"))) return null
+        return hex.substring(0, 8) + "-" + hex.substring(8, 12) + "-" + hex.substring(12, 16) + "-" +
+            hex.substring(16, 20) + "-" + hex.substring(20, 32)
     }
 
     /** 查到了返回带横线的标准 UUID；接口明确说没有这个人返回 null；查询失败或响应无效抛异常。 */

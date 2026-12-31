@@ -169,16 +169,24 @@ internal fun ServerConfigPanel(
                     }
                 }
                 reload()
-                val who = lookup.name + "（" + lookup.kind.labelOf(strings) + "）"
-                val command = if (toWhitelist) "whitelist add " + lookup.name else "op " + lookup.name
-                // 先写文件、再发命令。反过来的话，命令成功而写文件失败，就成了
-                // 「控制台认了、盘上没有」，重启之后人又被挡在门外。
+                // 按 UUID 加的人名字未知：显示里直接亮出 UUID；控制台的 add/op 命令只认
+                // 名字，发出去等于没发 —— 文件已经是权威，白名单在跑的话补一条 reload。
+                val byUuid = lookup.kind == PlayerLookupKind.UUID_INPUT
+                val who = if (byUuid) {
+                    lookup.uuid + "（" + lookup.kind.labelOf(strings) + "）"
+                } else {
+                    lookup.name + "（" + lookup.kind.labelOf(strings) + "）"
+                }
                 speak(
-                    if (running) {
-                        strings.serverConfigAddedToFile(who) + deliver(command) +
-                            (if (toWhitelist) "" else " " + levelNote(level))
-                    } else {
-                        strings.serverConfigAddedNextStart(who)
+                    when {
+                        byUuid && running && toWhitelist ->
+                            strings.serverConfigAddedToFile(who) + deliver("whitelist reload")
+                        byUuid -> strings.serverConfigAddedNextStart(who) +
+                            (if (!toWhitelist) " " + levelNote(level) else "")
+                        running -> strings.serverConfigAddedToFile(who) + deliver(
+                            if (toWhitelist) "whitelist add " + lookup.name else "op " + lookup.name,
+                        ) + (if (toWhitelist) "" else " " + levelNote(level))
+                        else -> strings.serverConfigAddedNextStart(who)
                     },
                 )
                 if (lookup.kind == PlayerLookupKind.ASSUMED_OFFLINE) {
