@@ -55,6 +55,8 @@ import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.memoryDisplayText
+import io.github.huang404yan.platypus.core.engine.i18n.memoryInputToMb
+import io.github.huang404yan.platypus.core.engine.i18n.memoryMbToInput
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.install.ServerInstallProgress
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
@@ -139,11 +141,15 @@ internal fun ServerPageContent(
     // 只影响本次安装（2026-12-31 走查反馈：这个框大多数人不会填）。
     var memoryText by remember { mutableStateOf(ServerInstaller.DEFAULT_MEMORY_MB.toString()) }
     var memoryUnit by remember { mutableStateOf("AUTO") }
+    // 输入框里显示的值：GB 档直接按 GB 填（6.3），memoryText 里的真值始终是 MB。
+    var memoryDisplay by remember { mutableStateOf(ServerInstaller.DEFAULT_MEMORY_MB.toString()) }
     LaunchedEffect(Unit) {
         val repository = backend?.settings ?: return@LaunchedEffect
         val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() } ?: return@LaunchedEffect
-        memoryText = MemoryDefaults.resolve(stored.defaultMemoryMb, stored.defaultMemoryAuto, SystemMemory.totalMb).toString()
+        val resolved = MemoryDefaults.resolve(stored.defaultMemoryMb, stored.defaultMemoryAuto, SystemMemory.totalMb)
         memoryUnit = stored.memoryDisplayUnit
+        memoryText = resolved.toString()
+        memoryDisplay = memoryMbToInput(resolved, memoryUnit)
     }
 var filterText by rememberSaveable { mutableStateOf("") }
 var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableStateOf(VersionScope()) }
@@ -445,13 +451,31 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                 verticalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
                 OutlinedTextField(
-                    value = memoryText,
-                    onValueChange = { memoryText = it.filter { ch -> ch.isDigit() }.take(5) },
+                    value = memoryDisplay,
+                    onValueChange = { raw ->
+                        // GB 档允许一位小数；打不进数字的东西一律不进框。
+                        val cleaned = if (memoryUnit.equals("GB", ignoreCase = true)) {
+                            raw.filter { ch -> ch.isDigit() || ch == '.' }.take(7)
+                        } else {
+                            raw.filter { ch -> ch.isDigit() }.take(5)
+                        }
+                        memoryDisplay = cleaned
+                        memoryInputToMb(cleaned, memoryUnit)?.let { memoryText = it.toString() }
+                    },
                     modifier = Modifier.width(120.dp),
-                    label = { Text(strings[UiText.SERVER_MEMORY_LABEL]) },
+                    label = { Text(strings.serverMemoryLabel(memoryUnit)) },
                     singleLine = true,
                     enabled = !running,
                 )
+                // AUTO 档输入仍是 MB，旁边补 GB 换算；固定档的框本身就是那个单位，不重复。
+                val parsedInput = memoryText.toIntOrNull()
+                if (parsedInput != null && memoryUnit == "AUTO") {
+                    Text(
+                        memoryDisplayText(parsedInput, "AUTO", strings),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Button(onClick = { startDownload() }, enabled = !running) {
                     Text(if (running) strings[UiText.SERVER_DOWNLOADING] else strings[UiText.SERVER_START_DOWNLOAD])
                 }

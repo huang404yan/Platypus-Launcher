@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.engine.server.defaultServerInstallRunner
 import io.github.huang404yan.platypus.core.engine.server.ServerInstallRunner
+import io.github.huang404yan.platypus.core.engine.runCancellableCatching
 import io.github.huang404yan.platypus.core.engine.server.loadServerRegistry
 import io.github.huang404yan.platypus.core.engine.server.ServerPhase
 import androidx.compose.foundation.clickable
@@ -380,6 +381,13 @@ private fun ServerColumn(
     var commandText by remember { mutableStateOf(" ") }
     /** 哪一条的「从列表去掉」点过一下、正在等第二下（存的是 entry.id）。 */
     var armedRemoveKey by remember { mutableStateOf<String?>(null) }
+    // 内存显示单位偏好：进栏读一次，设置页改完切回来就是新的。
+    var memoryUnit by remember { mutableStateOf("AUTO") }
+    LaunchedEffect(Unit) {
+        val repository = backend?.settings ?: return@LaunchedEffect
+        val stored = withContext(Dispatchers.IO) { runCancellableCatching { repository.load() }.getOrNull() }
+        if (stored != null) memoryUnit = stored.memoryDisplayUnit
+    }
 
     suspend fun reload() {
         val repo = backend?.servers
@@ -417,6 +425,7 @@ private fun ServerColumn(
             running = console.running && sameDir(console.dir, openConfig),
             onBack = { configDir = null },
             repo = backend?.servers,
+            memoryUnit = memoryUnit,
             // 第二道闸：命令只进当前这个目录对应的那个控制台。
             onSendCommand = { command ->
                 if (console.running && sameDir(console.dir, openConfig)) {

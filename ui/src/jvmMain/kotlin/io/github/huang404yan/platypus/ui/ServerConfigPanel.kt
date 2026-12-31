@@ -50,6 +50,9 @@ import io.github.huang404yan.platypus.core.engine.server.ServerPlayer
 import io.github.huang404yan.platypus.core.engine.server.RconClient
 import io.github.huang404yan.platypus.core.engine.server.ServerPlayers
 import io.github.huang404yan.platypus.core.engine.server.ServerProperties
+import io.github.huang404yan.platypus.core.engine.i18n.memoryDisplayText
+import io.github.huang404yan.platypus.core.engine.i18n.memoryInputToMb
+import io.github.huang404yan.platypus.core.engine.i18n.memoryMbToInput
 import io.github.huang404yan.platypus.core.engine.server.ServerPropertiesView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +88,8 @@ internal fun ServerConfigPanel(
     onSendCommand: suspend (String) -> CommandSend,
     /** 服务端登记仓库；null（预览渲染）时内存行不出现。 */
     repo: ServerRepository? = null,
+    /** 内存显示单位偏好（AUTO / MB / GB），只管显示，输入仍按 MB。 */
+    memoryUnit: String = "AUTO",
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -265,10 +270,14 @@ internal fun ServerConfigPanel(
             // 内存行（2026-12-31 走查反馈：装完想单独改内存只能手改脚本）。
             // 改的是启动脚本或 Forge / NeoForge 的 user_jvm_args.txt，登记跟着更新；
             // 服务端在跑时禁用（规矩①）：文件改了运行中的进程也不读。
+            // memoryText 存 MB 真值；输入框显示的 memoryDisplay 按单位档（GB 档填 6.3 这种）。
             var memoryText by remember(dir.text) { mutableStateOf("") }
+            var memoryDisplay by remember(dir.text) { mutableStateOf("") }
             var memoryBusy by remember(dir.text) { mutableStateOf(false) }
             LaunchedEffect(dir.text) {
-                memoryText = registeredServerMemory(repo, dir)?.toString().orEmpty()
+                val mb = registeredServerMemory(repo, dir)
+                memoryText = mb?.toString().orEmpty()
+                memoryDisplay = mb?.let { memoryMbToInput(it, memoryUnit) }.orEmpty()
             }
             Row(
                 Modifier.fillMaxWidth(),
@@ -281,15 +290,23 @@ internal fun ServerConfigPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
-                    value = memoryText,
-                    onValueChange = { memoryText = it.filter { ch -> ch.isDigit() }.take(5) },
+                    value = memoryDisplay,
+                    onValueChange = { raw ->
+                        val cleaned = if (memoryUnit.equals("GB", ignoreCase = true)) {
+                            raw.filter { ch -> ch.isDigit() || ch == '.' }.take(7)
+                        } else {
+                            raw.filter { ch -> ch.isDigit() }.take(5)
+                        }
+                        memoryDisplay = cleaned
+                        memoryInputToMb(cleaned, memoryUnit)?.let { memoryText = it.toString() }
+                    },
                     modifier = Modifier.width(140.dp),
                     singleLine = true,
                     enabled = !running && !memoryBusy,
                 )
                 OutlinedButton(
                     onClick = {
-                        val parsed = memoryText.toIntOrNull() ?: return@OutlinedButton
+                        val parsed = memoryInputToMb(memoryDisplay, memoryUnit) ?: return@OutlinedButton
                         val current = repo
                         memoryBusy = true
                         scope.launch {
@@ -298,6 +315,7 @@ internal fun ServerConfigPanel(
                             when (result) {
                                 is Outcome.Ok -> {
                                     memoryText = result.value.toString()
+                                    memoryDisplay = memoryMbToInput(result.value, memoryUnit)
                                     speak(strings[UiText.SERVERCFG_MEMORY_OK])
                                 }
                                 is Outcome.Failed -> speak(result.reason.message, error = true)
@@ -305,9 +323,18 @@ internal fun ServerConfigPanel(
                             }
                         }
                     },
-                    enabled = !running && !memoryBusy && memoryText.toIntOrNull() != null,
+                    enabled = !running && !memoryBusy && memoryInputToMb(memoryDisplay, memoryUnit) != null,
                 ) {
                     Text(strings[UiText.SERVERCFG_MEMORY_APPLY])
+                }
+                // AUTO 档输入仍是 MB，旁边补 GB 换算；固定档的框本身就是那个单位，不重复。
+                val parsedNow = memoryText.toIntOrNull()
+                if (parsedNow != null && memoryUnit == "AUTO") {
+                    Text(
+                        memoryDisplayText(parsedNow, "AUTO", strings),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

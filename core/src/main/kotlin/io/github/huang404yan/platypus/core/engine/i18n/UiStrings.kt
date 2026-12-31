@@ -915,6 +915,9 @@ interface UiStrings {
     /** 登记列表每一行的内存。 */
     fun serverMemoryLine(mb: Int): String
 
+    /** 内存输入框的标签：GB 档的输入框直接按 GB 填，标签跟着说 GB。 */
+    fun serverMemoryLabel(unit: String): String
+
     /** 「装过的服务端（3）」。 */
     fun serverRegistryTitle(count: Int): String
 
@@ -9306,6 +9309,9 @@ object UiStringsZhCn : UiStrings {
     override fun serverMemoryLine(mb: Int): String =
         "内存 " + mb + " MB" + memoryGbSuffix(mb, "（", "）")
 
+    override fun serverMemoryLabel(unit: String): String =
+        if (unit.equals("GB", ignoreCase = true)) "内存 GB" else "内存 MB"
+
     override fun serverRegistryTitle(count: Int): String = "装过的服务端（" + count + "）"
 
     override fun coreBuildLabel(id: String, channel: String): String =
@@ -17371,6 +17377,9 @@ object UiStringsEnUs : UiStrings {
     override fun serverMemoryLine(mb: Int): String =
         "Memory " + mb + " MB" + memoryGbSuffix(mb, " (", ")")
 
+    override fun serverMemoryLabel(unit: String): String =
+        if (unit.equals("GB", ignoreCase = true)) "Memory (GB)" else "Memory (MB)"
+
     override fun serverRegistryTitle(count: Int): String = "Installed servers (" + count + ")"
 
     override fun coreBuildLabel(id: String, channel: String): String =
@@ -23257,6 +23266,18 @@ private fun memoryGbNumber(mb: Int): String {
     } else {
         String.format(java.util.Locale.ROOT, "%.1f", oneDecimal)
     }
+}
+
+/** MB → 输入框显示值：GB 档换算成一位小数（6400 → 6.3），其余档直通。 */
+fun memoryMbToInput(mb: Int, unit: String): String = when (unit.uppercase()) {
+    "GB" -> memoryGbNumber(mb)
+    else -> mb.toString()
+}
+
+/** 输入框里的内存值 → MB：GB 档允许一位小数，按 1 GB = 1024 MB 换算；非法输入返回 null。 */
+fun memoryInputToMb(text: String, unit: String): Int? = when (unit.uppercase()) {
+    "GB" -> text.trim().toDoubleOrNull()?.let { Math.round(it * 1024.0).toInt() }
+    else -> text.trim().toIntOrNull()
 }
 
 /**
