@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -743,7 +745,7 @@ internal fun InstanceDetailPanel(
     }
 
     if (exporting) {
-        ExportPanel(instance = instance, backend = backend, onBack = { exporting = false })
+        ExportPanel(instance = instance, backend = backend, onBack = { exporting = false }, uiMode = uiMode)
         return
     }
 
@@ -753,12 +755,13 @@ internal fun InstanceDetailPanel(
             backend = backend,
             onBack = { browsingSaves = false },
             onLaunchWorld = onLaunchWorld,
+            uiMode = uiMode,
         )
         return
     }
 
     if (browsingScreenshots) {
-        ScreenshotsPanel(instance = instance, backend = backend, onBack = { browsingScreenshots = false })
+        ScreenshotsPanel(instance = instance, backend = backend, onBack = { browsingScreenshots = false }, uiMode = uiMode)
         return
     }
 
@@ -920,7 +923,7 @@ internal fun InstanceDetailPanel(
                         )
                     }
                     SETUP_PACKS -> {
-                        DetailCard(strings[UiText.DETAIL_SECTION_PACKS]) {
+                        DetailCard(strings[UiText.DETAIL_SECTION_PACKS], uiMode = uiMode) {
                             DetailLine(strings[UiText.DETAIL_RESOURCEPACK_DIR], d.gameDir.child("resourcepacks").text)
                             DetailLine(
                                 strings[UiText.DETAIL_RESOURCEPACKS_INSTALLED],
@@ -978,7 +981,7 @@ internal fun InstanceDetailPanel(
                         }
                     }
                     SETUP_LAUNCH -> {
-                        DetailCard(strings[UiText.DETAIL_MEMORY_TITLE]) {
+                        DetailCard(strings[UiText.DETAIL_MEMORY_TITLE], uiMode = uiMode) {
                             // 2026-12-26 回执 BF-13：显式给「跟随默认（全局）」开关；开着时滑条只看不拖，
                             // 显示与进 -Xmx 的都是设置里的默认内存（不再只能看 2G 的老默认）。
                             Row(
@@ -1042,15 +1045,17 @@ internal fun InstanceDetailPanel(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
                         JavaCard(
                             required = d.requiredJavaMajor ?: GameJavaRules.requiredMajor(instance.gameVersion),
                             javaPath = javaPath,
                             onJavaPathChange = { javaPath = it },
                             runtimes = runtimes,
+                            uiMode = uiMode,
                         )
                     }
                     SETUP_ADV -> {
-                        DetailCard(strings[UiText.DETAIL_ISOLATION]) {
+                        DetailCard(strings[UiText.DETAIL_ISOLATION], uiMode = uiMode) {
                             IsolationBody(
                                 isolated = isolated,
                                 onIsolatedChange = { isolated = it },
@@ -1072,6 +1077,7 @@ internal fun InstanceDetailPanel(
                                 onMerge = { mergeToRoot() },
                             )
                         }
+                        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
                         DetailCard(strings[UiText.DETAIL_WHERE_TITLE]) {
                             DetailLine(strings[UiText.DETAIL_VERSION_DIR], d.versionDir.text)
                             DetailLine(strings[UiText.DETAIL_GAME_ROOT], d.gameRoot.text)
@@ -1096,9 +1102,10 @@ internal fun InstanceDetailPanel(
                                 }) { Text(strings[UiText.DETAIL_OPEN_SAVES_DIR]) }
                             }
                         }
+                        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
                         // 删实例放在「高级」最下面：它和「版本隔离」一样是对整个版本目录动手，
                         // 但不可逆，所以摆到最后一块，和上面那些开关拉开距离。
-                        DetailCard(strings[UiText.DETAIL_DELETE_INSTANCE]) {
+                        DetailCard(strings[UiText.DETAIL_DELETE_INSTANCE], uiMode = uiMode) {
                             Text(
                                 strings.deleteInstanceNote(d.versionDir.text),
                                 style = MaterialTheme.typography.bodySmall,
@@ -1130,7 +1137,7 @@ internal fun InstanceDetailPanel(
                         }
                     }
                     else -> {
-                        DetailCard(strings[UiText.DETAIL_WHERE_TITLE]) {
+                        DetailCard(strings[UiText.DETAIL_WHERE_TITLE], uiMode = uiMode) {
                             DetailLine(strings[UiText.DETAIL_VERSION_DIR], d.versionDir.text)
                             DetailLine(strings[UiText.DETAIL_GAME_ROOT], d.gameRoot.text)
                             DetailLine(
@@ -1186,7 +1193,8 @@ internal fun InstanceDetailPanel(
                         // 放在「这个实例在哪」之后、即将有的备注之前：先定位、再解释它是什么，
                         // 最后才是用户自己写的那句话。能正常安装的加载器这里什么都不画。
                         LoaderSupport.noteOf(d.instance.loader, strings)?.let { note ->
-                            DetailCard(note.title) {
+                            if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+                            DetailCard(note.title, uiMode = uiMode) {
                                 Text(
                                     note.reason,
                                     style = MaterialTheme.typography.bodySmall,
@@ -1197,7 +1205,8 @@ internal fun InstanceDetailPanel(
                         }
                         // 备注卡放总览第一块之后：「这个实例在哪」是定位，「这个实例是什么」
                         // 是用户自己写的那句话 —— 过半年回来看，后者比路径有用得多。
-                        DetailCard(strings[UiText.DETAIL_NOTE_TITLE]) {
+                        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+                        DetailCard(strings[UiText.DETAIL_NOTE_TITLE], uiMode = uiMode) {
                             Text(
                                 strings.noteHint(MAX_NOTE_LENGTH),
                                 style = MaterialTheme.typography.bodySmall,
@@ -1237,7 +1246,7 @@ internal fun InstanceDetailPanel(
                                 )
                             }
                         }
-                        DetailCard(strings[UiText.DETAIL_VERSION_FILES]) {
+                        DetailCard(strings[UiText.DETAIL_VERSION_FILES], uiMode = uiMode) {
                             DetailLine(
                                 strings[UiText.DETAIL_VERSION_JSON],
                                 if (d.versionJsonExists) {
@@ -1269,7 +1278,8 @@ internal fun InstanceDetailPanel(
                         // 「版本文件」只说有没有 json 与 client jar；真正启动不了往往是某个库或
                         // assets 里的一个文件坏了，这一块才查得出来。放在「占了多少地方」之前：
                         // 先看能不能跑，再看占多大。
-                        DetailCard(strings[UiText.DETAIL_INTEGRITY_TITLE]) {
+                        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+                        DetailCard(strings[UiText.DETAIL_INTEGRITY_TITLE], uiMode = uiMode) {
                             Text(
                                 strings[UiText.DETAIL_INTEGRITY_HINT],
                                 style = MaterialTheme.typography.bodySmall,
@@ -1382,7 +1392,7 @@ internal fun InstanceDetailPanel(
                                 }
                             }
                         }
-                        DetailCard(strings[UiText.DETAIL_DISK_USAGE_TITLE]) {
+                        DetailCard(strings[UiText.DETAIL_DISK_USAGE_TITLE], uiMode = uiMode) {
                             d.dirs.forEach { DirLine(it) }
                             Text(
                                 strings.diskTotal(formatBytes(d.totalBytes)),
@@ -1391,7 +1401,8 @@ internal fun InstanceDetailPanel(
                             )
                         }
                         if (d.warnings.isNotEmpty()) {
-                            DetailCard(strings[UiText.DETAIL_ATTENTION]) {
+                            if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+                            DetailCard(strings[UiText.DETAIL_ATTENTION], uiMode = uiMode) {
                                 d.warnings.forEach {
                                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                                 }
@@ -1553,11 +1564,13 @@ private fun JavaCard(
     javaPath: String,
     onJavaPathChange: (String) -> Unit,
     runtimes: List<JavaRuntime>,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片承载、简洁档单层。默认完整档，未传即保持旧渲染。 */
+    uiMode: UiMode = UiMode.FULL,
 ) {
     // 推荐结论与启动页共用一份判断（[JavaRecommender]），否则同一台机器上两个页面会各说一套。
     val recommendation = JavaRecommender.recommend(required, runtimes)
     val strings = LocalUiStrings.current
-    DetailCard("Java") {
+    DetailCard("Java", uiMode = uiMode) {
         DetailLine(strings[UiText.DETAIL_JAVA_CURRENT], javaPath.ifBlank { strings[UiText.DETAIL_JAVA_AUTO] })
         DetailLine(strings[UiText.DETAIL_JAVA_RECOMMENDED], JavaRecommender.describe(recommendation, strings))
         OutlinedTextField(
@@ -1728,13 +1741,29 @@ private fun IsolationBody(
     }
 }
 @Composable
-private fun DetailCard(title: String, content: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+private fun DetailCard(title: String, uiMode: UiMode = UiMode.FULL, content: @Composable () -> Unit) {
+    if (uiMode == UiMode.SIMPLE) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
+    } else {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                content()
+            }
+        }
     }
+}
+
+/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与联机页同款，本文件 private 复制）。 */
+@Composable
+private fun SimpleSectionDivider() {
+    Box(
+        Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    )
 }
 
 @Composable

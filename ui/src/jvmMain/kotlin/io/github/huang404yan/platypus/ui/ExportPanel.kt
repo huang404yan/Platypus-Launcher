@@ -76,6 +76,8 @@ internal fun ExportPanel(
     instance: Instance,
     backend: LauncherBackend? = null,
     onBack: () -> Unit,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。默认完整档，未传即保持旧渲染。 */
+    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -205,7 +207,7 @@ internal fun ExportPanel(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        ExportCard(strings[UiText.EXPORT_FORMAT_CARD]) {
+        ExportCard(strings[UiText.EXPORT_FORMAT_CARD], uiMode = uiMode) {
             ModpackExportFormat.entries.forEach { option ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = Space.XS),
@@ -233,7 +235,8 @@ internal fun ExportPanel(
             )
         }
 
-        ExportCard(strings[UiText.EXPORT_CATEGORY_CARD]) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        ExportCard(strings[UiText.EXPORT_CATEGORY_CARD], uiMode = uiMode) {
             ModpackExportCategory.entries.forEach { category ->
                 val checked = category in categories
                 Row(
@@ -259,7 +262,8 @@ internal fun ExportPanel(
             }
         }
 
-        ExportCard(strings[UiText.EXPORT_INFO_CARD]) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        ExportCard(strings[UiText.EXPORT_INFO_CARD], uiMode = uiMode) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
@@ -296,7 +300,8 @@ internal fun ExportPanel(
             )
         }
 
-        ExportCard(strings[UiText.EXPORT_MANIFEST_CARD]) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        ExportCard(strings[UiText.EXPORT_MANIFEST_CARD], uiMode = uiMode) {
             val snapshot = preview
             when {
                 scanning -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -484,17 +489,33 @@ private fun formatNoteOf(format: ModpackExportFormat, strings: UiStrings): Strin
 }
 
 @Composable
-private fun ExportCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(Space.MD),
-            verticalArrangement = Arrangement.spacedBy(Space.SM),
-        ) {
+private fun ExportCard(title: String, uiMode: UiMode = UiMode.FULL, content: @Composable () -> Unit) {
+    if (uiMode == UiMode.SIMPLE) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
+    } else {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(
+                modifier = Modifier.padding(Space.MD),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                content()
+            }
+        }
     }
+}
+
+/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与联机页同款，本文件 private 复制）。 */
+@Composable
+private fun SimpleSectionDivider() {
+    Box(
+        Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    )
 }

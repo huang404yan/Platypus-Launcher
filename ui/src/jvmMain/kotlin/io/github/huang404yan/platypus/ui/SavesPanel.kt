@@ -102,6 +102,8 @@ internal fun SavesPanel(
      * 世界名可以重名、可以随便改，拿它当参数会在两个同名世界之间挑错。
      */
     onLaunchWorld: (String) -> Unit = {},
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。默认完整档，未传即保持旧渲染。 */
+    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -229,7 +231,7 @@ internal fun SavesPanel(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        SavesCard(strings[UiText.SAVES_SECTION_DIR]) {
+        SavesCard(strings[UiText.SAVES_SECTION_DIR], uiMode = uiMode) {
             Text(
                 Saves.savesDir(gameDirPath).text,
                 style = MaterialTheme.typography.bodySmall,
@@ -242,7 +244,8 @@ internal fun SavesPanel(
             }
         }
 
-        SavesCard(strings[UiText.SAVES_SECTION_WORLDS]) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        SavesCard(strings[UiText.SAVES_SECTION_WORLDS], uiMode = uiMode) {
             val snapshotValue = snapshot
             when {
                 loading && snapshotValue == null -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -294,7 +297,8 @@ internal fun SavesPanel(
 
         val currentPolicy = policy
         if (currentPolicy != null) {
-            SavesCard(strings[UiText.SAVES_SECTION_AUTOBACKUP]) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        SavesCard(strings[UiText.SAVES_SECTION_AUTOBACKUP], uiMode = uiMode) {
                 if (!currentPolicy.enabled) {
                     Text(
                         strings[UiText.SAVES_AUTOBACKUP_OFF],
@@ -328,7 +332,8 @@ internal fun SavesPanel(
             }
         }
 
-        SavesCard(strings[UiText.SAVES_SECTION_BACKUPS]) {
+        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+        SavesCard(strings[UiText.SAVES_SECTION_BACKUPS], uiMode = uiMode) {
             if (backups.isEmpty()) {
                 Text(
                     strings[UiText.SAVES_NO_BACKUPS],
@@ -748,19 +753,35 @@ private fun sizeTextOf(bytes: Long): String = when {
 }
 
 @Composable
-private fun SavesCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(Space.MD),
-            verticalArrangement = Arrangement.spacedBy(Space.SM),
-        ) {
+private fun SavesCard(title: String, uiMode: UiMode = UiMode.FULL, content: @Composable () -> Unit) {
+    if (uiMode == UiMode.SIMPLE) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
+    } else {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(
+                modifier = Modifier.padding(Space.MD),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                content()
+            }
+        }
     }
+}
+
+/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与联机页同款，本文件 private 复制）。 */
+@Composable
+private fun SimpleSectionDivider() {
+    Box(
+        Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    )
 }
 
 /**

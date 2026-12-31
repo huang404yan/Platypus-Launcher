@@ -77,6 +77,8 @@ internal fun ScreenshotsPanel(
     instance: Instance,
     backend: LauncherBackend? = null,
     onBack: () -> Unit,
+    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。默认完整档，未传即保持旧渲染。 */
+    uiMode: UiMode = UiMode.FULL,
 ) {
     val scope = rememberCoroutineScope()
     val strings = LocalUiStrings.current
@@ -118,7 +120,7 @@ internal fun ScreenshotsPanel(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        ScreenshotsCard(strings[UiText.SHOTS_DIR_TITLE]) {
+        ScreenshotsCard(strings[UiText.SHOTS_DIR_TITLE], uiMode = uiMode) {
             Text(dir.text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
             Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                 OutlinedButton(
@@ -147,22 +149,29 @@ internal fun ScreenshotsPanel(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
-            !current.exists -> ScreenshotsCard(strings[UiText.SHOTS_NONE_TITLE]) {
-                Text(
-                    strings[UiText.SHOTS_NONE_BODY],
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            !current.exists -> {
+                if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+                ScreenshotsCard(strings[UiText.SHOTS_NONE_TITLE], uiMode = uiMode) {
+                    Text(
+                        strings[UiText.SHOTS_NONE_BODY],
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            current.shots.isEmpty() -> ScreenshotsCard(strings[UiText.SHOTS_EMPTY_TITLE]) {
-                Text(
-                    strings[UiText.SHOTS_EMPTY_BODY],
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            current.shots.isEmpty() -> {
+                if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+                ScreenshotsCard(strings[UiText.SHOTS_EMPTY_TITLE], uiMode = uiMode) {
+                    Text(
+                        strings[UiText.SHOTS_EMPTY_BODY],
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             else -> {
-                ScreenshotsCard(strings.shotsTotal(current.shots.size, formatBytes(current.totalBytes))) {
+                if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+                ScreenshotsCard(strings.shotsTotal(current.shots.size, formatBytes(current.totalBytes)), uiMode = uiMode) {
                     Text(
                         strings[UiText.SHOTS_GROUP_HINT],
                         style = MaterialTheme.typography.bodySmall,
@@ -171,7 +180,8 @@ internal fun ScreenshotsPanel(
                 }
                 val days = Screenshots.groupByDay(current.shots, System.currentTimeMillis(), strings = strings)
                 days.forEach { day ->
-                    ScreenshotsCard(strings.shotsDayHeader(day.label, day.shots.size)) {
+                    if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+                    ScreenshotsCard(strings.shotsDayHeader(day.label, day.shots.size), uiMode = uiMode) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(Space.MD),
                             verticalArrangement = Arrangement.spacedBy(Space.MD),
@@ -255,17 +265,33 @@ private fun ScreenshotTile(shot: Screenshot, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun ScreenshotsCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(Space.MD),
-            verticalArrangement = Arrangement.spacedBy(Space.SM),
-        ) {
+private fun ScreenshotsCard(title: String, uiMode: UiMode = UiMode.FULL, content: @Composable () -> Unit) {
+    if (uiMode == UiMode.SIMPLE) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
+    } else {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(
+                modifier = Modifier.padding(Space.MD),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                content()
+            }
+        }
     }
+}
+
+/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与联机页同款，本文件 private 复制）。 */
+@Composable
+private fun SimpleSectionDivider() {
+    Box(
+        Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    )
 }
