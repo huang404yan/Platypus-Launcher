@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.ui
 import io.github.huang404yan.platypus.core.engine.server.defaultServerInstallRunner
 import io.github.huang404yan.platypus.core.engine.server.ServerInstallRunner
 import io.github.huang404yan.platypus.core.engine.runCancellableCatching
+import io.github.huang404yan.platypus.core.engine.server.ServerBackup
+import io.github.huang404yan.platypus.core.engine.server.ServerSchedule
 import io.github.huang404yan.platypus.core.engine.server.loadServerRegistry
 import io.github.huang404yan.platypus.core.engine.server.ServerPhase
 import androidx.compose.foundation.clickable
@@ -381,6 +383,35 @@ private fun ServerColumn(
     var commandText by remember { mutableStateOf(" ") }
     /** 哪一条的「从列表去掉」点过一下、正在等第二下（存的是 entry.id）。 */
     var armedRemoveKey by remember { mutableStateOf<String?>(null) }
+
+    // —— 备份与定时（2026-12-31 从「下载 → 服务端」挪来：那页是「装」，这些是「用」）——
+    var schedulePolicy by remember { mutableStateOf(ServerSchedule.Policy()) }
+    var existingBackups by remember { mutableStateOf(0) }
+    var backingUp by remember { mutableStateOf(false) }
+    var backupNotice by remember { mutableStateOf("") }
+    var backupNoticeIsError by remember { mutableStateOf(false) }
+    val scheduleKeep = ServerBackup.DEFAULT_KEEP
+    var scheduleDir by remember { mutableStateOf("") }
+    // 策略与备份份数只跟着明确的目标走：显式选过的 > 正在跑的 > 唯一一台。
+    val scheduleEntry = entries.firstOrNull { it.directory == scheduleDir }
+        ?: entries.firstOrNull { it.directory == console.dir }
+        ?: if (console.dir.isBlank()) entries.singleOrNull() else null
+    val scheduleDirKey = scheduleEntry?.directory ?: console.dir
+    LaunchedEffect(scheduleDirKey, entries) {
+        if (scheduleDirKey.isBlank()) {
+            schedulePolicy = ServerSchedule.Policy()
+            existingBackups = 0
+            runtime.applyPolicy(schedulePolicy)
+            return@LaunchedEffect
+        }
+        val entry = entries.firstOrNull { it.directory == scheduleDirKey }
+        schedulePolicy = entry?.schedule ?: ServerSchedule.Policy()
+        existingBackups = withContext(Dispatchers.IO) {
+            ServerBackup.backupsOf(parsePath(scheduleDirKey)).size
+        }
+        runtime.applyPolicy(schedulePolicy)
+    }
+
     // 内存显示单位偏好：进栏读一次，设置页改完切回来就是新的。
     var memoryUnit by remember { mutableStateOf("AUTO") }
     LaunchedEffect(Unit) {
@@ -501,6 +532,103 @@ private fun ServerColumn(
         }
         if (entries.isNotEmpty()) {
             OutlinedButton(onClick = { scope.launch { reload() } }) { Text(strings[UiText.LINK_REFRESH_LIST]) }
+        }
+
+        // 备份与定时必须有明确目标：显式选过的 > 正在跑的 > 唯一一台；多台不再静默取第一台。
+        if (entries.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                val targetLabel = scheduleEntry?.let { "${it.titleOf(strings)} — ${it.directory}" }
+                    ?: scheduleDirKey.ifBlank { "—" }
+                Text(
+                    "${strings[UiText.SCHED_CARD_TITLE]}: $targetLabel",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                    verticalArrangement = Arrangement.spacedBy(Space.SM),
+                ) {
+                    entries.forEach { entry ->
+                        LoaderChip(
+                            label = entry.titleOf(strings),
+                            selected = entry.directory == scheduleDirKey,
+                            enabled = !backingUp,
+                            onClick = {
+                                scheduleDir = entry.directory
+                                backupNotice = ""
+                                backupNoticeIsError = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (scheduleDirKey.isNotBlank()) {
+            ServerScheduleCard(
+                policy = schedulePolicy,
+                existingBackups = existingBackups,
+                busy = backingUp,
+                backupNotice = backupNotice,
+                backupNoticeIsError = backupNoticeIsError,
+                onBackupNow = {
+                    if (!backingUp) {
+                        backingUp = true
+                        backupNotice = ""
+                        scope.launch {
+                            val dir = parsePath(scheduleDirKey)
+                            val result = withContext(Dispatchers.IO) {
+                                ServerBackup.backup(dir, keep = scheduleKeep, strings = strings)
+                            }
+                            when (result) {
+                                is Outcome.Ok -> {
+                                    backupNotice = result.value.summary(strings)
+                                    backupNoticeIsError = false
+                                }
+                                is Outcome.Failed -> {
+                                    backupNotice = describeFailure(result.reason.message, result.reason.hint)
+                                    backupNoticeIsError = true
+                                }
+                                Outcome.Cancelled -> {
+                                    backupNotice = strings[UiText.SERVER_BACKUP_CANCELLED]
+                                    backupNoticeIsError = false
+                                }
+                            }
+                            backingUp = false
+                            existingBackups = withContext(Dispatchers.IO) { ServerBackup.backupsOf(dir).size }
+                        }
+                    }
+                },
+                onChange = { next ->
+                    schedulePolicy = next
+                    // 立刻写回登记：策略要跟着这台服务端一起活，不能只活在本次运行里。
+                    val repo = backend?.servers
+                    if (repo == null) {
+                        backupNotice = strings[UiText.SERVER_NO_BACKEND_POLICY]
+                        backupNoticeIsError = true
+                    } else {
+                        val entry = entries.firstOrNull { it.directory == scheduleDirKey }
+                        if (entry == null) {
+                            backupNotice = strings[UiText.SERVER_POLICY_UNREGISTERED]
+                            backupNoticeIsError = true
+                        } else {
+                            scope.launch {
+                                val saved = withContext(Dispatchers.IO) {
+                                    repo.save(entry.copy(schedule = next))
+                                }
+                                if (saved is Outcome.Failed) {
+                                    backupNotice = strings.serverPolicySaveFailed(saved.reason.message)
+                                    backupNoticeIsError = true
+                                } else {
+                                    // 正在跑的话，调度循环读的是 Runtime 里那份，得同步过去。
+                                    runtime.applyPolicy(next)
+                                    reload()
+                                }
+                            }
+                        }
+                    }
+                },
+            )
         }
     }
 
