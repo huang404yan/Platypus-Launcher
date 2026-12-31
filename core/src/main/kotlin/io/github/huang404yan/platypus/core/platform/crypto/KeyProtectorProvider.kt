@@ -11,6 +11,14 @@ object KeyProtectorProvider {
     @Volatile
     internal var override: KeyProtector? = null
 
+    /**
+     * 端上安装平台密钥保护器（Android 上用 Android Keystore）；传 null 撤销。
+     * 必须在第一次读写账号密钥之前调用。
+     */
+    fun install(protector: KeyProtector?) {
+        override = protector
+    }
+
     // 惰性解析一次：Class.forName 探测 jna、加载 crypt32 都是有代价的一次性动作。
     private val resolved: KeyProtector? by lazy { resolveDefault() }
 

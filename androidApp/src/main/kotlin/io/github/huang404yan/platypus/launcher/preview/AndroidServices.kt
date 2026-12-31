@@ -18,6 +18,7 @@ import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.settings.JsonSettingsRepository
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
 import io.github.huang404yan.platypus.core.engine.settings.SettingsRepository
+import io.github.huang404yan.platypus.core.platform.crypto.KeyProtectorProvider
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
@@ -48,6 +49,11 @@ import java.io.File
  * 每个页面各调一次 `defaultGameRoot()` 的成本完全一样，没有多出来。
  */
 internal object AndroidServices {
+
+    init {
+        // 账号密钥的系统级保护：Android 上存进 AndroidKeyStore 的 AES 密钥。
+        KeyProtectorProvider.install(AndroidKeystoreProtector())
+    }
 
     /**
      * 下载偏好（源排序 + 并发数）。全进程一份：设置页改的就是它，各下载入口显式传进来。
