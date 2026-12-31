@@ -16,7 +16,9 @@ import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.install.serverEntryOf
 import io.github.huang404yan.platypus.core.engine.task.TaskCenter
 import io.github.huang404yan.platypus.core.engine.task.labelOf
+import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
+import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -221,6 +223,78 @@ object ServerRunner : ServerInstallRunner {
 }
 
 private const val SERVER_REGISTRY_STAGE = "server-registry"
+
+private const val SERVER_MEMORY_STAGE = "server-memory"
+
+/** 目录串归一：登记里存的与界面上拿到的可能差在斜杠方向、尾斜杠与大小写。 */
+private fun normalizedServerDir(text: String): String =
+    text.replace('\\', '/').trimEnd('/').lowercase()
+
+/** 已装服务端当前登记的内存；没登记（接管来的目录）返回 null。 */
+suspend fun registeredServerMemory(repo: ServerRepository, dir: FsPath): Int? =
+    (loadServerRegistry(repo) as? Outcome.Ok)?.value
+        ?.firstOrNull { normalizedServerDir(it.directory) == normalizedServerDir(dir.text) }
+        ?.memoryMb
+
+/**
+ * 改一个已装服务端的内存：启动脚本（或 Forge / NeoForge 的 user_jvm_args.txt）里的
+ * -Xmx 连登记一起换掉。失败走 [Outcome.Failed]，不抛异常。
+ *
+ * 服务端正在跑时不要调（配置面板的规矩①）：盘上的文件运行中的进程不读，
+ * 改了也只会让人以为「没生效」。
+ */
+suspend fun changeServerMemory(
+    repo: ServerRepository,
+    dir: FsPath,
+    memoryMb: Int,
+    strings: UiStrings = UiStringsZhCn,
+): Outcome<Int> = withContext(Dispatchers.IO) {
+    val memory = memoryMb.coerceIn(512, 32768)
+    val script = listOf("start.bat", "start.sh")
+        .map { dir.child(it) }
+        .firstOrNull { LocalFiles.isFile(it) }
+    val userJvm = dir.child("user_jvm_args.txt")
+    val rewritten = when {
+        script != null -> rewriteScriptMemory(script, memory)
+        LocalFiles.isFile(userJvm) -> rewriteUserJvmMemory(userJvm, memory)
+        else -> null
+    }
+    if (rewritten != true) {
+        return@withContext Outcome.Failed(
+            FailureReason(
+                stage = SERVER_MEMORY_STAGE,
+                message = strings[if (rewritten == false) UiText.SERVERCFG_MEMORY_NO_XMX else UiText.SERVERCFG_MEMORY_NO_SCRIPT],
+            ),
+        )
+    }
+    val entry = (loadServerRegistry(repo) as? Outcome.Ok)?.value
+        ?.firstOrNull { normalizedServerDir(it.directory) == normalizedServerDir(dir.text) }
+    if (entry != null && entry.memoryMb != memory) {
+        repo.save(entry.copy(memoryMb = memory))
+    }
+    Outcome.Ok(memory)
+}
+
+/** 把启动脚本里的 -Xms / -Xmx 换成新值；脚本里没有 -Xmx 时返回 false。 */
+private fun rewriteScriptMemory(script: FsPath, memory: Int): Boolean {
+    val text = (LocalFiles.readText(script) as? Outcome.Ok)?.value ?: return false
+    if (!text.contains(Regex("-Xmx\\d+[KMGmgM]?"))) return false
+    val minMemory = (memory / 2).coerceAtLeast(512)
+    val updated = text
+        .replace(Regex("-Xms\\d+[KMGmgM]?"), "-Xms" + minMemory + "M")
+        .replace(Regex("-Xmx\\d+[KMGmgM]?"), "-Xmx" + memory + "M")
+    return updated == text || LocalFiles.writeText(script, updated) is Outcome.Ok
+}
+
+/** user_jvm_args.txt：替换第一条未注释的 -Xmx 行，没有就在文件尾补一行。 */
+private fun rewriteUserJvmMemory(file: FsPath, memory: Int): Boolean {
+    val text = (LocalFiles.readText(file) as? Outcome.Ok)?.value ?: return false
+    val lines = text.split("\n").toMutableList()
+    val idx = lines.indexOfFirst { it.trimStart().startsWith("-Xmx") }
+    if (idx >= 0) lines[idx] = "-Xmx" + memory + "M" else lines.add("-Xmx" + memory + "M")
+    val joined = lines.joinToString("\n")
+    return joined == text || LocalFiles.writeText(file, joined) is Outcome.Ok
+}
 
 suspend fun loadServerRegistry(repo: ServerRepository): Outcome<List<ServerEntry>> =
     try {

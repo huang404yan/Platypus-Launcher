@@ -34,7 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.install.ServerRepository
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
@@ -54,6 +56,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.huang404yan.platypus.core.engine.server.CommandSend
+import io.github.huang404yan.platypus.core.engine.server.changeServerMemory
+import io.github.huang404yan.platypus.core.engine.server.registeredServerMemory
 import io.github.huang404yan.platypus.core.engine.server.ServerConsoleState
 import io.github.huang404yan.platypus.core.engine.server.ServerRuntime
 
@@ -79,6 +83,8 @@ internal fun ServerConfigPanel(
     onBack: () -> Unit,
     /** 把一条命令发进控制台。服务端没在跑时不会被调用。 */
     onSendCommand: suspend (String) -> CommandSend,
+    /** 服务端登记仓库；null（预览渲染）时内存行不出现。 */
+    repo: ServerRepository? = null,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -246,6 +252,57 @@ internal fun ServerConfigPanel(
             fontFamily = FontFamily.Monospace,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
+        if (repo != null) {
+            // 内存行（2026-12-31 走查反馈：装完想单独改内存只能手改脚本）。
+            // 改的是启动脚本或 Forge / NeoForge 的 user_jvm_args.txt，登记跟着更新；
+            // 服务端在跑时禁用（规矩①）：文件改了运行中的进程也不读。
+            var memoryText by remember(dir.text) { mutableStateOf("") }
+            var memoryBusy by remember(dir.text) { mutableStateOf(false) }
+            LaunchedEffect(dir.text) {
+                memoryText = registeredServerMemory(repo, dir)?.toString().orEmpty()
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
+                Text(
+                    strings[UiText.SERVERCFG_MEMORY_LABEL],
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = memoryText,
+                    onValueChange = { memoryText = it.filter { ch -> ch.isDigit() }.take(5) },
+                    modifier = Modifier.width(140.dp),
+                    singleLine = true,
+                    enabled = !running && !memoryBusy,
+                )
+                OutlinedButton(
+                    onClick = {
+                        val parsed = memoryText.toIntOrNull() ?: return@OutlinedButton
+                        val current = repo
+                        memoryBusy = true
+                        scope.launch {
+                            val result = changeServerMemory(current, dir, parsed, strings)
+                            memoryBusy = false
+                            when (result) {
+                                is Outcome.Ok -> {
+                                    memoryText = result.value.toString()
+                                    speak(strings[UiText.SERVERCFG_MEMORY_OK])
+                                }
+                                is Outcome.Failed -> speak(result.reason.message, error = true)
+                                else -> {}
+                            }
+                        }
+                    },
+                    enabled = !running && !memoryBusy && memoryText.toIntOrNull() != null,
+                ) {
+                    Text(strings[UiText.SERVERCFG_MEMORY_APPLY])
+                }
+            }
+        }
 
         if (running) {
             Card(

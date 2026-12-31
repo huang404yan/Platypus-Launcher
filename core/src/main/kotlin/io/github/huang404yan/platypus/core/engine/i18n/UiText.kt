@@ -2162,6 +2162,21 @@ enum class UiText {
     /** 服务端配置 · 返回按钮。 */
     SERVERCFG_BACK,
 
+    /** 服务端配置 · 内存行标签。 */
+    SERVERCFG_MEMORY_LABEL,
+
+    /** 服务端配置 · 应用内存按钮。 */
+    SERVERCFG_MEMORY_APPLY,
+
+    /** 服务端配置 · 内存改好的提示。 */
+    SERVERCFG_MEMORY_OK,
+
+    /** 服务端配置 · 目录里既没有启动脚本也没有 user_jvm_args.txt。 */
+    SERVERCFG_MEMORY_NO_SCRIPT,
+
+    /** 服务端配置 · 启动脚本里找不到 -Xmx 行。 */
+    SERVERCFG_MEMORY_NO_XMX,
+
     /** 服务端配置 · 页面标题。 */
     SERVERCFG_TITLE,
 

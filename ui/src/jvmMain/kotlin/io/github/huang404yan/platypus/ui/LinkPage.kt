@@ -416,6 +416,7 @@ private fun ServerColumn(
             dir = parsePath(openConfig),
             running = console.running && sameDir(console.dir, openConfig),
             onBack = { configDir = null },
+            repo = backend?.servers,
             // 第二道闸：命令只进当前这个目录对应的那个控制台。
             onSendCommand = { command ->
                 if (console.running && sameDir(console.dir, openConfig)) {
