@@ -292,11 +292,9 @@ internal fun ServerConfigPanel(
                 OutlinedTextField(
                     value = memoryDisplay,
                     onValueChange = { raw ->
-                        val cleaned = if (memoryUnit.equals("GB", ignoreCase = true)) {
-                            raw.filter { ch -> ch.isDigit() || ch == '.' }.take(7)
-                        } else {
-                            raw.filter { ch -> ch.isDigit() }.take(5)
-                        }
+                        // 数字、小数点和单位后缀（m / g）都放行，换算交给 memoryInputToMb。
+                        val cleaned = raw.filter { ch -> ch.isDigit() || ch == '.' || ch == 'm' || ch == 'M' || ch == 'g' || ch == 'G' }
+                            .take(9)
                         memoryDisplay = cleaned
                         memoryInputToMb(cleaned, memoryUnit)?.let { memoryText = it.toString() }
                     },

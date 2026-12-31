@@ -23274,10 +23274,22 @@ fun memoryMbToInput(mb: Int, unit: String): String = when (unit.uppercase()) {
     else -> mb.toString()
 }
 
-/** 输入框里的内存值 → MB：GB 档允许一位小数，按 1 GB = 1024 MB 换算；非法输入返回 null。 */
-fun memoryInputToMb(text: String, unit: String): Int? = when (unit.uppercase()) {
-    "GB" -> text.trim().toDoubleOrNull()?.let { Math.round(it * 1024.0).toInt() }
-    else -> text.trim().toIntOrNull()
+/**
+ * 输入框里的内存值 → MB。带后缀（6400m / 6.3g，大小写不限）按后缀换算，
+ * 与档位无关 —— 习惯哪种写法的人都能直接输；裸数字按当前档位算（GB 档允许一位小数）。
+ * 非法输入返回 null。
+ */
+fun memoryInputToMb(text: String, unit: String): Int? {
+    val cleaned = text.trim().lowercase()
+    val mb = when {
+        cleaned.endsWith("mb") -> cleaned.dropLast(2).trim().toDoubleOrNull()
+        cleaned.endsWith("m") -> cleaned.dropLast(1).trim().toDoubleOrNull()
+        cleaned.endsWith("gb") -> cleaned.dropLast(2).trim().toDoubleOrNull()?.let { it * 1024.0 }
+        cleaned.endsWith("g") -> cleaned.dropLast(1).trim().toDoubleOrNull()?.let { it * 1024.0 }
+        unit.uppercase() == "GB" -> cleaned.toDoubleOrNull()?.let { it * 1024.0 }
+        else -> cleaned.toDoubleOrNull()
+    } ?: return null
+    return Math.round(mb).toInt()
 }
 
 /**
