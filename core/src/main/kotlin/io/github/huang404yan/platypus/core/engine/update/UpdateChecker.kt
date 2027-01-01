@@ -203,7 +203,7 @@ object UpdateChecker {
             }
             ?.downloadUrl
             ?: return null
-        val text = runCatching {
+        val text = try {
             val outcome = http.execute(
                 HttpRequest(
                     url = sumsUrl,
@@ -215,7 +215,12 @@ object UpdateChecker {
             val response = (outcome as? Outcome.Ok)?.value ?: return null
             if (!response.ok) return null
             response.text
-        }.getOrNull() ?: return null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 网络层抛错（DNS 断连等）与 Outcome.Failed 同义：拿不到校验和，不判更新。
+            return null
+        }
         val sums = parseSha256Sums(text)
         val zipName = release.assetWith("zip")?.name
         return zipName?.let { sums[it] }

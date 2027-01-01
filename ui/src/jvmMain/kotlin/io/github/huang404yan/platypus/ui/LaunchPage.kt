@@ -584,10 +584,7 @@ fun LaunchPage(
                         onCode = { code ->
                             msGrant = code
                             // 短码一到自动复制、浏览器自动打开（口径与账号页一致）。
-                            runCatching {
-                                java.awt.Toolkit.getDefaultToolkit().systemClipboard
-                                    .setContents(java.awt.datatransfer.StringSelection(code.userCode), null)
-                            }
+                            backend?.systemShell?.copyText(code.userCode)
                             code.verificationUri.takeIf { it.isNotBlank() }?.let {
                                 notice = shellNotice(
                                     openUrl(backend?.systemShell, it, strings),
@@ -2601,10 +2598,7 @@ private fun LaunchSidePanel(
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                                         TextButton(onClick = {
-                                            runCatching {
-                                                java.awt.Toolkit.getDefaultToolkit().systemClipboard
-                                                    .setContents(java.awt.datatransfer.StringSelection(grant.userCode), null)
-                                            }
+                                            shell?.copyText(grant.userCode)
                                             onSideNotice(shellNotice(Outcome.Ok(Unit), strings[UiText.ACCOUNT_COPY_CODE], strings))
                                         }) { Text(strings[UiText.ACCOUNT_COPY_CODE]) }
                                         TextButton(onClick = {

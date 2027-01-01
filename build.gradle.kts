@@ -1246,6 +1246,11 @@ val checkPlatformAccess = tasks.register("checkPlatformAccess") {
             // 页面已经不再认识平台层了。剩下六个页面直接读写盘是还没收编的业务动作，
             // 归 docs/68 的 M2 之后逐条删，不在 docs/71 的范围。
             "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/AndroidServices.kt",
+            // 账号密钥的安卓实现层（2027-01-01，L8 补缺 9442a9ab）。它就是「拿系统 API 干活」的那一层，
+            // 与 DesktopSystemShell 同型：实现 core.platform.crypto.KeyProtector 接口、用 AndroidKeyStore
+            // 的 AES-GCM 做保护/还原，只向 core 提供实现（经 AndroidServices init 装 KeyProtectorProvider），
+            // 自己不含任何业务判断；业务侧读写的仍是 LocalSecrets 接口。
+            "androidApp/src/main/kotlin/io/github/huang404yan/platypus/launcher/preview/AndroidKeystoreProtector.kt",
         )
         val problems = mutableListOf<String>()
         for (module in scanned) {

@@ -203,10 +203,7 @@ internal fun AccountTab(
                             grant = code
                             // 短码一到自动复制、浏览器自动打开（2026-12-31 走查反馈：少抄一步）。
                             // 短码本来就是要抄进浏览器的，不算敏感内容，直接进系统剪贴板。
-                            runCatching {
-                                java.awt.Toolkit.getDefaultToolkit().systemClipboard
-                                    .setContents(java.awt.datatransfer.StringSelection(code.userCode), null)
-                            }
+                            backend?.systemShell?.copyText(code.userCode)
                             code.verificationUri.takeIf { it.isNotBlank() }?.let {
                                 notice = shellNotice(
                                     openUrl(backend?.systemShell, it, strings),
@@ -493,10 +490,7 @@ internal fun AccountTab(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                         OutlinedButton(onClick = {
-                            runCatching {
-                                java.awt.Toolkit.getDefaultToolkit().systemClipboard
-                                    .setContents(java.awt.datatransfer.StringSelection(code.userCode), null)
-                            }
+                            backend?.systemShell?.copyText(code.userCode)
                         }) { Text(strings[UiText.ACCOUNT_COPY_CODE]) }
                         TextButton(onClick = {
                             notice = shellNotice(
