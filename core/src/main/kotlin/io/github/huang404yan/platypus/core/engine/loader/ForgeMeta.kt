@@ -61,6 +61,13 @@ object ForgeMeta {
     /** Forge 生成的服务端/客户端入口类，用来判断装出来的版本 json 是否像样。 */
     const val MAIN_CLASS: String = "cpw.mods.bootstraplauncher.BootstrapLauncher"
 
+    /** 新版 Forge bootstrap 的入口类：26.x 的版本 json 写的是它，不再用 BootstrapLauncher。 */
+    const val MAIN_CLASS_BOOTSTRAP: String = "net.minecraftforge.bootstrap.ForgeBootstrap"
+
+    /** 版本 json 的 mainClass 是否像 Forge 的入口（旧 BootstrapLauncher 与新版 ForgeBootstrap 都认）。 */
+    fun acceptsMainClass(main: String): Boolean =
+        main == MAIN_CLASS || main == MAIN_CLASS_BOOTSTRAP || main.contains("bootstraplauncher")
+
     /**
      * Forge 安装器要求目标目录里已有 launcher_profiles.json，否则直接报
      * 「There is no minecraft launcher profile in ..., you need to run the launcher first!」

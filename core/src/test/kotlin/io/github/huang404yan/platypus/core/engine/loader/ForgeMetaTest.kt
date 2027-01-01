@@ -177,6 +177,14 @@ class ForgeMetaTest {
         assertTrue(text.contains("\"profiles\""), "要有 profiles 字段：$text")
         assertTrue(text.contains("\"version\":3"), "installer 会读 version 字段：$text")
     }
+
+    @Test
+    fun `新版 ForgeBootstrap 入口也认作 Forge`() {
+        assertTrue(ForgeMeta.acceptsMainClass("net.minecraftforge.bootstrap.ForgeBootstrap"))
+        assertTrue(ForgeMeta.acceptsMainClass("cpw.mods.bootstraplauncher.BootstrapLauncher"))
+        assertTrue(ForgeMeta.acceptsMainClass("any.bootstraplauncher.X"))
+        assertFalse(ForgeMeta.acceptsMainClass("net.fabricmc.loader.impl.launch.knot.KnotClient"))
+    }
     @Test
     fun `maven 清单候选官方在前镜像在后 promotions 只用官方`() {
         assertEquals(

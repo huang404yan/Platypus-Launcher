@@ -409,8 +409,7 @@ object ForgeInstaller {
     /** 判断一个版本 json 是不是「叠在原版上的 Forge」。 */
     private fun isForgeProfile(json: VersionJson, vanillaVersion: String): Boolean {
         if (json.inheritsFrom != vanillaVersion) return false
-        val main = json.mainClass
-        return main == ForgeMeta.MAIN_CLASS || main.contains("bootstraplauncher")
+        return ForgeMeta.acceptsMainClass(json.mainClass)
     }
 
     /** 只认压缩包里能找到 META-INF 的 jar；半截下载的文件会被这里挡掉。 */
