@@ -332,13 +332,11 @@ class HttpDownloader(
         if (allowSegment && item.size >= SEGMENT_THRESHOLD_BYTES) {
             val part = partOf(target)
             if (!LocalFiles.isFile(part) || LocalFiles.sizeOrZero(part) <= 0L) {
-                for (candidate in candidates) {
-                    onAddress(candidate)
-                    val segmented = trySegments(candidate, item, target, ::received)
-                    if (segmented != null && segmented.ok) {
-                        memo?.succeeded(candidate)
-                        return segmented
-                    }
+                onAddress(candidates.first())
+                val segmented = trySegments(candidates, item, target, ::received)
+                if (segmented != null && segmented.ok) {
+                    memo?.succeeded(candidates.first())
+                    return segmented
                 }
             }
         }
@@ -606,16 +604,21 @@ class HttpDownloader(
      * 成功时已经把文件拼进 `<target>.part` 并转正，失败时删掉所有分段临时文件并退回已报的字节数。
      */
     private suspend fun trySegments(
-        url: String,
+        urls: List<String>,
         item: DownloadItem,
         target: FsPath,
         onBytes: (Long) -> Unit,
     ): FetchOutcome? = coroutineScope {
-        val probe = probeSegmented(url) ?: return@coroutineScope null
-        val total = if (item.size > 0) item.size else probe
+        // 主源与镜像里凡是支持 Range 的都参与：各源先探一次总长，不支持的就退出本轮分段。
+        val probed = urls.map { url -> async(Dispatchers.IO) { url to probeSegmented(url) } }.awaitAll()
+        val sources = probed.filter { it.second != null }.map { it.first }.distinct()
+        if (sources.isEmpty()) return@coroutineScope null
+        val total = if (item.size > 0) item.size else probed.firstNotNullOfOrNull { it.second } ?: return@coroutineScope null
         if (total < SEGMENT_THRESHOLD_BYTES) return@coroutineScope null
 
-        val count = (total / SEGMENT_MIN_BYTES).coerceIn(2L, SEGMENT_COUNT.toLong()).toInt()
+        // 多个源同时分段时把块切细一点：谁先下完一段就立刻领下一段，快的源自然多分担。
+        val maxChunks = if (sources.size > 1) SEGMENT_COUNT * sources.size else SEGMENT_COUNT
+        val count = (total / SEGMENT_MIN_BYTES).coerceIn(2L, maxChunks.toLong()).toInt()
         if (count < 2) return@coroutineScope null
         val chunk = total / count
         val segments = (0 until count).map { index ->
@@ -632,10 +635,36 @@ class HttpDownloader(
             onBytes(delta)
         }
 
+        val pending = java.util.concurrent.ConcurrentLinkedQueue(segments.indices.toList())
         try {
             coroutineScope {
-                segments.map { segment ->
-                    async(Dispatchers.IO) { downloadSegment(url, segment) { charge(it) } }
+                sources.map { source ->
+                    async(Dispatchers.IO) {
+                        while (true) {
+                            val index = pending.poll() ?: break
+                            val segment = segments[index]
+                            var lastError: Throwable? = null
+                            var done = false
+                            // 这一段在当前源上失败就换下一条源从头重下这一段（已计入的进度先扣回去）。
+                            for (candidate in listOf(source) + sources.filter { it != source }) {
+                                var attemptBytes = 0L
+                                try {
+                                    downloadSegment(candidate, segment) { delta ->
+                                        attemptBytes += delta
+                                        charge(delta)
+                                    }
+                                    done = true
+                                    break
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Throwable) {
+                                    if (attemptBytes > 0) charge(-attemptBytes)
+                                    lastError = e
+                                }
+                            }
+                            if (!done) throw IOException(lastError?.message ?: strings.httpDownloadFailed, lastError)
+                        }
+                    }
                 }.awaitAll()
             }
         } catch (e: kotlinx.coroutines.CancellationException) {

@@ -29,6 +29,12 @@ class HttpDownloaderTest {
     /** 记录每次请求带的 Range 头，用来证明分段真的发出去了。 */
     private val rangeRequests = java.util.Collections.synchronizedList(mutableListOf<String>())
 
+    /** 记录「哪个路径 + Range 规格」：多源分段时证明主源与镜像都参与。 */
+    private val rangePaths = java.util.Collections.synchronizedList(mutableListOf<String>())
+
+    /** 这些路径上的分段请求（非 0-0 探针）一律回 503，用来模拟某条源的分段不可用。 */
+    private var failRangeOn: Set<String> = emptySet()
+
     private val bodies: Map<String, ByteArray> = mapOf(
         "/a.txt" to "alpha-content".toByteArray(),
         "/b.txt" to ByteArray(200 * 1024) { (it % 251).toByte() },
@@ -90,11 +96,16 @@ class HttpDownloaderTest {
         val range = exchange.requestHeaders.getFirst("Range")
         if (rangeSupport && range != null && range.startsWith("bytes=")) {
             val spec = range.removePrefix("bytes=")
+            if (spec != "0-0" && path in failRangeOn) {
+                respond(exchange, 503, "range unavailable".toByteArray())
+                return
+            }
             val start = spec.substringBefore("-").trim().toLongOrNull()
             val endText = spec.substringAfter("-", "").trim()
             val end = if (endText.isEmpty()) body.size - 1L else endText.toLongOrNull() ?: -1L
             if (start != null && end >= 0L) {
                 rangeRequests.add(spec)
+                rangePaths.add(path + " " + spec)
                 if (start >= body.size) {
                     exchange.responseHeaders.add("Content-Range", "bytes */" + body.size)
                     respond(exchange, 416, ByteArray(0))
@@ -423,6 +434,52 @@ class HttpDownloaderTest {
         assertEquals(bytes.size.toLong(), progress, "进度应报完整大小")
         assertFalse(File(target("d.bin") + ".part").exists(), "转正后不应残留 .part")
         assertFalse(File(target("d.bin") + ".part.0").exists(), "分段临时文件应清掉")
+    }
+
+    @Test
+    fun `多源分段把段分发到主源与镜像，拼回来逐字节一致`() = runBlocking {
+        val bytes = bodies.getValue("/d.bin")
+
+        val report = downloader.download(
+            listOf(
+                DownloadItem(
+                    url = url("/d.bin"),
+                    target = target("d-multi.bin"),
+                    sha1 = sha1(bytes),
+                    size = bytes.size.toLong(),
+                    mirrors = listOf(url("/mirror/d.bin")),
+                ),
+            ),
+        )
+
+        assertTrue(report.ok, "多源分段应成功：" + report.failures)
+        assertTrue(File(target("d-multi.bin")).readBytes().contentEquals(bytes), "拼回来的内容必须与原文逐字节一致")
+        val closed = rangePaths.filter { !it.endsWith(" 0-0") }
+        assertTrue(closed.count { it.startsWith("/d.bin ") } > 0, "主源应参与分段：" + closed)
+        assertTrue(closed.count { it.startsWith("/mirror/d.bin ") } > 0, "镜像应参与分段：" + closed)
+    }
+
+    @Test
+    fun `主源分段失败时换镜像重下该段，整文件仍成功`() = runBlocking {
+        failRangeOn = setOf("/d.bin")
+        val bytes = bodies.getValue("/d.bin")
+
+        val report = downloader.download(
+            listOf(
+                DownloadItem(
+                    url = url("/d.bin"),
+                    target = target("d-multi-failover.bin"),
+                    sha1 = sha1(bytes),
+                    size = bytes.size.toLong(),
+                    mirrors = listOf(url("/mirror/d.bin")),
+                ),
+            ),
+        )
+
+        assertTrue(report.ok, "主源分段失败应换镜像：" + report.failures)
+        assertTrue(File(target("d-multi-failover.bin")).readBytes().contentEquals(bytes))
+        val closed = rangePaths.filter { !it.endsWith(" 0-0") }
+        assertTrue(closed.any { it.startsWith("/mirror/d.bin ") }, "镜像应接手分段：" + closed)
     }
 
     @Test
