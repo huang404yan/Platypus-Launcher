@@ -1,6 +1,9 @@
 package io.github.huang404yan.platypus.ui
 
 import io.github.huang404yan.platypus.core.engine.task.TaskCenter
+import io.github.huang404yan.platypus.core.contract.task.TaskKind
+import io.github.huang404yan.platypus.core.contract.task.TaskId
+import io.github.huang404yan.platypus.core.contract.task.TaskPhase
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
@@ -34,9 +37,11 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.contract.task.TaskJob
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import java.io.File
 import java.util.Locale
@@ -91,7 +96,7 @@ internal data class OneClickState(
     val progress: StepProgress? = null,
     val speedBytesPerSecond: Long = 0L,
     val elapsedMs: Long = 0L,
-    /** 给用户看的一句话：成功摘要、失败原因、取消说明，或输入校验提示。 */
+    /** 给用户看的一句话：进行中的阶段、成功摘要或失败原因（输入校验提示不写进 job 状态，走页面级）。 */
     val message: String = "",
     /** 第几次尝试。每点一次「一键安装 / 重试这一步」加一；回到 Idle 后从 1 重数。
      *
@@ -102,169 +107,336 @@ internal data class OneClickState(
     /**
      * 这次装完的时刻（毫秒），0 表示还没装完。
      *
-     * 为什么要放在进程级状态里：下载页“装完先停 5 秒再收成一行”的那 5 秒
-     * 原本记在页面的 remember 里，切到别的页再切回来，页面重新进组合树、
-     * 计时就从头来一遍，满进度条反复出现（用户实测反馈）。记下时刻，
-     * 剩下的秒数就只跟真实时间走，不跟页面来回。
+     * 为什么要放在进程级状态里：每个 job 装完后的 3 秒停留原本记在页面的 remember 里，
+     * 切到别的页再切回来，页面重新进组合树、计时就从头来一遍，满进度条反复出现（用户实测反馈）。
+     * 记下各自完成的时刻，剩下的秒数就只跟真实时间走，不跟页面来回。
      */
     val finishedAtMillis: Long = 0L,
 )
 
+/**
+ * 一键安装的一次参数快照。
+ *
+ * 为什么是快照而不是每次重试去读表单：多个任务同时在跑时，表单上的版本/目录可能已经
+ * 改成了下一件要做的事；失败的那张卡点「重试」，要重跑的仍是它当初那一份。
+ */
+internal data class OneClickRequest(
+    val gameDir: FsPath,
+    val versionId: String,
+    val memoryMb: Int,
+    val loader: LoaderChoice,
+    val manifest: VersionManifest?,
+    val javaRuntimes: JavaRuntimeService,
+    val instances: InstanceRepository,
+    val strings: UiStrings = UiStringsZhCn,
+    val preferences: DownloadPreferences = DownloadPreferences(),
+) {
+    /** 每个 job 一份独立的偏好副本：并行任务互不影响，重试也从同一个起点开始。 */
+    fun snapshot(): OneClickRequest = copy(
+        preferences = DownloadPreferences(preferences.source, preferences.connections),
+    )
+}
+
+/** 真正执行一次安装的入口；默认走 core 的 [OneClickInstaller]，测试可替换它来握住某一个 job。 */
+internal fun interface OneClickInstallExecutor {
+    suspend fun install(request: OneClickRequest, onStep: (StepProgress) -> Unit): Outcome<InstallOutcome>
+
+    companion object {
+        val DEFAULT: OneClickInstallExecutor = OneClickInstallExecutor { request, onStep ->
+            OneClickInstaller.install(
+                gameDir = request.gameDir,
+                versionId = request.versionId,
+                javaRuntimes = request.javaRuntimes,
+                instances = request.instances,
+                manifest = request.manifest,
+                memoryMb = request.memoryMb,
+                loader = request.loader,
+                // 同一个 (游戏版本, 加载器) 再装一次就是另建一个实例，不再落回老目录。
+                duplicateIfExists = true,
+                strings = request.strings,
+                preferences = request.preferences,
+            ) { step -> onStep(step) }
+        }
+    }
+}
+
+/** 下载页上的一张安装任务卡：各自一套状态、各自一个 TaskCenter key。 */
+internal data class OneClickJob(
+    val id: Long,
+    /** 它在 TaskCenter 里的 key（每个 job 唯一，种类仍是 ONE_CLICK）。 */
+    val taskKey: String,
+    /** 卡片标题（「安装 26.4.1」）。开跑时按当时的语言算好。 */
+    val title: String,
+    val state: OneClickState,
+)
+
+/**
+ * 装完之后「装好了」卡与它的步骤清单再停留多久；到点整张卡消失。
+ *
+ * 走满就消失会让人来不及确认「真的满了」，一直停着又像还没结束；
+ * 3 秒是用户点名要的时长（2027-01-01 走查反馈）。
+ */
+private const val COMPLETION_HOLD_MS = 3000L
+
+/**
+ * 满了之后还剩多少毫秒要等，已经等够就是 0。
+ *
+ * [finishedAtMillis] 为 0 表示状态里没记时刻（老路径或测试里手搭的它），
+ * 就当作“刚刚才装完”从头等一个完整时长，行为与改动前一致。
+ */
+internal fun holdRemainMs(finishedAtMillis: Long, now: Long = System.currentTimeMillis()): Long {
+    if (finishedAtMillis <= 0L) return COMPLETION_HOLD_MS
+    val already = (now - finishedAtMillis).coerceAtLeast(0L)
+    return (COMPLETION_HOLD_MS - already).coerceAtLeast(0L)
+}
+
 internal object OneClickRunner {
 
-    private val _state = MutableStateFlow(OneClickState())
-    val state: StateFlow<OneClickState> = _state.asStateFlow()
+    private class Record(
+        val id: Long,
+        val taskKey: String,
+        val title: String,
+        val request: OneClickRequest,
+        val executor: OneClickInstallExecutor,
+        val meter: SpeedMeter = SpeedMeter(),
+    )
 
-    // scope 与 job 都交给 TaskCenter 管：三处 Runner 原来各写一份，规矩就抄了三遍。
-    private val meter = SpeedMeter()
+    private val lock = Any()
+    private val records = LinkedHashMap<Long, Record>()
+    private var nextJobId = 1L
 
-    /** 同一时间只跑一个安装任务；正在跑时再点按钮不重复启动，但要留一句话说明。 */
+    private val _jobs = MutableStateFlow<List<OneClickJob>>(emptyList())
+
+    /** 所有还挂着的安装任务（在跑 / 失败待处理 / 刚装完还没满 3 秒的），按开跑顺序。 */
+    val jobs: StateFlow<List<OneClickJob>> = _jobs.asStateFlow()
+
+    /** 某个 job 当前快照；已经被取消 / 清理掉就是 null。 */
+    fun job(jobId: Long): OneClickJob? = _jobs.value.firstOrNull { it.id == jobId }
+
+    /**
+     * 新开一个安装任务。每次都建一个新 job，与其它 job 并行跑。
+     *
+     * @return 新 job 的 id；TaskCenter 槽位已满（并发上限或同名 key 尚在收尾）时返回 **null**，
+     *   由页面给出 [UiText.INSTALL_BUSY_HINT] —— 这里不往任何 job 的状态里塞提示。
+     */
     fun start(
-        gameDir: FsPath,
-        versionId: String,
-        memoryMb: Int,
-        loader: LoaderChoice,
-        manifest: VersionManifest?,
-        javaRuntimes: JavaRuntimeService,
-        instances: InstanceRepository,
-        strings: UiStrings = UiStringsZhCn,
-        preferences: DownloadPreferences = DownloadPreferences(),
-    ) {
-        if (_state.value.phase is InstallPhase.Running) {
-            // 以前这里是静默 return：按钮点下去毫无变化，用户只会以为程序死了。
-            hint(strings[UiText.INSTALL_BUSY_HINT])
-            return
+        request: OneClickRequest,
+        executor: OneClickInstallExecutor = OneClickInstallExecutor.DEFAULT,
+    ): Long? {
+        val snapshot = request.snapshot()
+        val strings = snapshot.strings
+        val record: Record
+        val job: OneClickJob
+        synchronized(lock) {
+            val id = nextJobId++
+            val taskKey = TaskCenter.ONE_CLICK + "#" + id
+            val title = strings.installTaskTitle(snapshot.versionId)
+            record = Record(id, taskKey, title, snapshot, executor)
+            job = OneClickJob(
+                id = id,
+                taskKey = taskKey,
+                title = title,
+                state = OneClickState(
+                    phase = InstallPhase.Running,
+                    currentStep = InstallStep.PLANNING,
+                    message = strings.installParsingVersion(snapshot.versionId),
+                ),
+            )
+            records[id] = record
+            _jobs.value = _jobs.value + job
         }
-        meter.reset()
+        if (!openJob(record)) {
+            removeJob(record.id)
+            return null
+        }
+        return record.id
+    }
+
+    /**
+     * 重试某个失败 job：用它当初那份参数快照重新跑，同一个卡片（同一个 id/key）回到进行中。
+     *
+     * @return 重新占上槽位返回 true；槽位仍满返回 false，卡片保持 Failed 不改。
+     */
+    fun retry(jobId: Long): Boolean {
+        val record = synchronized(lock) { records[jobId] } ?: return false
+        val current = job(jobId) ?: return false
+        if (current.state.phase !is InstallPhase.Failed) return false
+        fun open() = openJob(record)
+        var opened = open()
+        if (!opened && TaskCenter.isBusy(record.taskKey)) {
+            // 上一趟刚写成 Failed、槽位还挂在它收尾的那一小段（毫秒级）：等它释放再开一次。
+            // 不等的话失败卡在那一帧点重试会没反应（用户报过）。
+            val deadline = System.currentTimeMillis() + 1_500L
+            while (!opened && TaskCenter.isBusy(record.taskKey) && System.currentTimeMillis() < deadline) {
+                Thread.sleep(2L)
+                opened = open()
+            }
+        }
+        return opened
+    }
+
+    /**
+     * 取消 / 关掉某一个 job（只影响它自己）。在跑的先掐掉它在 TaskCenter 里的那一格；
+     * 失败卡、刚完成的卡也走这里从列表里移除。已下好的文件留在盘上。
+     */
+    fun cancel(jobId: Long) {
+        val record = synchronized(lock) { records[jobId] } ?: return
+        TaskCenter.cancel(record.taskKey)
+        removeJob(jobId)
+    }
+
+    /** 测试与退出时清空全部 job（会先取消还在 TaskCenter 里跑的）。 */
+    internal fun clear() {
+        val keys = synchronized(lock) { records.values.map { it.taskKey } }
+        keys.forEach { TaskCenter.cancel(it) }
+        synchronized(lock) {
+            records.clear()
+            _jobs.value = emptyList()
+        }
+    }
+
+    /** 任务被从 TaskCenter 那侧取消（胶囊弹窗 / 取消并删除）时，把对应的那张卡收掉。 */
+    internal fun settleCancelled(jobId: Long) {
+        removeJob(jobId)
+    }
+
+    private fun openJob(record: Record): Boolean {
+        val opened = TaskCenter.open(
+            id = record.taskKey,
+            title = record.title,
+            strings = record.request.strings,
+            kind = TaskKind.ONE_CLICK,
+        ) {
+            runJob(record)
+        }
+        if (!opened) return false
+        // open 成功后新任务一定已经在 tasks 里；按它自己的 id 盯住终态，防止「还在排队就被顶栏取消、
+        // 协程体没跑起来所以没机会走 catch」时任务卡永远挂在 Running。
+        val taskId = TaskCenter.tasks.value.lastOrNull { it.key == record.taskKey }?.id
+        if (taskId != null) watchTaskCancellation(record.id, taskId)
+        return true
+    }
+
+    private fun watchTaskCancellation(jobId: Long, taskId: TaskId) {
+        TaskCenter.launch {
+            val snapshot = TaskCenter.tasks
+                .first { list -> list.any { it.id == taskId && !it.running } }
+                .firstOrNull { it.id == taskId } ?: return@launch
+            if (snapshot.phase is TaskPhase.Cancelled) settleCancelled(jobId)
+        }
+    }
+
+    private suspend fun runJob(record: Record) {
+        val jobId = record.id
+        val request = record.request
+        val strings = request.strings
         val startedAt = System.currentTimeMillis()
-        val block: suspend () -> Unit = block@{
-            // 置状态的顺序与搬迁前一致：先亮成 Running，再往里走。
-            val previous = _state.value
-            _state.value = OneClickState(
+        // 重试时上一态是 Failed，这里切成新一次尝试；新 job 在 start 里已经先亮成 Running。
+        updateJobState(jobId) { current ->
+            if (current.phase is InstallPhase.Running) current
+            else OneClickState(
                 phase = InstallPhase.Running,
                 currentStep = InstallStep.PLANNING,
-                message = strings.installParsingVersion(versionId),
-                attempt = if (previous.phase is InstallPhase.Failed) previous.attempt + 1 else 1,
+                message = strings.installParsingVersion(request.versionId),
+                attempt = if (current.phase is InstallPhase.Failed) current.attempt + 1 else 1,
             )
-            try {
-                val done = OneClickInstaller.install(
-                    gameDir = gameDir,
-                    versionId = versionId,
-                    javaRuntimes = javaRuntimes,
-                    instances = instances,
-                    manifest = manifest,
-                    memoryMb = memoryMb,
-                    loader = loader,
-                    // 同一个 (游戏版本, 加载器) 再装一次就是另建一个实例，不再落回老目录。
-                    // 2026-11-22 用户口径：「下载同一个世界会覆盖不是新建一个」——
-                    // 老行为把第二次安装的文件盖进 versions/<id>，前一份实例的 mods/
-                    // 与存档被悄悄换掉；加载器算出的版本 id 是定死的，不复制就必然撞车。
-                    duplicateIfExists = true,
-                    strings = strings,
-                    preferences = preferences,
-                ) { step -> onStep(step, startedAt) }
-                when (done) {
-                    is Outcome.Ok -> {
-                        val outcome = done.value
-                        val elapsed = System.currentTimeMillis() - startedAt
-                        // 装完的东西用户这会儿可能根本没在看这一页（切页不会打断任务），
-                        // 所以在进程级挂一条提示，App 那一层负责画出来。
-                        Notices.push(
-                            title = strings.installDoneTitle(outcome.versionId),
-                            body = strings.installDoneBody(formatDuration(elapsed, strings)),
-                            goto = Page.LAUNCH,
-                        )
-                        _state.update {
-                            it.copy(
-                                phase = InstallPhase.Finished(outcome),
-                                currentStep = InstallStep.DONE,
-                                // 只把真跑过的步骤标成成功：只装原版时不该给「安装 Fabric 加载器」打勾。
-                                stepStates = it.stepStates.mapValues { StepState.Succeeded },
-                                progress = null,
-                                elapsedMs = elapsed,
-                                finishedAtMillis = System.currentTimeMillis(),
-                                message = describeOutcome(outcome, strings),
-                            )
-                        }
-                    }
-
-                    is Outcome.Failed -> failAt(done.reason, strings)
-
-                    // 取消不弹红字：界面回到「没在跑」，已经下好的文件留着下次接着用。
-                    Outcome.Cancelled -> settleCancelled(strings)
-                }
-            } catch (e: CancellationException) {
-                // 取消也可能从顶栏任务胶囊（TaskCenter.cancelTask）过来，那条路不走 OneClickRunner.cancel。
-                // 不把状态收回 Idle 的话，下载页会一直显示「正在下载安装」、一键安装按钮灰着点不了。
-                settleCancelled(strings)
-                throw e
-            } catch (e: Exception) {
-                val reason = e.message ?: (e::class.simpleName ?: strings[UiText.INSTANCE_UNKNOWN_ERROR])
-                _state.update { current ->
-                    if (current.phase !is InstallPhase.Running) return@update current
-                    val step = current.currentStep.takeIf { it != InstallStep.IDLE } ?: InstallStep.PLANNING
-                    current.copy(
-                        phase = InstallPhase.Failed(step, reason),
-                        stepStates = current.stepStates + (step to StepState.Failed(reason)),
-                        progress = null,
-                        message = strings.stepStuckLine(step.labelOf(strings), reason),
+        }
+        record.meter.reset()
+        try {
+            val done = record.executor.install(request) { step -> onStep(jobId, step, startedAt) }
+            when (done) {
+                is Outcome.Ok -> {
+                    val outcome = done.value
+                    val elapsed = System.currentTimeMillis() - startedAt
+                    // 装完的东西用户这会儿可能根本没在看这一页（切页不会打断任务），
+                    // 所以在进程级挂一条提示，App 那一层负责画出来。
+                    Notices.push(
+                        title = strings.installDoneTitle(outcome.versionId),
+                        body = strings.installDoneBody(formatDuration(elapsed, strings)),
+                        goto = Page.LAUNCH,
                     )
+                    val finishedAt = System.currentTimeMillis()
+                    updateJobState(jobId) { current ->
+                        if (current.phase !is InstallPhase.Running) current
+                        else current.copy(
+                            phase = InstallPhase.Finished(outcome),
+                            currentStep = InstallStep.DONE,
+                            // 只把真跑过的步骤标成成功：只装原版时不该给「安装 Fabric 加载器」打勾。
+                            stepStates = current.stepStates.mapValues { StepState.Succeeded },
+                            progress = null,
+                            elapsedMs = elapsed,
+                            finishedAtMillis = finishedAt,
+                            message = describeOutcome(outcome, strings),
+                        )
+                    }
+                    scheduleSuccessCleanup(jobId, finishedAt)
                 }
+
+                is Outcome.Failed -> failAt(jobId, done.reason, strings)
+
+                // 取消不弹红字：界面把这张卡收掉，已经下好的文件留着下次接着用。
+                Outcome.Cancelled -> settleCancelled(jobId)
             }
-        }
-        var opened = TaskCenter.open(TaskCenter.ONE_CLICK, title = strings.installTaskTitle(versionId), strings = strings, block = block)
-        if (!opened && _state.value.phase is InstallPhase.Failed) {
-            // 上一趟刚写成 Failed、槽位还挂在它收尾的那一小段（毫秒级）：等它释放再开一次。
-            // 不等的话 open 返回 false 只改 message，顶部「重试这一步」看不出任何变化（用户报过）。
-            val deadline = System.currentTimeMillis() + 1_500L
-            while (!opened && TaskCenter.isBusy(TaskCenter.ONE_CLICK) && System.currentTimeMillis() < deadline) {
-                Thread.sleep(2L)
-                opened = TaskCenter.open(TaskCenter.ONE_CLICK, title = strings.installTaskTitle(versionId), strings = strings, block = block)
+        } catch (e: CancellationException) {
+            // 取消也可能从顶栏任务胶囊（TaskCenter.cancelTask）过来，那条路不走 OneClickRunner.cancel。
+            settleCancelled(jobId)
+            throw e
+        } catch (e: Exception) {
+            val reason = e.message ?: (e::class.simpleName ?: strings[UiText.INSTANCE_UNKNOWN_ERROR])
+            updateJobState(jobId) { current ->
+                if (current.phase !is InstallPhase.Running) return@updateJobState current
+                val step = current.currentStep.takeIf { it != InstallStep.IDLE } ?: InstallStep.PLANNING
+                current.copy(
+                    phase = InstallPhase.Failed(step, reason),
+                    stepStates = current.stepStates + (step to StepState.Failed(reason)),
+                    progress = null,
+                    message = strings.stepStuckLine(step.labelOf(strings), reason),
+                )
             }
-        }
-        if (!opened) {
-            // 其它情况（真的有别的长任务占着名额）才提示忙。
-            hint(strings[UiText.INSTALL_BUSY_HINT])
         }
     }
 
     /**
-     * 取消当前任务。已写好的文件留在盘上（下次按 sha1 跳过），只丢掉这次没下完的 .part。
+     * 成功卡 3 秒后清掉它自己与它那份步骤清单。
+     *
+     * 按这个 job 自己的 [OneClickState.finishedAtMillis] 算，切页回来不重置：
+     * 计时挂在 TaskCenter 的后台作用域上，不随页面离开组合树。
      */
-    fun cancel(strings: UiStrings = UiStringsZhCn) {
-        if (_state.value.phase !is InstallPhase.Running) return
-        TaskCenter.cancel(TaskCenter.ONE_CLICK)
-        _state.update {
-            it.copy(
-                phase = InstallPhase.Idle,
-                currentStep = InstallStep.IDLE,
-                speedBytesPerSecond = 0L,
-                progress = null,
-                message = strings[UiText.INSTALL_CANCELED_NOTE],
-            )
+    private fun scheduleSuccessCleanup(jobId: Long, finishedAtMillis: Long) {
+        TaskCenter.launch {
+            val wait = holdRemainMs(finishedAtMillis)
+            if (wait > 0L) delay(wait)
+            removeFinishedIfCurrent(jobId, finishedAtMillis)
         }
     }
 
-    /** 任务被从 TaskCenter 那侧取消（胶囊弹窗 / 取消并删除）时，一键装状态也要回到 Idle。 */
-    internal fun settleCancelled(strings: UiStrings) {
-        _state.update { current ->
-            if (current.phase is InstallPhase.Running) {
-                current.copy(
-                    phase = InstallPhase.Idle,
-                    currentStep = InstallStep.IDLE,
-                    speedBytesPerSecond = 0L,
-                    progress = null,
-                    message = strings[UiText.INSTALL_CANCELED_NOTE],
-                )
-            } else {
-                current
-            }
+    private fun removeFinishedIfCurrent(jobId: Long, finishedAtMillis: Long) {
+        synchronized(lock) {
+            val job = _jobs.value.firstOrNull { it.id == jobId } ?: return
+            val phase = job.state.phase
+            if (phase !is InstallPhase.Finished || job.state.finishedAtMillis != finishedAtMillis) return
+            records.remove(jobId)
+            _jobs.value = _jobs.value.filterNot { it.id == jobId }
         }
     }
 
-    /** 输入校验没通过时借同一块提示区说一句话，不启动任务。 */
-    fun hint(text: String) {
-        _state.update { it.copy(message = text) }
+    private fun removeJob(jobId: Long) {
+        synchronized(lock) {
+            records.remove(jobId)
+            _jobs.value = _jobs.value.filterNot { it.id == jobId }
+        }
+    }
+
+    private fun updateJobState(jobId: Long, change: (OneClickState) -> OneClickState) {
+        synchronized(lock) {
+            val list = _jobs.value
+            val index = list.indexOfFirst { it.id == jobId }
+            if (index < 0) return
+            val job = list[index]
+            val next = change(job.state)
+            if (next == job.state) return
+            _jobs.value = list.toMutableList().also { it[index] = job.copy(state = next) }
+        }
     }
 
     /**
@@ -273,10 +445,10 @@ internal object OneClickRunner {
      * 步骤是从 reason.stage（就是 [InstallStep.name]）反查回来的：界面要的是那一格的红勾，
      * 不该再拿一句中文去和八个 label 逐个比对。认不出来（外层更早的失败）就退回当前步骤。
      */
-    private fun failAt(reason: FailureReason, strings: UiStrings) {
-        _state.update { current ->
-            // 用户已经点了取消（phase 回到 Idle）之后才到的失败不配再亮红卡。
-            if (current.phase !is InstallPhase.Running) return@update current
+    private fun failAt(jobId: Long, reason: FailureReason, strings: UiStrings) {
+        updateJobState(jobId) { current ->
+            // 用户已经点了取消（这张卡被收掉）之后才到的失败不配再亮红卡。
+            if (current.phase !is InstallPhase.Running) return@updateJobState current
             val step = InstallStep.fromName(reason.stage)
                 ?: current.currentStep.takeIf { it != InstallStep.IDLE }
                 ?: InstallStep.PLANNING
@@ -290,13 +462,14 @@ internal object OneClickRunner {
         }
     }
 
-    internal fun onStep(step: StepProgress, startedAt: Long) {
+    internal fun onStep(jobId: Long, step: StepProgress, startedAt: Long) {
         // 速度采样放在 update 外面：update 的 lambda 在竞争时会重跑，重复采样会算错间隔。
+        val meter = synchronized(lock) { records[jobId]?.meter } ?: return
         val sampled = if (step.step == InstallStep.DOWNLOADING) meter.sample(step.done) else -1L
-        _state.update { current ->
+        updateJobState(jobId) { current ->
             // 取消之后可能还有几拍在途的进度回调；它们会把 step/progress 写回去，
             // 于是页面底部「已完成 N / M 个文件」在取消后又冒出来。不是 Running 就不收。
-            if (current.phase !is InstallPhase.Running) return@update current
+            if (current.phase !is InstallPhase.Running) return@updateJobState current
             var states = current.stepStates
             var active = current.currentStep
             if (step.step != active) {

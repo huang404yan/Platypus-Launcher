@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -89,26 +90,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-
-/**
- * 装完之后进度条停在 100% 的时长。
- *
- * 走满就消失会让人来不及确认「真的满了」，一直停着又像还没结束；
- * 3 秒是用户点名要的时长（2027-01-01 走查反馈）：到点整张完成卡与步骤清单一起消失。
- */
-private const val COMPLETION_HOLD_MS = 3000L
-
-/**
- * 满了之后还剩多少毫秒要等，已经等够就是 0。
- *
- * [finishedAtMillis] 为 0 表示状态里没记时刻（老路径或测试里手搭的它），
- * 就当作“刚刚才装完”从头等一个完整时长，行为与改动前一致。
- */
-internal fun holdRemainMs(finishedAtMillis: Long): Long {
-    if (finishedAtMillis <= 0L) return COMPLETION_HOLD_MS
-    val already = (System.currentTimeMillis() - finishedAtMillis).coerceAtLeast(0L)
-    return (COMPLETION_HOLD_MS - already).coerceAtLeast(0L)
-}
 
 /**
  * 下载中「多久没收到数据」才值得在界面上点出来。
@@ -675,34 +656,13 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
     var pickNotice by remember { mutableStateOf("") }
     var loadingManifest by remember { mutableStateOf(false) }
 
-    // 安装状态住在进程级的 OneClickRunner 里，不跟着页面走：
+    // 安装任务住在进程级的 OneClickRunner 里，不跟着页面走：
     // 用 remember 存的话，切到「实例」页再切回来，下载到一半的协程会被取消。
-    val install = OneClickRunner.state.collectAsState().value
-    val phase = install.phase
-    val currentStep = install.currentStep
-    val stepStates = install.stepStates
-    val progress = install.progress
-    val speedBytesPerSecond = install.speedBytesPerSecond
-    val elapsedMs = install.elapsedMs
-val message = install.message
-// 安装完成后提示只保留 3 秒：按完成时刻的真实时间算，切到其他页再回来也不会重新计时。
-var completionDismissed by remember(install.phase, install.finishedAtMillis) {
-    mutableStateOf(install.phase is InstallPhase.Finished && holdRemainMs(install.finishedAtMillis) <= 0L)
-}
-LaunchedEffect(install.phase, install.finishedAtMillis) {
-    if (install.phase is InstallPhase.Finished) {
-        val wait = holdRemainMs(install.finishedAtMillis)
-        if (wait > 0L) delay(wait)
-        completionDismissed = true
-    } else {
-        completionDismissed = false
-    }
-}
-    // 失败时 phase 里存着原始原因，state.message 也拼了同一句话；而「条件没满足」的提示
-    // 只写进 message、不动 phase。下面两处提示靠这一行分辨：同一个话题只说一次。
-    val failureText = (phase as? InstallPhase.Failed)?.let {
-        strings.downloadsFailedLine(it.step.labelOf(strings), describeFailure(it.message, it.hint))
-    }
+    // 现在每个任务各有一套状态（jobs），页面只负责逐个渲染。
+    val jobs = OneClickRunner.jobs.collectAsState().value
+    val anyRunning = jobs.any { it.state.phase is InstallPhase.Running }
+    // 输入校验没过 / 并发槽位满这类页面级提示：不写进任何 job 的状态，也不随 job 一起消失。
+    var pageHint by remember { mutableStateOf("") }
     // 点「一键安装 / 重试这一步」时把页面送回顶部：状态摘要卡在那里，不滚回去就等于没反馈。
     // 必须声明在 startInstall() 之前 —— 局部函数看不到它后面才声明的局部变量。
     val scroll = rememberScrollState()
@@ -729,50 +689,50 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
     }
 
     /**
-     * 点「一键安装」或「重试这一步」都走这里。
+     * 点「一键安装」走这里：校验通过就新开一个 job（每次点都是新任务，可与其它任务并行）。
      *
-     * 两个按钮都在这页偏下的位置，而状态摘要卡在最上面。点完不把视线送回去，用户看到的
-     * 就是脚边那一行纹丝不动，于是判断「没反应」—— 所以每次点击都先滚回顶部：要么立刻
-     * 看到蓝色进度卡（真开始了），要么看到红色提示（校验没过，缺什么一目了然）。
+     * 按钮在页面底部，任务卡在最上面。点完先滚回顶部：要么立刻看到新卡（真开始了），
+     * 要么看到页面级提示（校验没过 / 并发槽位已满，缺什么一目了然）。
      */
     fun startInstall() {
         scrollScope.launch { scroll.animateScrollTo(0) }
+        pageHint = ""
         // 每次都从用户设置的那个源开始试：上一次失败可能已经把偏好带到官方源上了。
         downloadPrefs.source = preferredSource
         // 后端先取出来：下面每条分支都要用它，也省得编译器在 when 之后还以为它可能为 null。
         val ready = backend
         if (ready == null) {
-            OneClickRunner.hint(strings[UiText.DOWNLOADS_HINT_BACKEND])
+            pageHint = strings[UiText.DOWNLOADS_HINT_BACKEND]
             return
         }
         val dirText = gameDirText.trim()
         if (dirText.isEmpty()) {
-            OneClickRunner.hint(strings[UiText.DOWNLOADS_HINT_NO_DIR])
+            pageHint = strings[UiText.DOWNLOADS_HINT_NO_DIR]
             return
         }
         val id = versionText.trim()
         if (id.isEmpty()) {
-            OneClickRunner.hint(strings[UiText.DOWNLOADS_HINT_NO_VERSION])
+            pageHint = strings[UiText.DOWNLOADS_HINT_NO_VERSION]
             return
         }
         if (installFabric && loaderVersion.isBlank()) {
-            OneClickRunner.hint(strings.downloadsLoaderNotChosen("Fabric"))
+            pageHint = strings.downloadsLoaderNotChosen("Fabric")
             return
         }
         if (installForge && forgeVersion.isBlank()) {
-            OneClickRunner.hint(strings.downloadsLoaderNotChosen("Forge"))
+            pageHint = strings.downloadsLoaderNotChosen("Forge")
             return
         }
         if (installNeoForge && neoforgeVersion.isBlank()) {
-            OneClickRunner.hint(strings.downloadsLoaderNotChosen("NeoForge"))
+            pageHint = strings.downloadsLoaderNotChosen("NeoForge")
             return
         }
         if (installQuilt && quiltVersion.isBlank()) {
-            OneClickRunner.hint(strings.downloadsLoaderNotChosen("Quilt"))
+            pageHint = strings.downloadsLoaderNotChosen("Quilt")
             return
         }
         if (installLegacyFabric && legacyFabricVersion.isBlank()) {
-            OneClickRunner.hint(strings.downloadsLoaderNotChosenLegacy("Legacy Fabric"))
+            pageHint = strings.downloadsLoaderNotChosenLegacy("Legacy Fabric")
             return
         }
         val dir = File(dirText)
@@ -789,21 +749,27 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
         // 什么都不动。认不出版本（手填了怪字符串）时返回 null，交给安装链路处理。
         val blocked = LoaderPreflight.of(choice, id, strings)
         if (blocked != null) {
-            OneClickRunner.hint(blocked.title + "。" + blocked.reason + " " + blocked.advice)
+            pageHint = blocked.title + "。" + blocked.reason + " " + blocked.advice
             return
         }
         // 跑在 OneClickRunner 的进程级作用域里：切页不会打断，回来还能看到进度。
-        OneClickRunner.start(
-            gameDir = dir.toFsPath(),
-            versionId = id,
-            memoryMb = defaultMemoryMb,
-            loader = choice,
-            manifest = manifest,
-            javaRuntimes = ready.javaRuntimes,
-            instances = ready.instances,
-            strings = strings,
-            preferences = downloadPrefs,
+        val started = OneClickRunner.start(
+            OneClickRequest(
+                gameDir = dir.toFsPath(),
+                versionId = id,
+                memoryMb = defaultMemoryMb,
+                loader = choice,
+                manifest = manifest,
+                javaRuntimes = ready.javaRuntimes,
+                instances = ready.instances,
+                strings = strings,
+                preferences = downloadPrefs,
+            ),
         )
+        if (started == null) {
+            // 并发槽位满了（用户设置的上限或别的长任务占着）：页面顶上明说，不静默。
+            pageHint = strings[UiText.INSTALL_BUSY_HINT]
+        }
     }
 
     /** 拉某个原版版本的 Fabric loader 列表；失败只记原因，不弹错。 */
@@ -951,10 +917,6 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
         }
     }
 
-    fun cancelInstall() {
-        OneClickRunner.cancel(strings)
-    }
-
     LaunchedEffect(versionText) {
         // 换版本就换加载器列表；不开「装 Fabric / Forge」时也顺手拉，用户一勾就有得选。
         // 手打版本号时每敲一个字符都会触发一次，先等 400ms 让输入停下来，避免连发请求互相取消。
@@ -994,8 +956,8 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
     }
 
     // 安装中不展示旧结果；完成、失败或取消后重扫，避免把安装前的「没有」留到最后。
-    LaunchedEffect(gameDirText.trim(), versionText.trim(), phase, refreshTick) {
-        if (gameDirText.isBlank() || versionText.isBlank() || phase is InstallPhase.Running) {
+    LaunchedEffect(gameDirText.trim(), versionText.trim(), anyRunning, refreshTick) {
+        if (gameDirText.isBlank() || versionText.isBlank() || anyRunning) {
             installedLoaders = InstalledLoaderInventory(
                 fabric = InstalledLoaderState.Idle,
                 forge = InstalledLoaderState.Idle,
@@ -1021,7 +983,6 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
         if (refreshTick > 0) refreshManifest()
     }
 
-    val busy = phase is InstallPhase.Running
     // 先按范围筛档位，再按过滤词筛名字：两个条件都作用在「这一屏要显示什么」上。
     val versions = manifest?.scope(versionScope).orEmpty()
     val visible = if (filterText.isBlank()) {
@@ -1055,24 +1016,44 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
 
 
 
-            // 安装状态置顶：原来的进度、速度、失败原因都在整页最下面，一滚就看不见，
-            // 用户点完「一键安装」往往以为没反应（窗口小的时候更明显）。这里只放一行摘要，
-            // 详细的分步列表仍在下方，两处说的是同一份状态。
-            InstallStatusBanner(
-                phase = phase,
-                currentStep = currentStep,
-                progress = progress,
-                speedBytesPerSecond = speedBytesPerSecond,
-                elapsedMs = elapsedMs,
-                message = message,
-                finishedAtMillis = install.finishedAtMillis,
-                onStart = onInstalled,
-                onRetry = { startInstall() },
-                retryNote = strings[UiText.DOWNLOADS_RETRY_NOTE],
-                attempt = install.attempt,
-            )
+            // 页面级提示（校验没过 / 并发槽位已满）放在任务区最上面一行，不隶属任何一张任务卡。
+            if (pageHint.isNotBlank()) DownloadHint(pageHint)
 
-            // 页面按职责分四个分区，卡片承载；安装状态横幅自带卡片，留在分区外。
+            // 任务区：每个 job 一张自己的卡 + 自己的步骤清单，互不覆盖。
+            // 成功卡由 OneClickRunner 在该 job 装完 3 秒后连同步骤清单一起清掉。
+            jobs.forEach { job ->
+                key(job.id) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                        OneClickJobBanner(
+                            job = job,
+                            onStart = onInstalled,
+                            onRetry = {
+                                if (!OneClickRunner.retry(job.id)) {
+                                    pageHint = strings[UiText.INSTALL_BUSY_HINT]
+                                } else {
+                                    pageHint = ""
+                                }
+                            },
+                            onCancel = {
+                                OneClickRunner.cancel(job.id)
+                                pageHint = strings[UiText.INSTALL_CANCELED_NOTE]
+                            },
+                            onDismiss = { OneClickRunner.cancel(job.id) },
+                        )
+                        if (job.state.currentStep != InstallStep.IDLE) {
+                            SectionBlock {
+                                StepList(
+                                    currentStep = job.state.currentStep,
+                                    states = job.state.stepStates,
+                                    strings = strings,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 页面按职责分四个分区，卡片承载；安装任务卡自带卡片，留在分区外。
             SectionBlock {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -1085,7 +1066,6 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                         modifier = Modifier.weight(1f),
                         label = { Text(strings[UiText.DOWNLOADS_DIR_LABEL]) },
                         singleLine = true,
-                        enabled = !busy,
                     )
                     OutlinedButton(
                         onClick = {
@@ -1096,7 +1076,6 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                                 strings = strings,
                             ) { pickNotice = it }?.let { gameDirText = it.text }
                         },
-                        enabled = !busy,
                     ) { Text(strings[UiText.DOWNLOADS_ELLIPSIS]) }
                 }
                 if (pickNotice.isNotBlank()) DownloadHint(pickNotice, error = true)
@@ -1132,7 +1111,6 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                     onChange = { versionScope = it },
                     hasSnapshots = manifest?.hasType(VersionType.SNAPSHOT) == true,
                     hasAncient = manifest?.hasType(*VersionType.ancients) == true,
-                    enabled = !busy,
                 )
 
                 manifestError?.let { DownloadHint(strings.downloadsManifestFallback(it), error = true) }
@@ -1172,7 +1150,6 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                     OutlinedButton(
                         onClick = { versionListExpanded = true },
                         modifier = Modifier.widthIn(min = 140.dp).heightIn(min = 44.dp),
-                        enabled = !busy,
                     ) {
                         Text(
                             if (versionText.isBlank()) strings[UiText.DOWNLOADS_VERSION_NOT_SELECTED]
@@ -1198,7 +1175,7 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                                             else Color.Transparent,
                                             MaterialTheme.shapes.small,
                                         )
-                                        .clickable(enabled = !busy) {
+                                        .clickable {
                                             versionText = entry.id
                                             versionListExpanded = false
                                         }
@@ -1264,7 +1241,6 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                             )
                         },
                         singleLine = true,
-                        enabled = !busy,
                     )
                 }
 
@@ -1282,7 +1258,7 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                     LoaderChoiceChip(
                         label = strings[UiText.DOWNLOADS_LOADER_VANILLA_ONLY],
                         selected = noneSelected,
-                        enabled = !busy,
+                        enabled = true,
                     ) {
                         installFabric = false
                         installForge = false
@@ -1290,35 +1266,35 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                         installQuilt = false
                         installLegacyFabric = false
                     }
-                    LoaderChoiceChip("Fabric", installFabric, !busy) {
+                    LoaderChoiceChip("Fabric", installFabric, true) {
                         installFabric = true
                         installForge = false
                         installNeoForge = false
                         installQuilt = false
                         installLegacyFabric = false
                     }
-                    LoaderChoiceChip("Forge", installForge, !busy) {
+                    LoaderChoiceChip("Forge", installForge, true) {
                         installForge = true
                         installFabric = false
                         installNeoForge = false
                         installQuilt = false
                         installLegacyFabric = false
                     }
-                    LoaderChoiceChip("NeoForge", installNeoForge, !busy) {
+                    LoaderChoiceChip("NeoForge", installNeoForge, true) {
                         installNeoForge = true
                         installFabric = false
                         installForge = false
                         installQuilt = false
                         installLegacyFabric = false
                     }
-                    LoaderChoiceChip("Quilt", installQuilt, !busy) {
+                    LoaderChoiceChip("Quilt", installQuilt, true) {
                         installQuilt = true
                         installFabric = false
                         installForge = false
                         installNeoForge = false
                         installLegacyFabric = false
                     }
-                    LoaderChoiceChip("Legacy Fabric", installLegacyFabric, !busy) {
+                    LoaderChoiceChip("Legacy Fabric", installLegacyFabric, true) {
                         installLegacyFabric = true
                         installFabric = false
                         installForge = false
@@ -1329,7 +1305,7 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
 
                 if (installFabric) {
                     FabricRow(
-                        enabled = !busy,
+                        enabled = true,
                         installed = installedLoaders.fabric,
                         installFabric = installFabric,
                         onInstallFabricChange = { installFabric = it },
@@ -1344,7 +1320,7 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                     )
                 } else if (installForge) {
                     ForgeRow(
-                        enabled = !busy,
+                        enabled = true,
                         installed = installedLoaders.forge,
                         installForge = installForge,
                         onInstallForgeChange = { installForge = it },
@@ -1357,7 +1333,7 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                     )
                 } else if (installNeoForge) {
                     NeoForgeRow(
-                        enabled = !busy,
+                        enabled = true,
                         installed = installedLoaders.neoforge,
                         installNeoForge = installNeoForge,
                         onInstallNeoForgeChange = { installNeoForge = it },
@@ -1372,7 +1348,7 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                     )
                 } else if (installQuilt) {
                     QuiltRow(
-                        enabled = !busy,
+                        enabled = true,
                         installed = installedLoaders.quilt,
                         installQuilt = installQuilt,
                         onInstallQuiltChange = { installQuilt = it },
@@ -1387,7 +1363,7 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                     )
                 } else if (installLegacyFabric) {
                     LegacyFabricRow(
-                        enabled = !busy,
+                        enabled = true,
                         installed = installedLoaders.legacyFabric,
                         installLegacyFabric = installLegacyFabric,
                         onInstallLegacyFabricChange = { installLegacyFabric = it },
@@ -1402,29 +1378,19 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                     )
                 }
             }
-                // 分步进度：每一步一行，卡在哪一步一眼能看出来。
-                // 进度条与百分比不在这里重复了 —— 顶部的摘要卡已经画了一份，两处在同一屏里
-                // 显示同一个百分比只会让人怀疑哪个才是真的。
-                // 没在安装时整块不画：空闲的分区卡就是一条白条（2026-12-31 走查反馈）。
-if (currentStep != InstallStep.IDLE && !completionDismissed) {
-    SectionBlock {
-        StepList(currentStep = currentStep, states = stepStates, strings = strings)
-    }
-                }
-
                 // 装完的那一屏只有顶部那张卡 —— 它的收尾里已经带了「去启动」。
                 // 这里原来还有一张「实例已就绪」卡，与顶部那张讲同一件事，
                 // 而且它排在整页最下面，窗口小的时候根本看不见（docs/62 第 3、4 条）。
             }
 
             // 主按钮钉底常驻（PCL 惯例，启动页「启动游戏」同款）：选完版本不用一路
-            // 下滑找安装；点安装后的提示也贴在按钮旁。
+            // 下滑找安装。每点一次都新开一个任务，不因为有任务在跑就禁用。
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Space.MD),
                 verticalArrangement = Arrangement.spacedBy(Space.SM),
             ) {
-                Button(onClick = { startInstall() }, enabled = !busy) {
+                Button(onClick = { startInstall() }) {
                     Text(
                         strings.downloadsInstallButton(
                             when {
@@ -1440,68 +1406,42 @@ if (currentStep != InstallStep.IDLE && !completionDismissed) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (busy) {
-                    OutlinedButton(onClick = { cancelInstall() }) { Text(strings[UiText.DOWNLOADS_CANCEL]) }
-                }
-            }
-
-            // 点安装但条件没满足时的提示紧贴按钮；失败原文与重试在顶部的状态卡里。
-            if (message.isNotBlank() && message != failureText && phase !is InstallPhase.Finished) {
-                DownloadHint(message)
             }
         }
     }
 }
 
 /**
- * 安装状态的醒目摘要，紧跟在「一键安装」那几行下面（2026-11-16 重做）。
+ * 单个安装任务的卡片：标题、状态、进度、速度/耗时、失败重试、取消、去启动。
  *
- * 为什么要做得这么重：原来这里只有一行灰色小字，用户点完安装视线还停在按钮上，
- * 一行小字根本不构成「有反应了」的证据；而带进度条、带百分比的卡片一变出来，
- * 不用读字就知道在下载。详细的分步列表仍在页面下方，这里只回答三个问题：
- * 在干什么、做到几成、还要多久。
+ * 每个 job 一张，各自读自己那份 [OneClickJob.state]，互不覆盖。装完 3 秒后
+ * OneClickRunner 会把这一整条 job（连同下面那张步骤清单）一起清掉。
  */
 @Composable
-private fun InstallStatusBanner(
-    phase: InstallPhase,
-    currentStep: InstallStep,
-    progress: StepProgress?,
-    speedBytesPerSecond: Long,
-    elapsedMs: Long,
-    message: String = "",
-    finishedAtMillis: Long = 0L,
-    onStart: (Instance) -> Unit = {},
-    onRetry: (() -> Unit)? = null,
-    retryNote: String = "",
-    attempt: Int = 1,
+private fun OneClickJobBanner(
+    job: OneClickJob,
+    onStart: (Instance) -> Unit,
+    onRetry: () -> Unit,
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
+    val state = job.state
+    val phase = state.phase
     if (phase is InstallPhase.Idle) return
+    val currentStep = state.currentStep
+    val progress = state.progress
+    val speedBytesPerSecond = state.speedBytesPerSecond
+    val elapsedMs = state.elapsedMs
+    val message = state.message
     val finished = phase as? InstallPhase.Finished
-    // 装完的那一屏分两段：先是进度条走满 100%（连同目录、Java、去启动一起给出来），
-    // 停够 5 秒再把进度条收掉，卡片留成一行摘要。
-    // 一直停在画面上会让人以为还在装；直接消失又等于「完成」这件事没有证据。
-    //
-    // 这 5 秒的起点记在进程级的 OneClickState 里，不是这个页面的 remember：
-    // 切到别的页再切回来，页面重新进组合树，按页面自己计时会从头再数 5 秒。
-    // 客户端反馈就是这个：“下载完成后不是留 5 秒消失吗，似乎切页面就不计时了还是显示”。
-    val holdLeft = if (finished == null) 0L else holdRemainMs(finishedAtMillis)
-    var settled by remember(phase) { mutableStateOf(finished != null && holdLeft <= 0L) }
-LaunchedEffect(phase) {
-    if (finished == null || holdLeft <= 0L) return@LaunchedEffect
-    delay(holdLeft)
-    settled = true
-}
-// 到点就整张卡收掉（不再缩成一行常留），步骤清单由页面按同一个完成时刻一起收。
-if (finished != null && settled) return
 
     // 下载中每半秒走一次表，好让「已经 N 秒没收到数据」这句话能自己长大。
     // 只在真的下载时跑循环：别的步骤没有「收到字节」这回事，挂个永不结束的 effect 纯属浪费。
     val downloading = phase is InstallPhase.Running && progress?.step == InstallStep.DOWNLOADING
-    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(downloading) {
+    var nowMillis by remember(job.id) { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(job.id, downloading) {
         if (!downloading) return@LaunchedEffect
-        // downloading 变回 false 时 key 变了、这个 effect 会被取消，所以这里不用自己判退出。
         while (true) {
             nowMillis = System.currentTimeMillis()
             delay(500L)
@@ -1566,7 +1506,6 @@ if (finished != null && settled) return
     } else {
         null
     }
-    val doneBar = finished != null && !settled
     val cardResize = MotionResize()
     Card(
         Modifier.fillMaxWidth(),
@@ -1587,8 +1526,13 @@ if (finished != null && settled) return
         ) {
             val percent = when {
                 fraction != null -> (fraction * 100f).toInt().toString() + "%"
-                doneBar -> "100%"
+                finished != null -> "100%"
                 else -> null
+            }
+            val onContainer = if (isError) {
+                MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
             }
             Row(
                 Modifier.fillMaxWidth(),
@@ -1596,40 +1540,38 @@ if (finished != null && settled) return
                 horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 Text(
-                    when {
-                        isError -> strings[UiText.DOWNLOADS_STATUS_STUCK]
-                        finished != null -> strings[UiText.DOWNLOADS_STATUS_DONE]
-                        else -> strings[UiText.DOWNLOADS_STATUS_RUNNING]
-                    },
+                    job.title,
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isError) {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    } else {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    },
+                    color = onContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (percent != null) {
                     Text(
                         percent,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = onContainer,
                     )
                 }
-                // 收成一行之后仍然要有一个入口 —— 装完这一屏的意义就是「去启动」。
-                if (finished != null && settled) {
-                    Button(onClick = { onStart(finished.outcome.instance) }) {
-                        Text(strings[UiText.DOWNLOADS_GO_LAUNCH])
-                    }
-                }
             }
+            Text(
+                when {
+                    isError -> strings[UiText.DOWNLOADS_STATUS_STUCK]
+                    finished != null -> strings[UiText.DOWNLOADS_STATUS_DONE]
+                    else -> strings[UiText.DOWNLOADS_STATUS_RUNNING]
+                },
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = onContainer,
+            )
             when {
-                // 装完先走满 100%，停 5 秒再收掉：停一下是让「满了」这件事被看见。
-                doneBar -> ProgressBar(1f)
+                // 装完先走满 100%，停 3 秒再连卡带步骤清单一起收掉：停一下是让「满了」这件事被看见。
+                finished != null -> ProgressBar(1f)
                 fraction != null -> ProgressBar(fraction)
-                !isError && finished == null -> IndeterminateBar()
+                !isError -> IndeterminateBar()
                 else -> Unit
             }
             // 2026-12-26 回执 BF-05：进度/速度/源这些字每半秒都在变长变短，折行一换就像在左右晃。
@@ -1640,52 +1582,52 @@ if (finished != null && settled) return
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (isError) {
-                    MaterialTheme.colorScheme.onErrorContainer
-                } else {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                },
+                color = onContainer,
             )
             // 重试瞬间又以同一句话失败时，单靠文案看不出「又试了」；次数一出来就能看见。
-            if (phase is InstallPhase.Failed && attempt > 1) {
+            if (phase is InstallPhase.Failed && state.attempt > 1) {
                 Text(
-                    strings.downloadsRetryAttempt(attempt),
+                    strings.downloadsRetryAttempt(state.attempt),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    color = onContainer,
                 )
             }
-            // 失败了：完整原因与「重试这一步」都在顶部这张卡里，不用滚到版本列表下面找。
-            if (phase is InstallPhase.Failed && onRetry != null) {
+            // 失败卡：重试（用它当初的参数）或关掉；都只影响这一张卡。
+            if (phase is InstallPhase.Failed) {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.MD),
                 ) {
                     Button(onClick = { onRetry() }) { Text(strings[UiText.DOWNLOADS_RETRY_STEP]) }
-                    if (retryNote.isNotBlank()) {
-                        Text(
-                            retryNote,
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    }
+                    OutlinedButton(onClick = { onDismiss() }) { Text(strings[UiText.DOWNLOADS_DISMISS]) }
+                }
+                val retryNote = strings[UiText.DOWNLOADS_RETRY_NOTE]
+                if (retryNote.isNotBlank()) {
+                    Text(
+                        retryNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = onContainer,
+                    )
                 }
             }
-            // 装完的那 5 秒里把「装到哪、用哪个 Java」一并给出来；
-            // 收起后这些还在实例详情里，不必一直占着这一屏。
-            if (finished != null && !settled) {
+            // 在跑：取消只掐这一个任务；已下好的文件留着。
+            if (phase is InstallPhase.Running) {
+                OutlinedButton(onClick = { onCancel() }) { Text(strings[UiText.DOWNLOADS_CANCEL]) }
+            }
+            // 装完的那 3 秒里把「装到哪、用哪个 Java、去启动」一并给出来。
+            if (finished != null) {
                 Text(
                     strings.downloadsGameDirLine(
                         File(finished.outcome.instance.directory).parentFile?.parentFile?.path.orEmpty(),
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = onContainer,
                 )
                 Text(
                     strings.downloadsJavaLine(finished.outcome.java.path),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = onContainer,
                 )
                 Button(onClick = { onStart(finished.outcome.instance) }) {
                     Text(strings[UiText.DOWNLOADS_GO_LAUNCH])

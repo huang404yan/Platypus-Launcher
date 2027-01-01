@@ -1028,6 +1028,13 @@ val checkGlobalState = tasks.register("checkGlobalState") {
             "桌面长任务槽位 key 到 TaskId 的对照（core …/task/TaskCenter.kt，object 内私有 LinkedHashMap）。" +
                 "写入点：TaskCenter 的 open/cancel/launch 一族；所有桌面长任务入口共用同一份槽位映射，" +
                 "与 TaskCenter 同生命周期，等 runner 进组装根后随 TaskCenter 一起删。",
+        "OneClickRunner.records" to
+            "一键安装多任务的任务表（ui …/InstallRunners.kt，object 内私有 LinkedHashMap<Long, Record>）。" +
+                "写入点：OneClickRunner 的 start/retry/cancel/clear 与状态更新、成功 3 秒清理；每个 job 的参数快照与执行器也在这里。" +
+                "任务活过页面，后台协程与 TaskCenter 回调都要按 job id 找到同一份状态，透传要穿过整个下载页与安装调用链，先登记。",
+        "OneClickRunner.nextJobId" to
+            "一键安装多任务的 job id 自增计数器（同上 object 内私有 var），只在 start 的 synchronized(lock) 里 +1；" +
+                "用于生成每个 job 唯一的 TaskCenter key（one-click#<id>），进程内单调编号，没有可透传的上层。",
         "FtbModpacks.detailCache" to
             "FTB 整合包资料进程内缓存（core …/modpack/FtbModpacks.kt，object 内私有 HashMap）。" +
                 "写入点：详情查询后 put；只加速重复搜索，进程退出即失效不落盘；透传要穿过整条 FTB 搜索/详情链，先登记。",

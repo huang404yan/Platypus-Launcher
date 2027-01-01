@@ -1509,6 +1509,8 @@ enum class UiText {
     DOWNLOADS_VERSION_LABEL,
     /** 下载页 · 取消按钮。 */
     DOWNLOADS_CANCEL,
+    /** 下载页 · 关掉单张失败任务卡的按钮。 */
+    DOWNLOADS_DISMISS,
     /** 下载页 · 版本过滤框的标签。 */
     DOWNLOADS_FILTER_LABEL,
     /** 下载页 · 版本清单还在拉的占位句。 */
@@ -1517,7 +1519,7 @@ enum class UiText {
     DOWNLOADS_LIST_FAILED,
     /** 下载页 · 失败后重来一次的按钮。 */
     DOWNLOADS_RETRY_STEP,
-    /** 下载页 · 重试按钮旁边那句：按当前选择重试，已下好的会跳过。 */
+    /** 下载页 · 重试按钮旁边那句：按这个任务发起时的参数重试，已下好的会跳过。 */
     DOWNLOADS_RETRY_NOTE,
     /** 下载页 · 摘要卡的标题：这一趟卡住了。 */
     DOWNLOADS_STATUS_STUCK,

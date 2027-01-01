@@ -1,227 +1,225 @@
 package io.github.huang404yan.platypus.ui
 
-import io.github.huang404yan.platypus.core.engine.task.TaskCenter
-import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
-import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
-import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
-import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
-import io.github.huang404yan.platypus.core.engine.i18n.UiText
+import io.github.huang404yan.platypus.core.contract.task.TaskKind
+import io.github.huang404yan.platypus.core.engine.install.InstallOutcome
 import io.github.huang404yan.platypus.core.engine.install.InstallStep
-import io.github.huang404yan.platypus.core.engine.install.LoaderChoice
 import io.github.huang404yan.platypus.core.engine.install.StepProgress
-import io.github.huang404yan.platypus.core.engine.instance.Instance
-import io.github.huang404yan.platypus.core.engine.instance.InstanceRepository
-import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
-import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntimeService
-import io.github.huang404yan.platypus.core.platform.fs.toFsPath
+import io.github.huang404yan.platypus.core.engine.task.TaskCenter
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * 失败后点「重试这一步」必须真的重新跑一遍（attempt 递增、TaskCenter 启一条新任务），不能只改一句提示。
- * 不断言能采到瞬时的 Running：StateFlow 会合并中间值，CPU 紧时 collector 可能只看到 Failed。
+ * 失败卡重试、取消与晚到进度：现在每个 job 各自一套状态，这里不再摸任何反射字段，
+ * 全部经由 OneClickRunner 的新 API（jobs / retry / cancel / onStep）驱动。
  */
 class OneClickRetryTest {
 
+    private lateinit var root: File
+
     @BeforeTest
     fun setUp() = runBlocking<Unit> {
-        TaskCenter.parallelLimit = 1
+        TaskCenter.parallelLimit = 3
+        OneClickRunner.clear()
         TaskCenter.cancelAll()
-        withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
+        awaitIdle()
+        root = createTempDirectory("platypus-retry-").toFile()
+        File(root, "game/versions").mkdirs()
     }
 
     @AfterTest
     fun tearDown() = runBlocking<Unit> {
+        OneClickRunner.clear()
         TaskCenter.cancelAll()
-        withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
+        awaitIdle()
         TaskCenter.parallelLimit = 1
+        root.deleteRecursively()
     }
+
+    private suspend fun awaitIdle() {
+        withTimeout(5_000) {
+            while (true) {
+                val list = TaskCenter.tasks.value
+                if (list.none { it.running } && list.none { TaskCenter.isBusy(it.key) }) break
+                delay(5)
+            }
+        }
+    }
+
+    private fun failing(calls: AtomicInteger, message: String = "第 N 次失败"): OneClickInstallExecutor =
+        object : OneClickInstallExecutor {
+            override suspend fun install(
+                request: OneClickRequest,
+                onStep: (StepProgress) -> Unit,
+            ): Outcome<InstallOutcome> {
+                val n = calls.incrementAndGet()
+                return OneClickTestFixtures.failed(message.replace("N", n.toString()))
+            }
+        }
 
     @Test
     fun `失败后重试会真正重新跑一遍`() = runBlocking<Unit> {
-        val root = createTempDirectory("platypus-retry-").toFile()
-        File(root, "game/versions").mkdirs()
-        try {
-            fun start() = OneClickRunner.start(
-                gameDir = File(root, "game").toFsPath(),
-                versionId = "",
-                memoryMb = Instance.DEFAULT_MEMORY_MB,
-                loader = LoaderChoice.Vanilla,
-                manifest = null,
-                javaRuntimes = NoJava,
-                instances = NoInstances,
-                strings = UiStringsZhCn,
-                preferences = DownloadPreferences(),
-            )
-            val baseline = OneClickRunner.state.value
-            val firstAttempt = if (baseline.phase is InstallPhase.Failed) baseline.attempt + 1 else 1
-            start()
-            withTimeout(10_000) {
-                OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == firstAttempt }
+        val calls = AtomicInteger(0)
+        val jobId = OneClickRunner.start(OneClickTestFixtures.request(root), failing(calls))
+        assertNotNull(jobId, "并发上限 3，第一件应当能开")
+        withTimeout(10_000) {
+            OneClickRunner.jobs.first { list ->
+                list.any { it.id == jobId && it.state.phase is InstallPhase.Failed }
             }
-            withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
-            val taskIdsBefore = TaskCenter.tasks.value.map { it.id }.toSet()
-            start()
-            withTimeout(10_000) {
-                OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == firstAttempt + 1 }
-            }
-            withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
-            assertTrue(
-                TaskCenter.tasks.value.any { it.id !in taskIdsBefore && it.key == TaskCenter.ONE_CLICK },
-                "重试要启一条新的一键装任务，不能只改提示",
-            )
-        } finally {
-            TaskCenter.cancelAll()
-            root.deleteRecursively()
         }
+        awaitIdle()
+        val jobBefore = OneClickRunner.job(jobId)!!
+        val taskIdsBefore = TaskCenter.tasks.value.map { it.id }.toSet()
+        assertTrue(OneClickRunner.retry(jobId), "失败卡应当能重试")
+        withTimeout(10_000) {
+            OneClickRunner.jobs.first { list ->
+                val job = list.firstOrNull { it.id == jobId }
+                job != null && job.state.phase is InstallPhase.Failed && job.state.attempt == jobBefore.state.attempt + 1
+            }
+        }
+        awaitIdle()
+        assertEquals(2, calls.get(), "重试要真的再跑一遍")
+        val newTask = TaskCenter.tasks.value
+            .filter { it.id !in taskIdsBefore }
+            .lastOrNull { it.key == jobBefore.taskKey }
+        assertNotNull(newTask, "重试要启一条新的一键装任务，不能只改提示")
+        assertEquals(TaskKind.ONE_CLICK, newTask.kind, "重试的任务种类仍是 ONE_CLICK")
     }
 
     @Test
     fun `刚看到 Failed 立刻重试也能重新跑一遍`() = runBlocking<Unit> {
-        val root = createTempDirectory("platypus-retry-race-").toFile()
-        File(root, "game/versions").mkdirs()
-        try {
-            fun start() = OneClickRunner.start(
-                gameDir = File(root, "game").toFsPath(),
-                versionId = "",
-                memoryMb = Instance.DEFAULT_MEMORY_MB,
-                loader = LoaderChoice.Vanilla,
-                manifest = null,
-                javaRuntimes = NoJava,
-                instances = NoInstances,
-                strings = UiStringsZhCn,
-                preferences = DownloadPreferences(),
-            )
-            val baseline = OneClickRunner.state.value
-            val firstAttempt = if (baseline.phase is InstallPhase.Failed) baseline.attempt + 1 else 1
-            start()
-            withTimeout(10_000) {
-                OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == firstAttempt }
+        val calls = AtomicInteger(0)
+        val jobId = OneClickRunner.start(OneClickTestFixtures.request(root), failing(calls))!!
+        withTimeout(10_000) {
+            OneClickRunner.jobs.first { list ->
+                list.any { it.id == jobId && it.state.phase is InstallPhase.Failed }
             }
-            val taskIdsBefore = TaskCenter.tasks.value.map { it.id }.toSet()
-            // 不等 TaskCenter 的完成回调：UI 上重试按钮在 Failed 那一帧就已经能点了。
-            start()
-            val retried = try {
-                withTimeout(5_000) {
-                    OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == firstAttempt + 1 }
-                    true
-                }
-            } catch (e: TimeoutCancellationException) {
-                false
-            }
-            if (!retried) {
-                val now = OneClickRunner.state.value
-                throw AssertionError("立刻重试没有重新跑一遍：phase=" + now.phase + " attempt=" + now.attempt + " message=" + now.message)
-            }
-            withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
-            assertTrue(
-                TaskCenter.tasks.value.any { it.id !in taskIdsBefore && it.key == TaskCenter.ONE_CLICK },
-                "立刻重试也要启一条新的任务",
-            )
-        } finally {
-            TaskCenter.cancelAll()
-            root.deleteRecursively()
         }
+        val attemptBefore = OneClickRunner.job(jobId)!!.state.attempt
+        val taskIdsBefore = TaskCenter.tasks.value.map { it.id }.toSet()
+        // 不等 TaskCenter 的完成回调：UI 上重试按钮在 Failed 那一帧就已经能点了。
+        assertTrue(OneClickRunner.retry(jobId), "立刻重试应当占上槽位")
+        val retried = try {
+            withTimeout(5_000) {
+                OneClickRunner.jobs.first { list ->
+                    val job = list.firstOrNull { it.id == jobId }
+                    job != null && job.state.phase is InstallPhase.Failed && job.state.attempt == attemptBefore + 1
+                }
+                true
+            }
+        } catch (e: TimeoutCancellationException) {
+            false
+        }
+        if (!retried) {
+            val now = OneClickRunner.job(jobId)?.state
+            throw AssertionError("立刻重试没有重新跑一遍：state=" + now)
+        }
+        awaitIdle()
+        assertTrue(
+            TaskCenter.tasks.value.any {
+                it.id !in taskIdsBefore && it.key == OneClickRunner.job(jobId)!!.taskKey
+            },
+            "立刻重试也要启一条新的任务",
+        )
     }
 
     @Test
     fun `瞬间重复失败时状态与上次不同，界面才会刷新`() = runBlocking<Unit> {
-        val root = createTempDirectory("platypus-retry-attempt-").toFile()
-        File(root, "game/versions").mkdirs()
-        try {
-            fun start() = OneClickRunner.start(
-                gameDir = File(root, "game").toFsPath(),
-                versionId = "",
-                memoryMb = Instance.DEFAULT_MEMORY_MB,
-                loader = LoaderChoice.Vanilla,
-                manifest = null,
-                javaRuntimes = NoJava,
-                instances = NoInstances,
-                strings = UiStringsZhCn,
-                preferences = DownloadPreferences(),
-            )
-            val before = OneClickRunner.state.value
-            val firstAttempt = if (before.phase is InstallPhase.Failed) before.attempt + 1 else 1
-            start()
-            withTimeout(10_000) {
-                OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == firstAttempt }
+        val calls = AtomicInteger(0)
+        val jobId = OneClickRunner.start(OneClickTestFixtures.request(root), failing(calls, "同一句失败"))!!
+        withTimeout(10_000) {
+            OneClickRunner.jobs.first { list ->
+                list.any { it.id == jobId && it.state.phase is InstallPhase.Failed }
             }
-            val first = OneClickRunner.state.value
-            withTimeout(5_000) { TaskCenter.tasks.first { list -> list.none { it.running } } }
-            start()
-            withTimeout(10_000) {
-                OneClickRunner.state.first { it.phase is InstallPhase.Failed && it.attempt == firstAttempt + 1 }
-            }
-            val second = OneClickRunner.state.value
-            if (second == first) throw AssertionError("两次失败状态相等，StateFlow 不会发出，Compose 不会重组")
-            kotlin.test.assertEquals(first.attempt + 1, second.attempt)
-        } finally {
-            TaskCenter.cancelAll()
-            root.deleteRecursively()
         }
+        val first = OneClickRunner.job(jobId)!!.state
+        awaitIdle()
+        assertTrue(OneClickRunner.retry(jobId))
+        withTimeout(10_000) {
+            OneClickRunner.jobs.first { list ->
+                val job = list.firstOrNull { it.id == jobId }
+                job != null && job.state.phase is InstallPhase.Failed && job.state.attempt == first.attempt + 1
+            }
+        }
+        val second = OneClickRunner.job(jobId)!!.state
+        if (second == first) throw AssertionError("两次失败状态相等，StateFlow 不会发出，Compose 不会重组")
+        assertEquals(first.attempt + 1, second.attempt)
     }
 
     @Test
     fun `取消之后晚到的进度不会再写回状态`() = runBlocking<Unit> {
-        val field = OneClickRunner::class.java.getDeclaredField("_state")
-        field.isAccessible = true
-        @Suppress("UNCHECKED_CAST")
-        val flow = field.get(OneClickRunner) as kotlinx.coroutines.flow.MutableStateFlow<OneClickState>
-        flow.value = OneClickState(phase = InstallPhase.Running, currentStep = InstallStep.DOWNLOADING)
-        OneClickRunner.cancel(UiStringsZhCn)
-        val afterCancel = OneClickRunner.state.value
-        assertTrue(afterCancel.phase is InstallPhase.Idle, "取消后应当是 Idle")
-        // 取消时在途的下载回调晚到一拍：不许把「已完成 N / M 个文件」与步骤列表写回去。
+        val gate = CompletableDeferred<Unit>()
+        val executor = object : OneClickInstallExecutor {
+            override suspend fun install(
+                request: OneClickRequest,
+                onStep: (StepProgress) -> Unit,
+            ): Outcome<InstallOutcome> {
+                onStep(StepProgress(InstallStep.DOWNLOADING, "进行中", done = 10L, total = 100L))
+                gate.await()
+                return OneClickTestFixtures.failed()
+            }
+        }
+        val jobId = OneClickRunner.start(OneClickTestFixtures.request(root), executor)!!
+        withTimeout(5_000) {
+            OneClickRunner.jobs.first { list ->
+                list.any { it.id == jobId && it.state.progress != null }
+            }
+        }
+        OneClickRunner.cancel(jobId)
+        assertNull(OneClickRunner.job(jobId), "取消后这张卡应当从列表里收掉")
+        // 取消时在途的下载回调晚到一拍：不许把这张已经收掉的卡复活，也不许写回任何状态。
         OneClickRunner.onStep(
+            jobId,
             StepProgress(InstallStep.DOWNLOADING, "已完成 158 / 5481 个文件", done = 158L, total = 5481L),
             System.currentTimeMillis(),
         )
-        val afterLate = OneClickRunner.state.value
-        assertTrue(afterLate.phase is InstallPhase.Idle, "晚到进度不该改阶段")
-        assertTrue(afterLate.currentStep == InstallStep.IDLE, "晚到进度不该把底部步骤列表叫回来")
-        assertTrue(afterLate.progress == null, "晚到进度不该写回 progress")
-        kotlin.test.assertEquals(afterCancel.message, afterLate.message, "取消提示不该被进度文案覆盖")
+        assertNull(OneClickRunner.job(jobId), "晚到进度不该把已取消的卡叫回来")
+        assertTrue(OneClickRunner.jobs.value.none { it.id == jobId }, "晚到进度不该往列表里写回任何东西")
+        gate.complete(Unit)
+        awaitIdle()
     }
 
     @Test
-    fun `从任务胶囊侧取消后一键装状态也回到 Idle`() = runBlocking<Unit> {
-        val field = OneClickRunner::class.java.getDeclaredField("_state")
-        field.isAccessible = true
-        @Suppress("UNCHECKED_CAST")
-        val flow = field.get(OneClickRunner) as kotlinx.coroutines.flow.MutableStateFlow<OneClickState>
-        flow.value = OneClickState(
-            phase = InstallPhase.Running,
-            currentStep = InstallStep.DOWNLOADING,
-            progress = StepProgress(InstallStep.DOWNLOADING, "已完成 158 / 5481 个文件", done = 158L, total = 5481L),
-            message = "已完成 158 / 5481 个文件",
-        )
-        OneClickRunner.settleCancelled(UiStringsZhCn)
-        val s = OneClickRunner.state.value
-        assertTrue(s.phase is InstallPhase.Idle, "取消后阶段要回 Idle，否则下载页一直显示正在下载安装")
-        assertTrue(s.currentStep == InstallStep.IDLE, "步骤列表要隐藏")
-        assertTrue(s.progress == null, "进度要清空")
-        kotlin.test.assertEquals(UiStringsZhCn[UiText.INSTALL_CANCELED_NOTE], s.message, "要换成取消说明")
-    }
-
-    private object NoJava : JavaRuntimeService {
-        override suspend fun detect(): List<JavaRuntime> = emptyList()
-        override suspend fun ensure(major: Int, strings: UiStrings, onProgress: (Float) -> Unit): Outcome<JavaRuntime> =
-            Outcome.Failed(FailureReason("测试", "不该走到这一步"))
-    }
-
-    private object NoInstances : InstanceRepository {
-        override suspend fun list(): List<Instance> = emptyList()
-        override suspend fun find(id: String): Instance? = null
-        override suspend fun save(instance: Instance) = Unit
-        override suspend fun remove(id: String) = Unit
+    fun `从任务胶囊侧取消后对应任务卡被收掉`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        val executor = object : OneClickInstallExecutor {
+            override suspend fun install(
+                request: OneClickRequest,
+                onStep: (StepProgress) -> Unit,
+            ): Outcome<InstallOutcome> {
+                onStep(StepProgress(InstallStep.DOWNLOADING, "进行中", done = 10L, total = 100L))
+                gate.await()
+                return OneClickTestFixtures.failed()
+            }
+        }
+        val jobId = OneClickRunner.start(OneClickTestFixtures.request(root), executor)!!
+        withTimeout(5_000) {
+            OneClickRunner.jobs.first { list ->
+                list.any { it.id == jobId && it.state.progress != null }
+            }
+        }
+        val key = OneClickRunner.job(jobId)!!.taskKey
+        TaskCenter.cancel(key)
+        withTimeout(5_000) {
+            OneClickRunner.jobs.first { list -> list.none { it.id == jobId } }
+        }
+        assertNull(OneClickRunner.job(jobId), "从顶栏取消后这张卡不该再留着")
+        assertTrue(TaskCenter.running().none { it.key == key }, "对应任务应当已进终态")
+        gate.complete(Unit)
+        awaitIdle()
     }
 }

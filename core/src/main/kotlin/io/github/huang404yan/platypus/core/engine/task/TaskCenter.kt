@@ -116,14 +116,23 @@ object TaskCenter {
      *
      * @param title 给人看的标题（「安装 1.21.4」「导入光影包.zip」）。不传就退回种类名 ——
      *   顶栏胶囊要显示「是哪几个在跑」，没有标题只能显示一串 key，那不如不显示。
+     * @param kind 任务种类。省略时按 [id] 反查（[ONE_CLICK] / [MODPACK] / [SERVER] 等固定 key
+     *   的老写法）；同一种任务要同时跑多个时，每次用不同的 [id] 并显式传它，
+     *   这样每个任务各有各的槽位、顶栏也能按种类显示文案/图标。
      * @return 拿到槽位返回 true；槽位已满、或同一个 [id] 还在跑，返回 **false** 且什么都不做。
      *   调用方必须处理 false（老代码是静默 return，用户只看到按钮没反应，所以那边改成提示一句）。
      */
-    fun open(id: String, title: String = "", strings: UiStrings = UiStringsZhCn, block: suspend () -> Unit): Boolean {
+    fun open(
+        id: String,
+        title: String = "",
+        strings: UiStrings = UiStringsZhCn,
+        kind: TaskKind? = null,
+        block: suspend () -> Unit,
+    ): Boolean {
         val spec = TaskSpec(
             key = id,
-            kind = kindOf(id),
-            title = title.ifBlank { kindOf(id).labelOf(strings) },
+            kind = kind ?: kindOf(id),
+            title = title.ifBlank { (kind ?: kindOf(id)).labelOf(strings) },
             // block 是搬家前那套写法（自己 try/catch、自己写状态），这里只补一个成功出口。
             // 它抛的异常由 runner 收成 Failed —— 与自家 catch 的路径不冲突。
             action = { _ ->

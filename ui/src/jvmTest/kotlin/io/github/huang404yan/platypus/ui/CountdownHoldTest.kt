@@ -42,4 +42,13 @@ class CountdownHoldTest {
         // 时钟被往回拨（或机器休眠唤醒）时，已过去的时间会是负数；不能因此多等一段。
         assertEquals(true, holdRemainMs(System.currentTimeMillis() + 60_000L) <= 3000L)
     }
+
+    @Test
+    fun eachJobCountsFromItsOwnFinishedAt() {
+        // 多个任务各自记 finishedAtMillis：同一个 now 下，先完成的那张卡剩余时间更短、到点就是 0。
+        val now = 1_000_000L
+        assertEquals(2000L, holdRemainMs(now - 1_000L, now))
+        assertEquals(500L, holdRemainMs(now - 2_500L, now))
+        assertEquals(0L, holdRemainMs(now - 3_000L, now))
+    }
 }
