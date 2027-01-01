@@ -561,21 +561,6 @@ fun App(
                 },
             )
             RepairJobsPanel(repairJobs, strings)
-        // 任务汇总从顶栏移到内容区顶部右侧（2027-01-01 走查：顶栏太挤）。点开仍是同一张清单弹窗。
-        if (runningCount > 0 || runningTasks.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Space.XL, vertical = Space.XS),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                RunningPill(
-                    runningGames = runningCount,
-                    runningTasks = runningTasks.size,
-                    compact = true,
-                    onClick = { runningAsk = true },
-                    strings = LocalUiStrings.current,
-                )
-            }
-        }
 
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 // 左列二级：只有「下载 / 设置 / 更多」有，启动与联机没有 —— 那两页的东西全在一屏里。
@@ -596,6 +581,24 @@ fun App(
                         .padding(if (compact) Space.LG else Space.XL),
                     contentAlignment = Alignment.TopCenter,
                 ) {
+                    // 整页内容包一列：最上方是「任务汇总」，其余高度给页面本身。
+                    // 汇总放进内容 Box（同一套 padding 与 PAGE_MAX_WIDTH），右缘与页面卡片对齐，不再飘到窗口边上。
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (runningCount > 0 || runningTasks.isNotEmpty()) {
+                            Row(
+                                Modifier.widthIn(max = PAGE_MAX_WIDTH).fillMaxWidth().padding(bottom = Space.XS),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                RunningPill(
+                                    runningGames = runningCount,
+                                    runningTasks = runningTasks.size,
+                                    compact = true,
+                                    onClick = { runningAsk = true },
+                                    strings = LocalUiStrings.current,
+                                )
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     // 换一级页时淡入 + 一点点横向位移，代替原来的硬切。
                     //
                     // 两个细节：
@@ -807,6 +810,8 @@ fun App(
                         } }
                     }
                     }
+                    }
+                        }
                     }
                 }
             }

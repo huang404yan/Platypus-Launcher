@@ -13,14 +13,17 @@ import io.github.huang404yan.platypus.core.engine.saves.WorldEntry
 import io.github.huang404yan.platypus.core.engine.saves.WorldIssueSeverity
 import io.github.huang404yan.platypus.core.engine.saves.WorldRepair
 import io.github.huang404yan.platypus.core.engine.saves.WorldRepairStatus
+import io.github.huang404yan.platypus.core.engine.task.TaskCenter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** 修复任务修的是存档还是实例。 */
 internal enum class RepairKind { WORLD, INSTANCE }
@@ -45,7 +48,12 @@ internal data class RepairJob(
     val notice: String = "",
     val noticeIsError: Boolean = false,
     val finished: Boolean = false,
+    /** 完成时刻（System.currentTimeMillis）；完成提示从这一刻起保留 3 秒后自动关闭。 */
+    val finishedAtMillis: Long = 0L,
 )
+
+/** 修复完成提示卡在屏幕上保留的时长；切换页面不重置。 */
+internal const val REPAIR_FINISHED_HOLD_MILLIS = 3_000L
 
 internal fun RepairJob.matchesWorld(worldDir: FsPath): Boolean =
     kind == RepairKind.WORLD && target == worldDir.text
@@ -63,7 +71,8 @@ internal object RepairRunner {
 
     private val lock = Any()
     private var nextJobId = 1L
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // 完成提示的 3 秒自动关闭计时用独立作用域：不能借 TaskCenter，否则会被算成一件新任务。
+    private val dismissScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _jobs = MutableStateFlow<List<RepairJob>>(emptyList())
 
     /** 还挂着的修复任务（在跑 / 已完成等关闭），按开跑顺序。 */
@@ -94,7 +103,7 @@ internal object RepairRunner {
             } + job
             id
         }
-        scope.launch { runWorld(id, world, gameRoot, strings) }
+        TaskCenter.launch { withContext(Dispatchers.IO) { runWorld(id, world, gameRoot, strings) } }
         return id
     }
 
@@ -131,7 +140,7 @@ internal object RepairRunner {
             } + job
             id
         }
-        scope.launch { runInstance(id, instance, gameDir, strings, manifestCacheFile, javaPath) }
+        TaskCenter.launch { withContext(Dispatchers.IO) { runInstance(id, instance, gameDir, strings, manifestCacheFile, javaPath) } }
         return id
     }
 
@@ -253,7 +262,13 @@ internal object RepairRunner {
                 notice = notice,
                 noticeIsError = isError,
                 finished = true,
+                finishedAtMillis = System.currentTimeMillis(),
             )
+        }
+        // 完成提示 3 秒后自动关闭；切页、副页面盖上都照常计时（按完成时刻算，不看何时被画出来）。
+        dismissScope.launch {
+            delay(REPAIR_FINISHED_HOLD_MILLIS)
+            dismiss(id)
         }
     }
 

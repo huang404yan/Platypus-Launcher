@@ -169,6 +169,24 @@ class RepairRunnerTest {
         assertFalse(job.noticeIsError)
     }
 
+    @Test
+    fun `修复完成提示约3秒后自动关闭`() {
+        val dir = worldDir("auto-close")
+        writeMinimalWorld(dir)
+        val id = RepairRunner.startWorld(WorldEntry(dir.toFsPath(), dir.name), gameRoot.toFsPath(), strings)
+        val job = awaitJob(id)
+        assertTrue(job.finished)
+        assertTrue(job.finishedAtMillis > 0L, "完成时应记下完成时刻")
+        val deadline = System.currentTimeMillis() + 6_000L
+        while (System.currentTimeMillis() < deadline && RepairRunner.jobs.value.any { it.id == id }) {
+            Thread.sleep(20)
+        }
+        assertTrue(RepairRunner.jobs.value.none { it.id == id }, "完成提示应在约 3 秒内自动关闭")
+        val elapsed = System.currentTimeMillis() - job.finishedAtMillis
+        assertTrue(elapsed >= 2_500L, "不该立刻关闭：" + elapsed + "ms")
+        assertTrue(elapsed <= 6_000L, "自动关闭太迟：" + elapsed + "ms")
+    }
+
     // ---- 造数据 ----
 
     private fun awaitJob(id: Long, timeoutMs: Long = 30_000L): RepairJob {
