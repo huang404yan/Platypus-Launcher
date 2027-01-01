@@ -6936,12 +6936,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SETTINGS_UI_THEME_TITLEBAR ->
             "标题栏颜色由版本决定：孵化版浅色、正式版深色，启动时就定下。" +
             "切换配色只改界面内容，标题栏不动。"
-        UiText.SETTINGS_UI_MODE_TITLE -> "界面模式"
-        UiText.SETTINGS_UI_MODE_HINT ->
-            "两档看的是一份东西，只是收起来多少不一样。简洁模式用细线替代卡片底色、零过渡，" +
-            "并收起启动页的目录与 Java、版本设置里的高级与导出；二级项两档相同。" +
-            "切回完整模式原样都在，盘上的实例、存档、模组一个字节不动。" +
-            "改完立刻生效并记下来，这一页同样没有「保存」按钮。"
         UiText.SETTINGS_UI_MODE_FULL_NOTE -> "卡片底色分区、保留动效；启动页显示目录与 Java、内存细节；版本设置含「高级」与「导出」"
         UiText.SETTINGS_UI_MODE_SIMPLE_NOTE -> "细线分区、零过渡；隐藏启动页目录与 Java、版本设置里的「高级」与「导出」；二级项与完整档相同"
         UiText.SETTINGS_UI_SCALE_TITLE -> "界面缩放"
@@ -6961,8 +6955,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SETTINGS_UI_FONT_BUILTIN -> "内置 · 思源黑体"
         UiText.SETTINGS_UI_FONT_BUILTIN_NOTE -> "Noto Sans SC · 随包附带 · SIL OFL 1.1"
         UiText.SETTINGS_FAIL_UI_FONT -> "界面字体没能存下来："
-        UiText.SETTINGS_UI_MOTION_SIMPLE -> "当前：简洁模式，界面切换与提示直接到位，不跑过渡动画。"
-        UiText.SETTINGS_UI_MOTION_FULL -> "当前：完整模式，换页与副页面入栈带一点过渡。"
         UiText.SETTINGS_UI_TRAY_TITLE -> "关窗口时"
         UiText.SETTINGS_UI_TRAY_HINT ->
             "默认是「关了就是关了」：点右上角的 ×，进程结束，下载与游戏一并停下。" +
@@ -15198,11 +15190,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SETTINGS_UI_THEME_TITLEBAR ->
             "The title bar color is fixed per build: light for preview, dark for official. " +
             "Switching the scheme only changes the content, not the title bar."
-        UiText.SETTINGS_UI_MODE_TITLE -> "Interface mode"
-        UiText.SETTINGS_UI_MODE_HINT ->
-            "Both modes show the same things, only folded differently. Simple uses thin dividers instead of card fills and no transitions, " +
-            "and hides the launch page directory/Java block plus Advanced and Export in version setup; sub-tabs are identical in both modes. " +
-            "Switching back restores everything, and not a byte on disk changes. Changes apply and are recorded at once — no Save button here either."
         UiText.SETTINGS_UI_MODE_FULL_NOTE -> "Card fills and transitions; launch page shows directory, Java and memory details; version setup keeps Advanced and Export."
         UiText.SETTINGS_UI_MODE_SIMPLE_NOTE -> "Thin dividers and no transitions; hides launch page directory/Java and version setup Advanced and Export; sub-tabs match Full mode."
         UiText.SETTINGS_UI_SCALE_TITLE -> "Interface scale"
@@ -15222,8 +15209,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SETTINGS_UI_FONT_BUILTIN -> "Built-in · Noto Sans SC"
         UiText.SETTINGS_UI_FONT_BUILTIN_NOTE -> "Bundled with the launcher · SIL OFL 1.1"
         UiText.SETTINGS_FAIL_UI_FONT -> "Could not save the interface font:"
-        UiText.SETTINGS_UI_MOTION_SIMPLE -> "Current: simple mode — page changes and notices land immediately, with no transition."
-        UiText.SETTINGS_UI_MOTION_FULL -> "Current: full mode — page changes and pushed sub-pages keep a short transition."
         UiText.SETTINGS_UI_TRAY_TITLE -> "When closing the window"
         UiText.SETTINGS_UI_TRAY_HINT ->
             "The default is that closing means closing: × ends the process, and downloads and the game go with it. " +

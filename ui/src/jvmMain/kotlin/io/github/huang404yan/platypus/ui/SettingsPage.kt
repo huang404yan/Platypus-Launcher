@@ -1814,35 +1814,6 @@ private fun InterfaceTab(
             }
         }
         if (mode == UiMode.SIMPLE) SimpleSectionDivider()
-        SettingCard(
-            strings[UiText.SETTINGS_UI_MODE_TITLE],
-            strings[UiText.SETTINGS_UI_MODE_HINT],
-            uiMode = mode,
-        ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
-                    UiMode.entries.forEach { option ->
-                        UiModeRow(
-                            option = option,
-                            selected = option == uiMode,
-                            onClick = { onPickUiMode(option) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-                // 动效只由界面模式决定：简洁档不留过渡、完整档留。这里只读说明它去哪了。
-                Text(
-                    if (uiMode == UiMode.SIMPLE) {
-                        strings[UiText.SETTINGS_UI_MOTION_SIMPLE]
-                    } else {
-                        strings[UiText.SETTINGS_UI_MOTION_FULL]
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         // 卡名与说明取自语言文案表：只读英文的人也得先找得到这一张。
         val effective = LocalUiStrings.current
         val system = LauncherLanguage.systemDefault()

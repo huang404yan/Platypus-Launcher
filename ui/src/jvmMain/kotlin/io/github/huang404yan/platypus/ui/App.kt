@@ -174,10 +174,8 @@ fun App(
     // 页面代码一行都不用知道 —— 全仓库的颜色都走 MaterialTheme.colorScheme。
     var theme by remember { mutableStateOf(LauncherTheme.AUTO) }
 
-    // 界面模式（完整 / 简洁）。与 theme 一样是最外层持有的：它决定左列分几组、
-    // 各页露哪些块，改它要整棵树重画。初值取 UiMode.DEFAULT（简洁）：
-    // 设置还没读回来之前就按简版画，读回来若是完整再一次性展开，不闪。
-    var uiMode by remember { mutableStateOf(UiMode.DEFAULT) }
+    // 简洁档自 2027-01-01 起暂停开放：入口撤掉，一律按完整档渲染。
+    val uiMode = UiMode.FULL
 
     // 「收进通知区」。默认关：托盘是「以为关了其实没关」的来源，征得同意才装。
     // 这一格同样在最外层持有，因为宿主要靠它决定装不装托盘图标。
@@ -225,8 +223,6 @@ fun App(
             return@LaunchedEffect
         }
         theme = runCancellableCatching { launcherThemeOf(settings.theme) }.getOrDefault(LauncherTheme.AUTO)
-        // 没存过（空串）就是默认档（简洁），见 UiMode.of 与 UiMode.DEFAULT。
-        uiMode = UiMode.of(settings.uiMode)
         // 界面语言同理：空串 = 跟随系统，认不出的值也退跟随系统（见 LauncherLanguage.resolve）。
         launcherLanguage = launcherLanguageOf(settings.launcherLanguage)
         // 界面缩放：认不出的值（手改坏了、老版本没有这一项）一律退回 100%。
@@ -762,8 +758,6 @@ fun App(
                             refreshTick = tick,
                             theme = theme,
                             uiMode = uiMode,
-                            // 换模式与换配色同一套：点一下立刻重画，同时由设置页自己写盘。
-                            onUiModeChange = { uiMode = it },
                             launcherLanguage = launcherLanguage,
                             // 换语言同理：立刻重画，同时由设置页把选择写进设置文件。
                             onLauncherLanguageChange = { launcherLanguage = it },
@@ -946,14 +940,6 @@ fun App(
                 page = Page.SETTINGS
             },
             onFinished = { firstRunTick++ },
-        )
-
-        // 只在第一次进来时问一句「看得全一点还是少一点」。选过就不再问，
-        // 想换了去设置 → 界面。与上面那扇门一样是覆盖式弹窗，底下的页面照常建好。
-        UiModeChooserGate(
-            backend = backend,
-            tick = firstRunTick,
-            onPicked = { uiMode = it },
         )
 
         // 全局搜索浮层。点一条结果之后：

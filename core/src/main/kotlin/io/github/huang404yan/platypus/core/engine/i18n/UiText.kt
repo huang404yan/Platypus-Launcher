@@ -437,10 +437,6 @@ enum class UiText {
     SETTINGS_UI_THEME_HINT,
     /** 设置 · 界面：标题栏按版本固定的说明。 */
     SETTINGS_UI_THEME_TITLEBAR,
-    /** 设置 · 界面：界面模式那张卡的标题。 */
-    SETTINGS_UI_MODE_TITLE,
-    /** 设置 · 界面：界面模式那张卡的说明。 */
-    SETTINGS_UI_MODE_HINT,
 
     /** 完整模式下每个二级项都平铺出来。 */
     SETTINGS_UI_MODE_FULL_NOTE,
@@ -469,10 +465,6 @@ enum class UiText {
     SETTINGS_UI_FONT_BUILTIN_NOTE,
     /** 设置 · 界面：界面字体落盘失败的前缀。 */
     SETTINGS_FAIL_UI_FONT,
-    /** 设置 · 界面：简洁模式下的动效说明。 */
-    SETTINGS_UI_MOTION_SIMPLE,
-    /** 设置 · 界面：完整模式下的动效说明。 */
-    SETTINGS_UI_MOTION_FULL,
     /** 设置 · 界面：关窗口行为那张卡的标题。 */
     SETTINGS_UI_TRAY_TITLE,
     /** 设置 · 界面：关窗口行为那张卡的说明。 */
