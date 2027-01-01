@@ -510,15 +510,6 @@ internal fun JavaTab(
     }
 }
 
-/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与 SettingsPage 同款，跨文件不可见只好各复制一份）。 */
-@Composable
-private fun SimpleSectionDivider() {
-    Box(
-        Modifier.fillMaxWidth().height(1.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-    )
-}
-
 /** 表里的一行：Java 主版本 + 官方版本号 + 已装标记或下载按钮。 */
 @Composable
 private fun RuntimeRow(

@@ -6938,11 +6938,12 @@ object UiStringsZhCn : UiStrings {
             "切换配色只改界面内容，标题栏不动。"
         UiText.SETTINGS_UI_MODE_TITLE -> "界面模式"
         UiText.SETTINGS_UI_MODE_HINT ->
-            "两档看的是一份东西，只是收起来多少不一样。简洁模式把不常用的二级项收进「更多」，" +
-            "启动页与版本设置页里也少几块；切回完整模式原样都在，盘上的实例、存档、模组一个字节不动。" +
+            "两档看的是一份东西，只是收起来多少不一样。简洁模式用细线替代卡片底色、零过渡，" +
+            "并收起启动页的目录与 Java、版本设置里的高级与导出；二级项两档相同。" +
+            "切回完整模式原样都在，盘上的实例、存档、模组一个字节不动。" +
             "改完立刻生效并记下来，这一页同样没有「保存」按钮。"
-        UiText.SETTINGS_UI_MODE_FULL_NOTE -> "二级项全平铺；启动页能改目录、Java、内存；版本设置里有「高级」与「导出」"
-        UiText.SETTINGS_UI_MODE_SIMPLE_NOTE -> "不常用的二级项收进「更多」；启动页只留身份、版本、启动；导出收成总览一行"
+        UiText.SETTINGS_UI_MODE_FULL_NOTE -> "卡片底色分区、保留动效；启动页显示目录与 Java、内存细节；版本设置含「高级」与「导出」"
+        UiText.SETTINGS_UI_MODE_SIMPLE_NOTE -> "细线分区、零过渡；隐藏启动页目录与 Java、版本设置里的「高级」与「导出」；二级项与完整档相同"
         UiText.SETTINGS_UI_SCALE_TITLE -> "界面缩放"
         UiText.SETTINGS_UI_SCALE_HINT ->
             "把整个启动器按比例放大或缩小，小屏幕看不清、大屏幕嫌空都能调。" +
@@ -7185,9 +7186,9 @@ object UiStringsZhCn : UiStrings {
         UiText.INSTANCE_DELETE_MODS -> "目录里有 mods/。"
         UiText.INSTANCE_DELETE_DELETING -> "删除中…"
         UiText.INSTANCE_DELETE_CONFIRM -> "删除"
-        UiText.INSTANCE_CANCEL -> "取消"
         UiText.INSTANCE_DELETE_AGAIN_TITLE -> "再次确认删除"
         UiText.INSTANCE_DELETE_ALL -> "会将所有的东西删除，且无法恢复。"
+        UiText.INSTANCE_CANCEL -> "取消"
         UiText.INSTANCE_NEW_TITLE -> "新建实例"
         UiText.INSTANCE_NEW_NEED_DIR -> "先在上面填游戏目录。"
         UiText.INSTANCE_NEW_NAME_LABEL -> "实例名（留空就用版本号）"
@@ -15197,11 +15198,11 @@ object UiStringsEnUs : UiStrings {
             "Switching the scheme only changes the content, not the title bar."
         UiText.SETTINGS_UI_MODE_TITLE -> "Interface mode"
         UiText.SETTINGS_UI_MODE_HINT ->
-            "Both modes show the same things, only folded differently. Simple tucks the rarely used sub-pages into More " +
-            "and leaves a few blocks out of the launch and version views; switching back restores everything, and not a byte on disk changes. " +
-            "Changes apply and are recorded at once — no Save button here either."
-        UiText.SETTINGS_UI_MODE_FULL_NOTE -> "Everything is laid out flat; the launch page can change directory, Java and memory; version settings keeps Advanced and Export."
-        UiText.SETTINGS_UI_MODE_SIMPLE_NOTE -> "Rarely used sub-tabs fold into More; the launch page keeps only identity, version and launch; export collapses to one summary row."
+            "Both modes show the same things, only folded differently. Simple uses thin dividers instead of card fills and no transitions, " +
+            "and hides the launch page directory/Java block plus Advanced and Export in version setup; sub-tabs are identical in both modes. " +
+            "Switching back restores everything, and not a byte on disk changes. Changes apply and are recorded at once — no Save button here either."
+        UiText.SETTINGS_UI_MODE_FULL_NOTE -> "Card fills and transitions; launch page shows directory, Java and memory details; version setup keeps Advanced and Export."
+        UiText.SETTINGS_UI_MODE_SIMPLE_NOTE -> "Thin dividers and no transitions; hides launch page directory/Java and version setup Advanced and Export; sub-tabs match Full mode."
         UiText.SETTINGS_UI_SCALE_TITLE -> "Interface scale"
         UiText.SETTINGS_UI_SCALE_HINT ->
             "Scales the whole launcher up or down — for text too small on a small screen or too much air on a large one. " +
@@ -15444,9 +15445,9 @@ object UiStringsEnUs : UiStrings {
         UiText.INSTANCE_DELETE_MODS -> "The folder contains mods/."
         UiText.INSTANCE_DELETE_DELETING -> "Deleting…"
         UiText.INSTANCE_DELETE_CONFIRM -> "Delete"
-        UiText.INSTANCE_CANCEL -> "Cancel"
         UiText.INSTANCE_DELETE_AGAIN_TITLE -> "Confirm deletion again"
         UiText.INSTANCE_DELETE_ALL -> "Everything will be deleted. This cannot be undone."
+        UiText.INSTANCE_CANCEL -> "Cancel"
         UiText.INSTANCE_NEW_TITLE -> "New instance"
         UiText.INSTANCE_NEW_NEED_DIR -> "Fill in the game folder above first."
         UiText.INSTANCE_NEW_NAME_LABEL -> "Instance name (blank uses the version)"

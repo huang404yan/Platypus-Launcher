@@ -313,10 +313,6 @@ private fun NewsItemBlock(
 /** 卡片内部的分区界线：完整档与简洁档都用它（卡片里不再放卡片，docs/94 R6）。 */
 @Composable
 private fun NewsDivider() {
-    Box(
-        Modifier.fillMaxWidth().height(1.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-    )
+    SimpleSectionDivider()
 }
-
 

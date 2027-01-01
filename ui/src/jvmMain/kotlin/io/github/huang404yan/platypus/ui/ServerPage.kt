@@ -527,11 +527,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         }
         }
         if (uiMode == UiMode.SIMPLE) {
-            // 简洁档的分区界线：完整档靠卡片底色分界，不画线（与启动页侧栏同口径）。
-            Box(
-                Modifier.fillMaxWidth().height(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-            )
+            SimpleSectionDivider()
         }
 
         SectionBlock(uiMode) {

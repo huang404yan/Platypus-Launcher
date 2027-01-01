@@ -164,7 +164,7 @@ var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Column(
         Modifier.widthIn(max = PAGE_MAX_WIDTH).fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(Space.MD),
+        verticalArrangement = Arrangement.spacedBy(if (uiMode == UiMode.SIMPLE) Space.SM else Space.MD),
     ) {
         PageTitleBlock(
             title = strings[UiText.PAGE_LINK],
@@ -195,7 +195,7 @@ var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
         if (tab == LINK_TAB_LOCAL) {
             // 陶瓦置顶：跨网络这件事只有它不需要用户自己折腾路由器。
             // 排在第一位是因为点进这一页的人，九成就是为它来的。
-            TerracottaSection(gameRoot = initialGameRoot, backend = backend) { text -> notice = text }
+            TerracottaSection(gameRoot = initialGameRoot, backend = backend, uiMode = uiMode) { text -> notice = text }
             if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
 
             LinkCard(
@@ -985,15 +985,6 @@ private fun LinkCardHeader(title: String, badge: String) {
             }
         }
     }
-}
-
-/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与启动页侧栏同口径）。 */
-@Composable
-private fun SimpleSectionDivider() {
-    Box(
-        Modifier.fillMaxWidth().height(1.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-    )
 }
 
 @Composable

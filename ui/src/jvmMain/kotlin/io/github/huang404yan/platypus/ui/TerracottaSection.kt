@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -71,6 +72,7 @@ import kotlinx.coroutines.withContext
 internal fun TerracottaSection(
     gameRoot: String?,
     backend: LauncherBackend? = null,
+    uiMode: UiMode = UiMode.DEFAULT,
     onNotice: (String) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -172,7 +174,10 @@ internal fun TerracottaSection(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        colors = CardDefaults.cardColors(
+            containerColor = if (uiMode == UiMode.SIMPLE) Color.Transparent
+            else MaterialTheme.colorScheme.surfaceVariant,
+        ),
     ) {
         Column(Modifier.padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

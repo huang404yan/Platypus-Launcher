@@ -1033,7 +1033,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         ) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
-                verticalArrangement = Arrangement.spacedBy(Space.MD),
+                verticalArrangement = Arrangement.spacedBy(if (uiMode == UiMode.SIMPLE) Space.SM else Space.MD),
             ) {
                 PageTitleBlock(
                     title = strings[UiText.DOWNLOADS_TITLE],
@@ -1092,11 +1092,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                 if (pickNotice.isNotBlank()) DownloadHint(pickNotice, error = true)
             }
             if (uiMode == UiMode.SIMPLE) {
-                // 简洁档的分区界线：完整档靠卡片底色分界，不画线（与启动页侧栏同口径）。
-                Box(
-                    Modifier.fillMaxWidth().height(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                )
+                SimpleSectionDivider()
             }
 
 
@@ -1152,7 +1148,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                     null
                 }
                 if (emptyGuide != null) {
-                    EmptyGuideCard(card = emptyGuide) { action ->
+                    EmptyGuideCard(card = emptyGuide, uiMode = uiMode) { action ->
                         when (action) {
                             EmptyGuide.Action.CLEAR_FILTER -> filterText = ""
                             EmptyGuide.Action.RETRY -> scrollScope.launch { refreshManifest() }
@@ -1229,11 +1225,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                 }
             }
             if (uiMode == UiMode.SIMPLE) {
-                // 简洁档的分区界线：完整档靠卡片底色分界，不画线（与启动页侧栏同口径）。
-                Box(
-                    Modifier.fillMaxWidth().height(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                )
+                SimpleSectionDivider()
             }
 
 
@@ -1407,11 +1399,7 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                 }
             }
                 if (uiMode == UiMode.SIMPLE) {
-                    // 简洁档的分区界线：完整档靠卡片底色分界，不画线（与启动页侧栏同口径）。
-                    Box(
-                        Modifier.fillMaxWidth().height(1.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                    )
+                    SimpleSectionDivider()
                 }
                 // 分步进度：每一步一行，卡在哪一步一眼能看出来。
                 // 进度条与百分比不在这里重复了 —— 顶部的摘要卡已经画了一份，两处在同一屏里

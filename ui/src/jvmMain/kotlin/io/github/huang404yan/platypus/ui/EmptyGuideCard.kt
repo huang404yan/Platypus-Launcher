@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.guide.EmptyGuide
@@ -31,11 +32,15 @@ import io.github.huang404yan.platypus.core.engine.guide.EmptyGuide
 internal fun EmptyGuideCard(
     card: EmptyGuide.Card,
     modifier: Modifier = Modifier,
+    uiMode: UiMode = UiMode.DEFAULT,
     onAction: (EmptyGuide.Action) -> Unit = {},
 ) {
     Card(
         modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        colors = CardDefaults.cardColors(
+            containerColor = if (uiMode == UiMode.SIMPLE) Color.Transparent
+            else MaterialTheme.colorScheme.surfaceVariant,
+        ),
     ) {
         Column(
             Modifier.fillMaxWidth().padding(Space.LG),

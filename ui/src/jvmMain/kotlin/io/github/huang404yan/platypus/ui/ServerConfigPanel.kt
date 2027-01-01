@@ -753,15 +753,6 @@ private fun ConfigCard(title: String, uiMode: UiMode = UiMode.FULL, content: @Co
     }
 }
 
-/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与联机页同款，本文件 private 复制）。 */
-@Composable
-private fun SimpleSectionDivider() {
-    Box(
-        Modifier.fillMaxWidth().height(1.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-    )
-}
-
 /**
  * 一条命令发出去之后的说法。抽成顶层函数是为了能单独测 —— 四种结果四种口径，
  * 说错一种的代价是用户以为「已经生效」，回游戏里发现进不去。

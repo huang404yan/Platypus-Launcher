@@ -81,7 +81,7 @@ object UiPolicy {
      * 版本设置页显示哪几节。
      *
      * 简洁模式藏「高级」与「导出」：前者是给排查问题的人用的，后者是一次性动作、
-     * 放在总览底部一行就够（[showsExportEntry]）。
+     * 放在总览底部一行就够。
      */
     fun setupSections(mode: UiMode): List<Pair<String, UiText>> = when (mode) {
         UiMode.FULL -> SETUP_SECTIONS
@@ -90,9 +90,6 @@ object UiPolicy {
         }
     }
 
-    /** 简洁模式下「导出」不以独立一节出现，而是总览底部一行按钮。 */
-    fun showsExportEntry(mode: UiMode): Boolean = mode == UiMode.SIMPLE
-
     /**
      * 启动页侧栏「游戏目录与 Java」那块要不要显示。
      *
@@ -100,9 +97,6 @@ object UiPolicy {
      * 真要改，版本设置页里还有一份完整的。
      */
     fun showsGameDirAndJava(mode: UiMode): Boolean = mode == UiMode.FULL
-
-    /** 启动页侧栏「内存」那一行是否展开细节（自动/手动、具体数字）。 */
-    fun showsMemoryDetail(mode: UiMode): Boolean = mode == UiMode.FULL
 
     /** 设置页「界面」里那一块模式选择本身永远显示 —— 否则简洁模式就切不回去了。 */
     fun showsUiModeSwitch(): Boolean = true

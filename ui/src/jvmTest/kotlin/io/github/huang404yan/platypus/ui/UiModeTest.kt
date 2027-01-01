@@ -113,17 +113,9 @@ class UiModeTest {
     }
 
     @Test
-    fun `简洁模式把导出收成总览里的一行按钮`() {
-        assertTrue(UiPolicy.showsExportEntry(UiMode.SIMPLE))
-        assertFalse(UiPolicy.showsExportEntry(UiMode.FULL))
-    }
-
-    @Test
-    fun `简洁模式藏起游戏目录与 Java、内存细节`() {
+    fun `简洁模式藏起游戏目录与 Java`() {
         assertTrue(UiPolicy.showsGameDirAndJava(UiMode.FULL))
         assertFalse(UiPolicy.showsGameDirAndJava(UiMode.SIMPLE))
-        assertTrue(UiPolicy.showsMemoryDetail(UiMode.FULL))
-        assertFalse(UiPolicy.showsMemoryDetail(UiMode.SIMPLE))
     }
 
     @Test

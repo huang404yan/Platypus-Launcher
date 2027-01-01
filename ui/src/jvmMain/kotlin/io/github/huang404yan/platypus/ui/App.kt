@@ -510,6 +510,7 @@ fun App(
         Column(Modifier.fillMaxSize()) {
             TopBar(
                 current = page,
+                uiMode = uiMode,
                 // 顶栏右侧那粒身份：每一页都在，点一下去「设置 → 账号」。
                 // 切换本身仍在启动页那一处（那边有完整的三格选择器），
                 // 这里只负责「随时看得见」和「一键到达」，不重复造第二个选择器。
@@ -568,6 +569,7 @@ fun App(
                 val groups = UiPolicy.subTabGroups(page, uiMode)
                 if (groups.any { it.tabs.isNotEmpty() }) {
                     SubColumn(
+                        uiMode = uiMode,
                         groups = groups,
                         currentSub = subTabOf(page),
                         onSelectSub = { sub -> subSelection[page.name] = sub },
@@ -578,7 +580,8 @@ fun App(
                 // 把表单挤得只剩一半。窄窗口收到 16dp，给内容让出位置。
                 val compact = rememberCompactWindow()
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().padding(if (compact) Space.LG else Space.XL),
+                    Modifier.weight(1f).fillMaxHeight()
+                        .padding(if (uiMode == UiMode.SIMPLE || compact) Space.LG else Space.XL),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     // 换一级页时淡入 + 一点点横向位移，代替原来的硬切。
@@ -1210,6 +1213,7 @@ fun App(
 @Composable
 private fun TopBar(
     current: Page,
+    uiMode: UiMode = UiMode.DEFAULT,
     onSelect: (Page) -> Unit,
     /** 这一轮里还有几个版本在跑。 */
     runningCount: Int = 0,
@@ -1245,7 +1249,7 @@ private fun TopBar(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(if (compact) 54.dp else 60.dp)
+                .height(if (uiMode == UiMode.SIMPLE || compact) 54.dp else 60.dp)
                 .padding(horizontal = if (compact) Space.SM else Space.MD, vertical = Space.SM),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1272,7 +1276,7 @@ private fun TopBar(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                         )
-                        if (!compact) {
+                        if (!compact && uiMode != UiMode.SIMPLE) {
                             Text(
                                 if (Brand.isPreview) Brand.PREVIEW_NAME_EN else Brand.NAME_EN,
                                 style = MaterialTheme.typography.labelSmall,
@@ -1850,6 +1854,7 @@ private fun SubContent(current: String, content: @Composable (String) -> Unit) {
  */
 @Composable
 private fun SubColumn(
+    uiMode: UiMode = UiMode.DEFAULT,
     groups: List<SubTabGroup>,
     currentSub: String,
     onSelectSub: (String) -> Unit,
@@ -1861,7 +1866,10 @@ private fun SubColumn(
     // 行高跟着文字长，不会把布局顶破。
     val compact = rememberCompactWindow()
     Surface(
-        modifier = Modifier.width(if (compact) 150.dp else 176.dp).fillMaxHeight(),
+        modifier = Modifier.width(
+            if (uiMode == UiMode.SIMPLE) (if (compact) 150.dp else 160.dp)
+            else (if (compact) 150.dp else 176.dp),
+        ).fillMaxHeight(),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
     ) {
         Column(Modifier.fillMaxHeight()) {

@@ -2678,7 +2678,7 @@ private fun LaunchSidePanel(
             Box(Modifier.weight(1f)) {
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(sideScroll),
-                    verticalArrangement = Arrangement.spacedBy(Space.MD),
+                    verticalArrangement = Arrangement.spacedBy(if (mode == UiMode.SIMPLE) Space.SM else Space.MD),
                 ) {
                     // 中段按 R6 分成两个分区：版本信息、账号（离线字段 / 第三方表单）。
                     // SpaceEvenly 的均匀留白摊在分区之间，分区内部靠 SideSection 的
@@ -2713,11 +2713,7 @@ private fun LaunchSidePanel(
                     }
                     if (mode == UiMode.SIMPLE) {
                         // 简洁档的分界线：SpaceEvenly 把剩余高度摊到三段之间，
-                        // 这条线正好落在两块中间。完整档靠卡片底色分界，不画线。
-                        Box(
-                            Modifier.fillMaxWidth().height(1.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                        )
+                        SimpleSectionDivider()
                     }
                     SectionBlock(mode) {
                         // 正版格未登录：登录入口放在中段账号区（2026-12-31 走查拍板
@@ -2797,11 +2793,7 @@ private fun LaunchSidePanel(
                         )
                         if (identityTab == IDENTITY_AUTH) {
                             // 第三方登录表单与离线字段是两类东西，中间一条线分开；
-                            // 没有第三方表单时不画，避免一条孤线挂在那。
-                            Box(
-                                Modifier.fillMaxWidth().height(1.dp)
-                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                            )
+                            SimpleSectionDivider()
                             inlineExternalContent()
                         }
                     }
