@@ -22,7 +22,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.RadioButton
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -208,12 +210,20 @@ internal fun ExportPanel(
         ExportCard(strings[UiText.EXPORT_FORMAT_CARD], uiMode = uiMode) {
             ModpackExportFormat.entries.forEach { option ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = Space.XS),
+                    // 整行可点（走查反馈：以前只能点圆圈才选中，点标题与说明没反应）。
+                    modifier = Modifier.fillMaxWidth()
+                        .selectable(
+                            selected = format == option,
+                            enabled = !exporting,
+                            role = Role.RadioButton,
+                            onClick = { format = option },
+                        )
+                        .padding(vertical = Space.XS),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
                         selected = format == option,
-                        onClick = { format = option },
+                        onClick = null,
                         enabled = !exporting,
                     )
                     Column(Modifier.padding(start = Space.XS)) {
