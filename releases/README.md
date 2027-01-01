@@ -216,7 +216,7 @@ set PLATYPUS_WIX_DIR=D:\ruanjian\kaifa\gongju\wix314                            
 # 排除 src/test：单元测试中的 ID 仅为「格式合法的样本」，并非实际使用的凭据
 grep -rn "04b07795\|1950a258" --include=*.kt --exclude-dir=test .   # 应无输出
 grep -rn "C:\\Users\\|/home/[a-z]" --include=*.kt --include=*.json .   # 应无输出
-grep -n "DEFAULT_CLIENT_ID" core/src/main/kotlin/io/github/huang404yan/platypus/core/auth/MicrosoftAuth.kt
+grep -n "DEFAULT_CLIENT_ID" core/src/main/kotlin/io/github/huang404yan/platypus/core/engine/auth/MicrosoftAuth.kt
 # 第四条应输出：const val DEFAULT_CLIENT_ID = ""
 ```
 

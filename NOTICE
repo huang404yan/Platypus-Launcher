@@ -36,14 +36,14 @@ Copyright 2026 Platypus contributors
   MCBBS v2 整合包格式    社区约定（manifest.json + modpack.json + overrides）
   离线登录 UUID 规则     OfflinePlayer:<名字> 的 MD5 转 v3 UUID
   Microsoft 账号登录      OAuth 2.0 设备码授权 + Xbox Live / XSTS / Minecraft Services 的公开
-                          REST 接口，实现见 core/auth/MicrosoftAuth.kt。client_id 由各发行方
+                          REST 接口，实现见 core/engine/auth/MicrosoftAuth.kt。client_id 由各发行方
                           自己向 Azure 应用注册申请，不属于本仓库：
 
                           · 正式版：内置由本发行方申请并合规使用的 Client ID，玩家装好点一下
                             「微软登录」就能授权，不需要自己填任何东西。
                           · 孵化版 / 开源版：不含任何 Client ID，也不含任何服务地址。想用正版登录
                             就自己注册一个填进「设置 → 账号」（字段与取值顺序见
-                            core/auth/ClientIds.kt）。
+                            core/engine/auth/ClientIds.kt）。
 
                           仓库里那两份恒为空串，谁出包谁注入 —— 一份随包分发的 ID 等于所有
                           下载者共用同一个应用注册名下的配额，被限流、被关闭都不是拿到包的
