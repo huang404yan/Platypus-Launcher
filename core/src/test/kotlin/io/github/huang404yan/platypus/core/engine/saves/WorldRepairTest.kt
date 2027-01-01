@@ -3,6 +3,8 @@ package io.github.huang404yan.platypus.core.engine.saves
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.engine.repair.RepairProgress
+import io.github.huang404yan.platypus.core.engine.repair.RepairStage
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
@@ -459,6 +461,64 @@ class WorldRepairTest {
         assertEquals("还原存档", reason.stage)
         assertFalse(missing.exists())
         assertTrue(Saves.backups(gameRootPath).isEmpty())
+    }
+
+    @Test
+    fun `修复按阶段汇报进度并以 DONE 1 收尾`() {
+        val dir = worldDir()
+        writeMinimalWorld(dir)
+        File(dir, LevelDat.FILE_NAME).writeBytes(byteArrayOf(10, 0, 0, 1, 2, 3, 4))
+        val events = mutableListOf<RepairProgress>()
+        val report = WorldRepair.repair(dir.toFsPath(), gameRootPath, onProgress = { events += it }).reportOrFail()
+        assertEquals(WorldRepairStatus.REPAIRED, report.status)
+        assertEquals(
+            listOf(
+                RepairStage.DIAGNOSING,
+                RepairStage.BACKING_UP,
+                RepairStage.FIXING,
+                RepairStage.VERIFYING,
+                RepairStage.DONE,
+            ),
+            events.map { it.stage },
+        )
+        assertNull(events.first().fraction)
+        assertNull(events.first { it.stage == RepairStage.BACKING_UP }.fraction)
+        assertNull(events.first { it.stage == RepairStage.FIXING }.fraction)
+        assertNull(events.first { it.stage == RepairStage.VERIFYING }.fraction)
+        assertEquals(1f, events.last().fraction)
+    }
+
+    @Test
+    fun `无需修复与失败路径也以 DONE 1 收尾`() {
+        val healthyDir = worldDir("healthy-progress")
+        writeMinimalWorld(healthyDir)
+        val healthyEvents = mutableListOf<RepairProgress>()
+        val healthy = WorldRepair.repair(healthyDir.toFsPath(), gameRootPath, onProgress = { healthyEvents += it }).reportOrFail()
+        assertEquals(WorldRepairStatus.ALREADY_HEALTHY, healthy.status)
+        assertEquals(listOf(RepairStage.DIAGNOSING, RepairStage.DONE), healthyEvents.map { it.stage })
+        assertEquals(1f, healthyEvents.last().fraction)
+
+        val missing = File(savesDir, "progress-missing")
+        val failedEvents = mutableListOf<RepairProgress>()
+        val failed = WorldRepair.repair(missing.toFsPath(), gameRootPath, onProgress = { failedEvents += it })
+        assertTrue(failed is Outcome.Failed)
+        assertEquals(listOf(RepairStage.DIAGNOSING, RepairStage.DONE), failedEvents.map { it.stage })
+        assertEquals(1f, failedEvents.last().fraction)
+    }
+
+    @Test
+    fun `进度回调抛异常不影响存档修复`() {
+        val dir = worldDir()
+        writeMinimalWorld(dir)
+        File(dir, LevelDat.FILE_NAME).writeBytes(byteArrayOf(10, 0, 0, 1, 2, 3, 4))
+        var calls = 0
+        val report = WorldRepair.repair(dir.toFsPath(), gameRootPath, onProgress = {
+            calls += 1
+            throw IllegalStateException("progress boom")
+        }).reportOrFail()
+        assertEquals(WorldRepairStatus.REPAIRED, report.status)
+        assertEquals(5, calls)
+        assertNotNull(LevelDat.read(dir.toFsPath()))
     }
 
     // ---- 造数据 ----

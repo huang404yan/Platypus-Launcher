@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,8 +46,6 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.saves.WorldDiagnosis
 import io.github.huang404yan.platypus.core.engine.saves.WorldIssueSeverity
 import io.github.huang404yan.platypus.core.engine.saves.WorldRepair
-import io.github.huang404yan.platypus.core.engine.saves.WorldRepairReport
-import io.github.huang404yan.platypus.core.engine.saves.WorldRepairStatus
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -85,7 +84,6 @@ import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
 private data class SaveRepairDialog(
     val world: WorldEntry,
     val diagnosis: WorldDiagnosis,
-    val report: WorldRepairReport?,
 )
 
 /**
@@ -131,6 +129,8 @@ internal fun SavesPanel(
     var busyText by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var noticeIsError by remember { mutableStateOf(false) }
+    // 后台修复任务（RepairRunner）的订阅：进行中禁用按钮，完成后刷新世界列表。
+    val repairJobs by RepairRunner.jobs.collectAsState()
 
     var pendingDelete by remember { mutableStateOf<WorldEntry?>(null) }
     var pendingRestore by remember { mutableStateOf<WorldBackup?>(null) }
@@ -164,6 +164,10 @@ internal fun SavesPanel(
     }
 
     LaunchedEffect(gameDir, gameRoot) { reload() }
+    val finishedWorldRepairs = repairJobs.filter { it.kind == RepairKind.WORLD && it.finished }.map { it.id }
+    LaunchedEffect(finishedWorldRepairs) {
+        if (finishedWorldRepairs.isNotEmpty()) reload()
+    }
 
     /**
      * 备份、还原、删除三种动作共用一段外壳：置忙、跑、刷新列表、说话。
@@ -201,6 +205,8 @@ internal fun SavesPanel(
 
     fun openRepair(world: WorldEntry) {
         if (busyText.isNotBlank()) return
+        // 同一世界已在后台修：不重复开确认框。
+        if (repairJobs.any { !it.finished && it.matchesWorld(world.dir) }) return
         busyText = strings[UiText.SAVES_REPAIR_BUSY]
         notice = ""
         scope.launch {
@@ -211,43 +217,10 @@ internal fun SavesPanel(
                 } else if (diagnosis.healthy) {
                     speak(strings[UiText.SAVES_REPAIR_HEALTHY])
                 } else {
-                    repairDialog = SaveRepairDialog(world, diagnosis, null)
+                    repairDialog = SaveRepairDialog(world, diagnosis)
                 }
             } finally {
                 busyText = ""
-            }
-        }
-    }
-
-    fun runRepair(world: WorldEntry) {
-        if (busyText.isNotBlank()) return
-        busyText = strings[UiText.SAVES_REPAIR_BUSY]
-        notice = ""
-        scope.launch {
-            try {
-                val done = withContext(Dispatchers.IO) { WorldRepair.repair(world.dir, gameRootPath, strings) }
-                when (done) {
-                    is Outcome.Ok -> {
-                        val report = done.value
-                        repairDialog = SaveRepairDialog(world, report.after, report)
-                        speak(
-                            strings.savesRepairResult(report.status, report.remaining.count { it.severity == WorldIssueSeverity.ERROR }),
-                            error = report.status == WorldRepairStatus.PARTIALLY_REPAIRED || report.status == WorldRepairStatus.NOT_REPAIRABLE,
-                        )
-                    }
-                    is Outcome.Failed -> {
-                        repairDialog = null
-                        speak(strings.failureLine(strings[UiText.SAVES_REPAIR_TITLE], done.reason.message), error = true)
-                    }
-                    Outcome.Cancelled -> Unit
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                speak(strings.failureLine(strings[UiText.SAVES_REPAIR_TITLE], e.message ?: e.javaClass.simpleName), error = true)
-            } finally {
-                busyText = ""
-                reload()
             }
         }
     }
@@ -318,7 +291,10 @@ internal fun SavesPanel(
                             horizontalArrangement = Arrangement.spacedBy(Space.SM),
                         ) {
                             Text(world.displayName, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            TextButton(onClick = { openRepair(world) }, enabled = busyText.isBlank()) {
+                            TextButton(
+                                onClick = { openRepair(world) },
+                                enabled = busyText.isBlank() && repairJobs.none { !it.finished && it.matchesWorld(world.dir) },
+                            ) {
                                 Text(strings[UiText.SAVES_REPAIR_BTN])
                             }
                         }
@@ -358,9 +334,10 @@ internal fun SavesPanel(
                         WorldRow(
                             world = world,
                             busy = busyText.isNotBlank(),
+                            repairing = repairJobs.any { !it.finished && it.matchesWorld(world.dir) },
                             onLaunch = { onLaunchWorld(world.name) },
                             onBackup = { backupWorld(world) },
-                onRepair = { openRepair(world) },
+                            onRepair = { openRepair(world) },
                             onEdit = { pendingEdit = world },
                             onDelete = { pendingDelete = world },
                         )
@@ -495,7 +472,7 @@ internal fun SavesPanel(
         val diag = repairing.diagnosis
         val errors = diag.issues.filter { it.severity != WorldIssueSeverity.INFO }
         AlertDialog(
-            onDismissRequest = { if (busyText.isBlank()) repairDialog = null },
+            onDismissRequest = { repairDialog = null },
             title = { Text(strings[UiText.SAVES_REPAIR_DIALOG_TITLE]) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
@@ -506,13 +483,6 @@ internal fun SavesPanel(
                         errors.forEach { issue ->
                             Text("· " + strings.savesIssueText(issue.kind), style = MaterialTheme.typography.bodyMedium)
                         }
-                    }
-                    repairing.report?.let { report ->
-                        Text(
-                            strings.savesRepairResult(report.status, report.remaining.count { it.severity == WorldIssueSeverity.ERROR }),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (report.ok) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
-                        )
                     }
                     if (diag.canAutoRepair) {
                         Text(
@@ -531,13 +501,20 @@ internal fun SavesPanel(
             },
             confirmButton = {
                 if (diag.canAutoRepair) {
-                    TextButton(onClick = { runRepair(repairing.world) }, enabled = busyText.isBlank()) {
+                    TextButton(
+                        onClick = {
+                            // 关掉确认框立刻返回：修复交给进程级 runner，进度与结果画在 App 的进度条区。
+                            repairDialog = null
+                            RepairRunner.startWorld(repairing.world, gameRootPath, strings)
+                        },
+                        enabled = busyText.isBlank(),
+                    ) {
                         Text(strings[UiText.SAVES_REPAIR_CONFIRM])
                     }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { repairDialog = null }, enabled = busyText.isBlank()) {
+                TextButton(onClick = { repairDialog = null }) {
                     Text(strings[UiText.SAVES_REPAIR_CLOSE])
                 }
             },
@@ -799,6 +776,7 @@ private fun RestoreDialog(
 private fun WorldRow(
     world: WorldEntry,
     busy: Boolean,
+    repairing: Boolean,
     onLaunch: () -> Unit,
     onBackup: () -> Unit,
     onRepair: () -> Unit,
@@ -840,7 +818,7 @@ private fun WorldRow(
         }
         TextButton(onClick = onLaunch, enabled = !busy && !world.broken) { Text(strings[UiText.SAVES_LAUNCH_WORLD]) }
         TextButton(onClick = onBackup, enabled = !busy) { Text(strings[UiText.SAVES_BACKUP_BUTTON]) }
-        TextButton(onClick = onRepair, enabled = !busy) { Text(strings[UiText.SAVES_REPAIR_BTN]) }
+        TextButton(onClick = onRepair, enabled = !busy && !repairing) { Text(strings[UiText.SAVES_REPAIR_BTN]) }
         TextButton(onClick = onEdit, enabled = !busy && !world.broken) { Text(strings[UiText.SAVES_SETTINGS_BUTTON]) }
         TextButton(onClick = onDelete, enabled = !busy) { Text(strings[UiText.DETAIL_DELETE]) }
     }

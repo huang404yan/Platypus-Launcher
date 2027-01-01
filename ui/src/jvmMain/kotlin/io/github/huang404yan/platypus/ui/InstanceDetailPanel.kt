@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -161,6 +162,9 @@ internal fun InstanceDetailPanel(
     // 这一页的文案全在这里取一次：局部函数（协程里写 notice）也要用，所以放在最前面。
     val strings = LocalUiStrings.current
     val downloadPrefs = LocalDownloadPreferences.current
+    // 后台修复任务：这个实例在修时按钮禁用。
+    val repairJobs by RepairRunner.jobs.collectAsState()
+    val repairingInstance = repairJobs.any { !it.finished && it.matchesInstance(instance) }
 
     var details by remember(instance.directory) { mutableStateOf<InstanceDetails?>(null) }
     var loading by remember(instance.directory) { mutableStateOf(true) }
@@ -1200,6 +1204,21 @@ internal fun InstanceDetailPanel(
                                 // 备份与导出并列摆：用户分不清两者时，两句按钮名至少能点开看看。
                                 OutlinedButton(onClick = { backupInstance() }, enabled = !saving) {
                                     Text(strings[UiText.DETAIL_BACKUP_INSTANCE])
+                                }
+                                // 与启动失败弹窗、实例卡片走同一个后台运行器：补齐缺失的版本文件。
+                                OutlinedButton(
+                                    onClick = {
+                                        RepairRunner.startInstance(
+                                            instance = instance,
+                                            gameDir = InstanceLayouts.of(instance).gameRoot,
+                                            strings = strings,
+                                            manifestCacheFile = backend?.configFiles?.manifestCache,
+                                            javaPath = instance.javaPath,
+                                        )
+                                    },
+                                    enabled = !saving && !repairingInstance,
+                                ) {
+                                    Text(strings[UiText.LAUNCH_REPAIR_BTN])
                                 }
                                 // 「删除文件…」与实例卡上是同一个动作、同一个确认框
                                 // （InstanceDeleter.inspect → 确认 → delete）。总览这里必须有这条入口，

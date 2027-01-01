@@ -1035,6 +1035,9 @@ val checkGlobalState = tasks.register("checkGlobalState") {
         "OneClickRunner.nextJobId" to
             "一键安装多任务的 job id 自增计数器（同上 object 内私有 var），只在 start 的 synchronized(lock) 里 +1；" +
                 "用于生成每个 job 唯一的 TaskCenter key（one-click#<id>），进程内单调编号，没有可透传的上层。",
+        "RepairRunner.nextJobId" to
+            "后台修复任务（ui …/RepairRunner.kt，object 内私有 var）的 job id 自增计数器，只在 startWorld/startInstance 的 synchronized(lock) 里 +1。" +
+                "任务活过页面与弹窗，进度卡要靠这个 id 跨页定位同一条 job；进程内单调编号，透传要穿过存档页、启动页与实例页，先登记。",
         "FtbModpacks.detailCache" to
             "FTB 整合包资料进程内缓存（core …/modpack/FtbModpacks.kt，object 内私有 HashMap）。" +
                 "写入点：详情查询后 put；只加速重复搜索，进程退出即失效不落盘；透传要穿过整条 FTB 搜索/详情链，先登记。",

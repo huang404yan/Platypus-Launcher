@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
@@ -412,6 +413,8 @@ fun App(
         // 但用户想知道「还有哪些事在后台动着」，所以点开胶囊时一起列出来。
         val taskSnapshots by TaskCenter.tasks.collectAsState()
         val runningTasks = taskSnapshots.filter { it.running }
+        // 后台修复任务（存档/实例）：进程级 runner 持有，进度卡就画在内容区上方，切页不丢。
+        val repairJobs by RepairRunner.jobs.collectAsState()
         // 一键安装刚完成的实例进入提示队列（由 OneClickRunner.jobs 的终态驱动）。
         val oneClickJobs = OneClickRunner.jobs.collectAsState().value
         var announcedFinishedJobs by remember { mutableStateOf(setOf<Long>()) }
@@ -557,6 +560,7 @@ fun App(
                     closeOverlay()
                 },
             )
+            RepairJobsPanel(repairJobs, strings)
         // 任务汇总从顶栏移到内容区顶部右侧（2027-01-01 走查：顶栏太挤）。点开仍是同一张清单弹窗。
         if (runningCount > 0 || runningTasks.isNotEmpty()) {
             Row(
@@ -839,14 +843,17 @@ fun App(
                 Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background,
             ) {
-                // 副页面以前是「铺满整块、文字从窗口左边缘起」，和主内容区那 24dp 留白
-                // 完全不是一个观感 —— 用户的原话是「离左侧有些近」。这里补上同一档留白，
-                // 窄窗口同样收到 16dp，免得表单被挤成一条。
-                val compactOverlay = rememberCompactWindow()
-                Box(
-                    Modifier.fillMaxSize()
-                        .padding(if (compactOverlay) Space.LG else Space.XL),
-                ) {
+                Column(Modifier.fillMaxSize()) {
+                    // 副页面盖住主体时，进度卡仍要看得见（实例页、存档页都在副页面里）。
+                    RepairJobsPanel(repairJobs, strings)
+                    // 副页面以前是「铺满整块、文字从窗口左边缘起」，和主内容区那 24dp 留白
+                    // 完全不是一个观感 —— 用户的原话是「离左侧有些近」。这里补上同一档留白，
+                    // 窄窗口同样收到 16dp，免得表单被挤成一条。
+                    val compactOverlay = rememberCompactWindow()
+                    Box(
+                        Modifier.fillMaxWidth().weight(1f)
+                            .padding(if (compactOverlay) Space.LG else Space.XL),
+                    ) {
                     when (shownOverlay) {
                         null -> Unit
                         Overlay.InstanceSelect -> InstancePage(
@@ -913,6 +920,7 @@ fun App(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }
@@ -1552,6 +1560,104 @@ private fun IdentityPill(
     // 名字被省略号截断时，悬停要看得到完整名字；详情（服务器/UUID）有就一起显示。
     val tip = if (detail.isBlank()) text else text + "\n" + detail
     HoverTip(tip) { content() }
+}
+
+/**
+ * 后台修复进度区：非模态，切页与副页面都看得见。占的是布局位置，不盖内容也不挡点击。
+ */
+@Composable
+private fun RepairJobsPanel(jobs: List<RepairJob>, strings: UiStrings) {
+    if (jobs.isEmpty()) return
+    val compact = rememberCompactWindow()
+    Column(
+        Modifier.fillMaxWidth().padding(
+            horizontal = if (compact) Space.LG else Space.XL,
+            vertical = Space.XS,
+        ),
+        verticalArrangement = Arrangement.spacedBy(Space.XS),
+    ) {
+        jobs.forEach { job -> RepairJobCard(job, strings) }
+    }
+}
+
+@Composable
+private fun RepairJobCard(job: RepairJob, strings: UiStrings) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.SM),
+            verticalArrangement = Arrangement.spacedBy(Space.XS),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    job.title,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (job.finished) {
+                    TextButton(onClick = { RepairRunner.dismiss(job.id) }) {
+                        Text(strings[UiText.SAVES_REPAIR_CLOSE])
+                    }
+                }
+            }
+            if (job.finished) {
+                if (job.notice.isNotBlank()) {
+                    Text(
+                        job.notice,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (job.noticeIsError) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.secondary
+                        },
+                    )
+                }
+            } else {
+                val stageText = job.stage?.let { strings.repairStageText(it) }.orEmpty()
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                ) {
+                    Text(
+                        stageText,
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    job.fraction?.let { fraction ->
+                        Text(
+                            strings.repairPercent(fraction),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                val progressName = job.title + " " + stageText
+                val fraction = job.fraction
+                if (fraction != null) {
+                    LinearProgressIndicator(
+                        progress = { fraction.coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = AccessibleNames.progress(progressName, strings) },
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = AccessibleNames.progress(progressName, strings) },
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

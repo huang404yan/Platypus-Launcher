@@ -9,6 +9,7 @@ import io.github.huang404yan.platypus.core.contract.fs.normalized
 import io.github.huang404yan.platypus.core.engine.download.DownloadFailure
 import io.github.huang404yan.platypus.core.engine.download.DownloadItem
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
+import io.github.huang404yan.platypus.core.engine.download.DownloadProgress
 import io.github.huang404yan.platypus.core.engine.download.DownloadReport
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -21,6 +22,9 @@ import io.github.huang404yan.platypus.core.engine.loader.ForgeMeta
 import io.github.huang404yan.platypus.core.engine.loader.LegacyFabricMeta
 import io.github.huang404yan.platypus.core.engine.loader.NeoForgeMeta
 import io.github.huang404yan.platypus.core.engine.loader.QuiltMeta
+import io.github.huang404yan.platypus.core.engine.repair.RepairProgress
+import io.github.huang404yan.platypus.core.engine.repair.RepairStage
+import io.github.huang404yan.platypus.core.engine.repair.reportRepairProgress
 import io.github.huang404yan.platypus.core.engine.version.DownloadPlanner
 import io.github.huang404yan.platypus.core.engine.version.OsFamily
 import io.github.huang404yan.platypus.core.engine.version.VersionJson
@@ -266,6 +270,8 @@ object InstanceRepair {
      *
      * 现有调用方（界面）可以只传前两个参数；测试与非默认配置可传 manifest / manifestCacheFile。
      * 传了 manifest 就直接用它；否则 manifestCacheFile 存在时走 loadManifestDetailed（网络失败退缓存）。
+     *
+     * [onProgress] 按阶段汇报进度，只给界面显示用；回调抛出的异常不会影响修复。
      */
     suspend fun repair(
         gameDir: FsPath,
@@ -275,14 +281,42 @@ object InstanceRepair {
         manifest: VersionManifest? = null,
         manifestCacheFile: FsPath? = null,
         javaPath: String? = null,
+        onProgress: (RepairProgress) -> Unit = {},
     ): Outcome<InstanceRepairReport> = withContext(Dispatchers.IO) {
+        reportRepairProgress(onProgress, RepairProgress(RepairStage.DIAGNOSING))
+        try {
+            repairInternal(
+                gameDir,
+                instance,
+                strings,
+                preferences,
+                manifest,
+                manifestCacheFile,
+                javaPath,
+                onProgress,
+            )
+        } finally {
+            reportRepairProgress(onProgress, RepairProgress(RepairStage.DONE, fraction = 1f))
+        }
+    }
+
+    private suspend fun repairInternal(
+        gameDir: FsPath,
+        instance: Instance,
+        strings: UiStrings,
+        preferences: DownloadPreferences,
+        manifest: VersionManifest?,
+        manifestCacheFile: FsPath?,
+        javaPath: String?,
+        onProgress: (RepairProgress) -> Unit,
+    ): Outcome<InstanceRepairReport> {
         val versionDir = LocalFiles.parsePath(instance.directory)
         val versionId = versionDir.name
         val effectiveJava = javaPath?.trim()?.takeIf { it.isNotEmpty() }
             ?: instance.javaPath?.trim()?.takeIf { it.isNotEmpty() }
         val initial = diagnose(gameDir, instance, strings, effectiveJava)
         if (initial.healthy) {
-            return@withContext Outcome.Ok(
+            return Outcome.Ok(
                 InstanceRepairReport(
                     instanceId = instance.id,
                     versionId = versionId,
@@ -294,7 +328,7 @@ object InstanceRepair {
         }
         val blocked = initial.issues.firstOrNull { !it.repairable }
         if (blocked != null) {
-            return@withContext Outcome.Failed(
+            return Outcome.Failed(
                 FailureReason(
                     stage = "INSTANCE_REPAIR_" + (blocked.reason?.name ?: "UNREPAIRABLE"),
                     message = blocked.kind.name + ": " + blocked.path,
@@ -305,7 +339,7 @@ object InstanceRepair {
 
         val downloads = mutableListOf<DownloadReport>()
         val restored = mutableListOf<String>()
-        try {
+        return try {
             var cachedManifest: VersionManifest? = manifest
             suspend fun manifestNow(): VersionManifest {
                 cachedManifest?.let { return it }
@@ -364,12 +398,12 @@ object InstanceRepair {
 
             for (id in vanillaRestoreIds) {
                 val versionManifest = manifestNow()
-                restoreVersionViaPlan(gameDir, id, versionManifest, preferences, downloads, restored)
+                restoreVersionViaPlan(gameDir, id, versionManifest, preferences, downloads, restored, onProgress)
             }
 
             if (loaderReinstall) {
                 val base = baseInstance!!
-                downloadMissingFiles(gameDir, base, preferences, downloads)
+                downloadMissingFiles(gameDir, base, preferences, downloads, onProgress)
                 val loaderVersion = effectiveLoaderVersion(instance, versionId)
                 val result = reinstallLoader(
                     gameDir = gameDir,
@@ -379,18 +413,20 @@ object InstanceRepair {
                     javaPath = effectiveJava,
                     preferences = preferences,
                     strings = strings,
+                    onProgress = onProgress,
                 )
                 when (result) {
                     is Outcome.Ok -> {
                         restored += versionId
                     }
-                    is Outcome.Failed -> return@withContext Outcome.Failed(result.reason)
-                    Outcome.Cancelled -> return@withContext Outcome.Cancelled
+                    is Outcome.Failed -> return Outcome.Failed(result.reason)
+                    Outcome.Cancelled -> return Outcome.Cancelled
                 }
             }
 
-            downloadMissingFiles(gameDir, instance, preferences, downloads)
+            downloadMissingFiles(gameDir, instance, preferences, downloads, onProgress)
 
+            reportRepairProgress(onProgress, RepairProgress(RepairStage.VERIFYING))
             val after = diagnose(gameDir, instance, strings, effectiveJava)
             val remainingKeys = after.issues.map(::issueKey).toSet()
             val repaired = initial.issues.filter { issueKey(it) !in remainingKeys }
@@ -523,7 +559,9 @@ object InstanceRepair {
         preferences: DownloadPreferences,
         downloads: MutableList<DownloadReport>,
         restored: MutableList<String>,
+        onProgress: (RepairProgress) -> Unit,
     ) {
+        reportRepairProgress(onProgress, RepairProgress(RepairStage.PLANNING))
         val plan = withPlanLock(gameDir, versionId) {
             VanillaInstaller.plan(
                 gameDir = gameDir,
@@ -532,7 +570,11 @@ object InstanceRepair {
                 preferences = preferences,
             )
         }
-        val report = VanillaInstaller.download(plan.items, preferences = preferences)
+        val report = VanillaInstaller.download(
+            plan.items,
+            preferences = preferences,
+            onProgress = { progress -> reportRepairProgress(onProgress, progress.toRepairProgress()) },
+        )
         downloads += report
         restored += versionId
     }
@@ -545,11 +587,13 @@ object InstanceRepair {
         javaPath: String?,
         preferences: DownloadPreferences,
         strings: UiStrings,
+        onProgress: (RepairProgress) -> Unit,
     ): Outcome<Unit> {
         val gameVersion = instance.gameVersion.trim()
         val loader = loaderVersion ?: return Outcome.Failed(
             FailureReason(stage = "INSTANCE_REPAIR", message = "LOADER_VERSION_UNKNOWN"),
         )
+        reportRepairProgress(onProgress, RepairProgress(RepairStage.INSTALLING))
         return when (instance.loader) {
             LoaderKind.FABRIC -> withLoaderLock(gameDir, "fabric", gameVersion) {
                 mapLoaderOutcome(
@@ -559,6 +603,7 @@ object InstanceRepair {
                         loaderVersion = loader,
                         strings = strings,
                         preferences = preferences,
+                        onProgress = { reportRepairProgress(onProgress, RepairProgress(RepairStage.INSTALLING)) },
                     ),
                 )
             }
@@ -570,6 +615,7 @@ object InstanceRepair {
                         loaderVersion = loader,
                         strings = strings,
                         preferences = preferences,
+                        onProgress = { reportRepairProgress(onProgress, RepairProgress(RepairStage.INSTALLING)) },
                     ),
                 )
             }
@@ -581,6 +627,7 @@ object InstanceRepair {
                         loaderVersion = loader,
                         strings = strings,
                         preferences = preferences,
+                        onProgress = { reportRepairProgress(onProgress, RepairProgress(RepairStage.INSTALLING)) },
                     ),
                 )
             }
@@ -596,6 +643,7 @@ object InstanceRepair {
                         forgeVersion = loader,
                         strings = strings,
                         preferences = preferences,
+                        onProgress = { reportRepairProgress(onProgress, RepairProgress(RepairStage.INSTALLING)) },
                     ),
                 )
             }
@@ -611,6 +659,7 @@ object InstanceRepair {
                         neoforgeVersion = loader,
                         strings = strings,
                         preferences = preferences,
+                        onProgress = { reportRepairProgress(onProgress, RepairProgress(RepairStage.INSTALLING)) },
                     ),
                 )
             }
@@ -634,6 +683,7 @@ object InstanceRepair {
         instance: Instance,
         preferences: DownloadPreferences,
         downloads: MutableList<DownloadReport>,
+        onProgress: (RepairProgress) -> Unit,
     ) {
         val versionDir = LocalFiles.parsePath(instance.directory)
         val versionId = versionDir.name
@@ -699,7 +749,28 @@ object InstanceRepair {
             seenTargets.add(pathKey(file))
         }
         if (missing.isEmpty()) return
-        val report = VanillaInstaller.download(missing, preferences = preferences)
+        reportRepairProgress(onProgress, RepairProgress(RepairStage.PLANNING))
+        val report = VanillaInstaller.download(
+            missing,
+            preferences = preferences,
+            onProgress = { progress -> reportRepairProgress(onProgress, progress.toRepairProgress()) },
+        )
         downloads += report
+    }
+
+    private fun DownloadProgress.toRepairProgress(): RepairProgress {
+        val fraction = if (totalBytes > 0L) {
+            (completedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+        } else {
+            null
+        }
+        return RepairProgress(
+            stage = RepairStage.DOWNLOADING,
+            fraction = fraction,
+            doneBytes = completedBytes,
+            totalBytes = totalBytes,
+            doneFiles = completedFiles,
+            totalFiles = totalFiles,
+        )
     }
 }

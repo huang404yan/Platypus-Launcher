@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +75,7 @@ import io.github.huang404yan.platypus.core.engine.instance.PruneResult
 import io.github.huang404yan.platypus.core.engine.instance.ScanResult
 import io.github.huang404yan.platypus.core.engine.instance.formatBytes
 import io.github.huang404yan.platypus.core.engine.instance.groupNames
+import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.instance.instanceDirectoryKey
 import io.github.huang404yan.platypus.core.engine.instance.loadRegisteredInstances
@@ -252,6 +254,8 @@ var query by rememberSaveable { mutableStateOf("") }
     val strings = LocalUiStrings.current
     val downloadPrefs = LocalDownloadPreferences.current
     val scope = rememberCoroutineScope()
+    // 后台修复任务：卡片按钮据此在修复进行中禁用。
+    val repairJobs by RepairRunner.jobs.collectAsState()
 
     /**
      * 登记的实例里，磁盘上还在的那些。
@@ -1436,6 +1440,16 @@ var query by rememberSaveable { mutableStateOf("") }
                                 onCopy = { copyTarget = instance },
                                 onNote = { noteTarget = instance },
                                 onDetails = { onOpenSetup(instance) },
+                                onRepair = {
+                                    RepairRunner.startInstance(
+                                        instance = instance,
+                                        gameDir = InstanceLayouts.of(instance).gameRoot,
+                                        strings = strings,
+                                        manifestCacheFile = backend?.configFiles?.manifestCache,
+                                        javaPath = instance.javaPath,
+                                    )
+                                },
+                                repairing = repairJobs.any { !it.finished && it.matchesInstance(instance) },
                                 selectMode = batchSelecting,
                                 selected = instanceKey(instance) in batchPicked,
                                 onToggleSelect = { toggleBatchPick(instance) },
@@ -2010,6 +2024,10 @@ private fun InstanceCard(
     onMemoryChange: (Int) -> Unit,
     /** 「详情」= 版本设置：内存、JVM 参数、Mod / 资源包 / 光影、隔离、导出都在那里。 */
     onDetails: () -> Unit,
+    /** 「修复」：后台补齐缺失的版本文件；进度与结果画在 App 顶部的进度条区。 */
+    onRepair: () -> Unit,
+    /** 这个实例已有修复任务在跑：修复按钮暂时禁用，避免重复点。 */
+    repairing: Boolean,
     onRegister: () -> Unit,
     onLaunch: () -> Unit,
     onRemove: () -> Unit,
@@ -2165,6 +2183,7 @@ private fun InstanceCard(
                     Text(strings[if (instance.registered) UiText.INSTANCE_CARD_LAUNCH else UiText.INSTANCE_CARD_DIRECT_LAUNCH])
                 }
                 OutlinedButton(onClick = onDetails, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_DETAILS]) }
+                OutlinedButton(onClick = onRepair, enabled = enabled && !repairing) { Text(strings[UiText.INSTANCE_CARD_REPAIR]) }
                 // 复制对「已登记」和「仅扫描到」都开放：照着磁盘上那个版本目录复制，
                 // 与这条登记在不在无关（复制完新的一份会自动登记进来）。
                 OutlinedButton(onClick = onCopy, enabled = enabled) { Text(strings[UiText.INSTANCE_CARD_COPY]) }

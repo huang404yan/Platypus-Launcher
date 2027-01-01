@@ -920,6 +920,8 @@ enum class UiText {
     INSTANCE_CARD_LAUNCH,
     /** 实例卡片 · 进实例详情。 */
     INSTANCE_CARD_DETAILS,
+    /** 实例卡片 · 后台修复实例文件。 */
+    INSTANCE_CARD_REPAIR,
     /** 实例卡片 · 复制成另一份。 */
     INSTANCE_CARD_COPY,
     /** 实例卡片 · 删除磁盘上的文件。 */
@@ -1101,8 +1103,6 @@ enum class UiText {
     LAUNCH_REPAIR_TITLE,
     /** 修复界面文案（2027-01-01 加）：LAUNCH_REPAIR_BTN。 */
     LAUNCH_REPAIR_BTN,
-    /** 修复界面文案（2027-01-01 加）：LAUNCH_REPAIR_BUSY。 */
-    LAUNCH_REPAIR_BUSY,
     /** 修复界面文案（2027-01-01 加）：启动失败修复弹窗里的说明。 */
     LAUNCH_REPAIR_HINT,
     /** 修复界面文案（2027-01-01 加）：LAUNCH_REPAIR_IGNORE。 */

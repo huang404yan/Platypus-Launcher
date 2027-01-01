@@ -7,6 +7,9 @@ import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.repair.RepairProgress
+import io.github.huang404yan.platypus.core.engine.repair.RepairStage
+import io.github.huang404yan.platypus.core.engine.repair.reportRepairProgress
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import java.io.IOException
 
@@ -278,11 +281,28 @@ object WorldRepair {
      *   就算不可修（NOT_REPAIRABLE）或只修了一部分（PARTIALLY_REPAIRED）也在这里，报告里带着问题与建议。
      * - [Outcome.Failed]：世界目录不存在、整世界备份失败、或恢复写盘失败——这些情况下能保住的都保住了。
      * - [Outcome.Cancelled]：备份被取消，还没动盘。
+     *
+     * [onProgress] 按阶段汇报进度，只给界面显示用；回调抛出的异常不会影响修复。
      */
     fun repair(
         worldDir: FsPath,
         gameRoot: FsPath,
         strings: UiStrings = UiStringsZhCn,
+        onProgress: (RepairProgress) -> Unit = {},
+    ): Outcome<WorldRepairReport> {
+        reportRepairProgress(onProgress, RepairProgress(RepairStage.DIAGNOSING))
+        return try {
+            repairInternal(worldDir, gameRoot, strings, onProgress)
+        } finally {
+            reportRepairProgress(onProgress, RepairProgress(RepairStage.DONE, fraction = 1f))
+        }
+    }
+
+    private fun repairInternal(
+        worldDir: FsPath,
+        gameRoot: FsPath,
+        strings: UiStrings,
+        onProgress: (RepairProgress) -> Unit,
     ): Outcome<WorldRepairReport> {
         if (!LocalFiles.isDirectory(worldDir)) {
             return Outcome.Failed(
@@ -299,6 +319,7 @@ object WorldRepair {
             return Outcome.Ok(WorldRepairReport(worldDir, status, before, before))
         }
         // 先给整个世界留一份 zip；备份失败或取消就到此为止，不再动任何文件。
+        reportRepairProgress(onProgress, RepairProgress(RepairStage.BACKING_UP))
         val world = WorldEntry(dir = worldDir, name = worldDir.name)
         val backup = when (val made = Saves.backup(world, gameRoot, strings)) {
             is Outcome.Ok -> made.value
@@ -327,6 +348,7 @@ object WorldRepair {
         val levelFile = worldDir.child(LevelDat.FILE_NAME)
         val brokenFile = worldDir.child(BROKEN_LEVEL_NAME)
         var keptAs = ""
+        reportRepairProgress(onProgress, RepairProgress(RepairStage.FIXING))
         if (LocalFiles.exists(levelFile)) {
             // 只留第一份坏档：已经有的 .broken 不覆盖，重试时它才是最初的现场。
             if (!LocalFiles.exists(brokenFile)) {
@@ -357,6 +379,7 @@ object WorldRepair {
             )
             Outcome.Cancelled -> return Outcome.Cancelled
         }
+        reportRepairProgress(onProgress, RepairProgress(RepairStage.VERIFYING))
         val after = diagnose(worldDir, strings)
         if (!after.levelDatUsable) {
             return Outcome.Failed(

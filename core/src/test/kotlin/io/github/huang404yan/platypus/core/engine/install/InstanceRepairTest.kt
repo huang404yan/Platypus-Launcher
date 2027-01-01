@@ -9,6 +9,8 @@ import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.download.DownloadSource
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
+import io.github.huang404yan.platypus.core.engine.repair.RepairProgress
+import io.github.huang404yan.platypus.core.engine.repair.RepairStage
 import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import io.github.huang404yan.platypus.core.engine.version.parseVersionJson
@@ -22,6 +24,8 @@ import java.util.concurrent.Executors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class InstanceRepairTest {
@@ -415,6 +419,127 @@ class InstanceRepairTest {
             assertFalse(File(versionDir, "$forgeId.json").exists(), "失败不应写出假 json")
             assertEquals(String(modBytes), File(versionDir, "mods/m.jar").readText(Charsets.UTF_8), "玩家数据保留")
             assertFalse(File(game, "versions/1.20.1").exists(), "不应偷偷动父版本目录")
+        } finally {
+            deleteTree(root)
+        }
+    }
+
+    @Test
+    fun `missing_library_repair_reports_stage_progress_and_download_fraction`() = runBlocking {
+        val root = tempDir()
+        val game = File(root, "game").apply { mkdirs() }
+        val gameDir = game.toFsPath()
+        val client = bytes(5000, 11)
+        val lib = bytes(6000, 12)
+        val empty = "{}".toByteArray(Charsets.UTF_8)
+        val server = LocalServer { base -> routesForVersion(base, "26.4", client, lib, empty) }
+        try {
+            val versionDir = File(game, "versions/26.4").apply { mkdirs() }
+            val libItem = library("probe:lib:1.0", "probe/lib/1.0/lib-1.0.jar", "${server.baseUrl}/lib.jar", sha1(lib), lib.size)
+            val jsonText = versionJson("26.4", server.baseUrl, "/client-26.4.jar", sha1(client), client.size, listOf(libItem), sha1(empty))
+            writeFile(File(versionDir, "26.4.json"), jsonText.toByteArray(Charsets.UTF_8))
+            writeFile(File(versionDir, "26.4.jar"), client)
+            writeFile(File(game, "assets/indexes/empty.json"), empty)
+            val inst = instance(game, "26.4")
+            val mf = manifest("26.4" to "${server.baseUrl}/26.4.json")
+            val events = java.util.Collections.synchronizedList(mutableListOf<RepairProgress>())
+            val result = InstanceRepair.repair(
+                gameDir = gameDir,
+                instance = inst,
+                preferences = DownloadPreferences(source = DownloadSource.AUTO),
+                manifest = mf,
+                onProgress = { events += it },
+            )
+            assertTrue(result is Outcome.Ok, "修复应成功：$result")
+            val report = (result as Outcome.Ok).value
+            assertTrue(report.ok, "剩余：${report.remaining}")
+            val all = events.toList()
+            val stages = all.map { it.stage }
+            assertEquals(RepairStage.DIAGNOSING, stages.first(), "$stages")
+            assertTrue(RepairStage.PLANNING in stages, "应有 PLANNING：$stages")
+            assertTrue(RepairStage.DOWNLOADING in stages, "应有 DOWNLOADING：$stages")
+            assertTrue(RepairStage.VERIFYING in stages, "应有 VERIFYING：$stages")
+            val planning = stages.indexOf(RepairStage.PLANNING)
+            val downloading = stages.indexOf(RepairStage.DOWNLOADING)
+            val verifying = stages.indexOf(RepairStage.VERIFYING)
+            val done = stages.lastIndex
+            assertTrue(planning < downloading, "PLANNING 应在 DOWNLOADING 前：$stages")
+            assertTrue(downloading < verifying, "DOWNLOADING 应在 VERIFYING 前：$stages")
+            assertTrue(verifying < done, "VERIFYING 应在 DONE 前：$stages")
+            assertTrue(stages.indexOf(RepairStage.DIAGNOSING) < downloading, "DIAGNOSING 应在 DOWNLOADING 前：$stages")
+            assertEquals(RepairStage.DONE, all.last().stage)
+            assertEquals(1f, all.last().fraction)
+            val downloads = all.filter { it.stage == RepairStage.DOWNLOADING }
+            assertTrue(downloads.isNotEmpty(), "$stages")
+            for (event in downloads) {
+                val fraction = event.fraction
+                assertNotNull(fraction, "本场景总量已知：$event")
+                assertTrue(fraction in 0f..1f, "fraction 越界：$event")
+                assertEquals(lib.size.toLong(), event.totalBytes, "总量应为缺失文件大小：$event")
+                assertTrue(event.doneBytes in 0L..event.totalBytes, "字节越界：$event")
+                assertEquals(1, event.totalFiles, "总文件数应为 1：$event")
+                assertTrue(event.doneFiles in 0..event.totalFiles, "文件数越界：$event")
+            }
+            assertTrue(downloads.any { it.doneFiles == 1 && it.doneBytes == lib.size.toLong() }, "应报完成态：$downloads")
+            assertTrue(File(game, "libraries/probe/lib/1.0/lib-1.0.jar").isFile)
+        } finally {
+            server.close()
+            deleteTree(root)
+        }
+    }
+
+    @Test
+    fun `healthy_instance_reports_diagnosing_then_done`() = runBlocking {
+        val root = tempDir()
+        val game = File(root, "game").apply { mkdirs() }
+        val gameDir = game.toFsPath()
+        val versionDir = File(game, "versions/1.21").apply { mkdirs() }
+        writeFile(
+            File(versionDir, "1.21.json"),
+            "{\"id\":\"1.21\",\"type\":\"release\",\"mainClass\":\"net.minecraft.client.main.Main\",\"assets\":\"\",\"libraries\":[]}"
+                .toByteArray(Charsets.UTF_8),
+        )
+        try {
+            val inst = instance(game, "1.21")
+            assertTrue(InstanceRepair.diagnose(gameDir, inst).healthy)
+            val events = mutableListOf<RepairProgress>()
+            val result = InstanceRepair.repair(gameDir, inst, onProgress = { events += it })
+            assertTrue(result is Outcome.Ok, "$result")
+            assertEquals(listOf(RepairStage.DIAGNOSING, RepairStage.DONE), events.map { it.stage })
+            assertNull(events.first().fraction)
+            assertEquals(1f, events.last().fraction)
+        } finally {
+            deleteTree(root)
+        }
+    }
+
+    @Test
+    fun `failed_repair_still_reports_done_and_callback_exceptions_are_ignored`() = runBlocking {
+        val root = tempDir()
+        val game = File(root, "game").apply { mkdirs() }
+        val gameDir = game.toFsPath()
+        val forgeId = "1.20.1-forge-47.4.0"
+        val versionDir = File(game, "versions/$forgeId").apply { mkdirs() }
+        val inst = instance(
+            game = game,
+            id = forgeId,
+            gameVersion = "1.20.1",
+            loader = LoaderKind.FORGE,
+            loaderVersion = "47.4.0",
+            javaPath = null,
+        )
+        try {
+            val events = java.util.Collections.synchronizedList(mutableListOf<RepairProgress>())
+            val result = InstanceRepair.repair(gameDir, inst, onProgress = {
+                events += it
+                throw IllegalStateException("progress boom")
+            })
+            assertTrue(result is Outcome.Failed, "不可修时应明确失败：$result")
+            assertTrue((result as Outcome.Failed).reason.stage.contains("LOADER_REINSTALL_REQUIRES_JAVA"), "stage=${result.reason.stage}")
+            val all = events.toList()
+            assertEquals(listOf(RepairStage.DIAGNOSING, RepairStage.DONE), all.map { it.stage })
+            assertEquals(1f, all.last().fraction)
+            assertFalse(File(versionDir, "$forgeId.json").exists())
         } finally {
             deleteTree(root)
         }

@@ -6,6 +6,8 @@ import io.github.huang404yan.platypus.core.engine.saves.WorldIssueKind
 import io.github.huang404yan.platypus.core.engine.saves.WorldRepairStatus
 import io.github.huang404yan.platypus.core.engine.install.InstanceIssueKind
 import io.github.huang404yan.platypus.core.engine.install.InstanceIssueReason
+import io.github.huang404yan.platypus.core.engine.repair.RepairStage
+import kotlin.math.roundToInt
 
 /**
  * 一种语言的全部界面文案。
@@ -753,6 +755,18 @@ interface UiStrings {
 
     /** 修复实例 · 部分修复后仍剩多少问题。 */
     fun launchRepairPartial(remaining: Int): String
+
+    /** 后台修复 · 当前阶段文案。 */
+    fun repairStageText(stage: RepairStage): String
+
+    /** 后台修复 · 存档任务标题。 */
+    fun repairWorldTitle(name: String): String
+
+    /** 后台修复 · 实例任务标题。 */
+    fun repairInstanceTitle(name: String): String
+
+    /** 后台修复 · 进度百分比文字。 */
+    fun repairPercent(fraction: Float): String
 
     /** 删掉了并留了备份。 */
     fun savesDeleteDone(name: String, zipName: String): String
@@ -7225,6 +7239,7 @@ object UiStringsZhCn : UiStrings {
         UiText.INSTANCE_VERSION_EMPTY -> "版本清单是空的。上面照样能手填版本号。"
         UiText.INSTANCE_CARD_LAUNCH -> "去启动"
         UiText.INSTANCE_CARD_DETAILS -> "详情"
+        UiText.INSTANCE_CARD_REPAIR -> "修复"
         UiText.INSTANCE_CARD_COPY -> "复制…"
         UiText.INSTANCE_CARD_DELETE -> "删除文件…"
         UiText.INSTANCE_CARD_GROUP -> "分组"
@@ -7314,7 +7329,6 @@ UiText.SAVES_REPAIR_NOT_REPAIRABLE -> "这些问题无法自动修复：可以�
 UiText.SAVES_REPAIR_NEED_BACKUP -> "点「自动修复」会先把当前存档备份到 platypus/saves-backup，再尝试修复。"
 UiText.LAUNCH_REPAIR_TITLE -> "启动失败，可以尝试修复"
 UiText.LAUNCH_REPAIR_BTN -> "修复实例"
-UiText.LAUNCH_REPAIR_BUSY -> "正在修复实例…"
 UiText.LAUNCH_REPAIR_HINT -> "会检查版本 json、客户端 jar、库与资源索引，缺失时自动补回；不会动存档和模组。"
 UiText.LAUNCH_REPAIR_IGNORE -> "关闭"
 UiText.LAUNCH_REPAIR_NO_ISSUES -> "没有发现缺失的版本文件，暂时无法自动修复。"
@@ -9354,6 +9368,24 @@ UiText.LAUNCH_REPAIR_DONE -> "修复完成，缺失的版本文件已补回。"
 
     override fun launchRepairPartial(remaining: Int): String =
         "部分修复，仍有 " + remaining + " 个问题需要手动处理。"
+
+    override fun repairStageText(stage: RepairStage): String = when (stage) {
+        RepairStage.DIAGNOSING -> "正在检查…"
+        RepairStage.BACKING_UP -> "正在备份存档…"
+        RepairStage.PLANNING -> "正在准备文件…"
+        RepairStage.DOWNLOADING -> "正在下载缺失文件…"
+        RepairStage.INSTALLING -> "正在安装或重装加载器…"
+        RepairStage.FIXING -> "正在修复…"
+        RepairStage.VERIFYING -> "正在复检…"
+        RepairStage.DONE -> "已完成"
+    }
+
+    override fun repairWorldTitle(name: String): String = "修复存档：" + name
+
+    override fun repairInstanceTitle(name: String): String = "修复实例：" + name
+
+    override fun repairPercent(fraction: Float): String =
+        (fraction.coerceIn(0f, 1f) * 100f).roundToInt().toString() + "%"
 
     override fun instanceIssueReasonText(reason: InstanceIssueReason): String = when (reason) {
             InstanceIssueReason.VERSION_ID_NOT_GAME_VERSION -> "实例目录名与原版版本号不一致，不能确定该恢复哪个版本"
@@ -15550,6 +15582,7 @@ object UiStringsEnUs : UiStrings {
         UiText.INSTANCE_VERSION_EMPTY -> "The version list is empty. You can still type a version above."
         UiText.INSTANCE_CARD_LAUNCH -> "Launch"
         UiText.INSTANCE_CARD_DETAILS -> "Details"
+        UiText.INSTANCE_CARD_REPAIR -> "Repair"
         UiText.INSTANCE_CARD_COPY -> "Copy…"
         UiText.INSTANCE_CARD_DELETE -> "Delete files…"
         UiText.INSTANCE_CARD_GROUP -> "Group"
@@ -15639,7 +15672,6 @@ UiText.SAVES_REPAIR_NOT_REPAIRABLE -> "These problems cannot be repaired automat
 UiText.SAVES_REPAIR_NEED_BACKUP -> "Auto-repair first backs up this save to platypus/saves-backup, then tries to fix it."
 UiText.LAUNCH_REPAIR_TITLE -> "Launch failed — try repairing"
 UiText.LAUNCH_REPAIR_BTN -> "Repair instance"
-UiText.LAUNCH_REPAIR_BUSY -> "Repairing instance…"
 UiText.LAUNCH_REPAIR_HINT -> "Checks the version JSON, client jar, libraries and asset index and restores what is missing. Saves and mods are left untouched."
 UiText.LAUNCH_REPAIR_IGNORE -> "Close"
 UiText.LAUNCH_REPAIR_NO_ISSUES -> "No missing version files were found; automatic repair does not apply."
@@ -17600,6 +17632,24 @@ UiText.LAUNCH_REPAIR_DONE -> "Repair complete — missing version files were res
 
     override fun launchRepairPartial(remaining: Int): String =
         "Partially repaired — " + remaining + " issue(s) still need manual attention."
+
+    override fun repairStageText(stage: RepairStage): String = when (stage) {
+        RepairStage.DIAGNOSING -> "Checking…"
+        RepairStage.BACKING_UP -> "Backing up save…"
+        RepairStage.PLANNING -> "Preparing files…"
+        RepairStage.DOWNLOADING -> "Downloading missing files…"
+        RepairStage.INSTALLING -> "Installing loader…"
+        RepairStage.FIXING -> "Repairing…"
+        RepairStage.VERIFYING -> "Verifying…"
+        RepairStage.DONE -> "Done"
+    }
+
+    override fun repairWorldTitle(name: String): String = "Repairing save: " + name
+
+    override fun repairInstanceTitle(name: String): String = "Repairing instance: " + name
+
+    override fun repairPercent(fraction: Float): String =
+        (fraction.coerceIn(0f, 1f) * 100f).roundToInt().toString() + "%"
 
     override fun instanceIssueReasonText(reason: InstanceIssueReason): String = when (reason) {
             InstanceIssueReason.VERSION_ID_NOT_GAME_VERSION -> "The instance folder name does not match the game version"

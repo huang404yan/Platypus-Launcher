@@ -82,7 +82,6 @@ import io.github.huang404yan.platypus.core.engine.auth.AccountFailure
 import io.github.huang404yan.platypus.core.engine.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.auth.YggdrasilClient
-import io.github.huang404yan.platypus.core.engine.install.InstanceRepair
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
@@ -311,13 +310,8 @@ fun LaunchPage(
     var showAdvanced by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf<LaunchPhase>(LaunchPhase.Idle) }
     var repairPrompt by remember { mutableStateOf(false) }
-    var repairingInstance by remember { mutableStateOf(false) }
-    var repairNotice by remember { mutableStateOf("") }
-    var repairNoticeError by remember { mutableStateOf(false) }
     LaunchedEffect(phase) {
         if (phase is LaunchPhase.Failed) {
-            repairNotice = ""
-            repairNoticeError = false
             repairPrompt = true
         }
     }
@@ -2109,7 +2103,7 @@ fun LaunchPage(
         val failing = selected
         val failedPhase = phase as? LaunchPhase.Failed
         AlertDialog(
-            onDismissRequest = { if (!repairingInstance) repairPrompt = false },
+            onDismissRequest = { repairPrompt = false },
             title = { Text(strings[UiText.LAUNCH_REPAIR_TITLE]) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
@@ -2117,74 +2111,29 @@ fun LaunchPage(
                         Text(strings.failureLine(strings[UiText.LAUNCH_FAIL_LAUNCH], it.message), style = MaterialTheme.typography.bodySmall)
                     }
                     Text(strings[UiText.LAUNCH_REPAIR_HINT], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (repairNotice.isNotBlank()) {
-                        Text(
-                            repairNotice,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (repairNoticeError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
-                        )
-                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        if (failing == null || repairingInstance) return@TextButton
-                        repairingInstance = true
-                        repairNotice = ""
-                        repairNoticeError = false
-                        scope.launch {
-                            try {
-                                val layout = InstanceLayouts.of(failing)
-                                val diag = withContext(Dispatchers.IO) {
-                                    InstanceRepair.diagnose(layout.gameDir, failing, strings, failing.javaPath)
-                                }
-                                if (diag.issues.isEmpty()) {
-                                    repairNotice = strings[UiText.LAUNCH_REPAIR_NO_ISSUES]
-                                    repairNoticeError = true
-                                } else {
-                                    val done = InstanceRepair.repair(
-                                        gameDir = layout.gameDir,
-                                        instance = failing,
-                                        strings = strings,
-                                        manifestCacheFile = backend?.configFiles?.manifestCache,
-                                        javaPath = failing.javaPath,
-                                    )
-                                    when (done) {
-                                        is Outcome.Ok -> {
-                                            val report = done.value
-                                            val remaining = report.remaining.size
-                                            repairNotice = if (report.ok) {
-                                                strings[UiText.LAUNCH_REPAIR_DONE]
-                                            } else {
-                                                strings.launchRepairPartial(remaining)
-                                            }
-                                            repairNoticeError = !report.ok
-                                        }
-                                        is Outcome.Failed -> {
-                                            repairNotice = strings.failureLine(strings[UiText.LAUNCH_REPAIR_TITLE], done.reason.message)
-                                            repairNoticeError = true
-                                        }
-                                        Outcome.Cancelled -> Unit
-                                    }
-                                }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                repairNotice = strings.failureLine(strings[UiText.LAUNCH_REPAIR_TITLE], e.message ?: e.javaClass.simpleName)
-                                repairNoticeError = true
-                            } finally {
-                                repairingInstance = false
-                            }
-                        }
+                        val target = failing ?: return@TextButton
+                        // 关掉弹窗立刻返回：修复交给进程级 runner，进度与结果画在 App 的进度条区。
+                        repairPrompt = false
+                        RepairRunner.startInstance(
+                            instance = target,
+                            gameDir = InstanceLayouts.of(target).gameRoot,
+                            strings = strings,
+                            manifestCacheFile = backend?.configFiles?.manifestCache,
+                            javaPath = target.javaPath,
+                        )
                     },
-                    enabled = failing != null && !repairingInstance,
+                    enabled = failing != null,
                 ) {
-                    Text(if (repairingInstance) strings[UiText.LAUNCH_REPAIR_BUSY] else strings[UiText.LAUNCH_REPAIR_BTN])
+                    Text(strings[UiText.LAUNCH_REPAIR_BTN])
                 }
             },
             dismissButton = {
-                TextButton(onClick = { repairPrompt = false }, enabled = !repairingInstance) {
+                TextButton(onClick = { repairPrompt = false }) {
                     Text(strings[UiText.LAUNCH_REPAIR_IGNORE])
                 }
             },
