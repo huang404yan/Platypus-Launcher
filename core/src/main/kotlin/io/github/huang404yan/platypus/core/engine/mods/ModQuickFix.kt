@@ -8,6 +8,7 @@ import io.github.huang404yan.platypus.core.contract.mod.ModInstallProgress
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreferences
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
@@ -45,6 +46,7 @@ data class MissingDependenciesFix(
 object ModQuickFix {
 
     private const val STAGE_MISSING_INSTALL = "mod-missing-install"
+    private const val STAGE_DEP_UPGRADE = "mod-dependency-upgrade"
 
     /**
      * 这条冲突能停用的本地文件。
@@ -203,6 +205,71 @@ object ModQuickFix {
             Outcome.Failed(
                 FailureReason(
                     stage = STAGE_MISSING_INSTALL,
+                    message = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: "error"),
+                    cause = e,
+                ),
+            )
+        }
+    }
+
+    /**
+     * 版本不符的一键升级：把已装的旧版本换成满足 [requiredRange] 的最新版本。
+     *
+     * 不能直接复用 [installMissing]：它把已装的根一律跳过（防止同一份库装两遍），
+     * 而版本不符要的正是换掉旧包。这里走更新事务：装新包（避开同名）→ 旧包改名停用 →
+     * 写更新记录，任一步失败都退回原样。候选版本新的在前，取第一个落在范围内的。
+     */
+    suspend fun upgradeDependency(
+        gameDir: FsPath,
+        dependencyId: String,
+        requiredRange: String,
+        gameVersion: String?,
+        loader: LoaderKind,
+        instanceDir: String,
+        historyFile: FsPath? = null,
+        strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
+        onStep: (String) -> Unit = {},
+        source: ModDependencySource = ModrinthDependencySource(gameVersion, loader, ModrinthSource(strings)),
+        flow: ModInstallFlow = ModInstallFlow(preferences = preferences),
+        nowMillis: () -> Long = { System.currentTimeMillis() },
+    ): Outcome<ModUpdateRecord> {
+        val id = dependencyId.trim()
+        if (id.isEmpty()) {
+            return Outcome.Failed(FailureReason(STAGE_DEP_UPGRADE, strings.modsDepUpgradeOldMissing()))
+        }
+        return try {
+            val modsDir = ModScanner.modsDir(gameDir)
+            val old = ModCompatibility.scan(modsDir)
+                .firstOrNull { it.modId.equals(id, ignoreCase = true) }
+                ?: return Outcome.Failed(FailureReason(STAGE_DEP_UPGRADE, strings.modsDepUpgradeOldMissing()))
+            onStep(strings[UiText.MODS_DEP_RESOLVING])
+            val slug = source.resolveSlug(id).trim().ifBlank { id }
+            val versions = when (val found = source.versionsOf(slug)) {
+                is Outcome.Ok -> found.value
+                is Outcome.Failed -> return Outcome.Failed(FailureReason(STAGE_DEP_UPGRADE, found.reason.message))
+                Outcome.Cancelled -> throw CancellationException(strings.modrinthRequestCancelled)
+            }
+            val latest = versions.firstOrNull {
+                ModCompatibility.versionSatisfies(it.versionNumber, requiredRange) == true
+            } ?: return Outcome.Failed(FailureReason(STAGE_DEP_UPGRADE, strings.modsDepNoVersionInRange(requiredRange)))
+            ModUpdateTransaction.installUpdate(
+                flow = flow,
+                gameDir = gameDir,
+                old = ModUpdateResult(fileName = old.file, sha1 = ""),
+                latest = latest,
+                title = old.title.ifBlank { id },
+                instanceDir = instanceDir,
+                historyFile = historyFile,
+                strings = strings,
+                nowMillis = nowMillis,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Outcome.Failed(
+                FailureReason(
+                    stage = STAGE_DEP_UPGRADE,
                     message = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: "error"),
                     cause = e,
                 ),

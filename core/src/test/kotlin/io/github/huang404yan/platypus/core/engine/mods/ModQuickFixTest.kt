@@ -684,4 +684,91 @@ class ModQuickFixTest {
         assertEquals("跳过：Lithium 已装过", UiStringsZhCn.modMissingSkipped("Lithium 已装过"))
         assertEquals("Skipped: already installed", UiStringsEnUs.modMissingSkipped("already installed"))
     }
+
+    @Test
+    fun `版本不符升级把旧版停用并装上满足范围的最新版本`() = runBlocking<Unit> {
+        val gameDir = File(root, "instance-upgrade").apply { mkdirs() }
+        val modsDir = File(gameDir, "mods").apply { mkdirs() }
+        writeJar(
+            File(modsDir, "simplebedrockmodel-2.0.0.jar"),
+            "fabric.mod.json" to "{\"schemaVersion\":1,\"id\":\"simplebedrockmodel\",\"name\":\"Simple Bedrock Model\",\"version\":\"2.0.0\"}",
+        )
+        val source = FakeDependencySource(
+            versions = mapOf(
+                "simplebedrockmodel" to listOf(
+                    file("simplebedrockmodel", version = "2.5.1"),
+                    file("simplebedrockmodel", version = "2.4.0"),
+                ),
+            ),
+        )
+        val installer = object : ModInstaller {
+            val requests = mutableListOf<ModInstallRequest>()
+            override suspend fun install(
+                request: ModInstallRequest,
+                onProgress: (ModInstallProgress) -> Unit,
+            ): Outcome<ModInstallResult> {
+                requests += request
+                val f = request.files.single()
+                writeJar(
+                    File(modsDir, f.fileName),
+                    "fabric.mod.json" to "{\"schemaVersion\":1,\"id\":\"simplebedrockmodel\",\"version\":\"" + f.versionNumber + "\"}",
+                )
+                return Outcome.Ok(
+                    ModInstallResult(
+                        installed = listOf(InstalledModFile(f.projectSlug, f.fileName, f.versionNumber, "/mods/" + f.fileName)),
+                    ),
+                )
+            }
+        }
+
+        val done = ModQuickFix.upgradeDependency(
+            gameDir = gameDir.toFsPath(),
+            dependencyId = "simplebedrockmodel",
+            requiredRange = "[2.5.1,)",
+            gameVersion = "1.20.1",
+            loader = LoaderKind.FABRIC,
+            instanceDir = gameDir.absolutePath,
+            source = source,
+            flow = installFlow(installer),
+        )
+
+        val record = (done as? Outcome.Ok<ModUpdateRecord>)?.value
+        assertNotNull(record, "期望 Ok，实际是 " + done)
+        assertEquals("2.5.1", record.toVersion)
+        assertEquals("simplebedrockmodel-2.5.1.jar", record.toFile)
+        assertTrue(File(modsDir, "simplebedrockmodel-2.5.1.jar").isFile, "新版要落盘")
+        assertTrue(File(modsDir, "simplebedrockmodel-2.0.0.jar.disabled").isFile, "旧版要停用而不是删掉")
+        assertEquals("2.5.1", ModCompatibility.scan(modsDir.toFsPath()).single().version)
+    }
+
+    @Test
+    fun `版本不符升级没有满足范围的候选时失败且旧版原样保留`() = runBlocking<Unit> {
+        val gameDir = File(root, "instance-upgrade-none").apply { mkdirs() }
+        val modsDir = File(gameDir, "mods").apply { mkdirs() }
+        writeJar(
+            File(modsDir, "simplebedrockmodel-2.0.0.jar"),
+            "fabric.mod.json" to "{\"schemaVersion\":1,\"id\":\"simplebedrockmodel\",\"version\":\"2.0.0\"}",
+        )
+        val source = FakeDependencySource(
+            versions = mapOf(
+                "simplebedrockmodel" to listOf(file("simplebedrockmodel", version = "2.4.0")),
+            ),
+        )
+        val installer = RecordingInstaller()
+
+        val done = ModQuickFix.upgradeDependency(
+            gameDir = gameDir.toFsPath(),
+            dependencyId = "simplebedrockmodel",
+            requiredRange = "[2.5.1,)",
+            gameVersion = "1.20.1",
+            loader = LoaderKind.FABRIC,
+            instanceDir = gameDir.absolutePath,
+            source = source,
+            flow = installFlow(installer),
+        )
+
+        assertTrue(done is Outcome.Failed, "没有满足范围的版本时应失败：" + done)
+        assertTrue(File(modsDir, "simplebedrockmodel-2.0.0.jar").isFile, "旧版要原样保留")
+        assertTrue(installer.requests.isEmpty(), "失败前不该下载任何东西")
+    }
 }

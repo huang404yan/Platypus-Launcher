@@ -1393,6 +1393,8 @@ enum class UiText {
     MOD_LAUNCH_INSTALL_MISSING,
     /** 启动前兼容性弹窗 · 缺前置那条的前置只是被停用了，一键启用按钮。 */
     MOD_LAUNCH_ENABLE_MISSING,
+    /** 启动前兼容性弹窗 · 版本不符那一项的一键升级按钮。 */
+    MOD_LAUNCH_UPGRADE_MISSING,
     /** 实例详情 · 模组区 · 旧版没能停用的前缀。 */
     MOD_OLD_NOT_DISABLED,
     /** 实例详情 · 模组区 · 搬模组失败的前缀。 */

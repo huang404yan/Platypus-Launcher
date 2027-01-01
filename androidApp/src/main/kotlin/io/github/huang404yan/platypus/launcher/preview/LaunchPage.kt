@@ -742,6 +742,92 @@ internal fun LaunchPage(
         }
     }
 
+    /**
+     * 启动前兼容性弹窗里的「升级前置」：版本不符时把已装的旧版本换成满足范围的新版本。
+     * 走更新事务（装新包、旧包停用、失败回滚），装完重查兼容性：全清就接着启动。
+     */
+    suspend fun upgradeMismatchedDependency(dependencyId: String, requiredRange: String) {
+        val target = pendingStart ?: return
+        if (fixingMissingDeps) return
+        val id = dependencyId.trim()
+        if (id.isEmpty()) return
+        fixingMissingDeps = true
+        missingFixFailed = false
+        missingFixStatus = strings[UiText.MODS_DEP_RESOLVING]
+        try {
+            val modsDir = ModScanner.modsDir(target.env.gameDir)
+            val owner = selected
+            val loader = (owner?.loader ?: LoaderKind.FABRIC)
+                .takeIf { it != LoaderKind.VANILLA && it != LoaderKind.OTHER } ?: LoaderKind.FABRIC
+            val historyFile = root.trim().takeIf { it.isNotEmpty() }
+                ?.let { AndroidServices.configFiles(parsePath(it)).modUpdates }
+            val result = withContext(Dispatchers.IO) {
+                ModQuickFix.upgradeDependency(
+                    gameDir = target.env.gameDir,
+                    dependencyId = id,
+                    requiredRange = requiredRange,
+                    gameVersion = owner?.gameVersion?.trim()?.ifBlank { null },
+                    loader = loader,
+                    instanceDir = owner?.directory.orEmpty(),
+                    historyFile = historyFile,
+                    strings = strings,
+                    preferences = AndroidServices.downloadPreferences,
+                    onStep = { step -> missingFixStatus = step },
+                )
+            }
+            when (result) {
+                is Outcome.Ok -> {
+                    val record = result.value
+                    val summary = strings.modUpdated(
+                        record.toVersion,
+                        record.toFile,
+                        record.oldDisabledFile?.let { strings.modOldDisabled(it) }.orEmpty(),
+                    )
+                    val checked = withContext(Dispatchers.IO) {
+                        runCancellableCatching { ModCompatibility.check(modsDir) }
+                    }
+                    val report = checked.getOrNull()
+                    if (report == null) {
+                        val error = checked.exceptionOrNull()
+                        missingFixFailed = true
+                        missingFixStatus = listOf(summary, strings.modLaunchCheckFailed(error?.message ?: error?.toString().orEmpty()))
+                            .filter { it.isNotBlank() }
+                            .joinToString(" ")
+                        return
+                    }
+                    pendingStartIssues = report.issues
+                    missingFixStatus = summary
+                    if (report.issues.isEmpty()) {
+                        pendingStart = null
+                        pendingStartIssues = emptyList()
+                        missingFixStatus = ""
+                        missingFixFailed = false
+                        startNotice = summary
+                        if (!starting && !checkingStart && state.prepValue.value === target &&
+                            state.prepFingerprint.value == currentFingerprint()
+                        ) {
+                            executeStart(target)
+                        }
+                    }
+                }
+                is Outcome.Failed -> {
+                    missingFixFailed = true
+                    missingFixStatus = result.reason.message
+                }
+                Outcome.Cancelled -> {
+                    missingFixStatus = strings[UiText.MOD_INSTALL_CANCELLED]
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            missingFixFailed = true
+            missingFixStatus = e.message ?: e.toString()
+        } finally {
+            fixingMissingDeps = false
+        }
+    }
+
     // 选文件那个回调是 remember 的，捕获的是首次组合的变量值，得用最新的这份。
     val latestSelected by rememberUpdatedState(selected)
     val latestRenderer by rememberUpdatedState(renderer)
@@ -1263,15 +1349,22 @@ internal fun LaunchPage(
                                 androidLaunchCompatibilityIssueText(strings, issue),
                                 modifier = Modifier.weight(1f),
                             )
-                            if (issue.kind == ModCompatibilityIssueKind.MISSING_DEPENDENCY) {
-                                val enable = missingEnableOptions[issue.dependencyId.lowercase()]
+                            if (issue.kind == ModCompatibilityIssueKind.MISSING_DEPENDENCY ||
+                                issue.kind == ModCompatibilityIssueKind.VERSION_MISMATCH
+                            ) {
+                                val enable = if (issue.kind == ModCompatibilityIssueKind.MISSING_DEPENDENCY) {
+                                    missingEnableOptions[issue.dependencyId.lowercase()]
+                                } else {
+                                    null
+                                }
                                 TextButton(
                                     onClick = {
                                         scope.launch {
-                                            if (enable != null) {
-                                                enableDisabledDependency(enable.fileName)
-                                            } else {
-                                                installMissingDependencies(listOf(issue.dependencyId))
+                                            when {
+                                                enable != null -> enableDisabledDependency(enable.fileName)
+                                                issue.kind == ModCompatibilityIssueKind.VERSION_MISMATCH ->
+                                                    upgradeMismatchedDependency(issue.dependencyId, issue.requiredRange)
+                                                else -> installMissingDependencies(listOf(issue.dependencyId))
                                             }
                                         }
                                     },
@@ -1279,8 +1372,12 @@ internal fun LaunchPage(
                                 ) {
                                     Text(
                                         strings[
-                                            if (enable != null) UiText.MOD_LAUNCH_ENABLE_MISSING
-                                            else UiText.MOD_LAUNCH_INSTALL_MISSING
+                                            when {
+                                                enable != null -> UiText.MOD_LAUNCH_ENABLE_MISSING
+                                                issue.kind == ModCompatibilityIssueKind.VERSION_MISMATCH ->
+                                                    UiText.MOD_LAUNCH_UPGRADE_MISSING
+                                                else -> UiText.MOD_LAUNCH_INSTALL_MISSING
+                                            }
                                         ],
                                     )
                                 }

@@ -1149,6 +1149,12 @@ interface UiStrings {
     /** 跳过理由：没有适配当前游戏版本与加载器的文件。 */
     fun modsDepNoMatchingFile(): String
 
+    /** 失败理由：版本不符升级时，没有找到满足版本范围的新版本。 */
+    fun modsDepNoVersionInRange(range: String): String
+
+    /** 失败理由：版本不符升级时，没有找到已装的旧版本文件。 */
+    fun modsDepUpgradeOldMissing(): String
+
     /** 失败理由：异常里没有消息时用。 */
     fun modsDepUnknownReason(): String
 
@@ -7440,6 +7446,7 @@ object UiStringsZhCn : UiStrings {
         UiText.MOD_CONFLICT_POTENTIAL_ONLY -> "两个都装着的不兼容没发现；另有作者提到但没装的，列在卡片里。"
         UiText.MOD_LAUNCH_INSTALL_MISSING -> "补装前置"
         UiText.MOD_LAUNCH_ENABLE_MISSING -> "启用它"
+        UiText.MOD_LAUNCH_UPGRADE_MISSING -> "升级前置"
         UiText.MOD_OLD_NOT_DISABLED -> "旧版没停用："
         UiText.MOD_ADOPT_FAILED -> "搬模组失败："
         UiText.MOD_ONE_FAILED -> "失败"
@@ -9665,6 +9672,12 @@ object UiStringsZhCn : UiStrings {
 
     override fun modsDepNoMatchingFile(): String =
         "没有适配当前游戏版本/加载器的文件"
+
+    override fun modsDepNoVersionInRange(range: String): String =
+        "没有满足版本要求（" + range + "）的新版本"
+
+    override fun modsDepUpgradeOldMissing(): String =
+        "没有找到已装的旧版本文件"
 
     override fun modsDepUnknownReason(): String =
         "未知原因"
@@ -15691,6 +15704,7 @@ object UiStringsEnUs : UiStrings {
         UiText.MOD_CONFLICT_POTENTIAL_ONLY -> "No incompatible pair is installed together; the ones the authors mention but you have not installed are listed in the card."
         UiText.MOD_LAUNCH_INSTALL_MISSING -> "Install dependencies"
         UiText.MOD_LAUNCH_ENABLE_MISSING -> "Enable it"
+        UiText.MOD_LAUNCH_UPGRADE_MISSING -> "Upgrade it"
         UiText.MOD_OLD_NOT_DISABLED -> "The old version was not disabled:"
         UiText.MOD_ADOPT_FAILED -> "Copying the mods failed:"
         UiText.MOD_ONE_FAILED -> "failed"
@@ -17809,6 +17823,12 @@ object UiStringsEnUs : UiStrings {
 
     override fun modsDepNoMatchingFile(): String =
         "No file matches this game version and loader"
+
+    override fun modsDepNoVersionInRange(range: String): String =
+        "No release satisfies the required version range (" + range + ")"
+
+    override fun modsDepUpgradeOldMissing(): String =
+        "The installed old version file was not found"
 
     override fun modsDepUnknownReason(): String =
         "Unknown reason"

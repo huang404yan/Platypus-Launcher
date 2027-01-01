@@ -1246,6 +1246,89 @@ fun LaunchPage(
     }
 
     /**
+     * 启动前兼容性弹窗里的「升级前置」：版本不符时把已装的旧版本换成满足范围的新版本。
+     * 走更新事务（装新包、旧包停用、失败回滚），装完重查兼容性：全清就接着启动。
+     */
+    suspend fun upgradeMismatchedDependency(dependencyId: String, requiredRange: String) {
+        val target = pendingLaunchInstance ?: return
+        val java = pendingLaunchJava
+        if (fixingMissingDeps) return
+        val id = dependencyId.trim()
+        if (id.isEmpty()) return
+        fixingMissingDeps = true
+        missingFixFailed = false
+        missingFixStatus = strings[UiText.MODS_DEP_RESOLVING]
+        try {
+            val gameDir = InstanceLayouts.of(target).gameDir
+            val modsDir = ModScanner.modsDir(gameDir)
+            val loader = target.loader
+                .takeIf { it != LoaderKind.VANILLA && it != LoaderKind.OTHER } ?: LoaderKind.FABRIC
+            val result = withContext(Dispatchers.IO) {
+                ModQuickFix.upgradeDependency(
+                    gameDir = gameDir,
+                    dependencyId = id,
+                    requiredRange = requiredRange,
+                    gameVersion = target.gameVersion.trim().ifBlank { null },
+                    loader = loader,
+                    instanceDir = target.directory,
+                    historyFile = backend?.configFiles?.modUpdates,
+                    strings = strings,
+                    preferences = downloadPrefs,
+                    onStep = { step -> missingFixStatus = step },
+                )
+            }
+            when (result) {
+                is Outcome.Ok -> {
+                    val record = result.value
+                    val summary = strings.modUpdated(
+                        record.toVersion,
+                        record.toFile,
+                        record.oldDisabledFile?.let { strings.modOldDisabled(it) }.orEmpty(),
+                    )
+                    val checked = withContext(Dispatchers.IO) {
+                        runCancellableCatching { ModCompatibility.check(modsDir) }
+                    }
+                    val report = checked.getOrNull()
+                    if (report == null) {
+                        val error = checked.exceptionOrNull()
+                        missingFixFailed = true
+                        missingFixStatus = listOf(summary, strings.modLaunchCheckFailed(error?.message ?: error?.toString().orEmpty()))
+                            .filter { it.isNotBlank() }
+                            .joinToString(" ")
+                        return
+                    }
+                    pendingLaunchIssues = report.issues
+                    missingFixStatus = summary
+                    if (report.issues.isEmpty()) {
+                        pendingLaunchIssues = emptyList()
+                        pendingLaunchInstance = null
+                        pendingLaunchJava = null
+                        missingFixStatus = ""
+                        missingFixFailed = false
+                        notice = summary
+                        launchCancelRequested = false
+                        startLaunch(target, java)
+                    }
+                }
+                is Outcome.Failed -> {
+                    missingFixFailed = true
+                    missingFixStatus = describeFailure(result.reason.message, result.reason.hint)
+                }
+                Outcome.Cancelled -> {
+                    missingFixStatus = strings[UiText.MOD_INSTALL_CANCELLED]
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            missingFixFailed = true
+            missingFixStatus = describeFailure(e.message ?: e.toString(), null)
+        } finally {
+            fixingMissingDeps = false
+        }
+    }
+
+    /**
      * 结束某个实例的游戏。
      *
      * 默认结束当前选中那一版；卡片上没给 key 时，退回「这一页最近起的那一个」（handle）。
@@ -2024,15 +2107,22 @@ fun LaunchPage(
                                     modCompatibilityIssueText(strings, issue),
                                     modifier = Modifier.weight(1f),
                                 )
-                                if (issue.kind == ModCompatibilityIssueKind.MISSING_DEPENDENCY) {
-                                    val enable = missingEnableOptions[issue.dependencyId.lowercase()]
+                                if (issue.kind == ModCompatibilityIssueKind.MISSING_DEPENDENCY ||
+                                    issue.kind == ModCompatibilityIssueKind.VERSION_MISMATCH
+                                ) {
+                                    val enable = if (issue.kind == ModCompatibilityIssueKind.MISSING_DEPENDENCY) {
+                                        missingEnableOptions[issue.dependencyId.lowercase()]
+                                    } else {
+                                        null
+                                    }
                                     TextButton(
                                         onClick = {
                                             scope.launch {
-                                                if (enable != null) {
-                                                    enableDisabledDependency(enable.fileName)
-                                                } else {
-                                                    installMissingDependencies(listOf(issue.dependencyId))
+                                                when {
+                                                    enable != null -> enableDisabledDependency(enable.fileName)
+                                                    issue.kind == ModCompatibilityIssueKind.VERSION_MISMATCH ->
+                                                        upgradeMismatchedDependency(issue.dependencyId, issue.requiredRange)
+                                                    else -> installMissingDependencies(listOf(issue.dependencyId))
                                                 }
                                             }
                                         },
@@ -2040,8 +2130,12 @@ fun LaunchPage(
                                     ) {
                                         Text(
                                             strings[
-                                                if (enable != null) UiText.MOD_LAUNCH_ENABLE_MISSING
-                                                else UiText.MOD_LAUNCH_INSTALL_MISSING
+                                                when {
+                                                    enable != null -> UiText.MOD_LAUNCH_ENABLE_MISSING
+                                                    issue.kind == ModCompatibilityIssueKind.VERSION_MISMATCH ->
+                                                        UiText.MOD_LAUNCH_UPGRADE_MISSING
+                                                    else -> UiText.MOD_LAUNCH_INSTALL_MISSING
+                                                }
                                             ],
                                         )
                                     }
