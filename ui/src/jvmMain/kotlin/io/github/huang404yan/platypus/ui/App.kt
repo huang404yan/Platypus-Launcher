@@ -5,8 +5,6 @@ import io.github.huang404yan.platypus.core.engine.server.defaultServerInstallRun
 import io.github.huang404yan.platypus.core.engine.server.ServerInstallRunner
 import io.github.huang404yan.platypus.core.engine.task.TaskCenter
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -174,9 +172,6 @@ fun App(
     // 页面代码一行都不用知道 —— 全仓库的颜色都走 MaterialTheme.colorScheme。
     var theme by remember { mutableStateOf(LauncherTheme.AUTO) }
 
-    // 简洁档自 2027-01-01 起暂停开放：入口撤掉，一律按完整档渲染。
-    val uiMode = UiMode.FULL
-
     // 「收进通知区」。默认关：托盘是「以为关了其实没关」的来源，征得同意才装。
     // 这一格同样在最外层持有，因为宿主要靠它决定装不装托盘图标。
     var trayEnabled by remember { mutableStateOf(false) }
@@ -289,13 +284,8 @@ fun App(
     LaunchedEffect(launcherLanguage) { onLauncherLanguageChanged(launcherLanguage) }
 
     PlatypusTheme(theme, uiFontFamily(uiFont)) {
-        // 动效喂给整棵树：各处动画统一走 Motion.kt 里的助手（motionColorAsState /
-        // motionFloatAsState / motionDpAsState / MotionFade / MotionCrossfade），这里一关，
-        // 它们直接给目标值、整层不建，不是把时长拨快，不用逐个页面加判断。
-        //
-        // 只由界面模式决定（2026-11-22 用户口径）：简洁档兼作性能档，完整档留动效。
-        // 原先那格独立的「少动一点」已经删了 —— 两个开关叠在一起，勾哪个都看不出差别。
-        // 判断收在 UiPolicy 里，这里只取结果 —— 页面侧仍不需要知道有这一档。
+        // 各处动画统一走 Motion.kt 里的助手（motionColorAsState /
+        // motionFloatAsState / motionDpAsState / MotionFade / MotionCrossfade）。
         //
         // 界面语言同样在最外层灌一次（与上面那些进程级全局量同一个理由）：页面切页会被
         // 重建，每页各读一次设置既慢又会在切换瞬间闪一下语言。换语言时换掉这里的值，
@@ -310,7 +300,6 @@ fun App(
         // 所以按当前语言装一次，换语言时跟着重装。
         SideEffect { LocalizedPlatformTexts.install(launcherLanguage) }
         CompositionLocalProvider(
-            LocalReduceMotion provides UiPolicy.reducesMotion(uiMode),
             LocalUiStrings provides UiTexts.of(launcherLanguage),
             LocalDownloadPreferences provides downloadPrefs,
             LocalDensity provides Density(
@@ -508,7 +497,6 @@ fun App(
         Column(Modifier.fillMaxSize()) {
             TopBar(
                 current = page,
-                uiMode = uiMode,
                 // 顶栏右侧那粒身份：每一页都在，点一下去「设置 → 账号」。
                 // 切换本身仍在启动页那一处（那边有完整的三格选择器），
                 // 这里只负责「随时看得见」和「一键到达」，不重复造第二个选择器。
@@ -562,13 +550,10 @@ fun App(
             )
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 // 左列二级：只有「下载 / 设置 / 更多」有，启动与联机没有 —— 那两页的东西全在一屏里。
-                // 简洁模式把不常用的二级项挪到「更多」那一组下面。分组只在左列生效，
-                // 选中态与刷新按钮仍按 sub.id 走，与完整模式完全一样。
-                val groups = UiPolicy.subTabGroups(page, uiMode)
-                if (groups.any { it.tabs.isNotEmpty() }) {
+                val subTabs = PAGE_SUB_TABS[page].orEmpty()
+                if (subTabs.isNotEmpty()) {
                     SubColumn(
-                        uiMode = uiMode,
-                        groups = groups,
+                        tabs = subTabs,
                         currentSub = subTabOf(page),
                         onSelectSub = { sub -> subSelection[page.name] = sub },
                         onRefreshSub = { sub -> if (sub == subTabOf(page)) refreshTick++ },
@@ -579,7 +564,7 @@ fun App(
                 val compact = rememberCompactWindow()
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
-                        .padding(if (uiMode == UiMode.SIMPLE || compact) Space.LG else Space.XL),
+                        .padding(if (compact) Space.LG else Space.XL),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     // 换一级页时淡入 + 一点点横向位移，代替原来的硬切。
@@ -622,7 +607,6 @@ fun App(
                             refreshTick = overlayTick,
                             identityTick = identityTick,
                             externalLogin = externalLogin,
-                            uiMode = uiMode,
                             runningGames = runningGames,
                             runningTick = runningTick,
                             onIdentityChanged = { identityTick++ },
@@ -649,34 +633,26 @@ fun App(
                             newsTranslator = newsTranslator,
                         )
                     }
-                    val pageMillis = motionMillis(Motion.BASE)
+                    val pageMillis = Motion.BASE
                     val pageShiftIn = with(LocalDensity.current) { Motion.SHIFT_IN.roundToPx() }
                     val pageShiftOut = with(LocalDensity.current) { Motion.SHIFT_OUT.roundToPx() }
-                    // 勾了「少动一点」就不驱动任何过渡：AnimatedContent 这层结构留着
-                    // （换页的两侧内容仍然按 targetState 渲染），但一帧动画都不跑。
-                    // 见 Motion.kt 里 LocalReduceMotion 的说明 —— 把时长压到 1ms 并不省开销。
-                    val reducePageMotion = LocalReduceMotion.current
                     if (page != Page.LAUNCH) AnimatedContent(
                         targetState = page,
                         modifier = Modifier.widthIn(max = PAGE_MAX_WIDTH).fillMaxSize(),
                         transitionSpec = {
-                            if (reducePageMotion) {
-                                EnterTransition.None togetherWith ExitTransition.None
-                            } else {
-                                val forward = targetState.ordinal >= initialState.ordinal
-                                val shift = if (forward) 1 else -1
-                                (
-                                    fadeIn(animationSpec = tween(pageMillis)) +
-                                        slideInHorizontally(animationSpec = tween(pageMillis)) {
-                                            shift * pageShiftIn
-                                        }
-                                    ).togetherWith(
-                                    fadeOut(animationSpec = tween(pageMillis)) +
-                                        slideOutHorizontally(animationSpec = tween(pageMillis)) {
-                                            -shift * pageShiftOut
-                                        },
-                                )
-                            }
+                            val forward = targetState.ordinal >= initialState.ordinal
+                            val shift = if (forward) 1 else -1
+                            (
+                                fadeIn(animationSpec = tween(pageMillis)) +
+                                    slideInHorizontally(animationSpec = tween(pageMillis)) {
+                                        shift * pageShiftIn
+                                    }
+                                ).togetherWith(
+                                fadeOut(animationSpec = tween(pageMillis)) +
+                                    slideOutHorizontally(animationSpec = tween(pageMillis)) {
+                                        -shift * pageShiftOut
+                                    },
+                            )
                         },
                         label = "page",
                     ) { shown ->
@@ -702,10 +678,9 @@ fun App(
                                 // 「装的是什么」和「这个版本装了什么」是同一件事的两头：
                                 // 从详情页跳过来时带上那个实例，用户不用再选一遍。
                                 focusInstanceKey = focusKey.orEmpty(),
-                                uiMode = uiMode,
                             )
                             // 整合包页没有可刷新的清单（见 Navigation.kt 里那一项的说明），不传 tick
-                            DOWNLOAD_TAB_MODPACK -> ModpackPage(initialGameRoot, backend, uiMode = uiMode) { instance ->
+                            DOWNLOAD_TAB_MODPACK -> ModpackPage(initialGameRoot, backend) { instance ->
                                 focusKey = instanceKey(instance)
                                 launchRequestKey = null
                                 page = Page.LAUNCH
@@ -716,7 +691,6 @@ fun App(
                                 kind = PackKind.DATAPACK,
                                 refreshTick = tick,
                                 focusInstanceKey = focusKey.orEmpty(),
-                                uiMode = uiMode,
                             )
                             DOWNLOAD_TAB_RESOURCEPACKS -> PacksPage(
                                 initialGameRoot = initialGameRoot,
@@ -724,7 +698,6 @@ fun App(
                                 kind = PackKind.RESOURCE_PACK,
                                 refreshTick = tick,
                                 focusInstanceKey = focusKey.orEmpty(),
-                                uiMode = uiMode,
                             )
                             DOWNLOAD_TAB_SHADERS -> PacksPage(
                                 initialGameRoot = initialGameRoot,
@@ -733,11 +706,10 @@ fun App(
                                 refreshTick = tick,
                                 // 详情页「去下载光影」跳过来时带上那个实例
                                 focusInstanceKey = focusKey.orEmpty(),
-                                uiMode = uiMode,
                             )
                             // 服务端不登记实例，所以没有「装完去启动」的回调
-                            DOWNLOAD_TAB_SERVER -> ServerPage(initialGameRoot, backend, serverInstallRunner, uiMode = uiMode)
-                            else -> DownloadsPage(initialGameRoot, backend, tick, uiMode = uiMode) { instance ->
+                            DOWNLOAD_TAB_SERVER -> ServerPage(initialGameRoot, backend, serverInstallRunner)
+                            else -> DownloadsPage(initialGameRoot, backend, tick) { instance ->
                                 if (page == Page.DOWNLOAD) {
                                     focusKey = instanceKey(instance)
                                     launchRequestKey = null
@@ -747,7 +719,7 @@ fun App(
                                 }
                             }
                         } }
-                        Page.LINK -> LinkPage(initialGameRoot = initialGameRoot, backend = backend, serverInstallRunner = serverInstallRunner, uiMode = uiMode) { address ->
+                        Page.LINK -> LinkPage(initialGameRoot = initialGameRoot, backend = backend, serverInstallRunner = serverInstallRunner) { address ->
                             quickPlay = address
                             page = Page.LAUNCH
                         }
@@ -757,7 +729,6 @@ fun App(
                             subTab = shownSub,
                             refreshTick = tick,
                             theme = theme,
-                            uiMode = uiMode,
                             launcherLanguage = launcherLanguage,
                             // 换语言同理：立刻重画，同时由设置页把选择写进设置文件。
                             onLauncherLanguageChange = { launcherLanguage = it },
@@ -789,10 +760,10 @@ fun App(
                             onTranslateEndpointChange = { translateEndpoint = it },
                         ) }
                         Page.MORE -> SubContent(sub) { shownSub -> when (shownSub) {
-                            MORE_TAB_ABOUT -> AboutPage(backend = backend, uiMode = uiMode)
-                            MORE_TAB_DIAG -> DiagnosticPage(backend = backend, initialGameRoot = initialGameRoot, uiMode = uiMode)
-                            MORE_TAB_TOOLBOX -> ToolboxPage(backend = backend, initialGameRoot = initialGameRoot, uiMode = uiMode)
-                            else -> HelpPage(uiMode = uiMode) { target ->
+                            MORE_TAB_ABOUT -> AboutPage(backend = backend)
+                            MORE_TAB_DIAG -> DiagnosticPage(backend = backend, initialGameRoot = initialGameRoot)
+                            MORE_TAB_TOOLBOX -> ToolboxPage(backend = backend, initialGameRoot = initialGameRoot)
+                            else -> HelpPage { target ->
                                 // 「去这里」要既切页又选中那一页的二级项：只切页的话，
                                 // 用户会落在默认的二级项上，还是找不到说明里说的那个入口。
                                 when (target) {
@@ -833,11 +804,9 @@ fun App(
         val shownOverlay = currentOverlay ?: lastOverlay
         // 副页面是整屏换的，进 12dp、出 8dp；绝对距离不随窗口变宽，也不会滑成整屏。
         // 时长用 SLOW：它比换页「重」一点，慢一点才像被推进来的。
-        val overlayMillis = motionMillis(Motion.SLOW)
+        val overlayMillis = Motion.SLOW
         val overlayShiftIn = with(LocalDensity.current) { Motion.SHIFT_IN.roundToPx() }
         val overlayShiftOut = with(LocalDensity.current) { Motion.SHIFT_OUT.roundToPx() }
-        // 用 MotionFade 而不是直接写 AnimatedVisibility：勾了「少动一点」时这层组件整个不建，
-        // 副页面跟着 overlay 立刻进出，不跑淡入淡出也不每帧重组内容。
         MotionFade(
             visible = currentOverlay != null,
             enter = fadeIn(tween(overlayMillis)) +
@@ -909,7 +878,6 @@ fun App(
                                         println("[setup] instance deleted")
                                         closeOverlay()
                                     },
-                                    uiMode = uiMode,
                                     // 存档页点「进这个世界」：与联机页「直接进」同一个入口，
                                     // 记下目录名、切到启动页、关掉覆盖层。
                                     onLaunchWorld = { world ->
@@ -1225,7 +1193,6 @@ fun App(
 @Composable
 private fun TopBar(
     current: Page,
-    uiMode: UiMode = UiMode.DEFAULT,
     onSelect: (Page) -> Unit,
     /** 这一轮里还有几个版本在跑。 */
     runningCount: Int = 0,
@@ -1261,7 +1228,7 @@ private fun TopBar(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(if (uiMode == UiMode.SIMPLE || compact) 54.dp else 60.dp)
+                .height(if (compact) 54.dp else 60.dp)
                 .padding(horizontal = if (compact) Space.SM else Space.MD, vertical = Space.SM),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1288,7 +1255,7 @@ private fun TopBar(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                         )
-                        if (!compact && uiMode != UiMode.SIMPLE) {
+                        if (!compact) {
                             Text(
                                 if (Brand.isPreview) Brand.PREVIEW_NAME_EN else Brand.NAME_EN,
                                 style = MaterialTheme.typography.labelSmall,
@@ -1866,8 +1833,7 @@ private fun SubContent(current: String, content: @Composable (String) -> Unit) {
  */
 @Composable
 private fun SubColumn(
-    uiMode: UiMode = UiMode.DEFAULT,
-    groups: List<SubTabGroup>,
+    tabs: List<SubTab>,
     currentSub: String,
     onSelectSub: (String) -> Unit,
     onRefreshSub: (String) -> Unit,
@@ -1879,8 +1845,7 @@ private fun SubColumn(
     val compact = rememberCompactWindow()
     Surface(
         modifier = Modifier.width(
-            if (uiMode == UiMode.SIMPLE) (if (compact) 150.dp else 160.dp)
-            else (if (compact) 150.dp else 176.dp),
+            if (compact) 150.dp else 176.dp,
         ).fillMaxHeight(),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
     ) {
@@ -1893,19 +1858,7 @@ private fun SubColumn(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = if (compact) Space.SM else Space.MD, vertical = Space.MD),
             ) {
-            groups.forEach { group ->
-                // 带标题的组前面先画一行小字。只在简洁模式下出现（完整模式只有一个无标题组），
-                // 作用是告诉用户「下面这几项还在，只是不常点」。
-                val groupLabel = strings.groupName(group)
-                if (groupLabel != null) {
-                    Text(
-                        groupLabel,
-                        Modifier.padding(start = Space.MD, top = Space.MD, bottom = Space.XS),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                group.tabs.forEach { sub ->
+            tabs.forEach { sub ->
                     val active = sub.id == currentSub
                     // 选中底色淡进去而不是跳过去：二级项切换本身是 Crossfade，
                     // 左边这一列如果硬切，两边节奏就对不上了。
@@ -1955,7 +1908,6 @@ private fun SubColumn(
                             }
                         }
                     }
-                }
             }
             }
             Text(

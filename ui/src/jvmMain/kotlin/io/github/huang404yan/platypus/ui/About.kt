@@ -46,8 +46,6 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiText
 @Composable
 fun AboutPage(
     backend: LauncherBackend? = null,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层。分段界线沿用页面既有的 HorizontalDivider，不另画。 */
-    uiMode: UiMode = UiMode.FULL,
 ) {
     val shell = backend?.systemShell
     val strings = LocalUiStrings.current
@@ -101,12 +99,12 @@ fun AboutPage(
         InfoRowLink(strings[UiText.ABOUT_REPO_LABEL], Brand.HOMEPAGE) { notice = openUrlNotice(shell, it, strings) }
 
         Spacer(Modifier.height(Space.XS))
-        DownloadGuide(strings, uiMode = uiMode) { notice = openUrlNotice(shell, it, strings) }
+        DownloadGuide(strings) { notice = openUrlNotice(shell, it, strings) }
 
         // 绿色 zip 版不显示检查更新（更新包体不好用）；安装版保留。
         if (backend?.isInstalledEdition != false) {
             Spacer(Modifier.height(Space.XS))
-            UpdateSection(uiMode = uiMode) { notice = openUrlNotice(shell, it, strings) }
+            UpdateSection { notice = openUrlNotice(shell, it, strings) }
         }
 
         Spacer(Modifier.height(Space.XS))
@@ -117,7 +115,7 @@ fun AboutPage(
         Spacer(Modifier.height(Space.XS))
         HorizontalDivider()
 
-        DonateSection(strings, uiMode = uiMode) { notice = openUrlNotice(shell, it, strings) }
+        DonateSection(strings) { notice = openUrlNotice(shell, it, strings) }
 
         Spacer(Modifier.height(Space.XS))
         HorizontalDivider()
@@ -159,7 +157,7 @@ fun AboutPage(
  * 安卓的孵化版（开源版）不发产物、只公开源码，所以这里只提一句怎么拿源码，不指向发布页。
  */
 @Composable
-private fun DownloadGuide(strings: UiStrings, uiMode: UiMode = UiMode.FULL, onOpenUrl: (String) -> Unit) {
+private fun DownloadGuide(strings: UiStrings, onOpenUrl: (String) -> Unit) {
     val body: @Composable () -> Unit = {
         Text(
             strings[UiText.ABOUT_DOWNLOAD_INTRO],
@@ -180,20 +178,13 @@ private fun DownloadGuide(strings: UiStrings, uiMode: UiMode = UiMode.FULL, onOp
             Text(strings[UiText.ABOUT_OPEN_RELEASES])
         }
     }
-    if (uiMode == UiMode.SIMPLE) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(strings[UiText.ABOUT_DOWNLOAD_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             body()
-        }
-    } else {
-        Card(
-            Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                Text(strings[UiText.ABOUT_DOWNLOAD_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                body()
-            }
         }
     }
 }
@@ -320,7 +311,7 @@ private fun CreditCard(item: Credit, strings: UiStrings, onOpenUrl: (String) -> 
  * 把所有人的链接并排放在一起、标清名字，比藏在一个二级弹窗里诚实。
  */
 @Composable
-private fun DonateSection(strings: UiStrings, uiMode: UiMode = UiMode.FULL, onOpenUrl: (String) -> Unit) {
+private fun DonateSection(strings: UiStrings, onOpenUrl: (String) -> Unit) {
     Text(strings[UiText.ABOUT_DONATE_TITLE], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     Text(
         strings[UiText.ABOUT_DONATE_INTRO],
@@ -350,11 +341,13 @@ private fun DonateSection(strings: UiStrings, uiMode: UiMode = UiMode.FULL, onOp
         }
     }
 
-    if (uiMode == UiMode.SIMPLE) {
-        Column(Modifier.fillMaxWidth().padding(top = Space.XS), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+    Card(
+        Modifier.fillMaxWidth().padding(top = Space.XS),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Text(strings[UiText.ABOUT_SELF_TITLE], style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             if (Brand.SELF_DONATE_URL.isBlank()) {
-                // 没开户就直说。留一个灰按钮或者「即将上线」都算骗点击。
                 Text(
                     Brand.SELF_DONATE_NONE,
                     style = MaterialTheme.typography.bodySmall,
@@ -363,26 +356,6 @@ private fun DonateSection(strings: UiStrings, uiMode: UiMode = UiMode.FULL, onOp
             } else {
                 TextButton(onClick = { onOpenUrl(Brand.SELF_DONATE_URL) }) {
                     Text(strings[UiText.ABOUT_SELF_DONATE])
-                }
-            }
-        }
-    } else {
-        Card(
-            Modifier.fillMaxWidth().padding(top = Space.XS),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
-                Text(strings[UiText.ABOUT_SELF_TITLE], style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                if (Brand.SELF_DONATE_URL.isBlank()) {
-                    Text(
-                        Brand.SELF_DONATE_NONE,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    TextButton(onClick = { onOpenUrl(Brand.SELF_DONATE_URL) }) {
-                        Text(strings[UiText.ABOUT_SELF_DONATE])
-                    }
                 }
             }
         }

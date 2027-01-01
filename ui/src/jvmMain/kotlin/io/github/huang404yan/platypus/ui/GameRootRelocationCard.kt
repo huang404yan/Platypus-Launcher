@@ -54,8 +54,6 @@ internal fun GameRootRelocationCard(
     onRelocated: (newRoot: String) -> Unit,
     onNotice: (text: String, isError: Boolean) -> Unit,
     enabled: Boolean,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片承载、简洁档单层。默认完整档：未传即保持旧渲染。 */
-    uiMode: UiMode = UiMode.FULL,
 ) {
     var targetText by remember { mutableStateOf("") }
     var plan by remember { mutableStateOf<GameRootRelocation.Plan?>(null) }
@@ -153,7 +151,6 @@ internal fun GameRootRelocationCard(
     SettingCard(
         strings[UiText.SETTINGS_RELOCATE_TITLE],
         strings[UiText.SETTINGS_RELOCATE_SUBTITLE],
-        uiMode = uiMode,
     ) {
         Row(
             Modifier.fillMaxWidth(),

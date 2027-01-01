@@ -119,8 +119,6 @@ internal fun JavaTab(
     gameRoot: String,
     refreshTick: Int = 0,
     launcherDir: FsPath? = backend?.launcherDir,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。默认完整档：未传即保持旧渲染。 */
-    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -230,7 +228,7 @@ internal fun JavaTab(
     LaunchedEffect(backend, gameRoot, refreshTick) { reload() }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
-        SettingCard(strings[UiText.JAVA_RUNTIME_CARD_TITLE], strings[UiText.JAVA_RUNTIME_CARD_DESC], uiMode = uiMode) {
+        SettingCard(strings[UiText.JAVA_RUNTIME_CARD_TITLE], strings[UiText.JAVA_RUNTIME_CARD_DESC]) {
             Text(
                 strings[UiText.JAVA_RUNTIME_CARD_HINT],
                 style = MaterialTheme.typography.bodySmall,
@@ -282,11 +280,9 @@ internal fun JavaTab(
             }
         }
 
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.JAVA_NEED_CARD_TITLE],
             strings[UiText.JAVA_NEED_CARD_DESC],
-            uiMode = uiMode,
         ) {
             if (instances.isEmpty()) {
                 Text(
@@ -316,8 +312,7 @@ internal fun JavaTab(
             }
         }
 
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-        SettingCard(strings[UiText.JAVA_DETECTED_CARD_TITLE], strings[UiText.JAVA_DETECTED_CARD_DESC], uiMode = uiMode) {
+        SettingCard(strings[UiText.JAVA_DETECTED_CARD_TITLE], strings[UiText.JAVA_DETECTED_CARD_DESC]) {
             OutlinedButton(
                 onClick = {
                     if (backend == null) return@OutlinedButton
@@ -450,11 +445,9 @@ internal fun JavaTab(
                 strings = strings,
             )
         }
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.JAVA_DIAG_CARD_TITLE],
             strings[UiText.JAVA_DIAG_CARD_DESC],
-            uiMode = uiMode,
         ) {
             Text(
                 javaDiagnosisCounts(diagnosis, strings) + "　" + diagnosis.headline(strings),

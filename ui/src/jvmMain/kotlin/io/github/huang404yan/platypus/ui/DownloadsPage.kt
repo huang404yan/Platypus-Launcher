@@ -595,8 +595,6 @@ fun DownloadsPage(
     backend: LauncherBackend? = null,
     /** 左栏「刷新」按钮的信号：每点一次加一，页面拿它当 LaunchedEffect 的 key。 */
     refreshTick: Int = 0,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
-    uiMode: UiMode = UiMode.DEFAULT,
     onInstalled: (Instance) -> Unit = {},
 ) {
     val strings = LocalUiStrings.current
@@ -1046,7 +1044,7 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
         ) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
-                verticalArrangement = Arrangement.spacedBy(if (uiMode == UiMode.SIMPLE) Space.SM else Space.MD),
+                verticalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
                 PageTitleBlock(
                     title = strings[UiText.DOWNLOADS_TITLE],
@@ -1074,9 +1072,8 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                 attempt = install.attempt,
             )
 
-            // 3a 试点（docs/76:260 + docs/94 R6）：页面按职责分四个分区，完整档卡片承载、
-            // 简洁档单层加分隔线；安装状态横幅自带卡片，留在分区外。
-            SectionBlock(uiMode) {
+            // 页面按职责分四个分区，卡片承载；安装状态横幅自带卡片，留在分区外。
+            SectionBlock {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1104,12 +1101,9 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                 }
                 if (pickNotice.isNotBlank()) DownloadHint(pickNotice, error = true)
             }
-            if (uiMode == UiMode.SIMPLE) {
-                SimpleSectionDivider()
-            }
 
 
-            SectionBlock(uiMode) {
+            SectionBlock {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1161,7 +1155,7 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                     null
                 }
                 if (emptyGuide != null) {
-                    EmptyGuideCard(card = emptyGuide, uiMode = uiMode) { action ->
+                    EmptyGuideCard(card = emptyGuide) { action ->
                         when (action) {
                             EmptyGuide.Action.CLEAR_FILTER -> filterText = ""
                             EmptyGuide.Action.RETRY -> scrollScope.launch { refreshManifest() }
@@ -1237,12 +1231,9 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                     }
                 }
             }
-            if (uiMode == UiMode.SIMPLE) {
-                SimpleSectionDivider()
-            }
 
 
-            SectionBlock(uiMode) {
+            SectionBlock {
                 // P0-9：版本列表之后是选中版本摘要 → 加载器（选中才展开该加载器选项）→ 安装。
                 Row(
                     Modifier.fillMaxWidth(),
@@ -1411,15 +1402,12 @@ LaunchedEffect(install.phase, install.finishedAtMillis) {
                     )
                 }
             }
-                if (uiMode == UiMode.SIMPLE) {
-                    SimpleSectionDivider()
-                }
                 // 分步进度：每一步一行，卡在哪一步一眼能看出来。
                 // 进度条与百分比不在这里重复了 —— 顶部的摘要卡已经画了一份，两处在同一屏里
                 // 显示同一个百分比只会让人怀疑哪个才是真的。
-                // 没在安装时整块不画：空闲的分区卡在完整档就是一条白条（2026-12-31 走查反馈）。
+                // 没在安装时整块不画：空闲的分区卡就是一条白条（2026-12-31 走查反馈）。
 if (currentStep != InstallStep.IDLE && !completionDismissed) {
-    SectionBlock(uiMode) {
+    SectionBlock {
         StepList(currentStep = currentStep, states = stepStates, strings = strings)
     }
                 }
@@ -1579,8 +1567,6 @@ if (finished != null && settled) return
         null
     }
     val doneBar = finished != null && !settled
-    // 简洁档不留动效时 MotionResize 返回空 Modifier，不挂 animateContentSize：
-    // 它按尺寸逐帧跑，卡片高度每变一次都要重组一整段。
     val cardResize = MotionResize()
     Card(
         Modifier.fillMaxWidth(),
@@ -1643,7 +1629,7 @@ if (finished != null && settled) return
                 // 装完先走满 100%，停 5 秒再收掉：停一下是让「满了」这件事被看见。
                 doneBar -> ProgressBar(1f)
                 fraction != null -> ProgressBar(fraction)
-                !isError && finished == null -> IndeterminateBar(elapsedMs)
+                !isError && finished == null -> IndeterminateBar()
                 else -> Unit
             }
             // 2026-12-26 回执 BF-05：进度/速度/源这些字每半秒都在变长变短，折行一换就像在左右晃。
@@ -1781,50 +1767,24 @@ private fun formatProgressDetail(step: StepProgress, strings: UiStrings = UiStri
  *
  * 用途是跑 Forge / NeoForge 安装器那种阶段——它是外部 java 子进程，只吐日志不报
  * 总进度，只能证明「还在动」。没有这条，界面几十分钟一动不动，用户以为卡死了。
- *
- * 简洁档（docs/76 拍板 2）：高光不建无限动画、停在原地，分不清「卡住」与「在下」，
- * 改在条下放一行每秒换一次的秒数文字。秒数跟页面可见性走：本页撤出组合树时
- * effect 自动取消，不在后台每秒重组。
  */
 @Composable
-private fun IndeterminateBar(elapsedMs: Long) {
-    val strings = LocalUiStrings.current
-    var seconds by remember { mutableStateOf(elapsedMs / 1000L) }
-    if (LocalReduceMotion.current) {
-        // 安装器回调一次就把基准校回真实已用时间，两次回调之间本地每秒 +1。
-        LaunchedEffect(elapsedMs) {
-            seconds = elapsedMs / 1000L
-            while (true) {
-                delay(1000L)
-                seconds++
-            }
-        }
-    }
-    val secondsText = indeterminateText(seconds) { strings.downloadsIndeterminateSeconds(it) }
+private fun IndeterminateBar() {
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .height(8.dp)
             .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small),
     ) {
-        if (secondsText == null) {
-            // 高光宽 35%，起点在 [0, 65%] 之间来回 —— 用实测宽度算，别写死 dp。
-            val highlight = maxWidth * 0.35f
-            val travel = maxWidth - highlight
-            Box(
-                Modifier
-                    .width(highlight)
-                    .fillMaxHeight()
-                    .offset(x = travel * motionIndeterminate(label = "indeterminate"))
-                    .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small),
-            )
-        }
-    }
-    if (secondsText != null) {
-        Text(
-            secondsText,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        // 高光宽 35%，起点在 [0, 65%] 之间来回 —— 用实测宽度算，别写死 dp。
+        val highlight = maxWidth * 0.35f
+        val travel = maxWidth - highlight
+        Box(
+            Modifier
+                .width(highlight)
+                .fillMaxHeight()
+                .offset(x = travel * motionIndeterminate(label = "indeterminate"))
+                .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small),
         )
     }
 }

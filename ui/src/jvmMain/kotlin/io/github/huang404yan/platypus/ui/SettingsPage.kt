@@ -138,19 +138,9 @@ fun SettingsPage(
     /** 用户点了另一套配色：上层立刻换，同时这一页把它写进设置。 */
     onThemeChange: (LauncherTheme) -> Unit = {},
     /**
-     * 当前界面模式。
-     *
-     * 与 [theme] 同一套约定：由 [App] 持有，这一页只负责「把用户选的存下来」
-     * 和「告诉上层立刻重画」—— 左列怎么分组、各页露哪些块都由上层那份状态决定。
-     */
-    uiMode: UiMode = UiMode.DEFAULT,
-    /** 用户点了另一档模式：上层立刻换，同时这一页把它写进设置。 */
-    onUiModeChange: (UiMode) -> Unit = {},
-
-    /**
      * 当前界面语言。
      *
-     * 与 [theme]、[uiMode] 是同一套约定：由 [App] 持有并决定整棵树用哪份文案，
+     * 与 [theme] 是同一套约定：由 [App] 持有并决定整棵树用哪份文案，
      * 这一页只负责「把用户选的存下来」和「告诉上层立刻换」。
      *
      * 默认按系统语言猜，与 [App] 里的初值同源 —— 单独测这一页时看到的是
@@ -172,7 +162,7 @@ fun SettingsPage(
     /**
      * 当前界面缩放百分比（80 ~ 150，100 = 不缩放）。
      *
-     * 与 [uiMode]、[launcherLanguage] 是同一套约定：由 [App] 在最外层灌进 Density，
+     * 与 [launcherLanguage] 是同一套约定：由 [App] 在最外层灌进 Density，
      * 这一页只负责「把用户选的存下来」和「告诉上层立刻重画」。
      */
     uiScalePercent: Int = UiScale.DEFAULT_PERCENT,
@@ -194,7 +184,7 @@ fun SettingsPage(
     /**
      * 这一页把「这一局用谁」改掉了。
      *
-     * 与 [onUiModeChange] 同一套：改的选择由这一页写盘，但顶栏那粒身份由上层持有，
+     * 与 [onThemeChange] 同一套：改的选择由这一页写盘，但顶栏那粒身份由上层持有，
      * 它看不见这里 —— 喊一声让它重读。触发点只有 [useAccount]（换号、改回离线，
      * 以及「移除的正好是当前那条」时那次自动退回离线）。
      */
@@ -264,21 +254,14 @@ fun SettingsPage(
     /** 空壳包的镜像根；完整版恒为空串，界面上也不显示这一格。 */
     var serverBase by remember { mutableStateOf("") }
     /**
-     * 这一页手上那份界面模式。
-     *
-     * 与 [theme] 不同，它同时由上层（[App]）传进来：那一份是「正在生效的」，
-     * 这一份是「设置文件里记着的」。正常情况下两者一致，点一下就是先改上层再写盘。
-     */
-    var uiModeText by remember { mutableStateOf(UiMode.DEFAULT.id) }
-    /**
      * 这一格存的是空串或某个语言的 id：空串 = 跟随系统。
      *
-     * 与 [uiModeText] 不同，空串在这里是有意义的值（不是「还没读到」），
+     * 空串在这里是有意义的值（不是「还没读到」），
      * 所以用字符串而不是 [LauncherLanguage] 存 —— 枚举里没有「跟随系统」这一项，
      * 硬塞一个进去会让「跟随系统」变成一个能被写进文件的假语言。
      */
     var languageText by remember { mutableStateOf("") }
-    /** 这一页手上那份托盘开关。与 [uiModeText] 同理：上层那份正在生效，这份是要写进文件的。 */
+    /** 这一页手上那份托盘开关。上层那份正在生效，这份是要写进文件的。 */
     var trayText by remember { mutableStateOf(false) }
     /** 这一页手上那份界面缩放百分比。与 [trayText] 同理。 */
     var scaleText by remember { mutableStateOf(UiScale.DEFAULT_PERCENT) }
@@ -325,10 +308,9 @@ fun SettingsPage(
         autoBackupKeep = settings.autoBackupKeep.toString()
         curseForgeKey = settings.curseForgeApiKey
         serverBase = settings.serverBase
-        uiModeText = UiMode.of(settings.uiMode).id
         // 存原样，不在这里「认不出就洗成空串」：认不出说明这值不是这个版本写的，
         // 读取方的 LauncherLanguage.resolve 会退「跟随系统」，而用户手改的字符串
-        // 不该被设置页一进来就悄悄抹掉（他与 uiMode 同一套口径）。
+        // 不该被设置页一进来就悄悄抹掉。
         languageText = settings.launcherLanguage
         trayText = settings.trayEnabled
         scaleText = UiScale.normalize(settings.uiScalePercent)
@@ -633,21 +615,6 @@ fun SettingsPage(
             failurePrefix = UiText.SETTINGS_FAIL_THEME,
             transform = { it.copy(theme = picked.id) },
             onFailure = { onThemeChange(launcherThemeOf(base.theme)) },
-        )
-    }
-
-    fun persistUiMode(picked: UiMode) {
-        uiModeText = picked.id
-        onUiModeChange(picked)
-        commit(
-            key = "uiMode",
-            failurePrefix = UiText.SETTINGS_FAIL_UI_MODE,
-            transform = { it.copy(uiMode = picked.id) },
-            onFailure = {
-                val stored = UiMode.of(base.uiMode)
-                uiModeText = stored.id
-                onUiModeChange(stored)
-            },
         )
     }
 
@@ -1031,8 +998,6 @@ fun SettingsPage(
                         savedAt = stored.updatedAt
                         InstanceLayouts.defaultIsolated = stored.defaultIsolation
                         if (stored.theme != theme.id) onThemeChange(launcherThemeOf(stored.theme))
-                        val mode = UiMode.of(stored.uiMode)
-                        if (mode != uiMode) onUiModeChange(mode)
                         val language = launcherLanguageOf(stored.launcherLanguage)
                         if (language != launcherLanguage) onLauncherLanguageChange(language)
                         if (stored.trayEnabled != trayEnabled) onTrayEnabledChange(stored.trayEnabled)
@@ -1123,7 +1088,6 @@ fun SettingsPage(
                     onUseOffline = { useAccount("") },
                     onSaveClientId = { saveClientId(it) },
                     externalLogin = externalLogin,
-                    uiMode = uiMode,
                 )
                 SETTINGS_TAB_DOWNLOAD -> DownloadTab(
                     current = DownloadSource.of(downloadSource),
@@ -1139,7 +1103,6 @@ fun SettingsPage(
                     onPickConnections = { persistConnections(it) },
                     parallelTasks = parallelTasks,
                     onPickParallelTasks = { persistParallelTasks(it) },
-                    uiMode = uiMode,
                 )
                 SETTINGS_TAB_SAVES -> SavesTab(
                     enabled = autoBackupEnabled,
@@ -1150,13 +1113,10 @@ fun SettingsPage(
                     onKeepChange = { autoBackupKeep = it },
                     loaded = loaded,
                     onResetDefaults = { resetSavesDefaults() },
-                    uiMode = uiMode,
                 )
                 SETTINGS_TAB_UI -> InterfaceTab(
                     theme = theme,
                     onPick = { persistTheme(it) },
-                    uiMode = UiMode.of(uiModeText),
-                    onPickUiMode = { persistUiMode(it) },
                     launcherLanguage = launcherLanguage,
                     languageSetting = languageText,
                     onPickLanguage = { persistLanguage(it) },
@@ -1173,7 +1133,6 @@ fun SettingsPage(
                     translateEndpoint = translateEndpointText,
                     onTranslateEndpointChange = { translateEndpointText = it },
                     onSaveTranslateEndpoint = { persistTranslateEndpoint(translateEndpointText) },
-                    mode = uiMode,
                 )
                 SETTINGS_TAB_OTHER -> OtherTab(
                     loadedFrom = loadedFrom,
@@ -1184,7 +1143,6 @@ fun SettingsPage(
                     transferBusy = transferBusy,
                     onExport = { exportSettings() },
                     onImport = { importSettings() },
-                    uiMode = uiMode,
                 )
                 else -> {
                     LaunchTab(
@@ -1205,9 +1163,8 @@ fun SettingsPage(
                         onGameLanguageChange = { persistGameLanguage(it) },
                         loaded = loaded,
                         onResetDefaults = { resetLaunchDefaults() },
-                        uiMode = uiMode,
                     )
-                    JavaTab(backend, gameRoot, refreshTick, uiMode = uiMode)
+                    JavaTab(backend, gameRoot, refreshTick)
                 }
             }
         }
@@ -1245,8 +1202,6 @@ private fun DownloadTab(
     onPickConnections: (Int) -> Unit,
     parallelTasks: Int,
     onPickParallelTasks: (Int) -> Unit,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
-    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     // 测速结果只活在这一页里：它是「这会儿哪条快」的现场快照，
@@ -1305,12 +1260,10 @@ private fun DownloadTab(
                     )
                 }
             }
-            if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         }
         SettingCard(
             strings[UiText.SETTINGS_DL_SOURCE_TITLE],
             strings[UiText.SETTINGS_DL_SOURCE_HINT],
-            uiMode = uiMode,
         ) {
             DownloadSource.entries.forEach { option ->
                 DownloadSourceRow(
@@ -1320,11 +1273,9 @@ private fun DownloadTab(
                 )
             }
         }
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_DL_PROBE_TITLE],
             strings[UiText.SETTINGS_DL_PROBE_HINT],
-            uiMode = uiMode,
         ) {
             val candidates = remember(serverBase) {
                 if (Endpoints.shell) {
@@ -1415,11 +1366,9 @@ private fun DownloadTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_DL_CONN_TITLE],
             strings.connectionsHint(DownloadPreference.MAX_CONNECTIONS),
-            uiMode = uiMode,
         ) {
             val auto = connections <= 0
             val effective = if (auto) DownloadPreference.DEFAULT_CONNECTIONS else connections
@@ -1473,11 +1422,9 @@ private fun DownloadTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_DL_PAR_TITLE],
             strings.parallelHint(LauncherSettings.DEFAULT_PARALLEL_TASKS),
-            uiMode = uiMode,
         ) {
             Text(
                 strings.parallelNowLine(parallelTasks),
@@ -1503,11 +1450,9 @@ private fun DownloadTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_DL_MIRROR_TITLE],
             strings[UiText.SETTINGS_DL_MIRROR_HINT],
-            uiMode = uiMode,
         ) {
             Text(
                 if (Endpoints.shell) {
@@ -1521,11 +1466,9 @@ private fun DownloadTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_DL_CURSE_TITLE],
             strings[UiText.SETTINGS_DL_CURSE_HINT],
-            uiMode = uiMode,
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -1665,15 +1608,12 @@ private fun SavesTab(
     onKeepChange: (String) -> Unit,
     loaded: Boolean,
     onResetDefaults: () -> Unit,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
-    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         SettingCard(
             strings[UiText.SETTINGS_SAVES_TITLE],
             strings[UiText.SETTINGS_SAVES_HINT],
-            uiMode = uiMode,
         ) {
             Row(
                 Modifier.fillMaxWidth().clickable(enabled = loaded) { onEnabledChange(!enabled) }.padding(vertical = Space.XS),
@@ -1735,7 +1675,6 @@ private fun SavesTab(
                 )
             }
         }
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(strings[UiText.SETTINGS_SAVES_WHEN_TITLE], strings[UiText.SETTINGS_SAVES_WHEN_HINT]) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 InfoLine(strings[UiText.SETTINGS_SAVES_WHEN_TIME], strings[UiText.SETTINGS_SAVES_WHEN_TIME_NOTE])
@@ -1751,13 +1690,11 @@ private fun SavesTab(
     }
 }
 
-/** 「界面」：配色、模式、语言等显示设置即时生效并单字段落盘，失败回滚。 */
+/** 「界面」：配色、语言等显示设置即时生效并单字段落盘，失败回滚。 */
 @Composable
 private fun InterfaceTab(
     theme: LauncherTheme,
     onPick: (LauncherTheme) -> Unit,
-    uiMode: UiMode,
-    onPickUiMode: (UiMode) -> Unit,
     /** 正在生效的那种语言：选中哪一格看它。 */
     launcherLanguage: LauncherLanguage,
     /** 设置文件里存的那一格原值：空串表示「跟随系统」。 */
@@ -1779,8 +1716,6 @@ private fun InterfaceTab(
     uiFont: String,
     onPickUiFont: (String) -> Unit,
     onPickTrayEnabled: (Boolean) -> Unit,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。与上面那个 uiMode（设置项当前值）不同。 */
-    mode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     // 系统当前深浅色：只用来给「跟随系统」那一格显示它现在落在哪一套。
@@ -1789,7 +1724,6 @@ private fun InterfaceTab(
         SettingCard(
             strings[UiText.SETTINGS_UI_THEME_TITLE],
             strings[UiText.SETTINGS_UI_THEME_HINT],
-            uiMode = mode,
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 LauncherTheme.entries.chunked(2).forEach { row ->
@@ -1813,11 +1747,10 @@ private fun InterfaceTab(
                 )
             }
         }
-        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         // 卡名与说明取自语言文案表：只读英文的人也得先找得到这一张。
         val effective = LocalUiStrings.current
         val system = LauncherLanguage.systemDefault()
-        SettingCard(effective[UiText.LANGUAGE_TITLE], effective[UiText.LANGUAGE_NOTE], uiMode = mode) {
+        SettingCard(effective[UiText.LANGUAGE_TITLE], effective[UiText.LANGUAGE_NOTE]) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 LanguageRow(
                     title = effective[UiText.LANGUAGE_FOLLOW_SYSTEM],
@@ -1837,12 +1770,10 @@ private fun InterfaceTab(
                 }
             }
         }
-        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         // 界面缩放：整棵树按同一个比例缩。100% 就是完全听系统 DPI，不另给「跟随系统」。
         SettingCard(
             strings[UiText.SETTINGS_UI_SCALE_TITLE],
             strings[UiText.SETTINGS_UI_SCALE_HINT],
-            uiMode = mode,
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 Row(
@@ -1900,11 +1831,9 @@ private fun InterfaceTab(
                 )
             }
         }
-        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_UI_FONT_TITLE],
             strings[UiText.SETTINGS_UI_FONT_HINT],
-            uiMode = mode,
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 LanguageRow(
@@ -1923,11 +1852,9 @@ private fun InterfaceTab(
                 )
             }
         }
-        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_UI_TRAY_TITLE],
             strings[UiText.SETTINGS_UI_TRAY_HINT],
-            uiMode = mode,
         ) {
             Row(
                 Modifier.fillMaxWidth().clickable { onPickTrayEnabled(!trayEnabled) },
@@ -1948,11 +1875,9 @@ private fun InterfaceTab(
                 }
             }
         }
-        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_NEWS_TITLE],
             strings[UiText.SETTINGS_NEWS_HINT],
-            uiMode = mode,
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Row(
@@ -2010,11 +1935,9 @@ private fun InterfaceTab(
                 }
             }
         }
-        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_UI_KEYS_TITLE],
             strings[UiText.SETTINGS_UI_KEYS_HINT],
-            uiMode = mode,
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                 shortcutHints(LocalUiStrings.current).forEach { hint -> InfoLine(hint.combo, hint.what) }
@@ -2079,67 +2002,6 @@ private fun LanguageRow(
             }
         }
     }
-}
-
-/**
- * 界面模式的一格：两档并排，只改列表密度，不动配色或主题。
- */
-@Composable
-private fun UiModeRow(
-    option: UiMode,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val strings = LocalUiStrings.current
-    Card(
-        modifier = modifier.clickable { onClick() },
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surface
-            },
-        ),
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.SM),
-            verticalArrangement = Arrangement.spacedBy(Space.XS),
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.XS),
-            ) {
-                Text(
-                    strings.modeName(option),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                // 2026-12-27 BF-11：✓ 的槽位常驻 —— 选中才出现会把左边文字挤窄、整行跟着晃
-                Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) {
-                    if (selected) {
-                        Text(
-                            "✓",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-            }
-            Text(
-                uiModeNoteOf(option, strings),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/** 每档模式底下那行小字。设置页与首次选择卡共用一份，免得两处写得不一样。 */
-internal fun uiModeNoteOf(option: UiMode, strings: UiStrings = UiStringsZhCn): String = when (option) {
-    UiMode.FULL -> strings[UiText.SETTINGS_UI_MODE_FULL_NOTE]
-    UiMode.SIMPLE -> strings[UiText.SETTINGS_UI_MODE_SIMPLE_NOTE]
 }
 
 /**
@@ -2227,14 +2089,11 @@ private fun OtherTab(
     transferBusy: Boolean,
     onExport: () -> Unit,
     onImport: () -> Unit,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
-    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-        PortableCard(portableDataDir = portableDataDir, launcherDir = launcherDir, uiMode = uiMode)
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-        SettingCard(strings[UiText.SETTINGS_OTHER_FILE_TITLE], strings[UiText.SETTINGS_OTHER_FILE_HINT], uiMode = uiMode) {
+        PortableCard(portableDataDir = portableDataDir, launcherDir = launcherDir)
+        SettingCard(strings[UiText.SETTINGS_OTHER_FILE_TITLE], strings[UiText.SETTINGS_OTHER_FILE_HINT]) {
             Text(
                 if (loadedFrom.isBlank()) strings[UiText.SETTINGS_OTHER_NO_PATH] else loadedFrom,
                 style = MaterialTheme.typography.bodySmall,
@@ -2253,11 +2112,9 @@ private fun OtherTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         SettingCard(
             strings[UiText.SETTINGS_OTHER_MOVE_TITLE],
             strings[UiText.SETTINGS_OTHER_MOVE_HINT],
-            uiMode = uiMode,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                 OutlinedButton(onClick = onExport, enabled = loaded && !transferBusy) { Text(strings[UiText.SETTINGS_OTHER_EXPORT]) }
@@ -2281,13 +2138,12 @@ private fun OtherTab(
  * 继而以为「设置丢了」。这里把真实路径摆出来，附带切换办法。
  */
 @Composable
-private fun PortableCard(portableDataDir: FsPath?, launcherDir: FsPath?, uiMode: UiMode = UiMode.FULL) {
+private fun PortableCard(portableDataDir: FsPath?, launcherDir: FsPath?) {
     val strings = LocalUiStrings.current
     if (portableDataDir != null) {
         SettingCard(
             strings[UiText.SETTINGS_PORTABLE_TITLE],
             strings[UiText.SETTINGS_PORTABLE_ON_HINT],
-            uiMode = uiMode,
         ) {
             InfoLine(strings[UiText.SETTINGS_PORTABLE_DATA_DIR], portableDataDir.text)
             Text(
@@ -2301,7 +2157,6 @@ private fun PortableCard(portableDataDir: FsPath?, launcherDir: FsPath?, uiMode:
     SettingCard(
         strings[UiText.SETTINGS_PORTABLE_TITLE],
         strings[UiText.SETTINGS_PORTABLE_OFF_HINT],
-        uiMode = uiMode,
     ) {
         Text(
             strings[UiText.SETTINGS_PORTABLE_OFF_NOW],
@@ -2338,25 +2193,16 @@ private fun InfoLine(label: String, value: String) {
 internal fun SettingCard(
     title: String,
     hint: String,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片承载、简洁档单层（分区界线由调用方画）。默认完整档：账号/启动/Java 等别页调用点还没接两档化，不传即保持卡片承载。 */
-    uiMode: UiMode = UiMode.FULL,
     content: @Composable () -> Unit,
 ) {
     val strings = LocalUiStrings.current
-    if (uiMode == UiMode.SIMPLE) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             HintedTitle(title, hint, strings)
             content()
-        }
-    } else {
-        Card(
-            Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
-                HintedTitle(title, hint, strings)
-                content()
-            }
         }
     }
 }

@@ -153,8 +153,6 @@ private fun brandLineOf(strings: UiStrings): String {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HelpPage(
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
-    uiMode: UiMode = UiMode.FULL,
     onGo: (NavTarget) -> Unit = {},
 ) {
     // 章节选中状态放在这一页里：它是「读的时候翻到哪一章」，不是要跨页记住的东西，
@@ -220,8 +218,7 @@ fun HelpPage(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         chapter.sections.forEachIndexed { index, section ->
-            if (uiMode == UiMode.SIMPLE && index > 0) SimpleSectionDivider()
-            HelpSectionCard(section, uiMode = uiMode)
+            HelpSectionCard(section)
         }
         val target = chapter.target
         if (target != null) {
@@ -249,36 +246,22 @@ internal fun goLabelOf(target: NavTarget, strings: UiStrings): String = when (ta
 @Composable
 private fun HelpSectionCard(
     section: HelpSection,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片承载、简洁档单层（分区界线由调用方画）。 */
-    uiMode: UiMode = UiMode.FULL,
 ) {
-    if (uiMode == UiMode.SIMPLE) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-            Text(section.heading, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+            Text(
+                section.heading,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
             section.lines.forEach { line ->
                 Row(Modifier.fillMaxWidth()) {
+                    // 「·」用普通字符而不是图标：ui 模块没有 icons 依赖，为一个列表点引一整个图标库不划算。
                     Text("· ", style = MaterialTheme.typography.bodyMedium)
                     Text(line, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    } else {
-        Card(
-            Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(Modifier.padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                Text(
-                    section.heading,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                section.lines.forEach { line ->
-                    Row(Modifier.fillMaxWidth()) {
-                        // 「·」用普通字符而不是图标：ui 模块没有 icons 依赖，为一个列表点引一整个图标库不划算。
-                        Text("· ", style = MaterialTheme.typography.bodyMedium)
-                        Text(line, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    }
                 }
             }
         }

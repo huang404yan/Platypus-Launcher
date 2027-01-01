@@ -228,15 +228,6 @@ fun LaunchPage(
      */
     runningTick: Int = 0,
     /**
-     * 界面模式。
-     *
-     * 简洁模式把「游戏目录与 Java」整块收起来（见 [UiPolicy.showsGameDirAndJava]）：
-     * 那是装好之后基本不再动的两件东西，真要改去「版本设置」里还有一份完整的。
-     * 这一页仍要收这个参数，因为提示文案得跟着变 —— 否则简洁模式下会说「点下面某一块」，
-     * 而那一块根本不在。
-     */
-    uiMode: UiMode = UiMode.DEFAULT,
-    /**
      * 这一页把身份换掉了。
      *
      * 顶栏那粒「当前用谁」由 App 层持有，它看不见这一页里的 [pickIdentity]；
@@ -313,9 +304,8 @@ fun LaunchPage(
     // 切格子是「我要看这一类身份」，选行是「就用这个号」，两件事。
     // 初始格在读完设置后按当前身份定（见 LaunchedEffect(Unit)）。
     var identityTab by remember { mutableStateOf(IDENTITY_MS) }
-    // 主区的「游戏目录与 Java」默认收起。简洁模式整块不出现（见 UiPolicy.showsGameDirAndJava）。
+    // 主区的「游戏目录与 Java」默认收起。
     var showAdvanced by remember { mutableStateOf(false) }
-    val showsDirAndJava = UiPolicy.showsGameDirAndJava(uiMode)
     var phase by remember { mutableStateOf<LaunchPhase>(LaunchPhase.Idle) }
     /** 实例卡上点了启动：等 Java 推荐结果就绪后再真正拉起，不能拿空 Java 直接失败。 */
     var pendingAutoLaunchKey by remember { mutableStateOf<String?>(null) }
@@ -1554,7 +1544,6 @@ fun LaunchPage(
     Box(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Space.LG)) {
         LaunchSidePanel(
-            mode = uiMode,
             selected = selected,
             busy = busy,
             running = selectedRunning != null,
@@ -1611,25 +1600,21 @@ fun LaunchPage(
                 selectedJava != null -> ""
                 // 刚进页面时 Java 还在探测、自动挑选还没发生：这时说「缺 Java」是误报，先等等
                 javaPhase is JavaPhase.Detecting || javaPhase is JavaPhase.Idle -> ""
-                // 简洁模式没有下面那一块，改口指去「版本设置」—— 那里同样能补 Java，
-                // 只是要先进去，所以单独写一套文案而不是让用户去找一个不存在的按钮。
-                requiredMajor == null -> strings.javaMajorUnknownHint(showsDirAndJava)
+                requiredMajor == null -> strings.javaMajorUnknownHint(true)
                 (javaPhase as? JavaPhase.Done)?.runtimes?.isEmpty() == true ->
-                    strings.javaNoRuntimeHint(showsDirAndJava)
+                    strings.javaNoRuntimeHint(true)
                 // 推荐已经说「本机有」，但挑选那一步还没跑（换实例后的同一帧）：
                 // 这时说「缺 Java」是误报，等一下就好。
                 recommendation.ready -> strings.javaPreparingLine(requiredMajor)
                 // 说法统一由 JavaRecommender 给：它知道本机到底是没有、还是官方清单也没有这一版。
-                else -> strings.javaAdviceHint(JavaRecommender.describe(recommendation, strings), showsDirAndJava)
+                else -> strings.javaAdviceHint(JavaRecommender.describe(recommendation, strings), true)
             },
             onLaunch = { launchGame() },
             onStop = { stopGame() },
         )
         // 右列各区块之间用 LG（24dp）：标题/版本区/折叠块/直连/日志是不同职责的块，
         // 12dp 挤在一起分不出区（2026-12-31 真窗口走查反馈「有间隙会好一些」）。
-        // 右列容器（2026-12-31 走查「来个边框或卡片…平均一下」+「简洁也加上，
-        // 这点性能消耗几乎差不多」）：两档都套一张与左栏对称的 surfaceVariant 卡；
-        // 两档差异只剩内部区块承载（完整档卡、简洁档分隔线，R6/docs/76）。
+        // 右列容器套一张与左栏对称的 surfaceVariant 卡。
         val rightBody: @Composable (Modifier) -> Unit = { mod ->
             Column(
                 mod.fillMaxHeight().verticalScroll(rememberScrollState()),
@@ -1654,7 +1639,7 @@ fun LaunchPage(
                 OutlinedButton(onClick = onOpenSelect, enabled = !busy) { Text(strings[UiText.LAUNCH_MANAGE]) }
             }
             if (merged.isEmpty()) {
-                SectionHint(strings.emptyRootHintLine(showsDirAndJava))
+                SectionHint(strings.emptyRootHintLine(true))
             } else {
                 FlowRow(
                     Modifier.fillMaxWidth(),
@@ -1692,16 +1677,14 @@ fun LaunchPage(
             // 游戏目录与 Java 收成一个可折叠的块：HTML 预览里启动页主区就是「版本卡片 + 直连 + 日志」，
             // 这两项属于「一次配好就不再动」的设置，铺在卡片下面会把卡片挤下去。
             // 折叠不是删除 —— 换目录、补 Java 仍然在这一页，只是要点一下才展开。
-            if (showsDirAndJava) {
-                TextButton(onClick = { showAdvanced = !showAdvanced }, enabled = !busy) {
-                    Text(
-                        if (showAdvanced) {
-                            strings[UiText.LAUNCH_ADV_COLLAPSE]
-                        } else {
-                            strings[UiText.LAUNCH_ADV_EXPAND]
-                        },
-                    )
-                }
+            TextButton(onClick = { showAdvanced = !showAdvanced }, enabled = !busy) {
+                Text(
+                    if (showAdvanced) {
+                        strings[UiText.LAUNCH_ADV_COLLAPSE]
+                    } else {
+                        strings[UiText.LAUNCH_ADV_EXPAND]
+                    },
+                )
             }
 
             // 直调把目录临时切到了被调实例所在的游戏根：说清楚这是本次的事，全局没动；
@@ -1713,7 +1696,7 @@ fun LaunchPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (showsDirAndJava && showAdvanced) {
+            if (showAdvanced) {
                 Column(
                     Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(Space.MD),
@@ -1847,7 +1830,6 @@ fun LaunchPage(
                 translateEnabled = translateNews,
                 translateTargetLanguage = translateTargetLanguage,
                 translator = newsTranslator,
-                uiMode = uiMode,
             )
             // 直连：联机页点「直接进」会填到这里，也可以手填
             Row(
@@ -2592,8 +2574,6 @@ internal class MicrosoftLoginUiState(
 
 @Composable
 private fun LaunchSidePanel(
-    /** 两档渲染差异（docs/94 R6）：完整档卡片承载分区、简洁档分隔线。 */
-    mode: UiMode,
     /** 当前选中的实例；null = 还没选（这一栏只剩「版本选择」可用）。 */
     selected: Instance?,
     busy: Boolean,
@@ -2678,12 +2658,12 @@ private fun LaunchSidePanel(
             Box(Modifier.weight(1f)) {
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(sideScroll),
-                    verticalArrangement = Arrangement.spacedBy(if (mode == UiMode.SIMPLE) Space.SM else Space.MD),
+                    verticalArrangement = Arrangement.spacedBy(Space.MD),
                 ) {
                     // 中段按 R6 分成两个分区：版本信息、账号（离线字段 / 第三方表单）。
                     // SpaceEvenly 的均匀留白摊在分区之间，分区内部靠 SideSection 的
                     // spacedBy(SM) 固定间隔，内容比视口高时照旧滚动。
-                    SectionBlock(mode) {
+                    SectionBlock {
                         // 当前玩的是哪一版：这一栏不再列全部实例（那是「版本选择」副页面的事），
                         // 只显示手上这一个，点「版本选择」才展开整张清单。
                         Text(
@@ -2711,11 +2691,7 @@ private fun LaunchSidePanel(
                         // 文案在 core 的 LoaderSupport 里，与详情页那张卡同源，两处不会说岔。
                         selected?.loader?.let { LoaderSupport.sideHintOf(it, strings) }?.let { SectionHint(it) }
                     }
-                    if (mode == UiMode.SIMPLE) {
-                        // 简洁档的分界线：SpaceEvenly 把剩余高度摊到三段之间，
-                        SimpleSectionDivider()
-                    }
-                    SectionBlock(mode) {
+                    SectionBlock {
                         // 正版格未登录：登录入口放在中段账号区（2026-12-31 走查拍板
                         // 「移到这」），不在顶部身份选择器里；登录是设备码流程，
                         // 跳账号页发起，账号的增删改名仍在设置 → 账号。
@@ -2793,7 +2769,7 @@ private fun LaunchSidePanel(
                         )
                         if (identityTab == IDENTITY_AUTH) {
                             // 第三方登录表单与离线字段是两类东西，中间一条线分开；
-                            SimpleSectionDivider()
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
                             inlineExternalContent()
                         }
                     }

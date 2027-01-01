@@ -108,8 +108,6 @@ internal suspend fun loadDiagnosticSnapshot(
 fun DiagnosticPage(
     backend: LauncherBackend? = null,
     initialGameRoot: String? = null,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。默认完整档：未传即保持旧渲染。 */
-    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     var gameRoot by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
@@ -299,15 +297,14 @@ fun DiagnosticPage(
             )
         }
 
-        DiagCard(strings[UiText.DIAG_SECTION_SYSTEM], uiMode = uiMode) {
+        DiagCard(strings[UiText.DIAG_SECTION_SYSTEM]) {
             DiagLine(strings[UiText.DIAG_LABEL_LAUNCHER], (if (Brand.isPreview) Brand.PREVIEW_NAME_ZH else Brand.NAME_ZH) + " " + Brand.version)
             DiagLine(strings[UiText.DIAG_SECTION_SYSTEM], System.getProperty("os.name") + " " + System.getProperty("os.arch"))
             DiagLine(strings[UiText.DIAG_LABEL_JAVA_SELF], System.getProperty("java.version") + " · " + System.getProperty("java.vendor"))
             DiagLine(strings[UiText.DIAG_LABEL_USER_HOME], System.getProperty("user.home").orEmpty())
         }
 
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-        DiagCard(strings[UiText.DIAG_SECTION_GAME_ROOT], uiMode = uiMode) {
+        DiagCard(strings[UiText.DIAG_SECTION_GAME_ROOT]) {
             DiagLine(strings[UiText.DIAG_LABEL_ROOT], gameRoot)
             DiagLine(
                 strings[UiText.DIAG_LABEL_IS_GAME_DIR],
@@ -317,8 +314,7 @@ fun DiagnosticPage(
             if (settingsPath.isNotBlank()) DiagLine(strings[UiText.DIAG_LABEL_SETTINGS_ROOT], settingsPath)
         }
 
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-        DiagCard(strings[UiText.DIAG_SECTION_JAVA], uiMode = uiMode) {
+        DiagCard(strings[UiText.DIAG_SECTION_JAVA]) {
             if (runtimes.isEmpty()) {
                 DiagLine(
                     strings[UiText.DIAG_LABEL_RESULT],
@@ -334,8 +330,7 @@ fun DiagnosticPage(
             }
         }
 
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-        DiagCard(strings[UiText.DIAG_SECTION_NET], uiMode = uiMode) {
+        DiagCard(strings[UiText.DIAG_SECTION_NET]) {
             DiagLine(strings[UiText.DIAG_LABEL_HEADLINE], netReport.headline(strings))
             if (netReport.findings.isNotEmpty()) DiagLine(strings[UiText.DIAG_LABEL_COUNTS], networkDiagnosisCounts(netReport, strings))
             netReport.findings.forEach { finding ->
@@ -371,8 +366,7 @@ fun DiagnosticPage(
             }
         }
 
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-        DiagCard(strings[UiText.DIAG_SECTION_ACCOUNT], uiMode = uiMode) {
+        DiagCard(strings[UiText.DIAG_SECTION_ACCOUNT]) {
             if (accounts.isEmpty()) {
                 DiagLine(strings[UiText.DIAG_LABEL_RESULT], strings[UiText.DIAG_ACCOUNT_NONE])
             } else {
@@ -385,8 +379,7 @@ fun DiagnosticPage(
             }
         }
 
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-        DiagCard(strings[UiText.DIAG_SECTION_CRASH], uiMode = uiMode) {
+        DiagCard(strings[UiText.DIAG_SECTION_CRASH]) {
             val found = crash
             if (found == null) {
                 DiagLine(strings[UiText.DIAG_LABEL_RESULT], strings[UiText.DIAG_CRASH_NONE])
@@ -524,21 +517,14 @@ private fun formatFailureTime(epochMillis: Long): String {
 }
 
 @Composable
-private fun DiagCard(title: String, uiMode: UiMode = UiMode.FULL, content: @Composable () -> Unit) {
-    if (uiMode == UiMode.SIMPLE) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+private fun DiagCard(title: String, content: @Composable () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
-        }
-    } else {
-        Card(
-            Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                content()
-            }
         }
     }
 }

@@ -94,7 +94,7 @@ class DesignContractTest {
     @Test
     fun `动画时长不写裸数字`() {
         val bad = (sources.scan(TWEEN_LITERAL) + sources.scan(DURATION_LITERAL)).distinct()
-        assertTrue(bad.isEmpty(), "时长取 Motion.FAST/BASE/SLOW 或 motionMillis，不写 tween(数字)：\n" + bad.render())
+        assertTrue(bad.isEmpty(), "时长取 Motion.FAST/BASE/SLOW，不写 tween(数字)：\n" + bad.render())
     }
 
     @Test
@@ -127,24 +127,6 @@ class DesignContractTest {
         assertFalse(masked.contains("RoundedCornerShape"), "raw 字符串不得参与扫描")
         assertFalse(masked.contains("Color"), "嵌套块注释不得参与扫描")
         assertTrue(masked.contains("val b = 1"), "真正的代码必须保留下来")
-    }
-
-    @Test
-    fun `简洁档分区线只有一处共享实现`() {
-        assertTrue(
-            sources.any { it.name == "SectionBlock.kt" && "fun SimpleSectionDivider()" in it.code },
-            "SimpleSectionDivider 应只定义在 SectionBlock.kt",
-        )
-        val bad = mutableListOf<Hit>()
-        for (file in sources) {
-            if ("private fun SimpleSectionDivider" in file.code) {
-                bad += Hit(file.name, 0, "不得复制 private SimpleSectionDivider")
-            }
-            if ("outlineVariant.copy(alpha = 0.55f)" in file.code) {
-                bad += Hit(file.name, 0, "简洁档分隔线不得降 alpha，统一走共享 SimpleSectionDivider")
-            }
-        }
-        assertTrue(bad.isEmpty(), "分区线实现漂移：\n" + bad.render())
     }
 
     private data class Hit(val file: String, val line: Int, val text: String)

@@ -180,19 +180,15 @@ class NavigationTest {
             PAGE_SUB_TABS.values.flatten().forEach { sub ->
                 assertTrue(strings.subName(sub).isNotBlank(), sub.id + " 在 " + language.id + " 下没有名字")
             }
-            UiMode.entries.forEach { mode ->
-                assertTrue(strings.modeName(mode).isNotBlank(), mode.id + " 在 " + language.id + " 下没有名字")
-            }
         }
     }
 
     @Test
     fun `英文下确实换了话，不是把中文抄了一遍`() {
         // 两套实现长得很像，容易在其中一套里复制粘贴完忘了改。
-        // 只比对一级项与模式名：这两组是纯功能词，任何语言下都不该撞车。
+        // 只比对一级项：这组是纯功能词，任何语言下都不该撞车。
         val zh = UiTexts.of(LauncherLanguage.ZH_CN)
         val en = UiTexts.of(LauncherLanguage.EN_US)
         assertEquals(zh.pageName(Page.SETTINGS) != en.pageName(Page.SETTINGS), true)
-        assertEquals(zh.modeName(UiMode.SIMPLE) != en.modeName(UiMode.SIMPLE), true)
     }
 }

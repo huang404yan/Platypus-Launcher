@@ -32,15 +32,11 @@ import io.github.huang404yan.platypus.core.engine.guide.EmptyGuide
 internal fun EmptyGuideCard(
     card: EmptyGuide.Card,
     modifier: Modifier = Modifier,
-    uiMode: UiMode = UiMode.DEFAULT,
     onAction: (EmptyGuide.Action) -> Unit = {},
 ) {
     Card(
         modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (uiMode == UiMode.SIMPLE) Color.Transparent
-            else MaterialTheme.colorScheme.surfaceVariant,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
             Modifier.fillMaxWidth().padding(Space.LG),

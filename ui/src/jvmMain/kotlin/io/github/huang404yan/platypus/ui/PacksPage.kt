@@ -105,8 +105,6 @@ fun PacksPage(
      * 只在当前选择落空时用它 —— 用户自己挑过别的实例之后，不能每刷一次就被拽回去。
      */
     focusInstanceKey: String = "",
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
-    uiMode: UiMode = UiMode.DEFAULT,
 ) {
     val scope = rememberCoroutineScope()
     val strings = LocalUiStrings.current
@@ -482,9 +480,8 @@ var query by rememberSaveable { mutableStateOf("") }
             fontWeight = FontWeight.SemiBold,
         )
 
-        // 3b 铺开（docs/76 批 3b + docs/94 R6）：按职责分三个分区，完整档卡片承载、
-        // 简洁档单层加分隔线。
-        SectionBlock(uiMode) {
+        // 按职责分三个分区，卡片承载。
+        SectionBlock {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
                 OutlinedTextField(
                     value = rootText,
@@ -531,12 +528,9 @@ var query by rememberSaveable { mutableStateOf("") }
                 }
             }
         }
-        if (uiMode == UiMode.SIMPLE) {
-            SimpleSectionDivider()
-        }
 
 
-        SectionBlock(uiMode) {
+        SectionBlock {
             PackInstancePicker(
                 instances = instances,
                 selectedKey = selectedKey,
@@ -554,11 +548,8 @@ var query by rememberSaveable { mutableStateOf("") }
             )
             if (scanError.isNotBlank()) PackHint(scanError, error = true)
         }
-        if (uiMode == UiMode.SIMPLE) {
-            SimpleSectionDivider()
-        }
 
-        SectionBlock(uiMode) {
+        SectionBlock {
 
             BrowsePacksTab(
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -832,7 +823,6 @@ private fun InstalledPacksColumn(
                     // 列表项带增删动画：停用会把这一条从「已启用」挪到「已停用」分组，
                     // 启用反过来，删除则整条消失 —— 没有这一步，它是在原地瞬间换位置的，
                     // 用户分不清「是我点错了」还是「它自己动了」。
-                    // 简洁档不留动效时 MotionItem 返回空 Modifier，不挂 animateItem。
                     if (onMove != null) {
                         PackHint(strings[UiText.PACKS_ORDER_HINT])
                     }

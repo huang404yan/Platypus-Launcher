@@ -91,8 +91,6 @@ internal fun ServerConfigPanel(
     repo: ServerRepository? = null,
     /** 内存显示单位偏好（AUTO / MB / GB），只管显示，输入仍按 MB。 */
     memoryUnit: String = "AUTO",
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。默认完整档，未传即保持旧渲染。 */
-    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -363,8 +361,7 @@ internal fun ServerConfigPanel(
             }
         }
 
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-        ConfigCard(strings[UiText.SERVERCFG_SECTION_PROPERTIES], uiMode = uiMode) {
+        ConfigCard(strings[UiText.SERVERCFG_SECTION_PROPERTIES]) {
             val loaded = view
             if (loaded == null) {
                 Text(strings[UiText.SERVERCFG_READING], style = MaterialTheme.typography.bodySmall)
@@ -405,8 +402,7 @@ internal fun ServerConfigPanel(
             }
         }
 
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-        ConfigCard(strings.serverConfigWhitelistTitle(whitelist.size), uiMode = uiMode) {
+        ConfigCard(strings.serverConfigWhitelistTitle(whitelist.size)) {
             Text(
                 strings[UiText.SERVERCFG_WHITELIST_NOTE],
                 style = MaterialTheme.typography.bodySmall,
@@ -429,8 +425,7 @@ internal fun ServerConfigPanel(
             }
         }
 
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-        ConfigCard(strings.serverConfigOpsTitle(ops.size), uiMode = uiMode) {
+        ConfigCard(strings.serverConfigOpsTitle(ops.size)) {
             Text(
                 strings[UiText.SERVERCFG_OPS_NOTE],
                 style = MaterialTheme.typography.bodySmall,
@@ -726,29 +721,18 @@ private fun AddPlayerDialog(
 }
 
 @Composable
-private fun ConfigCard(title: String, uiMode: UiMode = UiMode.FULL, content: @Composable () -> Unit) {
-    if (uiMode == UiMode.SIMPLE) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+private fun ConfigCard(title: String, content: @Composable () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(
                 title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             content()
-        }
-    } else {
-        Card(
-            Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                content()
-            }
         }
     }
 }

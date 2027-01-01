@@ -121,9 +121,9 @@ internal val SETUP_SECTIONS = listOf(
     SETUP_EXPORT to UiText.DETAIL_SECTION_EXPORT,
 )
 
-/** 这一页左栏最终画出来的那几节：先按界面模式过滤（见 [UiPolicy.setupSections]），再把键换成文字。 */
-internal fun setupSectionsOf(mode: UiMode, strings: UiStrings = UiStringsZhCn): List<Pair<String, String>> =
-    UiPolicy.setupSections(mode).map { (id, key) -> id to strings[key] }
+/** 这一页左栏最终画出来的那几节：把键换成文字。 */
+internal fun setupSectionsOf(strings: UiStrings = UiStringsZhCn): List<Pair<String, String>> =
+    SETUP_SECTIONS.map { (id, key) -> id to strings[key] }
 
 /** 详情页里「要删的东西属于哪一类」。和 pendingDelete 一起用，只在这个文件里有意义（模组的删除已搬进 InstalledModsSection）。 */
 private const val KIND_RESOURCE_PACK = "resourcepack"
@@ -150,13 +150,6 @@ internal fun InstanceDetailPanel(
      * 用户点「保存」会写回一条指向空路径的登记。
      */
     onDeleted: () -> Unit = {},
-    /**
-     * 界面模式。简洁模式左列少「高级」与「导出整合包」两节（见 [UiPolicy.setupSections]）。
-     *
-     * 少了的那两节不是功能消失：高级里的隔离开关在「保存」面板同一份数据上、导出在总览底部
-     * 也有一行按钮，两档都能点到，只是不占一个常驻的导航项。
-     */
-    uiMode: UiMode = UiMode.DEFAULT,
     /**
      * 存档页点「启动进这个世界」时叫一声，参数是 saves 目录下一层的目录名。
      *
@@ -243,12 +236,7 @@ internal fun InstanceDetailPanel(
     var browsingScreenshots by remember(instance.directory) { mutableStateOf(false) }
     // 左栏当前分区。默认「总览」：用户从启动页点「版本设置」进来，先要看的是「这是个什么版本」。
     var section by remember(instance.directory) { mutableStateOf(SETUP_OVERALL) }
-    // 这一页左列能出现哪些节，由界面模式决定。
-    val sections = setupSectionsOf(uiMode, strings)
-    // 停在简洁模式看不见的那一节上会是一片空白：换模式时若当前节被收走，退回总览。
-    LaunchedEffect(uiMode) {
-        if (sections.none { it.first == section }) section = SETUP_OVERALL
-    }
+    val sections = setupSectionsOf(strings)
 
     // 这个版本目录里真实存在的模组 / 资源包 / 光影。
     // 直接用 core 的扫描结果（不是裸文件名表）：这一页要能直接启用、停用、删掉它们，
@@ -743,7 +731,7 @@ internal fun InstanceDetailPanel(
     }
 
     if (exporting) {
-        ExportPanel(instance = instance, backend = backend, onBack = { exporting = false }, uiMode = uiMode)
+        ExportPanel(instance = instance, backend = backend, onBack = { exporting = false })
         return
     }
 
@@ -753,13 +741,12 @@ internal fun InstanceDetailPanel(
             backend = backend,
             onBack = { browsingSaves = false },
             onLaunchWorld = onLaunchWorld,
-            uiMode = uiMode,
         )
         return
     }
 
     if (browsingScreenshots) {
-        ScreenshotsPanel(instance = instance, backend = backend, onBack = { browsingScreenshots = false }, uiMode = uiMode)
+        ScreenshotsPanel(instance = instance, backend = backend, onBack = { browsingScreenshots = false })
         return
     }
 
@@ -956,7 +943,7 @@ internal fun InstanceDetailPanel(
                         )
                     }
                     SETUP_PACKS -> {
-                        DetailCard(strings[UiText.DETAIL_SECTION_PACKS], uiMode = uiMode) {
+                        DetailCard(strings[UiText.DETAIL_SECTION_PACKS]) {
                             DetailLine(strings[UiText.DETAIL_RESOURCEPACK_DIR], d.gameDir.child("resourcepacks").text)
                             DetailLine(
                                 strings[UiText.DETAIL_RESOURCEPACKS_INSTALLED],
@@ -1014,7 +1001,7 @@ internal fun InstanceDetailPanel(
                         }
                     }
                     SETUP_LAUNCH -> {
-                        DetailCard(strings[UiText.DETAIL_MEMORY_TITLE], uiMode = uiMode) {
+                        DetailCard(strings[UiText.DETAIL_MEMORY_TITLE]) {
                             // 2026-12-26 回执 BF-13：显式给「跟随默认（全局）」开关；开着时滑条只看不拖，
                             // 显示与进 -Xmx 的都是设置里的默认内存（不再只能看 2G 的老默认）。
                             Row(
@@ -1078,17 +1065,15 @@ internal fun InstanceDetailPanel(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
                         JavaCard(
                             required = d.requiredJavaMajor ?: GameJavaRules.requiredMajor(instance.gameVersion),
                             javaPath = javaPath,
                             onJavaPathChange = { javaPath = it },
                             runtimes = runtimes,
-                            uiMode = uiMode,
                         )
                     }
                     SETUP_ADV -> {
-                        DetailCard(strings[UiText.DETAIL_ISOLATION], uiMode = uiMode) {
+                        DetailCard(strings[UiText.DETAIL_ISOLATION]) {
                             IsolationBody(
                                 isolated = isolated,
                                 onIsolatedChange = { isolated = it },
@@ -1110,7 +1095,6 @@ internal fun InstanceDetailPanel(
                                 onMerge = { mergeToRoot() },
                             )
                         }
-                        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
                         DetailCard(strings[UiText.DETAIL_WHERE_TITLE]) {
                             DetailLine(strings[UiText.DETAIL_VERSION_DIR], d.versionDir.text)
                             DetailLine(strings[UiText.DETAIL_GAME_ROOT], d.gameRoot.text)
@@ -1135,10 +1119,9 @@ internal fun InstanceDetailPanel(
                                 }) { Text(strings[UiText.DETAIL_OPEN_SAVES_DIR]) }
                             }
                         }
-                        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
                         // 删实例放在「高级」最下面：它和「版本隔离」一样是对整个版本目录动手，
                         // 但不可逆，所以摆到最后一块，和上面那些开关拉开距离。
-                        DetailCard(strings[UiText.DETAIL_DELETE_INSTANCE], uiMode = uiMode) {
+                        DetailCard(strings[UiText.DETAIL_DELETE_INSTANCE]) {
                             Text(
                                 strings.deleteInstanceNote(d.versionDir.text),
                                 style = MaterialTheme.typography.bodySmall,
@@ -1170,7 +1153,7 @@ internal fun InstanceDetailPanel(
                         }
                     }
                     else -> {
-                        DetailCard(strings[UiText.DETAIL_WHERE_TITLE], uiMode = uiMode) {
+                        DetailCard(strings[UiText.DETAIL_WHERE_TITLE]) {
                             DetailLine(strings[UiText.DETAIL_VERSION_DIR], d.versionDir.text)
                             DetailLine(strings[UiText.DETAIL_GAME_ROOT], d.gameRoot.text)
                             DetailLine(
@@ -1211,8 +1194,6 @@ internal fun InstanceDetailPanel(
                                 OutlinedButton(onClick = { browsingScreenshots = true }) {
                                     Text(strings[UiText.DETAIL_SCREENSHOTS])
                                 }
-                                // 简洁模式左列没有「导出整合包」这一节，这个按钮就是那条路 ——
-                                // 两档都得留着，否则导出在简洁模式里等于消失。
                                 OutlinedButton(onClick = { exporting = true }) {
                                     Text(strings[UiText.DETAIL_SECTION_EXPORT])
                                 }
@@ -1221,9 +1202,8 @@ internal fun InstanceDetailPanel(
                                     Text(strings[UiText.DETAIL_BACKUP_INSTANCE])
                                 }
                                 // 「删除文件…」与实例卡上是同一个动作、同一个确认框
-                                // （InstanceDeleter.inspect → 确认 → delete）。简洁模式左列没有
-                                // 「高级」节，那张删除卡整个看不见 —— 总览这里必须有这条入口，
-                                // 否则详情页在默认界面模式下等于没有删除按钮（2027-01 走查反馈）。
+                                // （InstanceDeleter.inspect → 确认 → delete）。总览这里必须有这条入口，
+                                // 否则详情页就没有删除按钮（2027-01 走查反馈）。
                                 OutlinedButton(
                                     onClick = { prepareDeleteInstance() },
                                     enabled = !saving && !deletingInstance,
@@ -1237,8 +1217,7 @@ internal fun InstanceDetailPanel(
                         // 放在「这个实例在哪」之后、即将有的备注之前：先定位、再解释它是什么，
                         // 最后才是用户自己写的那句话。能正常安装的加载器这里什么都不画。
                         LoaderSupport.noteOf(d.instance.loader, strings)?.let { note ->
-                            if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-                            DetailCard(note.title, uiMode = uiMode) {
+                            DetailCard(note.title) {
                                 Text(
                                     note.reason,
                                     style = MaterialTheme.typography.bodySmall,
@@ -1249,8 +1228,7 @@ internal fun InstanceDetailPanel(
                         }
                         // 备注卡放总览第一块之后：「这个实例在哪」是定位，「这个实例是什么」
                         // 是用户自己写的那句话 —— 过半年回来看，后者比路径有用得多。
-                        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-                        DetailCard(strings[UiText.DETAIL_NOTE_TITLE], uiMode = uiMode) {
+                        DetailCard(strings[UiText.DETAIL_NOTE_TITLE]) {
                             Text(
                                 strings.noteHint(MAX_NOTE_LENGTH),
                                 style = MaterialTheme.typography.bodySmall,
@@ -1290,7 +1268,7 @@ internal fun InstanceDetailPanel(
                                 )
                             }
                         }
-                        DetailCard(strings[UiText.DETAIL_VERSION_FILES], uiMode = uiMode) {
+                        DetailCard(strings[UiText.DETAIL_VERSION_FILES]) {
                             DetailLine(
                                 strings[UiText.DETAIL_VERSION_JSON],
                                 if (d.versionJsonExists) {
@@ -1322,8 +1300,7 @@ internal fun InstanceDetailPanel(
                         // 「版本文件」只说有没有 json 与 client jar；真正启动不了往往是某个库或
                         // assets 里的一个文件坏了，这一块才查得出来。放在「占了多少地方」之前：
                         // 先看能不能跑，再看占多大。
-                        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-                        DetailCard(strings[UiText.DETAIL_INTEGRITY_TITLE], uiMode = uiMode) {
+                        DetailCard(strings[UiText.DETAIL_INTEGRITY_TITLE]) {
                             Text(
                                 strings[UiText.DETAIL_INTEGRITY_HINT],
                                 style = MaterialTheme.typography.bodySmall,
@@ -1436,7 +1413,7 @@ internal fun InstanceDetailPanel(
                                 }
                             }
                         }
-                        DetailCard(strings[UiText.DETAIL_DISK_USAGE_TITLE], uiMode = uiMode) {
+                        DetailCard(strings[UiText.DETAIL_DISK_USAGE_TITLE]) {
                             d.dirs.forEach { DirLine(it) }
                             Text(
                                 strings.diskTotal(formatBytes(d.totalBytes)),
@@ -1445,8 +1422,7 @@ internal fun InstanceDetailPanel(
                             )
                         }
                         if (d.warnings.isNotEmpty()) {
-                            if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-                            DetailCard(strings[UiText.DETAIL_ATTENTION], uiMode = uiMode) {
+                            DetailCard(strings[UiText.DETAIL_ATTENTION]) {
                                 d.warnings.forEach {
                                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                                 }
@@ -1592,13 +1568,11 @@ private fun JavaCard(
     javaPath: String,
     onJavaPathChange: (String) -> Unit,
     runtimes: List<JavaRuntime>,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片承载、简洁档单层。默认完整档，未传即保持旧渲染。 */
-    uiMode: UiMode = UiMode.FULL,
 ) {
     // 推荐结论与启动页共用一份判断（[JavaRecommender]），否则同一台机器上两个页面会各说一套。
     val recommendation = JavaRecommender.recommend(required, runtimes)
     val strings = LocalUiStrings.current
-    DetailCard("Java", uiMode = uiMode) {
+    DetailCard("Java") {
         DetailLine(strings[UiText.DETAIL_JAVA_CURRENT], javaPath.ifBlank { strings[UiText.DETAIL_JAVA_AUTO] })
         DetailLine(strings[UiText.DETAIL_JAVA_RECOMMENDED], JavaRecommender.describe(recommendation, strings))
         OutlinedTextField(
@@ -1753,18 +1727,11 @@ private fun IsolationBody(
     }
 }
 @Composable
-private fun DetailCard(title: String, uiMode: UiMode = UiMode.FULL, content: @Composable () -> Unit) {
-    if (uiMode == UiMode.SIMPLE) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+private fun DetailCard(title: String, content: @Composable () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
-        }
-    } else {
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                content()
-            }
         }
     }
 }

@@ -72,7 +72,6 @@ import kotlinx.coroutines.withContext
 internal fun TerracottaSection(
     gameRoot: String?,
     backend: LauncherBackend? = null,
-    uiMode: UiMode = UiMode.DEFAULT,
     onNotice: (String) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -174,10 +173,7 @@ internal fun TerracottaSection(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (uiMode == UiMode.SIMPLE) Color.Transparent
-            else MaterialTheme.colorScheme.surfaceVariant,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(Modifier.padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -83,8 +83,6 @@ import kotlinx.coroutines.withContext
 fun ToolboxPage(
     backend: LauncherBackend? = null,
     initialGameRoot: String? = null,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。默认完整档：未传即保持旧渲染。 */
-    uiMode: UiMode = UiMode.FULL,
 ) {
     val strings = LocalUiStrings.current
     var gameRoot by remember { mutableStateOf(initialGameRoot ?: defaultGameRoot()) }
@@ -220,7 +218,6 @@ fun ToolboxPage(
         ToolboxCard(
             title = strings[UiText.TOOLBOX_JUNK_TITLE],
             hint = strings[UiText.TOOLBOX_JUNK_HINT],
-            uiMode = uiMode,
         ) {
             if (instances.isEmpty()) {
                 Text(
@@ -286,11 +283,9 @@ fun ToolboxPage(
         }
 
         // ② 空间分析
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
         ToolboxCard(
             title = strings[UiText.TOOLBOX_SPACE_TITLE],
             hint = strings[UiText.TOOLBOX_SPACE_HINT],
-            uiMode = uiMode,
         ) {
             Text(
                 strings.rootPath(gameRoot),
@@ -394,22 +389,15 @@ internal fun describeClean(outcome: JunkCleanOutcome, strings: UiStrings = UiStr
     strings.cleanResult(outcome.deletedFiles, formatBytes(outcome.freedBytes), outcome.failedFiles)
 
 @Composable
-private fun ToolboxCard(title: String, hint: String, uiMode: UiMode = UiMode.FULL, content: @Composable () -> Unit) {
+private fun ToolboxCard(title: String, hint: String, content: @Composable () -> Unit) {
     val strings = LocalUiStrings.current
-    if (uiMode == UiMode.SIMPLE) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             HintedTitle(title, hint, strings)
             content()
-        }
-    } else {
-        Card(
-            Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                HintedTitle(title, hint, strings)
-                content()
-            }
         }
     }
 }

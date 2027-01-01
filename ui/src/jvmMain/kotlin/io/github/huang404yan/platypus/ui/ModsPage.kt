@@ -97,8 +97,6 @@ fun ModsPage(
      * 就白点了。找不到就按原来的规则退到第一个，不影响从侧栏直接进来的人。
      */
     focusInstanceKey: String = "",
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
-    uiMode: UiMode = UiMode.DEFAULT,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -549,9 +547,8 @@ var query by rememberSaveable { mutableStateOf("") }
         if (dragging) {
             DropHint(strings[UiText.MODS_DROP_HINT])
         }
-        // 3b 铺开（docs/76 批 3b + docs/94 R6）：按职责分三个分区，完整档卡片承载、
-        // 简洁档单层加分隔线。
-        SectionBlock(uiMode) {
+        // 按职责分三个分区，卡片承载。
+        SectionBlock {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Space.MD),
@@ -595,12 +592,9 @@ var query by rememberSaveable { mutableStateOf("") }
                 )
             }
         }
-        if (uiMode == UiMode.SIMPLE) {
-            SimpleSectionDivider()
-        }
 
 
-        SectionBlock(uiMode) {
+        SectionBlock {
             InstancePicker(
                 instances = instances,
                 selectedKey = selectedKey,
@@ -621,11 +615,8 @@ var query by rememberSaveable { mutableStateOf("") }
             )
             if (scanError.isNotBlank()) ModHint(scanError, error = true)
         }
-        if (uiMode == UiMode.SIMPLE) {
-            SimpleSectionDivider()
-        }
 
-        SectionBlock(uiMode) {
+        SectionBlock {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 if (showInstalled) {
                     OutlinedButton(onClick = { showInstalled = false }) { Text(strings[UiText.MODS_SEARCH]) }

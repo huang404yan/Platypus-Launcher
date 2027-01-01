@@ -60,8 +60,6 @@ internal fun NewsCard(
     translateEnabled: Boolean = false,
     translateTargetLanguage: String? = null,
     translator: NewsTranslator? = null,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
-    uiMode: UiMode = UiMode.FULL,
 ) {
     // 关闭后卡片不画、不进入任何 Effect，因此不会联网拉新闻。
     if (!showNews) return
@@ -117,7 +115,7 @@ internal fun NewsCard(
         translating = false
     }
 
-    SectionBlock(uiMode) {
+    SectionBlock {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 strings[UiText.NEWS_TITLE],
@@ -310,9 +308,8 @@ private fun NewsItemBlock(
     }
 }
 
-/** 卡片内部的分区界线：完整档与简洁档都用它（卡片里不再放卡片，docs/94 R6）。 */
+/** 卡片内部的分区界线。 */
 @Composable
 private fun NewsDivider() {
-    SimpleSectionDivider()
+    Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }
-

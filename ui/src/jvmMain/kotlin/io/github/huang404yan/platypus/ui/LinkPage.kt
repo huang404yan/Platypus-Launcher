@@ -126,8 +126,6 @@ fun LinkPage(
     initialGameRoot: String? = null,
     backend: LauncherBackend? = null,
     serverInstallRunner: ServerInstallRunner = defaultServerInstallRunner(),
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
-    uiMode: UiMode = UiMode.DEFAULT,
     onPlay: (String) -> Unit = {},
 ) {
     val strings = LocalUiStrings.current
@@ -164,7 +162,7 @@ var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Column(
         Modifier.widthIn(max = PAGE_MAX_WIDTH).fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(if (uiMode == UiMode.SIMPLE) Space.SM else Space.MD),
+        verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         PageTitleBlock(
             title = strings[UiText.PAGE_LINK],
@@ -182,7 +180,7 @@ var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
         }
 
         // 手动直连只有这一个入口，两栏共用同一份输入与复制逻辑。
-        LinkCard(title = strings[UiText.LINK_MANUAL_TITLE], uiMode = uiMode) {
+        LinkCard(title = strings[UiText.LINK_MANUAL_TITLE]) {
             Text(
                 strings[UiText.LINK_MANUAL_INTRO],
                 style = MaterialTheme.typography.bodySmall,
@@ -190,18 +188,15 @@ var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
             )
             ManualJoinRow(onCopy = { copy(it, strings[UiText.LINK_DIRECT_ADDR]) }, onPlay = onPlay)
         }
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
 
         if (tab == LINK_TAB_LOCAL) {
             // 陶瓦置顶：跨网络这件事只有它不需要用户自己折腾路由器。
             // 排在第一位是因为点进这一页的人，九成就是为它来的。
-            TerracottaSection(gameRoot = initialGameRoot, backend = backend, uiMode = uiMode) { text -> notice = text }
-            if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+            TerracottaSection(gameRoot = initialGameRoot, backend = backend) { text -> notice = text }
 
             LinkCard(
                 title = strings[UiText.LINK_CROSS_TITLE],
                 badge = strings[UiText.LINK_CROSS_BADGE],
-                uiMode = uiMode,
             ) {
                 Text(
                     strings[UiText.LINK_CROSS_INTRO],
@@ -283,9 +278,8 @@ var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
                 }
             }
 
-            if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
 
-            LinkCard(title = strings[UiText.LINK_PROGRAM_TITLE], badge = strings[UiText.LINK_PROGRAM_BADGE], uiMode = uiMode) {
+            LinkCard(title = strings[UiText.LINK_PROGRAM_TITLE], badge = strings[UiText.LINK_PROGRAM_BADGE]) {
                 Text(
                     strings[UiText.LINK_PROGRAM_INTRO],
                     style = MaterialTheme.typography.bodySmall,
@@ -354,7 +348,6 @@ var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
                 runtime = runtime,
                 onNotice = { notice = it },
                 serverInstallRunner = serverInstallRunner,
-                uiMode = uiMode,
             )
         }
     }
@@ -373,7 +366,6 @@ private fun ServerColumn(
     runtime: ServerRuntime,
     onNotice: (String) -> Unit,
     serverInstallRunner: ServerInstallRunner = defaultServerInstallRunner(),
-    uiMode: UiMode = UiMode.DEFAULT,
 ) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
@@ -512,7 +504,6 @@ private fun ServerColumn(
             dir = parsePath(openConfig),
             running = console.running && sameDir(console.dir, openConfig),
             onBack = { configDir = null },
-            uiMode = uiMode,
             repo = backend?.servers,
             memoryUnit = memoryUnit,
             // 第二道闸：命令只进当前这个目录对应的那个控制台。
@@ -527,7 +518,7 @@ private fun ServerColumn(
         return
     }
 
-    LinkCard(title = strings[UiText.LINK_MY_SERVERS], badge = strings.linkServerCountLine(entries.size), uiMode = uiMode) {
+    LinkCard(title = strings[UiText.LINK_MY_SERVERS], badge = strings.linkServerCountLine(entries.size)) {
         Text(
             strings[UiText.LINK_MY_SERVERS_NOTE],
             style = MaterialTheme.typography.bodySmall,
@@ -693,7 +684,6 @@ private fun ServerColumn(
             )
         }
     }
-    if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
 
     // 控制台紧随「我的服务器」：正在开服时排查输出是第一件事，压在页底没人看得见
     // （2026-12-31 走查反馈）；接管与查状态是低频动作，排在它后面。
@@ -701,7 +691,6 @@ private fun ServerColumn(
         LinkCard(
             title = strings[UiText.LINK_CONSOLE],
             badge = if (console.running) strings[UiText.LINK_RUNNING] else strings[UiText.LINK_STOPPED],
-            uiMode = uiMode,
         ) {
             val consoleScroll = rememberScrollState()
             LaunchedEffect(console.lines) {
@@ -761,7 +750,6 @@ private fun ServerColumn(
         }
     }
     // 控制台没显示时上面那条线之后紧接着就是接管卡，别再画一条重复的线。
-    if (uiMode == UiMode.SIMPLE && (console.running || console.lines.isNotEmpty())) SimpleSectionDivider()
 
     // 2026-12-26 BF-17：这两张卡从「下载 → 服务端」搬来 —— 那页是「装」，这两件事是「用」。
     ServerAdoptionCard(
@@ -773,8 +761,7 @@ private fun ServerColumn(
     ServerStatusCard(pinger = backend?.serverPinger)
 
     if (console.running) {
-        if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
-        OnlineCard(console = console, runtime = runtime, uiMode = uiMode)
+        OnlineCard(console = console, runtime = runtime)
     }
 
 }
@@ -946,24 +933,15 @@ private fun ManualJoinRow(onCopy: (String) -> Unit, onPlay: (String) -> Unit) {
 internal fun LinkCard(
     title: String,
     badge: String = " ",
-    /** 两档渲染差异（docs/94 R6）：完整档卡片承载、简洁档单层（分区界线由调用方画）。 */
-    uiMode: UiMode = UiMode.DEFAULT,
     content: @Composable () -> Unit,
 ) {
-    if (uiMode == UiMode.SIMPLE) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
             LinkCardHeader(title, badge)
             content()
-        }
-    } else {
-        Card(
-            Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                LinkCardHeader(title, badge)
-                content()
-            }
         }
     }
 }
@@ -1062,7 +1040,7 @@ internal fun sameDir(a: String, b: String): Boolean = runCatching {
  * 别人的服务器也不可能给你踢人的权限。这一点在卡片里直说，不让用户以为是漏做了。
  */
 @Composable
-private fun OnlineCard(console: ServerConsoleState, runtime: ServerRuntime, uiMode: UiMode = UiMode.DEFAULT) {
+private fun OnlineCard(console: ServerConsoleState, runtime: ServerRuntime) {
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
     var players by remember(console.dir) { mutableStateOf<List<String>>(emptyList()) }
@@ -1129,7 +1107,6 @@ private fun OnlineCard(console: ServerConsoleState, runtime: ServerRuntime, uiMo
     LinkCard(
         title = strings[UiText.LINK_PLAYERS],
         badge = if (asked) strings.linkPlayerCountLine(players.size) else "",
-        uiMode = uiMode,
     ) {
         Row(
             Modifier.fillMaxWidth(),

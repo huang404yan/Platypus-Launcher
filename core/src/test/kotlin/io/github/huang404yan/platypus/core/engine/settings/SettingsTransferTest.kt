@@ -33,7 +33,6 @@ class SettingsTransferTest {
         defaultIsolation = false,
         gameLanguage = "en_us",
         theme = "dark",
-        uiMode = "full",
         launcherLanguage = "en_us",
         reduceMotion = true,
         trayEnabled = true,
@@ -86,7 +85,6 @@ class SettingsTransferTest {
         assertFalse(merged.defaultIsolation)
         assertEquals("en_us", merged.gameLanguage)
         assertEquals("dark", merged.theme)
-        assertEquals("full", merged.uiMode)
         assertEquals("en_us", merged.launcherLanguage)
         assertTrue(merged.reduceMotion)
         assertTrue(merged.trayEnabled)
@@ -117,6 +115,15 @@ class SettingsTransferTest {
         assertEquals("light", merged.theme)
         assertEquals(4, merged.parallelTasks)
         assertEquals("keep-me", merged.curseForgeApiKey, "文件里没有凭据，盘上那份不能被冲掉")
+    }
+
+    @Test
+    fun importIgnoresLegacyUiModeField() {
+        // 旧版导出文件里可能还带 uiMode 字段：不认识就当没有，不能让整份设置读失败。
+        val text = "{\"format\": \"platypus-settings\", \"version\": 1, \"uiMode\": \"simple\", \"theme\": \"dark\"}"
+        val imported = ok(SettingsTransfer.import(text, LauncherSettings()))
+        assertEquals("dark", imported.settings.theme)
+        assertEquals(1, imported.appliedCount)
     }
 
     @Test

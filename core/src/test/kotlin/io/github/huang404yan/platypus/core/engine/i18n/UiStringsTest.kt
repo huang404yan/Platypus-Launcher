@@ -74,8 +74,6 @@ class UiStringsTest {
             UiText.PAGE_MORE,
             UiText.SUB_MODPACK,
             UiText.SUB_SETTINGS_OTHER,
-            UiText.MODE_FULL,
-            UiText.MODE_SIMPLE,
             UiText.LANGUAGE_TITLE,
             UiText.LANGUAGE_FOLLOW_SYSTEM,
             UiText.SHORTCUT_CLOSE_TOP,
@@ -1616,9 +1614,6 @@ class UiStringsTest {
         assertTrue(en.searchResultHeader(2, listOf("instance 2")).contains("2 results"))
         assertTrue(zh.searchEmptyMiss("abc").contains("abc"))
         assertTrue(en.searchEmptyMiss("abc").contains("abc"))
-        // 首次运行选模式：正文要把默认模式名念进去。
-        assertTrue(zh.uiModeChooserBody("完整").contains("完整"))
-        assertTrue(en.uiModeChooserBody("Full").contains("Full"))
         // 整族 41 个键：两种语言都不许空，也不许两边是同一句。
         val keys = listOf(
             UiText.ARCHIVE_RESTORE_REGISTERED,
@@ -1634,7 +1629,6 @@ class UiStringsTest {
             UiText.SEARCH_KIND_INSTANCE, UiText.SEARCH_KIND_MOD, UiText.SEARCH_KIND_PLACE,
             UiText.SEARCH_DLG_EMPTY_HINT, UiText.SEARCH_DLG_TITLE, UiText.SEARCH_DLG_PLACEHOLDER,
             UiText.SEARCH_DLG_LOADING, UiText.SEARCH_DLG_CLOSE,
-            UiText.UI_MODE_CHOOSER_TITLE, UiText.UI_MODE_CHOOSER_USE, UiText.UI_MODE_CHOOSER_LATER,
             UiText.VERSION_SCOPE_LABEL, UiText.VERSION_SCOPE_SNAPSHOT, UiText.VERSION_SCOPE_ANCIENT,
             UiText.LOCK_MARK_UNLOCK_TIP, UiText.LOCK_MARK_LOCK_TIP,
             UiText.PIN_MARK_UNPIN_TIP, UiText.PIN_MARK_PIN_TIP, UiText.LOG_RETURN_LATEST,

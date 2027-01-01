@@ -105,7 +105,7 @@ class SettingsRepositoryTest {
             LocalFiles.makeDirs(file.parent!!)
             LocalFiles.writeText(
                 file,
-                """{"offlineUsername":"Notch","futureField":{"a":1},"defaultMemoryMb":4096}""",
+                """{"offlineUsername":"Notch","futureField":{"a":1},"uiMode":"simple","defaultMemoryMb":4096}""",
             )
             val settings = JsonSettingsRepository(file).load()
             assertEquals("Notch", settings.offlineUsername)

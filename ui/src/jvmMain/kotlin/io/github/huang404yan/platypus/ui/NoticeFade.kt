@@ -27,11 +27,10 @@ import androidx.compose.runtime.setValue
 internal fun NoticeFade(notice: String, content: @Composable (String) -> Unit) {
     var last by remember { mutableStateOf(notice) }
     LaunchedEffect(notice) { if (notice.isNotBlank()) last = notice }
-    // MotionFade 在勾了「少动一点」时整层不建：提示直接出现、直接消失。
     MotionFade(
         visible = notice.isNotBlank(),
-        enter = fadeIn(tween(motionMillis(Motion.BASE))),
-        exit = fadeOut(tween(motionMillis(Motion.FAST))),
+        enter = fadeIn(tween(Motion.BASE)),
+        exit = fadeOut(tween(Motion.FAST)),
     ) {
         content(last)
     }

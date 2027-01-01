@@ -45,8 +45,6 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun UpdateSection(
-    /** 两档渲染差异（docs/94 R6）：完整档卡片承载、简洁档单层。默认完整档：未传即保持旧渲染。 */
-    uiMode: UiMode = UiMode.FULL,
     onOpenUrl: (String) -> Unit = {},
 ) {
     var state by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
@@ -175,15 +173,11 @@ internal fun UpdateSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    if (uiMode == UiMode.SIMPLE) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) { body() }
-    } else {
-        Card(
-            Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) { body() }
-        }
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.SM)) { body() }
     }
 }
 

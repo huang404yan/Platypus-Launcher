@@ -85,8 +85,6 @@ import io.github.huang404yan.platypus.core.contract.fs.parent
 internal fun ModpackPage(
     initialGameRoot: String? = null,
     backend: LauncherBackend? = null,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
-    uiMode: UiMode = UiMode.DEFAULT,
     onImported: (Instance) -> Unit = {},
 ) {
     val strings = LocalUiStrings.current
@@ -152,9 +150,8 @@ internal fun ModpackPage(
             strings = strings,
         )
 
-        // 3b 铺开（docs/76 批 3b + docs/94 R6）：目录行单独成区，完整档卡片承载、
-        // 简洁档单层加分隔线。
-        SectionBlock(uiMode) {
+        // 目录行单独成区，卡片承载。
+        SectionBlock {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -180,9 +177,6 @@ internal fun ModpackPage(
                     enabled = !running,
                 ) { Text(strings[UiText.MODPACK_PICK_ELLIPSIS]) }
             }
-        }
-        if (uiMode == UiMode.SIMPLE) {
-            SimpleSectionDivider()
         }
 
 

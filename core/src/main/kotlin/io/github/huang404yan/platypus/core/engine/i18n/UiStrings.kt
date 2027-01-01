@@ -819,9 +819,6 @@ interface UiStrings {
     /** 下载中多久没收到字节的那一句。 */
     fun downloadsStallSuffix(seconds: Long): String
 
-    /** 不确定进度条（总进度未知）在简洁档下的秒数行：每 1 秒换一次字。 */
-    fun downloadsIndeterminateSeconds(seconds: Long): String
-
     /** 摘要卡正文：正在干什么、进度细节、速度、源、停顿、已用多久。 */
     fun downloadsRunningLine(
         step: String,
@@ -3285,11 +3282,6 @@ interface UiStrings {
 
     /** 全局搜索 · 搜空了那句，[query] 是用户打进去的词。 */
     fun searchEmptyMiss(query: String): String
-
-    // ---- 首次运行选界面模式（docs/73 H3 第三十六批）----
-
-    /** 模式选择 · 正文，[defaultMode] 是不选时按哪个模式来。 */
-    fun uiModeChooserBody(defaultMode: String): String
 
     // ---- 联机页（docs/73 H3 第三十八批）----
 
@@ -6712,8 +6704,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SUB_DIAG -> "诊断"
         UiText.SUB_TOOLBOX -> "百宝箱"
 
-        UiText.MODE_FULL -> "完整"
-        UiText.MODE_SIMPLE -> "简洁"
 
         UiText.SHORTCUT_CLOSE_TOP -> "关掉压在最上面的那层（版本选择 / 版本设置）"
 
@@ -6791,7 +6781,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SETTINGS_FAIL_ACCOUNT -> "账号选择没能存下来："
         UiText.SETTINGS_FAIL_CLIENT_ID -> "Client ID 没能存下来："
         UiText.SETTINGS_FAIL_THEME -> "配色没能存下来："
-        UiText.SETTINGS_FAIL_UI_MODE -> "界面模式没能存下来："
         UiText.SETTINGS_FAIL_LANGUAGE -> "界面语言没能存下来："
         UiText.SETTINGS_FAIL_UI_SCALE -> "界面缩放没能存下来："
         UiText.SETTINGS_FAIL_CONNECTIONS -> "下载连接数没能存下来："
@@ -6936,15 +6925,13 @@ object UiStringsZhCn : UiStrings {
         UiText.SETTINGS_UI_THEME_TITLEBAR ->
             "标题栏颜色由版本决定：孵化版浅色、正式版深色，启动时就定下。" +
             "切换配色只改界面内容，标题栏不动。"
-        UiText.SETTINGS_UI_MODE_FULL_NOTE -> "卡片底色分区、保留动效；启动页显示目录与 Java、内存细节；版本设置含「高级」与「导出」"
-        UiText.SETTINGS_UI_MODE_SIMPLE_NOTE -> "细线分区、零过渡；隐藏启动页目录与 Java、版本设置里的「高级」与「导出」；二级项与完整档相同"
         UiText.SETTINGS_UI_SCALE_TITLE -> "界面缩放"
         UiText.SETTINGS_UI_SCALE_HINT ->
             "把整个启动器按比例放大或缩小，小屏幕看不清、大屏幕嫌空都能调。" +
             "系统自己的缩放不受影响，这一格是叠在它上面的：选 100% 就等于完全听系统的。" +
             "改完立刻生效并记下来，这一页没有「保存」按钮。"
         UiText.SETTINGS_UI_SCALE_RESET -> "恢复 100%"
-        UiText.SETTINGS_UI_SCALE_SCOPE -> "只改大小，不改布局：简洁模式收起来的那些东西不会因为放大就露出来。"
+        UiText.SETTINGS_UI_SCALE_SCOPE -> "只改大小，不改布局：内容整体一起缩放。"
         UiText.SETTINGS_UI_FONT_TITLE -> "界面字体"
         UiText.SETTINGS_UI_FONT_HINT ->
             "界面用哪套字。「跟随系统字体」用你机器自己装的那些，外观随各机器不同；" +
@@ -8473,9 +8460,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SEARCH_DLG_PLACEHOLDER -> "实例名、模组文件名、页面名…"
         UiText.SEARCH_DLG_LOADING -> "正在读实例与模组清单…"
         UiText.SEARCH_DLG_CLOSE -> "关闭"
-        UiText.UI_MODE_CHOOSER_TITLE -> "先选一下怎么看"
-        UiText.UI_MODE_CHOOSER_USE -> "用这个"
-        UiText.UI_MODE_CHOOSER_LATER -> "以后再说"
         UiText.VERSION_SCOPE_LABEL -> "范围"
         UiText.VERSION_SCOPE_SNAPSHOT -> "测试版"
         UiText.VERSION_SCOPE_ANCIENT -> "远古版本"
@@ -9360,9 +9344,6 @@ object UiStringsZhCn : UiStrings {
 
     override fun downloadsStallSuffix(seconds: Long): String =
         " · 已 " + seconds + " 秒没收到数据"
-
-    override fun downloadsIndeterminateSeconds(seconds: Long): String =
-        "已用 " + seconds + " 秒"
 
     override fun downloadsRunningLine(
         step: String,
@@ -11575,12 +11556,6 @@ object UiStringsZhCn : UiStrings {
     override fun searchEmptyMiss(query: String): String =
         "没有找到「" + query + "」。试试只打一部分，或者换个说法。"
 
-    // ---- 首次运行选界面模式（docs/73 H3 第三十六批）----
-
-    override fun uiModeChooserBody(defaultMode: String): String =
-        "两档看的是同一份东西，只是收起来多少不一样。以后想换，" +
-            "去「设置 → 界面」点一下就行，不用重装。不选的话按" + defaultMode + "模式来。"
-
     // ---- 联机页（docs/73 H3 第三十八批）----
 
     override val androidLinkIntro: String =
@@ -13553,7 +13528,6 @@ object UiStringsZhCn : UiStrings {
         "defaultIsolation" -> "默认版本隔离"
         "gameLanguage" -> "游戏语言"
         "theme" -> "配色"
-        "uiMode" -> "界面模式"
         "launcherLanguage" -> "界面语言"
         "reduceMotion" -> "减少动画"
         "trayEnabled" -> "关窗口收进通知区"
@@ -14960,8 +14934,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SUB_DIAG -> "Diagnostics"
         UiText.SUB_TOOLBOX -> "Toolbox"
 
-        UiText.MODE_FULL -> "Full"
-        UiText.MODE_SIMPLE -> "Simple"
 
         UiText.SHORTCUT_CLOSE_TOP -> "Close the layer on top (version picker / version settings)"
 
@@ -15045,7 +15017,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SETTINGS_FAIL_ACCOUNT -> "Could not save the account choice:"
         UiText.SETTINGS_FAIL_CLIENT_ID -> "Could not save the Client ID:"
         UiText.SETTINGS_FAIL_THEME -> "Could not save the colour scheme:"
-        UiText.SETTINGS_FAIL_UI_MODE -> "Could not save the interface mode:"
         UiText.SETTINGS_FAIL_LANGUAGE -> "Could not save the interface language:"
         UiText.SETTINGS_FAIL_UI_SCALE -> "Could not save the interface scale:"
         UiText.SETTINGS_FAIL_CONNECTIONS -> "Could not save the download connection count:"
@@ -15190,15 +15161,13 @@ object UiStringsEnUs : UiStrings {
         UiText.SETTINGS_UI_THEME_TITLEBAR ->
             "The title bar color is fixed per build: light for preview, dark for official. " +
             "Switching the scheme only changes the content, not the title bar."
-        UiText.SETTINGS_UI_MODE_FULL_NOTE -> "Card fills and transitions; launch page shows directory, Java and memory details; version setup keeps Advanced and Export."
-        UiText.SETTINGS_UI_MODE_SIMPLE_NOTE -> "Thin dividers and no transitions; hides launch page directory/Java and version setup Advanced and Export; sub-tabs match Full mode."
         UiText.SETTINGS_UI_SCALE_TITLE -> "Interface scale"
         UiText.SETTINGS_UI_SCALE_HINT ->
             "Scales the whole launcher up or down — for text too small on a small screen or too much air on a large one. " +
             "Your system scaling is untouched; this stacks on top of it, so 100% means follow the system exactly. " +
             "Changes apply and are recorded at once — this page has no Save button."
         UiText.SETTINGS_UI_SCALE_RESET -> "Reset to 100%"
-        UiText.SETTINGS_UI_SCALE_SCOPE -> "Size only, not layout: what simple mode folds away does not reappear just because things are bigger."
+        UiText.SETTINGS_UI_SCALE_SCOPE -> "Size only, not layout: everything scales together."
         UiText.SETTINGS_UI_FONT_TITLE -> "Interface font"
         UiText.SETTINGS_UI_FONT_HINT ->
             "Which typeface the interface uses. Follow system uses the fonts your machine already has, so it varies from machine to machine; " +
@@ -16762,9 +16731,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SEARCH_DLG_PLACEHOLDER -> "Instance name, mod file name, page name…"
         UiText.SEARCH_DLG_LOADING -> "Reading the instance and mod list…"
         UiText.SEARCH_DLG_CLOSE -> "Close"
-        UiText.UI_MODE_CHOOSER_TITLE -> "Pick how it looks first"
-        UiText.UI_MODE_CHOOSER_USE -> "Use this"
-        UiText.UI_MODE_CHOOSER_LATER -> "Later"
         UiText.VERSION_SCOPE_LABEL -> "Scope"
         UiText.VERSION_SCOPE_SNAPSHOT -> "Snapshot"
         UiText.VERSION_SCOPE_ANCIENT -> "Ancient"
@@ -17537,9 +17503,6 @@ object UiStringsEnUs : UiStrings {
 
     override fun downloadsStallSuffix(seconds: Long): String =
         " · no data for " + seconds + " s"
-
-    override fun downloadsIndeterminateSeconds(seconds: Long): String =
-        "elapsed " + seconds + " s"
 
     override fun downloadsRunningLine(
         step: String,
@@ -20042,13 +20005,6 @@ object UiStringsEnUs : UiStrings {
     override fun searchEmptyMiss(query: String): String =
         "Nothing found for \"" + query + "\". Try part of the word, or another wording."
 
-    // ---- 首次运行选界面模式（docs/73 H3 第三十六批）----
-
-    override fun uiModeChooserBody(defaultMode: String): String =
-        "Both modes show the same things, only folded differently. You can switch later under " +
-            "Settings → Interface with one click, no reinstall. If you skip, it starts in " +
-            defaultMode + " mode."
-
     // ---- 联机页（docs/73 H3 第三十八批）----
 
     override val androidLinkIntro: String =
@@ -22157,7 +22113,6 @@ object UiStringsEnUs : UiStrings {
         "defaultIsolation" -> "Isolate versions by default"
         "gameLanguage" -> "In-game language"
         "theme" -> "Colour scheme"
-        "uiMode" -> "Interface mode"
         "launcherLanguage" -> "Interface language"
         "reduceMotion" -> "Reduce motion"
         "trayEnabled" -> "Keep running in the notification area when the window closes"

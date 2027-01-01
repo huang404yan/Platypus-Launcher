@@ -1927,7 +1927,6 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/PinMark.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/AutoScrollLogList.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/GlobalSearchDialog.kt",
-    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/UiModeChooser.kt",
 )
 
 // 键前缀 → 这个前缀的键该在哪个模块的哪片源码里被引用。界面正文键按页面分族，一族对应一页。
@@ -1988,7 +1987,6 @@ val scopedKeyPrefixes = listOf(
     Triple("SHELL_", "ui", "src/jvmMain/**/*.kt"),
     Triple("PICK_", "ui", "src/jvmMain/**/*.kt"),
     Triple("MEMORY_", "ui", "src/jvmMain/**/*.kt"),
-    Triple("UI_MODE_CHOOSER_", "ui", "src/jvmMain/**/*.kt"),
     Triple("VERSION_SCOPE_", "ui", "src/jvmMain/**/*.kt"),
     Triple("LOCK_MARK_", "ui", "src/jvmMain/**/*.kt"),
     Triple("PIN_MARK_", "ui", "src/jvmMain/**/*.kt"),

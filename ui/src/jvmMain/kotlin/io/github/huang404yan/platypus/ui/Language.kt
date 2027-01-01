@@ -8,7 +8,7 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 /**
  * 当前界面用哪一份文案。
  *
- * 形状照 [LocalReduceMotion]：整棵树在 App.kt 最外层灌一次，页面里只读，
+ * 整棵树在 App.kt 最外层灌一次，页面里只读，
  * 不各自去读设置文件。切语言时换掉这个值，整棵树按新语言重组一遍 ——
  * 不需要重启，也不需要「点保存」。
  *
@@ -19,7 +19,7 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 internal val LocalUiStrings = compositionLocalOf<UiStrings> { UiStringsZhCn }
 
 /**
- * 页面名 / 二级项名 / 分组标题 / 模式名 —— 四种「表里存的是键」的东西怎么变成字。
+ * 页面名 / 二级项名 —— 两种「表里存的是键」的东西怎么变成字。
  *
  * 收在这里而不是每个渲染点各写一次 `strings[item.textKey]`：以后要给某一类名字加
  * 「窄窗口用短写法」之类的规则，只改这几行，不必回到 App.kt 里那五处调用点。
@@ -29,10 +29,6 @@ internal fun UiStrings.pageName(page: Page): String = this[page.textKey]
 internal fun UiStrings.subName(sub: SubTab): String = this[sub.textKey]
 
 /** 分组标题；不带标题的组返回 null（左列据此决定画不画那一行灰字）。 */
-internal fun UiStrings.groupName(group: SubTabGroup): String? = group.textKey?.let { this[it] }
-
-internal fun UiStrings.modeName(mode: UiMode): String = this[mode.textKey]
-
 /**
  * 设置里存的那个字符串 → 现在用哪种语言。
  *

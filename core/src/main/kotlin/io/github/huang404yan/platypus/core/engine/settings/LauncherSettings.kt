@@ -170,24 +170,13 @@ data class LauncherSettings(
      */
     val androidGuideAt: Long = 0L,
     /**
-     * 界面模式：`full` 完整、`simple` 简洁；空串表示还没选过，按默认档渲染（简洁，见 `UiMode.DEFAULT`）。
-     *
-     * 存 id 字符串而不是布尔或下标，理由同 [theme]：以后加第三档（自定义）不用改读法，
-     * 认不出来的一律当完整模式（[io.github.huang404yan.platypus.ui.UiMode.of]）。
-     *
-     * 这一格**只影响渲染**：简洁模式下藏起来的二级项、区块仍然存在，切回完整模式原样回来，
-     * 盘上的实例、存档、模组一个字节都不动。所以它不进 [normalize] 的白名单校验 ——
-     * 认不出的值让读取方退默认，不要把用户手改的字符串洗成空。
-     */
-    val uiMode: String = "",
-    /**
      * 启动器界面用哪种语言：`zh_cn` 简体中文、`en_us` 英文；空串表示跟随系统（2026-12-01 加）。
      *
      * 与 [gameLanguage] 是两件事，别合并：那一格写进实例的 options.txt 决定游戏里说什么话，
      * 这一格只决定启动器窗口里的字。一个人完全可能界面用中文、进游戏用英文（对着攻略玩）。
      *
      * 同样存 id 字符串而不是下标：以后加第三种语言不用改读法。这一格也**只影响渲染**，
-     * 所以与 [uiMode] 一样不进 [normalize] 的白名单 —— 认不出的值让读取方退「跟随系统」，
+     * 所以不进 [normalize] 的白名单 —— 认不出的值让读取方退「跟随系统」，
      * 不要把用户手改的字符串洗成空。
      */
     val launcherLanguage: String = "",
@@ -197,9 +186,8 @@ data class LauncherSettings(
      * 远程桌面、录屏、老机器上动画会拖慢操作，而「这台机器跑不跑得动动画」没法自动判断
      *（帧率采样要在渲染时才有数，第一帧就已经在动了）。所以给一个直白的开关。
      *
-     * **2026-11-22 起桌面端不再读它**（用户口径 m07326：「减少一些动画选项去除，保留
-     * 简洁/完整模式」）：桌面端的动效只由 [uiMode] 决定 —— 简洁档不留过渡、完整档留，
-     * 原先那格「少动一点」勾选框从设置页删掉了。字段留着是因为安卓端还在用
+     * **2026-11-22 起桌面端不再读它**：原先那格「少动一点」勾选框从设置页删掉了。
+     * 字段留着是因为安卓端还在用
      *（它侧边那个开关直连这里），也免得旧 settings.json 掉一个键。
      */
     val reduceMotion: Boolean = false,
@@ -331,7 +319,6 @@ data class LauncherSettings(
             activeAccountUuid = raw.activeAccountUuid.trim(),
             microsoftClientId = raw.microsoftClientId.trim().trim('"').trim(),
             theme = raw.theme.trim().lowercase(),
-            uiMode = raw.uiMode.trim().lowercase(),
             launcherLanguage = raw.launcherLanguage.trim().lowercase(),
             downloadSource = raw.downloadSource.trim().lowercase(),
             downloadConnections = DownloadPreference.normalizeConnections(raw.downloadConnections),

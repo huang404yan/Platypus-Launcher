@@ -10,7 +10,7 @@ package io.github.huang404yan.platypus.core.engine.i18n
  * 键名按「在哪个位置」起，不按「这句话现在写的是什么」起：以后中文改了，
  * 键名不用动，测试、清点、对照表都不会跟着乱。
  *
- * 第一批（2026-12-01）只收导航层的字（一级五项、二级十七项、分组标题、两档模式名、
+ * 第一批（2026-12-01）只收导航层的字（一级五项、二级十七项、分组标题、
  * 快捷键说明、帮助页的「去这里」、设置页那张语言卡）。第二批起收页面正文：
  * 先拿百宝箱开刀，因为它是两件事各占一张卡、句子边界清楚、没有弹层与表单的一页。
  * 其余页面仍是硬编码中文，逐页往后迁 —— 每一批都要让「英文模式」比上一批少一点中文，
@@ -109,11 +109,6 @@ enum class UiText {
     SUB_DIAG,
     /** 更多页二级：百宝箱。 */
     SUB_TOOLBOX,
-
-    /** 界面模式：完整。 */
-    MODE_FULL,
-    /** 界面模式：简洁。 */
-    MODE_SIMPLE,
 
     /** 快捷键表里的 Esc 那条。 */
     SHORTCUT_CLOSE_TOP,
@@ -235,8 +230,6 @@ enum class UiText {
     SETTINGS_FAIL_CLIENT_ID,
     /** 设置页：配色写盘失败的前缀。 */
     SETTINGS_FAIL_THEME,
-    /** 设置页：界面模式写盘失败的前缀。 */
-    SETTINGS_FAIL_UI_MODE,
     /** 设置页：界面语言写盘失败的前缀。 */
     SETTINGS_FAIL_LANGUAGE,
     /** 设置页：界面缩放写盘失败的前缀。 */
@@ -438,11 +431,6 @@ enum class UiText {
     /** 设置 · 界面：标题栏按版本固定的说明。 */
     SETTINGS_UI_THEME_TITLEBAR,
 
-    /** 完整模式下每个二级项都平铺出来。 */
-    SETTINGS_UI_MODE_FULL_NOTE,
-
-    /** 简洁模式收起不常用的二级项。 */
-    SETTINGS_UI_MODE_SIMPLE_NOTE,
     /** 设置 · 界面：界面缩放那张卡的标题。 */
     SETTINGS_UI_SCALE_TITLE,
     /** 设置 · 界面：界面缩放那张卡的说明。 */
@@ -3789,15 +3777,6 @@ enum class UiText {
     SEARCH_DLG_LOADING,
     /** 全局搜索 · 底部那颗按钮。 */
     SEARCH_DLG_CLOSE,
-
-    // ---- 首次运行选界面模式（docs/73 H3 第三十六批）----
-
-    /** 模式选择 · 标题。 */
-    UI_MODE_CHOOSER_TITLE,
-    /** 模式选择 · 卡片右边那颗按钮。 */
-    UI_MODE_CHOOSER_USE,
-    /** 模式选择 · 底部那颗按钮。 */
-    UI_MODE_CHOOSER_LATER,
 
     // ---- 版本范围那排开关（docs/73 H3 第三十六批）----
 

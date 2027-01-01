@@ -114,10 +114,8 @@ fun ServerPage(
     initialGameRoot: String? = null,
     backend: LauncherBackend? = null,
     serverInstallRunner: ServerInstallRunner = defaultServerInstallRunner(),
-    /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
-    uiMode: UiMode = UiMode.DEFAULT,
 ) {
-    ServerPageContent(initialGameRoot, backend, serverInstallRunner, initialManifest = null, uiMode = uiMode)
+    ServerPageContent(initialGameRoot, backend, serverInstallRunner, initialManifest = null)
 }
 
 @Composable
@@ -126,7 +124,6 @@ internal fun ServerPageContent(
     backend: LauncherBackend? = null,
     serverInstallRunner: ServerInstallRunner = defaultServerInstallRunner(),
     initialManifest: VersionManifest? = null,
-    uiMode: UiMode = UiMode.DEFAULT,
 ) {
     val strings = LocalUiStrings.current
     val downloadPrefs = LocalDownloadPreferences.current
@@ -378,9 +375,8 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
 
         ServerStatusBanner(state.phase, state.progress, state.message)
 
-        // 3b 铺开（docs/76 批 3b + docs/94 R6）：按职责分两个分区（安装配置 / 版本列表），
-        // 完整档卡片承载、简洁档单层加分隔线；横幅与装完提示自带样式，留在分区外。
-        SectionBlock(uiMode) {
+        // 按职责分两个分区（安装配置 / 版本列表），卡片承载；横幅与装完提示自带样式，留在分区外。
+        SectionBlock {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.MD)) {
             OutlinedTextField(
                 value = dirText,
@@ -526,11 +522,8 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
             }
         }
         }
-        if (uiMode == UiMode.SIMPLE) {
-            SimpleSectionDivider()
-        }
 
-        SectionBlock(uiMode) {
+        SectionBlock {
 
         Row(
             Modifier.fillMaxWidth(),
