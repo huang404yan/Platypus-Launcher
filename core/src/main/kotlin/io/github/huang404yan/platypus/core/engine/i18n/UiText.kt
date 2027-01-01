@@ -906,6 +906,10 @@ enum class UiText {
     INSTANCE_DELETE_DELETING,
     /** 实例页 · 删除确认框的确认按钮。 */
     INSTANCE_DELETE_CONFIRM,
+    /** 实例页 · 删除二次确认框的标题。 */
+    INSTANCE_DELETE_AGAIN_TITLE,
+    /** 实例页 · 删除二次确认框里说明会把所有东西删除且不可恢复。 */
+    INSTANCE_DELETE_ALL,
     /** 实例页 · 对话框的取消按钮。 */
     INSTANCE_CANCEL,
     /** 实例页 · 新建卡片的小标题。 */

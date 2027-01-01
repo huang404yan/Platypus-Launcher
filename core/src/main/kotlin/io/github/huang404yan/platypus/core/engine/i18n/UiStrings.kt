@@ -7186,6 +7186,8 @@ object UiStringsZhCn : UiStrings {
         UiText.INSTANCE_DELETE_DELETING -> "删除中…"
         UiText.INSTANCE_DELETE_CONFIRM -> "删除"
         UiText.INSTANCE_CANCEL -> "取消"
+        UiText.INSTANCE_DELETE_AGAIN_TITLE -> "再次确认删除"
+        UiText.INSTANCE_DELETE_ALL -> "会将所有的东西删除，且无法恢复。"
         UiText.INSTANCE_NEW_TITLE -> "新建实例"
         UiText.INSTANCE_NEW_NEED_DIR -> "先在上面填游戏目录。"
         UiText.INSTANCE_NEW_NAME_LABEL -> "实例名（留空就用版本号）"
@@ -8712,7 +8714,7 @@ object UiStringsZhCn : UiStrings {
             "中途失败会自动改回原名。删完这条登记也一并从列表里移除。"
 
     override fun deleteLoaderArtifactsLine(count: Int, names: String): String =
-        "这个实例是带加载器装的，它依赖的原版目录也会一并删掉，一次删净：" + names
+        "会将所有的东西一起删除（含原版目录）：" + names
 
     override fun packListHeader(title: String, count: Int): String = title + " · " + count + " 个"
 
@@ -15443,6 +15445,8 @@ object UiStringsEnUs : UiStrings {
         UiText.INSTANCE_DELETE_DELETING -> "Deleting…"
         UiText.INSTANCE_DELETE_CONFIRM -> "Delete"
         UiText.INSTANCE_CANCEL -> "Cancel"
+        UiText.INSTANCE_DELETE_AGAIN_TITLE -> "Confirm deletion again"
+        UiText.INSTANCE_DELETE_ALL -> "Everything will be deleted. This cannot be undone."
         UiText.INSTANCE_NEW_TITLE -> "New instance"
         UiText.INSTANCE_NEW_NEED_DIR -> "Fill in the game folder above first."
         UiText.INSTANCE_NEW_NAME_LABEL -> "Instance name (blank uses the version)"
@@ -19273,8 +19277,8 @@ object UiStringsEnUs : UiStrings {
             "any failure along the way renames it back. Once it is gone, this entry is dropped from the list too."
 
     override fun deleteLoaderArtifactsLine(count: Int, names: String): String =
-        "This instance was installed with a loader; its parent vanilla folder will be removed with it, " +
-            "in one go: " + names
+        "Everything will be deleted with it (including the parent vanilla folder): " +
+            names
 
     override fun packListHeader(title: String, count: Int): String =
         title + " · " + countOf(count, "file")

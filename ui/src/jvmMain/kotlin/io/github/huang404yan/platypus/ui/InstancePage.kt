@@ -1639,6 +1639,7 @@ private fun DeleteConfirmDialog(
     onConfirm: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
+    var confirmingAgain by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { if (!deleting) onDismiss() },
         title = { Text(strings[UiText.INSTANCE_DELETE_TITLE]) },
@@ -1695,7 +1696,7 @@ private fun DeleteConfirmDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = plan.deletable && !deleting) {
+            TextButton(onClick = { confirmingAgain = true }, enabled = plan.deletable && !deleting) {
                 Text(if (deleting) strings[UiText.INSTANCE_DELETE_DELETING] else strings[UiText.INSTANCE_DELETE_CONFIRM])
             }
         },
@@ -1703,6 +1704,26 @@ private fun DeleteConfirmDialog(
             TextButton(onClick = onDismiss, enabled = !deleting) { Text(strings[UiText.INSTANCE_CANCEL]) }
         },
     )
+    if (confirmingAgain) {
+        AlertDialog(
+            onDismissRequest = { if (!deleting) confirmingAgain = false },
+            title = { Text(strings[UiText.INSTANCE_DELETE_AGAIN_TITLE]) },
+            text = { Text(strings[UiText.INSTANCE_DELETE_ALL]) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmingAgain = false
+                    onConfirm()
+                }, enabled = !deleting) {
+                    Text(if (deleting) strings[UiText.INSTANCE_DELETE_DELETING] else strings[UiText.INSTANCE_DELETE_CONFIRM])
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingAgain = false }, enabled = !deleting) {
+                    Text(strings[UiText.INSTANCE_CANCEL])
+                }
+            },
+        )
+    }
 }
 
 /** 新建实例的内联表单：版本号 + 实例名 + 内存，都在这一页完成。 */

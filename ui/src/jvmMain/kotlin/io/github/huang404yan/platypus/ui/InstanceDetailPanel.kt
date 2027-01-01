@@ -263,6 +263,7 @@ internal fun InstanceDetailPanel(
     var instancePlan by remember(instance.directory) { mutableStateOf<DeletionPlan?>(null) }
     var instanceSavesToo by remember(instance.directory) { mutableStateOf(false) }
     var deletingInstance by remember(instance.directory) { mutableStateOf(false) }
+    var confirmingDeleteAgain by remember(instance.directory) { mutableStateOf(false) }
 
     // 完整性检查。「对照清单」是只读的本地核对（不看网络），「补齐」才会联网下那几个文件。
     // 两者分开是因为检查一次可能要算几 GB 的 sha1：让它顺便把缺的补上是两件不同的事，
@@ -790,7 +791,12 @@ internal fun InstanceDetailPanel(
     // 存档默认留着（搬到 platypus/saves-backup/，那才是重新下载不回来的东西）。
     instancePlan?.let { plan ->
         AlertDialog(
-            onDismissRequest = { if (!deletingInstance) instancePlan = null },
+            onDismissRequest = {
+                if (!deletingInstance) {
+                    instancePlan = null
+                    confirmingDeleteAgain = false
+                }
+            },
             title = { Text(strings[UiText.DETAIL_DELETE_INSTANCE_TITLE]) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
@@ -845,12 +851,33 @@ internal fun InstanceDetailPanel(
             },
             confirmButton = {
                 TextButton(
-                    onClick = { confirmDeleteInstance() },
+                    onClick = { confirmingDeleteAgain = true },
                     enabled = plan.deletable && !deletingInstance,
                 ) { Text(if (deletingInstance) strings[UiText.DETAIL_DELETING] else strings[UiText.DETAIL_DELETE]) }
             },
             dismissButton = {
-                TextButton(onClick = { instancePlan = null }, enabled = !deletingInstance) {
+                TextButton(onClick = { instancePlan = null; confirmingDeleteAgain = false }, enabled = !deletingInstance) {
+                    Text(strings[UiText.DETAIL_CANCEL])
+                }
+            },
+        )
+    }
+    if (confirmingDeleteAgain) {
+        AlertDialog(
+            onDismissRequest = { if (!deletingInstance) confirmingDeleteAgain = false },
+            title = { Text(strings[UiText.INSTANCE_DELETE_AGAIN_TITLE]) },
+            text = { Text(strings[UiText.INSTANCE_DELETE_ALL]) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmingDeleteAgain = false
+                        confirmDeleteInstance()
+                    },
+                    enabled = !deletingInstance,
+                ) { Text(if (deletingInstance) strings[UiText.DETAIL_DELETING] else strings[UiText.DETAIL_DELETE]) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingDeleteAgain = false }, enabled = !deletingInstance) {
                     Text(strings[UiText.DETAIL_CANCEL])
                 }
             },
