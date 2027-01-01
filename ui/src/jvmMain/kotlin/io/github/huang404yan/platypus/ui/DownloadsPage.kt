@@ -94,9 +94,9 @@ import java.io.File
  * 装完之后进度条停在 100% 的时长。
  *
  * 走满就消失会让人来不及确认「真的满了」，一直停着又像还没结束；
- * 5 秒是用户点名要的时长（docs/62 第 3 条）。
+ * 3 秒是用户点名要的时长（2027-01-01 走查反馈）：到点整张完成卡与步骤清单一起消失。
  */
-private const val COMPLETION_HOLD_MS = 5000L
+private const val COMPLETION_HOLD_MS = 3000L
 
 /**
  * 满了之后还剩多少毫秒要等，已经等够就是 0。
@@ -686,7 +686,20 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
     val progress = install.progress
     val speedBytesPerSecond = install.speedBytesPerSecond
     val elapsedMs = install.elapsedMs
-    val message = install.message
+val message = install.message
+// 安装完成后提示只保留 3 秒：按完成时刻的真实时间算，切到其他页再回来也不会重新计时。
+var completionDismissed by remember(install.phase, install.finishedAtMillis) {
+    mutableStateOf(install.phase is InstallPhase.Finished && holdRemainMs(install.finishedAtMillis) <= 0L)
+}
+LaunchedEffect(install.phase, install.finishedAtMillis) {
+    if (install.phase is InstallPhase.Finished) {
+        val wait = holdRemainMs(install.finishedAtMillis)
+        if (wait > 0L) delay(wait)
+        completionDismissed = true
+    } else {
+        completionDismissed = false
+    }
+}
     // 失败时 phase 里存着原始原因，state.message 也拼了同一句话；而「条件没满足」的提示
     // 只写进 message、不动 phase。下面两处提示靠这一行分辨：同一个话题只说一次。
     val failureText = (phase as? InstallPhase.Failed)?.let {
@@ -1405,10 +1418,10 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                 // 进度条与百分比不在这里重复了 —— 顶部的摘要卡已经画了一份，两处在同一屏里
                 // 显示同一个百分比只会让人怀疑哪个才是真的。
                 // 没在安装时整块不画：空闲的分区卡在完整档就是一条白条（2026-12-31 走查反馈）。
-                if (currentStep != InstallStep.IDLE) {
-                    SectionBlock(uiMode) {
-                        StepList(currentStep = currentStep, states = stepStates, strings = strings)
-                    }
+if (currentStep != InstallStep.IDLE && !completionDismissed) {
+    SectionBlock(uiMode) {
+        StepList(currentStep = currentStep, states = stepStates, strings = strings)
+    }
                 }
 
                 // 装完的那一屏只有顶部那张卡 —— 它的收尾里已经带了「去启动」。
@@ -1486,11 +1499,13 @@ private fun InstallStatusBanner(
     // 客户端反馈就是这个：“下载完成后不是留 5 秒消失吗，似乎切页面就不计时了还是显示”。
     val holdLeft = if (finished == null) 0L else holdRemainMs(finishedAtMillis)
     var settled by remember(phase) { mutableStateOf(finished != null && holdLeft <= 0L) }
-    LaunchedEffect(phase) {
-        if (finished == null || holdLeft <= 0L) return@LaunchedEffect
-        delay(holdLeft)
-        settled = true
-    }
+LaunchedEffect(phase) {
+    if (finished == null || holdLeft <= 0L) return@LaunchedEffect
+    delay(holdLeft)
+    settled = true
+}
+// 到点就整张卡收掉（不再缩成一行常留），步骤清单由页面按同一个完成时刻一起收。
+if (finished != null && settled) return
 
     // 下载中每半秒走一次表，好让「已经 N 秒没收到数据」这句话能自己长大。
     // 只在真的下载时跑循环：别的步骤没有「收到字节」这回事，挂个永不结束的 effect 纯属浪费。
