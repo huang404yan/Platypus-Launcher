@@ -42,6 +42,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
+import io.github.huang404yan.platypus.core.engine.saves.WorldDiagnosis
+import io.github.huang404yan.platypus.core.engine.saves.WorldIssueSeverity
+import io.github.huang404yan.platypus.core.engine.saves.WorldRepair
+import io.github.huang404yan.platypus.core.engine.saves.WorldRepairReport
+import io.github.huang404yan.platypus.core.engine.saves.WorldRepairStatus
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
 import io.github.huang404yan.platypus.core.contract.fs.name
@@ -76,6 +81,12 @@ import java.util.Locale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
+
+private data class SaveRepairDialog(
+    val world: WorldEntry,
+    val diagnosis: WorldDiagnosis,
+    val report: WorldRepairReport?,
+)
 
 /**
  * 一个实例的存档页：列世界、备份、还原、删、导入。
@@ -123,6 +134,7 @@ internal fun SavesPanel(
 
     var pendingDelete by remember { mutableStateOf<WorldEntry?>(null) }
     var pendingRestore by remember { mutableStateOf<WorldBackup?>(null) }
+    var repairDialog by remember { mutableStateOf<SaveRepairDialog?>(null) }
     var pendingEdit by remember { mutableStateOf<WorldEntry?>(null) }
     // 自动备份策略：null 表示还没读到（后端没注入设置仓库时也用默认值）。
     var policy by remember { mutableStateOf<AutoBackupPolicy?>(null) }
@@ -187,6 +199,59 @@ internal fun SavesPanel(
         }
     }
 
+    fun openRepair(world: WorldEntry) {
+        if (busyText.isNotBlank()) return
+        busyText = strings[UiText.SAVES_REPAIR_BUSY]
+        notice = ""
+        scope.launch {
+            try {
+                val diagnosis = withContext(Dispatchers.IO) { try { WorldRepair.diagnose(world.dir, strings) } catch (e: Exception) { null } }
+                if (diagnosis == null) {
+                    speak(strings.failureLine(strings[UiText.SAVES_REPAIR_TITLE], world.displayName), error = true)
+                } else if (diagnosis.healthy) {
+                    speak(strings[UiText.SAVES_REPAIR_HEALTHY])
+                } else {
+                    repairDialog = SaveRepairDialog(world, diagnosis, null)
+                }
+            } finally {
+                busyText = ""
+            }
+        }
+    }
+
+    fun runRepair(world: WorldEntry) {
+        if (busyText.isNotBlank()) return
+        busyText = strings[UiText.SAVES_REPAIR_BUSY]
+        notice = ""
+        scope.launch {
+            try {
+                val done = withContext(Dispatchers.IO) { WorldRepair.repair(world.dir, gameRootPath, strings) }
+                when (done) {
+                    is Outcome.Ok -> {
+                        val report = done.value
+                        repairDialog = SaveRepairDialog(world, report.after, report)
+                        speak(
+                            strings.savesRepairResult(report.status, report.remaining.count { it.severity == WorldIssueSeverity.ERROR }),
+                            error = report.status == WorldRepairStatus.PARTIALLY_REPAIRED || report.status == WorldRepairStatus.NOT_REPAIRABLE,
+                        )
+                    }
+                    is Outcome.Failed -> {
+                        repairDialog = null
+                        speak(strings.failureLine(strings[UiText.SAVES_REPAIR_TITLE], done.reason.message), error = true)
+                    }
+                    Outcome.Cancelled -> Unit
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                speak(strings.failureLine(strings[UiText.SAVES_REPAIR_TITLE], e.message ?: e.javaClass.simpleName), error = true)
+            } finally {
+                busyText = ""
+                reload()
+            }
+        }
+    }
+
     fun deleteWorld(world: WorldEntry) = runAction(strings.savesBusyDelete(world.displayName)) {
         Saves.delete(world, gameRootPath, strings).map { made ->
             strings.savesDeleteDone(world.displayName, made.zip.name)
@@ -240,7 +305,27 @@ internal fun SavesPanel(
             }
         }
 
-        SavesCard(strings[UiText.SAVES_SECTION_WORLDS]) {
+        SavesCard(strings[UiText.SAVES_REPAIR_TITLE]) {
+                    Text(
+                        strings[UiText.SAVES_REPAIR_HINT],
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    snapshot?.worlds.orEmpty().forEach { world ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                        ) {
+                            Text(world.displayName, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = { openRepair(world) }, enabled = busyText.isBlank()) {
+                                Text(strings[UiText.SAVES_REPAIR_BTN])
+                            }
+                        }
+                    }
+                }
+
+                SavesCard(strings[UiText.SAVES_SECTION_WORLDS]) {
             val snapshotValue = snapshot
             when {
                 loading && snapshotValue == null -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -275,6 +360,7 @@ internal fun SavesPanel(
                             busy = busyText.isNotBlank(),
                             onLaunch = { onLaunchWorld(world.name) },
                             onBackup = { backupWorld(world) },
+                onRepair = { openRepair(world) },
                             onEdit = { pendingEdit = world },
                             onDelete = { pendingDelete = world },
                         )
@@ -400,6 +486,60 @@ internal fun SavesPanel(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) { Text(strings[UiText.INSTANCE_CANCEL]) }
+            },
+        )
+    }
+
+    val repairing = repairDialog
+    if (repairing != null) {
+        val diag = repairing.diagnosis
+        val errors = diag.issues.filter { it.severity != WorldIssueSeverity.INFO }
+        AlertDialog(
+            onDismissRequest = { if (busyText.isBlank()) repairDialog = null },
+            title = { Text(strings[UiText.SAVES_REPAIR_DIALOG_TITLE]) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                    Text(strings.savesRepairWorldLine(repairing.world.displayName), style = MaterialTheme.typography.bodyMedium)
+                    if (errors.isEmpty()) {
+                        Text(strings[UiText.SAVES_REPAIR_HEALTHY], style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        errors.forEach { issue ->
+                            Text("· " + strings.savesIssueText(issue.kind), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    repairing.report?.let { report ->
+                        Text(
+                            strings.savesRepairResult(report.status, report.remaining.count { it.severity == WorldIssueSeverity.ERROR }),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (report.ok) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    if (diag.canAutoRepair) {
+                        Text(
+                            strings[UiText.SAVES_REPAIR_NEED_BACKUP],
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (errors.isNotEmpty()) {
+                        Text(
+                            strings[UiText.SAVES_REPAIR_NOT_REPAIRABLE],
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                if (diag.canAutoRepair) {
+                    TextButton(onClick = { runRepair(repairing.world) }, enabled = busyText.isBlank()) {
+                        Text(strings[UiText.SAVES_REPAIR_CONFIRM])
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { repairDialog = null }, enabled = busyText.isBlank()) {
+                    Text(strings[UiText.SAVES_REPAIR_CLOSE])
+                }
             },
         )
     }
@@ -661,6 +801,7 @@ private fun WorldRow(
     busy: Boolean,
     onLaunch: () -> Unit,
     onBackup: () -> Unit,
+    onRepair: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -699,6 +840,7 @@ private fun WorldRow(
         }
         TextButton(onClick = onLaunch, enabled = !busy && !world.broken) { Text(strings[UiText.SAVES_LAUNCH_WORLD]) }
         TextButton(onClick = onBackup, enabled = !busy) { Text(strings[UiText.SAVES_BACKUP_BUTTON]) }
+        TextButton(onClick = onRepair, enabled = !busy) { Text(strings[UiText.SAVES_REPAIR_BTN]) }
         TextButton(onClick = onEdit, enabled = !busy && !world.broken) { Text(strings[UiText.SAVES_SETTINGS_BUTTON]) }
         TextButton(onClick = onDelete, enabled = !busy) { Text(strings[UiText.DETAIL_DELETE]) }
     }

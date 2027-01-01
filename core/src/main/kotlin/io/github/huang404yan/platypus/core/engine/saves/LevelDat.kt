@@ -48,8 +48,14 @@ object LevelDat {
     )
 
     /** 读一个世界目录；没有 `level.dat` 或读不动时返回 null。 */
-    fun read(worldDir: FsPath, strings: UiStrings = UiStringsZhCn): Info? {
-        val file = worldDir.child(FILE_NAME)
+    fun read(worldDir: FsPath, strings: UiStrings = UiStringsZhCn): Info? =
+        readFile(worldDir.child(FILE_NAME), strings)
+
+    /**
+     * 读任意一个 `level.dat` 形态的文件（`level.dat_old`、维度的 `level.dat`）。
+     * 判定与 [read] 相同：不存在、空文件、读不动或缺 `Data` 一律返回 null。
+     */
+    fun readFile(file: FsPath, strings: UiStrings = UiStringsZhCn): Info? {
         val bytes = when (val loaded = LocalFiles.readBytes(file)) {
             is Outcome.Ok -> loaded.value
             // 「不在」与「读不动」对这个文件是同一件事：都当作没有元数据。

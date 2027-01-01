@@ -82,6 +82,7 @@ import io.github.huang404yan.platypus.core.engine.auth.AccountFailure
 import io.github.huang404yan.platypus.core.engine.auth.OfflineProfile
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.auth.YggdrasilClient
+import io.github.huang404yan.platypus.core.engine.install.InstanceRepair
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceLayouts
 import io.github.huang404yan.platypus.core.engine.instance.MemoryDefaults
@@ -309,6 +310,17 @@ fun LaunchPage(
     // 主区的「游戏目录与 Java」默认收起。
     var showAdvanced by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf<LaunchPhase>(LaunchPhase.Idle) }
+    var repairPrompt by remember { mutableStateOf(false) }
+    var repairingInstance by remember { mutableStateOf(false) }
+    var repairNotice by remember { mutableStateOf("") }
+    var repairNoticeError by remember { mutableStateOf(false) }
+    LaunchedEffect(phase) {
+        if (phase is LaunchPhase.Failed) {
+            repairNotice = ""
+            repairNoticeError = false
+            repairPrompt = true
+        }
+    }
     /** 实例卡上点了启动：等 Java 推荐结果就绪后再真正拉起，不能拿空 Java 直接失败。 */
     var pendingAutoLaunchKey by remember { mutableStateOf<String?>(null) }
     var stageText by remember { mutableStateOf("") }
@@ -2093,7 +2105,93 @@ fun LaunchPage(
                 }
             }
         }
-        if (stopAsk) {
+        if (repairPrompt) {
+        val failing = selected
+        val failedPhase = phase as? LaunchPhase.Failed
+        AlertDialog(
+            onDismissRequest = { if (!repairingInstance) repairPrompt = false },
+            title = { Text(strings[UiText.LAUNCH_REPAIR_TITLE]) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                    failedPhase?.let {
+                        Text(strings.failureLine(strings[UiText.LAUNCH_FAIL_LAUNCH], it.message), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(strings[UiText.LAUNCH_REPAIR_HINT], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (repairNotice.isNotBlank()) {
+                        Text(
+                            repairNotice,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (repairNoticeError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (failing == null || repairingInstance) return@TextButton
+                        repairingInstance = true
+                        repairNotice = ""
+                        repairNoticeError = false
+                        scope.launch {
+                            try {
+                                val layout = InstanceLayouts.of(failing)
+                                val diag = withContext(Dispatchers.IO) {
+                                    InstanceRepair.diagnose(layout.gameDir, failing, strings, failing.javaPath)
+                                }
+                                if (diag.issues.isEmpty()) {
+                                    repairNotice = strings[UiText.LAUNCH_REPAIR_NO_ISSUES]
+                                    repairNoticeError = true
+                                } else {
+                                    val done = InstanceRepair.repair(
+                                        gameDir = layout.gameDir,
+                                        instance = failing,
+                                        strings = strings,
+                                        manifestCacheFile = backend?.configFiles?.manifestCache,
+                                        javaPath = failing.javaPath,
+                                    )
+                                    when (done) {
+                                        is Outcome.Ok -> {
+                                            val report = done.value
+                                            val remaining = report.remaining.size
+                                            repairNotice = if (report.ok) {
+                                                strings[UiText.LAUNCH_REPAIR_DONE]
+                                            } else {
+                                                strings.launchRepairPartial(remaining)
+                                            }
+                                            repairNoticeError = !report.ok
+                                        }
+                                        is Outcome.Failed -> {
+                                            repairNotice = strings.failureLine(strings[UiText.LAUNCH_REPAIR_TITLE], done.reason.message)
+                                            repairNoticeError = true
+                                        }
+                                        Outcome.Cancelled -> Unit
+                                    }
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                repairNotice = strings.failureLine(strings[UiText.LAUNCH_REPAIR_TITLE], e.message ?: e.javaClass.simpleName)
+                                repairNoticeError = true
+                            } finally {
+                                repairingInstance = false
+                            }
+                        }
+                    },
+                    enabled = failing != null && !repairingInstance,
+                ) {
+                    Text(if (repairingInstance) strings[UiText.LAUNCH_REPAIR_BUSY] else strings[UiText.LAUNCH_REPAIR_BTN])
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { repairPrompt = false }, enabled = !repairingInstance) {
+                    Text(strings[UiText.LAUNCH_REPAIR_IGNORE])
+                }
+            },
+        )
+    }
+
+    if (stopAsk) {
         AlertDialog(
             onDismissRequest = { stopAsk = false },
             title = { Text(strings[UiText.LAUNCH_STOP_CONFIRM_TITLE]) },

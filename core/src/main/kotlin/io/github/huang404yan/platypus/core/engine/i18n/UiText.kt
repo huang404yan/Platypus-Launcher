@@ -1076,6 +1076,41 @@ enum class UiText {
     LAUNCH_STOP_CONFIRM_TITLE,
     /** 启动页 · 结束游戏前的二次确认正文。 */
     LAUNCH_STOP_CONFIRM_BODY,
+
+    /** 修复界面文案（2027-01-01 加）：SAVES_REPAIR_TITLE。 */
+    SAVES_REPAIR_TITLE,
+    /** 修复界面文案（2027-01-01 加）：SAVES_REPAIR_HINT。 */
+    SAVES_REPAIR_HINT,
+    /** 修复界面文案（2027-01-01 加）：SAVES_REPAIR_BTN。 */
+    SAVES_REPAIR_BTN,
+    /** 修复界面文案（2027-01-01 加）：SAVES_REPAIR_BUSY。 */
+    SAVES_REPAIR_BUSY,
+    /** 修复界面文案（2027-01-01 加）：SAVES_REPAIR_DIALOG_TITLE。 */
+    SAVES_REPAIR_DIALOG_TITLE,
+    /** 修复界面文案（2027-01-01 加）：SAVES_REPAIR_HEALTHY。 */
+    SAVES_REPAIR_HEALTHY,
+    /** 修复界面文案（2027-01-01 加）：SAVES_REPAIR_CONFIRM。 */
+    SAVES_REPAIR_CONFIRM,
+    /** 修复界面文案（2027-01-01 加）：SAVES_REPAIR_CLOSE。 */
+    SAVES_REPAIR_CLOSE,
+    /** 修复界面文案（2027-01-01 加）：SAVES_REPAIR_NOT_REPAIRABLE。 */
+    SAVES_REPAIR_NOT_REPAIRABLE,
+    /** 修复界面文案（2027-01-01 加）：SAVES_REPAIR_NEED_BACKUP。 */
+    SAVES_REPAIR_NEED_BACKUP,
+    /** 修复界面文案（2027-01-01 加）：LAUNCH_REPAIR_TITLE。 */
+    LAUNCH_REPAIR_TITLE,
+    /** 修复界面文案（2027-01-01 加）：LAUNCH_REPAIR_BTN。 */
+    LAUNCH_REPAIR_BTN,
+    /** 修复界面文案（2027-01-01 加）：LAUNCH_REPAIR_BUSY。 */
+    LAUNCH_REPAIR_BUSY,
+    /** 修复界面文案（2027-01-01 加）：启动失败修复弹窗里的说明。 */
+    LAUNCH_REPAIR_HINT,
+    /** 修复界面文案（2027-01-01 加）：LAUNCH_REPAIR_IGNORE。 */
+    LAUNCH_REPAIR_IGNORE,
+    /** 修复界面文案（2027-01-01 加）：LAUNCH_REPAIR_NO_ISSUES。 */
+    LAUNCH_REPAIR_NO_ISSUES,
+    /** 修复界面文案（2027-01-01 加）：LAUNCH_REPAIR_DONE。 */
+    LAUNCH_REPAIR_DONE,
     /** 启动页 · 卡片上的版本设置按钮。 */
     LAUNCH_VERSION_SETTINGS,
     /** 启动页 · 身份图示：正版账号。 */

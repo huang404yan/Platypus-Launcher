@@ -2,6 +2,10 @@ package io.github.huang404yan.platypus.core.engine.i18n
 
 import io.github.huang404yan.platypus.core.Brand
 import io.github.huang404yan.platypus.core.Credits
+import io.github.huang404yan.platypus.core.engine.saves.WorldIssueKind
+import io.github.huang404yan.platypus.core.engine.saves.WorldRepairStatus
+import io.github.huang404yan.platypus.core.engine.install.InstanceIssueKind
+import io.github.huang404yan.platypus.core.engine.install.InstanceIssueReason
 
 /**
  * 一种语言的全部界面文案。
@@ -731,6 +735,24 @@ interface UiStrings {
 
     /** 备份好了。 */
     fun savesBackupDone(zipName: String, size: String): String
+
+    /** 修复存档 · 世界名这一行。 */
+    fun savesRepairWorldLine(name: String): String
+
+    /** 修复存档 · 修复结果说明。 */
+    fun savesRepairResult(status: WorldRepairStatus, remaining: Int): String
+
+    /** 修复存档 · 一条诊断问题的说明。 */
+    fun savesIssueText(kind: WorldIssueKind): String
+
+    /** 修复实例 · 一条版本文件问题的说明。 */
+    fun instanceIssueText(kind: InstanceIssueKind): String
+
+    /** 修复实例 · 无法自动修复的原因。 */
+    fun instanceIssueReasonText(reason: InstanceIssueReason): String
+
+    /** 修复实例 · 部分修复后仍剩多少问题。 */
+    fun launchRepairPartial(remaining: Int): String
 
     /** 删掉了并留了备份。 */
     fun savesDeleteDone(name: String, zipName: String): String
@@ -7280,6 +7302,23 @@ object UiStringsZhCn : UiStrings {
         UiText.LAUNCH_STOP_GAME -> "结束游戏"
 UiText.LAUNCH_STOP_CONFIRM_TITLE -> "确定结束游戏？"
 UiText.LAUNCH_STOP_CONFIRM_BODY -> "结束游戏后，未保存的进度可能丢失。确定要结束吗？"
+UiText.SAVES_REPAIR_TITLE -> "修复存档"
+UiText.SAVES_REPAIR_HINT -> "检查存档文件：level.dat 缺失或损坏时会先自动备份，再从 level.dat_old 恢复；区域文件损坏无法自动重建，请从下方备份还原或使用外部工具。"
+UiText.SAVES_REPAIR_BTN -> "修复"
+UiText.SAVES_REPAIR_BUSY -> "正在检查存档…"
+UiText.SAVES_REPAIR_DIALOG_TITLE -> "存档检查"
+UiText.SAVES_REPAIR_HEALTHY -> "没有发现需要修复的问题。"
+UiText.SAVES_REPAIR_CONFIRM -> "自动修复"
+UiText.SAVES_REPAIR_CLOSE -> "关闭"
+UiText.SAVES_REPAIR_NOT_REPAIRABLE -> "这些问题无法自动修复：可以从下方备份还原存档，或使用外部工具处理。"
+UiText.SAVES_REPAIR_NEED_BACKUP -> "点「自动修复」会先把当前存档备份到 platypus/saves-backup，再尝试修复。"
+UiText.LAUNCH_REPAIR_TITLE -> "启动失败，可以尝试修复"
+UiText.LAUNCH_REPAIR_BTN -> "修复实例"
+UiText.LAUNCH_REPAIR_BUSY -> "正在修复实例…"
+UiText.LAUNCH_REPAIR_HINT -> "会检查版本 json、客户端 jar、库与资源索引，缺失时自动补回；不会动存档和模组。"
+UiText.LAUNCH_REPAIR_IGNORE -> "关闭"
+UiText.LAUNCH_REPAIR_NO_ISSUES -> "没有发现缺失的版本文件，暂时无法自动修复。"
+UiText.LAUNCH_REPAIR_DONE -> "修复完成，缺失的版本文件已补回。"
         UiText.LAUNCH_VERSION_SETTINGS -> "版本设置"
         UiText.LAUNCH_ID_MS_TITLE -> "正版账号"
         UiText.LAUNCH_ID_MS_DETAIL -> "微软账号登录，uuid 与皮肤都是官方的，能进正版服。"
@@ -9278,6 +9317,52 @@ UiText.LAUNCH_STOP_CONFIRM_BODY -> "结束游戏后，未保存的进度可能�
 
     override fun savesBackupDone(zipName: String, size: String): String =
         "备份好了：" + zipName + "（" + size + "）。"
+
+    override fun savesRepairWorldLine(name: String): String = "存档：" + name
+
+    override fun savesRepairResult(status: WorldRepairStatus, remaining: Int): String = when (status) {
+        WorldRepairStatus.ALREADY_HEALTHY -> "没有发现需要修复的问题。"
+        WorldRepairStatus.REPAIRED -> "修复完成，修复前的存档已备份到 platypus/saves-backup。"
+        WorldRepairStatus.PARTIALLY_REPAIRED -> "部分修复，仍有 " + remaining + " 个问题需要手动处理。"
+        WorldRepairStatus.NOT_REPAIRABLE -> "无法自动修复，请从备份还原或使用外部工具。"
+    }
+
+    override fun savesIssueText(kind: WorldIssueKind): String = when (kind) {
+            WorldIssueKind.WORLD_DIR_MISSING -> "世界目录不存在"
+            WorldIssueKind.LEVEL_DAT_MISSING -> "level.dat 缺失"
+            WorldIssueKind.LEVEL_DAT_EMPTY -> "level.dat 是空文件"
+            WorldIssueKind.LEVEL_DAT_UNREADABLE -> "level.dat 无法读取"
+            WorldIssueKind.LEVEL_DAT_OLD_USABLE -> "level.dat_old 可用，可用来恢复 level.dat"
+            WorldIssueKind.LEVEL_DAT_OLD_UNUSABLE -> "level.dat_old 也不可用"
+            WorldIssueKind.REGION_MISSING -> "缺少 region 目录或区域文件（*.mca）"
+            WorldIssueKind.REGION_FILE_CORRUPT -> "区域文件（*.mca）损坏"
+            WorldIssueKind.DIMENSION_LEVEL_DAT_MISSING -> "维度缺少 level.dat"
+            WorldIssueKind.DIMENSION_LEVEL_DAT_UNREADABLE -> "维度 level.dat 无法读取"
+            WorldIssueKind.DIMENSION_REGION_FILE_CORRUPT -> "维度区域文件损坏"
+    }
+
+    override fun instanceIssueText(kind: InstanceIssueKind): String = when (kind) {
+            InstanceIssueKind.VERSION_DIR_MISSING -> "版本目录不存在"
+            InstanceIssueKind.VERSION_JSON_MISSING -> "版本 json 缺失"
+            InstanceIssueKind.VERSION_JSON_UNREADABLE -> "版本 json 无法读取"
+            InstanceIssueKind.PARENT_VERSION_MISSING -> "父版本缺失"
+            InstanceIssueKind.PARENT_VERSION_UNREADABLE -> "父版本无法读取"
+            InstanceIssueKind.CLIENT_JAR_MISSING -> "客户端 jar 缺失"
+            InstanceIssueKind.LIBRARY_MISSING -> "库文件缺失"
+            InstanceIssueKind.ASSET_INDEX_MISSING -> "资源索引缺失"
+    }
+
+    override fun launchRepairPartial(remaining: Int): String =
+        "部分修复，仍有 " + remaining + " 个问题需要手动处理。"
+
+    override fun instanceIssueReasonText(reason: InstanceIssueReason): String = when (reason) {
+            InstanceIssueReason.VERSION_ID_NOT_GAME_VERSION -> "实例目录名与原版版本号不一致，不能确定该恢复哪个版本"
+            InstanceIssueReason.LOADER_VERSION_UNKNOWN -> "没有记录加载器版本，无法自动重装"
+            InstanceIssueReason.LOADER_VERSION_MISMATCH -> "加载器版本与目录版本不一致"
+            InstanceIssueReason.LOADER_REINSTALL_REQUIRES_JAVA -> "重装加载器需要可用的 Java"
+            InstanceIssueReason.LOADER_NOT_SUPPORTED -> "这种加载器暂不支持自动重装"
+            InstanceIssueReason.NO_DOWNLOAD_URL -> "这个文件没有可用的下载地址"
+    }
 
     override fun savesDeleteDone(name: String, zipName: String): String =
         "已删除「" + name + "」。删之前留了一份备份：" + zipName +
@@ -15542,6 +15627,23 @@ object UiStringsEnUs : UiStrings {
         UiText.LAUNCH_STOP_GAME -> "Stop game"
 UiText.LAUNCH_STOP_CONFIRM_TITLE -> "Stop the game?"
 UiText.LAUNCH_STOP_CONFIRM_BODY -> "Unsaved progress may be lost. Are you sure you want to stop the game?"
+UiText.SAVES_REPAIR_TITLE -> "Repair saves"
+UiText.SAVES_REPAIR_HINT -> "Checks save files: if level.dat is missing or damaged, the world is backed up first and then restored from level.dat_old when possible. Corrupt region files cannot be rebuilt automatically; restore from a backup below or use an external tool."
+UiText.SAVES_REPAIR_BTN -> "Repair"
+UiText.SAVES_REPAIR_BUSY -> "Checking save…"
+UiText.SAVES_REPAIR_DIALOG_TITLE -> "Save check"
+UiText.SAVES_REPAIR_HEALTHY -> "No problems found."
+UiText.SAVES_REPAIR_CONFIRM -> "Auto-repair"
+UiText.SAVES_REPAIR_CLOSE -> "Close"
+UiText.SAVES_REPAIR_NOT_REPAIRABLE -> "These problems cannot be repaired automatically: restore the save from a backup below, or use an external tool."
+UiText.SAVES_REPAIR_NEED_BACKUP -> "Auto-repair first backs up this save to platypus/saves-backup, then tries to fix it."
+UiText.LAUNCH_REPAIR_TITLE -> "Launch failed — try repairing"
+UiText.LAUNCH_REPAIR_BTN -> "Repair instance"
+UiText.LAUNCH_REPAIR_BUSY -> "Repairing instance…"
+UiText.LAUNCH_REPAIR_HINT -> "Checks the version JSON, client jar, libraries and asset index and restores what is missing. Saves and mods are left untouched."
+UiText.LAUNCH_REPAIR_IGNORE -> "Close"
+UiText.LAUNCH_REPAIR_NO_ISSUES -> "No missing version files were found; automatic repair does not apply."
+UiText.LAUNCH_REPAIR_DONE -> "Repair complete — missing version files were restored."
         UiText.LAUNCH_VERSION_SETTINGS -> "Version settings"
         UiText.LAUNCH_ID_MS_TITLE -> "Official account"
         UiText.LAUNCH_ID_MS_LOGIN -> "Sign in with a Microsoft account"
@@ -17461,6 +17563,52 @@ UiText.LAUNCH_STOP_CONFIRM_BODY -> "Unsaved progress may be lost. Are you sure y
 
     override fun savesBackupDone(zipName: String, size: String): String =
         "Backed up: " + zipName + " (" + size + ")."
+
+    override fun savesRepairWorldLine(name: String): String = "Save: " + name
+
+    override fun savesRepairResult(status: WorldRepairStatus, remaining: Int): String = when (status) {
+        WorldRepairStatus.ALREADY_HEALTHY -> "No problems found."
+        WorldRepairStatus.REPAIRED -> "Repaired. The save was backed up to platypus/saves-backup first."
+        WorldRepairStatus.PARTIALLY_REPAIRED -> "Partially repaired — " + remaining + " issue(s) still need manual attention."
+        WorldRepairStatus.NOT_REPAIRABLE -> "Cannot be repaired automatically — restore from a backup or use an external tool."
+    }
+
+    override fun savesIssueText(kind: WorldIssueKind): String = when (kind) {
+            WorldIssueKind.WORLD_DIR_MISSING -> "World folder is missing"
+            WorldIssueKind.LEVEL_DAT_MISSING -> "level.dat is missing"
+            WorldIssueKind.LEVEL_DAT_EMPTY -> "level.dat is empty"
+            WorldIssueKind.LEVEL_DAT_UNREADABLE -> "level.dat cannot be read"
+            WorldIssueKind.LEVEL_DAT_OLD_USABLE -> "level.dat_old is usable to restore level.dat"
+            WorldIssueKind.LEVEL_DAT_OLD_UNUSABLE -> "level.dat_old is unusable too"
+            WorldIssueKind.REGION_MISSING -> "region folder or region files (*.mca) are missing"
+            WorldIssueKind.REGION_FILE_CORRUPT -> "Region file (*.mca) is corrupt"
+            WorldIssueKind.DIMENSION_LEVEL_DAT_MISSING -> "A dimension's level.dat is missing"
+            WorldIssueKind.DIMENSION_LEVEL_DAT_UNREADABLE -> "A dimension's level.dat cannot be read"
+            WorldIssueKind.DIMENSION_REGION_FILE_CORRUPT -> "A dimension's region file is corrupt"
+    }
+
+    override fun instanceIssueText(kind: InstanceIssueKind): String = when (kind) {
+            InstanceIssueKind.VERSION_DIR_MISSING -> "Version folder is missing"
+            InstanceIssueKind.VERSION_JSON_MISSING -> "Version JSON is missing"
+            InstanceIssueKind.VERSION_JSON_UNREADABLE -> "Version JSON cannot be read"
+            InstanceIssueKind.PARENT_VERSION_MISSING -> "Parent version is missing"
+            InstanceIssueKind.PARENT_VERSION_UNREADABLE -> "Parent version cannot be read"
+            InstanceIssueKind.CLIENT_JAR_MISSING -> "Client jar is missing"
+            InstanceIssueKind.LIBRARY_MISSING -> "Library file is missing"
+            InstanceIssueKind.ASSET_INDEX_MISSING -> "Asset index is missing"
+    }
+
+    override fun launchRepairPartial(remaining: Int): String =
+        "Partially repaired — " + remaining + " issue(s) still need manual attention."
+
+    override fun instanceIssueReasonText(reason: InstanceIssueReason): String = when (reason) {
+            InstanceIssueReason.VERSION_ID_NOT_GAME_VERSION -> "The instance folder name does not match the game version"
+            InstanceIssueReason.LOADER_VERSION_UNKNOWN -> "The loader version is unknown, so it cannot be reinstalled automatically"
+            InstanceIssueReason.LOADER_VERSION_MISMATCH -> "The loader version does not match this instance folder"
+            InstanceIssueReason.LOADER_REINSTALL_REQUIRES_JAVA -> "Reinstalling the loader requires a Java runtime"
+            InstanceIssueReason.LOADER_NOT_SUPPORTED -> "This loader cannot be reinstalled automatically"
+            InstanceIssueReason.NO_DOWNLOAD_URL -> "No download URL is available for this file"
+    }
 
     override fun savesDeleteDone(name: String, zipName: String): String =
         "Deleted “" + name + "”. A backup was kept first: " + zipName +
