@@ -132,6 +132,7 @@ object ForgeInstaller {
         forgeVersion: String? = null,
         strings: UiStrings = UiStringsZhCn,
         preferences: DownloadPreferences = DownloadPreferences(),
+        onVersionDir: (FsPath) -> Unit = {},
         onProgress: (ForgeProgress) -> Unit = {},
     ): Outcome<ForgeInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
@@ -153,6 +154,7 @@ object ForgeInstaller {
             val versionId = ForgeMeta.versionId(vanillaVersion, chosen)
             val versionDir = DownloadPlanner.versionDir(gameRoot, versionId)
             val versionJsonFile = versionDir.child(versionId + ".json")
+            onVersionDir(versionDir)
 
             // 已经装过就直接复用：installer 跑一次三分钟，重复装同一版本没有任何意义。
             val existing = a3AttemptOrNull {

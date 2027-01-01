@@ -315,8 +315,9 @@ fun App(
         // 启动页点「版本选择 / 版本设置」时，只交一个 key，不把整个对象长期挂在这里。
         var focusKey by remember { mutableStateOf<String?>(null) }
         var launchRequestKey by remember { mutableStateOf<String?>(null) }
-        // 不在下载页时安装完成的实例：不抢页面，只弹通知；点「去启动」再跳。
-        var installDone by remember { mutableStateOf<Instance?>(null) }
+        // 一键安装完成的提示队列：每个刚装完的实例各弹一次「安装完成」，不自动跳页；
+        // 点弹窗里的「去启动」才跳（多个几乎同时完成时按完成顺序逐个弹，不叠着盖住）。
+        var installDoneQueue by remember { mutableStateOf<List<Instance>>(emptyList()) }
         var directLaunchRoot by remember { mutableStateOf<String?>(null) }
 
         // 联机页点「直接进」时把地址交给启动页。存在这一层而不是启动页里：
@@ -411,6 +412,21 @@ fun App(
         // 但用户想知道「还有哪些事在后台动着」，所以点开胶囊时一起列出来。
         val taskSnapshots by TaskCenter.tasks.collectAsState()
         val runningTasks = taskSnapshots.filter { it.running }
+        // 一键安装刚完成的实例进入提示队列（由 OneClickRunner.jobs 的终态驱动）。
+        val oneClickJobs = OneClickRunner.jobs.collectAsState().value
+        var announcedFinishedJobs by remember { mutableStateOf(setOf<Long>()) }
+        LaunchedEffect(oneClickJobs) {
+            val announced = oneClickJobs.filter {
+                it.state.phase is InstallPhase.Finished && it.id !in announcedFinishedJobs
+            }
+            if (announced.isNotEmpty()) {
+                installDoneQueue = installDoneQueue + announced.mapNotNull {
+                    (it.state.phase as? InstallPhase.Finished)?.outcome?.instance
+                }
+            }
+            val liveIds = oneClickJobs.map { it.id }.toSet()
+            announcedFinishedJobs = (announcedFinishedJobs + announced.map { it.id }).intersect(liveIds)
+        }
 
         // 装完 / 导入完的提示。任务活在页面之外（切页不打断），
         // 完成那一刻用户多半不在那一页，所以提示必须画在这一层。
@@ -506,8 +522,6 @@ fun App(
                     subSelection[Page.SETTINGS.name] = SETTINGS_TAB_ACCOUNT
                     page = Page.SETTINGS
                 },
-                runningCount = runningCount,
-                runningTaskCount = runningTasks.size,
                 brandOpen = topBarBrandOpen,
                 versionOpen = topBarVersionOpen,
                 showLabels = topBarShowLabels,
@@ -535,11 +549,6 @@ fun App(
                         }
                     }
                 },
-                // 回到启动页并关掉可能正盖着的副页面：只在顶栏点一下却还停在
-                // 「版本设置」的覆盖层上，看起来就是「点了没反应」。
-                // 先说是哪几个，再给一条「去启动页」的出路 —— 直接跳过去的话，
-                // 长任务（装模组、导整合包）那几条根本不在启动页上，跳过去反而找不到。
-                onOpenRunning = { runningAsk = true },
                 // 放大镜：与 Ctrl+F 是同一件事，两个入口都在，谁顺手用谁。
                 onOpenSearch = { searchOpen = true },
                 onSelect = { target ->
@@ -548,6 +557,22 @@ fun App(
                     closeOverlay()
                 },
             )
+        // 任务汇总从顶栏移到内容区顶部右侧（2027-01-01 走查：顶栏太挤）。点开仍是同一张清单弹窗。
+        if (runningCount > 0 || runningTasks.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = Space.XL, vertical = Space.XS),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                RunningPill(
+                    runningGames = runningCount,
+                    runningTasks = runningTasks.size,
+                    compact = true,
+                    onClick = { runningAsk = true },
+                    strings = LocalUiStrings.current,
+                )
+            }
+        }
+
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 // 左列二级：只有「下载 / 设置 / 更多」有，启动与联机没有 —— 那两页的东西全在一屏里。
                 val subTabs = PAGE_SUB_TABS[page].orEmpty()
@@ -710,14 +735,10 @@ fun App(
                             // 服务端不登记实例，所以没有「装完去启动」的回调
                             DOWNLOAD_TAB_SERVER -> ServerPage(initialGameRoot, backend, serverInstallRunner)
                             else -> DownloadsPage(initialGameRoot, backend, tick) { instance ->
-                                if (page == Page.DOWNLOAD) {
-                                    focusKey = instanceKey(instance)
-                                    launchRequestKey = null
-                                    page = Page.LAUNCH
-                                } else {
-                                    installDone = instance
-                                }
-                            }
+                    focusKey = instanceKey(instance)
+                    launchRequestKey = null
+                    page = Page.LAUNCH
+                }
                         } }
                         Page.LINK -> LinkPage(initialGameRoot = initialGameRoot, backend = backend, serverInstallRunner = serverInstallRunner) { address ->
                             quickPlay = address
@@ -936,22 +957,24 @@ fun App(
             )
         }
 
-        // 安装完成时用户正在别的页面：不抢导航，只弹通知；点「去启动」再去启动页。
-        installDone?.let { done ->
+                // 安装完成：不自动跳页，只弹「安装完成」弹窗；点「去启动」才去启动页。
+        installDoneQueue.firstOrNull()?.let { done ->
             AlertDialog(
-                onDismissRequest = { installDone = null },
+                onDismissRequest = { installDoneQueue = installDoneQueue.drop(1) },
                 title = { Text(strings[UiText.DOWNLOADS_DONE_TITLE]) },
                 text = { Text(strings.downloadsFinishedLine(done.name.ifBlank { done.id })) },
                 confirmButton = {
                     TextButton(onClick = {
-                        installDone = null
+                        installDoneQueue = installDoneQueue.drop(1)
                         focusKey = instanceKey(done)
                         launchRequestKey = null
                         page = Page.LAUNCH
                     }) { Text(strings[UiText.DOWNLOADS_DONE_GO]) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { installDone = null }) { Text(strings.firstRunPrimaryOk) }
+                    TextButton(onClick = { installDoneQueue = installDoneQueue.drop(1) }) {
+                        Text(strings.firstRunPrimaryOk)
+                    }
                 },
             )
         }
@@ -1194,12 +1217,6 @@ fun App(
 private fun TopBar(
     current: Page,
     onSelect: (Page) -> Unit,
-    /** 这一轮里还有几个版本在跑。 */
-    runningCount: Int = 0,
-    /** 还有几件长任务在后台跑（装模组、导整合包、服务端安装）。两类都 0 才不画提示。 */
-    runningTaskCount: Int = 0,
-    /** 点那个提示时干什么。现在展开一张清单，不再直接跳页。 */
-    onOpenRunning: () -> Unit = {},
     /**
      * 这一局用谁，写成一行短标签（「正版 · Steve」）。空串表示还不知道，不画这一粒。
      *
@@ -1323,16 +1340,6 @@ private fun TopBar(
                     detail = identityDetail,
                     compact = compact,
                     onClick = onOpenIdentity,
-                    strings = strings,
-                )
-            }
-            if (runningCount > 0 || runningTaskCount > 0) {
-                Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
-                RunningPill(
-                    runningGames = runningCount,
-                    runningTasks = runningTaskCount,
-                    compact = compact,
-                    onClick = onOpenRunning,
                     strings = strings,
                 )
             }

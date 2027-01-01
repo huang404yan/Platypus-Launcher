@@ -6,6 +6,10 @@ import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import java.io.File
 import java.nio.file.Files
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -159,6 +163,44 @@ class InstanceAllocatorTest {
                 InstanceAllocator.versionDir(root, "1.21.4").text,
             )
         } finally {
+            LocalFiles.deleteTree(root)
+        }
+    }
+
+    @Test
+    fun concurrentAllocatePicksDistinctCopyIds() {
+        val root = tempDir()
+        val threads = 8
+        val pool = Executors.newFixedThreadPool(threads)
+        try {
+            writeVersion(root, "1.21.4")
+            val start = CountDownLatch(1)
+            val done = CountDownLatch(threads)
+            val results = Collections.synchronizedList(mutableListOf<Allocation>())
+            val errors = Collections.synchronizedList(mutableListOf<Throwable>())
+            repeat(threads) {
+                pool.execute {
+                    try {
+                        start.await()
+                        results.add(InstanceAllocator.allocate(root, "1.21.4", keepExisting = true))
+                    } catch (t: Throwable) {
+                        errors.add(t)
+                    } finally {
+                        done.countDown()
+                    }
+                }
+            }
+            start.countDown()
+            assertTrue(done.await(30, TimeUnit.SECONDS), "并发分配超时")
+            assertTrue(errors.isEmpty(), "并发分配不应报错：$errors")
+            val expected = (2..threads + 1).map { "1.21.4_$it" }.toSet()
+            assertEquals(expected, results.map { it.versionId }.toSet(), "每个并发任务都应拿到独立的复制目录")
+            for (allocation in results) {
+                val json = allocation.dir.child(allocation.versionId + ".json")
+                assertTrue(LocalFiles.isFile(json), "复制出来的版本 json 缺失：${json.text}")
+            }
+        } finally {
+            pool.shutdownNow()
             LocalFiles.deleteTree(root)
         }
     }

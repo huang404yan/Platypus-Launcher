@@ -34,6 +34,7 @@ import io.github.huang404yan.platypus.core.platform.fs.toFile
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /** 一键装的分步状态；界面按这个顺序显示每一格的结果。 */
@@ -200,7 +201,9 @@ object OneClickInstaller {
         strings: UiStrings = UiStringsZhCn,
         preferences: DownloadPreferences = DownloadPreferences(),
         onProgress: (StepProgress) -> Unit = {},
-    ): Outcome<InstallOutcome> = withContext(Dispatchers.IO) {
+    ): Outcome<InstallOutcome> {
+        val scope = InstallScope()
+        return withContext(Dispatchers.IO + scope) {
         // 装的过程中版本目录会陆续冒出半成品 json（原版一次、加载器一次），
         // 扫描器只看 json 在不在，于是装到一半的目录会先一步出现在实例列表里。
         // 整个安装期间给原版目录挂「正在装」标记（加载器目录由各自 installer 自己挂），
@@ -208,9 +211,6 @@ object OneClickInstaller {
         var vanillaDir: FsPath? = null
         // 复制出来的新目录也要在 finally 里撤标记，否则登记失败会把新实例挡在列表外 6 小时。
         var copiedDir: FsPath? = null
-        // 这次安装最终落在哪个版本目录。装到一半失败时要整棵删掉它（见 finally），
-        // 所以从一开始就赋值，plan 失败时也有得删。
-        var finalVersionDir: FsPath? = null
         // 哪些版本目录是「本来就在的」。装失败时只删本次新建的，老目录里可能有用户的存档、
         // 配置和手动塞进去的模组，绝不能连坐。这个集合还有第二个用处：导入整合包时
         // 目标还落在老目录上就说明同游戏版本、同加载器装过一次，要复制一份新的再登记
@@ -218,6 +218,9 @@ object OneClickInstaller {
         var preexistingVersionIds: Set<String> = emptySet()
         // 装成功才置 true。失败与取消都走 finally 里那条清理。
         var finished = false
+        // 成功时真正要保留的目录：登记的成品目录；带加载器时还要保留原版继承目录。
+        // 仅作为复制来源的旧目录不在其中，避免失败创建者的遗留目录被永久保留。
+        var successfulDirs: List<FsPath> = emptyList()
         try {
             val startedAt = System.currentTimeMillis()
             preexistingVersionIds = LocalFiles
@@ -225,12 +228,21 @@ object OneClickInstaller {
                 .filter { LocalFiles.isDirectory(it) }
                 .map { it.name }
                 .toSet()
-            finalVersionDir = DownloadPlanner.versionDir(gameDir, versionId)
 
             // ① 解析版本元数据（会把 <game>/versions/<id>/<id>.json 写盘）
             onProgress(StepProgress(InstallStep.PLANNING, strings.oneClickParsingMeta(versionId)))
             val plan = try {
-                VanillaInstaller.plan(gameDir, versionId, manifest, markInstalling = true, preferences = preferences)
+                // 同一版本号的 plan 写同一个版本 json，按版本目录串行；不同版本照常并行。
+                withPlanLock(gameDir, versionId) {
+                    VanillaInstaller.plan(
+                        gameDir = gameDir,
+                        versionId = versionId,
+                        manifest = manifest,
+                        markInstalling = true,
+                        preferences = preferences,
+                        onVersionDir = { scope.claimOrUse(it) },
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -377,20 +389,23 @@ object OneClickInstaller {
                     ),
                 )
                 when (
-                    val done = FabricInstaller.install(
-                        gameRoot = gameDir,
-                        vanillaVersion = plan.versionId,
-                        loaderVersion = wanted.takeIf { it.isNotEmpty() },
-                        preferences = preferences,
-                    ) { p ->
-                        onProgress(
-                            StepProgress(
-                                InstallStep.LOADER_INSTALL,
-                                strings.stepDetailLine(p.step.labelOf(strings), p.detail),
-                                done = p.done,
-                                total = p.total,
-                            ),
-                        )
+                    val done = withLoaderLock(gameDir, "fabric", plan.versionId) {
+                        FabricInstaller.install(
+                            gameRoot = gameDir,
+                            vanillaVersion = plan.versionId,
+                            loaderVersion = wanted.takeIf { it.isNotEmpty() },
+                            preferences = preferences,
+                            onVersionDir = { scope.claimOrUse(it) },
+                        ) { p ->
+                            onProgress(
+                                StepProgress(
+                                    InstallStep.LOADER_INSTALL,
+                                    strings.stepDetailLine(p.step.labelOf(strings), p.detail),
+                                    done = p.done,
+                                    total = p.total,
+                                ),
+                            )
+                        }
                     }
                 ) {
                     is Outcome.Ok -> fabric = done.value
@@ -415,24 +430,27 @@ object OneClickInstaller {
                 // 用刚确定下来的那个 java 跑安装器：老版本 Forge（1.16 及以前）只认 Java 8，
                 // 直接拿本机默认 java 常常跑不起来，而这里拿的正是这个游戏版本要求的精确主版本。
                 when (
-                    val done = ForgeInstaller.install(
-                        gameRoot = gameDir,
-                        vanillaVersion = plan.versionId,
-                        javaPath = java.path,
-                        forgeVersion = wanted.takeIf { it.isNotEmpty() },
-                        strings = strings,
-                        preferences = preferences,
-                    ) { p ->
-                        onProgress(
-                            StepProgress(
-                                InstallStep.LOADER_INSTALL,
-                                strings.stepDetailLine(p.step.labelOf(strings), p.detail),
-                                done = p.done,
-                                total = p.total,
-                                // 安装器跑起来那段只有行数没有总量：别让界面画一个永远 0% 的实进度条
-                                totalReliable = p.total > 0L,
-                            ),
-                        )
+                    val done = withLoaderLock(gameDir, "forge", plan.versionId) {
+                        ForgeInstaller.install(
+                            gameRoot = gameDir,
+                            vanillaVersion = plan.versionId,
+                            javaPath = java.path,
+                            forgeVersion = wanted.takeIf { it.isNotEmpty() },
+                            strings = strings,
+                            preferences = preferences,
+                            onVersionDir = { scope.claimOrUse(it) },
+                        ) { p ->
+                            onProgress(
+                                StepProgress(
+                                    InstallStep.LOADER_INSTALL,
+                                    strings.stepDetailLine(p.step.labelOf(strings), p.detail),
+                                    done = p.done,
+                                    total = p.total,
+                                    // 安装器跑起来那段只有行数没有总量：别让界面画一个永远 0% 的实进度条
+                                    totalReliable = p.total > 0L,
+                                ),
+                            )
+                        }
                     }
                 ) {
                     is Outcome.Ok -> forge = done.value
@@ -457,23 +475,26 @@ object OneClickInstaller {
                 // 与 Forge 同理，用这个游戏版本要求的精确主版本来跑安装器。
                 // NeoForge 的 installer 会在跑之前复核 jar 内 inheritsFrom，装错版本会被拦下。
                 when (
-                    val done = NeoForgeInstaller.install(
-                        gameRoot = gameDir,
-                        vanillaVersion = plan.versionId,
-                        javaPath = java.path,
-                        neoforgeVersion = wanted.takeIf { it.isNotEmpty() },
-                        strings = strings,
-                        preferences = preferences,
-                    ) { p ->
-                        onProgress(
-                            StepProgress(
-                                InstallStep.LOADER_INSTALL,
-                                strings.stepDetailLine(p.step.labelOf(strings), p.detail),
-                                done = p.done,
-                                total = p.total,
-                                totalReliable = p.total > 0L,
-                            ),
-                        )
+                    val done = withLoaderLock(gameDir, "neoforge", plan.versionId) {
+                        NeoForgeInstaller.install(
+                            gameRoot = gameDir,
+                            vanillaVersion = plan.versionId,
+                            javaPath = java.path,
+                            neoforgeVersion = wanted.takeIf { it.isNotEmpty() },
+                            strings = strings,
+                            preferences = preferences,
+                            onVersionDir = { scope.claimOrUse(it) },
+                        ) { p ->
+                            onProgress(
+                                StepProgress(
+                                    InstallStep.LOADER_INSTALL,
+                                    strings.stepDetailLine(p.step.labelOf(strings), p.detail),
+                                    done = p.done,
+                                    total = p.total,
+                                    totalReliable = p.total > 0L,
+                                ),
+                            )
+                        }
                     }
                 ) {
                     is Outcome.Ok -> neoforge = done.value
@@ -498,21 +519,24 @@ object OneClickInstaller {
                 )
                 // Quilt 与 Fabric 同理，不跑安装器进程：拉 profile json 写完就是叠好了。
                 when (
-                    val done = QuiltInstaller.install(
-                        gameRoot = gameDir,
-                        vanillaVersion = plan.versionId,
-                        loaderVersion = wanted.takeIf { it.isNotEmpty() },
-                        preferences = preferences,
-                    ) { p ->
-                        onProgress(
-                            StepProgress(
-                                InstallStep.LOADER_INSTALL,
-                                strings.stepDetailLine(p.step.labelOf(strings), p.detail),
-                                done = p.done,
-                                total = p.total,
-                                totalReliable = p.total > 0L,
-                            ),
-                        )
+                    val done = withLoaderLock(gameDir, "quilt", plan.versionId) {
+                        QuiltInstaller.install(
+                            gameRoot = gameDir,
+                            vanillaVersion = plan.versionId,
+                            loaderVersion = wanted.takeIf { it.isNotEmpty() },
+                            preferences = preferences,
+                            onVersionDir = { scope.claimOrUse(it) },
+                        ) { p ->
+                            onProgress(
+                                StepProgress(
+                                    InstallStep.LOADER_INSTALL,
+                                    strings.stepDetailLine(p.step.labelOf(strings), p.detail),
+                                    done = p.done,
+                                    total = p.total,
+                                    totalReliable = p.total > 0L,
+                                ),
+                            )
+                        }
                     }
                 ) {
                     is Outcome.Ok -> quilt = done.value
@@ -537,21 +561,24 @@ object OneClickInstaller {
                 )
                 // 与 Fabric / Quilt 同理，不跑安装器进程：拉 profile json 写完就是叠好了。
                 when (
-                    val done = LegacyFabricInstaller.install(
-                        gameRoot = gameDir,
-                        vanillaVersion = plan.versionId,
-                        loaderVersion = wanted.takeIf { it.isNotEmpty() },
-                        preferences = preferences,
-                    ) { p ->
-                        onProgress(
-                            StepProgress(
-                                InstallStep.LOADER_INSTALL,
-                                strings.stepDetailLine(p.step.labelOf(strings), p.detail),
-                                done = p.done,
-                                total = p.total,
-                                totalReliable = p.total > 0L,
-                            ),
-                        )
+                    val done = withLoaderLock(gameDir, "legacyfabric", plan.versionId) {
+                        LegacyFabricInstaller.install(
+                            gameRoot = gameDir,
+                            vanillaVersion = plan.versionId,
+                            loaderVersion = wanted.takeIf { it.isNotEmpty() },
+                            preferences = preferences,
+                            onVersionDir = { scope.claimOrUse(it) },
+                        ) { p ->
+                            onProgress(
+                                StepProgress(
+                                    InstallStep.LOADER_INSTALL,
+                                    strings.stepDetailLine(p.step.labelOf(strings), p.detail),
+                                    done = p.done,
+                                    total = p.total,
+                                    totalReliable = p.total > 0L,
+                                ),
+                            )
+                        }
                     }
                 ) {
                     is Outcome.Ok -> legacyFabric = done.value
@@ -573,7 +600,11 @@ object OneClickInstaller {
             // 这时候再去问磁盘，答案永远是「在」，等于每次安装都白复制一份。
             var copyIndex: Int? = null
             if (duplicateIfExists) {
-                if (effectiveVersionId in preexistingVersionIds) {
+                val desiredDir = DownloadPlanner.versionDir(gameDir, effectiveVersionId)
+                // 归属为准：只有本任务真正创建的目录才算「这次装出来的」；装前就有的、或是别的
+                // 并发任务先建出来的目录都视为已被占用，交给 allocate 复制成新目录，避免互相覆盖。
+                val ownedByThisInstall = scope.owns(desiredDir)
+                if (effectiveVersionId in preexistingVersionIds || !ownedByThisInstall) {
                     onProgress(StepProgress(InstallStep.REGISTERING, strings.oneClickDuplicateCopying))
                 }
                 val allocation = try {
@@ -581,8 +612,9 @@ object OneClickInstaller {
                         gameRoot = gameDir,
                         desiredId = effectiveVersionId,
                         keepExisting = true,
-                        existedBefore = effectiveVersionId in preexistingVersionIds,
+                        existedBefore = !ownedByThisInstall,
                         strings = strings,
+                        onCopyDirChosen = { scope.claimCreated(it) },
                     )
                 } catch (e: CancellationException) {
                     throw e
@@ -678,18 +710,23 @@ object OneClickInstaller {
                 quilt = quilt,
                 legacyFabric = legacyFabric,
             )
+            successfulDirs = buildList {
+                add(DownloadPlanner.versionDir(gameDir, effectiveVersionId))
+                if (loader != null) add(DownloadPlanner.versionDir(gameDir, plan.versionId))
+            }
             finished = true
             Outcome.Ok(result)
         } finally {
             vanillaDir?.let { InstallMark.clear(it) }
             copiedDir?.let { InstallMark.clear(it) }
-            // 没装成：把本次新建的版本目录整棵删掉，别在 instances 里留半个版本。
-            // 先撤「正在装」标记再删——标记文件本身也在目录里，不撤的话删完还会剩一个空壳，
-            // 而且删的过程中扫描器一旦跑起来，看到的仍是一个「正在装」的目录。
-            if (!finished) {
-                removeVersionDirsCreatedByInstall(gameDir, finalVersionDir, copiedDir, preexistingVersionIds)
+            // 收尾一律按归属表：成功只保留登记目录；失败/取消只删本任务新建、且此刻没有别的
+            // 活动任务在用的版本目录，并清掉本任务新建的 .part 暂存。别的并发任务建的目录与
+            // 共享 libraries/assets 不归这次清理管。
+            withContext(NonCancellable) {
+                scope.finish(success = finished, keepDirs = successfulDirs)
             }
         }
+    }
     }
 
     /**
@@ -714,20 +751,11 @@ object OneClickInstaller {
 }
 
 /**
- * 装失败时删掉本次新建的版本目录，别在 versions/ 下留半个版本。
+ * 清理一组**明确属于本次安装**的版本目录（[finalVersionDir]、[copiedDir]）。
  *
- * 判断依据一律是「装之前不在」：版本目录的名字由 (游戏版本, 加载器, 加载器版本) 算出来，
- * 同参数的目录早就存在时那里放的是上一个成功的实例，里面可能有存档、配置和用户手动
- * 塞进去的模组，删它就是删用户的数据。真正要清掉的是装到一半新建出来的那些。
- *
- * 三个来源都要看：[finalVersionDir]（原版，也可能是加载器的最终落点）、
- * [copiedDir]（导入整合包时复制出来的第二份）、以及 versions/ 下所有装前不存在的目录
- * ——加载器自己会建目录，失败时它不会替我们删。先撤「正在装」标记再删：标记文件本身
- * 就在目录里，不撤的话删完还会剩一个空壳，而且删的过程中扫描器一旦跑起来，
- * 看到的仍是一个「正在装」的目录。
- *
- * 删除失败不影响结论：这个函数返 void，调用方仍在 finally 里，装失败的返回值照常返回。
- * 宁可留一个删不掉的目录（下次扫描会看到它，用户可以自己删），也不能把失败说成成功。
+ * 不再扫描 versions/ 下「装之前不存在」的所有目录：并发安装时那是别的任务刚建出来的，
+ * 删掉它们会留下缺少 json 的半成品版本目录。归属登记与跨任务保护由 [InstallScope] 负责；
+ * 这个函数留给直接调用方与单测，只按传入的目录删，并且仍然拒绝 versions/ 本身与老目录。
  */
 internal fun removeVersionDirsCreatedByInstall(
     gameDir: FsPath,
@@ -736,16 +764,13 @@ internal fun removeVersionDirsCreatedByInstall(
     preexistingVersionIds: Set<String>,
 ) {
     val versionsRoot = gameDir.child(InstanceLayouts.VERSIONS_DIR_NAME)
-    val observed = LocalFiles.childrenOrEmpty(versionsRoot).filter { LocalFiles.isDirectory(it) }
-    val candidates = buildList {
+    val rootText = versionsRoot.text
+    buildList {
         finalVersionDir?.let { add(it) }
         copiedDir?.let { add(it) }
-        addAll(observed)
     }
-    // 候选一律收在 versions/ 的直接子目录里：版本号传空时算出来的就是 versions/ 本身，
-    // 不加这一层会把整个 versions 目录连它的所有实例一起删掉。
-    val rootText = versionsRoot.text
-    candidates
+        // 候选一律收在 versions/ 的直接子目录里：版本号传空时算出来的就是 versions/ 本身，
+        // 不加这一层会把整个 versions 目录连它的所有实例一起删掉。
         .filter { LocalFiles.isDirectory(it) }
         .filter { it.parent?.text == rootText }
         .filter { it.name !in preexistingVersionIds }

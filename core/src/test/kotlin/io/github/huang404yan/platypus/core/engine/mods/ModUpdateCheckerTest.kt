@@ -7,10 +7,20 @@ import io.github.huang404yan.platypus.core.contract.mod.ModSource
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.toFsPath
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -188,15 +198,24 @@ class ModUpdateCheckerTest {
         private val versionsResult: suspend (String) -> Outcome<List<ModVersionFile>> = { Outcome.Ok(emptyList()) },
         private val projectsResult: suspend (List<String>) -> Outcome<Map<String, ModProject>> = { Outcome.Ok(emptyMap()) },
     ) : ModSource {
+        val versionCalls: MutableList<String> = CopyOnWriteArrayList()
+        val projectCalls: MutableList<List<String>> = CopyOnWriteArrayList()
+
         override suspend fun search(query: ModQuery): Outcome<List<ModProject>> = Outcome.Ok(emptyList())
 
         override suspend fun versionsOf(
             slug: String,
             gameVersion: String?,
             loader: LoaderKind,
-        ): Outcome<List<ModVersionFile>> = versionsResult(slug)
+        ): Outcome<List<ModVersionFile>> {
+            versionCalls += slug
+            return versionsResult(slug)
+        }
 
-        override suspend fun projects(ids: List<String>): Outcome<Map<String, ModProject>> = projectsResult(ids)
+        override suspend fun projects(ids: List<String>): Outcome<Map<String, ModProject>> {
+            projectCalls += ids
+            return projectsResult(ids)
+        }
     }
 
     @Test
@@ -340,5 +359,137 @@ class ModUpdateCheckerTest {
         val results = assertIs<Outcome.Ok<List<ModUpdateResult>>>(done).value
         assertEquals(ModUpdateStatus.OUTDATED, results[0].status)
         assertEquals("sodium-1.0.jar", results[0].title)
+    }
+
+    @Test
+    fun `一批 jar 只发一次哈希查询且同一模组的版本列表只查一次`() = runBlocking {
+        val dir = tempDir("check-batch-concurrent")
+        val shaA = jarWithSha(dir, "a-sodium.jar", "alpha")
+        val shaB = jarWithSha(dir, "b-sodium.jar", "beta")
+        val shaC = jarWithSha(dir, "c-lithium.jar", "gamma")
+        val bodies = CopyOnWriteArrayList<String>()
+        val source = FakeModSource(
+            versionsResult = { slug ->
+                Outcome.Ok(listOf(ModVersionFile(slug, "0.6.0", "$slug-0.6.0.jar", "https://example.invalid/$slug-0.6.0.jar")))
+            },
+            projectsResult = { ids ->
+                Outcome.Ok(ids.associateWith { id ->
+                    when (id) {
+                        "proj1" -> ModProject("sodium", "Sodium", projectId = "proj1")
+                        else -> ModProject("lithium", "Lithium", projectId = "proj2")
+                    }
+                })
+            },
+        )
+        val done = ModUpdateChecker.check(
+            dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+            source = source,
+            concurrency = 2,
+            postJson = { _, body, _ ->
+                bodies += body
+                "{" +
+                    "\"$shaA\":{\"project_id\":\"proj1\",\"version_number\":\"0.5.11\",\"files\":[{\"primary\":true,\"filename\":\"a-sodium.jar\"}]}," +
+                    "\"$shaB\":{\"project_id\":\"proj1\",\"version_number\":\"0.5.11\",\"files\":[{\"primary\":true,\"filename\":\"b-sodium.jar\"}]}," +
+                    "\"$shaC\":{\"project_id\":\"proj2\",\"version_number\":\"0.3.0\",\"files\":[{\"primary\":true,\"filename\":\"c-lithium.jar\"}]}" +
+                    "}"
+            },
+        )
+        val results = assertIs<Outcome.Ok<List<ModUpdateResult>>>(done).value
+        assertEquals(listOf("a-sodium.jar", "b-sodium.jar", "c-lithium.jar"), results.map { it.fileName })
+        assertEquals(listOf("Sodium", "Sodium", "Lithium"), results.map { it.title })
+        results.forEach { assertEquals(ModUpdateStatus.OUTDATED, it.status) }
+        assertEquals(1, bodies.size, "三个 sha1 应合成一次 /version_files 请求")
+        assertTrue(bodies.single().contains(shaA) && bodies.single().contains(shaB) && bodies.single().contains(shaC))
+        assertEquals(setOf("sodium", "lithium"), source.versionCalls.toSet(), "同一模组的两份 jar 只查一次版本列表")
+        assertEquals(2, source.versionCalls.size)
+        assertEquals(listOf(listOf("proj1", "proj2")), source.projectCalls)
+    }
+
+    @Test
+    fun `版本查询有界并发且结果全部正确`() = runBlocking {
+        val dir = tempDir("check-bounded")
+        val shas = (1..4).map { index ->
+            jarWithSha(dir, "mod-$index.jar", "payload-$index") to "proj$index"
+        }
+        val active = AtomicInteger()
+        val peak = AtomicInteger()
+        val startedTwo = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val source = FakeModSource(
+            versionsResult = { slug ->
+                val now = active.incrementAndGet()
+                peak.updateAndGet { maxOf(it, now) }
+                if (active.get() >= 2) startedTwo.complete(Unit)
+                try {
+                    release.await()
+                    Outcome.Ok(listOf(ModVersionFile(slug, "2.0.0", "$slug.jar", "https://example.invalid/$slug.jar")))
+                } finally {
+                    active.decrementAndGet()
+                }
+            },
+            projectsResult = { ids ->
+                Outcome.Ok(ids.associateWith { id -> ModProject("slug-$id", id, projectId = id) })
+            },
+        )
+        val body = shas.joinToString(",", "{", "}") { (sha, projectId) ->
+            "\"$sha\":{\"project_id\":\"$projectId\",\"version_number\":\"1.0.0\",\"files\":[{\"primary\":true,\"filename\":\"mod-$projectId.jar\"}]}"
+        }
+        val job = async(Dispatchers.Default) {
+            ModUpdateChecker.check(
+                dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+                source = source,
+                concurrency = 2,
+                postJson = { _, _, _ -> body },
+            )
+        }
+        withTimeout(5_000) { startedTwo.await() }
+        assertEquals(2, peak.get(), "同时进行的版本查询不能超过设定的并发数 2")
+        release.complete(Unit)
+        val results = assertIs<Outcome.Ok<List<ModUpdateResult>>>(job.await()).value
+        assertEquals(4, results.size)
+        assertEquals(listOf("mod-1.jar", "mod-2.jar", "mod-3.jar", "mod-4.jar"), results.map { it.fileName })
+        results.forEach {
+            assertEquals(ModUpdateStatus.OUTDATED, it.status)
+            assertEquals("2.0.0", it.latestVersion)
+        }
+        assertTrue(peak.get() <= 2, "并发峰值应为 2，实际 " + peak.get())
+        assertEquals(4, source.versionCalls.size)
+    }
+
+    @Test
+    fun `取消后不再发起新的版本查询并原样抛出取消`() = runBlocking {
+        val dir = tempDir("check-cancel-concurrent")
+        val shas = (1..4).map { index ->
+            jarWithSha(dir, "mod-$index.jar", "cancel-$index") to "proj$index"
+        }
+        val started = AtomicInteger()
+        val startedTwo = CompletableDeferred<Unit>()
+        val source = FakeModSource(
+            versionsResult = {
+                if (started.incrementAndGet() >= 2) startedTwo.complete(Unit)
+                awaitCancellation()
+            },
+            projectsResult = { ids ->
+                Outcome.Ok(ids.associateWith { id -> ModProject("slug-$id", id, projectId = id) })
+            },
+        )
+        val body = shas.joinToString(",", "{", "}") { (sha, projectId) ->
+            "\"$sha\":{\"project_id\":\"$projectId\",\"version_number\":\"1.0.0\",\"files\":[{\"primary\":true,\"filename\":\"mod-$projectId.jar\"}]}"
+        }
+        val job = launch(Dispatchers.Default) {
+            ModUpdateChecker.check(
+                dir.toFsPath(), "1.21", LoaderKind.FABRIC,
+                source = source,
+                concurrency = 2,
+                postJson = { _, _, _ -> body },
+            )
+        }
+        withTimeout(5_000) { startedTwo.await() }
+        delay(80)
+        assertEquals(2, started.get(), "并发封顶后取消前不应再发起新的版本查询")
+        job.cancelAndJoin()
+        assertTrue(job.isCancelled)
+        delay(50)
+        assertEquals(2, started.get(), "取消后其余排队请求不能再发出去")
     }
 }

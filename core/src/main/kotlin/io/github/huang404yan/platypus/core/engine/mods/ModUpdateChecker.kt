@@ -11,6 +11,11 @@ import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.InputStream
@@ -79,6 +84,12 @@ object ModUpdateChecker {
     /** Modrinth 的 /version_files 一次收多少条未知，100 是社区实践里稳妥的数量。 */
     const val LOOKUP_BATCH = 100
 
+    /** 元数据请求默认并发数：比串行快得多，也不会一口气把 Modrinth 打满。 */
+    const val DEFAULT_CONCURRENCY = 6
+
+    /** 即使调用方（例如复用下载并发设置）传得更大，元数据请求也封顶在这里。 */
+    const val MAX_CONCURRENCY = 8
+
     /** 算一个文件的 sha1。读失败抛 IOException，让界面如实报「哪个文件读不了」。 */
     fun sha1Of(file: FsPath, strings: UiStrings = UiStringsZhCn): String {
         val digest = MessageDigest.getInstance("SHA-1")
@@ -113,8 +124,22 @@ object ModUpdateChecker {
     /** 给一批文件算 sha1。按 100 一批反查，避免一次性 POST 一个巨大的数组。 */
     suspend fun hashAll(files: List<FsPath>, strings: UiStrings = UiStringsZhCn): List<LocalModFile> =
         withContext(Dispatchers.IO) {
-            files.map { LocalModFile(it.name, it, sha1Of(it, strings)) }
+            mapBounded(files, DEFAULT_CONCURRENCY) { LocalModFile(it.name, it, sha1Of(it, strings)) }
         }
+
+    /**
+     * 有界并发地跑一批查询：同一时刻最多 [concurrency] 个，结果顺序与输入一致。
+     *
+     * 只负责调度，块里抛出的取消照常向上冒；业务失败由调用方自己表达。
+     */
+    private suspend fun <T, R> mapBounded(
+        items: List<T>,
+        concurrency: Int,
+        block: suspend (T) -> R,
+    ): List<R> = coroutineScope {
+        val gate = Semaphore(concurrency.coerceIn(1, MAX_CONCURRENCY))
+        items.map { item -> async { gate.withPermit { block(item) } } }.awaitAll()
+    }
 
     /**
      * 拼 /version_files 的请求体。
@@ -151,6 +176,7 @@ object ModUpdateChecker {
         postJson: suspend (url: String, body: String, strings: UiStrings) -> String = { url, body, httpStrings ->
             ModrinthHttp.postJson(url, body, httpStrings)
         },
+        concurrency: Int = DEFAULT_CONCURRENCY,
         onProgress: (String) -> Unit = {},
     ): Outcome<List<ModUpdateResult>> = withContext(Dispatchers.IO) {
         val jars = LocalFiles.childrenOrEmpty(modsDir)
@@ -161,23 +187,30 @@ object ModUpdateChecker {
         onProgress(strings.modUpdateReadingFiles(jars.size))
         val failures = mutableListOf<String>()
         val locals = mutableListOf<LocalModFile>()
-        for (jar in jars) {
+        val hashed = mapBounded(jars, concurrency) { jar ->
             try {
-                locals += LocalModFile(jar.name, jar, sha1Of(jar, strings))
+                Outcome.Ok(LocalModFile(jar.name, jar, sha1Of(jar, strings)))
             } catch (e: IOException) {
-                failures += (e.message ?: jar.name)
+                Outcome.Failed(FailureReason(stage = STAGE_LOOKUP, message = e.message ?: jar.name, cause = e))
+            }
+        }
+        for (result in hashed) {
+            when (result) {
+                is Outcome.Ok -> locals += result.value
+                is Outcome.Failed -> failures += result.reason.message
+                Outcome.Cancelled -> {}
             }
         }
 
         onProgress(strings.modUpdateLookingUp(locals.size))
         val lookups = mutableMapOf<String, ModVersionLookup>()
-        for (batch in batches(locals)) {
+        val lookupBatches = mapBounded(batches(locals), concurrency) { batch ->
             val body = try {
-                postJson(ModrinthMeta.versionFilesUrl(), versionFilesBody(batch.map { it.sha1 }), strings)
+                Outcome.Ok(postJson(ModrinthMeta.versionFilesUrl(), versionFilesBody(batch.map { it.sha1 }), strings))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                return@withContext Outcome.Failed(
+                Outcome.Failed(
                     FailureReason(
                         stage = STAGE_LOOKUP,
                         message = e.message?.takeIf { it.isNotBlank() } ?: strings.modUpdateUnknownReason,
@@ -185,14 +218,31 @@ object ModUpdateChecker {
                     ),
                 )
             }
-            val parsed = ModrinthMeta.parseVersionFiles(body)
-            lookups += parsed.getOrNull()
-                ?: return@withContext Outcome.Failed(
-                    FailureReason(
-                        stage = STAGE_LOOKUP,
-                        message = strings.modUpdateLookupParseFailed(parsed.reasonOrNull() ?: strings.modUpdateUnknownReason),
-                    ),
-                )
+            when (body) {
+                is Outcome.Ok -> {
+                    val parsed = ModrinthMeta.parseVersionFiles(body.value)
+                    val found = parsed.getOrNull()
+                    if (found != null) {
+                        Outcome.Ok(found)
+                    } else {
+                        Outcome.Failed(
+                            FailureReason(
+                                stage = STAGE_LOOKUP,
+                                message = strings.modUpdateLookupParseFailed(parsed.reasonOrNull() ?: strings.modUpdateUnknownReason),
+                            ),
+                        )
+                    }
+                }
+                is Outcome.Failed -> body
+                Outcome.Cancelled -> Outcome.Cancelled
+            }
+        }
+        for (lookupBatch in lookupBatches) {
+            when (lookupBatch) {
+                is Outcome.Ok -> lookups += lookupBatch.value
+                is Outcome.Failed -> return@withContext lookupBatch
+                Outcome.Cancelled -> return@withContext Outcome.Cancelled
+            }
         }
 
         val known = locals.mapNotNull { lookups[it.sha1] }
@@ -204,6 +254,12 @@ object ModUpdateChecker {
             Outcome.Cancelled -> return@withContext Outcome.Cancelled
         }
 
+        // 同一个模组可能装了几份 jar（不同分支/版本）：版本列表只查一次，按 slug 去重。
+        val slugs = known.map { lookup -> projects[lookup.projectId]?.slug ?: lookup.projectId }.distinct()
+        val versionsBySlug = mapBounded(slugs, concurrency) { slug ->
+            slug to source.versionsOf(slug, gameVersion, loader)
+        }.toMap()
+
         val results = mutableListOf<ModUpdateResult>()
         for (local in locals) {
             val note = failures.firstOrNull { it.contains(local.fileName) }
@@ -214,7 +270,7 @@ object ModUpdateChecker {
             }
             val project = projects[lookup.projectId]
             val slug = project?.slug ?: lookup.projectId
-            when (val found = source.versionsOf(slug, gameVersion, loader)) {
+            when (val found = versionsBySlug.getValue(slug)) {
                 is Outcome.Ok -> {
                     val latest = ModrinthMeta.pickBest(found.value)
                     results += ModUpdateResult(local.fileName, local.sha1, lookup, latest, project, note)

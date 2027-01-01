@@ -11,6 +11,7 @@ import io.github.huang404yan.platypus.core.contract.http.HttpRequest
 import io.github.huang404yan.platypus.core.engine.a3AttemptOrNull
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.install.InstallScope
 import io.github.huang404yan.platypus.core.platform.fs.AtomicFiles
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.toFile
@@ -21,7 +22,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -32,6 +36,22 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+
+// 同一目标文件的进程内互斥：多个安装/下载实例可能同时下同一个库或客户端 jar，
+// 它们共用同一个 `<target>.part`，不串行就会互相截断/抢先转正。按归一化后的目标路径建锁。
+private val httpTargetLocks = ConcurrentHashMap<String, Mutex>()
+
+internal fun httpTargetLockKey(target: FsPath): String {
+    val text = target.normalized().text
+    return if (LocalFiles.caseInsensitive) text.lowercase() else text
+}
+
+private fun targetMutex(target: FsPath): Mutex =
+    httpTargetLocks.computeIfAbsent(httpTargetLockKey(target)) { Mutex() }
+
+/** 拿某个目标的下载锁；安装清理 `.part` 也要拿同一把，避免删到别的任务正在续写的暂存。 */
+internal suspend fun <T> withTargetLock(target: FsPath, block: suspend () -> T): T =
+    targetMutex(target).withLock { block() }
 
 /**
  * 下载器：续传、换源、校验、拆段都在这一层。
@@ -127,43 +147,48 @@ class HttpDownloader(
         // 让它单独走分段比「全都单连接」快得多。
         val segmentSlots = AtomicInteger(SEGMENT_SLOTS_PER_BATCH)
         emit(force = true)
+        // 当前协程若属于某次一键安装，下载器新建的 `.part` 要登记给这次安装清理用。
+        val installScope = currentCoroutineContext()[InstallScope]
 
         items.map { item ->
             async(Dispatchers.IO) {
                 gate.withPermit {
-                    if (isUpToDate(item)) {
-                        completedBytes.addAndGet(existingBytes(item))
-                        completedFiles.incrementAndGet()
-                        if (item.sha1.isNullOrBlank()) unverifiedFiles.incrementAndGet()
-                        emit(force = true)
-                        return@withPermit
-                    }
-                    // 够大 + 占总量过半（或整批就这一个文件）才有资格拆段，并且要抢到名额
-                    val bigEnough = item.size >= SEGMENT_THRESHOLD_BYTES &&
-                        (totalFiles == 1 || item.size.toDouble() / totalBytes.coerceAtLeast(1L) >= 0.5)
-                    val allowSegment = bigEnough && segmentSlots.getAndUpdate { if (it > 0) it - 1 else it } > 0
-                    val outcome = fetch(
-                        item = item,
-                        allowSegment = allowSegment,
-                        memo = memo,
-                        onAddress = { url -> activeAddress.set(url) },
-                        onAlive = { lastByteAt.set(System.currentTimeMillis()) },
-                    ) { delta ->
-                        completedBytes.addAndGet(delta)
-                        emit(force = false)
-                    }
-                    val reason = outcome.reason
-                    if (reason == null) {
-                        completedFiles.incrementAndGet()
-                        if (item.sha1.isNullOrBlank()) unverifiedFiles.incrementAndGet()
-                        if (outcome.resumedBytes > 0) {
-                            resumedFiles.incrementAndGet()
-                            resumedBytes.addAndGet(outcome.resumedBytes)
+                    // 同一目标串行：先到的写完并转正，后到的等锁释放后再判一次「已校验通过」直接复用。
+                    withTargetLock(targetOf(item)) {
+                        if (isUpToDate(item)) {
+                            completedBytes.addAndGet(existingBytes(item))
+                            completedFiles.incrementAndGet()
+                            if (item.sha1.isNullOrBlank()) unverifiedFiles.incrementAndGet()
+                        } else {
+                            // 够大 + 占总量过半（或整批就这一个文件）才有资格拆段，并且要抢到名额
+                            val bigEnough = item.size >= SEGMENT_THRESHOLD_BYTES &&
+                                (totalFiles == 1 || item.size.toDouble() / totalBytes.coerceAtLeast(1L) >= 0.5)
+                            val allowSegment = bigEnough && segmentSlots.getAndUpdate { if (it > 0) it - 1 else it } > 0
+                            val outcome = fetch(
+                                item = item,
+                                allowSegment = allowSegment,
+                                memo = memo,
+                                onAddress = { url -> activeAddress.set(url) },
+                                onAlive = { lastByteAt.set(System.currentTimeMillis()) },
+                                scope = installScope,
+                            ) { delta ->
+                                completedBytes.addAndGet(delta)
+                                emit(force = false)
+                            }
+                            val reason = outcome.reason
+                            if (reason == null) {
+                                completedFiles.incrementAndGet()
+                                if (item.sha1.isNullOrBlank()) unverifiedFiles.incrementAndGet()
+                                if (outcome.resumedBytes > 0) {
+                                    resumedFiles.incrementAndGet()
+                                    resumedBytes.addAndGet(outcome.resumedBytes)
+                                }
+                            } else {
+                                failures.add(DownloadFailure(item, reason, outcome.kind))
+                            }
                         }
-                    } else {
-                        failures.add(DownloadFailure(item, reason, outcome.kind))
+                        emit(force = true)
                     }
-                    emit(force = true)
                 }
             }
         }.awaitAll()
@@ -290,6 +315,7 @@ class HttpDownloader(
         memo: AddressMemo? = null,
         onAddress: (String) -> Unit = {},
         onAlive: () -> Unit = {},
+        scope: InstallScope? = null,
         onBytes: (Long) -> Unit,
     ): FetchOutcome {
         val target = targetOf(item)
@@ -333,7 +359,7 @@ class HttpDownloader(
             val part = partOf(target)
             if (!LocalFiles.isFile(part) || LocalFiles.sizeOrZero(part) <= 0L) {
                 onAddress(candidates.first())
-                val segmented = trySegments(candidates, item, target, ::received)
+                val segmented = trySegments(candidates, item, target, ::received, scope)
                 if (segmented != null && segmented.ok) {
                     memo?.succeeded(candidates.first())
                     return segmented
@@ -349,7 +375,7 @@ class HttpDownloader(
             // 每一个候选地址都报一次：主地址挂了退到镜像时，界面上的「现在走哪」要跟着变。
             onAddress(candidate)
             repeat(retries + 1) { attempt ->
-                val outcome = attemptOnce(candidate, item, target, ::received)
+                val outcome = attemptOnce(candidate, item, target, ::received, scope)
                 if (outcome.ok) {
                     memo?.succeeded(candidate)
                     return outcome
@@ -371,6 +397,7 @@ class HttpDownloader(
         item: DownloadItem,
         target: FsPath,
         onBytes: (Long) -> Unit,
+        scope: InstallScope? = null,
     ): FetchOutcome {
         val part = partOf(target)
 
@@ -492,6 +519,8 @@ class HttpDownloader(
             // 真的开不了就地重试一次：这里在 onStart 里，没法回传 Failed/Cancelled，
             // 抛出去只会让这条地址被判失败、整个文件跟着红。
             part.parent?.let { LocalFiles.ensureDirs(it) }
+            // 本次安装第一次落盘的暂存才登记归属；续传自上次/别人的 .part 不算本次新建。
+            if (!LocalFiles.isFile(part)) scope?.ownPart(part)
             sink = try {
                 openSink(part, append)
             } catch (e: Exception) {
@@ -608,6 +637,7 @@ class HttpDownloader(
         item: DownloadItem,
         target: FsPath,
         onBytes: (Long) -> Unit,
+        scope: InstallScope? = null,
     ): FetchOutcome? = coroutineScope {
         // 主源与镜像里凡是支持 Range 的都参与：各源先探一次总长，不支持的就退出本轮分段。
         val probed = urls.map { url -> async(Dispatchers.IO) { url to probeSegmented(url) } }.awaitAll()
@@ -679,6 +709,7 @@ class HttpDownloader(
         }
 
         val part = partOf(target)
+        if (!LocalFiles.isFile(part)) scope?.ownPart(part)
         val merged = try {
             FileOutputStream(part.text, false).use { output ->
                 for (segment in segments) {

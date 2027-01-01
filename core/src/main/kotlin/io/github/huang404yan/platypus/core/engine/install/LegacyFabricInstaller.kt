@@ -79,6 +79,7 @@ object LegacyFabricInstaller {
         parallelism: Int = HttpDownloader.DEFAULT_PARALLELISM,
         strings: UiStrings = UiStringsZhCn,
         preferences: DownloadPreferences = DownloadPreferences(),
+        onVersionDir: (FsPath) -> Unit = {},
         onProgress: (LegacyFabricProgress) -> Unit = {},
     ): Outcome<LegacyFabricInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
@@ -113,6 +114,7 @@ object LegacyFabricInstaller {
             val versionId = LegacyFabricMeta.versionId(vanillaVersion, chosen)
             onProgress(LegacyFabricProgress(step, strings.loaderWritingJson(versionId)))
             val loaderDir = FabricFiles.versionDir(gameRoot, versionId)
+            onVersionDir(loaderDir)
             markDir = loaderDir
             InstallMark.mark(loaderDir)
             val jsonFile = FabricFiles.writeProfile(gameRoot, versionId, profile.raw, strings)

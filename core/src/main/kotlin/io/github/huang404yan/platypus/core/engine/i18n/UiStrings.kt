@@ -1149,6 +1149,27 @@ interface UiStrings {
     /** 失败理由：版本不符升级时，没有找到满足版本范围的新版本。 */
     fun modsDepNoVersionInRange(range: String): String
 
+    /** 无满足范围版本时：列出当前游戏版本/加载器下查到的可用版本（[versions] 已拼好）与总数。 */
+    fun modsDepUpgradeAvailableVersions(title: String, versions: String, total: Int): String
+
+    /** 无满足范围版本时：当前游戏版本/加载器下一条可用版本也查不到。 */
+    fun modsDepUpgradeNoAvailableVersions(title: String): String
+
+    /** 无满足范围版本时：明确指路去 Modrinth 版本页手动下载。 */
+    fun modsDepUpgradeDownloadPage(url: String): String
+
+    /** 无满足范围版本且没查到版本列表时：写清需要的范围并指路到 Modrinth 版本页。 */
+    fun modsDepUpgradeLookupHint(range: String, url: String): String
+
+    /** 升级前置候选版本的一行：版本号、发布类型与文件名。 */
+    fun modDepUpgradeVersionLine(version: String, releaseType: String, fileName: String): String
+
+    /** 已用默认浏览器打开候选版本的下载页。 */
+    fun modsDepUpgradeLinkOpened(url: String): String
+
+    /** 已把候选版本的下载页链接复制到剪贴板。 */
+    fun modsDepUpgradeLinkCopied(url: String): String
+
     /** 失败理由：版本不符升级时，没有找到已装的旧版本文件。 */
     fun modsDepUpgradeOldMissing(): String
 
@@ -7257,6 +7278,8 @@ object UiStringsZhCn : UiStrings {
         UiText.LAUNCH_TAG_CURRENT -> "当前"
         UiText.LAUNCH_TILE_RUNNING_HINT -> "正在运行。点「结束游戏」会让它正常退出并存盘。"
         UiText.LAUNCH_STOP_GAME -> "结束游戏"
+UiText.LAUNCH_STOP_CONFIRM_TITLE -> "确定结束游戏？"
+UiText.LAUNCH_STOP_CONFIRM_BODY -> "结束游戏后，未保存的进度可能丢失。确定要结束吗？"
         UiText.LAUNCH_VERSION_SETTINGS -> "版本设置"
         UiText.LAUNCH_ID_MS_TITLE -> "正版账号"
         UiText.LAUNCH_ID_MS_DETAIL -> "微软账号登录，uuid 与皮肤都是官方的，能进正版服。"
@@ -7429,6 +7452,8 @@ object UiStringsZhCn : UiStrings {
         UiText.MOD_LAUNCH_INSTALL_MISSING -> "补装前置"
         UiText.MOD_LAUNCH_ENABLE_MISSING -> "启用它"
         UiText.MOD_LAUNCH_UPGRADE_MISSING -> "升级前置"
+        UiText.MOD_LAUNCH_OPEN_DEP_VERSIONS -> "打开版本页"
+        UiText.MOD_LAUNCH_COPY_DEP_VERSIONS -> "复制版本页链接"
         UiText.MOD_OLD_NOT_DISABLED -> "旧版没停用："
         UiText.MOD_ADOPT_FAILED -> "搬模组失败："
         UiText.MOD_ONE_FAILED -> "失败"
@@ -8286,7 +8311,7 @@ object UiStringsZhCn : UiStrings {
         UiText.APP_RUNNING_TASK_OPEN -> "去这一页"
         UiText.APP_RUNNING_GO_LAUNCH -> "去启动页"
         UiText.APP_RUNNING_OK -> "知道了"
-        UiText.APP_RUNNING_LATER -> "先不看"
+        UiText.APP_RUNNING_LATER -> "保留并返回"
         UiText.APP_SEARCH_TOOLTIP -> "搜索  ·  Ctrl+F"
 
         UiText.UPDATE_TITLE -> "更新"
@@ -9654,6 +9679,27 @@ object UiStringsZhCn : UiStrings {
 
     override fun modsDepNoVersionInRange(range: String): String =
         "没有满足版本要求（" + range + "）的新版本"
+
+    override fun modsDepUpgradeAvailableVersions(title: String, versions: String, total: Int): String =
+        title + " 当前游戏版本/加载器下可用的版本（共 " + total + " 个）：" + versions
+
+    override fun modsDepUpgradeNoAvailableVersions(title: String): String =
+        title + " 在当前游戏版本/加载器下没有可用版本。"
+
+    override fun modsDepUpgradeDownloadPage(url: String): String =
+        "可到 Modrinth 版本页手动下载：" + url
+
+    override fun modsDepUpgradeLookupHint(range: String, url: String): String =
+        "需要版本范围（" + range + "），但没查到版本列表；可到 Modrinth 版本页手动下载：" + url
+
+    override fun modDepUpgradeVersionLine(version: String, releaseType: String, fileName: String): String =
+        version + "（" + releaseType + "） " + fileName
+
+    override fun modsDepUpgradeLinkOpened(url: String): String =
+        "已打开版本页：" + url
+
+    override fun modsDepUpgradeLinkCopied(url: String): String =
+        "已复制版本页链接：" + url
 
     override fun modsDepUpgradeOldMissing(): String =
         "没有找到已装的旧版本文件"
@@ -15494,6 +15540,8 @@ object UiStringsEnUs : UiStrings {
         UiText.LAUNCH_TAG_CURRENT -> "Current"
         UiText.LAUNCH_TILE_RUNNING_HINT -> "Running. “Stop game” lets it exit cleanly and save."
         UiText.LAUNCH_STOP_GAME -> "Stop game"
+UiText.LAUNCH_STOP_CONFIRM_TITLE -> "Stop the game?"
+UiText.LAUNCH_STOP_CONFIRM_BODY -> "Unsaved progress may be lost. Are you sure you want to stop the game?"
         UiText.LAUNCH_VERSION_SETTINGS -> "Version settings"
         UiText.LAUNCH_ID_MS_TITLE -> "Official account"
         UiText.LAUNCH_ID_MS_LOGIN -> "Sign in with a Microsoft account"
@@ -15667,6 +15715,8 @@ object UiStringsEnUs : UiStrings {
         UiText.MOD_LAUNCH_INSTALL_MISSING -> "Install dependencies"
         UiText.MOD_LAUNCH_ENABLE_MISSING -> "Enable it"
         UiText.MOD_LAUNCH_UPGRADE_MISSING -> "Upgrade it"
+        UiText.MOD_LAUNCH_OPEN_DEP_VERSIONS -> "Open versions page"
+        UiText.MOD_LAUNCH_COPY_DEP_VERSIONS -> "Copy versions page link"
         UiText.MOD_OLD_NOT_DISABLED -> "The old version was not disabled:"
         UiText.MOD_ADOPT_FAILED -> "Copying the mods failed:"
         UiText.MOD_ONE_FAILED -> "failed"
@@ -16549,7 +16599,7 @@ object UiStringsEnUs : UiStrings {
         UiText.APP_RUNNING_TASK_OPEN -> "Open page"
         UiText.APP_RUNNING_GO_LAUNCH -> "Go to Launch"
         UiText.APP_RUNNING_OK -> "Got it"
-        UiText.APP_RUNNING_LATER -> "Not now"
+        UiText.APP_RUNNING_LATER -> "Keep and return"
         UiText.APP_SEARCH_TOOLTIP -> "Search  \u00b7  Ctrl+F"
 
         UiText.UPDATE_TITLE -> "Updates"
@@ -17785,6 +17835,27 @@ object UiStringsEnUs : UiStrings {
 
     override fun modsDepNoVersionInRange(range: String): String =
         "No release satisfies the required version range (" + range + ")"
+
+    override fun modsDepUpgradeAvailableVersions(title: String, versions: String, total: Int): String =
+        "Available versions of " + title + " for this game version/loader (" + total + " total): " + versions
+
+    override fun modsDepUpgradeNoAvailableVersions(title: String): String =
+        title + " has no available version for this game version/loader."
+
+    override fun modsDepUpgradeDownloadPage(url: String): String =
+        "Download manually from the Modrinth versions page: " + url
+
+    override fun modsDepUpgradeLookupHint(range: String, url: String): String =
+        "Required version range: " + range + "; the version list could not be loaded. Download manually from the Modrinth versions page: " + url
+
+    override fun modDepUpgradeVersionLine(version: String, releaseType: String, fileName: String): String =
+        version + " (" + releaseType + "): " + fileName
+
+    override fun modsDepUpgradeLinkOpened(url: String): String =
+        "Opened the versions page: " + url
+
+    override fun modsDepUpgradeLinkCopied(url: String): String =
+        "Copied the versions page link: " + url
 
     override fun modsDepUpgradeOldMissing(): String =
         "The installed old version file was not found"

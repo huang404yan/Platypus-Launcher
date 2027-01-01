@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.engine.instance
 
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
+import io.github.huang404yan.platypus.core.contract.fs.normalized
 import io.github.huang404yan.platypus.core.contract.settings.ConfigFiles
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -12,6 +13,17 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import java.util.concurrent.ConcurrentHashMap
+
+// 按索引文件路径共享同一把锁：同一进程里不同页面可能各 new 一个仓库指向同一 instances.json，
+// 各锁各的时候「读-改-写」会互相覆盖，并发安装就会丢登记。
+private val instanceRepositoryMutexes = ConcurrentHashMap<String, Mutex>()
+
+private fun instanceRepositoryMutex(indexFile: FsPath): Mutex {
+    val text = indexFile.normalized().text
+    val key = if (LocalFiles.caseInsensitive) text.lowercase() else text
+    return instanceRepositoryMutexes.computeIfAbsent(key) { Mutex() }
+}
 
 /**
  * 以单个 JSON 文件保存实例登记的仓库。
@@ -27,7 +39,7 @@ class JsonInstanceRepository(
     private val strings: UiStrings = UiStringsZhCn,
 ) : InstanceRepository {
 
-    private val mutex = Mutex()
+    private val mutex = instanceRepositoryMutex(indexFile)
     private val json = Json {
         prettyPrint = true
         ignoreUnknownKeys = true

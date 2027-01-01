@@ -44,6 +44,23 @@ class InstallMarkTest {
     }
 
     @Test
+    fun twoConcurrentMarksKeepMarkUntilBothClear() {
+        val root = tempDir()
+        try {
+            val dir = File(root, "versions/26.4.1").toFsPath()
+            InstallMark.mark(dir)
+            InstallMark.mark(dir)
+            InstallMark.clear(dir)
+            assertTrue(InstallMark.isMarked(dir), "另一个并发安装还在跑，标记不能被先结束的那个撤掉")
+            InstallMark.clear(dir)
+            assertFalse(InstallMark.isMarked(dir), "两个都结束后标记应撤掉")
+            assertFalse(InstallMark.fileIn(dir).toFile().exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun staleMarkIsTreatedAsAbsent() {
         val root = tempDir()
         try {

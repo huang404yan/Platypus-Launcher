@@ -49,11 +49,28 @@ class OneClickInstallRollbackTest {
         File(fresh, "1.21.4.json").writeText("{}")
         removeVersionDirsCreatedByInstall(
             gameDir = game.toFsPath(),
-            finalVersionDir = null,
+            finalVersionDir = fresh.toFsPath(),
             copiedDir = null,
             preexistingVersionIds = emptySet(),
         )
         assertFalse(fresh.exists(), "装到一半新建的目录必须删掉")
+    }
+
+    @Test
+    fun 不在本次归属里的并发目录不会被连坐删掉() {
+        val fresh = File(versions, "1.21.4").apply { mkdirs() }
+        File(fresh, "1.21.4.json").writeText("{}")
+        val other = File(versions, "26.4.1").apply { mkdirs() }
+        File(other, "26.4.1.json").writeText("{}")
+        removeVersionDirsCreatedByInstall(
+            gameDir = game.toFsPath(),
+            finalVersionDir = fresh.toFsPath(),
+            copiedDir = null,
+            preexistingVersionIds = emptySet(),
+        )
+        assertFalse(fresh.exists(), "本次任务自己的目录应删掉")
+        assertTrue(other.isDirectory, "别的并发任务刚建的目录绝不能被连坐删掉")
+        assertTrue(File(other, "26.4.1.json").isFile, "别人目录里的 json 必须还在")
     }
 
     @Test

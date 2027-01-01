@@ -1072,6 +1072,10 @@ enum class UiText {
     LAUNCH_TILE_RUNNING_HINT,
     /** 启动页 · 卡片上的结束按钮。 */
     LAUNCH_STOP_GAME,
+    /** 启动页 · 结束游戏前的二次确认标题。 */
+    LAUNCH_STOP_CONFIRM_TITLE,
+    /** 启动页 · 结束游戏前的二次确认正文。 */
+    LAUNCH_STOP_CONFIRM_BODY,
     /** 启动页 · 卡片上的版本设置按钮。 */
     LAUNCH_VERSION_SETTINGS,
     /** 启动页 · 身份图示：正版账号。 */
@@ -1379,6 +1383,10 @@ enum class UiText {
     MOD_LAUNCH_ENABLE_MISSING,
     /** 启动前兼容性弹窗 · 版本不符那一项的一键升级按钮。 */
     MOD_LAUNCH_UPGRADE_MISSING,
+    /** 启动前兼容性弹窗 · 升级前置没有范围内版本时，打开 Modrinth 版本页的按钮。 */
+    MOD_LAUNCH_OPEN_DEP_VERSIONS,
+    /** 启动前兼容性弹窗 · 升级前置没有范围内版本时，复制版本页链接的按钮。 */
+    MOD_LAUNCH_COPY_DEP_VERSIONS,
     /** 实例详情 · 模组区 · 旧版没能停用的前缀。 */
     MOD_OLD_NOT_DISABLED,
     /** 实例详情 · 模组区 · 搬模组失败的前缀。 */

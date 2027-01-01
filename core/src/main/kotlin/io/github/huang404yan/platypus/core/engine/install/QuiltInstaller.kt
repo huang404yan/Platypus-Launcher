@@ -82,6 +82,7 @@ object QuiltInstaller {
         parallelism: Int = HttpDownloader.DEFAULT_PARALLELISM,
         strings: UiStrings = UiStringsZhCn,
         preferences: DownloadPreferences = DownloadPreferences(),
+        onVersionDir: (FsPath) -> Unit = {},
         onProgress: (QuiltProgress) -> Unit = {},
     ): Outcome<QuiltInstallResult> = withContext(Dispatchers.IO) {
         val started = Instant.now()
@@ -118,6 +119,7 @@ object QuiltInstaller {
             onProgress(QuiltProgress(step, strings.loaderWritingJson(versionId)))
             // 先挂「正在装」标记再写 json：库还没下完时这个目录不该出现在实例列表里。
             val loaderDir = FabricFiles.versionDir(gameRoot, versionId)
+            onVersionDir(loaderDir)
             markDir = loaderDir
             InstallMark.mark(loaderDir)
             val jsonFile = FabricFiles.writeProfile(gameRoot, versionId, profile.raw, strings)

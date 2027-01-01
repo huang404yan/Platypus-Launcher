@@ -348,13 +348,6 @@ internal object OneClickRunner {
                 is Outcome.Ok -> {
                     val outcome = done.value
                     val elapsed = System.currentTimeMillis() - startedAt
-                    // 装完的东西用户这会儿可能根本没在看这一页（切页不会打断任务），
-                    // 所以在进程级挂一条提示，App 那一层负责画出来。
-                    Notices.push(
-                        title = strings.installDoneTitle(outcome.versionId),
-                        body = strings.installDoneBody(formatDuration(elapsed, strings)),
-                        goto = Page.LAUNCH,
-                    )
                     val finishedAt = System.currentTimeMillis()
                     updateJobState(jobId) { current ->
                         if (current.phase !is InstallPhase.Running) current

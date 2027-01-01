@@ -88,28 +88,32 @@ object InstanceDuplicator {
         require(sourceVersionId != targetVersionId) { strings.instanceDupSameName(sourceVersionId) }
         val sourceDir = versionDir(gameRoot, sourceVersionId)
         val targetDir = versionDir(gameRoot, targetVersionId)
-        check(LocalFiles.isFile(sourceDir.child(sourceVersionId + ".json"))) {
-            strings.instanceDupSourceNotVersion(sourceVersionId, sourceDir.text)
-        }
-        check(!LocalFiles.exists(targetDir)) { strings.instanceDupTargetExists(targetDir.text) }
-
-        check(LocalFiles.makeDirs(targetDir) is Outcome.Ok) { strings.instanceDupCannotCreateDir(targetDir.text) }
-
-        val files = LocalFiles.childrenOrEmpty(sourceDir).filter { LocalFiles.isFile(it) }
-        for (file in files) {
-            // 装到一半的标记、以及各种日志，都不属于版本壳。
-            if (file.name == InstallMark.FILE_NAME) continue
-            if (file.name.endsWith(".log")) continue
-            val targetName = renameFor(file.name, sourceVersionId, targetVersionId)
-            val target = targetDir.child(targetName)
-            if (isOurVersionJson(file.name, sourceVersionId)) {
-                val text = (LocalFiles.readText(file) as? Outcome.Ok)?.value.orEmpty()
-                LocalFiles.writeText(target, reidJson(text, targetVersionId))
-            } else {
-                LocalFiles.copy(file, target)
+        // 同一目标目录同一时刻只允许一个复制者：检查不存在 → 建目录 → 逐文件复制必须原子，
+        // 否则两个任务同时复制进同名目录会互相覆盖版本 json / jar。
+        return withDuplicateTargetLock(targetDir) {
+            check(LocalFiles.isFile(sourceDir.child(sourceVersionId + ".json"))) {
+                strings.instanceDupSourceNotVersion(sourceVersionId, sourceDir.text)
             }
+            check(!LocalFiles.exists(targetDir)) { strings.instanceDupTargetExists(targetDir.text) }
+
+            check(LocalFiles.makeDirs(targetDir) is Outcome.Ok) { strings.instanceDupCannotCreateDir(targetDir.text) }
+
+            val files = LocalFiles.childrenOrEmpty(sourceDir).filter { LocalFiles.isFile(it) }
+            for (file in files) {
+                // 装到一半的标记、以及各种日志，都不属于版本壳。
+                if (file.name == InstallMark.FILE_NAME) continue
+                if (file.name.endsWith(".log")) continue
+                val targetName = renameFor(file.name, sourceVersionId, targetVersionId)
+                val target = targetDir.child(targetName)
+                if (isOurVersionJson(file.name, sourceVersionId)) {
+                    val text = (LocalFiles.readText(file) as? Outcome.Ok)?.value.orEmpty()
+                    LocalFiles.writeText(target, reidJson(text, targetVersionId))
+                } else {
+                    LocalFiles.copy(file, target)
+                }
+            }
+            targetDir
         }
-        return targetDir
     }
 
     /** 版本目录只认 <id>.json 与 <id>.jar；别的顶层文件（如 options.txt）照样带过去不改名。 */

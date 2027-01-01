@@ -140,6 +140,15 @@ object ModrinthMeta {
     fun latestVersionsUrl(slug: String, gameVersion: String?, loader: LoaderKind): String =
         versionsUrl(slug, gameVersion, loader)
 
+    /**
+     * 浏览器能打开的 Modrinth 项目版本页。
+     *
+     * 与 [versionsUrl] 分开：那个是带游戏版本/加载器过滤的 API 查询串，这个是给人在网页上
+     * 自己翻全部版本、手动下载的入口（slug 或 project_id 都认）。
+     */
+    fun projectVersionsPageUrl(slugOrId: String): String =
+        "https://modrinth.com/mod/" + encode(slugOrId.trim()) + "/versions"
+
     /** 搜索时按项目类型过滤的取值：模组 / 光影 / 资源包 / 整合包（Modrinth 的 project_type 就这几种）。 */
     const val PROJECT_TYPE_MOD = "mod"
     const val PROJECT_TYPE_SHADER = "shader"
@@ -385,4 +394,3 @@ data class ModVersionLookup(
     /** 作者标成「可选」的 project_id。不参与自动安装，只用于提示。 */
     val optionalDependencies: List<String> = emptyList(),
 )
-

@@ -61,6 +61,8 @@ object InstanceAllocator {
      * 没有可复制的东西，复制出来只会是个空壳。
      *
      * @param strings 界面语言。
+     * @param onCopyDirChosen 已经选好要复制到的目标目录、但还没开始复制时回调；调用方借此登记归属，
+     *   避免复制到一半被别的任务的清理删掉。
      * @throws IllegalStateException 需要复制但复制失败（见 [InstanceDuplicator.duplicate]）。
      */
     fun allocate(
@@ -69,17 +71,24 @@ object InstanceAllocator {
         keepExisting: Boolean,
         existedBefore: Boolean? = null,
         strings: UiStrings = UiStringsZhCn,
-    ): Allocation {
+        onCopyDirChosen: (FsPath) -> Unit = {},
+    ): Allocation = withInstanceAllocationLock(gameRoot) {
         val dir = versionDir(gameRoot, desiredId)
         val present = existedBefore ?: LocalFiles.exists(dir)
         val needsCopy = keepExisting && present && InstanceDuplicator.canDuplicate(gameRoot, desiredId)
-        if (!needsCopy) return Allocation(versionId = desiredId, dir = dir, copyIndex = null)
-        val newId = InstanceDuplicator.nextFreeId(gameRoot, desiredId)
-        val copyDir = InstanceDuplicator.duplicate(gameRoot, desiredId, newId, strings)
-        return Allocation(
-            versionId = newId,
-            dir = copyDir,
-            copyIndex = InstanceDuplicator.copyIndex(newId),
-        )
+        if (!needsCopy) {
+            Allocation(versionId = desiredId, dir = dir, copyIndex = null)
+        } else {
+            // 挑空位与创建必须在同一把锁里：两个并发任务都看到 _2 空着就会复制进同一个目录。
+            val newId = InstanceDuplicator.nextFreeId(gameRoot, desiredId)
+            val copyDir = versionDir(gameRoot, newId)
+            onCopyDirChosen(copyDir)
+            val copied = InstanceDuplicator.duplicate(gameRoot, desiredId, newId, strings)
+            Allocation(
+                versionId = newId,
+                dir = copied,
+                copyIndex = InstanceDuplicator.copyIndex(newId),
+            )
+        }
     }
 }

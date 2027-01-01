@@ -25,6 +25,41 @@ data class ModDependencyEnable(
     val title: String,
 )
 
+/** 一个当前游戏版本/加载器下可用的候选版本：版本号、文件名、发布类型与文件下载地址。 */
+data class DependencyUpgradeVersion(
+    val versionNumber: String,
+    val fileName: String,
+    val releaseType: String,
+    val downloadUrl: String,
+)
+
+/**
+ * 「升级前置」没有找到满足范围版本时的可操作结果。
+ *
+ * [availableVersions] 是当前游戏版本/加载器下查到的候选（新的在前，最多展示前几条），
+ * [totalAvailable] 是总数；[versionsUrl] 是 Modrinth 版本页，可直接打开或复制。
+ */
+data class DependencyUpgradeOffer(
+    val dependencyId: String,
+    val title: String,
+    val slug: String,
+    val currentVersion: String,
+    val requiredRange: String,
+    val availableVersions: List<DependencyUpgradeVersion>,
+    val totalAvailable: Int,
+    val versionsUrl: String,
+) {
+    /** 可用版本是否因过多只展示了前几条。 */
+    val truncated: Boolean get() = totalAvailable > availableVersions.size
+}
+
+/** 升级前置的结果：装上了，或者没有范围内版本但给出可用清单与下载页。 */
+sealed interface DependencyUpgradeResult {
+    data class Installed(val record: ModUpdateRecord) : DependencyUpgradeResult
+
+    data class NoMatchingVersion(val offer: DependencyUpgradeOffer) : DependencyUpgradeResult
+}
+
 /** 缺前置一键补装的结果：求解计划、没排进来的项，以及真正走过安装流程后的成败明细。 */
 data class MissingDependenciesFix(
     val plan: DependencyPlan,
@@ -47,6 +82,9 @@ object ModQuickFix {
 
     private const val STAGE_MISSING_INSTALL = "mod-missing-install"
     private const val STAGE_DEP_UPGRADE = "mod-dependency-upgrade"
+
+    /** 没有满足范围的版本时最多列出几条可用版本；再多就交给版本页。 */
+    const val MAX_OFFERED_VERSIONS = 8
 
     /**
      * 这条冲突能停用的本地文件。
@@ -218,6 +256,9 @@ object ModQuickFix {
      * 不能直接复用 [installMissing]：它把已装的根一律跳过（防止同一份库装两遍），
      * 而版本不符要的正是换掉旧包。这里走更新事务：装新包（避开同名）→ 旧包改名停用 →
      * 写更新记录，任一步失败都退回原样。候选版本新的在前，取第一个落在范围内的。
+     *
+     * 没有满足范围的版本时仍返回 [Outcome.Failed]（旧调用方的约定不变），但消息里已经带上
+     * 可用版本清单与下载页；需要结构化清单与按钮的界面请用 [upgradeDependencyDetailed]。
      */
     suspend fun upgradeDependency(
         gameDir: FsPath,
@@ -233,7 +274,58 @@ object ModQuickFix {
         source: ModDependencySource = ModrinthDependencySource(gameVersion, loader, ModrinthSource(strings)),
         flow: ModInstallFlow = ModInstallFlow(preferences = preferences),
         nowMillis: () -> Long = { System.currentTimeMillis() },
-    ): Outcome<ModUpdateRecord> {
+    ): Outcome<ModUpdateRecord> =
+        when (val done = upgradeDependencyDetailed(
+            gameDir = gameDir,
+            dependencyId = dependencyId,
+            requiredRange = requiredRange,
+            gameVersion = gameVersion,
+            loader = loader,
+            instanceDir = instanceDir,
+            historyFile = historyFile,
+            strings = strings,
+            preferences = preferences,
+            onStep = onStep,
+            source = source,
+            flow = flow,
+            nowMillis = nowMillis,
+        )) {
+            is Outcome.Ok -> when (val value = done.value) {
+                is DependencyUpgradeResult.Installed -> Outcome.Ok(value.record)
+                is DependencyUpgradeResult.NoMatchingVersion -> Outcome.Failed(
+                    FailureReason(
+                        stage = STAGE_DEP_UPGRADE,
+                        message = describeUpgradeOffer(value.offer, strings),
+                    ),
+                )
+            }
+            is Outcome.Failed -> done
+            Outcome.Cancelled -> Outcome.Cancelled
+        }
+
+    /**
+     * 版本不符的一键升级（带结构化结果）：满足 [requiredRange] 的版本就装；
+     * 没有就用 [DependencyUpgradeResult.NoMatchingVersion] 返回可用版本清单与下载页，
+     * 绝不放宽范围去装不满足要求的版本。
+     *
+     * [DependencyUpgradeOffer.availableVersions] 来自当前游戏版本/加载器下查到的版本列表；
+     * 查不到（接口失败）仍是 [Outcome.Failed]，hint 里明确指路到 Modrinth 版本页。
+     */
+    suspend fun upgradeDependencyDetailed(
+        gameDir: FsPath,
+        dependencyId: String,
+        requiredRange: String,
+        gameVersion: String?,
+        loader: LoaderKind,
+        instanceDir: String,
+        historyFile: FsPath? = null,
+        strings: UiStrings = UiStringsZhCn,
+        preferences: DownloadPreferences = DownloadPreferences(),
+        onStep: (String) -> Unit = {},
+        source: ModDependencySource = ModrinthDependencySource(gameVersion, loader, ModrinthSource(strings)),
+        flow: ModInstallFlow = ModInstallFlow(preferences = preferences),
+        nowMillis: () -> Long = { System.currentTimeMillis() },
+    ): Outcome<DependencyUpgradeResult> {
         val id = dependencyId.trim()
         if (id.isEmpty()) {
             return Outcome.Failed(FailureReason(STAGE_DEP_UPGRADE, strings.modsDepUpgradeOldMissing()))
@@ -245,25 +337,62 @@ object ModQuickFix {
                 ?: return Outcome.Failed(FailureReason(STAGE_DEP_UPGRADE, strings.modsDepUpgradeOldMissing()))
             onStep(strings[UiText.MODS_DEP_RESOLVING])
             val slug = source.resolveSlug(id).trim().ifBlank { id }
+            val versionsUrl = ModrinthMeta.projectVersionsPageUrl(slug)
             val versions = when (val found = source.versionsOf(slug)) {
                 is Outcome.Ok -> found.value
-                is Outcome.Failed -> return Outcome.Failed(FailureReason(STAGE_DEP_UPGRADE, found.reason.message))
+                is Outcome.Failed -> return Outcome.Failed(
+                    FailureReason(
+                        stage = STAGE_DEP_UPGRADE,
+                        message = found.reason.message,
+                        cause = found.reason.cause,
+                        hint = strings.modsDepUpgradeLookupHint(requiredRange, versionsUrl),
+                    ),
+                )
                 Outcome.Cancelled -> throw CancellationException(strings.modrinthRequestCancelled)
             }
             val latest = versions.firstOrNull {
                 ModCompatibility.versionSatisfies(it.versionNumber, requiredRange) == true
-            } ?: return Outcome.Failed(FailureReason(STAGE_DEP_UPGRADE, strings.modsDepNoVersionInRange(requiredRange)))
-            ModUpdateTransaction.installUpdate(
-                flow = flow,
-                gameDir = gameDir,
-                old = ModUpdateResult(fileName = old.file, sha1 = ""),
-                latest = latest,
-                title = old.title.ifBlank { id },
-                instanceDir = instanceDir,
-                historyFile = historyFile,
-                strings = strings,
-                nowMillis = nowMillis,
-            )
+            }
+            if (latest == null) {
+                return Outcome.Ok(
+                    DependencyUpgradeResult.NoMatchingVersion(
+                        DependencyUpgradeOffer(
+                            dependencyId = id,
+                            title = old.title.ifBlank { id },
+                            slug = slug,
+                            currentVersion = old.version.orEmpty(),
+                            requiredRange = requiredRange,
+                            availableVersions = versions.take(MAX_OFFERED_VERSIONS).map { file ->
+                                DependencyUpgradeVersion(
+                                    versionNumber = file.versionNumber,
+                                    fileName = file.fileName,
+                                    releaseType = file.releaseType,
+                                    downloadUrl = file.url,
+                                )
+                            },
+                            totalAvailable = versions.size,
+                            versionsUrl = versionsUrl,
+                        ),
+                    ),
+                )
+            }
+            when (
+                val installed = ModUpdateTransaction.installUpdate(
+                    flow = flow,
+                    gameDir = gameDir,
+                    old = ModUpdateResult(fileName = old.file, sha1 = ""),
+                    latest = latest,
+                    title = old.title.ifBlank { id },
+                    instanceDir = instanceDir,
+                    historyFile = historyFile,
+                    strings = strings,
+                    nowMillis = nowMillis,
+                )
+            ) {
+                is Outcome.Ok -> Outcome.Ok(DependencyUpgradeResult.Installed(installed.value))
+                is Outcome.Failed -> installed
+                Outcome.Cancelled -> Outcome.Cancelled
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -275,5 +404,22 @@ object ModQuickFix {
                 ),
             )
         }
+    }
+
+    /** 把「没有满足范围版本」的结果说成一段完整的话：要求范围、可用版本（或没有）与下载页。 */
+    fun describeUpgradeOffer(offer: DependencyUpgradeOffer, strings: UiStrings = UiStringsZhCn): String {
+        val parts = mutableListOf<String>()
+        parts += strings.modsDepNoVersionInRange(offer.requiredRange)
+        if (offer.availableVersions.isEmpty()) {
+            parts += strings.modsDepUpgradeNoAvailableVersions(offer.title)
+        } else {
+            parts += strings.modsDepUpgradeAvailableVersions(
+                offer.title,
+                offer.availableVersions.joinToString(" / ") { it.versionNumber },
+                offer.totalAvailable,
+            )
+        }
+        parts += strings.modsDepUpgradeDownloadPage(offer.versionsUrl)
+        return parts.joinToString(" ")
     }
 }

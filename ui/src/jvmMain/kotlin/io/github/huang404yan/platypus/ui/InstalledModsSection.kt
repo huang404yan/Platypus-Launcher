@@ -254,6 +254,7 @@ internal fun InstalledModsSection(
                     gameVersion = gameVersion.trim().ifBlank { null },
                     loader = loader,
                     strings = strings,
+                    concurrency = downloadPrefs.effectiveConnections(),
                 ) { if (generation == updateCheckGeneration) updateProgress = it }
             }
             if (generation != updateCheckGeneration) return

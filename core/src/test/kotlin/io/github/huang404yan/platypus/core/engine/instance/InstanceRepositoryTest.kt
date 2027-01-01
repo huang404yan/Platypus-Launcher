@@ -12,7 +12,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.CountDownLatch
 
 class InstanceRepositoryTest {
 
@@ -328,6 +333,33 @@ class InstanceRepositoryTest {
             assertEquals(listOf(second), repo.list().map { it.directory })
             repo.remove("shared", second)
             assertTrue(repo.list().isEmpty())
+        } finally {
+            LocalFiles.deleteTree(root)
+        }
+    }
+
+    @Test
+    fun concurrentSavesFromSeparateRepositoriesKeepAllEntries() = runBlocking {
+        val root = tempDir()
+        try {
+            val file = JsonInstanceRepository.defaultIndexFile(root)
+            val count = 24
+            val start = CountDownLatch(1)
+            val jobs = (0 until count).map { i ->
+                async(Dispatchers.IO) {
+                    // 每个协程各拿一个仓库实例指向同一个 instances.json：锁必须按文件共享，
+                    // 只锁各自仓库对象的话这里会互相读旧值、覆盖别人的登记。
+                    val repo = JsonInstanceRepository(file)
+                    val entry = instance(id = "inst-$i", directory = root.child("versions/inst-$i").text)
+                    start.await()
+                    repo.save(entry)
+                }
+            }
+            start.countDown()
+            jobs.awaitAll()
+            val all = JsonInstanceRepository(file).list()
+            assertEquals((0 until count).map { "inst-$it" }.toSet(), all.map { it.id }.toSet(), "并发登记不应丢条目")
+            assertEquals(count, all.size)
         } finally {
             LocalFiles.deleteTree(root)
         }

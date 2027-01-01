@@ -145,6 +145,7 @@ object VanillaInstaller {
         markInstalling: Boolean = false,
         strings: UiStrings = UiStringsZhCn,
         preferences: DownloadPreferences = DownloadPreferences(),
+        onVersionDir: (FsPath) -> Unit = {},
     ): InstallPlan {
         val requested = versionId.trim()
         require(requested.isNotEmpty()) { strings.installVersionIdEmpty }
@@ -160,6 +161,8 @@ object VanillaInstaller {
         val resolvedId = version.id.ifBlank { requested }
 
         val versionDir = DownloadPlanner.versionDir(gameDir, resolvedId)
+        // 归属登记要先于任何落盘：调用方据此决定谁是创建者、失败时谁能删。
+        onVersionDir(versionDir)
         // 先打标记再写 json：顺序反过来的话，扫描器有机会在两步之间读到刚写好的 json。
         // 从这里到 plan 返回，目录还没交给调用方，出了岔子只能自己撤标记；
         // 正常返回时标记留给调用方（一键装）在装完/失败/取消时撤。

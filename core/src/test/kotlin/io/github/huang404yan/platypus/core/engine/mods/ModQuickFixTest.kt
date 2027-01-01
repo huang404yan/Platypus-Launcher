@@ -771,4 +771,173 @@ class ModQuickFixTest {
         assertTrue(File(modsDir, "simplebedrockmodel-2.0.0.jar").isFile, "旧版要原样保留")
         assertTrue(installer.requests.isEmpty(), "失败前不该下载任何东西")
     }
+
+    @Test
+    fun `版本不符升级详细结果在无满足范围时给出可用版本与下载页`() = runBlocking<Unit> {
+        val gameDir = File(root, "instance-upgrade-offer").apply { mkdirs() }
+        val modsDir = File(gameDir, "mods").apply { mkdirs() }
+        writeJar(
+            File(modsDir, "simplebedrockmodel-2.0.0.jar"),
+            "fabric.mod.json" to "{\"schemaVersion\":1,\"id\":\"simplebedrockmodel\",\"name\":\"Simple Bedrock Model\",\"version\":\"2.0.0\"}",
+        )
+        val source = FakeDependencySource(
+            versions = mapOf(
+                "simplebedrockmodel" to listOf(
+                    file("simplebedrockmodel", version = "2.4.0"),
+                    file("simplebedrockmodel", version = "2.3.1", sha1 = null),
+                ),
+            ),
+        )
+        val installer = RecordingInstaller()
+
+        val done = ModQuickFix.upgradeDependencyDetailed(
+            gameDir = gameDir.toFsPath(),
+            dependencyId = "simplebedrockmodel",
+            requiredRange = "[2.5.1,)",
+            gameVersion = "1.20.1",
+            loader = LoaderKind.FABRIC,
+            instanceDir = gameDir.absolutePath,
+            source = source,
+            flow = installFlow(installer),
+        )
+
+        val result = assertIs<Outcome.Ok<DependencyUpgradeResult>>(done).value
+        val offer = assertIs<DependencyUpgradeResult.NoMatchingVersion>(result).offer
+        assertEquals("simplebedrockmodel", offer.dependencyId)
+        assertEquals("Simple Bedrock Model", offer.title)
+        assertEquals("2.0.0", offer.currentVersion)
+        assertEquals("[2.5.1,)", offer.requiredRange)
+        assertEquals(listOf("2.4.0", "2.3.1"), offer.availableVersions.map { it.versionNumber })
+        assertEquals(listOf("release", "release"), offer.availableVersions.map { it.releaseType })
+        assertEquals("simplebedrockmodel-2.4.0.jar", offer.availableVersions[0].fileName)
+        assertEquals("https://example.invalid/simplebedrockmodel-2.4.0.jar", offer.availableVersions[0].downloadUrl)
+        assertEquals(2, offer.totalAvailable)
+        assertFalse(offer.truncated)
+        assertEquals("https://modrinth.com/mod/simplebedrockmodel/versions", offer.versionsUrl)
+        assertTrue(File(modsDir, "simplebedrockmodel-2.0.0.jar").isFile, "没有可装版本时旧版要原样保留")
+        assertTrue(installer.requests.isEmpty(), "没有可装版本时一个文件都不该下载")
+
+        val zh = ModQuickFix.describeUpgradeOffer(offer, UiStringsZhCn)
+        val en = ModQuickFix.describeUpgradeOffer(offer, UiStringsEnUs)
+        assertTrue(zh.contains("[2.5.1,)") && zh.contains("2.4.0") && zh.contains(offer.versionsUrl), zh)
+        assertTrue(en.contains("[2.5.1,)") && en.contains("2.4.0") && en.contains(offer.versionsUrl), en)
+        assertTrue(zh != en)
+    }
+
+    @Test
+    fun `版本不符升级没有可用版本时也给出版本页地址`() = runBlocking<Unit> {
+        val gameDir = File(root, "instance-upgrade-empty").apply { mkdirs() }
+        val modsDir = File(gameDir, "mods").apply { mkdirs() }
+        writeJar(
+            File(modsDir, "simplebedrockmodel-2.0.0.jar"),
+            "fabric.mod.json" to "{\"schemaVersion\":1,\"id\":\"simplebedrockmodel\",\"name\":\"Simple Bedrock Model\",\"version\":\"2.0.0\"}",
+        )
+        val source = FakeDependencySource(versions = mapOf("simplebedrockmodel" to emptyList()))
+
+        val done = ModQuickFix.upgradeDependencyDetailed(
+            gameDir = gameDir.toFsPath(),
+            dependencyId = "simplebedrockmodel",
+            requiredRange = "[2.5.1,)",
+            gameVersion = "1.20.1",
+            loader = LoaderKind.FABRIC,
+            instanceDir = gameDir.absolutePath,
+            source = source,
+            flow = installFlow(RecordingInstaller()),
+        )
+
+        val result = assertIs<Outcome.Ok<DependencyUpgradeResult>>(done).value
+        val offer = assertIs<DependencyUpgradeResult.NoMatchingVersion>(result).offer
+        assertTrue(offer.availableVersions.isEmpty())
+        assertEquals(0, offer.totalAvailable)
+        assertEquals("https://modrinth.com/mod/simplebedrockmodel/versions", offer.versionsUrl)
+        val text = ModQuickFix.describeUpgradeOffer(offer, UiStringsZhCn)
+        assertTrue(text.contains("[2.5.1,)") && text.contains(offer.versionsUrl), text)
+    }
+
+    @Test
+    fun `版本不符升级查不到版本列表时失败并指路到 Modrinth 版本页`() = runBlocking<Unit> {
+        val gameDir = File(root, "instance-upgrade-source-fail").apply { mkdirs() }
+        val modsDir = File(gameDir, "mods").apply { mkdirs() }
+        writeJar(
+            File(modsDir, "simplebedrockmodel-2.0.0.jar"),
+            "fabric.mod.json" to "{\"schemaVersion\":1,\"id\":\"simplebedrockmodel\",\"name\":\"Simple Bedrock Model\",\"version\":\"2.0.0\"}",
+        )
+        val failedSource = object : ModDependencySource {
+            override suspend fun projects(ids: List<String>): Outcome<Map<String, ModProject>> = Outcome.Ok(emptyMap())
+            override suspend fun versionsOf(slug: String): Outcome<List<ModVersionFile>> =
+                Outcome.Failed(io.github.huang404yan.platypus.core.contract.FailureReason("versions", "版本接口挂了"))
+        }
+
+        val done = ModQuickFix.upgradeDependencyDetailed(
+            gameDir = gameDir.toFsPath(),
+            dependencyId = "simplebedrockmodel",
+            requiredRange = "[2.5.1,)",
+            gameVersion = "1.20.1",
+            loader = LoaderKind.FABRIC,
+            instanceDir = gameDir.absolutePath,
+            source = failedSource,
+            flow = installFlow(RecordingInstaller()),
+        )
+
+        val failed = assertIs<Outcome.Failed>(done)
+        assertEquals("版本接口挂了", failed.reason.message)
+        assertTrue(failed.reason.hint.orEmpty().contains("[2.5.1,)"), failed.reason.hint.orEmpty())
+        assertTrue(failed.reason.hint.orEmpty().contains("https://modrinth.com/mod/simplebedrockmodel/versions"), failed.reason.hint.orEmpty())
+        assertTrue(File(modsDir, "simplebedrockmodel-2.0.0.jar").isFile)
+    }
+
+    @Test
+    fun `版本不符升级有满足范围版本时跳过不满足的候选并走安装事务`() = runBlocking<Unit> {
+        val gameDir = File(root, "instance-upgrade-skip").apply { mkdirs() }
+        val modsDir = File(gameDir, "mods").apply { mkdirs() }
+        writeJar(
+            File(modsDir, "simplebedrockmodel-2.0.0.jar"),
+            "fabric.mod.json" to "{\"schemaVersion\":1,\"id\":\"simplebedrockmodel\",\"name\":\"Simple Bedrock Model\",\"version\":\"2.0.0\"}",
+        )
+        val source = FakeDependencySource(
+            versions = mapOf(
+                "simplebedrockmodel" to listOf(
+                    file("simplebedrockmodel", version = "2.4.0"),
+                    file("simplebedrockmodel", version = "2.5.1"),
+                ),
+            ),
+        )
+        val installer = object : ModInstaller {
+            val requests = mutableListOf<ModInstallRequest>()
+            override suspend fun install(
+                request: ModInstallRequest,
+                onProgress: (ModInstallProgress) -> Unit,
+            ): Outcome<ModInstallResult> {
+                requests += request
+                val f = request.files.single()
+                writeJar(
+                    File(modsDir, f.fileName),
+                    "fabric.mod.json" to "{\"schemaVersion\":1,\"id\":\"simplebedrockmodel\",\"version\":\"" + f.versionNumber + "\"}",
+                )
+                return Outcome.Ok(
+                    ModInstallResult(
+                        installed = listOf(InstalledModFile(f.projectSlug, f.fileName, f.versionNumber, "/mods/" + f.fileName)),
+                    ),
+                )
+            }
+        }
+
+        val done = ModQuickFix.upgradeDependencyDetailed(
+            gameDir = gameDir.toFsPath(),
+            dependencyId = "simplebedrockmodel",
+            requiredRange = "[2.5.1,)",
+            gameVersion = "1.20.1",
+            loader = LoaderKind.FABRIC,
+            instanceDir = gameDir.absolutePath,
+            source = source,
+            flow = installFlow(installer),
+        )
+
+        val result = assertIs<Outcome.Ok<DependencyUpgradeResult>>(done).value
+        val record = assertIs<DependencyUpgradeResult.Installed>(result).record
+        assertEquals("2.5.1", record.toVersion)
+        assertEquals(listOf("2.5.1"), installer.requests.map { it.files.single().versionNumber })
+        assertTrue(File(modsDir, "simplebedrockmodel-2.5.1.jar").isFile)
+        assertTrue(File(modsDir, "simplebedrockmodel-2.0.0.jar.disabled").isFile)
+    }
 }

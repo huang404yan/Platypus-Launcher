@@ -3,7 +3,19 @@ package io.github.huang404yan.platypus.core.engine.instance
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.contract.fs.FsPath
 import io.github.huang404yan.platypus.core.contract.fs.child
+import io.github.huang404yan.platypus.core.contract.fs.normalized
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+
+// 同一版本目录可能被两个并发安装同时标记（如两个任务都装 26.4.1）：按目录计数，
+// 先结束的那个撤标记时只减自己的份额，最后一个退出才删标记文件。
+private val installMarkCounts = ConcurrentHashMap<String, AtomicInteger>()
+
+private fun markKey(versionDir: FsPath): String {
+    val text = versionDir.normalized().text
+    return if (LocalFiles.caseInsensitive) text.lowercase() else text
+}
 
 /**
  * 「正在装」标记：安放一个空文件进版本目录，扫描时见到就把这一条藏起来。
@@ -48,12 +60,20 @@ object InstallMark {
 
     /** 打标记；失败（比如目录不可写）不抛异常 —— 少一层保护不该让安装整个失败。 */
     fun mark(versionDir: FsPath) {
+        installMarkCounts.computeIfAbsent(markKey(versionDir)) { AtomicInteger(0) }.incrementAndGet()
         LocalFiles.makeDirs(versionDir)
         LocalFiles.writeText(fileIn(versionDir), "")
     }
 
-    /** 撤标记；同样不抛异常。 */
+    /** 撤标记；按 refcount 只撤自己那一份，最后一个使用者退出才删文件。同样不抛异常。 */
     fun clear(versionDir: FsPath) {
+        val key = markKey(versionDir)
+        val count = installMarkCounts[key]
+        if (count != null) {
+            val left = count.decrementAndGet()
+            if (left > 0) return
+            installMarkCounts.remove(key, count)
+        }
         LocalFiles.delete(fileIn(versionDir))
     }
 }

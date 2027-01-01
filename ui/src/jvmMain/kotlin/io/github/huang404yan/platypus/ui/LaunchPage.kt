@@ -112,6 +112,8 @@ import io.github.huang404yan.platypus.core.engine.mods.ModDependencyEnable
 import io.github.huang404yan.platypus.core.engine.mods.ModFileOps
 import io.github.huang404yan.platypus.core.engine.mods.ModQuickFix
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
+import io.github.huang404yan.platypus.core.engine.mods.DependencyUpgradeOffer
+import io.github.huang404yan.platypus.core.engine.mods.DependencyUpgradeResult
 import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.auth.DeviceCodeGrant
 import io.github.huang404yan.platypus.core.engine.auth.MicrosoftAccountAuth
@@ -323,8 +325,14 @@ fun LaunchPage(
     var pendingLaunchJava by remember { mutableStateOf<JavaRuntime?>(null) }
     var pendingLaunchIssues by remember { mutableStateOf<List<ModCompatibilityIssue>>(emptyList()) }
     var fixingMissingDeps by remember { mutableStateOf(false) }
+    // 结束游戏要二次确认（用户 2027-01-01 走查批注）；记下要停哪个实例的 key。
+    var stopAsk by remember { mutableStateOf(false) }
+    var stopAskKey by remember { mutableStateOf<String?>(null) }
     var missingFixStatus by remember { mutableStateOf("") }
     var missingFixFailed by remember { mutableStateOf(false) }
+    // 升级前置没有范围内版本时拿到的可用清单与版本页；与 [missingFixStatus] 一起清空。
+    var missingUpgradeOffer by remember { mutableStateOf<DependencyUpgradeOffer?>(null) }
+    var missingUpgradeNotice by remember { mutableStateOf("") }
     // 缺前置那条里「其实装着只是被停用了」的项（dependencyId → 启用哪个文件）。
     // 算它要扫 mods 目录，放 IO 线程；弹窗里按它决定那颗按钮是「启用它」还是「补装前置」。
     var missingEnableOptions by remember { mutableStateOf<Map<String, ModDependencyEnable>>(emptyMap()) }
@@ -1092,6 +1100,8 @@ fun LaunchPage(
                         pendingLaunchIssues = report.issues
                         missingFixStatus = ""
                         missingFixFailed = false
+                        missingUpgradeOffer = null
+                        missingUpgradeNotice = ""
                     }
                     else -> startLaunch(instance, java)
                 }
@@ -1114,6 +1124,8 @@ fun LaunchPage(
         fixingMissingDeps = true
         missingFixFailed = false
         missingFixStatus = strings[UiText.MODS_DEP_RESOLVING]
+        missingUpgradeOffer = null
+        missingUpgradeNotice = ""
         try {
             val gameDir = InstanceLayouts.of(target).gameDir
             val modsDir = ModScanner.modsDir(gameDir)
@@ -1189,6 +1201,8 @@ fun LaunchPage(
         if (fileName.isBlank()) return
         fixingMissingDeps = true
         missingFixFailed = false
+        missingUpgradeOffer = null
+        missingUpgradeNotice = ""
         try {
             val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
             val result = withContext(Dispatchers.IO) {
@@ -1248,13 +1262,15 @@ fun LaunchPage(
         fixingMissingDeps = true
         missingFixFailed = false
         missingFixStatus = strings[UiText.MODS_DEP_RESOLVING]
+        missingUpgradeOffer = null
+        missingUpgradeNotice = ""
         try {
             val gameDir = InstanceLayouts.of(target).gameDir
             val modsDir = ModScanner.modsDir(gameDir)
             val loader = target.loader
                 .takeIf { it != LoaderKind.VANILLA && it != LoaderKind.OTHER } ?: LoaderKind.FABRIC
             val result = withContext(Dispatchers.IO) {
-                ModQuickFix.upgradeDependency(
+                ModQuickFix.upgradeDependencyDetailed(
                     gameDir = gameDir,
                     dependencyId = id,
                     requiredRange = requiredRange,
@@ -1269,7 +1285,17 @@ fun LaunchPage(
             }
             when (result) {
                 is Outcome.Ok -> {
-                    val record = result.value
+                    when (val upgraded = result.value) {
+                        is DependencyUpgradeResult.NoMatchingVersion -> {
+                            val offer = upgraded.offer
+                            missingUpgradeOffer = offer
+                            missingUpgradeNotice = ""
+                            missingFixFailed = true
+                            missingFixStatus = ModQuickFix.describeUpgradeOffer(offer, strings)
+                            return
+                        }
+                        is DependencyUpgradeResult.Installed -> {
+                    val record = upgraded.record
                     val summary = strings.modUpdated(
                         record.toVersion,
                         record.toFile,
@@ -1298,6 +1324,8 @@ fun LaunchPage(
                         notice = summary
                         launchCancelRequested = false
                         startLaunch(target, java)
+                    }
+                        }
                     }
                 }
                 is Outcome.Failed -> {
@@ -1610,7 +1638,7 @@ fun LaunchPage(
                 else -> strings.javaAdviceHint(JavaRecommender.describe(recommendation, strings), true)
             },
             onLaunch = { launchGame() },
-            onStop = { stopGame() },
+            onStop = { stopAskKey = null; stopAsk = true },
         )
         // 右列各区块之间用 LG（24dp）：标题/版本区/折叠块/直连/日志是不同职责的块，
         // 12dp 挤在一起分不出区（2026-12-31 真窗口走查反馈「有间隙会好一些」）。
@@ -1668,7 +1696,7 @@ fun LaunchPage(
                                 onInstanceSelected(key)
                             },
                             onOpenSetup = { onOpenSetup(instance) },
-                            onStop = { stopGame(instanceKey(instance)) },
+                            onStop = { stopAskKey = instanceKey(instance); stopAsk = true },
                             onTogglePin = { togglePin(instance) },
                         )
                     }
@@ -2065,7 +2093,24 @@ fun LaunchPage(
                 }
             }
         }
-        if (pendingLaunchIssues.isNotEmpty()) {
+        if (stopAsk) {
+        AlertDialog(
+            onDismissRequest = { stopAsk = false },
+            title = { Text(strings[UiText.LAUNCH_STOP_CONFIRM_TITLE]) },
+            text = { Text(strings[UiText.LAUNCH_STOP_CONFIRM_BODY]) },
+            confirmButton = {
+                TextButton(onClick = {
+                    stopAsk = false
+                    stopGame(stopAskKey)
+                }) { Text(strings[UiText.LAUNCH_STOP_GAME]) }
+            },
+            dismissButton = {
+                TextButton(onClick = { stopAsk = false }) { Text(strings[UiText.APP_RUNNING_LATER]) }
+            },
+        )
+    }
+
+    if (pendingLaunchIssues.isNotEmpty()) {
             AlertDialog(
                 onDismissRequest = {
                     if (fixingMissingDeps) return@AlertDialog
@@ -2074,6 +2119,8 @@ fun LaunchPage(
                     pendingLaunchJava = null
                     missingFixStatus = ""
                     missingFixFailed = false
+                    missingUpgradeOffer = null
+                    missingUpgradeNotice = ""
                 },
                 title = { Text(strings.modLaunchCompatibilityTitle) },
                 text = {
@@ -2135,6 +2182,49 @@ fun LaunchPage(
                                 },
                             )
                         }
+                        val offer = missingUpgradeOffer
+                        if (offer != null) {
+                            offer.availableVersions.forEach { version ->
+                                Text(
+                                    strings.modDepUpgradeVersionLine(
+                                        version.versionNumber,
+                                        version.releaseType,
+                                        version.fileName,
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                                TextButton(
+                                    enabled = !fixingMissingDeps,
+                                    onClick = {
+                                        missingUpgradeNotice = shellNotice(
+                                            openUrl(backend?.systemShell, offer.versionsUrl, strings),
+                                            strings.modsDepUpgradeLinkOpened(offer.versionsUrl),
+                                            strings,
+                                        )
+                                    },
+                                ) { Text(strings[UiText.MOD_LAUNCH_OPEN_DEP_VERSIONS]) }
+                                TextButton(
+                                    enabled = !fixingMissingDeps,
+                                    onClick = {
+                                        missingUpgradeNotice = shellNotice(
+                                            copyText(backend?.systemShell, offer.versionsUrl, strings),
+                                            strings.modsDepUpgradeLinkCopied(offer.versionsUrl),
+                                            strings,
+                                        )
+                                    },
+                                ) { Text(strings[UiText.MOD_LAUNCH_COPY_DEP_VERSIONS]) }
+                            }
+                            if (missingUpgradeNotice.isNotBlank()) {
+                                Text(
+                                    missingUpgradeNotice,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 },
                 confirmButton = {
@@ -2147,6 +2237,8 @@ fun LaunchPage(
                             pendingLaunchJava = null
                             missingFixStatus = ""
                             missingFixFailed = false
+                            missingUpgradeOffer = null
+                            missingUpgradeNotice = ""
                             if (target != null) {
                                 launchCancelRequested = false
                                 startLaunch(target, java)
@@ -2161,6 +2253,8 @@ fun LaunchPage(
                         pendingLaunchJava = null
                         missingFixStatus = ""
                         missingFixFailed = false
+                        missingUpgradeOffer = null
+                        missingUpgradeNotice = ""
                     }) { Text(strings[UiText.INSTANCE_CANCEL]) }
                 },
             )
