@@ -1054,6 +1054,13 @@ val checkGlobalState = tasks.register("checkGlobalState") {
         "JavaInstallRunner.job" to
             "安卓 Java 运行时安装的当前任务句柄（androidApp …/JavaJobs.kt:45 object 内私有 var）。" +
                 "写入点：同文件 AndroidTasks.launch / 取消后置 null；object 级「同时一个」，先登记。",
+        "KeyProtectorProvider.override" to
+            "账号密钥第二层保护器的当前实现（core …/crypto/KeyProtectorProvider.kt:12，@Volatile internal var）。" +
+                "写入点：①KeyProtectorProvider.install()（AndroidServices.kt init 里装 AndroidKeystoreProtector，进程一次）；" +
+                "②core 单测 LocalSecretsProtectorTest 注入假实现测迁移回退（测完还原 null）。" +
+                "读在 current（override ?: 平台默认 DPAPI）。不能透传：读它的是 LocalSecrets.readKey/loadOrCreateKey，" +
+                "被 AccountStore 与各仓库在任意线程调用，把保护器穿下去要动整条存储链；" +
+                "而 Windows 默认值靠 jna 惰性解析，必须留一个端上安装口。@Volatile 保证 install 后各线程立即可见。",
     )
 
     doLast {
