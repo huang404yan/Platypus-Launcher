@@ -1905,7 +1905,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ComponentList.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/LogFilterBar.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerConsole.kt",
-    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/NewsPage.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/NewsCard.kt",
     // 第三十六批：这几个文件原本是「对话框 / 小组件」，以前没进清单；这一批把正文换成键之后一起纳管。
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/NoteDialog.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ImportFromDialog.kt",

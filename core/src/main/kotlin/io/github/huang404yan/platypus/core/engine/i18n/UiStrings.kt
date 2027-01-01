@@ -6671,7 +6671,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SUB_SETTINGS_OTHER -> "其他"
 
         UiText.SUB_HELP -> "帮助"
-        UiText.SUB_NEWS -> "新闻"
         UiText.SUB_ABOUT -> "关于与鸣谢"
         UiText.SUB_DIAG -> "诊断"
         UiText.SUB_TOOLBOX -> "百宝箱"
@@ -6934,6 +6933,16 @@ object UiStringsZhCn : UiStrings {
         UiText.SETTINGS_UI_TRAY_ON -> "收进通知区"
         UiText.SETTINGS_UI_TRAY_ON_NOTE -> "已打开：× 只是把窗口收起来。要连进程一起退，在通知区图标上右键选「退出」。"
         UiText.SETTINGS_UI_TRAY_OFF_NOTE -> "已关闭：× 直接退出，不在通知区留图标。"
+        UiText.SETTINGS_NEWS_TITLE -> "主页新闻"
+        UiText.SETTINGS_NEWS_HINT -> "控制启动页上的新闻卡片；关闭后卡片不显示，也不会联网拉取新闻。"
+        UiText.SETTINGS_NEWS_SHOW -> "显示新闻"
+        UiText.SETTINGS_NEWS_SHOW_ON -> "已打开：启动页显示新闻卡片，可随时收起。"
+        UiText.SETTINGS_NEWS_SHOW_OFF -> "已关闭：不显示卡片，也不联网拉取新闻。"
+        UiText.SETTINGS_NEWS_TRANSLATE -> "翻译新闻"
+        UiText.SETTINGS_NEWS_TRANSLATE_NOTE -> "开启后只把公开的新闻标题与摘要发送给第三方翻译服务，译文由机器生成，只缓存在本机内存里。"
+        UiText.SETTINGS_NEWS_ENDPOINT -> "翻译服务地址"
+        UiText.SETTINGS_NEWS_ENDPOINT_SAVE -> "保存地址"
+        UiText.SETTINGS_NEWS_ENDPOINT_HINT -> "默认使用 MCIM 类翻译服务端点，该接口未经核实；可填一个兼容的 LibreTranslate 格式端点（POST q/source/target），留空恢复默认。"
         UiText.SETTINGS_UI_KEYS_TITLE -> "键盘"
         UiText.SETTINGS_UI_KEYS_HINT ->
             "不管焦点停在哪，这些组合键都直接生效。表格是从顶栏那五项生成的，" +
@@ -8384,6 +8393,13 @@ object UiStringsZhCn : UiStrings {
         UiText.NEWS_EMPTY_NOTE -> "内容站上没有跟 Java 版有关的公告。过一段再看。"
         UiText.NEWS_OPENED -> "已在浏览器里打开这篇公告。"
         UiText.NEWS_READ_MORE -> "阅读全文"
+        UiText.NEWS_COLLAPSE -> "收起"
+        UiText.NEWS_EXPAND -> "展开"
+        UiText.NEWS_ORIGINAL -> "原文"
+        UiText.NEWS_TRANSLATED -> "译文"
+        UiText.NEWS_MACHINE_NOTE -> "译文由第三方机器翻译生成，仅供参考。"
+        UiText.NEWS_TRANSLATING -> "正在翻译…"
+        UiText.NEWS_TRANSLATE_FAILED -> "翻译服务暂时不可用，显示原文。"
 
         UiText.ADVICE_HEADLINE_ONE -> "服务端起不来，原因基本能确定："
 
@@ -14852,7 +14868,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SUB_SETTINGS_OTHER -> "Other"
 
         UiText.SUB_HELP -> "Help"
-        UiText.SUB_NEWS -> "News"
         UiText.SUB_ABOUT -> "About"
         UiText.SUB_DIAG -> "Diagnostics"
         UiText.SUB_TOOLBOX -> "Toolbox"
@@ -15121,6 +15136,16 @@ object UiStringsEnUs : UiStrings {
         UiText.SETTINGS_UI_TRAY_ON -> "Hide to the notification area"
         UiText.SETTINGS_UI_TRAY_ON_NOTE -> "On: × only hides the window. To end the process too, right-click the tray icon and choose Quit."
         UiText.SETTINGS_UI_TRAY_OFF_NOTE -> "Off: × quits outright and leaves no icon in the notification area."
+        UiText.SETTINGS_NEWS_TITLE -> "Home news"
+        UiText.SETTINGS_NEWS_HINT -> "Controls the news card on the launch page. When off, the card is hidden and no news is fetched."
+        UiText.SETTINGS_NEWS_SHOW -> "Show news"
+        UiText.SETTINGS_NEWS_SHOW_ON -> "On: the launch page shows the news card, which you can collapse at any time."
+        UiText.SETTINGS_NEWS_SHOW_OFF -> "Off: the card is hidden and no news is fetched."
+        UiText.SETTINGS_NEWS_TRANSLATE -> "Translate news"
+        UiText.SETTINGS_NEWS_TRANSLATE_NOTE -> "When on, only public news titles and summaries are sent to a third-party translation service; translations are machine-generated and cached in memory only."
+        UiText.SETTINGS_NEWS_ENDPOINT -> "Translation service URL"
+        UiText.SETTINGS_NEWS_ENDPOINT_SAVE -> "Save URL"
+        UiText.SETTINGS_NEWS_ENDPOINT_HINT -> "Defaults to an MCIM-style endpoint that has not been verified. You can enter a compatible LibreTranslate-style endpoint (POST q/source/target); leave blank to restore the default."
         UiText.SETTINGS_UI_KEYS_TITLE -> "Keyboard"
         UiText.SETTINGS_UI_KEYS_HINT ->
             "These combinations work no matter where the focus is. The table is generated from the five top-level pages, " +
@@ -16605,6 +16630,13 @@ object UiStringsEnUs : UiStrings {
         UiText.NEWS_EMPTY_NOTE -> "The content site has no announcements about the Java edition. Check back later."
         UiText.NEWS_OPENED -> "Opened that announcement in your browser."
         UiText.NEWS_READ_MORE -> "Read more"
+        UiText.NEWS_COLLAPSE -> "Collapse"
+        UiText.NEWS_EXPAND -> "Expand"
+        UiText.NEWS_ORIGINAL -> "Original"
+        UiText.NEWS_TRANSLATED -> "Translation"
+        UiText.NEWS_MACHINE_NOTE -> "Translation is provided by a third-party machine translation service and may be inaccurate."
+        UiText.NEWS_TRANSLATING -> "Translating…"
+        UiText.NEWS_TRANSLATE_FAILED -> "Translation service is unavailable; showing the original text."
 
         UiText.ADVICE_HEADLINE_ONE -> "The server will not start, and the cause is fairly certain:"
 

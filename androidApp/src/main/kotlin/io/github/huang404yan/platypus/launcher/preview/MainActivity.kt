@@ -377,7 +377,7 @@ private fun AppShell(
                 when (shown) {
                     // 启动页做到「进游戏之前的全部准备」：挑实例与身份、挑运行时与后端、
                     // 六条自检、拼出应用内 JVM 要的完整参数表。最后那一步是 JNI 起 JVM。
-                    Tab.LAUNCH -> LaunchPage(launchState)
+                    Tab.LAUNCH -> LaunchPage(launchState, language)
                     Tab.INSTANCE -> InstancePage()
                     Tab.LINK -> LinkPage()
                     Tab.HELP -> HelpPage()

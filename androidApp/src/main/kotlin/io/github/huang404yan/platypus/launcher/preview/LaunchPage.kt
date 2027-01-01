@@ -57,6 +57,10 @@ import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsBundle
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.news.HttpTranslateService
+import io.github.huang404yan.platypus.core.engine.news.NewsTranslateTargets
+import io.github.huang404yan.platypus.core.engine.news.NewsTranslator
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsCatalog
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsInstaller
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchArgs
@@ -126,7 +130,15 @@ internal class LaunchPageState(val scope: CoroutineScope) {
     val activeUuid = mutableStateOf("")
     val accounts = mutableStateOf<List<StoredAccount>>(emptyList())
     val gameLanguage = mutableStateOf("")
+    // 主页新闻卡片（H20）与新闻翻译（H15）的设置；读盘前先不显示，免得关掉显示的用户被先拉一次。
+    val showNews = mutableStateOf(true)
+    val newsCollapsed = mutableStateOf(false)
+    val translateNews = mutableStateOf(false)
+    val translateEndpoint = mutableStateOf("")
+    val newsSettingsLoaded = mutableStateOf(false)
     val gfxCopiedAt = mutableStateOf(0L)
+    private var newsTranslatorEndpoint: String? = null
+    private var newsTranslatorInstance: NewsTranslator? = null
     var bootstrapped = false
     var lastAccountRevision = AccountRevision.value
     var lastGraphicsCopyKey: String? = null
@@ -140,6 +152,16 @@ internal class LaunchPageState(val scope: CoroutineScope) {
         exported.value = ""
         pendingStart.value = null
         pendingStartIssues.value = emptyList()
+    }
+
+    /** 同一个端点复用同一个翻译器，让本地译文缓存在切页回来时还能命中。 */
+    fun newsTranslatorFor(endpoint: String): NewsTranslator {
+        val cached = newsTranslatorInstance
+        if (cached != null && newsTranslatorEndpoint == endpoint) return cached
+        val fresh = NewsTranslator(HttpTranslateService(endpoint = endpoint))
+        newsTranslatorEndpoint = endpoint
+        newsTranslatorInstance = fresh
+        return fresh
     }
 }
 
@@ -203,7 +225,10 @@ internal fun LaunchPage() {
 }
 
 @Composable
-internal fun LaunchPage(state: LaunchPageState) {
+internal fun LaunchPage(
+    state: LaunchPageState,
+    language: LauncherLanguage = LauncherLanguage.systemDefault(),
+) {
     val context = LocalContext.current
     val strings = LocalUiStrings.current
     val scope = state.scope
@@ -235,6 +260,11 @@ internal fun LaunchPage(state: LaunchPageState) {
     var activeUuid by state.activeUuid
     var accounts by state.accounts
     var gameLanguage by state.gameLanguage
+    var showNews by state.showNews
+    var newsCollapsed by state.newsCollapsed
+    var translateNews by state.translateNews
+    var translateEndpoint by state.translateEndpoint
+    var newsSettingsLoaded by state.newsSettingsLoaded
     var gfxCopiedAt by state.gfxCopiedAt
     val graphicsState = GraphicsInstallRunner.state.collectAsState().value
 
@@ -677,15 +707,33 @@ internal fun LaunchPage(state: LaunchPageState) {
     }
 
     LaunchedEffect(Unit) {
+        // 每次回到启动页都重读新闻设置：设置页改完返回时卡片要立刻按新开关显示或不拉取。
+        val newsStore = AndroidServices.settings(parsePath(root))
+        val newsStored = androidLaunchAttempt { newsStore.load() }.getOrNull()
+        newsStored?.let {
+            showNews = it.showNews
+            newsCollapsed = it.newsCollapsed
+            translateNews = it.translateNews
+            translateEndpoint = it.translateEndpoint
+        }
+        newsSettingsLoaded = true
         if (state.bootstrapped) return@LaunchedEffect
         state.bootstrapped = true
-        val store = AndroidServices.settings(parsePath(root))
-        val stored = androidLaunchAttempt { store.load() }.getOrNull()
-        username = stored?.offlineUsername ?: LauncherSettings.DEFAULT_OFFLINE_USERNAME
-        gameLanguage = stored?.gameLanguage.orEmpty()
+        username = newsStored?.offlineUsername ?: LauncherSettings.DEFAULT_OFFLINE_USERNAME
+        gameLanguage = newsStored?.gameLanguage.orEmpty()
         loadIdentities()
         scan()
         reloadJava(null)
+    }
+
+    fun persistNewsCollapsed(collapsed: Boolean) {
+        newsCollapsed = collapsed
+        val store = AndroidServices.settings(parsePath(root))
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                androidLaunchAttempt { store.edit { it.copy(newsCollapsed = collapsed) } }
+            }
+        }
     }
 
     // 账号页那边登录/切换/移除之后会 bump 一次，这里跟着把名单重读一遍。
@@ -722,6 +770,16 @@ internal fun LaunchPage(state: LaunchPageState) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.tertiary,
         )
+
+        if (newsSettingsLoaded && showNews) {
+            AndroidNewsCard(
+                collapsed = newsCollapsed,
+                onCollapsedChange = { persistNewsCollapsed(it) },
+                translateEnabled = translateNews,
+                translateTargetLanguage = if (translateNews) NewsTranslateTargets.of(language) else null,
+                translator = if (translateNews) state.newsTranslatorFor(translateEndpoint) else null,
+            )
+        }
 
         LaunchCard(strings.androidModsGameDirLabel) {
             OutlinedTextField(

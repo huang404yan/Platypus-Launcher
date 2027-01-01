@@ -102,6 +102,7 @@ import io.github.huang404yan.platypus.core.engine.launch.evaluateLaunchBaseline
 import io.github.huang404yan.platypus.core.engine.launch.LogFilter
 import io.github.huang404yan.platypus.core.engine.launch.LaunchEvent
 import io.github.huang404yan.platypus.core.engine.launch.LaunchRequest
+import io.github.huang404yan.platypus.core.engine.news.NewsTranslator
 import io.github.huang404yan.platypus.core.engine.launch.RunningGames
 import io.github.huang404yan.platypus.core.engine.loader.LoaderSupport
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibility
@@ -241,6 +242,13 @@ fun LaunchPage(
      * 换完喊一声，App 那边重读一次设置与账号名单。切换本身仍只在这一处发生。
      */
     onIdentityChanged: () -> Unit = {},
+    /** 主页新闻卡片：是否显示、是否收起（H20）、是否翻译（H15）。 */
+    showNews: Boolean = true,
+    newsCollapsed: Boolean = false,
+    onNewsCollapsedChange: (Boolean) -> Unit = {},
+    translateNews: Boolean = false,
+    translateTargetLanguage: String? = null,
+    newsTranslator: NewsTranslator? = null,
 ) {
     val strings = LocalUiStrings.current
     if (backend == null) {
@@ -1694,6 +1702,17 @@ fun LaunchPage(
 
                 }
             }
+            // 新闻卡片（H20）：自「更多 → 新闻」迁到主页信息区；关闭/收起时不联网。
+            NewsCard(
+                backend = backend,
+                showNews = showNews,
+                collapsed = newsCollapsed,
+                onCollapsedChange = onNewsCollapsedChange,
+                translateEnabled = translateNews,
+                translateTargetLanguage = translateTargetLanguage,
+                translator = newsTranslator,
+                uiMode = uiMode,
+            )
             // 直连：联机页点「直接进」会填到这里，也可以手填
             Row(
                 Modifier.widthIn(max = 640.dp).fillMaxWidth(),

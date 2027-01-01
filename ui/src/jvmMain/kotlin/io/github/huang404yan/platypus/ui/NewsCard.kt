@@ -9,14 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -27,7 +22,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,86 +35,145 @@ import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
 import io.github.huang404yan.platypus.core.engine.news.NewsItem
+import io.github.huang404yan.platypus.core.engine.news.NewsItemTranslation
 import io.github.huang404yan.platypus.core.engine.news.NewsLoader
 import io.github.huang404yan.platypus.core.engine.news.NewsSnapshot
+import io.github.huang404yan.platypus.core.engine.news.NewsTranslator
 import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
-import kotlinx.coroutines.launch
 import java.time.Year
 
 /** 配图高度：官方给的是横幅比例，固定高度 + 裁切比留黑边好看。 */
 private val NEWS_IMAGE_HEIGHT = 132.dp
 
 /**
- * 「更多」下的新闻页：把官方内容站上跟 Java 版有关的公告列出来。
+ * 启动页信息区的新闻卡片（H20，自「更多 → 新闻」页迁来）。
  *
- * ## 为什么这一页允许「什么都没有」
- *
- * 别的页面读不到东西基本都意味着本地出了问题，值得红字提醒。这里读的是别人的服务器，
- * 断网、上游改版、内容站抽风都会让它空着 —— 而**空着不影响启动游戏**。所以失败只说一句
- * 拉不到，给一个重试按钮，不摆成故障。
- *
- * ## 为什么刷新信号有两个来源
- *
- * 左列二级项右侧那个「↻」只在当前选中的是「新闻」时把 tick 加一（见 App.kt），页面据此重拉；
- * 页面里另外放一个「刷新」按钮，是因为失败时最想点的就是它，让人先回左列找一个旋转箭头，
- * 是把一步的事拆成两步。
+ * 三件用户可控的事都在这里：显示与否、收起与否（状态由上层写进设置）、是否翻译（H15，
+ * 只发公开新闻文本，失败回退原文并保留原文/译文切换）。收起或关闭时不联网拉取。
  */
 @Composable
-internal fun NewsPage(
+internal fun NewsCard(
     backend: LauncherBackend? = null,
-    refreshTick: Int = 0,
+    showNews: Boolean = true,
+    collapsed: Boolean = false,
+    onCollapsedChange: (Boolean) -> Unit = {},
+    translateEnabled: Boolean = false,
+    translateTargetLanguage: String? = null,
+    translator: NewsTranslator? = null,
     /** 两档渲染差异（docs/94 R6）：完整档卡片分区、简洁档单层加分隔线。 */
     uiMode: UiMode = UiMode.FULL,
 ) {
+    // 关闭后卡片不画、不进入任何 Effect，因此不会联网拉新闻。
+    if (!showNews) return
     val strings = LocalUiStrings.current
-    val scope = rememberCoroutineScope()
     var snapshot by remember { mutableStateOf<NewsSnapshot?>(null) }
     var failure by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var notice by remember { mutableStateOf("") }
+    var reloadTick by remember { mutableStateOf(0) }
+    var translating by remember { mutableStateOf(false) }
+    var translations by remember { mutableStateOf<Map<String, NewsItemTranslation>>(emptyMap()) }
+    var translateFailed by remember { mutableStateOf(false) }
+    var showTranslation by remember { mutableStateOf(true) }
 
-    fun reload() {
-        scope.launch {
-            loading = true
-            failure = ""
-            when (val done = NewsLoader.load(strings = strings)) {
-                is Outcome.Ok -> {
-                    snapshot = done.value
-                    failure = ""
-                }
-                is Outcome.Failed -> {
-                    // 失败时把上一次的内容留着：重试没成不该连已经看到的都抹掉。
-                    failure = describeFailure(done.reason.message, done.reason.hint)
-                }
-                Outcome.Cancelled -> Unit
+    LaunchedEffect(collapsed, reloadTick) {
+        if (collapsed) return@LaunchedEffect
+        loading = true
+        failure = ""
+        when (val done = NewsLoader.load(strings = strings)) {
+            is Outcome.Ok -> {
+                snapshot = done.value
+                failure = ""
             }
-            loading = false
+            is Outcome.Failed -> {
+                // 重试没成不该连已经看到的都抹掉：旧内容留着，只多一句提示。
+                failure = describeFailure(done.reason.message, done.reason.hint)
+            }
+            Outcome.Cancelled -> Unit
         }
+        loading = false
     }
 
-    // refreshTick 变化就重拉。初值 0 也会跑一次，所以不需要另一个「首次加载」。
-    LaunchedEffect(refreshTick) { reload() }
+    LaunchedEffect(snapshot, collapsed, translateEnabled, translateTargetLanguage, translator) {
+        val current = snapshot
+        if (collapsed) return@LaunchedEffect
+        if (!translateEnabled || translateTargetLanguage == null || translator == null || current == null || current.isEmpty) {
+            translations = emptyMap()
+            translateFailed = false
+            translating = false
+            return@LaunchedEffect
+        }
+        translating = true
+        translateFailed = false
+        val result = LinkedHashMap<String, NewsItemTranslation>()
+        var anyFailed = false
+        for (item in current.items) {
+            val one = translator.translateItem(item, translateTargetLanguage, enabled = true)
+            result[item.id] = one
+            if (one.failed) anyFailed = true
+        }
+        translations = result
+        translateFailed = anyFailed
+        translating = false
+    }
 
-    Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(Space.MD),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    SectionBlock(uiMode) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 strings[UiText.NEWS_TITLE],
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.width(Space.MD))
-            OutlinedButton(onClick = { reload() }, enabled = !loading) {
-                Text(strings[UiText.NEWS_REFRESH])
+            Spacer(Modifier.weight(1f))
+            if (!collapsed) {
+                OutlinedButton(onClick = { reloadTick += 1 }, enabled = !loading) {
+                    Text(strings[UiText.NEWS_REFRESH])
+                }
+                Spacer(Modifier.width(Space.SM))
+            }
+            TextButton(onClick = { onCollapsedChange(!collapsed) }) {
+                Text(strings[if (collapsed) UiText.NEWS_EXPAND else UiText.NEWS_COLLAPSE])
             }
         }
+        if (collapsed) return@SectionBlock
         Text(
             strings[UiText.NEWS_INTRO],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (translateEnabled && translateTargetLanguage != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                TranslationChoice(
+                    label = strings[UiText.NEWS_ORIGINAL],
+                    selected = !showTranslation,
+                    onClick = { showTranslation = false },
+                )
+                TranslationChoice(
+                    label = strings[UiText.NEWS_TRANSLATED],
+                    selected = showTranslation,
+                    onClick = { showTranslation = true },
+                )
+                if (translating) {
+                    Text(
+                        strings[UiText.NEWS_TRANSLATING],
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Text(
+                strings[UiText.NEWS_MACHINE_NOTE],
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (translateFailed) {
+                Text(
+                    strings[UiText.NEWS_TRANSLATE_FAILED],
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
 
         val current = snapshot
         when {
@@ -136,7 +189,8 @@ internal fun NewsPage(
                 Spacer(Modifier.width(Space.SM))
                 Text(strings[UiText.NEWS_LOADING], style = MaterialTheme.typography.bodySmall)
             }
-            current == null && failure.isNotBlank() -> NewsCard(strings[UiText.NEWS_FAIL_TITLE], uiMode = uiMode) {
+            current == null && failure.isNotBlank() -> {
+                Text(strings[UiText.NEWS_FAIL_TITLE], style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Text(failure, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 Text(
                     strings[UiText.NEWS_FAIL_NOTE],
@@ -144,14 +198,16 @@ internal fun NewsPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            current == null -> NewsCard(strings[UiText.NEWS_FAIL_TITLE], uiMode = uiMode) {
+            current == null -> {
+                Text(strings[UiText.NEWS_FAIL_TITLE], style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     strings[UiText.NEWS_FAIL_RETRY],
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            current.isEmpty -> NewsCard(strings[UiText.NEWS_EMPTY_TITLE], uiMode = uiMode) {
+            current.isEmpty -> {
+                Text(strings[UiText.NEWS_EMPTY_TITLE], style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     strings[UiText.NEWS_EMPTY_NOTE],
                     style = MaterialTheme.typography.bodyMedium,
@@ -159,17 +215,17 @@ internal fun NewsPage(
                 )
             }
             else -> {
-                // 重试失败：旧内容还在，只是多一句提示，不让用户以为列表是刚拉的。
                 if (failure.isNotBlank()) {
                     Text(failure, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 val thisYear = remember { Year.now().value }
                 current.items.forEachIndexed { index, item ->
-                    if (uiMode == UiMode.SIMPLE && index > 0) SimpleSectionDivider()
-                    NewsItemCard(
+                    if (index > 0) NewsDivider()
+                    val translation = if (showTranslation) translations[item.id] else null
+                    NewsItemBlock(
                         item = item,
+                        translation = translation,
                         thisYear = thisYear,
-                        uiMode = uiMode,
                         strings = strings,
                         onOpenLink = { url ->
                             notice = shellNotice(
@@ -196,17 +252,29 @@ internal fun NewsPage(
     }
 }
 
-/** 一条新闻：配图（有才画）+ 日期 + 标题 + 摘要 + 阅读全文。 */
+/** 原文/译文切换的一格：选中的用描边按钮，未选中的用文字按钮。 */
 @Composable
-private fun NewsItemCard(
+private fun TranslationChoice(label: String, selected: Boolean, onClick: () -> Unit) {
+    if (selected) {
+        OutlinedButton(onClick = onClick) { Text(label) }
+    } else {
+        TextButton(onClick = onClick) { Text(label) }
+    }
+}
+
+/** 一条新闻：配图（有才画）+ 日期 + 标题 + 摘要 + 阅读全文；有译文时按切换显示。 */
+@Composable
+private fun NewsItemBlock(
     item: NewsItem,
+    translation: NewsItemTranslation?,
     thisYear: Int,
     strings: UiStrings,
     onOpenLink: (String) -> Unit,
-    uiMode: UiMode = UiMode.FULL,
 ) {
     val placeholder = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    NewsCard(item.title, uiMode = uiMode) {
+    val shownTitle = translation?.title?.takeIf { it.isNotBlank() } ?: item.title
+    val shownSummary = translation?.summary?.takeIf { it.isNotBlank() } ?: item.summary
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
         if (item.hasImage) {
             val bitmap = rememberNewsImage(item.imageUrl)
             val shape = RoundedCornerShape(8.dp)
@@ -232,8 +300,9 @@ private fun NewsItemCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (item.summary.isNotBlank()) {
-            Text(item.summary, style = MaterialTheme.typography.bodyMedium)
+        Text(shownTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        if (shownSummary.isNotBlank()) {
+            Text(shownSummary, style = MaterialTheme.typography.bodyMedium)
         }
         if (item.link.isNotBlank()) {
             TextButton(onClick = { onOpenLink(item.link) }) { Text(strings[UiText.NEWS_READ_MORE]) }
@@ -241,37 +310,9 @@ private fun NewsItemCard(
     }
 }
 
+/** 卡片内部的分区界线：完整档与简洁档都用它（卡片里不再放卡片，docs/94 R6）。 */
 @Composable
-private fun NewsCard(
-    title: String,
-    /** 两档渲染差异（docs/94 R6）：完整档卡片承载、简洁档单层（分区界线由调用方画）。 */
-    uiMode: UiMode = UiMode.FULL,
-    content: @Composable () -> Unit,
-) {
-    if (uiMode == UiMode.SIMPLE) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            content()
-        }
-    } else {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(
-                modifier = Modifier.padding(Space.MD),
-                verticalArrangement = Arrangement.spacedBy(Space.SM),
-            ) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                content()
-            }
-        }
-    }
-}
-
-/** 简洁档的分区界线：完整档靠卡片底色分界，不画线（与 LinkPage 同款）。 */
-@Composable
-private fun SimpleSectionDivider() {
+private fun NewsDivider() {
     Box(
         Modifier.fillMaxWidth().height(1.dp)
             .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),

@@ -103,8 +103,6 @@ enum class UiText {
 
     /** 更多页二级：帮助。 */
     SUB_HELP,
-    /** 更多页二级：新闻。 */
-    SUB_NEWS,
     /** 更多页二级：关于与鸣谢。 */
     SUB_ABOUT,
     /** 更多页二级：诊断。 */
@@ -485,6 +483,26 @@ enum class UiText {
     SETTINGS_UI_TRAY_ON_NOTE,
     /** 设置 · 界面：托盘关着时的说明。 */
     SETTINGS_UI_TRAY_OFF_NOTE,
+    /** 设置 · 界面：主页新闻那张卡的标题。 */
+    SETTINGS_NEWS_TITLE,
+    /** 设置 · 界面：主页新闻那张卡的说明。 */
+    SETTINGS_NEWS_HINT,
+    /** 设置 · 界面：「显示新闻」开关。 */
+    SETTINGS_NEWS_SHOW,
+    /** 设置 · 界面：显示新闻开着时的说明。 */
+    SETTINGS_NEWS_SHOW_ON,
+    /** 设置 · 界面：显示新闻关着时的说明。 */
+    SETTINGS_NEWS_SHOW_OFF,
+    /** 设置 · 界面：「翻译新闻」开关。 */
+    SETTINGS_NEWS_TRANSLATE,
+    /** 设置 · 界面：翻译会发送公开文本给第三方服务的说明。 */
+    SETTINGS_NEWS_TRANSLATE_NOTE,
+    /** 设置 · 界面：翻译服务地址输入框。 */
+    SETTINGS_NEWS_ENDPOINT,
+    /** 设置 · 界面：保存翻译服务地址按钮。 */
+    SETTINGS_NEWS_ENDPOINT_SAVE,
+    /** 设置 · 界面：翻译服务地址的说明（接口未验证）。 */
+    SETTINGS_NEWS_ENDPOINT_HINT,
     /** 设置 · 界面：快捷键那张卡的标题。 */
     SETTINGS_UI_KEYS_TITLE,
     /** 设置 · 界面：快捷键那张卡的说明。 */
@@ -3649,6 +3667,20 @@ enum class UiText {
     NEWS_OPENED,
     /** 新闻页 · 「阅读全文」按钮。 */
     NEWS_READ_MORE,
+    /** 新闻卡片 · 收起按钮。 */
+    NEWS_COLLAPSE,
+    /** 新闻卡片 · 展开按钮。 */
+    NEWS_EXPAND,
+    /** 新闻卡片 · 查看原文按钮。 */
+    NEWS_ORIGINAL,
+    /** 新闻卡片 · 查看译文按钮。 */
+    NEWS_TRANSLATED,
+    /** 新闻卡片 · 第三方机器翻译署名。 */
+    NEWS_MACHINE_NOTE,
+    /** 新闻卡片 · 正在翻译的提示。 */
+    NEWS_TRANSLATING,
+    /** 新闻卡片 · 翻译失败回退原文的提示。 */
+    NEWS_TRANSLATE_FAILED,
 
     // ---- 服务端报错横幅首行（docs/73 H3 第三十五批）----
 
