@@ -92,7 +92,14 @@ interface LauncherBackend {
      * 给默认 null：常规模式（以及只关心实例与运行时的假后端）都是 null，界面据此
      * 不显示那行状态。
      */
-    val portableDataDir: FsPath? get() = null
+val portableDataDir: FsPath? get() = null
+
+/**
+ * 是否是安装版（MSI）。绿色 zip 版为 false，检查更新只在安装版里显示。
+ *
+ * 默认 true：没有后端（预览、单测）按原样显示；真正的判定由桌面装配层给。
+ */
+val isInstalledEdition: Boolean get() = true
 
     /**
      * 设置、实例、服务端、账号这几个配置文件的位置（外加版本清单缓存）。

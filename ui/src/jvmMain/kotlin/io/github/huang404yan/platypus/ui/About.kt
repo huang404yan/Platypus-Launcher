@@ -103,8 +103,11 @@ fun AboutPage(
         Spacer(Modifier.height(Space.XS))
         DownloadGuide(strings, uiMode = uiMode) { notice = openUrlNotice(shell, it, strings) }
 
-        Spacer(Modifier.height(Space.XS))
-        UpdateSection(uiMode = uiMode) { notice = openUrlNotice(shell, it, strings) }
+        // 绿色 zip 版不显示检查更新（更新包体不好用）；安装版保留。
+        if (backend?.isInstalledEdition != false) {
+            Spacer(Modifier.height(Space.XS))
+            UpdateSection(uiMode = uiMode) { notice = openUrlNotice(shell, it, strings) }
+        }
 
         Spacer(Modifier.height(Space.XS))
         HorizontalDivider()

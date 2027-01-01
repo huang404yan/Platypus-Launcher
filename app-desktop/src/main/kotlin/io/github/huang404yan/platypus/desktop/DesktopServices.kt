@@ -133,6 +133,11 @@ class DesktopServices private constructor(
     val serverInstallRunner: ServerInstallRunner,
 ) : LauncherBackend {
 
+    /** 绿色 zip 版带 app/resources/app.aot（aotCache 只往 zip 那份里放），MSI 安装版没有。 */
+    override val isInstalledEdition: Boolean
+        get() = launcherDir == null ||
+            !LocalFiles.isFile(launcherDir.child("app").child("resources").child("app.aot"))
+
     companion object {
         /**
          * @param gameRoot 当前游戏目录，可为 null。探测 Java 时会连带扫它的 runtime/ 子目录
