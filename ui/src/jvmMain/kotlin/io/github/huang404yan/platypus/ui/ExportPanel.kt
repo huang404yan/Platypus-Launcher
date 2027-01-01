@@ -248,14 +248,20 @@ internal fun ExportPanel(
             ModpackExportCategory.entries.forEach { category ->
                 val checked = category in categories
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = Space.XS),
+                    // 整行可点（走查反馈：打进去什么以前也只能点框才勾上），与包格式同模式。
+                    modifier = Modifier.fillMaxWidth()
+                        .selectable(
+                            selected = checked,
+                            enabled = !exporting,
+                            role = Role.Checkbox,
+                            onClick = { categories = if (checked) categories - category else categories + category },
+                        )
+                        .padding(vertical = Space.XS),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(
                         checked = checked,
-                        onCheckedChange = { on ->
-                            categories = if (on) categories + category else categories - category
-                        },
+                        onCheckedChange = null,
                         enabled = !exporting,
                     )
                     Column(Modifier.padding(start = Space.XS)) {
