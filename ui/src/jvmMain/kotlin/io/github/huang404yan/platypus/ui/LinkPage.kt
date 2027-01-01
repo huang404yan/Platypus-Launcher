@@ -760,7 +760,8 @@ private fun ServerColumn(
             }
         }
     }
-    if (uiMode == UiMode.SIMPLE) SimpleSectionDivider()
+    // 控制台没显示时上面那条线之后紧接着就是接管卡，别再画一条重复的线。
+    if (uiMode == UiMode.SIMPLE && (console.running || console.lines.isNotEmpty())) SimpleSectionDivider()
 
     // 2026-12-26 BF-17：这两张卡从「下载 → 服务端」搬来 —— 那页是「装」，这两件事是「用」。
     ServerAdoptionCard(

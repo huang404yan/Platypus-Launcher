@@ -7504,6 +7504,8 @@ object UiStringsZhCn : UiStrings {
         UiText.SAVES_WRITE_UNREADABLE -> "写进去了，但读不回来："
         // ---- 下载页（docs/73 H3 第十一批）----
         UiText.DOWNLOADS_TITLE -> "下载"
+        UiText.DOWNLOADS_DONE_TITLE -> "安装完成"
+        UiText.DOWNLOADS_DONE_GO -> "去启动"
         UiText.DOWNLOADS_SUBTITLE_HEAD -> "选一个版本点「一键安装」：下载原版文件、按需补 Java 运行时、登记成实例，完成后直接去启动。"
         UiText.DOWNLOADS_SUBTITLE_TAIL -> "文件按 sha1 校验，已存在的会跳过，可以中断后再来一次。"
         UiText.DOWNLOADS_ONLY_STABLE -> "只看稳定版"
@@ -15766,6 +15768,8 @@ object UiStringsEnUs : UiStrings {
         UiText.SAVES_WRITE_UNREADABLE -> "Written, but cannot be read back:"
         // ---- Downloads page (docs/73 H3 batch 11) ----
         UiText.DOWNLOADS_TITLE -> "Download"
+        UiText.DOWNLOADS_DONE_TITLE -> "Installation complete"
+        UiText.DOWNLOADS_DONE_GO -> "Go to Launch"
         UiText.DOWNLOADS_SUBTITLE_HEAD -> "Pick a version and hit \u201CInstall\u201D: it downloads the vanilla files, adds a Java runtime if needed, registers an instance, and you can launch right away."
         UiText.DOWNLOADS_SUBTITLE_TAIL -> "Files are checked against their sha1; existing ones are skipped, so you can stop and come back later."
         UiText.DOWNLOADS_ONLY_STABLE -> "Stable only"

@@ -1503,6 +1503,10 @@ enum class UiText {
 
     /** 下载页 · 页标题。 */
     DOWNLOADS_TITLE,
+    /** 下载页 · 不在下载页时安装完成的弹窗标题。 */
+    DOWNLOADS_DONE_TITLE,
+    /** 下载页 · 安装完成弹窗的「去启动」按钮。 */
+    DOWNLOADS_DONE_GO,
     /** 下载页 · 页标题下面第一句：一键装做什么。 */
     DOWNLOADS_SUBTITLE_HEAD,
     /** 下载页 · 页标题下面第二句：校验与续传。 */

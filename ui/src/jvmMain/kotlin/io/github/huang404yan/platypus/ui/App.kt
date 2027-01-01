@@ -330,6 +330,8 @@ fun App(
         // 启动页点「版本选择 / 版本设置」时，只交一个 key，不把整个对象长期挂在这里。
         var focusKey by remember { mutableStateOf<String?>(null) }
         var launchRequestKey by remember { mutableStateOf<String?>(null) }
+        // 不在下载页时安装完成的实例：不抢页面，只弹通知；点「去启动」再跳。
+        var installDone by remember { mutableStateOf<Instance?>(null) }
         var directLaunchRoot by remember { mutableStateOf<String?>(null) }
 
         // 联机页点「直接进」时把地址交给启动页。存在这一层而不是启动页里：
@@ -740,9 +742,13 @@ fun App(
                             // 服务端不登记实例，所以没有「装完去启动」的回调
                             DOWNLOAD_TAB_SERVER -> ServerPage(initialGameRoot, backend, serverInstallRunner, uiMode = uiMode)
                             else -> DownloadsPage(initialGameRoot, backend, tick, uiMode = uiMode) { instance ->
-                                focusKey = instanceKey(instance)
-                                launchRequestKey = null
-                                page = Page.LAUNCH
+                                if (page == Page.DOWNLOAD) {
+                                    focusKey = instanceKey(instance)
+                                    launchRequestKey = null
+                                    page = Page.LAUNCH
+                                } else {
+                                    installDone = instance
+                                }
                             }
                         } }
                         Page.LINK -> LinkPage(initialGameRoot = initialGameRoot, backend = backend, serverInstallRunner = serverInstallRunner, uiMode = uiMode) { address ->
@@ -973,6 +979,26 @@ fun App(
                     }
                 },
                 onDismiss = { searchOpen = false },
+            )
+        }
+
+        // 安装完成时用户正在别的页面：不抢导航，只弹通知；点「去启动」再去启动页。
+        installDone?.let { done ->
+            AlertDialog(
+                onDismissRequest = { installDone = null },
+                title = { Text(strings[UiText.DOWNLOADS_DONE_TITLE]) },
+                text = { Text(strings.downloadsFinishedLine(done.name.ifBlank { done.id })) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        installDone = null
+                        focusKey = instanceKey(done)
+                        launchRequestKey = null
+                        page = Page.LAUNCH
+                    }) { Text(strings[UiText.DOWNLOADS_DONE_GO]) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { installDone = null }) { Text(strings.firstRunPrimaryOk) }
+                },
             )
         }
 
