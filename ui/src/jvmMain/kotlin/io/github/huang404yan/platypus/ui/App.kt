@@ -15,8 +15,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -102,6 +100,9 @@ import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
 import io.github.huang404yan.platypus.core.engine.instance.instanceKey
 import io.github.huang404yan.platypus.core.engine.launch.RunningGames
 import io.github.huang404yan.platypus.core.engine.mods.ModEntry
+import io.github.huang404yan.platypus.core.engine.news.HttpTranslateService
+import io.github.huang404yan.platypus.core.engine.news.NewsTranslateTargets
+import io.github.huang404yan.platypus.core.engine.news.NewsTranslator
 import io.github.huang404yan.platypus.core.engine.search.ModIndex
 import io.github.huang404yan.platypus.core.engine.packs.PackKind
 import io.github.huang404yan.platypus.core.engine.settings.LauncherSettings
@@ -181,6 +182,13 @@ fun App(
     // 「收进通知区」。默认关：托盘是「以为关了其实没关」的来源，征得同意才装。
     // 这一格同样在最外层持有，因为宿主要靠它决定装不装托盘图标。
     var trayEnabled by remember { mutableStateOf(false) }
+    // 主页新闻卡片（H20）与新闻翻译（H15）的开关、收起状态与端点。
+    // 默认显示、展开、不翻译；设置读回来之前先不拉新闻，免得关掉显示的用户被先拉一次。
+    var showNews by remember { mutableStateOf(true) }
+    var newsCollapsed by remember { mutableStateOf(false) }
+    var translateNews by remember { mutableStateOf(false) }
+    var translateEndpoint by remember { mutableStateOf("") }
+    var newsSettingsReady by remember { mutableStateOf(false) }
     var topBarBrandOpen by remember { mutableStateOf(true) }
     var topBarVersionOpen by remember { mutableStateOf(true) }
     var topBarShowLabels by remember { mutableStateOf(true) }
@@ -206,8 +214,16 @@ fun App(
     // 只在最外层读一次设置。放这里而不是每页各读一次：切页会重建页面，
     // 每页各读会让主题在切换瞬间闪一下，而且同一份文件被反复解析。
     LaunchedEffect(backend) {
-        val repository = backend?.settings ?: return@LaunchedEffect
-        val settings = settingsLoadOrNull { repository.load() } ?: return@LaunchedEffect
+        val repository = backend?.settings
+        if (repository == null) {
+            newsSettingsReady = true
+            return@LaunchedEffect
+        }
+        val settings = settingsLoadOrNull { repository.load() }
+        if (settings == null) {
+            newsSettingsReady = true
+            return@LaunchedEffect
+        }
         theme = runCancellableCatching { launcherThemeOf(settings.theme) }.getOrDefault(LauncherTheme.AUTO)
         // 没存过（空串）就是默认档（简洁），见 UiMode.of 与 UiMode.DEFAULT。
         uiMode = UiMode.of(settings.uiMode)
@@ -218,6 +234,11 @@ fun App(
         uiFont = UiFont.normalize(settings.uiFont)
         // 托盘开关要顺手告诉宿主：它得在窗口出来之后才知道该不该装图标。
         trayEnabled = settings.trayEnabled
+        showNews = settings.showNews
+        newsCollapsed = settings.newsCollapsed
+        translateNews = settings.translateNews
+        translateEndpoint = settings.translateEndpoint
+        newsSettingsReady = true
         topBarBrandOpen = settings.topBarBrandOpen
         topBarVersionOpen = settings.topBarVersionOpen
         topBarShowLabels = settings.topBarShowLabels
@@ -237,6 +258,8 @@ fun App(
         // 灌的是 TaskCenter 的上限 —— 一键安装、整合包导入、服务端安装三处共用这一个数。
         TaskCenter.parallelLimit = LauncherSettings.normalizeParallelTasks(settings.parallelTasks)
     }
+    // 端点变了就换一个翻译器（缓存跟着丢弃，译文只在本机内存里）。
+    val newsTranslator = remember(translateEndpoint) { NewsTranslator(HttpTranslateService(endpoint = translateEndpoint)) }
 
     // 最近任务失败落盘：有存储的后端（桌面正式装配）启动恢复，之后每次变化写回；预览/假后端保持进程内。
     LaunchedEffect(backend) {
@@ -602,6 +625,27 @@ fun App(
                             runningGames = runningGames,
                             runningTick = runningTick,
                             onIdentityChanged = { identityTick++ },
+                            showNews = newsSettingsReady && showNews,
+                            newsCollapsed = newsCollapsed,
+                            onNewsCollapsedChange = { collapsed ->
+                                newsCollapsed = collapsed
+                                backend?.settings?.let { settingsRepository ->
+                                    closeScope.launch {
+                                        settingsEditOrIgnore {
+                                            withContext(Dispatchers.IO) {
+                                                settingsRepository.edit { it.copy(newsCollapsed = collapsed) }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            translateNews = translateNews,
+                            translateTargetLanguage = if (translateNews) {
+                                NewsTranslateTargets.of(launcherLanguage)
+                            } else {
+                                null
+                            },
+                            newsTranslator = newsTranslator,
                         )
                     }
                     val pageMillis = motionMillis(Motion.BASE)
@@ -638,8 +682,8 @@ fun App(
                     pageDraftHolder.SaveableStateProvider(shown.name) {
                     val sub = subTabOf(shown)
                     // tick 只在「下载」「设置」「更多」三页有意义：前两页要重读本机清单，
-                    // 更多页的新闻要重拉远端；别的页面忽略它，免得切页时误触发。
-                    val tick = if (shown == Page.DOWNLOAD || shown == Page.SETTINGS || shown == Page.MORE) {
+                    // 新闻自「更多」迁到启动页后，「更多」不再有远端清单；别的页面忽略它，免得切页时误触发。
+                    val tick = if (shown == Page.DOWNLOAD || shown == Page.SETTINGS) {
                         refreshTick
                     } else {
                         0
@@ -734,9 +778,14 @@ fun App(
                             // 账号页换了身份（用这个 / 移除当前那条会自动退回离线）：顶栏跟着变。
                             onIdentityChanged = { identityTick++ },
                             externalLogin = externalLogin,
+                            showNews = showNews,
+                            onShowNewsChange = { showNews = it },
+                            translateNews = translateNews,
+                            onTranslateNewsChange = { translateNews = it },
+                            translateEndpoint = translateEndpoint,
+                            onTranslateEndpointChange = { translateEndpoint = it },
                         ) }
                         Page.MORE -> SubContent(sub) { shownSub -> when (shownSub) {
-                            MORE_TAB_NEWS -> NewsPage(backend = backend, refreshTick = tick, uiMode = uiMode)
                             MORE_TAB_ABOUT -> AboutPage(backend = backend, uiMode = uiMode)
                             MORE_TAB_DIAG -> DiagnosticPage(backend = backend, initialGameRoot = initialGameRoot, uiMode = uiMode)
                             MORE_TAB_TOOLBOX -> ToolboxPage(backend = backend, initialGameRoot = initialGameRoot, uiMode = uiMode)
@@ -1159,7 +1208,6 @@ fun App(
  * 竖排侧栏要吃掉 180~220dp 的宽度，还把「同一件事的入口」摊成好几个一级项。
  */
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
 private fun TopBar(
     current: Page,
     onSelect: (Page) -> Unit,
@@ -1206,7 +1254,7 @@ private fun TopBar(
                 Box(Modifier.padding(horizontal = Space.SM, vertical = Space.XS), contentAlignment = Alignment.Center) {
                     BrandMark(24.dp)
                 }
-            } else TopBarHint(AccessibleNames.brandToggle(brandOpen, strings)) {
+            } else HoverTip(text = AccessibleNames.brandToggle(brandOpen, strings)) {
             Row(
                 Modifier
                     .clickable { onBrandOpenChange(!brandOpen) }
@@ -1262,22 +1310,8 @@ private fun TopBar(
                     Page.entries.forEach { item ->
                     // 悬停给一句「这项叫什么 + 快捷键」：文字藏起来时只看图标认不全，
                     // 而快捷键不写出来，没人会知道它存在。
-                    TooltipArea(
-                        tooltip = {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.inverseSurface,
-                                tonalElevation = 0.dp,
-                            ) {
-                                Text(
-                                    strings.pageName(item) + "  ·  " + pageShortcut(item),
-                                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                                )
-                            }
-                        },
-                        delayMillis = 520,
+                    HoverTip(
+                        text = strings.pageName(item) + "  ·  " + pageShortcut(item),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     ) {
                         TopTab(
@@ -1323,23 +1357,7 @@ private fun TopBar(
             // 但又在同一端 —— 五个一级项占满中间，右边这一串是「随时能用的小工具」。
             // 悬停说明里写上 Ctrl+F：不写出来没人知道有这个键。
             Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
-            TooltipArea(
-                tooltip = {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.inverseSurface,
-                        tonalElevation = 0.dp,
-                    ) {
-                        Text(
-                            strings[UiText.APP_SEARCH_TOOLTIP],
-                            modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.inverseOnSurface,
-                        )
-                    }
-                },
-                delayMillis = 520,
-            ) {
+            HoverTip(text = strings[UiText.APP_SEARCH_TOOLTIP]) {
                 Box(
                     Modifier
                         .clickable(onClick = onOpenSearch)
@@ -1357,7 +1375,7 @@ private fun TopBar(
             // 不是某一页的内容，塞进任何一项下面都属于找错地方。
             if (!tight) {
             Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
-            TopBarHint(AccessibleNames.labelToggle(showLabels, strings)) {
+            HoverTip(text = AccessibleNames.labelToggle(showLabels, strings)) {
                 Box(
                     Modifier
                         .clickable { onShowLabelsChange(!showLabels) }
@@ -1381,7 +1399,7 @@ private fun TopBar(
                 Box(Modifier.padding(horizontal = Space.SM, vertical = Space.XS), contentAlignment = Alignment.Center) {
                     VersionDot(18.dp)
                 }
-            } else TopBarHint(AccessibleNames.versionToggle(versionOpen, strings)) {
+            } else HoverTip(text = AccessibleNames.versionToggle(versionOpen, strings)) {
                 Box(
                     Modifier
                         .clickable { onVersionOpenChange(!versionOpen) }
@@ -1403,28 +1421,6 @@ private fun TopBar(
             }
         }
     }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun TopBarHint(text: String, content: @Composable () -> Unit) {
-    TooltipArea(
-        tooltip = {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.inverseSurface,
-                tonalElevation = 0.dp,
-            ) {
-                Text(
-                    text,
-                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                )
-            }
-        },
-        delayMillis = 520,
-    ) { content() }
 }
 
 /**
@@ -1516,7 +1512,6 @@ private fun TopTab(
  * 数字要一直在，用户才会意识到「原来还能再开一个」。
  */
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
 private fun IdentityPill(
     text: String,
     detail: String,
@@ -1566,23 +1561,7 @@ private fun IdentityPill(
     }
     // 名字被省略号截断时，悬停要看得到完整名字；详情（服务器/UUID）有就一起显示。
     val tip = if (detail.isBlank()) text else text + "\n" + detail
-    TooltipArea(
-        tooltip = {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.inverseSurface,
-                tonalElevation = 0.dp,
-            ) {
-                Text(
-                    text = tip,
-                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                )
-            }
-        },
-        delayMillis = 520,
-    ) { content() }
+    HoverTip(tip) { content() }
 }
 
 @Composable

@@ -48,6 +48,7 @@ import io.github.huang404yan.platypus.core.engine.auth.AccountSession
 import io.github.huang404yan.platypus.core.engine.auth.Session
 import io.github.huang404yan.platypus.core.engine.auth.StoredAccount
 import io.github.huang404yan.platypus.core.engine.instance.Instance
+import io.github.huang404yan.platypus.core.engine.instance.LoaderKind
 import io.github.huang404yan.platypus.core.engine.instance.InstanceScanner
 import io.github.huang404yan.platypus.core.engine.instance.loadRegisteredInstances
 import io.github.huang404yan.platypus.core.engine.instance.mergeInstances
@@ -56,12 +57,17 @@ import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsBundle
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.engine.i18n.UiText
+import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
+import io.github.huang404yan.platypus.core.engine.news.HttpTranslateService
+import io.github.huang404yan.platypus.core.engine.news.NewsTranslateTargets
+import io.github.huang404yan.platypus.core.engine.news.NewsTranslator
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsCatalog
 import io.github.huang404yan.platypus.core.engine.launch.AndroidGraphicsInstaller
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchArgs
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibility
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssue
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssueKind
+import io.github.huang404yan.platypus.core.engine.mods.ModQuickFix
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchConfig
 import io.github.huang404yan.platypus.core.engine.launch.AndroidLaunchPreparation
@@ -124,7 +130,15 @@ internal class LaunchPageState(val scope: CoroutineScope) {
     val activeUuid = mutableStateOf("")
     val accounts = mutableStateOf<List<StoredAccount>>(emptyList())
     val gameLanguage = mutableStateOf("")
+    // 主页新闻卡片（H20）与新闻翻译（H15）的设置；读盘前先不显示，免得关掉显示的用户被先拉一次。
+    val showNews = mutableStateOf(true)
+    val newsCollapsed = mutableStateOf(false)
+    val translateNews = mutableStateOf(false)
+    val translateEndpoint = mutableStateOf("")
+    val newsSettingsLoaded = mutableStateOf(false)
     val gfxCopiedAt = mutableStateOf(0L)
+    private var newsTranslatorEndpoint: String? = null
+    private var newsTranslatorInstance: NewsTranslator? = null
     var bootstrapped = false
     var lastAccountRevision = AccountRevision.value
     var lastGraphicsCopyKey: String? = null
@@ -138,6 +152,16 @@ internal class LaunchPageState(val scope: CoroutineScope) {
         exported.value = ""
         pendingStart.value = null
         pendingStartIssues.value = emptyList()
+    }
+
+    /** 同一个端点复用同一个翻译器，让本地译文缓存在切页回来时还能命中。 */
+    fun newsTranslatorFor(endpoint: String): NewsTranslator {
+        val cached = newsTranslatorInstance
+        if (cached != null && newsTranslatorEndpoint == endpoint) return cached
+        val fresh = NewsTranslator(HttpTranslateService(endpoint = endpoint))
+        newsTranslatorEndpoint = endpoint
+        newsTranslatorInstance = fresh
+        return fresh
     }
 }
 
@@ -201,7 +225,10 @@ internal fun LaunchPage() {
 }
 
 @Composable
-internal fun LaunchPage(state: LaunchPageState) {
+internal fun LaunchPage(
+    state: LaunchPageState,
+    language: LauncherLanguage = LauncherLanguage.systemDefault(),
+) {
     val context = LocalContext.current
     val strings = LocalUiStrings.current
     val scope = state.scope
@@ -226,10 +253,18 @@ internal fun LaunchPage(state: LaunchPageState) {
     var pendingStart by state.pendingStart
     var pendingStartIssues by state.pendingStartIssues
     var startNotice by state.startNotice
+    var fixingMissingDeps by remember { mutableStateOf(false) }
+    var missingFixStatus by remember { mutableStateOf("") }
+    var missingFixFailed by remember { mutableStateOf(false) }
     var sessionInfo by state.sessionInfo
     var activeUuid by state.activeUuid
     var accounts by state.accounts
     var gameLanguage by state.gameLanguage
+    var showNews by state.showNews
+    var newsCollapsed by state.newsCollapsed
+    var translateNews by state.translateNews
+    var translateEndpoint by state.translateEndpoint
+    var newsSettingsLoaded by state.newsSettingsLoaded
     var gfxCopiedAt by state.gfxCopiedAt
     val graphicsState = GraphicsInstallRunner.state.collectAsState().value
 
@@ -561,10 +596,87 @@ internal fun LaunchPage(state: LaunchPageState) {
                 } else {
                     pendingStart = current
                     pendingStartIssues = report.issues
+                    missingFixStatus = ""
+                    missingFixFailed = false
                 }
             } finally {
                 checkingStart = false
             }
+        }
+    }
+
+    /** 启动前兼容性弹窗里的「补装前置」：复用依赖树求解与安装，装完重查；全清就接着启动。 */
+    suspend fun installMissingDependencies(dependencyIds: List<String>) {
+        val target = pendingStart ?: return
+        if (fixingMissingDeps) return
+        val ids = dependencyIds.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (ids.isEmpty()) return
+        fixingMissingDeps = true
+        missingFixFailed = false
+        missingFixStatus = strings[UiText.MODS_DEP_RESOLVING]
+        try {
+            val modsDir = ModScanner.modsDir(target.env.gameDir)
+            val owner = selected
+            val loader = (owner?.loader ?: LoaderKind.FABRIC)
+                .takeIf { it != LoaderKind.VANILLA && it != LoaderKind.OTHER } ?: LoaderKind.FABRIC
+            val result = withContext(Dispatchers.IO) {
+                ModQuickFix.installMissing(
+                    gameDir = target.env.gameDir,
+                    dependencyIds = ids,
+                    gameVersion = owner?.gameVersion?.trim()?.ifBlank { null },
+                    loader = loader,
+                    strings = strings,
+                    preferences = AndroidServices.downloadPreferences,
+                    onStep = { step -> missingFixStatus = step },
+                )
+            }
+            when (result) {
+                is Outcome.Ok -> {
+                    val fix = result.value
+                    val summary = ModQuickFix.describeFix(fix, strings)
+                    missingFixFailed = fix.failed.isNotEmpty()
+                    val checked = withContext(Dispatchers.IO) {
+                        runCancellableCatching { ModCompatibility.check(modsDir) }
+                    }
+                    val report = checked.getOrNull()
+                    if (report == null) {
+                        val error = checked.exceptionOrNull()
+                        missingFixFailed = true
+                        missingFixStatus = listOf(summary, strings.modLaunchCheckFailed(error?.message ?: error?.toString().orEmpty()))
+                            .filter { it.isNotBlank() }
+                            .joinToString(" ")
+                        return
+                    }
+                    pendingStartIssues = report.issues
+                    missingFixStatus = summary
+                    if (report.issues.isEmpty()) {
+                        pendingStart = null
+                        pendingStartIssues = emptyList()
+                        missingFixStatus = ""
+                        missingFixFailed = false
+                        startNotice = summary
+                        if (!starting && !checkingStart && state.prepValue.value === target &&
+                            state.prepFingerprint.value == currentFingerprint()
+                        ) {
+                            executeStart(target)
+                        }
+                    }
+                }
+                is Outcome.Failed -> {
+                    missingFixFailed = true
+                    missingFixStatus = strings.modsDepsInstallFailed(result.reason.message)
+                }
+                Outcome.Cancelled -> {
+                    missingFixStatus = strings[UiText.MOD_INSTALL_CANCELLED]
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            missingFixFailed = true
+            missingFixStatus = strings.modsDepsInstallFailed(e.message ?: e.toString())
+        } finally {
+            fixingMissingDeps = false
         }
     }
 
@@ -595,15 +707,33 @@ internal fun LaunchPage(state: LaunchPageState) {
     }
 
     LaunchedEffect(Unit) {
+        // 每次回到启动页都重读新闻设置：设置页改完返回时卡片要立刻按新开关显示或不拉取。
+        val newsStore = AndroidServices.settings(parsePath(root))
+        val newsStored = androidLaunchAttempt { newsStore.load() }.getOrNull()
+        newsStored?.let {
+            showNews = it.showNews
+            newsCollapsed = it.newsCollapsed
+            translateNews = it.translateNews
+            translateEndpoint = it.translateEndpoint
+        }
+        newsSettingsLoaded = true
         if (state.bootstrapped) return@LaunchedEffect
         state.bootstrapped = true
-        val store = AndroidServices.settings(parsePath(root))
-        val stored = androidLaunchAttempt { store.load() }.getOrNull()
-        username = stored?.offlineUsername ?: LauncherSettings.DEFAULT_OFFLINE_USERNAME
-        gameLanguage = stored?.gameLanguage.orEmpty()
+        username = newsStored?.offlineUsername ?: LauncherSettings.DEFAULT_OFFLINE_USERNAME
+        gameLanguage = newsStored?.gameLanguage.orEmpty()
         loadIdentities()
         scan()
         reloadJava(null)
+    }
+
+    fun persistNewsCollapsed(collapsed: Boolean) {
+        newsCollapsed = collapsed
+        val store = AndroidServices.settings(parsePath(root))
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                androidLaunchAttempt { store.edit { it.copy(newsCollapsed = collapsed) } }
+            }
+        }
     }
 
     // 账号页那边登录/切换/移除之后会 bump 一次，这里跟着把名单重读一遍。
@@ -634,12 +764,21 @@ internal fun LaunchPage(state: LaunchPageState) {
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
-        Text(strings[UiText.PAGE_LAUNCH], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            strings.androidLaunchHeaderNote,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.tertiary,
+        AndroidPageTitle(
+            title = strings[UiText.PAGE_LAUNCH],
+            description = strings.androidLaunchHeaderNote,
+            strings = strings,
         )
+
+        if (newsSettingsLoaded && showNews) {
+            AndroidNewsCard(
+                collapsed = newsCollapsed,
+                onCollapsedChange = { persistNewsCollapsed(it) },
+                translateEnabled = translateNews,
+                translateTargetLanguage = if (translateNews) NewsTranslateTargets.of(language) else null,
+                translator = if (translateNews) state.newsTranslatorFor(translateEndpoint) else null,
+            )
+        }
 
         LaunchCard(strings.androidModsGameDirLabel) {
             OutlinedTextField(
@@ -1026,31 +1165,66 @@ internal fun LaunchPage(state: LaunchPageState) {
     if (candidateStart != null && pendingStartIssues.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = {
+                if (fixingMissingDeps) return@AlertDialog
                 pendingStart = null
                 pendingStartIssues = emptyList()
+                missingFixStatus = ""
+                missingFixFailed = false
             },
             title = { Text(strings.modLaunchCompatibilityTitle) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(strings.modLaunchCompatibilityBody)
                     pendingStartIssues.forEach { issue ->
-                        Text(androidLaunchCompatibilityIssueText(strings, issue))
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                        ) {
+                            Text(
+                                androidLaunchCompatibilityIssueText(strings, issue),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (issue.kind == ModCompatibilityIssueKind.MISSING_DEPENDENCY) {
+                                TextButton(
+                                    onClick = {
+                                        scope.launch { installMissingDependencies(listOf(issue.dependencyId)) }
+                                    },
+                                    enabled = !fixingMissingDeps,
+                                ) { Text(strings[UiText.MOD_LAUNCH_INSTALL_MISSING]) }
+                            }
+                        }
+                    }
+                    if (missingFixStatus.isNotBlank()) {
+                        Text(
+                            missingFixStatus,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (missingFixFailed) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = !fixingMissingDeps, onClick = {
                     pendingStart = null
                     pendingStartIssues = emptyList()
+                    missingFixStatus = ""
+                    missingFixFailed = false
                     if (!starting && !checkingStart && prep?.ready == true && state.prepValue.value === candidateStart && state.prepFingerprint.value == currentFingerprint()) {
                         executeStart(candidateStart)
                     }
                 }) { Text(strings.modLaunchAnyway) }
             },
             dismissButton = {
-                TextButton(onClick = {
+                TextButton(enabled = !fixingMissingDeps, onClick = {
                     pendingStart = null
                     pendingStartIssues = emptyList()
+                    missingFixStatus = ""
+                    missingFixFailed = false
                 }) { Text(strings[UiText.INSTANCE_CANCEL]) }
             },
         )

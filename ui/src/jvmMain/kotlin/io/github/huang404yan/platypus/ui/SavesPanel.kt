@@ -220,15 +220,13 @@ internal fun SavesPanel(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
-            Spacer(Modifier.width(Space.SM))
-            Text(strings[UiText.SAVES_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        }
-        Text(
-            strings.savesScopeLine(gameDir.text, layout?.gameDir != layout?.gameRoot),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        PageTitleBlock(
+            title = strings[UiText.SAVES_TITLE],
+            description = strings.savesScopeLine(gameDir.text, layout?.gameDir != layout?.gameRoot),
+            strings = strings,
+            leading = {
+                TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
+            },
         )
 
         SavesCard(strings[UiText.SAVES_SECTION_DIR], uiMode = uiMode) {

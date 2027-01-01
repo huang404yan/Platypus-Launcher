@@ -1905,7 +1905,7 @@ val migratedUiPages = listOf(
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ComponentList.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/LogFilterBar.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ServerConsole.kt",
-    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/NewsPage.kt",
+    "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/NewsCard.kt",
     // 第三十六批：这几个文件原本是「对话框 / 小组件」，以前没进清单；这一批把正文换成键之后一起纳管。
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/NoteDialog.kt",
     "ui/src/jvmMain/kotlin/io/github/huang404yan/platypus/ui/ImportFromDialog.kt",
@@ -1991,9 +1991,15 @@ val scopedKeyPrefixes = listOf(
 // 单独要求 ui 里出现一次等于逼人在页面上多写一句没人看的话。
 val keysUsedInsideStrings = setOf(
     "TOOLBOX_CLEAN_NOTHING",
-    // 服务端运行器迁入 core 后这两句只在 ServerRunner 里取用，界面不直接写键。
+    // 服务端运行器迁入 core 后这几句只在 core 里取用，界面不直接写键。
     "SERVER_BUSY",
     "SERVER_CANCELLED",
+    // 同上：服务端内存两句话术只在 ServerInstallRunner 取用；SERVER_MEMORY_LABEL 只在安卓 ServerPage。
+    "SERVERCFG_MEMORY_NO_SCRIPT",
+    "SERVERCFG_MEMORY_NO_XMX",
+    "SERVER_MEMORY_LABEL",
+    // 实例批量更新里「没有能安装的文件」只在 core 的 InstanceBatchOps 取用。
+    "INSTANCE_BATCH_UPDATE_NO_TARGET",
     // 主框架这一条只在 appRunningTitle(...) 的「什么都没在跑」分支里取，页面上没有单独一行。
     "APP_RUNNING_NONE",
     // 备份与定时卡这一条只在 schedRestartSummary(...) 的「不限次数」分支里取，页面上没有单独一行。

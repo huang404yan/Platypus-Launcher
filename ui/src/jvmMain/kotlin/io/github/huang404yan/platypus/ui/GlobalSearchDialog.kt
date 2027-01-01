@@ -1,8 +1,6 @@
 package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +18,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -131,7 +128,6 @@ internal fun GlobalSearchDialog(
 }
 
 /** 一条结果。锚认不出来的不给点 —— 点了也去不了任何地方，不如让它安静地显示成一条说明。 */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SearchResultRow(hit: GlobalSearch.Hit, onPick: (SearchTarget) -> Unit) {
     val target = remember(hit) { searchTargetOf(hit) }
@@ -150,22 +146,8 @@ private fun SearchResultRow(hit: GlobalSearch.Hit, onPick: (SearchTarget) -> Uni
             )
             .padding(horizontal = Space.SM, vertical = Space.SM),
     ) {
-        TooltipArea(
-            tooltip = {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.inverseSurface,
-                    tonalElevation = 0.dp,
-                ) {
-                    Text(
-                        text = if (detail.isBlank()) hit.title else hit.title + "\n" + detail,
-                        modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.inverseOnSurface,
-                    )
-                }
-            },
-            delayMillis = 520,
+        HoverTip(
+            text = if (detail.isBlank()) hit.title else hit.title + "\n" + detail,
         ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

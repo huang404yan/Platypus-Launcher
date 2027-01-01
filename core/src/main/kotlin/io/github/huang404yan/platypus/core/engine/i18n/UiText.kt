@@ -103,8 +103,6 @@ enum class UiText {
 
     /** 更多页二级：帮助。 */
     SUB_HELP,
-    /** 更多页二级：新闻。 */
-    SUB_NEWS,
     /** 更多页二级：关于与鸣谢。 */
     SUB_ABOUT,
     /** 更多页二级：诊断。 */
@@ -485,6 +483,26 @@ enum class UiText {
     SETTINGS_UI_TRAY_ON_NOTE,
     /** 设置 · 界面：托盘关着时的说明。 */
     SETTINGS_UI_TRAY_OFF_NOTE,
+    /** 设置 · 界面：主页新闻那张卡的标题。 */
+    SETTINGS_NEWS_TITLE,
+    /** 设置 · 界面：主页新闻那张卡的说明。 */
+    SETTINGS_NEWS_HINT,
+    /** 设置 · 界面：「显示新闻」开关。 */
+    SETTINGS_NEWS_SHOW,
+    /** 设置 · 界面：显示新闻开着时的说明。 */
+    SETTINGS_NEWS_SHOW_ON,
+    /** 设置 · 界面：显示新闻关着时的说明。 */
+    SETTINGS_NEWS_SHOW_OFF,
+    /** 设置 · 界面：「翻译新闻」开关。 */
+    SETTINGS_NEWS_TRANSLATE,
+    /** 设置 · 界面：翻译会发送公开文本给第三方服务的说明。 */
+    SETTINGS_NEWS_TRANSLATE_NOTE,
+    /** 设置 · 界面：翻译服务地址输入框。 */
+    SETTINGS_NEWS_ENDPOINT,
+    /** 设置 · 界面：保存翻译服务地址按钮。 */
+    SETTINGS_NEWS_ENDPOINT_SAVE,
+    /** 设置 · 界面：翻译服务地址的说明（接口未验证）。 */
+    SETTINGS_NEWS_ENDPOINT_HINT,
     /** 设置 · 界面：快捷键那张卡的标题。 */
     SETTINGS_UI_KEYS_TITLE,
     /** 设置 · 界面：快捷键那张卡的说明。 */
@@ -1371,6 +1389,8 @@ enum class UiText {
     MOD_CONFLICT_NOTHING,
     /** 实例详情 · 模组区 · 没发现两个都装着的不兼容。 */
     MOD_CONFLICT_POTENTIAL_ONLY,
+    /** 启动前兼容性弹窗 · 缺前置那一项的一键补装按钮。 */
+    MOD_LAUNCH_INSTALL_MISSING,
     /** 实例详情 · 模组区 · 旧版没能停用的前缀。 */
     MOD_OLD_NOT_DISABLED,
     /** 实例详情 · 模组区 · 搬模组失败的前缀。 */
@@ -3657,6 +3677,20 @@ enum class UiText {
     NEWS_OPENED,
     /** 新闻页 · 「阅读全文」按钮。 */
     NEWS_READ_MORE,
+    /** 新闻卡片 · 收起按钮。 */
+    NEWS_COLLAPSE,
+    /** 新闻卡片 · 展开按钮。 */
+    NEWS_EXPAND,
+    /** 新闻卡片 · 查看原文按钮。 */
+    NEWS_ORIGINAL,
+    /** 新闻卡片 · 查看译文按钮。 */
+    NEWS_TRANSLATED,
+    /** 新闻卡片 · 第三方机器翻译署名。 */
+    NEWS_MACHINE_NOTE,
+    /** 新闻卡片 · 正在翻译的提示。 */
+    NEWS_TRANSLATING,
+    /** 新闻卡片 · 翻译失败回退原文的提示。 */
+    NEWS_TRANSLATE_FAILED,
 
     // ---- 服务端报错横幅首行（docs/73 H3 第三十五批）----
 
@@ -3955,4 +3989,38 @@ enum class UiText {
     GUIDE_ACTION_DOWNLOAD,
     INSTANCE_CARD_DIRECT_LAUNCH,
     INSTANCE_CARD_SAVE_LOCAL,
+    /** 说明弹层的标题（点 ⓘ 打开全文）。 */
+    HINT_TITLE,
+    /** 读屏念的 ⓘ 入口名；界面上只画图标。 */
+    HINT_SHOW_FULL,
+
+    // ---- 实例批量操作（docs/73 B13）----
+    /** 实例页 · 进入批量多选态 */
+    INSTANCE_BATCH_SELECT,
+    /** 实例页 · 退出批量多选态 */
+    INSTANCE_BATCH_EXIT,
+    /** 实例批量 · 全选眼前这批 */
+    INSTANCE_BATCH_SELECT_ALL,
+    /** 实例批量 · 全不选 */
+    INSTANCE_BATCH_SELECT_NONE,
+    /** 实例批量 · 批量检查更新 */
+    INSTANCE_BATCH_CHECK_UPDATES,
+    /** 实例批量 · 批量更新模组 */
+    INSTANCE_BATCH_UPDATE_MODS,
+    /** 实例批量 · 批量改内存与 Java */
+    INSTANCE_BATCH_EDIT,
+    /** 实例批量 · 批量导出备份 */
+    INSTANCE_BATCH_EXPORT,
+    /** 实例批量 · 批量改设置对话框标题 */
+    INSTANCE_BATCH_EDIT_TITLE,
+    /** 实例批量 · 批量改设置对话框说明 */
+    INSTANCE_BATCH_EDIT_NOTE,
+    /** 实例批量 · 选导出目录的对话框标题 */
+    INSTANCE_BATCH_EXPORT_TITLE,
+    /** 实例批量 · 一个都没勾就点了动作 */
+    INSTANCE_BATCH_NO_PICKED,
+    /** 实例批量 · 汇总句里失败明细的前缀 */
+    INSTANCE_BATCH_FAILED_LABEL,
+    /** 实例批量 · 查到了新版本却没有能安装的文件 */
+    INSTANCE_BATCH_UPDATE_NO_TARGET,
 }

@@ -202,15 +202,10 @@ fun ToolboxPage(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Text(
-            strings[UiText.TOOLBOX_TITLE],
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            strings[UiText.TOOLBOX_INTRO],
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        PageTitleBlock(
+            title = strings[UiText.TOOLBOX_TITLE],
+            description = strings[UiText.TOOLBOX_INTRO],
+            strings = strings,
         )
 
         NoticeFade(notice) { shown ->
@@ -400,10 +395,10 @@ internal fun describeClean(outcome: JunkCleanOutcome, strings: UiStrings = UiStr
 
 @Composable
 private fun ToolboxCard(title: String, hint: String, uiMode: UiMode = UiMode.FULL, content: @Composable () -> Unit) {
+    val strings = LocalUiStrings.current
     if (uiMode == UiMode.SIMPLE) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HintedTitle(title, hint, strings)
             content()
         }
     } else {
@@ -412,8 +407,7 @@ private fun ToolboxCard(title: String, hint: String, uiMode: UiMode = UiMode.FUL
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Column(Modifier.fillMaxWidth().padding(Space.LG), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HintedTitle(title, hint, strings)
                 content()
             }
         }

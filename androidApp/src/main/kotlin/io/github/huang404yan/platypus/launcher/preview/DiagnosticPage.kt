@@ -161,11 +161,10 @@ internal fun DiagnosticPage() {
     }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.MD)) {
-        Text(strings[UiText.ANDROID_SUB_DIAG], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            strings.androidDiagIntro,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        AndroidPageTitle(
+            title = strings[UiText.ANDROID_SUB_DIAG],
+            description = strings.androidDiagIntro,
+            strings = strings,
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(Space.SM), verticalAlignment = Alignment.CenterVertically) {

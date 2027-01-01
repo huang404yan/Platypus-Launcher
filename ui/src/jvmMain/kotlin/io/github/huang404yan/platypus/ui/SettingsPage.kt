@@ -182,6 +182,15 @@ fun SettingsPage(
     uiFont: String = UiFont.SYSTEM,
     /** 用户换了界面字体：上层立刻重画，同时这一页把它写进设置。 */
     onUiFontChange: (String) -> Unit = {},
+    /** 主页新闻卡片是否显示（H20）；关闭后卡片不画、不联网拉取。 */
+    showNews: Boolean = true,
+    onShowNewsChange: (Boolean) -> Unit = {},
+    /** 新闻是否翻译成界面语言（H15，默认关）。 */
+    translateNews: Boolean = false,
+    onTranslateNewsChange: (Boolean) -> Unit = {},
+    /** 翻译服务端点；空串 = 内置的 MCIM 类默认端点。 */
+    translateEndpoint: String = "",
+    onTranslateEndpointChange: (String) -> Unit = {},
     /**
      * 这一页把「这一局用谁」改掉了。
      *
@@ -275,6 +284,10 @@ fun SettingsPage(
     var scaleText by remember { mutableStateOf(UiScale.DEFAULT_PERCENT) }
     /** 这一页手上的界面字体。与 [scaleText] 同理：上层那份正在生效，这份是要写进文件的。 */
     var fontText by remember { mutableStateOf(UiFont.SYSTEM) }
+    /** 这一页手上的新闻设置三格。与前几项同理：上层那份正在生效，这份是要写进文件的。 */
+    var showNewsText by remember { mutableStateOf(true) }
+    var translateNewsText by remember { mutableStateOf(false) }
+    var translateEndpointText by remember { mutableStateOf("") }
     /** 同时下几个文件；0 = 自适应（交给 [DownloadPreference.effectiveConnections] 换算）。 */
     var downloadConnections by remember { mutableStateOf(0) }
     /** 同时跑几个长任务（一键安装 / 整合包导入 / 服务端安装共用这一个上限）。 */
@@ -320,6 +333,9 @@ fun SettingsPage(
         trayText = settings.trayEnabled
         scaleText = UiScale.normalize(settings.uiScalePercent)
         fontText = UiFont.normalize(settings.uiFont)
+        showNewsText = settings.showNews
+        translateNewsText = settings.translateNews
+        translateEndpointText = settings.translateEndpoint
         downloadConnections = DownloadPreference.normalizeConnections(settings.downloadConnections)
         parallelTasks = LauncherSettings.normalizeParallelTasks(settings.parallelTasks)
     }
@@ -733,6 +749,52 @@ fun SettingsPage(
         )
     }
 
+    fun persistShowNews(picked: Boolean) {
+        showNewsText = picked
+        onShowNewsChange(picked)
+        commit(
+            key = "showNews",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = { it.copy(showNews = picked) },
+            onFailure = {
+                showNewsText = base.showNews
+                onShowNewsChange(base.showNews)
+            },
+        )
+    }
+
+    fun persistTranslateNews(picked: Boolean) {
+        translateNewsText = picked
+        onTranslateNewsChange(picked)
+        commit(
+            key = "translateNews",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = { it.copy(translateNews = picked) },
+            onFailure = {
+                translateNewsText = base.translateNews
+                onTranslateNewsChange(base.translateNews)
+            },
+        )
+    }
+
+    fun persistTranslateEndpoint(raw: String) {
+        val cleaned = Endpoints.normalizeBase(raw)
+        translateEndpointText = cleaned
+        commit(
+            key = "translateEndpoint",
+            failurePrefix = UiText.SETTINGS_SAVE_FAILED,
+            transform = { it.copy(translateEndpoint = cleaned) },
+            onSuccess = { stored ->
+                translateEndpointText = stored.translateEndpoint
+                onTranslateEndpointChange(stored.translateEndpoint)
+            },
+            onFailure = {
+                translateEndpointText = base.translateEndpoint
+                onTranslateEndpointChange(base.translateEndpoint)
+            },
+        )
+    }
+
     fun pickDownloadSource(picked: DownloadSource) {
         downloadSource = picked.id
         downloadPrefs.source = picked
@@ -1104,6 +1166,13 @@ fun SettingsPage(
                     uiFont = fontText,
                     onPickUiFont = { persistUiFont(it) },
                     onPickTrayEnabled = { persistTray(it) },
+                    showNews = showNewsText,
+                    onPickShowNews = { persistShowNews(it) },
+                    translateNews = translateNewsText,
+                    onPickTranslateNews = { persistTranslateNews(it) },
+                    translateEndpoint = translateEndpointText,
+                    onTranslateEndpointChange = { translateEndpointText = it },
+                    onSaveTranslateEndpoint = { persistTranslateEndpoint(translateEndpointText) },
                     mode = uiMode,
                 )
                 SETTINGS_TAB_OTHER -> OtherTab(
@@ -1696,6 +1765,13 @@ private fun InterfaceTab(
     /** 选了哪种；null = 跟随系统。 */
     onPickLanguage: (LauncherLanguage?) -> Unit,
     trayEnabled: Boolean,
+    showNews: Boolean,
+    onPickShowNews: (Boolean) -> Unit,
+    translateNews: Boolean,
+    onPickTranslateNews: (Boolean) -> Unit,
+    translateEndpoint: String,
+    onTranslateEndpointChange: (String) -> Unit,
+    onSaveTranslateEndpoint: () -> Unit,
     /** 正在生效的界面缩放百分比：滑条停在哪看它。 */
     uiScalePercent: Int,
     onPickUiScale: (Int) -> Unit,
@@ -1898,6 +1974,68 @@ private fun InterfaceTab(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        }
+        if (mode == UiMode.SIMPLE) SimpleSectionDivider()
+        SettingCard(
+            strings[UiText.SETTINGS_NEWS_TITLE],
+            strings[UiText.SETTINGS_NEWS_HINT],
+            uiMode = mode,
+        ) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { onPickShowNews(!showNews) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = showNews, onCheckedChange = { onPickShowNews(it) })
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                        Text(strings[UiText.SETTINGS_NEWS_SHOW], style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (showNews) strings[UiText.SETTINGS_NEWS_SHOW_ON] else strings[UiText.SETTINGS_NEWS_SHOW_OFF],
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (showNews) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPickTranslateNews(!translateNews) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = translateNews, onCheckedChange = { onPickTranslateNews(it) })
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                            Text(strings[UiText.SETTINGS_NEWS_TRANSLATE], style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                strings[UiText.SETTINGS_NEWS_TRANSLATE_NOTE],
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (translateNews) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                        ) {
+                            OutlinedTextField(
+                                value = translateEndpoint,
+                                onValueChange = onTranslateEndpointChange,
+                                modifier = Modifier.weight(1f),
+                                label = { Text(strings[UiText.SETTINGS_NEWS_ENDPOINT]) },
+                                singleLine = true,
+                            )
+                            OutlinedButton(onClick = onSaveTranslateEndpoint) {
+                                Text(strings[UiText.SETTINGS_NEWS_ENDPOINT_SAVE])
+                            }
+                        }
+                        Text(
+                            strings[UiText.SETTINGS_NEWS_ENDPOINT_HINT],
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -2233,16 +2371,10 @@ internal fun SettingCard(
     uiMode: UiMode = UiMode.FULL,
     content: @Composable () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     if (uiMode == UiMode.SIMPLE) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            if (hint.isNotBlank()) {
-                Text(
-                    hint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            HintedTitle(title, hint, strings)
             content()
         }
     } else {
@@ -2251,14 +2383,7 @@ internal fun SettingCard(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                if (hint.isNotBlank()) {
-                    Text(
-                        hint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                HintedTitle(title, hint, strings)
                 content()
             }
         }

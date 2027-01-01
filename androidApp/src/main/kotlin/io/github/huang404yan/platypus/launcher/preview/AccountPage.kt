@@ -340,15 +340,10 @@ internal fun AccountPage() {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Text(
-            strings[UiText.ANDROID_SUB_ACCOUNT],
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            strings.androidAccountHeaderNote,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        AndroidPageTitle(
+            title = strings[UiText.ANDROID_SUB_ACCOUNT],
+            description = strings.androidAccountHeaderNote,
+            strings = strings,
         )
         if (notice.isNotBlank()) {
             Text(

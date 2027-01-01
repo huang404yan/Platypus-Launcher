@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.huang404yan.platypus.core.engine.download.DownloadPreference
+import io.github.huang404yan.platypus.core.Endpoints
 import io.github.huang404yan.platypus.core.engine.i18n.LauncherLanguage
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -112,6 +113,10 @@ internal fun SettingsPage(
     var gameLanguage by remember { mutableStateOf("") }
     // 同时下几个文件；0 = 自动（交给 DownloadPreference.effectiveConnections 折算）。
     var connections by remember { mutableStateOf(0) }
+    // 主页新闻卡片与翻译（H20 / H15）：跟其余字段一起点「保存」落盘。
+    var showNews by remember { mutableStateOf(true) }
+    var translateNews by remember { mutableStateOf(false) }
+    var translateEndpoint by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     // 复制游戏目录的进度与结果，只在这一页显示。
     var moving by remember { mutableStateOf(false) }
@@ -135,6 +140,9 @@ internal fun SettingsPage(
         defaultIsolation = settings.defaultIsolation
         gameLanguage = settings.gameLanguage
         connections = DownloadPreference.normalizeConnections(settings.downloadConnections)
+        showNews = settings.showNews
+        translateNews = settings.translateNews
+        translateEndpoint = settings.translateEndpoint
         // 进程级镜像：起 JVM 前手机这边也是先读设置再灌进去，这里顺手对齐一次。
         InstanceLayouts.defaultIsolated = settings.defaultIsolation
         AndroidServices.downloadPreferences.connections = connections
@@ -163,6 +171,9 @@ internal fun SettingsPage(
                         defaultIsolation = defaultIsolation,
                         gameLanguage = gameLanguage,
                         downloadConnections = connections,
+                        showNews = showNews,
+                        translateNews = translateNews,
+                        translateEndpoint = Endpoints.normalizeBase(translateEndpoint),
                         theme = theme.id,
                     )
                 }
@@ -171,6 +182,9 @@ internal fun SettingsPage(
             defaultIsolation = saved.defaultIsolation
             gameLanguage = saved.gameLanguage
             connections = DownloadPreference.normalizeConnections(saved.downloadConnections)
+            showNews = saved.showNews
+            translateNews = saved.translateNews
+            translateEndpoint = saved.translateEndpoint
             InstanceLayouts.defaultIsolated = saved.defaultIsolation
             AndroidServices.downloadPreferences.connections = connections
             memoryAuto = saved.defaultMemoryAuto
@@ -273,11 +287,10 @@ internal fun SettingsPage(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Text(strings[UiText.SETTINGS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            strings.androidSettingsIntro,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        AndroidPageTitle(
+            title = strings[UiText.SETTINGS_TITLE],
+            description = strings.androidSettingsIntro,
+            strings = strings,
         )
         if (status.isNotBlank()) {
             Text(status, style = MaterialTheme.typography.bodySmall)
@@ -567,6 +580,60 @@ internal fun SettingsPage(
             }
         }
         SettingCard(
+            strings[UiText.SETTINGS_NEWS_TITLE],
+            strings[UiText.SETTINGS_NEWS_HINT],
+        ) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                        Text(strings[UiText.SETTINGS_NEWS_SHOW], style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (showNews) strings[UiText.SETTINGS_NEWS_SHOW_ON] else strings[UiText.SETTINGS_NEWS_SHOW_OFF],
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = showNews, onCheckedChange = { showNews = it }, enabled = loaded)
+                }
+                if (showNews) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+                            Text(strings[UiText.SETTINGS_NEWS_TRANSLATE], style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                strings[UiText.SETTINGS_NEWS_TRANSLATE_NOTE],
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = translateNews, onCheckedChange = { translateNews = it }, enabled = loaded)
+                    }
+                    if (translateNews) {
+                        OutlinedTextField(
+                            value = translateEndpoint,
+                            onValueChange = { translateEndpoint = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            enabled = loaded,
+                            label = { Text(strings[UiText.SETTINGS_NEWS_ENDPOINT]) },
+                        )
+                        Text(
+                            strings[UiText.SETTINGS_NEWS_ENDPOINT_HINT],
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+        SettingCard(
             strings[UiText.SETTINGS_DL_CONN_TITLE],
             strings.androidSettingsConnHint(DownloadPreference.MAX_CONNECTIONS),
         ) {
@@ -652,6 +719,9 @@ internal fun SettingsPage(
                     defaultIsolation = true
                     gameLanguage = ""
                     connections = 0
+                    showNews = true
+                    translateNews = false
+                    translateEndpoint = ""
                 },
                 enabled = loaded,
             ) { Text(strings[UiText.SETTINGS_RESET]) }

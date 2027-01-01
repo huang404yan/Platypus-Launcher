@@ -136,16 +136,10 @@ internal fun JavaPage() {
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Text("Java", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            strings.androidJavaIntro,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            strings.androidJavaIntro2,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.tertiary,
+        AndroidPageTitle(
+            title = "Java",
+            description = strings.androidJavaIntro + "\n\n" + strings.androidJavaIntro2,
+            strings = strings,
         )
 
         if (detected.isNotEmpty()) {

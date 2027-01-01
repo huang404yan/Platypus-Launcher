@@ -663,6 +663,15 @@ interface UiStrings {
     /** 冲突卡片的「展开全部 / 只看前几条」。 */
     fun modConflictToggle(expanded: Boolean, limit: Int, total: Int): String
 
+    /** 冲突卡片的「停用 {title}」按钮。 */
+    fun modConflictDisable(title: String): String
+
+    /** 停用冲突里的一侧失败时说明卡在哪。 */
+    fun modConflictDisableFailed(title: String, reason: String): String
+
+    /** 补装前置时求解阶段就排不进计划的那几项。 */
+    fun modMissingSkipped(detail: String): String
+
     /** 存档页副标题：这一页读写的目录在哪、备份落在哪。 */
     fun savesScopeLine(dir: String, isolated: Boolean): String
 
@@ -3821,6 +3830,31 @@ interface UiStrings {
     val instanceLocked: String
     fun instanceSavedLine(memoryMb: Int, jvmCount: Int, gameArgCount: Int): String
 
+    // ---- 实例批量操作（docs/73 B13）----
+    /** 实例批量 · 汇总：「N 成功 · M 失败」。 */
+    fun batchSummary(done: Int, failedCount: Int): String
+
+    /** 实例批量 · 已选几个：「已选 N 个实例」。 */
+    fun batchPickedCount(count: Int): String
+
+    /** 实例批量 · 进行到第几条：「正在处理 1/5」。 */
+    fun batchProgressLine(done: Int, total: Int): String
+
+    /** 实例批量 · 失败明细一条：「名字：原因」。 */
+    fun batchItemFailed(name: String, reason: String): String
+
+    /** 实例批量 · 检查更新一条的结论：「N 个模组可更新」。 */
+    fun batchCheckUpdatesDone(outdated: Int): String
+
+    /** 实例批量 · 更新模组一条的结论：「已更新 N 个模组」。 */
+    fun batchUpdateModsDone(updated: Int): String
+
+    /** 实例批量 · 更新模组有失败：「更新了 N 个，M 个失败」。 */
+    fun batchUpdateModsPartial(updated: Int, failedCount: Int): String
+
+    /** 实例批量 · 导出备份一条的结论：「已导出 xxx」。 */
+    fun batchBackupDone(fileName: String): String
+
 
     val androidServerInstallCancelled: String
 
@@ -6665,7 +6699,6 @@ object UiStringsZhCn : UiStrings {
         UiText.SUB_SETTINGS_OTHER -> "其他"
 
         UiText.SUB_HELP -> "帮助"
-        UiText.SUB_NEWS -> "新闻"
         UiText.SUB_ABOUT -> "关于与鸣谢"
         UiText.SUB_DIAG -> "诊断"
         UiText.SUB_TOOLBOX -> "百宝箱"
@@ -6928,6 +6961,16 @@ object UiStringsZhCn : UiStrings {
         UiText.SETTINGS_UI_TRAY_ON -> "收进通知区"
         UiText.SETTINGS_UI_TRAY_ON_NOTE -> "已打开：× 只是把窗口收起来。要连进程一起退，在通知区图标上右键选「退出」。"
         UiText.SETTINGS_UI_TRAY_OFF_NOTE -> "已关闭：× 直接退出，不在通知区留图标。"
+        UiText.SETTINGS_NEWS_TITLE -> "主页新闻"
+        UiText.SETTINGS_NEWS_HINT -> "控制启动页上的新闻卡片；关闭后卡片不显示，也不会联网拉取新闻。"
+        UiText.SETTINGS_NEWS_SHOW -> "显示新闻"
+        UiText.SETTINGS_NEWS_SHOW_ON -> "已打开：启动页显示新闻卡片，可随时收起。"
+        UiText.SETTINGS_NEWS_SHOW_OFF -> "已关闭：不显示卡片，也不联网拉取新闻。"
+        UiText.SETTINGS_NEWS_TRANSLATE -> "翻译新闻"
+        UiText.SETTINGS_NEWS_TRANSLATE_NOTE -> "开启后只把公开的新闻标题与摘要发送给第三方翻译服务，译文由机器生成，只缓存在本机内存里。"
+        UiText.SETTINGS_NEWS_ENDPOINT -> "翻译服务地址"
+        UiText.SETTINGS_NEWS_ENDPOINT_SAVE -> "保存地址"
+        UiText.SETTINGS_NEWS_ENDPOINT_HINT -> "默认使用 MCIM 类翻译服务端点，该接口未经核实；可填一个兼容的 LibreTranslate 格式端点（POST q/source/target），留空恢复默认。"
         UiText.SETTINGS_UI_KEYS_TITLE -> "键盘"
         UiText.SETTINGS_UI_KEYS_HINT ->
             "不管焦点停在哪，这些组合键都直接生效。表格是从顶栏那五项生成的，" +
@@ -7392,6 +7435,7 @@ object UiStringsZhCn : UiStrings {
         UiText.MOD_NOTHING_TO_CHECK -> "没有可检查的 .jar（停用的模组不算）。"
         UiText.MOD_CONFLICT_NOTHING -> "mods/ 里没有启用的 .jar，没什么可查的。"
         UiText.MOD_CONFLICT_POTENTIAL_ONLY -> "两个都装着的不兼容没发现；另有作者提到但没装的，列在卡片里。"
+        UiText.MOD_LAUNCH_INSTALL_MISSING -> "补装前置"
         UiText.MOD_OLD_NOT_DISABLED -> "旧版没停用："
         UiText.MOD_ADOPT_FAILED -> "搬模组失败："
         UiText.MOD_ONE_FAILED -> "失败"
@@ -8381,6 +8425,13 @@ object UiStringsZhCn : UiStrings {
         UiText.NEWS_EMPTY_NOTE -> "内容站上没有跟 Java 版有关的公告。过一段再看。"
         UiText.NEWS_OPENED -> "已在浏览器里打开这篇公告。"
         UiText.NEWS_READ_MORE -> "阅读全文"
+        UiText.NEWS_COLLAPSE -> "收起"
+        UiText.NEWS_EXPAND -> "展开"
+        UiText.NEWS_ORIGINAL -> "原文"
+        UiText.NEWS_TRANSLATED -> "译文"
+        UiText.NEWS_MACHINE_NOTE -> "译文由第三方机器翻译生成，仅供参考。"
+        UiText.NEWS_TRANSLATING -> "正在翻译…"
+        UiText.NEWS_TRANSLATE_FAILED -> "翻译服务暂时不可用，显示原文。"
 
         UiText.ADVICE_HEADLINE_ONE -> "服务端起不来，原因基本能确定："
 
@@ -8448,6 +8499,22 @@ object UiStringsZhCn : UiStrings {
         UiText.INSTANCE_DIRECT_LAUNCH_NOTE ->
             "「直接调用」是临时玩这一趟：本次启动临时切到该实例所在目录，全局游戏目录不变，关掉启动器不保留；想长期留下这个实例，先点卡片上的「存到本启动器」。"
         UiText.INSTANCE_CARD_SAVE_LOCAL -> "存到本启动器"
+        UiText.HINT_TITLE -> "说明"
+        UiText.HINT_SHOW_FULL -> "查看完整说明"
+        UiText.INSTANCE_BATCH_SELECT -> "批量操作"
+        UiText.INSTANCE_BATCH_EXIT -> "退出批量"
+        UiText.INSTANCE_BATCH_SELECT_ALL -> "全选"
+        UiText.INSTANCE_BATCH_SELECT_NONE -> "全不选"
+        UiText.INSTANCE_BATCH_CHECK_UPDATES -> "批量检查更新"
+        UiText.INSTANCE_BATCH_UPDATE_MODS -> "批量更新模组"
+        UiText.INSTANCE_BATCH_EDIT -> "批量改内存与 Java"
+        UiText.INSTANCE_BATCH_EXPORT -> "批量导出备份"
+        UiText.INSTANCE_BATCH_EDIT_TITLE -> "批量改内存与 Java"
+        UiText.INSTANCE_BATCH_EDIT_NOTE -> "以下设置会应用到所有选中的实例；已锁定的实例不会改。"
+        UiText.INSTANCE_BATCH_EXPORT_TITLE -> "选择导出目录"
+        UiText.INSTANCE_BATCH_NO_PICKED -> "先勾选至少一个实例。"
+        UiText.INSTANCE_BATCH_FAILED_LABEL -> "失败："
+        UiText.INSTANCE_BATCH_UPDATE_NO_TARGET -> "查到了新版本，但没有能安装的文件。"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -9126,6 +9193,13 @@ object UiStringsZhCn : UiStrings {
 
     override fun modConflictToggle(expanded: Boolean, limit: Int, total: Int): String =
         if (expanded) "只看前 " + limit + " 条" else "展开全部 " + total + " 条"
+
+    override fun modConflictDisable(title: String): String = "停用 " + title
+
+    override fun modConflictDisableFailed(title: String, reason: String): String =
+        "停用 " + title + " 失败：" + reason
+
+    override fun modMissingSkipped(detail: String): String = "跳过：" + detail
 
     override fun savesScopeLine(dir: String, isolated: Boolean): String =
         "这里的读写目标是 " + dir +
@@ -12658,6 +12732,26 @@ object UiStringsZhCn : UiStrings {
         "已保存：" + memoryMb + " MB" +
             (if (jvmCount > 0) "，" + jvmCount + " 个 JVM 参数" else "") +
             (if (gameArgCount > 0) "，" + gameArgCount + " 个游戏参数" else "")
+
+    // ---- 实例批量操作（docs/73 B13）----
+    override fun batchSummary(done: Int, failedCount: Int): String =
+        if (failedCount == 0) "批量完成：$done 个全部成功" else "批量完成：$done 个成功 · $failedCount 个失败"
+
+    override fun batchPickedCount(count: Int): String = "已选 $count 个实例"
+
+    override fun batchProgressLine(done: Int, total: Int): String = "正在处理 ${done + 1}/$total"
+
+    override fun batchItemFailed(name: String, reason: String): String = "$name：$reason"
+
+    override fun batchCheckUpdatesDone(outdated: Int): String =
+        if (outdated == 0) "没有可更新的模组" else "有 $outdated 个模组可更新"
+
+    override fun batchUpdateModsDone(updated: Int): String = "已更新 $updated 个模组"
+
+    override fun batchUpdateModsPartial(updated: Int, failedCount: Int): String =
+        "更新了 $updated 个，$failedCount 个失败"
+
+    override fun batchBackupDone(fileName: String): String = "已导出 $fileName"
     // ---- 手机端设置页（docs/73 H3 第五十三批）----
 
     override val androidSettingsIntro: String =
@@ -14845,7 +14939,6 @@ object UiStringsEnUs : UiStrings {
         UiText.SUB_SETTINGS_OTHER -> "Other"
 
         UiText.SUB_HELP -> "Help"
-        UiText.SUB_NEWS -> "News"
         UiText.SUB_ABOUT -> "About"
         UiText.SUB_DIAG -> "Diagnostics"
         UiText.SUB_TOOLBOX -> "Toolbox"
@@ -15114,6 +15207,16 @@ object UiStringsEnUs : UiStrings {
         UiText.SETTINGS_UI_TRAY_ON -> "Hide to the notification area"
         UiText.SETTINGS_UI_TRAY_ON_NOTE -> "On: × only hides the window. To end the process too, right-click the tray icon and choose Quit."
         UiText.SETTINGS_UI_TRAY_OFF_NOTE -> "Off: × quits outright and leaves no icon in the notification area."
+        UiText.SETTINGS_NEWS_TITLE -> "Home news"
+        UiText.SETTINGS_NEWS_HINT -> "Controls the news card on the launch page. When off, the card is hidden and no news is fetched."
+        UiText.SETTINGS_NEWS_SHOW -> "Show news"
+        UiText.SETTINGS_NEWS_SHOW_ON -> "On: the launch page shows the news card, which you can collapse at any time."
+        UiText.SETTINGS_NEWS_SHOW_OFF -> "Off: the card is hidden and no news is fetched."
+        UiText.SETTINGS_NEWS_TRANSLATE -> "Translate news"
+        UiText.SETTINGS_NEWS_TRANSLATE_NOTE -> "When on, only public news titles and summaries are sent to a third-party translation service; translations are machine-generated and cached in memory only."
+        UiText.SETTINGS_NEWS_ENDPOINT -> "Translation service URL"
+        UiText.SETTINGS_NEWS_ENDPOINT_SAVE -> "Save URL"
+        UiText.SETTINGS_NEWS_ENDPOINT_HINT -> "Defaults to an MCIM-style endpoint that has not been verified. You can enter a compatible LibreTranslate-style endpoint (POST q/source/target); leave blank to restore the default."
         UiText.SETTINGS_UI_KEYS_TITLE -> "Keyboard"
         UiText.SETTINGS_UI_KEYS_HINT ->
             "These combinations work no matter where the focus is. The table is generated from the five top-level pages, " +
@@ -15579,6 +15682,7 @@ object UiStringsEnUs : UiStrings {
         UiText.MOD_NOTHING_TO_CHECK -> "No .jar to check (disabled mods do not count)."
         UiText.MOD_CONFLICT_NOTHING -> "There is no enabled .jar in mods/, so there is nothing to check."
         UiText.MOD_CONFLICT_POTENTIAL_ONLY -> "No incompatible pair is installed together; the ones the authors mention but you have not installed are listed in the card."
+        UiText.MOD_LAUNCH_INSTALL_MISSING -> "Install dependencies"
         UiText.MOD_OLD_NOT_DISABLED -> "The old version was not disabled:"
         UiText.MOD_ADOPT_FAILED -> "Copying the mods failed:"
         UiText.MOD_ONE_FAILED -> "failed"
@@ -16602,6 +16706,13 @@ object UiStringsEnUs : UiStrings {
         UiText.NEWS_EMPTY_NOTE -> "The content site has no announcements about the Java edition. Check back later."
         UiText.NEWS_OPENED -> "Opened that announcement in your browser."
         UiText.NEWS_READ_MORE -> "Read more"
+        UiText.NEWS_COLLAPSE -> "Collapse"
+        UiText.NEWS_EXPAND -> "Expand"
+        UiText.NEWS_ORIGINAL -> "Original"
+        UiText.NEWS_TRANSLATED -> "Translation"
+        UiText.NEWS_MACHINE_NOTE -> "Translation is provided by a third-party machine translation service and may be inaccurate."
+        UiText.NEWS_TRANSLATING -> "Translating…"
+        UiText.NEWS_TRANSLATE_FAILED -> "Translation service is unavailable; showing the original text."
 
         UiText.ADVICE_HEADLINE_ONE -> "The server will not start, and the cause is fairly certain:"
 
@@ -16669,6 +16780,22 @@ object UiStringsEnUs : UiStrings {
         UiText.INSTANCE_DIRECT_LAUNCH_NOTE ->
             "\"Launch directly\" is for a one-off play: this launch temporarily switches to that instance's folder, the global game folder stays unchanged, and nothing is kept after closing the launcher; to keep the instance around, use \"Save to this launcher\" on the card first."
         UiText.INSTANCE_CARD_SAVE_LOCAL -> "Save to this launcher"
+        UiText.HINT_TITLE -> "Details"
+        UiText.HINT_SHOW_FULL -> "Show full description"
+        UiText.INSTANCE_BATCH_SELECT -> "Batch actions"
+        UiText.INSTANCE_BATCH_EXIT -> "Exit batch"
+        UiText.INSTANCE_BATCH_SELECT_ALL -> "Select all"
+        UiText.INSTANCE_BATCH_SELECT_NONE -> "Select none"
+        UiText.INSTANCE_BATCH_CHECK_UPDATES -> "Check updates"
+        UiText.INSTANCE_BATCH_UPDATE_MODS -> "Update mods"
+        UiText.INSTANCE_BATCH_EDIT -> "Edit memory & Java"
+        UiText.INSTANCE_BATCH_EXPORT -> "Export backups"
+        UiText.INSTANCE_BATCH_EDIT_TITLE -> "Edit memory & Java"
+        UiText.INSTANCE_BATCH_EDIT_NOTE -> "These settings apply to every selected instance; locked ones are left alone."
+        UiText.INSTANCE_BATCH_EXPORT_TITLE -> "Choose export folder"
+        UiText.INSTANCE_BATCH_NO_PICKED -> "Select at least one instance first."
+        UiText.INSTANCE_BATCH_FAILED_LABEL -> "Failed:"
+        UiText.INSTANCE_BATCH_UPDATE_NO_TARGET -> "An update was found, but there is no installable file."
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -17236,6 +17363,13 @@ object UiStringsEnUs : UiStrings {
 
     override fun modConflictToggle(expanded: Boolean, limit: Int, total: Int): String =
         if (expanded) "Show first " + limit + " only" else "Show all " + total
+
+    override fun modConflictDisable(title: String): String = "Disable " + title
+
+    override fun modConflictDisableFailed(title: String, reason: String): String =
+        "Could not disable " + title + ": " + reason
+
+    override fun modMissingSkipped(detail: String): String = "Skipped: " + detail
 
     override fun savesScopeLine(dir: String, isolated: Boolean): String =
         "This page reads and writes " + dir +
@@ -21119,6 +21253,27 @@ object UiStringsEnUs : UiStrings {
         "Saved: " + memoryMb + " MB" +
             (if (jvmCount > 0) ", " + countOf(jvmCount, "JVM arg") else "") +
             (if (gameArgCount > 0) ", " + countOf(gameArgCount, "game arg") else "")
+
+    // ---- Instance batch actions (docs/73 B13) ----
+    override fun batchSummary(done: Int, failedCount: Int): String =
+        if (failedCount == 0) "Batch finished: all $done succeeded"
+        else "Batch finished: $done succeeded · $failedCount failed"
+
+    override fun batchPickedCount(count: Int): String = "$count selected"
+
+    override fun batchProgressLine(done: Int, total: Int): String = "Processing ${done + 1}/$total"
+
+    override fun batchItemFailed(name: String, reason: String): String = "$name: $reason"
+
+    override fun batchCheckUpdatesDone(outdated: Int): String =
+        if (outdated == 0) "No mod updates available" else countOf(outdated, "mod") + " can be updated"
+
+    override fun batchUpdateModsDone(updated: Int): String = "Updated " + countOf(updated, "mod")
+
+    override fun batchUpdateModsPartial(updated: Int, failedCount: Int): String =
+        "Updated $updated, " + countOf(failedCount, "mod") + " failed"
+
+    override fun batchBackupDone(fileName: String): String = "Exported $fileName"
     // ---- Android settings page (docs/73 H3 batch 53) ----
 
     override val androidSettingsIntro: String =

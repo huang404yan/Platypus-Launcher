@@ -186,11 +186,10 @@ internal fun ToolboxPage() {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Text(strings[UiText.TOOLBOX_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            strings[UiText.TOOLBOX_INTRO],
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        AndroidPageTitle(
+            title = strings[UiText.TOOLBOX_TITLE],
+            description = strings[UiText.TOOLBOX_INTRO],
+            strings = strings,
         )
 
         if (!granted) {

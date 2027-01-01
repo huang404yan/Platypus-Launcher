@@ -166,24 +166,11 @@ var tab by rememberSaveable { mutableStateOf(LINK_TAB_LOCAL) }
         Modifier.widthIn(max = PAGE_MAX_WIDTH).fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Column(
-            Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Space.XS),
-        ) {
-            Text(
-                strings[UiText.PAGE_LINK],
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                strings[UiText.LINK_INTRO],
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        PageTitleBlock(
+            title = strings[UiText.PAGE_LINK],
+            description = strings[UiText.LINK_INTRO],
+            strings = strings,
+        )
 
         Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
             LinkTabChip(strings[UiText.LINK_TAB_LOCAL], tab == LINK_TAB_LOCAL) { tab = LINK_TAB_LOCAL }

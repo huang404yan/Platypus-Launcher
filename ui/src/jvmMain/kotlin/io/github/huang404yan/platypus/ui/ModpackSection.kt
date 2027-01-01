@@ -146,15 +146,10 @@ internal fun ModpackPage(
         if (dragging) {
             DropHint(strings[UiText.MODPACK_DROP_HINT])
         }
-        Text(
-            strings[UiText.MODPACK_TITLE],
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            strings[UiText.MODPACK_PAGE_HINT],
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        PageTitleBlock(
+            title = strings[UiText.MODPACK_TITLE],
+            description = strings[UiText.MODPACK_PAGE_HINT],
+            strings = strings,
         )
 
         // 3b 铺开（docs/76 批 3b + docs/94 R6）：目录行单独成区，完整档卡片承载、

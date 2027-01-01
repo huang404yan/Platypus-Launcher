@@ -173,15 +173,10 @@ fun HelpPage(
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         // P2-1：标题缩成一行；P1-11：导读正文用 bodyMedium。
-        Text(
-            strings[UiText.SUB_HELP],
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            strings[UiText.HELP_INTRO],
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        PageTitleBlock(
+            title = strings[UiText.SUB_HELP],
+            description = strings[UiText.HELP_INTRO],
+            strings = strings,
         )
         // P1-10：8 个章节 chip 自动换行，窄窗口不再被裁掉右半边。
         FlowRow(

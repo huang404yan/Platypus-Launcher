@@ -109,15 +109,13 @@ internal fun ScreenshotsPanel(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
-            Spacer(Modifier.width(Space.SM))
-            Text(strings[UiText.SHOTS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        }
-        Text(
-            strings[UiText.SHOTS_INTRO],
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        PageTitleBlock(
+            title = strings[UiText.SHOTS_TITLE],
+            description = strings[UiText.SHOTS_INTRO],
+            strings = strings,
+            leading = {
+                TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
+            },
         )
 
         ScreenshotsCard(strings[UiText.SHOTS_DIR_TITLE], uiMode = uiMode) {

@@ -367,6 +367,48 @@ class SettingsRepositoryTest {
         }
     }
 
+    @Test
+    fun newsSettingsDefaultOnAndCollapsedTranslatePersist() = runBlocking {
+        val defaults = LauncherSettings()
+        assertTrue(defaults.showNews, "新闻卡片默认显示")
+        assertEquals(false, defaults.newsCollapsed, "新闻卡片默认展开")
+        assertEquals(false, defaults.translateNews, "翻译默认关")
+        assertEquals("", defaults.translateEndpoint)
+
+        val dir = tempDir()
+        try {
+            val file = JsonSettingsRepository.defaultFile(dir)
+            val repo = JsonSettingsRepository(file)
+            repo.edit {
+                it.copy(
+                    showNews = false,
+                    newsCollapsed = true,
+                    translateNews = true,
+                    translateEndpoint = " https://translate.example.com/translate/ ",
+                )
+            }
+            val reloaded = JsonSettingsRepository(file).load()
+            assertEquals(false, reloaded.showNews)
+            assertEquals(true, reloaded.newsCollapsed)
+            assertEquals(true, reloaded.translateNews)
+            assertEquals("https://translate.example.com/translate", reloaded.translateEndpoint)
+
+            // 旧文件没有这四格：读出来仍是默认显示、展开、不翻译。
+            LocalFiles.writeText(file, """{"offlineUsername":"Notch","defaultMemoryMb":4096}""")
+            val old = JsonSettingsRepository(file).load()
+            assertTrue(old.showNews)
+            assertEquals(false, old.newsCollapsed)
+            assertEquals(false, old.translateNews)
+            assertEquals("", old.translateEndpoint)
+
+            // 填歪的地址按空串处理，回落到内置默认端点。
+            val cleaned = repo.edit { it.copy(translateEndpoint = "not a url") }
+            assertEquals("", cleaned.translateEndpoint)
+        } finally {
+            LocalFiles.deleteTree(dir)
+        }
+    }
+
     /**
      * [SettingsRepository.edit] 的第三条：读与写在同一把锁里。
      *

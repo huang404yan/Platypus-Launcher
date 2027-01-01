@@ -271,18 +271,17 @@ internal fun SavesScreen(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
-            TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
-            Text(strings[UiText.SAVES_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        }
-        Text(
-            strings.androidSavesScopeLine(
+        AndroidPageTitle(
+            title = strings[UiText.SAVES_TITLE],
+            description = strings.androidSavesScopeLine(
                 gameDir.absolutePath,
                 layout?.gameDir != layout?.gameRoot,
                 Saves.backupDir(rootDirPath).text,
             ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            strings = strings,
+            leading = {
+                TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
+            },
         )
         if (busyText.isNotBlank()) {
             Row(verticalAlignment = Alignment.CenterVertically) {

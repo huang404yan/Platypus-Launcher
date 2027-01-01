@@ -42,6 +42,7 @@ import io.github.huang404yan.platypus.core.engine.mods.InstanceModsSnapshot
 import io.github.huang404yan.platypus.core.engine.mods.LegacyAdoptResult
 import io.github.huang404yan.platypus.core.engine.mods.ModConflict
 import io.github.huang404yan.platypus.core.engine.mods.ModConflictChecker
+import io.github.huang404yan.platypus.core.engine.mods.ModConflictDisableOption
 import io.github.huang404yan.platypus.core.engine.mods.ModConflictReport
 import io.github.huang404yan.platypus.core.engine.mods.ModEntry
 import io.github.huang404yan.platypus.core.engine.mods.ModFileOps
@@ -50,6 +51,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssue
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssueKind
 import io.github.huang404yan.platypus.core.engine.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
+import io.github.huang404yan.platypus.core.engine.mods.ModQuickFix
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateChecker
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateHistory
 import io.github.huang404yan.platypus.core.engine.mods.ModUpdateRecord
@@ -116,6 +118,7 @@ internal fun InstalledModsSection(
     var checkingConflicts by remember { mutableStateOf(false) }
     var conflictProgress by remember { mutableStateOf("") }
     var conflictError by remember { mutableStateOf("") }
+    var fixingConflict by remember { mutableStateOf(false) }
 
     // 冲突卡片的「展开全部」状态放在这一层：卡片重绘时不该把用户刚展开的又收回去
     var showAllConflicts by remember { mutableStateOf(false) }
@@ -192,6 +195,29 @@ internal fun InstalledModsSection(
             }
             is Outcome.Failed -> opError = done.reason.message
             Outcome.Cancelled -> Unit
+        }
+    }
+
+    /** 冲突卡上的「停用其中一侧」：与清单里的启停同一条改名规则，成功后重扫让旧冲突结论失效。 */
+    suspend fun disableConflictMod(option: ModConflictDisableOption) {
+        if (fixingConflict) return
+        fixingConflict = true
+        opNotice = ""
+        opError = ""
+        try {
+            when (val done = withContext(Dispatchers.IO) {
+                ModQuickFix.disableConflict(ModScanner.modsDir(baseDir), option, strings)
+            }) {
+                is Outcome.Ok -> {
+                    opNotice = strings.packToggled(done.value.name, false)
+                    showAllConflicts = false
+                    rescan()
+                }
+                is Outcome.Failed -> opError = strings.modConflictDisableFailed(option.title, done.reason.message)
+                Outcome.Cancelled -> Unit
+            }
+        } finally {
+            fixingConflict = false
         }
     }
 
@@ -661,7 +687,9 @@ internal fun InstalledModsSection(
             ConflictCard(
                 report = conflictReport!!,
                 expanded = showAllConflicts,
+                busy = fixingConflict,
                 onToggleExpanded = { showAllConflicts = !showAllConflicts },
+                onDisable = { option -> scope.launch { disableConflictMod(option) } },
                 onDismiss = {
                     showAllConflicts = false
                     conflictReport = null
@@ -990,7 +1018,9 @@ private fun DisabledModsGroup(
 private fun ConflictCard(
     report: ModConflictReport,
     expanded: Boolean,
+    busy: Boolean,
     onToggleExpanded: () -> Unit,
+    onDisable: (ModConflictDisableOption) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val strings = LocalUiStrings.current
@@ -1042,6 +1072,19 @@ private fun ConflictCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val disableOptions = ModQuickFix.disableOptions(conflict)
+                if (disableOptions.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                        disableOptions.forEach { option ->
+                            TextButton(
+                                onClick = { onDisable(option) },
+                                enabled = !busy,
+                            ) {
+                                Text(strings.modConflictDisable(option.title))
+                            }
+                        }
+                    }
+                }
             }
 
             if (potential.isNotEmpty()) {

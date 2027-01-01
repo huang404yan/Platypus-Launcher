@@ -65,6 +65,7 @@ import io.github.huang404yan.platypus.core.engine.mods.OptionalDependency
 import io.github.huang404yan.platypus.core.engine.mods.PlannedMod
 import io.github.huang404yan.platypus.core.engine.mods.SkippedDependency
 import io.github.huang404yan.platypus.core.engine.mods.ModConflict
+import io.github.huang404yan.platypus.core.engine.mods.ModConflictDisableOption
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibility
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssue
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssueKind
@@ -72,6 +73,7 @@ import io.github.huang404yan.platypus.core.engine.mods.ModConflictChecker
 import io.github.huang404yan.platypus.core.engine.mods.ModConflictReport
 import io.github.huang404yan.platypus.core.engine.mods.ModEntry
 import io.github.huang404yan.platypus.core.engine.mods.ModFileOps
+import io.github.huang404yan.platypus.core.engine.mods.ModQuickFix
 import io.github.huang404yan.platypus.core.engine.mods.ModProject
 import io.github.huang404yan.platypus.core.engine.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
@@ -148,6 +150,7 @@ internal fun ModsPage() {
     var checkingConflicts by remember { mutableStateOf(false) }
     var conflictProgress by remember { mutableStateOf("") }
     var conflictError by remember { mutableStateOf("") }
+    var fixingConflict by remember { mutableStateOf(false) }
     var updatingFile by remember { mutableStateOf("") }
     var history by remember { mutableStateOf<List<ModUpdateRecord>>(emptyList()) }
     var predictingUpdate by remember { mutableStateOf(false) }
@@ -400,6 +403,32 @@ internal fun ModsPage() {
             }
             is Outcome.Failed -> opError = done.reason.message
             Outcome.Cancelled -> Unit
+        }
+    }
+
+    /** 冲突卡上的「停用其中一侧」：与清单启停同一条改名规则，成功后重扫让旧结论失效。 */
+    suspend fun disableConflictMod(option: ModConflictDisableOption) {
+        if (fixingConflict) return
+        val target = current ?: run {
+            opError = strings.androidModsPickInstanceFirst
+            return
+        }
+        fixingConflict = true
+        opNotice = ""
+        opError = ""
+        try {
+            when (val done = withContext(Dispatchers.IO) {
+                ModQuickFix.disableConflict(ModScanner.modsDir(InstanceLayouts.of(target).gameDir), option, strings)
+            }) {
+                is Outcome.Ok -> {
+                    opNotice = strings.androidModsToggled(done.value.name, false)
+                    rescanMods()
+                }
+                is Outcome.Failed -> opError = strings.modConflictDisableFailed(option.title, done.reason.message)
+                Outcome.Cancelled -> Unit
+            }
+        } finally {
+            fixingConflict = false
         }
     }
 
@@ -702,18 +731,11 @@ internal fun ModsPage() {
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                Text(
-                    strings[UiText.MODS_TITLE],
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    strings.androidModsPageHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            AndroidPageTitle(
+                title = strings[UiText.MODS_TITLE],
+                description = strings.androidModsPageHint,
+                strings = strings,
+            )
         }
 
         if (!granted) {
@@ -1039,6 +1061,8 @@ internal fun ModsPage() {
             item {
                 ConflictCard(
                     report = report,
+                    busy = fixingConflict,
+                    onDisable = { option -> scope.launch { disableConflictMod(option) } },
                     onDismiss = {
                         conflictReport = null
                         conflictProgress = ""
@@ -1442,7 +1466,12 @@ private fun DependencyCard(
  * 有条就全列出来，少一个「点开才知道」的隐藏状态。
  */
 @Composable
-private fun ConflictCard(report: ModConflictReport, onDismiss: () -> Unit) {
+private fun ConflictCard(
+    report: ModConflictReport,
+    busy: Boolean,
+    onDisable: (ModConflictDisableOption) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val strings = LocalUiStrings.current
     val present = report.presentConflicts
     val potential = report.potentialConflicts
@@ -1484,6 +1513,19 @@ private fun ConflictCard(report: ModConflictReport, onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val disableOptions = ModQuickFix.disableOptions(conflict)
+                if (disableOptions.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
+                        disableOptions.forEach { option ->
+                            TextButton(
+                                onClick = { onDisable(option) },
+                                enabled = !busy,
+                            ) {
+                                Text(strings.modConflictDisable(option.title))
+                            }
+                        }
+                    }
+                }
             }
 
             if (potential.isNotEmpty()) {
@@ -1531,7 +1573,6 @@ private fun ConflictCard(report: ModConflictReport, onDismiss: () -> Unit) {
 @Composable
 private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () -> Unit) {
     val strings = LocalUiStrings.current
-    var descExpanded by remember { mutableStateOf(false) }
     Card {
         Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
@@ -1541,16 +1582,19 @@ private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () ->
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (isLongHint(project.description)) {
+                    InfoHint(project.description, strings = strings)
+                }
             }
-            // 点简介展开/收起，长简介不再只能看前两行。
-            Text(
-                project.description,
-                modifier = Modifier.touchTargetClickable { descExpanded = !descExpanded },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (descExpanded) Int.MAX_VALUE else 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // 简介按 R5 分级：短说明常驻；长说明收进标题行尾 ⓘ，点击看全文（原 A-11）。
+            if (project.description.isNotBlank() && !isLongHint(project.description)) {
+                Text(
+                    project.description,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     project.slug,

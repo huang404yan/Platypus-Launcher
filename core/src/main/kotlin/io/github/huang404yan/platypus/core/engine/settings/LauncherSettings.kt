@@ -215,6 +215,23 @@ data class LauncherSettings(
      */
     val trayEnabled: Boolean = false,
     /**
+     * 主页新闻卡片是否显示（2026-12-31 加，H20）。默认显示；关掉后卡片不画，也不联网拉取。
+     */
+    val showNews: Boolean = true,
+    /**
+     * 主页新闻卡片是否收起（2026-12-31 加，H20）。收起只留标题栏，状态持久化在这里。
+     */
+    val newsCollapsed: Boolean = false,
+    /**
+     * 新闻是否翻译成界面语言（2026-12-31 加，H15）。默认关：开了才会把公开新闻文本发给第三方翻译服务。
+     */
+    val translateNews: Boolean = false,
+    /**
+     * 翻译服务端点（2026-12-31 加，H15）；空串表示用内置的 MCIM 类默认端点。
+     * 只认 http/https 完整地址，填歪了一律按空串处理（[Endpoints.normalizeBase]）。
+     */
+    val translateEndpoint: String = "",
+    /**
      * 界面缩放百分比：80 ~ 150，100 = 不缩放（2026-12-02 加）。
      *
      * 为什么不是「字号大小」：只改字号会让卡片高度、按钮宽度、行间距全对不上，
@@ -322,6 +339,7 @@ data class LauncherSettings(
             uiScalePercent = UiScale.normalize(raw.uiScalePercent),
             uiFont = UiFont.normalize(raw.uiFont),
             serverBase = Endpoints.normalizeBase(raw.serverBase),
+            translateEndpoint = Endpoints.normalizeBase(raw.translateEndpoint),
             curseForgeApiKey = raw.curseForgeApiKey.trim().trim('"').trim(),
             lastInstanceKey = raw.lastInstanceKey.trim(),
             // 负数一律当没走过：时间戳只可能从 0 往上长，负值是手改文件或写坏的结果。

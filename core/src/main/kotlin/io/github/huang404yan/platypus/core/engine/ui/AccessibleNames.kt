@@ -2,6 +2,7 @@ package io.github.huang404yan.platypus.core.engine.ui
 
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
+import io.github.huang404yan.platypus.core.engine.i18n.UiText
 
 /**
  * 屏幕上只有图形、没有文字的东西，念给屏幕阅读器听的那句话。
@@ -86,4 +87,7 @@ object AccessibleNames {
 
     /** 只有圈在转、没有数字的进度提示。`label` 是旁边那句「正在读存档目录」之类。 */
     fun progress(label: String, strings: UiStrings = UiStringsZhCn): String = strings.a11yProgress(label)
+
+    /** 说明文字行尾的 ⓘ 入口：点一下打开完整说明。 */
+    fun infoHint(strings: UiStrings = UiStringsZhCn): String = strings[UiText.HINT_SHOW_FULL]
 }

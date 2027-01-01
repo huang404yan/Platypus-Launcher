@@ -54,6 +54,8 @@ import io.github.huang404yan.platypus.core.engine.instance.ForeignGameRoots
 import io.github.huang404yan.platypus.core.engine.instance.assignGroup
 import io.github.huang404yan.platypus.core.engine.instance.Instance
 import io.github.huang404yan.platypus.core.engine.instance.InstanceArchive
+import io.github.huang404yan.platypus.core.engine.instance.InstanceBatchOps
+import io.github.huang404yan.platypus.core.engine.instance.BatchReport
 import io.github.huang404yan.platypus.core.engine.instance.InstanceCatalog
 import io.github.huang404yan.platypus.core.engine.instance.InstanceCopier
 import io.github.huang404yan.platypus.core.engine.instance.InstanceCopyScope
@@ -84,6 +86,7 @@ import io.github.huang404yan.platypus.core.engine.instance.renameGroup
 import io.github.huang404yan.platypus.core.engine.instance.sectionize
 import io.github.huang404yan.platypus.core.engine.instance.withGroup
 import io.github.huang404yan.platypus.core.engine.instance.withNote
+import io.github.huang404yan.platypus.core.engine.mods.ModInstallFlow
 import io.github.huang404yan.platypus.core.engine.version.ManifestVersion
 import io.github.huang404yan.platypus.core.engine.version.VersionManifest
 import io.github.huang404yan.platypus.core.engine.version.VersionScope
@@ -91,6 +94,7 @@ import io.github.huang404yan.platypus.core.engine.version.VersionType
 import io.github.huang404yan.platypus.core.engine.runtime.GameJavaRules
 import io.github.huang404yan.platypus.core.engine.runtime.JavaRuntime
 import io.github.huang404yan.platypus.core.engine.runtime.findPreferredJava
+import io.github.huang404yan.platypus.core.contract.FailureReason
 import io.github.huang404yan.platypus.core.contract.Outcome
 import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
@@ -208,6 +212,18 @@ var query by rememberSaveable { mutableStateOf("") }
 
     /** 「批量分组」对话框开着没有。 */
     var batchGroupOpen by remember { mutableStateOf(false) }
+
+    /** 批量多选态：true 时卡片带勾选框，列表下方出批量操作栏（docs/73 B13）。 */
+    var batchSelecting by rememberSaveable { mutableStateOf(false) }
+
+    /** 批量勾选的实例 key（instanceKey）。存 key 不存对象：重扫后列表重建仍对得上。 */
+    var batchPicked by rememberSaveable { mutableStateOf(listOf<String>()) }
+
+    /** 正在跑一轮批量操作；期间批量按钮全部按不动。 */
+    var batchRunning by remember { mutableStateOf(false) }
+
+    /** 「批量改内存与 Java」对话框开着没有。 */
+    var batchEditOpen by remember { mutableStateOf(false) }
 
     /** 正在整组改名的那个组名（null = 没开对话框）。 */
     var renameGroupTarget by remember { mutableStateOf<String?>(null) }
@@ -1057,6 +1073,87 @@ var query by rememberSaveable { mutableStateOf("") }
     val knownGroups = groupNames(allInstances)
     val groupedCount = allInstances.count { it.group.isNotBlank() }
 
+    // 批量操作（docs/73 B13）共用一个跑法：core 的 InstanceBatchOps 逐实例执行、
+    // 一条失败不中断也不回滚已成功的，跑完把汇总句写进 message。四个动作只换
+    // 里面那一步「单个实例要干什么」。
+    fun runBatch(targets: List<Instance>, block: suspend (onProgress: (Int, Int, String) -> Unit) -> BatchReport) {
+        if (batchRunning) return
+        if (targets.isEmpty()) {
+            editNotice = strings[UiText.INSTANCE_BATCH_NO_PICKED]
+            return
+        }
+        batchRunning = true
+        scope.launch {
+            try {
+                val report = block { done, total, _ -> message = strings.batchProgressLine(done, total) }
+                message = report.summarize(strings)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = strings.failureLine(strings[UiText.INSTANCE_BATCH_FAILED_LABEL], describe(e, strings))
+            } finally {
+                batchRunning = false
+            }
+        }
+    }
+
+    fun batchCheckUpdates(targets: List<Instance>) {
+        runBatch(targets) { onProgress ->
+            withContext(Dispatchers.IO) {
+                InstanceBatchOps.checkUpdates(targets, strings, onProgress = onProgress)
+            }
+        }
+    }
+
+    fun batchUpdateMods(targets: List<Instance>) {
+        if (backend == null) {
+            editNotice = strings[UiText.INSTANCE_ERR_NO_REGISTRY]
+            return
+        }
+        val flow = ModInstallFlow(downloadPrefs)
+        val historyFile = backend.configFiles?.modUpdates
+        runBatch(targets) { onProgress ->
+            withContext(Dispatchers.IO) {
+                InstanceBatchOps.updateMods(targets, flow, historyFile, strings, onProgress = onProgress)
+            }
+        }
+    }
+
+    fun batchApplyEdits(targets: List<Instance>, memoryText: String, jvmArgsText: String, javaPath: String) {
+        if (backend == null) {
+            editNotice = strings[UiText.INSTANCE_ERR_NO_REGISTRY]
+            return
+        }
+        runBatch(targets) { onProgress ->
+            withContext(Dispatchers.IO) {
+                InstanceBatchOps.applyEdits(targets, memoryText, jvmArgsText, javaPath, strings, onProgress = onProgress) { instance ->
+                    val error = runCancellableCatching { backend.instances.save(instance) }.exceptionOrNull()
+                    if (error is CancellationException) throw error
+                    if (error != null) {
+                        Outcome.Failed(FailureReason("instance-batch-edit", describe(error, strings), cause = error))
+                    } else {
+                        Outcome.Ok(Unit)
+                    }
+                }
+            }
+        }
+    }
+
+    fun batchExportBackups(targets: List<Instance>) {
+        val dir = pickDirectory(backend?.filePickers, strings[UiText.INSTANCE_BATCH_EXPORT_TITLE], strings = strings) { editNotice = it }
+            ?: return
+        runBatch(targets) { onProgress ->
+            withContext(Dispatchers.IO) {
+                InstanceBatchOps.exportBackups(targets, dir, strings, onProgress = onProgress)
+            }
+        }
+    }
+
+    fun toggleBatchPick(instance: Instance) {
+        val k = instanceKey(instance)
+        batchPicked = if (batchPicked.contains(k)) batchPicked - k else batchPicked + k
+    }
+
     // 整页滚动：默认窗口里卡片一多，下面几张就被切在窗口外，用户得先最大化才看得全。
     // 这里不用「固定头 + weight(1f) 列表」是因为顶部那几行（目录、新建卡片、提示）
     // 在窄窗口下自己就会占掉大半屏，权重分完列表只剩几十像素，滚轮落在列表外就没反应。
@@ -1066,18 +1163,13 @@ var query by rememberSaveable { mutableStateOf("") }
     ) {
         // 这个页面现在是启动页压上来的副页面（PCL 的「版本选择」），
         // 所以第一行是返回而不是标题 —— 用户是从哪儿进来的要能原路回去。
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.MD),
-        ) {
-            OutlinedButton(onClick = onBack, enabled = !busy) { Text(strings[UiText.INSTANCE_BACK]) }
-            Text(strings[UiText.INSTANCE_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        }
-        Text(
-            strings[UiText.INSTANCE_INTRO],
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        PageTitleBlock(
+            title = strings[UiText.INSTANCE_TITLE],
+            description = strings[UiText.INSTANCE_INTRO],
+            strings = strings,
+            leading = {
+                OutlinedButton(onClick = onBack, enabled = !busy) { Text(strings[UiText.INSTANCE_BACK]) }
+            },
         )
 
         OutlinedTextField(
@@ -1168,6 +1260,15 @@ var query by rememberSaveable { mutableStateOf("") }
                 TextButton(onClick = { groupBySection = !groupBySection }) {
                     Text(if (groupBySection) strings[UiText.INSTANCE_GROUP_FLAT] else strings[UiText.INSTANCE_GROUP_SECTIONED])
                 }
+                TextButton(
+                    onClick = {
+                        batchSelecting = !batchSelecting
+                        if (!batchSelecting) batchPicked = emptyList()
+                    },
+                    enabled = !batchRunning,
+                ) {
+                    Text(if (batchSelecting) strings[UiText.INSTANCE_BATCH_EXIT] else strings[UiText.INSTANCE_BATCH_SELECT])
+                }
                 Text(
                     if (groupedCount == 0) {
                         strings[UiText.INSTANCE_GROUP_EMPTY_HINT]
@@ -1178,6 +1279,24 @@ var query by rememberSaveable { mutableStateOf("") }
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
+                if (batchSelecting) {
+                    Text(
+                        strings.batchPickedCount(batchPicked.size),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    TextButton(
+                        onClick = { batchPicked = merged.map { instanceKey(it) } },
+                        enabled = !busy && !batchRunning && merged.isNotEmpty(),
+                    ) {
+                        Text(strings[UiText.INSTANCE_BATCH_SELECT_ALL])
+                    }
+                    TextButton(
+                        onClick = { batchPicked = emptyList() },
+                        enabled = !busy && !batchRunning,
+                    ) {
+                        Text(strings[UiText.INSTANCE_BATCH_SELECT_NONE])
+                    }
+                }
                 // 一条一条点开的时代，从别的启动器导进十几条之后想收进一个组得点十几次。
                 OutlinedButton(
                     onClick = { batchGroupOpen = true },
@@ -1185,6 +1304,33 @@ var query by rememberSaveable { mutableStateOf("") }
                 ) {
                     Text(strings[UiText.INSTANCE_GROUP_BATCH])
                 }
+            }
+        }
+        // 批量操作栏：只在多选态出现。没勾实例时动作按钮是灰的，
+        // 让「为什么点了没反应」不会发生（docs/94 R3）。
+        if (batchSelecting && allInstances.isNotEmpty()) {
+            val batchTargets = allInstances.filter { instanceKey(it) in batchPicked }
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.SM),
+                verticalArrangement = Arrangement.spacedBy(Space.SM),
+            ) {
+                OutlinedButton(
+                    onClick = { batchCheckUpdates(batchTargets) },
+                    enabled = !busy && !batchRunning && batchTargets.isNotEmpty(),
+                ) { Text(strings[UiText.INSTANCE_BATCH_CHECK_UPDATES]) }
+                OutlinedButton(
+                    onClick = { batchUpdateMods(batchTargets) },
+                    enabled = !busy && !batchRunning && batchTargets.isNotEmpty(),
+                ) { Text(strings[UiText.INSTANCE_BATCH_UPDATE_MODS]) }
+                OutlinedButton(
+                    onClick = { batchEditOpen = true },
+                    enabled = !busy && !batchRunning && batchTargets.isNotEmpty(),
+                ) { Text(strings[UiText.INSTANCE_BATCH_EDIT]) }
+                OutlinedButton(
+                    onClick = { batchExportBackups(batchTargets) },
+                    enabled = !busy && !batchRunning && batchTargets.isNotEmpty(),
+                ) { Text(strings[UiText.INSTANCE_BATCH_EXPORT]) }
             }
         }
         Box(Modifier.fillMaxWidth()) {
@@ -1290,6 +1436,9 @@ var query by rememberSaveable { mutableStateOf("") }
                                 onCopy = { copyTarget = instance },
                                 onNote = { noteTarget = instance },
                                 onDetails = { onOpenSetup(instance) },
+                                selectMode = batchSelecting,
+                                selected = instanceKey(instance) in batchPicked,
+                                onToggleSelect = { toggleBatchPick(instance) },
                                 onOpenDir = {
                                     val done = openFolder(backend?.systemShell, parsePath(instance.directory), strings)
                                     if (done !is Outcome.Ok) {
@@ -1394,6 +1543,23 @@ var query by rememberSaveable { mutableStateOf("") }
             knownGroups = knownGroups,
             onDismiss = { batchGroupOpen = false },
             onConfirm = { ids, group -> saveBatchGroup(ids, group) },
+        )
+    }
+
+    if (batchEditOpen) {
+        val firstPicked = allInstances.firstOrNull { instanceKey(it) in batchPicked }
+        BatchEditDialog(
+            initial = firstPicked,
+            onDismiss = { batchEditOpen = false },
+            onConfirm = { memoryText, jvmArgsText, javaPath ->
+                batchEditOpen = false
+                batchApplyEdits(
+                    allInstances.filter { instanceKey(it) in batchPicked },
+                    memoryText,
+                    jvmArgsText,
+                    javaPath,
+                )
+            },
         )
     }
 
@@ -1835,6 +2001,10 @@ private fun InstanceCard(
     onToggleLock: () -> Unit,
     /** 「分组」：弹对话框改组名（空串 = 不分组）。 */
     onGroup: () -> Unit,
+    /** 批量多选态：true 时名字前出勾选框（docs/73 B13）。 */
+    selectMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: () -> Unit = {},
     enabled: Boolean,
 ) {
     val strings = LocalUiStrings.current
@@ -1848,6 +2018,9 @@ private fun InstanceCard(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
+                if (selectMode) {
+                    Checkbox(checked = selected, onCheckedChange = { onToggleSelect() })
+                }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                     Text(
                         instance.name,
