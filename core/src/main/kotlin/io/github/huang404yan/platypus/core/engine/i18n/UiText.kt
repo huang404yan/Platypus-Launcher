@@ -3983,4 +3983,34 @@ enum class UiText {
     HINT_TITLE,
     /** 读屏念的 ⓘ 入口名；界面上只画图标。 */
     HINT_SHOW_FULL,
+
+    // ---- 实例批量操作（docs/73 B13）----
+    /** 实例页 · 进入批量多选态 */
+    INSTANCE_BATCH_SELECT,
+    /** 实例页 · 退出批量多选态 */
+    INSTANCE_BATCH_EXIT,
+    /** 实例批量 · 全选眼前这批 */
+    INSTANCE_BATCH_SELECT_ALL,
+    /** 实例批量 · 全不选 */
+    INSTANCE_BATCH_SELECT_NONE,
+    /** 实例批量 · 批量检查更新 */
+    INSTANCE_BATCH_CHECK_UPDATES,
+    /** 实例批量 · 批量更新模组 */
+    INSTANCE_BATCH_UPDATE_MODS,
+    /** 实例批量 · 批量改内存与 Java */
+    INSTANCE_BATCH_EDIT,
+    /** 实例批量 · 批量导出备份 */
+    INSTANCE_BATCH_EXPORT,
+    /** 实例批量 · 批量改设置对话框标题 */
+    INSTANCE_BATCH_EDIT_TITLE,
+    /** 实例批量 · 批量改设置对话框说明 */
+    INSTANCE_BATCH_EDIT_NOTE,
+    /** 实例批量 · 选导出目录的对话框标题 */
+    INSTANCE_BATCH_EXPORT_TITLE,
+    /** 实例批量 · 一个都没勾就点了动作 */
+    INSTANCE_BATCH_NO_PICKED,
+    /** 实例批量 · 汇总句里失败明细的前缀 */
+    INSTANCE_BATCH_FAILED_LABEL,
+    /** 实例批量 · 查到了新版本却没有能安装的文件 */
+    INSTANCE_BATCH_UPDATE_NO_TARGET,
 }

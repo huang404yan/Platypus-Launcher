@@ -3234,7 +3234,7 @@ private fun IdentityPicker(
                     strings[UiText.LAUNCH_ID_UUID_COPY],
                     Modifier
                         .clickable(enabled = enabled && shell != null) {
-                            notice(copyToClipboard(shell, active.uuid, strings[UiText.LAUNCH_ID_UUID_COPY]))
+                            notice(copyToClipboard(shell, active.uuid, strings[UiText.LAUNCH_ID_UUID_COPY], strings = strings))
                         },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,

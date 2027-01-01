@@ -3827,6 +3827,31 @@ interface UiStrings {
     val instanceLocked: String
     fun instanceSavedLine(memoryMb: Int, jvmCount: Int, gameArgCount: Int): String
 
+    // ---- 实例批量操作（docs/73 B13）----
+    /** 实例批量 · 汇总：「N 成功 · M 失败」。 */
+    fun batchSummary(done: Int, failedCount: Int): String
+
+    /** 实例批量 · 已选几个：「已选 N 个实例」。 */
+    fun batchPickedCount(count: Int): String
+
+    /** 实例批量 · 进行到第几条：「正在处理 1/5」。 */
+    fun batchProgressLine(done: Int, total: Int): String
+
+    /** 实例批量 · 失败明细一条：「名字：原因」。 */
+    fun batchItemFailed(name: String, reason: String): String
+
+    /** 实例批量 · 检查更新一条的结论：「N 个模组可更新」。 */
+    fun batchCheckUpdatesDone(outdated: Int): String
+
+    /** 实例批量 · 更新模组一条的结论：「已更新 N 个模组」。 */
+    fun batchUpdateModsDone(updated: Int): String
+
+    /** 实例批量 · 更新模组有失败：「更新了 N 个，M 个失败」。 */
+    fun batchUpdateModsPartial(updated: Int, failedCount: Int): String
+
+    /** 实例批量 · 导出备份一条的结论：「已导出 xxx」。 */
+    fun batchBackupDone(fileName: String): String
+
 
     val androidServerInstallCancelled: String
 
@@ -8467,6 +8492,20 @@ object UiStringsZhCn : UiStrings {
         UiText.INSTANCE_CARD_SAVE_LOCAL -> "存到本启动器"
         UiText.HINT_TITLE -> "说明"
         UiText.HINT_SHOW_FULL -> "查看完整说明"
+        UiText.INSTANCE_BATCH_SELECT -> "批量操作"
+        UiText.INSTANCE_BATCH_EXIT -> "退出批量"
+        UiText.INSTANCE_BATCH_SELECT_ALL -> "全选"
+        UiText.INSTANCE_BATCH_SELECT_NONE -> "全不选"
+        UiText.INSTANCE_BATCH_CHECK_UPDATES -> "批量检查更新"
+        UiText.INSTANCE_BATCH_UPDATE_MODS -> "批量更新模组"
+        UiText.INSTANCE_BATCH_EDIT -> "批量改内存与 Java"
+        UiText.INSTANCE_BATCH_EXPORT -> "批量导出备份"
+        UiText.INSTANCE_BATCH_EDIT_TITLE -> "批量改内存与 Java"
+        UiText.INSTANCE_BATCH_EDIT_NOTE -> "以下设置会应用到所有选中的实例；已锁定的实例不会改。"
+        UiText.INSTANCE_BATCH_EXPORT_TITLE -> "选择导出目录"
+        UiText.INSTANCE_BATCH_NO_PICKED -> "先勾选至少一个实例。"
+        UiText.INSTANCE_BATCH_FAILED_LABEL -> "失败："
+        UiText.INSTANCE_BATCH_UPDATE_NO_TARGET -> "查到了新版本，但没有能安装的文件。"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -12683,6 +12722,26 @@ object UiStringsZhCn : UiStrings {
         "已保存：" + memoryMb + " MB" +
             (if (jvmCount > 0) "，" + jvmCount + " 个 JVM 参数" else "") +
             (if (gameArgCount > 0) "，" + gameArgCount + " 个游戏参数" else "")
+
+    // ---- 实例批量操作（docs/73 B13）----
+    override fun batchSummary(done: Int, failedCount: Int): String =
+        if (failedCount == 0) "批量完成：$done 个全部成功" else "批量完成：$done 个成功 · $failedCount 个失败"
+
+    override fun batchPickedCount(count: Int): String = "已选 $count 个实例"
+
+    override fun batchProgressLine(done: Int, total: Int): String = "正在处理 ${done + 1}/$total"
+
+    override fun batchItemFailed(name: String, reason: String): String = "$name：$reason"
+
+    override fun batchCheckUpdatesDone(outdated: Int): String =
+        if (outdated == 0) "没有可更新的模组" else "有 $outdated 个模组可更新"
+
+    override fun batchUpdateModsDone(updated: Int): String = "已更新 $updated 个模组"
+
+    override fun batchUpdateModsPartial(updated: Int, failedCount: Int): String =
+        "更新了 $updated 个，$failedCount 个失败"
+
+    override fun batchBackupDone(fileName: String): String = "已导出 $fileName"
     // ---- 手机端设置页（docs/73 H3 第五十三批）----
 
     override val androidSettingsIntro: String =
@@ -16706,6 +16765,20 @@ object UiStringsEnUs : UiStrings {
         UiText.INSTANCE_CARD_SAVE_LOCAL -> "Save to this launcher"
         UiText.HINT_TITLE -> "Details"
         UiText.HINT_SHOW_FULL -> "Show full description"
+        UiText.INSTANCE_BATCH_SELECT -> "Batch actions"
+        UiText.INSTANCE_BATCH_EXIT -> "Exit batch"
+        UiText.INSTANCE_BATCH_SELECT_ALL -> "Select all"
+        UiText.INSTANCE_BATCH_SELECT_NONE -> "Select none"
+        UiText.INSTANCE_BATCH_CHECK_UPDATES -> "Check updates"
+        UiText.INSTANCE_BATCH_UPDATE_MODS -> "Update mods"
+        UiText.INSTANCE_BATCH_EDIT -> "Edit memory & Java"
+        UiText.INSTANCE_BATCH_EXPORT -> "Export backups"
+        UiText.INSTANCE_BATCH_EDIT_TITLE -> "Edit memory & Java"
+        UiText.INSTANCE_BATCH_EDIT_NOTE -> "These settings apply to every selected instance; locked ones are left alone."
+        UiText.INSTANCE_BATCH_EXPORT_TITLE -> "Choose export folder"
+        UiText.INSTANCE_BATCH_NO_PICKED -> "Select at least one instance first."
+        UiText.INSTANCE_BATCH_FAILED_LABEL -> "Failed:"
+        UiText.INSTANCE_BATCH_UPDATE_NO_TARGET -> "An update was found, but there is no installable file."
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"
@@ -21160,6 +21233,27 @@ object UiStringsEnUs : UiStrings {
         "Saved: " + memoryMb + " MB" +
             (if (jvmCount > 0) ", " + countOf(jvmCount, "JVM arg") else "") +
             (if (gameArgCount > 0) ", " + countOf(gameArgCount, "game arg") else "")
+
+    // ---- Instance batch actions (docs/73 B13) ----
+    override fun batchSummary(done: Int, failedCount: Int): String =
+        if (failedCount == 0) "Batch finished: all $done succeeded"
+        else "Batch finished: $done succeeded · $failedCount failed"
+
+    override fun batchPickedCount(count: Int): String = "$count selected"
+
+    override fun batchProgressLine(done: Int, total: Int): String = "Processing ${done + 1}/$total"
+
+    override fun batchItemFailed(name: String, reason: String): String = "$name: $reason"
+
+    override fun batchCheckUpdatesDone(outdated: Int): String =
+        if (outdated == 0) "No mod updates available" else countOf(outdated, "mod") + " can be updated"
+
+    override fun batchUpdateModsDone(updated: Int): String = "Updated " + countOf(updated, "mod")
+
+    override fun batchUpdateModsPartial(updated: Int, failedCount: Int): String =
+        "Updated $updated, " + countOf(failedCount, "mod") + " failed"
+
+    override fun batchBackupDone(fileName: String): String = "Exported $fileName"
     // ---- Android settings page (docs/73 H3 batch 53) ----
 
     override val androidSettingsIntro: String =

@@ -1991,9 +1991,15 @@ val scopedKeyPrefixes = listOf(
 // 单独要求 ui 里出现一次等于逼人在页面上多写一句没人看的话。
 val keysUsedInsideStrings = setOf(
     "TOOLBOX_CLEAN_NOTHING",
-    // 服务端运行器迁入 core 后这两句只在 ServerRunner 里取用，界面不直接写键。
+    // 服务端运行器迁入 core 后这几句只在 core 里取用，界面不直接写键。
     "SERVER_BUSY",
     "SERVER_CANCELLED",
+    // 同上：服务端内存两句话术只在 ServerInstallRunner 取用；SERVER_MEMORY_LABEL 只在安卓 ServerPage。
+    "SERVERCFG_MEMORY_NO_SCRIPT",
+    "SERVERCFG_MEMORY_NO_XMX",
+    "SERVER_MEMORY_LABEL",
+    // 实例批量更新里「没有能安装的文件」只在 core 的 InstanceBatchOps 取用。
+    "INSTANCE_BATCH_UPDATE_NO_TARGET",
     // 主框架这一条只在 appRunningTitle(...) 的「什么都没在跑」分支里取，页面上没有单独一行。
     "APP_RUNNING_NONE",
     // 备份与定时卡这一条只在 schedRestartSummary(...) 的「不限次数」分支里取，页面上没有单独一行。
